@@ -64,7 +64,7 @@ describe("pdf preview dialog island", () => {
     expect(previewDialog).toHaveTextContent("/public/publicView/Streamfile/17?revision=4");
   });
 
-  test("opens the callable Aspose preview for convertible files", async () => {
+  test("opens the converted document preview for supported files", async () => {
     axiosGetMock.mockResolvedValue({
       data: {
         data: "converted-preview.pdf",
