@@ -8,6 +8,12 @@ You can find our official changelog at https://documentation.researchspace.com/a
 
 - RSDEV-1998 export to Figshare uses version 3 of the Figshare API, which Figshare now requires. A failed export shows Figshare's own error message. Users whose export fails after the upgrade should disconnect and reconnect Figshare on the Apps page. Institutions whose Figshare portal has not yet been moved by Figshare to its new item-type metadata cannot export until Figshare has migrated them. Figshare subjects that have sub-categories are no longer offered, because Figshare does not accept them.
 
+### Server
+
+- RSpace now bundles the MariaDB Connector/J JDBC driver instead of MySQL Connector/J. `jdbc:mysql:` URLs and
+  `com.mysql` driver class names in `deployment.properties` still work but are deprecated. See the
+  [Migrating-RSpace-to-MariaDB-Connector-J.md](Migrating-RSpace-to-MariaDB-Connector-J.md) guide.
+
 # 2.29.0 2026-12-08
 
 ### Server
