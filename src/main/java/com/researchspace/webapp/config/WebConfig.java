@@ -68,6 +68,7 @@ public class WebConfig extends WebMvcConfigurationSupport {
 
   @Override
   public void addInterceptors(InterceptorRegistry registry) {
+    registry.addInterceptor(defaultConfig.performanceLoggingInterceptor()).addPathPatterns("/**");
     // the login and signup pages ask whether publishing is allowed
     registry
         .addInterceptor(defaultConfig.publishingDisabledInterceptor())
