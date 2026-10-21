@@ -518,3 +518,11 @@ the Lab Protocol, RT-PCR and ELISA forms.
 To keep `RSPACE_SPRING_PROFILE=run`, set it in `docker/dev/.env`. On the command line
 it only applies to that one command, and the next `up` or `restart` starts `prod`
 again.
+
+The conversion sidecar installs its outbound firewall during entrypoint setup,
+then starts Java as UID/GID 10001 with all capabilities removed. Keep its
+`cap_add` setup permissions and seccomp profile together when copying the service
+configuration. Recreate the pair together when changing its network addresses;
+the sidecar pins its paired Gotenberg address at startup. See
+[Document conversion](../../DevDocs/DeveloperNotes/DocumentConversion.md) for the
+allowlist, deadline, and restart-cleanup behavior.
