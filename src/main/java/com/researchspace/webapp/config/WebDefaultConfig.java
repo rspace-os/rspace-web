@@ -3,10 +3,12 @@ package com.researchspace.webapp.config;
 import com.researchspace.api.v1.controller.*;
 import com.researchspace.auth.TimezoneAdjuster;
 import com.researchspace.auth.TimezoneAdjusterImpl;
+import com.researchspace.properties.PropertyHolder;
 import com.researchspace.webapp.controller.*;
 import com.researchspace.webapp.filter.OriginRefererCheckingInterceptor;
 import com.researchspace.webapp.filter.PublishingDisabledInterceptor;
 import com.researchspace.webapp.integrations.wopi.WopiProofKeyValidationInterceptor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -16,6 +18,8 @@ import org.springframework.context.annotation.Configuration;
  */
 @Configuration
 public class WebDefaultConfig {
+
+  @Autowired PropertyHolder properties;
 
   @Bean
   public IControllerExceptionHandler controllerExceptionHandler() {
@@ -35,6 +39,11 @@ public class WebDefaultConfig {
   @Bean
   ApiAuthenticationInterceptor apiAuthenticationInterceptor() {
     return new ApiAuthenticationInterceptor();
+  }
+
+  @Bean
+  PerformanceLoggingInterceptor performanceLoggingInterceptor() {
+    return new PerformanceLoggingInterceptor(properties.getSlowLogThreshold());
   }
 
   @Bean
