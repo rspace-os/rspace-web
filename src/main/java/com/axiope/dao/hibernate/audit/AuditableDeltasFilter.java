@@ -4,7 +4,6 @@ import com.researchspace.model.field.Field;
 import com.researchspace.model.record.BaseRecord;
 import com.researchspace.model.record.RecordToFolder;
 import com.researchspace.model.record.StructuredDocument;
-import java.rmi.server.RemoteCall;
 
 /**
  * Audit filter that filters out insignificant changes to the object as defined by whether not a
@@ -17,7 +16,6 @@ public class AuditableDeltasFilter extends ObjectAuditFilter {
 
   @Override
   public boolean filter(Object entity) {
-    RemoteCall rc;
     if (entity instanceof StructuredDocument) {
       StructuredDocument sd = (StructuredDocument) entity;
       if (!sd.hasAuditableDeltas()) {

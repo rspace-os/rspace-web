@@ -5,8 +5,6 @@ import jakarta.servlet.ServletRequest;
 import jakarta.servlet.ServletResponse;
 import java.io.IOException;
 import org.apache.shiro.web.util.WebUtils;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 
 /** Performs ip white-list validation for sysadmin, if set. */
@@ -15,7 +13,6 @@ public class IPWhitelistLoginAuthorizer extends AbstractLoginAuthorizer implemen
   private @Autowired WhiteListIPChecker ipChecker;
 
   static final String REDIRECT_FOR_IP_FAILURE = "/public/ipAddressInvalid";
-  private Logger log = LoggerFactory.getLogger(IPWhitelistLoginAuthorizer.class);
 
   @Override
   public boolean isLoginPermitted(ServletRequest request, ServletResponse response, User user)
