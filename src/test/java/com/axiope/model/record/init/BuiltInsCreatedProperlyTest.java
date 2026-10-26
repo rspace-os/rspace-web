@@ -46,7 +46,6 @@ public class BuiltInsCreatedProperlyTest {
 
     Set<Class<? extends BuiltinContent>> subTypes = reflections.getSubTypesOf(BuiltinContent.class);
     for (Class<? extends BuiltinContent> clazz : subTypes) {
-      // ignore notebook as is created differently
 
       BuiltinContent content = clazz.newInstance();
       rc.add(content);
@@ -65,9 +64,7 @@ public class BuiltInsCreatedProperlyTest {
   public void testBuiltInCreation() throws InstantiationException, IllegalAccessException {
     List<BuiltinContent> builtins = getBuiltinsInPackage();
     for (BuiltinContent builtin : builtins) {
-      // ignore notebook as is created differently
-      if (builtin.getClass().isAssignableFrom(BuiltinNotebook.class)
-          || builtin.getClass().isAssignableFrom(Welcome.class)
+      if (builtin.getClass().isAssignableFrom(Welcome.class)
           || SampleTemplateBuiltIn.class.isAssignableFrom(builtin.getClass())) {
         continue;
       }

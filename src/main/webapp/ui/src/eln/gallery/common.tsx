@@ -68,16 +68,6 @@ export const parseGallerySection = (section: string): Result<GallerySection> =>
     Parsers.parseString(GALLERY_SECTION.PDFDOCUMENTS, section),
   );
 
-/**
- * Given a URLSearchParams, get the gallery section as referred to by the
- * 'mediaType' search parameter. Most of this logic is to satify flow that the
- * string is indeed one of the valid strings that identify a gallery section.
- */
-export const parseGallerySectionFromUrlSearchParams = (searchParams: URLSearchParams): Result<GallerySection> =>
-  Result.fromNullable(searchParams.get("mediaType"), new Error("No search parameter with name 'mediaType'")).flatMap(
-    parseGallerySection,
-  );
-
 type GallerySectionLabelKey = `sections.${keyof Resources["gallery"]["sections"]}`;
 
 const gallerySectionLabelKeys = {
