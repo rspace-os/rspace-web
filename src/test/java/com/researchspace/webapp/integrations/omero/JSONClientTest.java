@@ -2,6 +2,7 @@ package com.researchspace.webapp.integrations.omero;
 
 import static com.researchspace.webapp.integrations.omero.OmeroJsonTestMother.datasetJson;
 import static com.researchspace.webapp.integrations.omero.OmeroJsonTestMother.datasetsForProjectJson;
+import static com.researchspace.webapp.integrations.omero.OmeroJsonTestMother.fakeLoginResponseJson;
 import static com.researchspace.webapp.integrations.omero.OmeroJsonTestMother.imagesForDatasetJson;
 import static com.researchspace.webapp.integrations.omero.OmeroJsonTestMother.large_data_1_json;
 import static com.researchspace.webapp.integrations.omero.OmeroJsonTestMother.large_data_2_json;
@@ -13,23 +14,32 @@ import static com.researchspace.webapp.integrations.omero.OmeroJsonTestMother.pr
 import static com.researchspace.webapp.integrations.omero.OmeroJsonTestMother.screenAnnotationsJson;
 import static com.researchspace.webapp.integrations.omero.OmeroJsonTestMother.screenJson;
 import static com.researchspace.webapp.integrations.omero.OmeroJsonTestMother.screensJson;
+import static com.researchspace.webapp.integrations.omero.OmeroJsonTestMother.serversJson;
+import static com.researchspace.webapp.integrations.omero.OmeroJsonTestMother.tokenJson;
 import static com.researchspace.webapp.integrations.omero.OmeroJsonTestMother.urlsJson;
 import static com.researchspace.webapp.integrations.omero.OmeroJsonTestMother.versionJson;
 import static com.researchspace.webapp.integrations.omero.OmeroJsonTestMother.wellsForPlateJson;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import com.researchspace.testutils.StubHttpServer;
 import jakarta.json.JsonObject;
 import java.io.IOException;
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import lombok.SneakyThrows;
+import org.apache.http.client.ClientProtocolException;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 
+// an https request to the plain http stub hangs in the TLS handshake instead of failing
+@Timeout(value = 10, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
 public class JSONClientTest {
   private static StubHttpServer mockServer;
   private static String baseUrl;
@@ -59,6 +69,91 @@ public class JSONClientTest {
     mockServer.get("/api").once().respond(withPort(versionJson));
     mockServer.get("/api/v0").respond(withPort(urlsJson));
     jsonClient = new JSONClient(baseUrl);
+  }
+
+  // https and user info as well as another host, so the tests also pin the scheme and user info
+  private static final String ELSEWHERE = "https://user@attacker.invalid:1";
+
+  @Test
+  public void requestsStayOnConfiguredServerWhenBaseUrlPointsElsewhere() {
+    mockServer.reset();
+    mockServer
+        .get("/api")
+        .respond(
+            withPort(versionJson).replace("http://localhost:" + mockServer.getPort(), ELSEWHERE));
+    mockServer.get("/api/v0").respond(withPort(urlsJson));
+    JSONClient client = new JSONClient(baseUrl);
+    assertEquals(baseUrl, client.getRootUrl());
+  }
+
+  @Test
+  public void rootUrlIsTheConfiguredServer() {
+    mockServer.reset();
+    mockServer.get("/api").respond(withPort(versionJson));
+    mockServer
+        .get("/api/v0")
+        .respond(
+            withPort(urlsJson)
+                .replace(
+                    "http://localhost:" + mockServer.getPort() + "/api/v0/servers/",
+                    ELSEWHERE + "/api/v0/servers/"));
+    assertEquals(baseUrl, new JSONClient(baseUrl).getRootUrl());
+  }
+
+  @Test
+  public void thumbnailIsFetchedFromConfiguredServer() {
+    mockServer.get("/webgateway/render_thumbnail/5/96/").respond("png".getBytes());
+    assertEquals(
+        "png",
+        new String(
+            jsonClient.getRenderedThumbnail(ELSEWHERE + "/webgateway/render_thumbnail/", 5, 96)));
+  }
+
+  @Test
+  public void thumbnailBatchesAreFetchedFromConfiguredServer() throws Exception {
+    mockServer.get("/webclient/get_thumbnails/").respond("{\"5\":\"data\"}");
+    String url = ELSEWHERE + "/webclient/get_thumbnails/";
+    assertEquals(Map.of(5L, "data"), jsonClient.getThumbnails(url, List.of("id=5")));
+    assertEquals(Map.of(5L, "data"), jsonClient.getThumbnails(url, List.of()));
+  }
+
+  @Test
+  public void redirectOnConfiguredServerIsFollowed() {
+    mockServer.get("/moved/5/96/").respond("png".getBytes());
+    mockServer.get("/thumb/5/96/").redirect("/moved/5/96/");
+    assertEquals("png", new String(jsonClient.getRenderedThumbnail(baseUrl + "/thumb/", 5, 96)));
+  }
+
+  @Test
+  public void redirectToAnotherServerIsRefused() throws IOException {
+    StubHttpServer elsewhere = new StubHttpServer();
+    try {
+      elsewhere.get("/secret/").respond("secret");
+      mockServer.get("/thumb/5/96/").redirect(elsewhere.getBaseUrl() + "/secret/");
+      assertThrows(
+          ClientProtocolException.class,
+          () -> jsonClient.getRenderedThumbnail(baseUrl + "/thumb/", 5, 96));
+    } finally {
+      elsewhere.stop();
+    }
+  }
+
+  @SneakyThrows
+  @Test
+  public void loginStaysOnConfiguredServerWhenLoginUrlPointsElsewhere() {
+    mockServer.reset();
+    mockServer.get("/api").respond(withPort(versionJson));
+    mockServer
+        .get("/api/v0")
+        .respond(
+            withPort(urlsJson)
+                .replace(
+                    "http://localhost:" + mockServer.getPort() + "/api/v0/login/",
+                    ELSEWHERE + "/api/v0/login/"));
+    mockServer.get("/api/v0/token/").respond(tokenJson);
+    mockServer.get("/api/v0/servers/").respond(serversJson);
+    mockServer.post("/api/v0/login/").respond(fakeLoginResponseJson);
+    assertNotNull(new JSONClient(baseUrl).login("user", "password", 1));
   }
 
   @Test

@@ -11,6 +11,8 @@ import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
+import java.net.URI;
+import java.net.URISyntaxException;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -21,8 +23,11 @@ import java.util.Map.Entry;
 import lombok.SneakyThrows;
 import org.apache.http.HttpException;
 import org.apache.http.HttpHeaders;
+import org.apache.http.HttpHost;
+import org.apache.http.HttpRequest;
 import org.apache.http.HttpResponse;
 import org.apache.http.NameValuePair;
+import org.apache.http.ProtocolException;
 import org.apache.http.client.ClientProtocolException;
 import org.apache.http.client.HttpClient;
 import org.apache.http.client.entity.UrlEncodedFormEntity;
@@ -32,13 +37,16 @@ import org.apache.http.client.methods.HttpUriRequest;
 import org.apache.http.client.methods.RequestBuilder;
 import org.apache.http.client.protocol.HttpClientContext;
 import org.apache.http.client.utils.URIBuilder;
+import org.apache.http.client.utils.URIUtils;
 import org.apache.http.entity.ContentType;
 import org.apache.http.entity.StringEntity;
 import org.apache.http.impl.client.BasicCookieStore;
+import org.apache.http.impl.client.DefaultRedirectStrategy;
 import org.apache.http.impl.client.HttpClientBuilder;
 import org.apache.http.impl.cookie.BasicClientCookie;
 import org.apache.http.message.BasicNameValuePair;
 import org.apache.http.protocol.BasicHttpContext;
+import org.apache.http.protocol.HttpContext;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.util.StringUtils;
@@ -62,6 +70,9 @@ import org.springframework.util.StringUtils;
 public class JSONClient {
 
   private static final Logger LOG = LoggerFactory.getLogger(JsonObject.class);
+
+  /** The configured OMERO server; every request and redirect goes to its scheme, host and port */
+  private final HttpHost server;
 
   /** The base API URL */
   private String baseURL;
@@ -88,10 +99,19 @@ public class JSONClient {
    */
   @SneakyThrows
   public JSONClient(String baseURL) {
+    // URIUtils, unlike URI.getHost(), also reads hosts with '_', such as docker service names
+    this.server = URIUtils.extractHost(URI.create(baseURL));
+    if (server == null) {
+      throw new IllegalArgumentException("OMERO URL has no host: " + baseURL);
+    }
     this.baseURL = baseURL + "/api";
     BasicCookieStore cookieStore = new BasicCookieStore();
     cookieStore.clear();
-    this.httpClient = HttpClientBuilder.create().setDefaultCookieStore(cookieStore).build();
+    this.httpClient =
+        HttpClientBuilder.create()
+            .setDefaultCookieStore(cookieStore)
+            .setRedirectStrategy(new ConfiguredServerRedirects())
+            .build();
     this.httpContext = new BasicHttpContext();
     this.httpContext.setAttribute(HttpClientContext.COOKIE_STORE, cookieStore);
     getVersion();
@@ -377,9 +397,9 @@ public class JSONClient {
       }
       return results;
     }
-    if (params == null || params.isEmpty()) httpGet = new HttpGet(urlString);
+    if (params == null || params.isEmpty()) httpGet = new HttpGet(onConfiguredServer(urlString));
     else {
-      URIBuilder builder = new URIBuilder(urlString);
+      URIBuilder builder = new URIBuilder(onConfiguredServer(urlString));
       for (String param : params) {
         String[] keyValPair = param.split("=");
         builder.addParameter(keyValPair[0], keyValPair[1]);
@@ -405,7 +425,9 @@ public class JSONClient {
   }
 
   public String getRootUrl() {
-    return this.getURLs().get("url:servers").replace("/api/v0/servers/", "");
+    return onConfiguredServer(this.getURLs().get("url:servers"))
+        .toString()
+        .replace("/api/v0/servers/", "");
   }
 
   public Collection<JsonObject> listImagesForDataset(JsonObject jsonDataset) throws Exception {
@@ -514,6 +536,37 @@ public class JSONClient {
   }
 
   /**
+   * OMERO names its API URLs in its own responses. Only the path and query of such a URL are used,
+   * on the configured server, so a response cannot send later requests, including the login with
+   * the user's password, to another host.
+   */
+  private URI onConfiguredServer(String url) {
+    try {
+      return new URIBuilder(url)
+          .setScheme(server.getSchemeName())
+          .setUserInfo(null)
+          .setHost(server.getHostName())
+          .setPort(server.getPort())
+          .build();
+    } catch (URISyntaxException e) {
+      throw new IllegalArgumentException("Not a valid OMERO URL: " + url, e);
+    }
+  }
+
+  /** A redirect is followed only when it stays on the configured server, like any other request. */
+  private final class ConfiguredServerRedirects extends DefaultRedirectStrategy {
+    @Override
+    public URI getLocationURI(HttpRequest request, HttpResponse response, HttpContext context)
+        throws ProtocolException {
+      URI location = super.getLocationURI(request, response, context);
+      if (!server.equals(URIUtils.extractHost(location))) {
+        throw new ProtocolException("OMERO redirected to another server: " + location);
+      }
+      return location;
+    }
+  }
+
+  /**
    * Perform a get request
    *
    * @param urlString The request URL
@@ -526,7 +579,7 @@ public class JSONClient {
 
   private JsonStructure get(String urlString, List<String> params) throws Exception {
     long currTime = System.currentTimeMillis();
-    URIBuilder builder = new URIBuilder(urlString);
+    URIBuilder builder = new URIBuilder(onConfiguredServer(urlString));
     HttpGet httpGet = null;
     if (params != null) {
       for (String param : params) {
@@ -557,13 +610,14 @@ public class JSONClient {
    */
   private JsonStructure put(String url, JsonObject data)
       throws HttpException, ClientProtocolException, IOException {
-    HttpPut httpPut = new HttpPut(url);
+    URI target = onConfiguredServer(url);
+    HttpPut httpPut = new HttpPut(target);
     if (data != null) {
       StringEntity requestEntity = new StringEntity(data.toString(), ContentType.APPLICATION_JSON);
       httpPut.setEntity(requestEntity);
     }
     httpPut.addHeader("X-CSRFToken", this.token);
-    httpPut.addHeader("Referer", url);
+    httpPut.addHeader("Referer", target.toString());
     HttpResponse res = httpClient.execute(httpPut);
     if (res.getStatusLine().getStatusCode() != 200)
       throw new HttpException("PUT failed. URL: " + url + " Status:" + res.getStatusLine());
@@ -594,12 +648,13 @@ public class JSONClient {
         nvps.add(new BasicNameValuePair(entry.getKey(), entry.getValue()));
       }
     }
+    URI target = onConfiguredServer(url);
     HttpUriRequest request =
         RequestBuilder.post()
-            .setUri(url)
+            .setUri(target)
             .setHeader(HttpHeaders.CONTENT_TYPE, "application/x-www-form-urlencoded")
             .setHeader("X-CSRFToken", this.token)
-            .setHeader("Referer", url)
+            .setHeader("Referer", target.toString())
             .setEntity(new UrlEncodedFormEntity(nvps))
             .build();
     HttpResponse res = httpClient.execute(request);
@@ -615,8 +670,7 @@ public class JSONClient {
 
   @SneakyThrows
   public byte[] getRenderedThumbnail(String urlString, long imageID, int size) {
-    URIBuilder builder = new URIBuilder(urlString + imageID + "/" + size + "/");
-    HttpGet httpGet = new HttpGet(builder.build());
+    HttpGet httpGet = new HttpGet(onConfiguredServer(urlString + imageID + "/" + size + "/"));
     HttpResponse res = httpClient.execute(httpGet);
     InputStream is = res.getEntity().getContent();
     return is.readAllBytes();
