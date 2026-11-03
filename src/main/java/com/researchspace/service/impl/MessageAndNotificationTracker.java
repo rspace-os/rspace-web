@@ -10,13 +10,11 @@ import java.util.function.IntSupplier;
 import java.util.function.Supplier;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
-import org.springframework.stereotype.Service;
 
 /**
  * Tracks message and notification counts for users. When new notifications or messages are
  * generated within the system, this service publishes the updated counts to a topic for each user.
  */
-@Service
 public class MessageAndNotificationTracker implements IMessageAndNotificationTracker {
 
   @Autowired private SimpMessagingTemplate messagingTemplate;

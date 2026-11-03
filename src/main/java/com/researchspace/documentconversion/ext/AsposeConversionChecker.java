@@ -3,12 +3,10 @@ package com.researchspace.documentconversion.ext;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
-import org.springframework.stereotype.Service;
 
 /***
  * Checks whether aspose can handle a document conversion
  */
-@Service
 public class AsposeConversionChecker implements ConversionChecker {
 
   @Override
