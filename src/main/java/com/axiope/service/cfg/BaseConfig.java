@@ -101,7 +101,6 @@ import com.researchspace.service.SysadminUserCreationHandler;
 import com.researchspace.service.SystemPropertyPermissionManager;
 import com.researchspace.service.UserConnectionManager;
 import com.researchspace.service.UserFolderCreator;
-import com.researchspace.service.archive.ArchiveExportServiceManager;
 import com.researchspace.service.archive.ArchiveImporterManager;
 import com.researchspace.service.archive.ArchiveImporterManagerImpl;
 import com.researchspace.service.archive.ArchiveModelToDatabaseSaver;
@@ -132,7 +131,6 @@ import com.researchspace.service.archive.export.HTMLWriter;
 import com.researchspace.service.archive.export.MessageArchiveDataHandler;
 import com.researchspace.service.archive.export.StandardPostExportCompletionImpl;
 import com.researchspace.service.archive.export.UserArchiveDataHandler;
-import com.researchspace.service.archive.export.XMLArchiveExportManagerServiceImpl;
 import com.researchspace.service.audit.search.AuditTrailHandler;
 import com.researchspace.service.audit.search.AuditTrailHandlerImpl;
 import com.researchspace.service.audit.search.BasicLogQuerySearcher;
@@ -613,20 +611,6 @@ public abstract class BaseConfig {
   @Scope(WebApplicationContext.SCOPE_REQUEST)
   public ExportToFileConfig pdfConfigInfo() {
     return new ExportToFileConfig();
-  }
-
-  /**
-   * Configures archive service manage
-   *
-   * @return
-   */
-  @Bean
-  public ArchiveExportServiceManager archiveManager() {
-    XMLArchiveExportManagerServiceImpl mgr = new XMLArchiveExportManagerServiceImpl();
-    List<ArchiveDataHandler> handlers = new ArrayList<ArchiveDataHandler>();
-    handlers.add(messageArchiveHandler());
-    handlers.add(userArchiveHandler());
-    return mgr;
   }
 
   @Bean
