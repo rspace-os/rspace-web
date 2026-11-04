@@ -286,6 +286,16 @@
             <nonFilteredFileExtension>dna</nonFilteredFileExtension>
             <nonFilteredFileExtension>ab1</nonFilteredFileExtension>
             <nonFilteredFileExtension>sbd</nonFilteredFileExtension>
+            <nonFilteredFileExtension>jpeg</nonFilteredFileExtension>
+            <nonFilteredFileExtension>gif</nonFilteredFileExtension>
+            <nonFilteredFileExtension>docx</nonFilteredFileExtension>
+            <nonFilteredFileExtension>xlsx</nonFilteredFileExtension>
+            <nonFilteredFileExtension>odt</nonFilteredFileExtension>
+            <nonFilteredFileExtension>ods</nonFilteredFileExtension>
+            <nonFilteredFileExtension>odp</nonFilteredFileExtension>
+            <nonFilteredFileExtension>cdx</nonFilteredFileExtension>
+            <nonFilteredFileExtension>mp4</nonFilteredFileExtension>
+            <nonFilteredFileExtension>flv</nonFilteredFileExtension>
           </nonFilteredFileExtensions>
         </configuration>
       </plugin>
