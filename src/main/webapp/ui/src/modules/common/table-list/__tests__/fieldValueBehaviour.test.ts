@@ -39,6 +39,12 @@ describe("valueBehaviourOf", () => {
       displayFormat,
     ]);
   });
+
+  it("gives structured fields the text behaviour", () => {
+    const text = valueBehaviourOf(field({ type: "text" })).behaviour;
+    const structured = [field({ type: "array" }), field({ type: "object" })].map((f) => valueBehaviourOf(f).behaviour);
+    expect(structured).toEqual([text, text]);
+  });
 });
 
 describe("identifier display format", () => {
