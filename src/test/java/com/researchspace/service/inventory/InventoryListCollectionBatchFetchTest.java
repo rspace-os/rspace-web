@@ -154,6 +154,7 @@ class InventoryListCollectionBatchFetchTest extends SpringTransactionalTest {
                     null,
                     null,
                     null,
+                    null,
                     shortPage(),
                     testUser));
 
