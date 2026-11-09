@@ -77,6 +77,10 @@ public class ExternalAuthController extends BaseController {
   public @ResponseBody AjaxReturnObject<String> externalSignup(
       @RequestParam("idTokenString") String idTokenString, HttpServletRequest request)
       throws UserExistsException {
+    if (properties.isCloud() && !"true".equals(request.getParameter("termsAccepted"))) {
+      return new AjaxReturnObject<String>(
+          null, ErrorList.createErrListWithSingleMsg(getText("errors.signup.termsRequired")));
+    }
     Optional<ExternalProfile> profile = verifyGoogleIdToken(idTokenString);
     if (profile.isPresent()) {
       User newUser = createUserFromProfile(profile.get());
