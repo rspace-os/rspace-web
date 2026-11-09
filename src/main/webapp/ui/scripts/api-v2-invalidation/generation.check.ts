@@ -32,6 +32,11 @@ it("retains operation IDs over a complete scratch generation through run.ts", ()
       "src/modules/common/api/v2/crossResourceInvalidation.ts",
       "src/modules/common/api/v2/apiV2SerializeQuery.ts",
       "src/modules/common/api/v2/apiV2Where.ts",
+      "src/modules/common/api/v2/openApiReferences.ts",
+      "src/modules/common/collection/relationshipFilterPicker.ts",
+      "src/modules/common/table-list/api-v2/metadataSchemas.ts",
+      "src/modules/common/table-list/api-v2/schemaPrimitives.ts",
+      "src/modules/common/table-list/utils/sortRuleFromToken.ts",
     ]) {
       const target = resolve(directory, file);
       mkdirSync(resolve(target, ".."), { recursive: true });
@@ -73,7 +78,7 @@ it("retains operation IDs over a complete scratch generation through run.ts", ()
       timeout: 60_000,
     });
     expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
-    for (const output of ["valibot/native.ts", "valibot/schemas.ts", "apiV2Resources.ts"]) {
+    for (const output of ["valibot/native.ts", "valibot/schemas.ts", "apiV2Resources.ts", "tableListMetadata.ts"]) {
       expect(existsSync(resolve(api, "generated", output)), output).toBe(true);
     }
     const files = generatedFiles(resolve(api, "generated"));
