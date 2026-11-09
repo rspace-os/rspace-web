@@ -4,6 +4,7 @@ import { generateFilterFiles } from "./filters.ts";
 import { generateFiles } from "./generate.ts";
 import { API_V2_DIR, readApiV2OpenApi } from "./openapi.ts";
 import { generateResourceFile } from "./resources.ts";
+import { generateTableMetadataFile } from "./tableMetadata.ts";
 
 const ui = resolve(import.meta.dirname, "../..");
 const generated = resolve(API_V2_DIR, "generated");
@@ -15,6 +16,10 @@ const steps: [string, () => Promise<void>][] = [
   ["Valibot adapter (generate.ts)", () => generateFiles(document, resolve(generated, "valibot"))],
   ["resource registry (resources.ts)", () => generateResourceFile(document, generated)],
   ["filter types (filters.ts)", () => generateFilterFiles(document, generated)],
+  [
+    "table metadata (tableMetadata.ts)",
+    () => generateTableMetadataFile(document, resolve(generated, "tableListMetadata.ts")),
+  ],
 ];
 
 for (const [name, step] of steps) {
