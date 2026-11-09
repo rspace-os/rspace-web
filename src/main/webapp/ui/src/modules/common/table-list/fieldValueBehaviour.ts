@@ -17,6 +17,8 @@ import {
 import { booleanScalar, dateTimeScalar, numberScalar } from "./schema";
 import type { FilterScalar } from "./types";
 
+type ScalarFieldType = Exclude<FieldType, "array" | "object">;
+
 export type ValueBehaviour = {
   /** Schema for a typed URL `where` scalar; absent keeps the string. */
   urlScalar?: v.GenericSchema<string, number | boolean | Temporal.Instant>;
@@ -59,7 +61,7 @@ const text: ValueBehaviour = {
   prefersEquals: false,
 };
 
-const valueBehaviours: Readonly<Record<FieldType, ValueBehaviour>> = {
+const valueBehaviours: Readonly<Record<ScalarFieldType, ValueBehaviour>> = {
   text,
   number: {
     ...text,
@@ -86,6 +88,10 @@ const valueBehaviours: Readonly<Record<FieldType, ValueBehaviour>> = {
   relationship: { ...text, prefersEquals: true },
 };
 
+function isScalarFieldType(type: FieldType): type is ScalarFieldType {
+  return Object.hasOwn(valueBehaviours, type);
+}
+
 export type ResolvedValueBehaviour = {
   behaviour: ValueBehaviour;
   inputType: HTMLInputTypeAttribute;
@@ -107,7 +113,8 @@ export function valueBehaviourOf<TDocument>(
   field: ResolvedFieldConfig<TDocument> | undefined,
   { idField }: { idField?: string } = {},
 ): ResolvedValueBehaviour {
-  const behaviour = field ? valueBehaviours[field.type] : text;
+  // Structured fields (array, object) have no scalar value, so they use the text behaviour.
+  const behaviour = field && isScalarFieldType(field.type) ? valueBehaviours[field.type] : text;
   const runtimeType = field?.origin?.runtimeValueType;
   const runtime = runtimeType === undefined ? undefined : runtimeFieldTypeRules[runtimeType];
   const displayFormat = (field && fieldTypeRules[field.type].displayFormat) ?? runtime?.displayFormat;
