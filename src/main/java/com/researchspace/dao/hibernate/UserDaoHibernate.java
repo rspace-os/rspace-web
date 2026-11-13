@@ -4,6 +4,7 @@ import static java.util.stream.Collectors.groupingBy;
 import static java.util.stream.Collectors.toList;
 import static java.util.stream.Collectors.toSet;
 
+import com.blazebit.persistence.CriteriaBuilderFactory;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.researchspace.Constants;
 import com.researchspace.core.util.DateUtil;
@@ -13,6 +14,7 @@ import com.researchspace.core.util.SearchResultsImpl;
 import com.researchspace.core.util.SortOrder;
 import com.researchspace.dao.GenericDaoHibernate;
 import com.researchspace.dao.UserDao;
+import com.researchspace.dao.query.CollectionQueryExecutor;
 import com.researchspace.model.Community;
 import com.researchspace.model.GroupType;
 import com.researchspace.model.PaginationCriteria;
@@ -25,6 +27,9 @@ import com.researchspace.model.User;
 import com.researchspace.model.UserGroup;
 import com.researchspace.model.UserPreference;
 import com.researchspace.model.UserProfile;
+import com.researchspace.model.collection.ApiV2UserResource;
+import com.researchspace.model.collection.ResourcePage;
+import com.researchspace.model.collection.ResourceRequest;
 import com.researchspace.model.dtos.UserRoleView;
 import com.researchspace.model.dtos.UserSearchCriteria;
 import com.researchspace.model.preference.Preference;
@@ -64,6 +69,7 @@ import org.hibernate.graph.GraphParser;
 import org.hibernate.graph.RootGraph;
 import org.hibernate.query.Query;
 import org.hibernate.type.StandardBasicTypes;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.orm.ObjectRetrievalFailureException;
 import org.springframework.stereotype.Repository;
 
@@ -176,6 +182,11 @@ public class UserDaoHibernate extends GenericDaoHibernate<User, Long> implements
     }
     collationChecked = true;
   }
+
+  private static final CollectionQueryExecutor<User> COLLECTION_QUERY =
+      new CollectionQueryExecutor<>(User.class, ApiV2UserResource.DESCRIPTION, "collectionUser");
+
+  @Autowired private CriteriaBuilderFactory criteriaBuilderFactory;
 
   /** Constructor that sets the entity to User.class. */
   public UserDaoHibernate() {
@@ -990,5 +1001,15 @@ public class UserDaoHibernate extends GenericDaoHibernate<User, Long> implements
       }
     }
     return new ArrayList<>(result);
+  }
+
+  @Override
+  public ResourcePage<User> getUsers(ResourceRequest request) {
+    return COLLECTION_QUERY.page(criteriaBuilderFactory, getSession(), request);
+  }
+
+  @Override
+  public long countUsers(ResourceRequest request) {
+    return COLLECTION_QUERY.count(criteriaBuilderFactory, getSession(), request);
   }
 }
