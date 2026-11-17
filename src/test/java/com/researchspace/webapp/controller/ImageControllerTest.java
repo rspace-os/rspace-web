@@ -64,7 +64,7 @@ public class ImageControllerTest extends JakartaValidatorTest {
   }
 
   private EcatDocumentFile setUpThumbnailMocks() {
-    EcatDocumentFile doc = TestFactory.createEcatDocument(123, anyUser);
+    EcatDocumentFile doc = TestFactory.createEcatDocument(123L, anyUser);
     when(usrMgr.getAuthenticatedUserInSession()).thenReturn(anyUser);
     when(baseRecordManager.retrieveMediaFile(
             Mockito.eq(anyUser),

@@ -36,7 +36,7 @@ public class EcatImageDaoTest extends SpringTransactionalTest {
     ImageBlob thumbBlob = new ImageBlob(thumbdata);
     byte[] workingdata = ImageUtils.toBytes(workingImage, "png");
     ImageBlob workingBlob = new ImageBlob(workingdata);
-    EcatImage image = TestFactory.createEcatImage(2L);
+    EcatImage image = TestFactory.createEcatImage(null);
     image.setImageThumbnailed(thumbBlob);
     image.setWorkingImage(workingBlob);
     image.setOwner(user);
