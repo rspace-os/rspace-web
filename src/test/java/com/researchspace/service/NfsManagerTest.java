@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 import static org.mockito.ArgumentMatchers.any;
@@ -76,6 +77,19 @@ public class NfsManagerTest extends SpringTransactionalTest {
     assertNotNull(deletedFolder);
     assertTrue(deletedFolder.isDeleted());
     assertThat(nfsMgr.getFileStoreInfosForUser(user)).hasSize(initialFolderCount);
+  }
+
+  @Test
+  public void saveRejectsEditOfDeletedFileSystem() {
+    nfsMgr.saveNfsFileSystem(testFileSystem);
+    Long deletedId = testFileSystem.getId();
+    nfsMgr.deleteNfsFileSystem(deletedId);
+    int fileSystemsCount = nfsMgr.getFileSystems().size();
+    NfsFileSystem staleEdit = createAnyNfsFileSystem();
+    staleEdit.setId(deletedId);
+
+    assertThrows(IllegalArgumentException.class, () -> nfsMgr.saveNfsFileSystem(staleEdit));
+    assertThat(nfsMgr.getFileSystems()).hasSize(fileSystemsCount);
   }
 
   @Test
