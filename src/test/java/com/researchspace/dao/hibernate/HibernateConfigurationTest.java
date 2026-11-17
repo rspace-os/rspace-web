@@ -7,6 +7,7 @@ import jakarta.persistence.EntityManagerFactory;
 import jakarta.persistence.metamodel.EntityType;
 import jakarta.persistence.metamodel.Metamodel;
 import org.hibernate.Session;
+import org.hibernate.dialect.DatabaseVersion;
 import org.hibernate.engine.spi.SessionFactoryImplementor;
 import org.hibernate.query.Query;
 import org.junit.jupiter.api.Test;
@@ -49,6 +50,15 @@ public class HibernateConfigurationTest extends BaseDaoTestCase {
   @Test
   public void maximumFetchDepthIsTwo() {
     assertEquals(2, sessionFactoryImplementor().getSessionFactoryOptions().getMaximumFetchDepth());
+  }
+
+  // Connector/J 8 cannot report a MariaDB version Hibernate can use, so the dialect pins it.
+  @Test
+  public void dialectRunsAsMariaDb106() {
+    DatabaseVersion version =
+        sessionFactoryImplementor().getJdbcServices().getDialect().getVersion();
+    assertEquals(
+        "10.6", version.getDatabaseMajorVersion() + "." + version.getDatabaseMinorVersion());
   }
 
   private SessionFactoryImplementor sessionFactoryImplementor() {
