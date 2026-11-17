@@ -196,14 +196,15 @@ public class GroupDaoHibernateTest extends SpringTransactionalTest {
   }
 
   @Test
-  public void groupMembershipsLoadInFreshSessionBeforeTheirUsers() {
+  public void groupMembershipsLoadInFreshSessionBeforeMemberUserIsLoaded() {
     User pi = createAndSaveUserIfNotExists(getRandomAlphabeticString("pi"), Constants.PI_ROLE);
     User member = createAndSaveUserIfNotExists(getRandomAlphabeticString("member"));
     Group grp = createGroup(getRandomAlphabeticString("grp"), pi);
     grp.addMember(pi, RoleInGroup.PI);
     grp.addMember(member, RoleInGroup.DEFAULT);
     grpDao.save(grp);
-    clearSession();
+    flushDatabaseState();
+    clearSessionAndEvictAll();
 
     Group reloaded = grpDao.get(grp.getId());
 
@@ -219,16 +220,12 @@ public class GroupDaoHibernateTest extends SpringTransactionalTest {
     grp.addMember(pi, RoleInGroup.PI);
     grpDao.save(grp);
     Long membershipId = grp.getUserGroups().iterator().next().getId();
-    clearSession();
+    flushDatabaseState();
+    clearSessionAndEvictAll();
 
     UserGroup membership = ugDao.get(membershipId);
 
     assertTrue(Hibernate.isInitialized(membership.getGroup()));
-  }
-
-  private void clearSession() {
-    flushDatabaseState();
-    sessionFactory.getCurrentSession().clear();
   }
 
   private boolean userViewHasUser(User user, List<UserView> users) {
