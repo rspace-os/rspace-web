@@ -64,7 +64,7 @@ public class NfsExportControllerMVCIT extends MVCTestBase {
                     .principal(new MockPrincipal(u.getUsername()))
                     .session(mockSession)
                     .content(requestContent)
-                    .contentType(MediaType.APPLICATION_JSON_UTF8))
+                    .contentType(MediaType.APPLICATION_JSON))
             .andExpect(status().isOk())
             .andReturn();
 
@@ -111,7 +111,7 @@ public class NfsExportControllerMVCIT extends MVCTestBase {
                     .principal(new MockPrincipal(u.getUsername()))
                     .session(mockSession)
                     .content(requestContent)
-                    .contentType(MediaType.APPLICATION_JSON_UTF8))
+                    .contentType(MediaType.APPLICATION_JSON))
             .andExpect(status().isOk())
             .andReturn();
 
@@ -140,7 +140,7 @@ public class NfsExportControllerMVCIT extends MVCTestBase {
                     .principal(new MockPrincipal(u.getUsername()))
                     .session(mockSession)
                     .content(requestContent)
-                    .contentType(MediaType.APPLICATION_JSON_UTF8))
+                    .contentType(MediaType.APPLICATION_JSON))
             .andExpect(status().isOk())
             .andReturn();
     NfsExportPlan fullPlanRegenerated =
