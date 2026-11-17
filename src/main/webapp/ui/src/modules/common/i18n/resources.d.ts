@@ -7030,6 +7030,7 @@ export default interface Resources {
         "download": "Couldn't retrieve the file, please try again or contact your System Admin",
         "fileStoreNotFound": "Could not find file store with id: {0}",
         "fileSystemNotActive": "No active filesystem for id: {0}",
+        "fileSystemNotFound": "File system {0} no longer exists. It may have been deleted; reload the page to see the current list.",
         "filestoreNameNotUnique": "User already has a filestore named ''{0}'' - filestore name must be unique",
         "invalidNamePathFormat": "Wrong format of namePath: {0}",
         "invalidUrl": "Invalid connection URL. Try connecting to another Filestore or contact your System Admin",
