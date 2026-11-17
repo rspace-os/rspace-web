@@ -75,6 +75,7 @@ import org.apache.shiro.authz.AuthorizationException;
 import org.apache.shiro.session.Session;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.scheduling.annotation.Async;
@@ -597,11 +598,12 @@ public class GroupController extends BaseController {
     if (subject.hasAdminRole() && !GroupType.COLLABORATION_GROUP.equals(group.getGroupType())) {
       /* if current user is admin/sysadmin, add users directly */
       List<String> failedAutoshares = new ArrayList<>();
+      group = groupManager.getGroup(group.getId());
 
       for (User userToAdd : usersToAddOrInvite) {
-        group =
-            groupManager.addUserToGroup(
-                userToAdd.getUsername(), group.getId(), RoleInGroup.DEFAULT);
+        if (!addUserIfNotMember(userToAdd.getUsername(), group.getId())) {
+          continue;
+        }
 
         try {
           if (!userToAdd.isPI() && group.isAutoshareEnabled()) {
@@ -643,6 +645,24 @@ public class GroupController extends BaseController {
             new Object[] {ListFormatUtils.formatList(group.getMemberString())});
     publisher.publishEvent(new GenericEvent(subject, request, AuditAction.CREATE, msg));
     return msg;
+  }
+
+  /**
+   * @return false if the user was already a member, including when a concurrent request (such as a
+   *     double click) added them first and the unique key on UserGroup rejected this insert
+   */
+  private boolean addUserIfNotMember(String username, Long groupId) {
+    try {
+      return groupManager.addUserToGroupIfNotMember(username, groupId, RoleInGroup.DEFAULT);
+    } catch (DataIntegrityViolationException e) {
+      Long userId = userManager.getUserByUsername(username).getId();
+      if (groupManager.findByUserId(userId).stream()
+          .anyMatch(ug -> groupId.equals(ug.getGroup().getId()))) {
+        log.warn("User {} was added to group {} by a concurrent request", username, groupId);
+        return false;
+      }
+      throw e;
+    }
   }
 
   @Getter

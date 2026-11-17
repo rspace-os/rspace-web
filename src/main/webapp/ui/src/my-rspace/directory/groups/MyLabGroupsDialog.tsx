@@ -33,6 +33,7 @@ const DEFAULT_STATE = {
   usersAddedToast: false,
   usersAddedMsg: "",
   useSearch: false,
+  submitting: false,
 };
 
 // biome-ignore lint/suspicious/noExplicitAny: initial biome migration
@@ -61,6 +62,7 @@ class MyLabGroupsDialog extends React.Component<any, any> {
   };
 
   submitForm = () => {
+    this.setState({ submitting: true });
     const url = "/groups/admin/addUser";
 
     const data = new FormData();
@@ -90,6 +92,7 @@ class MyLabGroupsDialog extends React.Component<any, any> {
       })
       .catch((error) => {
         console.error(`couldn't add users: ${error}`);
+        this.setState({ submitting: false });
         this.context.addAlert(
           mkAlert({
             message: i18n.t("profile.groups.dialog.addError"),
@@ -302,6 +305,7 @@ class MyLabGroupsDialog extends React.Component<any, any> {
             </Button>
             <Button
               disabled={!this.state.chosenUsers.length}
+              loading={this.state.submitting}
               onClick={this.submitForm}
               variant="contained"
               color="primary"

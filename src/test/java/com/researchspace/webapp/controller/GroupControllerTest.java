@@ -4,6 +4,7 @@ import static org.apache.commons.lang3.RandomStringUtils.randomAlphabetic;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.fail;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
@@ -19,6 +20,7 @@ import com.researchspace.model.Organisation;
 import com.researchspace.model.Role;
 import com.researchspace.model.RoleInGroup;
 import com.researchspace.model.User;
+import com.researchspace.model.UserGroup;
 import com.researchspace.model.permissions.IGroupPermissionUtils;
 import com.researchspace.model.permissions.IPermissionUtils;
 import com.researchspace.model.record.BaseRecord;
@@ -31,6 +33,7 @@ import com.researchspace.service.UserManager;
 import com.researchspace.testutils.TestFactory;
 import java.security.Principal;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -41,6 +44,7 @@ import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.ui.ExtendedModelMap;
 
 @ExtendWith(MockitoExtension.class)
@@ -186,6 +190,57 @@ public class GroupControllerTest {
     grpController.changeRole(1L, 2L, RoleInGroup.RS_LAB_ADMIN.name(), true);
 
     verify(grpMgr).authorizeLabAdminToViewAll(2L, userPI, 1L, true);
+  }
+
+  @Test
+  public void addUserSkipsAutoshareForExistingMember() {
+    Group form = stubSysadminAddsUserBToAutoshareGroup();
+    when(grpMgr.addUserToGroupIfNotMember("userB", 1L, RoleInGroup.DEFAULT)).thenReturn(false);
+
+    String response = grpController.addUser(principal, form, null);
+
+    assertEquals(messages.getMessage("groups.edit.addUsers.success"), response);
+    verify(grpMgr, never()).enableAutoshareForUser(any(), any());
+  }
+
+  @Test
+  public void addUserTreatsDuplicateKeyFromConcurrentAddAsExistingMember() {
+    Group form = stubSysadminAddsUserBToAutoshareGroup();
+    when(grpMgr.addUserToGroupIfNotMember("userB", 1L, RoleInGroup.DEFAULT))
+        .thenThrow(new DataIntegrityViolationException("Duplicate entry"));
+    when(grpMgr.findByUserId(3L))
+        .thenReturn(List.of(new UserGroup(userB, group, RoleInGroup.DEFAULT)));
+
+    String response = grpController.addUser(principal, form, null);
+
+    assertEquals(messages.getMessage("groups.edit.addUsers.success"), response);
+    verify(grpMgr, never()).enableAutoshareForUser(any(), any());
+  }
+
+  @Test
+  public void addUserRethrowsDuplicateKeyErrorWhenUserIsNotAMember() {
+    Group form = stubSysadminAddsUserBToAutoshareGroup();
+    when(grpMgr.addUserToGroupIfNotMember("userB", 1L, RoleInGroup.DEFAULT))
+        .thenThrow(new DataIntegrityViolationException("Duplicate entry"));
+    when(grpMgr.findByUserId(3L)).thenReturn(List.of());
+
+    assertThrows(
+        DataIntegrityViolationException.class, () -> grpController.addUser(principal, form, null));
+  }
+
+  private Group stubSysadminAddsUserBToAutoshareGroup() {
+    group.setId(1L);
+    group.setAutoshareEnabled(true);
+    userB.setId(3L);
+    userB.setContentInitialized(true);
+    User sysadmin = TestFactory.createAnyUserWithRole("sysadmin", Role.SYSTEM_ROLE.getName());
+    when(userMgr.getAuthenticatedUserInSession()).thenReturn(sysadmin);
+    when(userMgr.getUserByUsername("userB")).thenReturn(userB);
+    when(grpMgr.getGroup(1L)).thenReturn(group);
+    Group form = new Group();
+    form.setId(1L);
+    form.setMemberString(List.of("userB"));
+    return form;
   }
 
   private void stubChangeRole() {
