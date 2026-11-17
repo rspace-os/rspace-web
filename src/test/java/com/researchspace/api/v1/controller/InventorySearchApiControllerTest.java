@@ -47,7 +47,7 @@ public class InventorySearchApiControllerTest extends SpringTransactionalTest {
   }
 
   @Test
-  public void retrievePaginatedSampleList() throws BindException {
+  public void retrievePaginatedSampleList() throws BindException, InterruptedException {
 
     ApiSampleWithFullSubSamples newSample = new ApiSampleWithFullSubSamples("aaa sample");
     newSample.setNewSampleSubSamplesCount(2);
@@ -60,6 +60,8 @@ public class InventorySearchApiControllerTest extends SpringTransactionalTest {
         createMultipleSamplesForUser("sample XYZ aaa", 2, testUser);
     assertThat(xyzSamples).hasSize(2);
 
+    // the creation date ordering below needs the container to be strictly newest
+    Thread.sleep(2);
     ApiContainer newContainer = new ApiContainer();
     newContainer.setName("zzz aaa sample container");
     containersApi.createNewContainer(newContainer, mockBindingResult, testUser);
