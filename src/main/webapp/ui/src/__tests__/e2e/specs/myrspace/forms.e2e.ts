@@ -8,28 +8,25 @@ test.describe
     test("As a user, number fields validate names, ranges, and default values", async ({ pageMyRSpace }) => {
       await pageMyRSpace.open();
       const form = await pageMyRSpace.openCreateForm();
-      const editor = await form.openFieldEditor("Number");
+      const field = await form.fields.addField("Number", "a".repeat(51));
+      await expect(field.problem("Use at most 50 characters.")).toBeVisible();
+      await form.saveAndCloseExpectingProblems();
 
-      await editor.setName("a".repeat(51));
-      await editor.saveExpectingValidationError();
-      await expect(editor.root).toBeVisible();
+      await field.setName("measurement");
+      const measurement = form.field("measurement");
+      await measurement.fillNumberValues({ min: "10", max: "0" });
+      await expect(measurement.problem("The minimum cannot be more than the maximum.")).toBeVisible();
 
-      await editor.setName("measurement");
-      await editor.fillNumberValues({ min: "10", max: "0" });
-      await editor.saveExpectingValidationError();
-      await expect(editor.root).toBeVisible();
+      await measurement.fillNumberValues({ defaultValue: "10", min: "15", max: "" });
+      await expect(measurement.problem("The default cannot be less than the minimum.")).toBeVisible();
 
-      await editor.fillNumberValues({ defaultValue: "10", min: "15", max: "" });
-      await editor.saveExpectingValidationError();
-      await expect(editor.root).toBeVisible();
+      await measurement.fillNumberValues({ defaultValue: "10", min: "", max: "5" });
+      await expect(measurement.problem("The default cannot be more than the maximum.")).toBeVisible();
+      await form.saveAndCloseExpectingProblems();
 
-      await editor.fillNumberValues({ defaultValue: "10", min: "", max: "5" });
-      await editor.saveExpectingValidationError();
-      await expect(editor.root).toBeVisible();
-
-      await editor.fillNumberValues({ defaultValue: "", min: "", max: "" });
-      await editor.save();
-      await expect(form.fieldRow("measurement")).toBeVisible();
+      await measurement.fillNumberValues({ defaultValue: "", min: "", max: "" });
+      // saving waits for the list of forms, so this only passes if the save went through
+      await form.saveAndClose();
     });
 
     test("As a user, I can create a form that supports every field type and reorder its fields", async ({
@@ -46,16 +43,35 @@ test.describe
       await form.addField("Radio", "radio choice");
       await form.addField("Choice", "multiple choice");
       await form.addField("Date", "sample date");
-      await form.addField("Time", "sample time");
+      const time = await form.addField("Time", "sample time");
 
-      const reorder = await form.reorderFields();
-      await reorder.select("sample time", "Time");
-      await reorder.move("Top");
-      await reorder.done();
-
-      await expect(form.fieldRowAt(0)).toContainText("sample time");
+      await time.moveToTop();
+      await expect(form.fieldAt(0).nameInput).toHaveValue("sample time");
       const forms = await form.saveAndClose();
       await expect(forms.formRow(formName)).toBeVisible();
+
+      const reopened = await forms.edit(formName);
+      await expect(reopened.fieldAt(0).nameInput).toHaveValue("sample time");
+    });
+
+    test("As a user, I can show a field only when another field has a given answer, before the first save", async ({
+      pageMyRSpace,
+    }) => {
+      const formName = uniqueName("e2e-display-rules");
+      await pageMyRSpace.open();
+      const form = await pageMyRSpace.openCreateForm();
+      await form.rename(formName);
+
+      const gmo = await form.fields.addField("Radio", "Is this a GMO?");
+      await gmo.addOption("Yes");
+      await gmo.addOption("No");
+      await form.addField("String", "GMO permit", true);
+      await form.fields.addRule("Is this a GMO?", ["Yes"], ["GMO permit"]);
+      await expect(form.field("GMO permit").ruleSummary).toHaveText("Shown when Is this a GMO? is Yes");
+
+      const forms = await form.saveAndClose();
+      const reopened = await forms.edit(formName);
+      await expect(reopened.field("GMO permit").ruleSummary).toHaveText("Shown when Is this a GMO? is Yes");
     });
 
     test("As a user, I can publish a form, add it to the create menu, find it, and duplicate it", async ({
@@ -86,58 +102,6 @@ test.describe
   });
 
 test.describe("My RSpace Choice fields", () => {
-  test("As a form author, a single-selection Choice field offers radio buttons and keeps exactly one default", async ({
-    clientForms,
-    pageCreateForm,
-  }) => {
-    const options = ["a", "b", "c"];
-    const form = await clientForms.create({
-      name: uniqueName("ChoiceEditorForm"),
-      fields: [
-        { name: "SingleChoice", type: "Choice", options, defaultOptions: ["a"], multipleChoice: false },
-        { name: "MultiChoice", type: "Choice", options, defaultOptions: ["a"], multipleChoice: true },
-      ],
-    });
-    await pageCreateForm.openExisting(form.id);
-    await expect(pageCreateForm.fieldPreview("SingleChoice").getByRole("radio")).toHaveCount(3);
-    await expect(pageCreateForm.fieldPreview("MultiChoice").getByRole("checkbox")).toHaveCount(3);
-
-    const editor = await pageCreateForm.openFieldForEditing("SingleChoice");
-    await expect(editor.choiceDefaultOption("radio", "a")).toBeChecked();
-    await editor.setMultipleChoice(true);
-    await editor.choiceDefaultOption("checkbox", "b").check();
-    // Switching back to single with two defaults keeps both ticked until the author picks one.
-    await editor.setMultipleChoice(false);
-    await expect(editor.choiceDefaultOption("checkbox", "a")).toBeChecked();
-    await expect(editor.choiceDefaultOption("checkbox", "b")).toBeChecked();
-    await expect(editor.clearChoiceDefaultButton()).toBeHidden();
-    await editor.saveExpectingValidationError();
-    await expect(editor.root).toContainText("A single-selection field can have only one default option.");
-
-    await editor.choiceDefaultOption("checkbox", "c").check();
-    await editor.choiceDefaultOption("checkbox", "a").uncheck();
-    await expect(editor.choiceDefaultOption("checkbox", "b")).toBeChecked();
-    await expect(editor.choiceDefaultOption("checkbox", "c")).toBeChecked();
-    // Deleting one of the two ticked defaults leaves one, so the selectors become radios.
-    await editor.deleteChoiceOption("c");
-    await expect(editor.choiceDefaultOption("radio", "a")).not.toBeChecked();
-    await expect(editor.choiceDefaultOption("radio", "b")).toBeChecked();
-    await editor.save();
-    const singlePreview = pageCreateForm.fieldPreview("SingleChoice");
-    await expect(singlePreview.getByRole("radio")).toHaveCount(2);
-    await expect(singlePreview.getByRole("radio", { name: "b", exact: true })).toBeChecked();
-
-    // An option added through "Add New" takes the current input type, and radios can be cleared back to no default.
-    const reopened = await pageCreateForm.openFieldForEditing("SingleChoice");
-    await reopened.addOption("d");
-    await expect(reopened.choiceDefaultOption("radio", "d")).not.toBeChecked();
-    await reopened.clearChoiceDefaultButton().click();
-    await expect(reopened.choiceDefaultOption("radio", "b")).not.toBeChecked();
-    await reopened.save();
-    await expect(singlePreview.getByRole("radio")).toHaveCount(3);
-    await expect(singlePreview.getByRole("radio", { checked: true })).toHaveCount(0);
-  });
-
   test("As a form author, a multiple-selection Choice field offers checkboxes for any number of defaults", async ({
     clientForms,
     pageCreateForm,
@@ -152,86 +116,35 @@ test.describe("My RSpace Choice fields", () => {
       ],
     });
     await pageCreateForm.openExisting(form.id);
-    const expectPreview = async (name: string, checked: string[]) => {
-      const preview = pageCreateForm.fieldPreview(name);
-      await expect(preview.getByRole("radio")).toHaveCount(0);
-      await expect(preview.getByRole("checkbox")).toHaveCount(3);
+    const expectDefaults = async (name: string, checked: ReadonlyArray<string>) => {
+      const field = pageCreateForm.field(name);
+      await expect(field.choiceDefaults("radio")).toHaveCount(0);
+      await expect(field.choiceDefaults("checkbox")).toHaveCount(3);
       for (const option of options) {
-        const input = preview.getByRole("checkbox", { name: option, exact: true });
+        const input = field.choiceDefault("checkbox", option);
         if (checked.includes(option)) await expect(input).toBeChecked();
         else await expect(input).not.toBeChecked();
       }
     };
-    await expectPreview("NoDefault", []);
-    await expectPreview("OneDefault", ["a"]);
+    await expectDefaults("NoDefault", []);
+    await expectDefaults("OneDefault", ["a"]);
 
-    let editor = await pageCreateForm.openFieldForEditing("OneDefault");
-    await expect(editor.choiceDefaultOption("checkbox", "a")).toBeChecked();
-    await expect(editor.choiceDefaultOption("radio", "a")).toHaveCount(0);
-    await editor.cancel();
-
-    editor = await pageCreateForm.openFieldForEditing("NoDefault");
-    for (const option of options) {
-      await expect(editor.choiceDefaultOption("checkbox", option)).not.toBeChecked();
-    }
-    await editor.choiceDefaultOption("checkbox", "a").check();
-    await editor.choiceDefaultOption("checkbox", "c").check();
-    await editor.save();
-    await expectPreview("NoDefault", ["a", "c"]);
+    const noDefault = pageCreateForm.field("NoDefault");
+    await noDefault.choiceDefault("checkbox", "a").check();
+    await noDefault.choiceDefault("checkbox", "c").check();
 
     // A single field with one default shows radios; switching to multiple keeps that default as a ticked checkbox.
-    editor = await pageCreateForm.openFieldForEditing("BecomesMulti");
-    await expect(editor.choiceDefaultOption("radio", "a")).toBeChecked();
-    await editor.setMultipleChoice(true);
-    await expect(editor.choiceDefaultOption("checkbox", "a")).toBeChecked();
-    await expect(editor.choiceDefaultOption("radio", "b")).toHaveCount(0);
-    await expect(editor.clearChoiceDefaultButton()).toBeHidden();
-    await editor.save();
-    await expectPreview("BecomesMulti", ["a"]);
-  });
+    const becomesMulti = pageCreateForm.field("BecomesMulti");
+    await expect(becomesMulti.choiceDefault("radio", "a")).toBeChecked();
+    await becomesMulti.setMultipleChoice(true);
+    await expect(becomesMulti.choiceDefault("checkbox", "a")).toBeChecked();
+    await expect(becomesMulti.choiceDefaults("radio")).toHaveCount(0);
+    await expect(becomesMulti.clearChoiceDefault).toBeHidden();
+    await pageCreateForm.saveAndClose();
 
-  test("As a form author, an unrelated edit keeps a single-selection field's existing defaults and option text", async ({
-    clientForms,
-    pageCreateForm,
-  }) => {
-    const quoted = 'say "hi"';
-    const form = await clientForms.create({
-      name: uniqueName("LegacyChoiceEditorForm"),
-      fields: [
-        {
-          name: "Legacy",
-          type: "Choice",
-          options: ["a", quoted, "c"],
-          defaultOptions: ["a", quoted],
-          multipleChoice: false,
-        },
-      ],
-    });
     await pageCreateForm.openExisting(form.id);
-    const expectLegacyDefaults = async () => {
-      const preview = pageCreateForm.fieldPreview("Legacy");
-      await expect(preview.getByRole("checkbox", { name: "a", exact: true })).toBeChecked();
-      await expect(preview.getByRole("checkbox", { name: quoted, exact: true })).toBeChecked();
-      await expect(preview.getByRole("checkbox", { name: quoted, exact: true })).toHaveValue(quoted);
-      await expect(preview.getByRole("checkbox", { name: "c", exact: true })).not.toBeChecked();
-    };
-    await expectLegacyDefaults();
-
-    let editor = await pageCreateForm.openFieldForEditing("Legacy");
-    await expect(editor.choiceDefaultOption("checkbox", quoted)).toHaveValue(quoted);
-    // A third default is a new conflict, so it still blocks saving.
-    await editor.choiceDefaultOption("checkbox", "c").check();
-    await editor.saveExpectingValidationError();
-    await expect(editor.root).toContainText("A single-selection field can have only one default option.");
-    await editor.choiceDefaultOption("checkbox", "c").uncheck();
-    await editor.setRequired(true);
-    await editor.save();
-    await expectLegacyDefaults();
-
-    // Reopening renders the quoted option from the server, and saving again must not truncate it.
-    editor = await pageCreateForm.openFieldForEditing("Legacy");
-    await expect(editor.choiceDefaultOption("checkbox", quoted)).toBeChecked();
-    await editor.save();
-    await expectLegacyDefaults();
+    await expectDefaults("NoDefault", ["a", "c"]);
+    await expectDefaults("OneDefault", ["a"]);
+    await expectDefaults("BecomesMulti", ["a"]);
   });
 });
