@@ -8,6 +8,7 @@ import SearchContext from "../../../stores/contexts/Search";
 import type { ResultType } from "../../../stores/definitions/Search";
 import useStores from "../../../stores/use-stores";
 import { permalinkGlobalId, permalinkResultType } from "../permalinkGlobalId";
+import { ChemicalFilterChip } from "./ChemicalFilter";
 
 function ParameterChip({ label, onDelete }: { label: string; onDelete?: () => void }): React.ReactNode {
   return <Chip size="small" label={label} onDelete={onDelete} />;
@@ -93,6 +94,7 @@ function SearchParameterChips(): React.ReactNode {
           }}
         />
       )}
+      <ChemicalFilterChip />
       {currentBasket && (
         <ParameterChip
           label={t("search.parameterChips.basket", {
