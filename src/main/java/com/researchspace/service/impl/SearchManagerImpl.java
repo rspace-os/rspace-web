@@ -222,6 +222,7 @@ public class SearchManagerImpl implements SearchManager {
       GlobalIdentifier parentOid,
       String ownedBy,
       InventorySearchDeletedOption deletedOption,
+      List<String> limitResultsToGlobalIds,
       PaginationCriteria<InventoryRecord> pgCrit,
       User user) {
 
@@ -267,6 +268,13 @@ public class SearchManagerImpl implements SearchManager {
         terms.add(parentOid.getDbId().toString());
       }
     }
+    if (limitResultsToGlobalIds != null) {
+      List<String> basketLimit = searchConfig.getLimitResultsToGlobalIds();
+      searchConfig.setLimitResultsToGlobalIds(
+          basketLimit == null
+              ? limitResultsToGlobalIds
+              : basketLimit.stream().filter(limitResultsToGlobalIds::contains).toList());
+    }
     searchConfig.setOptions(options.toArray(new String[0]));
     searchConfig.setTerms(terms.toArray(new String[0]));
 
@@ -284,8 +292,16 @@ public class SearchManagerImpl implements SearchManager {
     ISearchResults<? extends InventoryRecord> foundResults =
         textSearchDao.getSearchedInventoryResults(searchConfig);
 
-    return sampleApiManager.convertToApiInventorySearchResult(
-        foundResults.getTotalHits(), foundResults.getPageNumber(), foundResults.getResults(), user);
+    ApiInventorySearchResult result =
+        sampleApiManager.convertToApiInventorySearchResult(
+            foundResults.getTotalHits(),
+            foundResults.getPageNumber(),
+            foundResults.getResults(),
+            user);
+    if (limitResultsToGlobalIds != null && searchConfig.isLuceneResultLimitReached()) {
+      result.setTextSearchLimitReached(true);
+    }
+    return result;
   }
 
   private String adjustUserSearchQueryForBestResults(String searchQuery) {

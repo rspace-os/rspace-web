@@ -2498,6 +2498,12 @@
       }
     },
     "controls": {
+      "chemical": {
+        "blockedByScope": "Chemical structure search can't be combined with a container, basket or the Requestable filter. Remove those filters first.",
+        "blocksScope": "Not available while a chemical structure filter is set. Remove the structure filter first.",
+        "dialogTitle": "Search Inventory by chemical structure",
+        "label": "Chemical"
+      },
       "nameDialog": {
         "duplicateName": "This name is already taken. Please modify it.",
         "helperText": "Please enter a unique name, no longer than 32 characters.",
@@ -2566,6 +2572,7 @@
       "searchFailed": "Search failed."
     },
     "feedback": {
+      "chemicalSearchFailed": "{message} Remove the chemical structure filter to see other results.",
       "containerContents": "{count} container contents found.",
       "errorGlobalId": "ERROR",
       "foundGlobalId": "Found {globalId}.",
@@ -2581,6 +2588,7 @@
       "samplesOfTemplate": "{count} samples of the template found.",
       "subsamples": "{count} subsamples found.",
       "templates": "{count} templates found.",
+      "textSearchLimitReached": "Results may be incomplete: your text search matched too many items. Narrow your text search to see all chemical structure matches.",
       "thisBasket": "this basket",
       "topLevelContainers": "{count} top-level containers found.",
       "undetermined": "Results cannot be fully determined."
@@ -2602,6 +2610,8 @@
     "parameterChips": {
       "basket": "Basket: {basket}",
       "benchOwner": "Bench Owner: {owner}",
+      "chemical": "{matchType}: {structure}",
+      "chemicalEdit": "Edit chemical structure filter, {matchType}: {structure}",
       "contentsOf": "Contents of: {globalId}",
       "globalId": "Global ID: {globalId}",
       "owner": "Owner: {owner}",
