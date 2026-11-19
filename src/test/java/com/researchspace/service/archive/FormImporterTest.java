@@ -15,7 +15,6 @@ import com.researchspace.dao.FieldFormDao;
 import com.researchspace.dao.IconImgDao;
 import com.researchspace.model.User;
 import com.researchspace.model.field.AttachmentFieldForm;
-import com.researchspace.model.field.ElnFieldRules;
 import com.researchspace.model.field.FieldForm;
 import com.researchspace.model.field.FieldType;
 import com.researchspace.model.field.NumberFieldForm;
@@ -25,7 +24,6 @@ import com.researchspace.model.field.TextFieldForm;
 import com.researchspace.model.field.URIFieldForm;
 import com.researchspace.model.field.rule.ConditionOperator;
 import com.researchspace.model.field.rule.FieldDisplayRule;
-import com.researchspace.model.field.rule.SourceKind;
 import com.researchspace.model.record.FormState;
 import com.researchspace.model.record.FormType;
 import com.researchspace.model.record.IconEntity;
@@ -93,7 +91,6 @@ public class FormImporterTest {
     RSForm imported = importArchive(XMLReadWriteUtils.fromXML(xml, ArchivalForm.class, null, null));
 
     List<FieldForm> fields = imported.getFieldForms();
-    assertEquals(SourceKind.NUMBER, ElnFieldRules.sourceKind(fields.get(1)));
     assertThat(fields).extracting(FieldForm::getDisplayRule).containsExactly(null, null, rule);
   }
 

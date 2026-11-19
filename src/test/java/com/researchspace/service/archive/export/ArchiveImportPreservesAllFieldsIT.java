@@ -17,6 +17,8 @@ import com.researchspace.model.User;
 import com.researchspace.model.dtos.AttachmentFieldDTO;
 import com.researchspace.model.dtos.ChoiceFieldDTO;
 import com.researchspace.model.dtos.DateFieldDTO;
+import com.researchspace.model.dtos.FieldDisplayRuleDTO;
+import com.researchspace.model.dtos.FormFieldSaveItem;
 import com.researchspace.model.dtos.FormFieldSource;
 import com.researchspace.model.dtos.NumberFieldDTO;
 import com.researchspace.model.dtos.RadioFieldDTO;
@@ -53,6 +55,7 @@ import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import java.util.stream.Collectors;
 import javax.xml.parsers.DocumentBuilderFactory;
 import org.junit.jupiter.api.Test;
@@ -306,6 +309,61 @@ public class ArchiveImportPreservesAllFieldsIT extends RealTransactionSpringTest
           field.getFieldData(),
           field.getType() + " field content");
     }
+  }
+
+  @Test
+  public void importedDocumentIsSignableOnlyIfItsArchivedValuesAllowIt() throws Exception {
+    User user = createAndSaveUser(getRandomAlphabeticString("exporter"));
+    initUser(user);
+    logoutAndLoginAs(user);
+
+    // Reason is mandatory, and shown only while Weight, which defaults to 1, is above 2
+    String weightKey = UUID.randomUUID().toString();
+    RSForm form = formMgr.create(user);
+    formMgr.saveFields(
+        form.getId(),
+        List.of(
+            new FormFieldSaveItem(
+                null,
+                FieldType.NUMBER.getType(),
+                weightKey,
+                null,
+                new NumberFieldDTO<>("", "", "", "1", FieldType.NUMBER, "Weight")),
+            new FormFieldSaveItem(
+                null,
+                FieldType.STRING.getType(),
+                null,
+                new FieldDisplayRuleDTO(weightKey, "GREATER_THAN", List.of("2")),
+                new StringFieldDTO<>("Reason", true, ""))),
+        user);
+    formMgr.publish(form.getId(), true, null, user);
+
+    StructuredDocument doc =
+        recordMgr.createNewStructuredDocument(user.getRootFolder().getId(), form.getId(), user);
+    String docName = "Doc_with_rule_" + getRandomName(6);
+    doc.setName(docName);
+    Field weight = doc.getFields().get(0);
+    weight.setFieldData("4");
+    fieldMgr.save(weight, user);
+    recordMgr.save(doc, user);
+
+    ExportRecordList exportList = new ExportRecordList();
+    exportList.add(doc.getOid());
+    ArchiveExportConfig expCfg = createDefaultArchiveConfig(user, tempExportFolder);
+    archivePlanner.updateExportListWithLinkedRecords(exportList, expCfg);
+    File zipFile =
+        archiveService.exportArchive(new ArchiveManifest(), exportList, expCfg).getExportFile();
+    ImportArchiveReport report =
+        importer.importArchive(
+            zipFile,
+            createDefaultArchiveImportConfig(user, tempImportFolder),
+            NULL_MONITOR,
+            importStrategy::doImport);
+
+    assertTrue(report.isSuccessful());
+    StructuredDocument imported = findImportedDoc(report, docName, user);
+    assertEquals("4", imported.getFields().get(0).getFieldData());
+    assertFalse(imported.isAllFieldsValid(), "the empty mandatory Reason is shown");
   }
 
   @Test
