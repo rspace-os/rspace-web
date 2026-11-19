@@ -627,7 +627,7 @@ export default class SampleModel
       fields: [
         // a template's default link cannot target a filestore item
         ...this.fields.map((f) =>
-          f.link?.filestoreTarget ? { ...f.paramsForBackend, link: null } : f.paramsForBackend,
+          f.link?.filestoreTarget ? { ...f.paramsForNewRecord, link: null } : f.paramsForNewRecord,
         ),
         ...this.extraFields.map(({ name, type, content, id }) => ({
           name,
