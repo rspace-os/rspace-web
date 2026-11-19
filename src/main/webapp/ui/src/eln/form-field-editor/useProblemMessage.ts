@@ -32,6 +32,8 @@ export function useProblemMessage(): (problem: FieldProblem | undefined) => stri
         return t("formFieldEditor.problems.belowMin");
       case "aboveMax":
         return t("formFieldEditor.problems.aboveMax");
+      case "singleChoiceDefaults":
+        return t("formFieldEditor.problems.singleChoiceDefaults");
     }
   };
 }

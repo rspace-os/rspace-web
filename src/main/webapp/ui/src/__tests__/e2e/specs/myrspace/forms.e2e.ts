@@ -64,12 +64,13 @@ test.describe("My RSpace forms", () => {
     await gmo.addOption("Yes");
     await gmo.addOption("No");
     await form.addField("String", "GMO permit", true);
-    await form.fields.addRule("Is this a GMO?", ["Yes"], ["GMO permit"]);
-    await expect(form.field("GMO permit").ruleSummary).toHaveText("Shown when Is this a GMO? is Yes");
+    await form.field("GMO permit").showOnlyWhen("Is this a GMO?", ["Yes"]);
+    await expect(form.field("Is this a GMO?").root).toContainText("Other fields depend on this field: GMO permit");
 
     const forms = await form.saveAndClose();
     const reopened = await forms.edit(formName);
-    await expect(reopened.field("GMO permit").ruleSummary).toHaveText("Shown when Is this a GMO? is Yes");
+    await expect(reopened.field("GMO permit").conditionSource).toHaveText("Is this a GMO?");
+    await expect(reopened.field("GMO permit").displayCondition.getByRole("button", { name: "Yes" })).toBeVisible();
   });
 
   test("As a user, publishing blocks the page while the fields save, and a second click does nothing", async ({
@@ -260,6 +261,55 @@ test.describe("My RSpace forms", () => {
 });
 
 test.describe("My RSpace Choice fields", () => {
+  test("As a form author, a single-selection Choice field offers radio buttons and keeps exactly one default", async ({
+    clientForms,
+    pageCreateForm,
+  }) => {
+    const options = ["a", "b", "c"];
+    const form = await clientForms.create({
+      name: uniqueName("ChoiceEditorForm"),
+      fields: [
+        { name: "SingleChoice", type: "Choice", options, defaultOptions: ["a"], multipleChoice: false },
+        { name: "MultiChoice", type: "Choice", options, defaultOptions: ["a"], multipleChoice: true },
+      ],
+    });
+    await pageCreateForm.openExisting(form.id);
+    const single = pageCreateForm.field("SingleChoice");
+    await expect(single.choiceDefaults("radio")).toHaveCount(3);
+    await expect(pageCreateForm.field("MultiChoice").choiceDefaults("checkbox")).toHaveCount(3);
+
+    await expect(single.choiceDefault("radio", "a")).toBeChecked();
+    await single.setMultipleChoice(true);
+    await single.choiceDefault("checkbox", "b").check();
+    // Switching back to single with two defaults keeps both ticked until the author picks one.
+    await single.setMultipleChoice(false);
+    await expect(single.choiceDefault("checkbox", "a")).toBeChecked();
+    await expect(single.choiceDefault("checkbox", "b")).toBeChecked();
+    await expect(single.clearChoiceDefault).toBeHidden();
+    await pageCreateForm.saveAndCloseExpectingProblems();
+    await expect(single.problem("A single-selection field can have only one default option.")).toBeVisible();
+
+    await single.choiceDefault("checkbox", "c").check();
+    await single.choiceDefault("checkbox", "a").uncheck();
+    await expect(single.choiceDefault("checkbox", "b")).toBeChecked();
+    await expect(single.choiceDefault("checkbox", "c")).toBeChecked();
+    // Removing one of the two ticked defaults leaves one, so the selectors become radios.
+    await single.removeOption("c");
+    await expect(single.choiceDefault("radio", "a")).not.toBeChecked();
+    await expect(single.choiceDefault("radio", "b")).toBeChecked();
+    // A new option takes the current input type, and radios can be cleared back to no default.
+    await single.addOption("d");
+    await expect(single.choiceDefault("radio", "d")).not.toBeChecked();
+    await single.clearChoiceDefault.click();
+    await expect(single.choiceDefault("radio", "b")).not.toBeChecked();
+    await pageCreateForm.saveAndClose();
+
+    await pageCreateForm.openExisting(form.id);
+    const reopened = pageCreateForm.field("SingleChoice");
+    await expect(reopened.choiceDefaults("radio")).toHaveCount(3);
+    for (const option of ["a", "b", "d"]) await expect(reopened.choiceDefault("radio", option)).not.toBeChecked();
+  });
+
   test("As a form author, a multiple-selection Choice field offers checkboxes for any number of defaults", async ({
     clientForms,
     pageCreateForm,
@@ -304,5 +354,47 @@ test.describe("My RSpace Choice fields", () => {
     await expectDefaults("NoDefault", ["a", "c"]);
     await expectDefaults("OneDefault", ["a"]);
     await expectDefaults("BecomesMulti", ["a"]);
+  });
+
+  test("As a form author, an unrelated edit keeps a single-selection field's existing defaults and option text", async ({
+    clientForms,
+    pageCreateForm,
+  }) => {
+    const quoted = 'say "hi"';
+    const form = await clientForms.create({
+      name: uniqueName("LegacyChoiceEditorForm"),
+      fields: [
+        {
+          name: "Legacy",
+          type: "Choice",
+          options: ["a", quoted, "c"],
+          defaultOptions: ["a", quoted],
+          multipleChoice: false,
+        },
+      ],
+    });
+    await pageCreateForm.openExisting(form.id);
+    const legacy = pageCreateForm.field("Legacy");
+    const expectLegacyDefaults = async () => {
+      await expect(legacy.choiceDefault("checkbox", "a")).toBeChecked();
+      await expect(legacy.choiceDefault("checkbox", quoted)).toBeChecked();
+      await expect(legacy.choiceDefault("checkbox", "c")).not.toBeChecked();
+    };
+    await expectLegacyDefaults();
+
+    // A third default is a new conflict, so it still blocks saving.
+    await legacy.choiceDefault("checkbox", "c").check();
+    await pageCreateForm.saveAndCloseExpectingProblems();
+    await expect(legacy.problem("A single-selection field can have only one default option.")).toBeVisible();
+    await legacy.choiceDefault("checkbox", "c").uncheck();
+    await legacy.setMandatory(true);
+    await pageCreateForm.saveAndClose();
+
+    // Reopening reads the quoted option from the server, and saving again must not truncate it.
+    await pageCreateForm.openExisting(form.id);
+    await expectLegacyDefaults();
+    await pageCreateForm.saveAndClose();
+    await pageCreateForm.openExisting(form.id);
+    await expectLegacyDefaults();
   });
 });

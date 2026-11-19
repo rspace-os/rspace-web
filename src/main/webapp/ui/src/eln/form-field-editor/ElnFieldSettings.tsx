@@ -4,6 +4,7 @@ import Checkbox from "@mui/material/Checkbox";
 import FormControl from "@mui/material/FormControl";
 import FormControlLabel from "@mui/material/FormControlLabel";
 import FormGroup from "@mui/material/FormGroup";
+import FormHelperText from "@mui/material/FormHelperText";
 import FormLabel from "@mui/material/FormLabel";
 import MenuItem from "@mui/material/MenuItem";
 import Radio from "@mui/material/Radio";
@@ -12,7 +13,7 @@ import Stack from "@mui/material/Stack";
 import Switch from "@mui/material/Switch";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
-import type { ReactNode } from "react";
+import { type ReactNode, useId } from "react";
 import { useTranslation } from "react-i18next";
 import { usableOptions } from "@/modules/common/field-editor/ruleEditing";
 import {
@@ -133,9 +134,15 @@ function RadioSettings({ field, onChange, editable }: SettingsProps<"Radio">): R
   );
 }
 
-function ChoiceSettings({ field, onChange, editable }: SettingsProps<"Choice">): ReactNode {
+function ChoiceSettings({ field, onChange, problems, editable }: SettingsProps<"Choice">): ReactNode {
   const { t } = useTranslation("workspace");
+  const message = useProblemMessage();
   const options = usableOptions(field.options);
+  const problem = message(problems.defaults);
+  const problemId = useId();
+  // the editor focuses the first invalid control when it refuses a save
+  const invalid =
+    problem === undefined ? undefined : { input: { "aria-invalid": true, "aria-describedby": problemId } };
   return (
     <Stack spacing={1.5}>
       <Toggle
@@ -146,7 +153,7 @@ function ChoiceSettings({ field, onChange, editable }: SettingsProps<"Choice">):
       />
       {options.length > 0 && choiceDefaultsAsRadios(field) && (
         // a single-selection field picks its default with radios; checkboxes stay while it has several
-        <FormControl component="fieldset" variant="standard">
+        <FormControl component="fieldset" variant="standard" error={problem !== undefined}>
           <FormLabel component="legend">{t("formFieldEditor.settings.defaultOption")}</FormLabel>
           <RadioGroup
             row
@@ -154,7 +161,12 @@ function ChoiceSettings({ field, onChange, editable }: SettingsProps<"Choice">):
             onChange={({ target }) => onChange({ defaults: [target.value] })}
           >
             {options.map((option) => (
-              <FormControlLabel key={option} value={option} label={option} control={<Radio disabled={!editable} />} />
+              <FormControlLabel
+                key={option}
+                value={option}
+                label={option}
+                control={<Radio disabled={!editable} slotProps={invalid} />}
+              />
             ))}
           </RadioGroup>
           <Box>
@@ -162,10 +174,11 @@ function ChoiceSettings({ field, onChange, editable }: SettingsProps<"Choice">):
               {t("formFieldEditor.settings.clearDefault")}
             </Button>
           </Box>
+          {problem !== undefined && <FormHelperText id={problemId}>{problem}</FormHelperText>}
         </FormControl>
       )}
       {options.length > 0 && !choiceDefaultsAsRadios(field) && (
-        <FormControl component="fieldset" variant="standard">
+        <FormControl component="fieldset" variant="standard" error={problem !== undefined}>
           <FormLabel component="legend">{t("formFieldEditor.settings.defaultOptions")}</FormLabel>
           <FormGroup row>
             {options.map((option) => (
@@ -176,6 +189,7 @@ function ChoiceSettings({ field, onChange, editable }: SettingsProps<"Choice">):
                   <Checkbox
                     checked={field.defaults.includes(option)}
                     disabled={!editable}
+                    slotProps={invalid}
                     onChange={({ target }) =>
                       onChange({
                         defaults: target.checked
@@ -188,6 +202,7 @@ function ChoiceSettings({ field, onChange, editable }: SettingsProps<"Choice">):
               />
             ))}
           </FormGroup>
+          {problem !== undefined && <FormHelperText id={problemId}>{problem}</FormHelperText>}
         </FormControl>
       )}
     </Stack>
