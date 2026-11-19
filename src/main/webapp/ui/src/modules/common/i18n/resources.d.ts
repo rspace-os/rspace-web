@@ -10393,6 +10393,7 @@ export default interface Resources {
         "fieldTypeUnknown": "Field [{0}] has an unknown type [{1}]",
         "fieldUpdateUnauthorized": "Unauthorised attempt to update a form field",
         "fieldsChangedConcurrently": "This form was changed by another save at the same time. Reload the form and make your changes again.",
+        "fieldsChangedElsewhere": "This form's fields were changed elsewhere, for example in another tab. Reload to see the latest fields; this save was not applied.",
         "hasDocumentsCreated": "Form {0} has been used to create documents, and cannot be deleted.",
         "infoUnauthorized": "Unauthorized attempt to get form info",
         "notBeingEdited": "Form [{0}] is not open for editing; save fields to its draft instead",
@@ -11613,6 +11614,8 @@ export default interface Resources {
         "dependents": "{count, plural, one {The display rule of {fields} reads it and will be removed.} other {The display rules of {fields} read it and will be removed.}}",
         "removeOption": "Remove the option {option}?"
       },
+      "conflict": "Its fields were saved in another tab or window after this page loaded them, so these changes were not saved. Reload to see the latest fields, then make your changes again.",
+      "conflictTitle": "This form was changed elsewhere.",
       "errorTitle": "The fields were not saved.",
       "firstProblem": "The first is in {field}.",
       "heading": "Fields",
@@ -11630,10 +11633,12 @@ export default interface Resources {
         "optionCharacters": "Options cannot contain & or =.",
         "optionsInvalid": "Options cannot be blank and must all be different.",
         "optionsRequired": "Add at least one option.",
-        "optionsTooLong": "These options are too long altogether."
+        "optionsTooLong": "These options are too long altogether.",
+        "singleChoiceDefaults": "A single-selection field can have only one default option."
       },
       "problemsTitle": "Fix the problems marked below, then save again.",
       "publishedNotice": "This form is published. To change its fields, edit it again from the list of forms; your changes then make a new version.",
+      "reload": "Reload",
       "saveFailed": "The fields could not be saved. Try again.",
       "settings": {
         "apiOnlyType": "Fields of this type are added through the API. Here you can rename, reorder, delete it, make it mandatory, or show it with a display rule.",
