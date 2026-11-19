@@ -1053,6 +1053,28 @@ describe("FormFieldEditor with one-line text and number sources", () => {
     expect(within(targetCard).getByRole("radio", { name: "Always" })).toBeChecked();
   });
 
+  it("asks before an unsaved source becomes a type of another kind, and keeps the rule when cancelled", async () => {
+    const user = userEvent.setup();
+    serveFields([]);
+    await renderEditor();
+    await addField(user, /^Number/, "Source");
+    await addField(user, /^String/, "Target");
+    await user.click(within(card("Target")).getByRole("radio", { name: "Only when another field has certain values" }));
+    await user.type(within(card("Target")).getByRole("textbox", { name: "Value" }), "5");
+
+    await user.click(within(card("Source")).getByRole("menuitem", { name: /Change type/ }));
+    await user.click(screen.getByRole("menuitem", { name: /^Radio/ }));
+    await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Cancel" }));
+
+    const source = await screen.findByRole("region", { name: "Source" });
+    expect(within(source).getByRole("textbox", { name: "Decimal places" })).toBeInTheDocument();
+    expect(
+      within(card("Target")).getByRole("radio", { name: "Only when another field has certain values" }),
+    ).toBeChecked();
+    expect(within(card("Target")).getByRole("combobox", { name: "Field" })).toHaveTextContent("Source");
+    expect(within(card("Target")).getByRole("textbox", { name: "Value" })).toHaveValue("5");
+  });
+
   it("refuses to save or publish while a number condition's value is not a number", async () => {
     const user = userEvent.setup();
     const posts = serveFields([weight, target()]);
