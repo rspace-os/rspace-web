@@ -4003,10 +4003,12 @@ components:
             - HAS_NO_VALUE
         values:
           type: array
+          nullable: true
           description: Options of the source field, each listed once and as the raw
             option text, so a comma in an option is written as a comma, not as the
             `&#44;` escape of Choice field content. Required and non-empty for IS_ANY_OF
-            and IS_NONE_OF; empty for HAS_VALUE and HAS_NO_VALUE.
+            and IS_NONE_OF. For HAS_VALUE and HAS_NO_VALUE, a request may omit it or send
+            an empty array or null; responses return an empty array.
           items:
             type: string
       example:
