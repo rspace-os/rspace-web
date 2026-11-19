@@ -95,6 +95,18 @@ public class FormImporterTest {
   }
 
   @Test
+  public void importKeepsHasValueRulesOnStringSources() {
+    String hasValue =
+        new FieldDisplayRule(GMO_KEY, ConditionOperator.HAS_VALUE, List.of()).toJson();
+
+    RSForm form = importForm(string(GMO_KEY, null), string(PERMIT_KEY, hasValue));
+
+    assertThat(form.getFieldForms())
+        .extracting(FieldForm::getDisplayRule)
+        .containsExactly(null, hasValue);
+  }
+
+  @Test
   public void importDropsRulesThatFailValidationButKeepsKeys() {
     RSForm form = importForm(radio(GMO_KEY), string(PERMIT_KEY, showWhenGmo("Maybe")));
 
