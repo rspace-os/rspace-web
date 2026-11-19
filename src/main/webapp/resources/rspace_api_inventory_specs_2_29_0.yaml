@@ -6119,7 +6119,8 @@ components:
           description: |
             - `IS_ANY_OF` and `IS_NONE_OF`: options of the source field, at least one and no
               duplicates.
-            - `HAS_VALUE` and `HAS_NO_VALUE`: must be absent or empty.
+            - `HAS_VALUE` and `HAS_NO_VALUE`: omit it or send `[]` (`null` is also accepted).
+              Responses omit it when it is empty.
             - Every other operator: exactly one value to compare with, not blank. For a number
               source it must be a number, such as `5`, `-1.5` or `1e3`.
 
