@@ -419,3 +419,54 @@ describe("shownMandatoryFieldsSatisfied", () => {
     expect(shownMandatoryFieldsSatisfied([{ id: 9, mandatoryStateSatisfied: false }], shownById)).toBe(false);
   });
 });
+
+describe("text and number sources", () => {
+  const DOSE_KEY = "6f1c2e0a-0000-4000-8000-000000000021";
+  const showWhenDoseOver5 = serializeDisplayRule(createDisplayRule(DOSE_KEY, "GREATER_THAN", ["5"]));
+
+  function dosePage({ stored, typed }: { stored: string; typed: string }) {
+    const dose = row(
+      {
+        "data-field-id": "1",
+        "data-field-type": "NUMBER",
+        "data-field-source-kind": "NUMBER",
+        "data-field-key": DOSE_KEY,
+        "data-field-name": "Dose",
+        "data-field-value": stored,
+      },
+      `<input name="fieldData" type="text" value="${typed}">`,
+    );
+    const note = row({ "data-field-id": "2", "data-field-type": "STRING", "data-display-rule": showWhenDoseOver5 });
+    return { root: page(dose, note), dose, note, input: find<HTMLInputElement>(dose, "input") };
+  }
+
+  test("reads the stored value until the user types, then the input until the data is reloaded", () => {
+    const { root, dose, note, input } = dosePage({ stored: "7", typed: "2" });
+
+    applyFieldDisplayRules(root);
+    expect(note).not.toHaveAttribute("hidden");
+
+    expect(markAnswered(input)).toBe("typed");
+    applyFieldDisplayRules(root);
+    expect(note).toHaveAttribute("hidden");
+
+    syncStoredValue(dose, "9");
+    applyFieldDisplayRules(root);
+    expect(dose).toHaveAttribute("data-field-value", "9");
+    expect(note).not.toHaveAttribute("hidden");
+  });
+
+  test("keeps a field that contains focus shown, while reporting it as hidden", () => {
+    const { root, note, input } = dosePage({ stored: "7", typed: "2" });
+    note.innerHTML = '<input name="fieldData">';
+    applyFieldDisplayRules(root);
+    markAnswered(input);
+
+    const result = applyFieldDisplayRules(root, { focused: find(note, "input") });
+
+    expect(note).not.toHaveAttribute("hidden");
+    expect(result.held).toEqual([note]);
+    expect(result.shownById.get("2")).toBe(false);
+    expect(result.concealedNames).toEqual([]);
+  });
+});
