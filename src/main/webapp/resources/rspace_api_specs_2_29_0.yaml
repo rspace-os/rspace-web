@@ -4020,12 +4020,14 @@ components:
             - AT_LEAST
         values:
           type: array
+          nullable: true
           description: >
             What the condition compares with. For IS_ANY_OF and IS_NONE_OF, required
             and non-empty, options of the source field, each listed once and as the raw
             option text, so a comma in an option is written as a comma, not as the
-            `&#44;` escape of Choice field content. Empty for HAS_VALUE and
-            HAS_NO_VALUE. For EQUALS, NOT_EQUALS, CONTAINS, LESS_THAN, AT_MOST,
+            `&#44;` escape of Choice field content. For HAS_VALUE and HAS_NO_VALUE, a
+            request may omit it or send an empty array or null; responses return an
+            empty array. For EQUALS, NOT_EQUALS, CONTAINS, LESS_THAN, AT_MOST,
             GREATER_THAN and AT_LEAST, exactly one value that is not blank, which for a
             Number source must be a number such as 5, -2 or 2.5.
           items:

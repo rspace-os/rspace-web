@@ -6115,7 +6115,7 @@ components:
               `NOT_EQUALS`.
         values:
           type: array
-          maxItems: 1000
+          nullable: true
           description: |
             - `IS_ANY_OF` and `IS_NONE_OF`: options of the source field, at least one and no
               duplicates.
