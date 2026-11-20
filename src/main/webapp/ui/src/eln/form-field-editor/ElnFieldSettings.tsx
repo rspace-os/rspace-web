@@ -18,6 +18,7 @@ import { useTranslation } from "react-i18next";
 import { usableOptions } from "@/modules/common/field-editor/ruleEditing";
 import {
   type BoundName,
+  choiceDefaultsAsRadios,
   DATE_FORMATS,
   type EditorField,
   type FieldOfType,
@@ -97,40 +98,24 @@ function RadioSettings({ field, onChange, editable }: SettingsProps<"Radio">): R
   const { t } = useTranslation("workspace");
   const options = usableOptions(field.options);
   return (
-    <Stack spacing={1.5}>
-      <Stack direction={{ xs: "column", md: "row" }} spacing={1.5}>
-        <Toggle
-          label={t("formFieldEditor.settings.showAsPickList")}
-          checked={field.showAsPickList}
-          onChange={(showAsPickList) => onChange({ showAsPickList })}
-          editable={editable}
-        />
-        <Toggle
-          label={t("formFieldEditor.settings.sortAlphabetic")}
-          checked={field.sortAlphabetic}
-          onChange={(sortAlphabetic) => onChange({ sortAlphabetic })}
-          editable={editable}
-        />
-      </Stack>
-      <TextField
-        select
-        size="small"
-        label={t("formFieldEditor.settings.defaultOption")}
-        value={options.includes(field.defaultValue) ? field.defaultValue : ""}
-        disabled={!editable}
-        onChange={({ target }) => onChange({ defaultValue: target.value })}
-        sx={{ maxWidth: 360 }}
-      >
-        <MenuItem value="">
-          <em>{t("formFieldEditor.settings.noDefault")}</em>
+    <TextField
+      select
+      size="small"
+      label={t("formFieldEditor.settings.defaultOption")}
+      value={options.includes(field.defaultValue) ? field.defaultValue : ""}
+      disabled={!editable}
+      onChange={({ target }) => onChange({ defaultValue: target.value })}
+      sx={{ maxWidth: 360 }}
+    >
+      <MenuItem value="">
+        <em>{t("formFieldEditor.settings.noDefault")}</em>
+      </MenuItem>
+      {options.map((option) => (
+        <MenuItem key={option} value={option}>
+          {option}
         </MenuItem>
-        {options.map((option) => (
-          <MenuItem key={option} value={option}>
-            {option}
-          </MenuItem>
-        ))}
-      </TextField>
-    </Stack>
+      ))}
+    </TextField>
   );
 }
 
@@ -140,72 +125,58 @@ function ChoiceSettings({ field, onChange, problems, editable }: SettingsProps<"
   const options = usableOptions(field.options);
   const problem = message(problems.defaults);
   const problemId = useId();
+  if (options.length === 0) return null;
   // the editor focuses the first invalid control when it refuses a save
   const invalid =
     problem === undefined ? undefined : { input: { "aria-invalid": true, "aria-describedby": problemId } };
-  return (
-    <Stack spacing={1.5}>
-      <Toggle
-        label={t("formFieldEditor.settings.multiple")}
-        checked={field.multiple}
-        onChange={(multiple) => onChange({ multiple })}
-        editable={editable}
-      />
-      {options.length > 0 && choiceDefaultsAsRadios(field) && (
-        // a single-selection field picks its default with radios; checkboxes stay while it has several
-        <FormControl component="fieldset" variant="standard" error={problem !== undefined}>
-          <FormLabel component="legend">{t("formFieldEditor.settings.defaultOption")}</FormLabel>
-          <RadioGroup
-            row
-            value={field.defaults[0] ?? ""}
-            onChange={({ target }) => onChange({ defaults: [target.value] })}
-          >
-            {options.map((option) => (
-              <FormControlLabel
-                key={option}
-                value={option}
-                label={option}
-                control={<Radio disabled={!editable} slotProps={invalid} />}
-              />
-            ))}
-          </RadioGroup>
-          <Box>
-            <Button size="small" disabled={!editable} onClick={() => onChange({ defaults: [] })}>
-              {t("formFieldEditor.settings.clearDefault")}
-            </Button>
-          </Box>
-          {problem !== undefined && <FormHelperText id={problemId}>{problem}</FormHelperText>}
-        </FormControl>
-      )}
-      {options.length > 0 && !choiceDefaultsAsRadios(field) && (
-        <FormControl component="fieldset" variant="standard" error={problem !== undefined}>
-          <FormLabel component="legend">{t("formFieldEditor.settings.defaultOptions")}</FormLabel>
-          <FormGroup row>
-            {options.map((option) => (
-              <FormControlLabel
-                key={option}
-                label={option}
-                control={
-                  <Checkbox
-                    checked={field.defaults.includes(option)}
-                    disabled={!editable}
-                    slotProps={invalid}
-                    onChange={({ target }) =>
-                      onChange({
-                        defaults: target.checked
-                          ? options.filter((o) => o === option || field.defaults.includes(o))
-                          : field.defaults.filter((o) => o !== option),
-                      })
-                    }
-                  />
+  // a single-selection field picks its default with radios; checkboxes stay while it has several
+  return choiceDefaultsAsRadios(field) ? (
+    <FormControl component="fieldset" variant="standard" error={problem !== undefined}>
+      <FormLabel component="legend">{t("formFieldEditor.settings.defaultOption")}</FormLabel>
+      <RadioGroup row value={field.defaults[0] ?? ""} onChange={({ target }) => onChange({ defaults: [target.value] })}>
+        {options.map((option) => (
+          <FormControlLabel
+            key={option}
+            value={option}
+            label={option}
+            control={<Radio disabled={!editable} slotProps={invalid} />}
+          />
+        ))}
+      </RadioGroup>
+      <Box>
+        <Button size="small" disabled={!editable} onClick={() => onChange({ defaults: [] })}>
+          {t("formFieldEditor.settings.clearDefault")}
+        </Button>
+      </Box>
+      {problem !== undefined && <FormHelperText id={problemId}>{problem}</FormHelperText>}
+    </FormControl>
+  ) : (
+    <FormControl component="fieldset" variant="standard" error={problem !== undefined}>
+      <FormLabel component="legend">{t("formFieldEditor.settings.defaultOptions")}</FormLabel>
+      <FormGroup row>
+        {options.map((option) => (
+          <FormControlLabel
+            key={option}
+            label={option}
+            control={
+              <Checkbox
+                checked={field.defaults.includes(option)}
+                disabled={!editable}
+                slotProps={invalid}
+                onChange={({ target }) =>
+                  onChange({
+                    defaults: target.checked
+                      ? options.filter((o) => o === option || field.defaults.includes(o))
+                      : field.defaults.filter((o) => o !== option),
+                  })
                 }
               />
-            ))}
-          </FormGroup>
-          {problem !== undefined && <FormHelperText id={problemId}>{problem}</FormHelperText>}
-        </FormControl>
-      )}
-    </Stack>
+            }
+          />
+        ))}
+      </FormGroup>
+      {problem !== undefined && <FormHelperText id={problemId}>{problem}</FormHelperText>}
+    </FormControl>
   );
 }
 
@@ -294,7 +265,48 @@ type ElnFieldSettingsProps = {
   editable: boolean;
 };
 
-/** The settings only ELN fields have, by type; options are edited by the shared options editor. */
+/**
+ * The switches only some ELN field types have, for the field card's row of
+ * switches beside Mandatory.
+ */
+export function ElnFieldSwitches({ field, onChange, editable }: Omit<ElnFieldSettingsProps, "problems">): ReactNode {
+  const { t } = useTranslation("workspace");
+  switch (field.type) {
+    case "Radio":
+      return (
+        <>
+          <Toggle
+            label={t("formFieldEditor.settings.showAsPickList")}
+            checked={field.showAsPickList}
+            onChange={(showAsPickList) => onChange({ showAsPickList })}
+            editable={editable}
+          />
+          <Toggle
+            label={t("formFieldEditor.settings.sortAlphabetic")}
+            checked={field.sortAlphabetic}
+            onChange={(sortAlphabetic) => onChange({ sortAlphabetic })}
+            editable={editable}
+          />
+        </>
+      );
+    case "Choice":
+      return (
+        <Toggle
+          label={t("formFieldEditor.settings.multiple")}
+          checked={field.multiple}
+          onChange={(multiple) => onChange({ multiple })}
+          editable={editable}
+        />
+      );
+    default:
+      return null;
+  }
+}
+
+/**
+ * The settings only ELN fields have, by type, other than their switches;
+ * options are edited by the shared options editor.
+ */
 export default function ElnFieldSettings({ field, onChange, problems, editable }: ElnFieldSettingsProps): ReactNode {
   const { t } = useTranslation("workspace");
   switch (field.type) {
