@@ -999,7 +999,7 @@ describe("FormFieldEditor with one-line text and number sources", () => {
   const target = (displayRule: FormFieldEditorItem["displayRule"] = null) =>
     saved(5, "String", { name: "Target", defaultStringValue: "" }, { displayRule });
 
-  it("offers number and non-password one-line text fields, but not password or rich text fields", async () => {
+  it("offers number and one-line text fields, listing rich text fields as unavailable", async () => {
     const user = userEvent.setup();
     serveFields([gmo, batch, weight, saved(7, "Text", { name: "Notes", defaultValue: "" }), target()]);
     await renderEditor();
@@ -1007,10 +1007,13 @@ describe("FormFieldEditor with one-line text and number sources", () => {
     await user.click(within(card("Target")).getByRole("radio", { name: "Only when another field has certain values" }));
     await user.click(within(card("Target")).getByRole("combobox", { name: "Field" }));
 
-    expect(screen.getAllByRole("option").map((option) => option.textContent)).toEqual([
-      "Is this a GMO?",
-      "Batch code",
-      "Weight",
+    expect(
+      screen.getAllByRole("option").map((option) => [option.textContent, option.getAttribute("aria-disabled")]),
+    ).toEqual([
+      ["Is this a GMO?", null],
+      ["Batch code", null],
+      ["Weight", null],
+      ['NotesUnavailable - Notes has unsupported type "Text (formatted text)"', "true"],
     ]);
   });
 
