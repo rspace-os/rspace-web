@@ -48,6 +48,18 @@ describe("cycle prevention", () => {
     expect(sourcesFor("approval")).toEqual(["gmo", "level"]);
   });
 
+  it("lists every other field in order, with why a rule cannot read it", () => {
+    expect(
+      buildRuleGraph(fields)
+        .candidatesFor("gmo")
+        .map(({ field: { key }, unavailable }) => [key, unavailable]),
+    ).toEqual([
+      ["level", "dependsOnField"],
+      ["approval", "dependsOnField"],
+      ["notes", "unsupportedType"],
+    ]);
+  });
+
   it("offers fields below as well as above, but only radio and choice fields", () => {
     expect(sourcesFor("notes")).toEqual(["gmo", "level", "approval"]);
   });
