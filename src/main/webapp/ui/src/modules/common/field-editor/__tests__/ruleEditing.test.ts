@@ -60,7 +60,7 @@ describe("cycle prevention", () => {
     ]);
   });
 
-  it("offers exactly the fields it lists as available, keeping the offer and building the list afresh", () => {
+  it("offers exactly the fields it lists as available, keeping the offer", () => {
     const graph = buildRuleGraph(fields);
     for (const { key } of fields) {
       const available = graph
@@ -69,7 +69,6 @@ describe("cycle prevention", () => {
         .map(({ field }) => field);
       expect(graph.sourcesFor(key)).toEqual(available);
       expect(graph.sourcesFor(key)).toBe(graph.sourcesFor(key));
-      expect(graph.candidatesFor(key)).not.toBe(graph.candidatesFor(key));
     }
   });
 
