@@ -20,6 +20,13 @@
         "invalidLicenseUrl": "{0} is not a valid URL",
         "list": "Couldn't list DMPs",
         "selectedDmpNotFound": "Could not find the selected DMP"
+      },
+      "platformName": {
+        "argos": "Argos",
+        "dmpAssistant": "DMP Assistant",
+        "dmpOnline": "DMPonline",
+        "dmpTool": "DMPtool",
+        "dsw": "DSW"
       }
     },
     "dmpAssistant": {
