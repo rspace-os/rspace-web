@@ -60,8 +60,11 @@ describe("pdf preview dialog island", () => {
       );
     });
 
-    const previewDialog = await screen.findByRole("dialog", { name: "gallery:callablePdfPreview.title" });
-    expect(previewDialog).toHaveTextContent("/public/publicView/Streamfile/17?revision=4");
+    expect(await screen.findByLabelText("gallery:callablePdfPreview.title")).toBeVisible();
+    expect(screen.getByTestId("mock-pdf-document")).toHaveAttribute(
+      "data-file",
+      "/public/publicView/Streamfile/17?revision=4",
+    );
   });
 
   test("opens the callable Aspose preview for convertible files", async () => {
