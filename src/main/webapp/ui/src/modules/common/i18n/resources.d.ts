@@ -2182,7 +2182,10 @@ export default interface Resources {
       "shiftSelectionUnsupportedTitle": "Shift selection is not supported in tree view."
     },
     "unknownError": "",
-    "unknownOwner": "Unknown owner"
+    "unknownOwner": "Unknown owner",
+    "windowedPdfDocument": {
+      "pageLabel": "Page {pageNumber} of {pageCount}"
+    }
   },
   "groups": {
     "createGroup": {
@@ -5665,6 +5668,14 @@ export default interface Resources {
           "redirect": "The saved DSW URL redirects to a different address. Check it, for example http instead of https.",
           "serverUrl": "Cannot access the specified server URL",
           "versionCheck": "Could not check the version of the DSW server at the saved URL. Check the URL, or try again later."
+        }
+      },
+      "egnyte": {
+        "errors": {
+          "authenticationFailed": "Couldn't authenticate with provided credentials.",
+          "credentialsRequired": "Egnyte username and password must be provided.",
+          "invalidAccessToken": "Received un-workable Egnyte access token for provided credentials.",
+          "invalidDomainUrl": "Egnyte Domain URL must be an http:// or https:// address."
         }
       },
       "errors": {
