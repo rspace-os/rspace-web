@@ -4,7 +4,6 @@ import React from "react";
 import createAccentedTheme from "@/accentedTheme";
 import { ACCENT_COLOR } from "@/assets/branding/rspace/gallery";
 import { LandmarksProvider } from "@/components/LandmarksContext";
-import { incrementForever, take } from "@/util/iterators";
 import { Optional } from "@/util/optional";
 import type { GallerySection } from "../common";
 import { Description, type GalleryFile, LocalGalleryFile } from "../useGalleryListing";
@@ -20,31 +19,21 @@ function WithSelectedFile({ file, children }: { file: GalleryFile | undefined; c
   return children;
 }
 
-// Mounted on its own, a story gets a fresh client; inside a test's provider it shares that client.
-function WithQueryClient({ children }: { children: React.ReactNode }) {
-  const outerClient = React.useContext(QueryClientContext);
-  const [ownClient] = React.useState(() => new QueryClient({ defaultOptions: { queries: { retry: false } } }));
-  if (outerClient) return children;
-  return <QueryClientProvider client={ownClient}>{children}</QueryClientProvider>;
+type FileKind = { extension: string; type: string; gallerySection: GallerySection };
+
+const IMAGE: FileKind = { extension: "jpg", type: "Image", gallerySection: "Images" };
+const OFFICE_DOCUMENT: FileKind = { extension: "docx", type: "Document", gallerySection: "Documents" };
+const PDF: FileKind = { extension: "pdf", type: "Document", gallerySection: "Documents" };
+
+function repeat(kind: FileKind, count: number): ReadonlyArray<FileKind> {
+  return Array.from({ length: count }, () => kind);
 }
 
-function CarouselOfFiles({
-  count,
-  extension,
-  type,
-  gallerySection,
-  selectedIndex,
-}: {
-  count: number;
-  extension: string;
-  type: string;
-  gallerySection: GallerySection;
-  selectedIndex?: number;
-}) {
+function CarouselOfFiles({ files, selectedIndex }: { files: ReadonlyArray<FileKind>; selectedIndex?: number }) {
   const [list] = React.useState(() =>
     // ids start at 1: Aspose previews reject a falsy id
-    [...take(incrementForever(), count)].map(
-      (i) =>
+    files.map(
+      ({ extension, type, gallerySection }, i) =>
         new LocalGalleryFile({
           id: i + 1,
           globalId: `GF${i + 1}`,
@@ -71,36 +60,43 @@ function CarouselOfFiles({
     ),
   );
   return (
-    <WithQueryClient>
-      <ThemeProvider theme={createAccentedTheme(ACCENT_COLOR)}>
-        <LandmarksProvider>
-          <GallerySelection>
-            <WithSelectedFile file={selectedIndex === undefined ? undefined : list[selectedIndex]}>
-              <Carousel
-                listing={{
-                  tag: "list",
-                  list,
-                  totalHits: count,
-                  loadMore: Optional.empty<() => Promise<void>>(),
-                  refreshing: false,
-                }}
-              />
-            </WithSelectedFile>
-          </GallerySelection>
-        </LandmarksProvider>
-      </ThemeProvider>
-    </WithQueryClient>
+    <ThemeProvider theme={createAccentedTheme(ACCENT_COLOR)}>
+      <LandmarksProvider>
+        <GallerySelection>
+          <WithSelectedFile file={selectedIndex === undefined ? undefined : list[selectedIndex]}>
+            <Carousel
+              listing={{
+                tag: "list",
+                list,
+                totalHits: files.length,
+                loadMore: Optional.empty<() => Promise<void>>(),
+                refreshing: false,
+              }}
+            />
+          </WithSelectedFile>
+        </GallerySelection>
+      </LandmarksProvider>
+    </ThemeProvider>
   );
 }
 
 export function SimpleCarousel() {
-  return <CarouselOfFiles count={8} extension="jpg" type="Image" gallerySection="Images" />;
+  return <CarouselOfFiles files={repeat(IMAGE, 8)} />;
 }
 
 export function CarouselOpenedOnFifthFile() {
-  return <CarouselOfFiles count={8} extension="jpg" type="Image" gallerySection="Images" selectedIndex={4} />;
+  return <CarouselOfFiles files={repeat(IMAGE, 8)} selectedIndex={4} />;
 }
 
 export function OfficeDocumentCarousel() {
-  return <CarouselOfFiles count={4} extension="docx" type="Document" gallerySection="Documents" />;
+  return <CarouselOfFiles files={repeat(OFFICE_DOCUMENT, 4)} />;
+}
+
+// The carousel fills its parent, so a fixed height stands in for the Gallery's layout.
+export function PdfCarousel() {
+  return (
+    <div style={{ height: "600px" }}>
+      <CarouselOfFiles files={[IMAGE, PDF, PDF]} />
+    </div>
+  );
 }
