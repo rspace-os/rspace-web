@@ -7,10 +7,7 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Lob;
 
-/**
- * Basic info about the customer's server
- *
- */
+/** Basic info about the customer's server */
 @Entity
 public class ServerInfo {
 
@@ -30,9 +27,7 @@ public class ServerInfo {
   private String url;
   private String macId;
 
-  /**
-   * GEts MAC address of the server. Can be null if this was not obtainable.
-   */
+  /** GEts MAC address of the server. Can be null if this was not obtainable. */
   public String getMacId() {
     return macId;
   }
@@ -41,9 +36,7 @@ public class ServerInfo {
     this.macId = macId;
   }
 
-  /**
-   * A unique id for the server. This can be set by the RSpace instance on setup.
-   */
+  /** A unique id for the server. This can be set by the RSpace instance on setup. */
   @Column(nullable = false, unique = true)
   public String getUniqueId() {
     return uniqueId;
@@ -52,7 +45,6 @@ public class ServerInfo {
   public void setUniqueId(String uniqueId) {
     this.uniqueId = uniqueId;
   }
-
 
   public String getUrl() {
     return url;
@@ -66,15 +58,13 @@ public class ServerInfo {
   /*
    * For hibernate
    */
-  public ServerInfo() {
-
-  }
+  public ServerInfo() {}
 
   /**
    * API constructor
    *
    * @param uniqueId a unique id for the server.
-   * @param url      The URL of the server install if known
+   * @param url The URL of the server install if known
    */
   public ServerInfo(String uniqueId, String url) {
     super();
@@ -93,28 +83,28 @@ public class ServerInfo {
 
   @Override
   public boolean equals(Object obj) {
-		if (this == obj) {
-			return true;
-		}
-		if (obj == null) {
-			return false;
-		}
-		if (getClass() != obj.getClass()) {
-			return false;
-		}
+    if (this == obj) {
+      return true;
+    }
+    if (obj == null) {
+      return false;
+    }
+    if (getClass() != obj.getClass()) {
+      return false;
+    }
     ServerInfo other = (ServerInfo) obj;
     if (id == null) {
-			if (other.id != null) {
-				return false;
-			}
+      if (other.id != null) {
+        return false;
+      }
     } else if (!id.equals(other.id)) {
-			return false;
-		}
-		if (uniqueId == null) {
-			return other.uniqueId == null;
-		} else {
-			return uniqueId.equals(other.uniqueId);
-		}
+      return false;
+    }
+    if (uniqueId == null) {
+      return other.uniqueId == null;
+    } else {
+      return uniqueId.equals(other.uniqueId);
+    }
   }
 
   public void setUrl(String url) {
@@ -131,6 +121,4 @@ public class ServerInfo {
   }
 
   private String serverInformation;
-
-
 }

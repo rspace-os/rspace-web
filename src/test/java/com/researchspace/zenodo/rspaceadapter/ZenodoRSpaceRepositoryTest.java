@@ -35,19 +35,17 @@ import org.mockito.MockitoAnnotations;
 
 class ZenodoRSpaceRepositoryTest {
 
-  @Mock
-  private ZenodoClient zenodoClient;
-  @InjectMocks
-  private ZenodoRSpaceRepository repoAdapter;
-  @Mock
-  private IDepositor author;
+  @Mock private ZenodoClient zenodoClient;
+  @InjectMocks private ZenodoRSpaceRepository repoAdapter;
+  @Mock private IDepositor author;
   private ObjectMapper mapper = new ObjectMapper();
 
   @BeforeEach
   public void setUp() throws MalformedURLException {
     MockitoAnnotations.openMocks(this);
-    RepositoryConfig config = new RepositoryConfig(new URL("https://sandbox.zenodo.org/api"),
-        "<api-token>", null, "app.zenodo");
+    RepositoryConfig config =
+        new RepositoryConfig(
+            new URL("https://sandbox.zenodo.org/api"), "<api-token>", null, "app.zenodo");
     repoAdapter = new ZenodoRSpaceRepository();
     repoAdapter.configure(config);
     repoAdapter.setZenodoClient(zenodoClient);
@@ -63,10 +61,9 @@ class ZenodoRSpaceRepositoryTest {
   void testSubmitDeposit() throws IOException {
     ZenodoSubmission expectedSubmission = getExpectedZenodoSubmission();
 
-    when(zenodoClient.createDeposition(expectedSubmission)).thenReturn(
-        getZenodoDeposition());
-    when(zenodoClient.depositFile(any(ZenodoDeposition.class), any(String.class),
-        any(File.class))).thenReturn(getZenodoFile());
+    when(zenodoClient.createDeposition(expectedSubmission)).thenReturn(getZenodoDeposition());
+    when(zenodoClient.depositFile(any(ZenodoDeposition.class), any(String.class), any(File.class)))
+        .thenReturn(getZenodoFile());
     SubmissionMetadata metadata = getTestSubmissionMetadata();
     File file = new File("src/test/resources/test.txt");
     RepositoryOperationResult dataset = repoAdapter.submitDeposit(null, file, metadata, null);
@@ -74,9 +71,14 @@ class ZenodoRSpaceRepositoryTest {
   }
 
   private static ZenodoSubmission getExpectedZenodoSubmission() {
-    return new ZenodoSubmission("title", "desc", "other", true,
-        List.of(new RelatedIdentifier("10.5072/zenodo.1059996", "isDocumentedBy",
-                "publication-datamanagementplan"),
+    return new ZenodoSubmission(
+        "title",
+        "desc",
+        "other",
+        true,
+        List.of(
+            new RelatedIdentifier(
+                "10.5072/zenodo.1059996", "isDocumentedBy", "publication-datamanagementplan"),
             new RelatedIdentifier("https://raid.org/10.12345/NICO26", "isPartOf", "other")),
         new LinkedList<>());
   }
@@ -112,5 +114,4 @@ class ZenodoRSpaceRepositoryTest {
 
     return md;
   }
-
 }

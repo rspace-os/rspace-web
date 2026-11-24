@@ -9,6 +9,5 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 public class ExternalProfile {
 
-	String email, name, pictureUrl, locale, familyName, givenName;
-
+  String email, name, pictureUrl, locale, familyName, givenName;
 }

@@ -1,7 +1,6 @@
 package com.researchspace.repository.spi;
 
 import java.net.URI;
-
 import lombok.Builder;
 import lombok.Data;
 import lombok.NonNull;
@@ -18,5 +17,4 @@ public class ControlledVocabularyTerm {
 
   // A unique identifier for the term, typically a URL
   private URI uri;
-
 }

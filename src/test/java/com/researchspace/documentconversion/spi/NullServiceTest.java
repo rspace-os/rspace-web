@@ -7,13 +7,17 @@ import org.junit.jupiter.api.Test;
 
 public class NullServiceTest {
 
-	@Test
-	public void exceptionAlwaysThrown() {
-		assertThrows(UnsupportedOperationException.class, ()->DocumentConversionService.NULL_SERVICE.convert(null, null));
-	}
-	@Test
-	public void canConvertFalse() {
-		assertFalse(DocumentConversionService.NULL_SERVICE.supportsConversion(new ConvertibleFile(null), "any"));
-	}
+  @Test
+  public void exceptionAlwaysThrown() {
+    assertThrows(
+        UnsupportedOperationException.class,
+        () -> DocumentConversionService.NULL_SERVICE.convert(null, null));
+  }
 
+  @Test
+  public void canConvertFalse() {
+    assertFalse(
+        DocumentConversionService.NULL_SERVICE.supportsConversion(
+            new ConvertibleFile(null), "any"));
+  }
 }

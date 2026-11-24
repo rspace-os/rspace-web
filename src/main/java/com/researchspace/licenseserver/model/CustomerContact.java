@@ -9,16 +9,13 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.ManyToOne;
-import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
-/**
- * Basic customer contact details
- *
- */
+/** Basic customer contact details */
 @Entity
 public class CustomerContact implements Comparable<CustomerContact> {
 
@@ -26,10 +23,10 @@ public class CustomerContact implements Comparable<CustomerContact> {
 
   public static final String AT_LEAST_ONE_CHAR = ".*(?=[A-Za-z]).+";
 
-  public static final String LENGTH_ERROR_MSG = "Max length is " + MAX_NAME_LENGTH
-      + " characters.";
+  public static final String LENGTH_ERROR_MSG = "Max length is " + MAX_NAME_LENGTH + " characters.";
 
-  public static final String AT_LEAST_1_CHAR_IN_FIELD_MSG = "There must be at least one  letter character. ";
+  public static final String AT_LEAST_1_CHAR_IN_FIELD_MSG =
+      "There must be at least one  letter character. ";
 
   @Override
   public int hashCode() {
@@ -44,37 +41,37 @@ public class CustomerContact implements Comparable<CustomerContact> {
 
   @Override
   public boolean equals(Object obj) {
-		if (this == obj) {
-			return true;
-		}
-		if (obj == null) {
-			return false;
-		}
-		if (getClass() != obj.getClass()) {
-			return false;
-		}
+    if (this == obj) {
+      return true;
+    }
+    if (obj == null) {
+      return false;
+    }
+    if (getClass() != obj.getClass()) {
+      return false;
+    }
     CustomerContact other = (CustomerContact) obj;
     if (email == null) {
-			if (other.email != null) {
-				return false;
-			}
+      if (other.email != null) {
+        return false;
+      }
     } else if (!email.equals(other.email)) {
-			return false;
-		}
+      return false;
+    }
     if (firstName == null) {
-			if (other.firstName != null) {
-				return false;
-			}
+      if (other.firstName != null) {
+        return false;
+      }
     } else if (!firstName.equals(other.firstName)) {
-			return false;
-		}
+      return false;
+    }
     if (id == null) {
-			if (other.id != null) {
-				return false;
-			}
+      if (other.id != null) {
+        return false;
+      }
     } else if (!id.equals(other.id)) {
-			return false;
-		}
+      return false;
+    }
     if (lastName == null) {
       return other.lastName == null;
     } else {
@@ -91,8 +88,7 @@ public class CustomerContact implements Comparable<CustomerContact> {
   private String telephone;
 
   private Long id;
-  @JsonBackReference
-  private CustomerInfo customerInfo;
+  @JsonBackReference private CustomerInfo customerInfo;
 
   @ManyToOne
   @JsonBackReference
@@ -108,9 +104,7 @@ public class CustomerContact implements Comparable<CustomerContact> {
     super();
   }
 
-  /**
-   * API constructor
-   */
+  /** API constructor */
   public CustomerContact(String firstName, String lastName, String email, String telephone) {
     super();
     this.firstName = firstName;
@@ -163,7 +157,9 @@ public class CustomerContact implements Comparable<CustomerContact> {
   @Column(nullable = false, length = 30)
   @NotEmpty(message = "Telephone cannot be empty")
   @Size(max = 30, message = "Max length is 30 characters")
-  @Pattern(regexp = "^[ext\\d\\-\\s+\\(\\)]+$", message = "Phone number must be numbers, dashes and spaces, 'ext', '+', '(' or ')' only.")
+  @Pattern(
+      regexp = "^[ext\\d\\-\\s+\\(\\)]+$",
+      message = "Phone number must be numbers, dashes and spaces, 'ext', '+', '(' or ')' only.")
   public String getTelephone() {
     return telephone;
   }
@@ -182,9 +178,7 @@ public class CustomerContact implements Comparable<CustomerContact> {
     return id;
   }
 
-  /**
-   * Orders by last, first, email
-   */
+  /** Orders by last, first, email */
   public int compareTo(CustomerContact o) {
     int compare = lastName.compareTo(o.lastName);
     if (compare != 0) {
@@ -199,8 +193,16 @@ public class CustomerContact implements Comparable<CustomerContact> {
 
   @Override
   public String toString() {
-    return "CustomerContact [firstName=" + firstName + ", lastName=" + lastName + ", email="
-        + email + ", telephone=" + telephone + ", id=" + id + "]";
+    return "CustomerContact [firstName="
+        + firstName
+        + ", lastName="
+        + lastName
+        + ", email="
+        + email
+        + ", telephone="
+        + telephone
+        + ", id="
+        + id
+        + "]";
   }
-
 }

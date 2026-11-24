@@ -1,6 +1,5 @@
 package com.researchspace.dcd.rspaceadapter;
 
-
 import com.researchspace.dcd.client.DigitalCommonsDataClient;
 import com.researchspace.dcd.client.DigitalCommonsDataClientImpl;
 import com.researchspace.dcd.model.DigitalCommonDataSubmission;
@@ -32,7 +31,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.apache.logging.log4j.util.Strings;
 import org.springframework.web.client.RestClientException;
 
-
 @Getter
 @Setter
 @Slf4j
@@ -42,31 +40,38 @@ public class DigitalCommonsDataRepository implements IRepository, RepositoryConf
 
   @Override
   public void configure(RepositoryConfig repositoryConfig) {
-    this.digitalCommonsDataClient = new DigitalCommonsDataClientImpl(
-        repositoryConfig.getServerURL(),
-        repositoryConfig.getIdentifier());
+    this.digitalCommonsDataClient =
+        new DigitalCommonsDataClientImpl(
+            repositoryConfig.getServerURL(), repositoryConfig.getIdentifier());
   }
 
   @Override
-  public RepositoryOperationResult submitDeposit(IDepositor iDepositor, File file,
-      SubmissionMetadata submissionMetadata, RepositoryConfig repositoryConfig) {
+  public RepositoryOperationResult submitDeposit(
+      IDepositor iDepositor,
+      File file,
+      SubmissionMetadata submissionMetadata,
+      RepositoryConfig repositoryConfig) {
     DigitalCommonDataSubmission datasetReequest = createDatasetRequest(submissionMetadata);
 
     try {
 
-      DigitalCommonsDataDataset deposition = digitalCommonsDataClient.createDataset(
-          datasetReequest);
-      DigitalCommonsDataFile depositedFile = digitalCommonsDataClient.depositFile(deposition,
-          file.getName(), file);
-      return new RepositoryOperationResult(true,
+      DigitalCommonsDataDataset deposition =
+          digitalCommonsDataClient.createDataset(datasetReequest);
+      DigitalCommonsDataFile depositedFile =
+          digitalCommonsDataClient.depositFile(deposition, file.getName(), file);
+      return new RepositoryOperationResult(
+          true,
           "Export uploaded to DigitalCommonsData successfully.",
           new URL(repositoryConfig.getServerURL() + "/drafts/" + deposition.getId()),
           doiLink(deposition));
 
     } catch (RestClientException | IOException e) {
       log.error("Exception occurred while submitting to DigitalCommonsData", e);
-      return new RepositoryOperationResult(false,
-          e.getClass().getSimpleName() + "Exception occurred while submitting to DigitalCommonsData", null);
+      return new RepositoryOperationResult(
+          false,
+          e.getClass().getSimpleName()
+              + "Exception occurred while submitting to DigitalCommonsData",
+          null);
     }
   }
 
@@ -88,11 +93,11 @@ public class DigitalCommonsDataRepository implements IRepository, RepositoryConf
   @Override
   public RepositoryOperationResult testConnection() {
     if (digitalCommonsDataClient.testConnection()) {
-      return new RepositoryOperationResult(true, "Test Digital Commons Data connection succeeded",
-          null);
+      return new RepositoryOperationResult(
+          true, "Test Digital Commons Data connection succeeded", null);
     }
-    return new RepositoryOperationResult(false, "Test Digital Commons Data connection failed",
-        null);
+    return new RepositoryOperationResult(
+        false, "Test Digital Commons Data connection failed", null);
   }
 
   @Override
@@ -109,10 +114,9 @@ public class DigitalCommonsDataRepository implements IRepository, RepositoryConf
   @Override
   public LicenseConfigInfo getLicenseConfigInfo() {
     License license = new License();
-    license.setLicenseDefinition(new LicenseDef(
-        new URL("https://creativecommons.org/publicdomain/zero/1.0/"), "CC-0"));
-    return new LicenseConfigInfo(true, false,
-        Collections.singletonList(license));
+    license.setLicenseDefinition(
+        new LicenseDef(new URL("https://creativecommons.org/publicdomain/zero/1.0/"), "CC-0"));
+    return new LicenseConfigInfo(true, false, Collections.singletonList(license));
   }
 
   @Override
@@ -120,4 +124,3 @@ public class DigitalCommonsDataRepository implements IRepository, RepositoryConf
     return new HashMap<>();
   }
 }
-

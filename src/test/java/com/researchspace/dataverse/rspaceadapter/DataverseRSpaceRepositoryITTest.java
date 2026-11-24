@@ -50,10 +50,13 @@ public class DataverseRSpaceRepositoryITTest {
   // alias and server URL from dataverse-test.properties, API key from deployment.properties
   @Value("${dataverseAlias}")
   protected String dataverseAlias;
+
   @Value("${dataverseServerURL}")
   protected String serverURL;
+
   @Value("${dataverse.realConnectionTest.apiKey}")
   protected String apiKey;
+
   File toDeposit = new File("src/test/resources/anyfile.doc");
 
   @BeforeEach
@@ -64,8 +67,7 @@ public class DataverseRSpaceRepositoryITTest {
   }
 
   @AfterEach
-  public void tearDown() {
-  }
+  public void tearDown() {}
 
   @Test
   public void testConnection() throws MalformedURLException {
@@ -103,10 +105,15 @@ public class DataverseRSpaceRepositoryITTest {
 
     md.setSubjects(toList(validSubject));
 
-    md.setTerms(toList(ControlledVocabularyTerm.builder().value("foo").vocabulary("bar")
-        .uri(new URI("https://www.example.com/foo")).build()));
-    //if Hungarian option is supported in dataverse metadata languages, uncomment line below
-    //md.addProperty("metadataLanguage", "hu");
+    md.setTerms(
+        toList(
+            ControlledVocabularyTerm.builder()
+                .value("foo")
+                .vocabulary("bar")
+                .uri(new URI("https://www.example.com/foo"))
+                .build()));
+    // if Hungarian option is supported in dataverse metadata languages, uncomment line below
+    // md.addProperty("metadataLanguage", "hu");
     md.setLicense(Optional.of(LicenseDefs.CC_0.getUrl()));
     md.setLicenseName(Optional.of(LicenseDefs.CC_0.getName()));
     RepositoryOperationResult result = adapter.submitDeposit(auth, toDeposit, md, cfg);
@@ -124,5 +131,4 @@ public class DataverseRSpaceRepositoryITTest {
     adapter.configure(cfg);
     assertFalse(adapter.testConnection().isSucceeded());
   }
-
 }

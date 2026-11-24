@@ -32,23 +32,23 @@ import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
 import org.springframework.web.client.HttpClientErrorException;
 
-
 class DigitalCommonsDataRepositoryTest {
 
-  @Mock
-  private DigitalCommonsDataClient digitalCommonsDataClient;
-  @InjectMocks
-  private DigitalCommonsDataRepository repoAdapter;
-  @Mock
-  private IDepositor author;
+  @Mock private DigitalCommonsDataClient digitalCommonsDataClient;
+  @InjectMocks private DigitalCommonsDataRepository repoAdapter;
+  @Mock private IDepositor author;
   private ObjectMapper mapper = new ObjectMapper();
   private RepositoryConfig repositoryConfig;
 
   @BeforeEach
   public void setUp() throws MalformedURLException {
     MockitoAnnotations.openMocks(this);
-    this.repositoryConfig = new RepositoryConfig(new URL("https://data.mendeley.com"),
-        "API_ACCESS_TOKEN", null, "app.digital_commons_data");
+    this.repositoryConfig =
+        new RepositoryConfig(
+            new URL("https://data.mendeley.com"),
+            "API_ACCESS_TOKEN",
+            null,
+            "app.digital_commons_data");
     this.repoAdapter = new DigitalCommonsDataRepository();
     this.repoAdapter.configure(repositoryConfig);
     this.repoAdapter.setDigitalCommonsDataClient(digitalCommonsDataClient);
@@ -83,15 +83,15 @@ class DigitalCommonsDataRepositoryTest {
 
   @Test
   void testSubmitDepositSucceed() throws IOException {
-    when(digitalCommonsDataClient.createDataset(any(DigitalCommonDataSubmission.class))).thenReturn(
-        getDigitalCommonsDataDatasetResponse());
-    when(digitalCommonsDataClient.depositFile(any(DigitalCommonsDataDataset.class),
-            any(String.class), any(File.class))).thenReturn(
-        getDigitalCommonsDataFile());
+    when(digitalCommonsDataClient.createDataset(any(DigitalCommonDataSubmission.class)))
+        .thenReturn(getDigitalCommonsDataDatasetResponse());
+    when(digitalCommonsDataClient.depositFile(
+            any(DigitalCommonsDataDataset.class), any(String.class), any(File.class)))
+        .thenReturn(getDigitalCommonsDataFile());
     SubmissionMetadata metadata = getTestSubmissionMetaData();
     File file = new File("src/test/resources/files/test.txt");
-    RepositoryOperationResult dataset = repoAdapter.submitDeposit(null, file,
-        metadata, repositoryConfig);
+    RepositoryOperationResult dataset =
+        repoAdapter.submitDeposit(null, file, metadata, repositoryConfig);
     assertTrue(dataset.isSucceeded());
     assertEquals(new URL("https://data.mendeley.com/drafts/d7s7hypvt4"), dataset.getUrl());
     assertEquals(new URL("https://doi.org/10.17632/d7s7hypvt4.1"), dataset.getDoiUrl());
@@ -104,8 +104,8 @@ class DigitalCommonsDataRepositoryTest {
     when(digitalCommonsDataClient.createDataset(any(DigitalCommonDataSubmission.class)))
         .thenReturn(datasetWithoutDoi);
     File file = new File("src/test/resources/files/test.txt");
-    RepositoryOperationResult result = repoAdapter.submitDeposit(null, file,
-        getTestSubmissionMetaData(), repositoryConfig);
+    RepositoryOperationResult result =
+        repoAdapter.submitDeposit(null, file, getTestSubmissionMetaData(), repositoryConfig);
     assertTrue(result.isSucceeded());
     assertEquals(new URL("https://data.mendeley.com/drafts/d7s7hypvt4"), result.getUrl());
     assertNull(result.getDoiUrl());
@@ -118,8 +118,8 @@ class DigitalCommonsDataRepositoryTest {
     when(digitalCommonsDataClient.createDataset(any(DigitalCommonDataSubmission.class)))
         .thenReturn(datasetWithoutDoiId);
     File file = new File("src/test/resources/files/test.txt");
-    RepositoryOperationResult result = repoAdapter.submitDeposit(null, file,
-        getTestSubmissionMetaData(), repositoryConfig);
+    RepositoryOperationResult result =
+        repoAdapter.submitDeposit(null, file, getTestSubmissionMetaData(), repositoryConfig);
     assertTrue(result.isSucceeded());
     assertNull(result.getDoiUrl());
   }
@@ -131,8 +131,8 @@ class DigitalCommonsDataRepositoryTest {
     when(digitalCommonsDataClient.createDataset(any(DigitalCommonDataSubmission.class)))
         .thenReturn(datasetWithBlankDoiId);
     File file = new File("src/test/resources/files/test.txt");
-    RepositoryOperationResult result = repoAdapter.submitDeposit(null, file,
-        getTestSubmissionMetaData(), repositoryConfig);
+    RepositoryOperationResult result =
+        repoAdapter.submitDeposit(null, file, getTestSubmissionMetaData(), repositoryConfig);
     assertTrue(result.isSucceeded());
     assertNull(result.getDoiUrl());
   }
@@ -141,30 +141,29 @@ class DigitalCommonsDataRepositoryTest {
   void testSubmitDepositFailCreatingDataset() throws IOException {
     when(digitalCommonsDataClient.createDataset(any(DigitalCommonDataSubmission.class)))
         .thenThrow(HttpClientErrorException.class);
-    when(digitalCommonsDataClient.depositFile(any(DigitalCommonsDataDataset.class),
-            any(String.class), any(File.class))).thenReturn(
-        getDigitalCommonsDataFile());
+    when(digitalCommonsDataClient.depositFile(
+            any(DigitalCommonsDataDataset.class), any(String.class), any(File.class)))
+        .thenReturn(getDigitalCommonsDataFile());
     SubmissionMetadata metadata = getTestSubmissionMetaData();
     File file = new File("src/test/resources/files/test.txt");
-    RepositoryOperationResult dataset = repoAdapter.submitDeposit(null, file,
-        metadata, repositoryConfig);
+    RepositoryOperationResult dataset =
+        repoAdapter.submitDeposit(null, file, metadata, repositoryConfig);
     assertFalse(dataset.isSucceeded());
   }
 
-@Test
+  @Test
   void testSubmitDepositFailDepositingFile() throws IOException {
-    when(digitalCommonsDataClient.createDataset(any(DigitalCommonDataSubmission.class))).thenReturn(
-        getDigitalCommonsDataDatasetResponse());
-    when(digitalCommonsDataClient.depositFile(any(DigitalCommonsDataDataset.class),
-            any(String.class), any(File.class))).thenThrow(HttpClientErrorException.class);
+    when(digitalCommonsDataClient.createDataset(any(DigitalCommonDataSubmission.class)))
+        .thenReturn(getDigitalCommonsDataDatasetResponse());
+    when(digitalCommonsDataClient.depositFile(
+            any(DigitalCommonsDataDataset.class), any(String.class), any(File.class)))
+        .thenThrow(HttpClientErrorException.class);
     SubmissionMetadata metadata = getTestSubmissionMetaData();
     File file = new File("src/test/resources/files/test.txt");
-    RepositoryOperationResult dataset = repoAdapter.submitDeposit(null, file,
-        metadata, repositoryConfig);
+    RepositoryOperationResult dataset =
+        repoAdapter.submitDeposit(null, file, metadata, repositoryConfig);
     assertFalse(dataset.isSucceeded());
   }
-
-
 
   private DigitalCommonsDataFile getDigitalCommonsDataFile() throws IOException {
     mapper.configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
@@ -196,6 +195,4 @@ class DigitalCommonsDataRepositoryTest {
 
     return md;
   }
-
-
 }

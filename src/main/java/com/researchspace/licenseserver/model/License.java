@@ -2,8 +2,6 @@ package com.researchspace.licenseserver.model;
 
 import com.fasterxml.jackson.annotation.JsonGetter;
 import com.fasterxml.jackson.annotation.JsonIgnore;
-import java.text.SimpleDateFormat;
-import java.util.Date;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -17,16 +15,17 @@ import jakarta.persistence.TemporalType;
 import jakarta.persistence.Transient;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
+import java.text.SimpleDateFormat;
+import java.util.Date;
 
 /**
  * Core license class. Invariants are :
  *
  * <ul>
- * <li> Expiry date must be after activation date
- * <li> Creation date is not null
- * <li> License key is not null.
+ *   <li>Expiry date must be after activation date
+ *   <li>Creation date is not null
+ *   <li>License key is not null.
  * </ul>
- *
  */
 @Entity
 public class License {
@@ -45,9 +44,7 @@ public class License {
 
   public static final int SEAT_COUNT_TO_ENFORCE_MAX_ADMINS = 50;
 
-  /**
-   * Returns <code>true</code> if license is revoked, <code>false</code> if license is valid.
-   */
+  /** Returns <code>true</code> if license is revoked, <code>false</code> if license is valid. */
   public boolean isRevoked() {
     return isRevoked;
   }
@@ -76,7 +73,6 @@ public class License {
     return sdf.format(activationDate);
   }
 
-
   private Date expiryDate;
 
   private String uniqueKey;
@@ -104,7 +100,6 @@ public class License {
   public void setActivationDateFormatted(String activationDateFormatted) {
     this.activationDateFormatted = activationDateFormatted;
   }
-
 
   private String activationDateFormatted;
 
@@ -141,9 +136,7 @@ public class License {
     }
   }
 
-  /**
-   * API constructor. o arguments can be <code>null</code>.
-   */
+  /** API constructor. o arguments can be <code>null</code>. */
   public License(Date activationDate, Date expiryDate, String uniqueKey, int totalUserSeats) {
     this();
     assertNotNull(activationDate, expiryDate, uniqueKey);
@@ -164,10 +157,23 @@ public class License {
 
   @Override
   public String toString() {
-    return "License [creationDate=" + creationDate + ", activationDate=" + activationDate
-        + ", expiryDate=" + expiryDate + ", uniqueKey=" + uniqueKey + ", totalUserSeats="
-        + totalUserSeats + ", totalFreeSysadmin=" + totalFreeSysadmin
-        + ", totalFreeRSpaceadmin=" + totalFreeRSpaceadmin + ", id=" + id + "]";
+    return "License [creationDate="
+        + creationDate
+        + ", activationDate="
+        + activationDate
+        + ", expiryDate="
+        + expiryDate
+        + ", uniqueKey="
+        + uniqueKey
+        + ", totalUserSeats="
+        + totalUserSeats
+        + ", totalFreeSysadmin="
+        + totalFreeSysadmin
+        + ", totalFreeRSpaceadmin="
+        + totalFreeRSpaceadmin
+        + ", id="
+        + id
+        + "]";
   }
 
   @Override
@@ -180,21 +186,21 @@ public class License {
 
   @Override
   public boolean equals(Object obj) {
-		if (this == obj) {
-			return true;
-		}
-		if (obj == null) {
-			return false;
-		}
-		if (getClass() != obj.getClass()) {
-			return false;
-		}
+    if (this == obj) {
+      return true;
+    }
+    if (obj == null) {
+      return false;
+    }
+    if (getClass() != obj.getClass()) {
+      return false;
+    }
     License other = (License) obj;
-		if (uniqueKey == null) {
-			return other.uniqueKey == null;
-		} else {
-			return uniqueKey.equals(other.uniqueKey);
-		}
+    if (uniqueKey == null) {
+      return other.uniqueKey == null;
+    } else {
+      return uniqueKey.equals(other.uniqueKey);
+    }
   }
 
   /*
@@ -289,33 +295,28 @@ public class License {
 
   private int usedSeatCount;
 
-
   /**
-   * An estimate of how many  enabled users are on the system. This may not be accurate as it only
-   * gets updated when an RSpace instance  communicates back to this server.
+   * An estimate of how many enabled users are on the system. This may not be accurate as it only
+   * gets updated when an RSpace instance communicates back to this server.
    */
   @Min(0)
   public int getUsedSeatCount() {
     return usedSeatCount;
   }
 
-  /**
-   * Sets the used seat count, should be an integer > 0,
-   */
+  /** Sets the used seat count, should be an integer > 0, */
   public void setUsedSeatCount(int usedSeatCount) {
     this.usedSeatCount = usedSeatCount;
   }
 
-
   /**
    * Calculates the number of accounts who can be created.
    *
-   * @param roleName               The rolename. These should agree with specified role names as
-   *                               defined in RSpace.
+   * @param roleName The rolename. These should agree with specified role names as defined in
+   *     RSpace.
    * @param currEnabledUsersInRole the current number of enabled users in the specified role.
-   * @return The number of licenses that can be created. 0 or a  negative number  implies no
-   * licenses can be created, either because seat count is full or license has expired or been
-   * revoked.
+   * @return The number of licenses that can be created. 0 or a negative number implies no licenses
+   *     can be created, either because seat count is full or license has expired or been revoked.
    */
   public int permits(String roleName, int currEnabledUsersInRole) {
     if (!isActive()) {
@@ -331,5 +332,4 @@ public class License {
         return totalUserSeats - currEnabledUsersInRole;
     }
   }
-
 }

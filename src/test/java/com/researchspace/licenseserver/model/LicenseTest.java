@@ -2,13 +2,13 @@ package com.researchspace.licenseserver.model;
 
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
-import java.util.Calendar;
-import java.util.Date;
-import java.util.Set;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validation;
 import jakarta.validation.Validator;
 import jakarta.validation.ValidatorFactory;
+import java.util.Calendar;
+import java.util.Date;
+import java.util.Set;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -48,7 +48,6 @@ public class LicenseTest {
     // with throw IAE as is before activation time
     cal.add(Calendar.MONTH, -12);
     assertThrows(IllegalArgumentException.class, () -> license.setExpiryDate(cal.getTime()));
-
   }
 
   @Test
@@ -68,7 +67,8 @@ public class LicenseTest {
     license = new License(new Date(), new Date(), "some", -2);
     constraintViolations = validator.validate(license);
     Assertions.assertEquals(1, constraintViolations.size());
-    Assertions.assertEquals("Total seats must be a positive number",
+    Assertions.assertEquals(
+        "Total seats must be a positive number",
         constraintViolations.iterator().next().getMessage());
   }
 
@@ -82,7 +82,6 @@ public class LicenseTest {
     Assertions.assertEquals(3, license.permits("ROLE_ADMIN", 2));
     Assertions.assertEquals(1, license.permits("ROLE_SYSADMIN", 2));
     Assertions.assertEquals(20, license.permits("ROLE_USER", 10));
-
   }
 
   private void setUpDates(License license2) {
@@ -92,5 +91,4 @@ public class LicenseTest {
     cal.add(Calendar.YEAR, 2);
     license2.setExpiryDate(cal.getTime());
   }
-
 }

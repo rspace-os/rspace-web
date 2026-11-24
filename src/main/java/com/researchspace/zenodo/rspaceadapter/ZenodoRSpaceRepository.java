@@ -1,6 +1,5 @@
 package com.researchspace.zenodo.rspaceadapter;
 
-
 import com.researchspace.repository.spi.IDepositor;
 import com.researchspace.repository.spi.IRepository;
 import com.researchspace.repository.spi.LicenseConfigInfo;
@@ -30,46 +29,50 @@ import lombok.SneakyThrows;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.web.client.RestClientException;
 
-
 @Getter
 @Setter
 @Slf4j
 public class ZenodoRSpaceRepository implements IRepository, RepositoryConfigurer {
 
   private ZenodoClient zenodoClient;
-  protected final static String RAID_METADATA_PROPERTY = "raid";
-
+  protected static final String RAID_METADATA_PROPERTY = "raid";
 
   @Override
   public void configure(RepositoryConfig repositoryConfig) {
-    this.zenodoClient = new ZenodoClientImpl(repositoryConfig.getServerURL(),
-        repositoryConfig.getIdentifier());
+    this.zenodoClient =
+        new ZenodoClientImpl(repositoryConfig.getServerURL(), repositoryConfig.getIdentifier());
   }
 
   @Override
-  public RepositoryOperationResult submitDeposit(IDepositor iDepositor, File file,
-      SubmissionMetadata submissionMetadata, RepositoryConfig repositoryConfig) {
+  public RepositoryOperationResult submitDeposit(
+      IDepositor iDepositor,
+      File file,
+      SubmissionMetadata submissionMetadata,
+      RepositoryConfig repositoryConfig) {
     ZenodoSubmission submission = createZenodoSubmission(submissionMetadata);
 
     try {
 
       ZenodoDeposition deposition = zenodoClient.createDeposition(submission);
       ZenodoFile depositedFile = zenodoClient.depositFile(deposition, file.getName(), file);
-      return new RepositoryOperationResult(true, "Export uploaded to Zenodo successfully.",
-          deposition.getHtmlUrl(), deposition.getDoiUrl());
+      return new RepositoryOperationResult(
+          true,
+          "Export uploaded to Zenodo successfully.",
+          deposition.getHtmlUrl(),
+          deposition.getDoiUrl());
 
     } catch (RestClientException e) {
       log.error("RestClientException occurred while submitting to Zenodo", e);
-      return new RepositoryOperationResult(false,
-          "RestClientException occurred while submitting to Zenodo", null, null);
+      return new RepositoryOperationResult(
+          false, "RestClientException occurred while submitting to Zenodo", null, null);
     } catch (MalformedURLException e) {
       log.error("MalformedURLException occurred while submitting to Zenodo", e);
-      return new RepositoryOperationResult(false,
-          "MalformedURLException occurred while submitting to Zenodo", null, null);
+      return new RepositoryOperationResult(
+          false, "MalformedURLException occurred while submitting to Zenodo", null, null);
     } catch (IOException e) {
       log.error("IOException occurred while submitting to Zenodo", e);
-      return new RepositoryOperationResult(false, "IOException occurred while submitting to Zenodo",
-          null, null);
+      return new RepositoryOperationResult(
+          false, "IOException occurred while submitting to Zenodo", null, null);
     }
   }
 
@@ -80,16 +83,17 @@ public class ZenodoRSpaceRepository implements IRepository, RepositoryConfigurer
         "other",
         true,
         getRelatedIdentifiers(submissionMetadata),
-        getControlledVocabularyTerms(submissionMetadata)
-    );
+        getControlledVocabularyTerms(submissionMetadata));
   }
 
-  private List<com.researchspace.zenodo.model.ControlledVocabularyTerm> getControlledVocabularyTerms(
-      SubmissionMetadata submissionMetadata) {
+  private List<com.researchspace.zenodo.model.ControlledVocabularyTerm>
+      getControlledVocabularyTerms(SubmissionMetadata submissionMetadata) {
     var terms = new ArrayList();
-    for (com.researchspace.repository.spi.ControlledVocabularyTerm term : submissionMetadata.getTerms()) {
-      terms.add(new com.researchspace.zenodo.model.ControlledVocabularyTerm(term.getValue(),
-          term.getUri(), "url"));
+    for (com.researchspace.repository.spi.ControlledVocabularyTerm term :
+        submissionMetadata.getTerms()) {
+      terms.add(
+          new com.researchspace.zenodo.model.ControlledVocabularyTerm(
+              term.getValue(), term.getUri(), "url"));
     }
     return terms;
   }
@@ -98,20 +102,20 @@ public class ZenodoRSpaceRepository implements IRepository, RepositoryConfigurer
     List<RelatedIdentifier> relatedIdentifiers = new ArrayList<>();
     // add related DmpDoi
     if (submissionMetadata.getDmpDoi().isPresent()) {
-      relatedIdentifiers.add(new RelatedIdentifier(
-          submissionMetadata.getDmpDoi().get(),
-          "isDocumentedBy",
-          "publication-datamanagementplan"
-      ));
+      relatedIdentifiers.add(
+          new RelatedIdentifier(
+              submissionMetadata.getDmpDoi().get(),
+              "isDocumentedBy",
+              "publication-datamanagementplan"));
     }
     // add related RAiD
-    if (submissionMetadata.getOtherProperties() != null &&
-        submissionMetadata.getOtherProperties().containsKey(RAID_METADATA_PROPERTY)) {
-      relatedIdentifiers.add(new RelatedIdentifier(
-          submissionMetadata.getOtherProperties().get(RAID_METADATA_PROPERTY),
-          "isPartOf",
-          "other"
-      ));
+    if (submissionMetadata.getOtherProperties() != null
+        && submissionMetadata.getOtherProperties().containsKey(RAID_METADATA_PROPERTY)) {
+      relatedIdentifiers.add(
+          new RelatedIdentifier(
+              submissionMetadata.getOtherProperties().get(RAID_METADATA_PROPERTY),
+              "isPartOf",
+              "other"));
     }
     return relatedIdentifiers;
   }
@@ -123,8 +127,8 @@ public class ZenodoRSpaceRepository implements IRepository, RepositoryConfigurer
       return new RepositoryOperationResult(true, "Test connection OK!", null, null);
     } catch (RestClientException | IOException e) {
       log.error("Couldn't perform test action {}", e.getMessage());
-      return new RepositoryOperationResult(false, "Test connection failed - " + e.getMessage(),
-          null, null);
+      return new RepositoryOperationResult(
+          false, "Test connection failed - " + e.getMessage(), null, null);
     }
   }
 
@@ -149,4 +153,3 @@ public class ZenodoRSpaceRepository implements IRepository, RepositoryConfigurer
     return new HashMap<>();
   }
 }
-

@@ -25,5 +25,4 @@ public class RepositoryOperationResult {
     this.url = resourceLink;
     this.doiUrl = null;
   }
-
 }

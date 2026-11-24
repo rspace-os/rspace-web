@@ -48,16 +48,11 @@ public class DataverseRSpaceRepositoryTest {
   protected static final String IGSN_ITEM_1 = "https://doi.org/10.82316/kfwc-xd82";
   protected static final String IGSN_ITEM_2 = "https://doi.org/10.82316/3fz7-mr43";
   DataverseRSpaceRepository adaptor;
-  @Mock
-  DataverseAPI api;
-  @Mock
-  DataverseOperations dvOps;
-  @Mock
-  DatasetOperations dsOps;
-  @Mock
-  IDepositor depositor;
-  @Mock
-  IDepositor author;
+  @Mock DataverseAPI api;
+  @Mock DataverseOperations dvOps;
+  @Mock DatasetOperations dsOps;
+  @Mock IDepositor depositor;
+  @Mock IDepositor author;
   @TempDir File tempFolder;
   File file = null;
 
@@ -71,16 +66,15 @@ public class DataverseRSpaceRepositoryTest {
   }
 
   @AfterEach
-  public void tearDown() {
-  }
+  public void tearDown() {}
 
   @Test
   public void testSubmitDeposit() throws MalformedURLException {
     SubmissionMetadata metaData = createAMetaDataWithOrcidId();
     RepositoryConfig repoCfg = createARepConfig();
     when(api.getDataverseOperations()).thenReturn(dvOps);
-    when(dvOps.createDataset(Mockito.any(DatasetFacade.class), Mockito.anyString())).thenReturn(
-        new Identifier());
+    when(dvOps.createDataset(Mockito.any(DatasetFacade.class), Mockito.anyString()))
+        .thenReturn(new Identifier());
     when(api.getDatasetOperations()).thenReturn(dsOps);
     Dataset ds = new Dataset();
     ds.setPersistentUrl(new URL("https://hdl.handle.net/21.T15999/DSDDEV/7ZYZT6"));
@@ -92,7 +86,7 @@ public class DataverseRSpaceRepositoryTest {
 
   @Test
   public void buildDataset() {
-    //check ORcid ID is set properly
+    // check ORcid ID is set properly
     SubmissionMetadata metadata = createAMetaDataWithOrcidId();
     DatasetFacade facade = adaptor.buildDatasetToSubmit(metadata, "depositor");
     assertThat(facade.getAuthors())
@@ -138,8 +132,8 @@ public class DataverseRSpaceRepositoryTest {
     assertZipIsFlatListWithNoFolders();
     assertDoubleZipContainsInternalOriginalZip();
     final int expectedFileCountInOriginalExport = 10;
-    assertEquals(expectedFileCountInOriginalExport,
-        listFiles(tempFolder, fileFileFilter(), null).size());
+    assertEquals(
+        expectedFileCountInOriginalExport, listFiles(tempFolder, fileFileFilter(), null).size());
   }
 
   private void assertDoubleZipContainsInternalOriginalZip() {
@@ -149,5 +143,4 @@ public class DataverseRSpaceRepositoryTest {
   private void assertZipIsFlatListWithNoFolders() {
     assertEquals(0, listFiles(tempFolder, directoryFileFilter(), null).size());
   }
-
 }

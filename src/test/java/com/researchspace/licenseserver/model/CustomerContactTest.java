@@ -1,10 +1,10 @@
 package com.researchspace.licenseserver.model;
 
-import java.util.Set;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validation;
 import jakarta.validation.Validator;
 import jakarta.validation.ValidatorFactory;
+import java.util.Set;
 import org.apache.commons.lang3.RandomStringUtils;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeAll;
@@ -56,7 +56,7 @@ public class CustomerContactTest {
     cc.setTelephone(TOO_LONG);
     assertNViolations(cc, 5);
 
-    //reset
+    // reset
     cc = createValidContact();
     // no @ character
     cc.setEmail("qwee");
@@ -84,7 +84,5 @@ public class CustomerContactTest {
   private void assertNViolations(CustomerContact cc, int expectedViolationCount) {
     Set<ConstraintViolation<CustomerContact>> constraintViolations = validator.validate(cc);
     Assertions.assertEquals(expectedViolationCount, constraintViolations.size());
-
   }
-
 }

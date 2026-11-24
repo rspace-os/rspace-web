@@ -1,8 +1,6 @@
 package com.researchspace.licenseserver.model;
 
 import com.fasterxml.jackson.annotation.JsonManagedReference;
-import java.util.Set;
-import java.util.TreeSet;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -11,22 +9,20 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.OneToMany;
-import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
+import java.util.Set;
+import java.util.TreeSet;
 
-/**
- * Entity for holding customer information.
- *
- */
+/** Entity for holding customer information. */
 @Entity
 public class CustomerInfo {
 
   private Long id;
 
   private String organisationName;
-  @JsonManagedReference
-  private Set<CustomerContact> contacts = new TreeSet<>();
+  @JsonManagedReference private Set<CustomerContact> contacts = new TreeSet<>();
 
   public CustomerInfo(String name) {
     if (name == null) {
@@ -50,21 +46,21 @@ public class CustomerInfo {
 
   @Override
   public boolean equals(Object obj) {
-		if (this == obj) {
-			return true;
-		}
-		if (obj == null) {
-			return false;
-		}
-		if (getClass() != obj.getClass()) {
-			return false;
-		}
+    if (this == obj) {
+      return true;
+    }
+    if (obj == null) {
+      return false;
+    }
+    if (getClass() != obj.getClass()) {
+      return false;
+    }
     CustomerInfo other = (CustomerInfo) obj;
-		if (organisationName == null) {
-			return other.organisationName == null;
-		} else {
-			return organisationName.equals(other.organisationName);
-		}
+    if (organisationName == null) {
+      return other.organisationName == null;
+    } else {
+      return organisationName.equals(other.organisationName);
+    }
   }
 
   @NotNull
@@ -83,7 +79,11 @@ public class CustomerInfo {
     this.organisationName = organisationName;
   }
 
-  @OneToMany(fetch = FetchType.EAGER, mappedBy = "customerInfo", cascade = CascadeType.ALL, orphanRemoval = true)
+  @OneToMany(
+      fetch = FetchType.EAGER,
+      mappedBy = "customerInfo",
+      cascade = CascadeType.ALL,
+      orphanRemoval = true)
   @JsonManagedReference
   public Set<CustomerContact> getContacts() {
     return contacts;
@@ -112,5 +112,4 @@ public class CustomerInfo {
   public Long getId() {
     return id;
   }
-
 }
