@@ -418,6 +418,27 @@
               </rules>
             </configuration>
           </execution>
+          <execution>
+            <!-- These libraries' sources now live in this repository; a jar that still
+                 depends on one would put a second, older copy of its classes on the classpath. -->
+            <id>ban-absorbed-artifacts</id>
+            <goals>
+              <goal>enforce</goal>
+            </goals>
+            <configuration>
+              <rules>
+                <bannedDependencies>
+                  <excludes>
+                    <exclude>com.github.rspace-os:rspace-core-model</exclude>
+                    <exclude>com.github.rspace-os:rspace-core-util</exclude>
+                    <exclude>com.github.rspace-os:rspace-audit</exclude>
+                    <exclude>com.github.rspace-os:rspace-test-util</exclude>
+                    <exclude>com.github.rspace-os:rspace-external-auth</exclude>
+                  </excludes>
+                </bannedDependencies>
+              </rules>
+            </configuration>
+          </execution>
         </executions>
       </plugin>
       <plugin>
@@ -1549,14 +1570,10 @@
       <version>3.2.6</version>
     </dependency>
     <dependency>
-      <groupId>com.github.rspace-os</groupId>
-      <artifactId>rspace-external-auth</artifactId>
-      <version>2.0.1</version>
+      <groupId>com.google.api-client</groupId>
+      <artifactId>google-api-client</artifactId>
+      <version>2.2.0</version>
       <exclusions>
-        <exclusion>
-          <groupId>commons-io</groupId>
-          <artifactId>commons-io</artifactId>
-        </exclusion>
         <exclusion>
           <artifactId>guava</artifactId>
           <groupId>com.google.guava</groupId>
@@ -1570,6 +1587,11 @@
           <artifactId>j2objc-annotations</artifactId>
         </exclusion>
       </exclusions>
+    </dependency>
+    <dependency>
+      <groupId>com.google.api-client</groupId>
+      <artifactId>google-api-client-gson</artifactId>
+      <version>2.2.0</version>
     </dependency>
     <dependency>
       <!-- used for monitoring -->
