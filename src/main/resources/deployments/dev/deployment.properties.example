@@ -186,6 +186,8 @@ datacite.realConnectionTest.prefix=
 dmptool.realConnectionTest.base.url=
 dmptool.realConnectionTest.client.id=
 dmptool.realConnectionTest.client.secret=
+# an API key for any account registered on demo.dataverse.org
+dataverse.realConnectionTest.apiKey=
 msteams.realConnectionTest.webhookUrl=
 slack.realConnectionTest.webhookUrl=
 

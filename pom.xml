@@ -436,6 +436,7 @@
                     <exclude>com.github.rspace-os:rspace-external-auth</exclude>
                     <exclude>com.github.rspace-os:rspace-license-server-entities</exclude>
                     <exclude>com.github.rspace-os:rspace-document-conversion-spi</exclude>
+                    <exclude>com.github.rspace-os:rspace-dataverse-adapter</exclude>
                   </excludes>
                 </bannedDependencies>
               </rules>
@@ -1540,14 +1541,8 @@
     </dependency>
     <dependency>
       <groupId>com.github.rspace-os</groupId>
-      <artifactId>rspace-dataverse-adapter</artifactId>
-      <version>4.0.0</version>
-      <exclusions>
-        <exclusion>
-          <groupId>com.github.rspace-os</groupId>
-          <artifactId>rspace-core-util</artifactId>
-        </exclusion>
-      </exclusions>
+      <artifactId>dataverse-client-java</artifactId>
+      <version>3.0.0</version>
     </dependency>
     <dependency>
       <!-- dataverse-rspace-adaptor internally-conflicting dependency,
