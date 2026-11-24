@@ -434,6 +434,7 @@
                     <exclude>com.github.rspace-os:rspace-audit</exclude>
                     <exclude>com.github.rspace-os:rspace-test-util</exclude>
                     <exclude>com.github.rspace-os:rspace-external-auth</exclude>
+                    <exclude>com.github.rspace-os:rspace-license-server-entities</exclude>
                   </excludes>
                 </bannedDependencies>
               </rules>
@@ -1432,21 +1433,6 @@
       <version>2.10.14</version>
     </dependency>
 
-    <dependency>
-      <groupId>com.github.rspace-os</groupId>
-      <artifactId>rspace-license-server-entities</artifactId>
-      <version>1.0.1</version>
-      <exclusions>
-        <exclusion>
-          <groupId>javax.validation</groupId>
-          <artifactId>validation-api</artifactId>
-        </exclusion>
-        <exclusion>
-          <groupId>commons-io</groupId>
-          <artifactId>commons-io</artifactId>
-        </exclusion>
-      </exclusions>
-    </dependency>
 
     <dependency>
       <!-- used to fix specific version for transitive dependencies to satisfy enforcer plugin-->
