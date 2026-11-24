@@ -188,6 +188,7 @@ dmptool.realConnectionTest.client.id=
 dmptool.realConnectionTest.client.secret=
 # an API key for any account registered on demo.dataverse.org
 dataverse.realConnectionTest.apiKey=
+figshare.realConnectionTest.token=
 msteams.realConnectionTest.webhookUrl=
 slack.realConnectionTest.webhookUrl=
 
