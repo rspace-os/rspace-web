@@ -199,9 +199,8 @@
         <artifactId>unit-api</artifactId>
         <version>2.2</version>
       </dependency>
-      <!-- Managed here so the adapters' transitive client versions converge on the
-           releases that include the Content-Length fix for servers that reject
-           chunked requests -->
+      <!-- Releases that include the Content-Length fix for servers that reject chunked
+           requests -->
       <dependency>
         <groupId>com.github.rspace-os</groupId>
         <artifactId>zenodo-java-client</artifactId>
@@ -439,6 +438,7 @@
                     <exclude>com.github.rspace-os:rspace-dataverse-adapter</exclude>
                     <exclude>com.github.rspace-os:rspace-figshare-adapter</exclude>
                     <exclude>com.github.rspace-os:rspace-dryad-adapter</exclude>
+                    <exclude>com.github.rspace-os:rspace-zenodo-adapter</exclude>
                   </excludes>
                 </bannedDependencies>
               </rules>
@@ -1657,14 +1657,7 @@
     </dependency>
     <dependency>
       <groupId>com.github.rspace-os</groupId>
-      <artifactId>rspace-zenodo-adapter</artifactId>
-      <version>1.0.0</version>
-      <exclusions>
-        <exclusion>
-          <groupId>com.github.rspace-os</groupId>
-          <artifactId>rspace-repository-spi</artifactId>
-        </exclusion>
-      </exclusions>
+      <artifactId>zenodo-java-client</artifactId>
     </dependency>
     <dependency>
       <groupId>com.github.rspace-os</groupId>
