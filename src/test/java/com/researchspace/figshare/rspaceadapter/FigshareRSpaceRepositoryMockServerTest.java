@@ -38,10 +38,9 @@ import org.springframework.web.client.RestTemplate;
 /**
  * Integration tests for FigshareRSpaceRepository using MockRestServiceServer.
  *
- * <p>These tests reproduce the RSDEV-1081 bug: the adapter's submitDeposit flow calls
- * figshare-client-java POST endpoints that were missing Content-Type: application/json, causing the
- * Figshare API to reject requests and close the connection with "java.io.IOException: stream is
- * closed".
+ * <p>These tests reproduce a past bug: the adapter's submitDeposit flow calls figshare-client-java
+ * POST endpoints that were missing Content-Type: application/json, causing the Figshare API to
+ * reject requests and close the connection with "java.io.IOException: stream is closed".
  */
 public class FigshareRSpaceRepositoryMockServerTest {
 
@@ -90,10 +89,9 @@ public class FigshareRSpaceRepositoryMockServerTest {
   }
 
   /**
-   * Reproduces RSDEV-1081: the POST to /account/articles must include Content-Type:
-   * application/json. Before the fix in figshare-client-java 0.7.1 this header was absent and
-   * Figshare rejected the request, closing the connection and causing IOException: stream is closed
-   * on the client.
+   * The POST to /account/articles must include Content-Type: application/json. Before the fix in
+   * figshare-client-java 0.7.1 this header was absent and Figshare rejected the request, closing
+   * the connection and causing IOException: stream is closed on the client.
    */
   @Test
   @DisplayName(
@@ -116,7 +114,7 @@ public class FigshareRSpaceRepositoryMockServerTest {
 
   /**
    * Verifies that a 500 response from the article creation endpoint does NOT cause IOException:
-   * stream is closed (the RSDEV-1081 regression).
+   * stream is closed (the original bug).
    *
    * <p>Before figshare-client-java 0.7.1, the error handler consumed and closed the response
    * stream, then RestTemplate tried to read the closed stream, producing RestClientException
@@ -127,8 +125,7 @@ public class FigshareRSpaceRepositoryMockServerTest {
    * NullPointerException downstream — but crucially, NOT stream is closed.
    */
   @Test
-  @DisplayName(
-      "500 response on article creation does not cause IOException: stream is closed (RSDEV-1081)")
+  @DisplayName("500 response on article creation does not cause IOException: stream is closed")
   void testSubmitDeposit_500ResponseDoesNotCauseStreamClosedException() {
     mockServer
         .expect(requestTo(BASE_URL + "/account/articles"))

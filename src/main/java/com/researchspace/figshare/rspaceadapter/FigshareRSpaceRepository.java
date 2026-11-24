@@ -159,7 +159,7 @@ public class FigshareRSpaceRepository implements IRepository, RepositoryConfigur
     }
   }
 
-  // this attempts to fix rspac-2566.
+  // Some deposits came back with no usable link.
   // We're not sure why Figshare provides a private article link, as well as 2 other
   // additional URLs  to access the article.
   // Here we attempt to get links in order:

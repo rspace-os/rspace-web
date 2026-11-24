@@ -17,7 +17,7 @@ public class LicenseConfigInfo {
    *     if <code>licenses</code> is empty
    * @param licenses Optional list of recommended licenses, can be <code>null</code>
    * @throws IllegalArgumentException if <code>licenses</code> is empty and <code>
-   *     otherLicensePermitted</code> is false (see RSPAC-1157 license decision table condition 5).
+   *     otherLicensePermitted</code> is false.
    */
   public LicenseConfigInfo(
       boolean licenseRequired, boolean otherLicensePermitted, List<License> licenses) {
