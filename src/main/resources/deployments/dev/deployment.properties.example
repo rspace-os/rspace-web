@@ -191,6 +191,7 @@ dataverse.realConnectionTest.apiKey=
 figshare.realConnectionTest.token=
 msteams.realConnectionTest.webhookUrl=
 slack.realConnectionTest.webhookUrl=
+snapgene.realConnectionTest.url=
 
 # S3 real connection testing, configs for AWS and Cloudflare S3 buckets
 s3.realConnectionTest.aws.region=
