@@ -439,6 +439,7 @@
                     <exclude>com.github.rspace-os:rspace-figshare-adapter</exclude>
                     <exclude>com.github.rspace-os:rspace-dryad-adapter</exclude>
                     <exclude>com.github.rspace-os:rspace-zenodo-adapter</exclude>
+                    <exclude>com.github.rspace-os:rspace-digital-commons-data-adapter</exclude>
                   </excludes>
                 </bannedDependencies>
               </rules>
@@ -1666,29 +1667,9 @@
     </dependency>
     <dependency>
       <groupId>com.github.rspace-os</groupId>
-      <artifactId>rspace-digital-commons-data-adapter</artifactId>
+      <artifactId>digital-commons-data-java-client</artifactId>
       <version>1.0.0</version>
       <exclusions>
-        <exclusion>
-          <groupId>com.github.rspace-os</groupId>
-          <artifactId>rda-dmp-common-standard</artifactId>
-        </exclusion>
-        <exclusion>
-          <groupId>com.github.rspace-os</groupId>
-          <artifactId>rspace-repository-spi</artifactId>
-        </exclusion>
-        <exclusion>
-          <groupId>log4j</groupId>
-          <artifactId>log4j</artifactId>
-        </exclusion>
-        <exclusion>
-          <groupId>org.slf4j</groupId>
-          <artifactId>slf4j-log4j12</artifactId>
-        </exclusion>
-        <exclusion>
-          <groupId>commons-io</groupId>
-          <artifactId>commons-io</artifactId>
-        </exclusion>
         <exclusion>
           <groupId>com.jayway.jsonpath</groupId>
           <artifactId>json-path</artifactId>
