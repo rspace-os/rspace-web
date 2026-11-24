@@ -39,7 +39,7 @@ import org.springframework.test.context.TestPropertySource;
 @DataverseSpringTest
 @EnabledIfSystemProperty(named = "dataverse.realConnectionTests", matches = "true")
 @TestPropertySource(locations = "classpath:/deployments/dev/deployment.properties")
-public class DataverseRSpaceRepositoryITTest {
+public class DataverseRSpaceRepositoryRealConnectionTest {
 
   final String validSubject = "Law";
 
@@ -95,7 +95,7 @@ public class DataverseRSpaceRepositoryITTest {
     IDepositor auth = new Depositor("a@b.com", "any", Collections.emptyList());
     md.setAuthors(toList(auth));
     md.setContacts(toList(auth));
-    md.setDescription("desc (from DataverseRSpaceRepositoryITTest)");
+    md.setDescription("desc (from DataverseRSpaceRepositoryRealConnectionTest)");
     md.setPublish(false);
     md.setTitle("Title");
     Map<String, String> otherPropertiesMap = new HashMap<>();

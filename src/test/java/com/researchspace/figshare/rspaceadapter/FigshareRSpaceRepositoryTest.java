@@ -100,8 +100,7 @@ public class FigshareRSpaceRepositoryTest {
     repoAdapter.submitDeposit(null, new File("any"), meta, null);
     assertTrue(repoAdapter.posted);
     final int EXPECTED_DEFAULT_LICENSE_VALUE = 1;
-    assertThat(repoAdapter.toPost.getLicense().intValue())
-        .isEqualTo(EXPECTED_DEFAULT_LICENSE_VALUE);
+    assertEquals(EXPECTED_DEFAULT_LICENSE_VALUE, repoAdapter.toPost.getLicense().intValue());
   }
 
   @Test

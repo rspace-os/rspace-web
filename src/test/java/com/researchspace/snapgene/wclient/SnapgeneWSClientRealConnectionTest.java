@@ -42,7 +42,7 @@ import org.springframework.test.context.TestPropertySource;
 @TestPropertySource(locations = "classpath:/deployments/dev/deployment.properties")
 @EnabledIfSystemProperty(named = "snapgene.realConnectionTests", matches = "true")
 @Slf4j
-public class SnapgeneWSClientITTest {
+public class SnapgeneWSClientRealConnectionTest {
 
   private @Autowired SnapgeneWSClient client;
   File testNativeDnaFile = new File("src/test/resources/alpha-2-macroglobulin.dna");

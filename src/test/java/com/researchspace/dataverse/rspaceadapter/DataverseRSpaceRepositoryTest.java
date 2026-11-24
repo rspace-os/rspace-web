@@ -10,6 +10,7 @@ import static org.apache.commons.io.filefilter.FileFilterUtils.suffixFileFilter;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.when;
 
 import com.researchspace.core.util.ZipUtils;
@@ -81,7 +82,7 @@ public class DataverseRSpaceRepositoryTest {
 
     when(dsOps.getDataset(Mockito.any(Identifier.class))).thenReturn(ds);
     RepositoryOperationResult result = adaptor.submitDeposit(depositor, file, metaData, repoCfg);
-    assertThat(result.isSucceeded()).isTrue();
+    assertTrue(result.isSucceeded());
   }
 
   @Test
