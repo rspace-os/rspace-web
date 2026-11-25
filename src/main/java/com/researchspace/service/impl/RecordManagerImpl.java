@@ -85,6 +85,7 @@ import com.researchspace.service.DefaultRecordContext;
 import com.researchspace.service.DocumentAlreadyEditedException;
 import com.researchspace.service.DocumentCopyManager;
 import com.researchspace.service.MessageSourceUtils;
+import com.researchspace.service.NfsFieldLinkManager;
 import com.researchspace.service.NotificationConfig;
 import com.researchspace.service.RecordContext;
 import com.researchspace.service.RecordManager;
@@ -139,6 +140,7 @@ public class RecordManagerImpl implements RecordManager {
   private @Autowired FieldLinksEntitiesSynchronizer fieldContentSynchroniser;
   private @Autowired FormDao formDao;
   private @Autowired MessageSourceUtils messages;
+  private @Autowired NfsFieldLinkManager nfsFieldLinkManager;
   private @Autowired RecordGroupSharingDao recordGroupSharingDao;
   private @Autowired RecordUserFavoritesDao recordUserFavoritesDao;
   private @Autowired IRecordFactory recordFactory;
@@ -626,6 +628,10 @@ public class RecordManagerImpl implements RecordManager {
 
   @Override
   public StructuredDocument saveTemporaryDocument(Field currField, User subject, String data) {
+    // The next editor loads this draft, and callers such as the API commit it before
+    // saveStructuredDocument checks write access, so check here too.
+    permissnUtils.assertIsPermitted(
+        currField.getStructuredDocument(), PermissionType.WRITE, subject, "save document");
     // collect some info as this might be slow
     StopWatch sw = new StopWatch();
     sw.start();
@@ -914,6 +920,7 @@ public class RecordManagerImpl implements RecordManager {
       if (!fieldIds.contains(fidx)) {
         Field fldx = fields.get(j);
         fldx.setData("");
+        nfsFieldLinkManager.reindex(fldx, "");
       }
     }
 
