@@ -154,9 +154,11 @@ public class ProductionConfig extends BaseConfig {
   @Profile("!prod-test")
   public GlobalInitManager globalInitManager(
       @Qualifier("dBDataIntegrityChecker") IApplicationInitialisor dBDataIntegrityChecker,
-      @Qualifier("indexer") IApplicationInitialisor indexer) {
+      @Qualifier("indexer") IApplicationInitialisor indexer,
+      @Qualifier("featureFlagInitialisor") IApplicationInitialisor featureFlagInitialisor) {
     GlobalInitManagerImpl mgr = new GlobalInitManagerImpl();
     List<IApplicationInitialisor> inits = new ArrayList<>();
+    inits.add(featureFlagInitialisor);
     inits.add(licenseServerChecker());
     inits.add(fileStoreRootDetector());
     inits.add(indexer);
@@ -185,9 +187,11 @@ public class ProductionConfig extends BaseConfig {
   @Bean
   @Profile("!prod")
   public GlobalInitManager globalInitManagerTest(
-      @Qualifier("indexer") IApplicationInitialisor indexer) {
+      @Qualifier("indexer") IApplicationInitialisor indexer,
+      @Qualifier("featureFlagInitialisor") IApplicationInitialisor featureFlagInitialisor) {
     GlobalInitManagerImpl mgr = new GlobalInitManagerImpl();
     List<IApplicationInitialisor> inits = new ArrayList<>();
+    inits.add(featureFlagInitialisor);
     inits.add(loadfromCSV());
     inits.add(indexer);
     inits.add(chemistryIndexer());
