@@ -10066,6 +10066,7 @@ export default interface Resources {
       "stoichiometry": {
         "copyMoleculeFailed": "Problem saving molecule from SMILES during stoichiometry copy",
         "deleteFailed": "Error deleting stoichiometry with id {0}",
+        "idMismatch": "Stoichiometry id {0} in the request body does not match stoichiometryId {1}",
         "moleculeInfoUnavailable": "Couldn't retrieve molecule info for provided structure",
         "moleculeNotFound": "Molecule ID {0} not found in existing stoichiometry molecules.",
         "recordIdRequired": "recordId must be provided",
