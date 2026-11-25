@@ -8,7 +8,7 @@ import {
   TOKEN_EXPIRY_BUFFER_SECONDS,
 } from "@/modules/common/utils/auth";
 
-const queryKeys = {
+export const queryKeys = {
   all: ["rspace.common.auth"] as const,
   oauthToken: () => [...queryKeys.all, "oauthToken"] as const,
 };
