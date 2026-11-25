@@ -5925,6 +5925,7 @@ export default interface Resources {
           "changeGroupMemberRole": "Unauthorized attempt by {0} to change the role of user {1} in group {2}",
           "changeGroupPiEditPermission": "Unauthorized attempt by {0} to change {1}''s edit-all-work permission in group {2}",
           "changePiEditAllSetting": "Unauthorized attempt by {0} to change the PI edit-all-work setting in group {1}",
+          "changeSharePermission": "Unauthorized attempt by {0} to change share permission [{1}]",
           "changeUserEnabledState": "Unauthorized attempt by {0} to change a user''s enabled state",
           "createFolderIn": "Unauthorized attempt by {0} to create a folder in [{1}]",
           "createGroupWithoutCommunity": "Unauthorized attempt by {0} to create a group. Please ask to be assigned to a community.",

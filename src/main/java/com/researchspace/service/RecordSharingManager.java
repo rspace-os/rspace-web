@@ -125,6 +125,8 @@ public interface RecordSharingManager {
    * @param action The new new permissions
    * @param uname The authenticated user's username
    * @return <code>ErrorList</code>
+   * @throws org.apache.shiro.authz.AuthorizationException if the user lacks SHARE permission on the
+   *     shared record
    */
   ErrorList updatePermissionForRecord(Long recordGroupSharing, String action, String uname);
 
