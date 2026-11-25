@@ -87,7 +87,7 @@ if (!(JavaVersion.current().majorVersion in ['17', '21'])) {
 def buildTimestamp = (setting('timestamp') ?: 'dev').with {
   it == 'now' ? providers.of(CurrentUtcTimestamp) {}.get() : it
 }
-version = "2.29.0-SNAPSHOT-${buildTimestamp}"
+version = "2.30.0-SNAPSHOT-${buildTimestamp}"
 
 // -Djava-version picks the installed JDK (JAVA_HOME, ~/.m2/toolchains.xml, SDKMAN and the other
 // places Gradle looks) that compiles and runs the tests. Nothing is downloaded. Without it, the JDK
@@ -222,6 +222,8 @@ dependencies {
   testImplementation 'org.hamcrest:hamcrest:3.0'
   testImplementation 'org.springframework:spring-test:6.2.19'
   testImplementation 'com.unboundid:unboundid-ldapsdk:7.0.6'
+  // throwaway MariaDB for local DB-backed tests, see TestDatabaseExtension
+  testImplementation 'org.testcontainers:testcontainers:2.0.5'
   implementation('org.springframework.batch:spring-batch-core:5.2.1') {
     exclude group: 'org.springframework.retry', module: 'spring-retry'
     exclude group: 'com.thoughtworks.xstream', module: 'xstream'
@@ -311,7 +313,6 @@ dependencies {
     exclude group: 'org.ow2.asm', module: 'asm'
     exclude group: 'org.slf4j', module: 'slf4j-api'
   }
-  implementation 'commons-httpclient:commons-httpclient:3.1'
   implementation('org.liquibase:liquibase-core:4.27.0') {
     exclude group: 'ch.qos.logback', module: 'logback-classic'
     exclude group: 'org.slf4j', module: 'slf4j-api'
@@ -321,6 +322,7 @@ dependencies {
   implementation 'org.apache.commons:commons-lang3:3.20.0'
   implementation 'com.ibm.icu:icu4j:78.3'
   implementation 'org.apache.commons:commons-text:1.14.0'
+  implementation 'org.semver4j:semver4j:6.0.0'
   implementation('org.hibernate.search:hibernate-search-mapper-orm:7.0.1.Final') {
     exclude group: 'org.jboss.logging', module: 'jboss-logging'
     exclude group: 'org.hibernate.orm', module: 'hibernate-core'
@@ -339,10 +341,6 @@ dependencies {
   }
   implementation 'org.javassist:javassist:3.33.0-GA'
   implementation 'joda-time:joda-time:2.10.14'
-  implementation('com.github.rspace-os:rspace-license-server-entities:1.0.1') {
-    exclude group: 'javax.validation', module: 'validation-api'
-    exclude group: 'commons-io', module: 'commons-io'
-  }
   implementation 'jaxen:jaxen:1.1.4'
   implementation 'xml-apis:xml-apis:1.4.01'
   implementation('jcifs:jcifs:1.3.17') {
@@ -366,17 +364,16 @@ dependencies {
   implementation 'io.jsonwebtoken:jjwt-api:0.11.2'
   implementation 'io.jsonwebtoken:jjwt-impl:0.11.2'
   implementation 'io.jsonwebtoken:jjwt-jackson:0.11.2'
-  implementation 'com.github.rspace-os:rspace-repository-spi:2.0.0'
-  implementation('com.github.rspace-os:rspace-dataverse-adapter:4.0.0') {
-    exclude group: 'com.github.rspace-os', module: 'rspace-core-util'
-  }
+  implementation 'com.github.rspace-os:dataverse-client-java:3.0.0'
+  // Pinned for the Dataverse adapter jar's conflicting transitive versions. Nothing depends on it
+  // since that adapter's code moved into this repository; removing it changes the WAR's contents.
   implementation 'org.codehaus.woodstox:wstx-asl:3.2.6'
-  implementation('com.github.rspace-os:rspace-external-auth:2.0.1') {
-    exclude group: 'commons-io', module: 'commons-io'
+  implementation('com.google.api-client:google-api-client:2.2.0') {
     exclude group: 'com.google.guava', module: 'guava'
     exclude group: 'com.google.code.gson', module: 'gson'
     exclude group: 'com.google.j2objc', module: 'j2objc-annotations'
   }
+  implementation 'com.google.api-client:google-api-client-gson:2.2.0'
   implementation 'net.bull.javamelody:javamelody-core:2.5.0'
   implementation 'org.springframework.ldap:spring-ldap-core:3.3.8'
   implementation 'org.springframework.retry:spring-retry:2.0.13'
@@ -392,26 +389,12 @@ dependencies {
   }
   implementation 'org.apache.httpcomponents:httpcore:4.4.16'
   implementation 'org.glassfish:jakarta.json:2.0.1'
-  implementation('com.github.rspace-os:rspace-document-conversion-spi:2.0.0') {
-    exclude group: 'commons-io', module: 'commons-io'
-  }
-  implementation('com.github.rspace-os:rspace-figshare-adapter:2.0.0') {
-    exclude group: 'com.github.rspace-os', module: 'rspace-repository-spi'
-    exclude group: 'com.github.rspace-os', module: 'rspace-core-util'
-  }
-  implementation('com.github.rspace-os:rspace-dryad-adapter:2.0.0') {
-    exclude group: 'com.github.rspace-os', module: 'rspace-repository-spi'
-  }
-  implementation('com.github.rspace-os:rspace-zenodo-adapter:1.0.0') {
-    exclude group: 'com.github.rspace-os', module: 'rspace-repository-spi'
-  }
+  implementation 'com.github.rspace-os:figshare-client-java:1.1.0'
+  // releases that include the Content-Length fix for servers that reject chunked requests
+  implementation 'com.github.rspace-os:dryad-java-client:1.0.0'
+  implementation 'com.github.rspace-os:zenodo-java-client:1.0.0'
   implementation 'com.github.rspace-os:rda-dmp-common-standard:0.1.2'
-  implementation('com.github.rspace-os:rspace-digital-commons-data-adapter:1.0.0') {
-    exclude group: 'com.github.rspace-os', module: 'rda-dmp-common-standard'
-    exclude group: 'com.github.rspace-os', module: 'rspace-repository-spi'
-    exclude group: 'log4j', module: 'log4j'
-    exclude group: 'org.slf4j', module: 'slf4j-log4j12'
-    exclude group: 'commons-io', module: 'commons-io'
+  implementation('com.github.rspace-os:digital-commons-data-java-client:1.1.0') {
     exclude group: 'com.jayway.jsonpath', module: 'json-path'
   }
   implementation 'com.github.rspace-os:protocols-java-client:2.0.0'
@@ -430,15 +413,6 @@ dependencies {
     exclude group: 'com.google.guava', module: 'guava'
   }
   implementation 'com.github.rspace-os:datacite-java-client:1.4.0'
-  implementation('com.github.rspace-os:rspace-egnyte:2.0.0') {
-    exclude group: 'commons-io', module: 'commons-io'
-    exclude group: 'jakarta.el', module: 'jakarta.el-api'
-  }
-  implementation('com.github.rspace-os:rspace-rest-api-utils:2.0.0') {
-    exclude group: 'com.github.rspace-os', module: 'rspace-core-util'
-    exclude group: 'commons-io', module: 'commons-io'
-    exclude group: 'io.github.resilience4j', module: 'resilience4j-all'
-  }
   testImplementation 'org.junit.jupiter:junit-jupiter-api:6.1.3'
   testImplementation 'org.junit.jupiter:junit-jupiter-engine:6.1.3'
   testImplementation 'org.junit.jupiter:junit-jupiter-params:6.1.3'
@@ -468,18 +442,16 @@ dependencies {
     exclude group: 'com.google.code.findbugs', module: 'jsr305'
     exclude group: 'com.google.errorprone', module: 'error_prone_annotations'
   }
-  implementation('com.github.rspace-os:rspace-snapgene-adapter:2.0.0') {
-    exclude group: 'com.github.rspace-os', module: 'rspace-core-util'
-  }
+  implementation 'io.github.resilience4j:resilience4j-all:1.2.0'
   implementation 'com.thoughtworks.xstream:xstream:1.4.21'
-  implementation('org.xhtmlrenderer:flying-saucer-pdf:9.7.1') {
+  implementation('org.xhtmlrenderer:flying-saucer-pdf:9.13.4') {
     exclude group: 'com.google.code.findbugs', module: 'jsr305'
     exclude group: 'org.slf4j', module: 'slf4j-api'
     exclude group: 'org.dom4j', module: 'dom4j'
   }
   implementation 'org.springframework:spring-websocket:6.2.19'
   implementation 'org.springframework:spring-messaging:6.2.19'
-  testImplementation 'org.json:json:20240303'
+  testImplementation 'org.json:json:20260719'
   testImplementation 'org.mockito:mockito-core:5.23.0'
   implementation 'commons-io:commons-io:2.22.0'
   implementation 'org.slf4j:slf4j-api:2.0.2'
@@ -543,7 +515,7 @@ def deployment = filterProperties['deployment']
 // Binary files, which filtering would corrupt
 def binaryPatterns = [
   'zip', 'doc', 'tif', 'tiff', 'jpg', 'png', 'pdf', 'mp3', 'ttf',
-  'jpeg', 'gif', 'docx', 'xlsx', 'odt', 'ods', 'odp', 'cdx', 'mp4', 'flv',
+  'jpeg', 'gif', 'docx', 'xlsx', 'odt', 'ods', 'odp', 'cdx', 'mp4', 'flv', 'dna', 'ab1', 'sbd',
 ].collectMany { ["**/*.${it}".toString(), "**/*.${it.toUpperCase()}".toString()] }
 
 sourceSets {
@@ -610,6 +582,16 @@ tasks.register('recreateDatabase', RecreateDatabase) {
   if (buildEnvironment != 'drop-recreate-hibernate-db') {
     baselineScript = layout.projectDirectory.file('src/main/resources/sqlUpdates/liquibaseConfig/rs-dbbaseline-utf8.sql')
   }
+  // Refuse to reset a database other than the one the app and tests will use, e.g. -Djdbc.url on
+  // another port while jdbc.server.url still points at the default localhost:3306.
+  def appJdbcUrl = setting('jdbc.url')
+  def resetTarget = "${filterProperties['jdbc.server.url']}/${filterProperties['jdbc.server.db']}".toString()
+  doFirst {
+    if (appJdbcUrl != null && !(appJdbcUrl ==~ /${java.util.regex.Pattern.quote(resetTarget)}(\?.*)?/)) {
+      throw new GradleException("${buildEnvironment} would reset ${resetTarget}, but jdbc.url is ${appJdbcUrl}. " +
+        'Set -Djdbc.server.url and -Djdbc.server.db to match -Djdbc.url.')
+    }
+  }
 }
 
 if (recreatesDatabase) {
@@ -623,7 +605,7 @@ if (recreatesDatabase) {
 // Tests
 // ---------------------------------------------------------------------------------------------
 def runProfileITs = ['RunConfigWiringTestIT', 'SysAdminConfigControllerMVCIT', 'SysAdminSupportControllerMVCIT']
-def problematicITs = ['ExportApiControllerMVCIT', 'CreateMissingUserFoldersForLabAdminsAndPIsIT']
+def problematicITs = ['ExportApiControllerMVCIT']
 
 // With the configuration cache on, Gradle runs a project's tasks in parallel. Test tasks share one
 // database, so they take turns.
@@ -666,7 +648,7 @@ tasks.withType(Test).configureEach {
       excludeTags(*excludedTestGroups.split(','))
     }
   }
-  maxHeapSize = '1536m'
+  maxHeapSize = '2g'
   jvmArgs '--add-opens=java.base/java.lang=ALL-UNNAMED', '--add-opens=java.base/java.io=ALL-UNNAMED',
     '--add-opens=java.rmi/sun.rmi.transport=ALL-UNNAMED', '--add-opens=java.base/java.util=ALL-UNNAMED'
   systemProperties cliSystemProperties
@@ -720,10 +702,26 @@ tasks.withType(Test).configureEach {
   }
 }
 
+// Booting the prod context seeds built-in forms and other content that nothing removes, which
+// breaks tests that count them (FormDaoTest), so ProdConfigWiringTest runs after `test`, in its own
+// task. -Dtest runs it under `test` like any other class.
+def prodWiringTest = '**/ProdConfigWiringTest.class'
+def testProduction = tasks.register('testProduction', Test) {
+  description = 'Runs ProdConfigWiringTest, which boots the prod Spring context.'
+  group = LifecycleBasePlugin.VERIFICATION_GROUP
+  testClassesDirs = sourceSets.test.output.classesDirs
+  classpath = sourceSets.test.runtimeClasspath
+  mustRunAfter tasks.named('test')
+  include prodWiringTest
+  onlyIf('-Dtest runs it under test') { !testPatterns }
+  onlyIf('-Dfast skips the tests that need a database') { !fastRun }
+}
 tasks.named('test') {
   if (!testPatterns) {
     include '**/Test*.class', '**/*Test.class', '**/*Tests.class', '**/*TestCase.class'
+    exclude prodWiringTest
   }
+  finalizedBy testProduction
 }
 
 def registerItTask = { String name, String desc, Closure configure ->
@@ -732,7 +730,7 @@ def registerItTask = { String name, String desc, Closure configure ->
     group = LifecycleBasePlugin.VERIFICATION_GROUP
     testClassesDirs = sourceSets.test.output.classesDirs
     classpath = sourceSets.test.runtimeClasspath
-    mustRunAfter tasks.named('test'), tasks.named('war')
+    mustRunAfter tasks.named('test'), testProduction, tasks.named('war')
     if (!testPatterns) {
       configure.delegate = it
       configure()
@@ -775,6 +773,9 @@ if (flag('enableTestCoverage')) {
     toolVersion = '0.8.15'
   }
   tasks.named('jacocoTestReport', JacocoReport) {
+    mustRunAfter testProduction
+    executionData.from(files(testProduction.map { it.extensions.getByType(JacocoTaskExtension).destinationFile })
+      .filter { it.exists() })
     reports {
       xml.required = true
       csv.required = true
@@ -909,7 +910,7 @@ def checkReleaseDependencies = tasks.register('checkReleaseDependencies') {
     }
   }
   doLast {
-    // The -<timestamp> suffix makes 2.29.0-SNAPSHOT-<timestamp> a release version, as it was for
+    // The -<timestamp> suffix makes 2.30.0-SNAPSHOT-<timestamp> a release version, as it was for
     // the enforcer's requireReleaseVersion rule.
     if (isSnapshot(projectVersion)) {
       throw new GradleException("Release builds need a release version, not ${projectVersion}")
@@ -951,10 +952,14 @@ tasks.register('printVersion') {
 
 // ---------------------------------------------------------------------------------------------
 // Formatting: spotlessApply and spotlessCheck (under `check`). -DspotlessStrict adds CleanThat;
-// -DspotlessFiles=<regex>[,<regex>...] limits both to files whose absolute path matches one.
+// -DspotlessFiles=<regex>[,<regex>...] limits both to files whose absolute path matches one, and
+// -DratchetFrom=<git ref> to files that differ from that ref.
 // ---------------------------------------------------------------------------------------------
 def spotlessFiles = setting('spotlessFiles')?.split(',')*.trim()?.findAll { it }
 spotless {
+  if (setting('ratchetFrom')) {
+    ratchetFrom setting('ratchetFrom')
+  }
   java {
     target 'src/**/*.java', 'buildSrc/src/**/*.java'
     if (spotlessFiles) {
@@ -963,6 +968,7 @@ spotless {
       })
     }
     toggleOffOn()
+    shortenFullyQualifiedTypes()
     if (flag('spotlessStrict')) {
       // Off by default because it rewrites more than formatting
       cleanthat().sourceCompatibility('1.7')
@@ -1050,6 +1056,14 @@ tasks.register('dumpClasspaths') {
 
 // Every module on a classpath needs a pin, so that its version is chosen deliberately, and every
 // pin needs a module, so the list does not rot.
+// These libraries' sources now live in this repository; a jar that still depends on one would put
+// a second, older copy of their classes on the classpath.
+def absorbedModules = ['rspace-core-model', 'rspace-core-util', 'rspace-audit', 'rspace-test-util',
+  'rspace-external-auth', 'rspace-license-server-entities', 'rspace-document-conversion-spi',
+  'rspace-egnyte', 'rspace-dataverse-adapter', 'rspace-figshare-adapter', 'rspace-dryad-adapter',
+  'rspace-zenodo-adapter', 'rspace-digital-commons-data-adapter', 'rspace-snapgene-adapter',
+  'rspace-repository-spi', 'rspace-rest-api-utils'].collect { "com.github.rspace-os:${it}".toString() }
+
 tasks.register('checkPinnedVersions') {
   description = 'Checks that gradle/pinned-versions.txt lists exactly the modules on the classpaths, at the declared versions.'
   group = LifecycleBasePlugin.VERIFICATION_GROUP
@@ -1076,6 +1090,11 @@ tasks.register('checkPinnedVersions') {
         'whose versions win. Make them equal:\n  ' + mismatched.sort().join('\n  '))
     }
     def resolved = classpaths.collectMany { it.get() }.collect { it.split(':')[0..1].join(':') }.toSet()
+    def absorbed = resolved.intersect(absorbedModules)
+    if (absorbed) {
+      throw new GradleException('These modules\' code now lives in this repository; exclude them from ' +
+        'whatever brings them in:\n  ' + absorbed.sort().join('\n  '))
+    }
     // Gradle-only: JUnit's launcher, and the bnd/OSGi annotations log4j's Gradle metadata adds
     def unpinned = (resolved - pinned).findAll { !(it ==~ /org\.junit\.platform:junit-platform-launcher|biz\.aQute\.bnd:.*|org\.osgi:.*/) }
     def unused = (pinned - resolved).findAll { it != 'com.squareup.okio:okio' }

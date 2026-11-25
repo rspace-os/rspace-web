@@ -36,48 +36,16 @@ GlobalInitManager.setApplicationInitialisors() AND IT DOES NOT populate with the
 classes do. (It does not add GroupSharedSnippetsFolderAppInitialiser)
 
 ProdConfigWiringTest is the automated test for app startup. It boots a Spring context for the prod profile, so it needs
-its own surefire execution. Otherwise several Spring containers run at once and their beans clash. Booting the prod
-context also seeds built-in forms and other content that nothing removes, so ProdConfigWiringTest must not run in
-default-test: it would break tests such as FormDaoTest that count forms. The pom excludes it from default-test and runs
-it in the unit-tests-production execution, a separate JVM that starts after default-test. The executions look like this:
-
-```
-<execution> <!-- separate execution for 'prod' profile tests -->
-						<id>unit-tests-production</id>
-						<phase>test</phase>
-						<goals>
-							<goal>test</goal>
-						</goals>
-						<configuration>
-							<skip>${skipUnitTests}</skip>
-							<includes>
-								<include>**/ProdConfigWiringTest.java</include>
-							</includes>
-						</configuration>
-					</execution>
-					<execution> <!-- for 'dev' profile IT tests -->
-						<id>integration-tests</id>
-						<phase>integration-test</phase>
-						<goals>
-							<goal>test</goal>
-						</goals>
-						<configuration>
-							<includes>
-								<include>**/*IT.java</include>
-							</includes>
-							<excludes>
-								<!-- problematic tests -->
-								<exclude>**/ExportApiControllerMVCIT.java</exclude>
-							</excludes>
-						</configuration>
-					</execution>
-```
+its own Gradle test task, which runs in its own JVM. Otherwise several Spring containers run at once and their beans
+clash. Booting the prod context also seeds built-in forms and other content that nothing removes, so
+ProdConfigWiringTest must not run in the `test` task: it would break tests such as FormDaoTest that count forms.
+`build.gradle` excludes it from `test` and runs it in `testProduction`, which `test` triggers and which starts after it.
 
 ProdConfigWiringTest uses the 'prod' profile, so it can test the real set of initialiser beans that run on a real app
 start, such as GroupSharedSnippetsFolderAppInitialiser. `-Dfast=true` skips ProdConfigWiringTest.
 
 It needs a disposable database. Booting a context runs the startup initialisers and leaves their data behind. A separate
-execution does not provide that database. When -Djdbc.url is set, as in CI and Jenkins, it is used as is and nothing is
+task does not provide that database. When -Djdbc.url is set, as in CI and Jenkins, it is used as is and nothing is
 started for you. Never point it at a database you want to keep. Without -Djdbc.url, the tests start a throwaway MariaDB
 in Docker.
 
