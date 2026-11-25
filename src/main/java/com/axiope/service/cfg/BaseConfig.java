@@ -154,6 +154,7 @@ import com.researchspace.service.cloud.impl.CreateLabGroupRequestHandler;
 import com.researchspace.service.cloud.impl.ShareRecordRequestHandler;
 import com.researchspace.service.dmp.DmpPlatformStatusResolver;
 import com.researchspace.service.dmp.DmpReporter;
+import com.researchspace.service.dmp.DmpSourceDetector;
 import com.researchspace.service.impl.ApiAvailabilityHandlerImpl;
 import com.researchspace.service.impl.AsyncDepositorImpl;
 import com.researchspace.service.impl.ChemistryImageUpdateInitialisor;
@@ -257,6 +258,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.FactoryBean;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.beans.factory.config.ConfigurableBeanFactory;
 import org.springframework.beans.factory.config.ServiceLocatorFactoryBean;
@@ -947,6 +949,11 @@ public abstract class BaseConfig {
   @Bean
   DmpPlatformStatusResolver dmpPlatformStatusResolver(IntegrationsHandler integrationsHandler) {
     return new DmpPlatformStatusResolver(integrationsHandler);
+  }
+
+  @Bean
+  DmpSourceDetector dmpSourceDetector(@Qualifier("compositeFileStore") FileStore fileStore) {
+    return new DmpSourceDetector(fileStore);
   }
 
   @Bean
