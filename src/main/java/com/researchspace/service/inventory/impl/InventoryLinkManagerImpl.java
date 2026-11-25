@@ -2,39 +2,66 @@ package com.researchspace.service.inventory.impl;
 
 import com.researchspace.api.v1.auth.ApiRuntimeException;
 import com.researchspace.api.v1.model.ApiInventoryLink;
+import com.researchspace.api.v1.model.ApiInventoryLinkFilestoreTarget;
 import com.researchspace.api.v1.model.ApiInventoryLinkTargetSummary;
 import com.researchspace.api.v1.model.ApiInventoryReferencingItem;
 import com.researchspace.dao.InventoryLinkDao;
 import com.researchspace.model.User;
 import com.researchspace.model.core.GlobalIdentifier;
 import com.researchspace.model.inventory.InventoryRecord;
+import com.researchspace.model.inventory.InventoryRecord.InventoryRecordType;
 import com.researchspace.model.inventory.field.ExtraLinkField;
 import com.researchspace.model.inventory.field.InventoryLink;
 import com.researchspace.model.inventory.field.InventoryLinkField;
+import com.researchspace.model.netfiles.NfsFieldLink;
+import com.researchspace.model.netfiles.NfsFileStore;
+import com.researchspace.model.netfiles.NfsFileSystem;
+import com.researchspace.service.FilestoreAclChecker;
 import com.researchspace.service.inventory.DataCiteRelationType;
+import com.researchspace.service.inventory.FilestoreLinkingItem;
 import com.researchspace.service.inventory.InventoryLinkManager;
 import com.researchspace.service.inventory.InventoryLinkValidator;
 import com.researchspace.service.inventory.InventoryPermissionUtils;
 import com.researchspace.service.inventory.LinkTargetResolver;
 import com.researchspace.service.inventory.LinkTargetSnapshotResolver;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import org.apache.commons.collections4.ListUtils;
+import org.apache.commons.lang3.StringUtils;
+import org.apache.commons.lang3.tuple.Pair;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 @Service
 public class InventoryLinkManagerImpl implements InventoryLinkManager {
 
+  private static final int PATH_BATCH_SIZE = 1000;
+
+  private static final Comparator<Pair<InventoryRecord, InventoryLink>> BY_GLOBAL_ID_THEN_RELATION =
+      Comparator.comparing(
+              (Pair<InventoryRecord, InventoryLink> item) ->
+                  item.getLeft().getOid().getPrefix().name())
+          .thenComparing(item -> item.getLeft().getOid().getDbId())
+          .thenComparing(
+              item -> item.getRight().getRelationType(),
+              Comparator.nullsFirst(Comparator.naturalOrder()));
+
   @Autowired private InventoryLinkDao linkDao;
   @Autowired private InventoryPermissionUtils permissionUtils;
   @Autowired private LinkTargetResolver linkTargetResolver;
   @Autowired private LinkTargetSnapshotResolver snapshotResolver;
+  @Autowired private FilestoreAclChecker aclChecker;
 
   @Override
   public InventoryLink createLink(ApiInventoryLink apiLink, User actor) {
-    assertWritable(apiLink, actor);
+    NfsFileStore store = assertWritable(apiLink, actor);
     InventoryLink entity = new InventoryLink();
-    applyApiToEntity(apiLink, entity);
+    applyApiToEntity(apiLink, entity, store);
     return linkDao.save(entity);
   }
 
@@ -50,8 +77,8 @@ public class InventoryLinkManagerImpl implements InventoryLinkManager {
 
   @Override
   public InventoryLink updateLink(InventoryLink existing, ApiInventoryLink apiLink, User actor) {
-    assertWritable(apiLink, actor);
-    applyApiToEntity(apiLink, existing);
+    NfsFileStore store = assertWritable(apiLink, actor);
+    applyApiToEntity(apiLink, existing, store);
     return linkDao.save(existing);
   }
 
@@ -114,6 +141,60 @@ public class InventoryLinkManagerImpl implements InventoryLinkManager {
   }
 
   @Override
+  public List<FilestoreLinkingItem> findItemsLinkingFilestorePaths(
+      NfsFileSystem fileSystem, Collection<String> absolutePaths, User actor) {
+    aclChecker.assertCanRead(actor, fileSystem);
+    List<String> paths = absolutePaths.stream().map(NfsFieldLink::normalisePath).toList();
+    List<Pair<InventoryRecord, InventoryLink>> linking = new ArrayList<>();
+    // a whole S3 folder listing in one IN list can exceed the database's packet size
+    for (List<String> batch : ListUtils.partition(paths, PATH_BATCH_SIZE)) {
+      for (ExtraLinkField field :
+          linkDao.findLinkFieldsTargetingFilestorePaths(fileSystem.getId(), batch)) {
+        linking.add(Pair.of(field.getInventoryRecord(), field.getLink()));
+      }
+      for (InventoryLinkField field :
+          linkDao.findStructuredLinkFieldsTargetingFilestorePaths(fileSystem.getId(), batch)) {
+        linking.add(Pair.of(field.getInventoryRecord(), field.getLink()));
+      }
+    }
+    Map<String, FilestoreLinkingItem> rows = new LinkedHashMap<>();
+    // one read check per item, however many of its links match
+    Map<String, Boolean> readable = new HashMap<>();
+    linking.stream()
+        .filter(item -> item.getLeft() != null && item.getRight() != null)
+        .filter(item -> !item.getLeft().isDeleted() && !isTemplate(item.getLeft()))
+        .sorted(BY_GLOBAL_ID_THEN_RELATION)
+        .forEach(
+            item -> addRowOrPlaceholder(rows, readable, item.getLeft(), item.getRight(), actor));
+    return new ArrayList<>(rows.values());
+  }
+
+  private static boolean isTemplate(InventoryRecord parent) {
+    return parent.getType() == InventoryRecordType.SAMPLE_TEMPLATE
+        || parent.getType() == InventoryRecordType.INSTRUMENT_TEMPLATE;
+  }
+
+  private void addRowOrPlaceholder(
+      Map<String, FilestoreLinkingItem> rows,
+      Map<String, Boolean> readable,
+      InventoryRecord parent,
+      InventoryLink link,
+      User actor) {
+    String globalId = parent.getOid().getIdString();
+    String type = parent.getType().toString();
+    String ownerFullName = parent.getOwner().getFullName();
+    if (readable.computeIfAbsent(
+        globalId, id -> permissionUtils.canUserReadInventoryRecord(parent, actor))) {
+      rows.putIfAbsent(
+          globalId + " " + link.getRelationType(),
+          new FilestoreLinkingItem(
+              globalId, parent.getName(), type, ownerFullName, link.getRelationType()));
+    } else {
+      rows.putIfAbsent(globalId, new FilestoreLinkingItem(null, null, type, ownerFullName, null));
+    }
+  }
+
+  @Override
   public ApiInventoryLinkTargetSummary getTargetSummary(String targetGlobalId, User actor) {
     GlobalIdentifier gid = parseAllowedTargetOrThrow(targetGlobalId);
     // current state of the base record: pin/revision deliberately null so the
@@ -131,12 +212,86 @@ public class InventoryLinkManagerImpl implements InventoryLinkManager {
     return summary;
   }
 
+  @Override
+  public ApiInventoryLinkTargetSummary getFilestoreTargetSummary(
+      Long filestoreId, String remotePath, User actor) {
+    ApiInventoryLinkFilestoreTarget target =
+        new ApiInventoryLinkFilestoreTarget(filestoreId, remotePath);
+    if (!target.namesAnItem()) {
+      throw filestoreTargetNotFound(target);
+    }
+    ApiInventoryLinkTargetSummary summary = new ApiInventoryLinkTargetSummary();
+    linkTargetResolver
+        .ownedFilestore(filestoreId, actor)
+        .ifPresent(
+            store -> {
+              summary.setReadable(true);
+              summary.setName(store.getName());
+              summary.setType(ApiInventoryLinkTargetSummary.FILESTORE_ITEM_TYPE);
+              summary.setDeleted(store.isDeleted());
+            });
+    return summary;
+  }
+
   /**
    * The checks every link write runs, and so canCreateLink too: one place, so they cannot drift.
+   * Returns the filestore of a Filestore item target, null for a Global ID target.
    */
-  private void assertWritable(ApiInventoryLink apiLink, User actor) {
+  private NfsFileStore assertWritable(ApiInventoryLink apiLink, User actor) {
+    if (apiLink.hasFilestoreTarget()) {
+      return assertFilestoreTargetWritable(apiLink, actor);
+    }
     validateForWrite(apiLink);
     assertTargetAcceptable(apiLink, actor);
+    return null;
+  }
+
+  /**
+   * Mirrors {@link InventoryLinkValidator} for a Filestore item target, then requires a filestore
+   * the actor owns and has not removed (ADR 0016). The path is checked before the lookup, and its
+   * length after it, since the absolute path needs the filestore.
+   */
+  private NfsFileStore assertFilestoreTargetWritable(ApiInventoryLink apiLink, User actor) {
+    ApiInventoryLinkFilestoreTarget target = apiLink.getFilestoreTarget();
+    if (StringUtils.isNotBlank(apiLink.getTargetGlobalId())) {
+      throw new ApiRuntimeException("errors.inventory.field.linkTargetAmbiguous");
+    }
+    if (!DataCiteRelationType.isValid(apiLink.getRelationType())) {
+      throw new ApiRuntimeException(
+          "errors.inventory.field.linkRelationTypeInvalid", apiLink.getRelationType());
+    }
+    if (apiLink.getVersionPin() != null) {
+      throw new ApiRuntimeException(
+          "errors.inventory.field.linkTargetVersionNotFound",
+          target.asLogicPath(),
+          apiLink.getVersionPin());
+    }
+    if (!target.namesAnItem()) {
+      throw filestoreTargetNotFound(target);
+    }
+    NfsFileStore store =
+        linkTargetResolver
+            .ownedFilestore(target.getFilestoreId(), actor)
+            .filter(owned -> !owned.isDeleted())
+            .orElseThrow(() -> filestoreTargetNotFound(target));
+    InventoryLink probe = new InventoryLink();
+    probe.setFilestoreTarget(store, target.getRemotePath());
+    if (exceedsPathColumn(probe.getTargetRemotePath())
+        || exceedsPathColumn(probe.getTargetAbsolutePath())) {
+      throw filestoreTargetNotFound(target);
+    }
+    return store;
+  }
+
+  /** The utf8mb4 path columns count characters, so a supplementary character counts as one. */
+  private static boolean exceedsPathColumn(String path) {
+    return path.codePointCount(0, path.length()) > InventoryLink.MAX_PATH_LENGTH;
+  }
+
+  private static ApiRuntimeException filestoreTargetNotFound(
+      ApiInventoryLinkFilestoreTarget target) {
+    return new ApiRuntimeException(
+        "errors.inventory.field.linkTargetNotFound", target.asLogicPath());
   }
 
   /**
@@ -206,14 +361,16 @@ public class InventoryLinkManagerImpl implements InventoryLinkManager {
     return new GlobalIdentifier(gid.getPrefix(), gid.getDbId()).getIdString();
   }
 
-  private void applyApiToEntity(ApiInventoryLink api, InventoryLink entity) {
+  private void applyApiToEntity(ApiInventoryLink api, InventoryLink entity, NfsFileStore store) {
     entity.setRelationType(api.getRelationType());
+    if (api.hasFilestoreTarget()) {
+      entity.setFilestoreTarget(store, api.getFilestoreTarget().getRemotePath());
+      return;
+    }
     GlobalIdentifier gid = new GlobalIdentifier(api.getTargetGlobalId());
     // persist the unsuffixed base id: the version lives in versionPin, so a
     // "vN" suffix on the incoming id must not be doubly encoded in the row
-    entity.setTargetGlobalId(baseId(gid));
-    entity.setTargetPrefix(gid.getPrefix());
-    entity.setTargetDbId(gid.getDbId());
+    entity.setGlobalIdTarget(new GlobalIdentifier(gid.getPrefix(), gid.getDbId()));
     Long versionPin = pinOf(api, gid);
     entity.setVersionPin(versionPin);
     // Capture the exact audit revision the pinned version maps to. Null version means "latest",
