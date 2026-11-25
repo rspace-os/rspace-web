@@ -306,6 +306,17 @@ public class SignupController extends BaseController {
       }
       user.setPassword(pwd);
       user.setConfirmPassword(pwd);
+      // the form hides the PI option from these users; ignore it if the request sends it anyway
+      if (properties.isSSOSelfDeclarePiEnabled()
+          && user.isPicreateGroupOnSignup()
+          && !getIsAllowedPiRoleFromRemote(request)) {
+        SECURITY_LOG.warn(
+            "SSO signup for [{}] from {} asked for the PI role, which the identity provider does"
+                + " not allow; signing up as a regular user",
+            user.getUsername(),
+            RequestUtil.remoteAddr(request));
+        user.setPicreateGroupOnSignup(false);
+      }
     }
     addRole(user);
 
