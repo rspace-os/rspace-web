@@ -288,6 +288,7 @@ jobs:
             -Denvironment=drop-recreate-db \
             -Dspring.profiles.active=prod \
             -DreactDevMode=false \
+            -Ddev.mode.enabled=false \
             -Dchemistry.provider=indigo \
             -Dchemistry.service.url=http://localhost:8090 \
             -Demail.enabled=true \
