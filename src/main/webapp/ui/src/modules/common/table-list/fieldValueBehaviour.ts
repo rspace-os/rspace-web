@@ -1,7 +1,7 @@
 import { Temporal } from "@js-temporal/polyfill";
 import type { HTMLInputTypeAttribute } from "react";
 import type * as v from "valibot";
-import type { ResolvedFieldConfig, SelectOption } from "@/modules/common/collection/config";
+import type { ResolvedFieldConfig, SelectOption, StructuredFieldType } from "@/modules/common/collection/config";
 import {
   type DisplayFormat,
   type FieldType,
@@ -17,7 +17,7 @@ import {
 import { booleanScalar, dateTimeScalar, numberScalar } from "./schema";
 import type { FilterScalar } from "./types";
 
-type ScalarFieldType = Exclude<FieldType, "array" | "object">;
+type ScalarFieldType = Exclude<FieldType, StructuredFieldType>;
 
 export type ValueBehaviour = {
   /** Schema for a typed URL `where` scalar; absent keeps the string. */
