@@ -661,6 +661,14 @@ public class MediaManagerImpl implements MediaManager {
     ImageBlob svgByteBlob = new ImageBlob(svgBytes);
     if (mathId != null) {
       math = mathDao.get(mathId);
+      Optional<BaseRecord> mathRecord = recordAdapter.getAsBaseRecord(math);
+      if (mathRecord.isEmpty()
+          || !permUtils.isPermitted(mathRecord.get(), PermissionType.WRITE, subject)) {
+        throw new AuthorizationException(
+            messages.getMessage(
+                "errors.authorization.failure.saveMathEquation",
+                new Object[] {subject.getUsername()}));
+      }
       math.setLatex(latex);
       math.setMathSvg(svgByteBlob);
     } else {
