@@ -63,6 +63,7 @@
     "@storybook/addon-docs": "10.6.9",
     "@storybook/addon-vitest": "10.6.9",
     "@storybook/react-vite": "10.6.9",
+    "@storybook/tanstack-react": "10.6.9",
     "@suspensive/react": "3.21.4",
     "@tailwindcss/vite": "4.3.5",
     "@tanstack/router-plugin": "1.170.0",
