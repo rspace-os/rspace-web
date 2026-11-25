@@ -428,6 +428,13 @@ public class RecordSharingManagerImpl implements RecordSharingManager {
   @Override
   public ErrorList updatePermissionForRecord(Long recordGroupSharing, String action, String uname) {
     RecordGroupSharing rgs = get(recordGroupSharing);
+    if (!permissnUtils.isPermitted(
+        rgs.getShared(), PermissionType.SHARE, userDao.getUserByUsername(uname))) {
+      throw new AuthorizationException(
+          messages.getMessage(
+              "errors.authorization.failure.changeSharePermission",
+              new Object[] {uname, rgs.getShared().getId()}));
+    }
     PermissionType type = permissnUtils.createFromString(action);
 
     AbstractUserOrGroupImpl userOrGroup = rgs.getSharee();
