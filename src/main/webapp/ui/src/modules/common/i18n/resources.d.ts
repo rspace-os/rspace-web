@@ -5615,8 +5615,6 @@ export default interface Resources {
       },
       "dmp": {
         "errors": {
-          "bothArgosAndDmpToolEnabled": "DMPTool and Argos cannot both be enabled",
-          "dmpHasNoDoi": "The selected DMP doesn't have a DOI",
           "import": "Couldn't import DMP",
           "invalidLicenseUrl": "{0} is not a valid URL",
           "list": "Couldn't list DMPs",
