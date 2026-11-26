@@ -6024,6 +6024,7 @@ export default interface Resources {
       "invalidChars": "{0} is not an allowed character for {1}",
       "invalidDateFormat": "Invalid date format used.",
       "invalidDateFormattingString": "Invalid date formatting String used.",
+      "invalidFormFields": "Your request could not be processed. Please submit it using the form.",
       "invalidOrderByClause": "Invalid order by clause {0} - should be one of {1}",
       "invalidPassword": "Password must be between {0} and {1} characters. Numbers, letters, spaces and these special characters are allowed: !\"#$%&'()*+,-./:;<=>?@[]^_`'{'|'}'~",
       "invalidRole": "{0} is not a valid role name - must be one of {1}",
@@ -6111,7 +6112,6 @@ export default interface Resources {
         "structuredDocumentRequired": "only structured documents can be signed"
       },
       "signup": {
-        "invalidFields": "Your sign-up could not be processed. Please sign up using the form.",
         "rateLimited": "Too many sign-ups are being processed right now. Please try again in a moment."
       },
       "signupCode": {

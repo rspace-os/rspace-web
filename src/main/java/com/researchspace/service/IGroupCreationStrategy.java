@@ -82,5 +82,14 @@ public interface IGroupCreationStrategy {
       GroupType groupType,
       Map<User, RoleInGroup> members);
 
-  Group createAndSaveGroup(Group group, User groupCreator, List<User> users);
+  /**
+   * Saves a new, unsaved group and adds the given users to it.
+   *
+   * @param group a group that has not been saved yet
+   * @param groupCreator the logged-in user creating the group
+   * @param users the users to add to the group
+   * @return the saved group
+   * @throws IllegalArgumentException if the group already has an id
+   */
+  Group saveNewGroup(Group group, User groupCreator, List<User> users);
 }
