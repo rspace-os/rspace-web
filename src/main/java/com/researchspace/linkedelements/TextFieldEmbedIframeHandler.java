@@ -47,8 +47,7 @@ public class TextFieldEmbedIframeHandler {
 
   static {
     knownIframeAttrsAndPatterns = new LinkedHashMap<>();
-    knownIframeAttrsAndPatterns.put(
-        "src", ".+"); /* src was already validated for iframe to be processed */
+    knownIframeAttrsAndPatterns.put("src", "(" + String.join(")|(", knownIframeSrcPatterns) + ")");
     knownIframeAttrsAndPatterns.put("title", "[\\w\\s]*");
     knownIframeAttrsAndPatterns.put("width", "\\d+");
     knownIframeAttrsAndPatterns.put("height", "\\d+");
@@ -78,10 +77,11 @@ public class TextFieldEmbedIframeHandler {
    * <p>Also removes any incoming paragraphs marked with supported iframe class
    * ('rsKnownIframeReplacement'), as these should be only added by our internal (trusted) code. We
    * need to properly decode input into jsoup Document to make sure such paragraphs won't get
-   * through.
+   * through. The input is parsed as a body fragment, as Jsoup.clean() does: a full-document parse
+   * can drop elements the cleaner later keeps (e.g. after a leading frameset).
    */
   public String encodeKnownIframesAsParagraphs(String input) {
-    Document d = Jsoup.parse(input);
+    Document d = Jsoup.parseBodyFragment(input);
     boolean contentChanged = false;
 
     Elements incomingInternalParagraphs = d.getElementsByClass(KNOWN_IFRAME_PARAGRAPH_CLASS);
@@ -154,7 +154,11 @@ public class TextFieldEmbedIframeHandler {
     }
 
     for (Element p : knownIframeParagraphs) {
-      p.replaceWith(decodeKnownIframeFromParagraph(p));
+      if (isKnownIframeSrc(p.attr("data-src"))) {
+        p.replaceWith(decodeKnownIframeFromParagraph(p));
+      } else {
+        p.remove();
+      }
     }
     return printDocumentAsHtmlString(d);
   }
@@ -171,6 +175,10 @@ public class TextFieldEmbedIframeHandler {
     return contentChanged;
   }
 
+  /*
+   * Values are re-checked against their patterns, which admit no quotes, because the template
+   * pastes them in unescaped and the paragraph may not have been written by our encoder.
+   */
   private Element decodeKnownIframeFromParagraph(Element p) {
 
     Map<String, Object> velocityModel = new HashMap<>();
@@ -178,7 +186,10 @@ public class TextFieldEmbedIframeHandler {
       String dataAttrName = "data-" + attrName;
       String attrValue = "";
       if (p.hasAttr(dataAttrName)) {
-        attrValue = attrName + "=\"" + p.attr(dataAttrName) + "\"";
+        String validValue = getEncodedAttrValue(attrName, p.attr(dataAttrName));
+        if (validValue != null) {
+          attrValue = attrName + "=\"" + validValue + "\"";
+        }
       }
       velocityModel.put(attrName, attrValue);
     }
