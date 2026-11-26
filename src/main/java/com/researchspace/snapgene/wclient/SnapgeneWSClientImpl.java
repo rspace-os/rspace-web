@@ -77,7 +77,7 @@ public class SnapgeneWSClientImpl implements SnapgeneWSClient {
    * for testing, allowing setting of mock template
    */
   SnapgeneWSClientImpl(URI url, RestTemplate restTemplate, Supplier<String> customerIDSupplier) {
-    this(url, restTemplate, new SimpleResilienceFacade(1000, 50), customerIDSupplier);
+    this(url, restTemplate, new SimpleResilienceFacade("snapgene", 1000, 50), customerIDSupplier);
   }
 
   /*

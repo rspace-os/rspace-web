@@ -45,7 +45,7 @@ class SnapgeneWSClientImplTest {
         new SnapgeneWSClientImpl(
             URI.create("http://snapgene.example"),
             template,
-            new SimpleResilienceFacade(10, 20),
+            new SimpleResilienceFacade("snapgene", 10, 20),
             () -> "customer");
     client.init();
   }
