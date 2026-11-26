@@ -1,8 +1,7 @@
 import Badge from "@mui/material/Badge";
 import SvgIcon from "@mui/material/SvgIcon";
 import { useTheme } from "@mui/material/styles";
-import { observer } from "mobx-react-lite";
-import type React from "react";
+import React from "react";
 
 type NumberedLocationArgs = {
   number: number;
@@ -72,4 +71,4 @@ function NumberedLocation({
   );
 }
 
-export default observer(NumberedLocation);
+export default React.memo(NumberedLocation);
