@@ -14,14 +14,14 @@ import io.vavr.control.Try;
 import jakarta.annotation.PostConstruct;
 import java.io.File;
 import java.io.FileNotFoundException;
-import java.io.FileOutputStream;
 import java.io.IOException;
 import java.net.URI;
+import java.nio.file.Files;
+import java.util.function.Function;
 import java.util.function.Supplier;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.io.FileUtils;
 import org.apache.commons.io.FilenameUtils;
-import org.apache.commons.io.IOUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.http.HttpEntity;
@@ -58,6 +58,7 @@ public class SnapgeneWSClientImpl implements SnapgeneWSClient {
   private String customerID = "UNDEFINED_CUSTOMER";
   private Supplier<String> customerIDSupplier;
   private static final int CONNECTION_TIMEOUT = 2000;
+  private static final int READ_TIMEOUT = 60_000;
 
   public SnapgeneWSClientImpl(URI url, Supplier<String> customerIDSupplier) {
     this(url, createRestTemplate(), customerIDSupplier);
@@ -68,6 +69,7 @@ public class SnapgeneWSClientImpl implements SnapgeneWSClient {
     SimpleClientHttpRequestFactory rf =
         (SimpleClientHttpRequestFactory) template.getRequestFactory();
     rf.setConnectTimeout(CONNECTION_TIMEOUT);
+    rf.setReadTimeout(READ_TIMEOUT);
     return template;
   }
 
@@ -163,15 +165,16 @@ public class SnapgeneWSClientImpl implements SnapgeneWSClient {
    */
   @Override
   public Either<ApiError, String> enzymes(File file, ReportEnzymesConfig config) {
-    Either<ApiError, File> nativeDnaFile = convertToNativeFileIfNeeded(file);
-    if (nativeDnaFile.isLeft()) {
-      return Either.left(nativeDnaFile.getLeft());
-    }
-    LinkedMultiValueMap<String, Object> map = createFileMap(nativeDnaFile.get(), config);
-    HttpEntity<LinkedMultiValueMap<String, Object>> requestEntity =
-        createFilePostRequestEntity(map);
-    return makeApiCall(
-        () -> template.exchange(reportEnzymes, HttpMethod.POST, requestEntity, String.class));
+    return withNativeDnaFile(
+        file,
+        dnaFile ->
+            makeApiCall(
+                () ->
+                    template.exchange(
+                        reportEnzymes,
+                        HttpMethod.POST,
+                        createFilePostRequestEntity(createFileMap(dnaFile, config)),
+                        String.class)));
   }
 
   /**
@@ -181,15 +184,35 @@ public class SnapgeneWSClientImpl implements SnapgeneWSClient {
    */
   @Override
   public Either<ApiError, String> orfs(File file, ReportORFsConfig config) {
+    return withNativeDnaFile(
+        file,
+        dnaFile ->
+            makeApiCall(
+                () ->
+                    template.exchange(
+                        reportORFs,
+                        HttpMethod.POST,
+                        createFilePostRequestEntity(createFileMap(dnaFile, config)),
+                        String.class)));
+  }
+
+  private <T> Either<ApiError, T> withNativeDnaFile(
+      File file, Function<File, Either<ApiError, T>> call) {
     Either<ApiError, File> nativeDnaFile = convertToNativeFileIfNeeded(file);
     if (nativeDnaFile.isLeft()) {
       return Either.left(nativeDnaFile.getLeft());
     }
-    LinkedMultiValueMap<String, Object> map = createFileMap(nativeDnaFile.get(), config);
-    HttpEntity<LinkedMultiValueMap<String, Object>> requestEntity =
-        createFilePostRequestEntity(map);
-    return makeApiCall(
-        () -> template.exchange(reportORFs, HttpMethod.POST, requestEntity, String.class));
+    try {
+      return call.apply(nativeDnaFile.get());
+    } finally {
+      deleteIfConverted(file, nativeDnaFile.get());
+    }
+  }
+
+  private void deleteIfConverted(File original, File nativeDnaFile) {
+    if (!nativeDnaFile.equals(original)) {
+      FileUtils.deleteQuietly(nativeDnaFile);
+    }
   }
 
   private Either<ApiError, File> convertToNativeFileIfNeeded(File file) {
@@ -214,17 +237,16 @@ public class SnapgeneWSClientImpl implements SnapgeneWSClient {
    */
   @Override
   public Either<ApiError, SnapgeneResponse> exportDnaFile(File file, ExportDnaFileConfig config) {
-    Either<ApiError, File> nativeDnaFile = convertToNativeFileIfNeeded(file);
-    if (nativeDnaFile.isLeft()) {
-      return Either.left(nativeDnaFile.getLeft());
-    }
-    LinkedMultiValueMap<String, Object> map = createFileMap(nativeDnaFile.get(), config);
-    HttpEntity<LinkedMultiValueMap<String, Object>> requestEntity =
-        createFilePostRequestEntity(map);
-    return makeApiCall(
-        () ->
-            template.exchange(
-                exportDnaFile, HttpMethod.POST, requestEntity, SnapgeneResponse.class));
+    return withNativeDnaFile(
+        file,
+        dnaFile ->
+            makeApiCall(
+                () ->
+                    template.exchange(
+                        exportDnaFile,
+                        HttpMethod.POST,
+                        createFilePostRequestEntity(createFileMap(dnaFile, config)),
+                        SnapgeneResponse.class)));
   }
 
   /**
@@ -274,15 +296,16 @@ public class SnapgeneWSClientImpl implements SnapgeneWSClient {
     if (nativeDnaFile.isLeft()) {
       return Either.left(nativeDnaFile.getLeft());
     }
-    Either<ApiError, SnapgeneResponse> convertToPngResponse =
-        convertToPngFile(nativeDnaFile.get(), pngConfig)
-            .peek(r -> downloadFile(r.getOutputFileName()));
-    if (convertToPngResponse.isLeft()) {
-      log.warn("Conversion to PNG failed - {}", convertToPngResponse.getLeft().getMessage());
-      return convertToPngResponse.map(sr -> new byte[0]);
-    } else {
-      String pngFileName = convertToPngResponse.get().getOutputFileName();
-      return downloadFile(pngFileName);
+    try {
+      Either<ApiError, SnapgeneResponse> convertToPngResponse =
+          convertToPngFile(nativeDnaFile.get(), pngConfig);
+      if (convertToPngResponse.isLeft()) {
+        log.warn("Conversion to PNG failed - {}", convertToPngResponse.getLeft().getMessage());
+        return Either.left(convertToPngResponse.getLeft());
+      }
+      return downloadFile(convertToPngResponse.get().getOutputFileName());
+    } finally {
+      deleteIfConverted(fileToConvert, nativeDnaFile.get());
     }
   }
 
@@ -308,9 +331,13 @@ public class SnapgeneWSClientImpl implements SnapgeneWSClient {
             "Downloading converted file failed - {}", nativeDnaFileEither.getLeft().getMessage());
         return Either.left(nativeDnaFileEither.getLeft());
       } else {
-        FileUtils.getTempDirectory();
-        nativeDnaFile = new File(FileUtils.getTempDirectory(), dnaOutfileName);
-        IOUtils.write(nativeDnaFileEither.get(), new FileOutputStream(nativeDnaFile));
+        nativeDnaFile = Files.createTempFile("snapgene", ".dna").toFile();
+        try {
+          Files.write(nativeDnaFile.toPath(), nativeDnaFileEither.get());
+        } catch (IOException e) {
+          FileUtils.deleteQuietly(nativeDnaFile);
+          throw e;
+        }
       }
     }
     return Either.right(nativeDnaFile);
