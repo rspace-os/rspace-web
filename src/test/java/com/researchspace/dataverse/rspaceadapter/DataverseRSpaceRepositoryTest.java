@@ -1,8 +1,8 @@
 package com.researchspace.dataverse.rspaceadapter;
 
 import static com.researchspace.core.util.TransformerUtils.toList;
-import static com.researchspace.dataverse.rspaceadapter.DataverseRSpaceRepository.IGSN_INVENTORY_LINKED_ITEMS;
-import static com.researchspace.dataverse.rspaceadapter.DataverseRSpaceRepository.RAID_METADATA_PROPERTY;
+import static com.researchspace.repository.spi.SubmissionMetadata.IGSN_INVENTORY_LINKED_ITEMS;
+import static com.researchspace.repository.spi.SubmissionMetadata.RAID_METADATA_PROPERTY;
 import static org.apache.commons.io.FileUtils.listFiles;
 import static org.apache.commons.io.filefilter.FileFilterUtils.directoryFileFilter;
 import static org.apache.commons.io.filefilter.FileFilterUtils.fileFileFilter;

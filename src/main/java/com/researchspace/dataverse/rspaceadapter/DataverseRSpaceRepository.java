@@ -55,8 +55,6 @@ import org.springframework.web.client.RestClientException;
 public class DataverseRSpaceRepository implements IRepository {
 
   static final String ARCHIVE_RESOURCE_FOLDER = "/resources/";
-  public static final String RAID_METADATA_PROPERTY = "raid";
-  public static final String IGSN_INVENTORY_LINKED_ITEMS = "igsnInventoryLinkedItems";
 
   private DataverseAPI dvAPI;
 
@@ -201,12 +199,17 @@ public class DataverseRSpaceRepository implements IRepository {
       facade.setMetadataLanguage(metadata.getOtherProperties().get("metadataLanguage"));
     }
     facade.setDepositor(depositorName);
-    if (metadata.hasOtherProperty(RAID_METADATA_PROPERTY)) {
-      facade.setOtherReferences(List.of(metadata.getOtherProperties().get(RAID_METADATA_PROPERTY)));
+    if (metadata.hasOtherProperty(SubmissionMetadata.RAID_METADATA_PROPERTY)) {
+      facade.setOtherReferences(
+          List.of(metadata.getOtherProperties().get(SubmissionMetadata.RAID_METADATA_PROPERTY)));
     }
-    if (metadata.hasOtherProperty(IGSN_INVENTORY_LINKED_ITEMS)) {
+    if (metadata.hasOtherProperty(SubmissionMetadata.IGSN_INVENTORY_LINKED_ITEMS)) {
       facade.setRelatedMaterial(
-          Arrays.asList(metadata.getOtherProperties().get(IGSN_INVENTORY_LINKED_ITEMS).split(",")));
+          Arrays.asList(
+              metadata
+                  .getOtherProperties()
+                  .get(SubmissionMetadata.IGSN_INVENTORY_LINKED_ITEMS)
+                  .split(",")));
     }
 
     return facade;
@@ -255,7 +258,7 @@ public class DataverseRSpaceRepository implements IRepository {
       }
 
     } catch (RestClientException e) {
-      log.error("Couldn't perform test action {}" + e.getMessage());
+      log.error("Couldn't perform test action {}", e.getMessage());
       return new RepositoryOperationResult(
           false, "Test connection failed - " + e.getMessage(), null);
     }

@@ -1,6 +1,6 @@
 package com.researchspace.zenodo.rspaceadapter;
 
-import static com.researchspace.zenodo.rspaceadapter.ZenodoRSpaceRepository.RAID_METADATA_PROPERTY;
+import static com.researchspace.repository.spi.SubmissionMetadata.RAID_METADATA_PROPERTY;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;

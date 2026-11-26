@@ -218,7 +218,7 @@ public class FigshareRSpaceRepository implements IRepository, RepositoryConfigur
             false, "Test connection failed - please check settings.", null);
       }
     } catch (RestClientException e) {
-      log.error("Couldn't perform test action {}" + e.getMessage());
+      log.error("Couldn't perform test action {}", e.getMessage());
       return new RepositoryOperationResult(
           false, "Test connection failed - " + e.getMessage(), null);
     }

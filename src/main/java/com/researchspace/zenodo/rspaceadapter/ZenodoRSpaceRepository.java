@@ -6,6 +6,7 @@ import com.researchspace.repository.spi.LicenseConfigInfo;
 import com.researchspace.repository.spi.RepositoryConfig;
 import com.researchspace.repository.spi.RepositoryConfigurer;
 import com.researchspace.repository.spi.RepositoryOperationResult;
+import com.researchspace.repository.spi.ResearchDomainDefaults;
 import com.researchspace.repository.spi.Subject;
 import com.researchspace.repository.spi.SubmissionMetadata;
 import com.researchspace.repository.spi.properties.RepoProperty;
@@ -15,7 +16,6 @@ import com.researchspace.zenodo.model.RelatedIdentifier;
 import com.researchspace.zenodo.model.ZenodoDeposition;
 import com.researchspace.zenodo.model.ZenodoFile;
 import com.researchspace.zenodo.model.ZenodoSubmission;
-import com.researchspace.zenodo.utils.ZenodoRSpaceAdapterUtils;
 import java.io.File;
 import java.io.IOException;
 import java.net.MalformedURLException;
@@ -35,7 +35,6 @@ import org.springframework.web.client.RestClientException;
 public class ZenodoRSpaceRepository implements IRepository, RepositoryConfigurer {
 
   private ZenodoClient zenodoClient;
-  protected static final String RAID_METADATA_PROPERTY = "raid";
 
   @Override
   public void configure(RepositoryConfig repositoryConfig) {
@@ -110,10 +109,14 @@ public class ZenodoRSpaceRepository implements IRepository, RepositoryConfigurer
     }
     // add related RAiD
     if (submissionMetadata.getOtherProperties() != null
-        && submissionMetadata.getOtherProperties().containsKey(RAID_METADATA_PROPERTY)) {
+        && submissionMetadata
+            .getOtherProperties()
+            .containsKey(SubmissionMetadata.RAID_METADATA_PROPERTY)) {
       relatedIdentifiers.add(
           new RelatedIdentifier(
-              submissionMetadata.getOtherProperties().get(RAID_METADATA_PROPERTY),
+              submissionMetadata
+                  .getOtherProperties()
+                  .get(SubmissionMetadata.RAID_METADATA_PROPERTY),
               "isPartOf",
               "other"));
     }
@@ -139,13 +142,13 @@ public class ZenodoRSpaceRepository implements IRepository, RepositoryConfigurer
 
   @Override
   public List<Subject> getSubjects() {
-    return ZenodoRSpaceAdapterUtils.getZenodoSubjects();
+    return ResearchDomainDefaults.getSubjects();
   }
 
   @SneakyThrows
   @Override
   public LicenseConfigInfo getLicenseConfigInfo() {
-    return new LicenseConfigInfo(true, false, ZenodoRSpaceAdapterUtils.getZenodoLicenses());
+    return new LicenseConfigInfo(true, false, ResearchDomainDefaults.getLicenses());
   }
 
   @Override
