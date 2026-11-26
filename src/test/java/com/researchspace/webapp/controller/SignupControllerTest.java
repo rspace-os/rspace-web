@@ -143,7 +143,7 @@ public class SignupControllerTest {
       capture.stop();
     }
 
-    assertEquals("errors.signup.invalidFields", errors.getGlobalError().getCode());
+    assertEquals("errors.invalidFormFields", errors.getGlobalError().getCode());
     assertThat(capture.logContents)
         .contains("not bound: ", "id", "usernameAlias")
         .doesNotContain("notAUserField")

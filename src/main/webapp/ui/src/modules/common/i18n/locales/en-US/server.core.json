@@ -195,9 +195,9 @@
       "rateLimited": "Too many password resets are being processed right now. Please try again in a moment."
     },
     "signup": {
-      "rateLimited": "Too many sign-ups are being processed right now. Please try again in a moment.",
-      "invalidFields": "Your sign-up could not be processed. Please sign up using the form."
+      "rateLimited": "Too many sign-ups are being processed right now. Please try again in a moment."
     },
+    "invalidFormFields": "Your request could not be processed. Please submit it using the form.",
     "composedId": {
       "missing": "No id to retrieve",
       "invalidFormat": "Incorrect id format - should be ''\\d+-\\d+'' but was ''{0}''"
