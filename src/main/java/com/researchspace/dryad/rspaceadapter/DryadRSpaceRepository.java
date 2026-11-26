@@ -26,6 +26,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.SneakyThrows;
@@ -90,7 +91,8 @@ public class DryadRSpaceRepository implements IRepository, RepositoryConfigurer 
     dryadSubmission.setFieldOfScience(submissionMetadata.getSubjects().get(0));
     dryadSubmission.setAuthors(getDryadAuthors(submissionMetadata.getAuthors()));
     dryadSubmission.setFunders(getDryadFunders(submissionMetadata.getOtherProperties()));
-    dryadSubmission.setLicense(String.valueOf(submissionMetadata.getLicense()));
+    Optional<URL> license = submissionMetadata.getLicense();
+    dryadSubmission.setLicense(license == null ? null : license.map(URL::toString).orElse(null));
     return dryadSubmission;
   }
 

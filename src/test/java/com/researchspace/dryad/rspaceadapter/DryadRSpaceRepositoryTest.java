@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.fasterxml.jackson.databind.DeserializationFeature;
@@ -31,6 +32,7 @@ import java.util.Optional;
 import org.apache.commons.io.IOUtils;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
@@ -70,6 +72,19 @@ class DryadRSpaceRepositoryTest {
     assertEquals(
         "https://dryad-stg.cdlib.org/stash/edit/doi%3A10.7959%2Fdryad.5dv41ns2h/9pnE2U9VVe3mMQ",
         dataset.getUrl().toString());
+  }
+
+  @Test
+  void licenseIsSentAsItsUrl() throws IOException {
+    when(dryadClient.createSubmission(any(DryadSubmission.class))).thenReturn(getDryadDataset());
+
+    repoAdapter.submitDeposit(
+        null, new File("src/test/resources/test.txt"), getTestSubmissionMetaData(), null);
+
+    ArgumentCaptor<DryadSubmission> submission = ArgumentCaptor.forClass(DryadSubmission.class);
+    verify(dryadClient).createSubmission(submission.capture());
+    assertEquals(
+        "https://creativecommons.org/publicdomain/zero/1.0/", submission.getValue().getLicense());
   }
 
   @Test
