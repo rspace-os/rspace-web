@@ -587,7 +587,7 @@ All of these options have sensible defaults.
 This is an advanced topic and on initial set up will not require configuration. Regular monitoring
 can detect if and when the caches become full.
 These  caches can become full when using the default settings. You can see the cache usage in the
-System->Monitoring tab. If either of these caches is at, or near, 100% capacity it is a good idea to resize.
+Monitoring page in the System top bar, once monitoring is turned on (see [Monitoring](#monitoring)). If either of these caches is at, or near, 100% capacity it is a good idea to resize.
 Try doubling the cache size until the cache is no longer full. Resetting these properties requires a restart to take effect. Population of caches depends on usage and may take some time (hours or days) before the  caches are being used fully.
 The values are the number of items to store in the cache.
 
@@ -622,8 +622,33 @@ The public Inventory client that every install ships is accepted on this route b
 
 ### Monitoring
 
-RSpace contains an embedded monitoring capability to monitor CPU usage, memory, server load etc at `/monitoring` . The login username is
-`rs_monitoring`.
+RSpace contains an embedded monitoring capability (JavaMelody) to monitor CPU usage, memory, server load etc at `/monitoring`.
+
+Monitoring is off by default. It records no metrics and `/monitoring` is not found. To turn it on, set both of these:
+
+- `javamelody.disabled` to `false`
+- `javamelody.authorized-users` to a login
+
+If you turn monitoring on without a login, the page is still not found and RSpace logs a warning at startup. Once both are set, sysadmins can open the page from the Monitoring link in the System top bar.
+
+The login is `username:password`, with a strong password. Separate several logins with commas. A plain password must not contain a comma, because RSpace would cut it short there; use a hash for such a password. You can store a hash instead of the password itself. To make one, run this, type the password and press Enter:
+
+    IFS= read -rs PW; printf '%sjavamelody' "$PW" | sha256sum; unset PW
+
+Then use `username:{SHA-256}HASH` as the value, with HASH replaced by the 64-character output.
+
+The best place for both settings is a `<Parameter>` inside the existing `<Context>` element of Tomcat's `conf/context.xml` (on Ubuntu, `/etc/tomcat10/context.xml`), which keeps the login out of the process list:
+
+    <Parameter name="javamelody.disabled" value="false" override="false"/>
+    <Parameter name="javamelody.authorized-users" value="monitor:{SHA-256}HASH" override="false"/>
+
+Make the file readable only by root and the Tomcat user. Do not use a `Catalina/localhost/ROOT.xml` file for this: Tomcat then ignores the context settings inside the RSpace war. JVM options in `CATALINA_OPTS` also work, but anyone on the server who can list processes can read them, and the monitoring page itself lists them:
+
+    -Djavamelody.disabled=false -Djavamelody.authorized-users=monitor:{SHA-256}HASH
+
+A JVM option overrides the same setting in `context.xml`, so if you move the login to `context.xml`, remove any `-Djavamelody` options. Restart Tomcat after either change.
+
+System actions on the page, such as running garbage collection, taking heap dumps and invalidating user sessions, are off, and so is the list of user sessions. To turn them on, set `javamelody.system-actions-enabled` to `true` in the same way.
 
 ### OAuth 'password' grant flow.
 
