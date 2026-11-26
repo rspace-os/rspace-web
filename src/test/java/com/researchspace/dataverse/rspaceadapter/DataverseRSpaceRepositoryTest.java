@@ -10,7 +10,9 @@ import static org.apache.commons.io.filefilter.FileFilterUtils.suffixFileFilter;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.researchspace.core.util.ZipUtils;
@@ -28,19 +30,23 @@ import com.researchspace.repository.spi.RepositoryConfig;
 import com.researchspace.repository.spi.RepositoryOperationResult;
 import com.researchspace.repository.spi.SubmissionMetadata;
 import java.io.File;
+import java.io.InputStream;
 import java.net.MalformedURLException;
 import java.net.URL;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import org.apache.commons.io.FileUtils;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.MockitoAnnotations;
+import org.springframework.web.client.RestClientException;
 
 public class DataverseRSpaceRepositoryTest {
 
@@ -83,6 +89,60 @@ public class DataverseRSpaceRepositoryTest {
     when(dsOps.getDataset(Mockito.any(Identifier.class))).thenReturn(ds);
     RepositoryOperationResult result = adaptor.submitDeposit(depositor, file, metaData, repoCfg);
     assertTrue(result.isSucceeded());
+  }
+
+  @Test
+  public void failedFileUploadFailsTheDeposit() throws MalformedURLException {
+    stubDatasetCreation();
+    when(dsOps.uploadNativeFile(
+            Mockito.any(InputStream.class),
+            Mockito.anyLong(),
+            Mockito.any(),
+            Mockito.any(Identifier.class),
+            Mockito.anyString()))
+        .thenThrow(new RestClientException("upload refused"));
+
+    RepositoryOperationResult result =
+        adaptor.submitDeposit(depositor, file, createAMetaDataWithOrcidId(), createARepConfig());
+
+    assertFalse(result.isSucceeded());
+    assertEquals(
+        URIUtils.persistentIDToWebUrl(
+            createARepConfig().getServerURL(),
+            new URL("https://hdl.handle.net/21.T15999/DSDDEV/7ZYZT6"),
+            null),
+        result.getUrl());
+  }
+
+  @Test
+  public void doubleZipIsDeletedAfterUpload() throws MalformedURLException {
+    stubDatasetCreation();
+    File export = new File("src/test/resources/HTMLExportWithAttachments.zip");
+
+    RepositoryOperationResult result =
+        adaptor.submitDeposit(depositor, export, createAMetaDataWithOrcidId(), createARepConfig());
+
+    assertTrue(result.isSucceeded());
+    ArgumentCaptor<String> uploadName = ArgumentCaptor.forClass(String.class);
+    verify(dsOps)
+        .uploadNativeFile(
+            Mockito.any(InputStream.class),
+            Mockito.anyLong(),
+            Mockito.any(),
+            Mockito.any(Identifier.class),
+            uploadName.capture());
+    assertThat(new File(FileUtils.getTempDirectory(), uploadName.getValue())).doesNotExist();
+    assertThat(export).exists();
+  }
+
+  private void stubDatasetCreation() throws MalformedURLException {
+    when(api.getDataverseOperations()).thenReturn(dvOps);
+    when(dvOps.createDataset(Mockito.any(DatasetFacade.class), Mockito.anyString()))
+        .thenReturn(new Identifier());
+    when(api.getDatasetOperations()).thenReturn(dsOps);
+    Dataset ds = new Dataset();
+    ds.setPersistentUrl(new URL("https://hdl.handle.net/21.T15999/DSDDEV/7ZYZT6"));
+    when(dsOps.getDataset(Mockito.any(Identifier.class))).thenReturn(ds);
   }
 
   @Test
