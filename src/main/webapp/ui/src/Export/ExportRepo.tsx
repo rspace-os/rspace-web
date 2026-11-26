@@ -8,10 +8,8 @@ import Grid from "@mui/material/Grid";
 import Radio from "@mui/material/Radio";
 import RadioGroup from "@mui/material/RadioGroup";
 import Switch from "@mui/material/Switch";
-import { observable, runInAction } from "mobx";
-import { observer } from "mobx-react-lite";
 import type React from "react";
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import type { DEFAULT_STATE } from "@/Export/constants";
 import DMPTableSmall from "../eln-dmp-integration/DMPTool/DMPTableSmall";
@@ -27,6 +25,7 @@ import {
 import RepositoryFields from "./repositories/RepositoryFields";
 import type { Tag } from "./repositories/Tags";
 import useCrossrefFunders from "./useCrossrefFunders";
+import useLatestState from "./useLatestState";
 import useRepositoryTags from "./useRepositoryTags";
 
 const STANDARD_VALIDATIONS = {
@@ -51,68 +50,64 @@ type ExportRepoArgs = {
   fetchTags: () => Promise<Array<Tag>>;
 };
 
-const DmpSelector = observer(
-  ({
-    state,
-    handleSwitch,
-    repo,
-  }: {
-    state: { selectedPlans: Array<DMPUserInternalId>; linkDMP: boolean };
-    handleSwitch: (foo: "linkDMP") => (event: { target: { checked: boolean } }) => void;
-    repo: Repo;
-  }) => {
-    const { t } = useTranslation("workspace");
-    const addSelectedPlan = (id: DMPUserInternalId) => {
-      if (!state.selectedPlans.includes(id)) {
-        runInAction(() => {
-          state.selectedPlans = [...state.selectedPlans, id];
-        });
-      }
-    };
+const DmpSelector = ({
+  linkDMP,
+  selectedPlans,
+  setLinkDMP,
+  setSelectedPlans,
+  repo,
+}: {
+  linkDMP: boolean;
+  selectedPlans: Array<DMPUserInternalId>;
+  setLinkDMP: (linkDMP: boolean) => void;
+  setSelectedPlans: (update: (selectedPlans: Array<DMPUserInternalId>) => Array<DMPUserInternalId>) => void;
+  repo: Repo;
+}) => {
+  const { t } = useTranslation("workspace");
+  const addSelectedPlan = (id: DMPUserInternalId) => {
+    setSelectedPlans((plans) => (plans.includes(id) ? plans : [...plans, id]));
+  };
 
-    const removeSelectedPlan = (id: DMPUserInternalId) => {
-      runInAction(() => {
-        state.selectedPlans = state.selectedPlans.filter((planId) => planId !== id);
-      });
-    };
+  const removeSelectedPlan = (id: DMPUserInternalId) => {
+    setSelectedPlans((plans) => plans.filter((planId) => planId !== id));
+  };
 
-    return mapNullable(
-      (dmps) => (
-        <Grid container sx={{ width: "100%" }}>
-          <Grid size={12}>
-            <FormControlLabel
-              control={
-                <Switch
-                  checked={state.linkDMP}
-                  onChange={handleSwitch("linkDMP")}
-                  value="link DMP"
-                  color="primary"
-                  data-test-id="link DMP"
-                  slotProps={{ input: { role: "checkbox" } }}
-                />
-              }
-              label={t("export.repositories.dmp.associateLabel")}
-            />
-          </Grid>
-          <Grid size={12}>
-            <Collapse in={state.linkDMP} component="div" collapsedSize={0}>
-              <DMPTableSmall
-                plans={dmps}
-                selectedPlans={state.selectedPlans}
-                addSelectedPlan={addSelectedPlan}
-                removeSelectedPlan={removeSelectedPlan}
+  return mapNullable(
+    (dmps) => (
+      <Grid container sx={{ width: "100%" }}>
+        <Grid size={12}>
+          <FormControlLabel
+            control={
+              <Switch
+                checked={linkDMP}
+                onChange={({ target: { checked } }) => setLinkDMP(checked)}
+                value="link DMP"
+                color="primary"
+                data-test-id="link DMP"
+                slotProps={{ input: { role: "checkbox" } }}
               />
-              {repo.repoName === "app.zenodo" && state.selectedPlans.length > 1 && (
-                <Alert severity="error">{t("export.repositories.dmp.zenodoLimit")}</Alert>
-              )}
-            </Collapse>
-          </Grid>
+            }
+            label={t("export.repositories.dmp.associateLabel")}
+          />
         </Grid>
-      ),
-      repo.linkedDMPs,
-    );
-  },
-);
+        <Grid size={12}>
+          <Collapse in={linkDMP} component="div" collapsedSize={0}>
+            <DMPTableSmall
+              plans={dmps}
+              selectedPlans={selectedPlans}
+              addSelectedPlan={addSelectedPlan}
+              removeSelectedPlan={removeSelectedPlan}
+            />
+            {repo.repoName === "app.zenodo" && selectedPlans.length > 1 && (
+              <Alert severity="error">{t("export.repositories.dmp.zenodoLimit")}</Alert>
+            )}
+          </Collapse>
+        </Grid>
+      </Grid>
+    ),
+    repo.linkedDMPs,
+  );
+};
 
 // Every repository except Digital Commons Data can be associated with DMPs
 const REPOS_WITH_DMP_SELECTOR: ReadonlySet<string> = new Set([
@@ -177,62 +172,66 @@ function ExportRepo({
   updateRepoConfig,
   fetchTags,
 }: ExportRepoArgs): React.ReactNode {
-  const [state] = useState(
-    observable({
-      inputValidations: STANDARD_VALIDATIONS,
-      submitAttempt: false,
-      repoChoice: repoDetails.repoChoice,
-      title: repoDetails.meta.title,
-      description: repoDetails.meta.description,
-      subject: repoDetails.meta.subject,
-      license: 0,
-      publish: repoDetails.meta.publish,
-      authors: repoDetails.meta.authors,
-      contacts: repoDetails.meta.contacts,
-      otherProperties: {},
-      linkDMP: false,
-      selectedPlans: [] as Array<DMPUserInternalId>,
-      selectedFunder: {},
-      tags: [] as Array<Tag>,
-      metadataLanguage: "",
-      exportToRaid: upstreamState.repositoryConfig.exportToRaid,
-    }),
-  );
+  /*
+   * Event handlers push this state up through updateRemoteConfig straight
+   * after changing it, and the validation function is registered only once,
+   * so both read it through getState() rather than the rendered value.
+   */
+  const [state, updateState, getState] = useLatestState(() => ({
+    inputValidations: STANDARD_VALIDATIONS,
+    submitAttempt: false,
+    repoChoice: repoDetails.repoChoice,
+    title: repoDetails.meta.title,
+    description: repoDetails.meta.description,
+    subject: repoDetails.meta.subject,
+    license: 0,
+    publish: repoDetails.meta.publish,
+    authors: repoDetails.meta.authors,
+    contacts: repoDetails.meta.contacts,
+    otherProperties: {},
+    linkDMP: false,
+    selectedPlans: [] as Array<DMPUserInternalId>,
+    selectedFunder: {},
+    tags: [] as Array<Tag>,
+    metadataLanguage: "",
+    exportToRaid: upstreamState.repositoryConfig.exportToRaid,
+  }));
   const fetchingTags = useRepositoryTags(fetchTags, (tags) => {
-    runInAction(() => {
-      state.tags = tags;
-    });
+    updateState((s) => ({ ...s, tags }));
   });
+  const { crossrefFunders, handleFetchCrossrefFunder } = useCrossrefFunders();
 
   useEffect(() => {
     validator.setValidFunc(() => {
-      const repo = repoList[state.repoChoice];
+      const current = getState();
+      const repo = repoList[current.repoChoice];
       let validations: Record<string, boolean> = { ...STANDARD_VALIDATIONS };
 
       if (repo.repoName === "app.dryad") {
         validations = { ...DRYAD_VALIDATIONS };
         if (
-          "funder" in state.otherProperties &&
-          typeof state.otherProperties.funder === "string" &&
-          state.otherProperties.funder.length !== 0
+          "funder" in current.otherProperties &&
+          typeof current.otherProperties.funder === "string" &&
+          current.otherProperties.funder.length !== 0
         )
           validations.crossrefFunder = true;
       }
 
       const needsPeopleAndSubject = !REPOS_WITHOUT_PEOPLE_OR_SUBJECT.has(repo.repoName);
-      if (state.description.length > 2) validations.description = true;
-      if (!needsPeopleAndSubject || state.subject !== "") validations.subject = true;
-      if (state.title.length > 2) validations.title = true;
-      if (!needsPeopleAndSubject || state.authors.length) validations.author = true;
-      if (!needsPeopleAndSubject || state.contacts.length) validations.contact = true;
+      if (current.description.length > 2) validations.description = true;
+      if (!needsPeopleAndSubject || current.subject !== "") validations.subject = true;
+      if (current.title.length > 2) validations.title = true;
+      if (!needsPeopleAndSubject || current.authors.length) validations.author = true;
+      if (!needsPeopleAndSubject || current.contacts.length) validations.contact = true;
 
-      runInAction(() => {
-        state.inputValidations = validations as typeof STANDARD_VALIDATIONS | typeof DRYAD_VALIDATIONS;
-        state.submitAttempt = true;
-      });
+      updateState((s) => ({
+        ...s,
+        inputValidations: validations as typeof STANDARD_VALIDATIONS | typeof DRYAD_VALIDATIONS,
+        submitAttempt: true,
+      }));
 
       return Promise.resolve(
-        [...Object.values(validations), !(repo.repoName === "app.zenodo" && state.selectedPlans.length > 1)].every(
+        [...Object.values(validations), !(repo.repoName === "app.zenodo" && current.selectedPlans.length > 1)].every(
           (b) => b,
         ),
       );
@@ -240,27 +239,28 @@ function ExportRepo({
   }, []);
 
   const getParams = () => {
-    const repo = repoList[state.repoChoice];
+    const current = getState();
+    const repo = repoList[current.repoChoice];
 
     return {
-      repoChoice: state.repoChoice,
+      repoChoice: current.repoChoice,
       appName: repo.repoName,
       depositToRepository: true,
       repoCfg: repo.repoCfg,
-      selectedDMPs: state.selectedPlans,
+      selectedDMPs: current.selectedPlans,
       meta: {
-        title: state.title,
-        description: state.description,
-        subject: state.subject,
-        licenseName: repo.license.licenses[state.license].licenseDefinition.name,
-        licenseUrl: repo.license.licenses[state.license].licenseDefinition.url,
-        authors: state.authors,
-        contacts: state.contacts,
-        publish: state.publish,
-        otherProperties: state.otherProperties,
-        tags: state.tags,
+        title: current.title,
+        description: current.description,
+        subject: current.subject,
+        licenseName: repo.license.licenses[current.license].licenseDefinition.name,
+        licenseUrl: repo.license.licenses[current.license].licenseDefinition.url,
+        authors: current.authors,
+        contacts: current.contacts,
+        publish: current.publish,
+        otherProperties: current.otherProperties,
+        tags: current.tags,
       },
-      exportToRaid: state.exportToRaid,
+      exportToRaid: current.exportToRaid,
     };
   };
 
@@ -269,55 +269,44 @@ function ExportRepo({
     updateRepoConfig(params);
   };
 
-  const { crossrefFunders, handleFetchCrossrefFunder } = useCrossrefFunders(updateRemoteConfig);
-
   const handleChange = <Key extends keyof typeof state>(event: {
     target: { name: Key; value: (typeof state)[Key] };
   }) => {
-    runInAction(() => {
-      state[event.target.name] = event.target.value;
-    });
+    const { name, value } = event.target;
+    updateState((s) => ({ ...s, [name]: value }));
     updateRemoteConfig();
   };
 
   const handleMetadataLanguageChange = (event: { target: { name: string; value: string } }) => {
-    runInAction(() => {
-      state.otherProperties = { metadataLanguage: event.target.value };
-      state.metadataLanguage = event.target.value;
-    });
+    const { value } = event.target;
+    updateState((s) => ({ ...s, otherProperties: { metadataLanguage: value }, metadataLanguage: value }));
     updateRemoteConfig();
   };
 
-  const handleSwitch =
-    <Key extends keyof typeof state>(name: Key): ((event: { target: { checked: boolean } }) => void) =>
-    (event) => {
-      runInAction(() => {
-        // @ts-expect-error the type of state[name] might not be a boolean
-        state[name] = event.target.checked;
-      });
-    };
+  const setLinkDMP = (linkDMP: boolean) => {
+    updateState((s) => ({ ...s, linkDMP }));
+  };
+
+  const setSelectedPlans = (update: (selectedPlans: Array<DMPUserInternalId>) => Array<DMPUserInternalId>) => {
+    updateState((s) => ({ ...s, selectedPlans: update(s.selectedPlans) }));
+  };
 
   const updatePeople = (people: Array<Person>) => {
-    runInAction(() => {
-      state.authors = people.filter((person) => person.type === "Author");
-      state.contacts = people.filter((person) => person.type === "Contact");
-    });
+    updateState((s) => ({
+      ...s,
+      authors: people.filter((person) => person.type === "Author"),
+      contacts: people.filter((person) => person.type === "Contact"),
+    }));
     updateRemoteConfig();
   };
 
   const handleCrossrefFunderChange = (_: unknown, values: { name: string }) => {
-    runInAction(() => {
-      state.otherProperties = {
-        funder: JSON.stringify(values),
-      };
-    });
+    updateState((s) => ({ ...s, otherProperties: { funder: JSON.stringify(values) } }));
     updateRemoteConfig();
   };
 
   const onTagsChange = ({ target: { value } }: { target: { value: Array<Tag> } }) => {
-    runInAction(() => {
-      state.tags = value;
-    });
+    updateState((s) => ({ ...s, tags: value }));
     updateRemoteConfig();
   };
 
@@ -333,7 +322,13 @@ function ExportRepo({
       </Grid>
       <Grid>
         {REPOS_WITH_DMP_SELECTOR.has(repo.repoName) && (
-          <DmpSelector state={state} handleSwitch={handleSwitch} repo={repo} />
+          <DmpSelector
+            linkDMP={state.linkDMP}
+            selectedPlans={state.selectedPlans}
+            setLinkDMP={setLinkDMP}
+            setSelectedPlans={setSelectedPlans}
+            repo={repo}
+          />
         )}
         <RepositoryFields
           repo={repo}
@@ -354,4 +349,4 @@ function ExportRepo({
   );
 }
 
-export default observer(ExportRepo);
+export default ExportRepo;
