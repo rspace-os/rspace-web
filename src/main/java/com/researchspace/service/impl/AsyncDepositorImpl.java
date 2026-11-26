@@ -5,6 +5,7 @@ import static com.researchspace.model.apps.App.APP_DATAVERSE;
 import static com.researchspace.model.apps.App.APP_ZENODO;
 import static com.researchspace.repository.spi.SubmissionMetadata.IGSN_INVENTORY_LINKED_ITEMS;
 import static com.researchspace.repository.spi.SubmissionMetadata.RAID_METADATA_PROPERTY;
+import static org.apache.commons.text.StringEscapeUtils.escapeHtml4;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -32,6 +33,8 @@ import com.researchspace.repository.spi.RepositoryOperationResult;
 import com.researchspace.repository.spi.SubmissionMetadata;
 import com.researchspace.service.CommunicationManager;
 import com.researchspace.service.DMPManager;
+import com.researchspace.service.DepositFailureReason;
+import com.researchspace.service.DepositValidationException;
 import com.researchspace.service.IAsyncArchiveDepositor;
 import com.researchspace.service.IntegrationsHandler;
 import com.researchspace.service.MessageSourceUtils;
@@ -55,7 +58,6 @@ import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
-import java.util.NoSuchElementException;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
@@ -90,6 +92,7 @@ public class AsyncDepositorImpl implements IAsyncArchiveDepositor {
 
   private Logger log = LoggerFactory.getLogger(AsyncDepositorImpl.class);
   private static String NOT_ALLOWED_FILENAME_CHARS = "[?*/\\\\]+";
+  private static final int MAX_NOTIFIED_MESSAGE_LENGTH = 1000;
 
   private @Autowired CommunicationManager commMgr;
 
@@ -125,12 +128,7 @@ public class AsyncDepositorImpl implements IAsyncArchiveDepositor {
           generateArchiveSubmissionMetaData(subject, archiveResult, repoDepositCfg);
       result = repository.submitDeposit(new UserDepositorAdapter(subject), file, metadata, repoCfg);
     } catch (Exception e) {
-      result =
-          new RepositoryOperationResult(
-              false,
-              messages.getMessage("repository.deposit.submitFailed", new Object[] {e.getMessage()}),
-              null,
-              null);
+      result = submitFailed(e);
     }
     return result;
   }
@@ -150,14 +148,19 @@ public class AsyncDepositorImpl implements IAsyncArchiveDepositor {
           repository.submitDeposit(
               new UserDepositorAdapter(subject), exportFileResult.getFile(), metadata, repoCfg);
     } catch (Exception e) {
-      result =
-          new RepositoryOperationResult(
-              false,
-              messages.getMessage("repository.deposit.submitFailed", new Object[] {e.getMessage()}),
-              null,
-              null);
+      result = submitFailed(e);
     }
     return result;
+  }
+
+  private RepositoryOperationResult submitFailed(Exception e) {
+    log.error("Submitting deposit failed", e);
+    return new RepositoryOperationResult(
+        false,
+        messages.getMessage(
+            "repository.deposit.submitFailed", new Object[] {DepositFailureReason.of(messages, e)}),
+        null,
+        null);
   }
 
   // handles notifications of deposits
@@ -268,6 +271,7 @@ public class AsyncDepositorImpl implements IAsyncArchiveDepositor {
       RepositoryOperationResult result, App app, User subject, File archive) {
     Map<String, Object> config = new HashMap<>();
     config.put("result", result);
+    config.put("message", escapedAndShortened(result.getMessage()));
     config.put("app", app);
     config.put("msg", messages);
 
@@ -283,6 +287,27 @@ public class AsyncDepositorImpl implements IAsyncArchiveDepositor {
         log.error("Error Deleting file after S3 Export: {}", archive.getName(), e);
       }
     }
+  }
+
+  /** Shortens after escaping, without splitting an escaped character, so the cap holds. */
+  static String escapedAndShortened(String message) {
+    if (message == null) {
+      return null;
+    }
+    String escaped = escapeHtml4(message);
+    if (escaped.length() <= MAX_NOTIFIED_MESSAGE_LENGTH) {
+      return escaped;
+    }
+    String ellipsis = "...";
+    StringBuilder shortened = new StringBuilder();
+    for (int codePoint : message.codePoints().toArray()) {
+      String next = escapeHtml4(Character.toString(codePoint));
+      if (shortened.length() + next.length() > MAX_NOTIFIED_MESSAGE_LENGTH - ellipsis.length()) {
+        break;
+      }
+      shortened.append(next);
+    }
+    return shortened.append(ellipsis).toString();
   }
 
   private void notifyRaidUpdateComplete(RaidUpdateResult result, User subject) {
@@ -341,8 +366,7 @@ public class AsyncDepositorImpl implements IAsyncArchiveDepositor {
                 false, messages.getMessage("apps.deposit.errors.noFile"), null, null);
       }
     } catch (IOException | URISyntaxException e) {
-      log.error("Submitting deposit failed: {}", e.getMessage());
-      repoDepositResult = new RepositoryOperationResult(false, e.getMessage(), null, null);
+      repoDepositResult = submitFailed(e);
     }
     postDeposit(repoDepositResult, app, subject, null, repoDepositConfig);
     return CompletableFuture.completedFuture(repoDepositResult);
@@ -362,8 +386,7 @@ public class AsyncDepositorImpl implements IAsyncArchiveDepositor {
     try {
       result = doDepositArchive(subject, repository, repoDepositConfig, repoCfg, archiveResult);
     } catch (Exception e) {
-      log.error("Submitting deposit failed: {}", e.getMessage());
-      result = new RepositoryOperationResult(false, e.getMessage(), null, null);
+      result = submitFailed(e);
     }
     postDeposit(result, app, subject, archiveResult.getExportFile(), repoDepositConfig);
     return CompletableFuture.completedFuture(result);
@@ -394,7 +417,7 @@ public class AsyncDepositorImpl implements IAsyncArchiveDepositor {
 
   private SubmissionMetadata setDmpOnlineDmpToolOnSubmissionMetadata(
       User subject, SubmissionMetadata metadata, RepoDepositConfig archiveConfig)
-      throws IOException, IllegalStateException {
+      throws IOException {
     if (archiveConfig.hasDMPs()) {
       if (isDmpOnlineEnabledAndAvailable(subject) || isDmpToolEnabledAndAvailable(subject)) {
         List<DMPUser> dmpsForUser = dmpManager.findDMPsForUser(subject);
@@ -406,7 +429,8 @@ public class AsyncDepositorImpl implements IAsyncArchiveDepositor {
                   .filter(dmpUser -> dmpUserIds.contains(dmpUser.getId()))
                   .collect(Collectors.toList());
           if (dmpsToUpdate.size() != 1) {
-            throw new NoSuchElementException("Could not find DMP with selected ID.");
+            throw new DepositValidationException(
+                messages.getMessage("apps.dmp.errors.selectedDmpNotFound"));
           }
 
           DMPUser selectedDMP = dmpsToUpdate.get(0);
@@ -460,7 +484,7 @@ public class AsyncDepositorImpl implements IAsyncArchiveDepositor {
 
   private SubmissionMetadata setArgosDmpDoiOnSubmissionMetadata(
       User subject, SubmissionMetadata metadata, RepoDepositConfig archiveConfig)
-      throws IOException, IllegalStateException {
+      throws IOException {
     if (!archiveConfig.hasDMPs()) {
       return metadata;
     }
@@ -472,7 +496,7 @@ public class AsyncDepositorImpl implements IAsyncArchiveDepositor {
       IntegrationInfo dmpToolInfo =
           integrationsHandler.getIntegration(subject, IntegrationsHandler.DMPTOOL_APP_NAME);
       if (dmpToolInfo.isEnabled()) {
-        throw new IllegalStateException(
+        throw new DepositValidationException(
             messages.getMessage("apps.dmp.errors.bothArgosAndDmpToolEnabled"));
       }
 
@@ -487,7 +511,8 @@ public class AsyncDepositorImpl implements IAsyncArchiveDepositor {
               .filter(dmpUser -> dmpUserIds.contains(dmpUser.getId()))
               .collect(Collectors.toList());
       if (dmpsToUpdate.size() != 1) {
-        throw new NoSuchElementException("Could not find DMP with selected ID.");
+        throw new DepositValidationException(
+            messages.getMessage("apps.dmp.errors.selectedDmpNotFound"));
       }
 
       DMPUser selectedDMP = dmpsToUpdate.get(0);
@@ -500,7 +525,7 @@ public class AsyncDepositorImpl implements IAsyncArchiveDepositor {
       if (doi.isPresent()) {
         metadata.setDmpDoi(doi);
       } else {
-        throw new NoSuchElementException("DMP doesn't have a DOI");
+        throw new DepositValidationException(messages.getMessage("apps.dmp.errors.dmpHasNoDoi"));
       }
     }
     return metadata;
@@ -508,21 +533,21 @@ public class AsyncDepositorImpl implements IAsyncArchiveDepositor {
 
   private SubmissionMetadata generateSubmissionMetaData(
       User subject, ExportFileResult exportFileResult, RepoDepositConfig archiveConfig)
-      throws IOException, IllegalStateException {
+      throws IOException {
     return generateArchiveSubmissionMetaData(
         subject, exportFileResult.getIgsnInventoryLinkedItems(), archiveConfig);
   }
 
   private SubmissionMetadata generateArchiveSubmissionMetaData(
       User subject, ArchiveResult archiveResult, RepoDepositConfig archiveConfig)
-      throws IOException, IllegalStateException {
+      throws IOException {
     return generateArchiveSubmissionMetaData(
         subject, archiveResult.getIgsnInventoryLinkedItems(), archiveConfig);
   }
 
   private SubmissionMetadata generateArchiveSubmissionMetaData(
       User subject, Set<String> igsnInventoryLinkedItems, RepoDepositConfig archiveConfig)
-      throws IOException, IllegalStateException {
+      throws IOException {
     SubmissionMetadata metadata = new SubmissionMetadata();
     addOrcidIdsForAuthorsIfAvailable(archiveConfig);
     List<IDepositor> authors = new ArrayList<>(archiveConfig.getMeta().getAuthors());
@@ -538,7 +563,7 @@ public class AsyncDepositorImpl implements IAsyncArchiveDepositor {
       try {
         metadata.setLicense(Optional.of(new URL(archiveConfig.getMeta().getLicenseUrl())));
       } catch (MalformedURLException e) {
-        throw new IllegalArgumentException(
+        throw new DepositValidationException(
             messages.getMessage(
                 "apps.dmp.errors.invalidLicenseUrl",
                 new Object[] {archiveConfig.getMeta().getLicenseUrl()}));

@@ -21,6 +21,7 @@ import com.researchspace.repository.spi.RepositoryConfigurer;
 import com.researchspace.repository.spi.RepositoryOperationResult;
 import com.researchspace.repository.spi.Subject;
 import com.researchspace.repository.spi.SubmissionMetadata;
+import com.researchspace.service.DepositFailureReason;
 import com.researchspace.service.MessageSourceUtils;
 import com.researchspace.zipprocessing.ArchiveIterator;
 import com.researchspace.zipprocessing.ArchiveIteratorImpl;
@@ -176,7 +177,9 @@ public class FigshareRSpaceRepository implements IRepository, RepositoryConfigur
   private RepositoryOperationResult depositFailed(Exception e) {
     return new RepositoryOperationResult(
         false,
-        messages.getMessage("repository.deposit.failed", new Object[] {"Figshare", e.getMessage()}),
+        messages.getMessage(
+            "repository.deposit.failed",
+            new Object[] {"Figshare", DepositFailureReason.of(messages, e)}),
         null);
   }
 

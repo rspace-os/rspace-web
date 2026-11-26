@@ -38,6 +38,8 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.client.HttpClientErrorException;
 
 @ExtendWith(MockitoExtension.class)
 class DryadRSpaceRepositoryTest {
@@ -90,6 +92,28 @@ class DryadRSpaceRepositoryTest {
     verify(dryadClient).createSubmission(submission.capture());
     assertEquals(
         "https://creativecommons.org/publicdomain/zero/1.0/", submission.getValue().getLicense());
+  }
+
+  @Test
+  void dryadErrorReplyIsShown() throws IOException {
+    when(dryadClient.createSubmission(any(DryadSubmission.class)))
+        .thenThrow(
+            HttpClientErrorException.create(
+                "422 Unprocessable Entity: Title is required",
+                HttpStatus.UNPROCESSABLE_ENTITY,
+                "Unprocessable Entity",
+                null,
+                null,
+                null));
+    File file = new File("src/test/resources/test.txt");
+
+    RepositoryOperationResult result =
+        repoAdapter.submitDeposit(null, file, getTestSubmissionMetaData(), null);
+
+    assertFalse(result.isSucceeded());
+    assertEquals(
+        "Deposit to Dryad failed: 422 Unprocessable Entity: Title is required",
+        result.getMessage());
   }
 
   @Test

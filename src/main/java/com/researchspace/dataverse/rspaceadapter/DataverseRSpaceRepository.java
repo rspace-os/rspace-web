@@ -27,6 +27,7 @@ import com.researchspace.repository.spi.RepositoryConfig;
 import com.researchspace.repository.spi.RepositoryConfigurer;
 import com.researchspace.repository.spi.RepositoryOperationResult;
 import com.researchspace.repository.spi.SubmissionMetadata;
+import com.researchspace.service.DepositFailureReason;
 import com.researchspace.service.MessageSourceUtils;
 import com.researchspace.zipprocessing.ArchiveIterator;
 import com.researchspace.zipprocessing.ArchiveIteratorImpl;
@@ -120,7 +121,8 @@ public class DataverseRSpaceRepository implements IRepository {
     return new RepositoryOperationResult(
         false,
         messages.getMessage(
-            "repository.deposit.failed", new Object[] {"Dataverse", e.getMessage()}),
+            "repository.deposit.failed",
+            new Object[] {"Dataverse", DepositFailureReason.of(messages, e)}),
         draftUrl);
   }
 

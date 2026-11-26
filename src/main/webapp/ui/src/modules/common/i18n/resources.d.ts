@@ -5616,9 +5616,11 @@ export default interface Resources {
       "dmp": {
         "errors": {
           "bothArgosAndDmpToolEnabled": "DMPTool and Argos cannot both be enabled",
+          "dmpHasNoDoi": "The selected DMP doesn't have a DOI",
           "import": "Couldn't import DMP",
           "invalidLicenseUrl": "{0} is not a valid URL",
-          "list": "Couldn't list DMPs"
+          "list": "Couldn't list DMPs",
+          "selectedDmpNotFound": "Could not find the selected DMP"
         }
       },
       "dmpAssistant": {
@@ -5870,6 +5872,7 @@ export default interface Resources {
         "published": "Deposit succeeded and the item was published.",
         "submitFailed": "Submitting the deposit failed: {0}",
         "succeeded": "Deposit succeeded.",
+        "unexplainedError": "an unexpected error occurred. Ask your administrator to check the server log.",
         "uploaded": "Export uploaded to {0} successfully."
       },
       "errors": {

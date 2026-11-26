@@ -18,6 +18,7 @@ import com.researchspace.repository.spi.ResearchDomainDefaults;
 import com.researchspace.repository.spi.Subject;
 import com.researchspace.repository.spi.SubmissionMetadata;
 import com.researchspace.repository.spi.properties.RepoProperty;
+import com.researchspace.service.DepositFailureReason;
 import com.researchspace.service.MessageSourceUtils;
 import java.io.File;
 import java.io.IOException;
@@ -78,7 +79,9 @@ public class DryadRSpaceRepository implements IRepository, RepositoryConfigurer 
       log.error("Exception occurred while submitting to Dryad", e);
       return new RepositoryOperationResult(
           false,
-          messages.getMessage("repository.deposit.failed", new Object[] {"Dryad", e.getMessage()}),
+          messages.getMessage(
+              "repository.deposit.failed",
+              new Object[] {"Dryad", DepositFailureReason.of(messages, e)}),
           null);
     }
   }

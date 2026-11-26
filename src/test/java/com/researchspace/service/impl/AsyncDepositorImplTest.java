@@ -3,17 +3,21 @@ package com.researchspace.service.impl;
 import static com.researchspace.model.apps.App.APP_DATAVERSE;
 import static com.researchspace.model.apps.App.APP_ZENODO;
 import static com.researchspace.testutils.TestFactory.createAnyUser;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.when;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
+import com.researchspace.archive.ArchiveResult;
 import com.researchspace.model.User;
 import com.researchspace.model.apps.App;
 import com.researchspace.model.comms.NotificationType;
 import com.researchspace.model.dtos.RaidGroupAssociationDTO;
 import com.researchspace.model.dtos.RaidUpdateResult;
 import com.researchspace.model.repository.RepoDepositConfig;
+import com.researchspace.model.repository.RepoDepositMeta;
+import com.researchspace.repository.spi.IRepository;
 import com.researchspace.repository.spi.RepositoryOperationResult;
 import com.researchspace.service.CommunicationManager;
 import com.researchspace.service.JsonMessageSource;
@@ -27,6 +31,7 @@ import java.io.File;
 import java.net.MalformedURLException;
 import java.net.URISyntaxException;
 import java.net.URL;
+import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Future;
@@ -34,6 +39,7 @@ import org.apache.velocity.app.VelocityEngine;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -91,6 +97,64 @@ public class AsyncDepositorImplTest {
             Mockito.eq(true));
     Mockito.verifyNoInteractions(mockRaidServiceClientAdapter);
     assertTrue(underTest.updateDMPsCalled);
+  }
+
+  @Test
+  void depositMessageIsShownAsShortenedText() {
+    RepositoryOperationResult result =
+        new RepositoryOperationResult(false, "<b>refused</b>" + "x".repeat(2000), null, null);
+    underTest.postDeposit(
+        result,
+        SystemPropertyTestFactory.createAnyApp(),
+        anyUser,
+        testFile,
+        new RepoDepositConfig());
+    ArgumentCaptor<String> notification = ArgumentCaptor.forClass(String.class);
+    Mockito.verify(comm)
+        .systemNotify(
+            Mockito.any(NotificationType.class),
+            notification.capture(),
+            Mockito.eq(anyUser.getUsername()),
+            Mockito.eq(true));
+    assertThat(notification.getValue())
+        .contains("&lt;b&gt;refused&lt;/b&gt;")
+        .doesNotContain("<b>")
+        .doesNotContain("x".repeat(1000));
+  }
+
+  @Test
+  void messageIsShortenedAfterEscapingWithoutSplittingAnEscapedCharacter() {
+    assertEquals("a &amp; b", AsyncDepositorImpl.escapedAndShortened("a & b"));
+    assertEquals(
+        "&lt;".repeat(249) + "...", AsyncDepositorImpl.escapedAndShortened("<".repeat(500)));
+  }
+
+  @Test
+  void invalidLicenseUrlIsShownToTheUser() throws Exception {
+    RepoDepositMeta meta = new RepoDepositMeta();
+    meta.setAuthors(List.of());
+    meta.setContacts(List.of());
+    meta.setLicenseUrl("not a url");
+    meta.setLicenseName("Custom");
+    RepoDepositConfig config = new RepoDepositConfig();
+    config.setMeta(meta);
+    IRepository repository = Mockito.mock(IRepository.class);
+    ArchiveResult archive = new ArchiveResult();
+
+    RepositoryOperationResult result =
+        underTest
+            .depositArchive(
+                SystemPropertyTestFactory.createAnyApp(),
+                anyUser,
+                repository,
+                config,
+                null,
+                CompletableFuture.completedFuture(archive))
+            .get();
+
+    assertEquals(
+        "Submitting the deposit failed: not a url is not a valid URL", result.getMessage());
+    Mockito.verifyNoInteractions(repository);
   }
 
   @Test

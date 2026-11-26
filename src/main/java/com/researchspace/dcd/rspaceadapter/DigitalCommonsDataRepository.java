@@ -16,6 +16,7 @@ import com.researchspace.repository.spi.RepositoryOperationResult;
 import com.researchspace.repository.spi.Subject;
 import com.researchspace.repository.spi.SubmissionMetadata;
 import com.researchspace.repository.spi.properties.RepoProperty;
+import com.researchspace.service.DepositFailureReason;
 import com.researchspace.service.MessageSourceUtils;
 import java.io.File;
 import java.io.IOException;
@@ -73,7 +74,8 @@ public class DigitalCommonsDataRepository implements IRepository, RepositoryConf
       return new RepositoryOperationResult(
           false,
           messages.getMessage(
-              "repository.deposit.failed", new Object[] {"Digital Commons Data", e.getMessage()}),
+              "repository.deposit.failed",
+              new Object[] {"Digital Commons Data", DepositFailureReason.of(messages, e)}),
           null);
     }
   }

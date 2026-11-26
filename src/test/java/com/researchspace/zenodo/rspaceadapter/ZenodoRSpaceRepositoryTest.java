@@ -2,6 +2,7 @@ package com.researchspace.zenodo.rspaceadapter;
 
 import static com.researchspace.repository.spi.SubmissionMetadata.RAID_METADATA_PROPERTY;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
@@ -36,6 +37,8 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.client.HttpClientErrorException;
 
 @ExtendWith(MockitoExtension.class)
 class ZenodoRSpaceRepositoryTest {
@@ -76,6 +79,27 @@ class ZenodoRSpaceRepositoryTest {
     RepositoryOperationResult dataset = repoAdapter.submitDeposit(null, file, metadata, null);
     assertTrue(dataset.isSucceeded());
     assertEquals("Export uploaded to Zenodo successfully.", dataset.getMessage());
+  }
+
+  @Test
+  void zenodoErrorReplyIsShown() throws IOException {
+    when(zenodoClient.createDeposition(any(ZenodoSubmission.class)))
+        .thenThrow(
+            HttpClientErrorException.create(
+                "400 Bad Request: Validation error.",
+                HttpStatus.BAD_REQUEST,
+                "Bad Request",
+                null,
+                null,
+                null));
+    File file = new File("src/test/resources/test.txt");
+
+    RepositoryOperationResult result =
+        repoAdapter.submitDeposit(null, file, getTestSubmissionMetadata(), null);
+
+    assertFalse(result.isSucceeded());
+    assertEquals(
+        "Deposit to Zenodo failed: 400 Bad Request: Validation error.", result.getMessage());
   }
 
   private static ZenodoSubmission getExpectedZenodoSubmission() {

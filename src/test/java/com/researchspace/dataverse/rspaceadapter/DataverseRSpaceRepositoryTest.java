@@ -106,13 +106,16 @@ public class DataverseRSpaceRepositoryTest {
             Mockito.any(),
             Mockito.any(Identifier.class),
             Mockito.anyString()))
-        .thenThrow(new RestClientException("upload refused"));
+        .thenThrow(
+            new RestClientException("Error code returned 400 with message [upload refused]"));
 
     RepositoryOperationResult result =
         adaptor.submitDeposit(depositor, file, createAMetaDataWithOrcidId(), createARepConfig());
 
     assertFalse(result.isSucceeded());
-    assertEquals("Deposit to Dataverse failed: upload refused", result.getMessage());
+    assertEquals(
+        "Deposit to Dataverse failed: Error code returned 400 with message [upload refused]",
+        result.getMessage());
     assertEquals(
         URIUtils.persistentIDToWebUrl(
             createARepConfig().getServerURL(),

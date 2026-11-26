@@ -1,9 +1,9 @@
 $msg.format("email.notification.repoDepositCompleteNotification.response", [$result.succeeded, $!app.label])
 <br/>
-#if($result.message)
+#if($message)
 $msg.getMessage("email.notification.repoDepositCompleteNotification.hereIsMessage")
 <br/>
-$result.message
+$message
 <br/>
 #end
 #if($result.url)
