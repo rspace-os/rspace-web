@@ -600,8 +600,7 @@ public class AsyncDepositorImpl implements IAsyncArchiveDepositor {
       return metadata;
     }
     if (selected.size() > 1 && APP_ZENODO.equals(archiveConfig.getAppName())) {
-      throw new DepositValidationException(
-          messages.getMessage("apps.dmp.errors.selectedDmpNotFound"));
+      throw new DepositValidationException(messages.getMessage("apps.dmp.errors.zenodoSinglePlanOnly"));
     }
     if (selected.size() > 1) {
       log.info("{} plans selected, so no plan identifier is set on the deposit", selected.size());
