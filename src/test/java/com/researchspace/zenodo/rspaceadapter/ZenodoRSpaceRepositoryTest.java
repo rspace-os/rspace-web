@@ -1,6 +1,7 @@
 package com.researchspace.zenodo.rspaceadapter;
 
 import static com.researchspace.repository.spi.SubmissionMetadata.RAID_METADATA_PROPERTY;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
@@ -11,6 +12,8 @@ import com.researchspace.repository.spi.IDepositor;
 import com.researchspace.repository.spi.RepositoryConfig;
 import com.researchspace.repository.spi.RepositoryOperationResult;
 import com.researchspace.repository.spi.SubmissionMetadata;
+import com.researchspace.service.JsonMessageSource;
+import com.researchspace.service.MessageSourceUtils;
 import com.researchspace.zenodo.client.ZenodoClient;
 import com.researchspace.zenodo.model.RelatedIdentifier;
 import com.researchspace.zenodo.model.ZenodoDeposition;
@@ -50,12 +53,15 @@ class ZenodoRSpaceRepositoryTest {
     repoAdapter = new ZenodoRSpaceRepository();
     repoAdapter.configure(config);
     repoAdapter.setZenodoClient(zenodoClient);
+    repoAdapter.setMessages(new MessageSourceUtils(new JsonMessageSource()));
   }
 
   @Test
   void testTestConnection() throws IOException {
     when(zenodoClient.getDepositions()).thenReturn(Collections.emptyList());
-    assertTrue(repoAdapter.testConnection().isSucceeded());
+    RepositoryOperationResult result = repoAdapter.testConnection();
+    assertTrue(result.isSucceeded());
+    assertEquals("Test connection OK!", result.getMessage());
   }
 
   @Test
@@ -69,6 +75,7 @@ class ZenodoRSpaceRepositoryTest {
     File file = new File("src/test/resources/test.txt");
     RepositoryOperationResult dataset = repoAdapter.submitDeposit(null, file, metadata, null);
     assertTrue(dataset.isSucceeded());
+    assertEquals("Export uploaded to Zenodo successfully.", dataset.getMessage());
   }
 
   private static ZenodoSubmission getExpectedZenodoSubmission() {

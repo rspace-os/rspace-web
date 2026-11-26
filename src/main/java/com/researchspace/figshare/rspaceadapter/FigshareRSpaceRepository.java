@@ -21,6 +21,7 @@ import com.researchspace.repository.spi.RepositoryConfigurer;
 import com.researchspace.repository.spi.RepositoryOperationResult;
 import com.researchspace.repository.spi.Subject;
 import com.researchspace.repository.spi.SubmissionMetadata;
+import com.researchspace.service.MessageSourceUtils;
 import com.researchspace.zipprocessing.ArchiveIterator;
 import com.researchspace.zipprocessing.ArchiveIteratorImpl;
 import java.io.File;
@@ -32,6 +33,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.client.RestClientException;
 
 @Slf4j
@@ -44,6 +46,8 @@ public class FigshareRSpaceRepository implements IRepository, RepositoryConfigur
   private Figshare figshare;
 
   private ArchiveIterator archiveIterator;
+
+  @Autowired private MessageSourceUtils messages;
 
   // each list is replaced whole by a sorted, immutable copy, so concurrent readers never see one
   // half filled or mid-sort
@@ -67,6 +71,10 @@ public class FigshareRSpaceRepository implements IRepository, RepositoryConfigur
    */
   public void setFigshare(Figshare figshare) {
     this.figshare = figshare;
+  }
+
+  public void setMessages(MessageSourceUtils messages) {
+    this.messages = messages;
   }
 
   /**
@@ -134,35 +142,42 @@ public class FigshareRSpaceRepository implements IRepository, RepositoryConfigur
       if (articleId == null) {
         log.warn("Figshare did not return a location for the new article");
         return new RepositoryOperationResult(
-            false, "Submission failed - Figshare could not create the article", null);
+            false, messages.getMessage("repository.deposit.figshareArticleNotCreated"), null);
       }
       URL link = getLinkToArticle(articleId);
       uploadExport(toDeposit, articleId);
-      String feedbackMsg = "Deposit succeeded.";
+      String feedbackMsg = messages.getMessage("repository.deposit.succeeded");
       log.info("New article will be at URL {}", link);
 
       if (metadata.isPublish()) {
         FigshareResponse<Location> published = figshare.publishArticle(articleId.getId());
-        String publishingFeedback;
         if (published.hasError()) {
-          publishingFeedback =
-              String.format(" Publishing failed:  %s", published.getError().getMessage());
+          feedbackMsg =
+              messages.getMessage(
+                  "repository.deposit.publishFailed",
+                  new Object[] {published.getError().getMessage()});
         } else {
-          publishingFeedback = "Publishing succeeded";
+          feedbackMsg = messages.getMessage("repository.deposit.published");
           link = published.getData().getLocation();
         }
-        feedbackMsg += publishingFeedback;
       }
       return new RepositoryOperationResult(true, feedbackMsg, link);
     } catch (RestClientException e) {
       log.error("Couldn't perform  Figshare API operation : {}", e.getMessage());
-      return new RepositoryOperationResult(false, "Submission failed - " + e.getMessage(), null);
+      return depositFailed(e);
     } catch (IOException e) {
       log.error(
           "IO error during zip archive traversal. Figshare upload may not be complete :{}",
           e.getMessage());
-      return new RepositoryOperationResult(false, "Submission failed - " + e.getMessage(), null);
+      return depositFailed(e);
     }
+  }
+
+  private RepositoryOperationResult depositFailed(Exception e) {
+    return new RepositoryOperationResult(
+        false,
+        messages.getMessage("repository.deposit.failed", new Object[] {"Figshare", e.getMessage()}),
+        null);
   }
 
   // Some deposits came back with no usable link.
@@ -217,15 +232,19 @@ public class FigshareRSpaceRepository implements IRepository, RepositoryConfigur
   public RepositoryOperationResult testConnection() {
     try {
       if (figshare.test()) {
-        return new RepositoryOperationResult(true, "Test connection OK!", null);
+        return new RepositoryOperationResult(
+            true, messages.getMessage("repository.connection.ok"), null);
       } else {
         return new RepositoryOperationResult(
-            false, "Test connection failed - please check settings.", null);
+            false, messages.getMessage("repository.connection.checkSettings"), null);
       }
     } catch (RestClientException e) {
       log.error("Couldn't perform test action {}", e.getMessage());
       return new RepositoryOperationResult(
-          false, "Test connection failed - " + e.getMessage(), null);
+          false,
+          messages.getMessage(
+              "repository.connection.failedWithReason", new Object[] {e.getMessage()}),
+          null);
     }
   }
 

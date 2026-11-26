@@ -127,7 +127,10 @@ public class AsyncDepositorImpl implements IAsyncArchiveDepositor {
     } catch (Exception e) {
       result =
           new RepositoryOperationResult(
-              false, "Submitting archive deposit failed:" + e.getMessage(), null, null);
+              false,
+              messages.getMessage("repository.deposit.submitFailed", new Object[] {e.getMessage()}),
+              null,
+              null);
     }
     return result;
   }
@@ -149,7 +152,10 @@ public class AsyncDepositorImpl implements IAsyncArchiveDepositor {
     } catch (Exception e) {
       result =
           new RepositoryOperationResult(
-              false, "Submitting document deposit failed:" + e.getMessage(), null, null);
+              false,
+              messages.getMessage("repository.deposit.submitFailed", new Object[] {e.getMessage()}),
+              null,
+              null);
     }
     return result;
   }

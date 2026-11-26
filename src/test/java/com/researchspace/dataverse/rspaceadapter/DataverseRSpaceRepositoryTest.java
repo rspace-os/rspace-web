@@ -29,6 +29,8 @@ import com.researchspace.repository.spi.IdentifierScheme;
 import com.researchspace.repository.spi.RepositoryConfig;
 import com.researchspace.repository.spi.RepositoryOperationResult;
 import com.researchspace.repository.spi.SubmissionMetadata;
+import com.researchspace.service.JsonMessageSource;
+import com.researchspace.service.MessageSourceUtils;
 import java.io.File;
 import java.io.InputStream;
 import java.net.MalformedURLException;
@@ -72,6 +74,7 @@ public class DataverseRSpaceRepositoryTest {
 
     adaptor = new DataverseRSpaceRepository();
     adaptor.setDvAPI(api);
+    adaptor.setMessages(new MessageSourceUtils(new JsonMessageSource()));
     file = new File("src/test/resources/anyfile.doc");
   }
 
@@ -109,6 +112,7 @@ public class DataverseRSpaceRepositoryTest {
         adaptor.submitDeposit(depositor, file, createAMetaDataWithOrcidId(), createARepConfig());
 
     assertFalse(result.isSucceeded());
+    assertEquals("Deposit to Dataverse failed: upload refused", result.getMessage());
     assertEquals(
         URIUtils.persistentIDToWebUrl(
             createARepConfig().getServerURL(),

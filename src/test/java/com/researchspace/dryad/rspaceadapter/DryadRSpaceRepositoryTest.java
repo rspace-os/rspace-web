@@ -20,6 +20,8 @@ import com.researchspace.repository.spi.RepositoryConfig;
 import com.researchspace.repository.spi.RepositoryOperationResult;
 import com.researchspace.repository.spi.Subject;
 import com.researchspace.repository.spi.SubmissionMetadata;
+import com.researchspace.service.JsonMessageSource;
+import com.researchspace.service.MessageSourceUtils;
 import java.io.File;
 import java.io.IOException;
 import java.net.MalformedURLException;
@@ -53,6 +55,7 @@ class DryadRSpaceRepositoryTest {
     repoAdapter = new DryadRSpaceRepository();
     repoAdapter.configure(config);
     repoAdapter.setDryadClient(dryadClient);
+    repoAdapter.setMessages(new MessageSourceUtils(new JsonMessageSource()));
   }
 
   @Test
@@ -70,6 +73,7 @@ class DryadRSpaceRepositoryTest {
     File file = new File("src/test/resources/test.txt");
     RepositoryOperationResult dataset = repoAdapter.submitDeposit(null, file, metadata, null);
     assertTrue(dataset.isSucceeded());
+    assertEquals("Export uploaded to Dryad successfully.", dataset.getMessage());
     assertEquals(
         "https://dryad-stg.cdlib.org/stash/edit/doi%3A10.7959%2Fdryad.5dv41ns2h/9pnE2U9VVe3mMQ",
         dataset.getUrl().toString());

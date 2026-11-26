@@ -17,6 +17,8 @@ import com.researchspace.repository.spi.IDepositor;
 import com.researchspace.repository.spi.RepositoryOperationResult;
 import com.researchspace.repository.spi.Subject;
 import com.researchspace.repository.spi.SubmissionMetadata;
+import com.researchspace.service.JsonMessageSource;
+import com.researchspace.service.MessageSourceUtils;
 import java.io.File;
 import java.io.IOException;
 import java.net.MalformedURLException;
@@ -63,6 +65,7 @@ public class FigshareRSpaceRepositoryTest {
   public void setUp() throws Exception {
     repoAdapter = new FigshareRSpaceRepositoryTSS();
     repoAdapter.setFigshare(figshare);
+    repoAdapter.setMessages(new MessageSourceUtils(new JsonMessageSource()));
   }
 
   @Test
