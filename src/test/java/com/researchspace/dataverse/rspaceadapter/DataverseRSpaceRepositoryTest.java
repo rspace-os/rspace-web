@@ -41,13 +41,15 @@ import org.apache.commons.io.FileUtils;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.Mockito;
-import org.mockito.MockitoAnnotations;
+import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.web.client.RestClientException;
 
+@ExtendWith(MockitoExtension.class)
 public class DataverseRSpaceRepositoryTest {
 
   private static final String ORCIDID = "orcidid1";
@@ -65,7 +67,6 @@ public class DataverseRSpaceRepositoryTest {
 
   @BeforeEach
   public void setUp() {
-    MockitoAnnotations.openMocks(this);
 
     adaptor = new DataverseRSpaceRepository();
     adaptor.setDvAPI(api);

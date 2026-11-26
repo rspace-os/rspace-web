@@ -13,9 +13,11 @@ import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
-import org.mockito.MockitoAnnotations;
+import org.mockito.junit.jupiter.MockitoExtension;
 
+@ExtendWith(MockitoExtension.class)
 public class CompositeDocumentConvertorTest {
 
   CompositeDocumentConvertor compositeConvertor;
@@ -29,7 +31,6 @@ public class CompositeDocumentConvertorTest {
   @BeforeEach
   public void setup() {
     // no mockito replacement for rule annotation in junit5, so have to call this instead
-    MockitoAnnotations.initMocks(this);
     compositeConvertor = new CompositeDocumentConvertor();
     delegateConverters = Arrays.asList(new DocumentConversionService[] {delegate1, delegate2});
   }
@@ -46,12 +47,7 @@ public class CompositeDocumentConvertorTest {
   @Test
   @DisplayName("Gets 1st converter that matches")
   public void returnsFirstMatch() {
-    when(convertible.getName()).thenReturn("anyname");
-    when(convertible.getFileUri()).thenReturn("anyuri");
-    // both return true
-    for (DocumentConversionService delegate : delegateConverters) {
-      when(delegate.supportsConversion(convertible, "any")).thenReturn(true);
-    }
+    when(delegate1.supportsConversion(convertible, "any")).thenReturn(true);
     compositeConvertor.setDelegates(delegateConverters);
     assertTrue(compositeConvertor.supportsConversion(convertible, "any"));
     // 1st matches, 2nd not called.
@@ -63,8 +59,6 @@ public class CompositeDocumentConvertorTest {
   @DisplayName("returns false if no delegated converters match")
   public void handlesNoMatches() {
     when(convertible.getName()).thenReturn("anyname");
-    when(convertible.getFileUri()).thenReturn("anyuri");
-    // both return true
     for (DocumentConversionService delegate : delegateConverters) {
       when(delegate.supportsConversion(convertible, "any")).thenReturn(false);
     }

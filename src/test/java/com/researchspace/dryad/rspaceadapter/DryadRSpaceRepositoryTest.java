@@ -32,21 +32,21 @@ import java.util.Optional;
 import org.apache.commons.io.IOUtils;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
-import org.mockito.MockitoAnnotations;
+import org.mockito.junit.jupiter.MockitoExtension;
 
+@ExtendWith(MockitoExtension.class)
 class DryadRSpaceRepositoryTest {
 
   @Mock private DryadClient dryadClient;
-  @InjectMocks private DryadRSpaceRepository repoAdapter;
+  private DryadRSpaceRepository repoAdapter;
   @Mock private IDepositor author;
   private ObjectMapper mapper = new ObjectMapper();
 
   @BeforeEach
   public void setUp() throws MalformedURLException {
-    MockitoAnnotations.openMocks(this);
     RepositoryConfig config =
         new RepositoryConfig(
             new URL("https://dryad-stg.cdlib.org/api/v2"), "token", "", "app.dryad");
@@ -64,7 +64,8 @@ class DryadRSpaceRepositoryTest {
   @Test
   void testSubmitDeposit() throws IOException {
     when(dryadClient.createSubmission(any(DryadSubmission.class))).thenReturn(getDryadDataset());
-    when(dryadClient.stageFile(any(String.class), any(String.class))).thenReturn(new DryadFile());
+    when(dryadClient.stageFile(any(String.class), any(String.class), any(File.class)))
+        .thenReturn(new DryadFile());
     SubmissionMetadata metadata = getTestSubmissionMetaData();
     File file = new File("src/test/resources/test.txt");
     RepositoryOperationResult dataset = repoAdapter.submitDeposit(null, file, metadata, null);
