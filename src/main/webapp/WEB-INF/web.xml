@@ -118,8 +118,13 @@
     </filter>
     <filter>
         <filter-name>javamelody</filter-name>
-        <filter-class>net.bull.javamelody.MonitoringFilter</filter-class>
+        <filter-class>com.researchspace.webapp.filter.RSpaceMonitoringFilter</filter-class>
         <async-supported>true</async-supported>
+        <!-- Off unless an admin sets javamelody.disabled=false and javamelody.authorized-users. -->
+        <init-param>
+            <param-name>disabled</param-name>
+            <param-value>true</param-value>
+        </init-param>
            <init-param>
             <param-name>storage-directory</param-name>
             <param-value>${jmelody.dir}</param-value>
@@ -132,10 +137,10 @@
          <param-name>monitoring-path</param-name>
          <param-value>/monitoring</param-value>
         </init-param>
-         <init-param>
-		  <param-name>authorized-users</param-name>
-		  <param-value>rs_monitoring:Np4kqEXuGXPKxkcGLR70dTPZcaZ</param-value>
-	     </init-param>
+        <init-param>
+         <param-name>system-actions-enabled</param-name>
+         <param-value>false</param-value>
+        </init-param>
          <init-param>
          <param-name>displayed-counters</param-name>
          <param-value>http,error,log</param-value>

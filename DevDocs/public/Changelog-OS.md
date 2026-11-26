@@ -7,6 +7,7 @@ You can find our official changelog at https://documentation.researchspace.com/a
 # Unreleased
 
 - RSDEV-1734 removes the ELN String field password option. Existing fields and older archive imports retain their values and defaults and display them as ordinary text.
+- RSDEV-1513 JavaMelody monitoring (`/monitoring`) is now off by default, and RSpace no longer ships a login for it. After upgrading, monitoring stops on every server until an admin sets `javamelody.disabled=false` and a login in `javamelody.authorized-users` (see Monitoring in `RSpaceConfiguration.md`). If monitoring is on with no login, `/monitoring` is still not found (404). JavaMelody system actions (GC, heap dump, invalidate sessions) and the sessions list are also off unless `javamelody.system-actions-enabled=true` is set. Docker installs should delete the placeholder `javamelody.authorized-users` line from `configs/rspace.env`, whether or not they use monitoring.
 
 ## 2.28.1 2026-11-24
 
