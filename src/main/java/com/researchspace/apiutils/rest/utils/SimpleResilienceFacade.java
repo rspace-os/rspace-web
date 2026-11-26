@@ -13,7 +13,6 @@ import io.vavr.control.Either;
 import io.vavr.control.Try;
 import java.time.Duration;
 import java.util.function.Supplier;
-import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.client.HttpClientErrorException;
@@ -25,7 +24,6 @@ import org.springframework.web.client.HttpServerErrorException;
  * Resilience failure events are logged.
  */
 @Slf4j
-@AllArgsConstructor
 public class SimpleResilienceFacade {
 
   Retry retry = null;

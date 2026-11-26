@@ -41,11 +41,9 @@ import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import lombok.NoArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.client.RestClientException;
 
 /**
@@ -60,7 +58,7 @@ public class DataverseRSpaceRepository implements IRepository {
   public static final String RAID_METADATA_PROPERTY = "raid";
   public static final String IGSN_INVENTORY_LINKED_ITEMS = "igsnInventoryLinkedItems";
 
-  @Autowired private DataverseAPI dvAPI;
+  private DataverseAPI dvAPI;
 
   private RepositoryConfigurer configurer;
 
@@ -261,13 +259,5 @@ public class DataverseRSpaceRepository implements IRepository {
       return new RepositoryOperationResult(
           false, "Test connection failed - " + e.getMessage(), null);
     }
-  }
-
-  public List<Map<String, String>> getMetadataLanguage() {
-    dvAPI.configure(cfg);
-    return dvAPI
-        .getDataverseOperations()
-        .getDataverseMetadataLanguage(cfg.getRepositoryName())
-        .getData();
   }
 }
