@@ -131,6 +131,11 @@ public class FigshareRSpaceRepository implements IRepository, RepositoryConfigur
     try {
       log.info("Article to post: {}", toPost);
       Location articleId = figshare.createArticle(toPost);
+      if (articleId == null) {
+        log.warn("Figshare did not return a location for the new article");
+        return new RepositoryOperationResult(
+            false, "Submission failed - Figshare could not create the article", null);
+      }
       URL link = getLinkToArticle(articleId);
       uploadExport(toDeposit, articleId);
       String feedbackMsg = "Deposit succeeded.";
