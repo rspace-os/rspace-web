@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import "@/__tests__/__mocks__/useOauthToken";
 import "@/__tests__/__mocks__/matchMedia";
 import "@/__tests__/__mocks__/useWebSocketNotifications";
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import MockAdapter from "axios-mock-adapter";
 import fc from "fast-check";
@@ -312,6 +312,109 @@ describe("Gallery", () => {
         ),
         { numRuns: 5 },
       );
+    });
+  });
+
+  describe("Shrinking the viewport", () => {
+    const originalWidth = window.innerWidth;
+    afterEach(() => {
+      window.innerWidth = originalWidth;
+    });
+
+    const resizeTo = (width: number) => {
+      act(() => {
+        window.innerWidth = width;
+        window.dispatchEvent(new Event("resize"));
+      });
+    };
+    // The small-viewport drawer is modal, so while it is open the app bar is hidden from the accessibility tree.
+    const sidebarToggle = () => screen.getByRole("button", { name: /appBar\.(open|close)Sidebar/, hidden: true });
+    const preferenceSaves = () => mockAxios.history.post.filter(({ url }) => url === "/userform/ajax/preference");
+    // A save would first re-fetch the preferences, so give that time to happen before asserting it did not.
+    const allowPreferenceSave = () => act(() => new Promise((resolve) => setTimeout(resolve, 200)));
+
+    test("closes the small-viewport drawer without saving the larger-viewport preference", async () => {
+      window.innerWidth = 1600;
+      render(<GalleryStory />);
+      await waitFor(() => {
+        expect(document.title).toBe("gallery:pageTitleWithContext");
+      });
+      await waitFor(() => {
+        expect(sidebarToggle()).toHaveAttribute("aria-expanded", "true");
+      });
+      const savesBeforeResize = preferenceSaves().length;
+
+      resizeTo(500);
+      await waitFor(() => {
+        expect(sidebarToggle()).toHaveAttribute("aria-expanded", "false");
+      });
+
+      resizeTo(1600);
+      await waitFor(() => {
+        expect(sidebarToggle()).toHaveAttribute("aria-expanded", "true");
+      });
+
+      await allowPreferenceSave();
+      expect(preferenceSaves()).toHaveLength(savesBeforeResize);
+    });
+
+    test("closes a drawer opened on a small viewport when the viewport becomes small again", async () => {
+      const user = userEvent.setup();
+      window.innerWidth = 500;
+      render(<GalleryStory />);
+      await waitFor(() => {
+        expect(sidebarToggle()).toHaveAttribute("aria-expanded", "false");
+      });
+      await user.click(sidebarToggle());
+      expect(sidebarToggle()).toHaveAttribute("aria-expanded", "true");
+
+      resizeTo(1600);
+      await waitFor(() => {
+        expect(sidebarToggle()).toHaveAttribute("aria-expanded", "true");
+      });
+
+      resizeTo(500);
+      await waitFor(() => {
+        expect(sidebarToggle()).toHaveAttribute("aria-expanded", "false");
+      });
+    });
+
+    test("a folder created before the viewport shrank does not save the larger-viewport drawer as closed", async () => {
+      const user = userEvent.setup();
+      let answerCreateFolder: () => void = () => {};
+      mockAxios.onPost(/createFolder$/).reply(
+        () =>
+          new Promise((resolve) => {
+            answerCreateFolder = () => resolve([200, { data: {} }]);
+          }),
+      );
+      window.innerWidth = 1600;
+      render(<GalleryStory />);
+      await waitFor(() => {
+        expect(sidebarToggle()).toHaveAttribute("aria-expanded", "true");
+      });
+      await user.click(screen.getByRole("button", { name: "common:actions.create" }));
+      await user.click(await screen.findByRole("menuitem", { name: /sidebar\.createFolder$/ }));
+      const dialog = await screen.findByRole("dialog");
+      await user.type(within(dialog).getByRole("textbox", { name: /sidebar\.createFolderLabel/ }), "New");
+      await user.click(within(dialog).getByRole("button", { name: "common:actions.create" }));
+      await waitFor(() => {
+        expect(mockAxios.history.post.filter(({ url }) => /createFolder$/.test(url ?? ""))).toHaveLength(1);
+      });
+      const savesBeforeResize = preferenceSaves().length;
+
+      resizeTo(500);
+      await waitFor(() => {
+        expect(sidebarToggle()).toHaveAttribute("aria-expanded", "false");
+      });
+      act(() => answerCreateFolder());
+      await allowPreferenceSave();
+
+      resizeTo(1600);
+      await waitFor(() => {
+        expect(sidebarToggle()).toHaveAttribute("aria-expanded", "true");
+      });
+      expect(preferenceSaves()).toHaveLength(savesBeforeResize);
     });
   });
 
