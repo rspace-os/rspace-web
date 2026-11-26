@@ -17,6 +17,7 @@ import com.researchspace.repository.spi.ExternalId;
 import com.researchspace.repository.spi.IDepositor;
 import com.researchspace.repository.spi.IdentifierScheme;
 import com.researchspace.repository.spi.RepositoryOperationResult;
+import com.researchspace.repository.spi.Subject;
 import com.researchspace.repository.spi.SubmissionMetadata;
 import java.io.File;
 import java.io.IOException;
@@ -175,6 +176,25 @@ public class FigshareRSpaceRepositoryTest {
 
     assertTrue(licenses.size() == 17);
     assertTrue(licenses.stream().anyMatch(l -> l.getName().equals("CC BY-SA 4.0")));
+  }
+
+  @Test
+  void cachedListsAreSortedWithoutChangingTheListsSet() throws MalformedURLException {
+    repoAdapter.setCategories(List.of(C2, C1));
+    repoAdapter.setFigshareLicenses(List.of(license("Zeta"), license("Alpha")));
+
+    assertThat(repoAdapter.getFigshareCategories()).containsExactly(C1, C2);
+    assertThat(repoAdapter.getSubjects()).extracting(Subject::getName).containsExactly("c1", "c2");
+    assertThat(repoAdapter.getFigshareLicenses())
+        .extracting(FigshareLicense::getName)
+        .containsExactly("Alpha", "Zeta");
+    assertThat(repoAdapter.getLicenseConfigInfo().getLicenses())
+        .extracting(l -> l.getLicenseDefinition().getName())
+        .containsExactly("Alpha", "Zeta");
+  }
+
+  private FigshareLicense license(String name) throws MalformedURLException {
+    return new FigshareLicense(new URL("https://licenses.example/" + name), name, 1, false);
   }
 
   @Test
