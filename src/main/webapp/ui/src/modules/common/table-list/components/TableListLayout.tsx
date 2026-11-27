@@ -1,15 +1,19 @@
 import { onlineManager } from "@tanstack/react-query";
 import type { Namespace } from "i18next";
-import { use, useCallback, useId, useImperativeHandle, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { use, useCallback, useId, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
+import {
+  TableListAlertsStoreProvider,
+  useCreateTableListAlertsStore,
+} from "@/modules/common/stores/tableListAlertsStore";
 import { TooltipProvider } from "@/modules/common/ui/tooltip";
 import { cn } from "@/modules/common/utils/cn";
-import { useTableListAlertsState } from "../hooks/useTableListAlertsState";
+import { createTableListAlertsView, type TableListAlertsDomView } from "../hooks/tableListAlertsView";
 import { TableListPageRegistryContext } from "../TableListPageRegistry";
 import type { TableListProps } from "../types";
 import { topLevelFilterCount } from "../utils/filterDrafts";
 import { RestoredViewIssue } from "./RestoredViewIssue";
-import { TableListAlertStack, TableListAlertsProvider } from "./TableListAlerts";
+import { TableListAlertStack } from "./TableListAlerts";
 import { TableListControlPanel } from "./TableListControlPanel";
 import { TableListDataTable } from "./TableListDataTable";
 import { TableListHeader } from "./TableListHeader";
@@ -46,26 +50,35 @@ export function TableListLayout<TDocument extends Record<string, unknown>>({
   runtimeFields,
   authScope,
   restoredViewIssue,
-  alertsRef,
+  alertsStore,
   persistenceIdentity,
 }: TableListProps<TDocument>) {
   const { t } = useTranslation<Namespace>("common");
   const online = useSyncExternalStore(subscribeOnline, getOnline, getOnline);
   const [activePanel, setActivePanel] = useState<ControlPanel | null>(null);
   const [activeRowAction, setActiveRowAction] = useState<{ actionId: string; rowId: string } | null>(null);
-  const rootRef = useRef<HTMLElement>(null);
   const controlPanelId = useId();
-  const alerts = useTableListAlertsState({ root: rootRef });
-  const { cancelWatchers } = alerts;
-  useImperativeHandle(alertsRef, () => alerts.api, [alerts.api]);
+  const privateAlertsStore = useCreateTableListAlertsStore();
+  const alerts = alertsStore ?? privateAlertsStore;
+  const alertStackRef = useRef<HTMLDivElement>(null);
+  const alertsView = useRef<TableListAlertsDomView | null>(null);
+  const onAlertPresented = useCallback((renderKey: number) => alertsView.current?.present(renderKey), []);
   const registry = use(TableListPageRegistryContext);
   const slug = config.slug;
   const parameterPrefix = persistenceIdentity?.parameterPrefix;
   const storageKey = persistenceIdentity?.storageKey;
+  const collectionLabel = t(config.labels.pluralKey);
   // Stable per identity: a new callback would re-run the cleanup, cancelling a focus watch that an alert just started.
   const attachRoot = useCallback(
     (node: HTMLElement) => {
-      rootRef.current = node;
+      const view = createTableListAlertsView({
+        root: node,
+        stack: () => alertStackRef.current,
+        store: alerts,
+        label: `"${slug}" (${collectionLabel})`,
+      });
+      const attached = alerts.getState().attach(controlPanelId, view);
+      if (attached) alertsView.current = view;
       const release =
         parameterPrefix === undefined || storageKey === undefined
           ? undefined
@@ -75,13 +88,14 @@ export function TableListLayout<TDocument extends Record<string, unknown>>({
             ]);
       return () => {
         release?.();
-        cancelWatchers();
-        rootRef.current = null;
+        view.dispose();
+        if (!attached) return;
+        alerts.getState().detach(controlPanelId, view);
+        if (alertsView.current === view) alertsView.current = null;
       };
     },
-    [cancelWatchers, controlPanelId, parameterPrefix, registry, slug, storageKey],
+    [alerts, collectionLabel, controlPanelId, parameterPrefix, registry, slug, storageKey],
   );
-  const collectionLabel = t(config.labels.pluralKey);
   const filterCount = features.filtering === false ? 0 : topLevelFilterCount(features.filtering.value.expression);
   const tableUiColumns = useMemo(() => {
     if (!rowActions) return uiColumns;
@@ -105,9 +119,10 @@ export function TableListLayout<TDocument extends Record<string, unknown>>({
   const activeRow = activeRowAction ? rows.find((row) => getRowId(row) === activeRowAction.rowId) : undefined;
   return (
     <TooltipProvider delay={250}>
-      <TableListAlertsProvider api={alerts.api}>
+      <TableListAlertsStoreProvider store={alerts}>
         <section
           ref={attachRoot}
+          data-table-list
           className="text-foreground [&_[data-inventory-item]]:p-0 [&_[data-slot=badge]]:rounded-sm [&_[data-slot=button]]:rounded-sm [&_[data-slot=input]]:rounded-sm [&_svg]:size-3.5!"
         >
           {hideHeader ? null : (
@@ -122,7 +137,7 @@ export function TableListLayout<TDocument extends Record<string, unknown>>({
             </div>
           )}
           <div className={cn(variant === "card" && "rounded-sm border bg-card px-3")}>
-            <TableListAlertStack alerts={alerts.alerts} onUndo={alerts.undo} onDismiss={alerts.api.dismiss} />
+            <TableListAlertStack ref={alertStackRef} instanceId={controlPanelId} onPresented={onAlertPresented} />
             {clientSide === false && !online ? (
               <p role="status" className="py-3 text-sm text-muted-foreground">
                 {t("tableList.offline")}
@@ -184,7 +199,7 @@ export function TableListLayout<TDocument extends Record<string, unknown>>({
               close: () => setActiveRowAction(null),
             })
           : null}
-      </TableListAlertsProvider>
+      </TableListAlertsStoreProvider>
     </TooltipProvider>
   );
 }
