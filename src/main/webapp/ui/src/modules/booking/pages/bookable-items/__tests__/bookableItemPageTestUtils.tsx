@@ -70,7 +70,7 @@ export function renderPage(initialEntry = "/booking/bookable-items/IN123") {
             if (await isBookableItemTabHidden(context.queryClient, params.globalId, params.tab)) {
               throw redirect({
                 to: "/booking/bookable-items/$globalId/{-$tab}",
-                params: { globalId: params.globalId, tab: "details" },
+                params: { globalId: params.globalId, tab: undefined },
                 search,
                 replace: true,
               });

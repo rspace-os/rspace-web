@@ -200,6 +200,7 @@ Cross-resource effects are explicit entries in
 targets with `query` and `params`. A target without `params` on a query with path parameters invalidates every
 cached GET whose path starts with the query's path up to its first parameter (for `/api/v2/instruments/fields/{namespace}`,
 also any static route under `/api/v2/instruments/fields/`), whether its path parameters are inline or `$ref`.
+Booking writes affecting catalogue availability or calendar events use these extra rules.
 `mutationInvalidates` is a function of the mutations and queries Orval generates, and Orval supplies each
 cross-tag target's `file`. Unknown mutation or query names fail generation, where Orval would only warn. Config
 tests check mutation coverage and that each generated mutation invalidates exactly its rule's queries and route
