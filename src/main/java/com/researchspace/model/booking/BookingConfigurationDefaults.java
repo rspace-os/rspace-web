@@ -157,7 +157,7 @@ public class BookingConfigurationDefaults implements Serializable {
   }
 
   @Transient
-  @AssertTrue(message = "{errors.booking.configuration.granularity.invalid}")
+  @AssertTrue(message = "{errors.booking.configuration.granularity.invalidTitle}")
   public boolean isGranularityValid() {
     return BookingSchedulingSettings.isGranularityValid(slotGranularityMinutes, incrementUnit);
   }
@@ -181,14 +181,14 @@ public class BookingConfigurationDefaults implements Serializable {
   }
 
   @Transient
-  @AssertTrue(message = "{errors.booking.configuration.buffer.invalid}")
+  @AssertTrue(message = "{errors.booking.configuration.buffer.invalidTitle}")
   public boolean areBuffersValid() {
     return BookingSchedulingSettings.isBufferValid(bufferBeforeMinutes)
         && BookingSchedulingSettings.isBufferValid(bufferAfterMinutes);
   }
 
   @Transient
-  @AssertTrue(message = "{errors.booking.configuration.maximumDuration.invalid}")
+  @AssertTrue(message = "{errors.booking.configuration.maximumDuration.invalidTitle}")
   public boolean isMaximumDurationValid() {
     return BookingSchedulingSettings.isMaximumDurationValid(
         maxBookingDurationMinutes, slotGranularityMinutes, incrementUnit);

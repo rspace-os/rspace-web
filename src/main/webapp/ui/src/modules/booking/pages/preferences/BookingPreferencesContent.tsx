@@ -121,7 +121,6 @@ function BookingDisplayPreferencesForm() {
   const valid = v.is(BookingDisplayPreferencesFormSchema, input);
   const dirty = draft !== undefined;
   const pending = replace.isPending || reset.isPending;
-
   const formId = useSettingsDraft({
     changedSections: draft ? changedSections(draft.input, draft.baseline) : [],
     valid,
@@ -168,7 +167,9 @@ function BookingDisplayPreferencesForm() {
             {t("preferences.errors.save")}
           </p>
         ) : null}
-        {reset.isSuccess && !dirty ? <p role="status">{t("preferences.resetComplete")}</p> : null}
+        <p role="status" className={reset.isSuccess && !dirty ? "text-sm text-muted-foreground" : "sr-only"}>
+          {reset.isSuccess && !dirty ? t("preferences.resetComplete") : null}
+        </p>
         <div className="w-fit" data-setting="reset">
           <Button
             type="button"

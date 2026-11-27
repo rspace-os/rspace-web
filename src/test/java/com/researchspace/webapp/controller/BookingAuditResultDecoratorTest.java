@@ -16,8 +16,8 @@ import org.junit.jupiter.api.Test;
 
 /**
  * The page strings below were captured from {@code audit.js} before the server worded booking
- * events, as this layer's page words them: the server's details stand in for the recorded
- * description, and a permanently deleted configuration has no link.
+ * events, as this layer's page words them: the server's details stand in front of the readable
+ * recorded description, and a permanently deleted configuration has no link.
  */
 class BookingAuditResultDecoratorTest {
 
@@ -34,7 +34,7 @@ class BookingAuditResultDecoratorTest {
 
     assertEquals("Cancelled", event.getDisplayAction());
     assertEquals("Bookings", event.getDisplayDomain());
-    assertEquals(details(event), event.getDetails());
+    assertEquals(details(event) + "; On behalf of alice", event.getDetails());
     assertEquals("/booking/calendar/bookings/12", event.getResourceHref());
   }
 
@@ -65,7 +65,7 @@ class BookingAuditResultDecoratorTest {
 
     assertEquals("Permanently deleted", event.getDisplayAction());
     assertEquals("Bookings", event.getDisplayDomain());
-    assertEquals(details(event), event.getDetails());
+    assertEquals(details(event) + "; On behalf of bob", event.getDetails());
     assertNull(event.getResourceHref());
   }
 

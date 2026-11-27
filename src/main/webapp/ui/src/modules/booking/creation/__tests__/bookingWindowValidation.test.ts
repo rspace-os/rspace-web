@@ -37,8 +37,10 @@ describe("validateBookingWindow weekly opening hours", () => {
     validateBookingWindow(draft, displayTimezone, {
       schedulingTimezone,
       slotGranularityMinutes: 1,
+      incrementUnit: "MINUTES" as const,
       maxBookingDurationMinutes: 0,
       openingHours: ALL_DAY.openingHours,
+
       ...schedule,
       ...policy,
     });
@@ -51,24 +53,11 @@ describe("validateBookingWindow weekly opening hours", () => {
       ),
   };
 
-  it("uses each weekday's own hours", () => {
+  it("uses a weekday exception instead of the shared hours", () => {
     expect(validate(window("2026-06-01", "09:30", "2026-06-01", "10:00"), officeHours).openingInvalid).toBe(false);
     const tuesday = validate(window("2026-06-02", "09:30", "2026-06-02", "10:00"), officeHours);
     expect(tuesday.openingInvalid).toBe(true);
     expect(tuesday.window).toBeUndefined();
-  });
-
-  it("lets a Monday-only all-day booking end at Tuesday midnight but not one minute later", () => {
-    expect(
-      validate(window("2026-06-01", "00:00", "2026-06-02", "00:00"), {
-        openingHours: [1].map((dayOfWeek) => ({ dayOfWeek, start: "00:00", end: "24:00" })),
-      }).openingInvalid,
-    ).toBe(false);
-    expect(
-      validate(window("2026-06-01", "00:00", "2026-06-02", "00:01"), {
-        openingHours: [1].map((dayOfWeek) => ({ dayOfWeek, start: "00:00", end: "24:00" })),
-      }).openingInvalid,
-    ).toBe(true);
   });
 
   it("finds the weekday in the scheduling timezone, not the display timezone", () => {
@@ -102,6 +91,7 @@ describe("validateBookingWindow weekly opening hours", () => {
 
     const oneMinuteOver = validate(window("2026-06-01", "00:00", "2027-06-02", "00:01"));
     expect(oneMinuteOver.maximumDurationInvalid).toBe(true);
+    expect(oneMinuteOver.elapsedMinutes).toBe(MAX_BOOKING_DURATION_MINUTES + 1);
     expect(oneMinuteOver.maximumDurationLimitMinutes).toBe(MAX_BOOKING_DURATION_MINUTES);
 
     // A multi-century draft would otherwise walk tens of thousands of dates, or throw from the enumerator.

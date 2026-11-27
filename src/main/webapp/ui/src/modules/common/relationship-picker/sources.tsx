@@ -32,6 +32,8 @@ export type RelationshipSource = {
   browsable?: boolean;
   /** The shortest non-empty term this source searches; the picker does not send it a shorter one. */
   minimumSearchLength?: number;
+  /** How long to wait after typing before searching; the picker waits for the longest among its sources. */
+  searchDebounceMs?: number;
   /** Maximum values passed to resolveMany, capped at 100 by the picker. */
   batchSize?: number;
   ownsValue: (value: string) => boolean;

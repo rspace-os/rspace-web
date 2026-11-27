@@ -36,7 +36,12 @@ class BookingAuditResultDecorator implements AuditResultDecorator {
             label -> messages.getMessageForLocale("export.audit.booking.action" + label, locale)));
     event.setDisplayDomain(
         messages.getMessageForLocale("export.audit.booking.activityArea", locale));
-    event.setDetails(BookingAuditDetails.format(data, messages, locale, true));
+    event.setDetails(
+        BookingAuditDetails.combine(
+            BookingAuditDetails.format(data, messages, locale, true),
+            BookingAuditDetails.readableDescription(event.getDescription(), messages, locale),
+            messages,
+            locale));
     event.setDisplayName(BookingAuditDetails.displayName(data));
     event.setResourceHref(BookingAuditDetails.resourceHref(event, data));
   }
@@ -49,15 +54,14 @@ class BookingAuditResultDecorator implements AuditResultDecorator {
         BookingAuditDetails.displayAction(
             event,
             data,
-            // The CSV has no word for a plain delete.
             label ->
-                "Deleted".equals(label)
-                    ? null
-                    : messages.getMessageForLocale(
-                        "export.audit.csv.bookingAction" + label, locale)),
+                messages.getMessageForLocale("export.audit.csv.bookingAction" + label, locale)),
         messages.getMessageForLocale("export.audit.csv.bookingType", locale),
         BookingAuditDetails.displayName(data),
         BookingAuditDetails.combine(
-            BookingAuditDetails.format(data, messages, locale), event.getDescription()));
+            BookingAuditDetails.format(data, messages, locale),
+            BookingAuditDetails.readableDescription(event.getDescription(), messages, locale),
+            messages,
+            locale));
   }
 }

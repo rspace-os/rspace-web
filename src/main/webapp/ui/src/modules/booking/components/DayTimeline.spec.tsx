@@ -68,6 +68,35 @@ describe("DayTimeline expanded cards", () => {
       .toBe(true);
   });
 
+  test("keeps the mobile bottom sheet inside the viewport when its trigger scrolls away", async () => {
+    await page.viewport(390, 844);
+    render(<DayTimelineStory width={320} />);
+    await timeline.open(LONG_ITEM_NAME);
+
+    const expectSheetInViewport = async () => {
+      await expect
+        .poll(() => {
+          const popup = bounds(timeline.popup("09:30 AM–10:30 AM"));
+          return {
+            left: popup.left,
+            right: popup.right,
+            bottom: popup.bottom,
+            topOnScreen: popup.top >= 0,
+          };
+        })
+        .toEqual({ left: 0, right: 390, bottom: 844, topOnScreen: true });
+    };
+    await expectSheetInViewport();
+
+    const scroller = timeline.scroller.element();
+    scroller.scrollLeft = scroller.scrollWidth;
+    scroller.dispatchEvent(new Event("scroll"));
+    await expectSheetInViewport();
+    await timeline.pressEscape();
+    await expect.element(timeline.popup("09:30 AM–10:30 AM")).not.toBeInTheDocument();
+    await expect.element(timeline.trigger(LONG_ITEM_NAME)).toHaveFocus();
+  });
+
   test("keeps only one overlapping popup open and restores focus when it closes", async () => {
     render(<DayTimelineStory />);
     await timeline.open(LONG_ITEM_NAME);
@@ -131,7 +160,7 @@ describe("DayTimeline expanded cards", () => {
     await expect
       .element(tooltip)
       .toHaveTextContent(
-        `Instrument time: ${expectedInstrumentRange.format(startDate)} – ${expectedInstrumentRange.format(endDate)} (Asia/Calcutta)`,
+        `Instrument time: ${expectedInstrumentRange.format(startDate)}–${expectedInstrumentRange.format(endDate)} (Asia/Calcutta)`,
       );
     expect(currentWallClock(startInstant, "Asia/Calcutta")).toEqual({ date: "2026-08-17", minute: 13 * 60 });
     expect(currentWallClock(endInstant, "Asia/Calcutta")).toEqual({ date: "2026-08-17", minute: 14 * 60 });

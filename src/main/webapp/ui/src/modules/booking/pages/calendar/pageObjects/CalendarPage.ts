@@ -2,7 +2,7 @@ import { vi } from "vitest";
 import { type Locator, page, userEvent } from "vitest/browser";
 import { bookableItemHeading } from "../../bookable-items/pageObjects/bookableItemLocators";
 
-type CalendarViewOption = "Time grid" | "By Item" | "Agenda" | "Day" | "Week" | "Month";
+type CalendarViewOption = "Time grid" | "By Item" | "Agenda" | "Availability" | "Day" | "Week" | "Month";
 
 export class CalendarPage {
   get inlineSave(): Locator {
@@ -19,7 +19,7 @@ export class CalendarPage {
   readonly reset: Locator = this.toolbar.getByRole("button", {
     name: "Reset filters, sorting, and columns to defaults",
   });
-  readonly filters: Locator = this.toolbar.getByRole("button", { name: /^Filters(?:,| )/ });
+  readonly filters: Locator = this.toolbar.getByRole("button", { name: /^Filters(?:$|[ ,])/ });
   readonly dateControls: Locator = page.getByRole("group", { name: "Calendar date controls" });
   readonly viewMenu: Locator = this.toolbar.getByRole("button", { name: /^View: / });
   readonly search: Locator = page.getByRole("textbox", { name: "Search Calendar" });
