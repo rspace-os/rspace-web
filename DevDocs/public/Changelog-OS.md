@@ -6,6 +6,8 @@ You can find our official changelog at https://documentation.researchspace.com/a
 
 # Unreleased
 
+- RSDEV-1385 the API rejects names containing "/" with HTTP 400 when creating or renaming documents and creating folders or notebooks; protocols.io imports replace "/" with "-" in the document name and tell the user
+
 # 2.29.0 2026-12-08
 
 ### Server
