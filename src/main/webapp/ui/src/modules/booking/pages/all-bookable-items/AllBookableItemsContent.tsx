@@ -62,6 +62,7 @@ import {
 } from "../bookable-items/bookingConfiguration";
 import { mapBookingConfiguration } from "../bookable-items/bookingConfigurationSchema";
 import { PermanentDeleteBookableItemDialog } from "../bookable-items/PermanentDeleteBookableItemDialog";
+import { WhenEligibleToAdd } from "../bookable-items/WhenEligibleToAdd";
 
 const maximumBookableItemsSelection = 1000;
 type BookableItemsBulkMutation = {
@@ -258,10 +259,12 @@ export function AllBookableItemsContent() {
             : undefined
         }
         createAction={
-          <Link to="/booking/bookable-items/add" className={cn(buttonVariants(), "rounded-sm")} data-slot="button">
-            <PlusIcon aria-hidden="true" data-icon="inline-start" />
-            {t("bookableItems.actions.add")}
-          </Link>
+          <WhenEligibleToAdd>
+            <Link to="/booking/bookable-items/add" className={cn(buttonVariants(), "rounded-sm")} data-slot="button">
+              <PlusIcon aria-hidden="true" data-icon="inline-start" />
+              {t("bookableItems.actions.add")}
+            </Link>
+          </WhenEligibleToAdd>
         }
       />
     </main>

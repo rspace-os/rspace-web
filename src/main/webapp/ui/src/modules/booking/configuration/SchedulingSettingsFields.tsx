@@ -15,7 +15,11 @@ import {
 } from "@/modules/booking/domain/bookingIncrement";
 import { MAX_BOOKING_DURATION_MINUTES, type OpeningSchedule } from "@/modules/booking/domain/bookingOpeningHours";
 import { formatDurationMinutes } from "@/modules/booking/domain/bookingTime";
-import { InlineFieldGroup, inlineFieldRowClassName } from "@/modules/common/collection-form/InlineFieldGroup";
+import {
+  InlineFieldGroup,
+  inlineFieldRowClassName,
+  inlineFieldSpanClassName,
+} from "@/modules/common/collection-form/InlineFieldGroup";
 import type { SettingsEntry } from "@/modules/common/settings/settingsSearch";
 import { Checkbox } from "@/modules/common/ui/checkbox";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/modules/common/ui/field";
@@ -265,15 +269,16 @@ export function SchedulingSettingsFields({
       <MaximumDurationField form={form} id={`${id}-maximum-duration`} disabled={disabled} />
     </div>
   );
+  const bufferRowClass = inline ? "min-w-0 space-y-2" : rowClass;
   const buffers = (
     <>
-      <div className={rowClass} data-setting="buffer-before">
+      <div className={bufferRowClass} data-setting="buffer-before">
         <FieldLabel htmlFor={`${id}-buffer-Before`}>
           {inline ? t("bookableItemDetails.fields.bufferBefore") : t("settings.fields.bufferBefore")}
         </FieldLabel>
         {bufferControl(before, "Before")}
       </div>
-      <div className={rowClass} data-setting="buffer-after">
+      <div className={bufferRowClass} data-setting="buffer-after">
         <FieldLabel htmlFor={`${id}-buffer-After`}>
           {inline ? t("bookableItemDetails.fields.bufferAfter") : t("settings.fields.bufferAfter")}
         </FieldLabel>
@@ -293,7 +298,11 @@ export function SchedulingSettingsFields({
       </div>
       {inline ? null : openingHours}
       {inline ? maximumDuration : null}
-      {buffers}
+      {inline ? (
+        <div className={`grid min-w-0 grid-cols-2 items-start gap-4 ${inlineFieldSpanClassName}`}>{buffers}</div>
+      ) : (
+        buffers
+      )}
       {inline ? null : maximumDuration}
       <div className={rowClass} data-setting="double-booking">
         <FieldLabel htmlFor={`${id}-double-booking`}>
