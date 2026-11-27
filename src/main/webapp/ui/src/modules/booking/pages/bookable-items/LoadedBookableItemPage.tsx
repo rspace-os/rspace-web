@@ -39,6 +39,7 @@ import { BookingEventList } from "./BookingEventList";
 import { lifecycleErrorKey } from "./bookableItemLifecycleHelpers";
 import type { BookingConfiguration } from "./bookingConfiguration";
 import { bookingResourceAccessAdapter } from "./bookingResourceAccess";
+import { CalendarSubscriptionPopover } from "./CalendarSubscriptionPopover";
 import {
   type BookableItemTab,
   isBookableItemTab,
@@ -167,6 +168,9 @@ export function LoadedBookableItemPage({
                     lockTarget
                     disabled={!configuration.enabled}
                   />
+                ) : null}
+                {configuration.capabilities.canSubscribeCalendar ? (
+                  <CalendarSubscriptionPopover configurationId={configuration.id} archived={!active} />
                 ) : null}
                 {active && configuration.capabilities.canLeaveConfiguration ? (
                   <Button
