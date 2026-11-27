@@ -54,6 +54,7 @@ public record ApiV2BookingConfigurationResource(
             title = "Booking target",
             description = "Instrument to which this booking configuration applies.")
         ResourceReference<BookableTargetType, Long> target,
+    @ApiV2ResourceMember(factory = "locationRelationship") ResourceReference<String, Long> location,
     @ApiV2ResourceField(
             readGuaranteed = true,
             createAccess = INHERITED,
@@ -230,6 +231,10 @@ public record ApiV2BookingConfigurationResource(
             List.of(new Sort("id", true)),
             access)
         .withFilter(new FilterSelector.Alias<>("targetOwner", "target", BookingItemQuery::ownedBy));
+  }
+
+  private static Relationship<BookingConfiguration> locationRelationship() {
+    return BookingLocationRelationship.relationship();
   }
 
   private static Field<BookingConfiguration, ?> openingHoursField() {
