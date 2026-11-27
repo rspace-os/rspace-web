@@ -36,7 +36,12 @@ public interface NotificationContentCustomizer {
    *
    * @param notifications supported notifications only
    * @param browserZone the viewer's browser time zone from the session, or null
+   * @param acceptLanguage the request's {@code Accept-Language} header, or null
    */
   Map<Long, String> dashboardMessages(
-      List<Notification> notifications, User viewer, Locale locale, ZoneId browserZone);
+      List<Notification> notifications,
+      User viewer,
+      Locale locale,
+      ZoneId browserZone,
+      String acceptLanguage);
 }
