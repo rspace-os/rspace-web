@@ -1,6 +1,12 @@
 {
   "bookingCalendarFeed": {
-    "myBookings": "My RSpace bookings"
+    "bookedBy": "Booked by: {0}",
+    "bookingSummary": "{0} - Booking",
+    "createdBy": "Created by: {0}",
+    "fileNameFallback": "booking",
+    "maintenanceSummary": "{0} - Maintenance",
+    "myBookings": "My RSpace bookings",
+    "purpose": "Purpose: {0}"
   },
   "bookingFixtures": {
     "description": "Docker development booking fixture",
@@ -119,6 +125,10 @@
         "availability": {
           "invalid": "Choose an availability window with a start and an end, ending no earlier than it starts and lasting at most 2 days."
         }
+      },
+      "calendar": {
+        "ifMatchRequired": "The current calendar subscription version is required.",
+        "subscriptionConflict": "The calendar subscription changed. Refresh it and try again."
       }
     }
   }
