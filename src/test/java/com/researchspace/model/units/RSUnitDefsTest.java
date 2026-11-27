@@ -93,6 +93,22 @@ public class RSUnitDefsTest {
         table);
   }
 
+  /** {@code SummableUnitId} lists exactly the units that {@code QuantityUtils.sum} can add. */
+  @Test
+  public void openApiSummableUnitIdMatchesSummingCategories() throws IOException {
+    JsonNode summable =
+        new YAMLMapper()
+            .readTree(Path.of("src/main/webapp/resources/rspace_api_specs_2_28_0.yaml").toFile())
+            .at("/components/schemas/SummableUnitId/enum");
+    assertEquals(
+        Arrays.stream(RSUnitDef.values())
+            .filter(u -> u.isMass() || u.isVolume() || u.isDimensionless())
+            .map(RSUnitDef::getId)
+            .sorted()
+            .toList(),
+        intsOf(summable));
+  }
+
   /** The documented GET /units response must be what the endpoint serialises. */
   @Test
   public void openApiUnitsExampleMatchesApi() throws IOException {

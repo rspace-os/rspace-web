@@ -22,7 +22,7 @@ export type Unit = {
 
 /**
  * Every unit RSpace supports, in the order GET /api/v1/units returns them
- * (category, then size). The backend `RSUnitDef` enum is the source of truth
+ * (category, then catalog order). The backend `RSUnitDef` enum is the source of truth
  * for ids and categories, and `RSUnitDefsTest` fails if units.json drifts from
  * it. Labels are the frontend's own SI symbols, not the API's labels.
  */
@@ -333,20 +333,24 @@ export const ABSOLUTE_ZERO = -273.15;
 export const LIQUID_NITROGEN = -196;
 
 /**
- * Convert a temperature from one scale to another.
+ * Convert a temperature from one scale to another, rounded to a whole degree.
+ * A valid temperature stays valid: where rounding would go below absolute
+ * zero (0 K is -459.67 °F), it rounds up instead.
  */
 export function temperatureFromTo(from: TemperatureScale, to: TemperatureScale, value: number): number {
   let valueInCelsius = value;
   if (from === KELVIN) valueInCelsius = value - 273.15;
   else if (from === FAHRENHEIT) valueInCelsius = (value - 32) / 1.8;
-  if (to === CELSIUS) return Math.round(valueInCelsius);
-  if (to === KELVIN) return Math.round(valueInCelsius + 273.15);
-  return Math.round(valueInCelsius * 1.8 + 32);
+  let converted = valueInCelsius * 1.8 + 32;
+  if (to === CELSIUS) converted = valueInCelsius;
+  else if (to === KELVIN) converted = valueInCelsius + 273.15;
+  const rounded = Math.round(converted);
+  return isBelowAbsoluteZero(rounded, to) && !isBelowAbsoluteZero(value, from) ? Math.ceil(converted) : rounded;
 }
 
 /**
- * Whether a temperature is colder than absolute zero. Unlike `temperatureFromTo`
- * this does not round, so -273.1 °C is allowed, matching the backend.
+ * Whether a temperature is colder than absolute zero. This does not round, so
+ * -273.1 °C is allowed, matching the backend.
  */
 export function isBelowAbsoluteZero(value: number, unitId: TemperatureScale): boolean {
   if (unitId === KELVIN) return value < 0;
