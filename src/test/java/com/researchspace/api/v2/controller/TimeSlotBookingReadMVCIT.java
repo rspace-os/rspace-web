@@ -2,6 +2,7 @@ package com.researchspace.api.v2.controller;
 
 import static com.researchspace.testutils.BookingResourceTestFixtures.bookInstrument;
 import static com.researchspace.testutils.BookingResourceTestFixtures.configureBooking;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
@@ -11,12 +12,16 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.researchspace.api.v1.model.ApiUser;
 import com.researchspace.booking.dao.TimeSlotBookingDao;
+import com.researchspace.booking.service.BookingCalendarManager;
 import com.researchspace.booking.service.TimeSlotBookingManager;
 import com.researchspace.service.inventory.InstrumentEntityApiManager;
 import com.researchspace.testutils.ApiV2Fixture;
 import com.researchspace.testutils.ApiV2WebIntegrationTest;
+import java.net.URI;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.Date;
+import java.util.Locale;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -117,6 +122,7 @@ class TimeSlotBookingReadMVCIT {
         .perform(
             get("/api/v2/bookings")
                 .param("totals", "true")
+                .param("totals", "true")
                 .header("apiKey", fixture.userKey())
                 .param("where", "id==%d;state==CANCELLED".formatted(bookingId)))
         .andExpect(status().isOk())
@@ -125,6 +131,7 @@ class TimeSlotBookingReadMVCIT {
     mockMvc
         .perform(
             get("/api/v2/bookings")
+                .param("totals", "true")
                 .param("totals", "true")
                 .header("apiKey", fixture.userKey())
                 .param("where", "id==%d;state==CONFIRMED".formatted(bookingId)))
@@ -150,6 +157,7 @@ class TimeSlotBookingReadMVCIT {
     mockMvc
         .perform(
             get("/api/v2/bookings")
+                .param("totals", "true")
                 .param("totals", "true")
                 .header("apiKey", fixture.userKey())
                 .param("where", "id==" + bookingId))
@@ -224,6 +232,9 @@ class TimeSlotBookingReadMVCIT {
                 .content("{\"assignments\":[]}"))
         .andExpect(status().isForbidden());
 
+    var calendar = context.getBean(BookingCalendarManager.class);
+    var created = calendar.create(configurationId, fixture.user(), fixture.user());
+    String token = URI.create(created.subscriptionUrl()).getRawQuery().substring("token=".length());
     var instruments = context.getBean(InstrumentEntityApiManager.class);
     var item = instruments.getApiInstrumentById(instrumentId, fixture.user());
     item.setOwner(new ApiUser(fixture.otherUser()));
@@ -269,5 +280,11 @@ class TimeSlotBookingReadMVCIT {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"state\":\"CANCELLED\"}"))
         .andExpect(status().isNotFound());
+
+    item = instruments.getApiInstrumentById(instrumentId, fixture.otherUser());
+    item.setOwner(new ApiUser(fixture.user()));
+    instruments.changeApiInstrumentOwner(item, fixture.otherUser());
+    assertInstanceOf(
+        BookingCalendarManager.NotFound.class, calendar.feed(token, Locale.UK, new Date()));
   }
 }

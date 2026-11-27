@@ -108,9 +108,6 @@
         "timeZone": {
           "required": "A time zone is required.",
           "invalid": "The time zone must be a valid IANA time zone."
-        },
-        "defaultSharing": {
-          "invalid": "Choose at least one available user or group when sharing with selected people, and do not include selected people for other sharing options."
         }
       },
       "displayPreferences": {
