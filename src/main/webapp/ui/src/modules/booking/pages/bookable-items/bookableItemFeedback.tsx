@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import type { TFunction } from "i18next";
 import { useEffect, useRef } from "react";
-import type { TableListAlert } from "@/modules/common/table-list/components/TableListAlerts";
+import type { TableListAlert } from "@/modules/common/table-list/TableList";
 import { buttonVariants } from "@/modules/common/ui/button";
 import type { BookableItemsBulkAction } from "./bookableItemLifecycleHelpers";
 import type { BookingConfigurationRow } from "./bookingConfiguration";

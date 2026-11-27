@@ -84,7 +84,7 @@ table that takes it over drops the alerts the other already showed. Giving one s
 tables is a mistake: the second reports it in the console and shows no alerts.
 
 For results that cross Booking routes or appear on detail pages, see
-[Booking frontend](./BookingFrontend.md). The page delivers table results through `alertsRef`.
+[Booking frontend](./BookingFrontend.md). The page delivers table results through its `alertsStore`.
 
 ## Add controlled row selection
 

@@ -38,7 +38,7 @@ import { bookableItemSearch } from "@/modules/booking/pages/bookable-items/searc
 import bookingEnglish from "@/modules/common/i18n/locales/en-US/booking.json";
 import commonEnglish from "@/modules/common/i18n/locales/en-US/common.json";
 import { useCurrentUserQuery } from "@/modules/common/queries/currentUser";
-import type { TableListAlert } from "@/modules/common/table-list/components/TableListAlerts";
+import type { TableListAlert } from "@/modules/common/table-list/TableList";
 import { tableViewRouteOptions } from "@/modules/common/table-list/tableViewRoute";
 import {
   bookableItemFixtures,
