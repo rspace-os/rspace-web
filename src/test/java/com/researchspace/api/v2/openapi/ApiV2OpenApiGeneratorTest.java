@@ -128,6 +128,8 @@ class ApiV2OpenApiGeneratorTest {
 
   private static final class SecondConflictException extends RuntimeException {}
 
+  private record MultiTargetFilterFixture(Long id) {}
+
   @Test
   void generatesConcretePathsForExposedOperations() {
     Map<String, Object> document = document();
@@ -277,6 +279,25 @@ class ApiV2OpenApiGeneratorTest {
     Map<String, Object> example = objectMap(problemMedia.get("example"));
     assertEquals(List.of("title", "status", "code"), example.keySet().stream().toList());
     assertTrue(objectMap(components.get("headers")).containsKey("RateLimitRemaining"));
+  }
+
+  @Test
+  void publishesPickersOnlyForSingleTargetRelationshipsWithGlobalIds() {
+    Map<String, Object> document = multiTargetDocument();
+    Map<String, Object> paths = objectMap(document.get("paths"));
+    Map<String, Object> list = objectMap(objectMap(paths.get("/api/v2/multi-targets")).get("get"));
+    Map<String, Object> where =
+        objectMapList(list.get("parameters")).stream()
+            .filter(parameter -> parameter.get("name").equals("where"))
+            .findFirst()
+            .orElseThrow();
+    Map<String, Object> selectors =
+        objectMap(objectMap(where.get("x-rspace-filter")).get("selectors"));
+
+    assertTrue(selectors.containsKey("target"));
+    assertFalse(objectMap(selectors.get("target")).containsKey("picker"));
+    assertTrue(selectors.containsKey("target.value"));
+    assertTrue(selectors.containsKey("target.relationTo"));
   }
 
   @Test
@@ -439,5 +460,50 @@ class ApiV2OpenApiGeneratorTest {
 
   private Map<String, Object> document() {
     return documentMap(generator.generate());
+  }
+
+  private static Map<String, Object> multiTargetDocument() {
+    Relationship<MultiTargetFilterFixture> target =
+        Relationship.polymorphicToOne(
+            "target",
+            CollectionFieldTypes.longNumber(),
+            List.of(
+                new RelationshipTarget<>("instruments", "instrument", "IN", Instrument.class),
+                new RelationshipTarget<>("users", "user", "US", User.class)),
+            new SplitReferenceBinding<MultiTargetFilterFixture, String, Long>(
+                ignored -> null, "target.type", "target.id"));
+    CollectionDescription<MultiTargetFilterFixture> description =
+        new CollectionDescription<>(
+            "multi-targets",
+            MultiTargetFilterFixture.class,
+            List.of(
+                Field.readOnly(
+                    "id", "id", CollectionFieldTypes.longNumber(), MultiTargetFilterFixture::id),
+                target),
+            "id",
+            List.of(new Sort("id", true)));
+    ApiV2ResourceSpec<MultiTargetFilterFixture, Long> spec =
+        ApiV2ResourceSpec.builder(description, operationsMock(), Long::valueOf)
+            .mutationErrors("create-error", "update-error")
+            .build();
+    ApiV2ResourceCatalog catalog =
+        new ApiV2ResourceCatalog(
+            List.of(
+                spec,
+                ApiV2ResourceSpec.builder(
+                        ApiV2InstrumentResource.DESCRIPTION, operationsMock(), Long::valueOf)
+                    .mutationErrors("create-error", "update-error")
+                    .build(),
+                ApiV2ResourceSpec.builder(
+                        ApiV2UserResource.DESCRIPTION, operationsMock(), Long::valueOf)
+                    .mutationErrors("create-error", "update-error")
+                    .build(),
+                ApiV2ResourceSpec.builder(
+                        ApiV2ContainerResource.DESCRIPTION, operationsMock(), Long::valueOf)
+                    .mutationErrors("create-error", "update-error")
+                    .build()));
+    return documentMap(
+        new ApiV2OpenApiGenerator(catalog, ApiV2OpenApiTestText.english(), "Test API", "2.0.0")
+            .generate());
   }
 }
