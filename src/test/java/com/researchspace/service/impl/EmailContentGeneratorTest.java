@@ -248,7 +248,7 @@ class EmailContentGeneratorTest {
             "[" + subject.substring(0, subject.indexOf(':')) + "]",
             "Jan 16, 2026",
             "06:17",
-            "Asia/Tokyo, UTC+09:00")
+            "JST (Asia/Tokyo)")
         .doesNotContain(" AM", " PM");
     assertEquals(subject, content.subject());
     assertThat(content.htmlContent())

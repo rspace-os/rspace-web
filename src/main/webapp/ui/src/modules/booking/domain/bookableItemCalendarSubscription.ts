@@ -7,7 +7,6 @@ import type { BookingCalendarSubscriptionStatus } from "@/modules/common/api/v2/
 import {
   createUserBookingCalendarSubscription,
   getGetUserBookingCalendarSubscriptionQueryOptions,
-  getUserBookingCalendarSubscription,
   revokeUserBookingCalendarSubscription,
   rotateUserBookingCalendarSubscription,
 } from "@/modules/common/api/v2/generated/users/users";
@@ -53,12 +52,6 @@ export function userCalendarSubscriptionQuery() {
   return getGetUserBookingCalendarSubscriptionQueryOptions<UserCalendarSubscriptionStatus>({
     query: { select: mapStatusResponse, retry: false },
   });
-}
-export async function fetchUserCalendarSubscriptionStatus(
-  signal?: AbortSignal,
-): Promise<UserCalendarSubscriptionStatus> {
-  const response = await getUserBookingCalendarSubscription({ signal });
-  return withEtag({ ...response, body: checkSubscriptionStatus(response.body) });
 }
 export async function createUserCalendarSubscription(): Promise<UserCalendarSubscriptionCreated> {
   const response = await createUserBookingCalendarSubscription();
