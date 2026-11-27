@@ -149,7 +149,6 @@ export function RelationshipPicker({
   const showsOptions = searchSources.length > 0;
   const searchTooShort = hasSearchTerm && !showsOptions;
   const labels = {
-    idLinkLabel: (globalId: string) => t("relationshipPicker.openRecord", { globalId }),
     unavailableLabel: (value: string) => t("relationshipPicker.unavailable", { value }),
     failedLabel: (value: string) => t("relationshipPicker.restoreFailed", { value }),
     compact,
