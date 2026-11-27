@@ -27,6 +27,7 @@ import { inheritedBrowserBookingPreferences } from "../../preferences/bookingPre
 import { canOpenBookingEdit } from "../BookingInlineEditForm";
 import { createBookingEventTestRouteTree } from "./bookingEventTestHarness";
 
+// Delegates to the real request unless a test rejects with a problem carrying its parsed body.
 class ResizeObserverStub {
   observe() {}
   unobserve() {}
@@ -249,7 +250,7 @@ describe("BookingInlineEditForm", () => {
       name: "booking:bookings.itemInformation.title",
     });
     expect(within(itemInformation).getByText("Confocal microscope")).toBeVisible();
-    expect(within(itemInformation).getByText("booking:bookableItemDetails.fields.openingHours")).toBeVisible();
+    expect(within(itemInformation).getByText("booking:bookings.itemInformation.open")).toBeVisible();
     expect(screen.getByRole("heading", { name: "booking:bookings.details.edit.title" })).toHaveFocus();
     await user.clear(purpose);
     await user.type(purpose, "Updated imaging");
@@ -339,7 +340,7 @@ describe("BookingInlineEditForm", () => {
     await user.click(screen.getByRole("button", { name: "booking:bookings.form.save" }));
 
     const alert = await screen.findByRole("alert");
-    expect(alert).toHaveTextContent("booking:bookings.details.edit.conflict");
+    expect(alert).toMatchTextContent("booking:bookings.details.edit.conflict");
     expect(alert).toHaveFocus();
     expect(screen.getByDisplayValue("Keep this draft")).toBeVisible();
     expect(screen.getByRole("button", { name: "booking:bookings.form.save" })).toBeDisabled();
@@ -372,6 +373,40 @@ describe("BookingInlineEditForm", () => {
     await user.type(purpose, " again");
     await waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument());
     expect(save).toBeEnabled();
+  });
+
+  it("lists the event a server buffer rejection names, explains the buffer, and focuses the alert", async () => {
+    server.use(
+      http.patch("/api/v2/bookings/41", () =>
+        HttpResponse.json(
+          {
+            title: "Booking request failed",
+            detail: "save failed",
+            status: 409,
+            code: "errors.booking.timeSlotBooking.buffer",
+            conflict: { id: 59, kind: "BOOKING", start: "2026-10-19T10:00:00Z", end: "2026-10-19T11:00:00Z" },
+            bufferBeforeMinutes: 0,
+            bufferAfterMinutes: 30,
+          },
+          { status: 409, headers: { "Content-Type": "application/problem+json" } },
+        ),
+      ),
+      http.get("/api/v2/bookings/41", () => HttpResponse.json(document)),
+      http.get("/api/v2/booking-configurations", () => HttpResponse.json(configurationResponse)),
+    );
+    renderEdit();
+    const user = userEvent.setup();
+    const purpose = await screen.findByDisplayValue("Cell imaging");
+    await user.type(purpose, " updated");
+    const save = screen.getByRole("button", { name: "booking:bookings.form.save" });
+    await user.click(save);
+
+    const alert = await screen.findByRole("alert");
+    await waitFor(() => expect(alert).toHaveFocus());
+    expect(alert).toMatchTextContent("booking:bookings.errors.bufferAfter");
+    expect(alert).toMatchTextContent("booking:bookings.errors.bufferSummary");
+    expect(within(alert).getByRole("listitem")).toMatchTextContent("booking:bookings.errors.overlapBooking");
+    expect(save).toBeDisabled();
   });
 
   it.each(["network", "server"])(
