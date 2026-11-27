@@ -1,9 +1,8 @@
 import { Link } from "@tanstack/react-router";
 import { CalendarPlusIcon, EyeIcon, PackageCheckIcon, PlusIcon, SettingsIcon } from "lucide-react";
-import type { RefObject } from "react";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
-import type { TableListAlertsApi } from "@/modules/common/table-list/components/TableListAlerts";
+import type { TableListAlertsStore } from "@/modules/common/stores/tableListAlertsStore";
 import { hasPreset, togglePreset } from "@/modules/common/table-list/presets";
 import { serializeRsqlExpression } from "@/modules/common/table-list/rsql";
 import {
@@ -41,8 +40,7 @@ type AllBookableItemsTableProps = {
   setFilters: (next: FilterState<AllBookableItem>) => void;
   onLifecycleChanged: (ids: readonly number[]) => Promise<void>;
   onRestore: (row: BookingConfigurationRow) => Promise<void>;
-  alertsRef: RefObject<TableListAlertsApi | null>;
-  attachAlerts: (api: TableListAlertsApi | null) => void;
+  alertsStore: TableListAlertsStore;
 };
 
 export function AllBookableItemsTable({
@@ -55,9 +53,7 @@ export function AllBookableItemsTable({
   resetView,
   setFilters,
   onLifecycleChanged,
-
-  alertsRef,
-  attachAlerts,
+  alertsStore,
 }: AllBookableItemsTableProps) {
   const { t } = useTranslation("booking");
   const rowActions = useMemo<TableListRowActions<AllBookableItem>>(
@@ -132,7 +128,7 @@ export function AllBookableItemsTable({
                 close={close}
                 onArchive={(id, version) => archiveBookingConfiguration(id, version)}
                 onArchived={async (id) => {
-                  alertsRef.current?.push(bookableItemLifecycleNotice("archived", row, t));
+                  alertsStore.getState().push(bookableItemLifecycleNotice("archived", row, t));
                   await onLifecycleChanged([id]);
                 }}
               />
@@ -144,7 +140,7 @@ export function AllBookableItemsTable({
                 close={close}
                 onDelete={(id, version) => permanentlyDeleteBookingConfiguration(id, version)}
                 onDeleted={async () => {
-                  alertsRef.current?.push(bookableItemLifecycleNotice("deleted", row, t));
+                  alertsStore.getState().push(bookableItemLifecycleNotice("deleted", row, t));
                   await onLifecycleChanged([row.id]);
                 }}
               />
@@ -154,7 +150,7 @@ export function AllBookableItemsTable({
         }
       },
     }),
-    [directSysadmin, onLifecycleChanged, onRestore, t],
+    [alertsStore, directSysadmin, onLifecycleChanged, onRestore, t],
   );
 
   const quickFilters: TableListFilterButtons = {
@@ -186,7 +182,7 @@ export function AllBookableItemsTable({
       ) : null}
       <TableList
         {...tableProps}
-        alertsRef={attachAlerts}
+        alertsStore={alertsStore}
         stickyActions="when-fitted"
         headingClassName="text-2xl font-semibold"
         onReset={resetView}

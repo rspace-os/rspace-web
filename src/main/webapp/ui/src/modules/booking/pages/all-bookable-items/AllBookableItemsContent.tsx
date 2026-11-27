@@ -16,8 +16,9 @@ import {
 } from "@/modules/common/api/v2/generated/booking-configurations/booking-configurations";
 import { invalidateListBookings } from "@/modules/common/api/v2/generated/bookings/bookings";
 import { useCurrentUserQuery } from "@/modules/common/queries/currentUser";
-import type { TableListAlertsApi } from "@/modules/common/table-list/components/TableListAlerts";
+import { useCreateTableListAlertsStore } from "@/modules/common/stores/tableListAlertsStore";
 import { rsqlSelectors } from "@/modules/common/table-list/rsql";
+import type { TableListAlert } from "@/modules/common/table-list/TableList";
 import { Button } from "@/modules/common/ui/button";
 import { BookableItemsBulkActions } from "../bookable-items/BookableItemsBulkActions";
 import {
@@ -50,18 +51,15 @@ function AllBookableItemsContentForUser() {
   const { t } = useTranslation(["booking", "common"]);
   const { data: currentUser } = useCurrentUserQuery();
   const queryClient = useQueryClient();
-  const alertsRef = useRef<TableListAlertsApi | null>(null);
-  const [alertsReady, setAlertsReady] = useState(false);
-  const attachAlerts = useCallback((api: TableListAlertsApi | null) => {
-    alertsRef.current = api;
-    setAlertsReady(api !== null);
-  }, []);
-  const deliverNotice = useCallback((alert: Parameters<TableListAlertsApi["push"]>[0]) => {
-    if (!alertsRef.current) return false;
-    alertsRef.current.push(alert);
-    return true;
-  }, []);
-  useBookingNoticeHost("bookable-items", deliverNotice, alertsReady);
+  const alerts = useCreateTableListAlertsStore();
+  const deliverNotice = useCallback(
+    (alert: TableListAlert) => {
+      alerts.getState().push(alert);
+      return true;
+    },
+    [alerts],
+  );
+  useBookingNoticeHost("bookable-items", deliverNotice);
   const [selectedRowIds, setSelectedRowIds] = useState<ReadonlySet<string>>(new Set());
   // Recorded on selection: a row selected on another page is no longer in the table's rows.
   const [notificationEligible, setNotificationEligible] = useState<ReadonlyMap<string, boolean>>(new Map());
@@ -105,7 +103,7 @@ function AllBookableItemsContentForUser() {
       await invalidateChangedConfigurations(queryClient, [configuration.id]);
       await invalidateListBookings(queryClient);
       await invalidateBookingCatalogueQueries(queryClient);
-      alertsRef.current?.push(bookableItemLifecycleNotice("restored", configuration, t));
+      alerts.getState().push(bookableItemLifecycleNotice("restored", configuration, t));
       await invalidateGetBookingCalendarSubscription(queryClient, configuration.id);
     },
   });
@@ -119,10 +117,10 @@ function AllBookableItemsContentForUser() {
       await invalidateBookableItemRecords(queryClient, variables.action, docs ?? []);
       if (variables.action !== "enable") {
         for (const id of docs?.map((doc) => doc.id) ?? variables.selectedRowIds.map(Number)) {
-          alertsRef.current?.dismiss(itemNoticeIds.get(id) ?? `bookable-item-${id}`);
+          alerts.getState().dismiss(itemNoticeIds.get(id) ?? `bookable-item-${id}`);
         }
       }
-      alertsRef.current?.push(bookableItemBulkNotice(variables.action, docs?.length ?? null, t));
+      alerts.getState().push(bookableItemBulkNotice(variables.action, docs?.length ?? null, t));
       setSelectedRowIds(new Set());
       setFailedBulkAction(null);
     },
@@ -197,8 +195,7 @@ function AllBookableItemsContentForUser() {
         }}
         onLifecycleChanged={onLifecycleChanged}
         onRestore={onRestore}
-        alertsRef={alertsRef}
-        attachAlerts={attachAlerts}
+        alertsStore={alerts}
         tableProps={{
           ...table.tableProps,
           selection: {
