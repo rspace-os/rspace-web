@@ -1,17 +1,21 @@
-import { Form, isDirty, reset, useForm } from "@formisch/react";
+import { Form, isDirty, reset, useField, useForm } from "@formisch/react";
 import { useSuspenseQuery } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { type Ref, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import * as v from "valibot";
 import {
   bookingNotificationPreferencesQuery,
   useReplaceBookingNotificationPreferences,
 } from "@/modules/booking/domain/bookingNotificationSubscriptions";
+import type { BookingNotificationPreferences } from "@/modules/common/api/v2/generated/models/bookingNotificationPreferences";
 import { useUnsubscribeMyBookingNotifications } from "@/modules/common/api/v2/generated/users/users";
 import { DirtyNavigationGuard } from "@/modules/common/navigation/DirtyNavigationGuard";
 import { useCurrentUserQuery } from "@/modules/common/queries/currentUser";
 import { SubmitOnEnter, useSettingsDraft } from "@/modules/common/settings/settingsDrafts";
 import type { SettingsEntry } from "@/modules/common/settings/settingsSearch";
 import { Button } from "@/modules/common/ui/button";
+import { Checkbox } from "@/modules/common/ui/checkbox";
+import { Field, FieldContent, FieldDescription, FieldLabel } from "@/modules/common/ui/field";
 import { Switch } from "@/modules/common/ui/switch";
 import { Heading } from "@/modules/common/ui/typography";
 import {
@@ -20,11 +24,70 @@ import {
   bookingNotificationChoice,
 } from "./BookingNotificationChoiceFields";
 
+const NotificationPreferencesFormSchema = v.object({
+  notifyOwnActions: v.boolean(),
+  notifyOnCreated: v.boolean(),
+  notifyOnCancelled: v.boolean(),
+  ...BookingNotificationChoiceSchema.entries,
+});
+
+type NotificationPreferencesForm = v.InferOutput<typeof NotificationPreferencesFormSchema>;
+
+function formInput(preferences: BookingNotificationPreferences): NotificationPreferencesForm {
+  if (
+    preferences.autoSubscribeOwnedItems === undefined ||
+    preferences.notifyOwnActions === undefined ||
+    preferences.notifyOnCreated === undefined ||
+    preferences.notifyOnCancelled === undefined
+  ) {
+    throw new Error("Notification preferences are unavailable");
+  }
+  return {
+    notifyOwnActions: preferences.notifyOwnActions,
+    notifyOnCreated: preferences.notifyOnCreated,
+    notifyOnCancelled: preferences.notifyOnCancelled,
+    ...bookingNotificationChoice(preferences.autoSubscribeOwnedItems),
+  };
+}
+
+function NotificationToggle({
+  id,
+  label,
+  checked,
+  disabled,
+  inputRef,
+  onCheckedChange,
+}: {
+  id: string;
+  label: string;
+  checked: boolean;
+  disabled: boolean;
+  inputRef: Ref<HTMLInputElement>;
+  onCheckedChange: (checked: boolean) => void;
+}) {
+  return (
+    <Field orientation="horizontal" data-disabled={disabled} data-setting={id}>
+      <Checkbox
+        id={id}
+        className="rounded-sm"
+        checked={checked}
+        disabled={disabled}
+        inputRef={inputRef}
+        onCheckedChange={onCheckedChange}
+      />
+      <FieldLabel htmlFor={id}>{label}</FieldLabel>
+    </Field>
+  );
+}
+
 export function useBookingNotificationSettingsEntries(): SettingsEntry[] {
   const { t } = useTranslation("booking");
   const keywords = t("preferences.search.notifications");
   return [
+    { id: "booking-notify-on-created", label: t("notificationSubscriptions.preferences.events.created") },
+    { id: "booking-notify-on-cancelled", label: t("notificationSubscriptions.preferences.events.cancelled") },
     { id: "auto-subscribe", label: t("notificationSubscriptions.preferences.autoSubscribe.label") },
+    { id: "email-delivery", label: t("notificationSubscriptions.preferences.emailDelivery.change") },
     { id: "notify-own-actions", label: t("notificationSubscriptions.preferences.ownActions.label") },
     { id: "unsubscribe-all", label: t("notificationSubscriptions.preferences.unsubscribeAll") },
   ].map((entry) => ({ ...entry, section: "notifications", keywords }));
@@ -38,14 +101,13 @@ export function BookingNotificationPreferencesSection() {
 function BookingNotificationPreferencesForUser() {
   const { t } = useTranslation("booking");
   const preferences = useSuspenseQuery(bookingNotificationPreferencesQuery()).data;
-  if (preferences.autoSubscribeOwnedItems === undefined || preferences.notifyOwnActions === undefined) {
-    throw new Error("Notification preferences are unavailable");
-  }
-  const autoSubscribeOwnedItems = preferences.autoSubscribeOwnedItems;
   const form = useForm({
-    schema: BookingNotificationChoiceSchema,
-    initialInput: bookingNotificationChoice(autoSubscribeOwnedItems),
+    schema: NotificationPreferencesFormSchema,
+    initialInput: formInput(preferences),
   });
+  const notifyOwnActions = useField(form, { path: ["notifyOwnActions"] });
+  const notifyOnCreated = useField(form, { path: ["notifyOnCreated"] });
+  const notifyOnCancelled = useField(form, { path: ["notifyOnCancelled"] });
   const replace = useReplaceBookingNotificationPreferences();
   const [unsubscribeCount, setUnsubscribeCount] = useState<number>();
   const unsubscribeAll = useUnsubscribeMyBookingNotifications({
@@ -56,9 +118,7 @@ function BookingNotificationPreferencesForUser() {
       },
     },
   });
-  const [ownActions, setOwnActions] = useState<boolean>();
-  const notifyOwnActions = ownActions ?? preferences.notifyOwnActions;
-  const dirty = isDirty(form) || ownActions !== undefined;
+  const dirty = isDirty(form);
   const pending = replace.isPending;
   const formId = useSettingsDraft({
     changedSections: dirty ? ["notifications"] : [],
@@ -67,15 +127,25 @@ function BookingNotificationPreferencesForUser() {
     saved: replace.isSuccess && !dirty,
     failed: replace.isError,
     onDiscard: () => {
-      reset(form, { initialInput: bookingNotificationChoice(autoSubscribeOwnedItems) });
-      setOwnActions(undefined);
+      reset(form, { initialInput: formInput(preferences) });
       replace.reset();
     },
   });
 
   useEffect(() => {
-    if (!dirty) reset(form, { initialInput: bookingNotificationChoice(autoSubscribeOwnedItems) });
-  }, [dirty, form, autoSubscribeOwnedItems]);
+    if (!dirty) {
+      reset(form, {
+        initialInput: formInput(preferences),
+      });
+    }
+  }, [
+    dirty,
+    form,
+    preferences.autoSubscribeOwnedItems,
+    preferences.notifyOwnActions,
+    preferences.notifyOnCreated,
+    preferences.notifyOnCancelled,
+  ]);
 
   return (
     <section
@@ -90,23 +160,46 @@ function BookingNotificationPreferencesForUser() {
       <Form
         of={form}
         id={formId}
-        className="space-y-3 rounded-sm border p-4"
+        className="space-y-4 rounded-sm border p-4"
         onSubmit={(input) => {
           if (!dirty || pending) return;
           replace.reset();
           replace.mutate(
-            { data: { autoSubscribeOwnedItems: input.choice === "ON", notifyOwnActions } },
             {
-              onSuccess: (saved) => {
-                if (saved.autoSubscribeOwnedItems === undefined)
-                  throw new Error("Notification preferences are unavailable");
-                reset(form, { initialInput: bookingNotificationChoice(saved.autoSubscribeOwnedItems) });
-                setOwnActions(undefined);
+              data: {
+                autoSubscribeOwnedItems: input.choice === "ON",
+                notifyOwnActions: input.notifyOwnActions,
+                notifyOnCreated: input.notifyOnCreated,
+                notifyOnCancelled: input.notifyOnCancelled,
               },
+            },
+            {
+              onSuccess: (saved) => reset(form, { initialInput: formInput(saved) }),
             },
           );
         }}
       >
+        <div className="space-y-3">
+          <p className="text-sm text-muted-foreground">
+            {t("notificationSubscriptions.preferences.events.description")}
+          </p>
+          <NotificationToggle
+            id="booking-notify-on-created"
+            label={t("notificationSubscriptions.preferences.events.created")}
+            checked={notifyOnCreated.input === true}
+            disabled={pending}
+            inputRef={notifyOnCreated.props.ref}
+            onCheckedChange={notifyOnCreated.onChange}
+          />
+          <NotificationToggle
+            id="booking-notify-on-cancelled"
+            label={t("notificationSubscriptions.preferences.events.cancelled")}
+            checked={notifyOnCancelled.input === true}
+            disabled={pending}
+            inputRef={notifyOnCancelled.props.ref}
+            onCheckedChange={notifyOnCancelled.onChange}
+          />
+        </div>
         <div data-setting="auto-subscribe">
           <BookingNotificationChoiceFields
             form={form}
@@ -115,29 +208,36 @@ function BookingNotificationPreferencesForUser() {
             disabled={pending}
           />
         </div>
-        <div className="space-y-2" data-setting="notify-own-actions">
-          <label htmlFor="notify-own-actions" className="flex items-center gap-3">
-            <Switch
-              id="notify-own-actions"
-              checked={notifyOwnActions}
-              disabled={pending}
-              aria-describedby="own-actions-help"
-              onCheckedChange={(checked) => {
-                replace.reset();
-                setOwnActions(checked === preferences.notifyOwnActions ? undefined : checked);
-              }}
-            />
-            {t("notificationSubscriptions.preferences.ownActions.label")}
-          </label>
-          <p id="own-actions-help" className="text-sm text-muted-foreground">
-            {t("notificationSubscriptions.preferences.ownActions.description")}
-          </p>
-        </div>
+        <p className="text-sm text-muted-foreground" data-setting="email-delivery">
+          {preferences.emailDelivery
+            ? t("notificationSubscriptions.preferences.emailDelivery.on")
+            : t("notificationSubscriptions.preferences.emailDelivery.off")}{" "}
+          <a className="underline underline-offset-4" href="/userform#prefContainer">
+            {t("notificationSubscriptions.preferences.emailDelivery.change")}
+          </a>
+        </p>
         {replace.isError ? (
           <p role="alert" className="text-sm text-destructive">
             {t("notificationSubscriptions.preferences.saveError")}
           </p>
         ) : null}
+        <Field orientation="horizontal" data-setting="notify-own-actions">
+          <FieldContent>
+            <FieldLabel htmlFor="notify-own-actions">
+              {t("notificationSubscriptions.preferences.ownActions.label")}
+            </FieldLabel>
+            <FieldDescription id="notify-own-actions-description">
+              {t("notificationSubscriptions.preferences.ownActions.description")}
+            </FieldDescription>
+          </FieldContent>
+          <Switch
+            id="notify-own-actions"
+            checked={notifyOwnActions.input ?? false}
+            disabled={pending}
+            aria-describedby="notify-own-actions-description"
+            onCheckedChange={(checked) => notifyOwnActions.onChange(checked)}
+          />
+        </Field>
         <SubmitOnEnter />
       </Form>
       <div className="space-y-3 rounded-sm border p-4" data-setting="unsubscribe-all">
