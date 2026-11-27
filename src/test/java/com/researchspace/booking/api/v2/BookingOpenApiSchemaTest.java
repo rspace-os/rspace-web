@@ -176,6 +176,16 @@ class BookingOpenApiSchemaTest {
     assertEquals(List.of("=="), objectMap(bookingSelectors.get("target.deleted")).get("operators"));
     assertTrue(bookingSelectors.containsKey("createdBy.username"));
     assertTrue(bookingSelectors.containsKey("updatedBy.username"));
+    assertFalse(bookingSelectors.containsKey("createdBy"));
+    assertTrue(bookingSelectors.containsKey("createdBy.value"));
+    assertTrue(bookingSelectors.containsKey("target.value"));
+    assertTrue(bookingSelectors.containsKey("target.relationTo"));
+    assertEquals(
+        Map.of(
+            "resource", "instruments",
+            "identity", "globalId",
+            "globalIdPrefix", "IN"),
+        objectMap(objectMap(bookingSelectors.get("target")).get("picker")));
 
     assertTrue(
         bookingSelectors
@@ -183,6 +193,7 @@ class BookingOpenApiSchemaTest {
             .containsAll(List.of("target.id", "target.name", "target.globalId", "target.deleted")));
     Map<String, Object> name = objectMap(bookingSelectors.get("target.name"));
     assertEquals("Name", name.get("title"));
+    assertEquals("Booking target", name.get("viaTitle"));
     assertTrue(((List<?>) name.get("operators")).contains("=contains="));
     Map<String, Object> globalId = objectMap(bookingSelectors.get("target.globalId"));
     assertEquals("Global ID", globalId.get("title"));
@@ -306,6 +317,26 @@ class BookingOpenApiSchemaTest {
         Map.of("resource", "containers", "identity", "globalId", "globalIdPrefix", "IC"),
         objectMap(configurationSelectors.get("location")).get("picker"));
     assertTrue(configurationSelectors.containsKey("location.name"));
+  }
+
+  @Test
+  void generatedFilterMetadataIsDeterministicAndAdditive() {
+    Map<String, Object> first = document();
+    Map<String, Object> second = document();
+    Map<String, Object> paths = objectMap(first.get("paths"));
+    Map<String, Object> list =
+        objectMap(objectMap(paths.get("/api/v2/booking-configurations")).get("get"));
+    Map<String, Object> where =
+        objectMapList(list.get("parameters")).stream()
+            .filter(parameter -> parameter.get("name").equals("where"))
+            .findFirst()
+            .orElseThrow();
+
+    assertEquals(first, second);
+    assertTrue(objectMap(where.get("x-rspace-filter")).containsKey("maximumComparisons"));
+    assertTrue(
+        objectMap(objectMap(where.get("x-rspace-filter")).get("selectors"))
+            .containsKey("target.name"));
   }
 
   private static Map<String, Object> document() {
