@@ -1,6 +1,6 @@
 <%@ include file="/common/taglibs.jsp"%>
 
-<script>
+<script nonce="${requestScope.cspNonce}">
   var onlyDocuments = ${param.onlyDocuments eq 'true'};
 </script>
 
