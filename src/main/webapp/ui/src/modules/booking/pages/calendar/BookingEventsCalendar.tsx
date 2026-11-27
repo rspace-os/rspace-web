@@ -16,6 +16,30 @@ import { CalendarTimeGrid } from "./CalendarTimeGrid";
 import type { BookingCalendarResource, CalendarLayout, CalendarView } from "./calendarLayoutUtils";
 import { BookingEditorsContext } from "./InlineBookingEditor";
 
+export type {
+  BookingCalendarResource,
+  CalendarLayout,
+  CalendarView,
+} from "./calendarLayoutUtils";
+export {
+  calendarDates,
+  calendarLayouts,
+  calendarViews,
+} from "./calendarLayoutUtils";
+
+function additionalEventResourceCount(
+  events: readonly BookingListDocument[],
+  resources: readonly BookingCalendarResource[] | undefined,
+): number {
+  if (!resources) return 0;
+  const pageResourceIds = new Set(resources.map((resource) => resource.globalId));
+  const additionalResourceIds = new Set<string>();
+  for (const event of events) {
+    if (!pageResourceIds.has(event.target.globalId)) additionalResourceIds.add(event.target.globalId);
+  }
+  return additionalResourceIds.size;
+}
+
 const bookingEventListConfig = resolveCollectionConfig<BookingListDocument>({
   slug: "booking-events-calendar",
   idField: "id",
@@ -70,7 +94,6 @@ const bookingEventListConfig = resolveCollectionConfig<BookingListDocument>({
     { name: "updatedAt", type: "dateTime", labelKey: "booking:calendar.fields.updatedAt", list: false },
   ],
 });
-
 export function BookingEventsCalendar({
   date,
   view,
@@ -91,6 +114,8 @@ export function BookingEventsCalendar({
   creationAction,
   resourceConfigurations,
   resourceTableProps,
+  searchControl,
+  onEventScopeChange,
   creationDisabled = false,
   onResourceRangeSelect,
 }: {
@@ -115,6 +140,8 @@ export function BookingEventsCalendar({
   creationAction?: React.ReactNode;
   resourceConfigurations?: readonly BookableItemOption[];
   resourceTableProps?: TableListProps<BookingConfiguration>;
+  searchControl?: { value: string; onChange: (search: string) => void };
+  onEventScopeChange?: (isFiltered: boolean) => void;
   creationDisabled?: boolean;
   onResourceRangeSelect?: (
     resource: BookableItemOption,
@@ -148,6 +175,26 @@ export function BookingEventsCalendar({
     dataSource: { type: "client", rows: mineOnly ? mine : displayedEvents },
     features: { sorting: false, pagination: false, columns: false },
   });
+  const eventFiltering = table.tableProps.features.filtering;
+  const eventSearch = searchControl?.value ?? (eventFiltering !== false ? eventFiltering.value.search : "");
+  const eventScopeIsFiltered =
+    mineOnly || (eventFiltering !== false && (eventSearch.trim() !== "" || eventFiltering.value.expression !== null));
+  React.useEffect(() => {
+    onEventScopeChange?.(eventScopeIsFiltered);
+  }, [eventScopeIsFiltered, onEventScopeChange]);
+  const calendarFeatures =
+    !searchControl || eventFiltering === false
+      ? table.tableProps.features
+      : {
+          ...table.tableProps.features,
+          filtering: {
+            value: { ...eventFiltering.value, search: searchControl.value },
+            onChange: (filters: typeof eventFiltering.value) => {
+              eventFiltering.onChange(filters);
+              searchControl.onChange(filters.search);
+            },
+          },
+        };
   return (
     <main className="min-h-screen w-full min-w-0 space-y-5 overflow-hidden bg-background p-4 sm:p-8">
       {isLoading && !isError && (
@@ -166,6 +213,9 @@ export function BookingEventsCalendar({
       {!isError && (
         <TableList
           {...table.tableProps}
+          features={calendarFeatures}
+          debounceSearch={resourceTableProps !== undefined}
+          headingClassName="text-2xl font-semibold"
           createAction={creationAction}
           filterButtons={{
             legend: t("calendar.quickFilters.legend"),
@@ -216,33 +266,53 @@ export function BookingEventsCalendar({
                 (resourceTableProps ? (
                   <TableList
                     {...resourceTableProps}
+                    features={{
+                      ...resourceTableProps.features,
+                      filtering: false,
+                      pagination:
+                        eventScopeIsFiltered && resourceTableProps.rows.length === 0
+                          ? false
+                          : resourceTableProps.features.pagination,
+                    }}
                     status={resourceTableProps.status === "loading" ? "idle" : resourceTableProps.status}
-                    renderRowsWhenEmpty={resourceTableProps.status === "loading"}
+                    renderRowsWhenEmpty={
+                      resourceTableProps.status === "loading" || (eventScopeIsFiltered && filteredEvents.length > 0)
+                    }
                     hideHeader
                     // The resource fetch honours only the search term, so a filter panel here
                     // would build an expression nothing reads.
                     hideFilterPanel
                     variant="transparent"
-                    renderRows={() =>
-                      resourceTableProps.status === "loading" ? (
-                        <ResourceScheduleSkeleton period={{ date, view }} />
-                      ) : (
-                        <CalendarResourceSchedule
-                          date={date}
-                          view={view}
-                          events={filteredEvents}
-                          resources={resources}
-                          timezone={timezone}
-                          today={todayValue}
-                          availabilityStartMinute={availabilityStartMinute}
-                          availabilityEndMinute={availabilityEndMinute}
-                          resourceConfigurations={resourceConfigurations}
-                          creationDisabled={creationDisabled}
-                          isLoading={isLoading}
-                          onResourceRangeSelect={onResourceRangeSelect}
-                        />
-                      )
-                    }
+                    renderRows={() => {
+                      if (resourceTableProps.status === "loading") {
+                        return <ResourceScheduleSkeleton period={{ date, view }} />;
+                      }
+                      const extraEventResourceCount = additionalEventResourceCount(filteredEvents, resources);
+                      return (
+                        <>
+                          {extraEventResourceCount > 0 && (
+                            <p className="border-b px-3 py-2 text-sm text-muted-foreground">
+                              {t("calendar.additionalEventResources", { count: extraEventResourceCount })}
+                            </p>
+                          )}
+                          <CalendarResourceSchedule
+                            date={date}
+                            view={view}
+                            events={filteredEvents}
+                            resources={resources}
+                            timezone={timezone}
+                            today={todayValue}
+                            availabilityStartMinute={availabilityStartMinute}
+                            availabilityEndMinute={availabilityEndMinute}
+                            resourceConfigurations={resourceConfigurations}
+                            creationDisabled={creationDisabled}
+                            includeEventResources={eventScopeIsFiltered}
+                            isLoading={isLoading}
+                            onResourceRangeSelect={onResourceRangeSelect}
+                          />
+                        </>
+                      );
+                    }}
                   />
                 ) : (
                   <CalendarResourceSchedule
@@ -256,6 +326,7 @@ export function BookingEventsCalendar({
                     availabilityEndMinute={availabilityEndMinute}
                     resourceConfigurations={resourceConfigurations}
                     creationDisabled={creationDisabled}
+                    includeEventResources={eventScopeIsFiltered}
                     isLoading={isLoading}
                     onResourceRangeSelect={onResourceRangeSelect}
                   />
@@ -277,9 +348,3 @@ export function BookingEventsCalendar({
     </main>
   );
 }
-
-export type {
-  BookingCalendarResource,
-  CalendarLayout,
-  CalendarView,
-} from "@/modules/booking/pages/calendar/calendarLayoutUtils";
