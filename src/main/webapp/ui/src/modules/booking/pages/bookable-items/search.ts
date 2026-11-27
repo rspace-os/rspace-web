@@ -30,9 +30,7 @@ export async function isBookableItemTabHidden(
   globalId: string,
   tab: BookableItemTab | undefined,
 ): Promise<boolean> {
-  if (tab !== "audit" && tab !== "access") return false;
+  if (tab !== "audit") return false;
   const configuration = await ensureBookingConfigurationByTarget(queryClient, globalId).catch(() => null);
-  const capabilities = configuration?.capabilities;
-  if (!capabilities) return false;
-  return !(tab === "audit" ? capabilities.canViewAudit : capabilities.canViewAccess);
+  return configuration ? !configuration.capabilities.canViewAudit : false;
 }
