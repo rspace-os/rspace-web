@@ -95,7 +95,6 @@ import com.researchspace.service.ImageProcessor;
 import com.researchspace.service.IntegrationsHandler;
 import com.researchspace.service.JsonMessageSource;
 import com.researchspace.service.MessageOrRequestCreatorManager;
-import com.researchspace.service.MessageSourceUtils;
 import com.researchspace.service.NotificationContentCustomizer;
 import com.researchspace.service.PiChangeHandler;
 import com.researchspace.service.PostFirstLoginAction;
@@ -564,7 +563,6 @@ public abstract class BaseConfig {
       InstrumentDao instrumentDao,
       ContainerApiManager containerManager,
       InstrumentEntityApiManager instrumentManager,
-      MessageSourceUtils messages,
       BookingConfigurationManager configurationManager,
       TimeSlotBookingManager bookingManager,
       @Qualifier("bookingConfigurationDao") BookingConfigurationDao configurationDao,
@@ -579,7 +577,6 @@ public abstract class BaseConfig {
         instrumentDao,
         containerManager,
         instrumentManager,
-        messages,
         configurationManager,
         bookingManager,
         configurationDao,
