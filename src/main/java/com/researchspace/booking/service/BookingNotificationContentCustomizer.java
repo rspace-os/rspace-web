@@ -24,9 +24,10 @@ import org.springframework.stereotype.Service;
 /**
  * Renders booking notification emails with the instrument in the subject and the send time in the
  * recipient zone saved with the notification, and dashboard messages in the viewer's current
- * Booking display zone, in the app language but with the 12- or 24-hour clock of the browser
- * region, as the booking pages do. Booking notifications without saved booking data use the default
- * email content and their stored dashboard message.
+ * Booking display zone, in the app language but with the viewer's explicit Booking time format or,
+ * for Automatic, the 12- or 24-hour clock of the browser region, as the booking pages do. Booking
+ * notifications without saved booking data use the default email content and their stored dashboard
+ * message.
  */
 @Service
 public class BookingNotificationContentCustomizer implements NotificationContentCustomizer {
@@ -103,6 +104,7 @@ public class BookingNotificationContentCustomizer implements NotificationContent
         notifications,
         displayZone,
         locale,
-        BookingNotificationMessageFormatter.regionalLocaleFrom(acceptLanguage));
+        BookingNotificationMessageFormatter.regionalLocaleFrom(acceptLanguage),
+        preferences == null ? null : preferences.timeFormat());
   }
 }
