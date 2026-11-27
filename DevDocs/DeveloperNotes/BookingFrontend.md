@@ -381,9 +381,9 @@ Bookable-item event tables cache totals separately from page requests under the 
 ## Notices across routes and on detail pages
 
 Booking pages use `BookingNoticesProvider` for results that must cross a route change. The
-destination registers with `useBookingNoticeHost("calendar", deliver, ready)`. Its callback pushes
-through the table's `alertsRef` and returns `true` only after delivery. A callback ref updates
-`ready` when the table's alert API attaches, so registration retries a queued result without polling.
+destination registers with `useBookingNoticeHost("calendar", deliver)`. Its callback pushes into
+the page's table alerts store and returns `true`. The store keeps the alert until the table mounts,
+so a result that arrives with the navigation is shown, announced and can take focus.
 Producers call `useBookingNotices().notify("calendar", alert)`. The provider holds one pending result
 until delivery succeeds and discards it when navigation moves to a different host.
 Use `useBookingLocalNotices` with `BookingLocalNotices` for a detail page without a table.
