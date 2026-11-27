@@ -16,7 +16,7 @@ import "@/__tests__/__mocks__/matchMedia";
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { delay, HttpResponse, http } from "msw";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { currentUser } from "@/__tests__/helpers/currentUserFixture";
 import { oauthTokenHandler } from "@/__tests__/mocks/oauthTokenMocks";
 import { server } from "@/__tests__/mswServer";
@@ -112,6 +112,33 @@ describe("CalendarPage", () => {
       await waitFor(() => expect(patches).toEqual([{ purpose: "Updated purpose" }]));
     },
   );
+
+  it("shows an inline save's notice once, above the By Item schedule and not its nested table", async () => {
+    const error = vi.spyOn(console, "error");
+    onTestFinished(() => error.mockRestore());
+    server.use(
+      http.get("/api/v2/booking-calendar/events", () => HttpResponse.json(collectionResponse([ownBooking]))),
+      http.patch("/api/v2/bookings/41", () =>
+        HttpResponse.json({ ...ownBooking, version: 8, purpose: "Updated purpose", cancellationReason: null }),
+      ),
+    );
+    const user = userEvent.setup();
+    await renderCalendar();
+    await chooseLayout(user, "By Item");
+    await user.click(await screen.findByRole("button", { name: /Show details for Confocal microscope/ }));
+    const card = screen.getByRole("dialog");
+    await user.click(within(card).getByRole("button", { name: "Edit" }));
+    const purpose = await within(card).findByRole("textbox", { name: "Purpose" });
+    await user.clear(purpose);
+    await user.type(purpose, "Updated purpose");
+    await user.click(within(card).getByRole("button", { name: "Save changes" }));
+
+    const notice = await screen.findByRole("listitem", { name: /event updated\.$/ });
+    expect(screen.getAllByRole("list", { name: "Recent changes" })).toHaveLength(1);
+    // The outer table holds the resources table; the notice belongs to the outer one.
+    expect(notice.closest("[data-table-list]")?.querySelector("[data-table-list]")).not.toBeNull();
+    expect(error).not.toHaveBeenCalledWith(expect.stringContaining("alerts store"));
+  });
 
   it("saves a compliant reschedule after a maximum duration reduction", async () => {
     const user = userEvent.setup();
