@@ -165,7 +165,7 @@ class ContentSecurityPolicyFilterTest {
             "",
             "https://analytics.example.org/api/project",
             "analytics-key",
-            "https://collabora.example.org:9980/hosting/discovery");
+            "http://collabora.example.org:9980/hosting/discovery");
 
     String workspacePolicy = policyFor(filter, "/workspace", "");
     assertThat(workspacePolicy)
@@ -184,11 +184,11 @@ class ContentSecurityPolicyFilterTest {
         .contains(" https://*.officeapps.live.com")
         .contains("form-action 'self' https://*.officeapps.live.com");
     assertThat(policyFor(filter, "/collaboraOnline/GL123/edit", ""))
-        .contains(" https://collabora.example.org:9980")
-        .contains("form-action 'self' https://collabora.example.org:9980");
+        .contains(" http://collabora.example.org:9980")
+        .contains("form-action 'self' http://collabora.example.org:9980");
     assertThat(workspacePolicy)
         .doesNotContain("https://*.officeapps.live.com")
-        .doesNotContain("https://collabora.example.org:9980");
+        .doesNotContain("http://collabora.example.org:9980");
   }
 
   @Test
