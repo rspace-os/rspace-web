@@ -237,6 +237,33 @@ export const BookingAdminSettingsDocument = v.object({
 
 export const BookingEventKind = v.picklist(["BOOKING", "MAINTENANCE"]);
 
+export const ContainersReference = v.object({
+  relationTo: v.literal("containers"),
+  value: v.pipe(v.number(), v.integer()),
+});
+
+export const ContainersRead = v.object({
+  containerType: v.optional(v.picklist(["LIST", "GRID", "IMAGE", "WORKBENCH"])),
+  deleted: v.optional(v.boolean()),
+  globalId: v.optional(v.string()),
+  id: v.pipe(v.number(), v.integer()),
+  name: v.optional(v.pipe(v.string(), v.maxCodePoints(255))),
+});
+
+export const ContainersRelationship = v.union([
+  v.intersect([
+    ContainersReference,
+    v.object({
+      globalId: v.pipe(v.string(), v.regex(/^IC\d+$/)),
+    }),
+  ]),
+  v.object({
+    globalId: v.pipe(v.string(), v.regex(/^IC\d+$/)),
+    relationTo: v.literal("containers"),
+    value: ContainersRead,
+  }),
+]);
+
 export const UsersReference = v.object({
   relationTo: v.literal("users"),
   value: v.pipe(v.number(), v.integer()),
@@ -271,19 +298,6 @@ export const BookingState = v.picklist(["CONFIRMED", "CANCELLED"]);
 export const InstrumentsReference = v.object({
   relationTo: v.literal("instruments"),
   value: v.pipe(v.number(), v.integer()),
-});
-
-export const ContainersReference = v.object({
-  relationTo: v.literal("containers"),
-  value: v.pipe(v.number(), v.integer()),
-});
-
-export const ContainersRead = v.object({
-  containerType: v.optional(v.picklist(["LIST", "GRID", "IMAGE", "WORKBENCH"])),
-  deleted: v.optional(v.boolean()),
-  globalId: v.optional(v.string()),
-  id: v.pipe(v.number(), v.integer()),
-  name: v.optional(v.pipe(v.string(), v.maxCodePoints(255))),
 });
 
 export const InstrumentsRead = v.object({
@@ -343,6 +357,14 @@ export const BookingsRead = v.object({
   ),
   id: v.pipe(v.number(), v.integer()),
   kind: v.optional(BookingEventKind),
+  location: v.optional(
+    v.pipe(
+      v.union([ContainersRelationship, v.null()]),
+      v.description(
+        "The bookable item's immediate Inventory parent Container or workbench, rendered and matched only where the caller may read it; otherwise null. Address a workbench as IC plus its ID.",
+      ),
+    ),
+  ),
   privacy: v.optional(v.string()),
   purpose: v.nullish(v.pipe(v.string(), v.maxCodePoints(1000))),
   requester: v.optional(
@@ -379,6 +401,11 @@ export const BookingCalendarEventsPage = v.object({
   page: v.pipe(v.number(), v.integer()),
   totalDocs: v.pipe(v.number(), v.integer()),
   totalIsLowerBound: v.boolean(),
+});
+
+export const BookingCatalogueAvailabilityCounts = v.object({
+  availableNow: v.pipe(v.number(), v.integer()),
+  freeLaterToday: v.pipe(v.number(), v.integer()),
 });
 
 export const BookingCatalogueCapability = v.picklist(["CREATE_BOOKING", "CREATE_BLOCKOUT"]);
@@ -521,6 +548,14 @@ export const BookingConfigurationsRead = v.object({
       BookingIncrementUnit,
       v.description(
         "Unit of the time increment. MINUTES and HOURS measure elapsed time. DAYS counts calendar days in the scheduling timezone, so a booking ends at its start's local time; it requires the item to be open 00:00 to 24:00 on all seven weekdays.",
+      ),
+    ),
+  ),
+  location: v.optional(
+    v.pipe(
+      v.union([ContainersRelationship, v.null()]),
+      v.description(
+        "Filter-only: the bookable item's immediate Inventory parent Container or workbench, matched only where the caller may read it. Address a workbench as IC plus its ID. Responses render null; the booking catalogue returns each item's readable location.",
       ),
     ),
   ),
@@ -1126,6 +1161,18 @@ type SchemaModelTypeChecks = {
     Assert<Extends<v.InferOutput<typeof BookingEventKind>, Models.BookingEventKind>>,
     Assert<Extends<Models.BookingEventKind, v.InferOutput<typeof BookingEventKind>>>,
   ];
+  ContainersReference: [
+    Assert<Extends<v.InferOutput<typeof ContainersReference>, Models.ContainersReference>>,
+    Assert<Extends<Models.ContainersReference, v.InferOutput<typeof ContainersReference>>>,
+  ];
+  ContainersRead: [
+    Assert<Extends<v.InferOutput<typeof ContainersRead>, Models.ContainersRead>>,
+    Assert<Extends<Models.ContainersRead, v.InferOutput<typeof ContainersRead>>>,
+  ];
+  ContainersRelationship: [
+    Assert<Extends<v.InferOutput<typeof ContainersRelationship>, Models.ContainersRelationship>>,
+    Assert<Extends<Models.ContainersRelationship, v.InferOutput<typeof ContainersRelationship>>>,
+  ];
   UsersReference: [
     Assert<Extends<v.InferOutput<typeof UsersReference>, Models.UsersReference>>,
     Assert<Extends<Models.UsersReference, v.InferOutput<typeof UsersReference>>>,
@@ -1146,14 +1193,6 @@ type SchemaModelTypeChecks = {
     Assert<Extends<v.InferOutput<typeof InstrumentsReference>, Models.InstrumentsReference>>,
     Assert<Extends<Models.InstrumentsReference, v.InferOutput<typeof InstrumentsReference>>>,
   ];
-  ContainersReference: [
-    Assert<Extends<v.InferOutput<typeof ContainersReference>, Models.ContainersReference>>,
-    Assert<Extends<Models.ContainersReference, v.InferOutput<typeof ContainersReference>>>,
-  ];
-  ContainersRead: [
-    Assert<Extends<v.InferOutput<typeof ContainersRead>, Models.ContainersRead>>,
-    Assert<Extends<Models.ContainersRead, v.InferOutput<typeof ContainersRead>>>,
-  ];
   InstrumentsRead: [
     Assert<Extends<v.InferOutput<typeof InstrumentsRead>, Models.InstrumentsRead>>,
     Assert<Extends<Models.InstrumentsRead, v.InferOutput<typeof InstrumentsRead>>>,
@@ -1169,6 +1208,14 @@ type SchemaModelTypeChecks = {
   BookingCalendarEventsPage: [
     Assert<Extends<v.InferOutput<typeof BookingCalendarEventsPage>, Models.BookingCalendarEventsPage>>,
     Assert<Extends<Models.BookingCalendarEventsPage, v.InferOutput<typeof BookingCalendarEventsPage>>>,
+  ];
+  BookingCatalogueAvailabilityCounts: [
+    Assert<
+      Extends<v.InferOutput<typeof BookingCatalogueAvailabilityCounts>, Models.BookingCatalogueAvailabilityCounts>
+    >,
+    Assert<
+      Extends<Models.BookingCatalogueAvailabilityCounts, v.InferOutput<typeof BookingCatalogueAvailabilityCounts>>
+    >,
   ];
   BookingCatalogueCapability: [
     Assert<Extends<v.InferOutput<typeof BookingCatalogueCapability>, Models.BookingCatalogueCapability>>,
@@ -1443,11 +1490,79 @@ export const SearchBookingCatalogueQueryParams = v.object({
   type: v.optional(v.array(v.string())),
   location: v.optional(v.array(v.string())),
   capability: v.optional(BookingCatalogueCapability),
+  availability: v.optional(v.string()),
+  start: v.optional(
+    v.pipe(
+      v.string(),
+      v.isoTimestamp(),
+      v.transform((value) => Temporal.Instant.from(value)),
+      v.description("Inclusive interval start."),
+    ),
+  ),
+  end: v.optional(
+    v.pipe(
+      v.string(),
+      v.isoTimestamp(),
+      v.transform((value) => Temporal.Instant.from(value)),
+      v.description("Exclusive interval end."),
+    ),
+  ),
+  now: v.optional(
+    v.pipe(
+      v.string(),
+      v.isoTimestamp(),
+      v.transform((value) => Temporal.Instant.from(value)),
+    ),
+  ),
   page: v.pipe(v.number(), v.integer()),
   limit: v.pipe(v.number(), v.integer()),
 });
 
 export const SearchBookingCatalogueResponse = BookingCataloguePageDocument;
+
+/**
+ * @summary Count bookable items by current availability
+ */
+export const CountBookingCatalogueAvailabilityQueryParams = v.object({
+  q: v.optional(v.string()),
+  target: v.optional(v.string()),
+  where: v.optional(
+    v.pipe(
+      v.string(),
+      v.description(
+        "RSQL item filters, including targetOwner==me (equality only, outside OR groups). The effective subject is resolved on every request.",
+      ),
+    ),
+  ),
+  type: v.optional(v.array(v.string())),
+  location: v.optional(v.array(v.string())),
+  capability: v.optional(BookingCatalogueCapability),
+  start: v.optional(
+    v.pipe(
+      v.string(),
+      v.isoTimestamp(),
+      v.transform((value) => Temporal.Instant.from(value)),
+      v.description("Inclusive interval start."),
+    ),
+  ),
+  end: v.optional(
+    v.pipe(
+      v.string(),
+      v.isoTimestamp(),
+      v.transform((value) => Temporal.Instant.from(value)),
+      v.description("Exclusive interval end."),
+    ),
+  ),
+  now: v.optional(
+    v.pipe(
+      v.string(),
+      v.isoTimestamp(),
+      v.transform((value) => Temporal.Instant.from(value)),
+    ),
+  ),
+});
+
+export const CountBookingCatalogueAvailabilityResponse = BookingCatalogueAvailabilityCounts;
 
 /**
  * @summary Search bookable instruments in a calendar interval
@@ -1494,6 +1609,7 @@ export const SearchCalendarCatalogueResponse = BookingCataloguePageDocument;
 export const SearchBookingCatalogueLocationsQueryParams = v.object({
   q: v.optional(v.string()),
   type: v.optional(v.array(v.string())),
+  globalId: v.optional(v.array(v.string())),
   page: v.pipe(v.number(), v.integer()),
   limit: v.pipe(v.number(), v.integer()),
 });
