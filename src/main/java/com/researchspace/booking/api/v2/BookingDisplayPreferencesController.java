@@ -4,6 +4,7 @@ import com.researchspace.api.v2.auth.ApiV2Caller;
 import com.researchspace.booking.service.BookingDisplayPreferencesManager;
 import com.researchspace.booking.service.BookingDisplayPreferencesManager.ResolvedBookingDisplayPreferences;
 import com.researchspace.model.booking.BookingDisplaySettings;
+import com.researchspace.model.booking.BookingTimeFormat;
 import com.researchspace.model.booking.BookingTimezoneMode;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.extensions.Extension;
@@ -56,11 +57,18 @@ public final class BookingDisplayPreferencesController {
                       + " browsers support (not SystemV/* or EST5EDT-style IDs).",
               example = "America/New_York",
               nullable = true)
-          String customTimezone) {
+          String customTimezone,
+      @Schema(
+              description =
+                  "AUTOMATIC (default when omitted) follows the browser region in the UI and the"
+                      + " language's usual clock in email; H12 and H24 force a 12- or 24-hour"
+                      + " clock.",
+              nullable = true)
+          BookingTimeFormat timeFormat) {
 
     BookingDisplaySettings settings() {
       return new BookingDisplaySettings(
-          availabilityWindowStart, availabilityWindowEnd, timezoneMode, customTimezone);
+          availabilityWindowStart, availabilityWindowEnd, timezoneMode, customTimezone, timeFormat);
     }
   }
 
@@ -70,6 +78,7 @@ public final class BookingDisplayPreferencesController {
       String availabilityWindowEnd,
       BookingTimezoneMode timezoneMode,
       @Schema(nullable = true) String customTimezone,
+      BookingTimeFormat timeFormat,
       @Schema(
               description = "The running institution's JVM-default IANA timezone.",
               accessMode = Schema.AccessMode.READ_ONLY)
@@ -85,6 +94,7 @@ public final class BookingDisplayPreferencesController {
           preferences.availabilityWindowEnd(),
           preferences.timezoneMode(),
           preferences.customTimezone(),
+          preferences.timeFormat(),
           preferences.institutionTimezone(),
           preferences.overridden());
     }
@@ -118,7 +128,7 @@ public final class BookingDisplayPreferencesController {
       summary = "Replace Booking display preferences",
       description =
           "Stores one complete override. customTimezone is required only for CUSTOM and is"
-              + " discarded for BROWSER or INSTITUTION.",
+              + " discarded for BROWSER or INSTITUTION. An omitted timeFormat is AUTOMATIC.",
       responses = {
         @ApiResponse(responseCode = "200", description = "Stored Booking display preferences."),
         @ApiResponse(responseCode = "400", description = "The replacement document is invalid."),

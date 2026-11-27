@@ -1,6 +1,7 @@
 import { Temporal } from "@js-temporal/polyfill";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { uniq } from "es-toolkit";
+import { createContext, createElement, type ReactNode, useContext } from "react";
 import * as v from "valibot";
 import type { BookingDisplayPreferences } from "@/modules/common/api/v2/generated/models/bookingDisplayPreferences";
 import type { BookingDisplayPreferencesReplacement } from "@/modules/common/api/v2/generated/models/bookingDisplayPreferencesReplacement";
@@ -8,6 +9,7 @@ import type { BookingTimezoneMode } from "@/modules/common/api/v2/generated/mode
 import { getGetMyBookingPreferencesSuspenseQueryOptions } from "@/modules/common/api/v2/generated/users/users";
 import { BookingDisplayPreferencesReplacementSchema } from "@/modules/common/api/v2/generated/valibot/schemas";
 import { validOpeningHours } from "./bookingOpeningHours";
+import type { BookingTimeFormat } from "./bookingTime";
 
 export type BookingDisplayPreferencesDocument = BookingDisplayPreferences;
 /** The fields a display-preference replacement saves. */
@@ -16,11 +18,13 @@ export const displayPreferenceReplacementFieldNames = [
   "availabilityWindowEnd",
   "timezoneMode",
   "customTimezone",
+  "timeFormat",
 ] as const;
 export type ResolvedBookingDisplayPreferences = {
   availabilityWindow: { start: string; end: string; startMinute: number; endMinute: number };
   timeZone: string;
   timezoneMode: BookingTimezoneMode;
+  timeFormat: BookingTimeFormat;
   institutionTimezone: string;
   overridden: boolean;
 };
@@ -44,6 +48,23 @@ export const BookingDisplayPreferencesFormSchema = v.pipe(
     ["customTimezone"],
   ),
 );
+
+const BookingTimeFormatContext = createContext<BookingTimeFormat>("AUTOMATIC");
+
+/** The current route's display choice; standalone components use Automatic when no provider is present. */
+export function useBookingTimeFormat(): BookingTimeFormat {
+  return useContext(BookingTimeFormatContext);
+}
+
+export function BookingTimeFormatProvider({
+  timeFormat,
+  children,
+}: {
+  timeFormat: BookingTimeFormat;
+  children: ReactNode;
+}) {
+  return createElement(BookingTimeFormatContext.Provider, { value: timeFormat }, children);
+}
 
 export function hasValidAvailabilityWindow({
   availabilityWindowStart,
@@ -81,6 +102,7 @@ export function mapBookingDisplayPreferences({
   availabilityWindowEnd,
   timezoneMode,
   customTimezone,
+  timeFormat,
   institutionTimezone,
   overridden,
 }: BookingDisplayPreferences): BookingDisplayPreferencesDocument {
@@ -89,6 +111,7 @@ export function mapBookingDisplayPreferences({
     availabilityWindowEnd,
     timezoneMode,
     customTimezone,
+    timeFormat,
     institutionTimezone,
     overridden,
   };
@@ -151,13 +174,20 @@ export function resolveBookingDisplayPreferences(
     },
     timeZone,
     timezoneMode: document.timezoneMode,
+    timeFormat: document.timeFormat,
     institutionTimezone: document.institutionTimezone,
     overridden: document.overridden,
   };
 }
 
 export function useBookingDisplayPreferences(): ResolvedBookingDisplayPreferences {
-  return resolveBookingDisplayPreferences(useSuspenseQuery(bookingDisplayPreferencesQueryOptions()).data);
+  return resolveBookingDisplayPreferences(
+    useSuspenseQuery(
+      getGetMyBookingPreferencesSuspenseQueryOptions<BookingDisplayPreferencesDocument>({
+        query: { select: mapBookingDisplayPreferences, staleTime: Infinity },
+      }),
+    ).data,
+  );
 }
 
 export function todayInTimeZone(timeZone: string, now = Temporal.Now.instant()): string {
