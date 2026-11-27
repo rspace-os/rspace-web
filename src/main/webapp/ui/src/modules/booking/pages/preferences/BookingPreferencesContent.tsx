@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { isEqual, pick } from "es-toolkit";
-import { BellIcon, CalendarIcon, ClockIcon, GlobeIcon } from "lucide-react";
+import { BellIcon, CalendarIcon, ClockIcon, GlobeIcon, WatchIcon } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import * as v from "valibot";
@@ -42,6 +42,7 @@ function changedSections(
   const fieldsBySection = {
     "availability-window": ["availabilityWindowStart", "availabilityWindowEnd"],
     "time-zone": ["timezoneMode", "customTimezone"],
+    "time-format": ["timeFormat"],
   } as const;
   return Object.entries(fieldsBySection)
     .filter(([, fields]) => !isEqual(pick(left, fields), pick(right, fields)))
@@ -65,6 +66,7 @@ export function BookingPreferencesContent() {
         sections={[
           { id: "availability-window", title: t("preferences.availabilityWindow.legend"), icon: ClockIcon },
           { id: "time-zone", title: t("preferences.timezone.legend"), icon: GlobeIcon },
+          { id: "time-format", title: t("preferences.timeFormat.legend"), icon: WatchIcon },
           { id: "notifications", title: t("notificationSubscriptions.preferences.title"), icon: BellIcon },
           { id: "calendar-subscription", title: t("preferences.calendarSubscription.title"), icon: CalendarIcon },
         ]}
