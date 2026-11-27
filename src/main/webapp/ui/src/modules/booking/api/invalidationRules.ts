@@ -15,6 +15,21 @@ export const bookingInvalidationRules: readonly CrossResourceInvalidationRule[] 
   },
   {
     onMutations: [
+      "createBooking",
+      "updateBooking",
+      "createBookingConfiguration",
+      "updateBookingConfiguration",
+      "deleteBookingConfiguration",
+      "createManyBookingConfigurations",
+      "updateManyBookingConfigurations",
+      "deleteManyBookingConfigurations",
+      "replaceBookingConfigurationAccess",
+      "leaveBookingConfigurationAccess",
+    ],
+    invalidates: [{ query: "searchBookingCatalogue" }, { query: "searchBookingCatalogueLocations" }],
+  },
+  {
+    onMutations: [
       "createBookingConfiguration",
       "updateBookingConfiguration",
       "deleteBookingConfiguration",
