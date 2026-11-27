@@ -202,6 +202,7 @@ cached GET whose path starts with the query's path up to its first parameter (fo
 also any static route under `/api/v2/instruments/fields/`). Orval does this only when at least one path parameter is
 declared inline without a default; when they are all `$ref` parameters it emits a query-key call without arguments,
 which fails `pnpm tsc`.
+Booking writes affecting catalogue availability or calendar events use these extra rules.
 `mutationInvalidates` is a function of the mutations and queries Orval generates, and Orval supplies each
 cross-tag target's `file`. Unknown mutation or query names fail generation, where Orval would only warn. Config
 tests check mutation coverage and that each generated mutation invalidates exactly its rule's queries and route
