@@ -50,9 +50,9 @@ alerts.push({
 });
 ```
 
-The table owns the state, and `push` is stable. An action can therefore push from a callback that
-outlives its row (a dialog whose confirmation removes the row). A polite live region announces
-new alerts. Focus rules:
+Each table keeps its alerts in a small store, and `push` is stable. An action can therefore push
+from a callback that outlives its row (a dialog whose confirmation removes the row). A polite live
+region announces new alerts. Focus rules:
 
 | # | Guidance |
 | --- | --- |
@@ -64,17 +64,24 @@ Row-action cells carry `data-table-list-row-actions` with the row ID for this lo
 `renderCell` receives the row ID the table already computed, so a caller's inline `getRowId` does not
 rebuild the columns and re-mount every row's cells, which would close open menus and dialogs.
 
-An owner callback outside the `TableList` context can use its imperative alert ref:
+An owner callback outside the `TableList` context creates the store and gives it to the table:
 
 ```tsx
-const alertsRef = useRef<TableListAlertsApi>(null);
+const alerts = useCreateTableListAlertsStore();
 
 const mutation = useMutation({
-  onSuccess: (result) => alertsRef.current?.push(resultAlert(result)),
+  onSuccess: (result) => alerts.getState().push(resultAlert(result)),
 });
 
-return <TableList {...table.tableProps} alertsRef={alertsRef} />;
+return <TableList {...table.tableProps} alertsStore={alerts} />;
 ```
+
+Alerts pushed before the table mounts wait in the store. The table announces them once it shows
+them, and the newest takes focus by rule 1. Each table shows one store, and a nested table keeps its
+own, so `useTableListAlerts()` always reaches the nearest table. A page with several tables creates a
+store for each table it pushes to. Two tables that are never shown together may share one store; a
+table that takes it over drops the alerts the other already showed. Giving one store to two mounted
+tables is a mistake: the second reports it in the console and shows no alerts.
 
 ## Add controlled row selection
 
