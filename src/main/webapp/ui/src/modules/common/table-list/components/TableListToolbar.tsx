@@ -39,6 +39,7 @@ export function TableListToolbar<TDocument>({
   debounceSearch = false,
   onPanelChange,
   onAfterReset,
+  resetView,
   focusAfterReset,
 }: {
   config: ResolvedCollectionConfig<TDocument>;
@@ -54,7 +55,9 @@ export function TableListToolbar<TDocument>({
   /** Debounce client-side search when its value also drives remote work. */
   debounceSearch?: boolean;
   onPanelChange: (panel: TableListControlPanel) => void;
+  /** Runs after the reset: the built-in one (which calls `filterButtons.onReset`) or `resetView`, which replaces it. */
   onAfterReset: () => void;
+  resetView?: () => void;
   /** Moves focus off the Reset button, which the reset unmounts; called once the reset has rendered. */
   focusAfterReset: () => void;
 }) {
@@ -198,11 +201,15 @@ export function TableListToolbar<TDocument>({
                   onClick={() => {
                     // Rendered first, so focus lands on the remounted search field rather than the one it replaces.
                     flushSync(() => {
-                      if (filtering !== false) filtering.onChange({ search: "", expression: null });
-                      if (features.sorting !== false) features.sorting.onChange(defaultSorting);
-                      if (features.columns !== false) features.columns.onChange(config.defaultColumns);
-                      toFirstPage(features.pagination);
-                      filterButtons?.onReset();
+                      if (resetView) {
+                        resetView();
+                      } else {
+                        if (filtering !== false) filtering.onChange({ search: "", expression: null });
+                        if (features.sorting !== false) features.sorting.onChange(defaultSorting);
+                        if (features.columns !== false) features.columns.onChange(config.defaultColumns);
+                        toFirstPage(features.pagination);
+                        filterButtons?.onReset();
+                      }
                       setSearchResetSignal((current) => current + 1);
                       onAfterReset();
                     });
