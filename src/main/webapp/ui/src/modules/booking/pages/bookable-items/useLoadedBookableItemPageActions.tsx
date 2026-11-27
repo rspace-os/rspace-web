@@ -41,6 +41,7 @@ export function useLoadedBookableItemPageActions({ configuration, globalId }: Lo
   const queryClient = useQueryClient();
   const [saveAnnouncement, setSaveAnnouncement] = useState<"saved" | "archived" | "restored" | null>(null);
   const [staleEdit, setStaleEdit] = useState(false);
+  const [rulesSaveBlocked, setRulesSaveBlocked] = useState(false);
   const [rulesDirty, setRulesDirty] = useState(false);
   const [rulesFormVersion, setRulesFormVersion] = useState(0);
   const [archiveOpen, setArchiveOpen] = useState(false);
@@ -236,5 +237,7 @@ export function useLoadedBookableItemPageActions({ configuration, globalId }: Lo
     rulesFormVersion,
     setRulesDirty,
     handleLifecycleAction,
+    rulesSaveBlocked,
+    setRulesSaveBlocked,
   };
 }
