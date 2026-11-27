@@ -28,6 +28,7 @@ import {
   formatPlainDate,
   formatWallClockTime,
   instantToWallClockMinute,
+  instrumentZoneDiffers,
   isPlainDate,
   nowPosition,
   resolveWallClock,
@@ -373,5 +374,21 @@ describe("formatInstantRange", () => {
     const range = formatInstantRange(formatter, at("2026-08-18T09:00:00Z"), at("2026-08-18T10:30:00Z"));
 
     expect(range.match(/18\/08\/2026/g)).toHaveLength(2);
+  });
+});
+
+describe("instrumentZoneDiffers", () => {
+  test("ignores an unavailable browser zone while retaining the display comparison", () => {
+    expect(instrumentZoneDiffers("UTC", "UTC", null)).toBe(false);
+    expect(instrumentZoneDiffers("UTC", "Europe/Berlin", null)).toBe(true);
+  });
+
+  test("treats timezone aliases as equivalent for both comparisons", () => {
+    expect(instrumentZoneDiffers("Asia/Kolkata", "Asia/Calcutta", "Asia/Kolkata")).toBe(false);
+  });
+
+  test("detects a difference from either the display zone or browser zone", () => {
+    expect(instrumentZoneDiffers("Europe/Berlin", "Europe/Paris", "Europe/Berlin")).toBe(true);
+    expect(instrumentZoneDiffers("UTC", "UTC", "Europe/Berlin")).toBe(true);
   });
 });

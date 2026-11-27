@@ -1613,7 +1613,7 @@ export const getUpdateBookingUrl = (id: number) => {
 };
 
 /**
- * Partially updates one booking and returns the updated document. Problem extensions: errors.booking.timeSlotBooking.overlap includes conflict, an object with integer id, kind BOOKING or MAINTENANCE, and start/end date-time strings. errors.booking.timeSlotBooking.buffer includes conflict and integer bufferBeforeMinutes and bufferAfterMinutes. errors.booking.timeSlotBooking.maximumDuration includes integer maximumDurationMinutes.
+ * Updates or cancels one booking. Problem extensions: errors.booking.timeSlotBooking.overlap includes conflict, an object with integer id, kind BOOKING or MAINTENANCE, and start/end date-time strings. errors.booking.timeSlotBooking.buffer includes conflict and integer bufferBeforeMinutes and bufferAfterMinutes. errors.booking.timeSlotBooking.maximumDuration includes integer maximumDurationMinutes.
  * @summary Update one bookings
  */
 export const updateBooking = async (
@@ -1722,7 +1722,7 @@ export type UpdateBookingMutationVariables = {
 };
 
 /**
- * Partially updates one booking and returns the updated document. Problem extensions: errors.booking.timeSlotBooking.overlap includes conflict, an object with integer id, kind BOOKING or MAINTENANCE, and start/end date-time strings. errors.booking.timeSlotBooking.buffer includes conflict and integer bufferBeforeMinutes and bufferAfterMinutes. errors.booking.timeSlotBooking.maximumDuration includes integer maximumDurationMinutes.
+ * Updates or cancels one booking. Problem extensions: errors.booking.timeSlotBooking.overlap includes conflict, an object with integer id, kind BOOKING or MAINTENANCE, and start/end date-time strings. errors.booking.timeSlotBooking.buffer includes conflict and integer bufferBeforeMinutes and bufferAfterMinutes. errors.booking.timeSlotBooking.maximumDuration includes integer maximumDurationMinutes.
  * @summary Update one bookings
  */
 export const useUpdateBooking = <
