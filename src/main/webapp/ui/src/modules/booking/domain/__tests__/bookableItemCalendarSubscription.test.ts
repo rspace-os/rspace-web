@@ -6,8 +6,8 @@ import { ApiV2ProblemError } from "@/modules/common/api/v2/ApiV2ProblemError";
 import { getBookingCalendarSubscription } from "@/modules/common/api/v2/generated/booking-configurations/booking-configurations";
 import type { ApiV2Problem } from "@/modules/common/api/v2/generated/models/apiV2Problem";
 import {
+  bookableItemCalendarSubscriptionQuery,
   calendarApplicationUrls,
-  calendarSubscriptionQuery,
   createUserCalendarSubscription,
   fetchUserCalendarSubscriptionStatus,
   revokeUserCalendarSubscription,
@@ -18,7 +18,7 @@ const path = "/api/v2/booking-configurations/7/calendar-subscription";
 const timestamp = "2026-08-27T12:00:00.000Z";
 
 async function fetchCalendarSubscriptionStatus(configurationId: number, signal?: AbortSignal) {
-  const { select } = calendarSubscriptionQuery(configurationId);
+  const { select } = bookableItemCalendarSubscriptionQuery(configurationId);
   return select?.(await getBookingCalendarSubscription(configurationId, { signal }));
 }
 
