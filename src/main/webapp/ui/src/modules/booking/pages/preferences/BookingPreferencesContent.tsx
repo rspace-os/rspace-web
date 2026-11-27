@@ -22,6 +22,7 @@ import { Button } from "@/modules/common/ui/button";
 import { Separator } from "@/modules/common/ui/separator";
 import { Heading } from "@/modules/common/ui/typography";
 import { BookingDisplaySettingsFields } from "./BookingDisplaySettingsFields";
+import { BookingNotificationPreferencesSection } from "./BookingNotificationPreferencesSection";
 import { UserCalendarSubscription } from "./UserCalendarSubscription";
 
 function inputFrom(document: BookingDisplayPreferencesDocument): BookingDisplayPreferencesReplacement {
@@ -123,6 +124,8 @@ export function BookingPreferencesContent() {
           </Button>
         </div>
       </form>
+      <Separator />
+      <BookingNotificationPreferencesSection />
       <Separator />
       <UserCalendarSubscription />
     </main>
