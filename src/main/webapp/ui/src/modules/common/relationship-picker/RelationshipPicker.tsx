@@ -1,3 +1,4 @@
+import { useDebouncer } from "@tanstack/react-pacer";
 import { uniqBy } from "es-toolkit";
 import type { TFunction } from "i18next";
 import { type FocusEventHandler, type Ref, useState } from "react";
@@ -143,6 +144,11 @@ export function RelationshipPicker({
   const { t } = useTranslation("common");
   const anchor = useComboboxAnchor();
   const [term, setTerm] = useState("");
+  // One wait for every source, so the term searched stays stable while typing.
+  const searchDebounceMs = Math.max(0, ...sources.map((source) => source.searchDebounceMs ?? 0));
+  const [searchTerm, setSearchTerm] = useState("");
+  const searchDebouncer = useDebouncer(setSearchTerm, { wait: searchDebounceMs });
+  const debouncing = searchDebounceMs > 0 && searchTerm !== term;
   const trimmedTerm = term.trim();
   const hasSearchTerm = trimmedTerm !== "";
   const searchSources = searchableSources(sources, trimmedTerm);
@@ -168,10 +174,11 @@ export function RelationshipPicker({
   });
   const search = useRelationshipOptions({
     sources: searchSources,
-    term,
+    term: searchDebounceMs > 0 ? searchTerm : term,
     authScope,
     labels,
-    enabled: showsOptions,
+    // The debounced term can lag below the minimum length the typed term already passes.
+    enabled: showsOptions && !debouncing,
   });
   // A disabled search still returns options cached for its term.
   const options = showsOptions ? search.options : [];
@@ -184,7 +191,7 @@ export function RelationshipPicker({
   });
   // Keeps the selected options selectable while a fresh search is in flight, so a chip never
   // disappears from the list mid-typing.
-  const items = [...options];
+  const items = debouncing ? [] : [...options];
   for (const option of selected) {
     if (!items.some((candidate) => sameOption(candidate, option))) items.push(option);
   }
@@ -206,7 +213,9 @@ export function RelationshipPicker({
     const isClearAction = reason === "input-clear" || reason === "clear-press" || reason === "item-press";
     if (reason !== "input-change" && !isClearAction) return;
 
-    setTerm(isClearAction ? "" : nextTerm);
+    const updatedTerm = isClearAction ? "" : nextTerm;
+    setTerm(updatedTerm);
+    if (searchDebounceMs > 0) searchDebouncer.maybeExecute(updatedTerm);
   };
   const availabilityPresentation = availabilityView(availability, availabilitySource, t);
   const optionIsDisabled = availabilityPresentation.isDisabled;

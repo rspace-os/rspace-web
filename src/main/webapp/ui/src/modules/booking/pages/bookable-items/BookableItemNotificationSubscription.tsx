@@ -100,6 +100,7 @@ function ItemNotificationEditor({
     conflict: t("notificationSubscriptions.item.conflict"),
     saveError: t("notificationSubscriptions.item.saveError"),
   };
+
   return (
     <Card size="sm" aria-labelledby="item-notification-subscription-heading">
       <CardHeader>
@@ -126,7 +127,7 @@ function ItemNotificationEditor({
         >
           <BookingNotificationChoiceFields
             form={form}
-            labelKey="notificationSubscriptions.item.label"
+            label={t("notificationSubscriptions.item.label")}
             disabled={mutation.isPending}
           />
           {feedback === "conflict" || feedback === "saveError" ? (
@@ -139,6 +140,7 @@ function ItemNotificationEditor({
               type="submit"
               size="sm"
               disabled={mutation.isPending || !dirty}
+              focusableWhenDisabled={mutation.isPending || saved}
               aria-busy={mutation.isPending}
               variant={saved ? "saved" : "default"}
             >
@@ -193,6 +195,8 @@ function ItemNotificationLoadError({ onRetry }: { onRetry: () => void }) {
 }
 
 function ItemNotificationSubscription({ configurationId }: { configurationId: number }) {
+  const { t } = useTranslation("booking");
+
   const [feedback, setFeedback] = useState<"saved" | "conflict" | "saveError" | null>(null);
   const subscription = useSuspenseQuery(bookingNotificationSubscriptionQuery(configurationId));
 
@@ -201,12 +205,17 @@ function ItemNotificationSubscription({ configurationId }: { configurationId: nu
   }
 
   return (
-    <ItemNotificationEditor
-      configurationId={configurationId}
-      subscription={subscription.data}
-      feedback={feedback}
-      setFeedback={setFeedback}
-    />
+    <div>
+      <p role="status" className="sr-only">
+        {feedback === "saved" ? t("preferences.actions.saved") : null}
+      </p>
+      <ItemNotificationEditor
+        configurationId={configurationId}
+        subscription={subscription.data}
+        feedback={feedback}
+        setFeedback={setFeedback}
+      />
+    </div>
   );
 }
 

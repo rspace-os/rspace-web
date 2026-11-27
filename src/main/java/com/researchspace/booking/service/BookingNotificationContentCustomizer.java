@@ -60,9 +60,7 @@ public class BookingNotificationContentCustomizer implements NotificationContent
       return new DefaultMessageSourceResolvable(DEFAULT_SUBJECT_KEY);
     }
     return new DefaultMessageSourceResolvable(
-        new String[] {
-          NotificationTypeMessages.keyFor(notification.getNotificationType()) + "Subject"
-        },
+        new String[] {subjectKey(notification.getNotificationType())},
         new Object[] {data.getInstrumentName()});
   }
 
@@ -73,7 +71,8 @@ public class BookingNotificationContentCustomizer implements NotificationContent
       return Map.of();
     }
     String timestamp =
-        BookingNotificationMessageFormatter.formatEmailTimestamp(Instant.now(), data, locale);
+        BookingNotificationMessageFormatter.formatEmailTimestamp(
+            Instant.now(), data, messages, locale);
     String header =
         messages.getMessage(
             HEADER_KEY,
@@ -106,5 +105,15 @@ public class BookingNotificationContentCustomizer implements NotificationContent
         locale,
         BookingNotificationMessageFormatter.regionalLocaleFrom(acceptLanguage),
         preferences == null ? null : preferences.timeFormat());
+  }
+
+  private static String subjectKey(NotificationType type) {
+    return switch (type) {
+      case NOTIFICATION_BOOKING_CREATED -> "notificationType.bookingCreatedSubject";
+      case NOTIFICATION_BOOKING_CANCELLED -> "notificationType.bookingCancelledSubject";
+      case NOTIFICATION_BOOKING_RESTORED -> "notificationType.bookingRestoredSubject";
+      case NOTIFICATION_BOOKING_CHANGED -> "notificationType.bookingChangedSubject";
+      default -> throw new IllegalArgumentException("Not a booking notification: " + type);
+    };
   }
 }

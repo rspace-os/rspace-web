@@ -100,7 +100,6 @@ export function DeleteBookingDialog({
     onOpenChange?.(nextOpen);
   };
   const [isDeleting, setIsDeleting] = useState(false);
-  const [announcement, setAnnouncement] = useState("");
   // Counts closed-to-open transitions, controlled ones included; each opening mounts a fresh body without the last
   // reason or error.
   const [opening, setOpening] = useState({ open, count: 0 });
@@ -129,11 +128,8 @@ export function DeleteBookingDialog({
     setErrorKey(null);
     try {
       const cancelled = await cancelBooking(bookingId, bookingVersion, reason);
-      await invalidateBookingQueries();
       await onDeleted(cancelled);
-      setAnnouncement(
-        maintenance ? t("bookings.details.maintenanceCancelled") : t("bookings.details.bookingCancelled"),
-      );
+      await invalidateBookingQueries();
       setOpen(false);
     } catch (error) {
       const nextErrorKey = deleteErrorKey(error);
@@ -182,9 +178,6 @@ export function DeleteBookingDialog({
           onConfirm={handleDelete}
         />
       </AlertDialogContent>
-      <p role="status" aria-live="polite" className="sr-only">
-        {announcement}
-      </p>
     </AlertDialog>
   );
 }

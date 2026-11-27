@@ -3,7 +3,7 @@ import type { QueryClient } from "@tanstack/react-query";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link, type ShouldBlockFn, useNavigate } from "@tanstack/react-router";
 import { pick } from "es-toolkit";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import * as v from "valibot";
 import { SchedulingSettingsFields } from "@/modules/booking/configuration/SchedulingSettingsFields";
@@ -14,6 +14,7 @@ import {
   schedulingSettingsFieldNames,
 } from "@/modules/booking/configuration/schedulingSettingsSchema";
 import { bookingTimeZoneOptions } from "@/modules/booking/domain/bookingDisplayPreferences";
+import { useBookingNotices } from "@/modules/booking/feedback/BookingNotices";
 import { ApiV2ProblemError } from "@/modules/common/api/v2/ApiV2ProblemError";
 import {
   getCountBookingCatalogueAvailabilityQueryKey,
@@ -37,12 +38,13 @@ import { lazyT } from "@/modules/common/i18n/lazyT";
 import { useDirtyNavigationGuard } from "@/modules/common/navigation/DirtyNavigationGuard";
 import { parseOrThrow } from "@/modules/common/queries/parseOrThrow";
 import type { RelationshipSource } from "@/modules/common/relationship-picker/sources";
-import { Button } from "@/modules/common/ui/button";
+import type { RelationshipOption } from "@/modules/common/relationship-picker/types";
+import { Button, buttonVariants } from "@/modules/common/ui/button";
 import { Separator } from "@/modules/common/ui/separator";
 import { Heading } from "@/modules/common/ui/typography";
 import { instrumentRelationshipOption } from "@/modules/inventory/instrumentRelationshipSource";
 import { bookingConfigurationFields } from "./bookingConfiguration";
-import { MINIMUM_TARGET_QUERY_LENGTH, searchBookingTargets } from "./bookingConfigurationTargets";
+import { MINIMUM_TARGET_QUERY_LENGTH, searchBookingTargets } from "./bookingConfigurationApi";
 import { addBookableItemSearch } from "./search";
 
 const createBookableItemFormSchema = v.intersect([
@@ -60,18 +62,6 @@ const createBookableItemFormSchema = v.intersect([
 ]);
 
 const TARGET_CONFLICT = "errors.booking.configuration.target.conflict";
-const targetFields = bookingConfigurationFields.flatMap((field) =>
-  field.name === "target" && field.type === "relationship"
-    ? [
-        {
-          ...field,
-          required: true,
-          labelKey: "booking:bookableItems.targetSearch.label" as const,
-          form: { browseEmptyMessageKey: "booking:bookableItems.targetSearch.noEligible" as const },
-        },
-      ]
-    : [],
-);
 const detailFields = bookingConfigurationFields.filter((field) => field.name !== "target");
 
 // The JVM institution zone may be an alias (e.g. Etc/UTC) missing from Intl's canonical list.
@@ -88,6 +78,7 @@ const bookingConfigurationTargetSource: RelationshipSource = {
   globalIdPrefix: "IN",
   browsable: true,
   minimumSearchLength: MINIMUM_TARGET_QUERY_LENGTH,
+  searchDebounceMs: 250,
   search: (term, signal) => searchBookingTargets(term, signal),
   batchSize: 1,
   resolveMany: async (values, signal) =>
@@ -149,6 +140,7 @@ export function AddBookableItemForm({
 }) {
   const { t } = useTranslation("booking");
   const queryClient = useQueryClient();
+  const notices = useBookingNotices();
   const navigate = useNavigate({ from: "/booking/bookable-items/add/" });
   const form = useForm({
     schema: createBookableItemFormSchema,
@@ -159,13 +151,64 @@ export function AddBookableItemForm({
       ...pick(defaults, schedulingSettingsFieldNames),
     },
   });
-  const fields = useMemo(() => withInstitutionTimeZone(defaults.institutionTimezone), [defaults.institutionTimezone]);
+  // The create response names no target, so the success notice uses the label of the option picked.
+  const [selectedTargetName, setSelectedTargetName] = useState<string>();
+  const { fields, targetFields } = useMemo(
+    () => ({
+      fields: withInstitutionTimeZone(defaults.institutionTimezone),
+      targetFields: bookingConfigurationFields.flatMap((field) =>
+        field.name === "target" && field.type === "relationship"
+          ? [
+              {
+                ...field,
+                required: true,
+                labelKey: "booking:bookableItems.targetSearch.label" as const,
+                form: {
+                  browseEmptyMessageKey: "booking:bookableItems.targetSearch.noEligible" as const,
+                  onOptionChange: (option: RelationshipOption | null) => setSelectedTargetName(option?.label),
+                },
+              },
+            ]
+          : [],
+      ),
+    }),
+    [defaults.institutionTimezone],
+  );
   const targetField = useField(form, { path: ["target"] });
   const selectedTargetId = targetField.input?.value;
   const createOperation = useCreateBookingConfiguration();
   const createMutation = useMutation({
     mutationFn: (input: BookingConfigurationsCreate) => createOperation.mutateAsync({ data: input }),
-    onSuccess: async () => {
+    onSuccess: async (created, input) => {
+      const globalId = created?.target?.globalId ?? `IN${input.target.value}`;
+      notices.notify("bookable-items", {
+        id: `bookable-item-${globalId}`,
+        tone: "success",
+        message: t("bookableItems.feedback.added", {
+          item: selectedTargetName ?? globalId,
+        }),
+        actions: (
+          <>
+            <Link
+              to="/booking/bookable-items/$globalId/{-$tab}"
+              params={{ globalId, tab: undefined }}
+              className={buttonVariants({ variant: "outline", size: "sm" })}
+            >
+              {t("bookableItems.feedback.viewDetails")}
+            </Link>
+            {input.enabled ? (
+              <Link
+                to="/booking/calendar"
+                search={{ target: globalId }}
+                className={buttonVariants({ variant: "outline", size: "sm" })}
+              >
+                {t("bookableItems.feedback.viewCalendar")}
+              </Link>
+            ) : null}
+          </>
+        ),
+      });
+
       // The new configuration is readable, and its instrument is no longer an eligible target.
       await Promise.all([
         invalidateListBookingConfigurations(queryClient, undefined, { cancelRefetch: false }),

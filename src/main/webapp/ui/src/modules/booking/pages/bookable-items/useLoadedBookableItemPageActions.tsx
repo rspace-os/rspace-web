@@ -1,7 +1,9 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { type ShouldBlockFn, useNavigate, useSearch } from "@tanstack/react-router";
+import { Link, type ShouldBlockFn, useNavigate, useSearch } from "@tanstack/react-router";
 import { type RefObject, useCallback, useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { useBookingLocalNotices, useBookingNotices } from "@/modules/booking/feedback/BookingNotices";
 import { ApiV2ProblemError } from "@/modules/common/api/v2/ApiV2ProblemError";
 import {
   getCountBookingCatalogueAvailabilityQueryKey,
@@ -21,6 +23,7 @@ import { invalidateListBookings } from "@/modules/common/api/v2/generated/bookin
 import type { BookingConfigurationsUpdate } from "@/modules/common/api/v2/generated/models/bookingConfigurationsUpdate";
 import type { ListBookingConfigurations200 } from "@/modules/common/api/v2/generated/models/listBookingConfigurations200";
 import { useDirtyNavigationGuard } from "@/modules/common/navigation/DirtyNavigationGuard";
+import { buttonVariants } from "@/modules/common/ui/button";
 import type { BookingConfigurationLifecycleAction } from "./BookingConfigurationActionsMenu";
 import type { BookingConfiguration } from "./bookingConfiguration";
 import { bookingConfigurationTargetQuery } from "./bookingConfigurationApi";
@@ -44,10 +47,15 @@ type LoadedBookableItemPageActionsOptions = {
 };
 
 export function useLoadedBookableItemPageActions({ configuration, globalId }: LoadedBookableItemPageActionsOptions) {
+  const { t } = useTranslation("booking");
+  const { t: commonT } = useTranslation("common");
+  const target = configuration.target;
   const { edit = false } = useSearch({ from: "/booking/bookable-items/$globalId/{-$tab}/" });
   const navigate = useNavigate({ from: "/booking/bookable-items/$globalId/{-$tab}/" });
   const queryClient = useQueryClient();
-  const [saveAnnouncement, setSaveAnnouncement] = useState<"saved" | "archived" | "restored" | null>(null);
+  const notices = useBookingNotices();
+  const localNotices = useBookingLocalNotices();
+  const [saveAnnouncement, setSaveAnnouncement] = useState<"archived" | "restored" | null>(null);
   const [staleEdit, setStaleEdit] = useState(false);
   // The server version loaded after a conflict; the next Save of the kept draft targets it.
   const [conflictVersion, setConflictVersion] = useState<number | null>(null);
@@ -113,12 +121,25 @@ export function useLoadedBookableItemPageActions({ configuration, globalId }: Lo
     mutationFn: ({ input, version }: { input: BookingConfigurationsUpdate; version: number }) =>
       updateOperation.mutateAsync({ id: configuration.id, data: input, headers: { "If-Match": `"${version}"` } }),
     onMutate: () => setSaveAnnouncement(null),
-    onSuccess: async () => {
+    onSuccess: async (_data, { input }) => {
       await Promise.all([
         invalidateListBookingConfigurations(queryClient, undefined, { cancelRefetch: false }),
         joinBookingCatalogueRefresh(queryClient),
       ]);
-      setSaveAnnouncement("saved");
+      localNotices.notify({
+        id: `bookable-item-${globalId}`,
+        tone: "success",
+        message: t("bookableItemDetails.update.saved"),
+        actions: input.enabled ? (
+          <Link
+            to="/booking/calendar"
+            search={{ target: globalId }}
+            className={buttonVariants({ variant: "outline", size: "sm" })}
+          >
+            {t("bookableItems.feedback.viewCalendar")}
+          </Link>
+        ) : undefined,
+      });
       setStaleEdit(false);
       setConflictVersion(null);
       leaveEdit();
@@ -142,6 +163,7 @@ export function useLoadedBookableItemPageActions({ configuration, globalId }: Lo
     shouldBlockNavigation,
   });
   const archiveMutation = useMutation({
+    onMutate: () => setSaveAnnouncement(null),
     mutationFn: () =>
       deleteOperation.mutateAsync({
         id: configuration.id,
@@ -155,6 +177,7 @@ export function useLoadedBookableItemPageActions({ configuration, globalId }: Lo
         invalidateGetBookingCalendarSubscription(queryClient, configuration.id, { cancelRefetch: false }),
       ]);
       setArchiveOpen(false);
+      localNotices.clear();
       setSaveAnnouncement("archived");
       // The mutation re-enables the actions button only after this callback settles.
       focusAfterRender(actionsButtonRef);
@@ -162,6 +185,7 @@ export function useLoadedBookableItemPageActions({ configuration, globalId }: Lo
     onError: refetchOnConflict([412]),
   });
   const restoreMutation = useMutation({
+    onMutate: () => setSaveAnnouncement(null),
     mutationFn: () =>
       updateOperation.mutateAsync({
         id: configuration.id,
@@ -194,6 +218,13 @@ export function useLoadedBookableItemPageActions({ configuration, globalId }: Lo
         queryClient.invalidateQueries({ queryKey: getSearchBookingConfigurationTargetsQueryKey() }),
       ]);
       setPermanentDeleteOpen(false);
+      notices.notify("bookable-items", {
+        id: `bookable-item-${globalId}`,
+        tone: "success",
+        message: t("bookableItems.feedback.deleted", {
+          item: target?.value.name ?? commonT("values.unknownItem"),
+        }),
+      });
       if (!releaseRulesDraft()) void navigate({ to: "/booking/all-items" });
     },
     onError: refetchOnConflict([409, 412]),
@@ -268,6 +299,7 @@ export function useLoadedBookableItemPageActions({ configuration, globalId }: Lo
     setRulesSaveBlocked,
     conflictVersion,
     discardConflictedDraft,
+    localNotices,
   };
 }
 
