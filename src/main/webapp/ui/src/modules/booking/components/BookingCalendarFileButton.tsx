@@ -22,6 +22,53 @@ type BookingCalendarFileButtonProps = {
   iconOnly?: boolean;
 };
 
+type BookingCalendarFileDownload = Pick<BookingCalendarFileButtonProps, "bookingId" | "itemName" | "period">;
+
+/**
+ * Download state for one booking's calendar file, for controls that cannot host the live regions
+ * themselves, such as a menu item that unmounts when its menu closes. Render `announcements`
+ * somewhere that stays mounted.
+ */
+export function useBookingCalendarFileDownload({ bookingId, itemName, period }: BookingCalendarFileDownload) {
+  const { t } = useTranslation("booking");
+  const [announcement, setAnnouncement] = useState("");
+  const [failed, setFailed] = useState(false);
+
+  const mutation = useMutation({
+    mutationFn: () => saveBookingCalendarFile(bookingId),
+    onMutate: () => {
+      setFailed(false);
+      setAnnouncement(t("calendar.file.preparing", { item: itemName, period }));
+    },
+    onSuccess: (filename) => setAnnouncement(t("calendar.file.downloaded", { filename })),
+    onError: () => {
+      setFailed(true);
+      setAnnouncement(t("calendar.file.failed", { item: itemName, period }));
+    },
+  });
+  const pending = mutation.isPending;
+  const download = () => {
+    if (!mutation.isPending) mutation.mutate();
+  };
+
+  const announcements = (
+    <>
+      {/* Two regions rather than one with a swapped role: an alert announces on insertion, a
+          status only announces changes to a region that was already there. */}
+      <span role="status" className="sr-only">
+        {failed ? "" : announcement}
+      </span>
+      {failed ? (
+        <span role="alert" className="sr-only">
+          {announcement}
+        </span>
+      ) : null}
+    </>
+  );
+
+  return { download, pending, announcements };
+}
+
 /**
  * Saves one booking as a calendar file. The outcome is announced rather than shown because the
  * button often sits in a table row where extra text would shift the layout.
@@ -37,24 +84,9 @@ export function BookingCalendarFileButton({
   iconOnly = false,
 }: BookingCalendarFileButtonProps) {
   const { t } = useTranslation("booking");
-  const [announcement, setAnnouncement] = useState("");
-  const [failed, setFailed] = useState(false);
+  const { download, pending, announcements } = useBookingCalendarFileDownload({ bookingId, itemName, period });
   const accessibleLabel = t("calendar.file.accessibleLabel", { item: itemName, period });
   const shortLabel = t("calendar.file.label");
-
-  const download = useMutation({
-    mutationFn: () => saveBookingCalendarFile(bookingId),
-    onMutate: () => {
-      setFailed(false);
-      setAnnouncement(t("calendar.file.preparing", { item: itemName, period }));
-    },
-    onSuccess: (filename) => setAnnouncement(t("calendar.file.downloaded", { filename })),
-    onError: () => {
-      setFailed(true);
-      setAnnouncement(t("calendar.file.failed", { item: itemName, period }));
-    },
-  });
-  const pending = download.isPending;
 
   const button = (
     <Button
@@ -65,7 +97,7 @@ export function BookingCalendarFileButton({
       aria-disabled={pending || undefined}
       className={cn(pending && "cursor-progress", className)}
       onClick={() => {
-        if (!pending) download.mutate();
+        if (!pending) download();
       }}
     >
       {pending ? <Spinner className="size-4" aria-hidden="true" /> : <CalendarArrowDownIcon aria-hidden="true" />}
@@ -83,16 +115,7 @@ export function BookingCalendarFileButton({
       ) : (
         button
       )}
-      {/* Two regions rather than one with a swapped role: an alert announces on insertion, a
-          status only announces changes to a region that was already there. */}
-      <span role="status" className="sr-only">
-        {failed ? "" : announcement}
-      </span>
-      {failed ? (
-        <span role="alert" className="sr-only">
-          {announcement}
-        </span>
-      ) : null}
+      {announcements}
     </>
   );
 }
