@@ -45,6 +45,11 @@ marks invalid the Base UI control inside it. A control Base UI does not wire, su
 native textarea, keeps its own `id`, `aria-describedby` and `aria-invalid`. Array and object
 editors keep the plain field frame and receive those attributes as props.
 
+In WebKit only, the shared `Input` hides native time text for empty, controlled time fields
+while unfocused, so Safari's stand-in current time cannot look like a selected time. Other
+engines keep their `--:--` hint. Focus restores the native editor, and a half-typed time
+(`validity.badInput`) stays visible after blur. See the `DesignSystem/Input` time stories.
+
 A relationship field uses `relationshipSources` when its target has a registered remote source.
 Otherwise, pass static choices through `relationshipOptions`. Pass
 `relationshipOptionAvailability` when another record can make an option unavailable.

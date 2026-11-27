@@ -108,6 +108,7 @@
         "bookingActionCancelled": "Cancelled",
         "bookingActionChanged": "Changed",
         "bookingActionCreated": "Created",
+        "bookingActionDeleted": "Deleted",
         "bookingActionPermanentlyDeleted": "Permanently deleted",
         "bookingActionRestored": "Restored",
         "bookingType": "Booking",
