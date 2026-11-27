@@ -3,13 +3,14 @@ package com.researchspace.webapp.controller;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import com.researchspace.model.audittrail.AuditData;
+import com.researchspace.service.JsonMessageSource;
 import com.researchspace.service.MessageSourceUtils;
 import java.util.Locale;
 import org.junit.jupiter.api.Test;
 
 class BookingAuditDetailsTest {
 
-  private final MessageSourceUtils messages = BookingAuditMessageFixture.messages();
+  private final MessageSourceUtils messages = new MessageSourceUtils(new JsonMessageSource());
 
   @Test
   void formatsIndependentHoursAndKeepsUnknownHistoricalSchedulesVisible() {
