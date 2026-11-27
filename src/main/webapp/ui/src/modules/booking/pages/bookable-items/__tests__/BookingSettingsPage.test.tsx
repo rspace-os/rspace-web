@@ -12,6 +12,56 @@ import { bookingSettingsFixture, renderBookingSettingsPage } from "./bookingSett
 const settings = { ...bookingSettingsFixture, state: "ACTIVE" as const };
 
 describe("BookingSettingsPage", () => {
+  it.each([
+    ["H12", "twelveHour", "H24", "twentyFourHour"],
+    ["H24", "twentyFourHour", "H12", "twelveHour"],
+  ] as const)(
+    "keeps persisted %s, the saved choice, and Automatic distinct",
+    async (initial, initialLabel, next, nextLabel) => {
+      const user = userEvent.setup();
+      const bodies: unknown[] = [];
+      let current = { ...settings, timeFormat: initial };
+      server.use(
+        oauthTokenHandler(),
+        http.get("/api/v2/booking-settings/admin", () =>
+          HttpResponse.json(current, { headers: { ETag: `"${current.configurationVersion}"` } }),
+        ),
+        http.patch("/api/v2/booking-settings/admin", async ({ request }) => {
+          const body = (await request.json()) as Record<string, unknown>;
+          expect(request.headers.get("If-Match")).toBe(`"${current.configurationVersion}"`);
+          expect(body).not.toHaveProperty("configurationVersion");
+          bodies.push(body);
+          current = { ...current, ...body, configurationVersion: current.configurationVersion + 1 };
+          return HttpResponse.json(current, { headers: { ETag: `"${current.configurationVersion}"` } });
+        }),
+      );
+      renderBookingSettingsPage();
+
+      expect(
+        await screen.findByRole("radio", { name: `booking:preferences.timeFormat.${initialLabel}` }),
+      ).toBeChecked();
+      expect(screen.getByRole("button", { name: "common:actions.save" })).toBeDisabled();
+      await user.click(screen.getByRole("radio", { name: `booking:preferences.timeFormat.${nextLabel}` }));
+      await user.click(screen.getByRole("button", { name: "common:actions.save" }));
+
+      expect(await screen.findByRole("button", { name: "common:settingsPage.saved" })).toBeDisabled();
+      expect(screen.getByRole("status")).toHaveTextContent("common:settingsPage.saved");
+      expect(bodies[0]).toMatchObject({ timeFormat: next });
+      expect(screen.getByRole("radio", { name: `booking:preferences.timeFormat.${nextLabel}` })).toBeChecked();
+
+      await user.click(screen.getByRole("radio", { name: "booking:preferences.timeFormat.automatic" }));
+      expect(screen.getByRole("radio", { name: "booking:preferences.timeFormat.automatic" })).toBeChecked();
+      expect(screen.queryByText("common:settingsPage.saved")).not.toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "common:actions.save" })).toBeEnabled();
+      await user.click(screen.getByRole("button", { name: "common:actions.save" }));
+
+      expect(await screen.findByRole("button", { name: "common:settingsPage.saved" })).toBeDisabled();
+      expect(screen.getByRole("status")).toHaveTextContent("common:settingsPage.saved");
+      expect(bodies[1]).toMatchObject({ timeFormat: "AUTOMATIC" });
+      expect(screen.getByRole("radio", { name: "booking:preferences.timeFormat.automatic" })).toBeChecked();
+    },
+  );
+
   it("keeps the draft's ETag after a background settings refresh", async () => {
     const user = userEvent.setup();
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -153,6 +203,7 @@ describe("BookingSettingsPage", () => {
       availabilityWindowEnd: "18:00",
       timezoneMode: "BROWSER",
       customTimezone: null,
+      timeFormat: "AUTOMATIC",
     });
 
     await user.click(screen.getByRole("checkbox", { name: "booking:settings.fields.allowDoubleBooking" }));

@@ -1,14 +1,17 @@
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { openingHoursFacts } from "@/modules/booking/configuration/openingHoursFacts";
+import { useBookingTimeFormat } from "@/modules/booking/domain/bookingDisplayPreferences";
+import { bookingDateTimeLocale } from "@/modules/booking/domain/bookingTime";
 import { InlineFieldGroup, inlineFieldRowClassName } from "@/modules/common/collection-form/InlineFieldGroup";
 import type { BookingConfiguration } from "./bookingConfiguration";
 
 export function BookableItemRulesReadOut({ configuration }: { configuration: BookingConfiguration }) {
   const { t } = useTranslation("booking");
+  const timeFormat = useBookingTimeFormat();
   const facts: Array<[string, ReactNode]> = [
     [t("bookableItemDetails.fields.timezone"), configuration.timezone],
-    ...openingHoursFacts(configuration, t),
+    ...openingHoursFacts(configuration, t, bookingDateTimeLocale(timeFormat)),
     [
       t("bookableItemDetails.fields.granularity"),
       t("bookableItemDetails.minutes", { count: configuration.slotGranularityMinutes }),
