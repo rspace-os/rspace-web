@@ -186,18 +186,21 @@ public class BookingInstrumentQueryDaoHibernate extends InventoryDaoHibernate<In
 
   @Override
   public List<Instrument> searchEligibleBookingTargets(String query, int limit, User subject) {
-    boolean byGlobalId = query.matches("(?i)IN[0-9]+");
+    boolean browse = query == null || query.isBlank();
+    boolean byGlobalId = !browse && query.matches("(?i)IN[0-9]+");
     Long instrumentId = byGlobalId ? canonicalId(query.substring(2)) : null;
     if (byGlobalId && instrumentId == null) {
       return List.of();
     }
-    String searchPredicate =
-        byGlobalId
-            ? "instrument.id = :instrumentId"
-            : "lower(instrument.editInfo.name) like :query escape '!'";
+    String searchPredicate = "";
+    if (byGlobalId) {
+      searchPredicate = " and instrument.id = :instrumentId";
+    } else if (!browse) {
+      searchPredicate = " and lower(instrument.editInfo.name) like :query escape '!'";
+    }
     StringBuilder hql =
         new StringBuilder("from Instrument instrument where type(instrument) = Instrument and")
-            .append(" instrument.deleted = false and ")
+            .append(" instrument.deleted = false")
             .append(searchPredicate)
             .append(" and not exists (select configuration.id from")
             .append(" BookingConfiguration configuration where configuration.target.type =")
@@ -213,7 +216,7 @@ public class BookingInstrumentQueryDaoHibernate extends InventoryDaoHibernate<In
             .setMaxResults(limit);
     if (byGlobalId) {
       targetQuery.setParameter("instrumentId", instrumentId);
-    } else {
+    } else if (!browse) {
       targetQuery.setParameter(
           "query", "%" + LikeEscaper.escape(query.toLowerCase(Locale.ROOT)) + "%");
     }
