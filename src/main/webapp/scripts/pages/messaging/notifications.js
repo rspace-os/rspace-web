@@ -226,11 +226,6 @@ function renderMessageListHtml() {
 }
 
 function unescapeMessageContent(){
-	$('.notificationList .msgContent.bookingNotificationMessage:not([data-booking-message-unescaped])').each(function (){
-		var message$ = $(this);
-		message$.text(RS.unescape(message$.text()));
-		message$.attr('data-booking-message-unescaped', 'true');
-	});
 	$('#notificationListContents').find('.msgContent:not(.bookingNotificationMessage)').each(function () {
 		renderMessageHtml(this);
 	});
