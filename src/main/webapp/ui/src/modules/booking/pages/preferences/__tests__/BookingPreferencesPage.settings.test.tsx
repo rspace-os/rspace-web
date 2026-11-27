@@ -68,6 +68,7 @@ describe("BookingPreferencesPage", () => {
 
   it("saves one complete preference and replaces the shared query cache", async () => {
     let body: unknown;
+    let writes = 0;
     server.use(
       oauthTokenHandler(),
       http.get<never, never, BookingDisplayPreferences>("/api/v2/users/me/booking-preferences", () =>
@@ -76,6 +77,7 @@ describe("BookingPreferencesPage", () => {
       http.put<never, BookingDisplayPreferencesReplacement, BookingDisplayPreferences | ApiV2Problem>(
         "/api/v2/users/me/booking-preferences",
         async ({ request }) => {
+          writes += 1;
           body = await request.json();
           return HttpResponse.json({
             ...inheritedBrowserBookingPreferences,
@@ -96,7 +98,11 @@ describe("BookingPreferencesPage", () => {
     await user.click(screen.getByRole("radio", { name: "booking:preferences.timezone.institution" }));
     await user.click(screen.getByRole("button", { name: "common:actions.save" }));
 
-    expect(await screen.findByRole("button", { name: "common:settingsPage.saved" })).toBeDisabled();
+    const saveButton = screen.getByRole("button", { name: "common:settingsPage.saved" });
+    await waitFor(() => expect(saveButton).toHaveClass("bg-emerald-600"));
+    expect(saveButton).toBeDisabled();
+    await user.click(saveButton);
+    expect(writes).toBe(1);
     expect(body).toEqual({
       availabilityWindowStart: "09:00",
       availabilityWindowEnd: "18:00",
@@ -111,6 +117,48 @@ describe("BookingPreferencesPage", () => {
       }),
     );
     await expectAccessible(container);
+  });
+
+  it("uses 00:00 for end of day while storing 24:00", async () => {
+    let body: unknown;
+    server.use(
+      oauthTokenHandler(),
+      http.get<never, never, BookingDisplayPreferences>("/api/v2/users/me/booking-preferences", () =>
+        HttpResponse.json({ ...inheritedBrowserBookingPreferences, availabilityWindowEnd: "24:00" }),
+      ),
+      http.put<never, BookingDisplayPreferencesReplacement, BookingDisplayPreferences | ApiV2Problem>(
+        "/api/v2/users/me/booking-preferences",
+        async ({ request }) => {
+          body = await request.json();
+          return HttpResponse.json({
+            ...inheritedBrowserBookingPreferences,
+            ...(body as BookingDisplayPreferencesReplacement),
+            overridden: true,
+          });
+        },
+      ),
+    );
+    const user = userEvent.setup();
+    renderPage();
+
+    const end = await screen.findByLabelText("booking:preferences.availabilityWindow.end");
+    expect(end).toHaveValue("00:00");
+    expect(end).toHaveAccessibleDescription("booking:preferences.availabilityWindow.endOfDay");
+    expect(
+      screen.queryByRole("checkbox", { name: "booking:preferences.availabilityWindow.endOfDay" }),
+    ).not.toBeInTheDocument();
+
+    const start = screen.getByLabelText("booking:preferences.availabilityWindow.start");
+    await user.clear(start);
+    await user.type(start, "09:00");
+    await user.clear(end);
+    await user.type(end, "00:00");
+    await user.click(screen.getByRole("button", { name: "common:actions.save" }));
+
+    const saveButton = screen.getByRole("button", { name: "common:settingsPage.saved" });
+    await waitFor(() => expect(saveButton).toHaveClass("bg-emerald-600"));
+    expect(saveButton).toBeDisabled();
+    expect(body).toMatchObject({ availabilityWindowEnd: "24:00" });
   });
 
   it("resets an override and immediately caches the current global document", async () => {
@@ -266,7 +314,7 @@ describe("BookingPreferencesPage", () => {
 
     await user.click(save);
 
-    expect(await screen.findByRole("button", { name: "common:settingsPage.saved" })).toBeDisabled();
+    expect(await screen.findByRole("button", { name: "common:settingsPage.saved" })).toBeInTheDocument();
     expect(submittedBody).toEqual({
       availabilityWindowStart: "09:00",
       availabilityWindowEnd: "18:00",

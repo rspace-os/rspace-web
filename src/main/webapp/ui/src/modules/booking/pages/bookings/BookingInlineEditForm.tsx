@@ -50,6 +50,7 @@ function errorKey(
   | "bookings.errors.generic"
   | "bookings.errors.window"
   | "bookings.errors.outcomeUncertain"
+  | "bookings.errors.startInPast"
   | "bookings.errors.duration"
   | "bookings.errors.maximumDuration"
   | "bookings.errors.overlap"
@@ -61,6 +62,7 @@ function errorKey(
   if (isBookingOutcomeUncertain(error)) return "bookings.errors.outcomeUncertain";
   if (!(error instanceof ApiV2ProblemError)) return "bookings.errors.generic";
   if (error.code === "errors.booking.timeSlotBooking.window") return "bookings.errors.window";
+  if (error.code === "errors.booking.timeSlotBooking.startInPast") return "bookings.errors.startInPast";
   if (error.code === "errors.booking.timeSlotBooking.duration") return "bookings.errors.duration";
   if (error.code === "errors.booking.timeSlotBooking.maximumDuration") return "bookings.errors.maximumDuration";
   if (error.code === "errors.booking.timeSlotBooking.overlap") return "bookings.errors.overlap";

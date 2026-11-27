@@ -139,12 +139,17 @@ function BookingDisplayPreferencesForm() {
         className="space-y-6"
         onSubmit={(event) => {
           event.preventDefault();
-          if (valid && dirty && !pending) replace.mutate({ data: input }, { onSuccess: () => setDraft(undefined) });
+          if (valid && dirty && !pending) {
+            reset.reset();
+            replace.mutate({ data: input }, { onSuccess: () => setDraft(undefined) });
+          }
         }}
       >
         <BookingDisplaySettingsFields
           value={input}
           onChange={(value) => {
+            replace.reset();
+            reset.reset();
             setDraft((current) => {
               const baseline = current?.baseline ?? inputFrom(document);
               return isEqual(value, baseline) ? undefined : { baseline, input: value };
@@ -154,11 +159,6 @@ function BookingDisplayPreferencesForm() {
           institutionTimezone={document.institutionTimezone}
           disabled={pending}
         />
-        {!valid ? (
-          <p role="alert" className="text-sm text-destructive">
-            {t("preferences.errors.invalid")}
-          </p>
-        ) : null}
         {replace.isError || reset.isError ? (
           <p role="alert" className="text-sm text-destructive">
             {t("preferences.errors.save")}
@@ -171,7 +171,10 @@ function BookingDisplayPreferencesForm() {
             variant="outline"
             disabled={pending || (!document.overridden && !dirty)}
             aria-busy={reset.isPending}
-            onClick={() => reset.mutate()}
+            onClick={() => {
+              replace.reset();
+              reset.mutate();
+            }}
           >
             {t("preferences.actions.reset")}
           </Button>

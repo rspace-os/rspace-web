@@ -6,8 +6,8 @@ import { CalendarIcon, CalendarPlusIcon, CheckIcon, CopyIcon, LoaderCircleIcon, 
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
+  bookableItemCalendarSubscriptionQuery,
   calendarApplicationUrls,
-  calendarSubscriptionQuery,
 } from "@/modules/booking/domain/bookableItemCalendarSubscription";
 import { ApiV2ProblemError } from "@/modules/common/api/v2/ApiV2ProblemError";
 import {
@@ -60,7 +60,7 @@ export function CalendarSubscriptionPopover({
 
   const queryKey = getGetBookingCalendarSubscriptionQueryKey(configurationId);
   // Plain useQuery: read only while open; focus follows its inline Retry and refetch results.
-  const status = useQuery({ ...calendarSubscriptionQuery(configurationId), enabled: open, retry: false });
+  const status = useQuery({ ...bookableItemCalendarSubscriptionQuery(configurationId), enabled: open });
 
   const resetCopy = () => {
     setCopied(false);
