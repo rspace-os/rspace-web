@@ -79,16 +79,12 @@ export function useBookingNotices(): Pick<BookingNoticesValue, "notify"> {
 }
 
 /**
- * Registers a destination after its table or local notice area has mounted.
+ * Registers a destination while the calling page is mounted.
  * See BookingNoticesValue.register for the deliver contract.
  */
-export function useBookingNoticeHost(
-  host: BookingNoticeHost,
-  deliver: (alert: TableListAlert) => boolean,
-  ready = true,
-): void {
+export function useBookingNoticeHost(host: BookingNoticeHost, deliver: (alert: TableListAlert) => boolean): void {
   const notices = useContext(BookingNoticesContext);
-  useEffect(() => (ready ? notices?.register(host, deliver) : undefined), [notices, host, deliver, ready]);
+  useEffect(() => notices?.register(host, deliver), [notices, host, deliver]);
 }
 
 export type BookingEventNoticeData = Pick<BookingMutation, "id" | "start" | "target">;

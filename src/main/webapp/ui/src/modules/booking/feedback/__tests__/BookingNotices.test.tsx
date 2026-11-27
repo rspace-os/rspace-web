@@ -50,23 +50,20 @@ function LocalNoticeDemo({ noticeCount = 2, deferDismiss = false }: { noticeCoun
   );
 }
 
-function Host({ deliver, ready }: { deliver: (alert: TableListAlert) => boolean; ready: boolean }) {
-  useBookingNoticeHost("calendar", deliver, ready);
+function Host({ deliver }: { deliver: (alert: TableListAlert) => boolean }) {
+  useBookingNoticeHost("calendar", deliver);
   return <p>{"Calendar host ready"}</p>;
 }
 
 function Producer({
   onDeliver,
-  initiallyReady = true,
   initiallyAccepting = true,
 }: {
   onDeliver: (alert: TableListAlert) => boolean;
-  initiallyReady?: boolean;
   initiallyAccepting?: boolean;
 }) {
   const notices = useBookingNotices();
   const [hostMounted, setHostMounted] = useState(false);
-  const [hostReady, setHostReady] = useState(initiallyReady);
   const [accepting, setAccepting] = useState(initiallyAccepting);
   const deliver = useCallback(
     (alert: TableListAlert) => (accepting ? onDeliver(alert) : false),
@@ -87,28 +84,21 @@ function Producer({
       </button>
       {hostMounted ? (
         <>
-          <button type="button" onClick={() => setHostReady((ready) => !ready)}>
-            {hostReady ? "Mark host unready" : "Mark host ready"}
-          </button>
           <button type="button" onClick={() => setAccepting(true)}>
             {"Allow delivery"}
           </button>
-          <Host deliver={deliver} ready={hostReady} />
+          <Host deliver={deliver} />
         </>
       ) : null}
     </>
   );
 }
 
-function renderWithProvider(
-  onDeliver: (alert: TableListAlert) => boolean,
-  initiallyReady = true,
-  initiallyAccepting = true,
-) {
+function renderWithProvider(onDeliver: (alert: TableListAlert) => boolean, initiallyAccepting = true) {
   const root = createRootRoute({
     component: () => (
       <BookingNoticesProvider>
-        <Producer onDeliver={onDeliver} initiallyReady={initiallyReady} initiallyAccepting={initiallyAccepting} />
+        <Producer onDeliver={onDeliver} initiallyAccepting={initiallyAccepting} />
       </BookingNoticesProvider>
     ),
   });
@@ -174,16 +164,13 @@ describe("BookingNotices", () => {
     expect(onDeliver).toHaveBeenCalledTimes(1);
   });
 
-  it("retains a notice when a mounted host is not ready, then delivers after readiness changes", async () => {
+  it("retains a notice the mounted host rejects, then redelivers it once the host accepts", async () => {
     const user = userEvent.setup();
     const onDeliver = vi.fn(() => true);
-    renderWithProvider(onDeliver, false, false);
+    renderWithProvider(onDeliver, false);
 
     await user.click(await screen.findByRole("button", { name: "Queue first" }));
     await user.click(screen.getByRole("button", { name: "Mount host" }));
-    expect(onDeliver).not.toHaveBeenCalled();
-
-    await user.click(screen.getByRole("button", { name: "Mark host ready" }));
     expect(await screen.findByText("Calendar host ready")).toBeVisible();
     expect(onDeliver).not.toHaveBeenCalled();
 
