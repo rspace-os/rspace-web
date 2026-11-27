@@ -1,9 +1,9 @@
 import type { Temporal } from "@js-temporal/polyfill";
-import type { ReactNode, Ref } from "react";
+import type { ReactNode } from "react";
 import type { FieldName, ResolvedCollectionConfig, SearchSelector, SortRule } from "@/modules/common/collection/config";
 import type { FilterOperator } from "@/modules/common/collection/filterOperators";
+import type { TableListAlertsStore } from "@/modules/common/stores/tableListAlertsStore";
 import type { RuntimeFieldCatalogForNamespace, RuntimeFieldDefinition } from "./api-v2/runtimeFieldCatalog";
-import type { TableListAlertsApi } from "./components/TableListAlerts";
 import type { TableListPersistenceIdentity } from "./persistence";
 
 /** One filter operand; date-time operands are instants cut to milliseconds. */
@@ -208,8 +208,11 @@ export type TableListRuntimeFields = {
 
 export type TableListProps<TDocument extends Record<string, unknown>> = {
   restoredViewIssue?: TableListRestoredViewIssue;
-  /** Imperative access for an owner that reports action results outside TableList context. */
-  alertsRef?: Ref<TableListAlertsApi>;
+  /**
+   * The alerts store this table shows, for an owner that pushes results from outside TableList context.
+   * Without it the table keeps a store of its own.
+   */
+  alertsStore?: TableListAlertsStore;
   runtimeFields?: TableListRuntimeFields;
   /** The caller's query scope for searches the filter panel makes. */
   authScope?: string | number;

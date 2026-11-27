@@ -1,8 +1,14 @@
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { useRef, useState } from "react";
+import { type ReactNode, StrictMode, useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { TableList, type TableListAlert, type TableListAlertsApi, useTableListAlerts } from "../TableList";
+import { silenceConsole } from "@/__tests__/helpers/silenceConsole";
+import {
+  createTableListAlertsStore,
+  type TableListAlertsStore,
+  useCreateTableListAlertsStore,
+} from "@/modules/common/stores/tableListAlertsStore";
+import { TableList, type TableListAlert, useTableListAlerts } from "../TableList";
 import { config, emptyFilters, records, type TestRecord } from "./fixtures/tableList";
 
 function RowActions({
@@ -137,13 +143,13 @@ function Harness({
 }
 
 function OwnerHarness() {
-  const alertsRef = useRef<TableListAlertsApi>(null);
+  const alerts = useCreateTableListAlertsStore();
   return (
     <>
       <button
         type="button"
         onClick={() =>
-          alertsRef.current?.push({
+          alerts.getState().push({
             id: "owner-result",
             message: "Saved outside TableList.",
             actions: <a href="/details">{"View details"}</a>,
@@ -153,7 +159,7 @@ function OwnerHarness() {
         {"Report from owner"}
       </button>
       <TableList
-        alertsRef={alertsRef}
+        alertsStore={alerts}
         config={config}
         rows={records}
         getRowId={(row) => row.id}
@@ -164,8 +170,83 @@ function OwnerHarness() {
   );
 }
 
+/** A table that pushes from its row actions, optionally nesting another table in its one row. */
+function PushingTable({
+  name,
+  alertsStore,
+  rows = records,
+  filtering = false,
+  nested,
+}: {
+  name: string;
+  alertsStore?: TableListAlertsStore;
+  rows?: readonly TestRecord[];
+  filtering?: boolean;
+  nested?: ReactNode;
+}) {
+  return (
+    <TableList
+      alertsStore={alertsStore}
+      config={config}
+      rows={rows}
+      getRowId={(row) => row.id}
+      presentations={{ table: "all", cards: false }}
+      features={{
+        filtering: filtering ? { value: emptyFilters, onChange: () => undefined } : false,
+        sorting: false,
+        pagination: false,
+        columns: false,
+      }}
+      rowActions={{
+        id: "actions",
+        label: "Actions",
+        renderCell: ({ row }) => (
+          <>
+            <ReportButton name={name} row={row} />
+            {nested}
+          </>
+        ),
+        renderInteraction: () => null,
+      }}
+    />
+  );
+}
+
+function ReportButton({ name, row }: { name: string; row: TestRecord }) {
+  const alerts = useTableListAlerts();
+  return (
+    <button
+      type="button"
+      onClick={() => alerts.push({ id: `${name}-${row.id}`, message: `${name} changed ${row.title}.` })}
+    >
+      {`Report ${row.title} to ${name}`}
+    </button>
+  );
+}
+
+/** Records the alert regions' contents when this probe commits, right after the tables before it. */
+function RegionProbe({ seen }: { seen: string[] }) {
+  return (
+    <span
+      ref={(node) => {
+        if (!node) return;
+        for (const region of document.querySelectorAll("[data-table-list] [aria-live]")) seen.push(region.innerHTML);
+      }}
+    />
+  );
+}
+
+function storeWith(...alerts: TableListAlert[]) {
+  const store = createTableListAlertsStore();
+  store.getState().push(...alerts);
+  return store;
+}
+
+let restoreConsole: (() => void) | undefined;
 afterEach(() => {
   vi.useRealTimers();
+  restoreConsole?.();
+  restoreConsole = undefined;
 });
 
 function alertList() {
@@ -334,11 +415,11 @@ describe("TableList alerts", () => {
 
   it("focuses an alert pushed while the parent commits, when nothing has focus", async () => {
     function CommitPush() {
-      const alertsRef = useRef<TableListAlertsApi>(null);
+      const alerts = useCreateTableListAlertsStore();
       return (
         <>
           <TableList
-            alertsRef={alertsRef}
+            alertsStore={alerts}
             config={config}
             rows={records}
             getRowId={(row) => row.id}
@@ -346,7 +427,7 @@ describe("TableList alerts", () => {
           />
           <span
             ref={() => {
-              alertsRef.current?.push({ id: "loaded", message: "Loaded from a parent." });
+              alerts.getState().push({ id: "loaded", message: "Loaded from a parent." });
             }}
           />
         </>
@@ -355,5 +436,152 @@ describe("TableList alerts", () => {
     render(<CommitPush />);
 
     await waitFor(() => expect(screen.getByRole("listitem", { name: "Loaded from a parent." })).toHaveFocus());
+  });
+});
+
+describe("TableList alert stores", () => {
+  it("shows each table's alerts only in that table", async () => {
+    const user = userEvent.setup();
+    function TwoTables() {
+      const first = useCreateTableListAlertsStore();
+      const second = useCreateTableListAlertsStore();
+      return (
+        <>
+          <button type="button" onClick={() => second.getState().push({ id: "owner", message: "From the owner." })}>
+            {"Report to second"}
+          </button>
+          <section aria-label="First">
+            <PushingTable name="first" alertsStore={first} />
+          </section>
+          <section aria-label="Second">
+            <PushingTable name="second" alertsStore={second} />
+          </section>
+        </>
+      );
+    }
+    render(<TwoTables />);
+    const first = screen.getByRole("region", { name: "First" });
+    const second = screen.getByRole("region", { name: "Second" });
+
+    await user.click(within(first).getByRole("button", { name: "Report Alpha to first" }));
+    await user.click(screen.getByRole("button", { name: "Report to second" }));
+
+    expect(
+      within(first)
+        .getAllByRole("listitem")
+        .map((item) => item.textContent),
+    ).toEqual([expect.stringContaining("first changed Alpha.")]);
+    expect(
+      within(second)
+        .getAllByRole("listitem")
+        .map((item) => item.textContent),
+    ).toEqual([expect.stringContaining("From the owner.")]);
+  });
+
+  it("gives a nested table its own alerts, and focuses the outer Filters when the outer table's last alert goes", async () => {
+    const user = userEvent.setup();
+    const consoleError = vi.spyOn(console, "error");
+    render(<PushingTable name="outer" rows={records.slice(0, 1)} filtering nested={<PushingTable name="inner" />} />);
+    const [outer, inner] = document.querySelectorAll<HTMLElement>("[data-table-list]");
+
+    await user.click(screen.getByRole("button", { name: "Report Beta to inner" }));
+    await user.click(screen.getByRole("button", { name: "Report Alpha to outer" }));
+    const outerAlert = screen.getByRole("listitem", { name: "outer changed Alpha." });
+    const innerAlert = screen.getByRole("listitem", { name: "inner changed Beta." });
+    expect(outerAlert.closest("[data-table-list]")).toBe(outer);
+    expect(innerAlert.closest("[data-table-list]")).toBe(inner);
+
+    await user.click(within(outerAlert).getByRole("button", { name: "common:tableList.alerts.dismiss" }));
+
+    expect(innerAlert).toBeInTheDocument();
+    await waitFor(() => expect(document.activeElement).toHaveAttribute("data-table-list-filters"));
+    expect(document.activeElement?.closest("[data-table-list]")).toBe(outer);
+    expect(consoleError).not.toHaveBeenCalled();
+    consoleError.mockRestore();
+  });
+
+  it("reports a store given to two mounted tables and shows its alerts once", () => {
+    restoreConsole = silenceConsole(["error"], [/already shows/]);
+    const consoleError = console.error;
+    const error = vi.mocked(consoleError);
+    const store = createTableListAlertsStore();
+    render(
+      <>
+        <PushingTable name="first" alertsStore={store} />
+        <PushingTable name="second" alertsStore={store} />
+      </>,
+    );
+
+    act(() => store.getState().push({ id: "shared", message: "Shared result." }));
+
+    expect(error).toHaveBeenCalledExactlyOnceWith(expect.stringContaining("already shows"));
+    expect(screen.getAllByRole("listitem", { name: "Shared result." })).toHaveLength(1);
+  });
+
+  it("announces and focuses an alert pushed before its table mounted", async () => {
+    const seen: string[] = [];
+    render(
+      <>
+        <PushingTable name="table" alertsStore={storeWith({ id: "early", message: "Pushed before mount." })} />
+        <RegionProbe seen={seen} />
+      </>,
+    );
+
+    // The region is empty at first commit, and the entry is added after, so it is announced.
+    expect(seen).toEqual([""]);
+    const alert = await screen.findByRole("listitem", { name: "Pushed before mount." });
+    expect(alert.closest("[aria-live]")).not.toBeNull();
+    await waitFor(() => expect(alert).toHaveFocus());
+  });
+
+  it("focuses a preloaded alert under StrictMode", async () => {
+    render(
+      <StrictMode>
+        <PushingTable name="table" alertsStore={storeWith({ id: "early", message: "Pushed before mount." })} />
+      </StrictMode>,
+    );
+
+    const alert = await screen.findByRole("listitem", { name: "Pushed before mount." });
+    await waitFor(() => expect(alert).toHaveFocus());
+    expect(screen.getAllByRole("listitem", { name: "Pushed before mount." })).toHaveLength(1);
+  });
+
+  it("drops shown alerts when another table takes the store, and announces alerts it has not shown", async () => {
+    const user = userEvent.setup();
+    const store = storeWith({ id: "shown", message: "Shown in the first view." });
+    const seen: string[] = [];
+    function Switcher() {
+      const [view, setView] = useState<"first" | "second">("first");
+      return (
+        <>
+          <button
+            type="button"
+            onClick={() => {
+              store.getState().push({ id: "pending", message: "Pending for the second view." });
+              setView("second");
+            }}
+          >
+            {"Switch views"}
+          </button>
+          {view === "first" ? (
+            <PushingTable key="first" name="first" alertsStore={store} />
+          ) : (
+            <>
+              <PushingTable key="second" name="second" alertsStore={store} />
+              <RegionProbe seen={seen} />
+            </>
+          )}
+        </>
+      );
+    }
+    render(<Switcher />);
+    await screen.findByRole("listitem", { name: "Shown in the first view." });
+
+    await user.click(screen.getByRole("button", { name: "Switch views" }));
+
+    const pending = await screen.findByRole("listitem", { name: "Pending for the second view." });
+    expect(seen).toEqual([""]);
+    expect(pending.closest("[aria-live]")).not.toBeNull();
+    expect(screen.queryByRole("listitem", { name: "Shown in the first view." })).not.toBeInTheDocument();
   });
 });
