@@ -51,14 +51,14 @@
       "canViewAccess" : true,
       "canLeaveConfiguration" : false,
       "canSubscribeCalendar" : true,
+      "canManageNotificationSubscription" : true,
       "canManageAllEvents" : true,
       "canCreateBooking" : true,
       "canManageOwners" : false,
       "canManageOwnBookings" : true,
       "canEditConfiguration" : true,
       "canCreateBlockout" : true,
-      "canManageAssignments" : false,
-      "canManageNotificationSubscription" : true
+      "canManageAssignments" : false
     },
     "createdAt" : "<createdAt>",
     "updatedAt" : "<updatedAt>",
@@ -133,14 +133,14 @@
       "canViewAccess" : true,
       "canLeaveConfiguration" : false,
       "canSubscribeCalendar" : true,
+      "canManageNotificationSubscription" : true,
       "canManageAllEvents" : true,
       "canCreateBooking" : true,
       "canManageOwners" : false,
       "canManageOwnBookings" : true,
       "canEditConfiguration" : true,
       "canCreateBlockout" : true,
-      "canManageAssignments" : false,
-      "canManageNotificationSubscription" : true
+      "canManageAssignments" : false
     },
     "createdAt" : "<createdAt>",
     "updatedAt" : "<updatedAt>",

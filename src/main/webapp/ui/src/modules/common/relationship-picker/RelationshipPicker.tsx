@@ -155,7 +155,6 @@ export function RelationshipPicker({
       )
     : Number.POSITIVE_INFINITY;
   const labels = {
-    idLinkLabel: (globalId: string) => t("relationshipPicker.openRecord", { globalId }),
     unavailableLabel: (value: string) => t("relationshipPicker.unavailable", { value }),
     failedLabel: (value: string) => t("relationshipPicker.restoreFailed", { value }),
     compact,
