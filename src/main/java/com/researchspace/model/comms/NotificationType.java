@@ -24,5 +24,17 @@ public enum NotificationType {
    * A Lab Group's storage usage reached the storage alert threshold; sent to sysadmins, with no
    * user preference. Appended to preserve persisted ordinals.
    */
-  LAB_GROUP_STORAGE_ALERT
+  LAB_GROUP_STORAGE_ALERT,
+
+  /** A booking was created on an instrument owned by the notification recipient. */
+  NOTIFICATION_BOOKING_CREATED,
+
+  /** A booking on an instrument owned by the notification recipient was cancelled. */
+  NOTIFICATION_BOOKING_CANCELLED,
+
+  /** A cancelled booking returned to its slot. Appended to preserve persisted ordinals. */
+  NOTIFICATION_BOOKING_RESTORED,
+
+  /** A booking interval changed. Appended to preserve persisted ordinals. */
+  NOTIFICATION_BOOKING_CHANGED
 }

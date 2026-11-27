@@ -1,4 +1,9 @@
 {
+  "bookingNotifications": {
+    "created": "Booking {0} was created for instrument {1} ({2}) from {3} to {4}.",
+    "cancelled": "Booking {0} for instrument {1} ({2}) was cancelled. It was scheduled from {3} to {4}.",
+    "changed": "Booking {0} for instrument {1} ({2}) was changed to {3} to {4}."
+  },
   "bookingCalendarFeed": {
     "bookedBy": "Booked by: {0}",
     "bookingSummary": "{0} - Booking",
@@ -76,7 +81,7 @@
         "maximumDuration": "The booking exceeds this bookable item''s maximum duration of {0}.",
         "maximumDurationTitle": "The booking exceeds this bookable item's maximum duration.",
         "purpose": {
-          "length": "Purpose must not exceed 1,000 characters.",
+          "length": "Purpose must not exceed {0, number} characters.",
           "lengthTitle": "The purpose is too long."
         }
       },
