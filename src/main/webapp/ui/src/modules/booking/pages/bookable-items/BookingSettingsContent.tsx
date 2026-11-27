@@ -1,12 +1,14 @@
 import { Form, isDirty, reset, useForm } from "@formisch/react";
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
+import { isEqual, pick } from "es-toolkit";
 import { CheckIcon, SaveIcon } from "lucide-react";
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import * as v from "valibot";
 import { SchedulingSettingsFields } from "@/modules/booking/configuration/SchedulingSettingsFields";
 import { bookingAdminSettingsQuery, saveBookingSettings } from "@/modules/booking/configuration/schedulingSettingsApi";
 import {
+  type BookingAdminSettings,
   type SchedulingSettings,
   SchedulingSettingsSchema,
 } from "@/modules/booking/configuration/schedulingSettingsSchema";
@@ -30,21 +32,40 @@ import { Separator } from "@/modules/common/ui/separator";
 import { Heading } from "@/modules/common/ui/typography";
 import { BookingDisplaySettingsFields } from "../preferences/BookingDisplaySettingsFields";
 
+function displayInput(settings: BookingAdminSettings): BookingDisplayPreferencesReplacement {
+  return {
+    ...pick(settings, [
+      "availabilityWindowStart",
+      "availabilityWindowEnd",
+      "timezoneMode",
+      "customTimezone",
+      "timeFormat",
+    ]),
+  };
+}
+
 export function BookingSettingsContent() {
   const { t } = useTranslation("booking");
 
   const queryClient = useQueryClient();
-  const loadedSettings = useSuspenseQuery(bookingAdminSettingsQuery()).data;
+  const settingsQuery = useSuspenseQuery(bookingAdminSettingsQuery());
+  const loadedSettings = settingsQuery.data;
   const [settings, setSettings] = useState(loadedSettings);
-  const [editorVersion, setEditorVersion] = useState(0);
-  const [displaySettings, setDisplaySettings] = useState<BookingDisplayPreferencesReplacement>({
-    availabilityWindowStart: settings.availabilityWindowStart,
-    availabilityWindowEnd: settings.availabilityWindowEnd,
-    timezoneMode: settings.timezoneMode,
-    customTimezone: settings.customTimezone,
-    timeFormat: settings.timeFormat,
-  });
+  const [displaySettings, setDisplaySettings] = useState(() => displayInput(settings));
   const form = useForm({ schema: SchedulingSettingsSchema, initialInput: settings });
+  const [reloading, setReloading] = useState(false);
+  // Each adopted baseline starts a new editing session: remounting the fields drops closed-day drafts and the
+  // opening hours that Open all day would restore, for saves, accepted refreshes and reloads alike.
+  const [editorVersion, setEditorVersion] = useState(0);
+  const adoptSettings = useCallback(
+    (next: BookingAdminSettings & { etag: string }) => {
+      setSettings(next);
+      reset(form, { initialInput: next });
+      setDisplaySettings(displayInput(next));
+      setEditorVersion((version) => version + 1);
+    },
+    [form],
+  );
   const mutation = useMutation({
     mutationFn: (input: SchedulingSettings) =>
       saveBookingSettings(
@@ -55,18 +76,9 @@ export function BookingSettingsContent() {
         settings.etag,
       ),
     onSuccess: async (saved) => {
-      setSettings(saved);
       await invalidateGetAdminBookingSettings(queryClient);
       await invalidateGetBookingSettings(queryClient);
-      reset(form, { initialInput: saved });
-      setEditorVersion((version) => version + 1);
-      setDisplaySettings({
-        availabilityWindowStart: saved.availabilityWindowStart,
-        availabilityWindowEnd: saved.availabilityWindowEnd,
-        timezoneMode: saved.timezoneMode,
-        customTimezone: saved.customTimezone,
-        timeFormat: saved.timeFormat,
-      });
+      adoptSettings(saved);
       await invalidateGetMyBookingPreferences(queryClient);
     },
   });
@@ -75,18 +87,19 @@ export function BookingSettingsContent() {
     v.safeParse(BookingDisplayPreferencesReplacementSchema, displaySettings).success &&
     hasValidAvailabilityWindow(preferenceValues) &&
     hasValidCustomTimezone(preferenceValues);
-  const dirty =
-    isDirty(form) ||
-    JSON.stringify(displaySettings) !==
-      JSON.stringify({
-        availabilityWindowStart: settings.availabilityWindowStart,
-        availabilityWindowEnd: settings.availabilityWindowEnd,
-        timezoneMode: settings.timezoneMode,
-        customTimezone: settings.customTimezone,
-        timeFormat: settings.timeFormat,
-      });
+  const dirty = isDirty(form) || !isEqual(displaySettings, displayInput(settings));
+
+  // Refresh the server baseline only when no local edits (including weekday hours) would be lost.
+  useEffect(() => {
+    if (loadedSettings !== settings && !dirty && !mutation.isPending) {
+      adoptSettings(loadedSettings);
+    }
+  }, [loadedSettings, settings, dirty, mutation.isPending, adoptSettings]);
+
+  const stale = mutation.error instanceof ApiV2ProblemError && mutation.error.status === 412;
 
   const saved = mutation.isSuccess && !dirty;
+  const pending = mutation.isPending || reloading;
 
   return (
     <main className="p-4 sm:p-8">
@@ -101,11 +114,11 @@ export function BookingSettingsContent() {
         className="max-w-2xl space-y-8"
         onChange={() => mutation.reset()}
         onSubmit={(input) => {
-          if (!displaySettingsValid) return;
+          if (pending || !displaySettingsValid) return;
           return mutation.mutateAsync(input);
         }}
       >
-        <SchedulingSettingsFields key={editorVersion} form={form} disabled={mutation.isPending} />
+        <SchedulingSettingsFields key={editorVersion} form={form} disabled={pending} />
         <Separator />
         <section className="space-y-4" aria-labelledby="booking-display-defaults-heading">
           <div>
@@ -119,27 +132,46 @@ export function BookingSettingsContent() {
             onChange={setDisplaySettings}
             browserTimezone={browserTimeZone() ?? settings.institutionTimezone}
             institutionTimezone={settings.institutionTimezone}
-            disabled={mutation.isPending}
+            disabled={pending}
           />
         </section>
         {mutation.isError ? (
-          <FieldError>
-            {t(
-              mutation.error instanceof ApiV2ProblemError && mutation.error.status === 412
-                ? "settings.errors.stale"
-                : "settings.errors.save",
-            )}
-          </FieldError>
+          <FieldError>{stale ? t("settings.errors.stale") : t("settings.errors.save")}</FieldError>
+        ) : null}
+        {stale ? (
+          <Button
+            type="button"
+            variant="outline"
+            disabled={pending || settingsQuery.isFetching}
+            onClick={async () => {
+              setReloading(true);
+              try {
+                const latest = await settingsQuery.refetch();
+                if (latest.isSuccess) {
+                  adoptSettings(latest.data);
+                  mutation.reset();
+                }
+              } finally {
+                setReloading(false);
+              }
+            }}
+          >
+            {t("settings.actions.reload")}
+          </Button>
         ) : null}
         <Button
           type="submit"
-          disabled={mutation.isPending || !dirty || !displaySettingsValid}
-          aria-busy={mutation.isPending}
+          disabled={pending || !dirty || !displaySettingsValid}
+          aria-busy={pending}
           variant={saved ? "saved" : "default"}
         >
           {saved ? <CheckIcon aria-hidden="true" /> : <SaveIcon aria-hidden="true" />}
-          {t(saved ? "preferences.actions.saved" : "settings.actions.save")}
+          {saved ? t("preferences.actions.saved") : t("settings.actions.save")}
         </Button>
+        {/* The disabled button's new label is not announced, so the save is confirmed here too. */}
+        <p role="status" className="sr-only">
+          {saved ? t("preferences.actions.saved") : null}
+        </p>
       </Form>
     </main>
   );
