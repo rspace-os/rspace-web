@@ -52,7 +52,7 @@
   "devDependencies": {
     "@biomejs/biome": "2.6.9",
     "@hono/node-server": "2.1.11",
-    "@ls-lint/ls-lint": "2.3.1",
+    "@ls-lint/ls-lint": "2.3.2",
     "@msw/serve": "0.11.0",
     "@orval/valibot": "8.50.0",
     "@playwright/test": "1.65.1",
@@ -132,6 +132,7 @@
     "@fontsource-variable/roboto": "5.3.0",
     "@formisch/react": "1.2.0",
     "@fortawesome/fontawesome-svg-core": "7.3.1",
+    "@fortawesome/free-brands-svg-icons": "7.3.1",
     "@fortawesome/free-regular-svg-icons": "7.3.1",
     "@fortawesome/free-solid-svg-icons": "7.3.1",
     "@fortawesome/react-fontawesome": "3.5.0",
