@@ -3,6 +3,7 @@ import { type ShouldBlockFn, useNavigate, useSearch } from "@tanstack/react-rout
 import { type RefObject, useCallback, useEffect, useRef, useState } from "react";
 import { ApiV2ProblemError } from "@/modules/common/api/v2/ApiV2ProblemError";
 import {
+  invalidateGetBookingCalendarSubscription,
   invalidateListBookingConfigurations,
   useDeleteBookingConfiguration,
   useLeaveBookingConfigurationAccess,
@@ -128,6 +129,7 @@ export function useLoadedBookableItemPageActions({ configuration, globalId }: Lo
       await Promise.all([
         invalidateListBookingConfigurations(queryClient, undefined, { cancelRefetch: false }),
         invalidateListBookings(queryClient, undefined, { cancelRefetch: false }),
+        invalidateGetBookingCalendarSubscription(queryClient, configuration.id, { cancelRefetch: false }),
       ]);
       setArchiveOpen(false);
       setSaveAnnouncement("archived");
@@ -147,6 +149,7 @@ export function useLoadedBookableItemPageActions({ configuration, globalId }: Lo
       await Promise.all([
         invalidateListBookingConfigurations(queryClient, undefined, { cancelRefetch: false }),
         invalidateListBookings(queryClient, undefined, { cancelRefetch: false }),
+        invalidateGetBookingCalendarSubscription(queryClient, configuration.id, { cancelRefetch: false }),
       ]);
       setSaveAnnouncement("restored");
       // The mutation re-enables the actions button only after this callback settles.
