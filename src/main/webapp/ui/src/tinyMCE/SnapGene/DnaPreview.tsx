@@ -12,6 +12,7 @@ import React, { useContext, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { TransformComponent, TransformWrapper } from "react-zoom-pan-pinch";
 import AlertContext, { mkAlert } from "@/stores/contexts/Alert";
+import { getCspNonce } from "@/util/csp";
 import LoadingCircular from "../../components/LoadingCircular";
 
 type DnaPreviewProps = {
@@ -106,7 +107,7 @@ export default function DnaPreview(props: DnaPreviewProps) {
                 <Button onClick={() => zoomOut()}>{"-"}</Button>
                 <Button onClick={() => resetTransform()}>{t("tinymce.snapGene.reset")}</Button>
               </ButtonGroup>
-              <TransformComponent wrapperStyle={{ width: "100%" }}>
+              <TransformComponent nonce={getCspNonce()} wrapperStyle={{ width: "100%" }}>
                 <img
                   src={image}
                   alt={t("tinymce.snapGene.dnaPreviewAlt")}
