@@ -4,8 +4,8 @@ import { useTranslation } from "react-i18next";
 import { BookableItemName } from "@/modules/booking/components/BookableItemName";
 import { InventoryItem, InventoryLocationLink } from "@/modules/common/ui/inventory-item";
 import { PopoverClose, PopoverDescription, PopoverTitle } from "@/modules/common/ui/popover";
-import { UserBadge } from "@/modules/common/ui/user-badge";
 import { cn } from "@/modules/common/utils/cn";
+import { BookingDetailRows } from "./BookingDetailRows";
 import {
   type DayTimelineActionRenderers,
   type DayTimelineEvent,
@@ -18,30 +18,6 @@ import {
 type DetailedDayTimelineEvent =
   | Extract<DayTimelineEvent, { kind: "blockout" }>
   | Extract<DayTimelineEvent, { kind: "booking"; privacy: "full" }>;
-
-/** Who booked a booking, or who created a blockout when that is known. */
-function EventPersonRow({ event }: { event: DetailedDayTimelineEvent }) {
-  const { t } = useTranslation("booking");
-  if (event.kind === "booking") {
-    return (
-      <div className="grid grid-cols-[4.5rem_1fr] gap-2 py-2">
-        <dt className="text-muted-foreground text-xs">{t("dayTimeline.expanded.bookedBy")}</dt>
-        <dd className="min-w-0">
-          <UserBadge name={event.bookedBy} />
-        </dd>
-      </div>
-    );
-  }
-  if (!event.createdBy) return null;
-  return (
-    <div className="grid grid-cols-[4.5rem_1fr] gap-2 py-2">
-      <dt className="text-muted-foreground text-xs">{t("dayTimeline.expanded.createdBy")}</dt>
-      <dd className="min-w-0">
-        <UserBadge name={event.createdBy} />
-      </dd>
-    </div>
-  );
-}
 
 export function ExpandedEventCard({
   date,
@@ -159,13 +135,16 @@ export function ExpandedEventCard({
             </InventoryItem>
           </dd>
         </div>
-        <EventPersonRow event={event} />
-        <div className="grid grid-cols-[4.5rem_1fr] gap-2 py-2">
-          <dt className="text-muted-foreground text-xs">
-            {t(isBlockout ? "dayTimeline.expanded.notes" : "dayTimeline.expanded.purpose")}
-          </dt>
-          <dd className="text-xs leading-4">{event.notes}</dd>
-        </div>
+        <BookingDetailRows
+          actor={event.kind === "booking" ? event.bookedBy : event.createdBy}
+          showActor={event.kind === "booking" || Boolean(event.createdBy)}
+          actorLabel={
+            event.kind === "booking" ? t("dayTimeline.expanded.bookedBy") : t("dayTimeline.expanded.createdBy")
+          }
+          detailsLabel={isBlockout ? t("dayTimeline.expanded.notes") : t("dayTimeline.expanded.purpose")}
+          details={event.notes}
+          rowClassName="grid grid-cols-[4.5rem_1fr] gap-2 px-4 py-2"
+        />
       </dl>
 
       {actions}
