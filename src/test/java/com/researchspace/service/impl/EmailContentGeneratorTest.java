@@ -3,8 +3,10 @@ package com.researchspace.service.impl;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 
+import com.researchspace.booking.service.BookingDisplayPreferencesManager;
 import com.researchspace.booking.service.BookingNotificationContentCustomizer;
 import com.researchspace.booking.service.BookingNotificationMessageFormatter;
 import com.researchspace.model.comms.NotificationType;
@@ -15,6 +17,7 @@ import com.researchspace.service.MessageSourceUtils;
 import com.researchspace.service.UserLocaleService;
 import com.researchspace.testutils.TestFactory;
 import java.io.Writer;
+import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.util.Date;
@@ -251,7 +254,13 @@ class EmailContentGeneratorTest {
 
   private CommunicationEmailContentGenerator communicationContent() {
     return new CommunicationEmailContentGenerator(
-        generator, "https://rspace.example", List.of(new BookingNotificationContentCustomizer()));
+        generator,
+        "https://rspace.example",
+        List.of(
+            new BookingNotificationContentCustomizer(
+                new BookingNotificationMessageFormatter(new JsonMessageSource()),
+                mock(BookingDisplayPreferencesManager.class),
+                Clock.systemUTC())));
   }
 
   private static String withSendTime(String expected, Date sent) {
