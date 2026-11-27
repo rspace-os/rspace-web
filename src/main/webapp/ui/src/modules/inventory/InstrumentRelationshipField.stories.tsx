@@ -9,6 +9,7 @@ import I18nRoot from "@/modules/common/i18n/I18nRoot";
 import type { RelationshipOptions, ToOneRelationshipValue } from "@/modules/common/relationship-picker/types";
 import { InventoryItem } from "@/modules/common/ui/inventory-item";
 import { instrumentRelationshipSources } from "./instrumentRelationshipSource";
+import "@/modules/common/collection-form/__tests__/i18n/collectionFormExamples";
 
 type InventoryRelationshipDocument = {
   inventoryItemId: ToOneRelationshipValue<string> | null;
@@ -18,8 +19,8 @@ const inventoryRelationshipConfig = resolveCollectionConfig<InventoryRelationshi
   slug: "inventory-links",
   idField: "inventoryItemId",
   labels: {
-    singularKey: "collectionForm.examples.inventoryItem",
-    pluralKey: "collectionForm.examples.inventoryItem",
+    singularKey: "collectionFormExamples:inventoryItem",
+    pluralKey: "collectionFormExamples:inventoryItem",
   },
   useAsTitle: "inventoryItemId",
   defaultColumns: ["inventoryItemId"],
@@ -27,7 +28,7 @@ const inventoryRelationshipConfig = resolveCollectionConfig<InventoryRelationshi
     {
       name: "inventoryItemId",
       type: "relationship",
-      labelKey: "collectionForm.examples.inventoryItem",
+      labelKey: "collectionFormExamples:inventoryItem",
       relationTo: "inventoryItems",
       hasMany: false,
       nullable: true,

@@ -46,6 +46,7 @@ function fieldMeta<TDocument>(
     derivedLabel: field.derivedLabel,
     origin: field.origin,
     item: { ...list?.item, label },
+    widthMode: list?.widthMode,
     descriptionKey: list?.descriptionKey,
     description: list?.description,
   };
@@ -55,6 +56,7 @@ function uiMeta<TDocument>(column: TableListUiColumn<TDocument>): ColumnMeta {
   return {
     label: typeof column.label === "string" ? column.label : column.id,
     item: { ...column.item, label: column.label },
+    widthMode: column.widthMode,
   };
 }
 
@@ -125,6 +127,7 @@ export function useTableListColumnDefs<TDocument extends Record<string, unknown>
           meta: fieldMeta(field, list, label),
           size: list?.width,
           minSize: list?.minWidth,
+          maxSize: list?.maxWidth,
           enableSorting: sortingEnabled && field.capabilities.sortable,
           ...(behaviour.comparesAsInstant ? { sortFn: sortInstants } : {}),
         },
@@ -138,6 +141,7 @@ export function useTableListColumnDefs<TDocument extends Record<string, unknown>
         cell: ({ row }) => column.renderCell(row.original, row.id),
         size: column.width,
         minSize: column.minWidth,
+        maxSize: column.maxWidth,
         enableSorting: false,
         meta: uiMeta(column),
       });

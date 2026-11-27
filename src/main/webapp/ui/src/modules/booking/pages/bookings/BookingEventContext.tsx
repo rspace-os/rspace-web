@@ -7,7 +7,7 @@ import {
   type SetStateAction,
   useContext,
 } from "react";
-import type { BookingDetails } from "@/modules/booking/domain/booking";
+import type { BookingDetails, BookingMutation } from "@/modules/booking/domain/booking";
 
 export type BookingEventContextValue = {
   booking: BookingDetails;
@@ -16,6 +16,7 @@ export type BookingEventContextValue = {
   formId: string;
   editButtonRef: RefObject<HTMLAnchorElement | null>;
   announce: Dispatch<SetStateAction<string>>;
+  reportBookingUpdated: (event: BookingMutation, itemName: string) => void;
   setDirty: Dispatch<SetStateAction<boolean>>;
   refreshBooking: () => Promise<void>;
 };
