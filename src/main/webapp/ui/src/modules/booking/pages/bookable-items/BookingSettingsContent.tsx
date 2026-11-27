@@ -2,7 +2,7 @@ import { Form, isDirty, reset, useForm } from "@formisch/react";
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { isEqual, pick } from "es-toolkit";
 import { CalendarClockIcon, MonitorIcon } from "lucide-react";
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import * as v from "valibot";
 import {
@@ -32,6 +32,7 @@ import { BookingDisplayPreferencesReplacementSchema } from "@/modules/common/api
 import { DirtyNavigationGuard } from "@/modules/common/navigation/DirtyNavigationGuard";
 import { SettingsLayout } from "@/modules/common/settings/SettingsLayout";
 import { SubmitOnEnter, useSettingsDraft } from "@/modules/common/settings/settingsDrafts";
+import { Button } from "@/modules/common/ui/button";
 import { FieldError } from "@/modules/common/ui/field";
 import { Separator } from "@/modules/common/ui/separator";
 import { Heading } from "@/modules/common/ui/typography";
@@ -70,19 +71,25 @@ export function BookingSettingsContent() {
 
 function BookingSettingsForm() {
   const { t } = useTranslation("booking");
-
   const queryClient = useQueryClient();
-  const loadedSettings = useSuspenseQuery(bookingAdminSettingsQuery()).data;
+  const settingsQuery = useSuspenseQuery(bookingAdminSettingsQuery());
+  const loadedSettings = settingsQuery.data;
   const [settings, setSettings] = useState(loadedSettings);
-  const [editorVersion, setEditorVersion] = useState(0);
   const [displaySettings, setDisplaySettings] = useState(() => displayInput(settings));
   const form = useForm({ schema: SchedulingSettingsSchema, initialInput: settings });
-  const adoptSettings = (next: typeof settings) => {
-    setSettings(next);
-    reset(form, { initialInput: next });
-    setDisplaySettings(displayInput(next));
-    setEditorVersion((version) => version + 1);
-  };
+  const [reloading, setReloading] = useState(false);
+  // Each adopted baseline starts a new editing session: remounting the fields drops closed-day drafts and the
+  // opening hours that Open all day would restore, for saves, accepted refreshes and reloads alike.
+  const [editorVersion, setEditorVersion] = useState(0);
+  const adoptSettings = useCallback(
+    (next: BookingAdminSettings & { etag: string }) => {
+      setSettings(next);
+      reset(form, { initialInput: next });
+      setDisplaySettings(displayInput(next));
+      setEditorVersion((version) => version + 1);
+    },
+    [form],
+  );
   const mutation = useMutation({
     mutationFn: (input: SchedulingSettings) =>
       saveBookingSettings(
@@ -108,10 +115,21 @@ function BookingSettingsForm() {
   const schedulingDirty = isDirty(form);
   const displayDirty = !isEqual(displaySettings, displayInput(settings));
   const dirty = schedulingDirty || displayDirty;
+
+  // Refresh the server baseline only when no local edits (including weekday hours) would be lost.
+  useEffect(() => {
+    if (loadedSettings !== settings && !dirty && !mutation.isPending) {
+      adoptSettings(loadedSettings);
+    }
+  }, [loadedSettings, settings, dirty, mutation.isPending, adoptSettings]);
+
+  const stale = mutation.error instanceof ApiV2ProblemError && mutation.error.status === 412;
+
+  const pending = mutation.isPending || reloading;
   const formId = useSettingsDraft({
     changedSections: [...(schedulingDirty ? ["scheduling"] : []), ...(displayDirty ? ["display-defaults"] : [])],
     valid: displaySettingsValid,
-    pending: mutation.isPending,
+    pending,
     saved: mutation.isSuccess && !dirty,
     failed: mutation.isError,
     onDiscard: () => {
@@ -129,12 +147,12 @@ function BookingSettingsForm() {
         className="space-y-8"
         onChange={() => mutation.reset()}
         onSubmit={(input) => {
-          if (mutation.isPending || !dirty || !displaySettingsValid) return;
+          if (pending || !dirty || !displaySettingsValid) return;
           return mutation.mutateAsync(input);
         }}
       >
         <div data-settings-section="scheduling">
-          <SchedulingSettingsFields key={editorVersion} form={form} disabled={mutation.isPending} />
+          <SchedulingSettingsFields key={editorVersion} form={form} disabled={pending} />
         </div>
         <Separator />
         <section
@@ -153,17 +171,32 @@ function BookingSettingsForm() {
             onChange={setDisplaySettings}
             browserTimezone={browserTimeZone() ?? settings.institutionTimezone}
             institutionTimezone={settings.institutionTimezone}
-            disabled={mutation.isPending}
+            disabled={pending}
           />
         </section>
         {mutation.isError ? (
-          <FieldError>
-            {t(
-              mutation.error instanceof ApiV2ProblemError && mutation.error.status === 412
-                ? "settings.errors.stale"
-                : "settings.errors.save",
-            )}
-          </FieldError>
+          <FieldError>{stale ? t("settings.errors.stale") : t("settings.errors.save")}</FieldError>
+        ) : null}
+        {stale ? (
+          <Button
+            type="button"
+            variant="outline"
+            disabled={pending || settingsQuery.isFetching}
+            onClick={async () => {
+              setReloading(true);
+              try {
+                const latest = await settingsQuery.refetch();
+                if (latest.isSuccess) {
+                  adoptSettings(latest.data);
+                  mutation.reset();
+                }
+              } finally {
+                setReloading(false);
+              }
+            }}
+          >
+            {t("settings.actions.reload")}
+          </Button>
         ) : null}
         <SubmitOnEnter />
       </Form>
