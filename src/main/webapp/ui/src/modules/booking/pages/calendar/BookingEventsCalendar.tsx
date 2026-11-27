@@ -1,15 +1,16 @@
 import { CalendarCheck2Icon, PackageCheckIcon } from "lucide-react";
 import type * as React from "react";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { BookableItemOption } from "@/modules/booking/creation/bookableItemOption";
 import type { BookingListDocument } from "@/modules/booking/domain/booking";
 import { todayInTimeZone } from "@/modules/booking/domain/bookingDisplayPreferences";
 import { useBookingNoticeHost } from "@/modules/booking/feedback/BookingNotices";
 import type { ResolvedCollectionConfig } from "@/modules/common/collection/config";
+import { useCreateTableListAlertsStore } from "@/modules/common/stores/tableListAlertsStore";
 import {
   TableList,
-  type TableListAlertsApi,
+  type TableListAlert,
   type TableListProps,
   type TableListRuntimeFields,
 } from "@/modules/common/table-list/TableList";
@@ -156,18 +157,16 @@ export function BookingEventsCalendar({
         },
       )
     : undefined;
-  const alertsRef = useRef<TableListAlertsApi | null>(null);
-  const [alertsReady, setAlertsReady] = useState(false);
-  const attachAlerts = useCallback((api: TableListAlertsApi | null) => {
-    alertsRef.current = api;
-    setAlertsReady(api !== null);
-  }, []);
-  const deliverNotice = useCallback((alert: Parameters<TableListAlertsApi["push"]>[0]) => {
-    if (!alertsRef.current) return false;
-    alertsRef.current.push(alert);
-    return true;
-  }, []);
-  useBookingNoticeHost("calendar", deliverNotice, alertsReady);
+  // The two outer tables are never shown together, so they share one store; nested tables keep their own.
+  const alerts = useCreateTableListAlertsStore();
+  const deliverNotice = useCallback(
+    (alert: TableListAlert) => {
+      alerts.getState().push(alert);
+      return true;
+    },
+    [alerts],
+  );
+  useBookingNoticeHost("calendar", deliverNotice);
   const todayValue = todayInTimeZone(timezone);
   const [editors, setEditors] = useState(() => new Map<string, BookingListDocument>());
   // Pin open cards by booking id so reconciliation can show new times without unmounting their drafts.
@@ -255,7 +254,7 @@ export function BookingEventsCalendar({
         ) : null}
         <TableList
           config={{ ...itemFilterConfig, labels: eventFilterConfig.labels }}
-          alertsRef={attachAlerts}
+          alertsStore={alerts}
           rows={[]}
           getRowId={(row) => String(row.id)}
           clientSide={false}
@@ -345,7 +344,7 @@ export function BookingEventsCalendar({
             : null}
       </div>
       <TableList
-        alertsRef={attachAlerts}
+        alertsStore={alerts}
         config={eventFilterConfig}
         rows={displayedEvents}
         getRowId={(event) => String(event.id)}
