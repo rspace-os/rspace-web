@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.researchspace.booking.service.BookingDisplayPreferencesManager.ResolvedBookingDisplayPreferences;
+import com.researchspace.model.booking.BookingTimeFormat;
 import com.researchspace.model.booking.BookingTimezoneMode;
 import com.researchspace.model.comms.Notification;
 import com.researchspace.model.comms.NotificationType;
@@ -45,13 +46,23 @@ class BookingNotificationMessageFormatterTest {
     BookingNotificationData data = data("2026-11-06T15:00:00Z", "2026-11-06T16:00:00Z");
     String sameDay =
         formatter.format(
-            NotificationType.NOTIFICATION_BOOKING_CREATED, data, ZoneId.of("UTC"), Locale.US, null);
+            NotificationType.NOTIFICATION_BOOKING_CREATED,
+            data,
+            ZoneId.of("UTC"),
+            Locale.US,
+            null,
+            null);
     assertEquals(1, sameDay.split("Nov 6, 2026", -1).length - 1, sameDay);
     assertTrue(sameDay.contains("to 4:00 PM (UTC, UTC)"), sameDay);
     data.setEndTime("2026-11-07T16:00:00Z");
     String overnight =
         formatter.format(
-            NotificationType.NOTIFICATION_BOOKING_CREATED, data, ZoneId.of("UTC"), Locale.US, null);
+            NotificationType.NOTIFICATION_BOOKING_CREATED,
+            data,
+            ZoneId.of("UTC"),
+            Locale.US,
+            null,
+            null);
     assertTrue(overnight.contains("Nov 6, 2026"), overnight);
     assertTrue(overnight.contains("Nov 7, 2026"), overnight);
   }
@@ -65,6 +76,7 @@ class BookingNotificationMessageFormatterTest {
             data("2026-11-06T23:00:00Z", "2026-11-07T01:00:00Z"),
             berlin,
             Locale.US,
+            null,
             null);
     assertEquals(1, sameDay.split("Nov 7, 2026", -1).length - 1, sameDay);
     assertFalse(sameDay.contains("Nov 6, 2026"), sameDay);
@@ -74,6 +86,7 @@ class BookingNotificationMessageFormatterTest {
             data("2026-11-06T22:00:00Z", "2026-11-06T23:00:00Z"),
             berlin,
             Locale.US,
+            null,
             null);
     assertTrue(overnight.contains("Nov 6, 2026"), overnight);
     assertTrue(overnight.contains("Nov 7, 2026"), overnight);
@@ -116,6 +129,7 @@ class BookingNotificationMessageFormatterTest {
             data,
             ZoneId.of("America/New_York"),
             Locale.US,
+            null,
             null);
 
     assertTrue(message.contains("Nov 1, 2026, 1:30 AM (America/New_York, UTC-04:00)"));
@@ -133,6 +147,7 @@ class BookingNotificationMessageFormatterTest {
             data,
             ZoneId.of("UTC"),
             Locale.US,
+            null,
             null);
 
     assertTrue(
@@ -149,7 +164,7 @@ class BookingNotificationMessageFormatterTest {
 
     String message =
         formatter.formatForEmail(
-            NotificationType.NOTIFICATION_BOOKING_CREATED, data, ZoneId.of("UTC"), Locale.US);
+            NotificationType.NOTIFICATION_BOOKING_CREATED, data, ZoneId.of("UTC"), Locale.US, null);
 
     assertTrue(
         message.startsWith(
@@ -168,7 +183,12 @@ class BookingNotificationMessageFormatterTest {
 
     String message =
         formatter.format(
-            NotificationType.NOTIFICATION_BOOKING_CREATED, data, ZoneId.of("UTC"), Locale.US, null);
+            NotificationType.NOTIFICATION_BOOKING_CREATED,
+            data,
+            ZoneId.of("UTC"),
+            Locale.US,
+            null,
+            null);
 
     assertTrue(message.contains("href=\"/booking/calendar/bookings/42%22%3E%3Cb%3E\""), message);
     assertTrue(message.contains("href=\"/booking/bookable-items/IN12%2F..%2Fx%3Fy\""), message);
@@ -185,17 +205,22 @@ class BookingNotificationMessageFormatterTest {
             data,
             berlin,
             Locale.US,
-            Locale.forLanguageTag("en-GB"));
+            Locale.forLanguageTag("en-GB"),
+            null);
     String american =
         formatter.format(
-            NotificationType.NOTIFICATION_BOOKING_CREATED, data, berlin, Locale.US, Locale.US);
+            NotificationType.NOTIFICATION_BOOKING_CREATED,
+            data,
+            berlin,
+            Locale.US,
+            Locale.US,
+            null);
 
     assertTrue(british.contains("Oct 8, 2026, 06:00 (Europe/Berlin, UTC+02:00)"), british);
     assertTrue(british.contains("07:00 (Europe/Berlin, UTC+02:00)"), british);
     // ICU writes a narrow no-break space before the day period, as browsers do.
     assertTrue(
-        american.replace('\u202f', ' ').contains("Oct 8, 2026, 6:00 AM (Europe/Berlin, UTC+02:00)"),
-        american);
+        normalised(american).contains("Oct 8, 2026, 6:00 AM (Europe/Berlin, UTC+02:00)"), american);
     assertFalse(american.contains("06:00"), american);
   }
 
@@ -206,9 +231,69 @@ class BookingNotificationMessageFormatterTest {
 
     assertEquals(
         formatter.format(
-            NotificationType.NOTIFICATION_BOOKING_CREATED, data, berlin, Locale.US, null),
+            NotificationType.NOTIFICATION_BOOKING_CREATED, data, berlin, Locale.US, null, null),
         formatter.format(
-            NotificationType.NOTIFICATION_BOOKING_CREATED, data, berlin, Locale.US, null));
+            NotificationType.NOTIFICATION_BOOKING_CREATED, data, berlin, Locale.US, null, null));
+  }
+
+  @Test
+  void emailMessagesUseTheRecipientsExplicitClockAndOtherwiseTheLanguagesUsualClock() {
+    BookingNotificationData data = data("2026-10-08T04:00:00Z", "2026-10-08T05:00:00Z");
+    ZoneId berlin = ZoneId.of("Europe/Berlin");
+    NotificationType created = NotificationType.NOTIFICATION_BOOKING_CREATED;
+
+    String twentyFourHour =
+        formatter.formatForEmail(created, data, berlin, Locale.US, BookingTimeFormat.H24);
+    String twelveHour =
+        formatter.formatForEmail(created, data, berlin, Locale.UK, BookingTimeFormat.H12);
+
+    assertTrue(
+        twentyFourHour.contains("Oct 8, 2026, 06:00 (Europe/Berlin, UTC+02:00)"), twentyFourHour);
+    assertFalse(twentyFourHour.contains("AM"), twentyFourHour);
+    assertTrue(
+        normalised(twelveHour).contains("8 Oct 2026, 6:00 am (Europe/Berlin, UTC+02:00)"),
+        twelveHour);
+    assertEquals(
+        formatter.formatForEmail(created, data, berlin, Locale.US, null),
+        formatter.formatForEmail(created, data, berlin, Locale.US, BookingTimeFormat.AUTOMATIC));
+    assertTrue(
+        normalised(formatter.formatForEmail(created, data, berlin, Locale.US, null))
+            .contains("Oct 8, 2026, 6:00 AM (Europe/Berlin, UTC+02:00)"));
+  }
+
+  @Test
+  void inAppMessagesPreferTheExplicitClockOverTheBrowserRegion() {
+    BookingNotificationData data = data("2026-10-08T04:00:00Z", "2026-10-08T05:00:00Z");
+    ZoneId berlin = ZoneId.of("Europe/Berlin");
+    NotificationType created = NotificationType.NOTIFICATION_BOOKING_CREATED;
+    Locale british = Locale.forLanguageTag("en-GB");
+
+    String twentyFourHour =
+        formatter.format(created, data, berlin, Locale.US, Locale.US, BookingTimeFormat.H24);
+    String twelveHour =
+        formatter.format(created, data, berlin, Locale.US, british, BookingTimeFormat.H12);
+
+    assertTrue(
+        twentyFourHour.contains("Oct 8, 2026, 06:00 (Europe/Berlin, UTC+02:00)"), twentyFourHour);
+    assertTrue(
+        normalised(twelveHour).contains("Oct 8, 2026, 6:00 AM (Europe/Berlin, UTC+02:00)"),
+        twelveHour);
+    assertEquals(
+        formatter.format(created, data, berlin, Locale.US, british, null),
+        formatter.format(created, data, berlin, Locale.US, british, BookingTimeFormat.AUTOMATIC));
+  }
+
+  @Test
+  void midnightIsZeroHundredOnTheTwentyFourHourClock() {
+    String message =
+        formatter.formatForEmail(
+            NotificationType.NOTIFICATION_BOOKING_CREATED,
+            data("2026-10-07T22:00:00Z", "2026-10-07T23:00:00Z"),
+            ZoneId.of("Europe/Berlin"),
+            Locale.US,
+            BookingTimeFormat.H24);
+
+    assertTrue(message.contains("Oct 8, 2026, 00:00 (Europe/Berlin"), message);
   }
 
   @Test
@@ -243,7 +328,13 @@ class BookingNotificationMessageFormatterTest {
   private static ResolvedBookingDisplayPreferences preferences(
       BookingTimezoneMode mode, String customTimezone, String institutionTimezone) {
     return new ResolvedBookingDisplayPreferences(
-        "08:00", "18:00", mode, customTimezone, institutionTimezone, true);
+        "08:00",
+        "18:00",
+        mode,
+        customTimezone,
+        BookingTimeFormat.AUTOMATIC,
+        institutionTimezone,
+        true);
   }
 
   private static BookingNotificationData data(String start, String end) {
@@ -254,5 +345,9 @@ class BookingNotificationMessageFormatterTest {
     data.setStartTime(start);
     data.setEndTime(end);
     return data;
+  }
+
+  private static String normalised(String value) {
+    return value.replace('\u202f', ' ');
   }
 }
