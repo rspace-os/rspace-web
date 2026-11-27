@@ -13,8 +13,8 @@ describe("conversions", () => {
     test("0K = -273°C", () => {
       expect(temperatureFromTo(KELVIN, CELSIUS, 0)).toBe(-273);
     });
-    test("0K = -460°F", () => {
-      expect(temperatureFromTo(KELVIN, FAHRENHEIT, 0)).toBe(-460);
+    test("0K = -459°F, rounding up to stay above absolute zero", () => {
+      expect(temperatureFromTo(KELVIN, FAHRENHEIT, 0)).toBe(-459);
     });
     test("0°F = -18°C", () => {
       expect(temperatureFromTo(FAHRENHEIT, CELSIUS, 0)).toBe(-18);
@@ -22,5 +22,13 @@ describe("conversions", () => {
     test("0°F = 255K", () => {
       expect(temperatureFromTo(FAHRENHEIT, KELVIN, 0)).toBe(255);
     });
+  });
+
+  test("a valid temperature stays valid after switching scale", () => {
+    expect(temperatureFromTo(CELSIUS, FAHRENHEIT, -273.1)).toBe(-459);
+  });
+
+  test("an invalid temperature still rounds normally", () => {
+    expect(temperatureFromTo(CELSIUS, FAHRENHEIT, -273.5)).toBe(-460);
   });
 });

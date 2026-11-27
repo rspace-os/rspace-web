@@ -2826,9 +2826,10 @@ paths:
     get:
       summary: A list of recognized units
       description: >
-        Every unit RSpace supports, sorted by category and then from smallest to largest. The list
-        is fixed: it is the same as the `UnitId` schema, so clients may hard-code it instead of
-        fetching it.
+        Every unit RSpace supports, sorted by category and then by catalog order. Catalog order
+        is not always by size: in the volume category, the litre units come before the cubic
+        metre units. The list is fixed: it is the same as the `UnitId` schema, so clients may
+        hard-code it instead of fetching it.
       tags:
         - Units & Quantities
       responses:
@@ -2869,7 +2870,9 @@ paths:
         which will result in `{ numericValue: 0.8, unitId: 4 }`.
 
 
-        Endpoint will return an error if quantity units are not commensurable (e.g. one represents the volume, other the mass).
+        Only mass, volume and dimensionless quantities can be added, and both quantities must be of
+        the same category. Endpoint will return an error if quantity units are not commensurable
+        (e.g. one represents the volume, other the mass).
       parameters:
         - name: value1
           in: query
@@ -2880,7 +2883,7 @@ paths:
           in: query
           description: unit id of first quantity
           schema:
-            $ref: "#/components/schemas/UnitId"
+            $ref: "#/components/schemas/SummableUnitId"
         - name: value2
           in: query
           description: numeric value of second quantity
@@ -2890,7 +2893,7 @@ paths:
           in: query
           description: unit id of second quantity
           schema:
-            $ref: "#/components/schemas/UnitId"
+            $ref: "#/components/schemas/SummableUnitId"
       tags:
         - Units & Quantities
       responses:
@@ -3812,6 +3815,28 @@ components:
         - CUBIC_CENTIMETRE
         - CUBIC_DECIMETRE
         - CUBIC_METRE
+    SummableUnitId:
+      type: integer
+      description: |
+        The id of a mass, volume or dimensionless unit (see `UnitId`). These are the only units
+        whose quantities can be added together.
+      enum:
+        - 1
+        - 2
+        - 3
+        - 4
+        - 5
+        - 6
+        - 7
+        - 18
+        - 19
+        - 20
+        - 21
+        - 22
+        - 23
+        - 24
+        - 25
+        - 26
     Unit:
       type: object
       description: A unit of measure RSpace supports.

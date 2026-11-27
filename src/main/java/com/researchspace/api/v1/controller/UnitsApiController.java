@@ -12,7 +12,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 @ApiController
 public class UnitsApiController extends BaseApiController implements UnitsApi {
 
-  /** Every unit, by category then size. The frontend's units.json mirrors this order. */
+  /** Every unit, by category then catalog order. The frontend's units.json mirrors this order. */
   public static final List<RSUnitDef> SORTED_UNITS =
       EnumSet.allOf(RSUnitDef.class).stream()
           .sorted(
