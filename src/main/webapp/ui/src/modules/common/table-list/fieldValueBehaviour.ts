@@ -4,7 +4,12 @@ import type * as v from "valibot";
 import type { ResolvedFieldConfig, SelectOption } from "@/modules/common/collection/config";
 import type { FieldType } from "@/modules/common/collection/fieldTypes";
 import type { RuntimeFieldValueType } from "@/modules/common/collection/runtimeFields";
-import { parseInstant, truncateToMilliseconds } from "@/modules/common/time/instant";
+import {
+  instantToLocalInput,
+  localInputToInstant,
+  parseInstant,
+  truncateToMilliseconds,
+} from "@/modules/common/time/instant";
 import { booleanScalar, dateTimeScalar, numberScalar } from "./schema";
 import type { FilterScalar } from "./types";
 import type { DisplayFormat } from "./utils/displayValue";
@@ -37,23 +42,13 @@ function instantOf(value: FilterScalar | undefined): Temporal.Instant | null {
 /** `yyyy-MM-ddTHH:mm:ss.SSS` in the browser's time zone; text that is not an instant is kept. */
 function toLocalDateTime(value: Temporal.Instant | string): string {
   const instant = instantOf(value);
-  if (instant === null) return String(value);
-  return instant
-    .toZonedDateTimeISO(Temporal.Now.timeZoneId())
-    .toPlainDateTime()
-    .toString({ fractionalSecondDigits: 3 });
+  return instant === null ? String(value) : instantToLocalInput(instant, { smallestUnit: "millisecond" });
 }
 
-/** The instant of an edited local draft; a skipped clock time moves forward and a repeated one takes the earlier instant. */
+/** The instant of an edited local draft, cut to milliseconds; text that is not a date and time is kept. */
 function fromLocalDateTime(draft: string): FilterScalar {
-  try {
-    const local = Temporal.PlainDateTime.from(draft);
-    return truncateToMilliseconds(
-      local.toZonedDateTime(Temporal.Now.timeZoneId(), { disambiguation: "compatible" }).toInstant(),
-    );
-  } catch {
-    return draft;
-  }
+  const instant = localInputToInstant(draft);
+  return instant === null ? draft : truncateToMilliseconds(instant);
 }
 
 const text: ValueBehaviour = {
@@ -113,16 +108,32 @@ export type ResolvedValueBehaviour = {
   selectOptions: readonly SelectOption[] | undefined;
 };
 
-/** How a field's values are parsed, drafted, compared, entered and shown in a table list. */
-export function valueBehaviourOf<TDocument>(field: ResolvedFieldConfig<TDocument> | undefined): ResolvedValueBehaviour {
+/** Whether a field shows a record identifier: the collection's `idField`, or a relationship target's `id`. */
+function isIdentifier<TDocument>(field: ResolvedFieldConfig<TDocument>, idField: string): boolean {
+  const valueSource = field.list ? field.list.valueSource : undefined;
+  return field.name === idField || (valueSource?.kind === "relationshipTarget" && valueSource.targetField === "id");
+}
+
+/**
+ * How a field's values are parsed, drafted, compared, entered and shown in a table list. Given the collection's
+ * `idField`, identifiers stay unformatted; other numbers, instants, dates and times follow the viewer's language.
+ */
+export function valueBehaviourOf<TDocument>(
+  field: ResolvedFieldConfig<TDocument> | undefined,
+  { idField }: { idField?: string } = {},
+): ResolvedValueBehaviour {
   // The default also covers field types added after the scalar ones, which this module does not list.
   const behaviour = field && isScalarFieldType(field.type) ? valueBehaviours[field.type] : text;
   const runtimeType = field?.origin?.runtimeValueType;
   const runtime = runtimeType === undefined ? undefined : runtimeValueBehaviours[runtimeType];
+  const displayFormat = behaviour.displayFormat ?? runtime?.displayFormat;
   return {
     behaviour,
     inputType: behaviour.runtimeTypeSetsInput && runtime ? runtime.inputType : behaviour.inputType,
-    displayFormat: behaviour.displayFormat ?? runtime?.displayFormat,
+    displayFormat:
+      displayFormat === "number" && field && idField !== undefined && isIdentifier(field, idField)
+        ? undefined
+        : displayFormat,
     selectOptions: field?.type === "select" ? field.options : undefined,
   };
 }
