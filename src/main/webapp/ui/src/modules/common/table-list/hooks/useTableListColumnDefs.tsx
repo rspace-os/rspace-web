@@ -6,7 +6,7 @@ import type { FieldValueSource, ResolvedFieldConfig } from "@/modules/common/col
 import { useFieldLabels } from "@/modules/common/collection/useFieldLabels";
 import { valueBehaviourOf } from "../fieldValueBehaviour";
 import type { TableListProps, TableListUiColumn } from "../types";
-import { type DisplayFormat, displayValue } from "../utils/displayValue";
+import { displayValue } from "../utils/displayValue";
 import { selectionColumnId, type tableListFeatures } from "../utils/features";
 
 /** The raw value a derived column reads from its relationship target or runtime-field response. */
@@ -20,15 +20,6 @@ function sourceValue<TDocument extends Record<string, unknown>>(
   const target = (holder as Record<string, unknown>).value;
   if (typeof target !== "object" || target === null || Array.isArray(target)) return undefined;
   return (target as Record<string, unknown>)[source.targetField];
-}
-
-/** Identifiers stay unformatted; other numbers, instants, dates and times follow the viewer's language. */
-function displayFormat<TDocument>(field: ResolvedFieldConfig<TDocument>, idField: string): DisplayFormat | undefined {
-  const valueSource = field.list ? field.list.valueSource : undefined;
-  const identifier =
-    field.name === idField || (valueSource?.kind === "relationshipTarget" && valueSource.targetField === "id");
-  const { displayFormat: resolved } = valueBehaviourOf(field);
-  return identifier && resolved === "number" ? undefined : resolved;
 }
 
 /** The table's column definitions: an optional selection column, the listed fields, then the UI columns. */
@@ -82,7 +73,7 @@ export function useTableListColumnDefs<TDocument extends Record<string, unknown>
               : displayValue(
                   listConfig?.valueSource ? sourceValue(row.original, listConfig.valueSource) : value,
                   locale,
-                  displayFormat(field, config.idField),
+                  valueBehaviourOf(field, { idField: config.idField }).displayFormat,
                 );
             if (field.name === config.useAsTitle && onRowOpen) {
               return (

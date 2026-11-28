@@ -13,10 +13,28 @@ function comparable(value: unknown, dateTime = false): string | number | boolean
   return String(value ?? "");
 }
 
+const collators = new Map<string | undefined, Intl.Collator>();
+
+function collatorFor(language: string | undefined): Intl.Collator {
+  let collator = collators.get(language);
+  if (!collator) {
+    collator = new Intl.Collator(language, { sensitivity: "accent" });
+    collators.set(language, collator);
+  }
+  return collator;
+}
+
 function equal(left: unknown, right: unknown, language: string | undefined, dateTime = false): boolean {
   return !dateTime && typeof left === "string" && typeof right === "string"
-    ? left.localeCompare(right, language, { sensitivity: "accent" }) === 0
+    ? collatorFor(language).compare(left, right) === 0
     : comparable(left, dateTime) === comparable(right, dateTime);
+}
+
+/** Whether `value`, as text, contains `needle`, ignoring case in `language`. */
+function containsText(value: unknown, needle: string, language: string | undefined): boolean {
+  return String(value ?? "")
+    .toLocaleLowerCase(language)
+    .includes(needle.toLocaleLowerCase(language));
 }
 
 function wildcardPattern(value: string): RegExp {
@@ -58,9 +76,7 @@ function matchesExpression<TDocument extends Record<string, unknown>>(
     case "notIn":
       return filterValues.every((value) => !equal(rowValue, value, language, dateTime));
     case "contains":
-      return String(rowValue ?? "")
-        .toLocaleLowerCase(language)
-        .includes(String(expression.value).toLocaleLowerCase(language));
+      return containsText(rowValue, String(expression.value), language);
     case "matches":
       return wildcardPattern(String(expression.value)).test(String(rowValue ?? ""));
     case "exists":
@@ -94,15 +110,11 @@ export function matchesFilters<TDocument extends Record<string, unknown>>(
   filters: FilterState<TDocument>,
   language: string | undefined,
 ): boolean {
-  const search = filters.search.trim().toLocaleLowerCase(language);
+  const search = filters.search.trim();
   const matchesSearch =
     search === "" ||
     (config.listSearchableFields ?? []).some((field) =>
-      searchValues(row, field).some((value) =>
-        String(value ?? "")
-          .toLocaleLowerCase(language)
-          .includes(search),
-      ),
+      searchValues(row, field).some((value) => containsText(value, search, language)),
     );
   return matchesSearch && (!filters.expression || matchesExpression(row, filters.expression, config, language));
 }

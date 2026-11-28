@@ -39,6 +39,23 @@ describe("valueBehaviourOf", () => {
   });
 });
 
+describe("identifier display format", () => {
+  const relationshipId = field({
+    type: "number",
+    list: { valueSource: { kind: "relationshipTarget", owner: "value", targetField: "id" } },
+  });
+
+  it.each([
+    ["the id field", field({ type: "number" }), "value", undefined],
+    ["a relationship target's id", relationshipId, "id", undefined],
+    ["another number", field({ type: "number" }), "id", "number"],
+    ["a number without an id field", field({ type: "number" }), undefined, "number"],
+    ["an id field that is a date-time", field({ type: "dateTime" }), "value", "dateTime"],
+  ] as const)("resolves %s", (_, input, idField, displayFormat) => {
+    expect(valueBehaviourOf(input, { idField }).displayFormat).toBe(displayFormat);
+  });
+});
+
 describe("filter drafts", () => {
   const configWith = (f: ResolvedFieldConfig<Row> | undefined) =>
     ({ fields: f ? [f] : [] }) as unknown as ResolvedCollectionConfig<Row>;
@@ -108,6 +125,10 @@ describe("filter drafts", () => {
 
     it("resolves an edited time in the autumn overlap to its earlier instant", () => {
       expect(String(edited("2026-10-25T02:30:00.000"))).toBe("2026-10-25T00:30:00Z");
+    });
+
+    it("cuts an edited time to whole milliseconds", () => {
+      expect(String(edited("2026-03-01T10:00:00.123456"))).toBe("2026-03-01T09:00:00.123Z");
     });
 
     it("keeps a partial draft that is not a date and time as text", () => {

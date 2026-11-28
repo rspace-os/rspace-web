@@ -20,6 +20,27 @@ export function instantToWire(instant: Temporal.Instant): string {
   return instant.toString({ fractionalSecondDigits: 3 });
 }
 
+/** `instant` as browser-local `datetime-local` text, cut to `smallestUnit`. */
+export function instantToLocalInput(
+  instant: Temporal.Instant,
+  { smallestUnit }: { smallestUnit: "minute" | "millisecond" },
+): string {
+  return instant.toZonedDateTimeISO(Temporal.Now.timeZoneId()).toPlainDateTime().toString({ smallestUnit });
+}
+
+/**
+ * The instant of browser-local `datetime-local` text, or null for text that is not a date and time. A skipped clock
+ * time moves forward and a repeated one takes the earlier instant.
+ */
+export function localInputToInstant(text: string): Temporal.Instant | null {
+  try {
+    const local = Temporal.PlainDateTime.from(text);
+    return local.toZonedDateTime(Temporal.Now.timeZoneId(), { disambiguation: "compatible" }).toInstant();
+  } catch {
+    return null;
+  }
+}
+
 /** Epoch milliseconds of an ISO 8601 instant, or `NaN` for other text, as `Date.parse` returned. */
 export function epochMillisecondsOf(value: string): number {
   return parseInstant(value)?.epochMilliseconds ?? Number.NaN;
