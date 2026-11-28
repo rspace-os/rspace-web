@@ -253,6 +253,8 @@ export function BookingEventsCalendar({
           </div>
         ) : null}
         <TableList
+          // Distinct keys: switching views mounts the other table, which drops the alerts this one showed.
+          key="availability"
           config={{ ...itemFilterConfig, labels: eventFilterConfig.labels }}
           alertsStore={alerts}
           rows={[]}
@@ -344,6 +346,7 @@ export function BookingEventsCalendar({
             : null}
       </div>
       <TableList
+        key="events"
         alertsStore={alerts}
         config={eventFilterConfig}
         rows={displayedEvents}
