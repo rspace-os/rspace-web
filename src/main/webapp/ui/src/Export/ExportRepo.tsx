@@ -11,7 +11,7 @@ import RadioGroup from "@mui/material/RadioGroup";
 import Switch from "@mui/material/Switch";
 import { observer } from "mobx-react-lite";
 import type React from "react";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import axios from "@/common/axios";
 import type { DMPUserInternalId } from "@/eln-dmp-integration/linkedPlan";
@@ -122,6 +122,8 @@ function ExportRepo({ validator, repoList, form, onFormChange, loadTags }: Expor
   );
   const [submitAttempt, setSubmitAttempt] = useState(false);
   const [crossrefFunders, setCrossrefFunders] = useState<Array<{ name: string }>>([]);
+  // a new object on every render would make the funder field discard what the user is typing
+  const funder = useMemo(() => parseFunder(form.otherProperties.funder), [form.otherProperties.funder]);
 
   useEffect(() => {
     void loadTags();
@@ -272,7 +274,7 @@ function ExportRepo({ validator, repoList, form, onFormChange, loadTags }: Expor
               handleCrossrefFunderChange={handleCrossrefFunderChange}
               handleFetchCrossrefFunder={handleFetchCrossrefFunder}
               crossrefFunders={crossrefFunders}
-              funder={parseFunder(form.otherProperties.funder)}
+              funder={funder}
               inputValidations={inputValidations as typeof DRYAD_VALIDATIONS}
               submitAttempt={submitAttempt}
               contacts={form.contacts}
