@@ -25,11 +25,28 @@ export interface GeneratedSources {
   operations: string;
 }
 
-/** Register Orval's reusable Valibot output without translating schema validation. */
+/**
+ * Fails when Orval's `modelTypeChecks` block in `native.ts` skips a component (Orval writes `// Name: skipped, reason`
+ * for a schema it considers looser or stricter than its model on purpose) or has no entry for one.
+ */
+function assertModelTypeChecks(native: string, names: string[]): void {
+  const skipped = [...native.matchAll(/^ {2}\/\/ (\w+): skipped, (.*)$/gm)].map(
+    ([, name, reason]) => `${name} (${reason})`,
+  );
+  if (skipped.length) throw new Error(`Orval skipped the model type checks of ${skipped.join(", ")}`);
+  const checked = new Set([...native.matchAll(/^ {2}(\w+): \[$/gm)].map((match) => match[1]));
+  const missing = names.filter((name) => !checked.has(orvalTypeName(name)));
+  if (missing.length) throw new Error(`Missing model type checks for ${missing.join(", ")}`);
+}
+
+/**
+ * Register Orval's reusable Valibot output without translating schema validation. With `modelTypeChecks`, the native
+ * output must hold Orval's two-way schema/model assertions for every component (see `assertModelTypeChecks`).
+ */
 export function generate(
   document: OpenApiDocument,
   nativeSource: string,
-  { modelImport = "../models" }: { modelImport?: string } = {},
+  { modelTypeChecks = false }: { modelTypeChecks?: boolean } = {},
 ): GeneratedSources {
   assertSupportedSpec(document);
   if (typeof nativeSource !== "string") throw new Error("Orval native Valibot output is required");
@@ -107,20 +124,14 @@ export function generate(
   const exports = new Set([...native.matchAll(/export const (\w+)/g)].map((match) => match[1]));
   const names = Object.keys(components).sort();
   for (const name of names) if (!exports.has(orvalTypeName(name))) throw new Error(`Missing native component ${name}`);
+  if (modelTypeChecks) assertModelTypeChecks(native, names);
   for (const entry of operations)
     for (const [, name] of entry.matchAll(/native\.(\w+)/g)) {
       if (!exports.has(name)) throw new Error(`Missing native operation schema ${name}`);
     }
-  // Remove once Orval emits schema/model type checks itself: https://github.com/orval-labs/orval/issues/4549
-  const checks = names
-    .map(
-      (name) =>
-        `  ${name}: [Assert<Extends<v.InferOutput<typeof ${name}Schema>, Models.${orvalTypeName(name)}>>, Assert<Extends<Models.${orvalTypeName(name)}, v.InferOutput<typeof ${name}Schema>>>];`,
-    )
-    .join("\n");
   return {
     native,
-    schemas: `${header}import type * as v from "valibot";\nimport * as native from "./native";\nimport type * as Models from ${json(modelImport)};\n${names.map((name) => `export const ${name}Schema = native.${orvalTypeName(name)};`).join("\n")}\ntype Assert<T extends true> = T;\ntype Extends<A, B> = [A] extends [B] ? true : false;\nexport type SchemaModelTypeChecks = {\n${checks}\n};\n`,
+    schemas: `${header}import * as native from "./native";\n${names.map((name) => `export const ${name}Schema = native.${orvalTypeName(name)};`).join("\n")}\n`,
     operations: `${header}import type * as v from "valibot";\nimport * as native from "./native";\nexport const apiV2Operations: Record<string, { public?: true; session?: true; request?: v.GenericSchema; responses: Record<string, Record<string, v.GenericSchema>> }> = {\n${operations.join(",\n")}\n};\n`,
   };
 }
@@ -128,7 +139,7 @@ export function generate(
 /** Writes the adapter output, then runs the same Biome check that Orval runs on its own output. */
 export async function generateFiles(input: string, output: string): Promise<void> {
   const document = parseOpenApiDocument(await readFile(input, "utf8"));
-  const result = generate(document, await readFile(resolve(output, "native.ts"), "utf8"));
+  const result = generate(document, await readFile(resolve(output, "native.ts"), "utf8"), { modelTypeChecks: true });
   await mkdir(output, { recursive: true });
   const files = Object.entries(result).map(([name, source]) => ({
     path: resolve(output, `${name}.ts`),
