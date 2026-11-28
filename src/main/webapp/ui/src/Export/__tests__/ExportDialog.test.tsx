@@ -693,6 +693,22 @@ describe("ExportDialog", () => {
         });
       });
 
+      test("a new funder search over a chosen funder keeps the typed text and shows the results", async () => {
+        mockAxios.onPost("/export/ajax/exportRecordTagsArchive").reply(200, { data: [] });
+        const user = await openRepositoryStep([DRYAD]);
+        await fillDryad(user);
+        mockAxios
+          .onGet("https://api.crossref.org/funders")
+          .reply(200, { message: { items: [{ name: "Wellcome Trust" }] } });
+
+        const funderInput = screen.getByRole("combobox", { name: "workspace:export.repositories.dryad.grantingOrg" });
+        await user.tripleClick(funderInput);
+        await user.keyboard("Wel");
+
+        expect(await screen.findByRole("option", { name: "Wellcome Trust" })).toBeVisible();
+        expect(funderInput).toHaveValue("Wel");
+      });
+
       test("clearing the funder removes it, so Export is blocked until a funder is chosen again", async () => {
         mockAxios.onPost("/export/ajax/exportRecordTagsArchive").reply(200, { data: [] });
         const user = await openRepositoryStep([DRYAD]);
