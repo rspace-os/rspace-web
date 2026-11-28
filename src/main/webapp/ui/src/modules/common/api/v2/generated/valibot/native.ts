@@ -7,6 +7,8 @@
  */
 import * as v from "valibot";
 
+import type * as Models from "../models/index.ts";
+
 export const AuditAction = v.picklist([
   "CREATE",
   "DELETE",
@@ -466,6 +468,188 @@ export const UsersReference = v.object({
   relationTo: v.literal("users"),
   value: v.pipe(v.number(), v.integer()),
 });
+
+type Assert<T extends true> = T;
+type Extends<A, B> = [A] extends [B] ? true : false;
+type SchemaModelTypeChecks = {
+  AuditAction: [
+    Assert<Extends<v.InferOutput<typeof AuditAction>, Models.AuditAction>>,
+    Assert<Extends<Models.AuditAction, v.InferOutput<typeof AuditAction>>>,
+  ];
+  ApiV2AuditEvent: [
+    Assert<Extends<v.InferOutput<typeof ApiV2AuditEvent>, Models.ApiV2AuditEvent>>,
+    Assert<Extends<Models.ApiV2AuditEvent, v.InferOutput<typeof ApiV2AuditEvent>>>,
+  ];
+  ApiV2ConfigBranding: [
+    Assert<Extends<v.InferOutput<typeof ApiV2ConfigBranding>, Models.ApiV2ConfigBranding>>,
+    Assert<Extends<Models.ApiV2ConfigBranding, v.InferOutput<typeof ApiV2ConfigBranding>>>,
+  ];
+  ApiV2ConfigHelpLink: [
+    Assert<Extends<v.InferOutput<typeof ApiV2ConfigHelpLink>, Models.ApiV2ConfigHelpLink>>,
+    Assert<Extends<Models.ApiV2ConfigHelpLink, v.InferOutput<typeof ApiV2ConfigHelpLink>>>,
+  ];
+  ApiV2Config: [
+    Assert<Extends<v.InferOutput<typeof ApiV2Config>, Models.ApiV2Config>>,
+    Assert<Extends<Models.ApiV2Config, v.InferOutput<typeof ApiV2Config>>>,
+  ];
+  ApiV2CountResult: [
+    Assert<Extends<v.InferOutput<typeof ApiV2CountResult>, Models.ApiV2CountResult>>,
+    Assert<Extends<Models.ApiV2CountResult, v.InferOutput<typeof ApiV2CountResult>>>,
+  ];
+  ApiV2CurrentUserCapabilities: [
+    Assert<Extends<v.InferOutput<typeof ApiV2CurrentUserCapabilities>, Models.ApiV2CurrentUserCapabilities>>,
+    Assert<Extends<Models.ApiV2CurrentUserCapabilities, v.InferOutput<typeof ApiV2CurrentUserCapabilities>>>,
+  ];
+  ApiV2CurrentUserLiveChat: [
+    Assert<Extends<v.InferOutput<typeof ApiV2CurrentUserLiveChat>, Models.ApiV2CurrentUserLiveChat>>,
+    Assert<Extends<Models.ApiV2CurrentUserLiveChat, v.InferOutput<typeof ApiV2CurrentUserLiveChat>>>,
+  ];
+  ApiV2CurrentUserOrcid: [
+    Assert<Extends<v.InferOutput<typeof ApiV2CurrentUserOrcid>, Models.ApiV2CurrentUserOrcid>>,
+    Assert<Extends<Models.ApiV2CurrentUserOrcid, v.InferOutput<typeof ApiV2CurrentUserOrcid>>>,
+  ];
+  ApiV2CurrentUserSession: [
+    Assert<Extends<v.InferOutput<typeof ApiV2CurrentUserSession>, Models.ApiV2CurrentUserSession>>,
+    Assert<Extends<Models.ApiV2CurrentUserSession, v.InferOutput<typeof ApiV2CurrentUserSession>>>,
+  ];
+  ApiV2CurrentUser: [
+    Assert<Extends<v.InferOutput<typeof ApiV2CurrentUser>, Models.ApiV2CurrentUser>>,
+    Assert<Extends<Models.ApiV2CurrentUser, v.InferOutput<typeof ApiV2CurrentUser>>>,
+  ];
+  ApiV2ProblemInvalidParam: [
+    Assert<Extends<v.InferOutput<typeof ApiV2ProblemInvalidParam>, Models.ApiV2ProblemInvalidParam>>,
+    Assert<Extends<Models.ApiV2ProblemInvalidParam, v.InferOutput<typeof ApiV2ProblemInvalidParam>>>,
+  ];
+  ApiV2Problem: [
+    Assert<Extends<v.InferOutput<typeof ApiV2Problem>, Models.ApiV2Problem>>,
+    Assert<Extends<Models.ApiV2Problem, v.InferOutput<typeof ApiV2Problem>>>,
+  ];
+  ApiV2RuntimeFieldCatalogSource: [
+    Assert<Extends<v.InferOutput<typeof ApiV2RuntimeFieldCatalogSource>, Models.ApiV2RuntimeFieldCatalogSource>>,
+    Assert<Extends<Models.ApiV2RuntimeFieldCatalogSource, v.InferOutput<typeof ApiV2RuntimeFieldCatalogSource>>>,
+  ];
+  ApiV2RuntimeFieldCatalogEntry: [
+    Assert<Extends<v.InferOutput<typeof ApiV2RuntimeFieldCatalogEntry>, Models.ApiV2RuntimeFieldCatalogEntry>>,
+    Assert<Extends<Models.ApiV2RuntimeFieldCatalogEntry, v.InferOutput<typeof ApiV2RuntimeFieldCatalogEntry>>>,
+  ];
+  ApiV2RuntimeFieldCatalog: [
+    Assert<Extends<v.InferOutput<typeof ApiV2RuntimeFieldCatalog>, Models.ApiV2RuntimeFieldCatalog>>,
+    Assert<Extends<Models.ApiV2RuntimeFieldCatalog, v.InferOutput<typeof ApiV2RuntimeFieldCatalog>>>,
+  ];
+  ApiV2UiToken: [
+    Assert<Extends<v.InferOutput<typeof ApiV2UiToken>, Models.ApiV2UiToken>>,
+    Assert<Extends<Models.ApiV2UiToken, v.InferOutput<typeof ApiV2UiToken>>>,
+  ];
+  ContainersRead: [
+    Assert<Extends<v.InferOutput<typeof ContainersRead>, Models.ContainersRead>>,
+    Assert<Extends<Models.ContainersRead, v.InferOutput<typeof ContainersRead>>>,
+  ];
+  ContainersReference: [
+    Assert<Extends<v.InferOutput<typeof ContainersReference>, Models.ContainersReference>>,
+    Assert<Extends<Models.ContainersReference, v.InferOutput<typeof ContainersReference>>>,
+  ];
+  FeatureFlagsRead: [
+    Assert<Extends<v.InferOutput<typeof FeatureFlagsRead>, Models.FeatureFlagsRead>>,
+    Assert<Extends<Models.FeatureFlagsRead, v.InferOutput<typeof FeatureFlagsRead>>>,
+  ];
+  FeatureFlagsReference: [
+    Assert<Extends<v.InferOutput<typeof FeatureFlagsReference>, Models.FeatureFlagsReference>>,
+    Assert<Extends<Models.FeatureFlagsReference, v.InferOutput<typeof FeatureFlagsReference>>>,
+  ];
+  FeatureFlagsUpdate: [
+    Assert<Extends<v.InferOutput<typeof FeatureFlagsUpdate>, Models.FeatureFlagsUpdate>>,
+    Assert<Extends<Models.FeatureFlagsUpdate, v.InferOutput<typeof FeatureFlagsUpdate>>>,
+  ];
+  InstrumentsRead: [
+    Assert<Extends<v.InferOutput<typeof InstrumentsRead>, Models.InstrumentsRead>>,
+    Assert<Extends<Models.InstrumentsRead, v.InferOutput<typeof InstrumentsRead>>>,
+  ];
+  InstrumentsReference: [
+    Assert<Extends<v.InferOutput<typeof InstrumentsReference>, Models.InstrumentsReference>>,
+    Assert<Extends<Models.InstrumentsReference, v.InferOutput<typeof InstrumentsReference>>>,
+  ];
+  MaintenancesRead: [
+    Assert<Extends<v.InferOutput<typeof MaintenancesRead>, Models.MaintenancesRead>>,
+    Assert<Extends<Models.MaintenancesRead, v.InferOutput<typeof MaintenancesRead>>>,
+  ];
+  MaintenancesBulkResult: [
+    Assert<Extends<v.InferOutput<typeof MaintenancesBulkResult>, Models.MaintenancesBulkResult>>,
+    Assert<Extends<Models.MaintenancesBulkResult, v.InferOutput<typeof MaintenancesBulkResult>>>,
+  ];
+  MaintenancesCreate: [
+    Assert<Extends<v.InferOutput<typeof MaintenancesCreate>, Models.MaintenancesCreate>>,
+    Assert<Extends<Models.MaintenancesCreate, v.InferOutput<typeof MaintenancesCreate>>>,
+  ];
+  MaintenancesReference: [
+    Assert<Extends<v.InferOutput<typeof MaintenancesReference>, Models.MaintenancesReference>>,
+    Assert<Extends<Models.MaintenancesReference, v.InferOutput<typeof MaintenancesReference>>>,
+  ];
+  MaintenancesUpdate: [
+    Assert<Extends<v.InferOutput<typeof MaintenancesUpdate>, Models.MaintenancesUpdate>>,
+    Assert<Extends<Models.MaintenancesUpdate, v.InferOutput<typeof MaintenancesUpdate>>>,
+  ];
+  ResourceGranteeKind: [
+    Assert<Extends<v.InferOutput<typeof ResourceGranteeKind>, Models.ResourceGranteeKind>>,
+    Assert<Extends<Models.ResourceGranteeKind, v.InferOutput<typeof ResourceGranteeKind>>>,
+  ];
+  ResourceRoleSourceKind: [
+    Assert<Extends<v.InferOutput<typeof ResourceRoleSourceKind>, Models.ResourceRoleSourceKind>>,
+    Assert<Extends<Models.ResourceRoleSourceKind, v.InferOutput<typeof ResourceRoleSourceKind>>>,
+  ];
+  ResourceRoleSourceGrantee: [
+    Assert<Extends<v.InferOutput<typeof ResourceRoleSourceGrantee>, Models.ResourceRoleSourceGrantee>>,
+    Assert<Extends<Models.ResourceRoleSourceGrantee, v.InferOutput<typeof ResourceRoleSourceGrantee>>>,
+  ];
+  ResourceRoleSource: [
+    Assert<Extends<v.InferOutput<typeof ResourceRoleSource>, Models.ResourceRoleSource>>,
+    Assert<Extends<Models.ResourceRoleSource, v.InferOutput<typeof ResourceRoleSource>>>,
+  ];
+  ResourceAccessGranteeDocument: [
+    Assert<Extends<v.InferOutput<typeof ResourceAccessGranteeDocument>, Models.ResourceAccessGranteeDocument>>,
+    Assert<Extends<Models.ResourceAccessGranteeDocument, v.InferOutput<typeof ResourceAccessGranteeDocument>>>,
+  ];
+  ResourceAccessAssignmentDocument: [
+    Assert<Extends<v.InferOutput<typeof ResourceAccessAssignmentDocument>, Models.ResourceAccessAssignmentDocument>>,
+    Assert<Extends<Models.ResourceAccessAssignmentDocument, v.InferOutput<typeof ResourceAccessAssignmentDocument>>>,
+  ];
+  ResourceAccessCallerCapabilities: [
+    Assert<Extends<v.InferOutput<typeof ResourceAccessCallerCapabilities>, Models.ResourceAccessCallerCapabilities>>,
+    Assert<Extends<Models.ResourceAccessCallerCapabilities, v.InferOutput<typeof ResourceAccessCallerCapabilities>>>,
+  ];
+  ResourceAccessCallerDocument: [
+    Assert<Extends<v.InferOutput<typeof ResourceAccessCallerDocument>, Models.ResourceAccessCallerDocument>>,
+    Assert<Extends<Models.ResourceAccessCallerDocument, v.InferOutput<typeof ResourceAccessCallerDocument>>>,
+  ];
+  ResourceAccessDocument: [
+    Assert<Extends<v.InferOutput<typeof ResourceAccessDocument>, Models.ResourceAccessDocument>>,
+    Assert<Extends<Models.ResourceAccessDocument, v.InferOutput<typeof ResourceAccessDocument>>>,
+  ];
+  ResourceAccessGrant: [
+    Assert<Extends<v.InferOutput<typeof ResourceAccessGrant>, Models.ResourceAccessGrant>>,
+    Assert<Extends<Models.ResourceAccessGrant, v.InferOutput<typeof ResourceAccessGrant>>>,
+  ];
+  ResourceAccessReplacement: [
+    Assert<Extends<v.InferOutput<typeof ResourceAccessReplacement>, Models.ResourceAccessReplacement>>,
+    Assert<Extends<Models.ResourceAccessReplacement, v.InferOutput<typeof ResourceAccessReplacement>>>,
+  ];
+  ResourceGranteeDirectoryEntry: [
+    Assert<Extends<v.InferOutput<typeof ResourceGranteeDirectoryEntry>, Models.ResourceGranteeDirectoryEntry>>,
+    Assert<Extends<Models.ResourceGranteeDirectoryEntry, v.InferOutput<typeof ResourceGranteeDirectoryEntry>>>,
+  ];
+  ResourceGranteeDirectoryDocument: [
+    Assert<Extends<v.InferOutput<typeof ResourceGranteeDirectoryDocument>, Models.ResourceGranteeDirectoryDocument>>,
+    Assert<Extends<Models.ResourceGranteeDirectoryDocument, v.InferOutput<typeof ResourceGranteeDirectoryDocument>>>,
+  ];
+  UsersRead: [
+    Assert<Extends<v.InferOutput<typeof UsersRead>, Models.UsersRead>>,
+    Assert<Extends<Models.UsersRead, v.InferOutput<typeof UsersRead>>>,
+  ];
+  UsersReference: [
+    Assert<Extends<v.InferOutput<typeof UsersReference>, Models.UsersReference>>,
+    Assert<Extends<Models.UsersReference, v.InferOutput<typeof UsersReference>>>,
+  ];
+};
+declare const schemaModelTypeChecks: SchemaModelTypeChecks;
 
 /**
  * Returns branding, help links, and deployment information from an allowlist of public deployment properties. It never exposes other properties, credentials, or secret paths.

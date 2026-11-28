@@ -12,7 +12,8 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), "../../../../../..
 /** Test documents are deliberately partial, and some deliberately invalid, so the scripts' runtime checks can reject them. */
 export const fixture = (document: unknown): OpenApiDocument => document as OpenApiDocument;
 
-export function generate(document: OpenApiDocument, options?: { modelImport?: string }): GeneratedSources {
+/** With `modelTypeChecks`, Orval also writes its schema/model checks and the adapter enforces them, as in `generate:api-v2`. */
+export function generate(document: OpenApiDocument, { modelTypeChecks = false } = {}): GeneratedSources {
   assertSupportedSpec(document);
   const scratch = resolve(root, "target/api-v2-scratch");
   mkdirSync(scratch, { recursive: true });
@@ -31,7 +32,7 @@ export function generate(document: OpenApiDocument, options?: { modelImport?: st
     writeFileSync(resolve(directory, "spec.json"), JSON.stringify(spec));
     writeFileSync(
       resolve(directory, "config.mjs"),
-      `export default { validation: { input: ${JSON.stringify(resolve(directory, "spec.json"))}, output: { target: ${JSON.stringify(resolve(directory, "native.ts"))}, client: "valibot", mode: "single", override: { valibot: { generateReusableSchemas: true } } } } };`,
+      `export default { validation: { input: ${JSON.stringify(resolve(directory, "spec.json"))}, output: { target: ${JSON.stringify(resolve(directory, "native.ts"))}, client: "valibot", mode: "single", override: { valibot: { generateReusableSchemas: true }${modelTypeChecks ? ', modelTypeChecks: { models: "./models" }' : ""} } } } };`,
     );
     const orval = spawnSync(
       process.execPath,
@@ -47,7 +48,7 @@ export function generate(document: OpenApiDocument, options?: { modelImport?: st
       existsSync(resolve(directory, "native.ts"))
         ? readFileSync(resolve(directory, "native.ts"), "utf8")
         : 'import * as v from "valibot";\n',
-      options,
+      { modelTypeChecks },
     );
     // Inline only in the test fixture, so behavioural tests and type tests can load it.
     return {

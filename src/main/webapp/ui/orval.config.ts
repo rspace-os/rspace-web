@@ -82,7 +82,7 @@ export default defineConfig({
           useSuspenseQuery: true,
           signal: true,
           useInvalidate: true,
-          mutationInvalidates: buildInvalidationRules(spec, crossResourceInvalidation),
+          mutationInvalidates: buildInvalidationRules(crossResourceInvalidation),
         },
         operations,
       },
@@ -95,7 +95,11 @@ export default defineConfig({
       mode: "single",
       target: "./src/modules/common/api/v2/generated/valibot/native.ts",
       formatter: "biome",
-      override: { valibot: { generateReusableSchemas: true } },
+      override: {
+        valibot: { generateReusableSchemas: true },
+        // Fails `pnpm tsc` when a component schema's output and its HTTP model are not assignable both ways.
+        modelTypeChecks: { models: "./src/modules/common/api/v2/generated/models" },
+      },
     },
   },
 });
