@@ -3,7 +3,7 @@ import { Temporal } from "@js-temporal/polyfill";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import * as v from "valibot";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { expectAccessible } from "@/__tests__/accessibility";
 import { resolveCollectionConfig } from "@/modules/common/collection/resolveConfig";
 import { instantToWire } from "@/modules/common/time/instant";
@@ -66,7 +66,7 @@ const dateTimeFields = resolveCollectionConfig<{ at: Temporal.Instant | string }
   fields: [{ name: "at", type: "dateTime", labelKey: "collectionFormExamples:fields.title" }],
 }).fields;
 
-function DateTimeForm({ at }: { at: Temporal.Instant }) {
+function DateTimeForm({ at }: { at: Temporal.Instant | string }) {
   const form = useForm({
     schema: v.object({ at: v.union([v.instance(Temporal.Instant), v.string()]) }),
     initialInput: { at },
@@ -94,5 +94,35 @@ describe("date-time field", () => {
     expect(emitted).toBe(
       instantToWire(Temporal.PlainDateTime.from("2026-08-18T09:15").toZonedDateTime(timeZone).toInstant()),
     );
+  });
+
+  describe("in Europe/Berlin", () => {
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+    const renderInBerlin = (at: Temporal.Instant | string) => {
+      vi.spyOn(Temporal.Now, "timeZoneId").mockReturnValue("Europe/Berlin");
+      render(<DateTimeForm at={at} />);
+      return screen.getByLabelText("collectionFormExamples:fields.title");
+    };
+    const emitted = () => JSON.parse(screen.getByRole("status", { name: "Form values" }).textContent ?? "{}").at;
+
+    it("shows wire text as the local clock cut to minutes", () => {
+      expect(renderInBerlin("2026-08-17T10:30:59.999Z")).toHaveValue("2026-08-17T12:30");
+    });
+
+    it("shows the first 16 characters of text that is not an instant", () => {
+      expect(renderInBerlin("2026-08-17T10:30:00")).toHaveValue("2026-08-17T10:30");
+    });
+
+    it("moves a time in the spring gap forward", () => {
+      fireEvent.change(renderInBerlin("2026-08-17T10:30:00Z"), { target: { value: "2026-03-29T02:30" } });
+      expect(emitted()).toBe("2026-03-29T01:30:00.000Z");
+    });
+
+    it("takes the earlier instant of a time in the autumn overlap", () => {
+      fireEvent.change(renderInBerlin("2026-08-17T10:30:00Z"), { target: { value: "2026-10-25T02:30" } });
+      expect(emitted()).toBe("2026-10-25T00:30:00.000Z");
+    });
   });
 });
