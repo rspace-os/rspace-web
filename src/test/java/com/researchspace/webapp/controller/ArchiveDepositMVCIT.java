@@ -1,8 +1,10 @@
 package com.researchspace.webapp.controller;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.springframework.http.MediaType.APPLICATION_JSON;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.researchspace.Constants;
@@ -11,6 +13,7 @@ import com.researchspace.model.core.RecordType;
 import com.researchspace.model.dtos.ExportSelection;
 import com.researchspace.model.dtos.export.ExportArchiveDialogConfigDTO;
 import com.researchspace.model.dtos.export.ExportArchiveDialogConfigDTO.ArchiveDialogConfig;
+import com.researchspace.model.record.StructuredDocument;
 import com.researchspace.model.repository.RepoDepositConfig;
 import com.researchspace.model.repository.RepoDepositMeta;
 import com.researchspace.model.repository.RepositoryTestFactory;
@@ -76,6 +79,70 @@ public class ArchiveDepositMVCIT extends MVCTestBase {
             .andReturn();
     assertNotEquals(
         ExportController.SUBMITTED_SUCCESS_MSG, result.getResponse().getContentAsString());
+  }
+
+  /*
+   * The export dialog builds this request from the Repository step's answers
+   * (buildRepositoryConfig.ts). It must pass binding and validation, so the
+   * first error is the unknown repository configuration.
+   */
+  @Test
+  public void repositoryRequestBuiltByTheExportDialogPassesValidation() throws Exception {
+    User user = createInitAndLoginAnyUser();
+    StructuredDocument doc = createBasicDocumentInRootFolderWithText(user, "any text");
+    String json =
+        """
+        {
+          "exportSelection": {
+            "type": "selection",
+            "exportTypes": ["NORMAL"],
+            "exportNames": ["doc"],
+            "exportIds": ["%d"]
+          },
+          "exportConfig": {
+            "maxLinkLevel": 1, "archiveType": "xml", "description": "", "allVersions": false
+          },
+          "repositoryConfig": {
+            "repoChoice": 1,
+            "appName": "app.dataverse",
+            "depositToRepository": true,
+            "repoCfg": "999",
+            "selectedDMPs": [],
+            "meta": {
+              "title": "Survey data",
+              "description": "Survey description",
+              "subject": "Chemistry",
+              "licenseName": "CC-BY",
+              "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+              "authors": [{"uniqueName": "Ada Lovelace", "email": "ada@example.com", "type": "Author"}],
+              "contacts": [{"uniqueName": "Ada Lovelace", "email": "ada@example.com", "type": "Contact"}],
+              "publish": false,
+              "otherProperties": {"metadataLanguage": "fr"},
+              "tags": [{
+                "value": "BT-20 cell",
+                "vocabulary": "test",
+                "uri": "http://purl.obolibrary.org/obo/BTO_0001466",
+                "version": "1"
+              }]
+            },
+            "exportToRaid": false
+          },
+          "nfsConfig": {"excludedFileExtensions": "", "includeNfsFiles": false, "maxFileSizeInMB": 50}
+        }
+        """
+            .formatted(doc.getId());
+
+    MvcResult result =
+        mockMvc
+            .perform(
+                post("/export/ajax/exportArchive")
+                    .content(json)
+                    .contentType(APPLICATION_JSON)
+                    .principal(user::getUsername))
+            .andExpect(status().isBadRequest())
+            .andReturn();
+    assertThat(result.getResponse().getContentAsString())
+        .contains("Repository configuration with ID \"999\" could not be found.");
   }
 
   String[] names(int size) {
