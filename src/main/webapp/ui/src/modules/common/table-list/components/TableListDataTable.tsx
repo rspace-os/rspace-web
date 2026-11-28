@@ -13,6 +13,7 @@ import { Checkbox } from "@/modules/common/ui/checkbox";
 import { Skeleton } from "@/modules/common/ui/skeleton";
 import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/modules/common/ui/table";
 import { cn } from "@/modules/common/utils/cn";
+import { valueBehaviourOf } from "../fieldValueBehaviour";
 import { useTableListColumnDefs } from "../hooks/useTableListColumnDefs";
 import type { FilterState, TableListPresentationVisibility, TableListProps, TableListStatus } from "../types";
 import { matchesFilters } from "../utils/clientFilters";
@@ -272,6 +273,8 @@ export function TableListDataTable<TDocument extends Record<string, unknown>>({
   );
   const renderedCardItems = useMemo<readonly TableListCardItem[]>(() => {
     if (renderRows || cardPresentation === false) return [];
+    const titleField = config.fields.find((field) => field.name === config.useAsTitle);
+    const titleFormat = valueBehaviourOf(titleField, { idField: config.idField }).displayFormat;
     return rowModel.rows.map((row) => {
       const cells = row.getVisibleCells();
       const titleCell = row.getAllCells().find((cell) => cell.column.id === config.useAsTitle);
@@ -295,11 +298,11 @@ export function TableListDataTable<TDocument extends Record<string, unknown>>({
         title: titleCell ? (
           <FlexRender cell={titleCell} />
         ) : (
-          displayValue(row.original[config.useAsTitle], {
-            language: i18n.resolvedLanguage ?? i18n.language,
-            yes: t("actions.yes"),
-            no: t("actions.no"),
-          })
+          displayValue(
+            row.original[config.useAsTitle],
+            { language: i18n.resolvedLanguage ?? i18n.language, yes: t("actions.yes"), no: t("actions.no") },
+            titleFormat,
+          )
         ),
         fields,
         selection: renderRowSelection(row.id, row.original),
