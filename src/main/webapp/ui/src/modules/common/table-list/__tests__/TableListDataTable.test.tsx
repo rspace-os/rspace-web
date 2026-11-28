@@ -6,6 +6,7 @@ import { expectAccessible } from "@/__tests__/accessibility";
 import { renderWithRealI18n } from "@/__tests__/helpers/realI18n";
 import type { CollectionConfig } from "@/modules/common/collection/config";
 import { resolveCollectionConfig } from "@/modules/common/collection/resolveConfig";
+import { formatDateTime } from "@/modules/common/i18n/localeFormat";
 import commonEnglish from "@/modules/common/i18n/locales/en-US/common.json";
 import { parseRsqlExpression, serializeRsqlExpression } from "../rsql";
 import { TableList } from "../TableList";
@@ -47,6 +48,26 @@ describe("TableList data table", () => {
     expect(within(card).getByText("Ada scored 8").closest("dd")?.parentElement).toHaveClass("col-span-full");
     expect(within(card).getByRole("button", { name: "Open Alpha" }).closest("footer")).toBeInTheDocument();
     await expectAccessible(container);
+  });
+
+  it("formats a card title that is not a column like the field's column", async () => {
+    const dateTitleConfig = {
+      ...config,
+      useAsTitle: "modifiedAt",
+      fields: config.fields.map((field) => (field.name === "modifiedAt" ? { ...field, list: false as const } : field)),
+    } as unknown as typeof config;
+    await renderWithRealI18n(
+      <TableList
+        config={dateTitleConfig}
+        rows={[records[0]]}
+        getRowId={(row) => row.id}
+        presentations={{ table: false, cards: "all" }}
+        features={{ filtering: false, sorting: false, pagination: false, columns: false }}
+      />,
+      { resources: { common: commonEnglish }, defaultNS: "common" },
+    );
+
+    expect(screen.getByRole("article", { name: formatDateTime(records[0].modifiedAt, "en-US") })).toBeVisible();
   });
 
   it("supplies the filtered, sorted, and paginated row model to a custom presentation", () => {

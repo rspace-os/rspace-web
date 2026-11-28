@@ -1,7 +1,15 @@
 import { Temporal } from "@js-temporal/polyfill";
 import * as v from "valibot";
-import { describe, expect, it } from "vitest";
-import { encodeInstants, epochMillisecondsOf, instantToWire, parseInstant, truncateToMilliseconds } from "../instant";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+  encodeInstants,
+  epochMillisecondsOf,
+  instantToLocalInput,
+  instantToWire,
+  localInputToInstant,
+  parseInstant,
+  truncateToMilliseconds,
+} from "../instant";
 
 describe("parseInstant", () => {
   it("keeps every fractional digit", () => {
@@ -22,6 +30,31 @@ it("prints the wire format with exactly three fractional digits", () => {
   expect(String(truncateToMilliseconds(Temporal.Instant.from("2026-08-01T10:00:00.123999Z")))).toBe(
     "2026-08-01T10:00:00.123Z",
   );
+});
+
+describe("browser-local datetime-local text in Europe/Berlin", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+  const inBerlin = () => vi.spyOn(Temporal.Now, "timeZoneId").mockReturnValue("Europe/Berlin");
+
+  it("prints the local clock cut to the smallest unit", () => {
+    inBerlin();
+    const instant = Temporal.Instant.from("2026-10-25T01:30:59.250999Z");
+    expect(instantToLocalInput(instant, { smallestUnit: "minute" })).toBe("2026-10-25T02:30");
+    expect(instantToLocalInput(instant, { smallestUnit: "millisecond" })).toBe("2026-10-25T02:30:59.250");
+  });
+
+  it("moves a time in the spring gap forward and takes the earlier instant in the autumn overlap", () => {
+    inBerlin();
+    expect(String(localInputToInstant("2026-03-29T02:30"))).toBe("2026-03-29T01:30:00Z");
+    expect(String(localInputToInstant("2026-10-25T02:30"))).toBe("2026-10-25T00:30:00Z");
+  });
+
+  it.each(["", "2026-13-01T10:00", "yesterday"])("returns null for %j", (text) => {
+    inBerlin();
+    expect(localInputToInstant(text)).toBeNull();
+  });
 });
 
 it("gives NaN epoch milliseconds for text that is not an instant", () => {
