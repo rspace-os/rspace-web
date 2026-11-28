@@ -332,7 +332,14 @@ describe("ExportRepo", () => {
           { ...zenodoRepoList[0], linkedDMPs: plans, repoCfg: -1 },
         ],
         {
-          answers: { title: "Survey data", description: "Survey data", subject: "Mathematics" },
+          answers: {
+            title: "Survey data",
+            description: "Survey data",
+            subject: "Mathematics",
+            // seeded, so Dryad and Dataverse do not look up the current user
+            authors: [{ uniqueName: "user user", email: "user@user.com", type: "Author" }],
+            contacts: [{ uniqueName: "user user", email: "user@user.com", type: "Contact" }],
+          },
           renderer: (ui) =>
             renderWithRealI18n(ui, {
               resources: { workspace: workspaceEn, apps: appsEn, common: commonEn },
