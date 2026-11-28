@@ -118,6 +118,10 @@ export class ExportWizardComponent {
     await formatStep.waitFor({ state: "hidden" });
   }
 
+  async back(): Promise<void> {
+    await this.backButton.click();
+  }
+
   async nextToFilestoreLinks(): Promise<FilestoreExportStepComponent> {
     await this.next();
     await this.filestoreStep.waitForOpen();
