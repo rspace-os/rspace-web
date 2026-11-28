@@ -133,6 +133,18 @@ async function renderExportDialogWithRealI18n({ allowFileStores }: { allowFileSt
  */
 const PAGE_SIZE_KEY_SUFFIX: Record<string, string> = { A4: "a4", LETTER: "letter" };
 
+/*
+ * From the format step of an XML export, through its options, to the Repository
+ * step. Next stays on screen between steps, so wait for each step to show
+ * before pressing it again.
+ */
+async function nextToRepositoryStep(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(screen.getByRole("button", { name: "common:actions.next" }));
+  await screen.findByText("workspace:export.format.htmlXml.includeLinksLabel");
+  await user.click(screen.getByRole("button", { name: "common:actions.next" }));
+  await screen.findByRole("radiogroup", { name: "workspace:export.repositories.labels.choice" });
+}
+
 describe("ExportDialog", () => {
   mockAxios.onGet("deploymentproperties/ajax/property").reply(200, true);
   test("Should be renderable", () => {
@@ -464,8 +476,7 @@ describe("ExportDialog", () => {
           }),
         );
         await user.click(screen.getByRole("checkbox", { name: "workspace:export.format.chooser.exportToRepository" }));
-        await user.click(screen.getByRole("button", { name: "common:actions.next" }));
-        await user.click(await screen.findByRole("button", { name: "common:actions.next" }));
+        await nextToRepositoryStep(user);
         await screen.findByRole("radio", { name: displayName });
         await user.type(screen.getByRole("textbox", { name: "workspace:export.repositories.common.title" }), "Title");
         await user.type(
@@ -489,6 +500,320 @@ describe("ExportDialog", () => {
         });
       },
     );
+  });
+  describe("The Repository step keeps its answers after leaving and returning", () => {
+    const CC0 = {
+      licenseDefinition: { url: "https://creativecommons.org/publicdomain/zero/1.0/", name: "CC-0" },
+      defaultLicense: null,
+    };
+    const CC_BY = {
+      licenseDefinition: { url: "https://creativecommons.org/licenses/by/4.0/", name: "CC-BY" },
+      defaultLicense: null,
+    };
+    const plan = {
+      dmpUserInternalId: 7,
+      dmpTitle: "Soil survey plan",
+      dmpId: "plan-7",
+      platformName: "DMPTool",
+      writeBackStatus: "OK",
+    };
+    const mkRepo = (repoName: string, displayName: string, licenses = [CC0, CC_BY]) => ({
+      repoName,
+      displayName,
+      subjects: [{ id: null, name: "Mathematics", parentSubject: null }],
+      license: { licenseRequired: true, otherLicensePermitted: false, licenses },
+      otherProperties: [],
+      linkedDMPs: [plan],
+      repoCfg: -1,
+    });
+    const DATAVERSE = {
+      ...mkRepo("app.dataverse", "Dataverse"),
+      options: {
+        "1": {
+          _label: "Main",
+          metadataLanguages: [
+            { title: "English", locale: "en" },
+            { title: "French", locale: "fr" },
+          ],
+        },
+      },
+    };
+
+    const openRepositoryStep = async (repos: Array<unknown>) => {
+      mockAxios.onGet("/repository/ajax/repo/uiConfig").reply(200, repos);
+      mockAxios.onGet("/directory/ajax/subject").reply(200, { fullName: "Test User", email: "test@example.com" });
+      // A failed export skips the success handler's state reset, which would otherwise race the closing transition
+      // of a dialog this test wrapper keeps open. Only the request body matters here.
+      mockAxios.onPost("/export/ajax/exportArchive").reply(500, "Export failed");
+      onTestFinished(silenceConsole(["log"], ["Request failed with status code 500"]));
+      mockAxios.resetHistory();
+      const user = userEvent.setup();
+      const { setProps } = renderExportDialog();
+      act(() => {
+        setProps({
+          open: true,
+          selection: { type: "selection", exportTypes: ["NORMAL"], exportNames: ["foo"], exportIds: ["1"] },
+        });
+      });
+      await user.click(
+        screen.getByRole("radio", {
+          name: (name) => name.startsWith("workspace:export.format.chooser.formats.xmlHeading"),
+        }),
+      );
+      await user.click(screen.getByRole("checkbox", { name: "workspace:export.format.chooser.exportToRepository" }));
+      await nextToRepositoryStep(user);
+      return user;
+    };
+
+    const leaveAndReturn = async (user: ReturnType<typeof userEvent.setup>) => {
+      await user.click(screen.getByRole("button", { name: "common:actions.back" }));
+      await waitFor(() => {
+        expect(
+          screen.queryByRole("radiogroup", { name: "workspace:export.repositories.labels.choice" }),
+        ).not.toBeInTheDocument();
+      });
+      await user.click(screen.getByRole("button", { name: "common:actions.next" }));
+      await screen.findByRole("radiogroup", { name: "workspace:export.repositories.labels.choice" });
+    };
+
+    const choose = async (user: ReturnType<typeof userEvent.setup>, field: string, option: string) => {
+      await user.click(screen.getByRole("combobox", { name: field }));
+      await user.click(await screen.findByRole("option", { name: option }));
+    };
+
+    const submittedRepositoryConfig = async (user: ReturnType<typeof userEvent.setup>) => {
+      await user.click(screen.getByRole("button", { name: "common:actions.export" }));
+      await waitFor(() => {
+        expect(mockAxios.history.post.some(({ url }) => url === "/export/ajax/exportArchive")).toBe(true);
+      });
+      const exportRequest = mockAxios.history.post.find(({ url }) => url === "/export/ajax/exportArchive");
+      return JSON.parse(exportRequest?.data as string).repositoryConfig;
+    };
+
+    const fillDataverseRequiredFields = async (user: ReturnType<typeof userEvent.setup>) => {
+      await user.type(screen.getByRole("textbox", { name: "workspace:export.repositories.common.title" }), "Title");
+      await user.type(
+        screen.getByRole("textbox", { name: "workspace:export.repositories.common.description" }),
+        "Description",
+      );
+      await choose(user, "workspace:export.repositories.dataverse.subject", "Mathematics");
+      await screen.findAllByText(/^Test User/);
+    };
+
+    test("a non-default Dataverse licence is still shown and is submitted after editing the title", async () => {
+      mockAxios.onPost("/export/ajax/exportRecordTagsArchive").reply(200, { data: [] });
+      const user = await openRepositoryStep([DATAVERSE]);
+      await fillDataverseRequiredFields(user);
+      await choose(user, "workspace:export.repositories.dataverse.license", "CC-BY");
+
+      await leaveAndReturn(user);
+
+      expect(
+        screen.getByRole("combobox", { name: "workspace:export.repositories.dataverse.license" }),
+      ).toHaveTextContent("CC-BY");
+      await user.type(screen.getByRole("textbox", { name: "workspace:export.repositories.common.title" }), " v2");
+      const repositoryConfig = await submittedRepositoryConfig(user);
+      expect(repositoryConfig.appName).toBe("app.dataverse");
+      expect(repositoryConfig.meta).toMatchObject({
+        title: "Title v2",
+        licenseName: "CC-BY",
+        licenseUrl: "https://creativecommons.org/licenses/by/4.0/",
+      });
+    });
+
+    test("the Dataverse metadata language and ticked plans are still shown and are submitted", async () => {
+      mockAxios.onPost("/export/ajax/exportRecordTagsArchive").reply(200, { data: [] });
+      const user = await openRepositoryStep([DATAVERSE]);
+      await fillDataverseRequiredFields(user);
+      await choose(user, "workspace:export.repositories.dataverse.metadataLanguageLabel", "French");
+      await user.click(screen.getByRole("checkbox", { name: "workspace:export.repositories.dmp.associateLabel" }));
+      await user.click(screen.getByRole("checkbox", { name: "apps:dmpIntegrations.dialog.selectPlanLabel" }));
+
+      await leaveAndReturn(user);
+
+      expect(
+        screen.getByRole("combobox", { name: "workspace:export.repositories.dataverse.metadataLanguageLabel" }),
+      ).toHaveTextContent("French");
+      expect(screen.getByRole("checkbox", { name: "apps:dmpIntegrations.dialog.selectPlanLabel" })).toBeChecked();
+      const repositoryConfig = await submittedRepositoryConfig(user);
+      expect(repositoryConfig.selectedDMPs).toEqual([7]);
+      expect(repositoryConfig.meta.otherProperties).toEqual({ metadataLanguage: "fr" });
+    });
+
+    describe("Dryad", () => {
+      const DRYAD = mkRepo("app.dryad", "Dryad");
+      const NSF = { name: "National Science Foundation" };
+
+      const fillDryad = async (user: ReturnType<typeof userEvent.setup>) => {
+        mockAxios.onGet("https://api.crossref.org/funders").reply(200, { message: { items: [NSF] } });
+        await user.type(screen.getByRole("textbox", { name: "workspace:export.repositories.common.title" }), "Title");
+        await user.type(
+          screen.getByRole("textbox", { name: "workspace:export.repositories.dryad.abstract" }),
+          "Abstract",
+        );
+        await choose(user, "workspace:export.repositories.dryad.researchDomain", "Mathematics");
+        await choose(user, "workspace:export.repositories.dryad.license", "CC-BY");
+        await user.type(
+          screen.getByRole("combobox", { name: "workspace:export.repositories.dryad.grantingOrg" }),
+          "Nat",
+        );
+        await user.click(await screen.findByRole("option", { name: NSF.name }));
+        await screen.findAllByText(/^Test User/);
+      };
+
+      test("title, abstract, research domain, licence and funder are still shown and are submitted", async () => {
+        mockAxios.onPost("/export/ajax/exportRecordTagsArchive").reply(200, { data: [] });
+        const user = await openRepositoryStep([DRYAD]);
+        await fillDryad(user);
+
+        await leaveAndReturn(user);
+
+        expect(screen.getByRole("textbox", { name: "workspace:export.repositories.common.title" })).toHaveValue(
+          "Title",
+        );
+        expect(screen.getByRole("textbox", { name: "workspace:export.repositories.dryad.abstract" })).toHaveValue(
+          "Abstract",
+        );
+        expect(
+          screen.getByRole("combobox", { name: "workspace:export.repositories.dryad.researchDomain" }),
+        ).toHaveTextContent("Mathematics");
+        expect(screen.getByRole("combobox", { name: "workspace:export.repositories.dryad.license" })).toHaveTextContent(
+          "CC-BY",
+        );
+        expect(screen.getByRole("combobox", { name: "workspace:export.repositories.dryad.grantingOrg" })).toHaveValue(
+          NSF.name,
+        );
+        const repositoryConfig = await submittedRepositoryConfig(user);
+        expect(repositoryConfig.meta).toMatchObject({
+          title: "Title",
+          description: "Abstract",
+          subject: "Mathematics",
+          licenseName: "CC-BY",
+          otherProperties: { funder: JSON.stringify(NSF) },
+        });
+      });
+
+      test("clearing the funder removes it, so Export is blocked until a funder is chosen again", async () => {
+        mockAxios.onPost("/export/ajax/exportRecordTagsArchive").reply(200, { data: [] });
+        const user = await openRepositoryStep([DRYAD]);
+        await fillDryad(user);
+
+        await user.clear(screen.getByRole("combobox", { name: "workspace:export.repositories.dryad.grantingOrg" }));
+        await user.click(screen.getByRole("button", { name: "common:actions.export" }));
+        expect(
+          await screen.findByRole("radiogroup", { name: "workspace:export.repositories.labels.choice" }),
+        ).toBeVisible();
+        expect(mockAxios.history.post.some(({ url }) => url === "/export/ajax/exportArchive")).toBe(false);
+      });
+    });
+
+    describe("Tags", () => {
+      const ZENODO = mkRepo("app.zenodo", "Zenodo", [CC0]);
+      const tagResponse = (value: string) => ({
+        data: [
+          `${value}__RSP_EXTONT_URL_DELIM__http:__rspactags_forsl____rspactags_forsl__purl.obolibrary.org__rspactags_forsl__obo__rspactags_forsl__BTO_0001466__RSP_EXTONT_NAME_DELIM__test__RSP_EXTONT_VERSION_DELIM__1`,
+        ],
+      });
+      const fillZenodo = async (user: ReturnType<typeof userEvent.setup>) => {
+        await user.type(screen.getByRole("textbox", { name: "workspace:export.repositories.common.title" }), "Title");
+        await user.type(
+          screen.getByRole("textbox", { name: "workspace:export.repositories.common.description" }),
+          "Description",
+        );
+      };
+      const delayedReply = () => {
+        let release: () => void = () => {};
+        const reply = new Promise<[number, unknown]>((resolve) => {
+          release = () => resolve([200, tagResponse("BT-20 cell")]);
+        });
+        return { reply: () => reply, release: () => release() };
+      };
+
+      test("cleared tags stay cleared after leaving and returning, and are not reloaded", async () => {
+        mockAxios.onPost("/export/ajax/exportRecordTagsArchive").reply(200, tagResponse("BT-20 cell"));
+        const user = await openRepositoryStep([ZENODO]);
+        await fillZenodo(user);
+        await screen.findByRole("button", { name: "BT-20 cell" });
+        await user.click(screen.getByRole("button", { name: "workspace:export.repositories.tags.clearButton" }));
+
+        await leaveAndReturn(user);
+
+        expect(screen.queryByRole("button", { name: "BT-20 cell" })).not.toBeInTheDocument();
+        const repositoryConfig = await submittedRepositoryConfig(user);
+        expect(repositoryConfig.meta.tags).toEqual([]);
+        expect(mockAxios.history.post.filter(({ url }) => url === "/export/ajax/exportRecordTagsArchive")).toHaveLength(
+          1,
+        );
+      });
+
+      test("tags that arrive after the step was left are shown on return and submitted", async () => {
+        const { reply, release } = delayedReply();
+        mockAxios.onPost("/export/ajax/exportRecordTagsArchive").reply(reply);
+        const user = await openRepositoryStep([ZENODO]);
+        await fillZenodo(user);
+
+        await user.click(screen.getByRole("button", { name: "common:actions.back" }));
+        await act(async () => {
+          release();
+          await reply();
+        });
+        await user.click(screen.getByRole("button", { name: "common:actions.next" }));
+
+        expect(await screen.findByRole("button", { name: "BT-20 cell" })).toBeVisible();
+        expect(screen.getByRole("textbox", { name: "workspace:export.repositories.common.title" })).toHaveValue(
+          "Title",
+        );
+        const repositoryConfig = await submittedRepositoryConfig(user);
+        expect(repositoryConfig.meta.tags).toEqual([expect.objectContaining({ value: "BT-20 cell" })]);
+      });
+
+      test("tags requested before repository export was switched off and on again are ignored", async () => {
+        const { reply, release } = delayedReply();
+        let tagRequests = 0;
+        mockAxios
+          .onPost("/export/ajax/exportRecordTagsArchive")
+          .reply(() => (tagRequests++ === 0 ? reply() : [200, tagResponse("HeLa")]));
+        const user = await openRepositoryStep([ZENODO]);
+
+        await user.click(screen.getByRole("button", { name: "common:actions.back" }));
+        await screen.findByText("workspace:export.format.htmlXml.includeLinksLabel");
+        await user.click(screen.getByRole("button", { name: "common:actions.back" }));
+        const repositorySwitch = await screen.findByRole("checkbox", {
+          name: "workspace:export.format.chooser.exportToRepository",
+        });
+        await user.click(repositorySwitch);
+        await user.click(repositorySwitch);
+        await nextToRepositoryStep(user);
+        await screen.findByRole("button", { name: "HeLa" });
+        await act(async () => {
+          release();
+          await reply();
+        });
+
+        expect(screen.queryByRole("button", { name: "BT-20 cell" })).not.toBeInTheDocument();
+        await fillZenodo(user);
+        const repositoryConfig = await submittedRepositoryConfig(user);
+        expect(repositoryConfig.meta.tags).toEqual([expect.objectContaining({ value: "HeLa" })]);
+      });
+    });
+
+    test("a licence kept from another repository is replaced by the new repository's first licence", async () => {
+      mockAxios.onPost("/export/ajax/exportRecordTagsArchive").reply(200, { data: [] });
+      const user = await openRepositoryStep([DATAVERSE, mkRepo("app.zenodo", "Zenodo", [CC0])]);
+      await choose(user, "workspace:export.repositories.dataverse.license", "CC-BY");
+
+      await leaveAndReturn(user);
+      await user.click(screen.getByRole("radio", { name: "Zenodo" }));
+      await user.type(screen.getByRole("textbox", { name: "workspace:export.repositories.common.title" }), "Title");
+      await user.type(
+        screen.getByRole("textbox", { name: "workspace:export.repositories.common.description" }),
+        "Description",
+      );
+
+      const repositoryConfig = await submittedRepositoryConfig(user);
+      expect(repositoryConfig.appName).toBe("app.zenodo");
+      expect(repositoryConfig.meta.licenseName).toBe("CC-0");
+    });
   });
   describe("When the dialog is rendered it is passed a selection.", () => {
     mockAxios.onGet("/repository/ajax/repo/uiConfig").reply(200, []);
