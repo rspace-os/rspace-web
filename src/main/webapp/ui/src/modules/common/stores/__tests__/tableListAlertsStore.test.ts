@@ -104,6 +104,44 @@ describe("tableListAlertsStore", () => {
     expect(view.undoFailed).toHaveBeenCalledWith(expect.objectContaining({ id: "a" }));
   });
 
+  it("falls back to the default message when describeError throws", async () => {
+    const store = createTableListAlertsStore();
+    store.getState().push({
+      id: "a",
+      message: "A",
+      undo: {
+        run: () => Promise.reject(new Error("slot taken")),
+        describeError: () => {
+          throw new Error("broken describer");
+        },
+      },
+    });
+
+    await store.getState().undo("a");
+
+    expect(store.getState().entries[0]).toMatchObject({ status: "failed", failure: undefined });
+  });
+
+  it("does the focus work in the current view when the same table re-attached during the undo", async () => {
+    const store = createTableListAlertsStore();
+    const first = fakeView();
+    const second = fakeView();
+    store.getState().attach("table", first);
+    const run = Promise.withResolvers<void>();
+    store.getState().push({ id: "a", message: "A", undo: { run: () => run.promise } });
+
+    const undoing = store.getState().undo("a");
+    store.getState().detach("table", first);
+    store.getState().attach("table", second);
+    run.resolve();
+    await undoing;
+
+    expect(store.getState().entries).toEqual([]);
+    expect(first.undone).not.toHaveBeenCalled();
+    expect(second.commit).toHaveBeenCalledOnce();
+    expect(second.undone).toHaveBeenCalledWith(expect.objectContaining({ id: "a" }));
+  });
+
   it("keeps a replacement pushed during an undo and takes no focus", async () => {
     const store = createTableListAlertsStore();
     const view = fakeView();

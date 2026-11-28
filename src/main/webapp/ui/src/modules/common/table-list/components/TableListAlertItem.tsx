@@ -5,10 +5,10 @@ import { alertToneVariants } from "@/modules/common/ui/alert";
 import { Button } from "@/modules/common/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/modules/common/ui/tooltip";
 import { cn } from "@/modules/common/utils/cn";
-import type { TableListAlert } from "../alertTypes";
+import type { AlertEntry, TableListAlert } from "../alertTypes";
 
 export type TableListAlertItemProps = {
-  alert: TableListAlert & { renderKey: number; status?: "idle" | "undoing" | "failed"; failure?: string };
+  alert: TableListAlert & Pick<AlertEntry, "renderKey"> & Partial<Pick<AlertEntry, "status" | "failure">>;
   onUndo?: (id: string) => void;
   onDismiss: (id: string) => void;
   /** Called with the alert's render key once it has committed. */

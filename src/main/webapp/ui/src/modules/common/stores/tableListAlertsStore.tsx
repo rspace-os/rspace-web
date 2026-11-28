@@ -1,4 +1,4 @@
-import { createContext, type ReactNode, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, type ReactNode, useContext, useMemo, useState } from "react";
 import { useStore } from "zustand";
 import { devtools } from "zustand/middleware";
 import { createStore } from "zustand/vanilla";
@@ -37,6 +37,15 @@ export type TableListAlertsState = {
 
 // Alerts hold React nodes and callbacks, which the DevTools extension cannot serialise.
 const hiddenFromDevtools = new Set(["message", "actions", "icon", "undo"]);
+
+/** The message for a failed undo; an alert's own `describeError` that throws falls back to the default message. */
+function describeFailure(undo: NonNullable<AlertEntry["undo"]>, error: unknown): string | undefined {
+  try {
+    return undo.describeError?.(error);
+  } catch {
+    return undefined;
+  }
+}
 
 export function createTableListAlertsStore() {
   let nextRenderKey = 0;
@@ -121,18 +130,19 @@ export function createTableListAlertsStore() {
           const entry = get().entries.find((candidate) => candidate.id === id);
           if (!entry?.undo || entry.status === "undoing") return;
           const { renderKey, undo } = entry;
-          const origin = view;
+          // The table, not its view: a re-attach by the same table replaces the view but keeps the focus work there.
+          const origin = get().attachedTo;
           get().update(id, { status: "undoing" });
           let outcome: { failed: false } | { failed: true; failure: string | undefined };
           try {
             await undo.run();
             outcome = { failed: false };
           } catch (error) {
-            outcome = { failed: true, failure: undo.describeError?.(error) };
+            outcome = { failed: true, failure: describeFailure(undo, error) };
           }
           // A replaced or dismissed alert keeps its replacement; a detached table takes no focus.
           if (!get().entries.some((candidate) => candidate.renderKey === renderKey)) return;
-          const live = origin !== null && origin === view ? origin : null;
+          const live = origin !== null && origin === get().attachedTo ? view : null;
           const commit = live ? live.commit : (change: () => void) => change();
           if (outcome.failed) {
             const { failure } = outcome;
@@ -157,9 +167,9 @@ export type TableListAlertsStore = ReturnType<typeof createTableListAlertsStore>
 
 /** A store for a page that pushes alerts into a table it renders; pass it to that table as `alertsStore`. */
 export function useCreateTableListAlertsStore(): TableListAlertsStore {
+  // Never disconnected from DevTools: StrictMode's extra cleanup would disconnect a store that lives on. The
+  // connection exists only in development with the extension installed, so leaking one per store is accepted.
   const [store] = useState(createTableListAlertsStore);
-  // DevTools connects only in development with the extension installed, and only then sets `devtools`.
-  useEffect(() => () => store.devtools?.cleanup(), [store]);
   return store;
 }
 

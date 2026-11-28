@@ -20,12 +20,13 @@ function ownElements(root: Element, selector: string): HTMLElement[] {
   );
 }
 
-/** The first visible control in a row's actions. */
+/** The first visible control in a row's actions, leaving out those of a table nested in the actions. */
 function rowActionsFocusTarget(root: Element, rowId: string): HTMLElement | undefined {
   return firstShown(
     ownElements(root, "[data-table-list-row-actions]")
       .filter((actions) => actions.dataset.tableListRowActions === rowId)
-      .flatMap((actions) => [...actions.querySelectorAll<HTMLElement>(focusableSelector)]),
+      .flatMap((actions) => [...actions.querySelectorAll<HTMLElement>(focusableSelector)])
+      .filter((candidate) => candidate.closest("[data-table-list]") === root),
   );
 }
 
@@ -63,7 +64,6 @@ export function createTableListAlertsView({
   label: string;
 }): TableListAlertsDomView {
   let disposed = false;
-  let armedKey: number | null = null;
   // One focus watcher at a time: starting one cancels the previous.
   let stopWatcher: (() => void) | null = null;
   const followers = new Set<() => void>();
@@ -124,7 +124,6 @@ export function createTableListAlertsView({
   // Only take focus once the control that acted has gone, so a persistent toolbar or bulk-action button keeps
   // it. The acting control may leave with this alert's render or a moment later, for example after a refetch.
   const focusWhenFree = (renderKey: number) => {
-    armedKey = renderKey;
     const take = () => {
       const alert = alertByKey(renderKey);
       if (!alert || !focusIsLost()) return false;
@@ -145,8 +144,8 @@ export function createTableListAlertsView({
       const { entries, markPresented } = store.getState();
       const entry = entries.find((candidate) => candidate.renderKey === renderKey);
       if (!entry || entry.presented) return;
-      // An entry pushed before this table attached gets the focus rule now; a push already armed it.
-      if (entries[0] === entry && armedKey !== renderKey) focusWhenFree(renderKey);
+      // The newest entry gets the focus rule now, which covers one pushed before this table attached.
+      if (entries[0] === entry) focusWhenFree(renderKey);
       markPresented([renderKey]);
     },
     dismiss: (id, commit) => {
