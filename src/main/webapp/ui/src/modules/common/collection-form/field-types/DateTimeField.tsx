@@ -1,33 +1,23 @@
 import { Temporal } from "@js-temporal/polyfill";
-import { instantToWire, parseInstant } from "@/modules/common/time/instant";
+import { instantToLocalInput, instantToWire, localInputToInstant, parseInstant } from "@/modules/common/time/instant";
 import { Input } from "@/modules/common/ui/input";
 import { controlAttributes } from "../controlAttributes";
 import { FormField } from "../FormField";
 import { emptyNullableValue } from "../fieldValues";
 import type { ControlProps, FieldRendererProps } from "../RenderFields.types";
 
-function localInputValue(instant: Temporal.Instant): string {
-  return instant.toZonedDateTimeISO(Temporal.Now.timeZoneId()).toPlainDateTime().toString({ smallestUnit: "minute" });
-}
-
 /** A decoded REST API v2 instant or wire text, as the browser-local `datetime-local` value. */
 function toInputValue(value: unknown): string {
-  if (value instanceof Temporal.Instant) return localInputValue(value);
+  if (value instanceof Temporal.Instant) return instantToLocalInput(value, { smallestUnit: "minute" });
   if (typeof value !== "string" || value === "") return "";
   const instant = parseInstant(value);
-  return instant === null ? value.slice(0, 16) : localInputValue(instant);
+  return instant === null ? value.slice(0, 16) : instantToLocalInput(instant, { smallestUnit: "minute" });
 }
 
 function fromInputValue(value: string, nullable: boolean | undefined): string | null | undefined {
   if (value === "") return emptyNullableValue(nullable);
-  try {
-    const local = Temporal.PlainDateTime.from(value);
-    return instantToWire(
-      local.toZonedDateTime(Temporal.Now.timeZoneId(), { disambiguation: "compatible" }).toInstant(),
-    );
-  } catch {
-    return value;
-  }
+  const instant = localInputToInstant(value);
+  return instant === null ? value : instantToWire(instant);
 }
 
 function DateTimeFieldControl<TDocument>(props: ControlProps<TDocument, "dateTime">) {
