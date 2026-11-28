@@ -1,7 +1,7 @@
 # REST API v2 frontend client
 
 REST API v2 frontend calls use Orval-generated React Query clients and Valibot schemas from the
-backend's OpenAPI 3.1 document. Orval 8.49.0 generates both the HTTP client and reusable Valibot
+backend's OpenAPI 3.1 document. Orval 8.52.0 generates both the HTTP client and reusable Valibot
 schemas, including readonly arrays and typed recursive references. A small adapter supplies the
 component exports and operation registry used by the frontend.
 
@@ -46,9 +46,9 @@ Paths below are relative to `src/main/webapp/ui/`:
 | --- | --- | --- |
 | 1. | `orval.config.ts` | Sequential HTTP and Valibot projects. HTTP generation retains React Query 5, fetch, tag-split output, suspense hooks, cancellation, invalidation and transport overrides. |
 | 2. | `src/modules/common/api/v2/generated/` | HTTP model types, request functions, query options, ordinary and suspense hooks, query keys and `invalidate*` helpers. |
-| 3. | `src/modules/common/api/v2/generated/valibot/native.ts` | Orval's reusable component schemas and operation schemas for bodies, responses and applicable path, query and header parameters. |
+| 3. | `src/modules/common/api/v2/generated/valibot/native.ts` | Orval's reusable component schemas and operation schemas for bodies, responses and applicable path, query and header parameters, followed by Orval's two-way type assertions (`modelTypeChecks`) between each component schema and its HTTP model. |
 | 4. | `scripts/api-v2-valibot/` | Adapter and schema-subset preflight. `generate.ts` registers native output rather than translating JSON Schema. `filters.ts` types filtered `where` parameters (see Filtering with `where`). |
-| 5. | `src/modules/common/api/v2/generated/valibot/schemas.ts` | Component exports named `<ComponentName>Schema` and two-way type assertions against HTTP models. Existing consumer imports stay here. |
+| 5. | `src/modules/common/api/v2/generated/valibot/schemas.ts` | Component exports named `<ComponentName>Schema`. Existing consumer imports stay here. |
 | 6. | `src/modules/common/api/v2/generated/valibot/operations.ts` | `apiV2Operations`, keyed by operation ID, with optional JSON request schemas, JSON success schemas by status and content type, and public/session flags. Downloads and empty operations retain entries without JSON body schemas. |
 
 Backend `operationId` values determine generated names. Collection names are plural, such as
@@ -195,8 +195,10 @@ queries by ID.
 
 Cross-resource effects are explicit entries in
 `src/modules/common/api/v2/crossResourceInvalidation.ts`, using `onMutations` and `invalidates`
-targets with `query` and optional `params`. The builder supplies each cross-tag target's generated `file`
-path. Config tests check mutation coverage, target operation names and generated target files.
+targets with `query` and optional `params`. `mutationInvalidates` is a function of the mutations and queries
+Orval generates, and Orval supplies each cross-tag target's `file`. Unknown mutation or query names fail
+generation, where Orval would only warn. Config tests check mutation coverage and that each generated mutation
+invalidates exactly its rule's queries.
 
 Bulk `createMany*`, `updateMany*` and `deleteMany*` rules refresh list and count queries. Their
 domain hooks also use generated `invalidate*` helpers for each affected record identified by the
@@ -271,7 +273,8 @@ The schema-subset preflight remains a generation gate even when native Orval acc
 constructs. It checks keywords, references and formats in all component and inline schemas,
 including error schemas. Unsupported validation keywords, references or formats fail generation
 instead of silently weakening validation. Extend the gate and its tests when the API needs another
-construct.
+construct. Orval's own strict mode (`override.valibot.unsupported: "error"`) stays off: it rejects the
+`idn-email`, `uri-reference` and `oneOf` constructs this document uses on purpose.
 
 | # | Supported schema rules | Validation behavior |
 | --- | --- | --- |
@@ -286,10 +289,12 @@ construct.
 | 9. | Formats `uri`, `uri-reference`, `binary` | `uri` values are checked with Valibot's `v.url()`, which uses the WHATWG URL parser; `uri-reference` values stay plain strings. Binary media stay outside the JSON registry. |
 
 Orval emits `v.readonly()` for `readOnly` arrays. Each component's two-way type
-assertions must still pass against its generated HTTP model, including recursive fields. Do not
-weaken an assertion to `unknown`. Orval's HTTP models keep an array `$ref` with a `readOnly` sibling
-mutable while its Valibot output makes it readonly, so that shape fails the assertions. Projection consumers keep using object schemas with `v.pick` and
-`v.required`.
+assertions in `native.ts` must still pass against its generated HTTP model, including recursive fields. Do not
+weaken an assertion to `unknown`. Orval writes a `// Name: skipped, <reason>` comment instead of the assertions for
+a component it considers looser or stricter than its model on purpose, such as an array `$ref` with a `readOnly`
+sibling (readonly in the Valibot output, mutable in the HTTP model) or an optional property with a `default`.
+`generate:api-v2` fails on any skipped or missing component, so such a shape fails generation. Projection consumers
+keep using object schemas with `v.pick` and `v.required`.
 
 Native intersections can drop open members from their parsed output. Callers needing a parsed
 open-`allOf` result must explicitly preserve those members or reject that shape. The shared

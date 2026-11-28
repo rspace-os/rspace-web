@@ -32,14 +32,18 @@ operations `apiV2SerializeQuery` as Orval's `paramsSerializer`, so a `where` obj
 The schema-only preflight rejects unsupported keywords, formats, references and
 inline schemas, including errors and headers. New schema constructs require an
 explicit extension of the supported subset and tests; Orval accepting a construct
-does not bypass this drift check.
+does not bypass this drift check. Orval 8.50 can fail generation on loosely validated constructs
+(`override.valibot.unsupported: "error"`), but it rejects `idn-email`, `uri-reference` and `oneOf`, which the
+API uses on purpose, so that mode stays off and this preflight stays.
 
-Orval 8.49 emits `v.readonly()` for `readOnly` arrays and types each lazy reference that closes a
+Orval 8.52 emits `v.readonly()` for `readOnly` arrays and types each lazy reference that closes a
 cycle with the exported input and output types it generates. Native validation actions are kept as
 Orval emits them, including `v.url()` for `format: uri` and Unicode-aware lengths.
 
-`schemas.ts` preserves `<ComponentName>Schema` exports and two-way assignability
-assertions against Orval's HTTP models, compiled by `pnpm tsc`.
+`schemas.ts` preserves the `<ComponentName>Schema` exports. Orval's `modelTypeChecks` option, which `orval.config.ts`
+points at the HTTP models, appends two-way assignability assertions between each component schema and its model to
+`native.ts`, compiled by `pnpm tsc`. Orval writes a comment instead of an assertion for a component it cannot compare;
+`generate.ts` fails generation on such a comment and on a component without an entry.
 
 `operations.ts` registers JSON bodies and JSON success schemas by operation ID,
 status and media type. It keeps public and browser-session metadata, and empty
@@ -55,9 +59,7 @@ when a schema's parsed output strips them. Projection code keeps its existing
 schema exports and can still pick and require object members.
 
 Fragment tests generate native schemas through the pinned Orval installation and
-exercise their behavior through the adapter. Type tests compare the schemas with HTTP models that
-Orval generates from the same fragment, including cycles and readonly arrays, and prove that
-deliberate model drift fails compilation.
+exercise their behavior through the adapter. Type tests check the registry's inferred metadata.
 
 The scripts name generated exports with Orval's own helpers (`pascal`, `camel`, `sanitize`, `getTagKey`
 and `Verbs`, imported from `orval`), so registry and adapter names always match Orval's output.
