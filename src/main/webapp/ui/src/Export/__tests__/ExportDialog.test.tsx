@@ -700,9 +700,11 @@ describe("ExportDialog", () => {
 
         await user.clear(screen.getByRole("combobox", { name: "workspace:export.repositories.dryad.grantingOrg" }));
         await user.click(screen.getByRole("button", { name: "common:actions.export" }));
-        expect(
-          await screen.findByRole("radiogroup", { name: "workspace:export.repositories.labels.choice" }),
-        ).toBeVisible();
+        await waitFor(() => {
+          expect(
+            screen.getByRole("combobox", { name: "workspace:export.repositories.dryad.grantingOrg" }),
+          ).toBeInvalid();
+        });
         expect(mockAxios.history.post.some(({ url }) => url === "/export/ajax/exportArchive")).toBe(false);
       });
     });
@@ -765,6 +767,27 @@ describe("ExportDialog", () => {
         );
         const repositoryConfig = await submittedRepositoryConfig(user);
         expect(repositoryConfig.meta.tags).toEqual([expect.objectContaining({ value: "BT-20 cell" })]);
+      });
+
+      test("switching repository export off while tags load leaves the repository out of the request", async () => {
+        const { reply, release } = delayedReply();
+        mockAxios.onPost("/export/ajax/exportRecordTagsArchive").reply(reply);
+        const user = await openRepositoryStep([ZENODO]);
+
+        await user.click(screen.getByRole("button", { name: "common:actions.back" }));
+        await screen.findByText("workspace:export.format.htmlXml.includeLinksLabel");
+        await user.click(screen.getByRole("button", { name: "common:actions.back" }));
+        await user.click(
+          await screen.findByRole("checkbox", { name: "workspace:export.format.chooser.exportToRepository" }),
+        );
+        await act(async () => {
+          release();
+          await reply();
+        });
+        await user.click(screen.getByRole("button", { name: "common:actions.next" }));
+        await screen.findByText("workspace:export.format.htmlXml.includeLinksLabel");
+
+        expect(await submittedRepositoryConfig(user)).toEqual({});
       });
 
       test("tags requested before repository export was switched off and on again are ignored", async () => {

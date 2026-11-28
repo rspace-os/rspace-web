@@ -199,7 +199,7 @@ function ExportDialog({ open, onClose, exportSelection, allowFileStores }: Expor
     if (state.repositoryForm.tagsStatus === "loading") {
       console.warn("Exporting before the record tags finished loading; sending the tags shown so far");
     }
-    return buildRepositoryConfig(state.repositoryForm, state.exportConfig.repoData);
+    return buildRepositoryConfig(state.repositoryForm, state.exportConfig.repoData) ?? {};
   };
 
   const prepareExportData = () => {

@@ -76,10 +76,7 @@ const renderStep = (
   const rendered = renderer(ui());
   return { form, validator, ui, rendered, request: () => buildRepositoryConfig(form, repos) };
 };
-const sentPlans = (request: () => ReturnType<typeof buildRepositoryConfig>) => {
-  const config = request();
-  return "selectedDMPs" in config ? config.selectedDMPs : undefined;
-};
+const sentPlans = (request: () => ReturnType<typeof buildRepositoryConfig>) => request()?.selectedDMPs;
 
 describe("ExportRepo", () => {
   test("Should display selection message", async () => {

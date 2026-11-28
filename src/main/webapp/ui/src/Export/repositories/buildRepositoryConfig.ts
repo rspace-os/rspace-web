@@ -3,6 +3,7 @@ import {
   PLACEHOLDER_PEOPLE_AND_SUBJECT,
   REPOS_WITHOUT_PEOPLE_OR_SUBJECT,
   type Repo,
+  type RepoDetails,
   type RepositoryForm,
 } from "./common";
 
@@ -26,11 +27,11 @@ export const chosenLicense = (form: RepositoryForm, repo: Repo): Repo["license"]
 
 /**
  * Builds the repository part of the export request from the Repository
- * step's answers.
+ * step's answers, or null when the chosen repository is not listed.
  */
-export function buildRepositoryConfig(form: RepositoryForm, repoList: ReadonlyArray<Repo>) {
+export function buildRepositoryConfig(form: RepositoryForm, repoList: ReadonlyArray<Repo>): RepoDetails | null {
   const repo = repoList[form.repoChoice];
-  if (!repo) return {};
+  if (!repo) return null;
   const license = chosenLicense(form, repo);
   const meta = {
     title: form.title,

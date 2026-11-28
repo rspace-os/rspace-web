@@ -140,7 +140,12 @@ export default function DryadRepo({
         {/* Granting Org */}
         <Autocomplete
           id="dryad-crossref-funders-autocomplete"
-          options={crossrefFunders}
+          // the chosen funder must stay an option after a return to the step, before any new search
+          options={
+            funder && !crossrefFunders.some(({ name }) => name === funder.name)
+              ? [funder, ...crossrefFunders]
+              : crossrefFunders
+          }
           value={funder}
           getOptionLabel={(option) => option.name}
           isOptionEqualToValue={(option, value) => option.name === value.name}

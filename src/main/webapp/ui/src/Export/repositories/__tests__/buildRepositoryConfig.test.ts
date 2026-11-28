@@ -25,7 +25,7 @@ const mkRepo = (repoName: string): Repo => ({
   repoCfg: "3",
 });
 const meta = (config: ReturnType<typeof buildRepositoryConfig>) => {
-  if (!("meta" in config)) throw new Error("no repository part was built");
+  if (!config) throw new Error("no repository part was built");
   return config.meta;
 };
 
@@ -71,6 +71,6 @@ describe("buildRepositoryConfig", () => {
   });
 
   test("builds no repository part when no repository is listed", () => {
-    expect(buildRepositoryConfig(DEFAULT_REPOSITORY_FORM, [])).toEqual({});
+    expect(buildRepositoryConfig(DEFAULT_REPOSITORY_FORM, [])).toBeNull();
   });
 });

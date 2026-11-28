@@ -69,6 +69,31 @@ export type StandardValidations = {
 };
 
 /**
+ * The repository part of the export request, as the backend's
+ * RepoDepositConfig reads it.
+ */
+export type RepoDetails = {
+  repoChoice: number;
+  appName: string;
+  depositToRepository: boolean;
+  repoCfg: unknown;
+  selectedDMPs: Array<DMPUserInternalId>;
+  meta: {
+    title: string;
+    description: string;
+    subject: string;
+    licenseName: string;
+    licenseUrl: string;
+    authors: Array<Person>;
+    contacts: Array<Person>;
+    publish: boolean;
+    otherProperties: { metadataLanguage?: string; funder?: string };
+    tags: Array<Tag>;
+  };
+  exportToRaid: boolean;
+};
+
+/**
  * Every answer the Repository step collects. The export dialog owns this
  * object so that the answers survive the step being left and returned to;
  * the request sent to the server is built from it only when the user exports.
