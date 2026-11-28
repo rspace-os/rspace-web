@@ -3,8 +3,9 @@ import type { Namespace } from "i18next";
 import { use, useCallback, useId, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
 import {
+  createTableListAlertsStore,
+  type TableListAlertsStore,
   TableListAlertsStoreProvider,
-  useCreateTableListAlertsStore,
 } from "@/modules/common/stores/tableListAlertsStore";
 import { TooltipProvider } from "@/modules/common/ui/tooltip";
 import { cn } from "@/modules/common/utils/cn";
@@ -22,6 +23,12 @@ import { type TableListControlPanel as ControlPanel, TableListToolbar } from "./
 const subscribeOnline = (onChange: () => void) => onlineManager.subscribe(onChange);
 
 const getOnline = () => onlineManager.isOnline();
+
+/** A table's own alerts store, created the first time the table is rendered without an `alertsStore`. */
+function privateStore(holder: { store?: TableListAlertsStore }): TableListAlertsStore {
+  holder.store ??= createTableListAlertsStore();
+  return holder.store;
+}
 
 export function TableListLayout<TDocument extends Record<string, unknown>>({
   config,
@@ -58,8 +65,8 @@ export function TableListLayout<TDocument extends Record<string, unknown>>({
   const [activePanel, setActivePanel] = useState<ControlPanel | null>(null);
   const [activeRowAction, setActiveRowAction] = useState<{ actionId: string; rowId: string } | null>(null);
   const controlPanelId = useId();
-  const privateAlertsStore = useCreateTableListAlertsStore();
-  const alerts = alertsStore ?? privateAlertsStore;
+  const [own] = useState<{ store?: TableListAlertsStore }>({});
+  const alerts = alertsStore ?? privateStore(own);
   const alertStackRef = useRef<HTMLDivElement>(null);
   const alertsView = useRef<TableListAlertsDomView | null>(null);
   const onAlertPresented = useCallback((renderKey: number) => alertsView.current?.present(renderKey), []);
@@ -78,7 +85,12 @@ export function TableListLayout<TDocument extends Record<string, unknown>>({
         label: `"${slug}" (${collectionLabel})`,
       });
       const attached = alerts.getState().attach(controlPanelId, view);
-      if (attached) alertsView.current = view;
+      if (attached) {
+        alertsView.current = view;
+        // Alert items commit before this ref, so ones that reported while this table was re-attaching were missed.
+        for (const item of alertStackRef.current?.querySelectorAll<HTMLElement>("[data-table-list-alert-key]") ?? [])
+          view.present(Number(item.dataset.tableListAlertKey));
+      }
       const release =
         parameterPrefix === undefined || storageKey === undefined
           ? undefined
