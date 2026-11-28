@@ -1,0 +1,56 @@
+import type { DMPUserInternalId, Plan } from "@/eln-dmp-integration/linkedPlan";
+import {
+  PLACEHOLDER_PEOPLE_AND_SUBJECT,
+  REPOS_WITHOUT_PEOPLE_OR_SUBJECT,
+  type Repo,
+  type RepositoryForm,
+} from "./common";
+
+// a remembered tick can name a plan that is no longer listed
+export const listedPlans = (
+  selectedPlans: Array<DMPUserInternalId>,
+  linkedDMPs: Array<Plan> | null,
+): Array<DMPUserInternalId> =>
+  selectedPlans.filter((id) => (linkedDMPs ?? []).some((plan) => plan.dmpUserInternalId === id));
+
+export const plansToSend = (form: RepositoryForm, repo: Repo): Array<DMPUserInternalId> =>
+  form.linkDMP ? listedPlans(form.selectedPlans, repo.linkedDMPs) : [];
+
+/**
+ * The licence shown and sent for the chosen repository: the one remembered by
+ * name, or the repository's first licence when it does not list that name.
+ */
+export const chosenLicense = (form: RepositoryForm, repo: Repo): Repo["license"]["licenses"][number] | undefined =>
+  repo.license.licenses.find(({ licenseDefinition }) => licenseDefinition.name === form.licenseName) ??
+  repo.license.licenses[0];
+
+/**
+ * Builds the repository part of the export request from the Repository
+ * step's answers.
+ */
+export function buildRepositoryConfig(form: RepositoryForm, repoList: ReadonlyArray<Repo>) {
+  const repo = repoList[form.repoChoice];
+  if (!repo) return {};
+  const license = chosenLicense(form, repo);
+  const meta = {
+    title: form.title,
+    description: form.description,
+    subject: form.subject,
+    licenseName: license?.licenseDefinition.name ?? "",
+    licenseUrl: license?.licenseDefinition.url ?? "",
+    authors: form.authors,
+    contacts: form.contacts,
+    publish: form.publish,
+    otherProperties: form.otherProperties,
+    tags: form.tags,
+  };
+  return {
+    repoChoice: form.repoChoice,
+    appName: repo.repoName,
+    depositToRepository: true,
+    repoCfg: repo.repoCfg,
+    selectedDMPs: plansToSend(form, repo),
+    meta: REPOS_WITHOUT_PEOPLE_OR_SUBJECT.has(repo.repoName) ? { ...meta, ...PLACEHOLDER_PEOPLE_AND_SUBJECT } : meta,
+    exportToRaid: form.exportToRaid,
+  };
+}

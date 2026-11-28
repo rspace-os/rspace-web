@@ -8,6 +8,7 @@
  */
 
 import type { DMPUserInternalId, Plan } from "@/eln-dmp-integration/linkedPlan";
+import type { Tag } from "./Tags";
 
 /**
  * The definition of a person when collecting metadata such as author and
@@ -67,24 +68,45 @@ export type StandardValidations = {
   subject: boolean;
 };
 
-export const DEFAULT_REPO_CONFIG = {
-  repoChoice: 0,
-  meta: {
-    title: "",
-    description: "",
-    subject: "",
-    licenseName: "",
-    authors: [] as Array<Person>,
-    contacts: [] as Array<Person>,
-    publish: false as boolean,
-    otherProperties: {},
-  },
-  depositToRepository: false as boolean,
-  exportToRaid: false,
-  selectedDMPs: [] as Array<DMPUserInternalId>,
+/**
+ * Every answer the Repository step collects. The export dialog owns this
+ * object so that the answers survive the step being left and returned to;
+ * the request sent to the server is built from it only when the user exports.
+ */
+export type RepositoryForm = {
+  repoChoice: number;
+  title: string;
+  description: string;
+  subject: string;
+  /** Licences are remembered by name because each repository lists its own. */
+  licenseName: string;
+  publish: boolean;
+  authors: Array<Person>;
+  contacts: Array<Person>;
+  otherProperties: { metadataLanguage?: string; funder?: string };
+  tags: Array<Tag>;
+  tagsStatus: "notLoaded" | "loading" | "loaded";
+  linkDMP: boolean;
+  selectedPlans: Array<DMPUserInternalId>;
+  exportToRaid: boolean;
 };
 
-export type RepoDetails = typeof DEFAULT_REPO_CONFIG;
+export const DEFAULT_REPOSITORY_FORM: RepositoryForm = {
+  repoChoice: 0,
+  title: "",
+  description: "",
+  subject: "",
+  licenseName: "",
+  publish: false,
+  authors: [],
+  contacts: [],
+  otherProperties: {},
+  tags: [],
+  tagsStatus: "notLoaded",
+  linkDMP: false,
+  selectedPlans: [],
+  exportToRaid: false,
+};
 
 /*
  * The backend's RepoDepositMeta requires authors, contacts and a subject for

@@ -39,12 +39,8 @@ import FormatChoice, { type ArchiveType } from "./FormatChoice";
 import FormatSpecificOptions from "./FormatSpecificOptions";
 import type { HtmlXmlExportDetails } from "./HtmlXmlExport";
 import type { PdfExportDetails } from "./PdfExport";
-import {
-  DEFAULT_REPO_CONFIG,
-  PLACEHOLDER_PEOPLE_AND_SUBJECT,
-  REPOS_WITHOUT_PEOPLE_OR_SUBJECT,
-  type Repo,
-} from "./repositories/common";
+import { buildRepositoryConfig } from "./repositories/buildRepositoryConfig";
+import { DEFAULT_REPOSITORY_FORM, type Repo, type RepositoryForm } from "./repositories/common";
 import type { Tag } from "./repositories/Tags";
 import { appendPane, getIndexOfPane, getPaneByKey, makePane, numberOfPanes } from "./WizardPanes";
 import type { WordExportDetails } from "./WordExport";
@@ -199,12 +195,11 @@ function ExportDialog({ open, onClose, exportSelection, allowFileStores }: Expor
   };
 
   const prepareRepositoryConfig = () => {
-    const config = state.repositoryConfig;
-    if (!config.depositToRepository) return {};
-    const appName = "appName" in config ? config.appName : undefined;
-    return typeof appName === "string" && REPOS_WITHOUT_PEOPLE_OR_SUBJECT.has(appName)
-      ? { ...config, meta: { ...config.meta, ...PLACEHOLDER_PEOPLE_AND_SUBJECT } }
-      : { ...config };
+    if (!state.exportConfig.repository) return {};
+    if (state.repositoryForm.tagsStatus === "loading") {
+      console.warn("Exporting before the record tags finished loading; sending the tags shown so far");
+    }
+    return buildRepositoryConfig(state.repositoryForm, state.exportConfig.repoData);
   };
 
   const prepareExportData = () => {
@@ -316,6 +311,24 @@ function ExportDialog({ open, onClose, exportSelection, allowFileStores }: Expor
     }
   };
 
+  /*
+   * Loads the record tags once per repository export. The answers object is
+   * captured before the request, so a response arriving after repository
+   * export was switched off, or the dialog closed, lands on a discarded object.
+   */
+  const loadTags = async () => {
+    const form = state.repositoryForm;
+    if (form.tagsStatus !== "notLoaded") return;
+    runInAction(() => {
+      form.tagsStatus = "loading";
+    });
+    const tags = await fetchTags();
+    runInAction(() => {
+      form.tags = tags;
+      form.tagsStatus = "loaded";
+    });
+  };
+
   function exportConfigUpdate(itemToUpdate: "archiveType", value: ArchiveType): void;
   function exportConfigUpdate(itemToUpdate: "repository", value: boolean): void;
   function exportConfigUpdate(itemToUpdate: "allVersions", value: boolean): void;
@@ -330,7 +343,7 @@ function ExportDialog({ open, onClose, exportSelection, allowFileStores }: Expor
         // @ts-expect-error Impossible to typecheck
         newState.exportDetails = { ...exportConfigSwitch(value) };
       } else if (itemToUpdate === "repository") {
-        newState.repositoryConfig = DEFAULT_REPO_CONFIG;
+        newState.repositoryForm = DEFAULT_REPOSITORY_FORM;
       } else if (itemToUpdate === "allVersions") {
         newState.exportDetails.allVersions = value as boolean;
       }
@@ -378,9 +391,9 @@ function ExportDialog({ open, onClose, exportSelection, allowFileStores }: Expor
     });
   }
 
-  const updateRepoConfig = (config: typeof state.repositoryConfig) => {
+  const updateRepositoryForm = (changes: Partial<RepositoryForm>) => {
     runInAction(() => {
-      state.repositoryConfig = config;
+      Object.assign(state.repositoryForm, changes);
     });
   };
 
@@ -422,16 +435,15 @@ function ExportDialog({ open, onClose, exportSelection, allowFileStores }: Expor
                 )}
                 {activePane.key === "ExportRepo" && (
                   <ExportRepo
-                    state={state}
                     repoList={state.exportConfig.repoData}
-                    repoDetails={state.repositoryConfig}
-                    updateRepoConfig={updateRepoConfig}
+                    form={state.repositoryForm}
+                    onFormChange={updateRepositoryForm}
                     validator={getPaneByKey(firstPane, "ExportRepo").validator}
-                    fetchTags={fetchTags}
+                    loadTags={loadTags}
                   />
                 )}
                 {activePane.key === "ExportDialogRaid" && (
-                  <ExportDialogRaid state={state} updateRepoConfig={updateRepoConfig}></ExportDialogRaid>
+                  <ExportDialogRaid state={state} updateRepositoryForm={updateRepositoryForm} />
                 )}
                 {activePane.key === "ExportFileStore" && (
                   <ExportFileStore
