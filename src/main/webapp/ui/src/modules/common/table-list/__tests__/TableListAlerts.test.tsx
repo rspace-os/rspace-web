@@ -177,17 +177,26 @@ function PushingTable({
   rows = records,
   filtering = false,
   nested,
+  nestedFirst = false,
+  undoable = false,
+  pluralKey = config.labels.pluralKey,
 }: {
   name: string;
   alertsStore?: TableListAlertsStore;
   rows?: readonly TestRecord[];
   filtering?: boolean;
   nested?: ReactNode;
+  /** Renders the nested table before the row's own button. */
+  nestedFirst?: boolean;
+  /** Gives the pushed alerts an Undo that returns focus to the row. */
+  undoable?: boolean;
+  /** Changes the table's collection label, which re-attaches it to its store. */
+  pluralKey?: typeof config.labels.pluralKey;
 }) {
   return (
     <TableList
       alertsStore={alertsStore}
-      config={config}
+      config={pluralKey === config.labels.pluralKey ? config : { ...config, labels: { ...config.labels, pluralKey } }}
       rows={rows}
       getRowId={(row) => row.id}
       presentations={{ table: "all", cards: false }}
@@ -202,8 +211,9 @@ function PushingTable({
         label: "Actions",
         renderCell: ({ row }) => (
           <>
-            <ReportButton name={name} row={row} />
-            {nested}
+            {nestedFirst ? nested : null}
+            <ReportButton name={name} row={row} undoable={undoable} />
+            {nestedFirst ? null : nested}
           </>
         ),
         renderInteraction: () => null,
@@ -212,12 +222,18 @@ function PushingTable({
   );
 }
 
-function ReportButton({ name, row }: { name: string; row: TestRecord }) {
+function ReportButton({ name, row, undoable }: { name: string; row: TestRecord; undoable: boolean }) {
   const alerts = useTableListAlerts();
   return (
     <button
       type="button"
-      onClick={() => alerts.push({ id: `${name}-${row.id}`, message: `${name} changed ${row.title}.` })}
+      onClick={() =>
+        alerts.push({
+          id: `${name}-${row.id}`,
+          message: `${name} changed ${row.title}.`,
+          ...(undoable ? { undo: { run: async () => undefined, focusRowId: row.id } } : {}),
+        })
+      }
     >
       {`Report ${row.title} to ${name}`}
     </button>
@@ -500,6 +516,25 @@ describe("TableList alert stores", () => {
     consoleError.mockRestore();
   });
 
+  it("returns focus to the outer row after an undo, past a table nested before the row's own controls", async () => {
+    const user = userEvent.setup();
+    render(
+      <PushingTable
+        name="outer"
+        rows={records.slice(0, 1)}
+        undoable
+        nestedFirst
+        nested={<PushingTable name="inner" rows={records.slice(0, 1)} />}
+      />,
+    );
+
+    await user.click(screen.getByRole("button", { name: "Report Alpha to outer" }));
+    const alert = screen.getByRole("listitem", { name: "outer changed Alpha." });
+    await user.click(within(alert).getByRole("button", { name: "common:tableList.alerts.undo" }));
+
+    await waitFor(() => expect(screen.getByRole("button", { name: "Report Alpha to outer" })).toHaveFocus());
+  });
+
   it("reports a store given to two mounted tables and shows its alerts once", () => {
     restoreConsole = silenceConsole(["error"], [/already shows/]);
     const consoleError = console.error;
@@ -583,5 +618,49 @@ describe("TableList alert stores", () => {
     expect(seen).toEqual([""]);
     expect(pending.closest("[aria-live]")).not.toBeNull();
     expect(screen.queryByRole("listitem", { name: "Shown in the first view." })).not.toBeInTheDocument();
+  });
+
+  it("counts an alert shown in the commit that re-attaches its table, so another table drops it", async () => {
+    const user = userEvent.setup();
+    const store = createTableListAlertsStore();
+    function Relabel() {
+      const [step, setStep] = useState<"first" | "relabelled" | "second">("first");
+      return (
+        <>
+          <button
+            type="button"
+            onClick={() => {
+              store.getState().push({ id: "relabelled", message: "Shown while relabelling." });
+              setStep("relabelled");
+            }}
+          >
+            {"Relabel and report"}
+          </button>
+          <button type="button" onClick={() => setStep("second")}>
+            {"Switch views"}
+          </button>
+          {step === "second" ? (
+            <PushingTable key="second" name="second" alertsStore={store} />
+          ) : (
+            <PushingTable
+              key="first"
+              name="first"
+              alertsStore={store}
+              pluralKey={step === "first" ? config.labels.pluralKey : config.labels.singularKey}
+            />
+          )}
+        </>
+      );
+    }
+    render(<Relabel />);
+
+    await user.click(screen.getByRole("button", { name: "Relabel and report" }));
+    await screen.findByRole("listitem", { name: "Shown while relabelling." });
+    expect(store.getState().entries).toMatchObject([{ id: "relabelled", presented: true }]);
+
+    await user.click(screen.getByRole("button", { name: "Switch views" }));
+
+    expect(screen.queryByRole("listitem", { name: "Shown while relabelling." })).not.toBeInTheDocument();
+    expect(store.getState().entries).toEqual([]);
   });
 });
