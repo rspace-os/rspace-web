@@ -68,6 +68,30 @@ class DmpToolReporterTest {
   }
 
   @Test
+  void dxDoiOrgLinkIsSentAsDoi() throws Exception {
+    String dxDoi = "https://DX.doi.org/10.1234/abc";
+    when(provider.addRelatedIdentifierToDMP("123", "doi", dxDoi, user))
+        .thenReturn(new ServiceOperationResult<>("DMP updated", true));
+
+    PlanReportResult result =
+        reporter.report(plan, new DepositReport("Repo", new URL(dxDoi), null), user);
+
+    assertEquals(List.of(new ValueOutcome(dxDoi, true, null)), result.values());
+  }
+
+  @Test
+  void handleLinkInTheDoiSlotIsSentAsUrl() throws Exception {
+    String handle = "https://hdl.handle.net/1902.1/12345";
+    when(provider.addRelatedIdentifierToDMP("123", "url", handle, user))
+        .thenReturn(new ServiceOperationResult<>("DMP updated", true));
+
+    PlanReportResult result =
+        reporter.report(plan, new DepositReport("Repo", new URL(handle), null), user);
+
+    assertEquals(List.of(new ValueOutcome(handle, true, null)), result.values());
+  }
+
+  @Test
   void landingPageIsSentAsUrl() throws Exception {
     when(provider.addRelatedIdentifierToDMP("123", "url", LANDING, user))
         .thenReturn(new ServiceOperationResult<>("DMP updated", true));

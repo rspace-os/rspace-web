@@ -13,10 +13,6 @@ public record ValueOutcome(String value, boolean written, String error) {
 
   /** The value this deposit sends (its DOI link, else its access URL), marked as not written. */
   public static ValueOutcome failed(DepositReport deposit, String error) {
-    if (deposit.identifier() != null) {
-      return new ValueOutcome(deposit.identifier().toString(), false, error);
-    }
-    String accessUrl = deposit.accessUrl() == null ? null : deposit.accessUrl().toString();
-    return new ValueOutcome(accessUrl, false, error);
+    return new ValueOutcome(deposit.valueToSend(), false, error);
   }
 }
