@@ -1055,6 +1055,29 @@ describe("ExportDialog", () => {
       expect(repositoryConfig.appName).toBe("app.zenodo");
     });
 
+    test("a chosen repository that disappears from the refreshed list must be chosen again before Export", async () => {
+      const ZENODO = mkRepo("app.zenodo", "Zenodo", [CC0]);
+      mockAxios.onPost("/export/ajax/exportRecordTagsArchive").reply(200, { data: [] });
+      const user = await openRepositoryStep([DATAVERSE, ZENODO]);
+      await user.click(screen.getByRole("radio", { name: "Zenodo" }));
+      await user.type(screen.getByRole("textbox", { name: "workspace:export.repositories.common.title" }), "Title");
+
+      mockAxios.onGet("/repository/ajax/repo/uiConfig").reply(200, [DATAVERSE]);
+      await user.click(screen.getByRole("button", { name: "common:actions.back" }));
+      await screen.findByText("workspace:export.format.htmlXml.includeLinksLabel");
+      await user.click(screen.getByRole("button", { name: "common:actions.back" }));
+      await screen.findByRole("checkbox", { name: "workspace:export.format.chooser.exportToRepository" });
+      await waitFor(() => {
+        expect(mockAxios.history.get.filter(({ url }) => url === "/repository/ajax/repo/uiConfig")).toHaveLength(2);
+      });
+      await nextToRepositoryStep(user);
+
+      expect(screen.getByRole("radio", { name: "Dataverse - Main" })).not.toBeChecked();
+      await user.click(screen.getByRole("button", { name: "common:actions.export" }));
+      expect(screen.getByRole("radiogroup", { name: "workspace:export.repositories.labels.choice" })).toBeVisible();
+      expect(mockAxios.history.post.some(({ url }) => url === "/export/ajax/exportArchive")).toBe(false);
+    });
+
     test("closing the dialog and opening it again resets every answer", async () => {
       mockAxios.onPost("/export/ajax/exportRecordTagsArchive").reply(200, { data: [] });
       const user = await openRepositoryStep([DATAVERSE]);

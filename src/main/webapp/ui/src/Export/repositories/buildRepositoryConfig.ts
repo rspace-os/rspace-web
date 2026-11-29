@@ -20,11 +20,11 @@ export const plansToSend = (form: RepositoryForm, repo: Repo): Array<DMPUserInte
 
 /**
  * The tags once a lookup succeeds: those it returned, plus any the user added
- * while an earlier lookup had failed.
+ * while an earlier lookup had failed. An ontology term is listed once.
  */
 export const tagsAfterLoad = (current: Array<Tag>, fetched: Array<Tag>): Array<Tag> => [
   ...fetched,
-  ...current.filter((tag) => !fetched.some(({ value, uri }) => value === tag.value && uri === tag.uri)),
+  ...current.filter((tag) => !fetched.some(({ uri }) => uri === tag.uri)),
 ];
 
 /**
