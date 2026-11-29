@@ -55,6 +55,7 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -258,7 +259,10 @@ public class AsyncDepositorImpl implements IAsyncArchiveDepositor {
     try {
       URL repositoryLink =
           deposit.identifier() == null ? null : repositoryLink(result, app.getName());
-      notifyDmpUpdateComplete(planResults, deposit, repositoryLink, subject);
+      int missingPlans =
+          Math.max(
+              0, new HashSet<>(repoDepositConfig.getSelectedDMPs()).size() - planResults.size());
+      notifyDmpUpdateComplete(planResults, missingPlans, deposit, repositoryLink, subject);
     } catch (RuntimeException e) {
       log.error("Notifying the plan updates after a deposit to {} failed", app.getLabel(), e);
     }
@@ -381,8 +385,12 @@ public class AsyncDepositorImpl implements IAsyncArchiveDepositor {
   }
 
   private void notifyDmpUpdateComplete(
-      List<PlanReportResult> planResults, DepositReport deposit, URL repositoryLink, User subject) {
-    if (planResults.isEmpty()) {
+      List<PlanReportResult> planResults,
+      int missingPlans,
+      DepositReport deposit,
+      URL repositoryLink,
+      User subject) {
+    if (planResults.isEmpty() && missingPlans == 0) {
       return;
     }
     List<Map<String, String>> plans = new ArrayList<>();
@@ -412,7 +420,12 @@ public class AsyncDepositorImpl implements IAsyncArchiveDepositor {
     config.put("repoLink", repositoryLink == null ? null : escapeHtml4(repositoryLink.toString()));
     config.put("msg", messages);
     config.put("plans", plans);
-    config.put("planCount", planResults.size());
+    config.put("planCount", planResults.size() + missingPlans);
+    config.put(
+        "missingPlans",
+        missingPlans == 0
+            ? null
+            : messages.format(DMP_NOTIFICATION_KEY + "plansNotFound", List.of(missingPlans)));
     String msg =
         VelocityEngineUtils.mergeTemplateIntoString(
             velocity, "dmpUpdateCompleteNotification.vm", "UTF-8", config);
@@ -567,7 +580,8 @@ public class AsyncDepositorImpl implements IAsyncArchiveDepositor {
             .collect(Collectors.toList());
     if (selected.isEmpty()) {
       log.warn(
-          "None of the {} plans ticked by {} is one of their plans, so no plan identifier is set",
+          "None of the {} plans ticked by {} was found among their plans, so no plan identifier"
+              + " is set",
           dmpUserIds.size(),
           subject.getUsername());
       return metadata;
