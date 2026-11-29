@@ -49,6 +49,7 @@ class DMPUpdateHandlerTest {
 
   private static final String DOI = "https://doi.org/10.1234/abc";
   private static final String LANDING = "https://repo.example.org/dataset/1";
+  private static final String PRIVATE_LINK = "https://figshare.com/s/0123456789abcdef";
   private static final String UNEXPECTED_ERROR = "An unexpected error occurred.";
 
   private @Mock DMPManager dmpManager;
@@ -122,10 +123,21 @@ class DMPUpdateHandlerTest {
   }
 
   @Test
-  void writtenRepositoryLinkIsLoggedAsUrl() throws Exception {
+  void writtenRepositoryLinkIsLoggedAsUrlWithoutItsValue() throws Exception {
     assertEquals(
-        "written: true, type: url, value: " + LANDING,
-        loggedWriteBack(deposit(null, LANDING), new ValueOutcome(LANDING, true, null), Level.INFO));
+        "written: true, type: url",
+        loggedWriteBack(
+            deposit(null, PRIVATE_LINK), new ValueOutcome(PRIVATE_LINK, true, null), Level.INFO));
+  }
+
+  @Test
+  void refusedRepositoryLinkIsLoggedAsUrlWithoutItsValue() throws Exception {
+    assertEquals(
+        "written: false, type: url",
+        loggedWriteBack(
+            deposit(null, PRIVATE_LINK),
+            new ValueOutcome(PRIVATE_LINK, false, "refused"),
+            Level.WARN));
   }
 
   @Test
@@ -138,10 +150,10 @@ class DMPUpdateHandlerTest {
   @Test
   void lineBreakInLoggedValueCannotStartAnotherLogLine() throws Exception {
     assertEquals(
-        "written: true, type: url, value: https://repo.example.org/aWARN forged",
+        "written: true, type: doi, value: https://doi.org/aWARN forged",
         loggedWriteBack(
-            deposit(null, LANDING),
-            new ValueOutcome("https://repo.example.org/a\r\nWARN forged", true, null),
+            deposit(DOI, null),
+            new ValueOutcome("https://doi.org/a\r\nWARN forged", true, null),
             Level.INFO));
   }
 
