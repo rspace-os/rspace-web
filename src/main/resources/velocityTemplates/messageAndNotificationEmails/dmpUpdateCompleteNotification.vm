@@ -1,9 +1,16 @@
 $msg.format("email.notification.dmpUpdateCompleteNotification.intro", [$repo, $planCount])
+#if(!$plans.isEmpty())
 <ul>
 #foreach($plan in $plans)
 <li>$plan.heading<br/>$plan.outcome</li>
 #end
 </ul>
+#end
+#if($missingPlans)
+<p>
+$missingPlans
+</p>
+#end
 #if($doi)
 <p>
 $msg.format("email.notification.dmpUpdateCompleteNotification.doiLink", [$doi])

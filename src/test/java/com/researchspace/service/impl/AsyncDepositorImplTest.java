@@ -821,12 +821,39 @@ public class AsyncDepositorImplTest {
             List.of(reported("A plan", new ValueOutcome("https://doi.org/10.1/x", true, null))));
 
     assertThat(planMessage)
-        .contains("RSpace tried to add your deposit on \"Dataverse\" to the plan you selected.");
+        .contains("RSpace tried to add your deposit on \"Dataverse\" to the plan you selected.")
+        .doesNotContain("no longer exist");
   }
 
-  private String planNotificationFor(List<PlanReportResult> results) throws Exception {
+  @Test
+  void tickedPlanThatNoLongerExistsIsNamedNextToTheFoundPlan() throws Exception {
+    String planMessage =
+        planNotificationFor(
+            List.of(reported("A plan", new ValueOutcome("https://doi.org/10.1/x", true, null))),
+            1L,
+            2L);
+
+    assertThat(planMessage)
+        .contains(
+            "to the plans you selected.",
+            "A plan (DMPTool)",
+            "A plan you selected no longer exists, so it was not updated.");
+  }
+
+  @Test
+  void noTickedPlanFoundGivesNotificationWithOnlyTheMissingPlansLine() throws Exception {
+    String planMessage = planNotificationFor(List.of(), 1L, 2L);
+
+    assertThat(planMessage)
+        .contains("2 plans you selected no longer exist, so they were not updated.")
+        .doesNotContain("<li>");
+  }
+
+  private String planNotificationFor(List<PlanReportResult> results, Long... ticked)
+      throws Exception {
+    List<Long> tickedIds = ticked.length == 0 ? List.of(1L) : List.of(ticked);
     URL doi = new URL("https://doi.org/10.1/x");
-    when(dmpUpdateHandler.report(new DepositReport("Dataverse", doi, null), anyUser, List.of(1L)))
+    when(dmpUpdateHandler.report(new DepositReport("Dataverse", doi, null), anyUser, tickedIds))
         .thenReturn(results);
 
     depositor.postDeposit(
@@ -834,28 +861,12 @@ public class AsyncDepositorImplTest {
         new App(APP_DATAVERSE, "Dataverse", true),
         anyUser,
         null,
-        configWithPlans(App.APP_DATAVERSE, 1L));
+        configWithPlans(App.APP_DATAVERSE, tickedIds.toArray(new Long[0])));
 
     ArgumentCaptor<String> messages = ArgumentCaptor.forClass(String.class);
     Mockito.verify(comm, Mockito.times(2))
         .systemNotify(Mockito.any(), messages.capture(), Mockito.any(), Mockito.anyBoolean());
     return messages.getAllValues().get(1);
-  }
-
-  @Test
-  void noPlanNotificationWhenNoTickedPlanIsReported() throws Exception {
-    when(dmpUpdateHandler.report(Mockito.any(), Mockito.eq(anyUser), Mockito.eq(List.of(1L))))
-        .thenReturn(List.of());
-
-    depositor.postDeposit(
-        new RepositoryOperationResult(true, "done", null, new URL("https://doi.org/1/x")),
-        new App(APP_DATAVERSE, "Dataverse", true),
-        anyUser,
-        null,
-        configWithPlans(App.APP_DATAVERSE, 1L));
-
-    Mockito.verify(comm)
-        .systemNotify(Mockito.any(), Mockito.anyString(), Mockito.any(), Mockito.anyBoolean());
   }
 
   @Test
