@@ -104,6 +104,21 @@ class DMPToolDMPProviderImplTest {
   }
 
   @Test
+  void unauthorisedUpdateTellsTheUserToReconnect() throws Exception {
+    doThrow(HttpClientErrorException.create(HttpStatus.UNAUTHORIZED, "", null, null, null))
+        .when(client)
+        .postRelatedIdentifiers(eq(PLAN_ID), any(), eq(TOKEN));
+
+    ServiceOperationResult<String> result =
+        provider.addRelatedIdentifierToDMP(PLAN_ID, "url", EDIT_LINK, TOKEN);
+
+    assertEquals(
+        "DMPTool refused the update because RSpace is no longer authorised. Reconnect DMPTool on"
+            + " the Apps page.",
+        result.getEntity());
+  }
+
+  @Test
   void unreachableDmpToolGivesShortMessageAndWarnsWithoutTheValue() throws Exception {
     doThrow(new ResourceAccessException("I/O error on POST request for " + EDIT_LINK))
         .when(client)

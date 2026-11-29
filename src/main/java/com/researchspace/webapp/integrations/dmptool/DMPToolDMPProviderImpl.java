@@ -77,11 +77,13 @@ public class DMPToolDMPProviderImpl extends AbstractDMPToolDMPProvider
       int status = e.getStatusCode().value();
       log.warn(
           "DMPtool refused related identifier for plan {}: HTTP {}", planIdForLog(dmpId), status);
-      return ServiceOperationResult.fromOptionalError(
-          Optional.of(
-              messages.getMessage(
+      String reason =
+          status == 401
+              ? messages.getMessage("apps.dmpTool.errors.relatedIdentifierUnauthorised")
+              : messages.getMessage(
                   "apps.dmpTool.errors.relatedIdentifierRefused",
-                  new Object[] {String.valueOf(status)})));
+                  new Object[] {String.valueOf(status)});
+      return ServiceOperationResult.fromOptionalError(Optional.of(reason));
     } catch (RestClientException
         | MalformedURLException
         | URISyntaxException
