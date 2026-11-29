@@ -3,6 +3,8 @@ package com.researchspace.service.impl;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -17,6 +19,7 @@ import com.researchspace.model.dmps.DmpDto;
 import com.researchspace.service.dmp.DmpSourceDetector;
 import com.researchspace.testutils.TestFactory;
 import java.util.List;
+import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -105,6 +108,47 @@ class DMPManagerImplTest {
     assertEquals(DMPSource.UNKNOWN, manager.detectMissingSources(user).get(0).getSource());
     verifyNoInteractions(transactionManager);
     verify(dmpDao, never()).detach(any());
+  }
+
+  @Test
+  void reimportedUnknownPlanWhoseFileIsFromThePlatformAdoptsIt() {
+    DMPUser plan = plan(1L, DMPSource.UNKNOWN);
+    when(dmpDao.findByDmpId("id1", user)).thenReturn(Optional.of(plan));
+    when(detector.detect(plan)).thenReturn(DMPSource.DMP_TOOL);
+
+    assertTrue(manager.hasPlanAdoptingConfirmedSource("id1", user, DMPSource.DMP_TOOL));
+    assertEquals(DMPSource.DMP_TOOL, plan.getSource());
+    verify(dmpDao).save(plan);
+  }
+
+  @Test
+  void reimportedUnknownPlanWhoseFileIsFromAnotherPlatformIsLeftUnknown() {
+    DMPUser plan = plan(1L, DMPSource.UNKNOWN);
+    when(dmpDao.findByDmpId("id1", user)).thenReturn(Optional.of(plan));
+    when(detector.detect(plan)).thenReturn(DMPSource.DMP_ONLINE);
+
+    assertTrue(manager.hasPlanAdoptingConfirmedSource("id1", user, DMPSource.DMP_TOOL));
+    assertEquals(DMPSource.UNKNOWN, plan.getSource());
+    verify(dmpDao, never()).save(any());
+  }
+
+  @Test
+  void reimportedPlanWithKnownSourceIsNotDetected() {
+    DMPUser plan = plan(1L, DMPSource.ARGOS);
+    when(dmpDao.findByDmpId("id1", user)).thenReturn(Optional.of(plan));
+
+    assertTrue(manager.hasPlanAdoptingConfirmedSource("id1", user, DMPSource.DMP_TOOL));
+    assertEquals(DMPSource.ARGOS, plan.getSource());
+    verifyNoInteractions(detector);
+    verify(dmpDao, never()).save(any());
+  }
+
+  @Test
+  void noPlanWithTheIdIsReported() {
+    when(dmpDao.findByDmpId("id1", user)).thenReturn(Optional.empty());
+
+    assertFalse(manager.hasPlanAdoptingConfirmedSource("id1", user, DMPSource.DMP_TOOL));
+    verifyNoInteractions(detector);
   }
 
   private void givenPlans(DMPUser... plans) {

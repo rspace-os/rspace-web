@@ -77,6 +77,20 @@ public class DMPManagerImpl extends GenericManagerImpl<DMPUser, Long> implements
   }
 
   @Override
+  public boolean hasPlanAdoptingConfirmedSource(String dmpId, User user, DMPSource platform) {
+    Optional<DMPUser> existing = dmpDao.findByDmpId(dmpId, user);
+    existing
+        .filter(plan -> !plan.hasKnownSource())
+        .filter(plan -> sourceDetector.detect(plan) == platform)
+        .ifPresent(
+            plan -> {
+              plan.adoptSourceIfUnknown(platform);
+              dmpDao.save(plan);
+            });
+    return existing.isPresent();
+  }
+
+  @Override
   public List<DMPUser> findDMPsByFile(User subject, Long ecatDocument_id) {
     return dmpDao.findDMPsByFile(subject, ecatDocument_id);
   }

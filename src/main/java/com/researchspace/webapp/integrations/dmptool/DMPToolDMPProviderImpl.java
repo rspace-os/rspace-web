@@ -207,7 +207,7 @@ public class DMPToolDMPProviderImpl extends AbstractDMPToolDMPProvider
   public DMPUser doJsonDownload(DMPToolDMP dmp, String title, String accessToken)
       throws URISyntaxException, IOException {
     User user = userManager.getAuthenticatedUserInSession();
-    if (!isNewDmpElseAdoptSource(dmp, user)) {
+    if (!isNewDmp(dmp, user)) {
       return null;
     }
     return saveJsonDMP(dmp, title, user, getJson(dmp, accessToken));
