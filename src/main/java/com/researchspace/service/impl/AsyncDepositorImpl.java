@@ -450,6 +450,7 @@ public class AsyncDepositorImpl implements IAsyncArchiveDepositor {
     config.put("repo", escapeHtml(deposit.repositoryApp()));
     config.put(
         "doi", deposit.identifier() == null ? null : escapeHtml4(deposit.identifier().toString()));
+    config.put("identifierKey", deposit.sendsDoiLink() ? "doiLink" : "identifierLink");
     config.put("repoLink", repositoryLink == null ? null : escapeHtml4(repositoryLink.toString()));
     config.put("msg", messages);
     config.put("plans", plans);
