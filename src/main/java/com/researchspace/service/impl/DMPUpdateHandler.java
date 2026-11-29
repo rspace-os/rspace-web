@@ -19,6 +19,7 @@ import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.stream.Collectors;
 import lombok.extern.slf4j.Slf4j;
@@ -127,11 +128,12 @@ public class DMPUpdateHandler {
       User subject,
       Map<DMPSource, PlatformStatus> statusByPlatform) {
     PlanReportResult result = attemptPlan(plan, deposit, subject, statusByPlatform);
-    logOutcome(plan, subject, result);
+    logOutcome(plan, subject, deposit, result);
     return result;
   }
 
-  private static void logOutcome(DMPUser plan, User subject, PlanReportResult result) {
+  private static void logOutcome(
+      DMPUser plan, User subject, DepositReport deposit, PlanReportResult result) {
     boolean updated =
         result.status() == PlanReportStatus.REPORTED
             && result.values().stream().allMatch(ValueOutcome::written);
@@ -141,6 +143,7 @@ public class DMPUpdateHandler {
                 + result.values().stream()
                     .map(value -> String.valueOf(value.written()))
                     .collect(Collectors.joining(","))
+                + sentValue(deposit, result)
             : "";
     String line = "Write-back to plan row {} of user {} on {} (plan id {}): {}{}";
     Object[] args = {
@@ -156,6 +159,20 @@ public class DMPUpdateHandler {
     } else {
       log.warn(line, args);
     }
+  }
+
+  // runs outside attemptPlan's try, so it must not throw
+  private static String sentValue(DepositReport deposit, PlanReportResult result) {
+    String values =
+        result.values().stream()
+            .map(ValueOutcome::value)
+            .filter(Objects::nonNull)
+            .map(value -> planIdForLog(value))
+            .collect(Collectors.joining(","));
+    if (values.isEmpty()) {
+      return "";
+    }
+    return ", type: " + (deposit.sendsDoiLink() ? "doi" : "url") + ", value: " + values;
   }
 
   private PlanReportResult attemptPlan(
