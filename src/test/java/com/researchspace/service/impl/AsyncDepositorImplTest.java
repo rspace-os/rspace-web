@@ -522,7 +522,7 @@ public class AsyncDepositorImplTest {
                 + " Denied. You can add this link to the plan by hand.",
             "Dataverse returned no DOI and no link, so nothing was added.",
             "Online plan (DMPonline)",
-            "RSpace cannot yet update plans on DMPonline.",
+            "RSpace cannot yet update plans on DMPonline, so the plan was not updated.",
             "DMPTool is switched off, so the plan was not updated.",
             "DMPTool is not connected, so the plan was not updated.",
             "The DOI link for this deposit is <a href=\"https://doi.org/10.1/x\">"
