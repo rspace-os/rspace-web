@@ -873,6 +873,36 @@ describe("ExportDialog", () => {
         });
       });
 
+      describe("the warning about exporting before the tags loaded", () => {
+        const EARLY_EXPORT_WARNING = "Exporting before the record tags finished loading";
+        const earlyExportWarnings = (warn: { mock: { calls: Array<Array<unknown>> } }) =>
+          warn.mock.calls.filter(([message]) => String(message).includes(EARLY_EXPORT_WARNING));
+
+        test("is not logged when the Repository step opens", async () => {
+          const warn = vi.spyOn(console, "warn");
+          onTestFinished(() => warn.mockRestore());
+          mockAxios.onPost("/export/ajax/exportRecordTagsArchive").reply(200, tagResponse("BT-20 cell"));
+          await openRepositoryStep([ZENODO]);
+          await screen.findByRole("button", { name: "BT-20 cell" });
+
+          expect(earlyExportWarnings(warn)).toHaveLength(0);
+        });
+
+        test("is logged once when Export is pressed while the tags load, and no tags are sent", async () => {
+          const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+          onTestFinished(() => warn.mockRestore());
+          const { reply } = delayedReply();
+          mockAxios.onPost("/export/ajax/exportRecordTagsArchive").reply(reply);
+          const user = await openRepositoryStep([ZENODO]);
+          await fillZenodo(user);
+
+          const repositoryConfig = await submittedRepositoryConfig(user);
+
+          expect(repositoryConfig.meta.tags).toEqual([]);
+          expect(earlyExportWarnings(warn)).toHaveLength(1);
+        });
+      });
+
       test("tags that arrive after the step was left are shown on return and submitted", async () => {
         const { reply, release } = delayedReply();
         mockAxios.onPost("/export/ajax/exportRecordTagsArchive").reply(reply);

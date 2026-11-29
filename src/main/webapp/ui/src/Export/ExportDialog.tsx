@@ -202,11 +202,11 @@ function ExportDialog({ open, onClose, exportSelection, allowFileStores }: Expor
     return buildRepositoryConfig(state.repositoryForm, state.exportConfig.repoData) ?? {};
   };
 
-  const prepareExportData = () => {
+  const prepareExportData = (repositoryConfig: ReturnType<typeof prepareRepositoryConfig>) => {
     return {
       exportSelection: { ...state.exportSelection },
       exportConfig: { ...state.exportDetails },
-      repositoryConfig: prepareRepositoryConfig(),
+      repositoryConfig,
       nfsConfig: { ...state.nfsConfig },
       ...(raidEnabled ? { projectGroupId: state.projectGroupId } : {}),
     };
@@ -219,7 +219,7 @@ function ExportDialog({ open, onClose, exportSelection, allowFileStores }: Expor
     });
 
     const url = isArchiveExport(archiveType) ? "/export/ajax/exportArchive" : "/export/ajax/export";
-    const data = prepareExportData();
+    const data = prepareExportData(prepareRepositoryConfig());
     axios
       .post<string>(url, data)
       .then((response) => {
@@ -261,10 +261,7 @@ function ExportDialog({ open, onClose, exportSelection, allowFileStores }: Expor
       archiveType === "html" || archiveType === "xml"
         ? "/export/ajax/exportRecordTagsArchive"
         : "/export/ajax/exportRecordTagsPdfsAndDocs";
-    const data = {
-      ...prepareExportData(),
-      repositoryConfig: {},
-    };
+    const data = prepareExportData({});
 
     try {
       const response = await axios.post<unknown>(url, data);
