@@ -35,8 +35,8 @@ public class DmpToolReporter implements DmpReporter {
 
   @Override
   public PlanReportResult report(DMPUser plan, DepositReport deposit, User user) {
-    boolean hasDoi = deposit.identifier() != null;
-    String value = (hasDoi ? deposit.identifier() : deposit.accessUrl()).toString();
+    boolean hasDoi = deposit.sendsDoiLink();
+    String value = deposit.valueToSend();
     ValueOutcome outcome;
     try {
       ServiceOperationResult<String> sent =
