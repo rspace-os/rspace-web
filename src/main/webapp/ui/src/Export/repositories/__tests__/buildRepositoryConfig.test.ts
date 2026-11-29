@@ -70,6 +70,60 @@ describe("buildRepositoryConfig", () => {
     expect(buildRepositoryConfig({ ...ticked, linkDMP: false }, repos)).toMatchObject({ selectedDMPs: [] });
   });
 
+  test("builds the whole request from a fully filled form", () => {
+    const author = { uniqueName: "Ada", email: "ada@example.com", type: "Author" };
+    const contact = { uniqueName: "Bo", email: "bo@example.com", type: "Contact" };
+    const hela = { value: "HeLa", vocabulary: "test", uri: "http://example.org/HeLa", version: "1" };
+    const config = buildRepositoryConfig(
+      {
+        ...DEFAULT_REPOSITORY_FORM,
+        repoChoice: 1,
+        title: "My data",
+        description: "About my data",
+        subject: "Physics",
+        licenseName: "CC-BY",
+        publish: true,
+        authors: [author],
+        contacts: [contact],
+        otherProperties: { funder: '{"name":"NSF"}' },
+        tags: [hela],
+        linkDMP: true,
+        selectedPlans: [1],
+        exportToRaid: true,
+      },
+      [mkRepo("app.dataverse"), mkRepo("app.figshare")],
+    );
+    expect(config).toEqual({
+      repoChoice: 1,
+      appName: "app.figshare",
+      depositToRepository: true,
+      repoCfg: "3",
+      selectedDMPs: [1],
+      meta: {
+        title: "My data",
+        description: "About my data",
+        subject: "Physics",
+        licenseName: "CC-BY",
+        licenseUrl: CC_BY.url,
+        authors: [author],
+        contacts: [contact],
+        publish: true,
+        otherProperties: {},
+        tags: [hela],
+      },
+      exportToRaid: true,
+    });
+  });
+
+  test.each([
+    ["app.dataverse", { metadataLanguage: "fr" }],
+    ["app.dryad", { funder: '{"name":"NSF"}' }],
+    ["app.figshare", {}],
+  ])("sends only the other properties %s uses", (repoName, expected) => {
+    const form = { ...DEFAULT_REPOSITORY_FORM, otherProperties: { metadataLanguage: "fr", funder: '{"name":"NSF"}' } };
+    expect(meta(buildRepositoryConfig(form, [mkRepo(repoName)])).otherProperties).toEqual(expected);
+  });
+
   test("builds no repository part when no repository is listed", () => {
     expect(buildRepositoryConfig(DEFAULT_REPOSITORY_FORM, [])).toBeNull();
   });
@@ -100,6 +154,14 @@ describe("tagsAfterLoad", () => {
       noUri("tag1"),
       noUri("tag3"),
       noUri("tag2"),
+    ]);
+  });
+
+  test("terms without URIs whose version and value only match when joined are both kept", () => {
+    const noUri = (version: string, value: string) => ({ value, vocabulary: "Markers", uri: "NONE", version });
+    expect(tagsAfterLoad([noUri("2025|curated", "CD4")], [noUri("2025", "curated|CD4")])).toEqual([
+      noUri("2025", "curated|CD4"),
+      noUri("2025|curated", "CD4"),
     ]);
   });
 

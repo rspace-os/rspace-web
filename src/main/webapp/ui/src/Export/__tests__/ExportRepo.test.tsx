@@ -33,7 +33,6 @@ const props = {
     ...repo,
     repoCfg: -1,
   })),
-  validator: mkValidator(),
   loadTags: vi.fn().mockResolvedValue(undefined),
 };
 

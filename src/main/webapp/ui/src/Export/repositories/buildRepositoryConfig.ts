@@ -24,7 +24,8 @@ export const plansToSend = (form: RepositoryForm, repo: Repo): Array<DMPUserInte
  */
 export const tagsAfterLoad = (current: Array<Tag>, fetched: Array<Tag>): Array<Tag> => {
   // terms imported from a single-column ontology all have the URI "NONE"
-  const termOf = (tag: Tag) => (tag.uri === "NONE" ? `${tag.vocabulary}|${tag.version}|${tag.value}` : tag.uri);
+  const termOf = (tag: Tag) =>
+    JSON.stringify(tag.uri === "NONE" ? ["term", tag.vocabulary, tag.version, tag.value] : ["uri", tag.uri]);
   const listed = new Set<string>();
   return [...fetched, ...current].filter((tag) => {
     if (listed.has(termOf(tag))) return false;
@@ -40,6 +41,16 @@ export const tagsAfterLoad = (current: Array<Tag>, fetched: Array<Tag>): Array<T
 export const chosenLicense = (form: RepositoryForm, repo: Repo): Repo["license"]["licenses"][number] | undefined =>
   repo.license.licenses.find(({ licenseDefinition }) => licenseDefinition.name === form.licenseName) ??
   repo.license.licenses[0];
+
+/** Dataverse's metadata language and Dryad's funder are kept side by side, and each is sent only to its repository. */
+const otherPropertiesFor = (
+  repoName: string,
+  { metadataLanguage, funder }: RepositoryForm["otherProperties"],
+): RepositoryForm["otherProperties"] => {
+  if (repoName === "app.dataverse" && metadataLanguage) return { metadataLanguage };
+  if (repoName === "app.dryad" && funder) return { funder };
+  return {};
+};
 
 /**
  * Builds the repository part of the export request from the Repository
@@ -58,7 +69,7 @@ export function buildRepositoryConfig(form: RepositoryForm, repoList: ReadonlyAr
     authors: form.authors,
     contacts: form.contacts,
     publish: form.publish,
-    otherProperties: form.otherProperties,
+    otherProperties: otherPropertiesFor(repo.repoName, form.otherProperties),
     tags: form.tags,
   };
   return {

@@ -116,6 +116,9 @@ export type RepositoryForm = {
   exportToRaid: boolean;
 };
 
+/** The repoChoice when the chosen repository left a refreshed list, so the user must choose again. */
+export const NO_REPOSITORY_CHOSEN = -1;
+
 export const DEFAULT_REPOSITORY_FORM: RepositoryForm = {
   repoChoice: 0,
   title: "",
