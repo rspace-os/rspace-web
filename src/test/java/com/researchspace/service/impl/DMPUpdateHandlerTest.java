@@ -115,6 +115,49 @@ class DMPUpdateHandlerTest {
   }
 
   @Test
+  void writtenDoiLinkIsLoggedWithItsTypeAndValue() throws Exception {
+    assertEquals(
+        "written: true, type: doi, value: " + DOI,
+        loggedWriteBack(deposit(DOI, null), new ValueOutcome(DOI, true, null), Level.INFO));
+  }
+
+  @Test
+  void writtenRepositoryLinkIsLoggedAsUrl() throws Exception {
+    assertEquals(
+        "written: true, type: url, value: " + LANDING,
+        loggedWriteBack(deposit(null, LANDING), new ValueOutcome(LANDING, true, null), Level.INFO));
+  }
+
+  @Test
+  void refusedWriteIsLoggedWithItsTypeAndValue() throws Exception {
+    assertEquals(
+        "written: false, type: doi, value: " + DOI,
+        loggedWriteBack(deposit(DOI, null), new ValueOutcome(DOI, false, "refused"), Level.WARN));
+  }
+
+  @Test
+  void lineBreakInLoggedValueCannotStartAnotherLogLine() throws Exception {
+    assertEquals(
+        "written: true, type: url, value: https://repo.example.org/aWARN forged",
+        loggedWriteBack(
+            deposit(null, LANDING),
+            new ValueOutcome("https://repo.example.org/a\r\nWARN forged", true, null),
+            Level.INFO));
+  }
+
+  @Test
+  void nothingToSendIsLoggedWithoutTypeOrValue() throws Exception {
+    givenPlans(plan(7L, DMPSource.DMP_TOOL));
+    givenDmpToolSupported();
+    when(statusResolver.resolve(DMPSource.DMP_TOOL, user)).thenReturn(PlatformStatus.OK);
+
+    handler.report(deposit(null, null), user, List.of(7L));
+
+    assertThat(logs.events.get(0).getMessage().getFormattedMessage())
+        .endsWith("): NOTHING_TO_SEND");
+  }
+
+  @Test
   void lineBreakInPlanIdCannotStartAnotherLogLine() throws Exception {
     DMPUser plan =
         new DMPUser(
@@ -357,6 +400,26 @@ class DMPUpdateHandlerTest {
     public void append(LogEvent event) {
       events.add(event.toImmutable());
     }
+  }
+
+  /** The part of the single write-back log line after "REPORTED, ". */
+  private String loggedWriteBack(DepositReport deposit, ValueOutcome outcome, Level level)
+      throws Exception {
+    DMPUser plan = plan(7L, DMPSource.DMP_TOOL);
+    givenPlans(plan);
+    givenDmpToolSupported();
+    when(statusResolver.resolve(DMPSource.DMP_TOOL, user)).thenReturn(PlatformStatus.OK);
+    when(dmpToolReporter.report(plan, deposit, user))
+        .thenReturn(
+            new PlanReportResult(
+                plan.getTitle(), DMPSource.DMP_TOOL, PlanReportStatus.REPORTED, List.of(outcome)));
+
+    handler.report(deposit, user, List.of(7L));
+
+    assertEquals(1, logs.events.size());
+    assertEquals(level, logs.events.get(0).getLevel());
+    String line = logs.events.get(0).getMessage().getFormattedMessage();
+    return line.substring(line.indexOf("REPORTED, ") + "REPORTED, ".length());
   }
 
   private void givenLinkablePlans(DMPUser... plans) {
