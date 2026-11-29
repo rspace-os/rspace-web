@@ -744,9 +744,10 @@ describe("ExportDialog", () => {
 
     describe("Tags", () => {
       const ZENODO = mkRepo("app.zenodo", "Zenodo", [CC0]);
+      // each tag value gets its own ontology term, as distinct record tags do
       const tagResponse = (value: string) => ({
         data: [
-          `${value}__RSP_EXTONT_URL_DELIM__http:__rspactags_forsl____rspactags_forsl__purl.obolibrary.org__rspactags_forsl__obo__rspactags_forsl__BTO_0001466__RSP_EXTONT_NAME_DELIM__test__RSP_EXTONT_VERSION_DELIM__1`,
+          `${value}__RSP_EXTONT_URL_DELIM__http:__rspactags_forsl____rspactags_forsl__purl.obolibrary.org__rspactags_forsl__obo__rspactags_forsl__${value.replace(/\W/g, "_")}__RSP_EXTONT_NAME_DELIM__test__RSP_EXTONT_VERSION_DELIM__1`,
         ],
       });
       const fillZenodo = async (user: ReturnType<typeof userEvent.setup>) => {
@@ -1069,6 +1070,17 @@ describe("ExportDialog", () => {
       await screen.findByRole("checkbox", { name: "workspace:export.format.chooser.exportToRepository" });
       await waitFor(() => {
         expect(mockAxios.history.get.filter(({ url }) => url === "/repository/ajax/repo/uiConfig")).toHaveLength(2);
+      });
+      await nextToRepositoryStep(user);
+
+      expect(screen.getByRole("radio", { name: "Dataverse - Main" })).not.toBeChecked();
+
+      await user.click(screen.getByRole("button", { name: "common:actions.back" }));
+      await screen.findByText("workspace:export.format.htmlXml.includeLinksLabel");
+      await user.click(screen.getByRole("button", { name: "common:actions.back" }));
+      await screen.findByRole("checkbox", { name: "workspace:export.format.chooser.exportToRepository" });
+      await waitFor(() => {
+        expect(mockAxios.history.get.filter(({ url }) => url === "/repository/ajax/repo/uiConfig")).toHaveLength(3);
       });
       await nextToRepositoryStep(user);
 

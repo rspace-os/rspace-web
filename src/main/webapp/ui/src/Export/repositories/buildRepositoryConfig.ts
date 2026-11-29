@@ -22,10 +22,14 @@ export const plansToSend = (form: RepositoryForm, repo: Repo): Array<DMPUserInte
  * The tags once a lookup succeeds: those it returned, plus any the user added
  * while an earlier lookup had failed. An ontology term is listed once.
  */
-export const tagsAfterLoad = (current: Array<Tag>, fetched: Array<Tag>): Array<Tag> => [
-  ...fetched,
-  ...current.filter((tag) => !fetched.some(({ uri }) => uri === tag.uri)),
-];
+export const tagsAfterLoad = (current: Array<Tag>, fetched: Array<Tag>): Array<Tag> => {
+  const listed = new Set<string>();
+  return [...fetched, ...current].filter((tag) => {
+    if (listed.has(tag.uri)) return false;
+    listed.add(tag.uri);
+    return true;
+  });
+};
 
 /**
  * The licence shown and sent for the chosen repository: the one remembered by
