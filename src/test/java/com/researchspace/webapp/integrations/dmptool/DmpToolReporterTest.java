@@ -19,6 +19,7 @@ import com.researchspace.service.dmp.ValueOutcome;
 import com.researchspace.testutils.TestFactory;
 import java.net.URL;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -77,6 +78,23 @@ class DmpToolReporterTest {
         reporter.report(plan, new DepositReport("Repo", new URL(dxDoi), null), user);
 
     assertEquals(List.of(new ValueOutcome(dxDoi, true, null)), result.values());
+  }
+
+  @Test
+  void upperCaseDoiHostIsSentAsDoiUnderTurkishLocale() throws Exception {
+    String upperDoi = "https://DOI.ORG/10.1234/abc";
+    when(provider.addRelatedIdentifierToDMP("123", "doi", upperDoi, user))
+        .thenReturn(new ServiceOperationResult<>("DMP updated", true));
+    Locale before = Locale.getDefault();
+    Locale.setDefault(Locale.forLanguageTag("tr-TR"));
+    try {
+      PlanReportResult result =
+          reporter.report(plan, new DepositReport("Repo", new URL(upperDoi), null), user);
+
+      assertEquals(List.of(new ValueOutcome(upperDoi, true, null)), result.values());
+    } finally {
+      Locale.setDefault(before);
+    }
   }
 
   @Test
