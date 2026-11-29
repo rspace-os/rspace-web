@@ -82,12 +82,12 @@ public class ArchiveDepositMVCIT extends MVCTestBase {
   }
 
   /*
-   * The export dialog builds this request from the Repository step's answers
-   * (buildRepositoryConfig.ts). It must pass binding and validation, so the
-   * first error is the unknown repository configuration.
+   * A fixed sample of the request the export dialog sends from the Repository
+   * step's answers. It must pass binding and validation, so the first error is
+   * the unknown repository configuration.
    */
   @Test
-  public void repositoryRequestBuiltByTheExportDialogPassesValidation() throws Exception {
+  public void sampleOfTheExportDialogsRepositoryRequestPassesValidation() throws Exception {
     User user = createInitAndLoginAnyUser();
     StructuredDocument doc = createBasicDocumentInRootFolderWithText(user, "any text");
     String json =
@@ -106,7 +106,7 @@ public class ArchiveDepositMVCIT extends MVCTestBase {
             "repoChoice": 1,
             "appName": "app.dataverse",
             "depositToRepository": true,
-            "repoCfg": "999",
+            "repoCfg": 999,
             "selectedDMPs": [],
             "meta": {
               "title": "Survey data",

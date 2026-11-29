@@ -4,7 +4,7 @@ import fc, { type Arbitrary } from "fast-check";
 import { observable, runInAction } from "mobx";
 import { HttpResponse, http } from "msw/http";
 import type React from "react";
-import { describe, expect, test, vi } from "vitest";
+import { beforeEach, describe, expect, test, vi } from "vitest";
 import { mkValidator } from "../../util/Validator";
 import ExportRepo from "../ExportRepo";
 import funders from "./funders.json";
@@ -79,6 +79,10 @@ const renderStep = (
 const sentPlans = (request: () => ReturnType<typeof buildRepositoryConfig>) => request()?.selectedDMPs;
 
 describe("ExportRepo", () => {
+  beforeEach(() => {
+    props.loadTags.mockClear();
+  });
+
   test("Should display selection message", async () => {
     renderStep(props.repoList);
     await waitFor(() => {

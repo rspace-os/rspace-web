@@ -1,4 +1,4 @@
-import type { Locator, Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 import { FilestoreExportStepComponent } from "./FilestoreExportStepComponent";
 
 export type ExportFormat = "pdf" | "doc" | "xml" | "html" | "eln";
@@ -118,8 +118,11 @@ export class ExportWizardComponent {
     await formatStep.waitFor({ state: "hidden" });
   }
 
+  /** Returns once the previous step has replaced the current one. */
   async back(): Promise<void> {
+    const currentStep = await this.root.innerText();
     await this.backButton.click();
+    await expect.poll(() => this.root.innerText()).not.toBe(currentStep);
   }
 
   async nextToFilestoreLinks(): Promise<FilestoreExportStepComponent> {
