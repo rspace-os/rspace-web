@@ -94,6 +94,15 @@ describe("tagsAfterLoad", () => {
     expect(tagsAfterLoad([], [tag("HeLa"), { ...tag("HeLa"), value: "HeLa cells" }])).toEqual([tag("HeLa")]);
   });
 
+  test("distinct terms from an ontology without URIs are all kept", () => {
+    const noUri = (value: string) => ({ ...tag(value), uri: "NONE" });
+    expect(tagsAfterLoad([noUri("tag2")], [noUri("tag1"), noUri("tag3")])).toEqual([
+      noUri("tag1"),
+      noUri("tag3"),
+      noUri("tag2"),
+    ]);
+  });
+
   test("with nothing added, the returned tags are used", () => {
     expect(tagsAfterLoad([], [tag("HeLa")])).toEqual([tag("HeLa")]);
   });
