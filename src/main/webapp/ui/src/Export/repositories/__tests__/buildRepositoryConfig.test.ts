@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import type { Plan } from "@/eln-dmp-integration/linkedPlan";
-import { buildRepositoryConfig } from "../buildRepositoryConfig";
+import { buildRepositoryConfig, tagsAfterLoad } from "../buildRepositoryConfig";
 import { DEFAULT_REPOSITORY_FORM, PLACEHOLDER_PEOPLE_AND_SUBJECT, type Repo } from "../common";
 
 const CC0 = { url: "https://creativecommons.org/publicdomain/zero/1.0/", name: "CC-0" };
@@ -72,5 +72,21 @@ describe("buildRepositoryConfig", () => {
 
   test("builds no repository part when no repository is listed", () => {
     expect(buildRepositoryConfig(DEFAULT_REPOSITORY_FORM, [])).toBeNull();
+  });
+});
+
+describe("tagsAfterLoad", () => {
+  const tag = (value: string) => ({ value, vocabulary: "test", uri: `http://example.org/${value}`, version: "1" });
+
+  test("a tag added while the lookup failed is kept next to the tags the retry returns", () => {
+    expect(tagsAfterLoad([tag("HeLa")], [tag("BT-20 cell")])).toEqual([tag("BT-20 cell"), tag("HeLa")]);
+  });
+
+  test("a tag both added and returned is listed once", () => {
+    expect(tagsAfterLoad([tag("HeLa")], [tag("HeLa")])).toEqual([tag("HeLa")]);
+  });
+
+  test("with nothing added, the returned tags are used", () => {
+    expect(tagsAfterLoad([], [tag("HeLa")])).toEqual([tag("HeLa")]);
   });
 });
