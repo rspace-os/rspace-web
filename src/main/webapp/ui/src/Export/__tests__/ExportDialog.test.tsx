@@ -688,6 +688,7 @@ describe("ExportDialog", () => {
         expect(screen.getByRole("textbox", { name: "workspace:export.repositories.common.title" })).toHaveValue(
           "Title",
         );
+        await user.type(screen.getByRole("textbox", { name: "workspace:export.repositories.common.title" }), " v2");
         expect(screen.getByRole("textbox", { name: "workspace:export.repositories.dryad.abstract" })).toHaveValue(
           "Abstract",
         );
@@ -702,12 +703,29 @@ describe("ExportDialog", () => {
         );
         const repositoryConfig = await submittedRepositoryConfig(user);
         expect(repositoryConfig.meta).toMatchObject({
-          title: "Title",
+          title: "Title v2",
           description: "Abstract",
           subject: "Mathematics",
           licenseName: "CC-BY",
           otherProperties: { funder: JSON.stringify(NSF) },
         });
+      });
+
+      test("a Dataverse metadata language and a Dryad funder are both kept when switching between them", async () => {
+        mockAxios.onPost("/export/ajax/exportRecordTagsArchive").reply(200, { data: [] });
+        const user = await openRepositoryStep([DATAVERSE, DRYAD]);
+        await fillDataverseRequiredFields(user);
+        await choose(user, "workspace:export.repositories.dataverse.metadataLanguageLabel", "French");
+        await user.click(screen.getByRole("radio", { name: "Dryad" }));
+        await fillDryad(user);
+
+        await user.click(screen.getByRole("radio", { name: "Dataverse - Main" }));
+
+        expect(
+          screen.getByRole("combobox", { name: "workspace:export.repositories.dataverse.metadataLanguageLabel" }),
+        ).toHaveTextContent("French");
+        const repositoryConfig = await submittedRepositoryConfig(user);
+        expect(repositoryConfig.meta.otherProperties).toEqual({ metadataLanguage: "fr" });
       });
 
       test("a new funder search over a chosen funder keeps the typed text and shows the results", async () => {
@@ -784,25 +802,6 @@ describe("ExportDialog", () => {
         const repositoryConfig = await submittedRepositoryConfig(user);
         expect(repositoryConfig.selectedDMPs).toEqual([7]);
         expect(repositoryConfig.meta.tags).toEqual([expect.objectContaining({ value: "HeLa" })]);
-      });
-
-      test("tags that arrive late and are then cleared stay cleared after leaving and returning", async () => {
-        const { reply, release } = delayedReply();
-        mockAxios.onPost("/export/ajax/exportRecordTagsArchive").reply(reply);
-        const user = await openRepositoryStep([ZENODO]);
-        await fillZenodo(user);
-        await act(async () => {
-          release();
-          await reply();
-        });
-        await screen.findByRole("button", { name: "BT-20 cell" });
-        await user.click(screen.getByRole("button", { name: "workspace:export.repositories.tags.clearButton" }));
-
-        await leaveAndReturn(user);
-
-        expect(screen.queryByRole("button", { name: "BT-20 cell" })).not.toBeInTheDocument();
-        const repositoryConfig = await submittedRepositoryConfig(user);
-        expect(repositoryConfig.meta.tags).toEqual([]);
       });
 
       test("cleared tags stay cleared after leaving and returning, and are not reloaded", async () => {
@@ -1000,6 +999,28 @@ describe("ExportDialog", () => {
         expect(repositoryConfig.meta.tags).toEqual([expect.objectContaining({ value: "BT-20 cell" })]);
       });
 
+      test("switching repository export off while the tags load sends no repository part", async () => {
+        const { reply, release } = delayedReply();
+        mockAxios.onPost("/export/ajax/exportRecordTagsArchive").reply(reply);
+        const user = await openRepositoryStep([ZENODO]);
+        await fillZenodo(user);
+
+        await user.click(screen.getByRole("button", { name: "common:actions.back" }));
+        await screen.findByText("workspace:export.format.htmlXml.includeLinksLabel");
+        await user.click(screen.getByRole("button", { name: "common:actions.back" }));
+        await user.click(
+          await screen.findByRole("checkbox", { name: "workspace:export.format.chooser.exportToRepository" }),
+        );
+        await act(async () => {
+          release();
+          await reply();
+        });
+        await user.click(screen.getByRole("button", { name: "common:actions.next" }));
+        await screen.findByText("workspace:export.format.htmlXml.includeLinksLabel");
+
+        expect(await submittedRepositoryConfig(user)).toEqual({});
+      });
+
       test("tags that arrive while repository export is off are not shown or submitted once it is on again", async () => {
         const { reply, release } = delayedReply();
         let tagRequests = 0;
@@ -1129,6 +1150,22 @@ describe("ExportDialog", () => {
       const repositoryConfig = await submittedRepositoryConfig(user);
       expect(repositoryConfig.appName).toBe(repoName);
       expect(repositoryConfig.meta.licenseName).toBe("CC-0");
+    });
+
+    test("a licence chosen for one repository is sent after switching to another repository and back", async () => {
+      mockAxios.onPost("/export/ajax/exportRecordTagsArchive").reply(200, { data: [] });
+      const user = await openRepositoryStep([DATAVERSE, mkRepo("app.zenodo", "Zenodo", [CC0])]);
+      await fillDataverseRequiredFields(user);
+      await choose(user, "workspace:export.repositories.dataverse.license", "CC-BY");
+
+      await user.click(screen.getByRole("radio", { name: "Zenodo" }));
+      await user.click(screen.getByRole("radio", { name: "Dataverse - Main" }));
+
+      expect(
+        screen.getByRole("combobox", { name: "workspace:export.repositories.dataverse.license" }),
+      ).toHaveTextContent("CC-BY");
+      const repositoryConfig = await submittedRepositoryConfig(user);
+      expect(repositoryConfig.meta.licenseName).toBe("CC-BY");
     });
   });
   describe("When the dialog is rendered it is passed a selection.", () => {

@@ -93,7 +93,7 @@ const DmpSelector = observer(
                 addSelectedPlan={addSelectedPlan}
                 removeSelectedPlan={removeSelectedPlan}
               />
-              {repo?.repoName === "app.zenodo" && listedPlans(form.selectedPlans, dmps).length > 1 && (
+              {repo.repoName === "app.zenodo" && listedPlans(form.selectedPlans, dmps).length > 1 && (
                 <Alert severity="error">{t("export.repositories.dmp.zenodoLimit")}</Alert>
               )}
             </Collapse>
@@ -160,14 +160,7 @@ function ExportRepo({ validator, repoList, form, onFormChange, loadTags }: Expor
 
   const handleChange = ({ target: { name, value } }: { target: { name: string; value: string } }) => {
     if (name === "repoChoice") {
-      const newRepo = repoList[Number(value)];
-      const keepsLicense = newRepo.license.licenses.some(
-        ({ licenseDefinition }) => licenseDefinition.name === form.licenseName,
-      );
-      onFormChange({
-        repoChoice: Number(value),
-        licenseName: keepsLicense ? form.licenseName : (newRepo.license.licenses[0]?.licenseDefinition.name ?? ""),
-      });
+      onFormChange({ repoChoice: Number(value) });
     } else if (name === "license") {
       onFormChange({ licenseName: repoList[form.repoChoice].license.licenses[Number(value)].licenseDefinition.name });
     } else if (name === "publish") {
@@ -178,7 +171,7 @@ function ExportRepo({ validator, repoList, form, onFormChange, loadTags }: Expor
   };
 
   const handleMetadataLanguageChange = (event: { target: { value: string } }) => {
-    onFormChange({ otherProperties: { metadataLanguage: event.target.value } });
+    onFormChange({ otherProperties: { ...form.otherProperties, metadataLanguage: event.target.value } });
   };
 
   const updatePeople = (people: Array<Person>) => {
@@ -189,7 +182,10 @@ function ExportRepo({ validator, repoList, form, onFormChange, loadTags }: Expor
   };
 
   const handleCrossrefFunderChange = (_: unknown, funder: { name: string } | null) => {
-    onFormChange({ otherProperties: funder ? { funder: JSON.stringify(funder) } : {} });
+    const otherProperties = { ...form.otherProperties };
+    if (funder) otherProperties.funder = JSON.stringify(funder);
+    else delete otherProperties.funder;
+    onFormChange({ otherProperties });
   };
 
   const onTagsChange = ({ target: { value } }: { target: { value: Array<Tag> } }) => {

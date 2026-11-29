@@ -40,7 +40,13 @@ import FormatSpecificOptions from "./FormatSpecificOptions";
 import type { HtmlXmlExportDetails } from "./HtmlXmlExport";
 import type { PdfExportDetails } from "./PdfExport";
 import { buildRepositoryConfig, tagsAfterLoad } from "./repositories/buildRepositoryConfig";
-import { DEFAULT_REPOSITORY_FORM, type Repo, type RepositoryForm } from "./repositories/common";
+import {
+  DEFAULT_REPOSITORY_FORM,
+  NO_REPOSITORY_CHOSEN,
+  type Repo,
+  type RepoDetails,
+  type RepositoryForm,
+} from "./repositories/common";
 import type { Tag } from "./repositories/Tags";
 import { appendPane, getIndexOfPane, getPaneByKey, makePane, numberOfPanes } from "./WizardPanes";
 import type { WordExportDetails } from "./WordExport";
@@ -178,11 +184,17 @@ function ExportDialog({ open, onClose, exportSelection, allowFileStores }: Expor
     if (!(await activePane.validator.isValid())) return;
 
     if (!activePane.next) {
-      if (state.exportConfig.repository && !buildRepositoryConfig(state.repositoryForm, state.exportConfig.repoData)) {
+      const repositoryConfig = state.exportConfig.repository
+        ? buildRepositoryConfig(state.repositoryForm, state.exportConfig.repoData)
+        : {};
+      if (!repositoryConfig) {
         setActivePane(getPaneByKey(firstPane, "ExportRepo"));
         return;
       }
-      submitExport();
+      if (state.exportConfig.repository && state.repositoryForm.tagsStatus === "loading") {
+        console.warn("Exporting before the record tags finished loading; sending the tags shown so far");
+      }
+      submitExport(repositoryConfig);
       startTransition(() => {
         handleClose();
       });
@@ -198,15 +210,7 @@ function ExportDialog({ open, onClose, exportSelection, allowFileStores }: Expor
     if (activePane.prev) setActivePane(activePane.prev);
   };
 
-  const prepareRepositoryConfig = () => {
-    if (!state.exportConfig.repository) return {};
-    if (state.repositoryForm.tagsStatus === "loading") {
-      console.warn("Exporting before the record tags finished loading; sending the tags shown so far");
-    }
-    return buildRepositoryConfig(state.repositoryForm, state.exportConfig.repoData) ?? {};
-  };
-
-  const prepareExportData = (repositoryConfig: ReturnType<typeof prepareRepositoryConfig>) => {
+  const prepareExportData = (repositoryConfig: RepoDetails | Record<string, never>) => {
     return {
       exportSelection: { ...state.exportSelection },
       exportConfig: { ...state.exportDetails },
@@ -216,14 +220,14 @@ function ExportDialog({ open, onClose, exportSelection, allowFileStores }: Expor
     };
   };
 
-  const submitExport = () => {
+  const submitExport = (repositoryConfig: RepoDetails | Record<string, never>) => {
     const archiveType = state.exportConfig.archiveType;
     runInAction(() => {
       state.loading = true;
     });
 
     const url = isArchiveExport(archiveType) ? "/export/ajax/exportArchive" : "/export/ajax/export";
-    const data = prepareExportData(prepareRepositoryConfig());
+    const data = prepareExportData(repositoryConfig);
     axios
       .post<string>(url, data)
       .then((response) => {
@@ -366,11 +370,14 @@ function ExportDialog({ open, onClose, exportSelection, allowFileStores }: Expor
         // the list is fetched again on each visit to the format step, so find the chosen repository by identity
         // and leave nothing chosen when it is gone, so the user must choose again
         const chosen = newState.exportConfig.repoData[newState.repositoryForm.repoChoice];
-        newState.repositoryForm.repoChoice = chosen
-          ? (value as ReadonlyArray<Repo>).findIndex(
-              (repo) => repo.repoName === chosen.repoName && String(repo.repoCfg) === String(chosen.repoCfg),
-            )
-          : Math.min(newState.repositoryForm.repoChoice, 0);
+        if (chosen) {
+          const index = (value as ReadonlyArray<Repo>).findIndex(
+            (repo) => repo.repoName === chosen.repoName && String(repo.repoCfg) === String(chosen.repoCfg),
+          );
+          newState.repositoryForm.repoChoice = index === -1 ? NO_REPOSITORY_CHOSEN : index;
+        } else if (newState.repositoryForm.repoChoice !== NO_REPOSITORY_CHOSEN) {
+          newState.repositoryForm.repoChoice = 0;
+        }
       }
       // @ts-expect-error Impossible to typecheck
       newState.exportConfig[itemToUpdate] = value;

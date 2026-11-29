@@ -106,7 +106,7 @@ public class ArchiveDepositMVCIT extends MVCTestBase {
             "repoChoice": 1,
             "appName": "app.dataverse",
             "depositToRepository": true,
-            "repoCfg": 999,
+            "repoCfg": "999",
             "selectedDMPs": [],
             "meta": {
               "title": "Survey data",
