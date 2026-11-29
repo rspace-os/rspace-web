@@ -845,6 +845,24 @@ describe("ExportDialog", () => {
           await screen.findByRole("radiogroup", { name: "workspace:export.repositories.labels.choice" });
         };
 
+        test("switching all versions on reloads the tags", async () => {
+          let requests = 0;
+          mockAxios.onPost(ARCHIVE_TAGS).reply(() => [200, tagResponse(requests++ === 0 ? "BT-20 cell" : "HeLa")]);
+          const user = await openRepositoryStep([ZENODO]);
+          await screen.findByRole("button", { name: "BT-20 cell" });
+
+          await backToFormatOptions(user);
+          await user.click(screen.getByRole("button", { name: "common:actions.back" }));
+          await user.click(
+            await screen.findByRole("checkbox", { name: "workspace:export.format.chooser.includeAllVersions" }),
+          );
+          await nextToRepositoryStep(user);
+
+          expect(await screen.findByRole("button", { name: "HeLa" })).toBeVisible();
+          expect(screen.queryByRole("button", { name: "BT-20 cell" })).not.toBeInTheDocument();
+          expect(tagRequests(ARCHIVE_TAGS)).toHaveLength(2);
+        });
+
         test("raising the linked-documents depth reloads the tags, replacing tag edits", async () => {
           let requests = 0;
           mockAxios.onPost(ARCHIVE_TAGS).reply(() => [200, tagResponse(requests++ === 0 ? "BT-20 cell" : "HeLa")]);
@@ -1009,6 +1027,32 @@ describe("ExportDialog", () => {
         const repositoryConfig = await submittedRepositoryConfig(user);
         expect(repositoryConfig.meta.tags).toEqual([expect.objectContaining({ value: "HeLa" })]);
       });
+    });
+
+    test("the chosen repository stays chosen when the refreshed list puts it at another position", async () => {
+      const ZENODO = mkRepo("app.zenodo", "Zenodo", [CC0]);
+      mockAxios.onPost("/export/ajax/exportRecordTagsArchive").reply(200, { data: [] });
+      const user = await openRepositoryStep([DATAVERSE, ZENODO]);
+      await user.click(screen.getByRole("radio", { name: "Zenodo" }));
+      await user.type(screen.getByRole("textbox", { name: "workspace:export.repositories.common.title" }), "Title");
+      await user.type(
+        screen.getByRole("textbox", { name: "workspace:export.repositories.common.description" }),
+        "Description",
+      );
+
+      mockAxios.onGet("/repository/ajax/repo/uiConfig").reply(200, [ZENODO, DATAVERSE]);
+      await user.click(screen.getByRole("button", { name: "common:actions.back" }));
+      await screen.findByText("workspace:export.format.htmlXml.includeLinksLabel");
+      await user.click(screen.getByRole("button", { name: "common:actions.back" }));
+      await screen.findByRole("checkbox", { name: "workspace:export.format.chooser.exportToRepository" });
+      await waitFor(() => {
+        expect(mockAxios.history.get.filter(({ url }) => url === "/repository/ajax/repo/uiConfig")).toHaveLength(2);
+      });
+      await nextToRepositoryStep(user);
+
+      expect(screen.getByRole("radio", { name: "Zenodo" })).toBeChecked();
+      const repositoryConfig = await submittedRepositoryConfig(user);
+      expect(repositoryConfig.appName).toBe("app.zenodo");
     });
 
     test("closing the dialog and opening it again resets every answer", async () => {

@@ -39,7 +39,7 @@ import FormatChoice, { type ArchiveType } from "./FormatChoice";
 import FormatSpecificOptions from "./FormatSpecificOptions";
 import type { HtmlXmlExportDetails } from "./HtmlXmlExport";
 import type { PdfExportDetails } from "./PdfExport";
-import { buildRepositoryConfig } from "./repositories/buildRepositoryConfig";
+import { buildRepositoryConfig, tagsAfterLoad } from "./repositories/buildRepositoryConfig";
 import { DEFAULT_REPOSITORY_FORM, type Repo, type RepositoryForm } from "./repositories/common";
 import type { Tag } from "./repositories/Tags";
 import { appendPane, getIndexOfPane, getPaneByKey, makePane, numberOfPanes } from "./WizardPanes";
@@ -311,7 +311,7 @@ function ExportDialog({ open, onClose, exportSelection, allowFileStores }: Expor
 
   /*
    * Loads the record tags once per repository export, and again after a
-   * format or depth change or a failed load. The answers object is captured
+   * format, versions or depth change or a failed load. The answers object is captured
    * before the request, so a response arriving after it was replaced, or the
    * dialog closed, lands on a discarded object.
    */
@@ -327,7 +327,7 @@ function ExportDialog({ open, onClose, exportSelection, allowFileStores }: Expor
         form.tagsStatus = "notLoaded";
         return;
       }
-      form.tags = tags;
+      form.tags = tagsAfterLoad(form.tags, tags);
       form.tagsStatus = "loaded";
     });
   };
@@ -357,6 +357,16 @@ function ExportDialog({ open, onClose, exportSelection, allowFileStores }: Expor
         newState.repositoryForm = DEFAULT_REPOSITORY_FORM;
       } else if (itemToUpdate === "allVersions") {
         newState.exportDetails.allVersions = value as boolean;
+        newState.repositoryForm = withTagsToReload(newState.repositoryForm);
+      } else if (itemToUpdate === "repoData") {
+        // the list is fetched again on each visit to the format step, so find the chosen repository by identity
+        const chosen = newState.exportConfig.repoData[newState.repositoryForm.repoChoice];
+        const index = chosen
+          ? (value as ReadonlyArray<Repo>).findIndex(
+              (repo) => repo.repoName === chosen.repoName && String(repo.repoCfg) === String(chosen.repoCfg),
+            )
+          : -1;
+        newState.repositoryForm.repoChoice = Math.max(index, 0);
       }
       // @ts-expect-error Impossible to typecheck
       newState.exportConfig[itemToUpdate] = value;

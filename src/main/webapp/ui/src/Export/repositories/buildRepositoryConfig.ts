@@ -6,6 +6,7 @@ import {
   type RepoDetails,
   type RepositoryForm,
 } from "./common";
+import type { Tag } from "./Tags";
 
 // a remembered tick can name a plan that is no longer listed
 export const listedPlans = (
@@ -16,6 +17,15 @@ export const listedPlans = (
 
 export const plansToSend = (form: RepositoryForm, repo: Repo): Array<DMPUserInternalId> =>
   form.linkDMP ? listedPlans(form.selectedPlans, repo.linkedDMPs) : [];
+
+/**
+ * The tags once a lookup succeeds: those it returned, plus any the user added
+ * while an earlier lookup had failed.
+ */
+export const tagsAfterLoad = (current: Array<Tag>, fetched: Array<Tag>): Array<Tag> => [
+  ...fetched,
+  ...current.filter((tag) => !fetched.some(({ value, uri }) => value === tag.value && uri === tag.uri)),
+];
 
 /**
  * The licence shown and sent for the chosen repository: the one remembered by
