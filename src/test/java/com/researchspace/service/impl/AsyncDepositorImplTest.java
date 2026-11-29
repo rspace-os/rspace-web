@@ -588,6 +588,29 @@ public class AsyncDepositorImplTest {
   }
 
   @Test
+  void planNotificationCallsAHandleAPersistentLinkNotADoi() throws Exception {
+    URL landing = new URL("https://dv.example/ds");
+    URL handle = new URL("https://hdl.handle.net/1902.1/12345");
+    when(dmpUpdateHandler.report(
+            new DepositReport("Dataverse", handle, null), anyUser, List.of(1L)))
+        .thenReturn(List.of(reported("A plan", new ValueOutcome(handle.toString(), true, null))));
+
+    depositor.postDeposit(
+        new RepositoryOperationResult(true, "done", landing, handle),
+        new App(APP_DATAVERSE, "Dataverse", true),
+        anyUser,
+        null,
+        configWithPlans(App.APP_DATAVERSE, 1L));
+
+    ArgumentCaptor<String> messages = ArgumentCaptor.forClass(String.class);
+    Mockito.verify(comm, Mockito.times(2))
+        .systemNotify(Mockito.any(), messages.capture(), Mockito.any(), Mockito.anyBoolean());
+    assertThat(messages.getAllValues().get(1))
+        .contains("The persistent link for this deposit is <a href=\"" + handle + "\">")
+        .doesNotContain("DOI");
+  }
+
+  @Test
   void planNotificationHasNoDoiParagraphWithoutDoi() throws Exception {
     URL landing = new URL("https://dv.example/ds");
     when(dmpUpdateHandler.report(
