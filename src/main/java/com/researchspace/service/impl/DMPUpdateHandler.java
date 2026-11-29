@@ -161,8 +161,12 @@ public class DMPUpdateHandler {
     }
   }
 
-  // runs outside attemptPlan's try, so it must not throw
+  // runs outside attemptPlan's try, so it must not throw. A repository link can carry an access
+  // token (a Figshare private link), so only DOI links are logged.
   private static String sentValue(DepositReport deposit, PlanReportResult result) {
+    if (!deposit.sendsDoiLink()) {
+      return result.values().stream().anyMatch(value -> value.value() != null) ? ", type: url" : "";
+    }
     String values =
         result.values().stream()
             .map(ValueOutcome::value)
@@ -172,7 +176,7 @@ public class DMPUpdateHandler {
     if (values.isEmpty()) {
       return "";
     }
-    return ", type: " + (deposit.sendsDoiLink() ? "doi" : "url") + ", value: " + values;
+    return ", type: doi, value: " + values;
   }
 
   private PlanReportResult attemptPlan(
