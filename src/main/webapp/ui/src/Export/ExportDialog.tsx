@@ -178,6 +178,10 @@ function ExportDialog({ open, onClose, exportSelection, allowFileStores }: Expor
     if (!(await activePane.validator.isValid())) return;
 
     if (!activePane.next) {
+      if (state.exportConfig.repository && !buildRepositoryConfig(state.repositoryForm, state.exportConfig.repoData)) {
+        setActivePane(getPaneByKey(firstPane, "ExportRepo"));
+        return;
+      }
       submitExport();
       startTransition(() => {
         handleClose();
@@ -360,13 +364,13 @@ function ExportDialog({ open, onClose, exportSelection, allowFileStores }: Expor
         newState.repositoryForm = withTagsToReload(newState.repositoryForm);
       } else if (itemToUpdate === "repoData") {
         // the list is fetched again on each visit to the format step, so find the chosen repository by identity
+        // and leave nothing chosen when it is gone, so the user must choose again
         const chosen = newState.exportConfig.repoData[newState.repositoryForm.repoChoice];
-        const index = chosen
+        newState.repositoryForm.repoChoice = chosen
           ? (value as ReadonlyArray<Repo>).findIndex(
               (repo) => repo.repoName === chosen.repoName && String(repo.repoCfg) === String(chosen.repoCfg),
             )
-          : -1;
-        newState.repositoryForm.repoChoice = Math.max(index, 0);
+          : 0;
       }
       // @ts-expect-error Impossible to typecheck
       newState.exportConfig[itemToUpdate] = value;

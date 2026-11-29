@@ -93,7 +93,7 @@ const DmpSelector = observer(
                 addSelectedPlan={addSelectedPlan}
                 removeSelectedPlan={removeSelectedPlan}
               />
-              {repo.repoName === "app.zenodo" && listedPlans(form.selectedPlans, dmps).length > 1 && (
+              {repo?.repoName === "app.zenodo" && listedPlans(form.selectedPlans, dmps).length > 1 && (
                 <Alert severity="error">{t("export.repositories.dmp.zenodoLimit")}</Alert>
               )}
             </Collapse>
@@ -131,7 +131,8 @@ function ExportRepo({ validator, repoList, form, onFormChange, loadTags }: Expor
 
   useEffect(() => {
     validator.setValidFunc(() => {
-      const repo = repoList[form.repoChoice];
+      const repo: Repo | undefined = repoList[form.repoChoice];
+      if (!repo) return Promise.resolve(false);
       let validations: Record<string, boolean> = { ...STANDARD_VALIDATIONS };
 
       if (repo.repoName === "app.dryad") {
@@ -222,9 +223,10 @@ function ExportRepo({ validator, repoList, form, onFormChange, loadTags }: Expor
     }
   };
 
-  const repo: Repo = repoList[form.repoChoice];
-  const license = chosenLicense(form, repo);
-  const licenseIndex = license ? repo.license.licenses.indexOf(license) : 0;
+  // nothing is chosen when the chosen repository left the list
+  const repo: Repo | undefined = repoList[form.repoChoice];
+  const license = repo ? chosenLicense(form, repo) : undefined;
+  const licenseIndex = repo && license ? repo.license.licenses.indexOf(license) : 0;
   const fetchingTags = form.tagsStatus === "loading";
 
   return (
@@ -264,7 +266,7 @@ function ExportRepo({ validator, repoList, form, onFormChange, loadTags }: Expor
         <Divider orientation="horizontal" />
       </Grid>
       <Grid>
-        {repo.repoName === "app.dryad" && (
+        {repo?.repoName === "app.dryad" && (
           <>
             <DmpSelector form={form} onFormChange={onFormChange} repo={repo} />
             <DryadRepo
@@ -286,7 +288,7 @@ function ExportRepo({ validator, repoList, form, onFormChange, loadTags }: Expor
             />
           </>
         )}
-        {repo.repoName === "app.dataverse" && (
+        {repo?.repoName === "app.dataverse" && (
           <>
             <DmpSelector form={form} onFormChange={onFormChange} repo={repo} />
             <DataverseRepo
@@ -309,7 +311,7 @@ function ExportRepo({ validator, repoList, form, onFormChange, loadTags }: Expor
             />
           </>
         )}
-        {repo.repoName === "app.figshare" && (
+        {repo?.repoName === "app.figshare" && (
           <>
             <DmpSelector form={form} onFormChange={onFormChange} repo={repo} />
             <FigshareRepo
@@ -328,7 +330,7 @@ function ExportRepo({ validator, repoList, form, onFormChange, loadTags }: Expor
             />
           </>
         )}
-        {repo.repoName === "app.zenodo" && (
+        {repo?.repoName === "app.zenodo" && (
           <>
             <DmpSelector form={form} onFormChange={onFormChange} repo={repo} />
             <ZenodoRepo
@@ -343,7 +345,7 @@ function ExportRepo({ validator, repoList, form, onFormChange, loadTags }: Expor
             />
           </>
         )}
-        {repo.repoName === "app.digitalCommonsData" && (
+        {repo?.repoName === "app.digitalCommonsData" && (
           <>
             <DmpSelector form={form} onFormChange={onFormChange} repo={repo} />
             <DigitalCommonsDataRepo
