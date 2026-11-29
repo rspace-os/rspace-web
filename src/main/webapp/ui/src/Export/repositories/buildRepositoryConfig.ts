@@ -23,10 +23,12 @@ export const plansToSend = (form: RepositoryForm, repo: Repo): Array<DMPUserInte
  * while an earlier lookup had failed. An ontology term is listed once.
  */
 export const tagsAfterLoad = (current: Array<Tag>, fetched: Array<Tag>): Array<Tag> => {
+  // terms imported from a single-column ontology all have the URI "NONE"
+  const termOf = (tag: Tag) => (tag.uri === "NONE" ? `${tag.vocabulary}|${tag.version}|${tag.value}` : tag.uri);
   const listed = new Set<string>();
   return [...fetched, ...current].filter((tag) => {
-    if (listed.has(tag.uri)) return false;
-    listed.add(tag.uri);
+    if (listed.has(termOf(tag))) return false;
+    listed.add(termOf(tag));
     return true;
   });
 };
