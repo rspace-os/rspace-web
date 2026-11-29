@@ -1,6 +1,5 @@
 package com.researchspace.webapp.integrations.dmptool;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
@@ -10,8 +9,6 @@ import static org.mockito.Mockito.when;
 import com.researchspace.dmptool.model.DMPToolDMP;
 import com.researchspace.model.User;
 import com.researchspace.model.dmps.DMPSource;
-import com.researchspace.model.dmps.DMPUser;
-import com.researchspace.model.dmps.DmpDto;
 import com.researchspace.rda.model.DmpId;
 import com.researchspace.rda.model.DmpId.DmpIdType;
 import com.researchspace.service.DMPManager;
@@ -19,7 +16,6 @@ import com.researchspace.service.UserManager;
 import com.researchspace.testutils.TestFactory;
 import java.net.URL;
 import java.util.Map;
-import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -52,25 +48,11 @@ class AbstractDMPToolDMPProviderTest {
   }
 
   @Test
-  void reimportOfUnknownPlanAdoptsDmpToolAndStillReportsItExists() throws Exception {
-    DMPUser existing = existingPlan(DMPSource.UNKNOWN);
-    when(dmpManager.findByDmpId(PLAN_ID + "", user)).thenReturn(Optional.of(existing));
-
-    assertNull(provider.doJsonDownload(dmp, "A plan", "token"));
-    assertEquals(DMPSource.DMP_TOOL, existing.getSource());
-    verify(dmpManager).save(existing);
-  }
-
-  @Test
-  void reimportOfPlanWithKnownSourceWritesNothing() throws Exception {
-    DMPUser existing = existingPlan(DMPSource.DMP_TOOL);
-    when(dmpManager.findByDmpId(PLAN_ID + "", user)).thenReturn(Optional.of(existing));
+  void reimportOfAnExistingPlanImportsNothing() throws Exception {
+    when(dmpManager.hasPlanAdoptingConfirmedSource(PLAN_ID + "", user, DMPSource.DMP_TOOL))
+        .thenReturn(true);
 
     assertNull(provider.doJsonDownload(dmp, "A plan", "token"));
     verify(dmpManager, never()).save(any());
-  }
-
-  private DMPUser existingPlan(DMPSource source) {
-    return new DMPUser(user, new DmpDto(PLAN_ID + "", "A plan", source, null, null));
   }
 }

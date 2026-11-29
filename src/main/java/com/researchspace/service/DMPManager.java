@@ -1,6 +1,7 @@
 package com.researchspace.service;
 
 import com.researchspace.model.User;
+import com.researchspace.model.dmps.DMPSource;
 import com.researchspace.model.dmps.DMPUser;
 import java.util.List;
 import java.util.Optional;
@@ -36,4 +37,16 @@ public interface DMPManager extends GenericManager<DMPUser, Long> {
   Optional<DMPUser> findByDmpId(String dmpId, User user);
 
   List<DMPUser> findDMPsByFile(User subject, Long ecatDocument_id);
+
+  /**
+   * Checks whether the user already has a plan with this id. Plan ids are only unique within a
+   * platform, so an existing plan with no recorded source takes {@code platform} as its source only
+   * when its stored file shows it came from that platform.
+   *
+   * @param dmpId the plan's id on its platform
+   * @param user the plan's owner
+   * @param platform the platform the plan is being imported from
+   * @return true if the user has a plan with this id
+   */
+  boolean hasPlanAdoptingConfirmedSource(String dmpId, User user, DMPSource platform);
 }
