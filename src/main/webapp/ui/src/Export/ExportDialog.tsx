@@ -370,7 +370,7 @@ function ExportDialog({ open, onClose, exportSelection, allowFileStores }: Expor
           ? (value as ReadonlyArray<Repo>).findIndex(
               (repo) => repo.repoName === chosen.repoName && String(repo.repoCfg) === String(chosen.repoCfg),
             )
-          : 0;
+          : Math.min(newState.repositoryForm.repoChoice, 0);
       }
       // @ts-expect-error Impossible to typecheck
       newState.exportConfig[itemToUpdate] = value;

@@ -90,6 +90,10 @@ describe("tagsAfterLoad", () => {
     expect(tagsAfterLoad([{ ...tag("HeLa"), value: "HeLa cells" }], [tag("HeLa")])).toEqual([tag("HeLa")]);
   });
 
+  test("returned tags with the same ontology term are listed once, as first returned", () => {
+    expect(tagsAfterLoad([], [tag("HeLa"), { ...tag("HeLa"), value: "HeLa cells" }])).toEqual([tag("HeLa")]);
+  });
+
   test("with nothing added, the returned tags are used", () => {
     expect(tagsAfterLoad([], [tag("HeLa")])).toEqual([tag("HeLa")]);
   });
