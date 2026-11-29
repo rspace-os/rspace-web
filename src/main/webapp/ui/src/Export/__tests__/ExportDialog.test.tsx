@@ -764,6 +764,115 @@ describe("ExportDialog", () => {
         );
       });
 
+      describe("are loaded again after a change that alters them", () => {
+        const ARCHIVE_TAGS = "/export/ajax/exportRecordTagsArchive";
+        const PDF_TAGS = "/export/ajax/exportRecordTagsPdfsAndDocs";
+        const tagRequests = (url: string) => mockAxios.history.post.filter((request) => request.url === url);
+
+        const backToFormatOptions = async (user: ReturnType<typeof userEvent.setup>) => {
+          await user.click(screen.getByRole("button", { name: "common:actions.back" }));
+          await screen.findByText("workspace:export.format.htmlXml.includeLinksLabel");
+        };
+
+        const backToPdfRepositoryStep = async (user: ReturnType<typeof userEvent.setup>) => {
+          await backToFormatOptions(user);
+          await user.click(screen.getByRole("button", { name: "common:actions.back" }));
+          await user.click(
+            await screen.findByRole("radio", {
+              name: (name) => name.startsWith("workspace:export.format.chooser.formats.pdfHeading"),
+            }),
+          );
+          await user.click(screen.getByRole("button", { name: "common:actions.next" }));
+          await screen.findByRole("textbox", { name: "workspace:export.format.pdf.name" });
+          await user.click(screen.getByRole("button", { name: "common:actions.next" }));
+          await screen.findByRole("radiogroup", { name: "workspace:export.repositories.labels.choice" });
+        };
+
+        test("raising the linked-documents depth reloads the tags, replacing tag edits", async () => {
+          let requests = 0;
+          mockAxios.onPost(ARCHIVE_TAGS).reply(() => [200, tagResponse(requests++ === 0 ? "BT-20 cell" : "HeLa")]);
+          const user = await openRepositoryStep([ZENODO]);
+          await screen.findByRole("button", { name: "BT-20 cell" });
+          await user.click(screen.getByRole("button", { name: "workspace:export.repositories.tags.clearButton" }));
+
+          await backToFormatOptions(user);
+          await user.click(screen.getByRole("combobox"));
+          await user.click(
+            await screen.findByRole("option", { name: "workspace:export.format.htmlXml.depthInfinity" }),
+          );
+          await user.click(screen.getByRole("button", { name: "common:actions.next" }));
+
+          expect(await screen.findByRole("button", { name: "HeLa" })).toBeVisible();
+          await fillZenodo(user);
+          const repositoryConfig = await submittedRepositoryConfig(user);
+          expect(repositoryConfig.meta.tags).toEqual([expect.objectContaining({ value: "HeLa" })]);
+          expect(tagRequests(ARCHIVE_TAGS)).toHaveLength(2);
+        });
+
+        test("changing the format reloads the tags from the other format's endpoint", async () => {
+          mockAxios.onPost(ARCHIVE_TAGS).reply(200, tagResponse("BT-20 cell"));
+          mockAxios.onPost(PDF_TAGS).reply(200, tagResponse("HeLa"));
+          const user = await openRepositoryStep([ZENODO]);
+          await screen.findByRole("button", { name: "BT-20 cell" });
+
+          await backToPdfRepositoryStep(user);
+
+          expect(await screen.findByRole("button", { name: "HeLa" })).toBeVisible();
+          expect(screen.queryByRole("button", { name: "BT-20 cell" })).not.toBeInTheDocument();
+          expect(tagRequests(PDF_TAGS)).toHaveLength(1);
+        });
+
+        test("a tag response that arrives after the format changed is ignored", async () => {
+          const { reply, release } = delayedReply();
+          mockAxios.onPost(ARCHIVE_TAGS).reply(reply);
+          mockAxios.onPost(PDF_TAGS).reply(200, tagResponse("HeLa"));
+          const user = await openRepositoryStep([ZENODO]);
+
+          await backToPdfRepositoryStep(user);
+          await screen.findByRole("button", { name: "HeLa" });
+          await act(async () => {
+            release();
+            await reply();
+          });
+
+          expect(screen.queryByRole("button", { name: "BT-20 cell" })).not.toBeInTheDocument();
+        });
+
+        test("changing another option keeps the tag edits and sends no new tag request", async () => {
+          mockAxios.onPost(ARCHIVE_TAGS).reply(200, tagResponse("BT-20 cell"));
+          const user = await openRepositoryStep([ZENODO]);
+          await screen.findByRole("button", { name: "BT-20 cell" });
+          await user.click(screen.getByRole("button", { name: "workspace:export.repositories.tags.clearButton" }));
+
+          await backToFormatOptions(user);
+          await user.type(screen.getByRole("textbox", { name: "workspace:export.format.htmlXml.description" }), "x");
+          await user.click(screen.getByRole("button", { name: "common:actions.next" }));
+          await screen.findByRole("radiogroup", { name: "workspace:export.repositories.labels.choice" });
+
+          expect(screen.queryByRole("button", { name: "BT-20 cell" })).not.toBeInTheDocument();
+          expect(tagRequests(ARCHIVE_TAGS)).toHaveLength(1);
+        });
+
+        test("a failed tag request is sent again on the next visit, and its tags are submitted", async () => {
+          onTestFinished(silenceConsole(["error"], ["Request failed with status code 500"]));
+          let requests = 0;
+          mockAxios
+            .onPost(ARCHIVE_TAGS)
+            .reply(() => (requests++ === 0 ? [500, "Tags failed"] : [200, tagResponse("HeLa")]));
+          const user = await openRepositoryStep([ZENODO]);
+          await waitFor(() => {
+            expect(tagRequests(ARCHIVE_TAGS)).toHaveLength(1);
+          });
+
+          await leaveAndReturn(user);
+
+          expect(await screen.findByRole("button", { name: "HeLa" })).toBeVisible();
+          await fillZenodo(user);
+          const repositoryConfig = await submittedRepositoryConfig(user);
+          expect(repositoryConfig.meta.tags).toEqual([expect.objectContaining({ value: "HeLa" })]);
+        });
+      });
+
       test("tags that arrive after the step was left are shown on return and submitted", async () => {
         const { reply, release } = delayedReply();
         mockAxios.onPost("/export/ajax/exportRecordTagsArchive").reply(reply);
