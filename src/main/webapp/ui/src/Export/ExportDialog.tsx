@@ -9,7 +9,7 @@ import Divider from "@mui/material/Divider";
 import MobileStepper from "@mui/material/MobileStepper";
 import { ThemeProvider } from "@mui/material/styles";
 import StyledEngineProvider from "@mui/styled-engine/StyledEngineProvider";
-import { action, observable, runInAction } from "mobx";
+import { action, observable, runInAction, toJS } from "mobx";
 import { observer } from "mobx-react-lite";
 import React, { Suspense, startTransition, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -250,7 +250,8 @@ function ExportDialog({ open, onClose, exportSelection, allowFileStores }: Expor
       });
   };
 
-  const fetchTags = async (): Promise<Array<Tag>> => {
+  /** The record tags, or null when the request fails or its reply cannot be read. */
+  const fetchTags = async (): Promise<Array<Tag> | null> => {
     runInAction(() => {
       state.loading = true;
     });
@@ -298,12 +299,12 @@ function ExportDialog({ open, onClose, exportSelection, allowFileStores }: Expor
           console.error(e);
           return e;
         })
-        .orElse<Array<Tag>>([]);
+        .orElse<Array<Tag> | null>(null);
 
       return result;
     } catch (e) {
       console.error(e);
-      return [] as Array<Tag>;
+      return null;
     } finally {
       runInAction(() => {
         state.loading = false;
@@ -312,9 +313,10 @@ function ExportDialog({ open, onClose, exportSelection, allowFileStores }: Expor
   };
 
   /*
-   * Loads the record tags once per repository export. The answers object is
-   * captured before the request, so a response arriving after repository
-   * export was switched off, or the dialog closed, lands on a discarded object.
+   * Loads the record tags once per repository export, and again after a
+   * format or depth change or a failed load. The answers object is captured
+   * before the request, so a response arriving after it was replaced, or the
+   * dialog closed, lands on a discarded object.
    */
   const loadTags = async () => {
     const form = state.repositoryForm;
@@ -324,10 +326,21 @@ function ExportDialog({ open, onClose, exportSelection, allowFileStores }: Expor
     });
     const tags = await fetchTags();
     runInAction(() => {
+      if (tags === null) {
+        form.tagsStatus = "notLoaded";
+        return;
+      }
       form.tags = tags;
       form.tagsStatus = "loaded";
     });
   };
+
+  // a new object, so a tag response still in flight lands on the old one
+  const withTagsToReload = (form: RepositoryForm): RepositoryForm => ({
+    ...toJS(form),
+    tags: [],
+    tagsStatus: "notLoaded",
+  });
 
   function exportConfigUpdate(itemToUpdate: "archiveType", value: ArchiveType): void;
   function exportConfigUpdate(itemToUpdate: "repository", value: boolean): void;
@@ -342,6 +355,7 @@ function ExportDialog({ open, onClose, exportSelection, allowFileStores }: Expor
       if (itemToUpdate === "archiveType") {
         // @ts-expect-error Impossible to typecheck
         newState.exportDetails = { ...exportConfigSwitch(value) };
+        newState.repositoryForm = withTagsToReload(newState.repositoryForm);
       } else if (itemToUpdate === "repository") {
         newState.repositoryForm = DEFAULT_REPOSITORY_FORM;
       } else if (itemToUpdate === "allVersions") {
@@ -388,6 +402,7 @@ function ExportDialog({ open, onClose, exportSelection, allowFileStores }: Expor
   function updateExportDetails<Key extends keyof ExportConfig>(name: Key, value: (typeof state.exportDetails)[Key]) {
     runInAction(() => {
       state.exportDetails[name] = value;
+      if ((name as string) === "maxLinkLevel") state.repositoryForm = withTagsToReload(state.repositoryForm);
     });
   }
 
