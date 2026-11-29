@@ -6712,6 +6712,7 @@ export default interface Resources {
         "dmpUpdateCompleteNotification": {
           "doiLink": "The DOI link for this deposit is <a href=\"{0}\">{0}</a>.",
           "failedNoValue": "The plan could not be updated. {0}",
+          "identifierLink": "The persistent link for this deposit is <a href=\"{0}\">{0}</a>.",
           "intro": "RSpace tried to add your deposit on \"{0}\" to {1, plural, one {the plan you selected} other {the plans you selected}}.",
           "notConnected": "{0} is not connected, so the plan was not updated.",
           "notSupported": "RSpace cannot yet update plans on {0}, so the plan was not updated.",
