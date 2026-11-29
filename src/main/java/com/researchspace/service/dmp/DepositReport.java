@@ -1,6 +1,7 @@
 package com.researchspace.service.dmp;
 
 import java.net.URL;
+import java.util.Locale;
 import java.util.Set;
 
 /**
@@ -28,6 +29,6 @@ public record DepositReport(String repositoryApp, URL identifier, URL accessUrl)
   public boolean sendsDoiLink() {
     return identifier != null
         && identifier.getHost() != null
-        && DOI_HOSTS.contains(identifier.getHost().toLowerCase());
+        && DOI_HOSTS.contains(identifier.getHost().toLowerCase(Locale.ROOT));
   }
 }
