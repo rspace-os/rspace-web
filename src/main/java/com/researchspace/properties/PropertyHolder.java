@@ -140,6 +140,9 @@ public class PropertyHolder implements IMutablePropertyHolder {
   @Value("${user.signup.captcha.site.key}")
   private String signupCaptchaSiteKey;
 
+  @Value("${google.signin.client.id}")
+  private String googleSigninClientId;
+
   @Value("${profile.email.editable}")
   private String profileEmailEditable;
 
@@ -713,6 +716,11 @@ public class PropertyHolder implements IMutablePropertyHolder {
   @Override
   public String getSignupCaptchaSiteKey() {
     return signupCaptchaSiteKey;
+  }
+
+  @Override
+  public String getGoogleSigninClientId() {
+    return googleSigninClientId;
   }
 
   @Override
