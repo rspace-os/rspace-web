@@ -12,7 +12,7 @@
 
   :scope :where(.messageList) a:visited {
     color: #9ac7f4;
-    background-color: transparent;
+    background-color: #0000;
   }
 
   :scope :where(.messageList) a:hover {
@@ -37,15 +37,14 @@
 
   /* WEB-INF/pages/import/archiveImport.jsp */
 
-  :scope #importFormError,
-  :scope #importOntologyError {
+  :scope #importFormError, :scope #importOntologyError {
     color: #ff4f4f;
   }
 
   :scope .exportLink {
-    border-color: #afafaf;
     background-color: #161b1d;
     background-image: none;
+    border-color: #afafaf;
     text-shadow: none !important;
   }
 
@@ -71,28 +70,22 @@
 
   /* WEB-INF/pages/system/batchUserRegistration.jsp */
 
-  :scope :where(#batchCreateForm) input:invalid,
-  :scope :where(#batchCreateForm) select:invalid,
-  :scope .invalidField {
-    border-color: #cc0000;
+  :scope :where(#batchCreateForm) input:invalid, :scope :where(#batchCreateForm) select:invalid, :scope .invalidField {
+    border-color: #c00;
   }
 
   :scope .errorMsg {
     color: #ff4f4f;
   }
 
-  :scope .successMsg {
-    color: #befabe;
-  }
-
-  :scope .batchRowCreated {
+  :scope .successMsg, :scope .batchRowCreated {
     color: #befabe;
   }
 
   /* WEB-INF/pages/system/support.jsp */
 
   :scope .ui-tpicker-grid-label {
-    background-color: transparent;
+    background-color: #0000;
     background-image: none;
   }
 
@@ -102,10 +95,9 @@
     background-color: #161b1d;
   }
 
-  :scope .publicNextArrowText,
-  :scope .publicPrevArrowText {
+  :scope .publicNextArrowText, :scope .publicPrevArrowText {
+    color: #fff;
     background-color: #161b1d;
-    color: #ffffff;
   }
 
   /* WEB-INF/pages/workspace/editor/simpleStructuredDocument.jsp */
@@ -120,20 +112,13 @@
     border-color: #afafaf;
   }
 
-  /* WEB-INF/tags/importFromProtocolsIo.tag */
-
-  :scope .seamless {
-    border-color: transparent;
-  }
-
   /* scripts/externalTinymcePlugins/comments/iframe.html */
 
   :scope #tablecomments {
     background-color: #1f2629;
   }
 
-  :scope .commentHeading,
-  :scope .commentHeadingRow {
+  :scope .commentHeading, :scope .commentHeadingRow {
     color: #e3e3e3;
     background-color: #303c40;
   }
@@ -165,7 +150,7 @@
 
   /* scripts/externalTinymcePlugins/protocols_io/iframe.html */
 
-  :scope #protocols_ioListing:nth-child(even) {
+  :scope #protocols_ioListing:nth-child(2n) {
     background-color: #1b2124;
   }
 
@@ -194,13 +179,13 @@
   :scope .ouro {
     background-color: #273134;
     background-image: none;
-    box-shadow: 0 0 10px rgba(0, 0, 0, 0.1) inset, 0 0 25px rgba(0, 0, 255, 0.075);
+    box-shadow: inset 0 0 10px #0000001a, 0 0 25px #0000ff13;
   }
 
   :scope .ouro:after {
     background-color: #1d2326;
     background-image: none;
-    box-shadow: 0 0 10px rgba(0, 0, 0, 0.1);
+    box-shadow: 0 0 10px #0000001a;
   }
 
   :scope .anim {

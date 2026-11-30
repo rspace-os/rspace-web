@@ -4,11 +4,20 @@
  */
 
 @scope (html.dark) to (.textFieldViewModeDiv, .journalPageContent) {
-  :scope .handsontable th,
-  :scope .handsontable td {
-    border-right-color: #454545;
-    border-bottom-color: #454545;
+  /*!
+   * Handsontable 0.19.0
+   * Handsontable is a JavaScript library for editable tables with basic copy-paste compatibility with Excel and Google Docs
+   *
+   * Copyright 2015 Handsoncode sp. z o.o. <hello@handsontable.com>
+   * Licensed under the MIT license.
+   * http://handsontable.com/
+   *
+   * Date: Fri Oct 02 2015 12:37:12 GMT+0200 (CEST)
+   */
+  :scope .handsontable th, :scope .handsontable td {
     background-color: #161b1d;
+    border-bottom-color: #454545;
+    border-right-color: #454545;
   }
 
   :scope .handsontable td.htInvalid {
@@ -16,90 +25,64 @@
   }
 
   :scope .handsontable th:last-child {
-    border-right-color: #454545;
     border-bottom-color: #454545;
+    border-right-color: #454545;
   }
 
-  :scope .handsontable tr:first-child th.htNoFrame,
-  :scope .handsontable th:first-child.htNoFrame,
-  :scope .handsontable th.htNoFrame {
+  :scope .handsontable tr:first-child th.htNoFrame, :scope .handsontable th:first-child.htNoFrame, :scope .handsontable th.htNoFrame {
     background-color: #161b1d;
     border-color: #303030;
   }
 
-  :scope .handsontable th:first-child,
-  :scope .handsontable td:first-of-type,
-  :scope .handsontable .htNoFrame + th,
-  :scope .handsontable .htNoFrame + td {
+  :scope .handsontable th:first-child, :scope .handsontable td:first-of-type, :scope .handsontable .htNoFrame + th, :scope .handsontable .htNoFrame + td, :scope .handsontable.htRowHeaders thead tr th:nth-child(2) {
     border-left-color: #454545;
   }
 
-  :scope .handsontable.htRowHeaders thead tr th:nth-child(2) {
-    border-left-color: #454545;
-  }
-
-  :scope .handsontable tr:first-child th,
-  :scope .handsontable tr:first-child td {
+  :scope .handsontable tr:first-child th, :scope .handsontable tr:first-child td {
     border-top-color: #454545;
   }
 
   :scope .handsontable th {
-    background-color: #1f2629;
     color: #d7d7d7;
+    background-color: #1f2629;
   }
 
   :scope .handsontable th.active {
     background-color: #303c40;
   }
 
-  :scope .handsontable .manualColumnMover {
-    background-color: transparent;
+  :scope .handsontable .manualColumnMover, :scope .handsontable .manualRowMover {
+    background-color: #0000;
   }
 
-  :scope .handsontable .manualRowMover {
-    background-color: transparent;
-  }
-
-  :scope .handsontable .manualColumnMoverGuide,
-  :scope .handsontable .manualRowMoverGuide {
+  :scope .handsontable .manualColumnMoverGuide, :scope .handsontable .manualRowMoverGuide {
     background-color: #303c40;
   }
 
-  :scope .handsontable .manualColumnMover:hover,
-  :scope .handsontable .manualColumnMover.active,
-  :scope .handsontable .manualRowMover:hover,
-  :scope .handsontable .manualRowMover.active {
+  :scope .handsontable .manualColumnMover:hover, :scope .handsontable .manualColumnMover.active, :scope .handsontable .manualRowMover:hover, :scope .handsontable .manualRowMover.active {
     background-color: #0606ff;
   }
 
-  :scope .handsontable .manualColumnResizer:hover,
-  :scope .handsontable .manualColumnResizer.active,
-  :scope .handsontable .manualRowResizer:hover,
-  :scope .handsontable .manualRowResizer.active {
-    background-color: #aaaabb;
+  :scope .handsontable .manualColumnResizer:hover, :scope .handsontable .manualColumnResizer.active, :scope .handsontable .manualRowResizer:hover, :scope .handsontable .manualRowResizer.active {
+    background-color: #aab;
   }
 
   :scope .handsontable .manualColumnResizerGuide {
-    background-color: #aaaabb;
-    border-right-color: #777777;
+    background-color: #aab;
+    border-right-color: #777;
   }
 
   :scope .handsontable .manualRowResizerGuide {
-    background-color: #aaaabb;
-    border-bottom-color: #777777;
+    background-color: #aab;
+    border-bottom-color: #777;
   }
 
-  :scope .handsontable .columnSorting.ascending::after {
+  :scope .handsontable .columnSorting.ascending:after, :scope .handsontable .columnSorting.descending:after {
     color: #c2c2c2;
   }
 
-  :scope .handsontable .columnSorting.descending::after {
-    color: #c2c2c2;
-  }
-
-  :scope .handsontable th.beforeHiddenColumn::after,
-  :scope .handsontable th.afterHiddenColumn::before {
-    color: #bbbbbb;
+  :scope .handsontable th.beforeHiddenColumn:after, :scope .handsontable th.afterHiddenColumn:before {
+    color: #bbb;
   }
 
   :scope .handsontable td.afterHiddenColumn.firstVisible {
@@ -107,12 +90,10 @@
   }
 
   :scope .handsontable td.area {
-    background: -moz-linear-gradient(top,  rgba(26, 42, 69, 0.34) 0%, rgba(26, 42, 69, 0.34) 100%);
-    background-image: -webkit-gradient(linear, left top, left bottom, color-stop(0%,rgba(26, 42, 69, 0.34)), color-stop(100%,rgba(26, 42, 69, 0.34)));
-    background-image: -webkit-linear-gradient(top,  rgba(26, 42, 69, 0.34) 0%,rgba(26, 42, 69, 0.34) 100%);
-    background-color: transparent;
-    background-image: linear-gradient(to bottom,  rgba(26, 42, 69, 0.34) 0%,rgba(26, 42, 69, 0.34) 100%);
-    background-color: #161b1d;
+    background: -moz-linear-gradient(top, #1a2a4557 0% 100%);
+    background-image: -webkit-gradient(linear, left top, left bottom, from(#1a2a4557), to(#1a2a4557));
+    background-image: -webkit-linear-gradient(top, #1a2a4557 0% 100%);
+    background: #161b1d linear-gradient(#1a2a4557 0% 100%);
   }
 
   :scope .handsontable .htBorder.htFillBorder {
@@ -121,9 +102,9 @@
   }
 
   :scope .handsontableInput {
-    box-shadow: 0 0 0 2px #5292f7 inset;
     color: #e3e3e3;
     background-color: #161b1d;
+    box-shadow: inset 0 0 0 2px #5292f7;
   }
 
   :scope .handsontable .htDimmed {
@@ -135,11 +116,11 @@
   }
 
   :scope .handsontable .htPlaceholder {
-    color: #999999;
+    color: #999;
   }
 
   :scope .handsontable .htAutocompleteArrow {
-    color: #eeeeee;
+    color: #eee;
   }
 
   :scope .handsontable td .htAutocompleteArrow:hover {
@@ -151,38 +132,33 @@
   }
 
   :scope .htCommentCell:after {
-    border-left-color: transparent;
-    border-top-color: #ff0000;
+    border-top-color: red;
+    border-left-color: #0000;
   }
 
   :scope .handsontable.listbox .ht_master table {
-    border-color: #454545;
     background-color: #161b1d;
     background-image: none;
+    border-color: #454545;
   }
 
-  :scope .handsontable.listbox th,
-  :scope .handsontable.listbox tr:first-child th,
-  :scope .handsontable.listbox tr:last-child th,
-  :scope .handsontable.listbox tr:first-child td,
-  :scope .handsontable.listbox td {
-    border-color: transparent;
+  :scope .handsontable.listbox th, :scope .handsontable.listbox tr:first-child th, :scope .handsontable.listbox tr:last-child th, :scope .handsontable.listbox tr:first-child td, :scope .handsontable.listbox td {
+    border-color: #0000;
   }
 
   :scope .handsontable.listbox td.htDimmed {
     color: inherit;
   }
 
-  :scope .handsontable.listbox tr td.current,
-  :scope .handsontable.listbox tr:hover td {
+  :scope .handsontable.listbox tr td.current, :scope .handsontable.listbox tr:hover td {
     background-color: #1f2629;
     background-image: none;
   }
 
   :scope .handsontable td.htSearchResult {
+    color: #fbe9cf;
     background-color: #372815;
     background-image: none;
-    color: #fbe9cf;
   }
 
   :scope .htBordered.htTopBorderSolid {
@@ -203,7 +179,7 @@
 
   :scope .htCommentTextArea {
     background-color: #3b3716;
-    border-color: #999999;
+    border-color: #999;
     box-shadow: 1px 1px 2px #39464c;
   }
 
@@ -221,7 +197,7 @@
 
   :scope .htCollapseButton {
     border-color: #353535;
-    box-shadow: 1px 1px 3px rgba(0, 0, 0, 0.4);
+    box-shadow: 1px 1px 3px #0006;
   }
 
   :scope .htCollapseButton:after {
@@ -236,15 +212,15 @@
 
   :scope .handsontable tr th .htExpandButton {
     border-color: #353535;
-    box-shadow: 1px 1px 3px rgba(0, 0, 0, 0.4);
+    box-shadow: 1px 1px 3px #0006;
   }
 
   :scope .collapsibleIndicator {
-    border-color: #a6a6a6;
     color: #d7d7d7;
-    box-shadow: 0px 0px 0px 6px #1f2629;
     background-color: #1f2629;
     background-image: none;
+    border-color: #a6a6a6;
+    box-shadow: 0 0 0 6px #1f2629;
   }
 
   :scope .handsontable table tr th.lightRightBorder {
@@ -258,20 +234,20 @@
   }
 
   :scope .htMobileEditorContainer .inputs textarea {
-    border-color: #a1a1a1;
     box-shadow: none;
+    border-color: #a1a1a1;
   }
 
   :scope .htMobileEditorContainer .cellPointer {
-    border-left-color: transparent;
-    border-right-color: transparent;
     border-bottom-color: #383838;
+    border-left-color: #0000;
+    border-right-color: #0000;
   }
 
   :scope .htMobileEditorContainer .cellPointer:before {
-    border-left-color: transparent;
-    border-right-color: transparent;
-    border-bottom-color: #333333;
+    border-bottom-color: #333;
+    border-left-color: #0000;
+    border-right-color: #0000;
   }
 
   :scope .htMobileEditorContainer .moveHandle:after {
@@ -284,7 +260,7 @@
   }
 
   :scope .htMobileEditorContainer .leftButton:active:after {
-    border-color: #444444;
+    border-color: #444;
   }
 
   :scope .htMobileEditorContainer .rightButton:after {
@@ -293,7 +269,7 @@
   }
 
   :scope .htMobileEditorContainer .rightButton:active:after {
-    border-color: #444444;
+    border-color: #444;
   }
 
   :scope .htMobileEditorContainer .upButton:after {
@@ -302,7 +278,7 @@
   }
 
   :scope .htMobileEditorContainer .upButton:active:after {
-    border-color: #444444;
+    border-color: #444;
   }
 
   :scope .htMobileEditorContainer .downButton:after {
@@ -311,7 +287,7 @@
   }
 
   :scope .htMobileEditorContainer .downButton:active:after {
-    border-color: #444444;
+    border-color: #444;
   }
 
   :scope .htContextMenu table.htCore {
@@ -327,8 +303,7 @@
     color: #d1d1d1;
   }
 
-  :scope .htContextMenu table tbody tr td.current,
-  :scope .htContextMenu table tbody tr td.zeroclipboard-is-hover {
+  :scope .htContextMenu table tbody tr td.current, :scope .htContextMenu table tbody tr td.zeroclipboard-is-hover {
     background-color: #21292c;
     background-image: none;
   }
@@ -338,48 +313,44 @@
   }
 
   :scope .htContextMenu table tbody tr td.htDisabled {
-    color: #999999;
+    color: #999;
   }
 
   :scope .htContextMenu table tbody tr td.htDisabled:hover {
+    color: #999;
     background-color: #161b1d;
     background-image: none;
-    color: #999999;
   }
 
   :scope .pika-single {
     color: #d1d1d1;
     background-color: #161b1d;
     background-image: none;
-    border-color: #454545;
-    border-bottom-color: #4c4c4c;
+    border-color: #454545 #454545 #4c4c4c;
   }
 
   :scope .pika-single.is-bound {
-    box-shadow: 0 5px 15px -5px rgba(0, 0, 0, 0.5);
+    box-shadow: 0 5px 15px -5px #00000080;
   }
 
   :scope .pika-label {
     background-color: #161b1d;
   }
 
-  :scope .pika-prev,
-  :scope .pika-next {
-    background-color: transparent;
+  :scope .pika-prev, :scope .pika-next {
+    background-color: #0000;
   }
 
-  :scope .pika-prev,
-  :scope .is-rtl .pika-next {
-    background-image: url('data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABQAAAAeCAYAAAAsEj5rAAAAUklEQVR42u3VMQoAIBADQf8Pgj+OD9hG2CtONJB2ymQkKe0HbwAP0xucDiQWARITIDEBEnMgMQ8S8+AqBIl6kKgHiXqQqAeJepBo/z38J/U0uAHlaBkBl9I4GwAAAABJRU5ErkJggg==');
+  :scope .pika-prev, :scope .is-rtl .pika-next {
+    background-image: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABQAAAAeCAYAAAAsEj5rAAAAUklEQVR42u3VMQoAIBADQf8Pgj+OD9hG2CtONJB2ymQkKe0HbwAP0xucDiQWARITIDEBEnMgMQ8S8+AqBIl6kKgHiXqQqAeJepBo/z38J/U0uAHlaBkBl9I4GwAAAABJRU5ErkJggg==");
   }
 
-  :scope .pika-next,
-  :scope .is-rtl .pika-prev {
-    background-image: url('data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABQAAAAeCAYAAAAsEj5rAAAAU0lEQVR42u3VOwoAMAgE0dwfAnNjU26bYkBCFGwfiL9VVWoO+BJ4Gf3gtsEKKoFBNTCoCAYVwaAiGNQGMUHMkjGbgjk2mIONuXo0nC8XnCf1JXgArVIZAQh5TKYAAAAASUVORK5CYII=');
+  :scope .pika-next, :scope .is-rtl .pika-prev {
+    background-image: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABQAAAAeCAYAAAAsEj5rAAAAU0lEQVR42u3VOwoAMAgE0dwfAnNjU26bYkBCFGwfiL9VVWoO+BJ4Gf3gtsEKKoFBNTCoCAYVwaAiGNQGMUHMkjGbgjk2mIONuXo0nC8XnCf1JXgArVIZAQh5TKYAAAAASUVORK5CYII=");
   }
 
   :scope .pika-table th {
-    color: #999999;
+    color: #999;
   }
 
   :scope .pika-button {
@@ -389,15 +360,15 @@
   }
 
   :scope .pika-week {
-    color: #999999;
+    color: #999;
   }
 
   :scope .is-today .pika-button {
-    color: #33aaff;
+    color: #3af;
   }
 
   :scope .is-selected .pika-button {
-    color: #ffffff;
+    color: #fff;
     background-color: #005591;
     background-image: none;
     box-shadow: inset 0 1px 3px #178fe5;
@@ -409,27 +380,27 @@
   }
 
   :scope .is-startrange .pika-button {
-    color: #ffffff;
+    color: #fff;
+    box-shadow: none;
     background-color: #375b0f;
     background-image: none;
-    box-shadow: none;
   }
 
   :scope .is-endrange .pika-button {
-    color: #ffffff;
+    color: #fff;
+    box-shadow: none;
     background-color: #005591;
     background-image: none;
-    box-shadow: none;
   }
 
   :scope .is-disabled .pika-button {
-    color: #999999;
+    color: #999;
   }
 
   :scope .pika-button:hover {
-    color: #ffffff;
+    color: #fff;
+    box-shadow: none;
     background-color: #824100;
     background-image: none;
-    box-shadow: none;
   }
 }

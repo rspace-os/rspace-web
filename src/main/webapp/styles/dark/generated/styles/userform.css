@@ -28,34 +28,29 @@
     color: #e3e3e3;
   }
 
-  :scope .profileEditButton,
-  :scope .myProfileButton {
-    border-color: #afafaf;
+  :scope .profileEditButton, :scope .myProfileButton {
     background-color: #161b1d;
     background-image: none;
+    border-color: #afafaf;
     text-shadow: none !important;
   }
 
-  :scope .profileEditButton.disabled,
-  :scope .profileEditButton.disabled:hover,
-  :scope .profileEditButton.disabled:focus {
+  :scope .profileEditButton.disabled, :scope .profileEditButton.disabled:hover, :scope .profileEditButton.disabled:focus {
     color: #8f8f8f;
   }
 
-  :scope .groupsListLink:focus,
-  :scope .profileEditButton:focus,
-  :scope .profileUploadButton:focus {
-    box-shadow: 0px 0px 5px rgba(209, 209, 209, 0.8) !important;
+  :scope .groupsListLink:focus, :scope .profileEditButton:focus, :scope .profileUploadButton:focus {
+    box-shadow: 0 0 5px #d1d1d1cc !important;
   }
 
   :scope #setOrcidIdButton {
-    background-image: url('/images/integrations/orcid-small.png');
+    background-image: url("/images/integrations/orcid-small.png");
   }
 
   :scope .profileUploadButton {
-    border-color: #afafaf;
-    background-color: transparent;
+    background-color: #0000;
     background-image: none;
+    border-color: #afafaf;
     text-shadow: none !important;
   }
 

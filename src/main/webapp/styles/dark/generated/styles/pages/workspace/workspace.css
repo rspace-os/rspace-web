@@ -8,48 +8,46 @@
     color: #8282f5;
   }
 
-  :scope a.workspace-link,
-  :scope a.workspace-link:visited {
+  :scope a.workspace-link, :scope a.workspace-link:visited {
     color: #9ac7f4;
   }
 
   :scope #dropper dt {
     color: #bcbcbc;
-    border-color: currentcolor;
-    background-color: transparent;
+    background-color: #0000;
     background-image: none;
   }
 
   :scope #dropper dt a {
     color: #bcbcbc;
-    background-color: transparent;
-    background-image: url("/images/blueDropDownArrow.png");
     box-shadow: none;
+    background-color: #0000;
+    background-image: url("/images/blueDropDownArrow.png");
   }
 
   :scope #dropper dt a:focus .ui-button-text {
-    text-shadow: 0px 0px 5px rgba(209, 209, 209, 0.8) !important;
+    text-shadow: 0 0 5px #d1d1d1cc !important;
   }
 
   :scope #dropper dt a span {
     color: #bcbcbc;
-    background-color: transparent;
-    background-image: none;
     box-shadow: none;
+    background-color: #0000;
+    background-image: none;
   }
 
   :scope #dropper dd ul li {
-    background-color: transparent !important;
-    background-image: none !important;
-    background-image: none;
     box-shadow: none;
+    background-image: none;
+    background-color: #0000 !important;
+    background-image: none !important;
   }
 
   :scope #dropper dd ul li a {
-    background-color: transparent !important;
-    background-image: none !important;
-    background-image: none;
     box-shadow: none;
+    background-image: none;
+    background-color: #0000 !important;
+    background-image: none !important;
   }
 
   :scope #search_options {
@@ -57,48 +55,35 @@
   }
 
   :scope .searchInputHolder {
-    border-color: #afafaf;
     background-color: #161b1d;
+    border-color: #afafaf;
   }
 
   :scope #search_submit {
-    color: #ffffff;
-    background-color: transparent;
+    color: #fff;
+    background-color: #0000;
   }
 
   :scope #search_submit:focus {
     box-shadow: none !important;
-    text-shadow: 0px 0px 5px rgba(209, 209, 209, 0.8) !important;
+    text-shadow: 0 0 5px #d1d1d1cc !important;
   }
 
   :scope #search_submit .glyphicon:hover {
-    text-shadow: 0px 1px 5px #505050;
+    text-shadow: 0 1px 5px #505050;
   }
 
   :scope #search_submit.search.ui-button.ui-widget.ui-state-default {
-    background-image: -webkit-gradient(linear, left top, left bottom, color-stop(0%, #33495b), color-stop(100%, #33495b));
-    background-color: transparent;
-    background-image: -webkit-linear-gradient(top, #33495b 0%, #33495b 100%);
-  }
-
-  :scope input:focus {
-    outline-color: currentcolor;
-  }
-
-  :scope input[type=text]:focus {
-    outline-color: currentcolor;
-  }
-
-  :scope button:focus {
-    outline-color: currentcolor;
+    background-image: -webkit-gradient(linear, left top, left bottom, from(#33495b), to(#33495b));
+    background-color: #0000;
+    background-image: -webkit-linear-gradient(top, #33495b 0% 100%);
   }
 
   :scope .repeatElements .operator {
     color: #c4c4c4 !important;
   }
 
-  :scope .advanced_search_text,
-  :scope .advanced_search_date {
+  :scope .advanced_search_text, :scope .advanced_search_date {
     border-color: #4e4e4e;
   }
 
@@ -106,18 +91,15 @@
     background-color: #2a3437;
   }
 
-  :scope .adders,
-  :scope .addCont {
-    border-color: #4e4e4e;
+  :scope .adders, :scope .addCont {
     background: -moz-linear-gradient(top, #1f2729 0%, #344145 100%);
-    background-color: #1f2729;
-    background-image: none;
+    border-color: #4e4e4e;
   }
 
   :scope .removeIt {
-    color: #ffffff !important;
     background-color: #982622;
     background-image: none;
+    color: #fff !important;
   }
 
   :scope .removeIt:hover {
@@ -127,23 +109,17 @@
 
   :scope .removeCont {
     color: #e6c0b1;
-    border-color: #4e4e4e;
     background: -moz-linear-gradient(top, #1f2729 0%, #344145 100%);
-    background-color: #1f2729;
-    background-image: none;
+    border-color: #4e4e4e;
   }
 
   :scope .orderButtonClass {
-    background-color: transparent;
+    background-color: #0000;
     background-image: none;
   }
 
   :scope .msgArea {
     border-color: #595959;
-  }
-
-  :scope div.viewActionMenu {
-    background-color: none;
   }
 
   :scope .formfield_highlighted {
@@ -162,33 +138,24 @@
     color: #9acef7 !important;
   }
 
-  :scope .rs-record-info-panel #inlineRenameRecordForm.info-panel input.editable:hover,
-  :scope .rs-record-info-panel #inlineRenameRecordForm.info-panel input.editable:focus,
-  :scope .rs-record-info-panel #inlineRenameRecordForm.info-panel input.editable:active {
-    background-color: rgba(22, 27, 29, 0.9);
+  :scope .rs-record-info-panel #inlineRenameRecordForm.info-panel input.editable:hover, :scope .rs-record-info-panel #inlineRenameRecordForm.info-panel input.editable:focus, :scope .rs-record-info-panel #inlineRenameRecordForm.info-panel input.editable:active {
+    background-color: #161b1de6;
     background-image: none;
   }
 
-  :scope .rs-record-info-panel #inlineRenameRecordForm textarea,
-  :scope .rs-record-info-panel #inlineRenameRecordForm input {
-    background-color: transparent;
-    background-image: none;
-    border-color: transparent;
+  :scope .rs-record-info-panel #inlineRenameRecordForm textarea, :scope .rs-record-info-panel #inlineRenameRecordForm input {
     color: inherit;
+    background-color: #0000;
+    background-image: none;
+    border-color: #0000;
   }
 
-  :scope .rs-record-info-panel #inlineRenameRecordForm textarea.editable:hover,
-  :scope .rs-record-info-panel #inlineRenameRecordForm textarea.editable:focus,
-  :scope .rs-record-info-panel #inlineRenameRecordForm textarea.editable:active,
-  :scope .rs-record-info-panel #inlineRenameRecordForm input.editable:hover,
-  :scope .rs-record-info-panel #inlineRenameRecordForm input.editable:focus,
-  :scope .rs-record-info-panel #inlineRenameRecordForm input.editable:active {
-    border-color: transparent;
-    border-bottom-color: #6389a8;
+  :scope .rs-record-info-panel #inlineRenameRecordForm textarea.editable:hover, :scope .rs-record-info-panel #inlineRenameRecordForm textarea.editable:focus, :scope .rs-record-info-panel #inlineRenameRecordForm textarea.editable:active, :scope .rs-record-info-panel #inlineRenameRecordForm input.editable:hover, :scope .rs-record-info-panel #inlineRenameRecordForm input.editable:focus, :scope .rs-record-info-panel #inlineRenameRecordForm input.editable:active {
+    border-color: #0000 #0000 #6389a8;
   }
 
   :scope .rs-record-info-panel #inlineRenameRecordForm button {
-    background-color: transparent;
+    background-color: #0000;
     background-image: none;
   }
 
@@ -197,7 +164,7 @@
   }
 
   :scope .rs-record-info-panel #inlineRenameRecordForm button .glyphicon:hover {
-    text-shadow: 1px 1px 3px #666666;
+    text-shadow: 1px 1px 3px #666;
   }
 
   :scope .breadcrumb {
@@ -208,14 +175,10 @@
     color: inherit;
   }
 
-  :scope #notebookTags li {
-    border-color: currentcolor;
-  }
-
   :scope #notebookTags div.tagit-choice {
+    color: #c0e2fc;
     background-color: #33495b;
     background-image: none;
-    color: #c0e2fc;
   }
 
   :scope #notebookTags div.tagit-choice-inv {
@@ -225,13 +188,13 @@
   }
 
   :scope #notebookTags li.tagit-choice {
+    color: #c0e2fc;
     background-color: #33495b;
     background-image: none;
-    color: #c0e2fc;
   }
 
   :scope #notebookTags li.tagit-choice:hover {
-    color: #ffffff;
+    color: #fff;
     background-color: #2f4454;
     background-image: none;
   }
@@ -241,7 +204,7 @@
   }
 
   :scope #notebookTags li .tagit-close .text-icon {
-    color: #ffffff;
+    color: #fff;
   }
 
   :scope #notebookTags li .tagit-close .text-icon:hover {
@@ -253,31 +216,22 @@
     border-bottom-color: #6389a8;
   }
 
-  :scope #notebookTags .tagit-new input:focus,
-  :scope #notebookTags .tagit-new input:hover,
-  :scope #notebookTags .tagit-new input:active {
-    background-color: rgba(22, 27, 29, 0.5);
+  :scope #notebookTags .tagit-new input:focus, :scope #notebookTags .tagit-new input:hover, :scope #notebookTags .tagit-new input:active {
+    background-color: #161b1d80;
     background-image: none;
   }
 
-  :scope #editTags,
-  :scope #saveTags {
-    background-color: transparent;
+  :scope #editTags, :scope #saveTags {
+    background-color: #0000;
     background-image: none;
   }
 
-  :scope #editTags .glyphicon,
-  :scope #saveTags .glyphicon {
+  :scope #editTags .glyphicon, :scope #saveTags .glyphicon {
     color: #2196f3;
   }
 
-  :scope #editTags .glyphicon:hover,
-  :scope #saveTags .glyphicon:hover {
-    text-shadow: 1px 1px 3px #666666;
-  }
-
-  :scope .mainTable tr th {
-    border-bottom-color: currentcolor !important;
+  :scope #editTags .glyphicon:hover, :scope #saveTags .glyphicon:hover {
+    text-shadow: 1px 1px 3px #666;
   }
 
   :scope .rs-record-info-panel .rs-record-header-line {

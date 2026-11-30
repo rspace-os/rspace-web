@@ -12,8 +12,7 @@
     box-shadow: none;
   }
 
-  :scope .isResizable,
-  :scope .singleLineFieldInDocViewMode {
+  :scope .isResizable, :scope .singleLineFieldInDocViewMode {
     background-color: #161b1d;
     background-image: none;
   }
