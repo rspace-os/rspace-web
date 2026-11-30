@@ -907,7 +907,7 @@ class GalleryFilestoresApiControllerWriteOpsTest {
     List<ApiGalleryFilestoreLinkedDocument> result =
         controller.getFilestoreItemLinkedDocuments(1L, "/run.dat", user);
 
-    // an item the caller cannot read never carries a relation
+    // the lookup gives a hidden item no relation, and the row passes that through
     assertThat(result)
         .extracting(
             ApiGalleryFilestoreLinkedDocument::getGlobalId,

@@ -119,7 +119,7 @@ const FilestoreLinkedDocumentsSchema = v.array(
   }),
 );
 
-export type FilestoreReferencingInventoryItems = {
+type FilestoreReferencingInventoryItems = {
   items: ReadonlyArray<ReferencingInventoryItem>;
   privateByOwner: ReadonlyArray<PrivateLinkedRecordsByOwner>;
 };
