@@ -6136,8 +6136,10 @@ components:
               description: Always null; a filestore item has no versions.
         - title: No link
           description: >
-            null: no link. Returned for an extra field that holds none, whatever its type; sent
-            in a request, it clears the field's link.
+            null: no link. Returned for an extra field that holds none, whatever its type. In a
+            request it clears the link of a template-defined Link field, a template's default
+            included; an extra Link field refuses it when `type` is sent, and keeps its link when
+            `type` is left out.
           nullable: true
           enum:
             - null
