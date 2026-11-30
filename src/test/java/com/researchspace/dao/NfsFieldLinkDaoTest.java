@@ -205,6 +205,31 @@ public class NfsFieldLinkDaoTest extends SpringTransactionalTest {
   }
 
   @Test
+  public void aFilestorePathIsTrimmedBeforeItsTrailingSlashIsDroppedAsADownloadUsesIt() {
+    User u = createAndSaveUserIfNotExists("nfslinkdao10");
+    initialiseContentWithEmptyContent(u);
+    // "/ /" is saved as "/ " and "// /" as "// ": both are used as "/"
+    NfsFileStore space = savedStore(u, "/ ");
+    StructuredDocument underSpace = documentLinking(u, space, "/share/report.txt");
+    NfsFileStore slashesSpace = savedStore(u, "// ");
+    StructuredDocument underSlashesSpace = documentLinking(u, slashesSpace, "share/report.txt");
+    List<String> path = List.of("share/report.txt");
+
+    Long spaceFs = space.getFileSystem().getId();
+    assertThat(nfsDao.getDocumentsLinkingTo(spaceFs, path, u, EnumSet.of(LeadingSlashes.MORE)))
+        .extracting(StructuredDocument::getId)
+        .containsExactly(underSpace.getId());
+    assertThat(nfsDao.getDocumentsLinkingTo(spaceFs, path, u, EnumSet.of(LeadingSlashes.ONE)))
+        .isEmpty();
+    Long slashesFs = slashesSpace.getFileSystem().getId();
+    assertThat(nfsDao.getDocumentsLinkingTo(slashesFs, path, u, EnumSet.of(LeadingSlashes.ONE)))
+        .extracting(StructuredDocument::getId)
+        .containsExactly(underSlashesSpace.getId());
+    assertThat(nfsDao.getDocumentsLinkingTo(slashesFs, path, u, EnumSet.of(LeadingSlashes.MORE)))
+        .isEmpty();
+  }
+
+  @Test
   public void ignoresDeletedDocumentsAndDeletesRows() {
     User u = createAndSaveUserIfNotExists("nfslinkdao2");
     initialiseContentWithEmptyContent(u);

@@ -33,13 +33,15 @@ public enum LeadingSlashes {
     if (spellings == null || spellings.size() == values().length) {
       return "";
     }
-    // as NfsFileStore.validateTargetPath, drop one trailing slash from any base but "/": a base
-    // saved as "//" is used as "/"
+    // as NfsFileStore.validateTargetPath, trim the base, then drop one trailing slash from any
+    // base but "/": a base saved as "//" or "/ " is used as "/"
+    // ponytail: trims spaces only, Java's trim() also strips tabs and line breaks
+    String trimmed = "trim(trailing ' ' from " + basePath + ")";
     String usedBase =
         String.format(
             "case when length(%1$s) > 1 and %1$s like '%%/'"
                 + " then substring(%1$s, 1, length(%1$s) - 1) else coalesce(%1$s, '') end",
-            basePath);
+            trimmed);
     String path = "concat(" + usedBase + ", " + relativePath + ")";
     return spellings.stream()
         .map(spelling -> spelling.hql(path))
