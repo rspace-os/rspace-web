@@ -272,10 +272,12 @@ public class FieldLinksEntitySyncImpl implements FieldLinksEntitiesSynchronizer 
     }
     FieldContents removedContent = delta.getRemoved();
     if (removedContent.hasAnyElements()) {
+      // Only undelete links the autosave marked deleted. Creating a link here would skip the
+      // permission checks a save makes, and could link a file the user cannot read.
       for (EcatMediaFile emf : removedContent.getAllMediaFiles().getElements()) {
-        field.addMediaFileLink(emf);
-        fieldDao.save(field);
+        field.setMediaFileLinkDeleted(emf, false);
       }
+      fieldDao.save(field);
     }
     return delta;
   }
