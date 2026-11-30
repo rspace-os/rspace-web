@@ -167,8 +167,7 @@ public class NfsDaoHibernate implements NfsDao {
     if (filestoreOwner != null) {
       where +=
           " and l.fileStore.user = :owner"
-              + LeadingSlashes.hqlCondition(
-                  "concat(coalesce(l.fileStore.path, ''), l.relPath)", spellings);
+              + LeadingSlashes.hqlCondition("l.fileStore.path", "l.relPath", spellings);
     }
     var query =
         sessionFactory

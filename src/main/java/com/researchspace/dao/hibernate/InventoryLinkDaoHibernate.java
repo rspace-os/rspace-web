@@ -123,8 +123,7 @@ public class InventoryLinkDaoHibernate extends GenericDaoHibernate<InventoryLink
     if (filestoreOwner != null) {
       hql +=
           " and l.filestoreId in (select s.id from NfsFileStore s where s.user = :owner"
-              + LeadingSlashes.hqlCondition(
-                  "concat(coalesce(s.path, ''), l.targetRemotePath)", spellings)
+              + LeadingSlashes.hqlCondition("s.path", "l.targetRemotePath", spellings)
               + ")";
     }
     var query =

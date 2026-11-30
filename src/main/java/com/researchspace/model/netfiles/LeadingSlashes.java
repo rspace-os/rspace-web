@@ -22,15 +22,27 @@ public enum LeadingSlashes {
   }
 
   /**
-   * An HQL condition, starting with {@code and}, keeping the paths that {@code pathExpression}
-   * spells with one of {@code spellings}; empty when that is every spelling.
+   * An HQL condition, starting with {@code and}, keeping the links whose path, the filestore path
+   * {@code basePath} as {@link NfsFileStore#getAbsolutePath} uses it followed by {@code
+   * relativePath}, is spelled with one of {@code spellings}; empty when that is every spelling.
+   * Both arguments are concatenated into the query, so they must be fixed HQL expressions, never
+   * user input.
    */
-  public static String hqlCondition(String pathExpression, Set<LeadingSlashes> spellings) {
+  public static String hqlCondition(
+      String basePath, String relativePath, Set<LeadingSlashes> spellings) {
     if (spellings == null || spellings.size() == values().length) {
       return "";
     }
+    // as NfsFileStore.validateTargetPath, drop one trailing slash from any base but "/": a base
+    // saved as "//" is used as "/"
+    String usedBase =
+        String.format(
+            "case when length(%1$s) > 1 and %1$s like '%%/'"
+                + " then substring(%1$s, 1, length(%1$s) - 1) else coalesce(%1$s, '') end",
+            basePath);
+    String path = "concat(" + usedBase + ", " + relativePath + ")";
     return spellings.stream()
-        .map(spelling -> spelling.hql(pathExpression))
+        .map(spelling -> spelling.hql(path))
         .collect(Collectors.joining(" or ", " and (", ")"));
   }
 

@@ -35,15 +35,15 @@ nothing in the schema says which documents link a Filestore item, unlike Gallery
    path without the slash, and reads a first folder named like the share as the share after none or
    one slash but not after two. So the lookup asks the client which spellings of the stored form (no
    leading slash, one, or more) it opens as the same file as the looked-up path, and matches links
-   only in those, reading a link's spelling from its filestore's base and its own path. SMBJ and iRODS
-   answer by running their own path resolution on each spelling; jcifs opens all three alike unless
-   it hands downloads to SMBJ; any other client keeps a path with a leading slash apart from one
-   without. Matching at lookup time leaves the stored form and the clients' path resolution as they
-   are: recomputing the stored form would need a data migration, and changing the resolution would
-   change which file existing links open. Where the slash names the same file (a login chrooted to
-   its home) the lookup fails closed: a user's own links through a relative and an absolute base no
-   longer meet, nor do document links that older Gallery versions wrote without the slash through a
-   filestore with no base.
+   only in those, reading a link's spelling from its filestore's base, as a download uses it, and
+   its own path. SMBJ and iRODS answer by running their own path resolution on each spelling; jcifs
+   opens all three alike unless it hands downloads to SMBJ; any other client keeps a path with a
+   leading slash apart from one without. Matching at lookup time leaves the stored form and the
+   clients' path resolution as they are: recomputing the stored form would need a data migration,
+   and changing the resolution would change which file existing links open. Where the slash names
+   the same file (a login chrooted to its home) the lookup fails closed: a user's own links through
+   a relative and an absolute base no longer meet, nor do document links that older Gallery versions
+   wrote without the slash through a filestore with no base.
 3. Rows follow autosaved content, as `FieldAttachment` does: a link counts as soon as it is in the
    editor, and cancelling an edit re-reads the saved content.
 4. A link whose filestore id does not exist in this instance is skipped, not failed: archive imports

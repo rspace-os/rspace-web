@@ -188,6 +188,23 @@ public class NfsFieldLinkDaoTest extends SpringTransactionalTest {
   }
 
   @Test
+  public void aLinksLeadingSlashesAreReadFromItsFilestorePathAsADownloadUsesIt() {
+    User u = createAndSaveUserIfNotExists("nfslinkdao9");
+    initialiseContentWithEmptyContent(u);
+    // a filestore path typed as "///" is saved as "//" and used as "/"
+    NfsFileStore root = savedStore(u, "//");
+    StructuredDocument linking = documentLinking(u, root, "share/report.txt");
+    Long fsId = root.getFileSystem().getId();
+    List<String> path = List.of("share/report.txt");
+
+    assertThat(nfsDao.getDocumentsLinkingTo(fsId, path, u, EnumSet.of(LeadingSlashes.ONE)))
+        .extracting(StructuredDocument::getId)
+        .containsExactly(linking.getId());
+    assertThat(nfsDao.getDocumentsLinkingTo(fsId, path, u, EnumSet.of(LeadingSlashes.MORE)))
+        .isEmpty();
+  }
+
+  @Test
   public void ignoresDeletedDocumentsAndDeletesRows() {
     User u = createAndSaveUserIfNotExists("nfslinkdao2");
     initialiseContentWithEmptyContent(u);
