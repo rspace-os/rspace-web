@@ -83,7 +83,7 @@ configurations. Currently, we have duplicated config files in
 `src/test/resources` and `src/main/resources` so that both the application
 and the tests run properly.
 
-There are three profiles:
+There are three main profiles:
 1. `dev` configuration for running tests. This is set automatically when
    you call `mvn test` or `mvn verify`, or run tests through eclipse.
 2. `run` legacy configuration for running the application on localhost. We
@@ -120,7 +120,7 @@ mvn test -Dtest=ProdConfigWiringTest
 ##### Further detail
 
 Spring profiles are defined in the package `com.axiope.service.cfg` and are
-activated by the `spring.active.profiles` and `spring.profiles.default` java
+activated by the `spring.profiles.active` and `spring.profiles.default` java
 system properties.
 
 The idea is that bean wiring for different environments is set up

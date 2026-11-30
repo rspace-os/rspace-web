@@ -21,7 +21,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 /**
  * Databases first initialised under the legacy run profile hold an Experiment form with no Date
- * field. Booting prod over them must not break first-login content creation.
+ * field. Booting prod over them must not break new-account content setup.
  */
 @ExtendWith(MockitoExtension.class)
 class ExperimentLegacyFormTest {

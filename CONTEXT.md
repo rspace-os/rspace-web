@@ -701,9 +701,9 @@ resolved during design. This file is a glossary only — no implementation detai
 ## Runtime configuration
 
 - **Spring profile**: the named wiring a running RSpace starts with. RSpace picks it at
-  startup, not at build time, so every server gets the same WAR. `prod` is the only profile
-  for a running server, whether at a customer, on Pangolin, on a laptop or in e2e CI. `dev`
-  exists only for the JUnit suite.
+  startup, not at build time, so the profile isn't built into the WAR. `prod` is the
+  default and the wiring customers run. `run` is a legacy override, kept for comparison
+  until removed. `dev` and the other test profiles exist only for the JUnit suite.
   _Avoid_: compiled with a profile, run build, prod build
 
 - **Deployment property**: a per-server setting that switches a feature on or off, or
@@ -716,7 +716,9 @@ resolved during design. This file is a glossary only — no implementation detai
   `run`.
   _Avoid_: run profile (when the context is meant)
 
-- **Example content**: the forms, documents and notebook RSpace creates for each new user on
-  first login, the same built-in set customers get. It is not the test fixtures that the
-  JUnit-only `dev` profile creates, such as "Full Notebook", "Other Data" and example images.
+- **Example content**: the example documents and notebook RSpace puts in each new user's
+  Examples folder when their account is set up, on creation or first login, and the built-in
+  forms it creates once per server. It is the same built-in set customers get. It is not the
+  test fixtures that the `run` and JUnit `dev` profiles create, such as "Full Notebook",
+  "Other Data" and example images.
   _Avoid_: seed data, default content, run content
