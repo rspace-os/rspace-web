@@ -212,7 +212,6 @@ settings:
 overrides:
   miew-react: 0.12.1
   '@sa11y/vitest>vitest': 5.1.2
-  react-pdf>pdfjs-dist: 6.5.438
   katex@<0.19.1: 0.19.1
 
 packageExtensionsChecksum: sha256-wCC8NPh774CqMc7dRG/fcwZpxqbNmLfvJOunBxWhlJo=
