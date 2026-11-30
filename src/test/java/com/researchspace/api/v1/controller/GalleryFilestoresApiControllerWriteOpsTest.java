@@ -1,6 +1,7 @@
 package com.researchspace.api.v1.controller;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -876,16 +877,19 @@ class GalleryFilestoresApiControllerWriteOpsTest {
     assertEquals(7L, result.get(1).getId());
     assertEquals("Buffer A", result.get(1).getName());
     assertEquals("SAMPLE", result.get(1).getType());
+    assertEquals("IsSourceOf", result.get(1).getRelationType());
+    assertNull(result.get(0).getRelationType());
     // an item the caller cannot read gives away its kind and its owner only
     assertNull(result.get(2).getId());
     assertNull(result.get(2).getGlobalId());
     assertNull(result.get(2).getName());
     assertEquals("INSTRUMENT", result.get(2).getType());
     assertEquals("Grace Hopper", result.get(2).getOwnerFullName());
+    assertNull(result.get(2).getRelationType());
   }
 
   @Test
-  void getFilestoreItemLinkedDocuments_listsAnItemOnceWhateverRelationsItsLinksHold() {
+  void getFilestoreItemLinkedDocuments_listsAReadableItemOncePerRelationWithThatRelation() {
     NfsFileStore store = GalleryFilestoreTestUtils.createS3FileSystemAndFileStore(1L, "s3", user);
     when(nfsManager.getNfsFileStore(1L)).thenReturn(store);
     FilestoreLinkingItem hidden =
@@ -903,10 +907,16 @@ class GalleryFilestoresApiControllerWriteOpsTest {
     List<ApiGalleryFilestoreLinkedDocument> result =
         controller.getFilestoreItemLinkedDocuments(1L, "/run.dat", user);
 
-    // two items the caller cannot read stay two rows
+    // an item the caller cannot read never carries a relation
     assertThat(result)
-        .extracting(ApiGalleryFilestoreLinkedDocument::getGlobalId)
-        .containsExactly(null, null, "SA7");
+        .extracting(
+            ApiGalleryFilestoreLinkedDocument::getGlobalId,
+            ApiGalleryFilestoreLinkedDocument::getRelationType)
+        .containsExactly(
+            tuple(null, null),
+            tuple(null, null),
+            tuple("SA7", "IsSourceOf"),
+            tuple("SA7", "References"));
   }
 
   @Test

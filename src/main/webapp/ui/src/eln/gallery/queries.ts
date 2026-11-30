@@ -115,24 +115,39 @@ const FilestoreLinkedDocumentsSchema = v.array(
     name: v.optional(v.nullable(v.string())),
     ownerFullName: v.optional(v.nullable(v.string())),
     type: v.optional(v.nullable(v.string())),
+    relationType: v.optional(v.nullable(v.string())),
   }),
 );
 
-/** Rows with a `type` other than `DOCUMENT` are Inventory items, which this panel does not list. */
-async function getFilestoreLinkedDocuments(
-  filestoreId: string,
-  remotePath: string,
-  token: string,
-): Promise<LinkedDocuments> {
+export type FilestoreReferencingInventoryItems = {
+  items: ReadonlyArray<ReferencingInventoryItem>;
+  privateByOwner: ReadonlyArray<PrivateLinkedRecordsByOwner>;
+};
+
+type FilestoreLinks = {
+  linkedDocuments: LinkedDocuments;
+  referencingInventoryItems: FilestoreReferencingInventoryItems;
+};
+
+/** Rows with a `type` other than `DOCUMENT` are Inventory items; a row without a `type` is a document. */
+async function getFilestoreLinks(filestoreId: string, remotePath: string, token: string): Promise<FilestoreLinks> {
   const { data } = await axios.get<unknown>(
     `/api/v1/gallery/filestores/${filestoreId}/linkedDocuments?remotePath=${encodeURIComponent(remotePath)}`,
     { headers: { Authorization: `Bearer ${token}` } },
   );
   const readable: Array<ReadableLinkedRecord> = [];
   const privateCounts = new Map<string, number>();
+  const items: Array<ReferencingInventoryItem> = [];
+  const privateItemCounts = new Map<string, number>();
   for (const row of parseOrThrow(FilestoreLinkedDocumentsSchema, data)) {
-    if (row.type != null && row.type !== "DOCUMENT") continue;
-    if (row.id != null && row.globalId) {
+    const owner = row.ownerFullName ?? "";
+    if (row.type != null && row.type !== "DOCUMENT") {
+      if (row.globalId) {
+        items.push(toReferencingInventoryItem(row.globalId, row.name ?? "", row.type, row.relationType ?? "", false));
+      } else {
+        privateItemCounts.set(owner, (privateItemCounts.get(owner) ?? 0) + 1);
+      }
+    } else if (row.id != null && row.globalId) {
       readable.push({
         id: row.id,
         globalId: row.globalId,
@@ -140,14 +155,19 @@ async function getFilestoreLinkedDocuments(
         ownerFullName: row.ownerFullName ?? null,
       });
     } else {
-      const owner = row.ownerFullName ?? "";
       privateCounts.set(owner, (privateCounts.get(owner) ?? 0) + 1);
     }
   }
-  return toLinkedDocuments({
-    readable,
-    privateByOwner: Array.from(privateCounts, ([ownerFullName, count]) => ({ ownerFullName, count })),
-  });
+  return {
+    linkedDocuments: toLinkedDocuments({
+      readable,
+      privateByOwner: Array.from(privateCounts, ([ownerFullName, count]) => ({ ownerFullName, count })),
+    }),
+    referencingInventoryItems: {
+      items,
+      privateByOwner: Array.from(privateItemCounts, ([ownerFullName, count]) => ({ ownerFullName, count })),
+    },
+  };
 }
 
 /** Folders and snippets are not media files; the hardened endpoint rejects their ids outright. */
@@ -169,17 +189,29 @@ export function useLinkedDocumentsQuery(file: GalleryFile) {
   });
 }
 
-export function useFilestoreLinkedDocumentsQuery(file: RemoteFile) {
+function useFilestoreLinksQuery<T>(file: RemoteFile, select: (links: FilestoreLinks) => T) {
   const { getToken } = useOauthToken();
   const filestoreId = idToString(file.path.at(0)?.id ?? null).orElse(null);
   const { remotePath } = file;
   return useQuery({
     queryKey: galleryQueryKeys.filestoreLinkedDocuments(filestoreId ?? "", remotePath),
-    queryFn: async () => getFilestoreLinkedDocuments(filestoreId as string, remotePath, await getToken()),
+    queryFn: async () => getFilestoreLinks(filestoreId as string, remotePath, await getToken()),
+    select,
     enabled: filestoreId !== null,
     retry: false,
     staleTime: INFO_PANEL_STALE_TIME,
   });
+}
+
+const selectLinkedDocuments = (links: FilestoreLinks) => links.linkedDocuments;
+const selectReferencingInventoryItems = (links: FilestoreLinks) => links.referencingInventoryItems;
+
+export function useFilestoreLinkedDocumentsQuery(file: RemoteFile) {
+  return useFilestoreLinksQuery(file, selectLinkedDocuments);
+}
+
+export function useFilestoreReferencingInventoryItemsQuery(file: RemoteFile) {
+  return useFilestoreLinksQuery(file, selectReferencingInventoryItems);
 }
 
 /**
@@ -231,30 +263,40 @@ function parseReferencingInventoryItems(data: unknown, isAttachment: boolean): A
             const type = Parsers.getValueWithKey("sourceType")(obj).flatMap(Parsers.isString);
             const relationType = Parsers.getValueWithKey("relationType")(obj).flatMap(Parsers.isString).orElse("");
 
-            return Result.all(sourceGlobalId, name, type).map(([globalId, itemName, itemType]) => {
-              const iconData = INVENTORY_PREFIX_ICON_DATA[prefixOf(globalId) ?? ""];
-              return {
-                globalId,
-                name: itemName,
-                type: itemType,
-                relationType,
-                isAttachment,
-                permalinkHref: `/globalId/${globalId}`,
-                linkableRecord: {
-                  id: parseInt(globalId.replace(/^[A-Z]{2}/, ""), 10) || null,
-                  globalId,
-                  name: itemName,
-                  get recordTypeLabel() {
-                    return iconData?.recordTypeLabel ?? i18n.t("common:recordTypes.item.singular");
-                  },
-                  iconName: iconData?.iconName ?? "container",
-                  permalinkURL: `/globalId/${globalId}`,
-                },
-              };
-            });
+            return Result.all(sourceGlobalId, name, type).map(([globalId, itemName, itemType]) =>
+              toReferencingInventoryItem(globalId, itemName, itemType, relationType, isAttachment),
+            );
           })
           .do((row) => rows.push(row));
       }
     });
   return rows;
+}
+
+function toReferencingInventoryItem(
+  globalId: string,
+  name: string,
+  type: string,
+  relationType: string,
+  isAttachment: boolean,
+): ReferencingInventoryItem {
+  const iconData = INVENTORY_PREFIX_ICON_DATA[prefixOf(globalId) ?? ""];
+  return {
+    globalId,
+    name,
+    type,
+    relationType,
+    isAttachment,
+    permalinkHref: `/globalId/${globalId}`,
+    linkableRecord: {
+      id: parseInt(globalId.replace(/^[A-Z]{2}/, ""), 10) || null,
+      globalId,
+      name,
+      get recordTypeLabel() {
+        return iconData?.recordTypeLabel ?? i18n.t("common:recordTypes.item.singular");
+      },
+      iconName: iconData?.iconName ?? "container",
+      permalinkURL: `/globalId/${globalId}`,
+    },
+  };
 }

@@ -322,9 +322,16 @@ public class GalleryFilestoresApiControllerMVCIT extends API_MVC_TestBase {
       field.setName("Raw data");
       field.setNewFieldRequest(true);
       field.setLink(link);
+      ApiInventoryLink citing = new ApiInventoryLink();
+      citing.setRelationType("References");
+      citing.setFilestoreTarget(new ApiInventoryLinkFilestoreTarget(store.getId(), "/XRD/run.dat"));
+      ApiExtraField citedData = new ApiExtraField(ExtraFieldTypeEnum.LINK);
+      citedData.setName("Cited data");
+      citedData.setNewFieldRequest(true);
+      citedData.setLink(citing);
       ApiSample update = new ApiSample();
       update.setId(sample.getId());
-      update.setExtraFields(List.of(field));
+      update.setExtraFields(List.of(field, citedData));
       sampleApiMgr.updateApiSample(update, anyUser);
 
       MvcResult result =
@@ -342,8 +349,13 @@ public class GalleryFilestoresApiControllerMVCIT extends API_MVC_TestBase {
       assertNull(result.getResolvedException());
       List<ApiGalleryFilestoreLinkedDocument> rows =
           mvcUtils.getFromJsonResponseBodyByTypeRef(result, new TypeReference<>() {});
-      assertEquals(1, rows.size());
-      assertEquals(sample.getGlobalId(), rows.get(0).getGlobalId());
+      // one row per relation the item's Link fields hold towards the file
+      assertThat(rows)
+          .extracting(ApiGalleryFilestoreLinkedDocument::getRelationType)
+          .containsExactly("IsSourceOf", "References");
+      assertThat(rows)
+          .extracting(ApiGalleryFilestoreLinkedDocument::getGlobalId)
+          .containsOnly(sample.getGlobalId());
       assertEquals("SAMPLE", rows.get(0).getType());
       assertEquals(sample.getName(), rows.get(0).getName());
     } finally {

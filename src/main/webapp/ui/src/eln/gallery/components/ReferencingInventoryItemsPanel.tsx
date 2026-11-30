@@ -3,15 +3,21 @@ import Typography from "@mui/material/Typography";
 import { DataGrid, useGridApiRef } from "@mui/x-data-grid";
 import React from "react";
 import { useTranslation } from "react-i18next";
+import type { PrivateLinkedRecordsByOwner } from "@/modules/workspace/schema";
 import GlobalId from "../../../components/GlobalId";
 import AnalyticsContext from "../../../stores/contexts/Analytics";
 import { DataGridColumn } from "../../../util/table";
-import { type ReferencingInventoryItem, useReferencingInventoryItemsQuery } from "../queries";
-import type { GalleryFile } from "../useGalleryListing";
+import {
+  type ReferencingInventoryItem,
+  useFilestoreReferencingInventoryItemsQuery,
+  useReferencingInventoryItemsQuery,
+} from "../queries";
+import type { GalleryFile, RemoteFile } from "../useGalleryListing";
 
 /**
- * One grid row per link FIELD: a source item linking through two fields
- * repeats its globalId, so each row carries its own synthetic unique id.
+ * One grid row per link field for a Gallery file, per relation for a Filestore
+ * item: either way a source item can repeat its globalId, so each row carries
+ * its own synthetic unique id.
  */
 type ReferencingItemRow = ReferencingInventoryItem & { rowId: string };
 
@@ -25,13 +31,44 @@ type ReferencingItemRow = ReferencingInventoryItem & { rowId: string };
  * @param file The GalleryFile that can be referenced by Inventory items.
  */
 export function ReferencingInventoryItemsPanel({ file }: { file: GalleryFile }): React.ReactNode {
-  const apiRef = useGridApiRef();
-  const { t } = useTranslation(["inventory", "gallery"]);
   const globalId = typeof file.globalId === "string" ? file.globalId : null;
   const referencing = useReferencingInventoryItemsQuery({
     globalId,
   });
-  const items = referencing.data ?? [];
+  return (
+    <ReferencingInventoryItemsGrid
+      items={referencing.data ?? []}
+      isError={referencing.isError}
+      loading={Boolean(globalId) && referencing.isPending}
+    />
+  );
+}
+
+export function FilestoreReferencingInventoryItemsPanel({ file }: { file: RemoteFile }): React.ReactNode {
+  const related = useFilestoreReferencingInventoryItemsQuery(file);
+  return (
+    <ReferencingInventoryItemsGrid
+      items={related.data?.items ?? []}
+      privateByOwner={related.data?.privateByOwner ?? []}
+      isError={related.isError}
+      loading={related.isLoading}
+    />
+  );
+}
+
+function ReferencingInventoryItemsGrid({
+  items,
+  privateByOwner = [],
+  isError,
+  loading,
+}: {
+  items: ReadonlyArray<ReferencingInventoryItem>;
+  privateByOwner?: ReadonlyArray<PrivateLinkedRecordsByOwner>;
+  isError: boolean;
+  loading: boolean;
+}): React.ReactNode {
+  const apiRef = useGridApiRef();
+  const { t } = useTranslation(["inventory", "gallery"]);
   const { trackEvent } = React.useContext(AnalyticsContext);
 
   React.useEffect(() => {
@@ -82,8 +119,8 @@ export function ReferencingInventoryItemsPanel({ file }: { file: GalleryFile }):
           relationType: item.isAttachment
             ? t("inventory:fields.link.relatedInventoryItems.attachment")
             : item.relationType,
-          // one row per link FIELD: a source item linking through two fields
-          // repeats its globalId, so the grid row id needs the index too
+          // one row per link field (Gallery file) or per relation (Filestore item):
+          // a source item can repeat its globalId, so the grid row id needs the index too
           rowId: `${item.globalId}-${index}`,
         }))}
         initialState={{
@@ -98,16 +135,26 @@ export function ReferencingInventoryItemsPanel({ file }: { file: GalleryFile }):
           pagination: null,
         }}
         localeText={{
-          noRowsLabel: referencing.isError
+          noRowsLabel: isError
             ? t("gallery:referencingInventoryItems.loadFailed")
-            : t("gallery:referencingInventoryItems.noRows"),
+            : privateByOwner.length > 0
+              ? ""
+              : t("gallery:referencingInventoryItems.noRows"),
         }}
-        loading={Boolean(globalId) && referencing.isPending}
+        loading={loading}
         getRowId={(row) => row.rowId}
         sx={{
           ml: 2,
         }}
       />
+      {privateByOwner.map((p) => (
+        <Typography key={p.ownerFullName || "unknownOwner"} variant="body2" sx={{ ml: 2, mt: 0.5 }}>
+          {t("gallery:referencingInventoryItems.privateItems", {
+            count: p.count,
+            ownerFullName: p.ownerFullName || t("gallery:linkedDocumentsPanel.unknownOwner"),
+          })}
+        </Typography>
+      ))}
     </Box>
   );
 }

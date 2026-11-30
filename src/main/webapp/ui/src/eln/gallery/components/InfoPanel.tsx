@@ -804,8 +804,9 @@ const InfoPanelContent = observer(
         {/* Above both reference lists, so it is clearly about the pair of them. */}
         {typeof file.pinnedVersion === "number" && <ItemLevelReferencesNotice />}
         {file.linkedDocuments}
-        {/* Inventory items can only link to gallery media files (GL...); folders (GF),
-            snippets (ST) etc. 404 and would show a spurious error. See PRT-1091. */}
+        {/* Of what the Gallery stores, Inventory items can only link to media files (GL...);
+            folders (GF), snippets (ST) etc. 404 and would show a spurious error. See PRT-1091.
+            A filestore item renders its own section through linkedDocuments. */}
         {file.globalId?.startsWith("GL") && <ReferencingInventoryItemsPanel file={file} />}
       </Stack>
     );

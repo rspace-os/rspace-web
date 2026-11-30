@@ -2108,7 +2108,8 @@ export default interface Resources {
     },
     "referencingInventoryItems": {
       "loadFailed": "Error loading related inventory items.",
-      "noRows": "No related inventory items"
+      "noRows": "No related inventory items",
+      "privateItems": "{count, plural, one {# private item belonging to {ownerFullName}} other {# private items belonging to {ownerFullName}}}"
     },
     "s3": {
       "errors": {

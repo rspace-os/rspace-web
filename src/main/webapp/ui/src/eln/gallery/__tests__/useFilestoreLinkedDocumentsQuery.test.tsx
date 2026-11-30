@@ -6,7 +6,7 @@ import type { ReactNode } from "react";
 import { describe, expect, it } from "vitest";
 import { captureRequests } from "@/__tests__/mswRequestCapture";
 import { server } from "@/__tests__/mswServer";
-import { useFilestoreLinkedDocumentsQuery } from "../queries";
+import { useFilestoreLinkedDocumentsQuery, useFilestoreReferencingInventoryItemsQuery } from "../queries";
 import { Filestore, type GalleryFile, RemoteFile } from "../useGalleryListing";
 
 const ENDPOINT = "/api/v1/gallery/filestores/:filestoreId/linkedDocuments";
@@ -94,7 +94,7 @@ describe("useFilestoreLinkedDocumentsQuery", () => {
     ]);
   });
 
-  it("lists documents only: rows of another type are Inventory items and are dropped", async () => {
+  it("lists documents only: rows of another type are Inventory items and belong to the other section", async () => {
     server.use(
       http.get(ENDPOINT, () =>
         HttpResponse.json([
@@ -150,5 +150,106 @@ describe("useFilestoreLinkedDocumentsQuery", () => {
     await waitFor(() => expect(result.current.fetchStatus).toBe("idle"));
     expect(result.current.isError).toBe(false);
     expect(result.current.data).toBeUndefined();
+  });
+});
+
+function renderItemsQuery(file: RemoteFile) {
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return renderHook(() => useFilestoreReferencingInventoryItemsQuery(file), {
+    wrapper: ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    ),
+  });
+}
+
+describe("useFilestoreReferencingInventoryItemsQuery", () => {
+  it("lists readable Inventory items once per relation, and no documents", async () => {
+    const sample = { id: 7, globalId: "SA7", name: "Buffer A", ownerFullName: "Ada Lovelace", type: "SAMPLE" };
+    server.use(
+      http.get(ENDPOINT, () =>
+        HttpResponse.json([
+          { id: 11, globalId: "SD11", name: "Doc one", ownerFullName: "Ada Lovelace", type: "DOCUMENT" },
+          { id: 12, globalId: "SD12", name: "Doc two", ownerFullName: "Ada Lovelace" }, // no type: a document
+          { ...sample, relationType: "IsSourceOf" },
+          { ...sample, relationType: "References" },
+          { id: 2, globalId: "IN2", name: "XRD rig", ownerFullName: "Ada Lovelace", type: "INSTRUMENT" },
+        ]),
+      ),
+    );
+
+    const { result } = renderItemsQuery(remoteFile());
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(result.current.data?.items).toEqual([
+      expect.objectContaining({
+        globalId: "SA7",
+        name: "Buffer A",
+        type: "SAMPLE",
+        relationType: "IsSourceOf",
+        isAttachment: false,
+        permalinkHref: "/globalId/SA7",
+      }),
+      expect.objectContaining({ globalId: "SA7", relationType: "References" }),
+      // a row without a relation is still listed
+      expect.objectContaining({ globalId: "IN2", name: "XRD rig", type: "INSTRUMENT", relationType: "" }),
+    ]);
+    expect(result.current.data?.privateByOwner).toEqual([]);
+  });
+
+  it("counts the items the viewer cannot read per owner, apart from private documents", async () => {
+    server.use(
+      http.get(ENDPOINT, () =>
+        HttpResponse.json([
+          { ownerFullName: "Grace Hopper", type: "DOCUMENT" },
+          { ownerFullName: "Grace Hopper", type: "INSTRUMENT" },
+          { ownerFullName: "Grace Hopper", type: "SAMPLE" },
+          { type: "CONTAINER" }, // no owner name is still a private item
+        ]),
+      ),
+    );
+
+    const { result } = renderItemsQuery(remoteFile());
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(result.current.data?.items).toEqual([]);
+    expect(result.current.data?.privateByOwner).toEqual([
+      { ownerFullName: "Grace Hopper", count: 2 },
+      { ownerFullName: "", count: 1 },
+    ]);
+  });
+
+  it("shares one request with the linked documents of the same item", async () => {
+    const requests = captureRequests("get", ENDPOINT, () =>
+      HttpResponse.json([
+        { id: 11, globalId: "SD11", name: "Doc one", ownerFullName: "Ada Lovelace", type: "DOCUMENT" },
+        {
+          id: 7,
+          globalId: "SA7",
+          name: "Buffer A",
+          ownerFullName: "Ada Lovelace",
+          type: "SAMPLE",
+          relationType: "IsSourceOf",
+        },
+      ]),
+    );
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const file = remoteFile();
+
+    const { result } = renderHook(
+      () => ({
+        documents: useFilestoreLinkedDocumentsQuery(file),
+        items: useFilestoreReferencingInventoryItemsQuery(file),
+      }),
+      {
+        wrapper: ({ children }: { children: ReactNode }) => (
+          <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+        ),
+      },
+    );
+
+    await waitFor(() => expect(result.current.items.isSuccess).toBe(true));
+    expect(result.current.documents.data?.documents.map((d) => d.globalId)).toEqual(["SD11"]);
+    expect(result.current.items.data?.items.map((i) => i.globalId)).toEqual(["SA7"]);
+    expect(requests).toHaveLength(1);
   });
 });
