@@ -14,11 +14,10 @@ export default function usePickerSection(
   const remembered = useUiPreference<GallerySection>(PREFERENCES.GALLERY_PICKER_INITIAL_SECTION, {
     defaultValue: "Chemistry",
   });
-  const local = useState<GallerySection>(initialSection ?? "Chemistry");
-  const setLocal = local[1];
+  const [local, setLocal] = useState<GallerySection>(initialSection ?? "Chemistry");
   // a picker can stay mounted while closed, so go back to the caller's section on every opening
   useEffect(() => {
     if (open && initialSection) setLocal(initialSection);
-  }, [open, initialSection, setLocal]);
-  return initialSection ? local : remembered;
+  }, [open, initialSection]);
+  return initialSection ? [local, setLocal] : remembered;
 }

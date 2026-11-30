@@ -759,7 +759,7 @@ describe("LinkFieldValue", () => {
   it("drops a picked filestore item on Discard and keeps the committed Global ID link", async () => {
     const user = userEvent.setup();
     const setAttributesDirty = vi.fn();
-    const { container } = renderItemField(
+    renderItemField(
       linkField({
         setAttributesDirty,
         link: { relationType: "IsDerivedFrom", targetGlobalId: "SA20", versionPin: null },
@@ -772,7 +772,9 @@ describe("LinkFieldValue", () => {
     await user.click(screen.getByRole("button", { name: "inventory:sample.fields.linkFieldValue.discardLabel" }));
     await user.click(screen.getByRole("button", { name: "inventory:fields.link.linkField.editLink" }));
 
-    expect(container.querySelector('[data-test-id="LinkTarget-filestore"]')).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "inventory:fields.link.field.filestoreTarget" }),
+    ).not.toBeInTheDocument();
     expect(screen.getByRole("textbox", { name: "inventory:fields.link.editor.targetGlobalId" })).toHaveValue("SA20");
     expect(setAttributesDirty).not.toHaveBeenCalled();
   });

@@ -148,7 +148,6 @@ export default function LinkField(props: LinkFieldProps): React.ReactElement {
                   </Box>
                 </>
               }
-              data-test-id="LinkField-target"
             />
           ) : (
             <>

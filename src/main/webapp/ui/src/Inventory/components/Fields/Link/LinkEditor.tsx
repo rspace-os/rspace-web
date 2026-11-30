@@ -232,7 +232,6 @@ export default function LinkEditor({
             label={filestoreLabel}
             aria-label={t("fields.link.field.filestoreTarget", { target: filestoreLabel })}
             onDelete={() => onFilestoreTargetChange?.(null, "")}
-            data-test-id="LinkTarget-filestore"
           />
         </Box>
       ) : targetGlobalId ? (

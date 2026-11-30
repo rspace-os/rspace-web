@@ -307,8 +307,8 @@ describe("LinkEditor filestore target", () => {
     expect(screen.queryByRole("heading", { name: "inventory:fields.link.editor.version" })).not.toBeInTheDocument();
     expect(container.querySelector('[data-test-id="LinkTarget-globalId"]')).not.toBeInTheDocument();
 
-    const chip = container.querySelector<HTMLElement>('[data-test-id="LinkTarget-filestore"]');
-    await user.click(chip?.querySelector<HTMLElement>(`.${chipClasses.deleteIcon}`) as HTMLElement);
+    const chip = screen.getByRole("button", { name: "inventory:fields.link.field.filestoreTarget" });
+    await user.click(chip.querySelector<HTMLElement>(`.${chipClasses.deleteIcon}`) as HTMLElement);
 
     expect(onFilestoreTargetChange).toHaveBeenCalledWith(null, "");
   });
