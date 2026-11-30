@@ -4,8 +4,11 @@
  */
 
 @scope (html.dark) to (.textFieldViewModeDiv, .journalPageContent) {
+  /*! jQuery Timepicker Addon - v1.5.4 - 2015-05-11
+  * http://trentrichardson.com/examples/timepicker
+  * Copyright (c) 2015 Trent Richardson; Licensed MIT */
   :scope .ui-tpicker-grid-label {
-    background-color: transparent;
+    background-color: #0000;
     background-image: none;
   }
 }

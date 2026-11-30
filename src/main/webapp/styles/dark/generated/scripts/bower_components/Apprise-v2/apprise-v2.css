@@ -5,20 +5,20 @@
 
 @scope (html.dark) to (.textFieldViewModeDiv, .journalPageContent) {
   :scope .apprise-overlay {
-    background-color: rgba(0, 0, 0, 0.25);
+    background-color: #00000040;
   }
 
   :scope div.apprise {
+    color: #ddd;
     background-color: #161b1d;
     background-image: none;
-    border-color: #aaaaaa;
-    box-shadow: 0px 2px 15px rgba(0, 0, 0, 0.2);
-    color: #dddddd;
+    border-color: #aaa;
+    box-shadow: 0 2px 15px #0003;
   }
 
   :scope div.apprise .apprise-input input {
-    border-color: rgba(89, 89, 89, 0.3);
-    box-shadow: inset 0px 0px 5px rgba(0, 0, 0, 0.1);
+    border-color: #5959594d;
+    box-shadow: inset 0 0 5px #0000001a;
   }
 
   :scope div.apprise .apprise-input input:focus {
@@ -28,16 +28,16 @@
   :scope div.apprise .apprise-buttons {
     background-color: #1f2629;
     background-image: none;
-    border-top-color: #aaaaaa;
-    box-shadow: inset 0px 1px 0px #161b1d;
+    border-top-color: #aaa;
+    box-shadow: inset 0 1px #161b1d;
   }
 
   :scope div.apprise .apprise-buttons button {
+    text-shadow: 0 1px #161b1dcc;
     background-color: #1f2729;
     background-image: none;
-    border-color: rgba(89, 89, 89, 0.5);
-    box-shadow: inset 0px 1px 0px rgba(22, 27, 29, 0.5);
-    text-shadow: 0px 1px 0px rgba(22, 27, 29, 0.8);
+    border-color: #59595980;
+    box-shadow: inset 0 1px #161b1d80;
   }
 
   :scope div.apprise .apprise-buttons button.blue {
@@ -50,17 +50,16 @@
     background-image: none;
   }
 
-  :scope div.apprise .apprise-buttons button.blue,
-  :scope div.apprise .apprise-buttons button.red {
-    color: #ffffff;
-    text-shadow: 0px -1px 0px rgba(0, 0, 0, 0.4);
+  :scope div.apprise .apprise-buttons button.blue, :scope div.apprise .apprise-buttons button.red {
+    color: #fff;
+    text-shadow: 0 -1px #0006;
   }
 
   :scope div.apprise .apprise-buttons button:hover {
-    box-shadow: inset 0px 1px 0px rgba(22, 27, 29, 0.5), 0px 1px 3px rgba(0, 0, 0, 0.4);
+    box-shadow: inset 0 1px #161b1d80, 0 1px 3px #0006;
   }
 
   :scope div.apprise .apprise-buttons button:active {
-    box-shadow: inset 0px 1px 2px rgba(0, 0, 0, 0.5), 0px 1px 0px rgba(22, 27, 29, 0.8);
+    box-shadow: inset 0 1px 2px #00000080, 0 1px #161b1dcc;
   }
 }

@@ -17,12 +17,7 @@
     color: #cbcbcb;
   }
 
-  :scope div#footer a,
-  :scope div#footer a:visited {
+  :scope div#footer a, :scope div#footer a:visited {
     color: #9ac7f4;
-  }
-
-  :scope div.actionMenu {
-    background-color: none;
   }
 }

@@ -13,7 +13,7 @@
   }
 
   :scope .ui-tpicker-grid-label {
-    background-color: transparent;
+    background-color: #0000;
     background-image: none;
   }
 
@@ -39,7 +39,6 @@
 
   :scope #tmp_tag {
     background-color: #273134;
-    border-color: currentcolor;
   }
 
   :scope .fieldLabel {
@@ -47,10 +46,9 @@
     border-color: #595959;
   }
 
-  :scope #insertInternalLink-button:disabled,
-  :scope #insertInternalLink-button[disabled] {
-    color: rgba(227, 227, 227, 0.26);
+  :scope #insertInternalLink-button:disabled, :scope #insertInternalLink-button[disabled] {
+    color: #e3e3e342;
     box-shadow: none;
-    background-color: rgba(0, 0, 0, 0.12);
+    background-color: #0000001f;
   }
 }

@@ -4,8 +4,7 @@
  */
 
 @scope (html.dark) to (.textFieldViewModeDiv, .journalPageContent) {
-  :scope .mce-txt,
-  :scope .mce-text {
+  :scope .mce-txt, :scope .mce-text {
     color: #d1d1d1 !important;
   }
 
@@ -13,13 +12,12 @@
     color: inherit !important;
   }
 
-  :scope .mce-ico,
-  :scope .mce-icon {
+  :scope .mce-ico, :scope .mce-icon {
     color: #cbcbcb !important;
   }
 
   :scope .mce-btn .mce-caret {
-    border-top-color: #444444;
+    border-top-color: #444;
   }
 
   :scope .mce-btn.mce-active {
@@ -31,6 +29,6 @@
   }
 
   :scope .mce-menu-item.mce-active.mce-menu-item-normal .mce-text {
-    color: #ffffff !important;
+    color: #fff !important;
   }
 }

@@ -5,11 +5,11 @@
 
 @scope (html.dark) to (.textFieldViewModeDiv, .journalPageContent) {
   :scope .bootstrap-namespace a {
-    background-color: transparent;
+    background-color: #0000;
   }
 
   :scope .bootstrap-namespace abbr[title] {
-    border-bottom-color: currentcolor;
+    border-bottom-color: currentColor;
   }
 
   :scope .bootstrap-namespace mark {
@@ -18,11 +18,7 @@
     background-image: none;
   }
 
-  :scope .bootstrap-namespace button,
-  :scope .bootstrap-namespace input,
-  :scope .bootstrap-namespace optgroup,
-  :scope .bootstrap-namespace select,
-  :scope .bootstrap-namespace textarea {
+  :scope .bootstrap-namespace button, :scope .bootstrap-namespace input, :scope .bootstrap-namespace optgroup, :scope .bootstrap-namespace select, :scope .bootstrap-namespace textarea {
     color: inherit;
   }
 
@@ -39,13 +35,12 @@
     color: #9ac1e3;
   }
 
-  :scope .bootstrap-namespace a:focus,
-  :scope .bootstrap-namespace a:hover {
+  :scope .bootstrap-namespace a:focus, :scope .bootstrap-namespace a:hover {
     color: #bbd5ec;
   }
 
   :scope .bootstrap-namespace a:focus {
-    outline-color: currentcolor;
+    outline-color: currentColor;
   }
 
   :scope .bootstrap-namespace .img-thumbnail {
@@ -57,50 +52,16 @@
     border-top-color: #373737;
   }
 
-  :scope .bootstrap-namespace .h1,
-  :scope .bootstrap-namespace .h2,
-  :scope .bootstrap-namespace .h3,
-  :scope .bootstrap-namespace .h4,
-  :scope .bootstrap-namespace .h5,
-  :scope .bootstrap-namespace .h6,
-  :scope .bootstrap-namespace h1,
-  :scope .bootstrap-namespace h2,
-  :scope .bootstrap-namespace h3,
-  :scope .bootstrap-namespace h4,
-  :scope .bootstrap-namespace h5,
-  :scope .bootstrap-namespace h6 {
+  :scope .bootstrap-namespace .h1, :scope .bootstrap-namespace .h2, :scope .bootstrap-namespace .h3, :scope .bootstrap-namespace .h4, :scope .bootstrap-namespace .h5, :scope .bootstrap-namespace .h6, :scope .bootstrap-namespace h1, :scope .bootstrap-namespace h2, :scope .bootstrap-namespace h3, :scope .bootstrap-namespace h4, :scope .bootstrap-namespace h5, :scope .bootstrap-namespace h6 {
     color: inherit;
   }
 
-  :scope .bootstrap-namespace .h1 .small,
-  :scope .bootstrap-namespace .h1 small,
-  :scope .bootstrap-namespace .h2 .small,
-  :scope .bootstrap-namespace .h2 small,
-  :scope .bootstrap-namespace .h3 .small,
-  :scope .bootstrap-namespace .h3 small,
-  :scope .bootstrap-namespace .h4 .small,
-  :scope .bootstrap-namespace .h4 small,
-  :scope .bootstrap-namespace .h5 .small,
-  :scope .bootstrap-namespace .h5 small,
-  :scope .bootstrap-namespace .h6 .small,
-  :scope .bootstrap-namespace .h6 small,
-  :scope .bootstrap-namespace h1 .small,
-  :scope .bootstrap-namespace h1 small,
-  :scope .bootstrap-namespace h2 .small,
-  :scope .bootstrap-namespace h2 small,
-  :scope .bootstrap-namespace h3 .small,
-  :scope .bootstrap-namespace h3 small,
-  :scope .bootstrap-namespace h4 .small,
-  :scope .bootstrap-namespace h4 small,
-  :scope .bootstrap-namespace h5 .small,
-  :scope .bootstrap-namespace h5 small,
-  :scope .bootstrap-namespace h6 .small,
-  :scope .bootstrap-namespace h6 small {
+  :scope .bootstrap-namespace .h1 .small, :scope .bootstrap-namespace .h1 small, :scope .bootstrap-namespace .h2 .small, :scope .bootstrap-namespace .h2 small, :scope .bootstrap-namespace .h3 .small, :scope .bootstrap-namespace .h3 small, :scope .bootstrap-namespace .h4 .small, :scope .bootstrap-namespace .h4 small, :scope .bootstrap-namespace .h5 .small, :scope .bootstrap-namespace .h5 small, :scope .bootstrap-namespace .h6 .small, :scope .bootstrap-namespace .h6 small, :scope .bootstrap-namespace h1 .small, :scope .bootstrap-namespace h1 small, :scope .bootstrap-namespace h2 .small, :scope .bootstrap-namespace h2 small, :scope .bootstrap-namespace h3 .small, :scope .bootstrap-namespace h3 small, :scope .bootstrap-namespace h4 .small, :scope .bootstrap-namespace h4 small, :scope .bootstrap-namespace h5 .small, :scope .bootstrap-namespace h5 small, :scope .bootstrap-namespace h6 .small, :scope .bootstrap-namespace h6 small {
     color: #b9b9b9;
   }
 
-  :scope .bootstrap-namespace .mark,
-  :scope .bootstrap-namespace mark {
+
+  :scope .bootstrap-namespace .mark, :scope .bootstrap-namespace mark {
     background-color: #322d13;
   }
 
@@ -149,7 +110,7 @@
   }
 
   :scope .bootstrap-namespace .bg-primary {
-    color: #ffffff;
+    color: #fff;
     background-color: #1c4365;
   }
 
@@ -193,23 +154,20 @@
     border-bottom-color: #373737;
   }
 
-  :scope .bootstrap-namespace abbr[data-original-title],
-  :scope .bootstrap-namespace abbr[title] {
-    border-bottom-color: #777777;
+
+  :scope .bootstrap-namespace abbr[data-original-title], :scope .bootstrap-namespace abbr[title] {
+    border-bottom-color: #777;
   }
 
   :scope .bootstrap-namespace blockquote {
     border-left-color: #373737;
   }
 
-  :scope .bootstrap-namespace blockquote .small,
-  :scope .bootstrap-namespace blockquote footer,
-  :scope .bootstrap-namespace blockquote small {
+  :scope .bootstrap-namespace blockquote .small, :scope .bootstrap-namespace blockquote footer, :scope .bootstrap-namespace blockquote small {
     color: #b9b9b9;
   }
 
-  :scope .bootstrap-namespace .blockquote-reverse,
-  :scope .bootstrap-namespace blockquote.pull-right {
+  :scope .bootstrap-namespace .blockquote-reverse, :scope .bootstrap-namespace blockquote.pull-right {
     border-right-color: #373737;
   }
 
@@ -219,9 +177,9 @@
   }
 
   :scope .bootstrap-namespace kbd {
-    color: #ffffff;
-    background-color: #333333;
-    box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.25);
+    color: #fff;
+    background-color: #333;
+    box-shadow: inset 0 -1px #00000040;
   }
 
   :scope .bootstrap-namespace kbd kbd {
@@ -236,31 +194,32 @@
 
   :scope .bootstrap-namespace pre code {
     color: inherit;
-    background-color: transparent;
+    background-color: #0000;
   }
 
+
+
+
+
+
+
   :scope .bootstrap-namespace table {
-    background-color: transparent;
+    background-color: #0000;
   }
 
   :scope .bootstrap-namespace caption {
     color: #b9b9b9;
   }
 
-  :scope .bootstrap-namespace .table>tbody>tr>td,
-  :scope .bootstrap-namespace .table>tbody>tr>th,
-  :scope .bootstrap-namespace .table>tfoot>tr>td,
-  :scope .bootstrap-namespace .table>tfoot>tr>th,
-  :scope .bootstrap-namespace .table>thead>tr>td,
-  :scope .bootstrap-namespace .table>thead>tr>th {
+  :scope .bootstrap-namespace .table > tbody > tr > td, :scope .bootstrap-namespace .table > tbody > tr > th, :scope .bootstrap-namespace .table > tfoot > tr > td, :scope .bootstrap-namespace .table > tfoot > tr > th, :scope .bootstrap-namespace .table > thead > tr > td, :scope .bootstrap-namespace .table > thead > tr > th {
     border-top-color: #3e3e3e;
   }
 
-  :scope .bootstrap-namespace .table>thead>tr>th {
+  :scope .bootstrap-namespace .table > thead > tr > th {
     border-bottom-color: #3e3e3e;
   }
 
-  :scope .bootstrap-namespace .table>tbody+tbody {
+  :scope .bootstrap-namespace .table > tbody + tbody {
     border-top-color: #3e3e3e;
   }
 
@@ -268,143 +227,59 @@
     background-color: #161b1d;
   }
 
-  :scope .bootstrap-namespace .table-bordered {
+  :scope .bootstrap-namespace .table-bordered, :scope .bootstrap-namespace .table-bordered > tbody > tr > td, :scope .bootstrap-namespace .table-bordered > tbody > tr > th, :scope .bootstrap-namespace .table-bordered > tfoot > tr > td, :scope .bootstrap-namespace .table-bordered > tfoot > tr > th, :scope .bootstrap-namespace .table-bordered > thead > tr > td, :scope .bootstrap-namespace .table-bordered > thead > tr > th {
     border-color: #3e3e3e;
   }
 
-  :scope .bootstrap-namespace .table-bordered>tbody>tr>td,
-  :scope .bootstrap-namespace .table-bordered>tbody>tr>th,
-  :scope .bootstrap-namespace .table-bordered>tfoot>tr>td,
-  :scope .bootstrap-namespace .table-bordered>tfoot>tr>th,
-  :scope .bootstrap-namespace .table-bordered>thead>tr>td,
-  :scope .bootstrap-namespace .table-bordered>thead>tr>th {
-    border-color: #3e3e3e;
-  }
-
-  :scope .bootstrap-namespace .table-striped>tbody>tr:nth-of-type(odd) {
+  :scope .bootstrap-namespace .table-striped > tbody > tr:nth-of-type(odd) {
     background-color: #191f21;
   }
 
-  :scope .bootstrap-namespace .table-hover>tbody>tr:hover {
+  :scope .bootstrap-namespace .table-hover > tbody > tr:hover {
     background-color: #1b2124;
   }
 
-  :scope .bootstrap-namespace .table>tbody>tr.active>td,
-  :scope .bootstrap-namespace .table>tbody>tr.active>th,
-  :scope .bootstrap-namespace .table>tbody>tr>td.active,
-  :scope .bootstrap-namespace .table>tbody>tr>th.active,
-  :scope .bootstrap-namespace .table>tfoot>tr.active>td,
-  :scope .bootstrap-namespace .table>tfoot>tr.active>th,
-  :scope .bootstrap-namespace .table>tfoot>tr>td.active,
-  :scope .bootstrap-namespace .table>tfoot>tr>th.active,
-  :scope .bootstrap-namespace .table>thead>tr.active>td,
-  :scope .bootstrap-namespace .table>thead>tr.active>th,
-  :scope .bootstrap-namespace .table>thead>tr>td.active,
-  :scope .bootstrap-namespace .table>thead>tr>th.active {
+  :scope .bootstrap-namespace .table > tbody > tr.active > td, :scope .bootstrap-namespace .table > tbody > tr.active > th, :scope .bootstrap-namespace .table > tbody > tr > td.active, :scope .bootstrap-namespace .table > tbody > tr > th.active, :scope .bootstrap-namespace .table > tfoot > tr.active > td, :scope .bootstrap-namespace .table > tfoot > tr.active > th, :scope .bootstrap-namespace .table > tfoot > tr > td.active, :scope .bootstrap-namespace .table > tfoot > tr > th.active, :scope .bootstrap-namespace .table > thead > tr.active > td, :scope .bootstrap-namespace .table > thead > tr.active > th, :scope .bootstrap-namespace .table > thead > tr > td.active, :scope .bootstrap-namespace .table > thead > tr > th.active {
     background-color: #1b2124;
   }
 
-  :scope .bootstrap-namespace .table-hover>tbody>tr.active:hover>td,
-  :scope .bootstrap-namespace .table-hover>tbody>tr.active:hover>th,
-  :scope .bootstrap-namespace .table-hover>tbody>tr:hover>.active,
-  :scope .bootstrap-namespace .table-hover>tbody>tr>td.active:hover,
-  :scope .bootstrap-namespace .table-hover>tbody>tr>th.active:hover {
+  :scope .bootstrap-namespace .table-hover > tbody > tr.active:hover > td, :scope .bootstrap-namespace .table-hover > tbody > tr.active:hover > th, :scope .bootstrap-namespace .table-hover > tbody > tr:hover > .active, :scope .bootstrap-namespace .table-hover > tbody > tr > td.active:hover, :scope .bootstrap-namespace .table-hover > tbody > tr > th.active:hover {
     background-color: #222a2d;
   }
 
-  :scope .bootstrap-namespace .table>tbody>tr.success>td,
-  :scope .bootstrap-namespace .table>tbody>tr.success>th,
-  :scope .bootstrap-namespace .table>tbody>tr>td.success,
-  :scope .bootstrap-namespace .table>tbody>tr>th.success,
-  :scope .bootstrap-namespace .table>tfoot>tr.success>td,
-  :scope .bootstrap-namespace .table>tfoot>tr.success>th,
-  :scope .bootstrap-namespace .table>tfoot>tr>td.success,
-  :scope .bootstrap-namespace .table>tfoot>tr>th.success,
-  :scope .bootstrap-namespace .table>thead>tr.success>td,
-  :scope .bootstrap-namespace .table>thead>tr.success>th,
-  :scope .bootstrap-namespace .table>thead>tr>td.success,
-  :scope .bootstrap-namespace .table>thead>tr>th.success {
+  :scope .bootstrap-namespace .table > tbody > tr.success > td, :scope .bootstrap-namespace .table > tbody > tr.success > th, :scope .bootstrap-namespace .table > tbody > tr > td.success, :scope .bootstrap-namespace .table > tbody > tr > th.success, :scope .bootstrap-namespace .table > tfoot > tr.success > td, :scope .bootstrap-namespace .table > tfoot > tr.success > th, :scope .bootstrap-namespace .table > tfoot > tr > td.success, :scope .bootstrap-namespace .table > tfoot > tr > th.success, :scope .bootstrap-namespace .table > thead > tr.success > td, :scope .bootstrap-namespace .table > thead > tr.success > th, :scope .bootstrap-namespace .table > thead > tr > td.success, :scope .bootstrap-namespace .table > thead > tr > th.success {
     background-color: #223c17;
   }
 
-  :scope .bootstrap-namespace .table-hover>tbody>tr.success:hover>td,
-  :scope .bootstrap-namespace .table-hover>tbody>tr.success:hover>th,
-  :scope .bootstrap-namespace .table-hover>tbody>tr:hover>.success,
-  :scope .bootstrap-namespace .table-hover>tbody>tr>td.success:hover,
-  :scope .bootstrap-namespace .table-hover>tbody>tr>th.success:hover {
+  :scope .bootstrap-namespace .table-hover > tbody > tr.success:hover > td, :scope .bootstrap-namespace .table-hover > tbody > tr.success:hover > th, :scope .bootstrap-namespace .table-hover > tbody > tr:hover > .success, :scope .bootstrap-namespace .table-hover > tbody > tr > td.success:hover, :scope .bootstrap-namespace .table-hover > tbody > tr > th.success:hover {
     background-color: #28471b;
   }
 
-  :scope .bootstrap-namespace .table>tbody>tr.info>td,
-  :scope .bootstrap-namespace .table>tbody>tr.info>th,
-  :scope .bootstrap-namespace .table>tbody>tr>td.info,
-  :scope .bootstrap-namespace .table>tbody>tr>th.info,
-  :scope .bootstrap-namespace .table>tfoot>tr.info>td,
-  :scope .bootstrap-namespace .table>tfoot>tr.info>th,
-  :scope .bootstrap-namespace .table>tfoot>tr>td.info,
-  :scope .bootstrap-namespace .table>tfoot>tr>th.info,
-  :scope .bootstrap-namespace .table>thead>tr.info>td,
-  :scope .bootstrap-namespace .table>thead>tr.info>th,
-  :scope .bootstrap-namespace .table>thead>tr>td.info,
-  :scope .bootstrap-namespace .table>thead>tr>th.info {
+  :scope .bootstrap-namespace .table > tbody > tr.info > td, :scope .bootstrap-namespace .table > tbody > tr.info > th, :scope .bootstrap-namespace .table > tbody > tr > td.info, :scope .bootstrap-namespace .table > tbody > tr > th.info, :scope .bootstrap-namespace .table > tfoot > tr.info > td, :scope .bootstrap-namespace .table > tfoot > tr.info > th, :scope .bootstrap-namespace .table > tfoot > tr > td.info, :scope .bootstrap-namespace .table > tfoot > tr > th.info, :scope .bootstrap-namespace .table > thead > tr.info > td, :scope .bootstrap-namespace .table > thead > tr.info > th, :scope .bootstrap-namespace .table > thead > tr > td.info, :scope .bootstrap-namespace .table > thead > tr > th.info {
     background-color: #162d39;
   }
 
-  :scope .bootstrap-namespace .table-hover>tbody>tr.info:hover>td,
-  :scope .bootstrap-namespace .table-hover>tbody>tr.info:hover>th,
-  :scope .bootstrap-namespace .table-hover>tbody>tr:hover>.info,
-  :scope .bootstrap-namespace .table-hover>tbody>tr>td.info:hover,
-  :scope .bootstrap-namespace .table-hover>tbody>tr>th.info:hover {
+  :scope .bootstrap-namespace .table-hover > tbody > tr.info:hover > td, :scope .bootstrap-namespace .table-hover > tbody > tr.info:hover > th, :scope .bootstrap-namespace .table-hover > tbody > tr:hover > .info, :scope .bootstrap-namespace .table-hover > tbody > tr > td.info:hover, :scope .bootstrap-namespace .table-hover > tbody > tr > th.info:hover {
     background-color: #1a3644;
   }
 
-  :scope .bootstrap-namespace .table>tbody>tr.warning>td,
-  :scope .bootstrap-namespace .table>tbody>tr.warning>th,
-  :scope .bootstrap-namespace .table>tbody>tr>td.warning,
-  :scope .bootstrap-namespace .table>tbody>tr>th.warning,
-  :scope .bootstrap-namespace .table>tfoot>tr.warning>td,
-  :scope .bootstrap-namespace .table>tfoot>tr.warning>th,
-  :scope .bootstrap-namespace .table>tfoot>tr>td.warning,
-  :scope .bootstrap-namespace .table>tfoot>tr>th.warning,
-  :scope .bootstrap-namespace .table>thead>tr.warning>td,
-  :scope .bootstrap-namespace .table>thead>tr.warning>th,
-  :scope .bootstrap-namespace .table>thead>tr>td.warning,
-  :scope .bootstrap-namespace .table>thead>tr>th.warning {
+  :scope .bootstrap-namespace .table > tbody > tr.warning > td, :scope .bootstrap-namespace .table > tbody > tr.warning > th, :scope .bootstrap-namespace .table > tbody > tr > td.warning, :scope .bootstrap-namespace .table > tbody > tr > th.warning, :scope .bootstrap-namespace .table > tfoot > tr.warning > td, :scope .bootstrap-namespace .table > tfoot > tr.warning > th, :scope .bootstrap-namespace .table > tfoot > tr > td.warning, :scope .bootstrap-namespace .table > tfoot > tr > th.warning, :scope .bootstrap-namespace .table > thead > tr.warning > td, :scope .bootstrap-namespace .table > thead > tr.warning > th, :scope .bootstrap-namespace .table > thead > tr > td.warning, :scope .bootstrap-namespace .table > thead > tr > th.warning {
     background-color: #322d13;
   }
 
-  :scope .bootstrap-namespace .table-hover>tbody>tr.warning:hover>td,
-  :scope .bootstrap-namespace .table-hover>tbody>tr.warning:hover>th,
-  :scope .bootstrap-namespace .table-hover>tbody>tr:hover>.warning,
-  :scope .bootstrap-namespace .table-hover>tbody>tr>td.warning:hover,
-  :scope .bootstrap-namespace .table-hover>tbody>tr>th.warning:hover {
+  :scope .bootstrap-namespace .table-hover > tbody > tr.warning:hover > td, :scope .bootstrap-namespace .table-hover > tbody > tr.warning:hover > th, :scope .bootstrap-namespace .table-hover > tbody > tr:hover > .warning, :scope .bootstrap-namespace .table-hover > tbody > tr > td.warning:hover, :scope .bootstrap-namespace .table-hover > tbody > tr > th.warning:hover {
     background-color: #3d3717;
   }
 
-  :scope .bootstrap-namespace .table>tbody>tr.danger>td,
-  :scope .bootstrap-namespace .table>tbody>tr.danger>th,
-  :scope .bootstrap-namespace .table>tbody>tr>td.danger,
-  :scope .bootstrap-namespace .table>tbody>tr>th.danger,
-  :scope .bootstrap-namespace .table>tfoot>tr.danger>td,
-  :scope .bootstrap-namespace .table>tfoot>tr.danger>th,
-  :scope .bootstrap-namespace .table>tfoot>tr>td.danger,
-  :scope .bootstrap-namespace .table>tfoot>tr>th.danger,
-  :scope .bootstrap-namespace .table>thead>tr.danger>td,
-  :scope .bootstrap-namespace .table>thead>tr.danger>th,
-  :scope .bootstrap-namespace .table>thead>tr>td.danger,
-  :scope .bootstrap-namespace .table>thead>tr>th.danger {
+  :scope .bootstrap-namespace .table > tbody > tr.danger > td, :scope .bootstrap-namespace .table > tbody > tr.danger > th, :scope .bootstrap-namespace .table > tbody > tr > td.danger, :scope .bootstrap-namespace .table > tbody > tr > th.danger, :scope .bootstrap-namespace .table > tfoot > tr.danger > td, :scope .bootstrap-namespace .table > tfoot > tr.danger > th, :scope .bootstrap-namespace .table > tfoot > tr > td.danger, :scope .bootstrap-namespace .table > tfoot > tr > th.danger, :scope .bootstrap-namespace .table > thead > tr.danger > td, :scope .bootstrap-namespace .table > thead > tr.danger > th, :scope .bootstrap-namespace .table > thead > tr > td.danger, :scope .bootstrap-namespace .table > thead > tr > th.danger {
     background-color: #381616;
   }
 
-  :scope .bootstrap-namespace .table-hover>tbody>tr.danger:hover>td,
-  :scope .bootstrap-namespace .table-hover>tbody>tr.danger:hover>th,
-  :scope .bootstrap-namespace .table-hover>tbody>tr:hover>.danger,
-  :scope .bootstrap-namespace .table-hover>tbody>tr>td.danger:hover,
-  :scope .bootstrap-namespace .table-hover>tbody>tr>th.danger:hover {
+  :scope .bootstrap-namespace .table-hover > tbody > tr.danger:hover > td, :scope .bootstrap-namespace .table-hover > tbody > tr.danger:hover > th, :scope .bootstrap-namespace .table-hover > tbody > tr:hover > .danger, :scope .bootstrap-namespace .table-hover > tbody > tr > td.danger:hover, :scope .bootstrap-namespace .table-hover > tbody > tr > th.danger:hover {
     background-color: #431a1a;
   }
 
-  @media screen and (max-width:767px) {
+  @media screen and (width <= 767px) {
     :scope .bootstrap-namespace .table-responsive {
       border-color: #3e3e3e;
     }
@@ -415,10 +290,8 @@
     border-bottom-color: #3b3b3b;
   }
 
-  :scope .bootstrap-namespace input[type=file]:focus,
-  :scope .bootstrap-namespace input[type=checkbox]:focus,
-  :scope .bootstrap-namespace input[type=radio]:focus {
-    outline-color: currentcolor;
+  :scope .bootstrap-namespace input[type="file"]:focus, :scope .bootstrap-namespace input[type="checkbox"]:focus, :scope .bootstrap-namespace input[type="radio"]:focus {
+    outline-color: currentColor;
   }
 
   :scope .bootstrap-namespace output {
@@ -430,41 +303,31 @@
     background-color: #161b1d;
     background-image: none;
     border-color: #454545;
-    box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.075);
+    box-shadow: inset 0 1px 1px #00000013;
   }
 
   :scope .bootstrap-namespace .form-control:focus {
     border-color: #66afe9;
-    box-shadow: inset 0 1px 1px rgba(227, 227, 227, 0.075),0 0 8px rgba(102, 175, 233, 0.6);
+    box-shadow: inset 0 1px 1px #e3e3e313, 0 0 8px #66afe999;
   }
 
-  :scope .bootstrap-namespace .form-control[disabled],
-  :scope .bootstrap-namespace .form-control[readonly],
-  :scope .bootstrap-namespace fieldset[disabled] .form-control {
+  :scope .bootstrap-namespace .form-control[disabled], :scope .bootstrap-namespace .form-control[readonly], :scope .bootstrap-namespace fieldset[disabled] .form-control {
     background-color: #1f2629;
   }
 
-  :scope .bootstrap-namespace .has-success .checkbox,
-  :scope .bootstrap-namespace .has-success .checkbox-inline,
-  :scope .bootstrap-namespace .has-success .control-label,
-  :scope .bootstrap-namespace .has-success .help-block,
-  :scope .bootstrap-namespace .has-success .radio,
-  :scope .bootstrap-namespace .has-success .radio-inline,
-  :scope .bootstrap-namespace .has-success.checkbox label,
-  :scope .bootstrap-namespace .has-success.checkbox-inline label,
-  :scope .bootstrap-namespace .has-success.radio label,
-  :scope .bootstrap-namespace .has-success.radio-inline label {
+
+  :scope .bootstrap-namespace .has-success .checkbox, :scope .bootstrap-namespace .has-success .checkbox-inline, :scope .bootstrap-namespace .has-success .control-label, :scope .bootstrap-namespace .has-success .help-block, :scope .bootstrap-namespace .has-success .radio, :scope .bootstrap-namespace .has-success .radio-inline, :scope .bootstrap-namespace .has-success.checkbox label, :scope .bootstrap-namespace .has-success.checkbox-inline label, :scope .bootstrap-namespace .has-success.radio label, :scope .bootstrap-namespace .has-success.radio-inline label {
     color: #bedebf;
   }
 
   :scope .bootstrap-namespace .has-success .form-control {
     border-color: #3c763d;
-    box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.075);
+    box-shadow: inset 0 1px 1px #00000013;
   }
 
   :scope .bootstrap-namespace .has-success .form-control:focus {
     border-color: #2b542c;
-    box-shadow: inset 0 1px 1px rgba(227, 227, 227, 0.075),0 0 6px #67b168;
+    box-shadow: inset 0 1px 1px #e3e3e313, 0 0 6px #67b168;
   }
 
   :scope .bootstrap-namespace .has-success .input-group-addon {
@@ -477,27 +340,18 @@
     color: #bedebf;
   }
 
-  :scope .bootstrap-namespace .has-warning .checkbox,
-  :scope .bootstrap-namespace .has-warning .checkbox-inline,
-  :scope .bootstrap-namespace .has-warning .control-label,
-  :scope .bootstrap-namespace .has-warning .help-block,
-  :scope .bootstrap-namespace .has-warning .radio,
-  :scope .bootstrap-namespace .has-warning .radio-inline,
-  :scope .bootstrap-namespace .has-warning.checkbox label,
-  :scope .bootstrap-namespace .has-warning.checkbox-inline label,
-  :scope .bootstrap-namespace .has-warning.radio label,
-  :scope .bootstrap-namespace .has-warning.radio-inline label {
+  :scope .bootstrap-namespace .has-warning .checkbox, :scope .bootstrap-namespace .has-warning .checkbox-inline, :scope .bootstrap-namespace .has-warning .control-label, :scope .bootstrap-namespace .has-warning .help-block, :scope .bootstrap-namespace .has-warning .radio, :scope .bootstrap-namespace .has-warning .radio-inline, :scope .bootstrap-namespace .has-warning.checkbox label, :scope .bootstrap-namespace .has-warning.checkbox-inline label, :scope .bootstrap-namespace .has-warning.radio label, :scope .bootstrap-namespace .has-warning.radio-inline label {
     color: #dfcfb3;
   }
 
   :scope .bootstrap-namespace .has-warning .form-control {
     border-color: #8a6d3b;
-    box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.075);
+    box-shadow: inset 0 1px 1px #00000013;
   }
 
   :scope .bootstrap-namespace .has-warning .form-control:focus {
     border-color: #66512c;
-    box-shadow: inset 0 1px 1px rgba(227, 227, 227, 0.075),0 0 6px #c0a16b;
+    box-shadow: inset 0 1px 1px #e3e3e313, 0 0 6px #c0a16b;
   }
 
   :scope .bootstrap-namespace .has-warning .input-group-addon {
@@ -510,27 +364,18 @@
     color: #dfcfb3;
   }
 
-  :scope .bootstrap-namespace .has-error .checkbox,
-  :scope .bootstrap-namespace .has-error .checkbox-inline,
-  :scope .bootstrap-namespace .has-error .control-label,
-  :scope .bootstrap-namespace .has-error .help-block,
-  :scope .bootstrap-namespace .has-error .radio,
-  :scope .bootstrap-namespace .has-error .radio-inline,
-  :scope .bootstrap-namespace .has-error.checkbox label,
-  :scope .bootstrap-namespace .has-error.checkbox-inline label,
-  :scope .bootstrap-namespace .has-error.radio label,
-  :scope .bootstrap-namespace .has-error.radio-inline label {
+  :scope .bootstrap-namespace .has-error .checkbox, :scope .bootstrap-namespace .has-error .checkbox-inline, :scope .bootstrap-namespace .has-error .control-label, :scope .bootstrap-namespace .has-error .help-block, :scope .bootstrap-namespace .has-error .radio, :scope .bootstrap-namespace .has-error .radio-inline, :scope .bootstrap-namespace .has-error.checkbox label, :scope .bootstrap-namespace .has-error.checkbox-inline label, :scope .bootstrap-namespace .has-error.radio label, :scope .bootstrap-namespace .has-error.radio-inline label {
     color: #dba3a2;
   }
 
   :scope .bootstrap-namespace .has-error .form-control {
     border-color: #a94442;
-    box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.075);
+    box-shadow: inset 0 1px 1px #00000013;
   }
 
   :scope .bootstrap-namespace .has-error .form-control:focus {
     border-color: #843534;
-    box-shadow: inset 0 1px 1px rgba(227, 227, 227, 0.075),0 0 6px #ce8483;
+    box-shadow: inset 0 1px 1px #e3e3e313, 0 0 6px #ce8483;
   }
 
   :scope .bootstrap-namespace .has-error .input-group-addon {
@@ -544,38 +389,31 @@
   }
 
   :scope .bootstrap-namespace .help-block {
-    color: #bbbbbb;
+    color: #bbb;
   }
+
+
+
 
   :scope .bootstrap-namespace .btn {
     background-image: none;
-    border-color: transparent;
+    border-color: #0000;
   }
 
-  :scope .bootstrap-namespace .btn.active.focus,
-  :scope .bootstrap-namespace .btn.active:focus,
-  :scope .bootstrap-namespace .btn.focus,
-  :scope .bootstrap-namespace .btn:active.focus,
-  :scope .bootstrap-namespace .btn:active:focus,
-  :scope .bootstrap-namespace .btn:focus {
-    outline-color: currentcolor;
+  :scope .bootstrap-namespace .btn.active.focus, :scope .bootstrap-namespace .btn.active:focus, :scope .bootstrap-namespace .btn.focus, :scope .bootstrap-namespace .btn:active.focus, :scope .bootstrap-namespace .btn:active:focus, :scope .bootstrap-namespace .btn:focus {
+    outline-color: currentColor;
   }
 
-  :scope .bootstrap-namespace .btn.focus,
-  :scope .bootstrap-namespace .btn:focus,
-  :scope .bootstrap-namespace .btn:hover {
+  :scope .bootstrap-namespace .btn.focus, :scope .bootstrap-namespace .btn:focus, :scope .bootstrap-namespace .btn:hover {
     color: #d1d1d1;
   }
 
-  :scope .bootstrap-namespace .btn.active,
-  :scope .bootstrap-namespace .btn:active {
+  :scope .bootstrap-namespace .btn.active, :scope .bootstrap-namespace .btn:active {
     background-image: none;
-    box-shadow: inset 0 3px 5px rgba(0, 0, 0, 0.125);
+    box-shadow: inset 0 3px 5px #00000020;
   }
 
-  :scope .bootstrap-namespace .btn.disabled,
-  :scope .bootstrap-namespace .btn[disabled],
-  :scope .bootstrap-namespace fieldset[disabled] .btn {
+  :scope .bootstrap-namespace .btn.disabled, :scope .bootstrap-namespace .btn[disabled], :scope .bootstrap-namespace fieldset[disabled] .btn {
     box-shadow: none;
   }
 
@@ -585,91 +423,43 @@
     border-color: #454545;
   }
 
-  :scope .bootstrap-namespace .btn-default.active,
-  :scope .bootstrap-namespace .btn-default.focus,
-  :scope .bootstrap-namespace .btn-default:active,
-  :scope .bootstrap-namespace .btn-default:focus,
-  :scope .bootstrap-namespace .btn-default:hover,
-  :scope .bootstrap-namespace .open>.dropdown-toggle.btn-default {
+  :scope .bootstrap-namespace .btn-default.active, :scope .bootstrap-namespace .btn-default.focus, :scope .bootstrap-namespace .btn-default:active, :scope .bootstrap-namespace .btn-default:focus, :scope .bootstrap-namespace .btn-default:hover, :scope .bootstrap-namespace .open > .dropdown-toggle.btn-default {
     color: #d1d1d1;
     background-color: #232b2e;
     border-color: #adadad;
   }
 
-  :scope .bootstrap-namespace .btn-default.active,
-  :scope .bootstrap-namespace .btn-default:active,
-  :scope .bootstrap-namespace .open>.dropdown-toggle.btn-default {
+  :scope .bootstrap-namespace .btn-default.active, :scope .bootstrap-namespace .btn-default:active, :scope .bootstrap-namespace .open > .dropdown-toggle.btn-default {
     background-image: none;
   }
 
-  :scope .bootstrap-namespace .btn-default.disabled,
-  :scope .bootstrap-namespace .btn-default.disabled.active,
-  :scope .bootstrap-namespace .btn-default.disabled.focus,
-  :scope .bootstrap-namespace .btn-default.disabled:active,
-  :scope .bootstrap-namespace .btn-default.disabled:focus,
-  :scope .bootstrap-namespace .btn-default.disabled:hover,
-  :scope .bootstrap-namespace .btn-default[disabled],
-  :scope .bootstrap-namespace .btn-default[disabled].active,
-  :scope .bootstrap-namespace .btn-default[disabled].focus,
-  :scope .bootstrap-namespace .btn-default[disabled]:active,
-  :scope .bootstrap-namespace .btn-default[disabled]:focus,
-  :scope .bootstrap-namespace .btn-default[disabled]:hover,
-  :scope .bootstrap-namespace fieldset[disabled] .btn-default,
-  :scope .bootstrap-namespace fieldset[disabled] .btn-default.active,
-  :scope .bootstrap-namespace fieldset[disabled] .btn-default.focus,
-  :scope .bootstrap-namespace fieldset[disabled] .btn-default:active,
-  :scope .bootstrap-namespace fieldset[disabled] .btn-default:focus,
-  :scope .bootstrap-namespace fieldset[disabled] .btn-default:hover {
+  :scope .bootstrap-namespace .btn-default.disabled, :scope .bootstrap-namespace .btn-default.disabled.active, :scope .bootstrap-namespace .btn-default.disabled.focus, :scope .bootstrap-namespace .btn-default.disabled:active, :scope .bootstrap-namespace .btn-default.disabled:focus, :scope .bootstrap-namespace .btn-default.disabled:hover, :scope .bootstrap-namespace .btn-default[disabled], :scope .bootstrap-namespace .btn-default[disabled].active, :scope .bootstrap-namespace .btn-default[disabled].focus, :scope .bootstrap-namespace .btn-default[disabled]:active, :scope .bootstrap-namespace .btn-default[disabled]:focus, :scope .bootstrap-namespace .btn-default[disabled]:hover, :scope .bootstrap-namespace fieldset[disabled] .btn-default, :scope .bootstrap-namespace fieldset[disabled] .btn-default.active, :scope .bootstrap-namespace fieldset[disabled] .btn-default.focus, :scope .bootstrap-namespace fieldset[disabled] .btn-default:active, :scope .bootstrap-namespace fieldset[disabled] .btn-default:focus, :scope .bootstrap-namespace fieldset[disabled] .btn-default:hover {
     background-color: #161b1d;
     border-color: #454545;
   }
 
   :scope .bootstrap-namespace .btn-default .badge {
-    color: #ffffff;
-    background-color: #333333;
+    color: #fff;
+    background-color: #333;
   }
 
   :scope .bootstrap-namespace .btn-primary {
-    color: #ffffff;
+    color: #fff;
     background-color: #1c4365;
     border-color: #2e6da4;
   }
 
-  :scope .bootstrap-namespace .btn-primary.active,
-  :scope .bootstrap-namespace .btn-primary.focus,
-  :scope .bootstrap-namespace .btn-primary:active,
-  :scope .bootstrap-namespace .btn-primary:focus,
-  :scope .bootstrap-namespace .btn-primary:hover,
-  :scope .bootstrap-namespace .open>.dropdown-toggle.btn-primary {
-    color: #ffffff;
+  :scope .bootstrap-namespace .btn-primary.active, :scope .bootstrap-namespace .btn-primary.focus, :scope .bootstrap-namespace .btn-primary:active, :scope .bootstrap-namespace .btn-primary:focus, :scope .bootstrap-namespace .btn-primary:hover, :scope .bootstrap-namespace .open > .dropdown-toggle.btn-primary {
+    color: #fff;
     background-color: #183b58;
     border-color: #204d74;
   }
 
-  :scope .bootstrap-namespace .btn-primary.active,
-  :scope .bootstrap-namespace .btn-primary:active,
-  :scope .bootstrap-namespace .open>.dropdown-toggle.btn-primary {
+  :scope .bootstrap-namespace .btn-primary.active, :scope .bootstrap-namespace .btn-primary:active, :scope .bootstrap-namespace .open > .dropdown-toggle.btn-primary {
     background-image: none;
   }
 
-  :scope .bootstrap-namespace .btn-primary.disabled,
-  :scope .bootstrap-namespace .btn-primary.disabled.active,
-  :scope .bootstrap-namespace .btn-primary.disabled.focus,
-  :scope .bootstrap-namespace .btn-primary.disabled:active,
-  :scope .bootstrap-namespace .btn-primary.disabled:focus,
-  :scope .bootstrap-namespace .btn-primary.disabled:hover,
-  :scope .bootstrap-namespace .btn-primary[disabled],
-  :scope .bootstrap-namespace .btn-primary[disabled].active,
-  :scope .bootstrap-namespace .btn-primary[disabled].focus,
-  :scope .bootstrap-namespace .btn-primary[disabled]:active,
-  :scope .bootstrap-namespace .btn-primary[disabled]:focus,
-  :scope .bootstrap-namespace .btn-primary[disabled]:hover,
-  :scope .bootstrap-namespace fieldset[disabled] .btn-primary,
-  :scope .bootstrap-namespace fieldset[disabled] .btn-primary.active,
-  :scope .bootstrap-namespace fieldset[disabled] .btn-primary.focus,
-  :scope .bootstrap-namespace fieldset[disabled] .btn-primary:active,
-  :scope .bootstrap-namespace fieldset[disabled] .btn-primary:focus,
-  :scope .bootstrap-namespace fieldset[disabled] .btn-primary:hover {
+  :scope .bootstrap-namespace .btn-primary.disabled, :scope .bootstrap-namespace .btn-primary.disabled.active, :scope .bootstrap-namespace .btn-primary.disabled.focus, :scope .bootstrap-namespace .btn-primary.disabled:active, :scope .bootstrap-namespace .btn-primary.disabled:focus, :scope .bootstrap-namespace .btn-primary.disabled:hover, :scope .bootstrap-namespace .btn-primary[disabled], :scope .bootstrap-namespace .btn-primary[disabled].active, :scope .bootstrap-namespace .btn-primary[disabled].focus, :scope .bootstrap-namespace .btn-primary[disabled]:active, :scope .bootstrap-namespace .btn-primary[disabled]:focus, :scope .bootstrap-namespace .btn-primary[disabled]:hover, :scope .bootstrap-namespace fieldset[disabled] .btn-primary, :scope .bootstrap-namespace fieldset[disabled] .btn-primary.active, :scope .bootstrap-namespace fieldset[disabled] .btn-primary.focus, :scope .bootstrap-namespace fieldset[disabled] .btn-primary:active, :scope .bootstrap-namespace fieldset[disabled] .btn-primary:focus, :scope .bootstrap-namespace fieldset[disabled] .btn-primary:hover {
     background-color: #1c4365;
     border-color: #2e6da4;
   }
@@ -680,46 +470,22 @@
   }
 
   :scope .bootstrap-namespace .btn-success {
-    color: #ffffff;
+    color: #fff;
     background-color: #285d28;
     border-color: #4cae4c;
   }
 
-  :scope .bootstrap-namespace .btn-success.active,
-  :scope .bootstrap-namespace .btn-success.focus,
-  :scope .bootstrap-namespace .btn-success:active,
-  :scope .bootstrap-namespace .btn-success:focus,
-  :scope .bootstrap-namespace .btn-success:hover,
-  :scope .bootstrap-namespace .open>.dropdown-toggle.btn-success {
-    color: #ffffff;
+  :scope .bootstrap-namespace .btn-success.active, :scope .bootstrap-namespace .btn-success.focus, :scope .bootstrap-namespace .btn-success:active, :scope .bootstrap-namespace .btn-success:focus, :scope .bootstrap-namespace .btn-success:hover, :scope .bootstrap-namespace .open > .dropdown-toggle.btn-success {
+    color: #fff;
     background-color: #245224;
     border-color: #398439;
   }
 
-  :scope .bootstrap-namespace .btn-success.active,
-  :scope .bootstrap-namespace .btn-success:active,
-  :scope .bootstrap-namespace .open>.dropdown-toggle.btn-success {
+  :scope .bootstrap-namespace .btn-success.active, :scope .bootstrap-namespace .btn-success:active, :scope .bootstrap-namespace .open > .dropdown-toggle.btn-success {
     background-image: none;
   }
 
-  :scope .bootstrap-namespace .btn-success.disabled,
-  :scope .bootstrap-namespace .btn-success.disabled.active,
-  :scope .bootstrap-namespace .btn-success.disabled.focus,
-  :scope .bootstrap-namespace .btn-success.disabled:active,
-  :scope .bootstrap-namespace .btn-success.disabled:focus,
-  :scope .bootstrap-namespace .btn-success.disabled:hover,
-  :scope .bootstrap-namespace .btn-success[disabled],
-  :scope .bootstrap-namespace .btn-success[disabled].active,
-  :scope .bootstrap-namespace .btn-success[disabled].focus,
-  :scope .bootstrap-namespace .btn-success[disabled]:active,
-  :scope .bootstrap-namespace .btn-success[disabled]:focus,
-  :scope .bootstrap-namespace .btn-success[disabled]:hover,
-  :scope .bootstrap-namespace fieldset[disabled] .btn-success,
-  :scope .bootstrap-namespace fieldset[disabled] .btn-success.active,
-  :scope .bootstrap-namespace fieldset[disabled] .btn-success.focus,
-  :scope .bootstrap-namespace fieldset[disabled] .btn-success:active,
-  :scope .bootstrap-namespace fieldset[disabled] .btn-success:focus,
-  :scope .bootstrap-namespace fieldset[disabled] .btn-success:hover {
+  :scope .bootstrap-namespace .btn-success.disabled, :scope .bootstrap-namespace .btn-success.disabled.active, :scope .bootstrap-namespace .btn-success.disabled.focus, :scope .bootstrap-namespace .btn-success.disabled:active, :scope .bootstrap-namespace .btn-success.disabled:focus, :scope .bootstrap-namespace .btn-success.disabled:hover, :scope .bootstrap-namespace .btn-success[disabled], :scope .bootstrap-namespace .btn-success[disabled].active, :scope .bootstrap-namespace .btn-success[disabled].focus, :scope .bootstrap-namespace .btn-success[disabled]:active, :scope .bootstrap-namespace .btn-success[disabled]:focus, :scope .bootstrap-namespace .btn-success[disabled]:hover, :scope .bootstrap-namespace fieldset[disabled] .btn-success, :scope .bootstrap-namespace fieldset[disabled] .btn-success.active, :scope .bootstrap-namespace fieldset[disabled] .btn-success.focus, :scope .bootstrap-namespace fieldset[disabled] .btn-success:active, :scope .bootstrap-namespace fieldset[disabled] .btn-success:focus, :scope .bootstrap-namespace fieldset[disabled] .btn-success:hover {
     background-color: #285d28;
     border-color: #4cae4c;
   }
@@ -730,46 +496,22 @@
   }
 
   :scope .bootstrap-namespace .btn-info {
-    color: #ffffff;
+    color: #fff;
     background-color: #2a6070;
     border-color: #46b8da;
   }
 
-  :scope .bootstrap-namespace .btn-info.active,
-  :scope .bootstrap-namespace .btn-info.focus,
-  :scope .bootstrap-namespace .btn-info:active,
-  :scope .bootstrap-namespace .btn-info:focus,
-  :scope .bootstrap-namespace .btn-info:hover,
-  :scope .bootstrap-namespace .open>.dropdown-toggle.btn-info {
-    color: #ffffff;
+  :scope .bootstrap-namespace .btn-info.active, :scope .bootstrap-namespace .btn-info.focus, :scope .bootstrap-namespace .btn-info:active, :scope .bootstrap-namespace .btn-info:focus, :scope .bootstrap-namespace .btn-info:hover, :scope .bootstrap-namespace .open > .dropdown-toggle.btn-info {
+    color: #fff;
     background-color: #16586b;
     border-color: #269abc;
   }
 
-  :scope .bootstrap-namespace .btn-info.active,
-  :scope .bootstrap-namespace .btn-info:active,
-  :scope .bootstrap-namespace .open>.dropdown-toggle.btn-info {
+  :scope .bootstrap-namespace .btn-info.active, :scope .bootstrap-namespace .btn-info:active, :scope .bootstrap-namespace .open > .dropdown-toggle.btn-info {
     background-image: none;
   }
 
-  :scope .bootstrap-namespace .btn-info.disabled,
-  :scope .bootstrap-namespace .btn-info.disabled.active,
-  :scope .bootstrap-namespace .btn-info.disabled.focus,
-  :scope .bootstrap-namespace .btn-info.disabled:active,
-  :scope .bootstrap-namespace .btn-info.disabled:focus,
-  :scope .bootstrap-namespace .btn-info.disabled:hover,
-  :scope .bootstrap-namespace .btn-info[disabled],
-  :scope .bootstrap-namespace .btn-info[disabled].active,
-  :scope .bootstrap-namespace .btn-info[disabled].focus,
-  :scope .bootstrap-namespace .btn-info[disabled]:active,
-  :scope .bootstrap-namespace .btn-info[disabled]:focus,
-  :scope .bootstrap-namespace .btn-info[disabled]:hover,
-  :scope .bootstrap-namespace fieldset[disabled] .btn-info,
-  :scope .bootstrap-namespace fieldset[disabled] .btn-info.active,
-  :scope .bootstrap-namespace fieldset[disabled] .btn-info.focus,
-  :scope .bootstrap-namespace fieldset[disabled] .btn-info:active,
-  :scope .bootstrap-namespace fieldset[disabled] .btn-info:focus,
-  :scope .bootstrap-namespace fieldset[disabled] .btn-info:hover {
+  :scope .bootstrap-namespace .btn-info.disabled, :scope .bootstrap-namespace .btn-info.disabled.active, :scope .bootstrap-namespace .btn-info.disabled.focus, :scope .bootstrap-namespace .btn-info.disabled:active, :scope .bootstrap-namespace .btn-info.disabled:focus, :scope .bootstrap-namespace .btn-info.disabled:hover, :scope .bootstrap-namespace .btn-info[disabled], :scope .bootstrap-namespace .btn-info[disabled].active, :scope .bootstrap-namespace .btn-info[disabled].focus, :scope .bootstrap-namespace .btn-info[disabled]:active, :scope .bootstrap-namespace .btn-info[disabled]:focus, :scope .bootstrap-namespace .btn-info[disabled]:hover, :scope .bootstrap-namespace fieldset[disabled] .btn-info, :scope .bootstrap-namespace fieldset[disabled] .btn-info.active, :scope .bootstrap-namespace fieldset[disabled] .btn-info.focus, :scope .bootstrap-namespace fieldset[disabled] .btn-info:active, :scope .bootstrap-namespace fieldset[disabled] .btn-info:focus, :scope .bootstrap-namespace fieldset[disabled] .btn-info:hover {
     background-color: #2a6070;
     border-color: #46b8da;
   }
@@ -780,46 +522,22 @@
   }
 
   :scope .bootstrap-namespace .btn-warning {
-    color: #ffffff;
+    color: #fff;
     background-color: #6f532a;
     border-color: #eea236;
   }
 
-  :scope .bootstrap-namespace .btn-warning.active,
-  :scope .bootstrap-namespace .btn-warning.focus,
-  :scope .bootstrap-namespace .btn-warning:active,
-  :scope .bootstrap-namespace .btn-warning:focus,
-  :scope .bootstrap-namespace .btn-warning:hover,
-  :scope .bootstrap-namespace .open>.dropdown-toggle.btn-warning {
-    color: #ffffff;
+  :scope .bootstrap-namespace .btn-warning.active, :scope .bootstrap-namespace .btn-warning.focus, :scope .bootstrap-namespace .btn-warning:active, :scope .bootstrap-namespace .btn-warning:focus, :scope .bootstrap-namespace .btn-warning:hover, :scope .bootstrap-namespace .open > .dropdown-toggle.btn-warning {
+    color: #fff;
     background-color: #774a0a;
     border-color: #d58512;
   }
 
-  :scope .bootstrap-namespace .btn-warning.active,
-  :scope .bootstrap-namespace .btn-warning:active,
-  :scope .bootstrap-namespace .open>.dropdown-toggle.btn-warning {
+  :scope .bootstrap-namespace .btn-warning.active, :scope .bootstrap-namespace .btn-warning:active, :scope .bootstrap-namespace .open > .dropdown-toggle.btn-warning {
     background-image: none;
   }
 
-  :scope .bootstrap-namespace .btn-warning.disabled,
-  :scope .bootstrap-namespace .btn-warning.disabled.active,
-  :scope .bootstrap-namespace .btn-warning.disabled.focus,
-  :scope .bootstrap-namespace .btn-warning.disabled:active,
-  :scope .bootstrap-namespace .btn-warning.disabled:focus,
-  :scope .bootstrap-namespace .btn-warning.disabled:hover,
-  :scope .bootstrap-namespace .btn-warning[disabled],
-  :scope .bootstrap-namespace .btn-warning[disabled].active,
-  :scope .bootstrap-namespace .btn-warning[disabled].focus,
-  :scope .bootstrap-namespace .btn-warning[disabled]:active,
-  :scope .bootstrap-namespace .btn-warning[disabled]:focus,
-  :scope .bootstrap-namespace .btn-warning[disabled]:hover,
-  :scope .bootstrap-namespace fieldset[disabled] .btn-warning,
-  :scope .bootstrap-namespace fieldset[disabled] .btn-warning.active,
-  :scope .bootstrap-namespace fieldset[disabled] .btn-warning.focus,
-  :scope .bootstrap-namespace fieldset[disabled] .btn-warning:active,
-  :scope .bootstrap-namespace fieldset[disabled] .btn-warning:focus,
-  :scope .bootstrap-namespace fieldset[disabled] .btn-warning:hover {
+  :scope .bootstrap-namespace .btn-warning.disabled, :scope .bootstrap-namespace .btn-warning.disabled.active, :scope .bootstrap-namespace .btn-warning.disabled.focus, :scope .bootstrap-namespace .btn-warning.disabled:active, :scope .bootstrap-namespace .btn-warning.disabled:focus, :scope .bootstrap-namespace .btn-warning.disabled:hover, :scope .bootstrap-namespace .btn-warning[disabled], :scope .bootstrap-namespace .btn-warning[disabled].active, :scope .bootstrap-namespace .btn-warning[disabled].focus, :scope .bootstrap-namespace .btn-warning[disabled]:active, :scope .bootstrap-namespace .btn-warning[disabled]:focus, :scope .bootstrap-namespace .btn-warning[disabled]:hover, :scope .bootstrap-namespace fieldset[disabled] .btn-warning, :scope .bootstrap-namespace fieldset[disabled] .btn-warning.active, :scope .bootstrap-namespace fieldset[disabled] .btn-warning.focus, :scope .bootstrap-namespace fieldset[disabled] .btn-warning:active, :scope .bootstrap-namespace fieldset[disabled] .btn-warning:focus, :scope .bootstrap-namespace fieldset[disabled] .btn-warning:hover {
     background-color: #6f532a;
     border-color: #eea236;
   }
@@ -830,46 +548,22 @@
   }
 
   :scope .bootstrap-namespace .btn-danger {
-    color: #ffffff;
+    color: #fff;
     background-color: #821f1c;
     border-color: #d43f3a;
   }
 
-  :scope .bootstrap-namespace .btn-danger.active,
-  :scope .bootstrap-namespace .btn-danger.focus,
-  :scope .bootstrap-namespace .btn-danger:active,
-  :scope .bootstrap-namespace .btn-danger:focus,
-  :scope .bootstrap-namespace .btn-danger:hover,
-  :scope .bootstrap-namespace .open>.dropdown-toggle.btn-danger {
-    color: #ffffff;
+  :scope .bootstrap-namespace .btn-danger.active, :scope .bootstrap-namespace .btn-danger.focus, :scope .bootstrap-namespace .btn-danger:active, :scope .bootstrap-namespace .btn-danger:focus, :scope .bootstrap-namespace .btn-danger:hover, :scope .bootstrap-namespace .open > .dropdown-toggle.btn-danger {
+    color: #fff;
     background-color: #751c1a;
     border-color: #ac2925;
   }
 
-  :scope .bootstrap-namespace .btn-danger.active,
-  :scope .bootstrap-namespace .btn-danger:active,
-  :scope .bootstrap-namespace .open>.dropdown-toggle.btn-danger {
+  :scope .bootstrap-namespace .btn-danger.active, :scope .bootstrap-namespace .btn-danger:active, :scope .bootstrap-namespace .open > .dropdown-toggle.btn-danger {
     background-image: none;
   }
 
-  :scope .bootstrap-namespace .btn-danger.disabled,
-  :scope .bootstrap-namespace .btn-danger.disabled.active,
-  :scope .bootstrap-namespace .btn-danger.disabled.focus,
-  :scope .bootstrap-namespace .btn-danger.disabled:active,
-  :scope .bootstrap-namespace .btn-danger.disabled:focus,
-  :scope .bootstrap-namespace .btn-danger.disabled:hover,
-  :scope .bootstrap-namespace .btn-danger[disabled],
-  :scope .bootstrap-namespace .btn-danger[disabled].active,
-  :scope .bootstrap-namespace .btn-danger[disabled].focus,
-  :scope .bootstrap-namespace .btn-danger[disabled]:active,
-  :scope .bootstrap-namespace .btn-danger[disabled]:focus,
-  :scope .bootstrap-namespace .btn-danger[disabled]:hover,
-  :scope .bootstrap-namespace fieldset[disabled] .btn-danger,
-  :scope .bootstrap-namespace fieldset[disabled] .btn-danger.active,
-  :scope .bootstrap-namespace fieldset[disabled] .btn-danger.focus,
-  :scope .bootstrap-namespace fieldset[disabled] .btn-danger:active,
-  :scope .bootstrap-namespace fieldset[disabled] .btn-danger:focus,
-  :scope .bootstrap-namespace fieldset[disabled] .btn-danger:hover {
+  :scope .bootstrap-namespace .btn-danger.disabled, :scope .bootstrap-namespace .btn-danger.disabled.active, :scope .bootstrap-namespace .btn-danger.disabled.focus, :scope .bootstrap-namespace .btn-danger.disabled:active, :scope .bootstrap-namespace .btn-danger.disabled:focus, :scope .bootstrap-namespace .btn-danger.disabled:hover, :scope .bootstrap-namespace .btn-danger[disabled], :scope .bootstrap-namespace .btn-danger[disabled].active, :scope .bootstrap-namespace .btn-danger[disabled].focus, :scope .bootstrap-namespace .btn-danger[disabled]:active, :scope .bootstrap-namespace .btn-danger[disabled]:focus, :scope .bootstrap-namespace .btn-danger[disabled]:hover, :scope .bootstrap-namespace fieldset[disabled] .btn-danger, :scope .bootstrap-namespace fieldset[disabled] .btn-danger.active, :scope .bootstrap-namespace fieldset[disabled] .btn-danger.focus, :scope .bootstrap-namespace fieldset[disabled] .btn-danger:active, :scope .bootstrap-namespace fieldset[disabled] .btn-danger:focus, :scope .bootstrap-namespace fieldset[disabled] .btn-danger:hover {
     background-color: #821f1c;
     border-color: #d43f3a;
   }
@@ -883,78 +577,60 @@
     color: #9ac1e3;
   }
 
-  :scope .bootstrap-namespace .btn-link,
-  :scope .bootstrap-namespace .btn-link.active,
-  :scope .bootstrap-namespace .btn-link:active,
-  :scope .bootstrap-namespace .btn-link[disabled],
-  :scope .bootstrap-namespace fieldset[disabled] .btn-link {
-    background-color: transparent;
+  :scope .bootstrap-namespace .btn-link, :scope .bootstrap-namespace .btn-link.active, :scope .bootstrap-namespace .btn-link:active, :scope .bootstrap-namespace .btn-link[disabled], :scope .bootstrap-namespace fieldset[disabled] .btn-link {
     box-shadow: none;
+    background-color: #0000;
   }
 
-  :scope .bootstrap-namespace .btn-link,
-  :scope .bootstrap-namespace .btn-link:active,
-  :scope .bootstrap-namespace .btn-link:focus,
-  :scope .bootstrap-namespace .btn-link:hover {
-    border-color: transparent;
+  :scope .bootstrap-namespace .btn-link, :scope .bootstrap-namespace .btn-link:active, :scope .bootstrap-namespace .btn-link:focus, :scope .bootstrap-namespace .btn-link:hover {
+    border-color: #0000;
   }
 
-  :scope .bootstrap-namespace .btn-link:focus,
-  :scope .bootstrap-namespace .btn-link:hover {
+  :scope .bootstrap-namespace .btn-link:focus, :scope .bootstrap-namespace .btn-link:hover {
     color: #bbd5ec;
-    background-color: transparent;
+    background-color: #0000;
   }
 
-  :scope .bootstrap-namespace .btn-link[disabled]:focus,
-  :scope .bootstrap-namespace .btn-link[disabled]:hover,
-  :scope .bootstrap-namespace fieldset[disabled] .btn-link:focus,
-  :scope .bootstrap-namespace fieldset[disabled] .btn-link:hover {
+  :scope .bootstrap-namespace .btn-link[disabled]:focus, :scope .bootstrap-namespace .btn-link[disabled]:hover, :scope .bootstrap-namespace fieldset[disabled] .btn-link:focus, :scope .bootstrap-namespace fieldset[disabled] .btn-link:hover {
     color: #b9b9b9;
   }
 
   :scope .bootstrap-namespace .caret {
-    border-top-color: currentcolor;
-    border-right-color: transparent;
-    border-left-color: transparent;
+    border-top-color: currentColor;
+    border-left-color: #0000;
+    border-right-color: #0000;
   }
 
   :scope .bootstrap-namespace .dropdown-menu {
     background-color: #161b1d;
-    border-color: #454545;
-    border-color: rgba(89, 89, 89, 0.15);
-    box-shadow: 0 6px 12px rgba(0, 0, 0, 0.175);
+    border-color: #59595926;
+    box-shadow: 0 6px 12px #0000002d;
   }
 
   :scope .bootstrap-namespace .dropdown-menu .divider {
     background-color: #232c2f;
   }
 
-  :scope .bootstrap-namespace .dropdown-menu>li>a {
+  :scope .bootstrap-namespace .dropdown-menu > li > a {
     color: #d1d1d1;
   }
 
-  :scope .bootstrap-namespace .dropdown-menu>li>a:focus,
-  :scope .bootstrap-namespace .dropdown-menu>li>a:hover {
+  :scope .bootstrap-namespace .dropdown-menu > li > a:focus, :scope .bootstrap-namespace .dropdown-menu > li > a:hover {
     color: #d6d6d6;
     background-color: #1b2124;
   }
 
-  :scope .bootstrap-namespace .dropdown-menu>.active>a,
-  :scope .bootstrap-namespace .dropdown-menu>.active>a:focus,
-  :scope .bootstrap-namespace .dropdown-menu>.active>a:hover {
-    color: #ffffff;
+  :scope .bootstrap-namespace .dropdown-menu > .active > a, :scope .bootstrap-namespace .dropdown-menu > .active > a:focus, :scope .bootstrap-namespace .dropdown-menu > .active > a:hover {
+    color: #fff;
     background-color: #1c4365;
   }
 
-  :scope .bootstrap-namespace .dropdown-menu>.disabled>a,
-  :scope .bootstrap-namespace .dropdown-menu>.disabled>a:focus,
-  :scope .bootstrap-namespace .dropdown-menu>.disabled>a:hover {
+  :scope .bootstrap-namespace .dropdown-menu > .disabled > a, :scope .bootstrap-namespace .dropdown-menu > .disabled > a:focus, :scope .bootstrap-namespace .dropdown-menu > .disabled > a:hover {
     color: #b9b9b9;
   }
 
-  :scope .bootstrap-namespace .dropdown-menu>.disabled>a:focus,
-  :scope .bootstrap-namespace .dropdown-menu>.disabled>a:hover {
-    background-color: transparent;
+  :scope .bootstrap-namespace .dropdown-menu > .disabled > a:focus, :scope .bootstrap-namespace .dropdown-menu > .disabled > a:hover {
+    background-color: #0000;
     background-image: none;
   }
 
@@ -962,13 +638,13 @@
     color: #b9b9b9;
   }
 
-  :scope .bootstrap-namespace .dropup .caret,
-  :scope .bootstrap-namespace .navbar-fixed-bottom .dropdown .caret {
-    border-bottom-color: currentcolor;
+  :scope .bootstrap-namespace .dropup .caret, :scope .bootstrap-namespace .navbar-fixed-bottom .dropdown .caret {
+    border-bottom-color: currentColor;
   }
 
+
   :scope .bootstrap-namespace .btn-group.open .dropdown-toggle {
-    box-shadow: inset 0 3px 5px rgba(0, 0, 0, 0.125);
+    box-shadow: inset 0 3px 5px #00000020;
   }
 
   :scope .bootstrap-namespace .btn-group.open .dropdown-toggle.btn-link {
@@ -981,24 +657,20 @@
     border-color: #454545;
   }
 
-  :scope .bootstrap-namespace .nav>li>a:focus,
-  :scope .bootstrap-namespace .nav>li>a:hover {
+  :scope .bootstrap-namespace .nav > li > a:focus, :scope .bootstrap-namespace .nav > li > a:hover {
     background-color: #1f2629;
   }
 
-  :scope .bootstrap-namespace .nav>li.disabled>a {
+  :scope .bootstrap-namespace .nav > li.disabled > a {
     color: #b9b9b9;
   }
 
-  :scope .bootstrap-namespace .nav>li.disabled>a:focus,
-  :scope .bootstrap-namespace .nav>li.disabled>a:hover {
+  :scope .bootstrap-namespace .nav > li.disabled > a:focus, :scope .bootstrap-namespace .nav > li.disabled > a:hover {
     color: #b9b9b9;
-    background-color: transparent;
+    background-color: #0000;
   }
 
-  :scope .bootstrap-namespace .nav .open>a,
-  :scope .bootstrap-namespace .nav .open>a:focus,
-  :scope .bootstrap-namespace .nav .open>a:hover {
+  :scope .bootstrap-namespace .nav .open > a, :scope .bootstrap-namespace .nav .open > a:focus, :scope .bootstrap-namespace .nav .open > a:hover {
     background-color: #1f2629;
     border-color: #337ab7;
   }
@@ -1011,107 +683,109 @@
     border-bottom-color: #3e3e3e;
   }
 
-  :scope .bootstrap-namespace .nav-tabs>li>a {
-    border-color: transparent;
+  :scope .bootstrap-namespace .nav-tabs > li > a {
+    border-color: #0000;
   }
 
-  :scope .bootstrap-namespace .nav-tabs>li>a:hover {
+  :scope .bootstrap-namespace .nav-tabs > li > a:hover {
     border-color: #373737 #373737 #3e3e3e;
   }
 
-  :scope .bootstrap-namespace .nav-tabs>li.active>a,
-  :scope .bootstrap-namespace .nav-tabs>li.active>a:focus,
-  :scope .bootstrap-namespace .nav-tabs>li.active>a:hover {
+  :scope .bootstrap-namespace .nav-tabs > li.active > a, :scope .bootstrap-namespace .nav-tabs > li.active > a:focus, :scope .bootstrap-namespace .nav-tabs > li.active > a:hover {
     color: #c5c5c5;
     background-color: #161b1d;
-    border-color: #3e3e3e;
-    border-bottom-color: transparent;
+    border-color: #3e3e3e #3e3e3e #0000;
   }
 
-  :scope .bootstrap-namespace .nav-tabs.nav-justified>.active>a,
-  :scope .bootstrap-namespace .nav-tabs.nav-justified>.active>a:focus,
-  :scope .bootstrap-namespace .nav-tabs.nav-justified>.active>a:hover {
+
+  :scope .bootstrap-namespace .nav-tabs.nav-justified > .active > a, :scope .bootstrap-namespace .nav-tabs.nav-justified > .active > a:focus, :scope .bootstrap-namespace .nav-tabs.nav-justified > .active > a:hover {
     border-color: #3e3e3e;
   }
 
-  @media (min-width:768px) {
-    :scope .bootstrap-namespace .nav-tabs.nav-justified>li>a {
+  @media (width >= 768px) {
+    :scope .bootstrap-namespace .nav-tabs.nav-justified > li > a {
       border-bottom-color: #3e3e3e;
     }
-    :scope .bootstrap-namespace .nav-tabs.nav-justified>.active>a,
-    :scope .bootstrap-namespace .nav-tabs.nav-justified>.active>a:focus,
-    :scope .bootstrap-namespace .nav-tabs.nav-justified>.active>a:hover {
+
+    :scope .bootstrap-namespace .nav-tabs.nav-justified > .active > a, :scope .bootstrap-namespace .nav-tabs.nav-justified > .active > a:focus, :scope .bootstrap-namespace .nav-tabs.nav-justified > .active > a:hover {
       border-bottom-color: #303030;
     }
   }
 
-  :scope .bootstrap-namespace .nav-pills>li.active>a,
-  :scope .bootstrap-namespace .nav-pills>li.active>a:focus,
-  :scope .bootstrap-namespace .nav-pills>li.active>a:hover {
-    color: #ffffff;
+  :scope .bootstrap-namespace .nav-pills > li.active > a, :scope .bootstrap-namespace .nav-pills > li.active > a:focus, :scope .bootstrap-namespace .nav-pills > li.active > a:hover {
+    color: #fff;
     background-color: #1c4365;
   }
 
-  :scope .bootstrap-namespace .nav-tabs-justified>.active>a,
-  :scope .bootstrap-namespace .nav-tabs-justified>.active>a:focus,
-  :scope .bootstrap-namespace .nav-tabs-justified>.active>a:hover {
+
+  :scope .bootstrap-namespace .nav-tabs-justified > .active > a, :scope .bootstrap-namespace .nav-tabs-justified > .active > a:focus, :scope .bootstrap-namespace .nav-tabs-justified > .active > a:hover {
     border-color: #3e3e3e;
   }
 
-  @media (min-width:768px) {
-    :scope .bootstrap-namespace .nav-tabs-justified>li>a {
+  @media (width >= 768px) {
+    :scope .bootstrap-namespace .nav-tabs-justified > li > a {
       border-bottom-color: #3e3e3e;
     }
-    :scope .bootstrap-namespace .nav-tabs-justified>.active>a,
-    :scope .bootstrap-namespace .nav-tabs-justified>.active>a:focus,
-    :scope .bootstrap-namespace .nav-tabs-justified>.active>a:hover {
+
+    :scope .bootstrap-namespace .nav-tabs-justified > .active > a, :scope .bootstrap-namespace .nav-tabs-justified > .active > a:focus, :scope .bootstrap-namespace .nav-tabs-justified > .active > a:hover {
       border-bottom-color: #303030;
     }
   }
 
   :scope .bootstrap-namespace .navbar {
-    border-color: transparent;
+    border-color: #0000;
   }
+
 
   :scope .bootstrap-namespace .navbar-collapse {
-    border-top-color: transparent;
-    box-shadow: inset 0 1px 0 rgba(22, 27, 29, 0.1);
+    border-top-color: #0000;
+    box-shadow: inset 0 1px #161b1d1a;
   }
 
-  @media (min-width:768px) {
+  @media (width >= 768px) {
     :scope .bootstrap-namespace .navbar-collapse {
       box-shadow: none;
     }
   }
 
+
+
+
+
+
   :scope .bootstrap-namespace .navbar-toggle {
-    background-color: transparent;
+    background-color: #0000;
     background-image: none;
-    border-color: transparent;
+    border-color: #0000;
   }
 
-  @media (max-width:767px) {
+
+  @media (width <= 767px) {
     :scope .bootstrap-namespace .navbar-nav .open .dropdown-menu {
-      background-color: transparent;
       box-shadow: none;
+      background-color: #0000;
     }
-    :scope .bootstrap-namespace .navbar-nav .open .dropdown-menu>li>a:focus,
-    :scope .bootstrap-namespace .navbar-nav .open .dropdown-menu>li>a:hover {
+
+    :scope .bootstrap-namespace .navbar-nav .open .dropdown-menu > li > a:focus, :scope .bootstrap-namespace .navbar-nav .open .dropdown-menu > li > a:hover {
       background-image: none;
     }
   }
 
+
   :scope .bootstrap-namespace .navbar-form {
-    border-top-color: transparent;
-    border-bottom-color: transparent;
-    box-shadow: inset 0 1px 0 rgba(22, 27, 29, 0.1),0 1px 0 rgba(22, 27, 29, 0.1);
+    border-top-color: #0000;
+    border-bottom-color: #0000;
+    box-shadow: inset 0 1px #161b1d1a, 0 1px #161b1d1a;
   }
 
-  @media (min-width:768px) {
+
+
+  @media (width >= 768px) {
     :scope .bootstrap-namespace .navbar-form {
       box-shadow: none;
     }
   }
+
 
   :scope .bootstrap-namespace .navbar-default {
     background-color: #1a2022;
@@ -1122,85 +796,69 @@
     color: #b9b9b9;
   }
 
-  :scope .bootstrap-namespace .navbar-default .navbar-brand:focus,
-  :scope .bootstrap-namespace .navbar-default .navbar-brand:hover {
+  :scope .bootstrap-namespace .navbar-default .navbar-brand:focus, :scope .bootstrap-namespace .navbar-default .navbar-brand:hover {
     color: #c2c2c2;
-    background-color: transparent;
+    background-color: #0000;
   }
 
-  :scope .bootstrap-namespace .navbar-default .navbar-text {
+  :scope .bootstrap-namespace .navbar-default .navbar-text, :scope .bootstrap-namespace .navbar-default .navbar-nav > li > a {
     color: #b9b9b9;
   }
 
-  :scope .bootstrap-namespace .navbar-default .navbar-nav>li>a {
-    color: #b9b9b9;
-  }
-
-  :scope .bootstrap-namespace .navbar-default .navbar-nav>li>a:focus,
-  :scope .bootstrap-namespace .navbar-default .navbar-nav>li>a:hover {
+  :scope .bootstrap-namespace .navbar-default .navbar-nav > li > a:focus, :scope .bootstrap-namespace .navbar-default .navbar-nav > li > a:hover {
     color: #d1d1d1;
-    background-color: transparent;
+    background-color: #0000;
   }
 
-  :scope .bootstrap-namespace .navbar-default .navbar-nav>.active>a,
-  :scope .bootstrap-namespace .navbar-default .navbar-nav>.active>a:focus,
-  :scope .bootstrap-namespace .navbar-default .navbar-nav>.active>a:hover {
+  :scope .bootstrap-namespace .navbar-default .navbar-nav > .active > a, :scope .bootstrap-namespace .navbar-default .navbar-nav > .active > a:focus, :scope .bootstrap-namespace .navbar-default .navbar-nav > .active > a:hover {
     color: #c5c5c5;
     background-color: #222a2d;
   }
 
-  :scope .bootstrap-namespace .navbar-default .navbar-nav>.disabled>a,
-  :scope .bootstrap-namespace .navbar-default .navbar-nav>.disabled>a:focus,
-  :scope .bootstrap-namespace .navbar-default .navbar-nav>.disabled>a:hover {
-    color: #cccccc;
-    background-color: transparent;
+  :scope .bootstrap-namespace .navbar-default .navbar-nav > .disabled > a, :scope .bootstrap-namespace .navbar-default .navbar-nav > .disabled > a:focus, :scope .bootstrap-namespace .navbar-default .navbar-nav > .disabled > a:hover {
+    color: #ccc;
+    background-color: #0000;
   }
 
   :scope .bootstrap-namespace .navbar-default .navbar-toggle {
     border-color: #3e3e3e;
   }
 
-  :scope .bootstrap-namespace .navbar-default .navbar-toggle:focus,
-  :scope .bootstrap-namespace .navbar-default .navbar-toggle:hover {
+  :scope .bootstrap-namespace .navbar-default .navbar-toggle:focus, :scope .bootstrap-namespace .navbar-default .navbar-toggle:hover {
     background-color: #273134;
   }
 
   :scope .bootstrap-namespace .navbar-default .navbar-toggle .icon-bar {
-    background-color: #888888;
+    background-color: #888;
   }
 
-  :scope .bootstrap-namespace .navbar-default .navbar-collapse,
-  :scope .bootstrap-namespace .navbar-default .navbar-form {
+  :scope .bootstrap-namespace .navbar-default .navbar-collapse, :scope .bootstrap-namespace .navbar-default .navbar-form {
     border-color: #3a3a3a;
   }
 
-  :scope .bootstrap-namespace .navbar-default .navbar-nav>.open>a,
-  :scope .bootstrap-namespace .navbar-default .navbar-nav>.open>a:focus,
-  :scope .bootstrap-namespace .navbar-default .navbar-nav>.open>a:hover {
+  :scope .bootstrap-namespace .navbar-default .navbar-nav > .open > a, :scope .bootstrap-namespace .navbar-default .navbar-nav > .open > a:focus, :scope .bootstrap-namespace .navbar-default .navbar-nav > .open > a:hover {
     color: #c5c5c5;
     background-color: #222a2d;
   }
 
-  @media (max-width:767px) {
-    :scope .bootstrap-namespace .navbar-default .navbar-nav .open .dropdown-menu>li>a {
+  @media (width <= 767px) {
+    :scope .bootstrap-namespace .navbar-default .navbar-nav .open .dropdown-menu > li > a {
       color: #b9b9b9;
     }
-    :scope .bootstrap-namespace .navbar-default .navbar-nav .open .dropdown-menu>li>a:focus,
-    :scope .bootstrap-namespace .navbar-default .navbar-nav .open .dropdown-menu>li>a:hover {
+
+    :scope .bootstrap-namespace .navbar-default .navbar-nav .open .dropdown-menu > li > a:focus, :scope .bootstrap-namespace .navbar-default .navbar-nav .open .dropdown-menu > li > a:hover {
       color: #d1d1d1;
-      background-color: transparent;
+      background-color: #0000;
     }
-    :scope .bootstrap-namespace .navbar-default .navbar-nav .open .dropdown-menu>.active>a,
-    :scope .bootstrap-namespace .navbar-default .navbar-nav .open .dropdown-menu>.active>a:focus,
-    :scope .bootstrap-namespace .navbar-default .navbar-nav .open .dropdown-menu>.active>a:hover {
+
+    :scope .bootstrap-namespace .navbar-default .navbar-nav .open .dropdown-menu > .active > a, :scope .bootstrap-namespace .navbar-default .navbar-nav .open .dropdown-menu > .active > a:focus, :scope .bootstrap-namespace .navbar-default .navbar-nav .open .dropdown-menu > .active > a:hover {
       color: #c5c5c5;
       background-color: #222a2d;
     }
-    :scope .bootstrap-namespace .navbar-default .navbar-nav .open .dropdown-menu>.disabled>a,
-    :scope .bootstrap-namespace .navbar-default .navbar-nav .open .dropdown-menu>.disabled>a:focus,
-    :scope .bootstrap-namespace .navbar-default .navbar-nav .open .dropdown-menu>.disabled>a:hover {
-      color: #cccccc;
-      background-color: transparent;
+
+    :scope .bootstrap-namespace .navbar-default .navbar-nav .open .dropdown-menu > .disabled > a, :scope .bootstrap-namespace .navbar-default .navbar-nav .open .dropdown-menu > .disabled > a:focus, :scope .bootstrap-namespace .navbar-default .navbar-nav .open .dropdown-menu > .disabled > a:hover {
+      color: #ccc;
+      background-color: #0000;
     }
   }
 
@@ -1216,20 +874,16 @@
     color: #b9b9b9;
   }
 
-  :scope .bootstrap-namespace .navbar-default .btn-link:focus,
-  :scope .bootstrap-namespace .navbar-default .btn-link:hover {
+  :scope .bootstrap-namespace .navbar-default .btn-link:focus, :scope .bootstrap-namespace .navbar-default .btn-link:hover {
     color: #d1d1d1;
   }
 
-  :scope .bootstrap-namespace .navbar-default .btn-link[disabled]:focus,
-  :scope .bootstrap-namespace .navbar-default .btn-link[disabled]:hover,
-  :scope .bootstrap-namespace fieldset[disabled] .navbar-default .btn-link:focus,
-  :scope .bootstrap-namespace fieldset[disabled] .navbar-default .btn-link:hover {
-    color: #cccccc;
+  :scope .bootstrap-namespace .navbar-default .btn-link[disabled]:focus, :scope .bootstrap-namespace .navbar-default .btn-link[disabled]:hover, :scope .bootstrap-namespace fieldset[disabled] .navbar-default .btn-link:focus, :scope .bootstrap-namespace fieldset[disabled] .navbar-default .btn-link:hover {
+    color: #ccc;
   }
 
   :scope .bootstrap-namespace .navbar-inverse {
-    background-color: #222222;
+    background-color: #222;
     border-color: #595959;
   }
 
@@ -1237,91 +891,77 @@
     color: #9d9d9d;
   }
 
-  :scope .bootstrap-namespace .navbar-inverse .navbar-brand:focus,
-  :scope .bootstrap-namespace .navbar-inverse .navbar-brand:hover {
-    color: #ffffff;
-    background-color: transparent;
+  :scope .bootstrap-namespace .navbar-inverse .navbar-brand:focus, :scope .bootstrap-namespace .navbar-inverse .navbar-brand:hover {
+    color: #fff;
+    background-color: #0000;
   }
 
-  :scope .bootstrap-namespace .navbar-inverse .navbar-text {
+  :scope .bootstrap-namespace .navbar-inverse .navbar-text, :scope .bootstrap-namespace .navbar-inverse .navbar-nav > li > a {
     color: #9d9d9d;
   }
 
-  :scope .bootstrap-namespace .navbar-inverse .navbar-nav>li>a {
-    color: #9d9d9d;
+  :scope .bootstrap-namespace .navbar-inverse .navbar-nav > li > a:focus, :scope .bootstrap-namespace .navbar-inverse .navbar-nav > li > a:hover {
+    color: #fff;
+    background-color: #0000;
   }
 
-  :scope .bootstrap-namespace .navbar-inverse .navbar-nav>li>a:focus,
-  :scope .bootstrap-namespace .navbar-inverse .navbar-nav>li>a:hover {
-    color: #ffffff;
-    background-color: transparent;
-  }
-
-  :scope .bootstrap-namespace .navbar-inverse .navbar-nav>.active>a,
-  :scope .bootstrap-namespace .navbar-inverse .navbar-nav>.active>a:focus,
-  :scope .bootstrap-namespace .navbar-inverse .navbar-nav>.active>a:hover {
-    color: #ffffff;
+  :scope .bootstrap-namespace .navbar-inverse .navbar-nav > .active > a, :scope .bootstrap-namespace .navbar-inverse .navbar-nav > .active > a:focus, :scope .bootstrap-namespace .navbar-inverse .navbar-nav > .active > a:hover {
+    color: #fff;
     background-color: #080808;
   }
 
-  :scope .bootstrap-namespace .navbar-inverse .navbar-nav>.disabled>a,
-  :scope .bootstrap-namespace .navbar-inverse .navbar-nav>.disabled>a:focus,
-  :scope .bootstrap-namespace .navbar-inverse .navbar-nav>.disabled>a:hover {
+  :scope .bootstrap-namespace .navbar-inverse .navbar-nav > .disabled > a, :scope .bootstrap-namespace .navbar-inverse .navbar-nav > .disabled > a:focus, :scope .bootstrap-namespace .navbar-inverse .navbar-nav > .disabled > a:hover {
     color: #cbcbcb;
-    background-color: transparent;
+    background-color: #0000;
   }
 
   :scope .bootstrap-namespace .navbar-inverse .navbar-toggle {
-    border-color: #333333;
+    border-color: #333;
   }
 
-  :scope .bootstrap-namespace .navbar-inverse .navbar-toggle:focus,
-  :scope .bootstrap-namespace .navbar-inverse .navbar-toggle:hover {
-    background-color: #333333;
+  :scope .bootstrap-namespace .navbar-inverse .navbar-toggle:focus, :scope .bootstrap-namespace .navbar-inverse .navbar-toggle:hover {
+    background-color: #333;
   }
 
   :scope .bootstrap-namespace .navbar-inverse .navbar-toggle .icon-bar {
     background-color: #161b1d;
   }
 
-  :scope .bootstrap-namespace .navbar-inverse .navbar-collapse,
-  :scope .bootstrap-namespace .navbar-inverse .navbar-form {
+  :scope .bootstrap-namespace .navbar-inverse .navbar-collapse, :scope .bootstrap-namespace .navbar-inverse .navbar-form {
     border-color: #595959;
   }
 
-  :scope .bootstrap-namespace .navbar-inverse .navbar-nav>.open>a,
-  :scope .bootstrap-namespace .navbar-inverse .navbar-nav>.open>a:focus,
-  :scope .bootstrap-namespace .navbar-inverse .navbar-nav>.open>a:hover {
-    color: #ffffff;
+  :scope .bootstrap-namespace .navbar-inverse .navbar-nav > .open > a, :scope .bootstrap-namespace .navbar-inverse .navbar-nav > .open > a:focus, :scope .bootstrap-namespace .navbar-inverse .navbar-nav > .open > a:hover {
+    color: #fff;
     background-color: #080808;
   }
 
-  @media (max-width:767px) {
-    :scope .bootstrap-namespace .navbar-inverse .navbar-nav .open .dropdown-menu>.dropdown-header {
+  @media (width <= 767px) {
+    :scope .bootstrap-namespace .navbar-inverse .navbar-nav .open .dropdown-menu > .dropdown-header {
       border-color: #595959;
     }
+
     :scope .bootstrap-namespace .navbar-inverse .navbar-nav .open .dropdown-menu .divider {
       background-color: #080808;
     }
-    :scope .bootstrap-namespace .navbar-inverse .navbar-nav .open .dropdown-menu>li>a {
+
+    :scope .bootstrap-namespace .navbar-inverse .navbar-nav .open .dropdown-menu > li > a {
       color: #9d9d9d;
     }
-    :scope .bootstrap-namespace .navbar-inverse .navbar-nav .open .dropdown-menu>li>a:focus,
-    :scope .bootstrap-namespace .navbar-inverse .navbar-nav .open .dropdown-menu>li>a:hover {
-      color: #ffffff;
-      background-color: transparent;
+
+    :scope .bootstrap-namespace .navbar-inverse .navbar-nav .open .dropdown-menu > li > a:focus, :scope .bootstrap-namespace .navbar-inverse .navbar-nav .open .dropdown-menu > li > a:hover {
+      color: #fff;
+      background-color: #0000;
     }
-    :scope .bootstrap-namespace .navbar-inverse .navbar-nav .open .dropdown-menu>.active>a,
-    :scope .bootstrap-namespace .navbar-inverse .navbar-nav .open .dropdown-menu>.active>a:focus,
-    :scope .bootstrap-namespace .navbar-inverse .navbar-nav .open .dropdown-menu>.active>a:hover {
-      color: #ffffff;
+
+    :scope .bootstrap-namespace .navbar-inverse .navbar-nav .open .dropdown-menu > .active > a, :scope .bootstrap-namespace .navbar-inverse .navbar-nav .open .dropdown-menu > .active > a:focus, :scope .bootstrap-namespace .navbar-inverse .navbar-nav .open .dropdown-menu > .active > a:hover {
+      color: #fff;
       background-color: #080808;
     }
-    :scope .bootstrap-namespace .navbar-inverse .navbar-nav .open .dropdown-menu>.disabled>a,
-    :scope .bootstrap-namespace .navbar-inverse .navbar-nav .open .dropdown-menu>.disabled>a:focus,
-    :scope .bootstrap-namespace .navbar-inverse .navbar-nav .open .dropdown-menu>.disabled>a:hover {
+
+    :scope .bootstrap-namespace .navbar-inverse .navbar-nav .open .dropdown-menu > .disabled > a, :scope .bootstrap-namespace .navbar-inverse .navbar-nav .open .dropdown-menu > .disabled > a:focus, :scope .bootstrap-namespace .navbar-inverse .navbar-nav .open .dropdown-menu > .disabled > a:hover {
       color: #cbcbcb;
-      background-color: transparent;
+      background-color: #0000;
     }
   }
 
@@ -1330,22 +970,18 @@
   }
 
   :scope .bootstrap-namespace .navbar-inverse .navbar-link:hover {
-    color: #ffffff;
+    color: #fff;
   }
 
   :scope .bootstrap-namespace .navbar-inverse .btn-link {
     color: #9d9d9d;
   }
 
-  :scope .bootstrap-namespace .navbar-inverse .btn-link:focus,
-  :scope .bootstrap-namespace .navbar-inverse .btn-link:hover {
-    color: #ffffff;
+  :scope .bootstrap-namespace .navbar-inverse .btn-link:focus, :scope .bootstrap-namespace .navbar-inverse .btn-link:hover {
+    color: #fff;
   }
 
-  :scope .bootstrap-namespace .navbar-inverse .btn-link[disabled]:focus,
-  :scope .bootstrap-namespace .navbar-inverse .btn-link[disabled]:hover,
-  :scope .bootstrap-namespace fieldset[disabled] .navbar-inverse .btn-link:focus,
-  :scope .bootstrap-namespace fieldset[disabled] .navbar-inverse .btn-link:hover {
+  :scope .bootstrap-namespace .navbar-inverse .btn-link[disabled]:focus, :scope .bootstrap-namespace .navbar-inverse .btn-link[disabled]:hover, :scope .bootstrap-namespace fieldset[disabled] .navbar-inverse .btn-link:focus, :scope .bootstrap-namespace fieldset[disabled] .navbar-inverse .btn-link:hover {
     color: #cbcbcb;
   }
 
@@ -1353,86 +989,61 @@
     background-color: #1b2124;
   }
 
-  :scope .bootstrap-namespace .breadcrumb>li+li:before {
-    color: #cccccc;
+  :scope .bootstrap-namespace .breadcrumb > li + li:before {
+    color: #ccc;
   }
 
-  :scope .bootstrap-namespace .breadcrumb>.active {
+  :scope .bootstrap-namespace .breadcrumb > .active {
     color: #b9b9b9;
   }
 
-  :scope .bootstrap-namespace .pagination>li>a,
-  :scope .bootstrap-namespace .pagination>li>span {
+  :scope .bootstrap-namespace .pagination > li > a, :scope .bootstrap-namespace .pagination > li > span {
     color: #9ac1e3;
     background-color: #161b1d;
     border-color: #3e3e3e;
   }
 
-  :scope .bootstrap-namespace .pagination>li>a:focus,
-  :scope .bootstrap-namespace .pagination>li>a:hover,
-  :scope .bootstrap-namespace .pagination>li>span:focus,
-  :scope .bootstrap-namespace .pagination>li>span:hover {
+  :scope .bootstrap-namespace .pagination > li > a:focus, :scope .bootstrap-namespace .pagination > li > a:hover, :scope .bootstrap-namespace .pagination > li > span:focus, :scope .bootstrap-namespace .pagination > li > span:hover {
     color: #bbd5ec;
     background-color: #1f2629;
     border-color: #3e3e3e;
   }
 
-  :scope .bootstrap-namespace .pagination>.active>a,
-  :scope .bootstrap-namespace .pagination>.active>a:focus,
-  :scope .bootstrap-namespace .pagination>.active>a:hover,
-  :scope .bootstrap-namespace .pagination>.active>span,
-  :scope .bootstrap-namespace .pagination>.active>span:focus,
-  :scope .bootstrap-namespace .pagination>.active>span:hover {
-    color: #ffffff;
+  :scope .bootstrap-namespace .pagination > .active > a, :scope .bootstrap-namespace .pagination > .active > a:focus, :scope .bootstrap-namespace .pagination > .active > a:hover, :scope .bootstrap-namespace .pagination > .active > span, :scope .bootstrap-namespace .pagination > .active > span:focus, :scope .bootstrap-namespace .pagination > .active > span:hover {
+    color: #fff;
     background-color: #1c4365;
     border-color: #337ab7;
   }
 
-  :scope .bootstrap-namespace .pagination>.disabled>a,
-  :scope .bootstrap-namespace .pagination>.disabled>a:focus,
-  :scope .bootstrap-namespace .pagination>.disabled>a:hover,
-  :scope .bootstrap-namespace .pagination>.disabled>span,
-  :scope .bootstrap-namespace .pagination>.disabled>span:focus,
-  :scope .bootstrap-namespace .pagination>.disabled>span:hover {
+  :scope .bootstrap-namespace .pagination > .disabled > a, :scope .bootstrap-namespace .pagination > .disabled > a:focus, :scope .bootstrap-namespace .pagination > .disabled > a:hover, :scope .bootstrap-namespace .pagination > .disabled > span, :scope .bootstrap-namespace .pagination > .disabled > span:focus, :scope .bootstrap-namespace .pagination > .disabled > span:hover {
     color: #b9b9b9;
     background-color: #161b1d;
     border-color: #3e3e3e;
   }
 
-  :scope .bootstrap-namespace .pager li>a,
-  :scope .bootstrap-namespace .pager li>span {
+  :scope .bootstrap-namespace .pager li > a, :scope .bootstrap-namespace .pager li > span {
     background-color: #161b1d;
     border-color: #3e3e3e;
   }
 
-  :scope .bootstrap-namespace .pager li>a:focus,
-  :scope .bootstrap-namespace .pager li>a:hover {
+  :scope .bootstrap-namespace .pager li > a:focus, :scope .bootstrap-namespace .pager li > a:hover {
     background-color: #1f2629;
   }
 
-  :scope .bootstrap-namespace .pager .disabled>a,
-  :scope .bootstrap-namespace .pager .disabled>a:focus,
-  :scope .bootstrap-namespace .pager .disabled>a:hover,
-  :scope .bootstrap-namespace .pager .disabled>span {
+  :scope .bootstrap-namespace .pager .disabled > a, :scope .bootstrap-namespace .pager .disabled > a:focus, :scope .bootstrap-namespace .pager .disabled > a:hover, :scope .bootstrap-namespace .pager .disabled > span {
     color: #b9b9b9;
     background-color: #161b1d;
   }
 
-  :scope .bootstrap-namespace .label {
-    color: #ffffff;
-  }
-
-  :scope .bootstrap-namespace a.label:focus,
-  :scope .bootstrap-namespace a.label:hover {
-    color: #ffffff;
+  :scope .bootstrap-namespace .label, :scope .bootstrap-namespace a.label:focus, :scope .bootstrap-namespace a.label:hover {
+    color: #fff;
   }
 
   :scope .bootstrap-namespace .label-default {
-    background-color: #777777;
+    background-color: #777;
   }
 
-  :scope .bootstrap-namespace .label-default[href]:focus,
-  :scope .bootstrap-namespace .label-default[href]:hover {
+  :scope .bootstrap-namespace .label-default[href]:focus, :scope .bootstrap-namespace .label-default[href]:hover {
     background-color: #5e5e5e;
   }
 
@@ -1440,8 +1051,7 @@
     background-color: #1c4365;
   }
 
-  :scope .bootstrap-namespace .label-primary[href]:focus,
-  :scope .bootstrap-namespace .label-primary[href]:hover {
+  :scope .bootstrap-namespace .label-primary[href]:focus, :scope .bootstrap-namespace .label-primary[href]:hover {
     background-color: #183b58;
   }
 
@@ -1449,8 +1059,7 @@
     background-color: #285d28;
   }
 
-  :scope .bootstrap-namespace .label-success[href]:focus,
-  :scope .bootstrap-namespace .label-success[href]:hover {
+  :scope .bootstrap-namespace .label-success[href]:focus, :scope .bootstrap-namespace .label-success[href]:hover {
     background-color: #245224;
   }
 
@@ -1458,8 +1067,7 @@
     background-color: #2a6070;
   }
 
-  :scope .bootstrap-namespace .label-info[href]:focus,
-  :scope .bootstrap-namespace .label-info[href]:hover {
+  :scope .bootstrap-namespace .label-info[href]:focus, :scope .bootstrap-namespace .label-info[href]:hover {
     background-color: #16586b;
   }
 
@@ -1467,8 +1075,7 @@
     background-color: #6f532a;
   }
 
-  :scope .bootstrap-namespace .label-warning[href]:focus,
-  :scope .bootstrap-namespace .label-warning[href]:hover {
+  :scope .bootstrap-namespace .label-warning[href]:focus, :scope .bootstrap-namespace .label-warning[href]:hover {
     background-color: #774a0a;
   }
 
@@ -1476,23 +1083,20 @@
     background-color: #821f1c;
   }
 
-  :scope .bootstrap-namespace .label-danger[href]:focus,
-  :scope .bootstrap-namespace .label-danger[href]:hover {
+  :scope .bootstrap-namespace .label-danger[href]:focus, :scope .bootstrap-namespace .label-danger[href]:hover {
     background-color: #751c1a;
   }
 
   :scope .bootstrap-namespace .badge {
-    color: #ffffff;
-    background-color: #777777;
+    color: #fff;
+    background-color: #777;
   }
 
-  :scope .bootstrap-namespace a.badge:focus,
-  :scope .bootstrap-namespace a.badge:hover {
-    color: #ffffff;
+  :scope .bootstrap-namespace a.badge:focus, :scope .bootstrap-namespace a.badge:hover {
+    color: #fff;
   }
 
-  :scope .bootstrap-namespace .list-group-item.active>.badge,
-  :scope .bootstrap-namespace .nav-pills>.active>a>.badge {
+  :scope .bootstrap-namespace .list-group-item.active > .badge, :scope .bootstrap-namespace .nav-pills > .active > a > .badge {
     color: #9ac1e3;
     background-color: #161b1d;
   }
@@ -1502,23 +1106,21 @@
     background-color: #1f2629;
   }
 
-  :scope .bootstrap-namespace .jumbotron .h1,
-  :scope .bootstrap-namespace .jumbotron h1 {
+  :scope .bootstrap-namespace .jumbotron .h1, :scope .bootstrap-namespace .jumbotron h1 {
     color: inherit;
   }
 
-  :scope .bootstrap-namespace .jumbotron>hr {
+  :scope .bootstrap-namespace .jumbotron > hr {
     border-top-color: #414141;
   }
+
 
   :scope .bootstrap-namespace .thumbnail {
     background-color: #161b1d;
     border-color: #3e3e3e;
   }
 
-  :scope .bootstrap-namespace a.thumbnail.active,
-  :scope .bootstrap-namespace a.thumbnail:focus,
-  :scope .bootstrap-namespace a.thumbnail:hover {
+  :scope .bootstrap-namespace a.thumbnail.active, :scope .bootstrap-namespace a.thumbnail:focus, :scope .bootstrap-namespace a.thumbnail:hover {
     border-color: #337ab7;
   }
 
@@ -1527,15 +1129,14 @@
   }
 
   :scope .bootstrap-namespace .alert {
-    border-color: transparent;
+    border-color: #0000;
   }
 
   :scope .bootstrap-namespace .alert h4 {
     color: inherit;
   }
 
-  :scope .bootstrap-namespace .alert-dismissable .close,
-  :scope .bootstrap-namespace .alert-dismissible .close {
+  :scope .bootstrap-namespace .alert-dismissable .close, :scope .bootstrap-namespace .alert-dismissible .close {
     color: inherit;
   }
 
@@ -1597,19 +1198,18 @@
 
   :scope .bootstrap-namespace .progress {
     background-color: #1b2124;
-    box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.1);
+    box-shadow: inset 0 1px 2px #0000001a;
   }
 
   :scope .bootstrap-namespace .progress-bar {
-    color: #ffffff;
+    color: #fff;
     background-color: #1c4365;
-    box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.15);
+    box-shadow: inset 0 -1px #00000026;
   }
 
-  :scope .bootstrap-namespace .progress-bar-striped,
-  :scope .bootstrap-namespace .progress-striped .progress-bar {
-    background-image: -webkit-linear-gradient(45deg,rgba(22, 27, 29, 0.15) 25%,transparent 25%,transparent 50%,rgba(22, 27, 29, 0.15) 50%,rgba(22, 27, 29, 0.15) 75%,transparent 75%,transparent);
-    background-image: linear-gradient(45deg,rgba(22, 27, 29, 0.15) 25%,transparent 25%,transparent 50%,rgba(22, 27, 29, 0.15) 50%,rgba(22, 27, 29, 0.15) 75%,transparent 75%,transparent);
+  :scope .bootstrap-namespace .progress-bar-striped, :scope .bootstrap-namespace .progress-striped .progress-bar {
+    background-image: -webkit-linear-gradient(45deg, #161b1d26 25%, #0000 25% 50%, #161b1d26 50% 75%, #0000 75%, #0000);
+    background-image: linear-gradient(45deg, #161b1d26 25%, #0000 25% 50%, #161b1d26 50% 75%, #0000 75%, #0000);
   }
 
   :scope .bootstrap-namespace .progress-bar-success {
@@ -1617,8 +1217,8 @@
   }
 
   :scope .bootstrap-namespace .progress-striped .progress-bar-success {
-    background-image: -webkit-linear-gradient(45deg,rgba(22, 27, 29, 0.15) 25%,transparent 25%,transparent 50%,rgba(22, 27, 29, 0.15) 50%,rgba(22, 27, 29, 0.15) 75%,transparent 75%,transparent);
-    background-image: linear-gradient(45deg,rgba(22, 27, 29, 0.15) 25%,transparent 25%,transparent 50%,rgba(22, 27, 29, 0.15) 50%,rgba(22, 27, 29, 0.15) 75%,transparent 75%,transparent);
+    background-image: -webkit-linear-gradient(45deg, #161b1d26 25%, #0000 25% 50%, #161b1d26 50% 75%, #0000 75%, #0000);
+    background-image: linear-gradient(45deg, #161b1d26 25%, #0000 25% 50%, #161b1d26 50% 75%, #0000 75%, #0000);
   }
 
   :scope .bootstrap-namespace .progress-bar-info {
@@ -1626,8 +1226,8 @@
   }
 
   :scope .bootstrap-namespace .progress-striped .progress-bar-info {
-    background-image: -webkit-linear-gradient(45deg,rgba(22, 27, 29, 0.15) 25%,transparent 25%,transparent 50%,rgba(22, 27, 29, 0.15) 50%,rgba(22, 27, 29, 0.15) 75%,transparent 75%,transparent);
-    background-image: linear-gradient(45deg,rgba(22, 27, 29, 0.15) 25%,transparent 25%,transparent 50%,rgba(22, 27, 29, 0.15) 50%,rgba(22, 27, 29, 0.15) 75%,transparent 75%,transparent);
+    background-image: -webkit-linear-gradient(45deg, #161b1d26 25%, #0000 25% 50%, #161b1d26 50% 75%, #0000 75%, #0000);
+    background-image: linear-gradient(45deg, #161b1d26 25%, #0000 25% 50%, #161b1d26 50% 75%, #0000 75%, #0000);
   }
 
   :scope .bootstrap-namespace .progress-bar-warning {
@@ -1635,8 +1235,8 @@
   }
 
   :scope .bootstrap-namespace .progress-striped .progress-bar-warning {
-    background-image: -webkit-linear-gradient(45deg,rgba(22, 27, 29, 0.15) 25%,transparent 25%,transparent 50%,rgba(22, 27, 29, 0.15) 50%,rgba(22, 27, 29, 0.15) 75%,transparent 75%,transparent);
-    background-image: linear-gradient(45deg,rgba(22, 27, 29, 0.15) 25%,transparent 25%,transparent 50%,rgba(22, 27, 29, 0.15) 50%,rgba(22, 27, 29, 0.15) 75%,transparent 75%,transparent);
+    background-image: -webkit-linear-gradient(45deg, #161b1d26 25%, #0000 25% 50%, #161b1d26 50% 75%, #0000 75%, #0000);
+    background-image: linear-gradient(45deg, #161b1d26 25%, #0000 25% 50%, #161b1d26 50% 75%, #0000 75%, #0000);
   }
 
   :scope .bootstrap-namespace .progress-bar-danger {
@@ -1644,8 +1244,8 @@
   }
 
   :scope .bootstrap-namespace .progress-striped .progress-bar-danger {
-    background-image: -webkit-linear-gradient(45deg,rgba(22, 27, 29, 0.15) 25%,transparent 25%,transparent 50%,rgba(22, 27, 29, 0.15) 50%,rgba(22, 27, 29, 0.15) 75%,transparent 75%,transparent);
-    background-image: linear-gradient(45deg,rgba(22, 27, 29, 0.15) 25%,transparent 25%,transparent 50%,rgba(22, 27, 29, 0.15) 50%,rgba(22, 27, 29, 0.15) 75%,transparent 75%,transparent);
+    background-image: -webkit-linear-gradient(45deg, #161b1d26 25%, #0000 25% 50%, #161b1d26 50% 75%, #0000 75%, #0000);
+    background-image: linear-gradient(45deg, #161b1d26 25%, #0000 25% 50%, #161b1d26 50% 75%, #0000 75%, #0000);
   }
 
   :scope .bootstrap-namespace .list-group-item {
@@ -1661,54 +1261,35 @@
     color: #d1d1d1;
   }
 
-  :scope .bootstrap-namespace a.list-group-item:focus,
-  :scope .bootstrap-namespace a.list-group-item:hover {
+  :scope .bootstrap-namespace a.list-group-item:focus, :scope .bootstrap-namespace a.list-group-item:hover {
     color: #c5c5c5;
     background-color: #1b2124;
   }
 
-  :scope .bootstrap-namespace .list-group-item.disabled,
-  :scope .bootstrap-namespace .list-group-item.disabled:focus,
-  :scope .bootstrap-namespace .list-group-item.disabled:hover {
+  :scope .bootstrap-namespace .list-group-item.disabled, :scope .bootstrap-namespace .list-group-item.disabled:focus, :scope .bootstrap-namespace .list-group-item.disabled:hover {
     color: #b9b9b9;
     background-color: #1f2629;
   }
 
-  :scope .bootstrap-namespace .list-group-item.disabled .list-group-item-heading,
-  :scope .bootstrap-namespace .list-group-item.disabled:focus .list-group-item-heading,
-  :scope .bootstrap-namespace .list-group-item.disabled:hover .list-group-item-heading {
+  :scope .bootstrap-namespace .list-group-item.disabled .list-group-item-heading, :scope .bootstrap-namespace .list-group-item.disabled:focus .list-group-item-heading, :scope .bootstrap-namespace .list-group-item.disabled:hover .list-group-item-heading {
     color: inherit;
   }
 
-  :scope .bootstrap-namespace .list-group-item.disabled .list-group-item-text,
-  :scope .bootstrap-namespace .list-group-item.disabled:focus .list-group-item-text,
-  :scope .bootstrap-namespace .list-group-item.disabled:hover .list-group-item-text {
+  :scope .bootstrap-namespace .list-group-item.disabled .list-group-item-text, :scope .bootstrap-namespace .list-group-item.disabled:focus .list-group-item-text, :scope .bootstrap-namespace .list-group-item.disabled:hover .list-group-item-text {
     color: #b9b9b9;
   }
 
-  :scope .bootstrap-namespace .list-group-item.active,
-  :scope .bootstrap-namespace .list-group-item.active:focus,
-  :scope .bootstrap-namespace .list-group-item.active:hover {
-    color: #ffffff;
+  :scope .bootstrap-namespace .list-group-item.active, :scope .bootstrap-namespace .list-group-item.active:focus, :scope .bootstrap-namespace .list-group-item.active:hover {
+    color: #fff;
     background-color: #1c4365;
     border-color: #337ab7;
   }
 
-  :scope .bootstrap-namespace .list-group-item.active .list-group-item-heading,
-  :scope .bootstrap-namespace .list-group-item.active .list-group-item-heading>.small,
-  :scope .bootstrap-namespace .list-group-item.active .list-group-item-heading>small,
-  :scope .bootstrap-namespace .list-group-item.active:focus .list-group-item-heading,
-  :scope .bootstrap-namespace .list-group-item.active:focus .list-group-item-heading>.small,
-  :scope .bootstrap-namespace .list-group-item.active:focus .list-group-item-heading>small,
-  :scope .bootstrap-namespace .list-group-item.active:hover .list-group-item-heading,
-  :scope .bootstrap-namespace .list-group-item.active:hover .list-group-item-heading>.small,
-  :scope .bootstrap-namespace .list-group-item.active:hover .list-group-item-heading>small {
+  :scope .bootstrap-namespace .list-group-item.active .list-group-item-heading, :scope .bootstrap-namespace .list-group-item.active .list-group-item-heading > .small, :scope .bootstrap-namespace .list-group-item.active .list-group-item-heading > small, :scope .bootstrap-namespace .list-group-item.active:focus .list-group-item-heading, :scope .bootstrap-namespace .list-group-item.active:focus .list-group-item-heading > .small, :scope .bootstrap-namespace .list-group-item.active:focus .list-group-item-heading > small, :scope .bootstrap-namespace .list-group-item.active:hover .list-group-item-heading, :scope .bootstrap-namespace .list-group-item.active:hover .list-group-item-heading > .small, :scope .bootstrap-namespace .list-group-item.active:hover .list-group-item-heading > small {
     color: inherit;
   }
 
-  :scope .bootstrap-namespace .list-group-item.active .list-group-item-text,
-  :scope .bootstrap-namespace .list-group-item.active:focus .list-group-item-text,
-  :scope .bootstrap-namespace .list-group-item.active:hover .list-group-item-text {
+  :scope .bootstrap-namespace .list-group-item.active .list-group-item-text, :scope .bootstrap-namespace .list-group-item.active:focus .list-group-item-text, :scope .bootstrap-namespace .list-group-item.active:hover .list-group-item-text {
     color: #c7ddef;
   }
 
@@ -1725,16 +1306,13 @@
     color: inherit;
   }
 
-  :scope .bootstrap-namespace a.list-group-item-success:focus,
-  :scope .bootstrap-namespace a.list-group-item-success:hover {
+  :scope .bootstrap-namespace a.list-group-item-success:focus, :scope .bootstrap-namespace a.list-group-item-success:hover {
     color: #bedebf;
     background-color: #28471b;
   }
 
-  :scope .bootstrap-namespace a.list-group-item-success.active,
-  :scope .bootstrap-namespace a.list-group-item-success.active:focus,
-  :scope .bootstrap-namespace a.list-group-item-success.active:hover {
-    color: #ffffff;
+  :scope .bootstrap-namespace a.list-group-item-success.active, :scope .bootstrap-namespace a.list-group-item-success.active:focus, :scope .bootstrap-namespace a.list-group-item-success.active:hover {
+    color: #fff;
     background-color: #224323;
     border-color: #3c763d;
   }
@@ -1752,16 +1330,13 @@
     color: inherit;
   }
 
-  :scope .bootstrap-namespace a.list-group-item-info:focus,
-  :scope .bootstrap-namespace a.list-group-item-info:hover {
+  :scope .bootstrap-namespace a.list-group-item-info:focus, :scope .bootstrap-namespace a.list-group-item-info:hover {
     color: #b0d3e4;
     background-color: #1a3644;
   }
 
-  :scope .bootstrap-namespace a.list-group-item-info.active,
-  :scope .bootstrap-namespace a.list-group-item-info.active:focus,
-  :scope .bootstrap-namespace a.list-group-item-info.active:hover {
-    color: #ffffff;
+  :scope .bootstrap-namespace a.list-group-item-info.active, :scope .bootstrap-namespace a.list-group-item-info.active:focus, :scope .bootstrap-namespace a.list-group-item-info.active:hover {
+    color: #fff;
     background-color: #1c4052;
     border-color: #31708f;
   }
@@ -1779,16 +1354,13 @@
     color: inherit;
   }
 
-  :scope .bootstrap-namespace a.list-group-item-warning:focus,
-  :scope .bootstrap-namespace a.list-group-item-warning:hover {
+  :scope .bootstrap-namespace a.list-group-item-warning:focus, :scope .bootstrap-namespace a.list-group-item-warning:hover {
     color: #dfcfb3;
     background-color: #3d3717;
   }
 
-  :scope .bootstrap-namespace a.list-group-item-warning.active,
-  :scope .bootstrap-namespace a.list-group-item-warning.active:focus,
-  :scope .bootstrap-namespace a.list-group-item-warning.active:hover {
-    color: #ffffff;
+  :scope .bootstrap-namespace a.list-group-item-warning.active, :scope .bootstrap-namespace a.list-group-item-warning.active:focus, :scope .bootstrap-namespace a.list-group-item-warning.active:hover {
+    color: #fff;
     background-color: #4d3d21;
     border-color: #8a6d3b;
   }
@@ -1806,43 +1378,28 @@
     color: inherit;
   }
 
-  :scope .bootstrap-namespace a.list-group-item-danger:focus,
-  :scope .bootstrap-namespace a.list-group-item-danger:hover {
+  :scope .bootstrap-namespace a.list-group-item-danger:focus, :scope .bootstrap-namespace a.list-group-item-danger:hover {
     color: #dba3a2;
     background-color: #431a1a;
   }
 
-  :scope .bootstrap-namespace a.list-group-item-danger.active,
-  :scope .bootstrap-namespace a.list-group-item-danger.active:focus,
-  :scope .bootstrap-namespace a.list-group-item-danger.active:hover {
-    color: #ffffff;
+  :scope .bootstrap-namespace a.list-group-item-danger.active, :scope .bootstrap-namespace a.list-group-item-danger.active:focus, :scope .bootstrap-namespace a.list-group-item-danger.active:hover {
+    color: #fff;
     background-color: #652928;
     border-color: #a94442;
   }
 
   :scope .bootstrap-namespace .panel {
     background-color: #161b1d;
-    border-color: transparent;
-    box-shadow: 0 1px 1px rgba(0, 0, 0, 0.05);
+    border-color: #0000;
+    box-shadow: 0 1px 1px #0000000d;
   }
 
   :scope .bootstrap-namespace .panel-heading {
-    border-bottom-color: transparent;
+    border-bottom-color: #0000;
   }
 
-  :scope .bootstrap-namespace .panel-heading>.dropdown .dropdown-toggle {
-    color: inherit;
-  }
-
-  :scope .bootstrap-namespace .panel-title {
-    color: inherit;
-  }
-
-  :scope .bootstrap-namespace .panel-title>.small,
-  :scope .bootstrap-namespace .panel-title>.small>a,
-  :scope .bootstrap-namespace .panel-title>a,
-  :scope .bootstrap-namespace .panel-title>small,
-  :scope .bootstrap-namespace .panel-title>small>a {
+  :scope .bootstrap-namespace .panel-heading > .dropdown .dropdown-toggle, :scope .bootstrap-namespace .panel-title, :scope .bootstrap-namespace .panel-title > .small, :scope .bootstrap-namespace .panel-title > .small > a, :scope .bootstrap-namespace .panel-title > a, :scope .bootstrap-namespace .panel-title > small, :scope .bootstrap-namespace .panel-title > small > a {
     color: inherit;
   }
 
@@ -1851,19 +1408,15 @@
     border-top-color: #3e3e3e;
   }
 
-  :scope .bootstrap-namespace .panel>.panel-body+.table,
-  :scope .bootstrap-namespace .panel>.panel-body+.table-responsive,
-  :scope .bootstrap-namespace .panel>.table+.panel-body,
-  :scope .bootstrap-namespace .panel>.table-responsive+.panel-body {
+  :scope .bootstrap-namespace .panel > .panel-body + .table, :scope .bootstrap-namespace .panel > .panel-body + .table-responsive, :scope .bootstrap-namespace .panel > .table + .panel-body, :scope .bootstrap-namespace .panel > .table-responsive + .panel-body {
     border-top-color: #3e3e3e;
   }
 
-  :scope .bootstrap-namespace .panel-group .panel-heading+.panel-collapse>.list-group,
-  :scope .bootstrap-namespace .panel-group .panel-heading+.panel-collapse>.panel-body {
+  :scope .bootstrap-namespace .panel-group .panel-heading + .panel-collapse > .list-group, :scope .bootstrap-namespace .panel-group .panel-heading + .panel-collapse > .panel-body {
     border-top-color: #3e3e3e;
   }
 
-  :scope .bootstrap-namespace .panel-group .panel-footer+.panel-collapse .panel-body {
+  :scope .bootstrap-namespace .panel-group .panel-footer + .panel-collapse .panel-body {
     border-bottom-color: #3e3e3e;
   }
 
@@ -1871,22 +1424,22 @@
     border-color: #3e3e3e;
   }
 
-  :scope .bootstrap-namespace .panel-default>.panel-heading {
+  :scope .bootstrap-namespace .panel-default > .panel-heading {
     color: #d1d1d1;
     background-color: #1b2124;
     border-color: #3e3e3e;
   }
 
-  :scope .bootstrap-namespace .panel-default>.panel-heading+.panel-collapse>.panel-body {
+  :scope .bootstrap-namespace .panel-default > .panel-heading + .panel-collapse > .panel-body {
     border-top-color: #3e3e3e;
   }
 
-  :scope .bootstrap-namespace .panel-default>.panel-heading .badge {
+  :scope .bootstrap-namespace .panel-default > .panel-heading .badge {
     color: #f5f5f5;
-    background-color: #333333;
+    background-color: #333;
   }
 
-  :scope .bootstrap-namespace .panel-default>.panel-footer+.panel-collapse>.panel-body {
+  :scope .bootstrap-namespace .panel-default > .panel-footer + .panel-collapse > .panel-body {
     border-bottom-color: #3e3e3e;
   }
 
@@ -1894,22 +1447,22 @@
     border-color: #337ab7;
   }
 
-  :scope .bootstrap-namespace .panel-primary>.panel-heading {
-    color: #ffffff;
+  :scope .bootstrap-namespace .panel-primary > .panel-heading {
+    color: #fff;
     background-color: #1c4365;
     border-color: #337ab7;
   }
 
-  :scope .bootstrap-namespace .panel-primary>.panel-heading+.panel-collapse>.panel-body {
+  :scope .bootstrap-namespace .panel-primary > .panel-heading + .panel-collapse > .panel-body {
     border-top-color: #337ab7;
   }
 
-  :scope .bootstrap-namespace .panel-primary>.panel-heading .badge {
+  :scope .bootstrap-namespace .panel-primary > .panel-heading .badge {
     color: #9ac1e3;
     background-color: #161b1d;
   }
 
-  :scope .bootstrap-namespace .panel-primary>.panel-footer+.panel-collapse>.panel-body {
+  :scope .bootstrap-namespace .panel-primary > .panel-footer + .panel-collapse > .panel-body {
     border-bottom-color: #337ab7;
   }
 
@@ -1917,22 +1470,22 @@
     border-color: #3f542d;
   }
 
-  :scope .bootstrap-namespace .panel-success>.panel-heading {
+  :scope .bootstrap-namespace .panel-success > .panel-heading {
     color: #bedebf;
     background-color: #223c17;
     border-color: #3f542d;
   }
 
-  :scope .bootstrap-namespace .panel-success>.panel-heading+.panel-collapse>.panel-body {
+  :scope .bootstrap-namespace .panel-success > .panel-heading + .panel-collapse > .panel-body {
     border-top-color: #3f542d;
   }
 
-  :scope .bootstrap-namespace .panel-success>.panel-heading .badge {
+  :scope .bootstrap-namespace .panel-success > .panel-heading .badge {
     color: #dff0d8;
     background-color: #224323;
   }
 
-  :scope .bootstrap-namespace .panel-success>.panel-footer+.panel-collapse>.panel-body {
+  :scope .bootstrap-namespace .panel-success > .panel-footer + .panel-collapse > .panel-body {
     border-bottom-color: #3f542d;
   }
 
@@ -1940,22 +1493,22 @@
     border-color: #2d4d54;
   }
 
-  :scope .bootstrap-namespace .panel-info>.panel-heading {
+  :scope .bootstrap-namespace .panel-info > .panel-heading {
     color: #b0d3e4;
     background-color: #162d39;
     border-color: #2d4d54;
   }
 
-  :scope .bootstrap-namespace .panel-info>.panel-heading+.panel-collapse>.panel-body {
+  :scope .bootstrap-namespace .panel-info > .panel-heading + .panel-collapse > .panel-body {
     border-top-color: #2d4d54;
   }
 
-  :scope .bootstrap-namespace .panel-info>.panel-heading .badge {
+  :scope .bootstrap-namespace .panel-info > .panel-heading .badge {
     color: #d9edf7;
     background-color: #1c4052;
   }
 
-  :scope .bootstrap-namespace .panel-info>.panel-footer+.panel-collapse>.panel-body {
+  :scope .bootstrap-namespace .panel-info > .panel-footer + .panel-collapse > .panel-body {
     border-bottom-color: #2d4d54;
   }
 
@@ -1963,22 +1516,22 @@
     border-color: #4e422a;
   }
 
-  :scope .bootstrap-namespace .panel-warning>.panel-heading {
+  :scope .bootstrap-namespace .panel-warning > .panel-heading {
     color: #dfcfb3;
     background-color: #322d13;
     border-color: #4e422a;
   }
 
-  :scope .bootstrap-namespace .panel-warning>.panel-heading+.panel-collapse>.panel-body {
+  :scope .bootstrap-namespace .panel-warning > .panel-heading + .panel-collapse > .panel-body {
     border-top-color: #4e422a;
   }
 
-  :scope .bootstrap-namespace .panel-warning>.panel-heading .badge {
+  :scope .bootstrap-namespace .panel-warning > .panel-heading .badge {
     color: #fcf8e3;
     background-color: #4d3d21;
   }
 
-  :scope .bootstrap-namespace .panel-warning>.panel-footer+.panel-collapse>.panel-body {
+  :scope .bootstrap-namespace .panel-warning > .panel-footer + .panel-collapse > .panel-body {
     border-bottom-color: #4e422a;
   }
 
@@ -1986,60 +1539,57 @@
     border-color: #512c32;
   }
 
-  :scope .bootstrap-namespace .panel-danger>.panel-heading {
+  :scope .bootstrap-namespace .panel-danger > .panel-heading {
     color: #dba3a2;
     background-color: #381616;
     border-color: #512c32;
   }
 
-  :scope .bootstrap-namespace .panel-danger>.panel-heading+.panel-collapse>.panel-body {
+  :scope .bootstrap-namespace .panel-danger > .panel-heading + .panel-collapse > .panel-body {
     border-top-color: #512c32;
   }
 
-  :scope .bootstrap-namespace .panel-danger>.panel-heading .badge {
+  :scope .bootstrap-namespace .panel-danger > .panel-heading .badge {
     color: #f2dede;
     background-color: #652928;
   }
 
-  :scope .bootstrap-namespace .panel-danger>.panel-footer+.panel-collapse>.panel-body {
+  :scope .bootstrap-namespace .panel-danger > .panel-footer + .panel-collapse > .panel-body {
     border-bottom-color: #512c32;
   }
 
   :scope .bootstrap-namespace .well {
     background-color: #1b2124;
     border-color: #3c3c3c;
-    box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.05);
+    box-shadow: inset 0 1px 1px #0000000d;
   }
 
   :scope .bootstrap-namespace .well blockquote {
-    border-color: #3e3e3e;
-    border-color: rgba(89, 89, 89, 0.15);
+    border-color: #59595926;
   }
 
   :scope .bootstrap-namespace .close {
     color: #e3e3e3;
-    text-shadow: 0 1px 0 #161b1d;
+    text-shadow: 0 1px #161b1d;
   }
 
-  :scope .bootstrap-namespace .close:focus,
-  :scope .bootstrap-namespace .close:hover {
+  :scope .bootstrap-namespace .close:focus, :scope .bootstrap-namespace .close:hover {
     color: #e3e3e3;
   }
 
   :scope .bootstrap-namespace button.close {
-    background-color: transparent;
+    background-color: #0000;
     background-image: none;
   }
 
   :scope .bootstrap-namespace .modal-content {
     background-color: #161b1d;
-    border-color: #999999;
-    border-color: rgba(89, 89, 89, 0.2);
-    box-shadow: 0 3px 9px rgba(0, 0, 0, 0.5);
+    border-color: #59595933;
+    box-shadow: 0 3px 9px #00000080;
   }
 
   :scope .bootstrap-namespace .modal-backdrop {
-    background-color: #000000;
+    background-color: #000;
   }
 
   :scope .bootstrap-namespace .modal-header {
@@ -2050,30 +1600,23 @@
     border-top-color: #3b3b3b;
   }
 
-  @media (min-width:768px) {
+  @media (width >= 768px) {
     :scope .bootstrap-namespace .modal-content {
-      box-shadow: 0 5px 15px rgba(0, 0, 0, 0.5);
+      box-shadow: 0 5px 15px #00000080;
     }
   }
 
+
   :scope .bootstrap-namespace .tooltip-inner {
-    color: #ffffff;
-    background-color: #000000;
+    color: #fff;
+    background-color: #000;
   }
 
   :scope .bootstrap-namespace .tooltip-arrow {
-    border-color: transparent;
+    border-color: #0000;
   }
 
-  :scope .bootstrap-namespace .tooltip.top .tooltip-arrow {
-    border-top-color: #595959;
-  }
-
-  :scope .bootstrap-namespace .tooltip.top-left .tooltip-arrow {
-    border-top-color: #595959;
-  }
-
-  :scope .bootstrap-namespace .tooltip.top-right .tooltip-arrow {
+  :scope .bootstrap-namespace .tooltip.top .tooltip-arrow, :scope .bootstrap-namespace .tooltip.top-left .tooltip-arrow, :scope .bootstrap-namespace .tooltip.top-right .tooltip-arrow {
     border-top-color: #595959;
   }
 
@@ -2085,23 +1628,14 @@
     border-left-color: #595959;
   }
 
-  :scope .bootstrap-namespace .tooltip.bottom .tooltip-arrow {
-    border-bottom-color: #595959;
-  }
-
-  :scope .bootstrap-namespace .tooltip.bottom-left .tooltip-arrow {
-    border-bottom-color: #595959;
-  }
-
-  :scope .bootstrap-namespace .tooltip.bottom-right .tooltip-arrow {
+  :scope .bootstrap-namespace .tooltip.bottom .tooltip-arrow, :scope .bootstrap-namespace .tooltip.bottom-left .tooltip-arrow, :scope .bootstrap-namespace .tooltip.bottom-right .tooltip-arrow {
     border-bottom-color: #595959;
   }
 
   :scope .bootstrap-namespace .popover {
     background-color: #161b1d;
-    border-color: #454545;
-    border-color: rgba(89, 89, 89, 0.2);
-    box-shadow: 0 5px 10px rgba(0, 0, 0, 0.2);
+    border-color: #59595933;
+    box-shadow: 0 5px 10px #0003;
   }
 
   :scope .bootstrap-namespace .popover-title {
@@ -2109,71 +1643,66 @@
     border-bottom-color: #383838;
   }
 
-  :scope .bootstrap-namespace .popover>.arrow,
-  :scope .bootstrap-namespace .popover>.arrow:after {
-    border-color: transparent;
+  :scope .bootstrap-namespace .popover > .arrow, :scope .bootstrap-namespace .popover > .arrow:after {
+    border-color: #0000;
   }
 
-  :scope .bootstrap-namespace .popover.top>.arrow {
-    border-top-color: #999999;
-    border-top-color: rgba(89, 89, 89, 0.25);
+  :scope .bootstrap-namespace .popover.top > .arrow {
+    border-top-color: #59595940;
   }
 
-  :scope .bootstrap-namespace .popover.top>.arrow:after {
+  :scope .bootstrap-namespace .popover.top > .arrow:after {
     border-top-color: #303030;
   }
 
-  :scope .bootstrap-namespace .popover.right>.arrow {
-    border-right-color: #999999;
-    border-right-color: rgba(89, 89, 89, 0.25);
+  :scope .bootstrap-namespace .popover.right > .arrow {
+    border-right-color: #59595940;
   }
 
-  :scope .bootstrap-namespace .popover.right>.arrow:after {
+  :scope .bootstrap-namespace .popover.right > .arrow:after {
     border-right-color: #303030;
   }
 
-  :scope .bootstrap-namespace .popover.bottom>.arrow {
-    border-bottom-color: #999999;
-    border-bottom-color: rgba(89, 89, 89, 0.25);
+  :scope .bootstrap-namespace .popover.bottom > .arrow {
+    border-bottom-color: #59595940;
   }
 
-  :scope .bootstrap-namespace .popover.bottom>.arrow:after {
+  :scope .bootstrap-namespace .popover.bottom > .arrow:after {
     border-bottom-color: #303030;
   }
 
-  :scope .bootstrap-namespace .popover.left>.arrow {
-    border-left-color: #999999;
-    border-left-color: rgba(89, 89, 89, 0.25);
+  :scope .bootstrap-namespace .popover.left > .arrow {
+    border-left-color: #59595940;
   }
 
-  :scope .bootstrap-namespace .popover.left>.arrow:after {
+  :scope .bootstrap-namespace .popover.left > .arrow:after {
     border-left-color: #303030;
   }
 
+
   :scope .bootstrap-namespace .carousel-control {
-    color: #ffffff;
-    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
+    color: #fff;
+    text-shadow: 0 1px 2px #0009;
   }
 
   :scope .bootstrap-namespace .carousel-control.left {
-    background-image: -webkit-linear-gradient(left,rgba(0, 0, 0, 0.5) 0,rgba(0, 0, 0, 0) 100%);
-    background-image: -webkit-gradient(linear,left top,right top,from(rgba(0, 0, 0, 0.5)),to(rgba(0, 0, 0, 0)));
-    background-image: linear-gradient(to right,rgba(0, 0, 0, 0.5) 0,rgba(0, 0, 0, 0) 100%);
+    background-image: -webkit-linear-gradient(left, #00000080 0, #0000 100%);
+    background-image: -webkit-gradient(linear, left top, right top, from(#00000080), to(#0000));
+    background-image: linear-gradient(to right, #00000080 0, #0000 100%);
   }
 
   :scope .bootstrap-namespace .carousel-control.right {
-    background-image: -webkit-linear-gradient(left,rgba(0, 0, 0, 0) 0,rgba(0, 0, 0, 0.5) 100%);
-    background-image: -webkit-gradient(linear,left top,right top,from(rgba(0, 0, 0, 0)),to(rgba(0, 0, 0, 0.5)));
-    background-image: linear-gradient(to right,rgba(0, 0, 0, 0) 0,rgba(0, 0, 0, 0.5) 100%);
+    background-image: -webkit-linear-gradient(left, #0000 0, #00000080 100%);
+    background-image: -webkit-gradient(linear, left top, right top, from(#0000), to(#00000080));
+    background-image: linear-gradient(to right, #0000 0, #00000080 100%);
   }
 
-  :scope .bootstrap-namespace .carousel-control:focus,
-  :scope .bootstrap-namespace .carousel-control:hover {
-    color: #ffffff;
+  :scope .bootstrap-namespace .carousel-control:focus, :scope .bootstrap-namespace .carousel-control:hover {
+    color: #fff;
   }
 
   :scope .bootstrap-namespace .carousel-indicators li {
-    background-color: rgba(0, 0, 0, 0);
+    background-color: #0000;
     border-color: #303030;
   }
 
@@ -2182,17 +1711,18 @@
   }
 
   :scope .bootstrap-namespace .carousel-caption {
-    color: #ffffff;
-    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
+    color: #fff;
+    text-shadow: 0 1px 2px #0009;
   }
 
   :scope .bootstrap-namespace .carousel-caption .btn {
     text-shadow: none;
   }
 
+
   :scope .bootstrap-namespace .text-hide {
-    color: transparent;
+    color: #0000;
     text-shadow: none;
-    background-color: transparent;
+    background-color: #0000;
   }
 }

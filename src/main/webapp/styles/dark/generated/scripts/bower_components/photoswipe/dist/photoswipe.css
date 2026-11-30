@@ -4,21 +4,18 @@
  */
 
 @scope (html.dark) to (.textFieldViewModeDiv, .journalPageContent) {
+  /*! PhotoSwipe main CSS by Dmitry Semenov | photoswipe.com | MIT license */
   :scope .pswp__bg {
-    background-color: #000000;
+    background-color: #000;
     background-image: none;
   }
 
   :scope .pswp__img--placeholder--blank {
-    background-color: #222222;
+    background-color: #222;
     background-image: none;
   }
 
-  :scope .pswp__error-msg {
-    color: #cccccc;
-  }
-
-  :scope .pswp__error-msg a {
-    color: #cccccc;
+  :scope .pswp__error-msg, :scope .pswp__error-msg a {
+    color: #ccc;
   }
 }

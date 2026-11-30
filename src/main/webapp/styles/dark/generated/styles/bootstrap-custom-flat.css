@@ -5,51 +5,24 @@
 
 @scope (html.dark) to (.textFieldViewModeDiv, .journalPageContent) {
   :scope .bootstrap-custom-flat a {
-    background-color: transparent;
+    background-color: #0000;
   }
 
   :scope .bootstrap-custom-flat mark {
+    color: #e3e3e3;
     background-color: #5b5b22;
     background-image: none;
-    color: #e3e3e3;
   }
 
-  :scope .bootstrap-custom-flat button,
-  :scope .bootstrap-custom-flat input,
-  :scope .bootstrap-custom-flat optgroup,
-  :scope .bootstrap-custom-flat select,
-  :scope .bootstrap-custom-flat textarea {
+  :scope .bootstrap-custom-flat button, :scope .bootstrap-custom-flat input, :scope .bootstrap-custom-flat optgroup, :scope .bootstrap-custom-flat select, :scope .bootstrap-custom-flat textarea {
     color: inherit;
   }
 
-  :scope .bootstrap-custom-flat .img-thumbnail,
-  :scope .bootstrap-custom-flat body,
-  :scope .bootstrap-custom-flat {
+  :scope .bootstrap-custom-flat .img-thumbnail, :scope .bootstrap-custom-flat body, :scope .bootstrap-custom-flat {
     background-color: #161b1d;
   }
 
-  :scope .bootstrap-custom-flat .btn,
-  :scope .bootstrap-custom-flat .btn-danger.active,
-  :scope .bootstrap-custom-flat .btn-danger:active,
-  :scope .bootstrap-custom-flat .btn-default.active,
-  :scope .bootstrap-custom-flat .btn-default:active,
-  :scope .bootstrap-custom-flat .btn-info.active,
-  :scope .bootstrap-custom-flat .btn-info:active,
-  :scope .bootstrap-custom-flat .btn-primary.active,
-  :scope .bootstrap-custom-flat .btn-primary:active,
-  :scope .bootstrap-custom-flat .btn-warning.active,
-  :scope .bootstrap-custom-flat .btn-warning:active,
-  :scope .bootstrap-custom-flat .btn.active,
-  :scope .bootstrap-custom-flat .btn:active,
-  :scope .bootstrap-custom-flat .dropdown-menu > .disabled > a:focus,
-  :scope .bootstrap-custom-flat .dropdown-menu > .disabled > a:hover,
-  :scope .bootstrap-custom-flat .form-control,
-  :scope .bootstrap-custom-flat .navbar-toggle,
-  :scope .bootstrap-custom-flat .open > .dropdown-toggle.btn-danger,
-  :scope .bootstrap-custom-flat .open > .dropdown-toggle.btn-default,
-  :scope .bootstrap-custom-flat .open > .dropdown-toggle.btn-info,
-  :scope .bootstrap-custom-flat .open > .dropdown-toggle.btn-primary,
-  :scope .bootstrap-custom-flat .open > .dropdown-toggle.btn-warning {
+  :scope .bootstrap-custom-flat .btn, :scope .bootstrap-custom-flat .btn-danger.active, :scope .bootstrap-custom-flat .btn-danger:active, :scope .bootstrap-custom-flat .btn-default.active, :scope .bootstrap-custom-flat .btn-default:active, :scope .bootstrap-custom-flat .btn-info.active, :scope .bootstrap-custom-flat .btn-info:active, :scope .bootstrap-custom-flat .btn-primary.active, :scope .bootstrap-custom-flat .btn-primary:active, :scope .bootstrap-custom-flat .btn-warning.active, :scope .bootstrap-custom-flat .btn-warning:active, :scope .bootstrap-custom-flat .btn.active, :scope .bootstrap-custom-flat .btn:active, :scope .bootstrap-custom-flat .dropdown-menu > .disabled > a:focus, :scope .bootstrap-custom-flat .dropdown-menu > .disabled > a:hover, :scope .bootstrap-custom-flat .form-control, :scope .bootstrap-custom-flat .navbar-toggle, :scope .bootstrap-custom-flat .open > .dropdown-toggle.btn-danger, :scope .bootstrap-custom-flat .open > .dropdown-toggle.btn-default, :scope .bootstrap-custom-flat .open > .dropdown-toggle.btn-info, :scope .bootstrap-custom-flat .open > .dropdown-toggle.btn-primary, :scope .bootstrap-custom-flat .open > .dropdown-toggle.btn-warning {
     background-image: none;
   }
 
@@ -57,13 +30,12 @@
     color: #9ac7f4;
   }
 
-  :scope .bootstrap-custom-flat a:focus,
-  :scope .bootstrap-custom-flat a:hover {
+  :scope .bootstrap-custom-flat a:focus, :scope .bootstrap-custom-flat a:hover {
     color: #b4d5f7;
   }
 
   :scope .bootstrap-custom-flat a:focus {
-    outline-color: currentcolor;
+    outline-color: currentColor;
   }
 
   :scope .bootstrap-custom-flat .img-thumbnail {
@@ -74,63 +46,28 @@
     border-top-color: #373737;
   }
 
-  :scope .bootstrap-custom-flat .h1,
-  :scope .bootstrap-custom-flat .h2,
-  :scope .bootstrap-custom-flat .h3,
-  :scope .bootstrap-custom-flat .h4,
-  :scope .bootstrap-custom-flat .h5,
-  :scope .bootstrap-custom-flat .h6,
-  :scope .bootstrap-custom-flat h1,
-  :scope .bootstrap-custom-flat h2,
-  :scope .bootstrap-custom-flat h3,
-  :scope .bootstrap-custom-flat h4,
-  :scope .bootstrap-custom-flat h5,
-  :scope .bootstrap-custom-flat h6 {
+  :scope .bootstrap-custom-flat .h1, :scope .bootstrap-custom-flat .h2, :scope .bootstrap-custom-flat .h3, :scope .bootstrap-custom-flat .h4, :scope .bootstrap-custom-flat .h5, :scope .bootstrap-custom-flat .h6, :scope .bootstrap-custom-flat h1, :scope .bootstrap-custom-flat h2, :scope .bootstrap-custom-flat h3, :scope .bootstrap-custom-flat h4, :scope .bootstrap-custom-flat h5, :scope .bootstrap-custom-flat h6 {
     color: #cbcbcb;
   }
 
-  :scope .bootstrap-custom-flat .h1 .small,
-  :scope .bootstrap-custom-flat .h1 small,
-  :scope .bootstrap-custom-flat .h2 .small,
-  :scope .bootstrap-custom-flat .h2 small,
-  :scope .bootstrap-custom-flat .h3 .small,
-  :scope .bootstrap-custom-flat .h3 small,
-  :scope .bootstrap-custom-flat .h4 .small,
-  :scope .bootstrap-custom-flat .h4 small,
-  :scope .bootstrap-custom-flat .h5 .small,
-  :scope .bootstrap-custom-flat .h5 small,
-  :scope .bootstrap-custom-flat .h6 .small,
-  :scope .bootstrap-custom-flat .h6 small,
-  :scope .bootstrap-custom-flat h1 .small,
-  :scope .bootstrap-custom-flat h1 small,
-  :scope .bootstrap-custom-flat h2 .small,
-  :scope .bootstrap-custom-flat h2 small,
-  :scope .bootstrap-custom-flat h3 .small,
-  :scope .bootstrap-custom-flat h3 small,
-  :scope .bootstrap-custom-flat h4 .small,
-  :scope .bootstrap-custom-flat h4 small,
-  :scope .bootstrap-custom-flat h5 .small,
-  :scope .bootstrap-custom-flat h5 small,
-  :scope .bootstrap-custom-flat h6 .small,
-  :scope .bootstrap-custom-flat h6 small {
-    color: #bbbbbb;
+  :scope .bootstrap-custom-flat .h1 .small, :scope .bootstrap-custom-flat .h1 small, :scope .bootstrap-custom-flat .h2 .small, :scope .bootstrap-custom-flat .h2 small, :scope .bootstrap-custom-flat .h3 .small, :scope .bootstrap-custom-flat .h3 small, :scope .bootstrap-custom-flat .h4 .small, :scope .bootstrap-custom-flat .h4 small, :scope .bootstrap-custom-flat .h5 .small, :scope .bootstrap-custom-flat .h5 small, :scope .bootstrap-custom-flat .h6 .small, :scope .bootstrap-custom-flat .h6 small, :scope .bootstrap-custom-flat h1 .small, :scope .bootstrap-custom-flat h1 small, :scope .bootstrap-custom-flat h2 .small, :scope .bootstrap-custom-flat h2 small, :scope .bootstrap-custom-flat h3 .small, :scope .bootstrap-custom-flat h3 small, :scope .bootstrap-custom-flat h4 .small, :scope .bootstrap-custom-flat h4 small, :scope .bootstrap-custom-flat h5 .small, :scope .bootstrap-custom-flat h5 small, :scope .bootstrap-custom-flat h6 .small, :scope .bootstrap-custom-flat h6 small {
+    color: #bbb;
   }
 
-  :scope .bootstrap-custom-flat .mark,
-  :scope .bootstrap-custom-flat mark {
+
+  :scope .bootstrap-custom-flat .mark, :scope .bootstrap-custom-flat mark {
     background-color: #46351b;
   }
 
   :scope .bootstrap-custom-flat .text-muted {
-    color: #bbbbbb;
+    color: #bbb;
   }
 
   :scope .bootstrap-custom-flat .text-primary {
     color: #2196f3;
   }
 
-  :scope .bootstrap-custom-flat a.text-primary:focus,
-  :scope .bootstrap-custom-flat a.text-primary:hover {
+  :scope .bootstrap-custom-flat a.text-primary:focus, :scope .bootstrap-custom-flat a.text-primary:hover {
     color: #8dc7f6;
   }
 
@@ -138,8 +75,7 @@
     color: #4caf50;
   }
 
-  :scope .bootstrap-custom-flat a.text-success:focus,
-  :scope .bootstrap-custom-flat a.text-success:hover {
+  :scope .bootstrap-custom-flat a.text-success:focus, :scope .bootstrap-custom-flat a.text-success:hover {
     color: #b3ddb4;
   }
 
@@ -147,8 +83,7 @@
     color: #df9eea;
   }
 
-  :scope .bootstrap-custom-flat a.text-info:focus,
-  :scope .bootstrap-custom-flat a.text-info:hover {
+  :scope .bootstrap-custom-flat a.text-info:focus, :scope .bootstrap-custom-flat a.text-info:hover {
     color: #e6b5ef;
   }
 
@@ -156,8 +91,7 @@
     color: #ff9800;
   }
 
-  :scope .bootstrap-custom-flat a.text-warning:focus,
-  :scope .bootstrap-custom-flat a.text-warning:hover {
+  :scope .bootstrap-custom-flat a.text-warning:focus, :scope .bootstrap-custom-flat a.text-warning:hover {
     color: #cf7c00;
   }
 
@@ -165,18 +99,16 @@
     color: #f08084;
   }
 
-  :scope .bootstrap-custom-flat a.text-danger:focus,
-  :scope .bootstrap-custom-flat a.text-danger:hover {
+  :scope .bootstrap-custom-flat a.text-danger:focus, :scope .bootstrap-custom-flat a.text-danger:hover {
     color: #f3999d;
   }
 
   :scope .bootstrap-custom-flat .bg-primary {
-    color: #ffffff;
+    color: #fff;
     background-color: #074e86;
   }
 
-  :scope .bootstrap-custom-flat a.bg-primary:focus,
-  :scope .bootstrap-custom-flat a.bg-primary:hover {
+  :scope .bootstrap-custom-flat a.bg-primary:focus, :scope .bootstrap-custom-flat a.bg-primary:hover {
     background-color: #074474;
   }
 
@@ -184,8 +116,7 @@
     background-color: #223c17;
   }
 
-  :scope .bootstrap-custom-flat a.bg-success:focus,
-  :scope .bootstrap-custom-flat a.bg-success:hover {
+  :scope .bootstrap-custom-flat a.bg-success:focus, :scope .bootstrap-custom-flat a.bg-success:hover {
     background-color: #2f531f;
   }
 
@@ -193,8 +124,7 @@
     background-color: #451d4c;
   }
 
-  :scope .bootstrap-custom-flat a.bg-info:focus,
-  :scope .bootstrap-custom-flat a.bg-info:hover {
+  :scope .bootstrap-custom-flat a.bg-info:focus, :scope .bootstrap-custom-flat a.bg-info:hover {
     background-color: #81358d;
   }
 
@@ -202,8 +132,7 @@
     background-color: #46351b;
   }
 
-  :scope .bootstrap-custom-flat a.bg-warning:focus,
-  :scope .bootstrap-custom-flat a.bg-warning:hover {
+  :scope .bootstrap-custom-flat a.bg-warning:focus, :scope .bootstrap-custom-flat a.bg-warning:hover {
     background-color: #5d4523;
   }
 
@@ -211,22 +140,20 @@
     background-color: #451c1a;
   }
 
-  :scope .bootstrap-custom-flat a.bg-danger:focus,
-  :scope .bootstrap-custom-flat a.bg-danger:hover {
+  :scope .bootstrap-custom-flat a.bg-danger:focus, :scope .bootstrap-custom-flat a.bg-danger:hover {
     background-color: #ab150f;
   }
 
-  :scope .bootstrap-custom-flat pre code,
-  :scope .bootstrap-custom-flat table {
-    background-color: transparent;
+  :scope .bootstrap-custom-flat pre code, :scope .bootstrap-custom-flat table {
+    background-color: #0000;
   }
 
   :scope .bootstrap-custom-flat .page-header {
     border-bottom-color: #373737;
   }
 
-  :scope .bootstrap-custom-flat abbr[data-original-title],
-  :scope .bootstrap-custom-flat abbr[title] {
+
+  :scope .bootstrap-custom-flat abbr[data-original-title], :scope .bootstrap-custom-flat abbr[title] {
     border-bottom-color: #4c4c4c;
   }
 
@@ -234,14 +161,11 @@
     border-left-color: #373737;
   }
 
-  :scope .bootstrap-custom-flat blockquote .small,
-  :scope .bootstrap-custom-flat blockquote footer,
-  :scope .bootstrap-custom-flat blockquote small {
-    color: #bbbbbb;
+  :scope .bootstrap-custom-flat blockquote .small, :scope .bootstrap-custom-flat blockquote footer, :scope .bootstrap-custom-flat blockquote small {
+    color: #bbb;
   }
 
-  :scope .bootstrap-custom-flat .blockquote-reverse,
-  :scope .bootstrap-custom-flat blockquote.pull-right {
+  :scope .bootstrap-custom-flat .blockquote-reverse, :scope .bootstrap-custom-flat blockquote.pull-right {
     border-right-color: #373737;
   }
 
@@ -251,9 +175,9 @@
   }
 
   :scope .bootstrap-custom-flat kbd {
-    color: #ffffff;
-    background-color: #333333;
-    box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.25);
+    color: #fff;
+    background-color: #333;
+    box-shadow: inset 0 -1px #00000040;
   }
 
   :scope .bootstrap-custom-flat kbd kbd {
@@ -270,16 +194,17 @@
     color: inherit;
   }
 
+
+
+
+
+
+
   :scope .bootstrap-custom-flat caption {
-    color: #bbbbbb;
+    color: #bbb;
   }
 
-  :scope .bootstrap-custom-flat .table > tbody > tr > td,
-  :scope .bootstrap-custom-flat .table > tbody > tr > th,
-  :scope .bootstrap-custom-flat .table > tfoot > tr > td,
-  :scope .bootstrap-custom-flat .table > tfoot > tr > th,
-  :scope .bootstrap-custom-flat .table > thead > tr > td,
-  :scope .bootstrap-custom-flat .table > thead > tr > th {
+  :scope .bootstrap-custom-flat .table > tbody > tr > td, :scope .bootstrap-custom-flat .table > tbody > tr > th, :scope .bootstrap-custom-flat .table > tfoot > tr > td, :scope .bootstrap-custom-flat .table > tfoot > tr > th, :scope .bootstrap-custom-flat .table > thead > tr > td, :scope .bootstrap-custom-flat .table > thead > tr > th {
     border-top-color: #3e3e3e;
   }
 
@@ -295,13 +220,7 @@
     background-color: #161b1d;
   }
 
-  :scope .bootstrap-custom-flat .table-bordered,
-  :scope .bootstrap-custom-flat .table-bordered > tbody > tr > td,
-  :scope .bootstrap-custom-flat .table-bordered > tbody > tr > th,
-  :scope .bootstrap-custom-flat .table-bordered > tfoot > tr > td,
-  :scope .bootstrap-custom-flat .table-bordered > tfoot > tr > th,
-  :scope .bootstrap-custom-flat .table-bordered > thead > tr > td,
-  :scope .bootstrap-custom-flat .table-bordered > thead > tr > th {
+  :scope .bootstrap-custom-flat .table-bordered, :scope .bootstrap-custom-flat .table-bordered > tbody > tr > td, :scope .bootstrap-custom-flat .table-bordered > tbody > tr > th, :scope .bootstrap-custom-flat .table-bordered > tfoot > tr > td, :scope .bootstrap-custom-flat .table-bordered > tfoot > tr > th, :scope .bootstrap-custom-flat .table-bordered > thead > tr > td, :scope .bootstrap-custom-flat .table-bordered > thead > tr > th {
     border-color: #3e3e3e;
   }
 
@@ -309,123 +228,47 @@
     background-color: #191f21;
   }
 
-  :scope .bootstrap-custom-flat .table-hover > tbody > tr:hover,
-  :scope .bootstrap-custom-flat .table > tbody > tr.active > td,
-  :scope .bootstrap-custom-flat .table > tbody > tr.active > th,
-  :scope .bootstrap-custom-flat .table > tbody > tr > td.active,
-  :scope .bootstrap-custom-flat .table > tbody > tr > th.active,
-  :scope .bootstrap-custom-flat .table > tfoot > tr.active > td,
-  :scope .bootstrap-custom-flat .table > tfoot > tr.active > th,
-  :scope .bootstrap-custom-flat .table > tfoot > tr > td.active,
-  :scope .bootstrap-custom-flat .table > tfoot > tr > th.active,
-  :scope .bootstrap-custom-flat .table > thead > tr.active > td,
-  :scope .bootstrap-custom-flat .table > thead > tr.active > th,
-  :scope .bootstrap-custom-flat .table > thead > tr > td.active,
-  :scope .bootstrap-custom-flat .table > thead > tr > th.active {
+  :scope .bootstrap-custom-flat .table-hover > tbody > tr:hover, :scope .bootstrap-custom-flat .table > tbody > tr.active > td, :scope .bootstrap-custom-flat .table > tbody > tr.active > th, :scope .bootstrap-custom-flat .table > tbody > tr > td.active, :scope .bootstrap-custom-flat .table > tbody > tr > th.active, :scope .bootstrap-custom-flat .table > tfoot > tr.active > td, :scope .bootstrap-custom-flat .table > tfoot > tr.active > th, :scope .bootstrap-custom-flat .table > tfoot > tr > td.active, :scope .bootstrap-custom-flat .table > tfoot > tr > th.active, :scope .bootstrap-custom-flat .table > thead > tr.active > td, :scope .bootstrap-custom-flat .table > thead > tr.active > th, :scope .bootstrap-custom-flat .table > thead > tr > td.active, :scope .bootstrap-custom-flat .table > thead > tr > th.active {
     background-color: #1b2124;
   }
 
-  :scope .bootstrap-custom-flat .table-hover > tbody > tr.active:hover > td,
-  :scope .bootstrap-custom-flat .table-hover > tbody > tr.active:hover > th,
-  :scope .bootstrap-custom-flat .table-hover > tbody > tr:hover > .active,
-  :scope .bootstrap-custom-flat .table-hover > tbody > tr > td.active:hover,
-  :scope .bootstrap-custom-flat .table-hover > tbody > tr > th.active:hover {
+  :scope .bootstrap-custom-flat .table-hover > tbody > tr.active:hover > td, :scope .bootstrap-custom-flat .table-hover > tbody > tr.active:hover > th, :scope .bootstrap-custom-flat .table-hover > tbody > tr:hover > .active, :scope .bootstrap-custom-flat .table-hover > tbody > tr > td.active:hover, :scope .bootstrap-custom-flat .table-hover > tbody > tr > th.active:hover {
     background-color: #222a2d;
   }
 
-  :scope .bootstrap-custom-flat .table > tbody > tr.success > td,
-  :scope .bootstrap-custom-flat .table > tbody > tr.success > th,
-  :scope .bootstrap-custom-flat .table > tbody > tr > td.success,
-  :scope .bootstrap-custom-flat .table > tbody > tr > th.success,
-  :scope .bootstrap-custom-flat .table > tfoot > tr.success > td,
-  :scope .bootstrap-custom-flat .table > tfoot > tr.success > th,
-  :scope .bootstrap-custom-flat .table > tfoot > tr > td.success,
-  :scope .bootstrap-custom-flat .table > tfoot > tr > th.success,
-  :scope .bootstrap-custom-flat .table > thead > tr.success > td,
-  :scope .bootstrap-custom-flat .table > thead > tr.success > th,
-  :scope .bootstrap-custom-flat .table > thead > tr > td.success,
-  :scope .bootstrap-custom-flat .table > thead > tr > th.success {
+  :scope .bootstrap-custom-flat .table > tbody > tr.success > td, :scope .bootstrap-custom-flat .table > tbody > tr.success > th, :scope .bootstrap-custom-flat .table > tbody > tr > td.success, :scope .bootstrap-custom-flat .table > tbody > tr > th.success, :scope .bootstrap-custom-flat .table > tfoot > tr.success > td, :scope .bootstrap-custom-flat .table > tfoot > tr.success > th, :scope .bootstrap-custom-flat .table > tfoot > tr > td.success, :scope .bootstrap-custom-flat .table > tfoot > tr > th.success, :scope .bootstrap-custom-flat .table > thead > tr.success > td, :scope .bootstrap-custom-flat .table > thead > tr.success > th, :scope .bootstrap-custom-flat .table > thead > tr > td.success, :scope .bootstrap-custom-flat .table > thead > tr > th.success {
     background-color: #223c17;
   }
 
-  :scope .bootstrap-custom-flat .table-hover > tbody > tr.success:hover > td,
-  :scope .bootstrap-custom-flat .table-hover > tbody > tr.success:hover > th,
-  :scope .bootstrap-custom-flat .table-hover > tbody > tr:hover > .success,
-  :scope .bootstrap-custom-flat .table-hover > tbody > tr > td.success:hover,
-  :scope .bootstrap-custom-flat .table-hover > tbody > tr > th.success:hover {
+  :scope .bootstrap-custom-flat .table-hover > tbody > tr.success:hover > td, :scope .bootstrap-custom-flat .table-hover > tbody > tr.success:hover > th, :scope .bootstrap-custom-flat .table-hover > tbody > tr:hover > .success, :scope .bootstrap-custom-flat .table-hover > tbody > tr > td.success:hover, :scope .bootstrap-custom-flat .table-hover > tbody > tr > th.success:hover {
     background-color: #28471b;
   }
 
-  :scope .bootstrap-custom-flat .table > tbody > tr.info > td,
-  :scope .bootstrap-custom-flat .table > tbody > tr.info > th,
-  :scope .bootstrap-custom-flat .table > tbody > tr > td.info,
-  :scope .bootstrap-custom-flat .table > tbody > tr > th.info,
-  :scope .bootstrap-custom-flat .table > tfoot > tr.info > td,
-  :scope .bootstrap-custom-flat .table > tfoot > tr.info > th,
-  :scope .bootstrap-custom-flat .table > tfoot > tr > td.info,
-  :scope .bootstrap-custom-flat .table > tfoot > tr > th.info,
-  :scope .bootstrap-custom-flat .table > thead > tr.info > td,
-  :scope .bootstrap-custom-flat .table > thead > tr.info > th,
-  :scope .bootstrap-custom-flat .table > thead > tr > td.info,
-  :scope .bootstrap-custom-flat .table > thead > tr > th.info {
+  :scope .bootstrap-custom-flat .table > tbody > tr.info > td, :scope .bootstrap-custom-flat .table > tbody > tr.info > th, :scope .bootstrap-custom-flat .table > tbody > tr > td.info, :scope .bootstrap-custom-flat .table > tbody > tr > th.info, :scope .bootstrap-custom-flat .table > tfoot > tr.info > td, :scope .bootstrap-custom-flat .table > tfoot > tr.info > th, :scope .bootstrap-custom-flat .table > tfoot > tr > td.info, :scope .bootstrap-custom-flat .table > tfoot > tr > th.info, :scope .bootstrap-custom-flat .table > thead > tr.info > td, :scope .bootstrap-custom-flat .table > thead > tr.info > th, :scope .bootstrap-custom-flat .table > thead > tr > td.info, :scope .bootstrap-custom-flat .table > thead > tr > th.info {
     background-color: #451d4c;
   }
 
-  :scope .bootstrap-custom-flat .table-hover > tbody > tr.info:hover > td,
-  :scope .bootstrap-custom-flat .table-hover > tbody > tr.info:hover > th,
-  :scope .bootstrap-custom-flat .table-hover > tbody > tr:hover > .info,
-  :scope .bootstrap-custom-flat .table-hover > tbody > tr > td.info:hover,
-  :scope .bootstrap-custom-flat .table-hover > tbody > tr > th.info:hover {
+  :scope .bootstrap-custom-flat .table-hover > tbody > tr.info:hover > td, :scope .bootstrap-custom-flat .table-hover > tbody > tr.info:hover > th, :scope .bootstrap-custom-flat .table-hover > tbody > tr:hover > .info, :scope .bootstrap-custom-flat .table-hover > tbody > tr > td.info:hover, :scope .bootstrap-custom-flat .table-hover > tbody > tr > th.info:hover {
     background-color: #4f2157;
   }
 
-  :scope .bootstrap-custom-flat .table > tbody > tr.warning > td,
-  :scope .bootstrap-custom-flat .table > tbody > tr.warning > th,
-  :scope .bootstrap-custom-flat .table > tbody > tr > td.warning,
-  :scope .bootstrap-custom-flat .table > tbody > tr > th.warning,
-  :scope .bootstrap-custom-flat .table > tfoot > tr.warning > td,
-  :scope .bootstrap-custom-flat .table > tfoot > tr.warning > th,
-  :scope .bootstrap-custom-flat .table > tfoot > tr > td.warning,
-  :scope .bootstrap-custom-flat .table > tfoot > tr > th.warning,
-  :scope .bootstrap-custom-flat .table > thead > tr.warning > td,
-  :scope .bootstrap-custom-flat .table > thead > tr.warning > th,
-  :scope .bootstrap-custom-flat .table > thead > tr > td.warning,
-  :scope .bootstrap-custom-flat .table > thead > tr > th.warning {
+  :scope .bootstrap-custom-flat .table > tbody > tr.warning > td, :scope .bootstrap-custom-flat .table > tbody > tr.warning > th, :scope .bootstrap-custom-flat .table > tbody > tr > td.warning, :scope .bootstrap-custom-flat .table > tbody > tr > th.warning, :scope .bootstrap-custom-flat .table > tfoot > tr.warning > td, :scope .bootstrap-custom-flat .table > tfoot > tr.warning > th, :scope .bootstrap-custom-flat .table > tfoot > tr > td.warning, :scope .bootstrap-custom-flat .table > tfoot > tr > th.warning, :scope .bootstrap-custom-flat .table > thead > tr.warning > td, :scope .bootstrap-custom-flat .table > thead > tr.warning > th, :scope .bootstrap-custom-flat .table > thead > tr > td.warning, :scope .bootstrap-custom-flat .table > thead > tr > th.warning {
     background-color: #46351b;
   }
 
-  :scope .bootstrap-custom-flat .table-hover > tbody > tr.warning:hover > td,
-  :scope .bootstrap-custom-flat .table-hover > tbody > tr.warning:hover > th,
-  :scope .bootstrap-custom-flat .table-hover > tbody > tr:hover > .warning,
-  :scope .bootstrap-custom-flat .table-hover > tbody > tr > td.warning:hover,
-  :scope .bootstrap-custom-flat .table-hover > tbody > tr > th.warning:hover {
+  :scope .bootstrap-custom-flat .table-hover > tbody > tr.warning:hover > td, :scope .bootstrap-custom-flat .table-hover > tbody > tr.warning:hover > th, :scope .bootstrap-custom-flat .table-hover > tbody > tr:hover > .warning, :scope .bootstrap-custom-flat .table-hover > tbody > tr > td.warning:hover, :scope .bootstrap-custom-flat .table-hover > tbody > tr > th.warning:hover {
     background-color: #513d1f;
   }
 
-  :scope .bootstrap-custom-flat .table > tbody > tr.danger > td,
-  :scope .bootstrap-custom-flat .table > tbody > tr.danger > th,
-  :scope .bootstrap-custom-flat .table > tbody > tr > td.danger,
-  :scope .bootstrap-custom-flat .table > tbody > tr > th.danger,
-  :scope .bootstrap-custom-flat .table > tfoot > tr.danger > td,
-  :scope .bootstrap-custom-flat .table > tfoot > tr.danger > th,
-  :scope .bootstrap-custom-flat .table > tfoot > tr > td.danger,
-  :scope .bootstrap-custom-flat .table > tfoot > tr > th.danger,
-  :scope .bootstrap-custom-flat .table > thead > tr.danger > td,
-  :scope .bootstrap-custom-flat .table > thead > tr.danger > th,
-  :scope .bootstrap-custom-flat .table > thead > tr > td.danger,
-  :scope .bootstrap-custom-flat .table > thead > tr > th.danger {
+  :scope .bootstrap-custom-flat .table > tbody > tr.danger > td, :scope .bootstrap-custom-flat .table > tbody > tr.danger > th, :scope .bootstrap-custom-flat .table > tbody > tr > td.danger, :scope .bootstrap-custom-flat .table > tbody > tr > th.danger, :scope .bootstrap-custom-flat .table > tfoot > tr.danger > td, :scope .bootstrap-custom-flat .table > tfoot > tr.danger > th, :scope .bootstrap-custom-flat .table > tfoot > tr > td.danger, :scope .bootstrap-custom-flat .table > tfoot > tr > th.danger, :scope .bootstrap-custom-flat .table > thead > tr.danger > td, :scope .bootstrap-custom-flat .table > thead > tr.danger > th, :scope .bootstrap-custom-flat .table > thead > tr > td.danger, :scope .bootstrap-custom-flat .table > thead > tr > th.danger {
     background-color: #451c1a;
   }
 
-  :scope .bootstrap-custom-flat .table-hover > tbody > tr.danger:hover > td,
-  :scope .bootstrap-custom-flat .table-hover > tbody > tr.danger:hover > th,
-  :scope .bootstrap-custom-flat .table-hover > tbody > tr:hover > .danger,
-  :scope .bootstrap-custom-flat .table-hover > tbody > tr > td.danger:hover,
-  :scope .bootstrap-custom-flat .table-hover > tbody > tr > th.danger:hover {
+  :scope .bootstrap-custom-flat .table-hover > tbody > tr.danger:hover > td, :scope .bootstrap-custom-flat .table-hover > tbody > tr.danger:hover > th, :scope .bootstrap-custom-flat .table-hover > tbody > tr:hover > .danger, :scope .bootstrap-custom-flat .table-hover > tbody > tr > td.danger:hover, :scope .bootstrap-custom-flat .table-hover > tbody > tr > th.danger:hover {
     background-color: #50201e;
   }
 
-  @media screen and (max-width: 767px) {
+  @media screen and (width <= 767px) {
     :scope .bootstrap-custom-flat .table-responsive {
       border-color: #3e3e3e;
     }
@@ -436,47 +279,33 @@
     border-bottom-color: #3b3b3b;
   }
 
-  :scope .bootstrap-custom-flat .form-control,
-  :scope .bootstrap-custom-flat output {
+  :scope .bootstrap-custom-flat .form-control, :scope .bootstrap-custom-flat output {
     color: #bfbfbf;
   }
 
-  :scope .bootstrap-custom-flat input[type=file]:focus,
-  :scope .bootstrap-custom-flat input[type=checkbox]:focus,
-  :scope .bootstrap-custom-flat input[type=radio]:focus {
-    outline-color: currentcolor;
+  :scope .bootstrap-custom-flat input[type="file"]:focus, :scope .bootstrap-custom-flat input[type="checkbox"]:focus, :scope .bootstrap-custom-flat input[type="radio"]:focus {
+    outline-color: currentColor;
   }
 
   :scope .bootstrap-custom-flat .form-control {
-    background-color: transparent;
-    border-color: transparent;
-    box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.075);
+    background-color: #0000;
+    border-color: #0000;
+    box-shadow: inset 0 1px 1px #00000013;
   }
 
   :scope .bootstrap-custom-flat .form-control:focus {
     border-color: #66afe9;
-    box-shadow: inset 0 1px 1px rgba(227, 227, 227, 0.075), 0 0 8px rgba(102, 175, 233, 0.6);
+    box-shadow: inset 0 1px 1px #e3e3e313, 0 0 8px #66afe999;
   }
 
-  :scope .bootstrap-custom-flat .has-success .checkbox,
-  :scope .bootstrap-custom-flat .has-success .checkbox-inline,
-  :scope .bootstrap-custom-flat .has-success .control-label,
-  :scope .bootstrap-custom-flat .has-success .form-control-feedback,
-  :scope .bootstrap-custom-flat .has-success .help-block,
-  :scope .bootstrap-custom-flat .has-success .radio,
-  :scope .bootstrap-custom-flat .has-success .radio-inline,
-  :scope .bootstrap-custom-flat .has-success.checkbox label,
-  :scope .bootstrap-custom-flat .has-success.checkbox-inline label,
-  :scope .bootstrap-custom-flat .has-success.radio label,
-  :scope .bootstrap-custom-flat .has-success.radio-inline label {
+  :scope .bootstrap-custom-flat .has-success .checkbox, :scope .bootstrap-custom-flat .has-success .checkbox-inline, :scope .bootstrap-custom-flat .has-success .control-label, :scope .bootstrap-custom-flat .has-success .form-control-feedback, :scope .bootstrap-custom-flat .has-success .help-block, :scope .bootstrap-custom-flat .has-success .radio, :scope .bootstrap-custom-flat .has-success .radio-inline, :scope .bootstrap-custom-flat .has-success.checkbox label, :scope .bootstrap-custom-flat .has-success.checkbox-inline label, :scope .bootstrap-custom-flat .has-success.radio label, :scope .bootstrap-custom-flat .has-success.radio-inline label {
     color: #4caf50;
   }
 
-  :scope .bootstrap-custom-flat .form-control[disabled],
-  :scope .bootstrap-custom-flat .form-control[readonly],
-  :scope .bootstrap-custom-flat fieldset[disabled] .form-control {
-    background-color: transparent;
+  :scope .bootstrap-custom-flat .form-control[disabled], :scope .bootstrap-custom-flat .form-control[readonly], :scope .bootstrap-custom-flat fieldset[disabled] .form-control {
+    background-color: #0000;
   }
+
 
   :scope .bootstrap-custom-flat .has-success .form-control {
     border-color: #4caf50;
@@ -486,17 +315,7 @@
     border-color: #3d8b40;
   }
 
-  :scope .bootstrap-custom-flat .has-warning .checkbox,
-  :scope .bootstrap-custom-flat .has-warning .checkbox-inline,
-  :scope .bootstrap-custom-flat .has-warning .control-label,
-  :scope .bootstrap-custom-flat .has-warning .form-control-feedback,
-  :scope .bootstrap-custom-flat .has-warning .help-block,
-  :scope .bootstrap-custom-flat .has-warning .radio,
-  :scope .bootstrap-custom-flat .has-warning .radio-inline,
-  :scope .bootstrap-custom-flat .has-warning.checkbox label,
-  :scope .bootstrap-custom-flat .has-warning.checkbox-inline label,
-  :scope .bootstrap-custom-flat .has-warning.radio label,
-  :scope .bootstrap-custom-flat .has-warning.radio-inline label {
+  :scope .bootstrap-custom-flat .has-warning .checkbox, :scope .bootstrap-custom-flat .has-warning .checkbox-inline, :scope .bootstrap-custom-flat .has-warning .control-label, :scope .bootstrap-custom-flat .has-warning .form-control-feedback, :scope .bootstrap-custom-flat .has-warning .help-block, :scope .bootstrap-custom-flat .has-warning .radio, :scope .bootstrap-custom-flat .has-warning .radio-inline, :scope .bootstrap-custom-flat .has-warning.checkbox label, :scope .bootstrap-custom-flat .has-warning.checkbox-inline label, :scope .bootstrap-custom-flat .has-warning.radio label, :scope .bootstrap-custom-flat .has-warning.radio-inline label {
     color: #ff9800;
   }
 
@@ -508,17 +327,7 @@
     border-color: #cc7a00;
   }
 
-  :scope .bootstrap-custom-flat .has-error .checkbox,
-  :scope .bootstrap-custom-flat .has-error .checkbox-inline,
-  :scope .bootstrap-custom-flat .has-error .control-label,
-  :scope .bootstrap-custom-flat .has-error .form-control-feedback,
-  :scope .bootstrap-custom-flat .has-error .help-block,
-  :scope .bootstrap-custom-flat .has-error .radio,
-  :scope .bootstrap-custom-flat .has-error .radio-inline,
-  :scope .bootstrap-custom-flat .has-error.checkbox label,
-  :scope .bootstrap-custom-flat .has-error.checkbox-inline label,
-  :scope .bootstrap-custom-flat .has-error.radio label,
-  :scope .bootstrap-custom-flat .has-error.radio-inline label {
+  :scope .bootstrap-custom-flat .has-error .checkbox, :scope .bootstrap-custom-flat .has-error .checkbox-inline, :scope .bootstrap-custom-flat .has-error .control-label, :scope .bootstrap-custom-flat .has-error .form-control-feedback, :scope .bootstrap-custom-flat .has-error .help-block, :scope .bootstrap-custom-flat .has-error .radio, :scope .bootstrap-custom-flat .has-error .radio-inline, :scope .bootstrap-custom-flat .has-error.checkbox label, :scope .bootstrap-custom-flat .has-error.checkbox-inline label, :scope .bootstrap-custom-flat .has-error.radio label, :scope .bootstrap-custom-flat .has-error.radio-inline label {
     color: #f08084;
   }
 
@@ -534,29 +343,21 @@
     color: #a6a6a6;
   }
 
-  :scope .bootstrap-custom-flat .btn.active.focus,
-  :scope .bootstrap-custom-flat .btn.active:focus,
-  :scope .bootstrap-custom-flat .btn.focus,
-  :scope .bootstrap-custom-flat .btn:active.focus,
-  :scope .bootstrap-custom-flat .btn:active:focus,
-  :scope .bootstrap-custom-flat .btn:focus {
-    outline-color: currentcolor;
+
+
+  :scope .bootstrap-custom-flat .btn.active.focus, :scope .bootstrap-custom-flat .btn.active:focus, :scope .bootstrap-custom-flat .btn.focus, :scope .bootstrap-custom-flat .btn:active.focus, :scope .bootstrap-custom-flat .btn:active:focus, :scope .bootstrap-custom-flat .btn:focus {
+    outline-color: currentColor;
   }
 
-  :scope .bootstrap-custom-flat .btn.focus,
-  :scope .bootstrap-custom-flat .btn:focus,
-  :scope .bootstrap-custom-flat .btn:hover {
+  :scope .bootstrap-custom-flat .btn.focus, :scope .bootstrap-custom-flat .btn:focus, :scope .bootstrap-custom-flat .btn:hover {
     color: #cbcbcb;
   }
 
-  :scope .bootstrap-custom-flat .btn.active,
-  :scope .bootstrap-custom-flat .btn:active {
-    box-shadow: inset 0 3px 5px rgba(0, 0, 0, 0.125);
+  :scope .bootstrap-custom-flat .btn.active, :scope .bootstrap-custom-flat .btn:active {
+    box-shadow: inset 0 3px 5px #00000020;
   }
 
-  :scope .bootstrap-custom-flat .btn.disabled,
-  :scope .bootstrap-custom-flat .btn[disabled],
-  :scope .bootstrap-custom-flat fieldset[disabled] .btn {
+  :scope .bootstrap-custom-flat .btn.disabled, :scope .bootstrap-custom-flat .btn[disabled], :scope .bootstrap-custom-flat fieldset[disabled] .btn {
     box-shadow: none;
   }
 
@@ -565,108 +366,48 @@
     background-color: #161b1d;
   }
 
-  :scope .bootstrap-custom-flat .btn-default.active,
-  :scope .bootstrap-custom-flat .btn-default.focus,
-  :scope .bootstrap-custom-flat .btn-default:active,
-  :scope .bootstrap-custom-flat .btn-default:focus,
-  :scope .bootstrap-custom-flat .btn-default:hover,
-  :scope .bootstrap-custom-flat .open > .dropdown-toggle.btn-default {
+  :scope .bootstrap-custom-flat .btn-default.active, :scope .bootstrap-custom-flat .btn-default.focus, :scope .bootstrap-custom-flat .btn-default:active, :scope .bootstrap-custom-flat .btn-default:focus, :scope .bootstrap-custom-flat .btn-default:hover, :scope .bootstrap-custom-flat .open > .dropdown-toggle.btn-default {
     color: #cbcbcb;
     background-color: #232b2e;
   }
 
-  :scope .bootstrap-custom-flat .btn-default.active.focus,
-  :scope .bootstrap-custom-flat .btn-default.active:focus,
-  :scope .bootstrap-custom-flat .btn-default.active:hover,
-  :scope .bootstrap-custom-flat .btn-default:active.focus,
-  :scope .bootstrap-custom-flat .btn-default:active:focus,
-  :scope .bootstrap-custom-flat .btn-default:active:hover,
-  :scope .bootstrap-custom-flat .open > .dropdown-toggle.btn-default.focus,
-  :scope .bootstrap-custom-flat .open > .dropdown-toggle.btn-default:focus,
-  :scope .bootstrap-custom-flat .open > .dropdown-toggle.btn-default:hover {
+  :scope .bootstrap-custom-flat .btn-default.active.focus, :scope .bootstrap-custom-flat .btn-default.active:focus, :scope .bootstrap-custom-flat .btn-default.active:hover, :scope .bootstrap-custom-flat .btn-default:active.focus, :scope .bootstrap-custom-flat .btn-default:active:focus, :scope .bootstrap-custom-flat .btn-default:active:hover, :scope .bootstrap-custom-flat .open > .dropdown-toggle.btn-default.focus, :scope .bootstrap-custom-flat .open > .dropdown-toggle.btn-default:focus, :scope .bootstrap-custom-flat .open > .dropdown-toggle.btn-default:hover {
     color: #cbcbcb;
     background-color: #2c363a;
-    border-color: transparent;
+    border-color: #0000;
   }
 
-  :scope .bootstrap-custom-flat .btn-default.disabled,
-  :scope .bootstrap-custom-flat .btn-default.disabled.active,
-  :scope .bootstrap-custom-flat .btn-default.disabled.focus,
-  :scope .bootstrap-custom-flat .btn-default.disabled:active,
-  :scope .bootstrap-custom-flat .btn-default.disabled:focus,
-  :scope .bootstrap-custom-flat .btn-default.disabled:hover,
-  :scope .bootstrap-custom-flat .btn-default[disabled],
-  :scope .bootstrap-custom-flat .btn-default[disabled].active,
-  :scope .bootstrap-custom-flat .btn-default[disabled].focus,
-  :scope .bootstrap-custom-flat .btn-default[disabled]:active,
-  :scope .bootstrap-custom-flat .btn-default[disabled]:focus,
-  :scope .bootstrap-custom-flat .btn-default[disabled]:hover,
-  :scope .bootstrap-custom-flat fieldset[disabled] .btn-default,
-  :scope .bootstrap-custom-flat fieldset[disabled] .btn-default.active,
-  :scope .bootstrap-custom-flat fieldset[disabled] .btn-default.focus,
-  :scope .bootstrap-custom-flat fieldset[disabled] .btn-default:active,
-  :scope .bootstrap-custom-flat fieldset[disabled] .btn-default:focus,
-  :scope .bootstrap-custom-flat fieldset[disabled] .btn-default:hover {
+  :scope .bootstrap-custom-flat .btn-default.disabled, :scope .bootstrap-custom-flat .btn-default.disabled.active, :scope .bootstrap-custom-flat .btn-default.disabled.focus, :scope .bootstrap-custom-flat .btn-default.disabled:active, :scope .bootstrap-custom-flat .btn-default.disabled:focus, :scope .bootstrap-custom-flat .btn-default.disabled:hover, :scope .bootstrap-custom-flat .btn-default[disabled], :scope .bootstrap-custom-flat .btn-default[disabled].active, :scope .bootstrap-custom-flat .btn-default[disabled].focus, :scope .bootstrap-custom-flat .btn-default[disabled]:active, :scope .bootstrap-custom-flat .btn-default[disabled]:focus, :scope .bootstrap-custom-flat .btn-default[disabled]:hover, :scope .bootstrap-custom-flat fieldset[disabled] .btn-default, :scope .bootstrap-custom-flat fieldset[disabled] .btn-default.active, :scope .bootstrap-custom-flat fieldset[disabled] .btn-default.focus, :scope .bootstrap-custom-flat fieldset[disabled] .btn-default:active, :scope .bootstrap-custom-flat fieldset[disabled] .btn-default:focus, :scope .bootstrap-custom-flat fieldset[disabled] .btn-default:hover {
     background-color: #161b1d;
-    border-color: transparent;
+    border-color: #0000;
   }
 
   :scope .bootstrap-custom-flat .btn-default .badge {
-    color: #ffffff;
-    background-color: #444444;
+    color: #fff;
+    background-color: #444;
   }
 
   :scope .bootstrap-custom-flat .btn-primary {
-    color: #ffffff;
+    color: #fff;
     background-color: #074e86;
-    border-color: transparent;
+    border-color: #0000;
   }
 
-  :scope .bootstrap-custom-flat .btn-primary.active,
-  :scope .bootstrap-custom-flat .btn-primary.focus,
-  :scope .bootstrap-custom-flat .btn-primary:active,
-  :scope .bootstrap-custom-flat .btn-primary:focus,
-  :scope .bootstrap-custom-flat .btn-primary:hover,
-  :scope .bootstrap-custom-flat .open > .dropdown-toggle.btn-primary {
-    color: #ffffff;
+  :scope .bootstrap-custom-flat .btn-primary.active, :scope .bootstrap-custom-flat .btn-primary.focus, :scope .bootstrap-custom-flat .btn-primary:active, :scope .bootstrap-custom-flat .btn-primary:focus, :scope .bootstrap-custom-flat .btn-primary:hover, :scope .bootstrap-custom-flat .open > .dropdown-toggle.btn-primary {
+    color: #fff;
     background-color: #074474;
-    border-color: transparent;
+    border-color: #0000;
   }
 
-  :scope .bootstrap-custom-flat .btn-primary.active.focus,
-  :scope .bootstrap-custom-flat .btn-primary.active:focus,
-  :scope .bootstrap-custom-flat .btn-primary.active:hover,
-  :scope .bootstrap-custom-flat .btn-primary:active.focus,
-  :scope .bootstrap-custom-flat .btn-primary:active:focus,
-  :scope .bootstrap-custom-flat .btn-primary:active:hover,
-  :scope .bootstrap-custom-flat .open > .dropdown-toggle.btn-primary.focus,
-  :scope .bootstrap-custom-flat .open > .dropdown-toggle.btn-primary:focus,
-  :scope .bootstrap-custom-flat .open > .dropdown-toggle.btn-primary:hover {
-    color: #ffffff;
+  :scope .bootstrap-custom-flat .btn-primary.active.focus, :scope .bootstrap-custom-flat .btn-primary.active:focus, :scope .bootstrap-custom-flat .btn-primary.active:hover, :scope .bootstrap-custom-flat .btn-primary:active.focus, :scope .bootstrap-custom-flat .btn-primary:active:focus, :scope .bootstrap-custom-flat .btn-primary:active:hover, :scope .bootstrap-custom-flat .open > .dropdown-toggle.btn-primary.focus, :scope .bootstrap-custom-flat .open > .dropdown-toggle.btn-primary:focus, :scope .bootstrap-custom-flat .open > .dropdown-toggle.btn-primary:hover {
+    color: #fff;
     background-color: #063d69;
-    border-color: transparent;
+    border-color: #0000;
   }
 
-  :scope .bootstrap-custom-flat .btn-primary.disabled,
-  :scope .bootstrap-custom-flat .btn-primary.disabled.active,
-  :scope .bootstrap-custom-flat .btn-primary.disabled.focus,
-  :scope .bootstrap-custom-flat .btn-primary.disabled:active,
-  :scope .bootstrap-custom-flat .btn-primary.disabled:focus,
-  :scope .bootstrap-custom-flat .btn-primary.disabled:hover,
-  :scope .bootstrap-custom-flat .btn-primary[disabled],
-  :scope .bootstrap-custom-flat .btn-primary[disabled].active,
-  :scope .bootstrap-custom-flat .btn-primary[disabled].focus,
-  :scope .bootstrap-custom-flat .btn-primary[disabled]:active,
-  :scope .bootstrap-custom-flat .btn-primary[disabled]:focus,
-  :scope .bootstrap-custom-flat .btn-primary[disabled]:hover,
-  :scope .bootstrap-custom-flat fieldset[disabled] .btn-primary,
-  :scope .bootstrap-custom-flat fieldset[disabled] .btn-primary.active,
-  :scope .bootstrap-custom-flat fieldset[disabled] .btn-primary.focus,
-  :scope .bootstrap-custom-flat fieldset[disabled] .btn-primary:active,
-  :scope .bootstrap-custom-flat fieldset[disabled] .btn-primary:focus,
-  :scope .bootstrap-custom-flat fieldset[disabled] .btn-primary:hover {
+  :scope .bootstrap-custom-flat .btn-primary.disabled, :scope .bootstrap-custom-flat .btn-primary.disabled.active, :scope .bootstrap-custom-flat .btn-primary.disabled.focus, :scope .bootstrap-custom-flat .btn-primary.disabled:active, :scope .bootstrap-custom-flat .btn-primary.disabled:focus, :scope .bootstrap-custom-flat .btn-primary.disabled:hover, :scope .bootstrap-custom-flat .btn-primary[disabled], :scope .bootstrap-custom-flat .btn-primary[disabled].active, :scope .bootstrap-custom-flat .btn-primary[disabled].focus, :scope .bootstrap-custom-flat .btn-primary[disabled]:active, :scope .bootstrap-custom-flat .btn-primary[disabled]:focus, :scope .bootstrap-custom-flat .btn-primary[disabled]:hover, :scope .bootstrap-custom-flat fieldset[disabled] .btn-primary, :scope .bootstrap-custom-flat fieldset[disabled] .btn-primary.active, :scope .bootstrap-custom-flat fieldset[disabled] .btn-primary.focus, :scope .bootstrap-custom-flat fieldset[disabled] .btn-primary:active, :scope .bootstrap-custom-flat fieldset[disabled] .btn-primary:focus, :scope .bootstrap-custom-flat fieldset[disabled] .btn-primary:hover {
     background-color: #074e86;
-    border-color: transparent;
+    border-color: #0000;
   }
 
   :scope .bootstrap-custom-flat .btn-primary .badge {
@@ -675,62 +416,30 @@
   }
 
   :scope .bootstrap-custom-flat .btn-success {
-    color: #ffffff;
+    color: #fff;
     background-color: #275a29;
-    border-color: transparent;
+    border-color: #0000;
   }
 
-  :scope .bootstrap-custom-flat .btn-success.active,
-  :scope .bootstrap-custom-flat .btn-success.focus,
-  :scope .bootstrap-custom-flat .btn-success:active,
-  :scope .bootstrap-custom-flat .btn-success:focus,
-  :scope .bootstrap-custom-flat .btn-success:hover,
-  :scope .bootstrap-custom-flat .open > .dropdown-toggle.btn-success {
-    color: #ffffff;
+  :scope .bootstrap-custom-flat .btn-success.active, :scope .bootstrap-custom-flat .btn-success.focus, :scope .bootstrap-custom-flat .btn-success:active, :scope .bootstrap-custom-flat .btn-success:focus, :scope .bootstrap-custom-flat .btn-success:hover, :scope .bootstrap-custom-flat .open > .dropdown-toggle.btn-success {
+    color: #fff;
     background-color: #214b23;
-    border-color: transparent;
+    border-color: #0000;
   }
 
-  :scope .bootstrap-custom-flat .btn-success.active.focus,
-  :scope .bootstrap-custom-flat .btn-success.active:focus,
-  :scope .bootstrap-custom-flat .btn-success.active:hover,
-  :scope .bootstrap-custom-flat .btn-success:active.focus,
-  :scope .bootstrap-custom-flat .btn-success:active:focus,
-  :scope .bootstrap-custom-flat .btn-success:active:hover,
-  :scope .bootstrap-custom-flat .open > .dropdown-toggle.btn-success.focus,
-  :scope .bootstrap-custom-flat .open > .dropdown-toggle.btn-success:focus,
-  :scope .bootstrap-custom-flat .open > .dropdown-toggle.btn-success:hover {
-    color: #ffffff;
+  :scope .bootstrap-custom-flat .btn-success.active.focus, :scope .bootstrap-custom-flat .btn-success.active:focus, :scope .bootstrap-custom-flat .btn-success.active:hover, :scope .bootstrap-custom-flat .btn-success:active.focus, :scope .bootstrap-custom-flat .btn-success:active:focus, :scope .bootstrap-custom-flat .btn-success:active:hover, :scope .bootstrap-custom-flat .open > .dropdown-toggle.btn-success.focus, :scope .bootstrap-custom-flat .open > .dropdown-toggle.btn-success:focus, :scope .bootstrap-custom-flat .open > .dropdown-toggle.btn-success:hover {
+    color: #fff;
     background-color: #1d431e;
-    border-color: transparent;
+    border-color: #0000;
   }
 
-  :scope .bootstrap-custom-flat .btn-success.active,
-  :scope .bootstrap-custom-flat .btn-success:active,
-  :scope .bootstrap-custom-flat .open > .dropdown-toggle.btn-success {
+  :scope .bootstrap-custom-flat .btn-success.active, :scope .bootstrap-custom-flat .btn-success:active, :scope .bootstrap-custom-flat .open > .dropdown-toggle.btn-success {
     background-image: none;
   }
 
-  :scope .bootstrap-custom-flat .btn-success.disabled,
-  :scope .bootstrap-custom-flat .btn-success.disabled.active,
-  :scope .bootstrap-custom-flat .btn-success.disabled.focus,
-  :scope .bootstrap-custom-flat .btn-success.disabled:active,
-  :scope .bootstrap-custom-flat .btn-success.disabled:focus,
-  :scope .bootstrap-custom-flat .btn-success.disabled:hover,
-  :scope .bootstrap-custom-flat .btn-success[disabled],
-  :scope .bootstrap-custom-flat .btn-success[disabled].active,
-  :scope .bootstrap-custom-flat .btn-success[disabled].focus,
-  :scope .bootstrap-custom-flat .btn-success[disabled]:active,
-  :scope .bootstrap-custom-flat .btn-success[disabled]:focus,
-  :scope .bootstrap-custom-flat .btn-success[disabled]:hover,
-  :scope .bootstrap-custom-flat fieldset[disabled] .btn-success,
-  :scope .bootstrap-custom-flat fieldset[disabled] .btn-success.active,
-  :scope .bootstrap-custom-flat fieldset[disabled] .btn-success.focus,
-  :scope .bootstrap-custom-flat fieldset[disabled] .btn-success:active,
-  :scope .bootstrap-custom-flat fieldset[disabled] .btn-success:focus,
-  :scope .bootstrap-custom-flat fieldset[disabled] .btn-success:hover {
+  :scope .bootstrap-custom-flat .btn-success.disabled, :scope .bootstrap-custom-flat .btn-success.disabled.active, :scope .bootstrap-custom-flat .btn-success.disabled.focus, :scope .bootstrap-custom-flat .btn-success.disabled:active, :scope .bootstrap-custom-flat .btn-success.disabled:focus, :scope .bootstrap-custom-flat .btn-success.disabled:hover, :scope .bootstrap-custom-flat .btn-success[disabled], :scope .bootstrap-custom-flat .btn-success[disabled].active, :scope .bootstrap-custom-flat .btn-success[disabled].focus, :scope .bootstrap-custom-flat .btn-success[disabled]:active, :scope .bootstrap-custom-flat .btn-success[disabled]:focus, :scope .bootstrap-custom-flat .btn-success[disabled]:hover, :scope .bootstrap-custom-flat fieldset[disabled] .btn-success, :scope .bootstrap-custom-flat fieldset[disabled] .btn-success.active, :scope .bootstrap-custom-flat fieldset[disabled] .btn-success.focus, :scope .bootstrap-custom-flat fieldset[disabled] .btn-success:active, :scope .bootstrap-custom-flat fieldset[disabled] .btn-success:focus, :scope .bootstrap-custom-flat fieldset[disabled] .btn-success:hover {
     background-color: #275a29;
-    border-color: transparent;
+    border-color: #0000;
   }
 
   :scope .bootstrap-custom-flat .btn-success .badge {
@@ -739,56 +448,26 @@
   }
 
   :scope .bootstrap-custom-flat .btn-info {
-    color: #ffffff;
+    color: #fff;
     background-color: #5f186b;
-    border-color: transparent;
+    border-color: #0000;
   }
 
-  :scope .bootstrap-custom-flat .btn-info.active,
-  :scope .bootstrap-custom-flat .btn-info.focus,
-  :scope .bootstrap-custom-flat .btn-info:active,
-  :scope .bootstrap-custom-flat .btn-info:focus,
-  :scope .bootstrap-custom-flat .btn-info:hover,
-  :scope .bootstrap-custom-flat .open > .dropdown-toggle.btn-info {
-    color: #ffffff;
+  :scope .bootstrap-custom-flat .btn-info.active, :scope .bootstrap-custom-flat .btn-info.focus, :scope .bootstrap-custom-flat .btn-info:active, :scope .bootstrap-custom-flat .btn-info:focus, :scope .bootstrap-custom-flat .btn-info:hover, :scope .bootstrap-custom-flat .open > .dropdown-toggle.btn-info {
+    color: #fff;
     background-color: #771e86;
-    border-color: transparent;
+    border-color: #0000;
   }
 
-  :scope .bootstrap-custom-flat .btn-info.active.focus,
-  :scope .bootstrap-custom-flat .btn-info.active:focus,
-  :scope .bootstrap-custom-flat .btn-info.active:hover,
-  :scope .bootstrap-custom-flat .btn-info:active.focus,
-  :scope .bootstrap-custom-flat .btn-info:active:focus,
-  :scope .bootstrap-custom-flat .btn-info:active:hover,
-  :scope .bootstrap-custom-flat .open > .dropdown-toggle.btn-info.focus,
-  :scope .bootstrap-custom-flat .open > .dropdown-toggle.btn-info:focus,
-  :scope .bootstrap-custom-flat .open > .dropdown-toggle.btn-info:hover {
-    color: #ffffff;
+  :scope .bootstrap-custom-flat .btn-info.active.focus, :scope .bootstrap-custom-flat .btn-info.active:focus, :scope .bootstrap-custom-flat .btn-info.active:hover, :scope .bootstrap-custom-flat .btn-info:active.focus, :scope .bootstrap-custom-flat .btn-info:active:focus, :scope .bootstrap-custom-flat .btn-info:active:hover, :scope .bootstrap-custom-flat .open > .dropdown-toggle.btn-info.focus, :scope .bootstrap-custom-flat .open > .dropdown-toggle.btn-info:focus, :scope .bootstrap-custom-flat .open > .dropdown-toggle.btn-info:hover {
+    color: #fff;
     background-color: #5d1769;
-    border-color: transparent;
+    border-color: #0000;
   }
 
-  :scope .bootstrap-custom-flat .btn-info.disabled,
-  :scope .bootstrap-custom-flat .btn-info.disabled.active,
-  :scope .bootstrap-custom-flat .btn-info.disabled.focus,
-  :scope .bootstrap-custom-flat .btn-info.disabled:active,
-  :scope .bootstrap-custom-flat .btn-info.disabled:focus,
-  :scope .bootstrap-custom-flat .btn-info.disabled:hover,
-  :scope .bootstrap-custom-flat .btn-info[disabled],
-  :scope .bootstrap-custom-flat .btn-info[disabled].active,
-  :scope .bootstrap-custom-flat .btn-info[disabled].focus,
-  :scope .bootstrap-custom-flat .btn-info[disabled]:active,
-  :scope .bootstrap-custom-flat .btn-info[disabled]:focus,
-  :scope .bootstrap-custom-flat .btn-info[disabled]:hover,
-  :scope .bootstrap-custom-flat fieldset[disabled] .btn-info,
-  :scope .bootstrap-custom-flat fieldset[disabled] .btn-info.active,
-  :scope .bootstrap-custom-flat fieldset[disabled] .btn-info.focus,
-  :scope .bootstrap-custom-flat fieldset[disabled] .btn-info:active,
-  :scope .bootstrap-custom-flat fieldset[disabled] .btn-info:focus,
-  :scope .bootstrap-custom-flat fieldset[disabled] .btn-info:hover {
+  :scope .bootstrap-custom-flat .btn-info.disabled, :scope .bootstrap-custom-flat .btn-info.disabled.active, :scope .bootstrap-custom-flat .btn-info.disabled.focus, :scope .bootstrap-custom-flat .btn-info.disabled:active, :scope .bootstrap-custom-flat .btn-info.disabled:focus, :scope .bootstrap-custom-flat .btn-info.disabled:hover, :scope .bootstrap-custom-flat .btn-info[disabled], :scope .bootstrap-custom-flat .btn-info[disabled].active, :scope .bootstrap-custom-flat .btn-info[disabled].focus, :scope .bootstrap-custom-flat .btn-info[disabled]:active, :scope .bootstrap-custom-flat .btn-info[disabled]:focus, :scope .bootstrap-custom-flat .btn-info[disabled]:hover, :scope .bootstrap-custom-flat fieldset[disabled] .btn-info, :scope .bootstrap-custom-flat fieldset[disabled] .btn-info.active, :scope .bootstrap-custom-flat fieldset[disabled] .btn-info.focus, :scope .bootstrap-custom-flat fieldset[disabled] .btn-info:active, :scope .bootstrap-custom-flat fieldset[disabled] .btn-info:focus, :scope .bootstrap-custom-flat fieldset[disabled] .btn-info:hover {
     background-color: #5f186b;
-    border-color: transparent;
+    border-color: #0000;
   }
 
   :scope .bootstrap-custom-flat .btn-info .badge {
@@ -797,56 +476,26 @@
   }
 
   :scope .bootstrap-custom-flat .btn-warning {
-    color: #ffffff;
+    color: #fff;
     background-color: #7f4c00;
-    border-color: transparent;
+    border-color: #0000;
   }
 
-  :scope .bootstrap-custom-flat .btn-warning.active,
-  :scope .bootstrap-custom-flat .btn-warning.focus,
-  :scope .bootstrap-custom-flat .btn-warning:active,
-  :scope .bootstrap-custom-flat .btn-warning:focus,
-  :scope .bootstrap-custom-flat .btn-warning:hover,
-  :scope .bootstrap-custom-flat .open > .dropdown-toggle.btn-warning {
-    color: #ffffff;
+  :scope .bootstrap-custom-flat .btn-warning.active, :scope .bootstrap-custom-flat .btn-warning.focus, :scope .bootstrap-custom-flat .btn-warning:active, :scope .bootstrap-custom-flat .btn-warning:focus, :scope .bootstrap-custom-flat .btn-warning:hover, :scope .bootstrap-custom-flat .open > .dropdown-toggle.btn-warning {
+    color: #fff;
     background-color: #6b4000;
-    border-color: transparent;
+    border-color: #0000;
   }
 
-  :scope .bootstrap-custom-flat .btn-warning.active.focus,
-  :scope .bootstrap-custom-flat .btn-warning.active:focus,
-  :scope .bootstrap-custom-flat .btn-warning.active:hover,
-  :scope .bootstrap-custom-flat .btn-warning:active.focus,
-  :scope .bootstrap-custom-flat .btn-warning:active:focus,
-  :scope .bootstrap-custom-flat .btn-warning:active:hover,
-  :scope .bootstrap-custom-flat .open > .dropdown-toggle.btn-warning.focus,
-  :scope .bootstrap-custom-flat .open > .dropdown-toggle.btn-warning:focus,
-  :scope .bootstrap-custom-flat .open > .dropdown-toggle.btn-warning:hover {
-    color: #ffffff;
+  :scope .bootstrap-custom-flat .btn-warning.active.focus, :scope .bootstrap-custom-flat .btn-warning.active:focus, :scope .bootstrap-custom-flat .btn-warning.active:hover, :scope .bootstrap-custom-flat .btn-warning:active.focus, :scope .bootstrap-custom-flat .btn-warning:active:focus, :scope .bootstrap-custom-flat .btn-warning:active:hover, :scope .bootstrap-custom-flat .open > .dropdown-toggle.btn-warning.focus, :scope .bootstrap-custom-flat .open > .dropdown-toggle.btn-warning:focus, :scope .bootstrap-custom-flat .open > .dropdown-toggle.btn-warning:hover {
+    color: #fff;
     background-color: #5e3800;
-    border-color: transparent;
+    border-color: #0000;
   }
 
-  :scope .bootstrap-custom-flat .btn-warning.disabled,
-  :scope .bootstrap-custom-flat .btn-warning.disabled.active,
-  :scope .bootstrap-custom-flat .btn-warning.disabled.focus,
-  :scope .bootstrap-custom-flat .btn-warning.disabled:active,
-  :scope .bootstrap-custom-flat .btn-warning.disabled:focus,
-  :scope .bootstrap-custom-flat .btn-warning.disabled:hover,
-  :scope .bootstrap-custom-flat .btn-warning[disabled],
-  :scope .bootstrap-custom-flat .btn-warning[disabled].active,
-  :scope .bootstrap-custom-flat .btn-warning[disabled].focus,
-  :scope .bootstrap-custom-flat .btn-warning[disabled]:active,
-  :scope .bootstrap-custom-flat .btn-warning[disabled]:focus,
-  :scope .bootstrap-custom-flat .btn-warning[disabled]:hover,
-  :scope .bootstrap-custom-flat fieldset[disabled] .btn-warning,
-  :scope .bootstrap-custom-flat fieldset[disabled] .btn-warning.active,
-  :scope .bootstrap-custom-flat fieldset[disabled] .btn-warning.focus,
-  :scope .bootstrap-custom-flat fieldset[disabled] .btn-warning:active,
-  :scope .bootstrap-custom-flat fieldset[disabled] .btn-warning:focus,
-  :scope .bootstrap-custom-flat fieldset[disabled] .btn-warning:hover {
+  :scope .bootstrap-custom-flat .btn-warning.disabled, :scope .bootstrap-custom-flat .btn-warning.disabled.active, :scope .bootstrap-custom-flat .btn-warning.disabled.focus, :scope .bootstrap-custom-flat .btn-warning.disabled:active, :scope .bootstrap-custom-flat .btn-warning.disabled:focus, :scope .bootstrap-custom-flat .btn-warning.disabled:hover, :scope .bootstrap-custom-flat .btn-warning[disabled], :scope .bootstrap-custom-flat .btn-warning[disabled].active, :scope .bootstrap-custom-flat .btn-warning[disabled].focus, :scope .bootstrap-custom-flat .btn-warning[disabled]:active, :scope .bootstrap-custom-flat .btn-warning[disabled]:focus, :scope .bootstrap-custom-flat .btn-warning[disabled]:hover, :scope .bootstrap-custom-flat fieldset[disabled] .btn-warning, :scope .bootstrap-custom-flat fieldset[disabled] .btn-warning.active, :scope .bootstrap-custom-flat fieldset[disabled] .btn-warning.focus, :scope .bootstrap-custom-flat fieldset[disabled] .btn-warning:active, :scope .bootstrap-custom-flat fieldset[disabled] .btn-warning:focus, :scope .bootstrap-custom-flat fieldset[disabled] .btn-warning:hover {
     background-color: #7f4c00;
-    border-color: transparent;
+    border-color: #0000;
   }
 
   :scope .bootstrap-custom-flat .btn-warning .badge {
@@ -855,56 +504,26 @@
   }
 
   :scope .bootstrap-custom-flat .btn-danger {
-    color: #ffffff;
+    color: #fff;
     background-color: #820f13;
-    border-color: transparent;
+    border-color: #0000;
   }
 
-  :scope .bootstrap-custom-flat .btn-danger.active,
-  :scope .bootstrap-custom-flat .btn-danger.focus,
-  :scope .bootstrap-custom-flat .btn-danger:active,
-  :scope .bootstrap-custom-flat .btn-danger:focus,
-  :scope .bootstrap-custom-flat .btn-danger:hover,
-  :scope .bootstrap-custom-flat .open > .dropdown-toggle.btn-danger {
-    color: #ffffff;
+  :scope .bootstrap-custom-flat .btn-danger.active, :scope .bootstrap-custom-flat .btn-danger.focus, :scope .bootstrap-custom-flat .btn-danger:active, :scope .bootstrap-custom-flat .btn-danger:focus, :scope .bootstrap-custom-flat .btn-danger:hover, :scope .bootstrap-custom-flat .open > .dropdown-toggle.btn-danger {
+    color: #fff;
     background-color: #740d11;
-    border-color: transparent;
+    border-color: #0000;
   }
 
-  :scope .bootstrap-custom-flat .btn-danger.active.focus,
-  :scope .bootstrap-custom-flat .btn-danger.active:focus,
-  :scope .bootstrap-custom-flat .btn-danger.active:hover,
-  :scope .bootstrap-custom-flat .btn-danger:active.focus,
-  :scope .bootstrap-custom-flat .btn-danger:active:focus,
-  :scope .bootstrap-custom-flat .btn-danger:active:hover,
-  :scope .bootstrap-custom-flat .open > .dropdown-toggle.btn-danger.focus,
-  :scope .bootstrap-custom-flat .open > .dropdown-toggle.btn-danger:focus,
-  :scope .bootstrap-custom-flat .open > .dropdown-toggle.btn-danger:hover {
-    color: #ffffff;
+  :scope .bootstrap-custom-flat .btn-danger.active.focus, :scope .bootstrap-custom-flat .btn-danger.active:focus, :scope .bootstrap-custom-flat .btn-danger.active:hover, :scope .bootstrap-custom-flat .btn-danger:active.focus, :scope .bootstrap-custom-flat .btn-danger:active:focus, :scope .bootstrap-custom-flat .btn-danger:active:hover, :scope .bootstrap-custom-flat .open > .dropdown-toggle.btn-danger.focus, :scope .bootstrap-custom-flat .open > .dropdown-toggle.btn-danger:focus, :scope .bootstrap-custom-flat .open > .dropdown-toggle.btn-danger:hover {
+    color: #fff;
     background-color: #991216;
-    border-color: transparent;
+    border-color: #0000;
   }
 
-  :scope .bootstrap-custom-flat .btn-danger.disabled,
-  :scope .bootstrap-custom-flat .btn-danger.disabled.active,
-  :scope .bootstrap-custom-flat .btn-danger.disabled.focus,
-  :scope .bootstrap-custom-flat .btn-danger.disabled:active,
-  :scope .bootstrap-custom-flat .btn-danger.disabled:focus,
-  :scope .bootstrap-custom-flat .btn-danger.disabled:hover,
-  :scope .bootstrap-custom-flat .btn-danger[disabled],
-  :scope .bootstrap-custom-flat .btn-danger[disabled].active,
-  :scope .bootstrap-custom-flat .btn-danger[disabled].focus,
-  :scope .bootstrap-custom-flat .btn-danger[disabled]:active,
-  :scope .bootstrap-custom-flat .btn-danger[disabled]:focus,
-  :scope .bootstrap-custom-flat .btn-danger[disabled]:hover,
-  :scope .bootstrap-custom-flat fieldset[disabled] .btn-danger,
-  :scope .bootstrap-custom-flat fieldset[disabled] .btn-danger.active,
-  :scope .bootstrap-custom-flat fieldset[disabled] .btn-danger.focus,
-  :scope .bootstrap-custom-flat fieldset[disabled] .btn-danger:active,
-  :scope .bootstrap-custom-flat fieldset[disabled] .btn-danger:focus,
-  :scope .bootstrap-custom-flat fieldset[disabled] .btn-danger:hover {
+  :scope .bootstrap-custom-flat .btn-danger.disabled, :scope .bootstrap-custom-flat .btn-danger.disabled.active, :scope .bootstrap-custom-flat .btn-danger.disabled.focus, :scope .bootstrap-custom-flat .btn-danger.disabled:active, :scope .bootstrap-custom-flat .btn-danger.disabled:focus, :scope .bootstrap-custom-flat .btn-danger.disabled:hover, :scope .bootstrap-custom-flat .btn-danger[disabled], :scope .bootstrap-custom-flat .btn-danger[disabled].active, :scope .bootstrap-custom-flat .btn-danger[disabled].focus, :scope .bootstrap-custom-flat .btn-danger[disabled]:active, :scope .bootstrap-custom-flat .btn-danger[disabled]:focus, :scope .bootstrap-custom-flat .btn-danger[disabled]:hover, :scope .bootstrap-custom-flat fieldset[disabled] .btn-danger, :scope .bootstrap-custom-flat fieldset[disabled] .btn-danger.active, :scope .bootstrap-custom-flat fieldset[disabled] .btn-danger.focus, :scope .bootstrap-custom-flat fieldset[disabled] .btn-danger:active, :scope .bootstrap-custom-flat fieldset[disabled] .btn-danger:focus, :scope .bootstrap-custom-flat fieldset[disabled] .btn-danger:hover {
     background-color: #820f13;
-    border-color: transparent;
+    border-color: #0000;
   }
 
   :scope .bootstrap-custom-flat .btn-danger .badge {
@@ -912,33 +531,23 @@
     background-color: #161b1d;
   }
 
-  :scope .bootstrap-custom-flat .btn-link,
-  :scope .bootstrap-custom-flat .btn-link.active,
-  :scope .bootstrap-custom-flat .btn-link:active,
-  :scope .bootstrap-custom-flat .btn-link[disabled],
-  :scope .bootstrap-custom-flat fieldset[disabled] .btn-link {
-    background-color: transparent;
+  :scope .bootstrap-custom-flat .btn-link, :scope .bootstrap-custom-flat .btn-link.active, :scope .bootstrap-custom-flat .btn-link:active, :scope .bootstrap-custom-flat .btn-link[disabled], :scope .bootstrap-custom-flat fieldset[disabled] .btn-link {
     box-shadow: none;
+    background-color: #0000;
   }
 
-  :scope .bootstrap-custom-flat .btn-link,
-  :scope .bootstrap-custom-flat .btn-link:active,
-  :scope .bootstrap-custom-flat .btn-link:focus,
-  :scope .bootstrap-custom-flat .btn-link:hover {
-    border-color: transparent;
+  :scope .bootstrap-custom-flat .btn-link, :scope .bootstrap-custom-flat .btn-link:active, :scope .bootstrap-custom-flat .btn-link:focus, :scope .bootstrap-custom-flat .btn-link:hover {
+    border-color: #0000;
   }
 
-  :scope .bootstrap-custom-flat .btn-link[disabled]:focus,
-  :scope .bootstrap-custom-flat .btn-link[disabled]:hover,
-  :scope .bootstrap-custom-flat fieldset[disabled] .btn-link:focus,
-  :scope .bootstrap-custom-flat fieldset[disabled] .btn-link:hover {
-    color: #bbbbbb;
+  :scope .bootstrap-custom-flat .btn-link[disabled]:focus, :scope .bootstrap-custom-flat .btn-link[disabled]:hover, :scope .bootstrap-custom-flat fieldset[disabled] .btn-link:focus, :scope .bootstrap-custom-flat fieldset[disabled] .btn-link:hover {
+    color: #bbb;
   }
 
   :scope .bootstrap-custom-flat .caret {
-    border-top-color: currentcolor;
-    border-right-color: transparent;
-    border-left-color: transparent;
+    border-top-color: currentColor;
+    border-left-color: #0000;
+    border-right-color: #0000;
   }
 
   :scope .bootstrap-custom-flat .dropdown-menu {
@@ -953,41 +562,35 @@
     color: #bfbfbf;
   }
 
-  :scope .bootstrap-custom-flat .dropdown-menu > li > a:focus,
-  :scope .bootstrap-custom-flat .dropdown-menu > li > a:hover {
+  :scope .bootstrap-custom-flat .dropdown-menu > li > a:focus, :scope .bootstrap-custom-flat .dropdown-menu > li > a:hover {
     color: #dcdcdc;
     background-color: #1f2629;
   }
 
-  :scope .bootstrap-custom-flat .dropdown-menu > .active > a,
-  :scope .bootstrap-custom-flat .dropdown-menu > .active > a:focus,
-  :scope .bootstrap-custom-flat .dropdown-menu > .active > a:hover {
-    color: #ffffff;
+  :scope .bootstrap-custom-flat .dropdown-menu > .active > a, :scope .bootstrap-custom-flat .dropdown-menu > .active > a:focus, :scope .bootstrap-custom-flat .dropdown-menu > .active > a:hover {
+    color: #fff;
     background-color: #074e86;
   }
 
-  :scope .bootstrap-custom-flat .dropdown-menu > .disabled > a,
-  :scope .bootstrap-custom-flat .dropdown-menu > .disabled > a:focus,
-  :scope .bootstrap-custom-flat .dropdown-menu > .disabled > a:hover {
+  :scope .bootstrap-custom-flat .dropdown-menu > .disabled > a, :scope .bootstrap-custom-flat .dropdown-menu > .disabled > a:focus, :scope .bootstrap-custom-flat .dropdown-menu > .disabled > a:hover {
     color: #bfbfbf;
   }
 
-  :scope .bootstrap-custom-flat .dropdown-menu > .disabled > a:focus,
-  :scope .bootstrap-custom-flat .dropdown-menu > .disabled > a:hover {
-    background-color: transparent;
+  :scope .bootstrap-custom-flat .dropdown-menu > .disabled > a:focus, :scope .bootstrap-custom-flat .dropdown-menu > .disabled > a:hover {
+    background-color: #0000;
   }
 
   :scope .bootstrap-custom-flat .dropdown-header {
-    color: #bbbbbb;
+    color: #bbb;
   }
 
-  :scope .bootstrap-custom-flat .dropup .caret,
-  :scope .bootstrap-custom-flat .navbar-fixed-bottom .dropdown .caret {
-    border-bottom-color: currentcolor;
+  :scope .bootstrap-custom-flat .dropup .caret, :scope .bootstrap-custom-flat .navbar-fixed-bottom .dropdown .caret {
+    border-bottom-color: currentColor;
   }
+
 
   :scope .bootstrap-custom-flat .btn-group.open .dropdown-toggle {
-    box-shadow: inset 0 3px 5px rgba(0, 0, 0, 0.125);
+    box-shadow: inset 0 3px 5px #00000020;
   }
 
   :scope .bootstrap-custom-flat .btn-group.open .dropdown-toggle.btn-link {
@@ -996,28 +599,24 @@
 
   :scope .bootstrap-custom-flat .input-group-addon {
     color: #bfbfbf;
-    background-color: transparent;
-    border-color: transparent;
+    background-color: #0000;
+    border-color: #0000;
   }
 
-  :scope .bootstrap-custom-flat .nav > li > a:focus,
-  :scope .bootstrap-custom-flat .nav > li > a:hover {
+  :scope .bootstrap-custom-flat .nav > li > a:focus, :scope .bootstrap-custom-flat .nav > li > a:hover {
     background-color: #1f2629;
   }
 
   :scope .bootstrap-custom-flat .nav > li.disabled > a {
-    color: #bbbbbb;
+    color: #bbb;
   }
 
-  :scope .bootstrap-custom-flat .nav > li.disabled > a:focus,
-  :scope .bootstrap-custom-flat .nav > li.disabled > a:hover {
-    color: #bbbbbb;
-    background-color: transparent;
+  :scope .bootstrap-custom-flat .nav > li.disabled > a:focus, :scope .bootstrap-custom-flat .nav > li.disabled > a:hover {
+    color: #bbb;
+    background-color: #0000;
   }
 
-  :scope .bootstrap-custom-flat .nav .open > a,
-  :scope .bootstrap-custom-flat .nav .open > a:focus,
-  :scope .bootstrap-custom-flat .nav .open > a:hover {
+  :scope .bootstrap-custom-flat .nav .open > a, :scope .bootstrap-custom-flat .nav .open > a:focus, :scope .bootstrap-custom-flat .nav .open > a:hover {
     background-color: #1f2629;
     border-color: #2196f3;
   }
@@ -1027,110 +626,98 @@
   }
 
   :scope .bootstrap-custom-flat .nav-tabs {
-    border-bottom-color: transparent;
+    border-bottom-color: #0000;
   }
 
   :scope .bootstrap-custom-flat .nav-tabs > li > a:hover {
-    border-color: #373737 #373737 transparent;
+    border-color: #373737 #373737 #0000;
   }
 
-  :scope .bootstrap-custom-flat .nav-tabs > li.active > a,
-  :scope .bootstrap-custom-flat .nav-tabs > li.active > a:focus,
-  :scope .bootstrap-custom-flat .nav-tabs > li.active > a:hover {
-    background-color: transparent;
+  :scope .bootstrap-custom-flat .nav-tabs > li.active > a, :scope .bootstrap-custom-flat .nav-tabs > li.active > a:focus, :scope .bootstrap-custom-flat .nav-tabs > li.active > a:hover {
+    background-color: #0000;
   }
 
-  @media (min-width: 768px) {
+  @media (width >= 768px) {
     :scope .bootstrap-custom-flat .nav-tabs.nav-justified > li > a {
-      border-bottom-color: transparent;
+      border-bottom-color: #0000;
     }
-    :scope .bootstrap-custom-flat .nav-tabs.nav-justified > .active > a,
-    :scope .bootstrap-custom-flat .nav-tabs.nav-justified > .active > a:focus,
-    :scope .bootstrap-custom-flat .nav-tabs.nav-justified > .active > a:hover {
+
+    :scope .bootstrap-custom-flat .nav-tabs.nav-justified > .active > a, :scope .bootstrap-custom-flat .nav-tabs.nav-justified > .active > a:focus, :scope .bootstrap-custom-flat .nav-tabs.nav-justified > .active > a:hover {
       border-bottom-color: #303030;
     }
   }
 
-  :scope .bootstrap-custom-flat .nav-pills > li.active > a,
-  :scope .bootstrap-custom-flat .nav-pills > li.active > a:focus,
-  :scope .bootstrap-custom-flat .nav-pills > li.active > a:hover {
-    color: #ffffff;
+  :scope .bootstrap-custom-flat .nav-pills > li.active > a, :scope .bootstrap-custom-flat .nav-pills > li.active > a:focus, :scope .bootstrap-custom-flat .nav-pills > li.active > a:hover {
+    color: #fff;
     background-color: #074e86;
   }
 
-  :scope .bootstrap-custom-flat .nav-tabs-justified > .active > a,
-  :scope .bootstrap-custom-flat .nav-tabs-justified > .active > a:focus,
-  :scope .bootstrap-custom-flat .nav-tabs-justified > .active > a:hover {
-    border-color: transparent;
+  :scope .bootstrap-custom-flat .nav-tabs-justified > .active > a, :scope .bootstrap-custom-flat .nav-tabs-justified > .active > a:focus, :scope .bootstrap-custom-flat .nav-tabs-justified > .active > a:hover {
+    border-color: #0000;
   }
 
-  @media (min-width: 768px) {
+  @media (width >= 768px) {
     :scope .bootstrap-custom-flat .nav-tabs-justified > li > a {
-      border-bottom-color: transparent;
+      border-bottom-color: #0000;
     }
-    :scope .bootstrap-custom-flat .nav-tabs-justified > .active > a,
-    :scope .bootstrap-custom-flat .nav-tabs-justified > .active > a:focus,
-    :scope .bootstrap-custom-flat .nav-tabs-justified > .active > a:hover {
+
+    :scope .bootstrap-custom-flat .nav-tabs-justified > .active > a, :scope .bootstrap-custom-flat .nav-tabs-justified > .active > a:focus, :scope .bootstrap-custom-flat .nav-tabs-justified > .active > a:hover {
       border-bottom-color: #303030;
     }
   }
 
   :scope .bootstrap-custom-flat .navbar-collapse {
-    border-top-color: transparent;
-    box-shadow: inset 0 1px 0 rgba(22, 27, 29, 0.1);
+    border-top-color: #0000;
+    box-shadow: inset 0 1px #161b1d1a;
   }
 
-  @media (min-width: 10px) {
+  @media (width >= 10px) {
     :scope .bootstrap-custom-flat .navbar-collapse {
       box-shadow: none;
     }
   }
 
+
+
   :scope .bootstrap-custom-flat .navbar-toggle {
-    background-color: transparent;
-    border-color: transparent;
+    background-color: #0000;
+    border-color: #0000;
   }
 
-  @media (max-width: 9px) {
+  @media (width <= 9px) {
     :scope .bootstrap-custom-flat .navbar-nav .open .dropdown-menu {
-      background-color: transparent;
       box-shadow: none;
+      background-color: #0000;
     }
-    :scope .bootstrap-custom-flat .navbar-nav .open .dropdown-menu > li > a:focus,
-    :scope .bootstrap-custom-flat .navbar-nav .open .dropdown-menu > li > a:hover {
+
+    :scope .bootstrap-custom-flat .navbar-nav .open .dropdown-menu > li > a:focus, :scope .bootstrap-custom-flat .navbar-nav .open .dropdown-menu > li > a:hover {
       background-image: none;
     }
   }
 
-  :scope .bootstrap-custom-flat .progress-bar-striped,
-  :scope .bootstrap-custom-flat .progress-striped .progress-bar,
-  :scope .bootstrap-custom-flat .progress-striped .progress-bar-danger,
-  :scope .bootstrap-custom-flat .progress-striped .progress-bar-info,
-  :scope .bootstrap-custom-flat .progress-striped .progress-bar-success,
-  :scope .bootstrap-custom-flat .progress-striped .progress-bar-warning {
-    background-image: -webkit-linear-gradient(45deg, rgba(22, 27, 29, 0.15) 25%, transparent 25%, transparent 50%, rgba(22, 27, 29, 0.15) 50%, rgba(22, 27, 29, 0.15) 75%, transparent 75%, transparent);
+  :scope .bootstrap-custom-flat .progress-bar-striped, :scope .bootstrap-custom-flat .progress-striped .progress-bar, :scope .bootstrap-custom-flat .progress-striped .progress-bar-danger, :scope .bootstrap-custom-flat .progress-striped .progress-bar-info, :scope .bootstrap-custom-flat .progress-striped .progress-bar-success, :scope .bootstrap-custom-flat .progress-striped .progress-bar-warning {
+    background-image: -webkit-linear-gradient(45deg, #161b1d26 25%, #0000 25% 50%, #161b1d26 50% 75%, #0000 75%, #0000);
   }
+
 
   :scope .bootstrap-custom-flat .navbar-form {
-    border-top-color: transparent;
-    border-bottom-color: transparent;
-    box-shadow: inset 0 1px 0 rgba(22, 27, 29, 0.1), 0 1px 0 rgba(22, 27, 29, 0.1);
+    border-top-color: #0000;
+    border-bottom-color: #0000;
+    box-shadow: inset 0 1px #161b1d1a, 0 1px #161b1d1a;
   }
 
-  @media (min-width: 10px) {
+
+
+  @media (width >= 10px) {
     :scope .bootstrap-custom-flat .navbar-form {
       box-shadow: none;
     }
   }
 
-  :scope .bootstrap-custom-flat .navbar-default,
-  :scope .bootstrap-custom-flat .navbar-default .navbar-collapse,
-  :scope .bootstrap-custom-flat .navbar-default .navbar-form,
-  :scope .bootstrap-custom-flat .navbar-default .navbar-toggle,
-  :scope .bootstrap-custom-flat .navbar-inverse,
-  :scope .bootstrap-custom-flat .navbar-inverse .navbar-toggle {
-    border-color: transparent;
+  :scope .bootstrap-custom-flat .navbar-default, :scope .bootstrap-custom-flat .navbar-default .navbar-collapse, :scope .bootstrap-custom-flat .navbar-default .navbar-form, :scope .bootstrap-custom-flat .navbar-default .navbar-toggle, :scope .bootstrap-custom-flat .navbar-inverse, :scope .bootstrap-custom-flat .navbar-inverse .navbar-toggle {
+    border-color: #0000;
   }
+
 
   :scope .bootstrap-custom-flat .navbar-default {
     background-color: #161b1d;
@@ -1140,76 +727,65 @@
     color: #bfbfbf;
   }
 
-  :scope .bootstrap-custom-flat .navbar-default .navbar-brand:focus,
-  :scope .bootstrap-custom-flat .navbar-default .navbar-brand:hover {
+  :scope .bootstrap-custom-flat .navbar-default .navbar-brand:focus, :scope .bootstrap-custom-flat .navbar-default .navbar-brand:hover {
     color: #d7d7d7;
-    background-color: transparent;
+    background-color: #0000;
   }
 
   :scope .bootstrap-custom-flat .navbar-default .navbar-text {
-    color: #bbbbbb;
+    color: #bbb;
   }
 
   :scope .bootstrap-custom-flat .navbar-default .navbar-nav > li > a {
     color: #bfbfbf;
   }
 
-  :scope .bootstrap-custom-flat .navbar-default .navbar-nav > li > a:focus,
-  :scope .bootstrap-custom-flat .navbar-default .navbar-nav > li > a:hover {
+  :scope .bootstrap-custom-flat .navbar-default .navbar-nav > li > a:focus, :scope .bootstrap-custom-flat .navbar-default .navbar-nav > li > a:hover {
     color: #d7d7d7;
-    background-color: transparent;
+    background-color: #0000;
   }
 
-  :scope .bootstrap-custom-flat .navbar-default .navbar-nav > .active > a,
-  :scope .bootstrap-custom-flat .navbar-default .navbar-nav > .active > a:focus,
-  :scope .bootstrap-custom-flat .navbar-default .navbar-nav > .active > a:hover {
+  :scope .bootstrap-custom-flat .navbar-default .navbar-nav > .active > a, :scope .bootstrap-custom-flat .navbar-default .navbar-nav > .active > a:focus, :scope .bootstrap-custom-flat .navbar-default .navbar-nav > .active > a:hover {
     color: #d7d7d7;
     background-color: #1f2629;
   }
 
-  :scope .bootstrap-custom-flat .navbar-default .navbar-nav > .disabled > a,
-  :scope .bootstrap-custom-flat .navbar-default .navbar-nav > .disabled > a:focus,
-  :scope .bootstrap-custom-flat .navbar-default .navbar-nav > .disabled > a:hover {
-    color: #cccccc;
-    background-color: transparent;
+  :scope .bootstrap-custom-flat .navbar-default .navbar-nav > .disabled > a, :scope .bootstrap-custom-flat .navbar-default .navbar-nav > .disabled > a:focus, :scope .bootstrap-custom-flat .navbar-default .navbar-nav > .disabled > a:hover {
+    color: #ccc;
+    background-color: #0000;
   }
 
-  :scope .bootstrap-custom-flat .navbar-default .navbar-toggle:focus,
-  :scope .bootstrap-custom-flat .navbar-default .navbar-toggle:hover {
-    background-color: transparent;
+  :scope .bootstrap-custom-flat .navbar-default .navbar-toggle:focus, :scope .bootstrap-custom-flat .navbar-default .navbar-toggle:hover {
+    background-color: #0000;
   }
 
   :scope .bootstrap-custom-flat .navbar-default .navbar-toggle .icon-bar {
-    background-color: rgba(0, 0, 0, 0.5);
+    background-color: #00000080;
   }
 
-  :scope .bootstrap-custom-flat .navbar-default .navbar-nav > .open > a,
-  :scope .bootstrap-custom-flat .navbar-default .navbar-nav > .open > a:focus,
-  :scope .bootstrap-custom-flat .navbar-default .navbar-nav > .open > a:hover {
-    background-color: #1f2629;
+  :scope .bootstrap-custom-flat .navbar-default .navbar-nav > .open > a, :scope .bootstrap-custom-flat .navbar-default .navbar-nav > .open > a:focus, :scope .bootstrap-custom-flat .navbar-default .navbar-nav > .open > a:hover {
     color: #d7d7d7;
+    background-color: #1f2629;
   }
 
-  @media (max-width: 9px) {
+  @media (width <= 9px) {
     :scope .bootstrap-custom-flat .navbar-default .navbar-nav .open .dropdown-menu > li > a {
       color: #bfbfbf;
     }
-    :scope .bootstrap-custom-flat .navbar-default .navbar-nav .open .dropdown-menu > li > a:focus,
-    :scope .bootstrap-custom-flat .navbar-default .navbar-nav .open .dropdown-menu > li > a:hover {
+
+    :scope .bootstrap-custom-flat .navbar-default .navbar-nav .open .dropdown-menu > li > a:focus, :scope .bootstrap-custom-flat .navbar-default .navbar-nav .open .dropdown-menu > li > a:hover {
       color: #d7d7d7;
-      background-color: transparent;
+      background-color: #0000;
     }
-    :scope .bootstrap-custom-flat .navbar-default .navbar-nav .open .dropdown-menu > .active > a,
-    :scope .bootstrap-custom-flat .navbar-default .navbar-nav .open .dropdown-menu > .active > a:focus,
-    :scope .bootstrap-custom-flat .navbar-default .navbar-nav .open .dropdown-menu > .active > a:hover {
+
+    :scope .bootstrap-custom-flat .navbar-default .navbar-nav .open .dropdown-menu > .active > a, :scope .bootstrap-custom-flat .navbar-default .navbar-nav .open .dropdown-menu > .active > a:focus, :scope .bootstrap-custom-flat .navbar-default .navbar-nav .open .dropdown-menu > .active > a:hover {
       color: #d7d7d7;
       background-color: #1f2629;
     }
-    :scope .bootstrap-custom-flat .navbar-default .navbar-nav .open .dropdown-menu > .disabled > a,
-    :scope .bootstrap-custom-flat .navbar-default .navbar-nav .open .dropdown-menu > .disabled > a:focus,
-    :scope .bootstrap-custom-flat .navbar-default .navbar-nav .open .dropdown-menu > .disabled > a:hover {
-      color: #cccccc;
-      background-color: transparent;
+
+    :scope .bootstrap-custom-flat .navbar-default .navbar-nav .open .dropdown-menu > .disabled > a, :scope .bootstrap-custom-flat .navbar-default .navbar-nav .open .dropdown-menu > .disabled > a:focus, :scope .bootstrap-custom-flat .navbar-default .navbar-nav .open .dropdown-menu > .disabled > a:hover {
+      color: #ccc;
+      background-color: #0000;
     }
   }
 
@@ -1225,16 +801,12 @@
     color: #bfbfbf;
   }
 
-  :scope .bootstrap-custom-flat .navbar-default .btn-link:focus,
-  :scope .bootstrap-custom-flat .navbar-default .btn-link:hover {
+  :scope .bootstrap-custom-flat .navbar-default .btn-link:focus, :scope .bootstrap-custom-flat .navbar-default .btn-link:hover {
     color: #d7d7d7;
   }
 
-  :scope .bootstrap-custom-flat .navbar-default .btn-link[disabled]:focus,
-  :scope .bootstrap-custom-flat .navbar-default .btn-link[disabled]:hover,
-  :scope .bootstrap-custom-flat fieldset[disabled] .navbar-default .btn-link:focus,
-  :scope .bootstrap-custom-flat fieldset[disabled] .navbar-default .btn-link:hover {
-    color: #cccccc;
+  :scope .bootstrap-custom-flat .navbar-default .btn-link[disabled]:focus, :scope .bootstrap-custom-flat .navbar-default .btn-link[disabled]:hover, :scope .bootstrap-custom-flat fieldset[disabled] .navbar-default .btn-link:focus, :scope .bootstrap-custom-flat fieldset[disabled] .navbar-default .btn-link:hover {
+    color: #ccc;
   }
 
   :scope .bootstrap-custom-flat .navbar-inverse {
@@ -1245,87 +817,77 @@
     color: #b2dbfb;
   }
 
-  :scope .bootstrap-custom-flat .navbar-inverse .navbar-brand:focus,
-  :scope .bootstrap-custom-flat .navbar-inverse .navbar-brand:hover {
-    color: #ffffff;
-    background-color: transparent;
+  :scope .bootstrap-custom-flat .navbar-inverse .navbar-brand:focus, :scope .bootstrap-custom-flat .navbar-inverse .navbar-brand:hover {
+    color: #fff;
+    background-color: #0000;
   }
 
   :scope .bootstrap-custom-flat .navbar-inverse .navbar-text {
-    color: #bbbbbb;
+    color: #bbb;
   }
 
   :scope .bootstrap-custom-flat .navbar-inverse .navbar-nav > li > a {
     color: #b2dbfb;
   }
 
-  :scope .bootstrap-custom-flat .navbar-inverse .navbar-nav > li > a:focus,
-  :scope .bootstrap-custom-flat .navbar-inverse .navbar-nav > li > a:hover {
-    color: #ffffff;
-    background-color: transparent;
+  :scope .bootstrap-custom-flat .navbar-inverse .navbar-nav > li > a:focus, :scope .bootstrap-custom-flat .navbar-inverse .navbar-nav > li > a:hover {
+    color: #fff;
+    background-color: #0000;
   }
 
-  :scope .bootstrap-custom-flat .navbar-inverse .navbar-nav > .active > a,
-  :scope .bootstrap-custom-flat .navbar-inverse .navbar-nav > .active > a:focus,
-  :scope .bootstrap-custom-flat .navbar-inverse .navbar-nav > .active > a:hover {
-    color: #ffffff;
+  :scope .bootstrap-custom-flat .navbar-inverse .navbar-nav > .active > a, :scope .bootstrap-custom-flat .navbar-inverse .navbar-nav > .active > a:focus, :scope .bootstrap-custom-flat .navbar-inverse .navbar-nav > .active > a:hover {
+    color: #fff;
     background-color: #074474;
   }
 
-  :scope .bootstrap-custom-flat .navbar-inverse .navbar-nav > .disabled > a,
-  :scope .bootstrap-custom-flat .navbar-inverse .navbar-nav > .disabled > a:focus,
-  :scope .bootstrap-custom-flat .navbar-inverse .navbar-nav > .disabled > a:hover {
+  :scope .bootstrap-custom-flat .navbar-inverse .navbar-nav > .disabled > a, :scope .bootstrap-custom-flat .navbar-inverse .navbar-nav > .disabled > a:focus, :scope .bootstrap-custom-flat .navbar-inverse .navbar-nav > .disabled > a:hover {
     color: #cbcbcb;
-    background-color: transparent;
+    background-color: #0000;
   }
 
-  :scope .bootstrap-custom-flat .navbar-inverse .navbar-toggle:focus,
-  :scope .bootstrap-custom-flat .navbar-inverse .navbar-toggle:hover {
-    background-color: transparent;
+  :scope .bootstrap-custom-flat .navbar-inverse .navbar-toggle:focus, :scope .bootstrap-custom-flat .navbar-inverse .navbar-toggle:hover {
+    background-color: #0000;
   }
 
   :scope .bootstrap-custom-flat .navbar-inverse .navbar-toggle .icon-bar {
-    background-color: rgba(0, 0, 0, 0.5);
+    background-color: #00000080;
   }
 
-  :scope .bootstrap-custom-flat .navbar-inverse .navbar-collapse,
-  :scope .bootstrap-custom-flat .navbar-inverse .navbar-form {
+  :scope .bootstrap-custom-flat .navbar-inverse .navbar-collapse, :scope .bootstrap-custom-flat .navbar-inverse .navbar-form {
     border-color: #0c84e4;
   }
 
-  :scope .bootstrap-custom-flat .navbar-inverse .navbar-nav > .open > a,
-  :scope .bootstrap-custom-flat .navbar-inverse .navbar-nav > .open > a:focus,
-  :scope .bootstrap-custom-flat .navbar-inverse .navbar-nav > .open > a:hover {
+  :scope .bootstrap-custom-flat .navbar-inverse .navbar-nav > .open > a, :scope .bootstrap-custom-flat .navbar-inverse .navbar-nav > .open > a:focus, :scope .bootstrap-custom-flat .navbar-inverse .navbar-nav > .open > a:hover {
+    color: #fff;
     background-color: #074474;
-    color: #ffffff;
   }
 
-  @media (max-width: 9px) {
+  @media (width <= 9px) {
     :scope .bootstrap-custom-flat .navbar-inverse .navbar-nav .open .dropdown-menu > .dropdown-header {
-      border-color: transparent;
+      border-color: #0000;
     }
+
     :scope .bootstrap-custom-flat .navbar-inverse .navbar-nav .open .dropdown-menu .divider {
-      background-color: transparent;
+      background-color: #0000;
     }
+
     :scope .bootstrap-custom-flat .navbar-inverse .navbar-nav .open .dropdown-menu > li > a {
       color: #b2dbfb;
     }
-    :scope .bootstrap-custom-flat .navbar-inverse .navbar-nav .open .dropdown-menu > li > a:focus,
-    :scope .bootstrap-custom-flat .navbar-inverse .navbar-nav .open .dropdown-menu > li > a:hover {
-      color: #ffffff;
-      background-color: transparent;
+
+    :scope .bootstrap-custom-flat .navbar-inverse .navbar-nav .open .dropdown-menu > li > a:focus, :scope .bootstrap-custom-flat .navbar-inverse .navbar-nav .open .dropdown-menu > li > a:hover {
+      color: #fff;
+      background-color: #0000;
     }
-    :scope .bootstrap-custom-flat .navbar-inverse .navbar-nav .open .dropdown-menu > .active > a,
-    :scope .bootstrap-custom-flat .navbar-inverse .navbar-nav .open .dropdown-menu > .active > a:focus,
-    :scope .bootstrap-custom-flat .navbar-inverse .navbar-nav .open .dropdown-menu > .active > a:hover {
-      color: #ffffff;
+
+    :scope .bootstrap-custom-flat .navbar-inverse .navbar-nav .open .dropdown-menu > .active > a, :scope .bootstrap-custom-flat .navbar-inverse .navbar-nav .open .dropdown-menu > .active > a:focus, :scope .bootstrap-custom-flat .navbar-inverse .navbar-nav .open .dropdown-menu > .active > a:hover {
+      color: #fff;
       background-color: #074474;
     }
-    :scope .bootstrap-custom-flat .navbar-inverse .navbar-nav .open .dropdown-menu > .disabled > a,
-    :scope .bootstrap-custom-flat .navbar-inverse .navbar-nav .open .dropdown-menu > .disabled > a:focus,
-    :scope .bootstrap-custom-flat .navbar-inverse .navbar-nav .open .dropdown-menu > .disabled > a:hover {
+
+    :scope .bootstrap-custom-flat .navbar-inverse .navbar-nav .open .dropdown-menu > .disabled > a, :scope .bootstrap-custom-flat .navbar-inverse .navbar-nav .open .dropdown-menu > .disabled > a:focus, :scope .bootstrap-custom-flat .navbar-inverse .navbar-nav .open .dropdown-menu > .disabled > a:hover {
       color: #cbcbcb;
-      background-color: transparent;
+      background-color: #0000;
     }
   }
 
@@ -1334,115 +896,85 @@
   }
 
   :scope .bootstrap-custom-flat .navbar-inverse .navbar-link:hover {
-    color: #ffffff;
+    color: #fff;
   }
 
   :scope .bootstrap-custom-flat .navbar-inverse .btn-link {
     color: #b2dbfb;
   }
 
-  :scope .bootstrap-custom-flat .navbar-inverse .btn-link:focus,
-  :scope .bootstrap-custom-flat .navbar-inverse .btn-link:hover {
-    color: #ffffff;
+  :scope .bootstrap-custom-flat .navbar-inverse .btn-link:focus, :scope .bootstrap-custom-flat .navbar-inverse .btn-link:hover {
+    color: #fff;
   }
 
-  :scope .bootstrap-custom-flat .navbar-inverse .btn-link[disabled]:focus,
-  :scope .bootstrap-custom-flat .navbar-inverse .btn-link[disabled]:hover,
-  :scope .bootstrap-custom-flat fieldset[disabled] .navbar-inverse .btn-link:focus,
-  :scope .bootstrap-custom-flat fieldset[disabled] .navbar-inverse .btn-link:hover {
+  :scope .bootstrap-custom-flat .navbar-inverse .btn-link[disabled]:focus, :scope .bootstrap-custom-flat .navbar-inverse .btn-link[disabled]:hover, :scope .bootstrap-custom-flat fieldset[disabled] .navbar-inverse .btn-link:focus, :scope .bootstrap-custom-flat fieldset[disabled] .navbar-inverse .btn-link:hover {
     color: #cbcbcb;
   }
 
   :scope .bootstrap-custom-flat .breadcrumb > li + li:before {
-    color: #cccccc;
+    color: #ccc;
   }
 
   :scope .bootstrap-custom-flat .breadcrumb > .active {
-    color: #bbbbbb;
+    color: #bbb;
   }
 
-  :scope .bootstrap-custom-flat .pagination > li > a,
-  :scope .bootstrap-custom-flat .pagination > li > span {
+  :scope .bootstrap-custom-flat .pagination > li > a, :scope .bootstrap-custom-flat .pagination > li > span {
     color: #9ac7f4;
     background-color: #161b1d;
     border-color: #3e3e3e;
   }
 
-  :scope .bootstrap-custom-flat .pagination > li > a:focus,
-  :scope .bootstrap-custom-flat .pagination > li > a:hover,
-  :scope .bootstrap-custom-flat .pagination > li > span:focus,
-  :scope .bootstrap-custom-flat .pagination > li > span:hover {
+  :scope .bootstrap-custom-flat .pagination > li > a:focus, :scope .bootstrap-custom-flat .pagination > li > a:hover, :scope .bootstrap-custom-flat .pagination > li > span:focus, :scope .bootstrap-custom-flat .pagination > li > span:hover {
     color: #b4d5f7;
     background-color: #1f2629;
     border-color: #3e3e3e;
   }
 
-  :scope .bootstrap-custom-flat .pagination > .active > a,
-  :scope .bootstrap-custom-flat .pagination > .active > a:focus,
-  :scope .bootstrap-custom-flat .pagination > .active > a:hover,
-  :scope .bootstrap-custom-flat .pagination > .active > span,
-  :scope .bootstrap-custom-flat .pagination > .active > span:focus,
-  :scope .bootstrap-custom-flat .pagination > .active > span:hover {
-    color: #ffffff;
+  :scope .bootstrap-custom-flat .pagination > .active > a, :scope .bootstrap-custom-flat .pagination > .active > a:focus, :scope .bootstrap-custom-flat .pagination > .active > a:hover, :scope .bootstrap-custom-flat .pagination > .active > span, :scope .bootstrap-custom-flat .pagination > .active > span:focus, :scope .bootstrap-custom-flat .pagination > .active > span:hover {
+    color: #fff;
     background-color: #074e86;
     border-color: #2196f3;
   }
 
-  :scope .bootstrap-custom-flat .pagination > .disabled > a,
-  :scope .bootstrap-custom-flat .pagination > .disabled > a:focus,
-  :scope .bootstrap-custom-flat .pagination > .disabled > a:hover,
-  :scope .bootstrap-custom-flat .pagination > .disabled > span,
-  :scope .bootstrap-custom-flat .pagination > .disabled > span:focus,
-  :scope .bootstrap-custom-flat .pagination > .disabled > span:hover {
-    color: #bbbbbb;
+  :scope .bootstrap-custom-flat .pagination > .disabled > a, :scope .bootstrap-custom-flat .pagination > .disabled > a:focus, :scope .bootstrap-custom-flat .pagination > .disabled > a:hover, :scope .bootstrap-custom-flat .pagination > .disabled > span, :scope .bootstrap-custom-flat .pagination > .disabled > span:focus, :scope .bootstrap-custom-flat .pagination > .disabled > span:hover {
+    color: #bbb;
     background-color: #161b1d;
     border-color: #3e3e3e;
   }
 
-  :scope .bootstrap-custom-flat .pager li > a,
-  :scope .bootstrap-custom-flat .pager li > span {
+  :scope .bootstrap-custom-flat .pager li > a, :scope .bootstrap-custom-flat .pager li > span {
     background-color: #161b1d;
     border-color: #3e3e3e;
   }
 
-  :scope .bootstrap-custom-flat .pager li > a:focus,
-  :scope .bootstrap-custom-flat .pager li > a:hover {
+  :scope .bootstrap-custom-flat .pager li > a:focus, :scope .bootstrap-custom-flat .pager li > a:hover {
     background-color: #1f2629;
   }
 
-  :scope .bootstrap-custom-flat .pager .disabled > a,
-  :scope .bootstrap-custom-flat .pager .disabled > a:focus,
-  :scope .bootstrap-custom-flat .pager .disabled > a:hover,
-  :scope .bootstrap-custom-flat .pager .disabled > span {
-    color: #bbbbbb;
+  :scope .bootstrap-custom-flat .pager .disabled > a, :scope .bootstrap-custom-flat .pager .disabled > a:focus, :scope .bootstrap-custom-flat .pager .disabled > a:hover, :scope .bootstrap-custom-flat .pager .disabled > span {
+    color: #bbb;
     background-color: #161b1d;
   }
 
-  :scope .bootstrap-custom-flat .label {
-    color: #ffffff;
-  }
-
-  :scope .bootstrap-custom-flat a.label:focus,
-  :scope .bootstrap-custom-flat a.label:hover {
-    color: #ffffff;
+  :scope .bootstrap-custom-flat .label, :scope .bootstrap-custom-flat a.label:focus, :scope .bootstrap-custom-flat a.label:hover {
+    color: #fff;
   }
 
   :scope .bootstrap-custom-flat .label-default {
     background-color: #39464c;
   }
 
-  :scope .bootstrap-custom-flat .label-default[href]:focus,
-  :scope .bootstrap-custom-flat .label-default[href]:hover {
+  :scope .bootstrap-custom-flat .label-default[href]:focus, :scope .bootstrap-custom-flat .label-default[href]:hover {
     background-color: #a2a2a2;
   }
 
   :scope .bootstrap-custom-flat .label-primary {
-    color: #ffffff;
+    color: #fff;
     background-color: #074e86;
   }
 
-  :scope .bootstrap-custom-flat .label-primary[href]:focus,
-  :scope .bootstrap-custom-flat .label-primary[href]:hover {
+  :scope .bootstrap-custom-flat .label-primary[href]:focus, :scope .bootstrap-custom-flat .label-primary[href]:hover {
     background-color: #074474;
   }
 
@@ -1450,8 +982,7 @@
     background-color: #275a29;
   }
 
-  :scope .bootstrap-custom-flat .label-success[href]:focus,
-  :scope .bootstrap-custom-flat .label-success[href]:hover {
+  :scope .bootstrap-custom-flat .label-success[href]:focus, :scope .bootstrap-custom-flat .label-success[href]:hover {
     background-color: #214b23;
   }
 
@@ -1459,8 +990,7 @@
     background-color: #5f186b;
   }
 
-  :scope .bootstrap-custom-flat .label-info[href]:focus,
-  :scope .bootstrap-custom-flat .label-info[href]:hover {
+  :scope .bootstrap-custom-flat .label-info[href]:focus, :scope .bootstrap-custom-flat .label-info[href]:hover {
     background-color: #771e86;
   }
 
@@ -1468,8 +998,7 @@
     background-color: #7f4c00;
   }
 
-  :scope .bootstrap-custom-flat .label-warning[href]:focus,
-  :scope .bootstrap-custom-flat .label-warning[href]:hover {
+  :scope .bootstrap-custom-flat .label-warning[href]:focus, :scope .bootstrap-custom-flat .label-warning[href]:hover {
     background-color: #6b4000;
   }
 
@@ -1477,23 +1006,20 @@
     background-color: #820f13;
   }
 
-  :scope .bootstrap-custom-flat .label-danger[href]:focus,
-  :scope .bootstrap-custom-flat .label-danger[href]:hover {
+  :scope .bootstrap-custom-flat .label-danger[href]:focus, :scope .bootstrap-custom-flat .label-danger[href]:hover {
     background-color: #740d11;
   }
 
   :scope .bootstrap-custom-flat .badge {
-    color: #ffffff;
+    color: #fff;
     background-color: #39464c;
   }
 
-  :scope .bootstrap-custom-flat a.badge:focus,
-  :scope .bootstrap-custom-flat a.badge:hover {
-    color: #ffffff;
+  :scope .bootstrap-custom-flat a.badge:focus, :scope .bootstrap-custom-flat a.badge:hover {
+    color: #fff;
   }
 
-  :scope .bootstrap-custom-flat .list-group-item.active > .badge,
-  :scope .bootstrap-custom-flat .nav-pills > .active > a > .badge {
+  :scope .bootstrap-custom-flat .list-group-item.active > .badge, :scope .bootstrap-custom-flat .nav-pills > .active > a > .badge {
     color: #2196f3;
     background-color: #161b1d;
   }
@@ -1503,13 +1029,11 @@
     background-color: #191f21;
   }
 
-  :scope .bootstrap-custom-flat .jumbotron .h1,
-  :scope .bootstrap-custom-flat .jumbotron h1 {
+  :scope .bootstrap-custom-flat .jumbotron .h1, :scope .bootstrap-custom-flat .jumbotron h1 {
     color: #cbcbcb;
   }
 
-  :scope .bootstrap-custom-flat .popover,
-  :scope .bootstrap-custom-flat .tooltip {
+  :scope .bootstrap-custom-flat .popover, :scope .bootstrap-custom-flat .tooltip {
     text-shadow: none;
   }
 
@@ -1517,14 +1041,13 @@
     border-top-color: #3d3d3d;
   }
 
+
   :scope .bootstrap-custom-flat .thumbnail {
     background-color: #161b1d;
     border-color: #3e3e3e;
   }
 
-  :scope .bootstrap-custom-flat a.thumbnail.active,
-  :scope .bootstrap-custom-flat a.thumbnail:focus,
-  :scope .bootstrap-custom-flat a.thumbnail:hover {
+  :scope .bootstrap-custom-flat a.thumbnail.active, :scope .bootstrap-custom-flat a.thumbnail:focus, :scope .bootstrap-custom-flat a.thumbnail:hover {
     border-color: #2196f3;
   }
 
@@ -1536,14 +1059,13 @@
     color: inherit;
   }
 
-  :scope .bootstrap-custom-flat .alert-dismissable .close,
-  :scope .bootstrap-custom-flat .alert-dismissible .close {
+  :scope .bootstrap-custom-flat .alert-dismissable .close, :scope .bootstrap-custom-flat .alert-dismissible .close {
     color: inherit;
   }
 
   :scope .bootstrap-custom-flat .alert-success {
-    border-color: #3f542d;
     color: #4caf50;
+    border-color: #3f542d;
   }
 
   :scope .bootstrap-custom-flat .alert-success hr {
@@ -1555,8 +1077,8 @@
   }
 
   :scope .bootstrap-custom-flat .alert-info {
-    border-color: #cba4dd;
     color: #df9eea;
+    border-color: #cba4dd;
   }
 
   :scope .bootstrap-custom-flat .alert-info hr {
@@ -1568,8 +1090,8 @@
   }
 
   :scope .bootstrap-custom-flat .alert-warning {
-    border-color: #5a4230;
     color: #ff9800;
+    border-color: #5a4230;
   }
 
   :scope .bootstrap-custom-flat .alert-warning hr {
@@ -1581,8 +1103,8 @@
   }
 
   :scope .bootstrap-custom-flat .alert-danger {
-    border-color: #593035;
     color: #f08084;
+    border-color: #593035;
   }
 
   :scope .bootstrap-custom-flat .alert-danger hr {
@@ -1598,13 +1120,12 @@
   }
 
   :scope .bootstrap-custom-flat .progress-bar {
-    color: #ffffff;
+    color: #fff;
     background-color: #074e86;
   }
 
-  :scope .bootstrap-custom-flat .progress-bar-striped,
-  :scope .bootstrap-custom-flat .progress-striped .progress-bar {
-    background-image: linear-gradient(45deg, rgba(22, 27, 29, 0.15) 25%, transparent 25%, transparent 50%, rgba(22, 27, 29, 0.15) 50%, rgba(22, 27, 29, 0.15) 75%, transparent 75%, transparent);
+  :scope .bootstrap-custom-flat .progress-bar-striped, :scope .bootstrap-custom-flat .progress-striped .progress-bar {
+    background-image: linear-gradient(45deg, #161b1d26 25%, #0000 25% 50%, #161b1d26 50% 75%, #0000 75%, #0000);
   }
 
   :scope .bootstrap-custom-flat .progress-bar-success {
@@ -1612,7 +1133,7 @@
   }
 
   :scope .bootstrap-custom-flat .progress-striped .progress-bar-success {
-    background-image: linear-gradient(45deg, rgba(22, 27, 29, 0.15) 25%, transparent 25%, transparent 50%, rgba(22, 27, 29, 0.15) 50%, rgba(22, 27, 29, 0.15) 75%, transparent 75%, transparent);
+    background-image: linear-gradient(45deg, #161b1d26 25%, #0000 25% 50%, #161b1d26 50% 75%, #0000 75%, #0000);
   }
 
   :scope .bootstrap-custom-flat .progress-bar-info {
@@ -1620,7 +1141,7 @@
   }
 
   :scope .bootstrap-custom-flat .progress-striped .progress-bar-info {
-    background-image: linear-gradient(45deg, rgba(22, 27, 29, 0.15) 25%, transparent 25%, transparent 50%, rgba(22, 27, 29, 0.15) 50%, rgba(22, 27, 29, 0.15) 75%, transparent 75%, transparent);
+    background-image: linear-gradient(45deg, #161b1d26 25%, #0000 25% 50%, #161b1d26 50% 75%, #0000 75%, #0000);
   }
 
   :scope .bootstrap-custom-flat .progress-bar-warning {
@@ -1628,7 +1149,7 @@
   }
 
   :scope .bootstrap-custom-flat .progress-striped .progress-bar-warning {
-    background-image: linear-gradient(45deg, rgba(22, 27, 29, 0.15) 25%, transparent 25%, transparent 50%, rgba(22, 27, 29, 0.15) 50%, rgba(22, 27, 29, 0.15) 75%, transparent 75%, transparent);
+    background-image: linear-gradient(45deg, #161b1d26 25%, #0000 25% 50%, #161b1d26 50% 75%, #0000 75%, #0000);
   }
 
   :scope .bootstrap-custom-flat .progress-bar-danger {
@@ -1636,7 +1157,7 @@
   }
 
   :scope .bootstrap-custom-flat .progress-striped .progress-bar-danger {
-    background-image: linear-gradient(45deg, rgba(22, 27, 29, 0.15) 25%, transparent 25%, transparent 50%, rgba(22, 27, 29, 0.15) 50%, rgba(22, 27, 29, 0.15) 75%, transparent 75%, transparent);
+    background-image: linear-gradient(45deg, #161b1d26 25%, #0000 25% 50%, #161b1d26 50% 75%, #0000 75%, #0000);
   }
 
   :scope .bootstrap-custom-flat .list-group-item {
@@ -1644,66 +1165,43 @@
     border-color: #3e3e3e;
   }
 
-  :scope .bootstrap-custom-flat a.list-group-item,
-  :scope .bootstrap-custom-flat button.list-group-item {
+  :scope .bootstrap-custom-flat a.list-group-item, :scope .bootstrap-custom-flat button.list-group-item {
     color: #c5c5c5;
   }
 
-  :scope .bootstrap-custom-flat a.list-group-item .list-group-item-heading,
-  :scope .bootstrap-custom-flat button.list-group-item .list-group-item-heading {
+  :scope .bootstrap-custom-flat a.list-group-item .list-group-item-heading, :scope .bootstrap-custom-flat button.list-group-item .list-group-item-heading {
     color: #d1d1d1;
   }
 
-  :scope .bootstrap-custom-flat a.list-group-item:focus,
-  :scope .bootstrap-custom-flat a.list-group-item:hover,
-  :scope .bootstrap-custom-flat button.list-group-item:focus,
-  :scope .bootstrap-custom-flat button.list-group-item:hover {
+  :scope .bootstrap-custom-flat a.list-group-item:focus, :scope .bootstrap-custom-flat a.list-group-item:hover, :scope .bootstrap-custom-flat button.list-group-item:focus, :scope .bootstrap-custom-flat button.list-group-item:hover {
     color: #c5c5c5;
     background-color: #1b2124;
   }
 
-  :scope .bootstrap-custom-flat .list-group-item.disabled,
-  :scope .bootstrap-custom-flat .list-group-item.disabled:focus,
-  :scope .bootstrap-custom-flat .list-group-item.disabled:hover {
+  :scope .bootstrap-custom-flat .list-group-item.disabled, :scope .bootstrap-custom-flat .list-group-item.disabled:focus, :scope .bootstrap-custom-flat .list-group-item.disabled:hover {
+    color: #bbb;
     background-color: #1f2629;
-    color: #bbbbbb;
   }
 
-  :scope .bootstrap-custom-flat .list-group-item.disabled .list-group-item-heading,
-  :scope .bootstrap-custom-flat .list-group-item.disabled:focus .list-group-item-heading,
-  :scope .bootstrap-custom-flat .list-group-item.disabled:hover .list-group-item-heading {
+  :scope .bootstrap-custom-flat .list-group-item.disabled .list-group-item-heading, :scope .bootstrap-custom-flat .list-group-item.disabled:focus .list-group-item-heading, :scope .bootstrap-custom-flat .list-group-item.disabled:hover .list-group-item-heading {
     color: inherit;
   }
 
-  :scope .bootstrap-custom-flat .list-group-item.disabled .list-group-item-text,
-  :scope .bootstrap-custom-flat .list-group-item.disabled:focus .list-group-item-text,
-  :scope .bootstrap-custom-flat .list-group-item.disabled:hover .list-group-item-text {
-    color: #bbbbbb;
+  :scope .bootstrap-custom-flat .list-group-item.disabled .list-group-item-text, :scope .bootstrap-custom-flat .list-group-item.disabled:focus .list-group-item-text, :scope .bootstrap-custom-flat .list-group-item.disabled:hover .list-group-item-text {
+    color: #bbb;
   }
 
-  :scope .bootstrap-custom-flat .list-group-item.active,
-  :scope .bootstrap-custom-flat .list-group-item.active:focus,
-  :scope .bootstrap-custom-flat .list-group-item.active:hover {
-    color: #ffffff;
+  :scope .bootstrap-custom-flat .list-group-item.active, :scope .bootstrap-custom-flat .list-group-item.active:focus, :scope .bootstrap-custom-flat .list-group-item.active:hover {
+    color: #fff;
     background-color: #074e86;
     border-color: #2196f3;
   }
 
-  :scope .bootstrap-custom-flat .list-group-item.active .list-group-item-heading,
-  :scope .bootstrap-custom-flat .list-group-item.active .list-group-item-heading > .small,
-  :scope .bootstrap-custom-flat .list-group-item.active .list-group-item-heading > small,
-  :scope .bootstrap-custom-flat .list-group-item.active:focus .list-group-item-heading,
-  :scope .bootstrap-custom-flat .list-group-item.active:focus .list-group-item-heading > .small,
-  :scope .bootstrap-custom-flat .list-group-item.active:focus .list-group-item-heading > small,
-  :scope .bootstrap-custom-flat .list-group-item.active:hover .list-group-item-heading,
-  :scope .bootstrap-custom-flat .list-group-item.active:hover .list-group-item-heading > .small,
-  :scope .bootstrap-custom-flat .list-group-item.active:hover .list-group-item-heading > small {
+  :scope .bootstrap-custom-flat .list-group-item.active .list-group-item-heading, :scope .bootstrap-custom-flat .list-group-item.active .list-group-item-heading > .small, :scope .bootstrap-custom-flat .list-group-item.active .list-group-item-heading > small, :scope .bootstrap-custom-flat .list-group-item.active:focus .list-group-item-heading, :scope .bootstrap-custom-flat .list-group-item.active:focus .list-group-item-heading > .small, :scope .bootstrap-custom-flat .list-group-item.active:focus .list-group-item-heading > small, :scope .bootstrap-custom-flat .list-group-item.active:hover .list-group-item-heading, :scope .bootstrap-custom-flat .list-group-item.active:hover .list-group-item-heading > .small, :scope .bootstrap-custom-flat .list-group-item.active:hover .list-group-item-heading > small {
     color: inherit;
   }
 
-  :scope .bootstrap-custom-flat .list-group-item.active .list-group-item-text,
-  :scope .bootstrap-custom-flat .list-group-item.active:focus .list-group-item-text,
-  :scope .bootstrap-custom-flat .list-group-item.active:hover .list-group-item-text {
+  :scope .bootstrap-custom-flat .list-group-item.active .list-group-item-text, :scope .bootstrap-custom-flat .list-group-item.active:focus .list-group-item-text, :scope .bootstrap-custom-flat .list-group-item.active:hover .list-group-item-text {
     color: #e3f2fd;
   }
 
@@ -1712,31 +1210,21 @@
     background-color: #223c17;
   }
 
-  :scope .bootstrap-custom-flat a.list-group-item-success,
-  :scope .bootstrap-custom-flat button.list-group-item-success {
+  :scope .bootstrap-custom-flat a.list-group-item-success, :scope .bootstrap-custom-flat button.list-group-item-success {
     color: #4caf50;
   }
 
-  :scope .bootstrap-custom-flat a.list-group-item-success .list-group-item-heading,
-  :scope .bootstrap-custom-flat button.list-group-item-success .list-group-item-heading {
+  :scope .bootstrap-custom-flat a.list-group-item-success .list-group-item-heading, :scope .bootstrap-custom-flat button.list-group-item-success .list-group-item-heading {
     color: inherit;
   }
 
-  :scope .bootstrap-custom-flat a.list-group-item-success:focus,
-  :scope .bootstrap-custom-flat a.list-group-item-success:hover,
-  :scope .bootstrap-custom-flat button.list-group-item-success:focus,
-  :scope .bootstrap-custom-flat button.list-group-item-success:hover {
+  :scope .bootstrap-custom-flat a.list-group-item-success:focus, :scope .bootstrap-custom-flat a.list-group-item-success:hover, :scope .bootstrap-custom-flat button.list-group-item-success:focus, :scope .bootstrap-custom-flat button.list-group-item-success:hover {
     color: #4caf50;
     background-color: #28471b;
   }
 
-  :scope .bootstrap-custom-flat a.list-group-item-success.active,
-  :scope .bootstrap-custom-flat a.list-group-item-success.active:focus,
-  :scope .bootstrap-custom-flat a.list-group-item-success.active:hover,
-  :scope .bootstrap-custom-flat button.list-group-item-success.active,
-  :scope .bootstrap-custom-flat button.list-group-item-success.active:focus,
-  :scope .bootstrap-custom-flat button.list-group-item-success.active:hover {
-    color: #ffffff;
+  :scope .bootstrap-custom-flat a.list-group-item-success.active, :scope .bootstrap-custom-flat a.list-group-item-success.active:focus, :scope .bootstrap-custom-flat a.list-group-item-success.active:hover, :scope .bootstrap-custom-flat button.list-group-item-success.active, :scope .bootstrap-custom-flat button.list-group-item-success.active:focus, :scope .bootstrap-custom-flat button.list-group-item-success.active:hover {
+    color: #fff;
     background-color: #275a29;
     border-color: #4caf50;
   }
@@ -1746,31 +1234,21 @@
     background-color: #451d4c;
   }
 
-  :scope .bootstrap-custom-flat a.list-group-item-info,
-  :scope .bootstrap-custom-flat button.list-group-item-info {
+  :scope .bootstrap-custom-flat a.list-group-item-info, :scope .bootstrap-custom-flat button.list-group-item-info {
     color: #df9eea;
   }
 
-  :scope .bootstrap-custom-flat a.list-group-item-info .list-group-item-heading,
-  :scope .bootstrap-custom-flat button.list-group-item-info .list-group-item-heading {
+  :scope .bootstrap-custom-flat a.list-group-item-info .list-group-item-heading, :scope .bootstrap-custom-flat button.list-group-item-info .list-group-item-heading {
     color: inherit;
   }
 
-  :scope .bootstrap-custom-flat a.list-group-item-info:focus,
-  :scope .bootstrap-custom-flat a.list-group-item-info:hover,
-  :scope .bootstrap-custom-flat button.list-group-item-info:focus,
-  :scope .bootstrap-custom-flat button.list-group-item-info:hover {
+  :scope .bootstrap-custom-flat a.list-group-item-info:focus, :scope .bootstrap-custom-flat a.list-group-item-info:hover, :scope .bootstrap-custom-flat button.list-group-item-info:focus, :scope .bootstrap-custom-flat button.list-group-item-info:hover {
     color: #df9eea;
     background-color: #4f2157;
   }
 
-  :scope .bootstrap-custom-flat a.list-group-item-info.active,
-  :scope .bootstrap-custom-flat a.list-group-item-info.active:focus,
-  :scope .bootstrap-custom-flat a.list-group-item-info.active:hover,
-  :scope .bootstrap-custom-flat button.list-group-item-info.active,
-  :scope .bootstrap-custom-flat button.list-group-item-info.active:focus,
-  :scope .bootstrap-custom-flat button.list-group-item-info.active:hover {
-    color: #ffffff;
+  :scope .bootstrap-custom-flat a.list-group-item-info.active, :scope .bootstrap-custom-flat a.list-group-item-info.active:focus, :scope .bootstrap-custom-flat a.list-group-item-info.active:hover, :scope .bootstrap-custom-flat button.list-group-item-info.active, :scope .bootstrap-custom-flat button.list-group-item-info.active:focus, :scope .bootstrap-custom-flat button.list-group-item-info.active:hover {
+    color: #fff;
     background-color: #5f186b;
     border-color: #9c27b0;
   }
@@ -1780,31 +1258,21 @@
     background-color: #46351b;
   }
 
-  :scope .bootstrap-custom-flat a.list-group-item-warning,
-  :scope .bootstrap-custom-flat button.list-group-item-warning {
+  :scope .bootstrap-custom-flat a.list-group-item-warning, :scope .bootstrap-custom-flat button.list-group-item-warning {
     color: #ff9800;
   }
 
-  :scope .bootstrap-custom-flat a.list-group-item-warning .list-group-item-heading,
-  :scope .bootstrap-custom-flat button.list-group-item-warning .list-group-item-heading {
+  :scope .bootstrap-custom-flat a.list-group-item-warning .list-group-item-heading, :scope .bootstrap-custom-flat button.list-group-item-warning .list-group-item-heading {
     color: inherit;
   }
 
-  :scope .bootstrap-custom-flat a.list-group-item-warning:focus,
-  :scope .bootstrap-custom-flat a.list-group-item-warning:hover,
-  :scope .bootstrap-custom-flat button.list-group-item-warning:focus,
-  :scope .bootstrap-custom-flat button.list-group-item-warning:hover {
+  :scope .bootstrap-custom-flat a.list-group-item-warning:focus, :scope .bootstrap-custom-flat a.list-group-item-warning:hover, :scope .bootstrap-custom-flat button.list-group-item-warning:focus, :scope .bootstrap-custom-flat button.list-group-item-warning:hover {
     color: #ff9800;
     background-color: #513d1f;
   }
 
-  :scope .bootstrap-custom-flat a.list-group-item-warning.active,
-  :scope .bootstrap-custom-flat a.list-group-item-warning.active:focus,
-  :scope .bootstrap-custom-flat a.list-group-item-warning.active:hover,
-  :scope .bootstrap-custom-flat button.list-group-item-warning.active,
-  :scope .bootstrap-custom-flat button.list-group-item-warning.active:focus,
-  :scope .bootstrap-custom-flat button.list-group-item-warning.active:hover {
-    color: #ffffff;
+  :scope .bootstrap-custom-flat a.list-group-item-warning.active, :scope .bootstrap-custom-flat a.list-group-item-warning.active:focus, :scope .bootstrap-custom-flat a.list-group-item-warning.active:hover, :scope .bootstrap-custom-flat button.list-group-item-warning.active, :scope .bootstrap-custom-flat button.list-group-item-warning.active:focus, :scope .bootstrap-custom-flat button.list-group-item-warning.active:hover {
+    color: #fff;
     background-color: #7f4c00;
     border-color: #ff9800;
   }
@@ -1814,42 +1282,26 @@
     background-color: #451c1a;
   }
 
-  :scope .bootstrap-custom-flat a.list-group-item-danger,
-  :scope .bootstrap-custom-flat button.list-group-item-danger {
+  :scope .bootstrap-custom-flat a.list-group-item-danger, :scope .bootstrap-custom-flat button.list-group-item-danger {
     color: #f08084;
   }
 
-  :scope .bootstrap-custom-flat a.list-group-item-danger .list-group-item-heading,
-  :scope .bootstrap-custom-flat button.list-group-item-danger .list-group-item-heading {
+  :scope .bootstrap-custom-flat a.list-group-item-danger .list-group-item-heading, :scope .bootstrap-custom-flat button.list-group-item-danger .list-group-item-heading {
     color: inherit;
   }
 
-  :scope .bootstrap-custom-flat a.list-group-item-danger:focus,
-  :scope .bootstrap-custom-flat a.list-group-item-danger:hover,
-  :scope .bootstrap-custom-flat button.list-group-item-danger:focus,
-  :scope .bootstrap-custom-flat button.list-group-item-danger:hover {
+  :scope .bootstrap-custom-flat a.list-group-item-danger:focus, :scope .bootstrap-custom-flat a.list-group-item-danger:hover, :scope .bootstrap-custom-flat button.list-group-item-danger:focus, :scope .bootstrap-custom-flat button.list-group-item-danger:hover {
     color: #f08084;
     background-color: #50201e;
   }
 
-  :scope .bootstrap-custom-flat a.list-group-item-danger.active,
-  :scope .bootstrap-custom-flat a.list-group-item-danger.active:focus,
-  :scope .bootstrap-custom-flat a.list-group-item-danger.active:hover,
-  :scope .bootstrap-custom-flat button.list-group-item-danger.active,
-  :scope .bootstrap-custom-flat button.list-group-item-danger.active:focus,
-  :scope .bootstrap-custom-flat button.list-group-item-danger.active:hover {
-    color: #ffffff;
+  :scope .bootstrap-custom-flat a.list-group-item-danger.active, :scope .bootstrap-custom-flat a.list-group-item-danger.active:focus, :scope .bootstrap-custom-flat a.list-group-item-danger.active:hover, :scope .bootstrap-custom-flat button.list-group-item-danger.active, :scope .bootstrap-custom-flat button.list-group-item-danger.active:focus, :scope .bootstrap-custom-flat button.list-group-item-danger.active:hover {
+    color: #fff;
     background-color: #820f13;
     border-color: #e51c23;
   }
 
-  :scope .bootstrap-custom-flat .panel-heading > .dropdown .dropdown-toggle,
-  :scope .bootstrap-custom-flat .panel-title,
-  :scope .bootstrap-custom-flat .panel-title > .small,
-  :scope .bootstrap-custom-flat .panel-title > .small > a,
-  :scope .bootstrap-custom-flat .panel-title > a,
-  :scope .bootstrap-custom-flat .panel-title > small,
-  :scope .bootstrap-custom-flat .panel-title > small > a {
+  :scope .bootstrap-custom-flat .panel-heading > .dropdown .dropdown-toggle, :scope .bootstrap-custom-flat .panel-title, :scope .bootstrap-custom-flat .panel-title > .small, :scope .bootstrap-custom-flat .panel-title > .small > a, :scope .bootstrap-custom-flat .panel-title > a, :scope .bootstrap-custom-flat .panel-title > small, :scope .bootstrap-custom-flat .panel-title > small > a {
     color: inherit;
   }
 
@@ -1861,15 +1313,11 @@
     background-color: #1b2124;
   }
 
-  :scope .bootstrap-custom-flat .panel > .panel-body + .table,
-  :scope .bootstrap-custom-flat .panel > .panel-body + .table-responsive,
-  :scope .bootstrap-custom-flat .panel > .table + .panel-body,
-  :scope .bootstrap-custom-flat .panel > .table-responsive + .panel-body {
+  :scope .bootstrap-custom-flat .panel > .panel-body + .table, :scope .bootstrap-custom-flat .panel > .panel-body + .table-responsive, :scope .bootstrap-custom-flat .panel > .table + .panel-body, :scope .bootstrap-custom-flat .panel > .table-responsive + .panel-body {
     border-top-color: #3e3e3e;
   }
 
-  :scope .bootstrap-custom-flat .panel-group .panel-heading + .panel-collapse > .list-group,
-  :scope .bootstrap-custom-flat .panel-group .panel-heading + .panel-collapse > .panel-body {
+  :scope .bootstrap-custom-flat .panel-group .panel-heading + .panel-collapse > .list-group, :scope .bootstrap-custom-flat .panel-group .panel-heading + .panel-collapse > .panel-body {
     border-top-color: #3e3e3e;
   }
 
@@ -1905,7 +1353,7 @@
   }
 
   :scope .bootstrap-custom-flat .panel-primary > .panel-heading {
-    color: #ffffff;
+    color: #fff;
     background-color: #074e86;
     border-color: #2196f3;
   }
@@ -1928,7 +1376,7 @@
   }
 
   :scope .bootstrap-custom-flat .panel-success > .panel-heading {
-    color: #ffffff;
+    color: #fff;
     background-color: #275a29;
     border-color: #3f542d;
   }
@@ -1951,7 +1399,7 @@
   }
 
   :scope .bootstrap-custom-flat .panel-info > .panel-heading {
-    color: #ffffff;
+    color: #fff;
     background-color: #5f186b;
     border-color: #cba4dd;
   }
@@ -1974,7 +1422,7 @@
   }
 
   :scope .bootstrap-custom-flat .panel-warning > .panel-heading {
-    color: #ffffff;
+    color: #fff;
     background-color: #7f4c00;
     border-color: #5a4230;
   }
@@ -1997,7 +1445,7 @@
   }
 
   :scope .bootstrap-custom-flat .panel-danger > .panel-heading {
-    color: #ffffff;
+    color: #fff;
     background-color: #820f13;
     border-color: #593035;
   }
@@ -2017,12 +1465,11 @@
 
   :scope .bootstrap-custom-flat .well {
     background-color: #191f21;
-    border-color: transparent;
+    border-color: #0000;
   }
 
   :scope .bootstrap-custom-flat .well blockquote {
-    border-color: #3e3e3e;
-    border-color: rgba(89, 89, 89, 0.15);
+    border-color: #59595926;
   }
 
   :scope .bootstrap-custom-flat .close {
@@ -2030,59 +1477,54 @@
     text-shadow: none;
   }
 
-  :scope .bootstrap-custom-flat .close:focus,
-  :scope .bootstrap-custom-flat .close:hover {
+  :scope .bootstrap-custom-flat .close:focus, :scope .bootstrap-custom-flat .close:hover {
     color: #e3e3e3;
   }
 
   :scope .bootstrap-custom-flat button.close {
-    background-color: transparent;
+    background-color: #0000;
     background-image: none;
   }
 
   :scope .bootstrap-custom-flat .modal-content {
     background-color: #161b1d;
-    border-color: transparent;
-    box-shadow: 0 3px 9px rgba(0, 0, 0, 0.5);
+    border-color: #0000;
+    box-shadow: 0 3px 9px #00000080;
   }
 
   :scope .bootstrap-custom-flat .modal-backdrop {
-    background-color: #000000;
+    background-color: #000;
   }
 
   :scope .bootstrap-custom-flat .modal-header {
-    border-bottom-color: transparent;
+    border-bottom-color: #0000;
   }
 
-  :scope .bootstrap-custom-flat .tooltip.bottom .tooltip-arrow,
-  :scope .bootstrap-custom-flat .tooltip.bottom-left .tooltip-arrow,
-  :scope .bootstrap-custom-flat .tooltip.bottom-right .tooltip-arrow {
+  :scope .bootstrap-custom-flat .tooltip.bottom .tooltip-arrow, :scope .bootstrap-custom-flat .tooltip.bottom-left .tooltip-arrow, :scope .bootstrap-custom-flat .tooltip.bottom-right .tooltip-arrow {
     border-bottom-color: #727272;
   }
 
   :scope .bootstrap-custom-flat .modal-footer {
-    border-top-color: transparent;
+    border-top-color: #0000;
   }
 
-  @media (min-width: 768px) {
+  @media (width >= 768px) {
     :scope .bootstrap-custom-flat .modal-content {
-      box-shadow: 0 5px 15px rgba(0, 0, 0, 0.5);
+      box-shadow: 0 5px 15px #00000080;
     }
   }
 
-  :scope .bootstrap-custom-flat .tooltip.top-left .tooltip-arrow,
-  :scope .bootstrap-custom-flat .tooltip.top-right .tooltip-arrow {
+  :scope .bootstrap-custom-flat .tooltip.top-left .tooltip-arrow, :scope .bootstrap-custom-flat .tooltip.top-right .tooltip-arrow {
     border-top-color: #727272;
   }
 
-  :scope .bootstrap-custom-flat .popover > .arrow,
-  :scope .bootstrap-custom-flat .popover > .arrow:after,
-  :scope .bootstrap-custom-flat .tooltip-arrow {
-    border-color: transparent;
+
+  :scope .bootstrap-custom-flat .popover > .arrow, :scope .bootstrap-custom-flat .popover > .arrow:after, :scope .bootstrap-custom-flat .tooltip-arrow {
+    border-color: #0000;
   }
 
   :scope .bootstrap-custom-flat .tooltip-inner {
-    color: #ffffff;
+    color: #fff;
     background-color: #727272;
   }
 
@@ -2102,10 +1544,9 @@
     background-color: #161b1d;
   }
 
-  :scope .bootstrap-custom-flat .carousel-caption,
-  :scope .bootstrap-custom-flat .carousel-control {
-    color: #ffffff;
-    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
+  :scope .bootstrap-custom-flat .carousel-caption, :scope .bootstrap-custom-flat .carousel-control {
+    color: #fff;
+    text-shadow: 0 1px 2px #0009;
   }
 
   :scope .bootstrap-custom-flat .popover-title {
@@ -2114,8 +1555,7 @@
   }
 
   :scope .bootstrap-custom-flat .popover.top > .arrow {
-    border-top-color: transparent;
-    border-top-color: rgba(89, 89, 89, 0.075);
+    border-top-color: #59595913;
   }
 
   :scope .bootstrap-custom-flat .popover.top > .arrow:after {
@@ -2123,8 +1563,7 @@
   }
 
   :scope .bootstrap-custom-flat .popover.right > .arrow {
-    border-right-color: transparent;
-    border-right-color: rgba(89, 89, 89, 0.075);
+    border-right-color: #59595913;
   }
 
   :scope .bootstrap-custom-flat .popover.right > .arrow:after {
@@ -2132,8 +1571,7 @@
   }
 
   :scope .bootstrap-custom-flat .popover.bottom > .arrow {
-    border-bottom-color: transparent;
-    border-bottom-color: rgba(89, 89, 89, 0.075);
+    border-bottom-color: #59595913;
   }
 
   :scope .bootstrap-custom-flat .popover.bottom > .arrow:after {
@@ -2141,418 +1579,310 @@
   }
 
   :scope .bootstrap-custom-flat .popover.left > .arrow {
-    border-left-color: transparent;
-    border-left-color: rgba(89, 89, 89, 0.075);
+    border-left-color: #59595913;
   }
 
   :scope .bootstrap-custom-flat .popover.left > .arrow:after {
     border-left-color: #303030;
   }
 
+
   :scope .bootstrap-custom-flat .carousel-control.left {
-    background-image: -webkit-linear-gradient(left, rgba(0, 0, 0, 0.5) 0, rgba(0, 0, 0, 0) 100%);
-    background-image: linear-gradient(to right, rgba(0, 0, 0, 0.5) 0, rgba(0, 0, 0, 0) 100%);
+    background-image: -webkit-linear-gradient(left, #00000080 0, #0000 100%);
+    background-image: linear-gradient(to right, #00000080 0, #0000 100%);
   }
 
   :scope .bootstrap-custom-flat .carousel-control.right {
-    background-image: -webkit-linear-gradient(left, rgba(0, 0, 0, 0) 0, rgba(0, 0, 0, 0.5) 100%);
-    background-image: linear-gradient(to right, rgba(0, 0, 0, 0) 0, rgba(0, 0, 0, 0.5) 100%);
+    background-image: -webkit-linear-gradient(left, #0000 0, #00000080 100%);
+    background-image: linear-gradient(to right, #0000 0, #00000080 100%);
   }
 
-  :scope .bootstrap-custom-flat .carousel-control:focus,
-  :scope .bootstrap-custom-flat .carousel-control:hover {
-    color: #ffffff;
+  :scope .bootstrap-custom-flat .carousel-control:focus, :scope .bootstrap-custom-flat .carousel-control:hover {
+    color: #fff;
   }
 
   :scope .bootstrap-custom-flat .carousel-indicators li {
+    background-color: #0000;
     border-color: #303030;
-    background-color: transparent;
   }
 
   :scope .bootstrap-custom-flat .carousel-indicators .active {
     background-color: #161b1d;
   }
 
-  :scope .bootstrap-custom-flat .carousel-caption .btn,
-  :scope .bootstrap-custom-flat .text-hide {
+  :scope .bootstrap-custom-flat .carousel-caption .btn, :scope .bootstrap-custom-flat .text-hide {
     text-shadow: none;
   }
 
+
   :scope .bootstrap-custom-flat .text-hide {
-    color: transparent;
-    background-color: transparent;
+    color: #0000;
+    background-color: #0000;
   }
+
+
+
+
+
+
+
+
 
   :scope .bootstrap-custom-flat .navbar {
-    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+    box-shadow: 0 1px 2px #0000004d;
   }
 
-  :scope .bootstrap-custom-flat .navbar-inverse .navbar-form input[type=password],
-  :scope .bootstrap-custom-flat .navbar-inverse .navbar-form input[type=text] {
-    color: #ffffff;
-    box-shadow: inset 0 -1px 0 #1b3548;
+  :scope .bootstrap-custom-flat .navbar-inverse .navbar-form input[type="password"], :scope .bootstrap-custom-flat .navbar-inverse .navbar-form input[type="text"] {
+    color: #fff;
+    box-shadow: inset 0 -1px #1b3548;
   }
 
-  :scope .bootstrap-custom-flat .navbar-inverse .navbar-form input[type=password]:focus,
-  :scope .bootstrap-custom-flat .navbar-inverse .navbar-form input[type=text]:focus {
-    box-shadow: inset 0 -2px 0 #161b1d;
+  :scope .bootstrap-custom-flat .navbar-inverse .navbar-form input[type="password"]:focus, :scope .bootstrap-custom-flat .navbar-inverse .navbar-form input[type="text"]:focus {
+    box-shadow: inset 0 -2px #161b1d;
   }
 
   :scope .bootstrap-custom-flat .btn-default:focus {
     background-color: #161b1d;
   }
 
-  :scope .bootstrap-custom-flat .btn-default:active:hover,
-  :scope .bootstrap-custom-flat .btn-default:hover {
+  :scope .bootstrap-custom-flat .btn-default:active:hover, :scope .bootstrap-custom-flat .btn-default:hover {
     background-color: #1e2527;
   }
 
   :scope .bootstrap-custom-flat .btn-default:active {
-    background-color: #262f32;
     background-image: -webkit-radial-gradient(circle, #262f32 10%, #161b1d 11%);
+    background-color: #262f32;
     background-image: radial-gradient(circle, #262f32 10%, #161b1d 11%);
-    box-shadow: 2px 2px 4px rgba(0, 0, 0, 0.4);
+    box-shadow: 2px 2px 4px #0006;
   }
 
   :scope .bootstrap-custom-flat .btn-primary:focus {
     background-color: #074e86;
   }
 
-  :scope .bootstrap-custom-flat .btn-primary:active:hover,
-  :scope .bootstrap-custom-flat .btn-primary:hover {
+  :scope .bootstrap-custom-flat .btn-primary:active:hover, :scope .bootstrap-custom-flat .btn-primary:hover {
     background-color: #07487c;
   }
 
   :scope .bootstrap-custom-flat .btn-primary:active {
-    background-color: #064272;
     background-image: -webkit-radial-gradient(circle, #064272 10%, #074e86 11%);
+    background-color: #064272;
     background-image: radial-gradient(circle, #064272 10%, #074e86 11%);
-    box-shadow: 2px 2px 4px rgba(0, 0, 0, 0.4);
+    box-shadow: 2px 2px 4px #0006;
   }
 
   :scope .bootstrap-custom-flat .btn-success:focus {
     background-color: #275a29;
   }
 
-  :scope .bootstrap-custom-flat .btn-success:active:hover,
-  :scope .bootstrap-custom-flat .btn-success:hover {
+  :scope .bootstrap-custom-flat .btn-success:active:hover, :scope .bootstrap-custom-flat .btn-success:hover {
     background-color: #235125;
   }
 
   :scope .bootstrap-custom-flat .btn-success:active {
-    background-color: #204921;
     background-image: -webkit-radial-gradient(circle, #204921 10%, #275a29 11%);
+    background-color: #204921;
     background-image: radial-gradient(circle, #204921 10%, #275a29 11%);
-    box-shadow: 2px 2px 4px rgba(0, 0, 0, 0.4);
+    box-shadow: 2px 2px 4px #0006;
   }
 
   :scope .bootstrap-custom-flat .btn-info:focus {
     background-color: #5f186b;
   }
 
-  :scope .bootstrap-custom-flat .btn-info:active:hover,
-  :scope .bootstrap-custom-flat .btn-info:hover {
+  :scope .bootstrap-custom-flat .btn-info:active:hover, :scope .bootstrap-custom-flat .btn-info:hover {
     background-color: #862197;
   }
 
   :scope .bootstrap-custom-flat .btn-info:active {
-    background-color: #701c7e;
     background-image: -webkit-radial-gradient(circle, #701c7e 10%, #5f186b 11%);
+    background-color: #701c7e;
     background-image: radial-gradient(circle, #701c7e 10%, #5f186b 11%);
-    box-shadow: 2px 2px 4px rgba(0, 0, 0, 0.4);
+    box-shadow: 2px 2px 4px #0006;
   }
 
   :scope .bootstrap-custom-flat .btn-warning:focus {
     background-color: #7f4c00;
   }
 
-  :scope .bootstrap-custom-flat .btn-warning:active:hover,
-  :scope .bootstrap-custom-flat .btn-warning:hover {
+  :scope .bootstrap-custom-flat .btn-warning:active:hover, :scope .bootstrap-custom-flat .btn-warning:hover {
     background-color: #724400;
   }
 
   :scope .bootstrap-custom-flat .btn-warning:active {
-    background-color: #663d00;
     background-image: -webkit-radial-gradient(circle, #663d00 10%, #7f4c00 11%);
+    background-color: #663d00;
     background-image: radial-gradient(circle, #663d00 10%, #7f4c00 11%);
-    box-shadow: 2px 2px 4px rgba(0, 0, 0, 0.4);
+    box-shadow: 2px 2px 4px #0006;
   }
 
   :scope .bootstrap-custom-flat .btn-danger:focus {
     background-color: #820f13;
   }
 
-  :scope .bootstrap-custom-flat .btn-danger:active:hover,
-  :scope .bootstrap-custom-flat .btn-danger:hover {
+  :scope .bootstrap-custom-flat .btn-danger:active:hover, :scope .bootstrap-custom-flat .btn-danger:hover {
     background-color: #7b0e12;
   }
 
   :scope .bootstrap-custom-flat .btn-danger:active {
-    background-color: #b0141a;
     background-image: -webkit-radial-gradient(circle, #b0141a 10%, #820f13 11%);
+    background-color: #b0141a;
     background-image: radial-gradient(circle, #b0141a 10%, #820f13 11%);
-    box-shadow: 2px 2px 4px rgba(0, 0, 0, 0.4);
+    box-shadow: 2px 2px 4px #0006;
   }
 
   :scope .bootstrap-custom-flat .btn-link:focus {
     background-color: #161b1d;
   }
 
-  :scope .bootstrap-custom-flat .btn-link:active:hover,
-  :scope .bootstrap-custom-flat .btn-link:hover {
+  :scope .bootstrap-custom-flat .btn-link:active:hover, :scope .bootstrap-custom-flat .btn-link:hover {
     background-color: #1e2527;
   }
 
   :scope .bootstrap-custom-flat .btn-link:active {
-    background-color: #262f32;
     background-image: -webkit-radial-gradient(circle, #262f32 10%, #161b1d 11%);
+    background-color: #262f32;
     background-image: radial-gradient(circle, #262f32 10%, #161b1d 11%);
-    box-shadow: 2px 2px 4px rgba(0, 0, 0, 0.4);
+    box-shadow: 2px 2px 4px #0006;
   }
 
-  :scope .bootstrap-custom-flat .btn-link {
-    box-shadow: none;
-    color: #cbcbcb;
-  }
-
-  :scope .bootstrap-custom-flat .btn-link:focus,
-  :scope .bootstrap-custom-flat .btn-link:hover {
+  :scope .bootstrap-custom-flat .btn-link, :scope .bootstrap-custom-flat .btn-link:focus, :scope .bootstrap-custom-flat .btn-link:hover {
     box-shadow: none;
     color: #cbcbcb;
   }
 
   :scope .bootstrap-custom-flat .btn-default.disabled {
-    background-color: rgba(0, 0, 0, 0.1);
-    color: rgba(227, 227, 227, 0.4);
+    color: #e3e3e366;
+    background-color: #0000001a;
   }
 
-  :scope .bootstrap-custom-flat [contenteditable].form-control,
-  :scope .bootstrap-custom-flat [type=email].form-control,
-  :scope .bootstrap-custom-flat [type=password].form-control,
-  :scope .bootstrap-custom-flat [type=tel].form-control,
-  :scope .bootstrap-custom-flat [type=text].form-control,
-  :scope .bootstrap-custom-flat input.form-control,
-  :scope .bootstrap-custom-flat input[type=email],
-  :scope .bootstrap-custom-flat input[type=number],
-  :scope .bootstrap-custom-flat input[type=password],
-  :scope .bootstrap-custom-flat input[type=text],
-  :scope .bootstrap-custom-flat textarea,
-  :scope .bootstrap-custom-flat textarea.form-control {
-    box-shadow: inset 0 -1px 0 #273134;
+  :scope .bootstrap-custom-flat [contenteditable].form-control, :scope .bootstrap-custom-flat [type="email"].form-control, :scope .bootstrap-custom-flat [type="password"].form-control, :scope .bootstrap-custom-flat [type="tel"].form-control, :scope .bootstrap-custom-flat [type="text"].form-control, :scope .bootstrap-custom-flat input.form-control, :scope .bootstrap-custom-flat input[type="email"], :scope .bootstrap-custom-flat input[type="number"], :scope .bootstrap-custom-flat input[type="password"], :scope .bootstrap-custom-flat input[type="text"], :scope .bootstrap-custom-flat textarea, :scope .bootstrap-custom-flat textarea.form-control {
+    box-shadow: inset 0 -1px #273134;
   }
 
-  :scope .bootstrap-custom-flat [contenteditable].form-control:focus,
-  :scope .bootstrap-custom-flat [type=email].form-control:focus,
-  :scope .bootstrap-custom-flat [type=password].form-control:focus,
-  :scope .bootstrap-custom-flat [type=tel].form-control:focus,
-  :scope .bootstrap-custom-flat [type=text].form-control:focus,
-  :scope .bootstrap-custom-flat input.form-control:focus,
-  :scope .bootstrap-custom-flat input[type=email]:focus,
-  :scope .bootstrap-custom-flat input[type=number]:focus,
-  :scope .bootstrap-custom-flat input[type=password]:focus,
-  :scope .bootstrap-custom-flat input[type=text]:focus,
-  :scope .bootstrap-custom-flat textarea.form-control:focus,
-  :scope .bootstrap-custom-flat textarea:focus {
-    box-shadow: inset 0 -2px 0 #2196f3;
+  :scope .bootstrap-custom-flat [contenteditable].form-control:focus, :scope .bootstrap-custom-flat [type="email"].form-control:focus, :scope .bootstrap-custom-flat [type="password"].form-control:focus, :scope .bootstrap-custom-flat [type="tel"].form-control:focus, :scope .bootstrap-custom-flat [type="text"].form-control:focus, :scope .bootstrap-custom-flat input.form-control:focus, :scope .bootstrap-custom-flat input[type="email"]:focus, :scope .bootstrap-custom-flat input[type="number"]:focus, :scope .bootstrap-custom-flat input[type="password"]:focus, :scope .bootstrap-custom-flat input[type="text"]:focus, :scope .bootstrap-custom-flat textarea.form-control:focus, :scope .bootstrap-custom-flat textarea:focus {
+    box-shadow: inset 0 -2px #2196f3;
   }
 
-  :scope .bootstrap-custom-flat [contenteditable].form-control[disabled],
-  :scope .bootstrap-custom-flat [contenteditable].form-control[readonly],
-  :scope .bootstrap-custom-flat [type=email].form-control[disabled],
-  :scope .bootstrap-custom-flat [type=email].form-control[readonly],
-  :scope .bootstrap-custom-flat [type=password].form-control[disabled],
-  :scope .bootstrap-custom-flat [type=password].form-control[readonly],
-  :scope .bootstrap-custom-flat [type=tel].form-control[disabled],
-  :scope .bootstrap-custom-flat [type=tel].form-control[readonly],
-  :scope .bootstrap-custom-flat [type=text].form-control[disabled],
-  :scope .bootstrap-custom-flat [type=text].form-control[readonly],
-  :scope .bootstrap-custom-flat input.form-control[disabled],
-  :scope .bootstrap-custom-flat input.form-control[readonly],
-  :scope .bootstrap-custom-flat input[type=email][disabled],
-  :scope .bootstrap-custom-flat input[type=email][readonly],
-  :scope .bootstrap-custom-flat input[type=number][disabled],
-  :scope .bootstrap-custom-flat input[type=number][readonly],
-  :scope .bootstrap-custom-flat input[type=password][disabled],
-  :scope .bootstrap-custom-flat input[type=password][readonly],
-  :scope .bootstrap-custom-flat input[type=text][disabled],
-  :scope .bootstrap-custom-flat input[type=text][readonly],
-  :scope .bootstrap-custom-flat textarea.form-control[disabled],
-  :scope .bootstrap-custom-flat textarea.form-control[readonly],
-  :scope .bootstrap-custom-flat textarea[disabled],
-  :scope .bootstrap-custom-flat textarea[readonly] {
+  :scope .bootstrap-custom-flat [contenteditable].form-control[disabled], :scope .bootstrap-custom-flat [contenteditable].form-control[readonly], :scope .bootstrap-custom-flat [type="email"].form-control[disabled], :scope .bootstrap-custom-flat [type="email"].form-control[readonly], :scope .bootstrap-custom-flat [type="password"].form-control[disabled], :scope .bootstrap-custom-flat [type="password"].form-control[readonly], :scope .bootstrap-custom-flat [type="tel"].form-control[disabled], :scope .bootstrap-custom-flat [type="tel"].form-control[readonly], :scope .bootstrap-custom-flat [type="text"].form-control[disabled], :scope .bootstrap-custom-flat [type="text"].form-control[readonly], :scope .bootstrap-custom-flat input.form-control[disabled], :scope .bootstrap-custom-flat input.form-control[readonly], :scope .bootstrap-custom-flat input[type="email"][disabled], :scope .bootstrap-custom-flat input[type="email"][readonly], :scope .bootstrap-custom-flat input[type="number"][disabled], :scope .bootstrap-custom-flat input[type="number"][readonly], :scope .bootstrap-custom-flat input[type="password"][disabled], :scope .bootstrap-custom-flat input[type="password"][readonly], :scope .bootstrap-custom-flat input[type="text"][disabled], :scope .bootstrap-custom-flat input[type="text"][readonly], :scope .bootstrap-custom-flat textarea.form-control[disabled], :scope .bootstrap-custom-flat textarea.form-control[readonly], :scope .bootstrap-custom-flat textarea[disabled], :scope .bootstrap-custom-flat textarea[readonly] {
     box-shadow: none;
     border-bottom-color: #3e3e3e;
   }
 
-  :scope .bootstrap-custom-flat select,
-  :scope .bootstrap-custom-flat select.form-control {
-    background-image: url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABoAAAAaCAMAAACelLz8AAAAJ1BMVEVmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmaP/QSjAAAADHRSTlMAAgMJC0uWpKa6wMxMdjkoAAAANUlEQVR4AeXJyQEAERAAsNl7Hf3X6xt0QL6JpZWq30pdvdadme+0PMdzvHm8YThHcT1H7K0BtOMDniZhWOgAAAAASUVORK5CYII=);
-    box-shadow: inset 0 -1px 0 #273134;
+  :scope .bootstrap-custom-flat select, :scope .bootstrap-custom-flat select.form-control {
+    background-image: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABoAAAAaCAMAAACelLz8AAAAJ1BMVEVmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmaP/QSjAAAADHRSTlMAAgMJC0uWpKa6wMxMdjkoAAAANUlEQVR4AeXJyQEAERAAsNl7Hf3X6xt0QL6JpZWq30pdvdadme+0PMdzvHm8YThHcT1H7K0BtOMDniZhWOgAAAAASUVORK5CYII=");
+    box-shadow: inset 0 -1px #273134;
   }
 
-  :scope .bootstrap-custom-flat select.form-control:focus,
-  :scope .bootstrap-custom-flat select:focus {
-    box-shadow: inset 0 -2px 0 #2196f3;
-    background-image: url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABoAAAAaCAMAAACelLz8AAAAJ1BMVEUhISEhISEhISEhISEhISEhISEhISEhISEhISEhISEhISEhISEhISF8S9ewAAAADHRSTlMAAgMJC0uWpKa6wMxMdjkoAAAANUlEQVR4AeXJyQEAERAAsNl7Hf3X6xt0QL6JpZWq30pdvdadme+0PMdzvHm8YThHcT1H7K0BtOMDniZhWOgAAAAASUVORK5CYII=);
+  :scope .bootstrap-custom-flat select.form-control:focus, :scope .bootstrap-custom-flat select:focus {
+    background-image: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABoAAAAaCAMAAACelLz8AAAAJ1BMVEUhISEhISEhISEhISEhISEhISEhISEhISEhISEhISEhISEhISEhISF8S9ewAAAADHRSTlMAAgMJC0uWpKa6wMxMdjkoAAAANUlEQVR4AeXJyQEAERAAsNl7Hf3X6xt0QL6JpZWq30pdvdadme+0PMdzvHm8YThHcT1H7K0BtOMDniZhWOgAAAAASUVORK5CYII=");
+    box-shadow: inset 0 -2px #2196f3;
   }
 
-  :scope .bootstrap-custom-flat select.form-control[multiple],
-  :scope .bootstrap-custom-flat select[multiple] {
-    background-color: transparent;
+  :scope .bootstrap-custom-flat select.form-control[multiple], :scope .bootstrap-custom-flat select[multiple] {
+    background-color: #0000;
     background-image: none;
   }
 
-  :scope .bootstrap-custom-flat .radio input[type=radio],
-  :scope .bootstrap-custom-flat .radio-inline input[type=radio],
-  :scope .bootstrap-custom-flat input[type=radio] {
-    background-color: transparent;
+  :scope .bootstrap-custom-flat .radio input[type="radio"], :scope .bootstrap-custom-flat .radio-inline input[type="radio"], :scope .bootstrap-custom-flat input[type="radio"] {
+    background-color: #0000;
   }
 
-  :scope .bootstrap-custom-flat .radio input[type=radio]:before,
-  :scope .bootstrap-custom-flat .radio-inline input[type=radio]:before,
-  :scope .bootstrap-custom-flat input[type=radio]:before {
+  :scope .bootstrap-custom-flat .radio input[type="radio"]:before, :scope .bootstrap-custom-flat .radio-inline input[type="radio"]:before, :scope .bootstrap-custom-flat input[type="radio"]:before {
     background-color: #074e86;
   }
 
-  :scope .bootstrap-custom-flat .radio input[type=radio]:after,
-  :scope .bootstrap-custom-flat .radio-inline input[type=radio]:after,
-  :scope .bootstrap-custom-flat input[type=radio]:after {
-    border-color: #666666;
+  :scope .bootstrap-custom-flat .radio input[type="radio"]:after, :scope .bootstrap-custom-flat .radio-inline input[type="radio"]:after, :scope .bootstrap-custom-flat input[type="radio"]:after {
+    border-color: #666;
   }
 
-  :scope .bootstrap-custom-flat .radio input[type=radio]:disabled:checked:before,
-  :scope .bootstrap-custom-flat .radio-inline input[type=radio]:disabled:checked:before,
-  :scope .bootstrap-custom-flat input[type=radio]:disabled:checked:before {
+  :scope .bootstrap-custom-flat .radio input[type="radio"]:disabled:checked:before, :scope .bootstrap-custom-flat .radio-inline input[type="radio"]:disabled:checked:before, :scope .bootstrap-custom-flat input[type="radio"]:disabled:checked:before {
     background-color: #39464c;
   }
 
-  :scope .bootstrap-custom-flat .radio input[type=radio]:checked:after,
-  :scope .bootstrap-custom-flat .radio-inline input[type=radio]:checked:after,
-  :scope .bootstrap-custom-flat input[type=radio]:checked:after {
+  :scope .bootstrap-custom-flat .radio input[type="radio"]:checked:after, :scope .bootstrap-custom-flat .radio-inline input[type="radio"]:checked:after, :scope .bootstrap-custom-flat input[type="radio"]:checked:after {
     border-color: #2196f3;
   }
 
-  :scope .bootstrap-custom-flat .radio input[type=radio]:disabled:after,
-  :scope .bootstrap-custom-flat .radio input[type=radio]:disabled:checked:after,
-  :scope .bootstrap-custom-flat .radio-inline input[type=radio]:disabled:after,
-  :scope .bootstrap-custom-flat .radio-inline input[type=radio]:disabled:checked:after,
-  :scope .bootstrap-custom-flat input[type=radio]:disabled:after,
-  :scope .bootstrap-custom-flat input[type=radio]:disabled:checked:after {
+  :scope .bootstrap-custom-flat .radio input[type="radio"]:disabled:after, :scope .bootstrap-custom-flat .radio input[type="radio"]:disabled:checked:after, :scope .bootstrap-custom-flat .radio-inline input[type="radio"]:disabled:after, :scope .bootstrap-custom-flat .radio-inline input[type="radio"]:disabled:checked:after, :scope .bootstrap-custom-flat input[type="radio"]:disabled:after, :scope .bootstrap-custom-flat input[type="radio"]:disabled:checked:after {
     border-color: #4c4c4c;
   }
 
-  :scope .bootstrap-custom-flat .checkbox input[type=checkbox]:focus:after,
-  :scope .bootstrap-custom-flat .checkbox-inline input[type=checkbox]:focus:after,
-  :scope .bootstrap-custom-flat input[type=checkbox]:focus:after {
+  :scope .bootstrap-custom-flat .checkbox input[type="checkbox"]:focus:after, :scope .bootstrap-custom-flat .checkbox-inline input[type="checkbox"]:focus:after, :scope .bootstrap-custom-flat input[type="checkbox"]:focus:after {
     border-color: #2196f3;
   }
 
-  :scope .bootstrap-custom-flat .checkbox input[type=checkbox]:after,
-  :scope .bootstrap-custom-flat .checkbox-inline input[type=checkbox]:after,
-  :scope .bootstrap-custom-flat input[type=checkbox]:after {
-    border-color: #666666;
+  :scope .bootstrap-custom-flat .checkbox input[type="checkbox"]:after, :scope .bootstrap-custom-flat .checkbox-inline input[type="checkbox"]:after, :scope .bootstrap-custom-flat input[type="checkbox"]:after {
+    border-color: #666;
   }
 
-  :scope .bootstrap-custom-flat .checkbox input[type=checkbox]:checked:before,
-  :scope .bootstrap-custom-flat .checkbox-inline input[type=checkbox]:checked:before,
-  :scope .bootstrap-custom-flat input[type=checkbox]:checked:before {
+  :scope .bootstrap-custom-flat .checkbox input[type="checkbox"]:checked:before, :scope .bootstrap-custom-flat .checkbox-inline input[type="checkbox"]:checked:before, :scope .bootstrap-custom-flat input[type="checkbox"]:checked:before {
     border-color: #303030;
   }
 
-  :scope .bootstrap-custom-flat .checkbox input[type=checkbox]:checked:after,
-  :scope .bootstrap-custom-flat .checkbox-inline input[type=checkbox]:checked:after,
-  :scope .bootstrap-custom-flat input[type=checkbox]:checked:after {
+  :scope .bootstrap-custom-flat .checkbox input[type="checkbox"]:checked:after, :scope .bootstrap-custom-flat .checkbox-inline input[type="checkbox"]:checked:after, :scope .bootstrap-custom-flat input[type="checkbox"]:checked:after {
     background-color: #074e86;
     border-color: #2196f3;
   }
 
-  :scope .bootstrap-custom-flat .checkbox input[type=checkbox]:disabled:after,
-  :scope .bootstrap-custom-flat .checkbox-inline input[type=checkbox]:disabled:after,
-  :scope .bootstrap-custom-flat input[type=checkbox]:disabled:after {
+  :scope .bootstrap-custom-flat .checkbox input[type="checkbox"]:disabled:after, :scope .bootstrap-custom-flat .checkbox-inline input[type="checkbox"]:disabled:after, :scope .bootstrap-custom-flat input[type="checkbox"]:disabled:after {
     border-color: #4c4c4c;
   }
 
-  :scope .bootstrap-custom-flat .checkbox input[type=checkbox]:disabled:checked:after,
-  :scope .bootstrap-custom-flat .checkbox-inline input[type=checkbox]:disabled:checked:after,
-  :scope .bootstrap-custom-flat input[type=checkbox]:disabled:checked:after {
+  :scope .bootstrap-custom-flat .checkbox input[type="checkbox"]:disabled:checked:after, :scope .bootstrap-custom-flat .checkbox-inline input[type="checkbox"]:disabled:checked:after, :scope .bootstrap-custom-flat input[type="checkbox"]:disabled:checked:after {
     background-color: #39464c;
-    border-color: transparent;
+    border-color: #0000;
   }
 
-  :scope .bootstrap-custom-flat .has-warning .form-control,
-  :scope .bootstrap-custom-flat .has-warning .form-control:focus,
-  :scope .bootstrap-custom-flat .has-warning [type=text].form-control[readonly],
-  :scope .bootstrap-custom-flat .has-warning input.form-control[readonly],
-  :scope .bootstrap-custom-flat .has-warning input:not([type=checkbox]),
-  :scope .bootstrap-custom-flat .has-warning input:not([type=checkbox]):focus,
-  :scope .bootstrap-custom-flat .has-warning input[type=text][readonly] {
-    box-shadow: inset 0 -2px 0 #ff9800;
+  :scope .bootstrap-custom-flat .has-warning .form-control, :scope .bootstrap-custom-flat .has-warning .form-control:focus, :scope .bootstrap-custom-flat .has-warning [type="text"].form-control[readonly], :scope .bootstrap-custom-flat .has-warning input.form-control[readonly], :scope .bootstrap-custom-flat .has-warning input:not([type="checkbox"]), :scope .bootstrap-custom-flat .has-warning input:not([type="checkbox"]):focus, :scope .bootstrap-custom-flat .has-warning input[type="text"][readonly] {
+    box-shadow: inset 0 -2px #ff9800;
   }
 
-  :scope .bootstrap-custom-flat .has-error .form-control,
-  :scope .bootstrap-custom-flat .has-error .form-control:focus,
-  :scope .bootstrap-custom-flat .has-error [type=text].form-control[readonly],
-  :scope .bootstrap-custom-flat .has-error input.form-control[readonly],
-  :scope .bootstrap-custom-flat .has-error input:not([type=checkbox]),
-  :scope .bootstrap-custom-flat .has-error input:not([type=checkbox]):focus,
-  :scope .bootstrap-custom-flat .has-error input[type=text][readonly] {
-    box-shadow: inset 0 -2px 0 #e51c23;
+  :scope .bootstrap-custom-flat .has-error .form-control, :scope .bootstrap-custom-flat .has-error .form-control:focus, :scope .bootstrap-custom-flat .has-error [type="text"].form-control[readonly], :scope .bootstrap-custom-flat .has-error input.form-control[readonly], :scope .bootstrap-custom-flat .has-error input:not([type="checkbox"]), :scope .bootstrap-custom-flat .has-error input:not([type="checkbox"]):focus, :scope .bootstrap-custom-flat .has-error input[type="text"][readonly] {
+    box-shadow: inset 0 -2px #e51c23;
   }
 
-  :scope .bootstrap-custom-flat .has-success .form-control,
-  :scope .bootstrap-custom-flat .has-success .form-control:focus,
-  :scope .bootstrap-custom-flat .has-success [type=text].form-control[readonly],
-  :scope .bootstrap-custom-flat .has-success input.form-control[readonly],
-  :scope .bootstrap-custom-flat .has-success input:not([type=checkbox]),
-  :scope .bootstrap-custom-flat .has-success input:not([type=checkbox]):focus,
-  :scope .bootstrap-custom-flat .has-success input[type=text][readonly] {
-    box-shadow: inset 0 -2px 0 #4caf50;
+  :scope .bootstrap-custom-flat .has-success .form-control, :scope .bootstrap-custom-flat .has-success .form-control:focus, :scope .bootstrap-custom-flat .has-success [type="text"].form-control[readonly], :scope .bootstrap-custom-flat .has-success input.form-control[readonly], :scope .bootstrap-custom-flat .has-success input:not([type="checkbox"]), :scope .bootstrap-custom-flat .has-success input:not([type="checkbox"]):focus, :scope .bootstrap-custom-flat .has-success input[type="text"][readonly] {
+    box-shadow: inset 0 -2px #4caf50;
   }
 
-  :scope .bootstrap-custom-flat .has-error .input-group-addon,
-  :scope .bootstrap-custom-flat .has-success .input-group-addon,
-  :scope .bootstrap-custom-flat .has-warning .input-group-addon {
+  :scope .bootstrap-custom-flat .has-error .input-group-addon, :scope .bootstrap-custom-flat .has-success .input-group-addon, :scope .bootstrap-custom-flat .has-warning .input-group-addon {
     color: #bfbfbf;
-    border-color: transparent;
-    background-color: transparent;
+    background-color: #0000;
+    border-color: #0000;
   }
 
-  :scope .bootstrap-custom-flat .nav-tabs > li > a,
-  :scope .bootstrap-custom-flat .nav-tabs > li > a:focus {
-    background-color: transparent;
+  :scope .bootstrap-custom-flat .nav-tabs > li > a, :scope .bootstrap-custom-flat .nav-tabs > li > a:focus {
     color: #bfbfbf;
-    box-shadow: inset 0 -1px 0 #273134;
+    background-color: #0000;
+    box-shadow: inset 0 -1px #273134;
   }
 
-  :scope .bootstrap-custom-flat .nav-tabs > li > a:focus:hover,
-  :scope .bootstrap-custom-flat .nav-tabs > li > a:hover {
-    background-color: transparent;
-    box-shadow: inset 0 -2px 0 #2196f3;
+  :scope .bootstrap-custom-flat .nav-tabs > li > a:focus:hover, :scope .bootstrap-custom-flat .nav-tabs > li > a:hover {
+    color: #2196f3;
+    background-color: #0000;
+    box-shadow: inset 0 -2px #2196f3;
+  }
+
+  :scope .bootstrap-custom-flat .nav-tabs > li.active > a, :scope .bootstrap-custom-flat .nav-tabs > li.active > a:focus {
+    color: #2196f3;
+    box-shadow: inset 0 -2px #2196f3;
+  }
+
+  :scope .bootstrap-custom-flat .nav-tabs > li.active > a:focus:hover, :scope .bootstrap-custom-flat .nav-tabs > li.active > a:hover {
     color: #2196f3;
   }
 
-  :scope .bootstrap-custom-flat .nav-tabs > li.active > a,
-  :scope .bootstrap-custom-flat .nav-tabs > li.active > a:focus {
-    box-shadow: inset 0 -2px 0 #2196f3;
-    color: #2196f3;
-  }
-
-  :scope .bootstrap-custom-flat .nav-tabs > li.active > a:focus:hover,
-  :scope .bootstrap-custom-flat .nav-tabs > li.active > a:hover {
-    color: #2196f3;
-  }
-
-  :scope .bootstrap-custom-flat .alert,
-  :scope .bootstrap-custom-flat .alert .close {
-    color: #ffffff;
+  :scope .bootstrap-custom-flat .alert, :scope .bootstrap-custom-flat .alert .close {
+    color: #fff;
   }
 
   :scope .bootstrap-custom-flat .nav-tabs > li.disabled > a {
-    box-shadow: inset 0 -1px 0 #273134;
+    box-shadow: inset 0 -1px #273134;
   }
 
   :scope .bootstrap-custom-flat .dropdown-menu {
-    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
+    box-shadow: 0 1px 4px #0000004d;
   }
 
   :scope .bootstrap-custom-flat .alert-success {
@@ -2571,16 +1901,11 @@
     background-color: #820f13;
   }
 
-  :scope .bootstrap-custom-flat .alert .alert-link,
-  :scope .bootstrap-custom-flat .alert a:not(.close) {
-    color: #ffffff;
+  :scope .bootstrap-custom-flat .alert .alert-link, :scope .bootstrap-custom-flat .alert a:not(.close) {
+    color: #fff;
   }
 
-  :scope .bootstrap-custom-flat .progress {
-    box-shadow: none;
-  }
-
-  :scope .bootstrap-custom-flat .progress-bar {
+  :scope .bootstrap-custom-flat .progress, :scope .bootstrap-custom-flat .progress-bar {
     box-shadow: none;
   }
 
@@ -2605,7 +1930,7 @@
   }
 
   :scope .bootstrap-custom-flat .list-group-item-text {
-    color: #bbbbbb;
+    color: #bbb;
   }
 
   :scope .bootstrap-custom-flat .well {
@@ -2613,19 +1938,14 @@
   }
 
   :scope .bootstrap-custom-flat .panel {
-    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
+    box-shadow: 0 1px 4px #0000004d;
   }
 
   :scope .bootstrap-custom-flat .popover {
-    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
+    box-shadow: 0 1px 4px #0000004d;
   }
 
-  :scope .bootstrap-custom-flat .carousel-caption h1,
-  :scope .bootstrap-custom-flat .carousel-caption h2,
-  :scope .bootstrap-custom-flat .carousel-caption h3,
-  :scope .bootstrap-custom-flat .carousel-caption h4,
-  :scope .bootstrap-custom-flat .carousel-caption h5,
-  :scope .bootstrap-custom-flat .carousel-caption h6 {
+  :scope .bootstrap-custom-flat .carousel-caption h1, :scope .bootstrap-custom-flat .carousel-caption h2, :scope .bootstrap-custom-flat .carousel-caption h3, :scope .bootstrap-custom-flat .carousel-caption h4, :scope .bootstrap-custom-flat .carousel-caption h5, :scope .bootstrap-custom-flat .carousel-caption h6 {
     color: inherit;
   }
 }

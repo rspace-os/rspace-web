@@ -9,7 +9,12 @@
  * saturated mid-tone surfaces (the brand blues) are darkened until light text
  * on them reaches 4.5:1. Every colour declaration is emitted, changed or not,
  * so the generated rules keep the cascade of the originals: a hover rule
- * whose colour needs no change still beats its generated base rule.
+ * whose colour needs no change still beats its generated base rule. Only
+ * declarations no current browser applies are left out, and the colour of
+ * a border whose style is none.
+ *
+ * lightningcss parses the CSS and prints the result, merging duplicate rules
+ * and overridden declarations.
  *
  * Each stylesheet's rules go to styles/dark/generated/<its path>, wrapped in
  *   @scope (html.dark) to (<user content>)
@@ -87,44 +92,8 @@ const ACCENT_MAX_LUMINANCE = 0.1;
 const BAND = { r: 0x1c, g: 0x2a, b: 0x35 };
 
 // ---------------------------------------------------------------- colours
-
-const NAMED = {
-  white: "#ffffff", black: "#000000", silver: "#c0c0c0", gray: "#808080", grey: "#808080",
-  lightgray: "#d3d3d3", lightgrey: "#d3d3d3", darkgray: "#a9a9a9", darkgrey: "#a9a9a9",
-  gainsboro: "#dcdcdc", whitesmoke: "#f5f5f5", dimgray: "#696969", dimgrey: "#696969",
-  red: "#ff0000", green: "#008000", blue: "#0000ff", navy: "#000080", maroon: "#800000",
-  orange: "#ffa500", yellow: "#ffff00", lightyellow: "#ffffe0", ivory: "#fffff0",
-  aliceblue: "#f0f8ff", ghostwhite: "#f8f8ff", snow: "#fffafa", linen: "#faf0e6",
-  beige: "#f5f5dc", lightblue: "#add8e6", lightsteelblue: "#b0c4de", lavender: "#e6e6fa",
-  honeydew: "#f0fff0", mintcream: "#f5fffa", azure: "#f0ffff", seashell: "#fff5ee",
-  floralwhite: "#fffaf0", oldlace: "#fdf5e6", cornsilk: "#fff8dc", lemonchiffon: "#fffacd",
-  darkblue: "#00008b", darkred: "#8b0000", darkgreen: "#006400", teal: "#008080",
-  purple: "#800080", olive: "#808000", steelblue: "#4682b4", slategray: "#708090",
-  slategrey: "#708090", lightslategray: "#778899", darkslategray: "#2f4f4f",
-};
-const COLOR_RE = new RegExp(
-  `#[0-9a-fA-F]{3,8}\\b|rgba?\\([^)]*\\)|hsla?\\([^)]*\\)|\\b(?:${Object.keys(NAMED).join("|")})\\b`,
-  "gi",
-);
-
-function parseColor(text) {
-  const t = text.toLowerCase();
-  if (NAMED[t]) return parseColor(NAMED[t]);
-  if (t.startsWith("#")) {
-    let h = t.slice(1);
-    if (h.length === 3 || h.length === 4) h = [...h].map((c) => c + c).join("");
-    const n = (i) => parseInt(h.slice(i, i + 2), 16);
-    return { r: n(0), g: n(2), b: n(4), a: h.length === 8 ? n(6) / 255 : 1 };
-  }
-  const nums = t.match(/[\d.]+%?/g)?.map((v) => (v.endsWith("%") ? parseFloat(v) / 100 : parseFloat(v)));
-  if (!nums || nums.length < 3) return null;
-  if (t.startsWith("rgb")) {
-    const c = (v, raw) => (raw.endsWith("%") ? v * 255 : v);
-    const raw = t.match(/[\d.]+%?/g);
-    return { r: c(nums[0], raw[0]), g: c(nums[1], raw[1]), b: c(nums[2], raw[2]), a: nums[3] ?? 1 };
-  }
-  return { ...hslToRgb(nums[0], nums[1], nums[2]), a: nums[3] ?? 1 };
-}
+// lightningcss parses every sRGB colour (hex, rgb(), hsl(), named) to
+// { type: "rgb", r, g, b, alpha }.
 
 function rgbToHsl({ r, g, b }) {
   const [R, G, B] = [r / 255, g / 255, b / 255];
@@ -153,11 +122,7 @@ function luminance({ r, g, b }) {
   return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
 }
 
-function format({ r, g, b, a }) {
-  const hex = (v) => Math.round(Math.max(0, Math.min(255, v))).toString(16).padStart(2, "0");
-  if (a < 1) return `rgba(${Math.round(r)}, ${Math.round(g)}, ${Math.round(b)}, ${+a.toFixed(3)})`;
-  return `#${hex(r)}${hex(g)}${hex(b)}`;
-}
+const hex = ({ r, g, b }) => `#${[r, g, b].map((v) => Math.round(v).toString(16).padStart(2, "0")).join("")}`;
 
 /**
  * A light surface becomes a dark one. A saturated mid-tone surface (the
@@ -169,14 +134,14 @@ function darkSurface(c) {
   const { h, s, l } = rgbToHsl(c);
   if (y >= 0.45) {
     const neutral = s < 0.15;
-    if (neutral) return { ...hslToRgb(PANEL.h, PANEL.s, PANEL.l + (1 - l) * 0.6), a: c.a };
-    return { ...darkenTo(h, Math.min(s, 0.45), PANEL.l + (1 - l) * 0.6), a: c.a };
+    if (neutral) return { ...c, ...hslToRgb(PANEL.h, PANEL.s, PANEL.l + (1 - l) * 0.6) };
+    return { ...c, ...darkenTo(h, Math.min(s, 0.45), PANEL.l + (1 - l) * 0.6) };
   }
   if (y > ACCENT_MAX_LUMINANCE && s > 0.25) {
     // Map 0.1..0.45 onto 0.04..0.1 rather than clamping, so a hover shade
     // stays distinct from its base colour.
     const target = 0.04 + (ACCENT_MAX_LUMINANCE - 0.04) * ((y - ACCENT_MAX_LUMINANCE) / (0.45 - ACCENT_MAX_LUMINANCE));
-    return { ...darkenTo(h, s, l, target), a: c.a };
+    return { ...c, ...darkenTo(h, s, l, target) };
   }
   return c;
 }
@@ -214,12 +179,12 @@ function lightText(c) {
   if (luminance(c) < 0.2) {
     const { h, s, l } = rgbToHsl(c);
     const nl = s < 0.15 ? 0.89 - l * 0.35 : Math.max(0.68, 1 - l * 0.55);
-    text = { ...hslToRgb(h, s < 0.15 ? 0 : Math.min(s, 0.85), nl), a: c.a };
+    text = { ...c, ...hslToRgb(h, s < 0.15 ? 0 : Math.min(s, 0.85), nl) };
   }
   const target = 4.5 * (luminance(BAND) + 0.05) - 0.05;
   const { h, s, l } = rgbToHsl(text);
   for (let nl = l; luminance(text) < target && nl < 1; nl += 0.005) {
-    text = { ...hslToRgb(h, s, nl), a: text.a };
+    text = { ...text, ...hslToRgb(h, s, nl) };
   }
   return text;
 }
@@ -228,138 +193,62 @@ function lightText(c) {
 function darkBorder(c) {
   const y = luminance(c);
   const { h, s, l } = rgbToHsl(c);
-  if (y >= 0.45) return { ...hslToRgb(h, Math.min(s, 0.3), 0.19 + (1 - l) * 0.4), a: c.a };
-  if (y < 0.03 && s < 0.15) return { ...hslToRgb(0, 0, 0.35), a: c.a };
+  if (y >= 0.45) return { ...c, ...hslToRgb(h, Math.min(s, 0.3), 0.19 + (1 - l) * 0.4) };
+  if (y < 0.03 && s < 0.15) return { ...c, ...hslToRgb(0, 0, 0.35) };
   return c;
 }
 
 /**
  * Hand-picked dark colours that replace the formulas' results, keyed by the
  * mapping and the source colour, for example
- *   ["darkSurface:#6389a8", "#3d5a73"]
+ *   ["darkSurface:#6389a8", { r: 0x3d, g: 0x5a, b: 0x73 }]
  * so a colour can be tuned everywhere it is used, without selector overrides
  * in legacy-dark.css.
  */
 const COLOUR_OVERRIDES = new Map();
 
-function mapColors(value, fn) {
-  return value.replace(COLOR_RE, (m) => {
-    const c = parseColor(m);
-    if (!c) return m;
-    return COLOUR_OVERRIDES.get(`${fn.name}:${format(c)}`) ?? format(fn(c));
-  });
-}
-
-// ---------------------------------------------------------------- parsing
-
-function stripComments(css) {
-  return css.replace(/\/\*[\s\S]*?\*\//g, "");
-}
-
-/** Splits CSS into top-level blocks: { prelude, body } or nested at-rules. */
-function parseBlocks(css) {
-  const blocks = [];
-  let i = 0;
-  while (i < css.length) {
-    const open = css.indexOf("{", i);
-    if (open === -1) break;
-    const semi = css.indexOf(";", i);
-    if (semi !== -1 && semi < open && css.slice(i, semi).trim().startsWith("@")) {
-      i = semi + 1; // @import / @charset
-      continue;
-    }
-    const prelude = css.slice(i, open).trim();
-    let depth = 1;
-    let j = open + 1;
-    let quote = null;
-    for (; j < css.length && depth > 0; j++) {
-      const ch = css[j];
-      if (quote) {
-        if (ch === quote && css[j - 1] !== "\\") quote = null;
-      } else if (ch === '"' || ch === "'") quote = ch;
-      else if (ch === "{") depth++;
-      else if (ch === "}") depth--;
-    }
-    blocks.push({ prelude, body: css.slice(open + 1, j - 1) });
-    i = j;
-  }
-  return blocks;
-}
-
-function splitTopLevel(text, sep) {
-  const parts = [];
-  let depth = 0;
-  let quote = null;
-  let start = 0;
-  for (let i = 0; i < text.length; i++) {
-    const ch = text[i];
-    if (quote) {
-      if (ch === quote && text[i - 1] !== "\\") quote = null;
-    } else if (ch === '"' || ch === "'") quote = ch;
-    else if (ch === "(" || ch === "[") depth++;
-    else if (ch === ")" || ch === "]") depth--;
-    else if (ch === sep && depth === 0) {
-      parts.push(text.slice(start, i));
-      start = i + 1;
-    }
-  }
-  parts.push(text.slice(start));
-  return parts.map((p) => p.trim()).filter(Boolean);
-}
-
-const BORDER_PROPS = /^border(-(top|right|bottom|left|block|inline)(-(start|end))?)?(-color)?$|^outline(-color)?$|^column-rule(-color)?$/;
-const TEXT_PROPS = new Set(["color", "fill", "stroke", "caret-color", "-webkit-text-fill-color"]);
-/* Gradient arguments nest up to two levels, as in from(rgba(...)). */
-const ARGS = "\\((?:[^()]|\\((?:[^()]|\\([^()]*\\))*\\))*\\)";
-const IMAGE_RE = new RegExp(
-  `(?:-webkit-|-moz-|-o-|-ms-)?(?:repeating-)?(?:linear|radial)-gradient${ARGS}|-webkit-gradient${ARGS}|url\\(\\s*(['"]?)[^)]*?\\1\\s*\\)`,
-  "gi",
-);
+// ---------------------------------------------------------------- rules
 
 /**
  * Rewrites a relative url() in `file` so it resolves from the generated file.
  * The result stays relative, so it keeps any context path the app runs under.
  */
-function relocateUrl(token, file) {
-  return token.replace(/url\(\s*(['"]?)([^)'"]*)\1\s*\)/i, (whole, quote, path) => {
-    if (/^(data:|https?:|\/|#)/i.test(path)) return whole;
-    // Outside a stylesheet, relative urls resolve against the page URL,
-    // which the generator cannot know.
-    if (!file.endsWith(".css")) throw new Error(`${file}: relative url() outside a stylesheet: ${path}`);
-    const target = posix.join(posix.dirname(file), path);
-    return `url(${quote}${posix.relative(posix.dirname(outputFor(file)), target)}${quote})`;
-  });
+function relocateUrl(url, file) {
+  if (/^(data:|https?:|\/|#)/i.test(url)) return url;
+  // Outside a stylesheet, relative urls resolve against the page URL,
+  // which the generator cannot know.
+  if (!file.endsWith(".css")) throw new Error(`${file}: relative url() outside a stylesheet: ${url}`);
+  return posix.relative(posix.dirname(outputFor(file)), posix.join(posix.dirname(file), url));
 }
 
-/**
- * Gradients with a prefix no current browser renders. `-webkit-` gradients
- * render in Chromium, Firefox and Safari, and Firefox may still render
- * `-moz-` ones, so both are remapped like any other.
- */
-const VENDOR_PREFIXED = /^-(o|ms)-/i;
-
-/** Whether the value's only images are gradients with an ignored prefix. */
-function onlyPrefixedImages(value) {
-  const images = value.match(IMAGE_RE) ?? [];
-  return images.length > 0 && images.every((token) => VENDOR_PREFIXED.test(token));
+/** A lightningcss value with every colour passed through `fn` and every url relocated. */
+function darkValue(value, fn, file) {
+  if (Array.isArray(value)) return value.map((v) => darkValue(v, fn, file));
+  if (!value || typeof value !== "object") return value;
+  if (value.type === "rgb" && value.alpha > 0) {
+    const c = COLOUR_OVERRIDES.get(`${fn.name}:${hex(value)}`) ?? fn(value);
+    return { ...value, ...Object.fromEntries(["r", "g", "b"].map((k) => [k, Math.round(Math.max(0, Math.min(255, c[k])))])) };
+  }
+  if (typeof value.url === "string" && value.loc) return { ...value, url: relocateUrl(value.url, file) };
+  return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, darkValue(v, fn, file)]));
 }
 
-/** A whole `background` shorthand with its colours mapped and its urls relocated. */
-function backgroundShorthand(value, file) {
-  const images = [];
-  const rest = value.replace(IMAGE_RE, (token) => {
-    images.push(/^url\(/i.test(token) ? relocateUrl(token, file) : mapColors(token, darkSurface));
-    return `\0${images.length - 1}\0`;
-  });
-  return mapColors(rest, darkSurface).replace(/\0(\d+)\0/g, (_, i) => images[Number(i)]);
-}
+/** Whether any of the images is a gradient with one of the vendor prefixes. */
+const prefixed = (images, prefixes) =>
+  images.some((image) => image?.type === "gradient" && image.value.vendorPrefix?.some((p) => prefixes.includes(p)));
 
-/** The background-image layers of a `background` shorthand, mapped. */
-function backgroundImages(value, file) {
-  const images = (value.match(IMAGE_RE) ?? [])
-    .filter((token) => !VENDOR_PREFIXED.test(token))
-    .map((token) => (/^url\(/i.test(token) ? relocateUrl(token, file) : mapColors(token, darkSurface)));
-  return images.length ? images.join(", ") : "none";
+const TEXT_PROPS = new Set(["color", "fill", "stroke", "caret-color"]);
+const BORDERS = /^(border(-(top|right|bottom|left|block|inline)(-(start|end))?)?|outline)$/;
+const BORDER_COLOURS = /^(border(-[a-z]+)*|outline)-color$/;
+const BORDER_SIDES = { border: ["top", "right", "bottom", "left"], "border-block": ["start", "end"], "border-inline": ["start", "end"] };
+const CSS_WIDE = new Set(["inherit", "initial", "unset", "revert"]);
+
+/** The colour properties a property sets, for passing a CSS-wide keyword on. */
+function colourProperties(property) {
+  if (property === "background") return ["background-color", "background-image"];
+  if (BORDERS.test(property)) return [`${property}-color`];
+  const colourful = TEXT_PROPS.has(property) || BORDER_COLOURS.test(property) || /^(background-(color|image)|(box|text)-shadow)$/.test(property);
+  return colourful ? [property] : [];
 }
 
 /**
@@ -367,45 +256,47 @@ function backgroundImages(value, file) {
  * it sets, remapped or unchanged, so the generated rules keep the originals'
  * cascade. `focus` marks a rule whose selectors all match focused elements.
  */
-function darkDeclarations(prop, value, important, file, focus) {
-  const imp = important ? " !important" : "";
-  const decl = (p, v) => [`${p}: ${v}${imp}`];
-  // Old IE hacks (`#000\9`) are invalid in current browsers, so ignored there.
-  if (/\\9\s*$/.test(value)) return [];
-  if (TEXT_PROPS.has(prop)) return decl(prop, mapColors(value, lightText));
-  if (prop === "background-color") return decl(prop, mapColors(value, darkSurface));
-  if (prop === "background-image") {
-    // Only images the browser ignores: the declaration has no effect.
-    if (onlyPrefixedImages(value)) return [];
-    return decl(prop, /^\s*none\s*$/i.test(value) ? "none" : backgroundImages(value, file));
+function darkDeclarations(declaration, file, focus) {
+  const { property, value } = declaration;
+  const dark = (fn, v = value) => darkValue(v, fn, file);
+  // The unprefixed declaration, which follows, sets the same colours.
+  const prefix = declaration.vendorPrefix ?? value?.propertyId?.vendor_prefix ?? [];
+  if (prefix.some((p) => p !== "none")) return [];
+  if (property === "unparsed") {
+    // lightningcss leaves `none` and CSS-wide keywords unparsed, and values
+    // current browsers reject too (old IE hacks such as `#000\9`, -ms-
+    // gradients, progid filters), which are dropped.
+    const [token, ...rest] = value.value;
+    const keyword = !rest.length && token?.value?.type === "ident" ? token.value.value.toLowerCase() : null;
+    if (CSS_WIDE.has(keyword)) {
+      return colourProperties(value.propertyId.property).map((p) => ({ property: "unparsed", value: { ...value, propertyId: { ...value.propertyId, property: p } } }));
+    }
+    return keyword === "none" && /^(background-image|(box|text)-shadow)$/.test(value.propertyId.property) ? [declaration] : [];
   }
-  if (prop === "background") {
-    if (onlyPrefixedImages(value) && !value.replace(IMAGE_RE, " ").match(COLOR_RE)) return [];
-    if (/^\s*(inherit|initial|unset)\s*$/i.test(value)) return [...decl("background-color", value), ...decl("background-image", value)];
+  if (TEXT_PROPS.has(property)) return [{ ...declaration, value: dark(lightText) }];
+  if (property === "background-color") return [{ ...declaration, value: dark(darkSurface) }];
+  // A gradient with a prefix no current browser renders invalidates the declaration.
+  if (property === "background-image") return prefixed(value, ["o", "ms"]) ? [] : [{ ...declaration, value: dark(darkSurface) }];
+  if (property === "background") {
+    const images = value.map((layer) => layer.image);
+    if (prefixed(images, ["o", "ms"])) return [];
     // Chromium and Safari drop a shorthand with a -moz- layer and keep the
     // declaration before it. Split into longhands, the colour would apply
     // there and replace that fallback, so the shorthand stays whole.
-    if ((value.match(IMAGE_RE) ?? []).some((token) => /^-moz-/i.test(token))) {
-      return decl("background", backgroundShorthand(value, file));
-    }
-    const rest = value.replace(IMAGE_RE, " ");
-    const colour = rest.match(COLOR_RE)?.[0] ?? (/\btransparent\b/i.test(rest) ? "transparent" : null);
+    if (prefixed(images, ["moz"])) return [{ ...declaration, value: dark(darkSurface) }];
     return [
-      ...decl("background-color", colour ? mapColors(colour, darkSurface) : "transparent"),
-      ...decl("background-image", backgroundImages(value, file)),
+      { property: "background-color", value: dark(darkSurface, value.at(-1).color) },
+      { property: "background-image", value: dark(darkSurface, images) },
     ];
   }
-  if (prop === "text-shadow" || prop === "box-shadow") return decl(prop, mapColors(value, focus ? focusShadow : darkShadow));
-  if (BORDER_PROPS.test(prop)) {
-    const colourProp = prop.endsWith("-color") ? prop : `${prop}-color`;
-    if (/^\s*(none|0|hidden)\s*$/i.test(value)) return [];
-    if (prop.endsWith("-color")) return decl(colourProp, mapColors(value, darkBorder));
-    const colours = value.match(COLOR_RE);
-    const keyword = value.match(/\b(transparent|currentcolor|inherit|initial|unset)\b/i)?.[0];
-    if (!colours) return decl(colourProp, keyword ?? "currentcolor");
-    const mapped = colours.map((c) => mapColors(c, darkBorder));
-    return decl(colourProp, prop === "border-color" ? mapped.join(" ") : mapped[0]);
+  if (property === "box-shadow" || property === "text-shadow") return [{ ...declaration, value: dark(focus ? focusShadow : darkShadow) }];
+  if (BORDERS.test(property)) {
+    if (["none", "hidden"].includes(value.style?.value ?? value.style)) return [];
+    const colour = dark(darkBorder, value.color);
+    const sides = BORDER_SIDES[property];
+    return [{ property: `${property}-color`, value: sides ? Object.fromEntries(sides.map((side) => [side, colour])) : colour }];
   }
+  if (BORDER_COLOURS.test(property)) return [{ ...declaration, value: dark(darkBorder) }];
   return [];
 }
 
@@ -416,59 +307,75 @@ function darkDeclarations(prop, value, important, file, focus) {
  */
 const USER_CONTENT = [".textFieldViewModeDiv", ".journalPageContent"];
 
+const SCOPE = { type: "pseudo-class", kind: "scope" };
+
 /** Anchors a selector to the scope root, <html class="dark">. */
-function scopeSelector(sel) {
-  if (/^:root\b/.test(sel)) return sel.replace(/^:root/, ":scope");
-  if (/^html\b/.test(sel)) return sel.replace(/^html/, ":scope");
-  return `:scope ${sel}`;
+function scopeSelector([first, ...rest]) {
+  if ((first.type === "pseudo-class" && first.kind === "root") || (first.type === "type" && first.name === "html")) {
+    return [SCOPE, ...rest];
+  }
+  return [SCOPE, { type: "combinator", value: "descendant" }, first, ...rest];
 }
 
-/** Drops repeated declarations, keeping the last one, which is the one that applies. */
-function keepLast(declarations) {
-  return declarations.filter((d, i) => declarations.lastIndexOf(d) === i);
-}
+/** Vendor pseudo-classes and pseudo-elements invalidate the whole selector list where unsupported. */
+const vendorPseudo = (c) =>
+  c.type.startsWith("pseudo-") && (c.vendorPrefix?.some((p) => p !== "none") || /^-|^webkit-/.test(c.name ?? c.kind));
 
-const ELEMENT_ONLY = /^[a-z0-9*\s>+~:()-]+$/i;
+/** Whether a selector has no class, id or attribute, such as `table td`. */
+const elementOnly = (selector) =>
+  selector.every((c) => !["class", "id", "attribute"].includes(c.type) && (c.selectors ?? []).every(elementOnly));
 
-function convertRules(css, file, skipElementOnly, stats) {
-  const out = [];
-  for (const { prelude, body } of parseBlocks(css)) {
-    if (prelude.startsWith("@")) {
-      if (/^@media\b/i.test(prelude) && !/\bprint\b/i.test(prelude)) {
-        const inner = convertRules(body, file, skipElementOnly, stats);
-        if (inner.length) out.push(`${prelude} {\n${inner.map((l) => `  ${l.replace(/\n/g, "\n  ")}`).join("\n")}\n}`);
-      } else if (/^@supports\b/i.test(prelude)) {
-        const inner = convertRules(body, file, skipElementOnly, stats);
-        if (inner.length) out.push(`${prelude} {\n${inner.map((l) => `  ${l.replace(/\n/g, "\n  ")}`).join("\n")}\n}`);
-      }
-      continue;
-    }
-    const decls = splitTopLevel(body, ";")
-      .map((d) => {
-        const colon = d.indexOf(":");
-        if (colon === -1) return null;
-        let value = d.slice(colon + 1).trim();
-        const important = /!\s*important\s*$/i.test(value);
-        value = value.replace(/!\s*important\s*$/i, "").trim();
-        return { prop: d.slice(0, colon).trim().toLowerCase(), value, important };
-      })
-      .filter(Boolean);
-    const focus = splitTopLevel(prelude, ",").every((s) => /:focus/.test(s));
-    const dark = decls.flatMap(({ prop, value, important }) => darkDeclarations(prop, value, important, file, focus));
-    if (!dark.length) continue;
-    const selectors = splitTopLevel(prelude, ",").filter((s) => {
-      if (/::?-(moz|ms|webkit)-/.test(s)) return false; // vendor pseudos invalidate whole rule lists
-      if (skipElementOnly && ELEMENT_ONLY.test(s)) {
-        stats.skipped.add(s);
-        return false;
-      }
+const stats = { rules: 0, skipped: 0 };
+
+/**
+ * Converts CSS to its dark rules and returns them as text, with the paths of
+ * the local stylesheets it @imports. With `skipElementOnly`, element-only
+ * selectors are dropped.
+ */
+function convert(css, file, skipElementOnly) {
+  const imports = [];
+  const darkRule = (rule) => {
+    const { selectors, declarations } = rule.value;
+    const focus = selectors.every((s) => s.some((c) => c.type === "pseudo-class" && c.kind.startsWith("focus")));
+    const dark = (list) => (list ?? []).flatMap((d) => darkDeclarations(d, file, focus));
+    const block = { declarations: dark(declarations.declarations), importantDeclarations: dark(declarations.importantDeclarations) };
+    if (!(block.declarations.length + block.importantDeclarations.length)) return [];
+    const kept = selectors.filter((s) => {
+      if (s.some(vendorPseudo)) return false;
+      if (skipElementOnly && elementOnly(s)) return !++stats.skipped;
       return true;
     });
-    if (!selectors.length) continue;
+    if (!kept.length) return [];
     stats.rules++;
-    out.push(`${selectors.map(scopeSelector).join(",\n")} {\n${keepLast(dark).map((d) => `  ${d};`).join("\n")}\n}`);
-  }
-  return out;
+    return { ...rule, value: { ...rule.value, selectors: kept.map(scopeSelector), declarations: block, rules: [] } };
+  };
+  const { code, warnings } = transform({
+    filename: file,
+    // Old IE property hacks (`*zoom: 1`), which current browsers ignore; error
+    // recovery would drop the declarations around them too.
+    code: Buffer.from(css.replace(/(?<=[;{]\s*)[*_][a-z-]+\s*:[^;{}]*;?/gi, "")),
+    errorRecovery: true,
+    visitor: {
+      Rule(rule) {
+        if (rule.type === "style") return darkRule(rule);
+        if (rule.type === "media") return rule.value.query.mediaQueries.some((q) => q.mediaType === "print") ? [] : undefined;
+        if (rule.type === "supports") return undefined;
+        if (rule.type === "import" && !/^(https?:)?\/\//i.test(rule.value.url)) {
+          if (rule.value.media.mediaQueries.length || rule.value.supports || rule.value.layer) {
+            throw new Error(`${file}: conditional @import is not supported: ${rule.value.url}`);
+          }
+          imports.push(rule.value.url.split("?")[0]);
+        }
+        return []; // @import, @font-face, @keyframes, @page and the like
+      },
+    },
+  });
+  if (warnings.length) throw new Error(`${file}:${warnings[0].loc.line}: ${warnings[0].message}`);
+  // Conditional blocks whose rules were all dropped.
+  const empty = /^\s*@(media|supports)[^{]*\{\s*\}/gm;
+  let rules = code.toString();
+  while (empty.test(rules)) rules = rules.replace(empty, "");
+  return { rules: rules.trim(), imports };
 }
 
 // ---------------------------------------------------------------- main
@@ -484,7 +391,6 @@ function inlineStyles(file) {
 
 const indent = (text) => text.replace(/^(?=.)/gm, "  ");
 const limit = `to (${USER_CONTENT.join(", ")})`;
-const stats = { rules: 0, skipped: new Set() };
 
 /**
  * A stylesheet's rules, with those of its local @imports first, as they load.
@@ -493,17 +399,13 @@ const stats = { rules: 0, skipped: new Set() };
  */
 function sheetRules(file, ancestors = []) {
   if (ancestors.includes(file)) throw new Error(`Import cycle: ${[...ancestors, file].join(" -> ")}`);
-  const css = stripComments(readFileSync(join(WEBAPP, file), "utf8"));
-  const imported = [...css.matchAll(/@import\s+(?:url\(\s*)?['"]?([^'")\s;]+)['"]?\s*\)?([^;]*);/gi)]
-    .filter((m) => !/^(https?:|\/\/)/i.test(m[1]))
-    .flatMap((m) => {
-      if (m[2].trim()) throw new Error(`${file}: conditional @import is not supported: ${m[0]}`);
-      const path = m[1].split("?")[0];
-      const target = path.startsWith("/") ? path.slice(1) : posix.join(posix.dirname(file), path);
-      if (!existsSync(join(WEBAPP, target))) throw new Error(`${file} imports a missing stylesheet: ${path}`);
-      return sheetRules(target, [...ancestors, file]);
-    });
-  return [...imported, ...convertRules(css, file, false, stats)];
+  const { rules, imports } = convert(readFileSync(join(WEBAPP, file), "utf8"), file, false);
+  const imported = imports.flatMap((path) => {
+    const target = path.startsWith("/") ? path.slice(1) : posix.join(posix.dirname(file), path);
+    if (!existsSync(join(WEBAPP, target))) throw new Error(`${file} imports a missing stylesheet: ${path}`);
+    return sheetRules(target, [...ancestors, file]);
+  });
+  return [...imported, ...(rules ? [rules] : [])];
 }
 
 const HEADER = `/*
@@ -528,8 +430,8 @@ const sheets = linkedStylesheets().filter((file) => {
 // <style> blocks cannot be tied to the pages that render them, so they apply
 // on every page; their element-only selectors (such as \`th\`) are skipped.
 const inline = TEMPLATES.flatMap((file) => {
-  const rules = convertRules(stripComments(inlineStyles(file)), file, true, stats);
-  return rules.length ? [`/* ${file} */\n\n${rules.join("\n\n")}`] : [];
+  const { rules } = convert(inlineStyles(file), file, true);
+  return rules ? [`/* ${file} */\n\n${rules}`] : [];
 });
 outputs.set(TEMPLATES_OUTPUT, scoped(inline));
 outputs.set(
@@ -539,11 +441,6 @@ outputs.set(
 window.RS_DARK_SHEETS = ${JSON.stringify(sheets, null, 2)};
 `,
 );
-
-// Fail loudly if any output is not valid CSS.
-for (const [file, css] of outputs) {
-  if (file.endsWith(".css")) transform({ filename: file, code: Buffer.from(css), errorRecovery: false });
-}
 
 const existing = globSync(`${OUTPUT_DIR}/**/*.{css,js}`, { cwd: WEBAPP });
 if (process.argv.includes("--check")) {
@@ -562,5 +459,5 @@ if (process.argv.includes("--check")) {
     mkdirSync(dirname(join(WEBAPP, file)), { recursive: true });
     writeFileSync(join(WEBAPP, file), text);
   }
-  console.log(`Wrote ${OUTPUT_DIR}: ${stats.rules} rules from ${sheets.length} stylesheets, ${inline.length} templates' <style> blocks; skipped ${stats.skipped.size} element-only selectors in <style> blocks.`);
+  console.log(`Wrote ${OUTPUT_DIR}: ${stats.rules} rules from ${sheets.length} stylesheets, ${inline.length} templates' <style> blocks; skipped ${stats.skipped} element-only selectors in <style> blocks.`);
 }

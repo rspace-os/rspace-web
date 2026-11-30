@@ -4,29 +4,26 @@
  */
 
 @scope (html.dark) to (.textFieldViewModeDiv, .journalPageContent) {
-  :scope #nextEntryButton_mobile,
-  :scope #prevEntryButton_mobile {
-    background-color: rgba(0, 89, 122, 0.5);
-    background-image: none;
-    color: #ffffff;
-  }
-
-  :scope #nextEntryButton_mobile:hover,
-  :scope #nextEntryButton_mobile:focus {
-    background-color: rgba(60, 60, 60, 0.9);
+  :scope #nextEntryButton_mobile, :scope #prevEntryButton_mobile {
+    color: #fff;
+    background-color: #00597a80;
     background-image: none;
   }
 
-  :scope #prevEntryButton_mobile:hover,
-  :scope #prevEntryButton_mobile:focus {
-    background-color: rgba(60, 60, 60, 0.9);
+  :scope #nextEntryButton_mobile:hover, :scope #nextEntryButton_mobile:focus {
+    background-color: #3c3c3ce6;
+    background-image: none;
+  }
+
+  :scope #prevEntryButton_mobile:hover, :scope #prevEntryButton_mobile:focus {
+    background-color: #3c3c3ce6;
     background-image: none;
   }
 
   :scope #toolbar #editEntry {
+    color: #fff;
     background-color: #575c70;
     background-image: none;
-    color: #ffffff;
   }
 
   :scope .journalPageContent {
@@ -41,13 +38,13 @@
   }
 
   :scope #journalEntriesRibbonContent {
-    outline-color: transparent;
+    outline-color: #0000;
   }
 
   :scope .journalEntry {
-    box-shadow: 0px 0px 1px 1px #666666;
-    border-color: #464646;
     background-color: #161b1d;
+    border-color: #464646;
+    box-shadow: 0 0 1px 1px #666;
   }
 
   :scope .journalEntry:hover {
@@ -55,25 +52,21 @@
   }
 
   :scope .journalSelectedEntry {
-    box-shadow: 0px 0px 4px 4px #666666;
     background-color: #242d30;
+    box-shadow: 0 0 4px 4px #666;
   }
 
   :scope .journalName {
-    text-shadow: 0px 0px 13px #161b1d;
+    text-shadow: 0 0 13px #161b1d;
   }
 
   :scope .ribbonNavButton {
     color: #d1d1d1;
-    border-color: #4c4c4c;
-    box-shadow: inset 0 0 1px 1px #1b2123;
+    text-shadow: 0 1px #161b1d;
     background-color: #242d30;
     background-image: none;
-    text-shadow: 0 1px 0 #161b1d;
-  }
-
-  :scope #createMenu {
-    background-color: none;
+    border-color: #4c4c4c;
+    box-shadow: inset 0 0 1px 1px #1b2123;
   }
 
   :scope .rs-entry-navigation {
@@ -81,7 +74,7 @@
   }
 
   :scope .rs-entry-navigation > div[class*="rs-"] {
-    background-color: transparent !important;
+    background-color: #0000 !important;
     background-image: none !important;
   }
 
@@ -91,7 +84,7 @@
   }
 
   :scope .rs-entry-prev-next > div {
-    background-color: transparent;
+    background-color: #0000;
     background-image: none;
   }
 
@@ -100,29 +93,26 @@
   }
 
   :scope .rs-entry-search > input {
-    background-color: rgba(22, 27, 29, 0.5);
+    background-color: #161b1d80;
     background-image: none;
-    border-color: rgba(150, 150, 150, 0.5);
+    border-color: #96969680;
   }
 
-  :scope .rs-entry-search > input:active,
-  :scope .rs-entry-search > input:hover,
-  :scope .rs-entry-search > input:focus {
+  :scope .rs-entry-search > input:active, :scope .rs-entry-search > input:hover, :scope .rs-entry-search > input:focus {
     border-bottom-color: #6389a8;
   }
 
   :scope .rs-entry-search > button[type="submit"] {
     color: #2196f3;
-    background-color: transparent;
+    background-color: #0000;
     background-image: none;
   }
 
   :scope .rs-entry-search > button[type="submit"]:hover {
-    text-shadow: 0px 1px 3px #505050;
+    text-shadow: 0 1px 3px #505050;
   }
 
-  :scope #nextEntryButton,
-  :scope #prevEntryButton {
+  :scope #nextEntryButton, :scope #prevEntryButton {
     color: #9ac7f4;
   }
 }

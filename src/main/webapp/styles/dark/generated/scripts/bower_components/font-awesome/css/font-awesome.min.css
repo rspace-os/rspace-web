@@ -4,11 +4,15 @@
  */
 
 @scope (html.dark) to (.textFieldViewModeDiv, .journalPageContent) {
+  /*!
+   *  Font Awesome 4.7.0 by @davegandy - http://fontawesome.io - @fontawesome
+   *  License - http://fontawesome.io/license (Font: SIL OFL 1.1, CSS: MIT License)
+   */
   :scope .fa-border {
     border-color: #373737;
   }
 
   :scope .fa-inverse {
-    color: #ffffff;
+    color: #fff;
   }
 }
