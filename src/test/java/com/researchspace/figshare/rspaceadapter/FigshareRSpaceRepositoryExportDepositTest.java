@@ -1,6 +1,7 @@
 package com.researchspace.figshare.rspaceadapter;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.client.ExpectedCount.once;
@@ -21,13 +22,20 @@ import com.researchspace.repository.spi.RepositoryOperationResult;
 import com.researchspace.repository.spi.SubmissionMetadata;
 import java.io.File;
 import java.io.IOException;
+import java.io.InputStream;
 import java.net.URL;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipFile;
+import org.apache.commons.io.FilenameUtils;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpMethod;
@@ -35,6 +43,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.BufferingClientHttpRequestFactory;
 import org.springframework.http.client.ClientHttpRequest;
+import org.springframework.http.client.ClientHttpResponse;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.mock.http.client.MockClientHttpRequest;
 import org.springframework.test.web.client.ExpectedCount;
@@ -56,22 +65,29 @@ class FigshareRSpaceRepositoryExportDepositTest {
   private static final String UPLOAD_URL = "https://fup.figshare.com/upload/upload-token";
   private static final String PUBLISHED = "https://api.figshare.com/v2/articles/12345";
 
-  /** The zip itself, plus every entry outside the export's resources/ folder, with their sizes. */
-  private static final Map<String, Long> EXPECTED_UPLOADS =
-      Map.of(
-          "HTMLExportWithAttachments.zip", 752669L,
-          "1403865083408_video.flv", 669036L,
-          "1481555862861_curl_request.rtf", 708L,
-          "1474640706638_200.jpg", 5910L,
-          "doc_CopyPErm1093-24291.html", 4088L,
-          "1474362555770_GENOMIC-DNA-1.pdf", 3919L,
-          "1474628785300_stormpathboot.txt", 1211L,
-          "index.html", 1426L,
-          "a-zIndex.html", 341L,
-          "manifest.txt", 306L);
+  private static final File EXPORT = new File("src/test/resources/HTMLExportWithAttachments.zip");
+
+  /** The zip itself, plus every entry outside the export's resources/ folder. */
+  private static final Set<String> EXPECTED_UPLOADS =
+      Set.of(
+          "HTMLExportWithAttachments.zip",
+          "1403865083408_video.flv",
+          "1481555862861_curl_request.rtf",
+          "1474640706638_200.jpg",
+          "doc_CopyPErm1093-24291.html",
+          "1474362555770_GENOMIC-DNA-1.pdf",
+          "1474628785300_stormpathboot.txt",
+          "index.html",
+          "a-zIndex.html",
+          "manifest.txt");
 
   /** Name and size of each file Figshare is asked to create, in request order. */
   private final Map<String, Long> uploads = Collections.synchronizedMap(new LinkedHashMap<>());
+
+  /** Bytes sent for each file. Files upload one at a time, so a PUT belongs to the latest file. */
+  private final Map<String, byte[]> uploadedBytes = Collections.synchronizedMap(new HashMap<>());
+
+  private volatile String currentFile;
 
   private MockRestServiceServer figshareApi;
   private FigshareRSpaceRepository repo;
@@ -99,7 +115,7 @@ class FigshareRSpaceRepositoryExportDepositTest {
   }
 
   @Test
-  void exportZipIsUploadedWholeAndFileByFileThenPublished() {
+  void exportZipIsUploadedWholeAndFileByFileThenPublished() throws IOException {
     int fileCount = EXPECTED_UPLOADS.size();
     expect(once(), HttpMethod.POST, API + "/account/articles")
         .andRespond(json(HttpStatus.CREATED, "{\"location\": \"" + ARTICLE + "\"}"));
@@ -115,27 +131,27 @@ class FigshareRSpaceRepositoryExportDepositTest {
                 "{\"id\": 67890, \"upload_url\": \""
                     + UPLOAD_URL
                     + "\", \"upload_token\": \"upload-token\", \"status\": \"created\"}"));
-    expect(times(fileCount), HttpMethod.GET, UPLOAD_URL)
-        .andRespond(
-            json(
-                HttpStatus.OK,
-                "{\"token\": \"upload-token\", \"status\": \"PENDING\", \"parts\":"
-                    + " [{\"partNo\": 1, \"startOffset\": 0, \"endOffset\": 4,"
-                    + " \"status\": \"PENDING\", \"locked\": false}]}"));
+    expect(times(fileCount), HttpMethod.GET, UPLOAD_URL).andRespond(this::onePartForCurrentFile);
     expect(times(fileCount), HttpMethod.PUT, UPLOAD_URL + "/1")
+        .andExpect(this::recordPart)
         .andRespond(withStatus(HttpStatus.OK));
     expect(times(fileCount), HttpMethod.POST, FILE).andRespond(withStatus(HttpStatus.ACCEPTED));
     expect(once(), HttpMethod.POST, ARTICLE + "/publish")
         .andRespond(json(HttpStatus.CREATED, "{\"location\": \"" + PUBLISHED + "\"}"));
 
-    File export = new File("src/test/resources/HTMLExportWithAttachments.zip");
-    RepositoryOperationResult result = repo.submitDeposit(depositor(), export, metadata(), null);
+    RepositoryOperationResult result = repo.submitDeposit(depositor(), EXPORT, metadata(), null);
 
     assertTrue(result.isSucceeded(), result.getMessage());
     assertThat(result.getMessage()).contains("Publishing succeeded");
     assertEquals(PUBLISHED, result.getUrl().toString());
-    assertEquals(EXPECTED_UPLOADS, uploads);
+    assertEquals(EXPECTED_UPLOADS, uploads.keySet());
     assertEquals("HTMLExportWithAttachments.zip", uploads.keySet().iterator().next());
+    Map<String, byte[]> fixtureFiles = fixtureFiles();
+    for (String name : EXPECTED_UPLOADS) {
+      byte[] expected = fixtureFiles.get(name);
+      assertEquals(expected.length, uploads.get(name), name);
+      assertArrayEquals(expected, uploadedBytes.get(name), name);
+    }
     figshareApi.verify();
   }
 
@@ -150,7 +166,39 @@ class FigshareRSpaceRepositoryExportDepositTest {
   private void recordUpload(ClientHttpRequest request) throws IOException {
     String body = ((MockClientHttpRequest) request).getBodyAsString();
     JsonNode file = new ObjectMapper().readTree(body);
-    uploads.put(file.get("name").asText(), file.get("size").asLong());
+    currentFile = file.get("name").asText();
+    uploads.put(currentFile, file.get("size").asLong());
+  }
+
+  private ClientHttpResponse onePartForCurrentFile(ClientHttpRequest request) throws IOException {
+    long lastByte = uploads.get(currentFile) - 1;
+    return json(
+            HttpStatus.OK,
+            "{\"token\": \"upload-token\", \"status\": \"PENDING\", \"parts\":"
+                + " [{\"partNo\": 1, \"startOffset\": 0, \"endOffset\": "
+                + lastByte
+                + ", \"status\": \"PENDING\", \"locked\": false}]}")
+        .createResponse(request);
+  }
+
+  private void recordPart(ClientHttpRequest request) {
+    uploadedBytes.put(currentFile, ((MockClientHttpRequest) request).getBodyAsBytes());
+  }
+
+  /** The export zip's own bytes, plus the bytes of every file inside it, by file name. */
+  private static Map<String, byte[]> fixtureFiles() throws IOException {
+    Map<String, byte[]> files = new HashMap<>();
+    files.put(EXPORT.getName(), Files.readAllBytes(EXPORT.toPath()));
+    try (ZipFile zip = new ZipFile(EXPORT)) {
+      for (ZipEntry entry : Collections.list(zip.entries())) {
+        if (!entry.isDirectory()) {
+          try (InputStream in = zip.getInputStream(entry)) {
+            files.put(FilenameUtils.getName(entry.getName()), in.readAllBytes());
+          }
+        }
+      }
+    }
+    return files;
   }
 
   private static IDepositor depositor() {
