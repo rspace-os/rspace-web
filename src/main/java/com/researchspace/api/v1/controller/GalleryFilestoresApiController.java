@@ -26,7 +26,6 @@ import com.researchspace.netfiles.NfsClient;
 import com.researchspace.netfiles.NfsFactory;
 import com.researchspace.netfiles.NfsFileDetails;
 import com.researchspace.netfiles.NfsFileTreeNode;
-import com.researchspace.netfiles.NfsFolderDetails;
 import com.researchspace.netfiles.NfsTarget;
 import com.researchspace.service.FilestoreWriteManager;
 import com.researchspace.service.NfsFieldLinkManager;
@@ -167,9 +166,11 @@ public class GalleryFilestoresApiController extends GalleryFilestoresBaseApiCont
 
   /**
    * On filesystems with per-user logins the caller's own login must read the item: a folder must
-   * browse, a file must open. Listing the parent tells which it is, since some backends (SFTP) list
-   * a file the caller cannot open. Filesystems without per-user logins are gated by their
-   * allowlists alone, and an unknown filestore is left to the lookup's 404.
+   * browse, a file must open. The client says which it is, read by the path a download opens, the
+   * rule the lookups match links by. A parent folder's listing cannot stand in for that: it can
+   * hide the item, show a link to a folder as a file, or show another item than the download opens.
+   * Filesystems without per-user logins are gated by their allowlists alone, and an unknown
+   * filestore is left to the lookup's 404.
    */
   private void assertItemReadableWithOwnLogin(
       User user, NfsFileStore filestore, String remotePath) {
@@ -179,14 +180,15 @@ public class GalleryFilestoresApiController extends GalleryFilestoresBaseApiCont
     }
     NfsClient client = getNfsClientForUserAndFilesystem(user, filestore.getFileSystem());
     String path = StringUtils.removeEnd(filestore.getAbsolutePath(remotePath), "/");
+    NfsTarget target = new NfsTarget(path, null);
     try {
-      if (StringUtils.strip(remotePath, "/").isEmpty() || isFolderIn(client, path)) {
-        // the folder query answers on SMB even when listing is denied; browsing fails instead
+      if (StringUtils.strip(remotePath, "/").isEmpty() || client.isFolder(target)) {
+        // the type still reads on SMB when listing is denied; browsing fails instead
         if (client.createFileTree(path, null, filestore) != null) {
           return;
         }
       } else {
-        NfsFileDetails file = client.queryNfsFileForDownload(new NfsTarget(path, null));
+        NfsFileDetails file = client.queryNfsFileForDownload(target);
         // closing the stream alone leaves an SMB file handle open
         try (InputStream opened = file.getRemoteInputStream()) {
           if (opened != null) {
@@ -208,23 +210,6 @@ public class GalleryFilestoresApiController extends GalleryFilestoresBaseApiCont
       client.closeSession();
     }
     throw new NotFoundException(getMessage("netFileStores.export.resourceNotAccessible"));
-  }
-
-  /**
-   * Whether {@code path} is listed as a folder in its parent; throws if the parent cannot be
-   * listed.
-   */
-  private static boolean isFolderIn(NfsClient client, String path) throws IOException {
-    int slash = path.lastIndexOf('/');
-    String parentPath = slash < 0 ? "" : slash == 0 ? "/" : path.substring(0, slash);
-    NfsFolderDetails parent = client.queryForNfsFolder(new NfsTarget(parentPath, null));
-    String name = path.substring(slash + 1);
-    // an item its parent does not list is opened as a file: SMBJ glues the folder a server URL
-    // names after the share to a path without a slash, so that file is not in the listed folder
-    return parent.getContent().stream()
-        // iRODS names a listed collection by its absolute path
-        .filter(item -> name.equals(StringUtils.substringAfterLast("/" + item.getName(), "/")))
-        .anyMatch(NfsFolderDetails.class::isInstance);
   }
 
   /**

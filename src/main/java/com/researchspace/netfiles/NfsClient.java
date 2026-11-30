@@ -59,6 +59,18 @@ public interface NfsClient extends Serializable {
    */
   NfsFolderDetails queryForNfsFolder(NfsTarget nfsTarget) throws IOException;
 
+  /**
+   * Whether the target names a folder, asked of the file system itself and read by the path a
+   * download of the target opens. The parent folder's listing is not consulted: it can hide the
+   * item or show another one.
+   *
+   * @return true for a folder; false for a file, and for a missing item on a client that cannot
+   *     tell the two apart, where opening it then fails
+   * @throws IOException if the file system refuses the query or, where the client can tell, the
+   *     item does not exist
+   */
+  boolean isFolder(NfsTarget nfsTarget) throws IOException;
+
   /*** DEFAULT methods ***/
 
   /**
