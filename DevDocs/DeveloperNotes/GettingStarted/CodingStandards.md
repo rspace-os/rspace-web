@@ -107,9 +107,11 @@ RSpace picks the profile when the app starts, not when it is built. Passing
 `ProdConfigWiringTest` checks the `prod` wiring. It boots the full `prod` Spring
 context and checks the startup initialisers, so a broken prod bean fails the
 Spring test run instead of a deployment. `-Dfast=true` skips it, and it takes
-about a minute. Booting the context runs the prod startup initialisers against
-the configured database, as an app start would. The tests themselves only read
-data:
+about a minute. Booting the context runs the prod startup initialisers, as an
+app start would. They write to the database: they create missing built-in forms
+and change system settings. By default the test uses a throwaway MariaDB in Docker.
+If you pass `-Djdbc.url`, point it at a database you can lose. The tests
+themselves only read data:
 
 ```bash
 mvn test -Dtest=ProdConfigWiringTest

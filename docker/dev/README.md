@@ -505,3 +505,7 @@ The stack reproduces the documented local workflow, just containerized:
   MariaDB 10.11. Set `DB_IMAGE=mariadb:10.11` in `docker/dev/.env` before the
   first `up` to run the dev stack against that version. Use a separate worktree
   for each version; do not reuse a database volume across MariaDB major versions.
+
+`RSPACE_SPRING_PROFILE=run` only works on a database that `run` created. `up`
+reuses this worktree's database, and on one that `prod` created, account
+creation fails. Try `run` in a separate worktree, which gets its own database.
