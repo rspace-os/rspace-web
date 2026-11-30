@@ -13,7 +13,7 @@
   }
 
   :scope .fileTreeButtons .sortingSettingsLabel {
-    color: #ffffff;
+    color: #fff;
   }
 
   :scope .fileTreeButtons .sortingSettings select {
@@ -26,17 +26,17 @@
   }
 
   :scope .fileTreeBrowserPanel .fancytree-container {
-    background-color: transparent;
+    background-color: #0000;
     background-image: none;
   }
 
   :scope .fileTreeBrowserPanel .fancytree-node.fancytree-selected .fancytree-title {
-    background-color: rgba(54, 67, 71, 0.5);
+    background-color: #36434780;
     background-image: none;
   }
 
-  :scope .fileTreeBrowserPanel .fancytree-node.record>.fancytree-icon {
-    background-image: url(/image/getIconImage/-1);
+  :scope .fileTreeBrowserPanel .fancytree-node.record > .fancytree-icon {
+    background-image: url("/image/getIconImage/-1");
   }
 
   :scope #showFileTreeSmall {
@@ -44,6 +44,6 @@
   }
 
   :scope #showFileTreeSmall:hover {
-    color: #c0c0c0;
+    color: silver;
   }
 }

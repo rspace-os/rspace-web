@@ -4,11 +4,7 @@
  */
 
 @scope (html.dark) to (.textFieldViewModeDiv, .journalPageContent) {
-  :scope .replace {
-    background-color: transparent;
-  }
-
-  :scope .replace * {
-    background-color: transparent;
+  :scope .replace, :scope .replace * {
+    background-color: #0000;
   }
 }

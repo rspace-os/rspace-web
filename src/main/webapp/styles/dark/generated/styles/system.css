@@ -24,13 +24,8 @@
     border-color: #3e3e3e;
   }
 
-  :scope .table_headRow {
+  :scope .table_headRow, :scope .table_headRow th {
     background-color: #273134;
-  }
-
-  :scope .table_headRow th {
-    background-color: #273134;
-    border-color: currentcolor;
   }
 
   :scope .table_listRow {
@@ -42,24 +37,8 @@
     border-color: #3e3e3e;
   }
 
-  :scope .temporary {
-    color: #dddddd;
-  }
-
-  :scope .temporary a {
-    color: #dddddd;
-  }
-
-  :scope .temporary a:visited {
-    color: #dddddd;
-  }
-
-  :scope .temporary a:hover {
-    color: #dddddd;
-  }
-
-  :scope .temporary a:active {
-    color: #dddddd;
+  :scope .temporary, :scope .temporary a, :scope .temporary a:visited, :scope .temporary a:hover, :scope .temporary a:active {
+    color: #ddd;
   }
 
   :scope .scrollingSelection {
@@ -67,9 +46,9 @@
   }
 
   :scope .systemButton {
-    border-color: #afafaf;
-    background-color: transparent;
+    background-color: #0000;
     background-image: none;
+    border-color: #afafaf;
     text-shadow: none !important;
   }
 
@@ -78,9 +57,9 @@
   }
 
   :scope #searchSystemListButton {
-    border-color: #6389a8;
-    color: #ffffff;
+    color: #fff;
     background-color: #33495b;
+    border-color: #6389a8;
   }
 
   :scope #userStats {
@@ -93,41 +72,36 @@
   }
 
   :scope .pageTopButton {
-    border-color: #afafaf;
-    background-color: transparent;
+    background-color: #0000;
     background-image: none;
+    border-color: #afafaf;
     text-shadow: none !important;
   }
 
   :scope .pageTopButton:focus {
-    box-shadow: 0px 0px 5px rgba(209, 209, 209, 0.8) !important;
+    box-shadow: 0 0 5px #d1d1d1cc !important;
   }
 
-  :scope #communitiesList,
-  :scope #groupsList {
+  :scope #communitiesList, :scope #groupsList {
     border-color: #3e3e3e;
-  }
-
-  :scope .warning {
-    border-color: currentcolor;
   }
 
   :scope .warning {
     color: #f8dbae;
     background-color: #463e1b;
+    border-color: currentColor;
   }
 
   :scope #topBar a {
     color: #c0e2fc;
   }
 
-  :scope #topBar a:hover,
-  :scope #topBar a:focus {
-    color: #ffffff;
+  :scope #topBar a:hover, :scope #topBar a:focus {
+    color: #fff;
   }
 
   :scope #topBar a:focus {
-    text-shadow: 0px 0px 5px rgba(209, 209, 209, 0.8) !important;
+    text-shadow: 0 0 5px #d1d1d1cc !important;
   }
 
   :scope #topBar .divider:after {
@@ -135,9 +109,9 @@
   }
 
   :scope .topSectionTextIconBtn {
-    border-color: #afafaf;
-    background-color: transparent;
+    background-color: #0000;
     background-image: none;
+    border-color: #afafaf;
     text-shadow: none !important;
   }
 
@@ -145,11 +119,7 @@
     color: #cbcbcb;
   }
 
-  :scope .settingCancelLink {
-    border-color: #afafaf;
-  }
-
-  :scope .settingSaveLink {
+  :scope .settingCancelLink, :scope .settingSaveLink {
     border-color: #afafaf;
   }
 }

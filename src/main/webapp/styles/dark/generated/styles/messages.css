@@ -9,7 +9,7 @@
   }
 
   :scope .messageButtonClass {
-    background-color: transparent;
+    background-color: #0000;
   }
 
   :scope .commCount {
@@ -20,19 +20,11 @@
     background-color: #232c2f;
   }
 
-  :scope .mainMessage a {
+  :scope .mainMessage a, :scope .mainMessage a:visited {
     color: #9ac7f4;
   }
 
-  :scope .mainMessage a:visited {
-    color: #9ac7f4;
-  }
-
-  :scope .mainMessage a:hover {
-    color: #f79797;
-  }
-
-  :scope .mainMessage a:active {
+  :scope .mainMessage a:hover, :scope .mainMessage a:active {
     color: #f79797;
   }
 
@@ -40,19 +32,11 @@
     border-color: #3b3b3b;
   }
 
-  :scope #notification_linkMenu a {
+  :scope #notification_linkMenu a, :scope #notification_linkMenu a:visited {
     color: #9ac7f4;
   }
 
-  :scope #notification_linkMenu a:visited {
-    color: #9ac7f4;
-  }
-
-  :scope #notification_linkMenu a:hover {
-    color: #f79797;
-  }
-
-  :scope #notification_linkMenu a:active {
+  :scope #notification_linkMenu a:hover, :scope #notification_linkMenu a:active {
     color: #f79797;
   }
 }

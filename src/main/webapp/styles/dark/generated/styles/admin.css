@@ -8,13 +8,8 @@
     border-color: #3e3e3e;
   }
 
-  :scope .table_headRow {
+  :scope .table_headRow, :scope .table_headRow th {
     background-color: #273134;
-  }
-
-  :scope .table_headRow th {
-    background-color: #273134;
-    border-color: currentcolor;
   }
 
   :scope .table_listRow {
@@ -27,20 +22,20 @@
   }
 
   :scope .publicListButton {
-    border-color: #afafaf;
-    background-color: transparent;
+    background-color: #0000;
     background-image: none;
+    border-color: #afafaf;
     text-shadow: none !important;
   }
 
   :scope .publicListButton:focus {
-    box-shadow: 0px 0px 5px rgba(209, 209, 209, 0.8) !important;
+    box-shadow: 0 0 5px #d1d1d1cc !important;
   }
 
   :scope .formAction {
-    border-color: #afafaf;
-    background-color: transparent;
+    background-color: #0000;
     background-image: none;
+    border-color: #afafaf;
   }
 
   :scope .breadcrumbForm {

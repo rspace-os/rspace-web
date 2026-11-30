@@ -5,25 +5,25 @@
 
 @scope (html.dark) to (.textFieldViewModeDiv, .journalPageContent) {
   :scope #owncloudDialogTree .fancytree-container {
-    background-color: transparent;
+    background-color: #0000;
     background-image: none;
   }
 
   :scope #owncloudDialogTree .fancytree-node.fancytree-selected .fancytree-title {
-    background-color: rgba(54, 67, 71, 0.5);
+    background-color: #36434780;
     background-image: none;
   }
 
   :scope #owncloudDialogTree .fancytree-active .fancytree-title {
-    background-color: rgba(0, 89, 122, 0.5);
+    background-color: #00597a80;
     background-image: none;
   }
 
-  :scope #owncloudDialogTree .fancytree-node>.fancytree-icon {
-    background-image: url(/image/getIconImage/-1);
+  :scope #owncloudDialogTree .fancytree-node > .fancytree-icon {
+    background-image: url("/image/getIconImage/-1");
   }
 
-  :scope #owncloudDialogTree .fancytree-folder>img.fancytree-icon {
+  :scope #owncloudDialogTree .fancytree-folder > img.fancytree-icon {
     background-image: none;
   }
 
@@ -32,17 +32,14 @@
   }
 
   :scope #owncloudDialogTree span.fancytree-checkbox {
-    background-image: url(/images/checkbox_unchecked.png);
+    background-image: url("/images/checkbox_unchecked.png");
   }
 
-  :scope #owncloudDialogTree .fancytree-loading span.fancytree-expander,
-  :scope #owncloudDialogTree .fancytree-loading span.fancytree-expander:hover,
-  :scope #owncloudDialogTree .fancytree-statusnode-loading span.fancytree-icon,
-  :scope #owncloudDialogTree .fancytree-statusnode-loading span.fancytree-icon:hover {
+  :scope #owncloudDialogTree .fancytree-loading span.fancytree-expander, :scope #owncloudDialogTree .fancytree-loading span.fancytree-expander:hover, :scope #owncloudDialogTree .fancytree-statusnode-loading span.fancytree-icon, :scope #owncloudDialogTree .fancytree-statusnode-loading span.fancytree-icon:hover {
     background-image: none;
   }
 
   :scope #owncloudDialogTree .fancytree-selected span.fancytree-checkbox {
-    background-image: url(/images/checkbox_checked.png);
+    background-image: url("/images/checkbox_checked.png");
   }
 }

@@ -5,25 +5,13 @@
 
 @scope (html.dark) to (.textFieldViewModeDiv, .journalPageContent) {
   :scope .remover {
-    background-color: transparent;
+    color: #e6c0b1;
+    background-color: #0000;
     background-image: none;
     border-color: #4e4e4e;
-    color: #e6c0b1;
   }
 
-  :scope a.deLink:link {
-    color: #e3e3e3;
-  }
-
-  :scope a.deLink:visited {
-    color: #e3e3e3;
-  }
-
-  :scope a.deLink:hover {
-    color: #e3e3e3;
-  }
-
-  :scope a.deLink:active {
+  :scope a.deLink:link, :scope a.deLink:visited, :scope a.deLink:hover, :scope a.deLink:active {
     color: #e3e3e3;
   }
 
@@ -32,10 +20,10 @@
   }
 
   :scope .getAudit.asc {
-    background-image: url(/images/arrow_down.png);
+    background-image: url("/images/arrow_down.png");
   }
 
   :scope .getAudit.desc {
-    background-image: url(/images/arrow_up.png);
+    background-image: url("/images/arrow_up.png");
   }
 }
