@@ -99,7 +99,7 @@ describe("filestoreTargetOf", () => {
     expect(filestoreTargetOf(root)).toBeNull();
   });
 
-  it.each([" ", "/data/./run.dat", "/data/..", "./run.dat"])(
+  it.each([" ", "/\u001f", "/data/./run.dat", "/data/..", "./run.dat"])(
     "refuses %j, which names no item the server can save",
     (remotePath) => {
       const file = { id: null, name: "x", path: [filestoreNode], remotePath } as unknown as GalleryFile;
@@ -107,6 +107,12 @@ describe("filestoreTargetOf", () => {
       expect(filestoreTargetOf(file)).toBeNull();
     },
   );
+
+  it.each(["/\u00a0", "/\ufeff"])("keeps %j, a name the server does not count as blank", (remotePath) => {
+    const file = { id: null, name: "x", path: [filestoreNode], remotePath } as unknown as GalleryFile;
+
+    expect(filestoreTargetOf(file)?.target.remotePath).toBe(remotePath);
+  });
 
   it("keeps a name that only starts with a dot", () => {
     const hidden = {

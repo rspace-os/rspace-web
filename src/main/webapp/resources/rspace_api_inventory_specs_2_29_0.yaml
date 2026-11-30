@@ -6086,11 +6086,13 @@ components:
     InventoryLink:
       description: >
         The value of a Link field, the `link` of a field of type 'link': a DataCite relation type
-        and exactly one target, a Global ID or a filestore item (one of the two variants below). On
-        a template it is the default link, which cannot target a filestore item.
+        and exactly one target, a Global ID or a filestore item, or null for no link (one of the
+        variants below). On a template it is the default link, which cannot target a filestore
+        item.
       oneOf:
         - title: Global ID target
           description: Targets an RSpace record by its Global ID, optionally pinned to a version.
+          type: object
           additionalProperties: false
           required:
             - relationType
@@ -6110,6 +6112,7 @@ components:
               description: Pinned version of the target, null for the latest.
         - title: Filestore target
           description: Targets a file or folder inside a filestore, which has no versions.
+          type: object
           additionalProperties: false
           required:
             - relationType
@@ -6131,6 +6134,13 @@ components:
               enum:
                 - null
               description: Always null; a filestore item has no versions.
+        - title: No link
+          description: >
+            null: no link. Returned for an extra field that holds none, whatever its type; sent
+            in a request, it clears the field's link.
+          nullable: true
+          enum:
+            - null
     InventoryLinkFilestoreTarget:
       description: >
         A file or folder inside a filestore; present only on links that target a filestore item.

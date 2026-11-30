@@ -69,6 +69,11 @@ export function validateTarget(targetGlobalId: string, sourceGlobalId: string): 
   return { ok: true, reason: "" };
 }
 
+// Blank as the server's StringUtils.isBlank reads it, through Java's Character.isWhitespace, which
+// differs from String.prototype.trim: no-break spaces and U+FEFF are not blank, U+001C-U+001F are.
+// biome-ignore lint/suspicious/noControlCharactersInRegex: Java's whitespace set includes these control characters
+const JAVA_BLANK = /^[\t-\r\u001c-\u0020\u1680\u2000-\u2006\u2008-\u200a\u2028\u2029\u205f\u3000]*$/;
+
 /**
  * The link target for a file or folder picked inside a filestore, or null for anything else (the
  * filestore itself or its root, an item of another Gallery section). The path is given in the form
@@ -80,7 +85,7 @@ export function filestoreTargetOf(file: GalleryFile): { target: FilestoreLinkTar
   if (!("remotePath" in file) || typeof file.remotePath !== "string" || typeof filestore?.id !== "number") return null;
   const relativePath = file.remotePath.replace(/^\/+|\/+$/g, "");
   // the server's rule: a blank path is the filestore's root, and a "." or ".." segment resolves to nothing
-  if (relativePath.trim() === "" || relativePath.split("/").some((s) => s === "." || s === "..")) return null;
+  if (JAVA_BLANK.test(relativePath) || relativePath.split("/").some((s) => s === "." || s === "..")) return null;
   return {
     target: { filestoreId: filestore.id, remotePath: `/${relativePath}` },
     filestoreName: filestore.name,
