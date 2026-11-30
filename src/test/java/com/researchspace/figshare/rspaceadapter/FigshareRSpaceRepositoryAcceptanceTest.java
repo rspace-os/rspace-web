@@ -29,7 +29,7 @@ import org.springframework.test.context.TestPropertySource;
 @ContextConfiguration(classes = {SpringTestConfig.class})
 @ActiveProfiles("figshare-test")
 @TestPropertySource(locations = "classpath:/deployments/dev/deployment.properties")
-@EnabledIfSystemProperty(named = "nightly", matches = "(|true)")
+@EnabledIfSystemProperty(named = "figshare.realConnectionTests", matches = "true")
 @Slf4j
 public class FigshareRSpaceRepositoryAcceptanceTest {
 

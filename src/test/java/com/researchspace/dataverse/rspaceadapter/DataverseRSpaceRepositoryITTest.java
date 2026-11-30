@@ -37,7 +37,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.test.context.TestPropertySource;
 
 @DataverseSpringTest
-@EnabledIfSystemProperty(named = "nightly", matches = "(|true)")
+@EnabledIfSystemProperty(named = "dataverse.realConnectionTests", matches = "true")
 @TestPropertySource(locations = "classpath:/deployments/dev/deployment.properties")
 public class DataverseRSpaceRepositoryITTest {
 

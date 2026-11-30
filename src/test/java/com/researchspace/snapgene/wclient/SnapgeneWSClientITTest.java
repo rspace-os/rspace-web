@@ -40,7 +40,7 @@ import org.springframework.test.context.TestPropertySource;
 @ContextConfiguration(classes = SnapgeneTestConfig.class)
 @ActiveProfiles("snapgene-test")
 @TestPropertySource(locations = "classpath:/deployments/dev/deployment.properties")
-@EnabledIfSystemProperty(named = "nightly", matches = "(|true)")
+@EnabledIfSystemProperty(named = "snapgene.realConnectionTests", matches = "true")
 @Slf4j
 public class SnapgeneWSClientITTest {
 
