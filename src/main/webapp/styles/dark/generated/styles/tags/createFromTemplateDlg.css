@@ -4,21 +4,12 @@
  */
 
 @scope (html.dark) to (.textFieldViewModeDiv, .journalPageContent) {
-  :scope #templateDlgTabs {
-    background-color: transparent;
-    background-image: none;
-  }
-
-  :scope #templateDlgTabs .ui-tabs-nav {
-    background-color: transparent;
+  :scope #templateDlgTabs, :scope #templateDlgTabs .ui-tabs-nav {
+    background-color: #0000;
     background-image: none;
   }
 
   :scope .bootstrap-namespace .templatesTable.table tr.active td {
     background-color: #293236;
-  }
-
-  :scope #createFromTemplateDlg #templateDlgTabs .templatesTable {
-    border-color: currentcolor;
   }
 }

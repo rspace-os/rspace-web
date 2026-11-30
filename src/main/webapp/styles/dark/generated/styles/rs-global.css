@@ -5,8 +5,9 @@
 
 @scope (html.dark) to (.textFieldViewModeDiv, .journalPageContent) {
   :scope .modal-backdrop {
-    background-color: #000000;
+    background-color: #000;
   }
+
 
   :scope .experimental-bootstrap-modal .modal .modal-header {
     border-bottom-color: #afafaf;
@@ -20,16 +21,12 @@
     border-top-color: #afafaf;
   }
 
-  :scope button:focus,
-  :scope input[type="button"]:focus,
-  :scope input[type="submit"]:focus,
-  :scope input[type="file"]:focus,
-  :scope select:focus {
-    box-shadow: 0px 0px 5px rgba(209, 209, 209, 0.8) !important;
+  :scope button:focus, :scope input[type="button"]:focus, :scope input[type="submit"]:focus, :scope input[type="file"]:focus, :scope select:focus {
+    box-shadow: 0 0 5px #d1d1d1cc !important;
   }
 
   :scope .ui-tabs-nav li[role="tab"]:focus {
-    box-shadow: -1px -2px 5px -1px rgba(209, 209, 209, 0.8) !important;
+    box-shadow: -1px -2px 5px -1px #d1d1d1cc !important;
   }
 
   :scope .rs-navbar__tab:focus {
@@ -38,12 +35,12 @@
 
   :scope .tagit-choice:focus .tagit-close .text-icon {
     background-color: #7d0000;
-    color: #ffffff !important;
+    color: #fff !important;
   }
 
   :scope .specialMsgUpdate > input[type="submit"] {
     background-image: none;
-    border-color: transparent;
+    border-color: #0000;
   }
 
   :scope .field-name {
@@ -69,14 +66,13 @@
   }
 
   :scope #menuScrollContainer #menuFixer #menuMover .menuInnerPanel {
-    border-color: #303030;
     background-color: #161b1d;
     background-image: none;
+    border-color: #303030;
   }
 
-  :scope #menuScrollContainer #menuFixer #menuMover .menuInnerPanel:hover,
-  :scope #menuScrollContainer #menuFixer #menuMover .menuInnerPanel:focus-within {
-    box-shadow: 1px 1px 4px 4px rgba(0, 0, 0, 0.2);
+  :scope #menuScrollContainer #menuFixer #menuMover .menuInnerPanel:hover, :scope #menuScrollContainer #menuFixer #menuMover .menuInnerPanel:focus-within {
+    box-shadow: 1px 1px 4px 4px #0003;
   }
 
   :scope #menuScrollContainer #menuFixer #menuMover .menuInnerPanel a {
@@ -88,76 +84,67 @@
   }
 
   :scope #menuScrollContainer #menuFixer #menuMover .menuInnerPanel a:focus {
-    box-shadow: 0px 0px 5px rgba(209, 209, 209, 0.8) !important;
+    box-shadow: 0 0 5px #d1d1d1cc !important;
   }
 
   :scope #menuScrollContainer .menuScrollButton {
-    color: #ffffff;
-    background-color: rgba(7, 78, 134, 0.7);
+    color: #fff;
+    text-shadow: 1px 1px 3px #000;
+    background-color: #074e86b3;
     background-image: none;
-    text-shadow: 1px 1px 3px #000000;
   }
 
   :scope #menuScrollContainer .menuScrollButton:hover {
-    background-color: rgba(7, 78, 134, 0.95);
+    background-color: #074e86f2;
     background-image: none;
   }
 
   :scope #menuScrollContainer .menuScrollButton.leftScroller {
-    box-shadow: 4px 0px 5px -2px rgba(70, 70, 70, 0.7);
+    box-shadow: 4px 0 5px -2px #464646b3;
   }
 
   :scope #menuScrollContainer .menuScrollButton.leftScroller:hover {
-    box-shadow: 4px 0px 5px -2px rgba(70, 70, 70, 0.9);
+    box-shadow: 4px 0 5px -2px #464646e6;
   }
 
   :scope #menuScrollContainer .menuScrollButton.rightScroller {
-    box-shadow: -4px 0px 5px -2px rgba(70, 70, 70, 0.7);
+    box-shadow: -4px 0 5px -2px #464646b3;
   }
 
   :scope #menuScrollContainer .menuScrollButton.rightScroller:hover {
-    box-shadow: -4px 0px 5px -2px rgba(70, 70, 70, 0.9);
+    box-shadow: -4px 0 5px -2px #464646e6;
   }
 
+
   :scope .groupsListLink {
-    border-color: #afafaf;
     background-color: #161b1d;
     background-image: none;
+    border-color: #afafaf;
     text-shadow: none !important;
   }
 
-  :scope div .searchInputHolder {
-    border-color: currentcolor;
-    border-right-color: currentcolor;
-  }
-
   :scope div .searchButton {
-    border-color: #6389a8;
-    color: #ffffff;
+    color: #fff;
     background-color: #074e86;
+    border-color: #6389a8;
   }
 
   :scope div .searchButton:hover {
     background-color: #33495b;
   }
 
-  :scope #toolbar .toolbar-small a,
-  :scope #toolbar .toolbar-small button {
-    background-color: transparent;
+  :scope #toolbar .toolbar-small a, :scope #toolbar .toolbar-small button {
+    background-color: #0000;
     background-image: none;
     box-shadow: none !important;
   }
 
-  :scope #toolbar .toolbar-small > .nav > li > a,
-  :scope #toolbar .toolbar-small > .nav > li > button {
-    color: #ffffff;
+  :scope #toolbar .toolbar-small > .nav > li > a, :scope #toolbar .toolbar-small > .nav > li > button {
+    color: #fff;
   }
 
-  :scope #toolbar .toolbar-small > .nav > li > a:hover,
-  :scope #toolbar .toolbar-small > .nav > li > a:focus,
-  :scope #toolbar .toolbar-small > .nav > li > button:hover,
-  :scope #toolbar .toolbar-small > .nav > li > button:focus {
-    color: #c0c0c0 !important;
+  :scope #toolbar .toolbar-small > .nav > li > a:hover, :scope #toolbar .toolbar-small > .nav > li > a:focus, :scope #toolbar .toolbar-small > .nav > li > button:hover, :scope #toolbar .toolbar-small > .nav > li > button:focus {
+    color: silver !important;
   }
 
   :scope #toolbar .toolbar-small li.dropdown .dropdown-menu {
@@ -165,13 +152,12 @@
   }
 
   :scope #toolbar .toolbar-small li.dropdown .dropdown-menu li button {
-    color: #ffffff;
+    color: #fff;
   }
 
-  :scope #toolbar .toolbar-small li.dropdown .dropdown-menu li button:focus,
-  :scope #toolbar .toolbar-small li.dropdown .dropdown-menu li button:hover {
-    background-color: #1f2629;
+  :scope #toolbar .toolbar-small li.dropdown .dropdown-menu li button:focus, :scope #toolbar .toolbar-small li.dropdown .dropdown-menu li button:hover {
     color: #cbcbcb;
+    background-color: #1f2629;
   }
 
   :scope #toolbar .toolbar-small li.dropdown.open .dropdown-menu {
@@ -184,25 +170,24 @@
   }
 
   :scope #error #content pre.message {
-    border-color: #5c3131;
     background-color: #391515;
     background-image: none;
-    box-shadow: 1px 0px 2px rgba(0, 0, 0, 0.5) inset;
+    border-color: #5c3131;
+    box-shadow: inset 1px 0 2px #00000080;
   }
 
   :scope #status * {
     color: #cbcbcb;
   }
 
-  :scope .pagination.new li a,
-  :scope .pagination.new li span {
+  :scope .pagination.new li a, :scope .pagination.new li span {
     color: #bfbfbf !important;
   }
 
   :scope .pagination.new li a:not(.blank_space):hover {
-    border-color: #666666 !important;
+    color: #fff !important;
     background-color: #00597a !important;
-    color: #ffffff !important;
+    border-color: #666 !important;
   }
 
   :scope .pagination.new li a.blank_space {
@@ -211,19 +196,18 @@
   }
 
   :scope .pagination.new li a:focus {
-    text-shadow: 0px 0px 5px rgba(209, 209, 209, 0.8) !important;
+    text-shadow: 0 0 5px #d1d1d1cc !important;
   }
 
-  :scope .pagination.new li.active a,
-  :scope .pagination.new li.active span {
+  :scope .pagination.new li.active a, :scope .pagination.new li.active span {
+    color: #fff !important;
     background-color: #00597a !important;
     background-image: none !important;
-    color: #ffffff !important;
   }
 
   :scope .pagination.new li:hover {
-    color: #ffffff !important;
-    border-color: #666666;
+    border-color: #666;
+    color: #fff !important;
   }
 
   :scope .numRecordsForm .form-group .control-label {
@@ -231,87 +215,69 @@
   }
 
   :scope .numRecordsForm .form-group select#numberRecordsId {
-    border-color: transparent;
     border-color: #afafaf;
   }
 
   :scope .numRecordsForm .form-group select#numberRecordsId:hover {
-    border-color: #666666;
+    border-color: #666;
   }
 
   :scope .numRecordsForm .form-group #applyNumberRecords {
     color: #c0e2fc;
   }
 
-  :scope .numRecordsForm .form-group #applyNumberRecords:hover,
-  :scope .numRecordsForm .form-group #applyNumberRecords:focus {
-    color: #ffffff;
+  :scope .numRecordsForm .form-group #applyNumberRecords:hover, :scope .numRecordsForm .form-group #applyNumberRecords:focus {
+    color: #fff;
   }
 
   :scope .crudopsTopPanel {
     border-color: #3a3a3a;
-    border-top-color: currentcolor;
   }
 
-  :scope .crudopsTopPanel ul li,
-  :scope .crudopsTopPanel ul a.link,
-  :scope .crudopsTopPanel a,
-  :scope #newFolderMediaGallery {
-    border-color: #2196f3;
-    background-color: transparent;
+  :scope .crudopsTopPanel ul li, :scope .crudopsTopPanel ul a.link, :scope .crudopsTopPanel a, :scope #newFolderMediaGallery {
     color: #bfbfbf;
+    background-color: #0000;
+    border-color: #2196f3;
   }
 
-  :scope .crudopsTopPanel ul li:hover,
-  :scope .crudopsTopPanel ul a.link:hover,
-  :scope .crudopsTopPanel a:hover,
-  :scope #newFolderMediaGallery:hover {
+  :scope .crudopsTopPanel ul li:hover, :scope .crudopsTopPanel ul a.link:hover, :scope .crudopsTopPanel a:hover, :scope #newFolderMediaGallery:hover {
+    color: #fff;
     background-color: #074e86;
-    color: #ffffff;
   }
 
-  :scope .crudopsTopPanel ul li:focus-within,
-  :scope .crudopsTopPanel ul a.link:focus-within {
-    box-shadow: 0px 0px 5px rgba(209, 209, 209, 0.8) !important;
+  :scope .crudopsTopPanel ul li:focus-within, :scope .crudopsTopPanel ul a.link:focus-within {
+    box-shadow: 0 0 5px #d1d1d1cc !important;
   }
 
-  :scope .crudopsTopPanel ul li a,
-  :scope .crudopsTopPanel ul a.link a {
+  :scope .crudopsTopPanel ul li a, :scope .crudopsTopPanel ul a.link a {
     color: inherit !important;
   }
 
-  :scope .crudopsTopPanel ul li a:focus,
-  :scope .crudopsTopPanel ul a.link a:focus {
-    box-shadow: 0px 0px 5px rgba(209, 209, 209, 0.8) !important;
+  :scope .crudopsTopPanel ul li a:focus, :scope .crudopsTopPanel ul a.link a:focus {
+    box-shadow: 0 0 5px #d1d1d1cc !important;
   }
 
   :scope #searchModePanel {
-    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
-    color: #ffffff;
+    color: #fff;
+    box-shadow: 0 1px 2px #0000004d;
   }
 
-  :scope #searchModePanel button,
-  :scope #searchModePanel #resetSearch {
-    background-color: #161b1d;
+  :scope #searchModePanel button, :scope #searchModePanel #resetSearch {
     color: #e3e3e3;
+    background-color: #161b1d;
   }
 
-  :scope #searchModePanel button,
-  :scope #searchModePanel #resetSearch:hover {
+  :scope #searchModePanel button, :scope #searchModePanel #resetSearch:hover {
+    color: #fff;
     background-color: #33495b;
-    color: #ffffff;
   }
 
   :scope .panel .directoryMsg {
-    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
-    color: #ffffff;
+    color: #fff;
+    box-shadow: 0 1px 2px #0000004d;
   }
 
-  :scope .searchError {
-    background-color: #074e86;
-  }
-
-  :scope .searchError:hover {
+  :scope .searchError, :scope .searchError:hover {
     background-color: #074e86;
   }
 
@@ -346,7 +312,6 @@
   :scope .panel.panel-default {
     box-shadow: none;
     border-color: #3a3a3a;
-    border-top-color: currentcolor;
   }
 
   :scope .newTabularView .mainTable {
@@ -358,40 +323,31 @@
     background-color: #162c3b;
   }
 
-  :scope .linkedRecordInfoAction:hover,
-  :scope .infoImg:hover {
-    box-shadow: 0px 0px 2px 1px rgba(0, 0, 0, 0.2);
+  :scope .linkedRecordInfoAction:hover, :scope .infoImg:hover {
+    box-shadow: 0 0 2px 1px #0003;
   }
 
   :scope .spinningWheelWrapper {
-    background-color: rgba(22, 27, 29, 0.9);
+    background-color: #161b1de6;
     background-image: none;
   }
 
-  :scope .smallBtn,
-  :scope .crudopsTopPanel li,
-  :scope .crudopsTopPanel a.link {
-    border-color: #2196f3;
-    background-color: transparent;
+  :scope .smallBtn, :scope .crudopsTopPanel li, :scope .crudopsTopPanel a.link {
     color: #bfbfbf;
+    background-color: #0000;
+    border-color: #2196f3;
   }
 
-  :scope .smallBtn:hover,
-  :scope .crudopsTopPanel li:hover,
-  :scope .crudopsTopPanel a.link:hover {
+  :scope .smallBtn:hover, :scope .crudopsTopPanel li:hover, :scope .crudopsTopPanel a.link:hover {
+    color: #fff;
     background-color: #074e86;
-    color: #ffffff;
   }
 
-  :scope .smallBtn:focus,
-  :scope .crudopsTopPanel li:focus,
-  :scope .crudopsTopPanel a.link:focus {
-    box-shadow: 0px 0px 5px rgba(209, 209, 209, 0.8) !important;
+  :scope .smallBtn:focus, :scope .crudopsTopPanel li:focus, :scope .crudopsTopPanel a.link:focus {
+    box-shadow: 0 0 5px #d1d1d1cc !important;
   }
 
-  :scope .smallBtn a,
-  :scope .crudopsTopPanel li a,
-  :scope .crudopsTopPanel a.link a {
+  :scope .smallBtn a, :scope .crudopsTopPanel li a, :scope .crudopsTopPanel a.link a {
     color: inherit !important;
   }
 
@@ -400,13 +356,12 @@
   }
 
   :scope .public-tooltip .tooltiptext {
-    background-color: #000000;
-    color: #ffffff;
+    color: #fff;
+    background-color: #000;
   }
 
   :scope .rs-record-info-panel {
     border-color: #3a3a3a;
-    border-top-color: currentcolor;
   }
 
   :scope .displayRevisions:focus {
@@ -417,16 +372,14 @@
     border-color: #3a3a3a;
   }
 
-  :scope .ui-accordion-header,
-  :scope .accordion .ui-state-active {
-    color: #ffffff;
-    background-color: transparent;
+  :scope .ui-accordion-header, :scope .accordion .ui-state-active {
+    color: #fff;
+    background-color: #0000;
     background-image: -webkit-linear-gradient(top, #00597a 0%, #005e81 100%);
   }
 
-  :scope .ui-accordion-header,
-  :scope .ui-accordion-content {
-    box-shadow: rgba(0, 0, 0, 0.3) 0px 1px 2px;
+  :scope .ui-accordion-header, :scope .ui-accordion-content {
+    box-shadow: 0 1px 2px #0000004d;
   }
 
   :scope .ui-accordion-header {
@@ -434,7 +387,7 @@
   }
 
   :scope .ui-accordion-header:hover {
-    color: #c0c0c0;
+    color: silver;
   }
 
   :scope .bootstrap-custom-flat .navbar-inverse {
@@ -442,20 +395,14 @@
   }
 
   :scope .bootstrap-custom-flat .navbar-inverse .navbar-nav > li > a {
-    color: #ffffff;
+    color: #fff;
   }
 
   :scope .bootstrap-custom-flat .navbar-inverse .navbar-nav > li > a:hover {
-    color: #c0c0c0;
+    color: silver;
   }
 
-  :scope .bootstrap-custom-flat .navbar-inverse .navbar-nav > .open > a {
-    background-color: #575c70;
-  }
-
-  :scope bootstrap-custom-flat .navbar-inverse .navbar-nav > .open > a,
-  :scope .bootstrap-custom-flat .navbar-inverse .navbar-nav > .open > a:focus,
-  :scope .bootstrap-custom-flat .navbar-inverse .navbar-nav > .open > a:hover {
+  :scope .bootstrap-custom-flat .navbar-inverse .navbar-nav > .open > a, :scope bootstrap-custom-flat .navbar-inverse .navbar-nav > .open > a, :scope .bootstrap-custom-flat .navbar-inverse .navbar-nav > .open > a:focus, :scope .bootstrap-custom-flat .navbar-inverse .navbar-nav > .open > a:hover {
     background-color: #575c70;
   }
 
@@ -463,30 +410,27 @@
     background-color: #00597a;
   }
 
-  :scope .ui-dialog-buttonset button[type='button'] {
+  :scope .ui-dialog-buttonset button[type="button"] {
     background-color: #00597a;
-    color: #ffffff !important;
+    color: #fff !important;
   }
 
   :scope .ui-dialog-buttonset button.override-button-text-color {
     color: #8f8f8f !important;
   }
 
-  :scope .ui-dialog-buttonset button[type='button']:hover {
-    background-color: #575c70;
+  :scope .ui-dialog-buttonset button[type="button"]:hover {
     box-shadow: none;
+    background-color: #575c70;
   }
 
-  :scope #radioSubstructure,
-  :scope #radioExactMatch,
-  :scope #radioFull,
-  :scope #radioSuperstructure {
+  :scope #radioSubstructure, :scope #radioExactMatch, :scope #radioFull, :scope #radioSuperstructure {
     box-shadow: none !important;
   }
 
   :scope #browser-warning {
-    border-color: #ec1165;
     color: #e3e3e3;
+    border-color: #ec1165;
   }
 
   :scope #browser-warning .browser-container {
@@ -497,8 +441,9 @@
     color: #f57eac;
   }
 
-  :scope .rs-required-marker,
-  :scope .rs-error-text {
+
+
+  :scope .rs-required-marker, :scope .rs-error-text {
     color: #ff4f4f;
   }
 
@@ -519,8 +464,7 @@
     background-color: #1e252f;
   }
 
-  :scope a.createSDFromFormLink,
-  :scope a.templateSharingForm_help_hide {
+  :scope a.createSDFromFormLink, :scope a.templateSharingForm_help_hide {
     color: #8282f5;
   }
 
@@ -565,17 +509,14 @@
     color: #ff4f4f;
   }
 
-  :scope #revisionSearch,
-  :scope #search_dateButton,
-  :scope #clearSearch {
-    color: #ffffff;
+  :scope #revisionSearch, :scope #search_dateButton, :scope #clearSearch {
+    color: #fff;
     background-color: #33495b;
     border-color: #6389a8;
   }
 
-  :scope #search_dateButton,
-  :scope #clearSearch {
-    box-shadow: 0px 0px 0px rgba(22, 27, 29, 0.6) inset;
+  :scope #search_dateButton, :scope #clearSearch {
+    box-shadow: inset 0 0 #161b1d99;
   }
 
   :scope tr.revisionHistoryRow > td {
@@ -608,9 +549,7 @@
     background-color: #161b1d;
   }
 
-  :scope ul.tagit li.tagit-choice.tagit-choice--free-text,
-  :scope ul.tagit li.tagit-choice.tagit-choice--free-text:hover,
-  :scope ul.tagit li.tagit-choice.tagit-choice--free-text.remove {
+  :scope ul.tagit li.tagit-choice.tagit-choice--free-text, :scope ul.tagit li.tagit-choice.tagit-choice--free-text:hover, :scope ul.tagit li.tagit-choice.tagit-choice--free-text.remove {
     color: #7093af;
     background-color: #193042;
   }
@@ -623,8 +562,7 @@
     color: #e99292;
   }
 
-  :scope .ui-menu .ui-menu-item.ui-state-disabled,
-  :scope .ui-menu .ui-menu-item .ui-state-disabled {
+  :scope .ui-menu .ui-menu-item.ui-state-disabled, :scope .ui-menu .ui-menu-item .ui-state-disabled {
     color: #bfbfbf;
   }
 }

@@ -4,71 +4,61 @@
  */
 
 @scope (html.dark) to (.textFieldViewModeDiv, .journalPageContent) {
+  /*! PhotoSwipe Default UI CSS by Dmitry Semenov | photoswipe.com | MIT license */
   :scope .pswp__button {
-    background-color: transparent;
-    background-image: none;
     box-shadow: none;
+    background-color: #0000;
+    background-image: none;
   }
 
-  :scope .pswp__button,
-  :scope .pswp__button--arrow--left:before,
-  :scope .pswp__button--arrow--right:before {
-    background-color: transparent;
-    background-image: url(../../../../../../../../scripts/bower_components/photoswipe/dist/default-skin/default-skin.png);
+  :scope .pswp__button, :scope .pswp__button--arrow--left:before, :scope .pswp__button--arrow--right:before {
+    background-color: #0000;
+    background-image: url("../../../../../../../../scripts/bower_components/photoswipe/dist/default-skin/default-skin.png");
   }
 
-  @media (-webkit-min-device-pixel-ratio: 1.1), (-webkit-min-device-pixel-ratio: 1.09375), (min-resolution: 105dpi), (min-resolution: 1.1dppx) {
-    :scope .pswp--svg .pswp__button,
-    :scope .pswp--svg .pswp__button--arrow--left:before,
-    :scope .pswp--svg .pswp__button--arrow--right:before {
-      background-image: url(../../../../../../../../scripts/bower_components/photoswipe/dist/default-skin/default-skin.svg);
+  @media (-webkit-device-pixel-ratio >= 1.1), (-webkit-device-pixel-ratio >= 1.09375), (resolution >= 105dpi), (resolution >= 1.1x) {
+    :scope .pswp--svg .pswp__button, :scope .pswp--svg .pswp__button--arrow--left:before, :scope .pswp--svg .pswp__button--arrow--right:before {
+      background-image: url("../../../../../../../../scripts/bower_components/photoswipe/dist/default-skin/default-skin.svg");
     }
-    :scope .pswp--svg .pswp__button--arrow--left,
-    :scope .pswp--svg .pswp__button--arrow--right {
-      background-color: transparent;
+
+    :scope .pswp--svg .pswp__button--arrow--left, :scope .pswp--svg .pswp__button--arrow--right {
+      background-color: #0000;
       background-image: none;
     }
   }
 
-  :scope .pswp__button--arrow--left,
-  :scope .pswp__button--arrow--right {
-    background-color: transparent;
+  :scope .pswp__button--arrow--left, :scope .pswp__button--arrow--right {
+    background-color: #0000;
     background-image: none;
   }
 
-  :scope .pswp__button--arrow--left:before,
-  :scope .pswp__button--arrow--right:before {
-    background-color: rgba(0, 0, 0, 0.3);
+  :scope .pswp__button--arrow--left:before, :scope .pswp__button--arrow--right:before {
+    background-color: #0000004d;
   }
 
   :scope .pswp__share-modal {
-    background-color: rgba(0, 0, 0, 0.5);
+    background-color: #00000080;
     background-image: none;
   }
 
   :scope .pswp__share-tooltip {
     background-color: #161b1d;
     background-image: none;
-    box-shadow: 0 2px 5px rgba(0, 0, 0, 0.25);
+    box-shadow: 0 2px 5px #00000040;
   }
 
-  :scope .pswp__share-tooltip a {
-    color: #e3e3e3;
-  }
-
-  :scope .pswp__share-tooltip a:hover {
+  :scope .pswp__share-tooltip a, :scope .pswp__share-tooltip a:hover {
     color: #e3e3e3;
   }
 
   :scope a.pswp__share--facebook:before {
-    border-color: transparent;
-    border-bottom-color: #303030;
+    border-color: #0000 #0000 #303030;
   }
 
   :scope a.pswp__share--facebook:hover {
+    color: #fff;
     background-color: #26385e;
     background-image: none;
-    color: #ffffff;
   }
 
   :scope a.pswp__share--facebook:hover:before {
@@ -76,15 +66,15 @@
   }
 
   :scope a.pswp__share--twitter:hover {
+    color: #fff;
     background-color: #0e568d;
     background-image: none;
-    color: #ffffff;
   }
 
   :scope a.pswp__share--pinterest:hover {
+    color: #ea8e91;
     background-color: #303c40;
     background-image: none;
-    color: #ea8e91;
   }
 
   :scope a.pswp__share--download:hover {
@@ -93,47 +83,44 @@
   }
 
   :scope .pswp__counter {
-    color: #ffffff;
+    color: #fff;
   }
 
   :scope .pswp__caption small {
-    color: #bbbbbb;
+    color: #bbb;
   }
 
   :scope .pswp__caption__center {
-    color: #cccccc;
+    color: #ccc;
   }
 
   :scope .pswp__preloader--active .pswp__preloader__icn {
-    background-color: transparent;
-    background-image: url(../../../../../../../../scripts/bower_components/photoswipe/dist/default-skin/preloader.gif);
+    background-color: #0000;
+    background-image: url("../../../../../../../../scripts/bower_components/photoswipe/dist/default-skin/preloader.gif");
   }
 
   :scope .pswp--css_animation .pswp__preloader__icn {
-    background-color: transparent;
+    background-color: #0000;
     background-image: none;
   }
 
   :scope .pswp--css_animation .pswp__preloader__donut {
-    border-color: #303030;
-    border-left-color: transparent;
-    border-bottom-color: transparent;
-    background-color: transparent;
+    background-color: #0000;
     background-image: none;
+    border-color: #303030 #303030 #0000 #0000;
   }
 
-  :scope .pswp__top-bar,
-  :scope .pswp__caption {
-    background-color: rgba(0, 0, 0, 0.5);
+
+  :scope .pswp__top-bar, :scope .pswp__caption {
+    background-color: #00000080;
   }
 
-  :scope .pswp__ui--fit .pswp__top-bar,
-  :scope .pswp__ui--fit .pswp__caption {
-    background-color: rgba(0, 0, 0, 0.3);
+  :scope .pswp__ui--fit .pswp__top-bar, :scope .pswp__ui--fit .pswp__caption {
+    background-color: #0000004d;
   }
 
   :scope .pswp--minimal--dark .pswp__top-bar {
-    background-color: transparent;
+    background-color: #0000;
     background-image: none;
   }
 }

@@ -4,11 +4,10 @@
  */
 
 @scope (html.dark) to (.textFieldViewModeDiv, .journalPageContent) {
-  :scope #insertInternalLink-button button:disabled,
-  :scope #insertInternalLink-button button[disabled] {
-    color: rgba(227, 227, 227, 0.26);
+  :scope #insertInternalLink-button button:disabled, :scope #insertInternalLink-button button[disabled] {
+    color: #e3e3e342;
     box-shadow: none;
-    background-color: rgba(0, 0, 0, 0.12);
+    background-color: #0000001f;
   }
 
   :scope input {
@@ -16,18 +15,10 @@
     background-color: #161b1d;
   }
 
-  :scope .nav-pills > li.active > a,
-  :scope .btn-primary,
-  :scope .btn-primary:active,
-  :scope .btn-primary:focus,
-  :scope .btn-primary:hover,
-  :scope .btn-primary:active:hover,
-  :scope .rs-sign-in-form__head,
-  :scope .searchResultDiv.selectedSearchResult,
-  :scope .fancytree-plain.fancytree-container span.fancytree-node.fancytree-active span.fancytree-title {
+  :scope .nav-pills > li.active > a, :scope .btn-primary, :scope .btn-primary:active, :scope .btn-primary:focus, :scope .btn-primary:hover, :scope .btn-primary:active:hover, :scope .rs-sign-in-form__head, :scope .searchResultDiv.selectedSearchResult, :scope .fancytree-plain.fancytree-container span.fancytree-node.fancytree-active span.fancytree-title {
+    color: #fff;
     background-color: #00597a;
-    border-color: #00aeef;
     background-image: none;
-    color: #ffffff;
+    border-color: #00aeef;
   }
 }
