@@ -90,12 +90,10 @@ function LinkedDocumentsGrid({
         }}
         density="compact"
         disableColumnFilter
-        hideFooter
+        // the free DataGrid shows 100 rows per page, so the pager appears only past that
+        hideFooter={documents.length <= 100}
         autoHeight
         apiRef={apiRef}
-        slots={{
-          pagination: null,
-        }}
         localeText={{
           // when only private placeholders exist the per-owner counts below explain the
           // empty grid, so "No Linked Documents" would contradict them
