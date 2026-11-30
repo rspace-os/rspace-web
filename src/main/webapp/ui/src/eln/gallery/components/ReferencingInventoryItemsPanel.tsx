@@ -128,12 +128,10 @@ function ReferencingInventoryItemsGrid({
         }}
         density="compact"
         disableColumnFilter
-        hideFooter
+        // the free DataGrid shows 100 rows per page, so the pager appears only past that
+        hideFooter={items.length <= 100}
         autoHeight
         apiRef={apiRef}
-        slots={{
-          pagination: null,
-        }}
         localeText={{
           noRowsLabel: isError
             ? t("gallery:referencingInventoryItems.loadFailed")
