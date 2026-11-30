@@ -1,6 +1,7 @@
 package com.researchspace.linkedelements;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.never;
@@ -256,5 +257,32 @@ public class FieldLinksEntitiesSynchronizerTest {
     sync.revertSyncFieldWithEntitiesOnCancel(permanent, temp);
 
     verify(nfsFieldLinkManager).reindex(permanent, permanent.getFieldData());
+  }
+
+  @Test
+  public void cancelUndeletesRemovedLinksButCreatesNoNewOnes() {
+    Field permanent = TestFactory.createTextFieldForm().createNewFieldFromForm();
+    Field temp = (Field) permanent.shallowCopy();
+    EcatImage linked = TestFactory.createEcatImage(2L);
+    EcatImage neverLinked = TestFactory.createEcatImage(3L);
+    permanent.addMediaFileLink(linked);
+    permanent.setMediaFileLinkDeleted(linked, true);
+    FieldContents removed = new FieldContents();
+    removed.getElements(EcatImage.class).add(new FieldElementLinkPair<>(linked, ""));
+    removed.getElements(EcatImage.class).add(new FieldElementLinkPair<>(neverLinked, ""));
+    when(parser.findFieldElementChanges(permanent, temp))
+        .thenReturn(new FieldContentDelta(new FieldContents(), removed));
+
+    sync.revertSyncFieldWithEntitiesOnCancel(permanent, temp);
+
+    assertThat(permanent.getLinkedMediaFiles())
+        .singleElement()
+        .satisfies(
+            fa -> {
+              assertEquals(linked, fa.getMediaFile());
+              assertFalse(fa.isDeleted());
+            });
+    verify(fieldDao).save(permanent);
+    verifyNoInteractions(fieldMgr);
   }
 }
