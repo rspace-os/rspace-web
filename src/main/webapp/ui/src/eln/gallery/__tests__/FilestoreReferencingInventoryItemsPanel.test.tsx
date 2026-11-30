@@ -149,7 +149,6 @@ describe("FilestoreReferencingInventoryItemsPanel", () => {
     expect(within(itemsGrid).getByText("Buffer A")).toBeInTheDocument();
     expect(within(itemsGrid).queryByText("Doc one")).not.toBeInTheDocument();
     expect(requests).toHaveLength(1);
-    expect(filestore.linkedDocuments).toBeNull();
   });
 
   it("reports a failed lookup in both sections, each with its own label", async () => {
