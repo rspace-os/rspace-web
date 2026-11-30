@@ -35,7 +35,8 @@ public enum LeadingSlashes {
     }
     // as NfsFileStore.validateTargetPath, trim the base, then drop one trailing slash from any
     // base but "/": a base saved as "//" or "/ " is used as "/"
-    // ponytail: trims spaces only, Java's trim() also strips tabs and line breaks
+    // only spaces are trimmed here; Java's trim() also strips tabs and line breaks, which only
+    // the API can save
     String trimmed = "trim(trailing ' ' from " + basePath + ")";
     String usedBase =
         String.format(
