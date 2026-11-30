@@ -415,6 +415,8 @@ To enable reCAPTCHA on 'Sign up' page:
 * user.signup.captcha.secret=<your Secret key>
 3. Restart RSpace instance, go to 'Sign up' page. The captcha field should appear, and should be required for signup.
 
+* **google.signin.client.id** OAuth 2.0 web client ID used by 'Sign in with Google' on RSpace Community (`deployment.cloud=true`). The login and signup pages show the Google button for this client, and the server only accepts Google ID tokens issued to it.
+
 ### LDAP connections
 These optional settings will enable you to import user data from LDAP, or enable LDAP authentication:
 

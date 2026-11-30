@@ -1,5 +1,4 @@
 <%@ include file="/common/taglibs.jsp"%>
-<meta name="google-signin-client_id" content="731959816562-p2igqsv375nta4bd0g3c3tkq5r90kpg5.apps.googleusercontent.com">
 
 <rst:hasDeploymentProperty name="cloud" value="true">
   <script src="<rst:assetUrl value='/scripts/pages/signup/google-signin.js'/>"></script>

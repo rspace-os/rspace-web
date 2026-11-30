@@ -204,6 +204,9 @@ public interface IPropertyHolder extends Versionable {
 
   String getSignupCaptchaSiteKey();
 
+  /** Google OAuth client ID that Community 'Sign in with Google' tokens must be issued to */
+  String getGoogleSigninClientId();
+
   boolean isProfileEmailEditable();
 
   boolean isProfileNameEditable();
