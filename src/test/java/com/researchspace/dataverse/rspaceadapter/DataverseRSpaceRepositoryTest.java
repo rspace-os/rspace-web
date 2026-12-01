@@ -33,6 +33,8 @@ import java.io.File;
 import java.io.InputStream;
 import java.net.MalformedURLException;
 import java.net.URL;
+import java.nio.file.Files;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -190,6 +192,9 @@ public class DataverseRSpaceRepositoryTest {
   public void testDoubleZip() throws Exception {
     File originalZip = new File("src/test/resources/HTMLExportWithAttachments.zip");
     File dblZip = adaptor.generateDoubleZip(originalZip);
+    assertEquals(
+        PosixFilePermissions.fromString("rw-------"),
+        Files.getPosixFilePermissions(dblZip.toPath()));
     ZipUtils.extractZip(dblZip, tempFolder);
     assertZipIsFlatListWithNoFolders();
     assertDoubleZipContainsInternalOriginalZip();

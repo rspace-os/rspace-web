@@ -1,7 +1,6 @@
 package com.researchspace.dataverse.rspaceadapter;
 
 import static com.researchspace.core.util.ZipUtils.createZip;
-import static java.io.File.createTempFile;
 import static org.apache.commons.io.FileUtils.copyFileToDirectory;
 import static org.apache.commons.io.FileUtils.deleteQuietly;
 import static org.apache.commons.io.FilenameUtils.getBaseName;
@@ -147,8 +146,13 @@ public class DataverseRSpaceRepository implements IRepository {
           },
           entry -> !entry.getName().contains(ARCHIVE_RESOURCE_FOLDER));
       copyFileToDirectory(toDeposit, tempFolder);
-      File tempDoubleZip = createTempFile(getBaseName(toDeposit.getName()), ".zip");
-      createZip(tempDoubleZip, tempFolder.listFiles());
+      File tempDoubleZip = Files.createTempFile(getBaseName(toDeposit.getName()), ".zip").toFile();
+      try {
+        createZip(tempDoubleZip, tempFolder.listFiles());
+      } catch (IOException | RuntimeException e) {
+        deleteQuietly(tempDoubleZip);
+        throw e;
+      }
       return tempDoubleZip;
     } catch (UncheckedIOException e) {
       throw e.getCause();
