@@ -406,7 +406,7 @@ public abstract class BaseConfig {
   }
 
   private void logSettingRepositoryImplementation(IRepository repo) {
-    log.info("Setting in repository implementation {}", repo);
+    log.debug("Setting in repository implementation {}", repo);
   }
 
   @Bean
@@ -1193,9 +1193,10 @@ public abstract class BaseConfig {
    * @return the repository adapter
    */
   @Bean(name = "zenodoRepository")
+  @Scope(ConfigurableBeanFactory.SCOPE_PROTOTYPE)
   public IRepository zenodoRepository() {
     ZenodoRSpaceRepository rc = new ZenodoRSpaceRepository();
-    log.info("Setting in repository implementation {}", rc);
+    log.debug("Setting in repository implementation {}", rc);
     return rc;
   }
 
@@ -1205,9 +1206,10 @@ public abstract class BaseConfig {
    * @return the repository adapter
    */
   @Bean(name = "digitalCommonsDataRepository")
+  @Scope(ConfigurableBeanFactory.SCOPE_PROTOTYPE)
   public IRepository digitalCommonsDataRepository() {
     DigitalCommonsDataRepository rc = new DigitalCommonsDataRepository();
-    log.info("Setting in repository implementation {}", rc);
+    log.debug("Setting in repository implementation {}", rc);
     return rc;
   }
 
