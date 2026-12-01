@@ -880,7 +880,7 @@ public class ExportControllerTest {
   }
 
   @Test
-  public void archiveDepositHandsTheResolvedPlansToTheDepositSettings() throws Exception {
+  public void archiveExportHandsTheResolvedPlansToTheArchiveAndDepositSettings() throws Exception {
     stubArchiveProcessCanStart();
     givenExporterCanDepositToDataverse();
     when(properties.getServerUrl()).thenReturn("http://www.rspace.com");
@@ -896,6 +896,11 @@ public class ExportControllerTest {
     ArgumentCaptor<RepoDepositConfig> deposit = ArgumentCaptor.forClass(RepoDepositConfig.class);
     verify(depositHandler).sendArchiveToRepository(deposit.capture(), any(), any(), any());
     assertEquals(plans, deposit.getValue().getLinkedPlans());
+    ArgumentCaptor<ArchiveExportConfig> archive =
+        ArgumentCaptor.forClass(ArchiveExportConfig.class);
+    verify(exImportMgr)
+        .asyncExportSelectionToArchive(any(), archive.capture(), eq(user), any(), any());
+    assertEquals(plans, archive.getValue().getLinkedPlans());
   }
 
   @Test

@@ -821,6 +821,7 @@ public class ExportController extends BaseController {
       ArchiveExportConfig exportCfg = exportDialogConfig.toArchiveExportConfig();
       RepoDepositConfig repositoryConfig = exportDialogConfig.getRepositoryConfig();
       List<PlanReference> linkedPlans = resolveTickedPlans(exporter, repositoryConfig);
+      exportCfg.setLinkedPlans(linkedPlans);
 
       if (exportCfg.isIncludeNfsLinks()) {
         exportCfg.setAvailableNfsClients(nfsController.retrieveNfsClientsMapFromSession(request));
