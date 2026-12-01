@@ -1,9 +1,8 @@
 import { useDebouncedState } from "@tanstack/react-pacer";
 import { useQuery } from "@tanstack/react-query";
-import type { Namespace, TFunction } from "i18next";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { LabelText, RelationshipLabel, RuntimeNamespaceSummary } from "@/modules/common/collection/config";
+import type { RuntimeNamespaceSummary } from "@/modules/common/collection/config";
 import { useFieldLabels } from "@/modules/common/collection/useFieldLabels";
 import {
   type RuntimeFieldCatalogForNamespace,
@@ -24,15 +23,10 @@ import {
   ComboboxStatus,
 } from "@/modules/common/ui/combobox";
 import type { TableListRuntimeFields } from "../types";
+import type { RuntimeFieldSourceGroup } from "../utils/filterFieldOptions";
 
 const SEARCH_LIMIT = 20;
 const MINIMUM_TERM = 2;
-
-export type RuntimeFieldSourceGroup = {
-  key: string;
-  via?: RelationshipLabel;
-  sources: readonly RuntimeNamespaceSummary[];
-};
 
 export function groupRuntimeFieldSources(
   sources: readonly RuntimeNamespaceSummary[],
@@ -57,17 +51,6 @@ export function offeredRuntimeFieldGroups(
 ): readonly RuntimeFieldSourceGroup[] {
   if (runtimeFields === undefined) return [];
   return groupRuntimeFieldSources((sources ?? []).filter((source) => source[capability]));
-}
-
-/** The label of a group's custom-field option: plain for the document's own fields, else naming the relationship. */
-export function customFieldOptionLabel(
-  via: RelationshipLabel | undefined,
-  t: TFunction<Namespace>,
-  text: (label: LabelText) => string,
-): string {
-  return via === undefined
-    ? t("tableList.filters.customField.option")
-    : t("tableList.filters.customField.optionVia", { via: text(via.label) });
 }
 
 /** The group serving a runtime field's namespace, or null for a field without one. */

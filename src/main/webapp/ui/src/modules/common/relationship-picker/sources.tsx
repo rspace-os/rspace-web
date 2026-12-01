@@ -31,7 +31,6 @@ export type RelationshipSource = {
   resolveMany?: (values: readonly string[], signal: AbortSignal) => Promise<Readonly<Record<string, unknown | null>>>;
   /** Maximum values passed to resolveMany, capped at 100 by the picker. */
   batchSize?: number;
-  /** Returns whether a stored value belongs to this source. */
   ownsValue: (value: string) => boolean;
   /** Validates one source document and renders it as a selectable option. */
   toOption: (document: unknown, context: RelationshipOptionContext) => RelationshipOption;
