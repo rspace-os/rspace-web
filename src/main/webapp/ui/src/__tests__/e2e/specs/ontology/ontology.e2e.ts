@@ -1,7 +1,7 @@
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect } from "@playwright/test";
-import { expectDocumentUpdateRefused } from "@/__tests__/e2e/assertions/documents";
+import { expectDocumentUpdateRefused, REFUSED_EDIT_TEXT } from "@/__tests__/e2e/assertions/documents";
 import { createDynamicUser } from "@/__tests__/e2e/createDynamicUser";
 import { dynamicUserTest as test } from "@/__tests__/e2e/fixtures/dynamicUser";
 import { test as sessionTest } from "@/__tests__/e2e/fixtures/flows";
@@ -250,6 +250,9 @@ test.describe("Tagging and Ontology", () => {
         await edit.document.isLoaded();
         expect(edit.document.getId()).toBe(ontologyId);
         const field = await edit.document.editField(ONTOLOGY_FIELD_NAME);
+
+        await expect.poll(() => field.getText()).toContain(tag1);
+        expect(await field.getText()).not.toContain(REFUSED_EDIT_TEXT);
         await field.fill("");
         await field.typeLines([tag1, editedTag]);
         await field.saveAndFinishEditing();

@@ -5,6 +5,7 @@ import {
   OUTSIDE_FAKE_SELECTION,
 } from "@/__tests__/e2e/components/document/ChemistryFieldContent";
 import { ImageQuickToolbar } from "@/__tests__/e2e/components/document/ImageQuickToolbar";
+import { SketchDialogComponent } from "@/__tests__/e2e/components/document/SketchDialogComponent";
 import { StoichiometryDialogComponent } from "@/modules/stoichiometry/__tests__/pageObjects/StoichiometryDialogComponent";
 
 export class TinyMceEditor {
@@ -204,6 +205,17 @@ export class TinyMceEditor {
 
   get imageElement(): Locator {
     return this.frame.locator('img[src*="sourceType=IMAGE"]');
+  }
+
+  get sketchImages(): Locator {
+    // Inserted sketches carry the plugin's class and no accessible name.
+    return this.frame.locator("img.sketch");
+  }
+
+  async openSketch(): Promise<SketchDialogComponent> {
+    await this.openMenu("Insert");
+    await this.menuItem("Sketch").click();
+    return new SketchDialogComponent(this.page).waitForReady();
   }
 
   async getImageSourceIds(): Promise<string[]> {

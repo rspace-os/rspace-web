@@ -109,11 +109,16 @@ export class GroupDetailsPage extends BasePage {
   }
 
   async inviteMember(username: string): Promise<void> {
+    const dialog = await this.openInviteDialog();
+    await dialog.invite(username);
+  }
+
+  async openInviteDialog(): Promise<InviteMembersDialogComponent> {
     await this.waitForLayoutToSettle();
     await this.page.getByRole("button", { name: "Invite", exact: true }).click();
     const dialog = new InviteMembersDialogComponent(this.page);
     await dialog.waitUntilVisible();
-    await dialog.invite(username);
+    return dialog;
   }
 
   async changeGroup(groupName: string): Promise<void> {
@@ -183,6 +188,14 @@ export class GroupDetailsPage extends BasePage {
     await this.changeMemberRole(username, (dialog) => dialog.makeLabAdmin(canViewAllDocuments));
   }
 
+  async openChangeRoleDialog(username: string): Promise<ChangeRoleDialogComponent> {
+    await this.waitForLayoutToSettle();
+    await this.memberChangeRoleButton(username).click();
+    const dialog = new ChangeRoleDialogComponent(this.page);
+    await dialog.waitUntilVisible();
+    return dialog;
+  }
+
   async makeMemberUser(username: string): Promise<void> {
     await this.changeMemberRole(username, (dialog) => dialog.makeUser());
   }
@@ -192,10 +205,7 @@ export class GroupDetailsPage extends BasePage {
     username: string,
     submit: (dialog: ChangeRoleDialogComponent) => Promise<void>,
   ): Promise<void> {
-    await this.waitForLayoutToSettle();
-    await this.memberChangeRoleButton(username).click();
-    const dialog = new ChangeRoleDialogComponent(this.page);
-    await dialog.waitUntilVisible();
+    const dialog = await this.openChangeRoleDialog(username);
     const saved = this.page.waitForResponse((res) => res.url().includes("/groups/ajax/admin/changeRole/"));
     const reloaded = this.page.waitForEvent("load");
     await submit(dialog);

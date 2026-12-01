@@ -98,11 +98,17 @@ test.describe("My RSpace profile", () => {
   });
 
   test("As a user, I can change my password", async ({ page, pageMyRSpace, pageLogin, appUser }) => {
-    const newPassword = "NewPassword123";
+    const newPassword = `NewPassword123${"x".repeat(114)}`;
+    const tooLongPassword = `${newPassword}x`;
     await pageMyRSpace.open();
     const profile = await pageMyRSpace.openProfile();
 
     let changePassword = await profile.openChangePassword();
+    await changePassword.submit(appUser.password, tooLongPassword, tooLongPassword);
+    await expect(changePassword.message).toContainText("Password cannot be greater than 128 characters.");
+    await changePassword.cancel();
+
+    changePassword = await profile.openChangePassword();
     await changePassword.submit("WrongPassword", newPassword, newPassword);
     await expect(changePassword.message).toContainText("The current password is incorrect");
     await changePassword.cancel();
