@@ -20,6 +20,8 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import org.springframework.context.support.PropertySourcesPlaceholderConfigurer;
+import org.springframework.core.env.MutablePropertySources;
+import org.springframework.core.env.StandardEnvironment;
 
 @ExtendWith(MockitoExtension.class)
 public class LuceneSearchIndexInitialisorTest {
@@ -91,6 +93,10 @@ public class LuceneSearchIndexInitialisorTest {
     defaults.setProperty("rs.indexOnstartup", "true");
 
     try (AnnotationConfigApplicationContext context = new AnnotationConfigApplicationContext()) {
+      // only the properties above count, not -D options or environment variables of the test JVM
+      MutablePropertySources sources = context.getEnvironment().getPropertySources();
+      sources.remove(StandardEnvironment.SYSTEM_PROPERTIES_PROPERTY_SOURCE_NAME);
+      sources.remove(StandardEnvironment.SYSTEM_ENVIRONMENT_PROPERTY_SOURCE_NAME);
       context.registerBean(
           "deploymentProperties",
           PropertySourcesPlaceholderConfigurer.class,

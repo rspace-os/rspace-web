@@ -30,7 +30,7 @@ class IndexRebuildProgressTest {
   @Test
   void logsEveryThousandItemsAndSummary() {
     IndexRebuildProgress progress = new IndexRebuildProgress("Test index", 2500);
-    // ignored
+    // a no-op: the total is fixed up front
     progress.addToTotalCount(100);
 
     progress.documentsAdded(999);

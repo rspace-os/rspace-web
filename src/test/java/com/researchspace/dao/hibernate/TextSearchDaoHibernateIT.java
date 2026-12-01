@@ -29,9 +29,9 @@ public class TextSearchDaoHibernateIT extends RealTransactionSpringTestBase {
       createInitAndLoginAnyUser();
       textSearchDao.indexText();
     } finally {
-      getTxMger().rollback(status);
       logger.removeAppender(capture);
       capture.stop();
+      getTxMger().rollback(status);
     }
     // the summary is logged last; indexed must equal the non-zero total
     assertThat(capture.logContents)
