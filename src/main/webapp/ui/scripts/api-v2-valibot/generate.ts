@@ -34,15 +34,16 @@ function assertModelTypeChecks(native: string, names: string[]): void {
     ([, name, reason]) => `${name} (${reason})`,
   );
   if (skipped.length) throw new Error(`Orval skipped the model type checks of ${skipped.join(", ")}`);
-  const checked = new Set([...native.matchAll(/^ {2}(\w+): \[$/gm)].map((match) => match[1]));
+  const start = native.indexOf("type SchemaModelTypeChecks = {");
+  const end = start === -1 ? -1 : native.indexOf("\n};", start);
+  const block = end === -1 ? "" : native.slice(start, end);
+  // Biome puts a short component's entry on one line.
+  const checked = new Set([...block.matchAll(/^ {2}(\w+): \[/gm)].map((match) => match[1]));
   const missing = names.filter((name) => !checked.has(orvalTypeName(name)));
   if (missing.length) throw new Error(`Missing model type checks for ${missing.join(", ")}`);
 }
 
-/**
- * Register Orval's reusable Valibot output without translating schema validation. With `modelTypeChecks`, the native
- * output must hold Orval's two-way schema/model assertions for every component (see `assertModelTypeChecks`).
- */
+/** Register Orval's reusable Valibot output without translating schema validation. */
 export function generate(
   document: OpenApiDocument,
   nativeSource: string,

@@ -11,7 +11,6 @@ type SecurityRequirement = NonNullable<OpenApiDocument["security"]>[number];
 function document(schemas: Record<string, unknown>, paths: Record<string, unknown> = {}): OpenApiDocument {
   return fixture({ security: [{ bearerAuth: [] }], components: { schemas }, paths });
 }
-// Runtime checks evaluate the emitted expressions.
 function compile(schemas: Record<string, unknown>): Record<string, v.GenericSchema> {
   const source = generate(document(schemas))
     .schemas.replace(/^import .*;$/gm, "")
@@ -344,6 +343,21 @@ describe("model type checks", () => {
   it("fails generation when a component has no check", () => {
     const native = 'import * as v from "valibot";\nexport const Checked = v.object({});\n';
     expect(() => adapt(document({ Checked: checked }), native, { modelTypeChecks: true })).toThrow(
+      "Missing model type checks for Checked",
+    );
+  });
+  it("accepts a check that Biome puts on one line", () => {
+    const native = [
+      'import * as v from "valibot";',
+      "export const Checked = v.object({});",
+      "type SchemaModelTypeChecks = {",
+      "  Checked: [Assert<Extends<A, B>>, Assert<Extends<B, A>>];",
+      "};",
+      "",
+    ].join("\n");
+    expect(() => adapt(document({ Checked: checked }), native, { modelTypeChecks: true })).not.toThrow();
+    const later = native.replace("  Checked: [", "  Other: [").concat("type Later = {\n  Checked: [A];\n};\n");
+    expect(() => adapt(document({ Checked: checked }), later, { modelTypeChecks: true })).toThrow(
       "Missing model type checks for Checked",
     );
   });
