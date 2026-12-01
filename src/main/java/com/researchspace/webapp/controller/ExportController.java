@@ -29,6 +29,7 @@ import com.researchspace.model.field.ErrorList;
 import com.researchspace.model.permissions.IGroupPermissionUtils;
 import com.researchspace.model.permissions.PermissionType;
 import com.researchspace.model.preference.Preference;
+import com.researchspace.model.repository.PlanReference;
 import com.researchspace.model.repository.RepoDepositConfig;
 import com.researchspace.service.CommunicationManager;
 import com.researchspace.service.DiskSpaceChecker;
@@ -44,6 +45,7 @@ import com.researchspace.service.archive.ImportStrategy;
 import com.researchspace.service.archive.PostArchiveCompletion;
 import com.researchspace.service.archive.export.ArchiveExportPlanner;
 import com.researchspace.service.archive.export.ExportEcatDocumentResult;
+import com.researchspace.service.dmp.PlanReferenceResolver;
 import com.researchspace.service.impl.OntologyDocManager;
 import com.researchspace.session.SessionAttributeUtils;
 import jakarta.servlet.http.HttpServletRequest;
@@ -134,6 +136,7 @@ public class ExportController extends BaseController {
   }
 
   private @Autowired RepositoryDepositHandler depositHandler;
+  private @Autowired PlanReferenceResolver planReferenceResolver;
 
   private void validateAppIsRepository(StringBuilder erbf, App app) {
     if (!app.isRepositoryApp()) {
@@ -651,6 +654,7 @@ public class ExportController extends BaseController {
         if (repositoryConfig.isExportToRaid()) {
           repositoryConfig.setRaidAssociated(raidAssociated);
         }
+        repositoryConfig.setLinkedPlans(resolveTickedPlans(exporter, repositoryConfig));
         depositHandler.sendDocumentToRepository(
             repositoryConfig, va.getOptionalAppConfig(), va.getApp(), futureExportDocument);
       }
@@ -659,6 +663,14 @@ public class ExportController extends BaseController {
       return badRequest(getExportFailureMessage(e.getMessage()));
     }
     return ResponseEntity.ok(getText("importExport.pdfArchiving.submission.success"));
+  }
+
+  private List<PlanReference> resolveTickedPlans(
+      User exporter, RepoDepositConfig repositoryConfig) {
+    if (repositoryConfig == null || !repositoryConfig.hasDMPs()) {
+      return List.of();
+    }
+    return planReferenceResolver.resolve(exporter, repositoryConfig.getSelectedDMPs());
   }
 
   @Data
@@ -807,6 +819,8 @@ public class ExportController extends BaseController {
       URI baseUri = new URI(properties.getServerUrl());
 
       ArchiveExportConfig exportCfg = exportDialogConfig.toArchiveExportConfig();
+      RepoDepositConfig repositoryConfig = exportDialogConfig.getRepositoryConfig();
+      List<PlanReference> linkedPlans = resolveTickedPlans(exporter, repositoryConfig);
 
       if (exportCfg.isIncludeNfsLinks()) {
         exportCfg.setAvailableNfsClients(nfsController.retrieveNfsClientsMapFromSession(request));
@@ -837,7 +851,6 @@ public class ExportController extends BaseController {
       }
 
       // Depositing to a repository if needed
-      RepoDepositConfig repositoryConfig = exportDialogConfig.getRepositoryConfig();
       if (repositoryConfig.isDepositToRepository()) {
         RepoDepositPreDepositValidation va =
             validatePreDeposit(errorBuffer, repositoryConfig, exporter);
@@ -847,6 +860,7 @@ public class ExportController extends BaseController {
         if (repositoryConfig.isExportToRaid()) {
           repositoryConfig.setRaidAssociated(exportDialogConfig.getRaidAssociated());
         }
+        repositoryConfig.setLinkedPlans(linkedPlans);
         depositHandler.sendArchiveToRepository(
             repositoryConfig, va.getOptionalAppConfig(), va.getApp(), futureArchive);
       }

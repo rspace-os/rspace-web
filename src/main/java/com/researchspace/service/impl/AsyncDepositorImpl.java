@@ -9,6 +9,7 @@ import static com.researchspace.service.dmp.DmpPlatformStatusResolver.platformNa
 import static org.apache.commons.text.StringEscapeUtils.escapeHtml4;
 
 import com.researchspace.archive.ArchiveResult;
+import com.researchspace.core.util.JacksonUtil;
 import com.researchspace.model.EcatDocumentFile;
 import com.researchspace.model.User;
 import com.researchspace.model.apps.App;
@@ -37,7 +38,6 @@ import com.researchspace.service.UserManager;
 import com.researchspace.service.archive.export.ExportEcatDocumentResult;
 import com.researchspace.service.archive.export.ExportFileResult;
 import com.researchspace.service.dmp.DepositReport;
-import com.researchspace.service.dmp.PlanReferenceResolver;
 import com.researchspace.service.dmp.PlanReportResult;
 import com.researchspace.service.dmp.ValueOutcome;
 import com.researchspace.service.raid.RaIDDoiNotFoundException;
@@ -613,27 +613,35 @@ public class AsyncDepositorImpl implements IAsyncArchiveDepositor {
     return null;
   }
 
-  private @Autowired PlanReferenceResolver planReferenceResolver;
+  /**
+   * Deposit metadata entry holding a JSON list of the ticked plans' links. No repository connector
+   * reads it yet.
+   */
+  public static final String DMP_IDENTIFIERS_PROPERTY = "dmpIdentifiers";
 
   /**
-   * Sets the ticked plan's identifier on a Zenodo deposit's metadata. Only Zenodo reads it, so
-   * other repositories skip the lookup and several ticked plans are refused on Zenodo. A plan
-   * without an identifier sets nothing.
+   * Puts the ticked plans' links on the deposit metadata for every repository: all of them as a
+   * JSON list, and the only one in the single plan slot when exactly one plan is ticked. Several
+   * ticked plans are refused on Zenodo, which reads only the single slot.
    */
   private SubmissionMetadata setPlanIdentifierOnSubmissionMetadata(
-      User subject, SubmissionMetadata metadata, RepoDepositConfig archiveConfig) {
-    if (!archiveConfig.hasDMPs() || !APP_ZENODO.equals(archiveConfig.getAppName())) {
+      SubmissionMetadata metadata, RepoDepositConfig archiveConfig) {
+    List<PlanReference> plans = archiveConfig.getLinkedPlans();
+    if (plans.isEmpty()) {
       return metadata;
     }
-    List<PlanReference> plans =
-        planReferenceResolver.resolve(subject, archiveConfig.getSelectedDMPs());
-    if (plans.size() > 1) {
+    if (plans.size() > 1 && APP_ZENODO.equals(archiveConfig.getAppName())) {
       throw new DepositValidationException(messages.getMessage("apps.dmp.errors.zenodoSinglePlanOnly"));
     }
-    plans.stream()
-        .filter(PlanReference::hasIdentifier)
-        .findFirst()
-        .ifPresent(plan -> metadata.setDmpDoi(Optional.of(plan.identifier())));
+    List<String> identifiers =
+        plans.stream().filter(PlanReference::hasIdentifier).map(PlanReference::identifier).toList();
+    if (identifiers.isEmpty()) {
+      return metadata;
+    }
+    metadata.getOtherProperties().put(DMP_IDENTIFIERS_PROPERTY, JacksonUtil.toJson(identifiers));
+    if (plans.size() == 1) {
+      metadata.setDmpDoi(Optional.of(identifiers.get(0)));
+    }
     return metadata;
   }
 
@@ -705,7 +713,7 @@ public class AsyncDepositorImpl implements IAsyncArchiveDepositor {
           .put(IGSN_INVENTORY_LINKED_ITEMS, String.join(",", igsnInventoryLinkedItems));
     }
 
-    return setPlanIdentifierOnSubmissionMetadata(subject, metadata, archiveConfig);
+    return setPlanIdentifierOnSubmissionMetadata(metadata, archiveConfig);
   }
 
   private List<String> getSubjects(RepoDepositConfig archiveConfig) {
