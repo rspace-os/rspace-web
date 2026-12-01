@@ -76,8 +76,9 @@ public class IndexFilestoreLinksInFields extends AbstractCustomLiquibaseUpdater 
   }
 
   /**
-   * A field transaction that cannot start or end. A commit lost with its connection reaches here
-   * only as the failed rollback that followed it, without the connection error as its cause.
+   * A field transaction that cannot start or end, or a lost connection. A commit lost with its
+   * connection reaches here only as the failed rollback that followed it, without the connection
+   * error as its cause.
    */
   private static boolean databaseUnreachable(Throwable e) {
     return Stream.of(
