@@ -9,16 +9,14 @@ export type AlertEntry = TableListAlert & {
   renderKey: number;
   status: "idle" | "undoing" | "failed";
   failure?: string;
-  /** Whether the attached table has committed this entry; the newest unpresented entry may take focus. */
+  /** Whether the attached table has committed this entry; a table that takes the store later drops it. */
   presented: boolean;
 };
 
 /** The focus work of the table that shows a store's alerts. The store calls it but never touches the DOM itself. */
 export type TableListAlertsView = {
   /** Names the table in the error for two tables sharing one store. */
-  label: string;
-  /** Called before a pushed entry is published, so the view can watch for it to appear. */
-  armPush: (entry: AlertEntry) => void;
+  readonly label: string;
   /** Removes the alert by running `commit`, moving focus when the dismissal came from inside the alert. */
   dismiss: (id: string, commit: () => void) => void;
   /** Applies a change at once, so focus work after it sees the new DOM. */
@@ -126,8 +124,6 @@ export function createTableListAlertsStore() {
           const entries = alerts.map(
             (alert): AlertEntry => ({ ...alert, renderKey: ++nextRenderKey, status: "idle", presented: false }),
           );
-          // Armed first: the new entry may render as soon as it is inserted.
-          view?.armPush(entries[entries.length - 1]);
           get().insert(entries);
         },
         dismiss: (id) => {
