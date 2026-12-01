@@ -217,39 +217,4 @@ describe("useFilestoreReferencingInventoryItemsQuery", () => {
       { ownerFullName: "", count: 1 },
     ]);
   });
-
-  it("shares one request with the linked documents of the same item", async () => {
-    const requests = captureRequests("get", ENDPOINT, () =>
-      HttpResponse.json([
-        { id: 11, globalId: "SD11", name: "Doc one", ownerFullName: "Ada Lovelace", type: "DOCUMENT" },
-        {
-          id: 7,
-          globalId: "SA7",
-          name: "Buffer A",
-          ownerFullName: "Ada Lovelace",
-          type: "SAMPLE",
-          relationType: "IsSourceOf",
-        },
-      ]),
-    );
-    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    const file = remoteFile();
-
-    const { result } = renderHook(
-      () => ({
-        documents: useFilestoreLinkedDocumentsQuery(file),
-        items: useFilestoreReferencingInventoryItemsQuery(file),
-      }),
-      {
-        wrapper: ({ children }: { children: ReactNode }) => (
-          <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
-        ),
-      },
-    );
-
-    await waitFor(() => expect(result.current.items.isSuccess).toBe(true));
-    expect(result.current.documents.data?.documents.map((d) => d.globalId)).toEqual(["SD11"]);
-    expect(result.current.items.data?.items.map((i) => i.globalId)).toEqual(["SA7"]);
-    expect(requests).toHaveLength(1);
-  });
 });

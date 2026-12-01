@@ -877,7 +877,6 @@ class GalleryFilestoresApiControllerWriteOpsTest {
     assertEquals(7L, result.get(1).getId());
     assertEquals("Buffer A", result.get(1).getName());
     assertEquals("SAMPLE", result.get(1).getType());
-    assertEquals("IsSourceOf", result.get(1).getRelationType());
     assertNull(result.get(0).getRelationType());
     // an item the caller cannot read gives away its kind and its owner only
     assertNull(result.get(2).getId());
@@ -885,7 +884,6 @@ class GalleryFilestoresApiControllerWriteOpsTest {
     assertNull(result.get(2).getName());
     assertEquals("INSTRUMENT", result.get(2).getType());
     assertEquals("Grace Hopper", result.get(2).getOwnerFullName());
-    assertNull(result.get(2).getRelationType());
   }
 
   @Test

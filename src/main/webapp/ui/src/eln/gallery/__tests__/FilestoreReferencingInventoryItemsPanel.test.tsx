@@ -72,7 +72,6 @@ describe("FilestoreReferencingInventoryItemsPanel", () => {
 
     expect(await screen.findByText("IsSourceOf")).toBeInTheDocument();
     expect(screen.getByText("References")).toBeInTheDocument();
-    // one item, two relations, two rows
     expect(screen.getAllByText("Buffer A")).toHaveLength(2);
     expect(screen.getByRole("heading", { name: HEADING })).toBeInTheDocument();
     for (const column of ["name", "relation", "globalId"]) {

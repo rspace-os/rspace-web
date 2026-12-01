@@ -119,8 +119,6 @@ function ReferencingInventoryItemsGrid({
           relationType: item.isAttachment
             ? t("inventory:fields.link.relatedInventoryItems.attachment")
             : item.relationType,
-          // one row per link field (Gallery file) or per relation (Filestore item):
-          // a source item can repeat its globalId, so the grid row id needs the index too
           rowId: `${item.globalId}-${index}`,
         }))}
         initialState={{

@@ -102,8 +102,8 @@ counted per owner, never named.
 _Avoid_: related item, back-link, linking item
 
 **Link (relation kind)**:
-An `InventoryLink` on the item pointing at the Gallery file by Global ID
-(RSDEV-1131), or at a Filestore item by its filestore and path.
+An `InventoryLink` on the item pointing at the Gallery file by Global ID, or at
+a Filestore item by its filestore and path.
 Carries a DataCite _relation type_ (IsPartOf, References, ...) shown in the
 Relation column. No file bytes are copied.
 _Avoid_: reference, pointer
