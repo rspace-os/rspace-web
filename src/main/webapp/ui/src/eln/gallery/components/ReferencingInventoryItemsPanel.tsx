@@ -126,8 +126,10 @@ function ReferencingInventoryItemsGrid({
         }}
         density="compact"
         disableColumnFilter
-        // the free DataGrid shows 100 rows per page, so the pager appears only past that
+        // the free DataGrid shows 100 rows per page, so the pager appears only past that; a
+        // single page size keeps a smaller one from hiding rows behind the hidden footer
         hideFooter={items.length <= 100}
+        pageSizeOptions={[100]}
         autoHeight
         apiRef={apiRef}
         localeText={{
