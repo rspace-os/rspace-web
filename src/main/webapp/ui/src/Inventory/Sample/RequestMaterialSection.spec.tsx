@@ -6,7 +6,7 @@ import { HttpResponse, http } from "msw";
 import { afterEach, beforeEach, expect, onTestFinished, test } from "vitest";
 import { page } from "vitest/browser";
 import { worker } from "@/__tests__/browserMocks";
-import { DeploymentPropertyContext } from "@/hooks/api/useDeploymentProperty";
+import { deploymentPropertyQueryClient, deploymentPropertyQueryKeys } from "@/hooks/api/deploymentPropertyQueryClient";
 import { personAttrs } from "@/stores/models/__tests__/PersonModel/mocking";
 import { makeMockSample } from "@/stores/models/__tests__/SampleModel/mocking";
 import PersonModel from "@/stores/models/PersonModel";
@@ -21,6 +21,10 @@ beforeEach(() => {
     peopleStore.currentUser = new PersonModel(personAttrs({ username: "sample-requester" }));
   });
   worker.use(http.get("/api/inventory/v1/sampleRequests", () => HttpResponse.json({ requests: [] })));
+  deploymentPropertyQueryClient.setQueryData(
+    deploymentPropertyQueryKeys.property("inventory.sampleRequests.available"),
+    "ALLOWED",
+  );
 });
 
 afterEach(() => {
@@ -40,9 +44,7 @@ async function openDialogFor(sampleName: string): Promise<HTMLElement> {
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <ThemeProvider theme={materialTheme}>
-        <DeploymentPropertyContext.Provider value={new Map([["inventory.sampleRequests.available", "ALLOWED"]])}>
-          <RequestMaterialSection activeResult={sample} />
-        </DeploymentPropertyContext.Provider>
+        <RequestMaterialSection activeResult={sample} />
       </ThemeProvider>
     </QueryClientProvider>,
   );
