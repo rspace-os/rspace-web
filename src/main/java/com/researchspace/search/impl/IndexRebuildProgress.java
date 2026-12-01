@@ -21,28 +21,12 @@ public class IndexRebuildProgress implements MassIndexingMonitor {
 
   private final String indexName;
   private final long total;
-  private final boolean countsFailures;
   private final long startNanos = System.nanoTime();
   private final AtomicLong indexed = new AtomicLong();
-  private final AtomicLong failed = new AtomicLong();
 
   public IndexRebuildProgress(String indexName, long total) {
-    this(indexName, total, false);
-  }
-
-  private IndexRebuildProgress(String indexName, long total, boolean countsFailures) {
     this.indexName = indexName;
     this.total = total;
-    this.countsFailures = countsFailures;
-  }
-
-  /** For a caller that reports each failed item with {@link #documentFailed()}. */
-  public static IndexRebuildProgress countingFailures(String indexName, long total) {
-    return new IndexRebuildProgress(indexName, total, true);
-  }
-
-  public void documentFailed() {
-    failed.incrementAndGet();
   }
 
   // the total is counted up front: the mass indexer adds each entity type's count only when it
@@ -61,30 +45,28 @@ public class IndexRebuildProgress implements MassIndexingMonitor {
     }
   }
 
+  // the mass indexer reports failures to its own failure handler, not to this monitor
   @Override
   public void indexingCompleted() {
-    String duration =
+    logSummary(Math.max(0, total - indexed.get()) + " not indexed");
+  }
+
+  /** Summary for a caller that counts its own failures; it may have stopped early. */
+  public void indexingCompleted(long failed) {
+    long notAttempted = total - indexed.get() - failed;
+    logSummary(
+        failed + " failed" + (notAttempted > 0 ? ", " + notAttempted + " not attempted" : ""));
+  }
+
+  private void logSummary(String outcome) {
+    log.info(
+        "{}: rebuild ended after {}, {} of {} indexed, {}",
+        indexName,
         DurationFormatUtils.formatDurationHMS(
-            TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startNanos));
-    long indexedCount = indexed.get();
-    if (countsFailures) {
-      log.info(
-          "{}: rebuild ended after {}, {} of {} indexed, {} failed",
-          indexName,
-          duration,
-          indexedCount,
-          total,
-          failed.get());
-    } else {
-      // the mass indexer reports failures to its own failure handler, not to this monitor
-      log.info(
-          "{}: rebuild ended after {}, {} of {} indexed, {} not indexed",
-          indexName,
-          duration,
-          indexedCount,
-          total,
-          Math.max(0, total - indexedCount));
-    }
+            TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startNanos)),
+        indexed.get(),
+        total,
+        outcome);
   }
 
   @Override

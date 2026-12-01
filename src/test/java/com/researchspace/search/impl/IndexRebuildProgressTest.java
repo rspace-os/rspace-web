@@ -51,15 +51,17 @@ class IndexRebuildProgressTest {
   }
 
   @Test
-  void summaryNamesFailuresWhenTheCallerCountsThem() {
-    IndexRebuildProgress progress = IndexRebuildProgress.countingFailures("Test index", 10);
+  void summaryNamesFailuresAndItemsNotAttempted() {
+    IndexRebuildProgress progress = new IndexRebuildProgress("Test index", 10);
     progress.documentsAdded(6);
-    progress.documentFailed();
-    progress.documentFailed();
 
-    progress.indexingCompleted();
+    progress.indexingCompleted(1);
     assertThat(capture.logContents)
         .startsWith("Test index: rebuild ended after ")
-        .endsWith(", 6 of 10 indexed, 2 failed");
+        .endsWith(", 6 of 10 indexed, 1 failed, 3 not attempted");
+
+    capture.clearLog();
+    progress.indexingCompleted(4);
+    assertThat(capture.logContents).endsWith(", 6 of 10 indexed, 4 failed");
   }
 }

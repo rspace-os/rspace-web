@@ -18,8 +18,10 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.springframework.aop.framework.AopProxyUtils;
+import org.springframework.aop.support.AopUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.context.ApplicationContext;
 import org.springframework.test.context.TestPropertySource;
 
 /**
@@ -51,6 +53,8 @@ public class ProdConfigWiringTest {
   private ShiroThreadBindingSubjectThreadPoolExecutor docConverterTaskExecutor;
 
   @Autowired private GlobalInitManager globalInitManager;
+
+  @Autowired private ApplicationContext context;
 
   @BeforeAll
   public static void skipFastRuns() throws Exception {
@@ -93,6 +97,10 @@ public class ProdConfigWiringTest {
     assertThat(inits)
         .filteredOn(
             init -> AopProxyUtils.getSingletonTarget(init) instanceof LuceneSearchIndexInitialisor)
+        .hasSize(1);
+    // the context defines it once, so no second copy can run outside the init list
+    assertThat(context.getBeansOfType(IApplicationInitialisor.class).values())
+        .filteredOn(init -> AopUtils.getTargetClass(init) == LuceneSearchIndexInitialisor.class)
         .hasSize(1);
   }
 

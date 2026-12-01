@@ -162,14 +162,15 @@ public class FileIndexer extends AttachmentSearchBase implements IFileIndexer {
     extractFiles(folder, fileList);
     fileList.removeIf(file -> !accept(file));
     IndexRebuildProgress progress =
-        IndexRebuildProgress.countingFailures("Attachment search index", fileList.size());
+        new IndexRebuildProgress("Attachment search index", fileList.size());
+    int failed = 0;
     try {
       for (File fx : fileList) {
         try {
           indexFile(fx);
           progress.documentsAdded(1);
         } catch (Exception e) {
-          progress.documentFailed();
+          failed++;
           log.warn("Could not index file {} - {}", fx.getAbsolutePath(), e.getMessage());
           if (e instanceof IOException) {
             if (!failFast || "Error: End-of-File, expected line".equals(e.getMessage())) {
@@ -181,7 +182,7 @@ public class FileIndexer extends AttachmentSearchBase implements IFileIndexer {
         }
       }
     } finally {
-      progress.indexingCompleted();
+      progress.indexingCompleted(failed);
     }
     return writer.getDocStats().numDocs;
   }

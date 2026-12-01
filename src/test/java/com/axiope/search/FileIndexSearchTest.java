@@ -142,7 +142,7 @@ public class FileIndexSearchTest {
       capture.stop();
       indexer.close();
     }
-    assertThat(capture.logContents).endsWith(", 1 of 6 indexed, 1 failed");
+    assertThat(capture.logContents).endsWith(", 1 of 6 indexed, 1 failed, 4 not attempted");
     assertThat(searcher.searchFiles(odtSearch, createAnyUser("any"))).isEmpty();
     // this gets indexed first, before NonIdexable.pdf, and can still be searched
     assertThat(searcher.searchFiles(msSearch, createAnyUser("any"))).hasSize(1);
