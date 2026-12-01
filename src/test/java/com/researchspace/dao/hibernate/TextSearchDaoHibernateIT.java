@@ -5,27 +5,31 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.researchspace.core.testutil.StringAppenderForTestLogging;
 import com.researchspace.dao.TextSearchDao;
 import com.researchspace.search.impl.IndexRebuildProgress;
-import com.researchspace.testutils.SpringTransactionalTest;
+import com.researchspace.testutils.RealTransactionSpringTestBase;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.core.Logger;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
-public class TextSearchDaoHibernateTest extends SpringTransactionalTest {
+public class TextSearchDaoHibernateIT extends RealTransactionSpringTestBase {
 
   private @Autowired TextSearchDao textSearchDao;
 
   @Test
   public void indexTextCountsTotalUpFrontMatchingWhatIsIndexed() throws Exception {
-    // uncommitted, so invisible to the mass indexer, and must not be counted either
+    // committed, so there is something to index even if the database was empty
     createInitAndLoginAnyUser();
     Logger logger = (Logger) LogManager.getLogger(IndexRebuildProgress.class);
     StringAppenderForTestLogging capture = new StringAppenderForTestLogging();
     capture.start();
     logger.addAppender(capture);
+    openTransaction();
     try {
+      // uncommitted, so invisible to the mass indexer, and must not be counted either
+      createInitAndLoginAnyUser();
       textSearchDao.indexText();
     } finally {
+      getTxMger().rollback(status);
       logger.removeAppender(capture);
       capture.stop();
     }
