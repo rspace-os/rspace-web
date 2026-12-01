@@ -517,6 +517,9 @@ importers:
       sockjs-client:
         specifier: 1.6.1
         version: 1.6.1(supports-color@7.2.0)
+      tabbable:
+        specifier: 6.5.2
+        version: 6.5.2
       tinymce:
         specifier: 8.11.0
         version: 8.11.0
