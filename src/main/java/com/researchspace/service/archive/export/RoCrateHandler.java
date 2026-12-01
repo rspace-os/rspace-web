@@ -367,8 +367,7 @@ public class RoCrateHandler {
    * @param exportContext
    * @throws IOException
    */
-  private static void replaceSingleKeyWordsInRoCrate(ExportContext exportContext)
-      throws IOException {
+  static void replaceSingleKeyWordsInRoCrate(ExportContext exportContext) throws IOException {
     File writtenJson = new File(exportContext.getArchiveAssmblyFlder(), "ro-crate-metadata.json");
     FileInputStream inputStream = new FileInputStream(writtenJson);
     StringBuilder resultStringBuilder = new StringBuilder();
@@ -376,7 +375,7 @@ public class RoCrateHandler {
     try (BufferedReader br = new BufferedReader(new InputStreamReader(inputStream))) {
       String line;
       while ((line = br.readLine()) != null) {
-        if (line.indexOf("keywords") != -1 && line.indexOf('[') == -1) {
+        if (line.trim().startsWith("\"keywords\" :") && line.indexOf('[') == -1) {
           replaceRoCrate = true;
           String singleKeyword = line.replace("\"keywords\" :", "");
           singleKeyword = singleKeyword.substring(0, singleKeyword.length() - 1);
