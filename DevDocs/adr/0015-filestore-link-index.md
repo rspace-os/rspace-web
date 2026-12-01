@@ -63,4 +63,5 @@ nothing in the schema says which documents link a Filestore item, unlike Gallery
 ## Consequences
 
 Content written to fields without passing through the maintained points (direct DAO writes, future
-importers) leaves the index stale until the field is next autosaved or the backfill is re-run.
+importers) leaves the index stale until an autosave of that field adds or removes a linked element,
+such as an attachment or a link, or the backfill is re-run.
