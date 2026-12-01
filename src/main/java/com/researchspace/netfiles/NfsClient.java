@@ -61,8 +61,7 @@ public interface NfsClient extends Serializable {
 
   /**
    * Whether the target names a folder, asked of the file system itself and read by the path a
-   * download of the target opens. The parent folder's listing is not consulted: it can hide the
-   * item or show another one.
+   * download of the target opens.
    *
    * @return true for a folder; false for a file, and for a missing item on a client that cannot
    *     tell the two apart, where opening it then fails

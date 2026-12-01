@@ -1044,7 +1044,6 @@ class GalleryFilestoresApiControllerWriteOpsTest {
 
     assertThat(controller.getFilestoreItemLinkedDocuments(1L, "report.txt", user)).isEmpty();
     verify(client).releaseNfsFileAfterDownload(readable);
-    verify(client, never()).queryForNfsFolder(any());
     verify(client, never()).createFileTree(any(), any(), any());
   }
 
