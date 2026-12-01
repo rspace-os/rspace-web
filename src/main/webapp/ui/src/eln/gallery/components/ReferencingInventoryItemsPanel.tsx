@@ -13,6 +13,7 @@ import {
   useReferencingInventoryItemsQuery,
 } from "../queries";
 import type { GalleryFile, RemoteFile } from "../useGalleryListing";
+import { PrivateRecordsByOwner } from "./LinkedDocumentsPanel";
 
 /**
  * One grid row per link field for a Gallery file, per relation for a Filestore
@@ -37,6 +38,8 @@ export function ReferencingInventoryItemsPanel({ file }: { file: GalleryFile }):
   });
   return (
     <ReferencingInventoryItemsGrid
+      // a new grid per file, so another file opens on its first page
+      key={file.key}
       items={referencing.data ?? []}
       isError={referencing.isError}
       loading={Boolean(globalId) && referencing.isPending}
@@ -48,6 +51,7 @@ export function FilestoreReferencingInventoryItemsPanel({ file }: { file: Remote
   const related = useFilestoreReferencingInventoryItemsQuery(file);
   return (
     <ReferencingInventoryItemsGrid
+      key={file.key}
       items={related.data?.items ?? []}
       privateByOwner={related.data?.privateByOwner ?? []}
       isError={related.isError}
@@ -145,14 +149,7 @@ function ReferencingInventoryItemsGrid({
           ml: 2,
         }}
       />
-      {privateByOwner.map((p) => (
-        <Typography key={p.ownerFullName || "unknownOwner"} variant="body2" sx={{ ml: 2, mt: 0.5 }}>
-          {t("gallery:referencingInventoryItems.privateItems", {
-            count: p.count,
-            ownerFullName: p.ownerFullName || t("gallery:linkedDocumentsPanel.unknownOwner"),
-          })}
-        </Typography>
-      ))}
+      <PrivateRecordsByOwner privateByOwner={privateByOwner} messageKey="referencingInventoryItems.privateItems" />
     </Box>
   );
 }
