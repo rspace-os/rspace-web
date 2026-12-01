@@ -6,12 +6,16 @@ import type { FilterOperator } from "@/modules/common/collection/filterOperators
 import { useFieldLabels } from "@/modules/common/collection/useFieldLabels";
 import { runtimeFieldSelector } from "@/modules/common/table-list/api-v2/runtimeFieldCatalog";
 import { Button } from "@/modules/common/ui/button";
-import type { TableListRuntimeFields } from "../types";
+import type { FilterSelectOption, TableListRuntimeFields } from "../types";
 import { type DraftRule, defaultOperator, valueForOperator } from "../utils/filterDrafts";
-import { CustomFieldPicker, type RuntimeFieldSourceGroup, runtimeFieldGroupKey } from "./CustomFieldPicker";
-import { FilterSelect, type FilterSelectOption } from "./FilterSelect";
+import {
+  customFieldOptionGroup,
+  customFieldOptionValue,
+  type RuntimeFieldSourceGroup,
+} from "../utils/filterFieldOptions";
+import { CustomFieldPicker, runtimeFieldGroupKey } from "./CustomFieldPicker";
+import { FilterSelect } from "./FilterSelect";
 import { FilterValueInput } from "./FilterValueInput";
-import { customFieldOptionGroup, customFieldOptionValue } from "./filterFieldOptions";
 import { SortableControlRow } from "./SortableControlRow";
 
 const operatorKeys: Record<FilterOperator, `tableList.filters.operators.${FilterOperator}`> = {

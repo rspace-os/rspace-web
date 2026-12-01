@@ -1,8 +1,29 @@
 import type { Namespace, TFunction } from "i18next";
-import type { ResolvedFieldConfig } from "@/modules/common/collection/config";
+import type {
+  LabelText,
+  RelationshipLabel,
+  ResolvedFieldConfig,
+  RuntimeNamespaceSummary,
+} from "@/modules/common/collection/config";
 import type { useFieldLabels } from "@/modules/common/collection/useFieldLabels";
-import { customFieldOptionLabel, type RuntimeFieldSourceGroup } from "./CustomFieldPicker";
-import type { FilterSelectOption } from "./FilterSelect";
+import type { FilterSelectOption } from "../types";
+
+export type RuntimeFieldSourceGroup = {
+  key: string;
+  via?: RelationshipLabel;
+  sources: readonly RuntimeNamespaceSummary[];
+};
+
+/** The label of a group's custom-field option: plain for the document's own fields, else naming the relationship. */
+export function customFieldOptionLabel(
+  via: RelationshipLabel | undefined,
+  t: TFunction<Namespace>,
+  text: (label: LabelText) => string,
+): string {
+  return via === undefined
+    ? t("tableList.filters.customField.option")
+    : t("tableList.filters.customField.optionVia", { via: text(via.label) });
+}
 
 // Selector names match [A-Za-z][A-Za-z0-9_-]* (dotted for related fields), so a value with ":" is never a field.
 const CUSTOM_FIELD_OPTION_PREFIX = "customField:";

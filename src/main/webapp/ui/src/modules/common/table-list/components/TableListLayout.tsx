@@ -9,10 +9,10 @@ import {
 } from "@/modules/common/stores/tableListAlertsStore";
 import { TooltipProvider } from "@/modules/common/ui/tooltip";
 import { cn } from "@/modules/common/utils/cn";
-import { createTableListAlertsView, type TableListAlertsDomView } from "../hooks/tableListAlertsView";
 import { TableListPageRegistryContext } from "../TableListPageRegistry";
 import type { TableListProps } from "../types";
 import { topLevelFilterCount } from "../utils/filterDrafts";
+import { createTableListAlertsView, type TableListAlertsDomView } from "../utils/tableListAlertsView";
 import { RestoredViewIssue } from "./RestoredViewIssue";
 import { TableListAlertStack } from "./TableListAlerts";
 import { TableListControlPanel } from "./TableListControlPanel";

@@ -26,7 +26,6 @@ export type ApiV2FilterResourceOf<TEntry> = TEntry extends {
   ? R
   : never;
 
-/** The namespaces a resource's runtime-field catalog accepts. */
 export type ApiV2RuntimeFieldNamespaceOf<TEntry> = TEntry extends {
   readonly runtimeFieldNamespaces: readonly (infer N extends string)[];
 }

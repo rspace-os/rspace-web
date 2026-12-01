@@ -114,7 +114,6 @@ export function bindRuntimeFieldSearch<N extends string>(
   };
 }
 
-/** The registered resource with this name, if any. */
 function registeredResource(name: string | undefined) {
   return Object.values(apiV2Resources).find((resource) => resource.name === name);
 }
