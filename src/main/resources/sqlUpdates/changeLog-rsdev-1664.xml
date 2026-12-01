@@ -11,4 +11,14 @@
     </addColumn>
   </changeSet>
 
+  <changeSet id="2026-12-01-inventory-link-nfs-id" context="run" author="nferrante">
+    <comment>RSDEV-1664: record the file's own filestore id (iRODS) on an InventoryLink to a Filestore item</comment>
+    <addColumn tableName="InventoryLink">
+      <column name="target_nfs_id" type="BIGINT"/>
+    </addColumn>
+    <addColumn tableName="InventoryLink_AUD">
+      <column name="target_nfs_id" type="BIGINT"/>
+    </addColumn>
+  </changeSet>
+
 </databaseChangeLog>

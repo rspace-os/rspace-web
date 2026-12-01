@@ -391,7 +391,8 @@ public class InventoryLinkManagerImpl implements InventoryLinkManager {
   private void applyApiToEntity(ApiInventoryLink api, InventoryLink entity, NfsFileStore store) {
     entity.setRelationType(api.getRelationType());
     if (api.hasFilestoreTarget()) {
-      entity.setFilestoreTarget(store, api.getFilestoreTarget().getRemotePath());
+      ApiInventoryLinkFilestoreTarget target = api.getFilestoreTarget();
+      entity.setFilestoreTarget(store, target.getRemotePath(), target.getNfsId());
       return;
     }
     GlobalIdentifier gid = new GlobalIdentifier(api.getTargetGlobalId());

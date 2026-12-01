@@ -1,5 +1,6 @@
 package com.researchspace.api.v1.model;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonPropertyOrder;
 import com.researchspace.model.inventory.field.InventoryLink;
 import java.util.stream.Stream;
@@ -11,12 +12,20 @@ import lombok.NoArgsConstructor;
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
-@JsonPropertyOrder({"filestoreId", "remotePath"})
+@JsonPropertyOrder({"filestoreId", "remotePath", "nfsId"})
 public class ApiInventoryLinkFilestoreTarget {
 
   private Long filestoreId;
 
   private String remotePath;
+
+  /** The file's own id on the filestore, where it has one (iRODS); optional. */
+  @JsonInclude(JsonInclude.Include.NON_NULL)
+  private Long nfsId;
+
+  public ApiInventoryLinkFilestoreTarget(Long filestoreId, String remotePath) {
+    this(filestoreId, remotePath, null);
+  }
 
   /** {@code <filestoreId>:<remotePath>}, the notation filestore links use in documents. */
   public String asLogicPath() {

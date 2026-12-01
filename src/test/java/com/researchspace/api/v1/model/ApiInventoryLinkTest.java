@@ -1,5 +1,6 @@
 package com.researchspace.api.v1.model;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -80,6 +81,24 @@ class ApiInventoryLinkTest {
     assertEquals(12L, parsed.getFilestoreTarget().getFilestoreId());
     assertEquals("12:/XRD", parsed.getFilestoreTarget().asLogicPath());
     assertNull(parsed.getTargetGlobalId());
+  }
+
+  @Test
+  void theFilesOwnIdTravelsWithTheFilestoreTargetWhenThereIsOne() throws Exception {
+    InventoryLink entity = new InventoryLink();
+    entity.setRelationType("IsSourceOf");
+    entity.setFilestoreTarget(
+        GalleryFilestoreTestUtils.createS3FileSystemAndFileStore(12L, "My S3", new User("o")),
+        "/XRD/run.dat",
+        42L);
+
+    String json = mapper.writeValueAsString(new ApiInventoryLink(entity));
+
+    assertThat(json)
+        .contains(
+            "\"filestoreTarget\":{\"filestoreId\":12,\"remotePath\":\"/XRD/run.dat\",\"nfsId\":42}");
+    assertEquals(
+        42L, mapper.readValue(json, ApiInventoryLink.class).getFilestoreTarget().getNfsId());
   }
 
   @Test
