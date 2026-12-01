@@ -106,6 +106,7 @@ const Picker = observer(
       searchTerm: appliedSearchTerm,
       orderBy,
       sortOrder,
+      withoutCreateMenu: onlySection !== undefined,
     });
     return (
       <CallableImagePreview>

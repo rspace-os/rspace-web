@@ -14,22 +14,25 @@ vi.mock("@/hooks/api/useUiPreference", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/hooks/api/useUiPreference")>()),
   default: (_key: string, { defaultValue }: { defaultValue: unknown }) => [defaultValue, () => {}],
 }));
-vi.mock("@/eln/gallery/useGalleryListing", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/eln/gallery/useGalleryListing")>()),
-  useGalleryListing: () => ({
+const { useGalleryListing } = vi.hoisted(() => ({
+  useGalleryListing: vi.fn((_args: { withoutCreateMenu?: boolean }) => ({
     galleryListing: { tag: "loading" },
     folderId: { tag: "loading" },
     refreshListing: () => Promise.resolve(),
-  }),
+  })),
+}));
+vi.mock("@/eln/gallery/useGalleryListing", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/eln/gallery/useGalleryListing")>()),
+  useGalleryListing,
 }));
 
 import GalleryPicker from "..";
 
 describe("Gallery picker", () => {
   it.each([
-    ["limits its sidebar to the caller's one section", "NetworkFiles" as const, "NetworkFiles", "NetworkFiles"],
-    ["keeps the full sidebar on the remembered section by default", undefined, "Chemistry", "none"],
-  ])("%s", (_label, onlySection, section, only) => {
+    ["limits its sidebar to the caller's one section", "NetworkFiles" as const, "NetworkFiles", "NetworkFiles", true],
+    ["keeps the full sidebar on the remembered section by default", undefined, "Chemistry", "none", false],
+  ])("%s", (_label, onlySection, section, only, withoutCreateMenu) => {
     render(
       <GalleryPicker
         open
@@ -43,5 +46,6 @@ describe("Gallery picker", () => {
     const sidebar = screen.getByTestId("sidebar");
     expect(sidebar).toHaveAttribute("data-section", section);
     expect(sidebar).toHaveAttribute("data-only-section", only);
+    expect(useGalleryListing).toHaveBeenLastCalledWith(expect.objectContaining({ withoutCreateMenu }));
   });
 });

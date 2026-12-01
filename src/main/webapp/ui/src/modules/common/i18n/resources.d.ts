@@ -1969,6 +1969,7 @@ export default interface Resources {
       },
       "empty": {
         "addFilestore": "Add a filestore in the Create menu.",
+        "addFilestoreInGallery": "To add a filestore, open the Gallery and choose Create > Add a Filestore.",
         "errorLoadingFiles": "Error loading files.",
         "folder": "The folder \"{folderName}\" is empty.",
         "folderSearch": "Nothing in the folder \"{folderName}\" matches the search term \"{searchTerm}\".",
