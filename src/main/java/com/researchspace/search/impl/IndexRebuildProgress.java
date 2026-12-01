@@ -48,23 +48,26 @@ public class IndexRebuildProgress implements MassIndexingMonitor {
   // the mass indexer reports failures to its own failure handler, not to this monitor
   @Override
   public void indexingCompleted() {
-    logSummary(Math.max(0, total - indexed.get()) + " not indexed");
+    long indexedCount = indexed.get();
+    logSummary(indexedCount, Math.max(0, total - indexedCount) + " not indexed");
   }
 
   /** Summary for a caller that counts its own failures; it may have stopped early. */
   public void indexingCompleted(long failed) {
-    long notAttempted = total - indexed.get() - failed;
+    long indexedCount = indexed.get();
+    long notAttempted = total - indexedCount - failed;
     logSummary(
+        indexedCount,
         failed + " failed" + (notAttempted > 0 ? ", " + notAttempted + " not attempted" : ""));
   }
 
-  private void logSummary(String outcome) {
+  private void logSummary(long indexedCount, String outcome) {
     log.info(
         "{}: rebuild ended after {}, {} of {} indexed, {}",
         indexName,
         DurationFormatUtils.formatDurationHMS(
             TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startNanos)),
-        indexed.get(),
+        indexedCount,
         total,
         outcome);
   }

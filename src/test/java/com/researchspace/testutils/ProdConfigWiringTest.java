@@ -95,10 +95,9 @@ public class ProdConfigWiringTest {
     // run seeded dev groups; prod must keep doing so when rs.dev.groupcreation=true
     assertTrue(containsDevGroupSetup, "No init for developer groups");
     assertThat(inits)
-        .filteredOn(
-            init -> AopProxyUtils.getSingletonTarget(init) instanceof LuceneSearchIndexInitialisor)
+        .filteredOn(init -> AopUtils.getTargetClass(init) == LuceneSearchIndexInitialisor.class)
         .hasSize(1);
-    // the context defines it once, so no second copy can run outside the init list
+    // a second definition, such as a leftover @Bean, would be an unused copy
     assertThat(context.getBeansOfType(IApplicationInitialisor.class).values())
         .filteredOn(init -> AopUtils.getTargetClass(init) == LuceneSearchIndexInitialisor.class)
         .hasSize(1);
