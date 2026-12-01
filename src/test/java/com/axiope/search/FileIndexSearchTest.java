@@ -122,24 +122,6 @@ public class FileIndexSearchTest {
   }
 
   @Test
-  void rebuildSummaryCountsOnlyAcceptedFilesAndReportsFailures() throws Exception {
-    copyToDataFolder(RSpaceTestUtils.getResource("Picture1.png"));
-    Logger logger = (Logger) LogManager.getLogger(IndexRebuildProgress.class);
-    StringAppenderForTestLogging capture = new StringAppenderForTestLogging();
-    capture.start();
-    logger.addAppender(capture);
-    try {
-      setUpIndexFiles(false, pathsToIndexWithCorruptFile);
-    } finally {
-      logger.removeAppender(capture);
-      capture.stop();
-    }
-    assertThat(capture.logContents)
-        .startsWith("Attachment search index: rebuild ended after ")
-        .endsWith(", 5 of 6 indexed, 1 not indexed");
-  }
-
-  @Test
   void failFastIndexerThrowsIAEForCorrupted() throws Exception {
     for (String path : pathsToIndexWithCorruptFile) {
       copyToDataFolder(new File(path));
@@ -168,9 +150,23 @@ public class FileIndexSearchTest {
 
   @Test
   void failFastIndexerContinues() throws Exception {
-    setUpIndexFiles(false, pathsToIndexWithCorruptFile);
+    copyToDataFolder(RSpaceTestUtils.getResource("Picture1.png"));
+    Logger logger = (Logger) LogManager.getLogger(IndexRebuildProgress.class);
+    StringAppenderForTestLogging capture = new StringAppenderForTestLogging();
+    capture.start();
+    logger.addAppender(capture);
+    try {
+      setUpIndexFiles(false, pathsToIndexWithCorruptFile);
+    } finally {
+      logger.removeAppender(capture);
+      capture.stop();
+    }
     // even though an earlier file fails, this still gets indexed
     assertThat(searcher.searchFiles(odtSearch, createAnyUser("any"))).hasSize(1);
+    // the image isn't counted
+    assertThat(capture.logContents)
+        .startsWith("Attachment search index: rebuild ended after ")
+        .endsWith(", 5 of 6 indexed, 1 not indexed");
   }
 
   // this specific type of file (docx with embedded EMF with embedded PDF) has previously caused

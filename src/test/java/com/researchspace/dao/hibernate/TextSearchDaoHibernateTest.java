@@ -17,6 +17,8 @@ public class TextSearchDaoHibernateTest extends SpringTransactionalTest {
 
   @Test
   public void indexTextCountsTotalUpFrontMatchingWhatIsIndexed() throws Exception {
+    // uncommitted, so invisible to the mass indexer, and must not be counted either
+    createInitAndLoginAnyUser();
     Logger logger = (Logger) LogManager.getLogger(IndexRebuildProgress.class);
     StringAppenderForTestLogging capture = new StringAppenderForTestLogging();
     capture.start();
