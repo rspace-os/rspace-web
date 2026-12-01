@@ -130,7 +130,9 @@ services:
     # stdin; the entrypoint feeds it from a FIFO for `rspace-dev reload`.
     stdin_open: true
     tty: true
-    restart: unless-stopped
+    # No auto-restart: a JVM crash (e.g. OOM, a bad hot-swap) should surface as a
+    # stopped container so `logs app` shows the failure, not silently loop.
+    restart: "no"
 
   # ---------------------------------------------------------------------------
   # Frontend: Vite dev server. Runs `pnpm run serve` from the repo root, where
@@ -144,7 +146,7 @@ services:
       context: .
       dockerfile: Dockerfile.frontend
       args:
-        NODE_IMAGE: ${NODE_IMAGE:-node:24-bookworm-slim}
+        NODE_IMAGE: ${NODE_IMAGE:-node:26-bookworm-slim}
     image: rspace-dev-frontend:local
     container_name: ${COMPOSE_PROJECT_NAME:-rspace-dev}-frontend
     working_dir: /rspace
