@@ -6,9 +6,8 @@ import {
   type DisplayFormat,
   type FieldType,
   fieldTypeRules,
-  runtimeValueDisplayFormats,
+  runtimeFieldTypeRules,
 } from "@/modules/common/collection/fieldTypes";
-import type { RuntimeFieldValueType } from "@/modules/common/collection/runtimeFields";
 import {
   instantToLocalInput,
   localInputToInstant,
@@ -89,12 +88,6 @@ const valueBehaviours: Readonly<Record<ScalarFieldType, ValueBehaviour>> = {
   relationship: { ...text, prefersEquals: true },
 };
 
-/** Custom (runtime) field value types that change how a value is entered; `runtimeValueDisplayFormats` shows them. */
-const runtimeInputTypes: Readonly<Partial<Record<RuntimeFieldValueType, "date" | "time">>> = {
-  date: "date",
-  time: "time",
-};
-
 function isScalarFieldType(type: FieldType): type is ScalarFieldType {
   return Object.hasOwn(valueBehaviours, type);
 }
@@ -123,13 +116,11 @@ export function valueBehaviourOf<TDocument>(
   // The default also covers field types added after the scalar ones, which this module does not list.
   const behaviour = field && isScalarFieldType(field.type) ? valueBehaviours[field.type] : text;
   const runtimeType = field?.origin?.runtimeValueType;
-  const runtimeInputType = runtimeType === undefined ? undefined : runtimeInputTypes[runtimeType];
-  const displayFormat =
-    (field && fieldTypeRules[field.type].displayFormat) ??
-    (runtimeType === undefined ? undefined : runtimeValueDisplayFormats[runtimeType]);
+  const runtime = runtimeType === undefined ? undefined : runtimeFieldTypeRules[runtimeType];
+  const displayFormat = (field && fieldTypeRules[field.type].displayFormat) ?? runtime?.displayFormat;
   return {
     behaviour,
-    inputType: (behaviour.runtimeTypeSetsInput && runtimeInputType) || behaviour.inputType,
+    inputType: (behaviour.runtimeTypeSetsInput && runtime?.inputType) || behaviour.inputType,
     displayFormat:
       displayFormat === "number" && field && idField !== undefined && isIdentifier(field, idField)
         ? undefined
