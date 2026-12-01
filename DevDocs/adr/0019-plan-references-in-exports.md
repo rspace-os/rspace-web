@@ -21,11 +21,13 @@ list.
 
 ### Identifier rule
 
-1. For DMPtool, DMPonline and Argos plans, the identifier read from the plan's stored file.
+1. For DMPtool, DMPonline, DMP Assistant and Argos plans, the identifier read from the plan's
+   stored file.
 2. Otherwise the plan's stored DOI link.
 3. Otherwise the stored plan link with `/api/v1` and `/api/v2` removed.
 4. A bare DOI (`10.<digits>/<rest>`) becomes `https://doi.org/<value>`.
-5. A value that is not a valid web address is skipped and the next source is tried.
+5. A value that is not an http or https address with a host is skipped and the next source is
+   tried. Internal hostnames, such as a self-hosted DSW, are kept.
 
 A plan with no identifier is still listed by title and platform.
 

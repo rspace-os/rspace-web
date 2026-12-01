@@ -76,11 +76,26 @@ class PlanReferenceResolverTest {
   }
 
   @Test
-  void dmpAssistantPlanUsesItsStoredPlanLinkWithoutTheApiPart() {
-    givenPlans(plan(1L, DMPSource.DMP_ASSISTANT, null, "https://dmp-pgd.ca/api/v2/plans/12"));
+  void dmpAssistantPlanWithoutStoredLinkIsReadFromItsSavedResponse() throws Exception {
+    givenPlans(plan(1L, DMPSource.DMP_ASSISTANT, null, null));
+    givenPlanFile("dmp-assistant-plan.json");
 
     assertEquals("https://dmp-pgd.ca/plans/12", resolveOne().identifier());
-    verifyNoInteractions(fileStore);
+  }
+
+  @Test
+  void dmpAssistantPlanFallsBackToItsStoredPlanLinkWithoutTheApiPart() throws Exception {
+    givenPlans(plan(1L, DMPSource.DMP_ASSISTANT, null, "https://dmp-pgd.ca/api/v2/plans/12"));
+    givenPlanFile("empty-plan.json");
+
+    assertEquals("https://dmp-pgd.ca/plans/12", resolveOne().identifier());
+  }
+
+  @Test
+  void dswPlanOnAnInternalHostKeepsItsLink() {
+    givenPlans(plan(1L, DMPSource.DSW, null, "https://dsw.internal/projects/abc"));
+
+    assertEquals("https://dsw.internal/projects/abc", resolveOne().identifier());
   }
 
   @Test
