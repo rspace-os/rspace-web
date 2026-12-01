@@ -53,9 +53,8 @@ public class TextSearchDaoHibernate implements TextSearchDao {
     log.info("Finished rebuilding text index.");
   }
 
-  // Counts what the mass indexer will index: a type's count includes its indexed subtypes. Runs in
-  // its own short transaction, so like the mass indexer it sees only committed rows, and the
-  // startup transaction doesn't hold locks on every indexed table for the whole rebuild.
+  // Counts what the mass indexer will index (a type's count includes its indexed subtypes).
+  // Own transaction: like the mass indexer, it sees only committed rows.
   private long countIndexedEntities() {
     Collection<? extends SearchIndexedEntity<?>> entities =
         Search.mapping(sessionFactory).allIndexedEntities();

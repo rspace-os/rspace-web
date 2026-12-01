@@ -27,7 +27,7 @@ public class TextSearchDaoHibernateTest extends SpringTransactionalTest {
       logger.removeAppender(capture);
       capture.stop();
     }
-    // the summary is the last line; the total must equal what was indexed, and not be 0
+    // the summary is logged last; indexed must equal the non-zero total
     assertThat(capture.logContents)
         .containsPattern(
             "Database search index: rebuild ended after .*, ([1-9]\\d*) of \\1 indexed, 0 not"
