@@ -28,14 +28,16 @@ import type { GalleryFile, RemoteFile } from "../useGalleryListing";
  */
 export function LinkedDocumentsPanel({ file }: { file: GalleryFile }): React.ReactNode {
   const linkedDocuments = useLinkedDocumentsQuery(file);
-  return <LinkedDocumentsGrid linkedDocuments={linkedDocuments} />;
+  return <LinkedDocumentsGrid key={file.key} linkedDocuments={linkedDocuments} />;
 }
 
 export function FilestoreLinkedDocumentsPanel({ file }: { file: RemoteFile }): React.ReactNode {
   const linkedDocuments = useFilestoreLinkedDocumentsQuery(file);
-  return <LinkedDocumentsGrid linkedDocuments={linkedDocuments} />;
+  return <LinkedDocumentsGrid key={file.key} linkedDocuments={linkedDocuments} />;
 }
 
+// both panels key this grid by the selected file: the Info panel keeps it mounted across
+// selections, so without the key another file would open on the page the last one was left on
 function LinkedDocumentsGrid({
   linkedDocuments,
 }: {
