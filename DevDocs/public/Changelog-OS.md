@@ -8,6 +8,10 @@ You can find our official changelog at https://documentation.researchspace.com/a
 
 - RSDEV-1998 export to Figshare uses version 3 of the Figshare API, which Figshare now requires. A failed export shows Figshare's own error message. Users whose export fails after the upgrade should disconnect and reconnect Figshare on the Apps page. Institutions whose Figshare portal has not yet been moved by Figshare to its new item-type metadata cannot export until Figshare has migrated them. Figshare subjects that have sub-categories are no longer offered, because Figshare does not accept them.
 
+### Server
+
+- Chemistry service updated to 1.6.0 (`rspaceops/oss-chemistry:1.6.0`), which uses Indigo 1.49.0 to match the Ketcher 3.21.0 editor, so server-side conversion, rendering and search use the same Indigo version as the editor.
+
 # 2.29.0 2026-12-08
 
 ### Server

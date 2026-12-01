@@ -173,7 +173,10 @@ The choice persists in `docker/dev/.env` (`RSPACE_CHEMISTRY=true`), so plain
 `chemistry.provider=indigo` and `chemistry.service.url=http://chemistry:8090`;
 the service is only reachable on the project's internal Docker network (no host
 port). Its working data lives in a per-worktree `chemistry-files` volume,
-removed by `nuke` like the others. Override the image with `CHEMISTRY_IMAGE` in
+removed by `nuke` like the others. The image tag is pinned to the chemistry
+release that matches the frontend's Ketcher version; `Jenkinsfile`,
+`.github/workflows/lint-and-test.yml` and `.github/workflows/e2e.yml` pin the
+same tag, so bump them together. Override the image with `CHEMISTRY_IMAGE` in
 `.env`.
 
 Note: toggling the flag changes the app container's environment, so the next
