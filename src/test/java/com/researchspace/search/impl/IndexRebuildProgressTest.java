@@ -1,6 +1,7 @@
 package com.researchspace.search.impl;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import com.researchspace.core.testutil.StringAppenderForTestLogging;
 import org.apache.logging.log4j.LogManager;
@@ -35,12 +36,12 @@ class IndexRebuildProgressTest {
     progress.documentsAdded(999);
     assertThat(capture.logContents).isEmpty();
     progress.documentsAdded(1);
-    assertThat(capture.logContents).isEqualTo("Test index: 1000 of 2500 indexed (40%)");
+    assertEquals("Test index: 1000 of 2500 indexed (40%)", capture.logContents);
 
     capture.clearLog();
     // a batch crossing a multiple of 1000 logs once, with the count after the batch
     progress.documentsAdded(1450);
-    assertThat(capture.logContents).isEqualTo("Test index: 2450 of 2500 indexed (98%)");
+    assertEquals("Test index: 2450 of 2500 indexed (98%)", capture.logContents);
 
     capture.clearLog();
     progress.indexingCompleted();
