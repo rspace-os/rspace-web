@@ -2,9 +2,12 @@ import type { Locator, Page } from "@playwright/test";
 
 export class ChangeRoleDialogComponent {
   readonly root: Locator;
+  /** Lab Admin's "can" and "cannot view all group's documents." choices, offered for lab groups only. */
+  readonly viewAllOptions: Locator;
 
   constructor(private readonly page: Page) {
     this.root = page.getByRole("dialog", { name: "Change User's Role" });
+    this.viewAllOptions = this.root.getByRole("radio", { name: "view all group's documents." });
   }
 
   async waitUntilVisible(): Promise<void> {
@@ -13,20 +16,24 @@ export class ChangeRoleDialogComponent {
 
   async makeUser(): Promise<void> {
     await this.root.getByRole("radio", { name: "User", exact: true }).check();
-    await this.submit();
+    await this.confirm();
   }
 
   async makeLabAdmin(canViewAllDocuments: boolean): Promise<void> {
-    await this.root.getByRole("radio", { name: "Lab Admin", exact: true }).check();
+    await this.chooseLabAdmin();
     const permission = canViewAllDocuments
       ? "Lab Admin can view all group's documents."
       : "Lab Admin cannot view all group's documents.";
     await this.root.getByRole("radio", { name: permission }).check();
-    await this.submit();
+    await this.confirm();
+  }
+
+  async chooseLabAdmin(): Promise<void> {
+    await this.root.getByRole("radio", { name: "Lab Admin", exact: true }).check();
   }
 
   /** Success navigates back to the group page; refusal is 200 + errorMsg. Done means the reload has settled. */
-  private async submit(): Promise<void> {
+  async confirm(): Promise<void> {
     const reloaded = this.page.waitForEvent("load");
     reloaded.catch(() => undefined);
     const [response] = await Promise.all([

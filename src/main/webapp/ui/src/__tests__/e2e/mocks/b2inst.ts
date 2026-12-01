@@ -44,6 +44,9 @@ const acceptedRecords = new Map<string, ReturnType<typeof fixtureB2instRecord>>(
 
 const draftsByRid = new Map<string, { metadata: unknown; revisionId: number }>();
 
+/** Lets a spec prove which stored token RSpace sent, without the browser ever seeing it. */
+let lastConnectionTestAuthorization: string | null = null;
+
 function draftRecord(rid: string, revisionId: number, metadata?: unknown) {
   return {
     id: rid,
@@ -60,7 +63,14 @@ function draftRecord(rid: string, revisionId: number, metadata?: unknown) {
 }
 
 export const b2instHandlers = [
-  http.get("/api/communities", () => HttpResponse.json({ hits: { hits: [] }, links: {} })),
+  http.get("/api/communities", ({ request }) => {
+    lastConnectionTestAuthorization = request.headers.get("authorization");
+    return HttpResponse.json({ hits: { hits: [] }, links: {} });
+  }),
+
+  http.get("/__e2e/b2inst/last-connection-test-authorization", () =>
+    HttpResponse.json({ authorization: lastConnectionTestAuthorization }),
+  ),
 
   http.get("/api/records/:rid", ({ params }) => {
     const rid = String(params.rid);

@@ -5,6 +5,16 @@ export type WizardOperation = "Aliquot" | "Passage" | "Pool" | "Derive" | "Cryop
 
 export type WizardStep = "Details" | "Template" | "Amounts" | "Documentation" | "Location" | "Confirm";
 
+const OPERATIONS: readonly WizardOperation[] = [
+  "Aliquot",
+  "Passage",
+  "Pool",
+  "Derive",
+  "Cryopreserve",
+  "Revive",
+  "Destroy",
+];
+
 /** The operation wizard opened by the Process action, from choosing an operation to Perform. */
 export class ProcessWizardComponent {
   readonly root: Locator;
@@ -20,15 +30,16 @@ export class ProcessWizardComponent {
   private readonly currentStep: Locator;
 
   constructor(page: Page) {
-    this.root = page.getByRole("dialog", {
-      name: /^(Process subsample|Aliquot|Passage|Pool|Derive|Cryopreserve|Revive|Destroy)\b/,
-    });
+    this.root = OPERATIONS.reduce(
+      (dialogs, operation) => dialogs.or(page.getByRole("dialog", { name: operation })),
+      page.getByRole("dialog", { name: "Process subsample", exact: true }),
+    );
     this.location = new PlacementStepComponent(page, this.root);
     this.nextButton = this.root.getByRole("button", { name: "Next", exact: true });
     this.performButton = this.root.getByRole("button", { name: "Perform", exact: true });
     this.reviewEditButton = this.root.getByRole("button", { name: "Review / edit", exact: true });
-    this.rememberCheckbox = this.root.getByRole("checkbox", { name: /^Remember values for this process/ });
-    this.rememberedContainerNote = this.root.getByRole("alert").filter({ hasText: /^The remembered container/ });
+    this.rememberCheckbox = this.root.getByRole("checkbox", { name: "Remember values for this process" });
+    this.rememberedContainerNote = this.root.getByRole("alert").filter({ hasText: "The remembered container" });
     this.cancelButton = this.root.getByRole("button", { name: "Cancel", exact: true });
     this.backButton = this.root.getByRole("button", { name: "Back", exact: true });
     // MUI's StepLabel has no role that carries aria-current, so the attribute is the only hook.
@@ -39,16 +50,18 @@ export class ProcessWizardComponent {
     await this.root.waitFor({ state: "visible" });
   }
 
-  /** The step label also holds the step's number or a tick, so only its end is matched. */
+  /** The step label also holds the step's number or a tick, so it contains the name rather than equals it. */
   async expectStep(step: WizardStep): Promise<void> {
-    await expect(this.currentStep).toHaveText(new RegExp(`${step}$`));
+    await expect(this.currentStep).toContainText(step);
   }
 
   /** Opens the operation, which lands on Details, on Location for a remembered grid, or on Confirm. */
   async chooseOperation(operation: WizardOperation): Promise<void> {
-    await this.root.getByRole("button", { name: new RegExp(`^${operation}\\b`) }).click();
-    await expect(this.root.getByRole("heading", { level: 2, name: new RegExp(`^${operation}`) })).toBeVisible();
-    await expect(this.currentStep.or(this.performButton)).toBeVisible();
+    // Each button's name runs its label into its description, so match the label text exactly.
+    const label = this.root.page().getByText(operation, { exact: true });
+    await this.root.getByRole("button").filter({ has: label }).click();
+    await expect(this.root.getByRole("heading", { level: 2, name: operation })).toBeVisible();
+    await expect(this.currentStep.or(this.performButton).first()).toBeVisible();
   }
 
   async next(): Promise<void> {
@@ -67,6 +80,11 @@ export class ProcessWizardComponent {
 
   async fillProcessName(name: string): Promise<void> {
     await this.root.getByRole("combobox", { name: "Process name" }).fill(name);
+  }
+
+  /** A Details step text input by its label, e.g. "Storage temperature" or "Cryomedium". */
+  async fillDetail(label: string, value: string): Promise<void> {
+    await this.root.getByRole("textbox", { name: label, exact: true }).fill(value);
   }
 
   async setCount(count: number): Promise<void> {
@@ -89,7 +107,7 @@ export class ProcessWizardComponent {
 
   /** The Confirm step's Location value. */
   async confirmedLocation(): Promise<string> {
-    const term = this.root.getByRole("term").filter({ hasText: /^Location$/ });
+    const term = this.root.getByRole("term").and(this.root.getByText("Location", { exact: true }));
     await term.waitFor({ state: "visible" });
     return term.evaluate((dt) => {
       let next = dt.nextElementSibling;

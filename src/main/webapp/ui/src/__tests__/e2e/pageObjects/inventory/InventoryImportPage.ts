@@ -53,6 +53,11 @@ export class InventoryImportPage extends BasePage {
     await this.main.getByRole("radio", { name: "Choose existing template." }).click();
   }
 
+  async selectExistingTemplate(templateName: string): Promise<void> {
+    await this.chooseExistingTemplate();
+    await this.main.getByRole("radio", { name: `Select ${templateName}`, exact: true }).check();
+  }
+
   async clickImport(): Promise<void> {
     const [response] = await Promise.all([
       this.page.waitForResponse(
