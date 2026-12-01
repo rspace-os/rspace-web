@@ -182,6 +182,13 @@ public class JcifsClient extends NfsAbstractClient implements NfsClient {
     return folderDetails;
   }
 
+  @Override
+  public boolean isFolder(NfsTarget nfsTarget) throws IOException {
+    return new SmbFile(
+            getPathWithDomainFromFilePath(nfsTarget.getPath()), getAuthenticationPrincipal())
+        .isDirectory();
+  }
+
   private String getNameOfSmbFolder(SmbFile smbFolder) {
     String name = smbFolder.getName();
     if (name.endsWith("/")) {

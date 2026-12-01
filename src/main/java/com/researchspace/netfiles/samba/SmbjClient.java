@@ -300,7 +300,19 @@ public class SmbjClient extends NfsAbstractClient implements NfsClient {
     }
   }
 
-  private DiskShare getConnectedDiskShare() throws IOException {
+  @Override
+  public boolean isFolder(NfsTarget nfsTarget) throws IOException {
+    try {
+      return getConnectedDiskShare()
+          .getFileInformation(getRemotePathWithoutShareName(nfsTarget.getPath()))
+          .getStandardInformation()
+          .isDirectory();
+    } catch (SMBApiException sae) {
+      throw new IOException("Problem with reading the type of: " + nfsTarget, sae);
+    }
+  }
+
+  DiskShare getConnectedDiskShare() throws IOException {
     // reuse connection if available, re-connect if not
     if (client == null || connection == null || !connection.isConnected()) {
       log.info("connecting smbj client");
