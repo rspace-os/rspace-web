@@ -92,14 +92,18 @@ _Avoid_: view, go to
 ## Related inventory items (Gallery info panel)
 
 **Referencing item**:
-An Inventory item that connects to a Gallery file the viewer is looking at, and
-so appears as a back-reference row in the Gallery info panel's "Related
-inventory items" section. The connection is one of two **relation kinds**:
-_Link_ or _Attachment_. The section shows both, one row per connection.
-_Avoid_: related item, back-link
+An Inventory item that connects to a Gallery file or a Filestore item the viewer
+is looking at, and so appears as a back-reference row in the Gallery info
+panel's "Related inventory items" section. For a Gallery file the connection is
+one of two **relation kinds**: _Link_ or _Attachment_, and the section shows
+both, one row per connection. A Filestore item can only be linked: it gets one
+row per item and relation type, and the items the viewer cannot read are
+counted per owner, never named.
+_Avoid_: related item, back-link, linking item
 
 **Link (relation kind)**:
-An `InventoryLink` on the item pointing at the Gallery file by Global ID (RSDEV-1131).
+An `InventoryLink` on the item pointing at the Gallery file by Global ID, or at
+a Filestore item by its filestore and path.
 Carries a DataCite _relation type_ (IsPartOf, References, ...) shown in the
 Relation column. No file bytes are copied.
 _Avoid_: reference, pointer

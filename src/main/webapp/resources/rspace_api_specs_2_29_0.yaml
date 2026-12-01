@@ -1900,7 +1900,9 @@ paths:
         Inventory items whose Link field targets the item follow the documents, matched the same
         way. Each row says what it is through `type`. An item the caller cannot read in full is
         returned with its `type` and `ownerFullName` only. Items in the trash are not returned.
-        Each item appears once, by Global ID, however many of its Link fields target the item.
+        An item the caller can read appears once for each relation type its Link fields hold
+        towards the item, with that relation in `relationType`, ordered by Global ID and then
+        relation; an item the caller cannot read appears once.
         Requires read access to the filesystem. On filesystems with per-user logins the user must
         also be logged into the filesystem (see /login endpoint), and that login must be able to
         read the item: list it if it is a folder, open it if it is a file. Any filestore type.
@@ -4925,8 +4927,8 @@ components:
           description: The serialized sidecar content (YAML).
     GalleryFilestoreLinkedDocument:
       description: An ELN document or an Inventory item linking a filestore item, as `type` says.
-        `id`, `globalId` and `name` are absent when the caller cannot read it; `type` and
-        `ownerFullName` are always given.
+        `id`, `globalId`, `name` and `relationType` are absent when the caller cannot read it;
+        `type` and `ownerFullName` are always given.
       required:
         - ownerFullName
         - type
@@ -4950,6 +4952,12 @@ components:
             - CONTAINER
             - INSTRUMENT
           description: "What the row is: an ELN document or the kind of Inventory item. Always present."
+        relationType:
+          type: string
+          example: IsSourceOf
+          description: >-
+            The DataCite relation type the Inventory item's Link field holds, with the item as
+            the subject. Only on Inventory item rows the caller can read; never on a document.
     ExternalStorageOperationResult:
       description: Per-file outcomes of a filestore write or transfer operation.
       properties:
