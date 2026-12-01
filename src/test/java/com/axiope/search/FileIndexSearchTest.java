@@ -142,7 +142,7 @@ public class FileIndexSearchTest {
       capture.stop();
       indexer.close();
     }
-    assertThat(capture.logContents).endsWith(", 1 of 6 indexed, 5 not indexed");
+    assertThat(capture.logContents).endsWith(", 1 of 6 indexed, 1 failed");
     assertThat(searcher.searchFiles(odtSearch, createAnyUser("any"))).isEmpty();
     // this gets indexed first, before NonIdexable.pdf, and can still be searched
     assertThat(searcher.searchFiles(msSearch, createAnyUser("any"))).hasSize(1);
@@ -166,7 +166,7 @@ public class FileIndexSearchTest {
     // Picture1.png isn't accepted for indexing, so it's left out of the total
     assertThat(capture.logContents)
         .startsWith("Attachment search index: rebuild ended after ")
-        .endsWith(", 5 of 6 indexed, 1 not indexed");
+        .endsWith(", 5 of 6 indexed, 1 failed");
   }
 
   // this specific type of file (docx with embedded EMF with embedded PDF) has previously caused

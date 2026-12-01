@@ -49,4 +49,17 @@ class IndexRebuildProgressTest {
         .startsWith("Test index: rebuild ended after ")
         .endsWith(", 2450 of 2500 indexed, 50 not indexed");
   }
+
+  @Test
+  void summaryNamesFailuresWhenTheCallerCountsThem() {
+    IndexRebuildProgress progress = IndexRebuildProgress.countingFailures("Test index", 10);
+    progress.documentsAdded(6);
+    progress.documentFailed();
+    progress.documentFailed();
+
+    progress.indexingCompleted();
+    assertThat(capture.logContents)
+        .startsWith("Test index: rebuild ended after ")
+        .endsWith(", 6 of 10 indexed, 2 failed");
+  }
 }

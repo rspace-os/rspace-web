@@ -162,13 +162,14 @@ public class FileIndexer extends AttachmentSearchBase implements IFileIndexer {
     extractFiles(folder, fileList);
     fileList.removeIf(file -> !accept(file));
     IndexRebuildProgress progress =
-        new IndexRebuildProgress("Attachment search index", fileList.size());
+        IndexRebuildProgress.countingFailures("Attachment search index", fileList.size());
     try {
       for (File fx : fileList) {
         try {
           indexFile(fx);
           progress.documentsAdded(1);
         } catch (Exception e) {
+          progress.documentFailed();
           log.warn("Could not index file {} - {}", fx.getAbsolutePath(), e.getMessage());
           if (e instanceof IOException) {
             if (!failFast || "Error: End-of-File, expected line".equals(e.getMessage())) {
