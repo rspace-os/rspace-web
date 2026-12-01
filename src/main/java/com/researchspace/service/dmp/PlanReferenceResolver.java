@@ -13,12 +13,13 @@ import com.researchspace.service.DMPManager;
 import com.researchspace.service.MessageSourceUtils;
 import java.io.File;
 import java.io.IOException;
+import java.net.URI;
+import java.net.URISyntaxException;
 import java.util.List;
 import java.util.Optional;
 import java.util.regex.Pattern;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
-import org.apache.commons.validator.routines.UrlValidator;
 
 /**
  * Turns the plans ticked in the export dialog into their title, platform and identifier, by one
@@ -41,9 +42,9 @@ public class PlanReferenceResolver {
   }
 
   /**
-   * The identifier is, in order: the one read from the plan's stored file (DMPtool, DMPonline,
-   * Argos), the stored DOI link, the stored plan link without its API part. A bare DOI becomes a
-   * doi.org link and a value that is not a web address is skipped.
+   * The identifier is, in order: the one read from the plan's stored file (DMPtool, DMPonline, DMP
+   * Assistant, Argos), the stored DOI link, the stored plan link without its API part. A bare DOI
+   * becomes a doi.org link and a value that is not a web address is skipped.
    *
    * @param user the exporter, whose plans are searched
    * @param tickedPlanIds row ids of the ticked plans; may be null
@@ -88,6 +89,7 @@ public class PlanReferenceResolver {
     DMPSource source = plan.getSource();
     if ((source != DMPSource.DMP_TOOL
             && source != DMPSource.DMP_ONLINE
+            && source != DMPSource.DMP_ASSISTANT
             && source != DMPSource.ARGOS)
         || plan.getDmpDownloadFile() == null) {
       return Optional.empty();
@@ -108,9 +110,12 @@ public class PlanReferenceResolver {
     }
   }
 
-  // DMPonline saves the plan's dmp object, DMPTool its API response holding the plan
+  // DMPonline saves the plan's dmp object, DMPTool and DMP Assistant their API response
   private static Optional<String> extractUrlFromDmpFile(JsonNode dmpFile) {
-    JsonNode dmp = dmpFile.has("dmp_id") ? dmpFile : firstPlanItem(dmpFile.path("items"));
+    JsonNode dmp =
+        dmpFile.has("dmp_id")
+            ? dmpFile
+            : dmpFile.has("dmp") ? dmpFile.path("dmp") : firstPlanItem(dmpFile.path("items"));
     return Optional.of(withoutApiPart(dmp.path("dmp_id").path("identifier").asText()));
   }
 
@@ -136,6 +141,17 @@ public class PlanReferenceResolver {
     if (BARE_DOI.matcher(link).matches()) {
       link = "https://doi.org/" + link;
     }
-    return new UrlValidator().isValid(link) ? Optional.of(link) : Optional.empty();
+    return isWebAddress(link) ? Optional.of(link) : Optional.empty();
+  }
+
+  // self-hosted platforms such as DSW can sit on internal hostnames without a public suffix
+  private static boolean isWebAddress(String link) {
+    try {
+      URI uri = new URI(link);
+      return ("http".equalsIgnoreCase(uri.getScheme()) || "https".equalsIgnoreCase(uri.getScheme()))
+          && uri.getHost() != null;
+    } catch (URISyntaxException e) {
+      return false;
+    }
   }
 }
