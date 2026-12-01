@@ -45,9 +45,7 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Set;
 import java.util.stream.Stream;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -144,13 +142,9 @@ public class GalleryFilestoresApiController extends GalleryFilestoresBaseApiCont
     var items =
         inventoryLinkManager.findItemsLinkingFilestorePaths(
             filestore.getFileSystem(), List.of(filestore.getAbsolutePath(path)), user);
-    // the item rows come once per relation, which only the metadata sidecar uses
-    Set<String> listedItems = new HashSet<>();
     return Stream.concat(
             documents.stream().map(ApiGalleryFilestoreLinkedDocument::new),
-            items.stream()
-                .filter(item -> !item.isReadable() || listedItems.add(item.globalId()))
-                .map(GalleryFilestoresApiController::toLinkedDocument))
+            items.stream().map(GalleryFilestoresApiController::toLinkedDocument))
         .toList();
   }
 
@@ -161,6 +155,7 @@ public class GalleryFilestoresApiController extends GalleryFilestoresBaseApiCont
     row.setName(item.name());
     row.setOwnerFullName(item.ownerFullName());
     row.setType(item.type());
+    row.setRelationType(item.relationType());
     return row;
   }
 

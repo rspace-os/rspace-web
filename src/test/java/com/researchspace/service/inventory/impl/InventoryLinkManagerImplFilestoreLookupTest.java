@@ -154,6 +154,21 @@ class InventoryLinkManagerImplFilestoreLookupTest {
   }
 
   @Test
+  void anItemTheCallerCannotReadIsOneRowWhateverRelationsItHolds() {
+    InventoryRecord hiddenItem = hidden("IN3", InventoryRecordType.INSTRUMENT, "Grace Hopper");
+    ExtraLinkField sourceRow = extraField(hiddenItem, link("IsSourceOf"));
+    ExtraLinkField referenceRow = extraField(hiddenItem, link("References"));
+    when(linkDao.findLinkFieldsTargetingFilestorePaths(7L, PATHS, null, null))
+        .thenReturn(List.of(sourceRow, referenceRow));
+
+    List<FilestoreLinkingItem> rows =
+        manager.findItemsLinkingFilestorePaths(fileSystem, PATHS, actor);
+
+    assertEquals(
+        List.of(new FilestoreLinkingItem(null, null, "INSTRUMENT", "Grace Hopper", null)), rows);
+  }
+
+  @Test
   void manyPathsAreLookedUpInBatchesThatAreMergedBeforeAnItemIsCountedOnce() {
     List<String> paths = IntStream.range(0, 1001).mapToObj(i -> "f" + i).toList();
     InventoryRecord sample =

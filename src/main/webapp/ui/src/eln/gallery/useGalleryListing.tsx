@@ -14,6 +14,7 @@ import type { URL as UrlType } from "../../util/types";
 import { GALLERY_SECTION, type GallerySection, gallerySectionCollectiveNoun, parseGallerySection } from "./common";
 import { useFilestoreLogin } from "./components/FilestoreLoginDialog";
 import { FilestoreLinkedDocumentsPanel, LinkedDocumentsPanel } from "./components/LinkedDocumentsPanel";
+import { FilestoreReferencingInventoryItemsPanel } from "./components/ReferencingInventoryItemsPanel";
 import EXT_BY_TYPE from "./fileExtensionsByType.json";
 import { useGallerySelection } from "./useGallerySelection";
 
@@ -851,7 +852,12 @@ export class RemoteFile implements GalleryFile {
   }
 
   get linkedDocuments(): React.ReactNode {
-    return <FilestoreLinkedDocumentsPanel file={this} />;
+    return (
+      <>
+        <FilestoreLinkedDocumentsPanel file={this} />
+        <FilestoreReferencingInventoryItemsPanel file={this} />
+      </>
+    );
   }
 
   get canOpen(): Result<null> {
