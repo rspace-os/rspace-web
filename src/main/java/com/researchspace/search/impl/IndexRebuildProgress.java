@@ -20,46 +20,42 @@ public class IndexRebuildProgress implements MassIndexingMonitor {
   private static final Logger log = LoggerFactory.getLogger(IndexRebuildProgress.class);
 
   private final String indexName;
+  private final long total;
   private final long startNanos = System.nanoTime();
-  private final AtomicLong total = new AtomicLong();
   private final AtomicLong indexed = new AtomicLong();
 
-  /**
-   * @param indexName starts each log line, e.g. "Database search index"
-   */
-  public IndexRebuildProgress(String indexName) {
+  public IndexRebuildProgress(String indexName, long total) {
     this.indexName = indexName;
+    this.total = total;
   }
 
+  // the total is counted up front: the mass indexer adds each entity type's count only when it
+  // starts indexing that type, which makes the percentage jump back
   @Override
-  public void addToTotalCount(long increment) {
-    total.addAndGet(increment);
-  }
+  public void addToTotalCount(long increment) {}
 
   @Override
   public void documentsAdded(long increment) {
     long previous = indexed.getAndAdd(increment);
     long current = previous + increment;
     if (previous / LOG_EVERY < current / LOG_EVERY) {
-      long totalCount = total.get();
       log.info(
           "{}: {} of {} indexed ({}%)",
-          indexName, current, totalCount, totalCount == 0 ? 0 : current * 100 / totalCount);
+          indexName, current, total, total == 0 ? 0 : current * 100 / total);
     }
   }
 
   @Override
   public void indexingCompleted() {
     long indexedCount = indexed.get();
-    long totalCount = total.get();
     log.info(
         "{}: rebuild finished in {}, {} of {} indexed, {} not indexed",
         indexName,
         DurationFormatUtils.formatDurationHMS(
             TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startNanos)),
         indexedCount,
-        totalCount,
-        Math.max(0, totalCount - indexedCount));
+        total,
+        Math.max(0, total - indexedCount));
   }
 
   @Override

@@ -8,8 +8,10 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 
+import com.researchspace.core.testutil.StringAppenderForTestLogging;
 import com.researchspace.dao.EcatDocumentFileDao;
 import com.researchspace.search.impl.FileIndexer;
+import com.researchspace.search.impl.IndexRebuildProgress;
 import com.researchspace.search.impl.LuceneSearchStrategy;
 import com.researchspace.testutils.RSpaceTestUtils;
 import java.io.File;
@@ -23,6 +25,8 @@ import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import org.apache.commons.io.FilenameUtils;
 import org.apache.commons.io.IOUtils;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.core.Logger;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
@@ -115,6 +119,24 @@ public class FileIndexSearchTest {
       File ouF = new File(dataFolder, inF.getName());
       IOUtils.copy(new FileInputStream(inF), new FileOutputStream(ouF));
     }
+  }
+
+  @Test
+  void rebuildSummaryCountsOnlyAcceptedFilesAndReportsFailures() throws Exception {
+    copyToDataFolder(RSpaceTestUtils.getResource("Picture1.png"));
+    Logger logger = (Logger) LogManager.getLogger(IndexRebuildProgress.class);
+    StringAppenderForTestLogging capture = new StringAppenderForTestLogging();
+    capture.start();
+    logger.addAppender(capture);
+    try {
+      setUpIndexFiles(false, pathsToIndexWithCorruptFile);
+    } finally {
+      logger.removeAppender(capture);
+      capture.stop();
+    }
+    assertThat(capture.logContents)
+        .startsWith("Attachment search index: rebuild finished in ")
+        .endsWith(", 5 of 6 indexed, 1 not indexed");
   }
 
   @Test

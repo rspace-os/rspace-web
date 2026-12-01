@@ -10,10 +10,12 @@ import com.researchspace.model.record.BaseRecord;
 import com.researchspace.model.record.BaseRecordAdaptable;
 import com.researchspace.search.impl.IndexRebuildProgress;
 import java.io.IOException;
+import java.util.Collection;
 import java.util.List;
 import org.hibernate.Session;
 import org.hibernate.SessionFactory;
 import org.hibernate.search.mapper.orm.Search;
+import org.hibernate.search.mapper.orm.entity.SearchIndexedEntity;
 import org.hibernate.search.mapper.orm.session.SearchSession;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -46,9 +48,29 @@ public class TextSearchDaoHibernate implements TextSearchDao {
     fullTxt
         .massIndexer()
         .batchSizeToLoadObjects(DEFAULT_BATCH_SIZE)
-        .monitor(new IndexRebuildProgress("Database search index"))
+        .monitor(new IndexRebuildProgress("Database search index", countIndexedEntities(ssn)))
         .startAndWait();
     log.info("Finished rebuilding text index.");
+  }
+
+  // counts what the mass indexer will index: a type's count includes its indexed subtypes
+  private long countIndexedEntities(Session session) {
+    Collection<? extends SearchIndexedEntity<?>> entities =
+        Search.mapping(sessionFactory).allIndexedEntities();
+    return entities.stream()
+        .filter(
+            entity ->
+                entities.stream()
+                    .noneMatch(
+                        other ->
+                            other != entity
+                                && other.javaClass().isAssignableFrom(entity.javaClass())))
+        .mapToLong(
+            entity ->
+                session
+                    .createQuery("select count(e) from " + entity.jpaName() + " e", Long.class)
+                    .getSingleResult())
+        .sum();
   }
 
   @Override

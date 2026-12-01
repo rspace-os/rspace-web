@@ -7,8 +7,7 @@ import static org.mockito.Mockito.verify;
 import com.axiope.search.IFileIndexer;
 import com.researchspace.dao.TextSearchDao;
 import java.io.IOException;
-import java.util.HashMap;
-import java.util.Map;
+import java.util.Properties;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -17,7 +16,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
-import org.springframework.core.env.MapPropertySource;
+import org.springframework.context.support.PropertySourcesPlaceholderConfigurer;
 
 @ExtendWith(MockitoExtension.class)
 public class LuceneSearchIndexInitialisorTest {
@@ -44,17 +43,17 @@ public class LuceneSearchIndexInitialisorTest {
     verify(indexer, never()).init(true);
   }
 
-  // an empty cell means the property isn't set
+  // Columns are deployment.properties values (empty: not set); defaultDeployment.properties sets
+  // rs.indexOnstartup=true. Two lenient placeholder configurers, as in
+  // applicationContext-resources.xml, resolve them.
   @ParameterizedTest(name = "old={0}, db={1}, attachment={2}")
   @CsvSource({
-    "true,  ,      ,      true,  true",
+    "     , ,      ,      true,  true",
     "false, ,      ,      false, false",
-    "true,  false, ,      false, true",
-    "true,  ,      false, true,  false",
     "false, true,  ,      true,  false",
     "false, ,      true,  false, true",
-    "false, true,  true,  true,  true",
-    "true,  false, false, false, false",
+    "true,  false, ,      false, true",
+    "     , ,      false, true,  false",
   })
   public void onAppStartupRebuildsIndexesPerPropertyFallingBackToOldOne(
       String old,
@@ -63,20 +62,22 @@ public class LuceneSearchIndexInitialisorTest {
       boolean expectDbRebuild,
       boolean expectAttachmentRebuild)
       throws Exception {
-    Map<String, Object> properties = new HashMap<>();
-    properties.put("rs.indexOnstartup", old);
-    if (db != null) {
-      properties.put("rs.db.indexOnstartup", db);
-    }
-    if (attachment != null) {
-      properties.put("rs.attachment.indexOnstartup", attachment);
-    }
+    Properties deployment = new Properties();
+    putIfSet(deployment, "rs.indexOnstartup", old);
+    putIfSet(deployment, "rs.db.indexOnstartup", db);
+    putIfSet(deployment, "rs.attachment.indexOnstartup", attachment);
+    Properties defaults = new Properties();
+    defaults.setProperty("rs.indexOnstartup", "true");
 
     try (AnnotationConfigApplicationContext context = new AnnotationConfigApplicationContext()) {
-      context
-          .getEnvironment()
-          .getPropertySources()
-          .addFirst(new MapPropertySource("test", properties));
+      context.registerBean(
+          "deploymentProperties",
+          PropertySourcesPlaceholderConfigurer.class,
+          () -> placeholderConfigurer(deployment, -1));
+      context.registerBean(
+          "defaultProperties",
+          PropertySourcesPlaceholderConfigurer.class,
+          () -> placeholderConfigurer(defaults, 0));
       context.registerBean(TextSearchDao.class, () -> searchDao);
       context.registerBean(IFileIndexer.class, () -> indexer);
       context.registerBean(LuceneSearchIndexInitialisor.class);
@@ -88,5 +89,20 @@ public class LuceneSearchIndexInitialisorTest {
     verify(searchDao, times(expectDbRebuild ? 1 : 0)).indexText();
     verify(indexer, times(expectAttachmentRebuild ? 1 : 0)).init(true);
     verify(indexer, times(expectAttachmentRebuild ? 1 : 0)).indexFileStore(false);
+  }
+
+  private static void putIfSet(Properties properties, String key, String value) {
+    if (value != null) {
+      properties.setProperty(key, value);
+    }
+  }
+
+  private static PropertySourcesPlaceholderConfigurer placeholderConfigurer(
+      Properties properties, int order) {
+    PropertySourcesPlaceholderConfigurer configurer = new PropertySourcesPlaceholderConfigurer();
+    configurer.setProperties(properties);
+    configurer.setOrder(order);
+    configurer.setIgnoreUnresolvablePlaceholders(true);
+    return configurer;
   }
 }

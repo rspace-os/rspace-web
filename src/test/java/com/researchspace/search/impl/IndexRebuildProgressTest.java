@@ -28,8 +28,9 @@ class IndexRebuildProgressTest {
 
   @Test
   void logsEveryThousandItemsAndSummary() {
-    IndexRebuildProgress progress = new IndexRebuildProgress("Test index");
-    progress.addToTotalCount(2500);
+    IndexRebuildProgress progress = new IndexRebuildProgress("Test index", 2500);
+    // ignored: the mass indexer reports each type's count late, so the total is passed up front
+    progress.addToTotalCount(100);
 
     progress.documentsAdded(999);
     assertThat(capture.logContents).isEmpty();

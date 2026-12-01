@@ -161,24 +161,27 @@ public class FileIndexer extends AttachmentSearchBase implements IFileIndexer {
     List<File> fileList = new ArrayList<File>();
     extractFiles(folder, fileList);
     fileList.removeIf(file -> !accept(file));
-    IndexRebuildProgress progress = new IndexRebuildProgress("Attachment search index");
-    progress.addToTotalCount(fileList.size());
-    for (File fx : fileList) {
-      try {
-        indexFile(fx);
-        progress.documentsAdded(1);
-      } catch (Exception e) {
-        log.warn("Could not index file {} - {}", fx.getAbsolutePath(), e.getMessage());
-        if (e instanceof IOException) {
-          if (!failFast || "Error: End-of-File, expected line".equals(e.getMessage())) {
-            // most probably harmless PDFBox error, just skip the file
-          } else {
-            throw e; // rethrow IO exception which might be due to full index or file problem
+    IndexRebuildProgress progress =
+        new IndexRebuildProgress("Attachment search index", fileList.size());
+    try {
+      for (File fx : fileList) {
+        try {
+          indexFile(fx);
+          progress.documentsAdded(1);
+        } catch (Exception e) {
+          log.warn("Could not index file {} - {}", fx.getAbsolutePath(), e.getMessage());
+          if (e instanceof IOException) {
+            if (!failFast || "Error: End-of-File, expected line".equals(e.getMessage())) {
+              // most probably harmless PDFBox error, just skip the file
+            } else {
+              throw e; // rethrow IO exception which might be due to full index or file problem
+            }
           }
         }
       }
+    } finally {
+      progress.indexingCompleted();
     }
-    progress.indexingCompleted();
     return writer.getDocStats().numDocs;
   }
 
