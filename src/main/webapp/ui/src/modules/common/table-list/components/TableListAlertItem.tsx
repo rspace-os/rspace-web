@@ -1,11 +1,12 @@
 import { Undo2Icon, XIcon } from "lucide-react";
 import { useCallback, useId } from "react";
 import { useTranslation } from "react-i18next";
+import type { AlertEntry } from "@/modules/common/stores/tableListAlertsStore";
 import { alertToneVariants } from "@/modules/common/ui/alert";
 import { Button } from "@/modules/common/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/modules/common/ui/tooltip";
 import { cn } from "@/modules/common/utils/cn";
-import type { AlertEntry, TableListAlert } from "../alertTypes";
+import type { TableListAlert } from "../types";
 
 export type TableListAlertItemProps = {
   alert: TableListAlert & Pick<AlertEntry, "renderKey"> & Partial<Pick<AlertEntry, "status" | "failure">>;
