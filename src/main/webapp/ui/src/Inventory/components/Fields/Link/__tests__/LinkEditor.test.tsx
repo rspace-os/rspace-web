@@ -33,13 +33,13 @@ vi.mock("@/eln/gallery/picker", async () => {
   return {
     default: ({
       open,
-      initialSection,
+      onlySection,
       onlyAllowSingleSelection,
       onSubmit,
       validateSelection,
     }: {
       open: boolean;
-      initialSection?: string;
+      onlySection?: string;
       onlyAllowSingleSelection?: boolean;
       onSubmit: (files: unknown) => void;
       validateSelection: (file: unknown) => { isOk: boolean };
@@ -47,7 +47,7 @@ vi.mock("@/eln/gallery/picker", async () => {
       open ? (
         <div
           data-testid="gallery-picker"
-          data-section={initialSection}
+          data-section={onlySection}
           data-single={String(Boolean(onlyAllowSingleSelection))}
           data-filestore-node={validateSelection(filestoreNode).isOk ? "accepted" : "refused"}
           data-remote-file={validateSelection(remoteFile).isOk ? "accepted" : "refused"}
@@ -275,7 +275,7 @@ describe("LinkEditor filestore target", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("opens the Gallery picker on Filestores for one item and reports the pick", async () => {
+  it("opens the Gallery picker on Filestores alone for one item and reports the pick", async () => {
     const user = userEvent.setup();
     const onFilestoreTargetChange = vi.fn();
     renderEditor({ onFilestoreTargetChange });

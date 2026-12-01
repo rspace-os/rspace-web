@@ -41,13 +41,13 @@ const Picker = observer(
     onClose,
     onSubmit,
     validateSelection,
-    initialSection,
+    onlySection,
   }: {
     open: boolean;
     onClose: () => void;
     onSubmit: (selection: RsSet<GalleryFile>) => void;
     validateSelection: (file: GalleryFile) => Result<null>;
-    initialSection?: GallerySection;
+    onlySection?: GallerySection;
   }) => {
     const sidebarId = React.useId();
     const viewport = useViewportDimensions();
@@ -70,7 +70,7 @@ const Picker = observer(
     const [sortOrder, setSortOrder] = useUiPreference<"DESC" | "ASC">(PREFERENCES.GALLERY_SORT_ORDER, {
       defaultValue: "DESC",
     });
-    const [selectedSection, setSelectedSection] = usePickerSection(initialSection, open);
+    const [selectedSection, setSelectedSection] = usePickerSection(onlySection);
     const [largerViewportSidebarOpenState, setLargerViewportSidebarOpenState] = useUiPreference<boolean>(
       PREFERENCES.GALLERY_SIDEBAR_OPEN,
       {
@@ -186,6 +186,7 @@ const Picker = observer(
                         path={path}
                         refreshListing={refreshListing}
                         id={sidebarId}
+                        onlySection={onlySection}
                       />
                       <Box
                         sx={{
@@ -255,15 +256,15 @@ export default function Wrapper({
   onSubmit,
   onlyAllowSingleSelection,
   validateSelection = () => Result.Ok(null),
-  initialSection,
+  onlySection,
 }: {
   open: boolean;
   onClose: () => void;
   onSubmit: (selection: RsSet<GalleryFile>) => void;
   onlyAllowSingleSelection?: boolean;
   validateSelection?: (file: GalleryFile) => Result<null>;
-  /** Opens on this section instead of the one the user last chose, without changing that choice. */
-  initialSection?: GallerySection;
+  /** Shows this section alone, with no Create menu, and leaves the section the user last chose alone. */
+  onlySection?: GallerySection;
 }): React.ReactNode {
   return (
     <ThemeProvider theme={createAccentedTheme(ACCENT_COLOR)}>
@@ -275,7 +276,7 @@ export default function Wrapper({
               onClose={onClose}
               onSubmit={onSubmit}
               validateSelection={validateSelection}
-              initialSection={initialSection}
+              onlySection={onlySection}
             />
           </DisableDragAndDropByDefault>
         </GallerySelection>

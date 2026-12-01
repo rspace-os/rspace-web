@@ -104,7 +104,7 @@ function BrowseFilestores({
           <GalleryPicker
             open
             onlyAllowSingleSelection
-            initialSection="NetworkFiles"
+            onlySection="NetworkFiles"
             onClose={() => setPickerOpen(false)}
             validateSelection={(file) =>
               filestoreTargetOf(file)

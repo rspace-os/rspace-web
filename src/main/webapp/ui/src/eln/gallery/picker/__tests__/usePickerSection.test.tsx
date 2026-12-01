@@ -22,30 +22,13 @@ describe("usePickerSection", () => {
     expect(mockSetPreference).toHaveBeenCalledWith("Images");
   });
 
-  it("opens on the section the caller asks for, whatever was remembered", () => {
+  it("stays on the only section the caller allows, without overwriting the remembered one", () => {
     const { result } = renderHook(() => usePickerSection("NetworkFiles"));
 
     expect(result.current[0]).toBe("NetworkFiles");
-  });
-
-  it("lets the user leave that section without overwriting the remembered one", () => {
-    const { result } = renderHook(() => usePickerSection("NetworkFiles"));
-
-    act(() => result.current[1]("Images"));
-
-    expect(result.current[0]).toBe("Images");
+    // the breadcrumb's section root sets the section again
+    act(() => result.current[1]("NetworkFiles"));
+    expect(result.current[0]).toBe("NetworkFiles");
     expect(mockSetPreference).not.toHaveBeenCalled();
-  });
-
-  it("opens on that section again each time a picker that stays mounted is reopened", () => {
-    const { result, rerender } = renderHook(({ open }) => usePickerSection("NetworkFiles", open), {
-      initialProps: { open: true },
-    });
-
-    act(() => result.current[1]("Images"));
-    rerender({ open: false });
-    rerender({ open: true });
-
-    expect(result.current[0]).toBe("NetworkFiles");
   });
 });
