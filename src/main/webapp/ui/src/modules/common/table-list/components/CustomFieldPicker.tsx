@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { RuntimeNamespaceSummary } from "@/modules/common/collection/config";
+import type { RuntimeFieldValueType } from "@/modules/common/collection/runtimeFields";
 import { useFieldLabels } from "@/modules/common/collection/useFieldLabels";
 import {
   type RuntimeFieldCatalogForNamespace,
@@ -108,7 +109,7 @@ export function CustomFieldPicker({
     time: t("tableList.filters.customField.types.time"),
     radio: t("tableList.filters.customField.types.radio"),
     choice: t("tableList.filters.customField.types.choice"),
-  };
+  } satisfies Record<RuntimeFieldValueType, string>;
   const sourceLabel = (definition: RuntimeFieldDefinition) =>
     definition.source.label
       ? t("tableList.filters.customField.sourceAndId", { source: definition.source.label, id: definition.id })

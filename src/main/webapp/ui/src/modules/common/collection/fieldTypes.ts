@@ -72,10 +72,23 @@ export const fieldTypeRules: Readonly<Record<FieldType, FieldTypeRules>> = {
   },
 };
 
-/** Custom (runtime) field value types shown differently from their field type. */
-export const runtimeValueDisplayFormats: Readonly<Partial<Record<RuntimeFieldValueType, DisplayFormat>>> = {
-  date: "date",
-  time: "time",
+type RuntimeFieldTypeRules = {
+  /** The field type of a definition without options; a definition with options is always a `select`. */
+  fieldType: "text" | "number";
+  /** Replaces the field type's input where the field type allows it. */
+  inputType?: "date" | "time";
+  /** Used only when the field type has no display format of its own. */
+  displayFormat?: DisplayFormat;
+};
+
+/** Runtime (custom) field value type rules shared by tables and forms. */
+export const runtimeFieldTypeRules: Readonly<Record<RuntimeFieldValueType, RuntimeFieldTypeRules>> = {
+  text: { fieldType: "text" },
+  number: { fieldType: "number" },
+  date: { fieldType: "text", inputType: "date", displayFormat: "date" },
+  time: { fieldType: "text", inputType: "time", displayFormat: "time" },
+  radio: { fieldType: "text" },
+  choice: { fieldType: "text" },
 };
 
 export function isFilterOperatorCompatible(type: FieldType, operator: FilterOperator): boolean {
