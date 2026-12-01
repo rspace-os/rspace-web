@@ -11,11 +11,23 @@
     </addColumn>
   </changeSet>
 
-  <changeSet id="2026-12-01-inventory-link-nfs-id" context="run" author="nferrante">
+  <!-- one guarded changeset per table: MariaDB commits each ALTER on its own, so a failure on the
+       second table must not leave a retry stuck on the column the first one already added -->
+  <changeSet id="2026-12-01-inventory-link-nfs-id-live" context="run" author="nferrante">
+    <preConditions onFail="MARK_RAN">
+      <not><columnExists tableName="InventoryLink" columnName="target_nfs_id"/></not>
+    </preConditions>
     <comment>RSDEV-1664: record the file's own filestore id (iRODS) on an InventoryLink to a Filestore item</comment>
     <addColumn tableName="InventoryLink">
       <column name="target_nfs_id" type="BIGINT"/>
     </addColumn>
+  </changeSet>
+
+  <changeSet id="2026-12-01-inventory-link-nfs-id-aud" context="run" author="nferrante">
+    <preConditions onFail="MARK_RAN">
+      <not><columnExists tableName="InventoryLink_AUD" columnName="target_nfs_id"/></not>
+    </preConditions>
+    <comment>RSDEV-1664: the same column on the InventoryLink audit table</comment>
     <addColumn tableName="InventoryLink_AUD">
       <column name="target_nfs_id" type="BIGINT"/>
     </addColumn>
