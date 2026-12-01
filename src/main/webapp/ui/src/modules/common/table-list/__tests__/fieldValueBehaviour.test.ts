@@ -1,6 +1,7 @@
 import { Temporal } from "@js-temporal/polyfill";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ResolvedCollectionConfig, ResolvedFieldConfig } from "@/modules/common/collection/config";
+import type { RuntimeFieldValueType } from "@/modules/common/collection/runtimeFields";
 import { valueBehaviourOf } from "../fieldValueBehaviour";
 import type { FilterValue } from "../types";
 import { comparisonNodes, isActive, parsedValue } from "../utils/filterDrafts";
@@ -10,7 +11,7 @@ const capabilities = { sortable: true, filterOperators: [], supportsWildcards: f
 const label = { text: "Value" };
 const field = (extra: Partial<ResolvedFieldConfig<Row>> & Pick<ResolvedFieldConfig<Row>, "type">) =>
   ({ name: "value", derivedLabel: label, capabilities, ...extra }) as ResolvedFieldConfig<Row>;
-const custom = (type: "date" | "time") => ({
+const custom = (type: RuntimeFieldValueType) => ({
   origin: {
     kind: "runtimeField" as const,
     groupLabelKey: "tableList.fieldGroups.customFields" as const,
@@ -25,6 +26,7 @@ describe("valueBehaviourOf", () => {
     ["dateTime", field({ type: "dateTime" }), "datetime-local", "any", "dateTime"],
     ["text with a custom date", field({ type: "text", ...custom("date") }), "date", undefined, "date"],
     ["text with a custom time", field({ type: "text", ...custom("time") }), "time", undefined, "time"],
+    ["text with a custom radio", field({ type: "text", ...custom("radio") }), "text", undefined, undefined],
     ["dateTime with a custom date", field({ type: "dateTime", ...custom("date") }), "date", "any", "dateTime"],
     ["select with a custom date", field({ type: "select", options: [], ...custom("date") }), "date", undefined, "date"],
     ["number with a custom date", field({ type: "number", ...custom("date") }), "number", undefined, "number"],
