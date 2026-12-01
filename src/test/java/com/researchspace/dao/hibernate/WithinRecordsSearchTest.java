@@ -197,7 +197,8 @@ public class WithinRecordsSearchTest extends SearchSpringTestBase {
     // Case #10
     // No results when searching in a folder that doesn't exist
     Folder nonExistant = new Folder();
-    nonExistant.setId(9999L);
+    // not a small ID: records already saved by earlier tests can reach it, as the user's root did
+    nonExistant.setId(Long.MAX_VALUE);
     testRecordSearch(
         Collections.singletonList(nonExistant.getGlobalIdentifier()),
         "protein",
