@@ -21,10 +21,11 @@ import { Button } from "@/modules/common/ui/button";
 import { useTableListDragAccessibility } from "../hooks/useTableListDragAccessibility";
 import { useTableListDragSensors } from "../hooks/useTableListDragSensors";
 import type { TableListRuntimeFields } from "../types";
+import { customFieldOptionLabel } from "../utils/filterFieldOptions";
 import { ColumnChip } from "./ColumnChip";
 import { ColumnDropZone, type ColumnPlacement, columnDropZoneIds } from "./ColumnDropZone";
 import { ControlPanelSection } from "./ControlPanelSection";
-import { CustomFieldPicker, customFieldOptionLabel, offeredRuntimeFieldGroups } from "./CustomFieldPicker";
+import { CustomFieldPicker, offeredRuntimeFieldGroups } from "./CustomFieldPicker";
 
 type Layout<TDocument> = Record<ColumnPlacement, readonly FieldName<TDocument>[]>;
 

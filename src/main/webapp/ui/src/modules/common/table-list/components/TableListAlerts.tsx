@@ -1,7 +1,7 @@
 import type { Ref } from "react";
 import { useTranslation } from "react-i18next";
+import type { AlertEntry } from "@/modules/common/stores/tableListAlertsStore";
 import { useTableListAlertsStore } from "@/modules/common/stores/tableListAlertsStore";
-import type { AlertEntry } from "../alertTypes";
 import { TableListAlertItem } from "./TableListAlertItem";
 
 const noAlerts: readonly AlertEntry[] = [];

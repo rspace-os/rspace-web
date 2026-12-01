@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { silenceConsole } from "@/__tests__/helpers/silenceConsole";
-import type { AlertEntry } from "@/modules/common/table-list/alertTypes";
-import { createTableListAlertsStore, type TableListAlertsView } from "../tableListAlertsStore";
+import { type AlertEntry, createTableListAlertsStore, type TableListAlertsView } from "../tableListAlertsStore";
 
 function fakeView(label = "fake") {
   return {

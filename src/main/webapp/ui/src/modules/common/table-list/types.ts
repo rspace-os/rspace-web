@@ -1,10 +1,50 @@
 import type { Temporal } from "@js-temporal/polyfill";
+import type { VariantProps } from "class-variance-authority";
 import type { ReactNode } from "react";
-import type { FieldName, ResolvedCollectionConfig, SearchSelector, SortRule } from "@/modules/common/collection/config";
+import type {
+  CollectionTranslationKey,
+  FieldName,
+  ResolvedCollectionConfig,
+  SearchSelector,
+  SortRule,
+} from "@/modules/common/collection/config";
 import type { FilterOperator } from "@/modules/common/collection/filterOperators";
 import type { TableListAlertsStore } from "@/modules/common/stores/tableListAlertsStore";
+import type { alertToneVariants } from "@/modules/common/ui/alert";
 import type { RuntimeFieldCatalogForNamespace, RuntimeFieldDefinition } from "./api-v2/runtimeFieldCatalog";
 import type { TableListPersistenceIdentity } from "./persistence";
+
+/** A one-line result of a table action, shown above the table until the user dismisses it. */
+export type TableListAlert = {
+  /** Pushing an alert with an existing id replaces it. */
+  id: string;
+  message: ReactNode;
+  actions?: ReactNode;
+  tone?: NonNullable<VariantProps<typeof alertToneVariants>["variant"]>;
+  icon?: ReactNode;
+  undo?: {
+    label?: string;
+    run: () => Promise<unknown> | unknown;
+    /** The row to focus once the undo lands, such as a row the undo brings back. */
+    focusRowId?: string;
+    /** Replaces the alert's message when the undo fails. */
+    describeError?: (error: unknown) => string;
+  };
+};
+
+export type TableListAlertsApi = {
+  push: (...alerts: TableListAlert[]) => void;
+  dismiss: (id: string) => void;
+};
+
+export type FilterSelectOption = {
+  value: string;
+  label: string;
+  selectedLabel?: string;
+  groupLabelKey: CollectionTranslationKey | null;
+  groupKey?: string;
+  groupLabel?: string;
+};
 
 /** One filter operand; date-time operands are instants cut to milliseconds. */
 export type FilterScalar = string | number | boolean | Temporal.Instant;

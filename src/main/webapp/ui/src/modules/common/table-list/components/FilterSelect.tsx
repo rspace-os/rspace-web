@@ -1,7 +1,6 @@
 import type { Namespace } from "i18next";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { CollectionTranslationKey } from "@/modules/common/collection/config";
 import {
   Combobox,
   ComboboxCollection,
@@ -13,15 +12,7 @@ import {
   ComboboxLabel,
   ComboboxList,
 } from "@/modules/common/ui/combobox";
-
-export type FilterSelectOption = {
-  value: string;
-  label: string;
-  selectedLabel?: string;
-  groupLabelKey: CollectionTranslationKey | null;
-  groupKey?: string;
-  groupLabel?: string;
-};
+import type { FilterSelectOption } from "../types";
 
 type OptionGroup = {
   key: string;

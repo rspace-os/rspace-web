@@ -14,10 +14,10 @@ import { useTableListDragSensors } from "../hooks/useTableListDragSensors";
 import { serializeRsqlExpression } from "../rsql";
 import type { FilterExpression, TableListRuntimeFields } from "../types";
 import { comparisonNodes, type DraftRule, draftExpression, newDraftRule, topLevelNodes } from "../utils/filterDrafts";
+import { filterFieldOptions } from "../utils/filterFieldOptions";
 import { ControlPanelSection } from "./ControlPanelSection";
 import { offeredRuntimeFieldGroups } from "./CustomFieldPicker";
 import { FilterRuleRow } from "./FilterRuleRow";
-import { filterFieldOptions } from "./filterFieldOptions";
 
 export function TableListFilters<TDocument>({
   controlPanelId,

@@ -1,10 +1,8 @@
 import { Temporal } from "@js-temporal/polyfill";
 import { isNil } from "es-toolkit";
+import type { DisplayFormat } from "@/modules/common/collection/fieldTypes";
 import { formatList } from "@/modules/common/i18n/listFormat";
 import { formatDate, formatDateTime, formatNumber, formatTime } from "@/modules/common/i18n/localeFormat";
-
-/** How a cell value is localised: numbers, instants, calendar dates and wall-clock times. */
-export type DisplayFormat = "number" | "dateTime" | "date" | "time";
 
 /** The active language and its yes and no words, read from the rendering i18next instance. */
 export type DisplayLocale = { language: string | undefined; yes: string; no: string };
