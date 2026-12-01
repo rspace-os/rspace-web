@@ -11,7 +11,7 @@ import org.springframework.context.ApplicationContext;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Performs optional search indexing based at startup based on a property value */
+/** Optionally rebuilds the database and attachment search indexes at startup, each per property. */
 @Component("indexer")
 @Transactional
 public class LuceneSearchIndexInitialisor implements IApplicationInitialisor {

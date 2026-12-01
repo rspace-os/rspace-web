@@ -97,7 +97,7 @@ public class ProdConfigWiringTest {
     assertThat(inits)
         .filteredOn(init -> AopUtils.getTargetClass(init) == LuceneSearchIndexInitialisor.class)
         .hasSize(1);
-    // a second definition, such as a leftover @Bean, would be an unused copy
+    // a second, differently named definition (as a scan plus an @Bean once gave) is an unused copy
     assertThat(context.getBeansOfType(IApplicationInitialisor.class).values())
         .filteredOn(init -> AopUtils.getTargetClass(init) == LuceneSearchIndexInitialisor.class)
         .hasSize(1);
