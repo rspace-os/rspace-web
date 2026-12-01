@@ -1,39 +1,33 @@
 import { Undo2Icon, XIcon } from "lucide-react";
-import { useCallback, useId } from "react";
+import { use, useCallback, useId } from "react";
 import { useTranslation } from "react-i18next";
 import type { AlertEntry } from "@/modules/common/stores/tableListAlertsStore";
 import { alertToneVariants } from "@/modules/common/ui/alert";
 import { Button } from "@/modules/common/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/modules/common/ui/tooltip";
 import { cn } from "@/modules/common/utils/cn";
+import { TableListFocusContext } from "../hooks/useTableListFocus";
 import type { TableListAlert } from "../types";
 
 export type TableListAlertItemProps = {
   alert: TableListAlert & Pick<AlertEntry, "renderKey"> & Partial<Pick<AlertEntry, "status" | "failure">>;
   onUndo?: (id: string) => void;
   onDismiss: (id: string) => void;
-  /** Called with the alert's render key once it has committed. */
-  onPresented?: (renderKey: number) => void;
 };
 
-export function TableListAlertItem({ alert, onUndo, onDismiss, onPresented }: TableListAlertItemProps) {
+export function TableListAlertItem({ alert, onUndo, onDismiss }: TableListAlertItemProps) {
   const { t } = useTranslation("common");
   const messageId = useId();
+  const focus = use(TableListFocusContext);
   const { renderKey } = alert;
-  const reportCommitted = useCallback(
-    (node: HTMLLIElement | null) => {
-      if (node) onPresented?.(renderKey);
-    },
-    [onPresented, renderKey],
-  );
+  const registerFocus = useCallback((node: HTMLLIElement) => focus?.register(renderKey, node), [focus, renderKey]);
   const undoing = alert.status === "undoing";
   const failed = alert.status === "failed";
   const dismissLabel = t("tableList.alerts.dismiss");
   return (
     <li
-      ref={reportCommitted}
+      ref={registerFocus}
       data-table-list-alert={alert.id}
-      data-table-list-alert-key={renderKey}
       tabIndex={-1}
       aria-labelledby={messageId}
       className={cn(
