@@ -6,28 +6,35 @@ import com.researchspace.service.IApplicationInitialisor;
 import java.io.IOException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationContext;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 /** Performs optional search indexing based at startup based on a property value */
-@Component("LuceneSearchIndexInitialisor")
+@Component("indexer")
 @Transactional
 public class LuceneSearchIndexInitialisor implements IApplicationInitialisor {
 
-  private Logger log = LoggerFactory.getLogger(AbstractAppInitializor.class);
+  private static final Logger log = LoggerFactory.getLogger(AbstractAppInitializor.class);
 
-  // each falls back to rs.indexOnstartup, which deployments set before these existed
-  @Value("${rs.db.indexOnstartup:${rs.indexOnstartup}}")
-  private String dbIndexOnStartup;
+  private final TextSearchDao textDao;
+  private final IFileIndexer indexer;
+  private final String dbIndexOnStartup;
+  private final String attachmentIndexOnStartup;
 
-  @Value("${rs.attachment.indexOnstartup:${rs.indexOnstartup}}")
-  private String attachmentIndexOnStartup;
-
-  private @Autowired TextSearchDao textDao;
-  private @Autowired IFileIndexer indexer;
+  // each property falls back to rs.indexOnstartup, which deployments set before these existed
+  public LuceneSearchIndexInitialisor(
+      TextSearchDao textDao,
+      IFileIndexer indexer,
+      @Value("${rs.db.indexOnstartup:${rs.indexOnstartup}}") String dbIndexOnStartup,
+      @Value("${rs.attachment.indexOnstartup:${rs.indexOnstartup}}")
+          String attachmentIndexOnStartup) {
+    this.textDao = textDao;
+    this.indexer = indexer;
+    this.dbIndexOnStartup = dbIndexOnStartup;
+    this.attachmentIndexOnStartup = attachmentIndexOnStartup;
+  }
 
   @Override
   public void onInitialAppDeployment() {
@@ -94,19 +101,5 @@ public class LuceneSearchIndexInitialisor implements IApplicationInitialisor {
       log.error("Tika ParserImplementation class not found - " + noClass.getMessage(), noClass);
     }
     log.info("Lucene re-indexing complete");
-  }
-
-  /*
-   * =========================
-   *   for testing
-   * =========================
-   */
-
-  protected void setTextDao(TextSearchDao textDao) {
-    this.textDao = textDao;
-  }
-
-  protected void setIndexer(IFileIndexer indexer) {
-    this.indexer = indexer;
   }
 }

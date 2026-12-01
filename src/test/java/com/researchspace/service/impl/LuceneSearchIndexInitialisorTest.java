@@ -1,5 +1,7 @@
 package com.researchspace.service.impl;
 
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -13,6 +15,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
@@ -26,9 +29,7 @@ public class LuceneSearchIndexInitialisorTest {
 
   @BeforeEach
   public void setUp() throws Exception {
-    luceneInit = new LuceneSearchIndexInitialisor();
-    luceneInit.setIndexer(indexer);
-    luceneInit.setTextDao(searchDao);
+    luceneInit = new LuceneSearchIndexInitialisor(searchDao, indexer, "true", "true");
   }
 
   @Test
@@ -41,6 +42,26 @@ public class LuceneSearchIndexInitialisorTest {
   public void onAppVersionUpdateDoesntInitIndex() throws IOException {
     luceneInit.onAppVersionUpdate();
     verify(indexer, never()).init(true);
+  }
+
+  @Test
+  public void onAppStartupRebuildsDatabaseIndexBeforeAttachments() throws Exception {
+    luceneInit.onAppStartup(null);
+
+    InOrder inOrder = inOrder(searchDao, indexer);
+    inOrder.verify(searchDao).indexText();
+    inOrder.verify(indexer).init(true);
+    inOrder.verify(indexer).indexFileStore(false);
+  }
+
+  @Test
+  public void interruptedDatabaseRebuildStillRebuildsAttachments() throws Exception {
+    doThrow(new InterruptedException()).when(searchDao).indexText();
+
+    luceneInit.onAppStartup(null);
+
+    verify(indexer).init(true);
+    verify(indexer).indexFileStore(false);
   }
 
   // Columns are deployment.properties values (empty: not set); defaultDeployment.properties sets

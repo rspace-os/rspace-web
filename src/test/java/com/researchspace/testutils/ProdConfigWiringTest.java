@@ -11,6 +11,7 @@ import com.researchspace.service.LicenseService;
 import com.researchspace.service.UserManager;
 import com.researchspace.service.impl.DeveloperGroupSetup;
 import com.researchspace.service.impl.GroupSharedSnippetsFolderAppInitialiser;
+import com.researchspace.service.impl.LuceneSearchIndexInitialisor;
 import com.researchspace.spring.taskexecutors.ShiroThreadBindingSubjectThreadPoolExecutor;
 import java.util.List;
 import org.junit.jupiter.api.BeforeAll;
@@ -89,6 +90,10 @@ public class ProdConfigWiringTest {
     }
     // run seeded dev groups; prod must keep doing so when rs.dev.groupcreation=true
     assertTrue(containsDevGroupSetup, "No init for developer groups");
+    assertThat(inits)
+        .filteredOn(
+            init -> AopProxyUtils.getSingletonTarget(init) instanceof LuceneSearchIndexInitialisor)
+        .hasSize(1);
   }
 
   @Test
