@@ -2,7 +2,16 @@ import { createContext, type ReactNode, useContext, useMemo, useState } from "re
 import { useStore } from "zustand";
 import { devtools } from "zustand/middleware";
 import { createStore } from "zustand/vanilla";
-import type { AlertEntry, TableListAlertsApi } from "@/modules/common/table-list/alertTypes";
+import type { TableListAlert, TableListAlertsApi } from "@/modules/common/table-list/types";
+
+export type AlertEntry = TableListAlert & {
+  /** Unique per push, so a replacement mounts a new item. */
+  renderKey: number;
+  status: "idle" | "undoing" | "failed";
+  failure?: string;
+  /** Whether the attached table has committed this entry; the newest unpresented entry may take focus. */
+  presented: boolean;
+};
 
 /** The focus work of the table that shows a store's alerts. The store calls it but never touches the DOM itself. */
 export type TableListAlertsView = {

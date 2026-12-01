@@ -2,7 +2,12 @@ import { Temporal } from "@js-temporal/polyfill";
 import type { HTMLInputTypeAttribute } from "react";
 import type * as v from "valibot";
 import type { ResolvedFieldConfig, SelectOption } from "@/modules/common/collection/config";
-import type { FieldType } from "@/modules/common/collection/fieldTypes";
+import {
+  type DisplayFormat,
+  type FieldType,
+  fieldTypeRules,
+  runtimeValueDisplayFormats,
+} from "@/modules/common/collection/fieldTypes";
 import type { RuntimeFieldValueType } from "@/modules/common/collection/runtimeFields";
 import {
   instantToLocalInput,
@@ -12,7 +17,6 @@ import {
 } from "@/modules/common/time/instant";
 import { booleanScalar, dateTimeScalar, numberScalar } from "./schema";
 import type { FilterScalar } from "./types";
-import type { DisplayFormat } from "./utils/displayValue";
 
 type ScalarFieldType = "text" | "number" | "boolean" | "dateTime" | "select" | "relationship";
 
@@ -24,7 +28,6 @@ export type ValueBehaviour = {
   /** Filter value from one draft entry, given the original value at the same position of an unchanged field. */
   fromDraft?: (draft: string, previous: FilterScalar | undefined) => FilterScalar;
   comparesAsInstant: boolean;
-  displayFormat?: DisplayFormat;
   valueControl: "select" | "boolean" | "input";
   inputType: HTMLInputTypeAttribute;
   inputStep?: string;
@@ -65,7 +68,6 @@ const valueBehaviours: Readonly<Record<ScalarFieldType, ValueBehaviour>> = {
     ...text,
     urlScalar: numberScalar,
     fromDraft: (draft) => Number(draft),
-    displayFormat: "number",
     inputType: "number",
     runtimeTypeSetsInput: false,
   },
@@ -80,7 +82,6 @@ const valueBehaviours: Readonly<Record<ScalarFieldType, ValueBehaviour>> = {
       return instant && toLocalDateTime(instant) === draft ? instant : fromLocalDateTime(draft);
     },
     comparesAsInstant: true,
-    displayFormat: "dateTime",
     inputType: "datetime-local",
     inputStep: "any",
   },
@@ -88,12 +89,10 @@ const valueBehaviours: Readonly<Record<ScalarFieldType, ValueBehaviour>> = {
   relationship: { ...text, prefersEquals: true },
 };
 
-/** Custom (runtime) field value types that change how a value is entered and shown. */
-const runtimeValueBehaviours: Readonly<
-  Partial<Record<RuntimeFieldValueType, { inputType: "date" | "time"; displayFormat: "date" | "time" }>>
-> = {
-  date: { inputType: "date", displayFormat: "date" },
-  time: { inputType: "time", displayFormat: "time" },
+/** Custom (runtime) field value types that change how a value is entered; `runtimeValueDisplayFormats` shows them. */
+const runtimeInputTypes: Readonly<Partial<Record<RuntimeFieldValueType, "date" | "time">>> = {
+  date: "date",
+  time: "time",
 };
 
 function isScalarFieldType(type: FieldType): type is ScalarFieldType {
@@ -104,7 +103,6 @@ export type ResolvedValueBehaviour = {
   behaviour: ValueBehaviour;
   inputType: HTMLInputTypeAttribute;
   displayFormat: DisplayFormat | undefined;
-  /** A select field's configured options. */
   selectOptions: readonly SelectOption[] | undefined;
 };
 
@@ -125,11 +123,13 @@ export function valueBehaviourOf<TDocument>(
   // The default also covers field types added after the scalar ones, which this module does not list.
   const behaviour = field && isScalarFieldType(field.type) ? valueBehaviours[field.type] : text;
   const runtimeType = field?.origin?.runtimeValueType;
-  const runtime = runtimeType === undefined ? undefined : runtimeValueBehaviours[runtimeType];
-  const displayFormat = behaviour.displayFormat ?? runtime?.displayFormat;
+  const runtimeInputType = runtimeType === undefined ? undefined : runtimeInputTypes[runtimeType];
+  const displayFormat =
+    (field && fieldTypeRules[field.type].displayFormat) ??
+    (runtimeType === undefined ? undefined : runtimeValueDisplayFormats[runtimeType]);
   return {
     behaviour,
-    inputType: behaviour.runtimeTypeSetsInput && runtime ? runtime.inputType : behaviour.inputType,
+    inputType: (behaviour.runtimeTypeSetsInput && runtimeInputType) || behaviour.inputType,
     displayFormat:
       displayFormat === "number" && field && idField !== undefined && isIdentifier(field, idField)
         ? undefined

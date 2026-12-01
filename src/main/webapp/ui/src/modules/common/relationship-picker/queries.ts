@@ -11,9 +11,6 @@ import type {
   RelationshipOptionAvailabilitySource,
 } from "@/modules/common/relationship-picker/types";
 
-/**
- * Query key factory for relationship-picker queries
- */
 export const relationshipPickerQueryKeys = {
   all: ["rspace.common.relationshipPicker"] as const,
   search: (sourceId: string, scope: string | number | null, term: string) =>
