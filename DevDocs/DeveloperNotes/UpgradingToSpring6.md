@@ -67,9 +67,7 @@ Everything runs automatically via Liquibase at first boot of the new version.
 
 The Lucene index format changes (Lucene 5 to 9), so the text index must be rebuilt. With
 `rs.indexOnstartup=true` (the shipped default) this happens automatically at boot. If
-your deployment overrides it to `false`, enable it for the first post-upgrade boot. If it
-sets `rs.db.indexOnstartup` or `rs.attachment.indexOnstartup`, which override it for one
-index each, enable those too.
+your deployment overrides it to `false`, enable it for the first post-upgrade boot.
 Until the reindex finishes, search results will be missing or incomplete.
 
 ### Expected log noise (not failures)

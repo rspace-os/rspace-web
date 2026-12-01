@@ -27,9 +27,10 @@ public class TextSearchDaoHibernateTest extends SpringTransactionalTest {
       logger.removeAppender(capture);
       capture.stop();
     }
+    // the summary is the last line; the total must equal what was indexed, and not be 0
     assertThat(capture.logContents)
-        .startsWith("Database search index: rebuild finished in ")
-        .endsWith(", 0 not indexed")
-        .doesNotContain(" 0 of 0 indexed");
+        .containsPattern(
+            "Database search index: rebuild ended after .*, ([1-9]\\d*) of \\1 indexed, 0 not"
+                + " indexed$");
   }
 }

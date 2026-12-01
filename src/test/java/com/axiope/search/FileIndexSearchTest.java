@@ -135,7 +135,7 @@ public class FileIndexSearchTest {
       capture.stop();
     }
     assertThat(capture.logContents)
-        .startsWith("Attachment search index: rebuild finished in ")
+        .startsWith("Attachment search index: rebuild ended after ")
         .endsWith(", 5 of 6 indexed, 1 not indexed");
   }
 
@@ -145,6 +145,10 @@ public class FileIndexSearchTest {
       copyToDataFolder(new File(path));
     }
     FileIndexer indexer = new FileIndexerTSS();
+    Logger logger = (Logger) LogManager.getLogger(IndexRebuildProgress.class);
+    StringAppenderForTestLogging capture = new StringAppenderForTestLogging();
+    capture.start();
+    logger.addAppender(capture);
     try {
       indexer.setIndexFolderDirectly(indexFolder);
       searcher.setIndexFolderDirectly(indexFolder);
@@ -152,8 +156,11 @@ public class FileIndexSearchTest {
 
       assertThrows(IOException.class, () -> indexer.indexFolder(dataFolder, true));
     } finally {
+      logger.removeAppender(capture);
+      capture.stop();
       indexer.close();
     }
+    assertThat(capture.logContents).endsWith(", 1 of 6 indexed, 5 not indexed");
     assertThat(searcher.searchFiles(odtSearch, createAnyUser("any"))).isEmpty();
     // this gets indexed first, before NonIdexable.pdf, and can still be searched
     assertThat(searcher.searchFiles(msSearch, createAnyUser("any"))).hasSize(1);

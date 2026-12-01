@@ -48,29 +48,34 @@ public class TextSearchDaoHibernate implements TextSearchDao {
     fullTxt
         .massIndexer()
         .batchSizeToLoadObjects(DEFAULT_BATCH_SIZE)
-        .monitor(new IndexRebuildProgress("Database search index", countIndexedEntities(ssn)))
+        .monitor(new IndexRebuildProgress("Database search index", countIndexedEntities()))
         .startAndWait();
     log.info("Finished rebuilding text index.");
   }
 
-  // counts what the mass indexer will index: a type's count includes its indexed subtypes
-  private long countIndexedEntities(Session session) {
+  // Counts what the mass indexer will index: a type's count includes its indexed subtypes. Runs in
+  // its own short transaction, so like the mass indexer it sees only committed rows, and the
+  // startup transaction doesn't hold locks on every indexed table for the whole rebuild.
+  private long countIndexedEntities() {
     Collection<? extends SearchIndexedEntity<?>> entities =
         Search.mapping(sessionFactory).allIndexedEntities();
-    return entities.stream()
-        .filter(
-            entity ->
-                entities.stream()
-                    .noneMatch(
-                        other ->
-                            other != entity
-                                && other.javaClass().isAssignableFrom(entity.javaClass())))
-        .mapToLong(
-            entity ->
-                session
-                    .createQuery("select count(e) from " + entity.jpaName() + " e", Long.class)
-                    .getSingleResult())
-        .sum();
+    return sessionFactory.fromStatelessTransaction(
+        session ->
+            entities.stream()
+                .filter(
+                    entity ->
+                        entities.stream()
+                            .noneMatch(
+                                other ->
+                                    other != entity
+                                        && other.javaClass().isAssignableFrom(entity.javaClass())))
+                .mapToLong(
+                    entity ->
+                        session
+                            .createQuery(
+                                "select count(e) from " + entity.jpaName() + " e", Long.class)
+                            .getSingleResult())
+                .sum());
   }
 
   @Override

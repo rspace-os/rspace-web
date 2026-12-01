@@ -29,7 +29,7 @@ class IndexRebuildProgressTest {
   @Test
   void logsEveryThousandItemsAndSummary() {
     IndexRebuildProgress progress = new IndexRebuildProgress("Test index", 2500);
-    // ignored: the mass indexer reports each type's count late, so the total is passed up front
+    // ignored
     progress.addToTotalCount(100);
 
     progress.documentsAdded(999);
@@ -45,7 +45,7 @@ class IndexRebuildProgressTest {
     capture.clearLog();
     progress.indexingCompleted();
     assertThat(capture.logContents)
-        .startsWith("Test index: rebuild finished in ")
+        .startsWith("Test index: rebuild ended after ")
         .endsWith(", 2450 of 2500 indexed, 50 not indexed");
   }
 }

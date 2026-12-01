@@ -49,7 +49,7 @@ public class IndexRebuildProgress implements MassIndexingMonitor {
   public void indexingCompleted() {
     long indexedCount = indexed.get();
     log.info(
-        "{}: rebuild finished in {}, {} of {} indexed, {} not indexed",
+        "{}: rebuild ended after {}, {} of {} indexed, {} not indexed",
         indexName,
         DurationFormatUtils.formatDurationHMS(
             TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startNanos)),
