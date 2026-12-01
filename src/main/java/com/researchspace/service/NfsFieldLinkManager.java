@@ -31,7 +31,12 @@ public interface NfsFieldLinkManager {
 
   /**
    * Linked documents of any of the absolute paths on the filesystem, as the overload above: each
-   * document once, oldest first.
+   * document once, oldest first. On a filesystem with per-user logins only links through the user's
+   * own filestores count, and a path matches a link only where the file system's client reads their
+   * leading slashes (none, one, or more) as the same file ({@link
+   * com.researchspace.netfiles.NfsFactory#spellingsOfTheSameFile}). So pass paths as {@link
+   * com.researchspace.model.netfiles.NfsFileStore#getAbsolutePath} builds them; they are normalised
+   * here.
    */
   List<RecordInformation> getLinkedDocuments(
       NfsFileSystem fileSystem, Collection<String> absolutePaths, User user);
