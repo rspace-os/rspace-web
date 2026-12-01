@@ -4,6 +4,7 @@ import { DataGrid, useGridApiRef } from "@mui/x-data-grid";
 import type { UseQueryResult } from "@tanstack/react-query";
 import React from "react";
 import { useTranslation } from "react-i18next";
+import type { PrivateLinkedRecordsByOwner } from "@/modules/workspace/schema";
 import GlobalId from "../../../components/GlobalId";
 import AnalyticsContext from "../../../stores/contexts/Analytics";
 import { DataGridColumn } from "../../../util/table";
@@ -113,16 +114,30 @@ function LinkedDocumentsGrid({
           ml: 2,
         }}
       />
-      {privateByOwner.map((p) => (
-        // a private row with no owner name is bucketed under "", so fall back to a
-        // named unknown-owner string rather than rendering a dangling "belonging to "
-        <Typography key={p.ownerFullName || "unknownOwner"} variant="body2" sx={{ ml: 2, mt: 0.5 }}>
-          {t("linkedDocumentsPanel.privateDocs", {
-            count: p.count,
-            ownerFullName: p.ownerFullName || t("linkedDocumentsPanel.unknownOwner"),
-          })}
-        </Typography>
-      ))}
+      <PrivateRecordsByOwner privateByOwner={privateByOwner} messageKey="linkedDocumentsPanel.privateDocs" />
     </Box>
   );
+}
+
+/**
+ * The per-owner counts under an Info panel grid of the linking records the viewer cannot read.
+ */
+export function PrivateRecordsByOwner({
+  privateByOwner,
+  messageKey,
+}: {
+  privateByOwner: ReadonlyArray<PrivateLinkedRecordsByOwner>;
+  messageKey: "linkedDocumentsPanel.privateDocs" | "referencingInventoryItems.privateItems";
+}): React.ReactNode {
+  const { t } = useTranslation("gallery");
+  return privateByOwner.map((p) => (
+    // a private row with no owner name is bucketed under "", so fall back to a
+    // named unknown-owner string rather than rendering a dangling "belonging to "
+    <Typography key={p.ownerFullName || "unknownOwner"} variant="body2" sx={{ ml: 2, mt: 0.5 }}>
+      {t(messageKey, {
+        count: p.count,
+        ownerFullName: p.ownerFullName || t("linkedDocumentsPanel.unknownOwner"),
+      })}
+    </Typography>
+  ));
 }
