@@ -32,6 +32,7 @@ import com.researchspace.model.User;
 import com.researchspace.model.apps.App;
 import com.researchspace.model.apps.UserAppConfig;
 import com.researchspace.model.core.RecordType;
+import com.researchspace.model.dmps.DMPSource;
 import com.researchspace.model.dtos.ExportSelection;
 import com.researchspace.model.dtos.ExportSelection.ExportType;
 import com.researchspace.model.dtos.NfsExportConfig;
@@ -43,6 +44,7 @@ import com.researchspace.model.permissions.IGroupPermissionUtils;
 import com.researchspace.model.permissions.IPermissionUtils;
 import com.researchspace.model.permissions.PermissionType;
 import com.researchspace.model.preference.Preference;
+import com.researchspace.model.repository.PlanReference;
 import com.researchspace.model.repository.RepoDepositConfig;
 import com.researchspace.model.repository.RepositoryTestFactory;
 import com.researchspace.properties.IPropertyHolder;
@@ -58,6 +60,7 @@ import com.researchspace.service.archive.IExportUtils;
 import com.researchspace.service.archive.ImportArchiveReport;
 import com.researchspace.service.archive.ImportStrategy;
 import com.researchspace.service.archive.PostArchiveCompletion;
+import com.researchspace.service.dmp.PlanReferenceResolver;
 import com.researchspace.service.impl.OntologyDocManager;
 import com.researchspace.testutils.TestFactory;
 import com.researchspace.webapp.controller.ExportController.ServerPath;
@@ -73,6 +76,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.Principal;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Matcher;
@@ -81,6 +85,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Mockito;
@@ -138,6 +143,7 @@ public class ExportControllerTest {
   @Mock private OntologyDocManager ontologyDocManager;
   @Mock IGroupPermissionUtils grpPermUtils;
   @Mock IPermissionUtils permissionUtils;
+  @Mock private PlanReferenceResolver planReferenceResolver;
 
   @InjectMocks private ExportController exportController;
 
@@ -871,6 +877,77 @@ public class ExportControllerTest {
 
     assertEquals(HttpStatus.BAD_REQUEST, msg.getStatusCode());
     verify(depositHandler, never()).sendArchiveToRepository(any(), any(), any(), any());
+  }
+
+  @Test
+  public void archiveDepositHandsTheResolvedPlansToTheDepositSettings() throws Exception {
+    stubArchiveProcessCanStart();
+    givenExporterCanDepositToDataverse();
+    when(properties.getServerUrl()).thenReturn("http://www.rspace.com");
+    ExportArchiveDialogConfigDTO config =
+        createExportArchiveConfig(ids(1), names(1), types(1), true);
+    config.getRepositoryConfig().setSelectedDMPs(List.of(7L));
+    List<PlanReference> plans = List.of(planReference());
+    when(planReferenceResolver.resolve(user, List.of(7L))).thenReturn(plans);
+
+    ResponseEntity<String> msg = exportController.exportArchive(config, errors, request, principal);
+
+    assertEquals(HttpStatus.OK, msg.getStatusCode());
+    ArgumentCaptor<RepoDepositConfig> deposit = ArgumentCaptor.forClass(RepoDepositConfig.class);
+    verify(depositHandler).sendArchiveToRepository(deposit.capture(), any(), any(), any());
+    assertEquals(plans, deposit.getValue().getLinkedPlans());
+  }
+
+  @Test
+  public void documentDepositHandsTheResolvedPlansToTheDepositSettings() throws Exception {
+    givenExporterCanDepositToDataverse();
+    ExportDialogConfigDTO config =
+        createExportConfig(ids(1), names(1), types(1), new ExportToFileConfig());
+    config.getRepositoryConfig().setDepositToRepository(true);
+    config.getRepositoryConfig().setSelectedDMPs(List.of(7L));
+    List<PlanReference> plans = List.of(planReference());
+    when(planReferenceResolver.resolve(user, List.of(7L))).thenReturn(plans);
+
+    ResponseEntity<String> msg = exportController.export(config, errors, principal);
+
+    assertEquals(HttpStatus.OK, msg.getStatusCode());
+    ArgumentCaptor<RepoDepositConfig> deposit = ArgumentCaptor.forClass(RepoDepositConfig.class);
+    verify(depositHandler).sendDocumentToRepository(deposit.capture(), any(), any(), any());
+    assertEquals(plans, deposit.getValue().getLinkedPlans());
+  }
+
+  @Test
+  public void archiveExportWithEmptyOrMissingRepositorySettingsDoesNotResolvePlans()
+      throws Exception {
+    stubArchiveProcessCanStart();
+    when(mockUserMgr.getUserByUsername("user1a")).thenReturn(user);
+    when(principal.getName()).thenReturn("user1a");
+    when(properties.getServerUrl()).thenReturn("http://www.rspace.com");
+    ExportArchiveDialogConfigDTO empty =
+        createExportArchiveConfig(ids(1), names(1), types(1), false);
+    empty.setRepositoryConfig(new RepoDepositConfig());
+    ExportArchiveDialogConfigDTO missing =
+        createExportArchiveConfig(ids(1), names(1), types(1), false);
+    missing.setRepositoryConfig(null);
+
+    exportController.exportArchive(empty, errors, request, principal);
+    exportController.exportArchive(missing, errors, request, principal);
+
+    verify(exImportMgr, times(2))
+        .asyncExportSelectionToArchive(any(), any(), eq(user), any(), any());
+    Mockito.verifyNoInteractions(planReferenceResolver);
+  }
+
+  private void givenExporterCanDepositToDataverse() {
+    UserAppConfig uac = setupMockAppCfg(1L, App.APP_DATAVERSE);
+    when(appCfgMgr.getByAppName(App.APP_DATAVERSE, user)).thenReturn(uac);
+    when(mockUserMgr.getUserByUsername("user1a")).thenReturn(user);
+    when(principal.getName()).thenReturn("user1a");
+  }
+
+  private PlanReference planReference() {
+    return new PlanReference(
+        "Soil plan", DMPSource.DMP_TOOL, "DMPTool", "https://doi.org/10.48321/D1X");
   }
 
   @Test

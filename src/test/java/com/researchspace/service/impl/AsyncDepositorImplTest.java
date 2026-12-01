@@ -2,6 +2,7 @@ package com.researchspace.service.impl;
 
 import static com.researchspace.model.apps.App.APP_DATAVERSE;
 import static com.researchspace.model.apps.App.APP_ZENODO;
+import static com.researchspace.service.impl.AsyncDepositorImpl.DMP_IDENTIFIERS_PROPERTY;
 import static com.researchspace.testutils.TestFactory.createAnyUser;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
@@ -12,6 +13,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.when;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.researchspace.archive.ArchiveResult;
 import com.researchspace.model.User;
 import com.researchspace.model.apps.App;
@@ -30,7 +33,6 @@ import com.researchspace.service.CommunicationManager;
 import com.researchspace.service.JsonMessageSource;
 import com.researchspace.service.MessageSourceUtils;
 import com.researchspace.service.dmp.DepositReport;
-import com.researchspace.service.dmp.PlanReferenceResolver;
 import com.researchspace.service.dmp.PlanReportResult;
 import com.researchspace.service.dmp.PlanReportStatus;
 import com.researchspace.service.dmp.ValueOutcome;
@@ -63,7 +65,6 @@ import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
-import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.web.client.HttpClientErrorException;
 
 @ExtendWith(MockitoExtension.class)
@@ -73,7 +74,6 @@ public class AsyncDepositorImplTest {
   @Mock CommunicationManager comm;
   private @Mock RaIDServiceClientAdapter mockRaidServiceClientAdapter;
   private @Mock DMPUpdateHandler dmpUpdateHandler;
-  private @Mock PlanReferenceResolver planReferenceResolver;
   private @Mock IRepository repository;
   AsyncDepositorImpl depositor;
 
@@ -961,54 +961,57 @@ public class AsyncDepositorImplTest {
   }
 
   @Test
-  void twoTickedPlansOnDataverseAreDepositedWithoutPlanDoiAndBothAreReported() throws Exception {
-    wireDepositor();
+  void twoTickedPlansOnDataverseSendBothIdentifiersInOrderAndBothAreReported() throws Exception {
     givenDepositSucceeds();
-    RepoDepositConfig cfg = depositConfigWithPlans(App.APP_DATAVERSE, 1L, 2L);
+    RepoDepositConfig cfg =
+        withLinkedPlans(
+            depositConfigWithPlans(APP_DATAVERSE, 1L, 2L),
+            plan("https://doi.org/10.48321/D1X"),
+            plan("https://dmp-pgd.ca/plans/12"));
 
-    RepositoryOperationResult result =
-        depositor
-            .depositArchive(
-                new App(APP_DATAVERSE, "Dataverse", true),
-                anyUser,
-                repository,
-                cfg,
-                null,
-                CompletableFuture.completedFuture(new ArchiveResult()))
-            .get();
+    SubmissionMetadata metadata = depositedMetadata(APP_DATAVERSE, cfg);
 
-    assertTrue(result.isSucceeded());
-    ArgumentCaptor<SubmissionMetadata> metadata = ArgumentCaptor.forClass(SubmissionMetadata.class);
-    Mockito.verify(repository)
-        .submitDeposit(Mockito.any(), Mockito.any(), metadata.capture(), Mockito.any());
-    assertTrue(metadata.getValue().getDmpDoi().isEmpty());
+    assertEquals(
+        List.of("https://doi.org/10.48321/D1X", "https://dmp-pgd.ca/plans/12"),
+        planIdentifiersIn(metadata));
+    assertTrue(metadata.getDmpDoi().isEmpty());
     Mockito.verify(dmpUpdateHandler)
         .report(Mockito.any(), Mockito.eq(anyUser), Mockito.eq(List.of(1L, 2L)));
   }
 
   @Test
-  void depositOutsideZenodoDoesNotLookUpTickedPlans() throws Exception {
-    wireDepositor();
+  void oneTickedPlanOnDataverseSetsTheListAndTheSinglePlanSlot() throws Exception {
     givenDepositSucceeds();
+    RepoDepositConfig cfg =
+        withLinkedPlans(
+            depositConfigWithPlans(APP_DATAVERSE, 1L), plan("https://doi.org/10.48321/D1X"));
 
-    RepositoryOperationResult result =
-        depositor
-            .depositArchive(
-                new App(APP_DATAVERSE, "Dataverse", true),
-                anyUser,
-                repository,
-                depositConfigWithPlans(App.APP_DATAVERSE, 1L),
-                null,
-                CompletableFuture.completedFuture(new ArchiveResult()))
-            .get();
+    SubmissionMetadata metadata = depositedMetadata(APP_DATAVERSE, cfg);
 
-    assertTrue(result.isSucceeded(), result.getMessage());
-    Mockito.verifyNoInteractions(planReferenceResolver);
+    assertEquals(List.of("https://doi.org/10.48321/D1X"), planIdentifiersIn(metadata));
+    assertEquals(Optional.of("https://doi.org/10.48321/D1X"), metadata.getDmpDoi());
+  }
+
+  @Test
+  void oneTickedPlanOnZenodoSetsTheSinglePlanSlotAndTheList() throws Exception {
+    givenDepositSucceeds();
+    RepoDepositConfig cfg =
+        withLinkedPlans(
+            depositConfigWithPlans(APP_ZENODO, 1L), plan("https://doi.org/10.48321/D1X"));
+
+    SubmissionMetadata metadata = depositedMetadata(APP_ZENODO, cfg);
+
+    assertEquals(Optional.of("https://doi.org/10.48321/D1X"), metadata.getDmpDoi());
+    assertEquals(List.of("https://doi.org/10.48321/D1X"), planIdentifiersIn(metadata));
   }
 
   @Test
   void twoTickedPlansOnZenodoStillFailTheDeposit() throws Exception {
-    givenDepositorWithPlans(new Long[] {1L, 2L}, plan("https://a.org/1"), plan("https://a.org/2"));
+    RepoDepositConfig cfg =
+        withLinkedPlans(
+            depositConfigWithPlans(APP_ZENODO, 1L, 2L),
+            plan("https://a.org/1"),
+            plan("https://a.org/2"));
 
     RepositoryOperationResult result =
         depositor
@@ -1016,7 +1019,7 @@ public class AsyncDepositorImplTest {
                 new App(APP_ZENODO, "Zenodo", true),
                 anyUser,
                 repository,
-                depositConfigWithPlans(APP_ZENODO, 1L, 2L),
+                cfg,
                 null,
                 CompletableFuture.completedFuture(new ArchiveResult()))
             .get();
@@ -1029,54 +1032,72 @@ public class AsyncDepositorImplTest {
   }
 
   @Test
+  void planWithoutIdentifierIsDepositedWithoutPlanMetadata() throws Exception {
+    givenDepositSucceeds();
+    RepoDepositConfig cfg = withLinkedPlans(depositConfigWithPlans(APP_ZENODO, 1L), plan(null));
+
+    SubmissionMetadata metadata = depositedMetadata(APP_ZENODO, cfg);
+
+    assertFalse(metadata.getOtherProperties().containsKey(DMP_IDENTIFIERS_PROPERTY));
+    assertTrue(metadata.getDmpDoi().isEmpty());
+  }
+
+  @Test
+  void planIdentifierListIsValidJsonWhenALinkHoldsAComma() throws Exception {
+    givenDepositSucceeds();
+    RepoDepositConfig cfg =
+        withLinkedPlans(
+            depositConfigWithPlans(APP_DATAVERSE, 1L, 2L),
+            plan("https://a.org/plans?ids=1,2"),
+            plan("https://a.org/3"));
+
+    SubmissionMetadata metadata = depositedMetadata(APP_DATAVERSE, cfg);
+
+    assertEquals(
+        List.of("https://a.org/plans?ids=1,2", "https://a.org/3"), planIdentifiersIn(metadata));
+  }
+
+  @Test
   void missingPlanListIsDepositedWithoutPlanIdentifier() throws Exception {
     givenDepositSucceeds();
     RepoDepositConfig cfg = depositConfigWithPlans(APP_ZENODO);
     cfg.setSelectedDMPs(null);
 
+    SubmissionMetadata metadata = depositedMetadata(APP_ZENODO, cfg);
+
+    assertTrue(metadata.getDmpDoi().isEmpty());
+    Mockito.verifyNoInteractions(dmpUpdateHandler);
+  }
+
+  private SubmissionMetadata depositedMetadata(String appName, RepoDepositConfig cfg)
+      throws Exception {
     RepositoryOperationResult result =
         depositor
             .depositArchive(
-                new App(APP_ZENODO, "Zenodo", true),
+                new App(appName, "Repo", true),
                 anyUser,
                 repository,
                 cfg,
                 null,
                 CompletableFuture.completedFuture(new ArchiveResult()))
             .get();
-
     assertTrue(result.isSucceeded(), result.getMessage());
-    Mockito.verifyNoInteractions(planReferenceResolver, dmpUpdateHandler);
-  }
-
-  @Test
-  void oneTickedPlanSetsPlanDoiOnDepositMetadata() throws Exception {
-    givenDepositorWithPlans(new Long[] {1L}, plan("https://doi.org/10.48321/D1X"));
-    givenDepositSucceeds();
-
-    depositor
-        .depositArchive(
-            new App(APP_ZENODO, "Zenodo", true),
-            anyUser,
-            repository,
-            depositConfigWithPlans(APP_ZENODO, 1L),
-            null,
-            CompletableFuture.completedFuture(new ArchiveResult()))
-        .get();
-
     ArgumentCaptor<SubmissionMetadata> metadata = ArgumentCaptor.forClass(SubmissionMetadata.class);
     Mockito.verify(repository)
         .submitDeposit(Mockito.any(), Mockito.any(), metadata.capture(), Mockito.any());
-    assertEquals(Optional.of("https://doi.org/10.48321/D1X"), metadata.getValue().getDmpDoi());
+    return metadata.getValue();
   }
 
-  private void givenDepositorWithPlans(Long[] tickedIds, PlanReference... plans) {
-    when(planReferenceResolver.resolve(anyUser, List.of(tickedIds))).thenReturn(List.of(plans));
-    wireDepositor();
+  private List<String> planIdentifiersIn(SubmissionMetadata metadata) throws Exception {
+    return new ObjectMapper()
+        .readValue(
+            metadata.getOtherProperties().get(DMP_IDENTIFIERS_PROPERTY),
+            new TypeReference<List<String>>() {});
   }
 
-  private void wireDepositor() {
-    ReflectionTestUtils.setField(depositor, "planReferenceResolver", planReferenceResolver);
+  private RepoDepositConfig withLinkedPlans(RepoDepositConfig cfg, PlanReference... plans) {
+    cfg.setLinkedPlans(List.of(plans));
+    return cfg;
   }
 
   private void givenDepositSucceeds() throws Exception {
