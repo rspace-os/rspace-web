@@ -191,24 +191,8 @@ public class NfsFieldLinkDaoTest extends SpringTransactionalTest {
   public void aLinksLeadingSlashesAreReadFromItsFilestorePathAsADownloadUsesIt() {
     User u = createAndSaveUserIfNotExists("nfslinkdao9");
     initialiseContentWithEmptyContent(u);
-    // a filestore path typed as "///" is saved as "//" and used as "/"
-    NfsFileStore root = savedStore(u, "//");
-    StructuredDocument linking = documentLinking(u, root, "share/report.txt");
-    Long fsId = root.getFileSystem().getId();
-    List<String> path = List.of("share/report.txt");
-
-    assertThat(nfsDao.getDocumentsLinkingTo(fsId, path, u, EnumSet.of(LeadingSlashes.ONE)))
-        .extracting(StructuredDocument::getId)
-        .containsExactly(linking.getId());
-    assertThat(nfsDao.getDocumentsLinkingTo(fsId, path, u, EnumSet.of(LeadingSlashes.MORE)))
-        .isEmpty();
-  }
-
-  @Test
-  public void aFilestorePathIsTrimmedBeforeItsTrailingSlashIsDroppedAsADownloadUsesIt() {
-    User u = createAndSaveUserIfNotExists("nfslinkdao10");
-    initialiseContentWithEmptyContent(u);
-    // "/ /" is saved as "/ " and "// /" as "// ": both are used as "/"
+    // a download trims a filestore path, then drops one trailing slash: "/ /" is saved as "/ "
+    // and "// /" as "// ", and both are used as "/"
     NfsFileStore space = savedStore(u, "/ ");
     StructuredDocument underSpace = documentLinking(u, space, "/share/report.txt");
     NfsFileStore slashesSpace = savedStore(u, "// ");

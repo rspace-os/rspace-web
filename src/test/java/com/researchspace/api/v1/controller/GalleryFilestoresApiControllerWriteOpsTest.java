@@ -927,7 +927,8 @@ class GalleryFilestoresApiControllerWriteOpsTest {
                 new FilestoreLinkingItem(
                     "SA7", "Buffer A", "SAMPLE", "Ada Lovelace", "IsSourceOf")));
 
-    // a link stores its path with a leading slash, whether or not the client sent one
+    // under a filestore path, a link stores its path with a leading slash, whether or not the
+    // client sent one
     List<ApiGalleryFilestoreLinkedDocument> result =
         controller.getFilestoreItemLinkedDocuments(1L, "XRD/run.dat", user);
 
