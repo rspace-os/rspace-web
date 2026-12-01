@@ -80,7 +80,13 @@ public class RepositoryConfigurationController extends BaseController {
     if (uiConfigs.isEmpty()) {
       return uiConfigs;
     }
-    List<LinkedDMP> linkedDMPs = dmpUpdateHandler.linkablePlans(user);
+    List<LinkedDMP> linkedDMPs;
+    try {
+      linkedDMPs = dmpUpdateHandler.linkablePlans(user);
+    } catch (RuntimeException e) {
+      log.warn("Couldn't list the plans of user {} for the export dialog", user.getUsername(), e);
+      return uiConfigs;
+    }
     if (!linkedDMPs.isEmpty()) {
       for (RepoUIConfigInfo info : uiConfigs) {
         info.setLinkedDMPs(linkedDMPs);
