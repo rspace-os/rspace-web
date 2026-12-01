@@ -10,7 +10,7 @@ import type {
   RuntimeNamespaceSummary,
   SelectOption,
 } from "@/modules/common/collection/config";
-import { isFilterOperatorCompatible } from "@/modules/common/collection/fieldTypes";
+import { isFilterOperatorCompatible, runtimeFieldTypeRules } from "@/modules/common/collection/fieldTypes";
 import type { FilterOperatorToken } from "@/modules/common/collection/filterOperators";
 import { filterOperatorsByToken as semanticOperators } from "@/modules/common/collection/filterOperators";
 import type { RelationshipFilterPicker } from "@/modules/common/collection/relationshipFilterPicker";
@@ -239,8 +239,7 @@ function runtimeFieldType(
   definition: RuntimeFieldDefinition,
 ): { type: "select"; options: string[] } | { type: "number" } | { type: "text" } {
   if (definition.options.length > 0) return { type: "select", options: [...definition.options] };
-  if (definition.type === "number") return { type: "number" };
-  return { type: "text" };
+  return runtimeFieldTypeRules[definition.type].fieldType === "number" ? { type: "number" } : { type: "text" };
 }
 
 type RuntimeDerivedField<TDocument> = {
