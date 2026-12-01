@@ -4,8 +4,8 @@ import ApiService from "../../../../common/InvApiService";
 
 /**
  * Current state of a link target as reported by the lazy summary endpoint
- * (RSDEV-1182). Unreadable targets are redacted server-side to a
- * globalId-only summary, so name/type can be null even on success.
+ * (RSDEV-1182). Unreadable targets are redacted server-side, a record to its
+ * globalId alone, so name/type can be null even on success.
  */
 export type LinkTargetSummary = {
   globalId: string | null;
@@ -29,8 +29,8 @@ export type LinkTargetSummary = {
 /**
  * Resolves the current state of a link target for the link card. Returns null
  * while loading and on any failure (network error, malformed id): the card
- * then renders no state pill and keeps its Open action, the same as before
- * the summary existed. Missing and unreadable targets are not failures: the
+ * then renders no state pill and, for a record target, keeps its Open action.
+ * Missing and unreadable targets are not failures: the
  * server resolves them to a redacted summary with readable false.
  */
 export default function useLinkTargetSummary(

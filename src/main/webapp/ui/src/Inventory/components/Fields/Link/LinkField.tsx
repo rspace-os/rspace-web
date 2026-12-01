@@ -84,7 +84,7 @@ export default function LinkField(props: LinkFieldProps): React.ReactElement {
   const [infoOpen, setInfoOpen] = useState(false);
   const filestoreTarget = props.link.filestoreTarget ?? null;
   // current state of the target; null while loading or unresolvable, which
-  // renders the card exactly as before the summary existed (no pill, Open on)
+  // renders the card with no pill (and Open on, for a record target)
   const targetSummary = useLinkTargetSummary(
     filestoreTarget ? "" : pinnedGlobalId(props.link.targetGlobalId, props.link.versionPin),
     filestoreTarget,

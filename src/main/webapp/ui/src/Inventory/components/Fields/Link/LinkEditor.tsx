@@ -129,9 +129,11 @@ function BrowseFilestores({
 /**
  * The shared link-editor UI used by the extra-field editor (UpdateField) and the template-field
  * editor (LinkFieldValue), in three groups: target (Global ID field, Browse buttons, selected chip),
- * relation type, then version. Plus the three picker/version dialogs.
+ * relation type, then version, which a Filestore item target does not have. Plus the picker and
+ * version dialogs.
  *
- * Controlled and presentational: it owns only its dialogs' open-state and the layout. Staged
+ * Controlled and presentational: it owns only its dialogs' open-state, the layout, and whether
+ * filestores are switched on. Staged
  * values, validation and commit stay with each caller, which differ.
  */
 export default function LinkEditor({

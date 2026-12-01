@@ -45,7 +45,8 @@ type LinkFieldValueArgs = {
 /**
  * Editor + display for a sample's structured Link field value. A committed link is shown with the
  * same {@link LinkField} card used for manually-created (extra-field) links: an outline, relation
- * and target chips, an info dialog, a version pill (and version-pin control), and an Open button.
+ * and target chips, and for a record target an info dialog, a version pill (and version-pin
+ * control), and an Open button.
  * A settings cog overlaid on the card reveals the editor, where the relationship type (constrained to the template field's
  * allowed set, or any DataCite type when the whitelist is empty) and a target are chosen and then
  * committed on Apply, mirroring the extra-field Link editor. The editor body itself is the shared
