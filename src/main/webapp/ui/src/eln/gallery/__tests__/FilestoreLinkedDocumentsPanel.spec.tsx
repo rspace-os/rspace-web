@@ -60,6 +60,9 @@ describe("FilestoreLinkedDocumentsPanel", () => {
       </ThemeProvider>,
     );
     await expect.element(page.getByText("Doc 100", { exact: true })).toBeVisible();
+    // a smaller page size would outlive a switch to an item with 100 rows or fewer, whose
+    // footer is hidden, leaving its later pages unreachable
+    expect(page.getByText(/rows per page/i).elements()).toHaveLength(0);
 
     await page.getByRole("button", { name: "Go to next page" }).click();
 
