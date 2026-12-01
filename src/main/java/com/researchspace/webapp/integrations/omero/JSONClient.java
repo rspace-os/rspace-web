@@ -38,11 +38,13 @@ import org.apache.http.client.methods.RequestBuilder;
 import org.apache.http.client.protocol.HttpClientContext;
 import org.apache.http.client.utils.URIBuilder;
 import org.apache.http.client.utils.URIUtils;
+import org.apache.http.conn.UnsupportedSchemeException;
 import org.apache.http.entity.ContentType;
 import org.apache.http.entity.StringEntity;
 import org.apache.http.impl.client.BasicCookieStore;
 import org.apache.http.impl.client.DefaultRedirectStrategy;
 import org.apache.http.impl.client.HttpClientBuilder;
+import org.apache.http.impl.conn.DefaultSchemePortResolver;
 import org.apache.http.impl.cookie.BasicClientCookie;
 import org.apache.http.message.BasicNameValuePair;
 import org.apache.http.protocol.BasicHttpContext;
@@ -559,10 +561,29 @@ public class JSONClient {
     public URI getLocationURI(HttpRequest request, HttpResponse response, HttpContext context)
         throws ProtocolException {
       URI location = super.getLocationURI(request, response, context);
-      if (!server.equals(URIUtils.extractHost(location))) {
-        throw new ProtocolException("OMERO redirected to another server: " + location);
+      if (!sameServer(server, URIUtils.extractHost(location))) {
+        throw new ProtocolException(
+            "OMERO redirected to another server: "
+                + location
+                + ". Check that omero.api.url uses the scheme, host and port OMERO is served on.");
       }
       return location;
+    }
+  }
+
+  /** Compares the actual ports, so https://host and https://host:443 are the same server. */
+  static boolean sameServer(HttpHost a, HttpHost b) {
+    return b != null
+        && a.getSchemeName().equals(b.getSchemeName())
+        && a.getHostName().equalsIgnoreCase(b.getHostName())
+        && portOf(a) == portOf(b);
+  }
+
+  private static int portOf(HttpHost host) {
+    try {
+      return DefaultSchemePortResolver.INSTANCE.resolve(host);
+    } catch (UnsupportedSchemeException e) {
+      return -1;
     }
   }
 

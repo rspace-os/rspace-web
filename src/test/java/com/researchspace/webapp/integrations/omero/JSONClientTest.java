@@ -21,8 +21,10 @@ import static com.researchspace.webapp.integrations.omero.OmeroJsonTestMother.ve
 import static com.researchspace.webapp.integrations.omero.OmeroJsonTestMother.wellsForPlateJson;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.researchspace.testutils.StubHttpServer;
 import jakarta.json.JsonObject;
@@ -31,6 +33,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import lombok.SneakyThrows;
+import org.apache.http.HttpHost;
 import org.apache.http.client.ClientProtocolException;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -86,8 +89,9 @@ public class JSONClientTest {
     assertEquals(baseUrl, client.getRootUrl());
   }
 
+  @SneakyThrows
   @Test
-  public void rootUrlIsTheConfiguredServer() {
+  public void serverListAndRootUrlStayOnConfiguredServerWhenServersUrlPointsElsewhere() {
     mockServer.reset();
     mockServer.get("/api").respond(withPort(versionJson));
     mockServer
@@ -97,7 +101,28 @@ public class JSONClientTest {
                 .replace(
                     "http://localhost:" + mockServer.getPort() + "/api/v0/servers/",
                     ELSEWHERE + "/api/v0/servers/"));
-    assertEquals(baseUrl, new JSONClient(baseUrl).getRootUrl());
+    mockServer.get("/api/v0/servers/").respond(serversJson);
+    JSONClient client = new JSONClient(baseUrl);
+    assertEquals(baseUrl, client.getRootUrl());
+    assertThat(client.getServers()).isNotEmpty();
+  }
+
+  @Test
+  public void defaultPortWrittenOrLeftOutIsTheSameServer() {
+    assertTrue(
+        JSONClient.sameServer(
+            new HttpHost("omero.example", -1, "https"),
+            new HttpHost("OMERO.example", 443, "https")));
+    assertTrue(
+        JSONClient.sameServer(
+            new HttpHost("omero.example", 80, "http"), new HttpHost("omero.example", -1, "http")));
+    assertFalse(
+        JSONClient.sameServer(
+            new HttpHost("omero.example", -1, "https"),
+            new HttpHost("omero.example", 8443, "https")));
+    assertFalse(
+        JSONClient.sameServer(
+            new HttpHost("omero.example", -1, "https"), new HttpHost("omero.example", -1, "http")));
   }
 
   @Test
