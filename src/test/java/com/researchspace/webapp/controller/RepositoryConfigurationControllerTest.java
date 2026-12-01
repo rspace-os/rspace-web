@@ -264,6 +264,18 @@ class RepositoryConfigurationControllerTest {
   }
 
   @Test
+  void failedPlanLookupStillListsTheRepositories() throws MalformedURLException {
+    givenDataverseActive();
+    when(dmpUpdateHandler.linkablePlans(exporter)).thenThrow(new IllegalStateException("db down"));
+
+    List<RepoUIConfigInfo> activeRepos =
+        repositoryConfigurationController.getAllActiveRepositories();
+
+    assertThat(activeRepos).hasSize(1);
+    assertNull(activeRepos.get(0).getLinkedDMPs());
+  }
+
+  @Test
   void plansAreNotLookedUpWithoutAnActiveRepository() throws MalformedURLException {
     when(integrationsHandler.getIntegration(eq(exporter), anyString())).thenReturn(null);
 
