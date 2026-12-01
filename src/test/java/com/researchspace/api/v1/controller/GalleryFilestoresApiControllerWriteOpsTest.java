@@ -48,8 +48,6 @@ import com.researchspace.netfiles.NfsClient;
 import com.researchspace.netfiles.NfsFactory;
 import com.researchspace.netfiles.NfsFileDetails;
 import com.researchspace.netfiles.NfsFileTreeNode;
-import com.researchspace.netfiles.NfsFolderDetails;
-import com.researchspace.netfiles.NfsResourceDetails;
 import com.researchspace.netfiles.NfsTarget;
 import com.researchspace.netfiles.WritableNfsClient;
 import com.researchspace.netfiles.WriteAttribution;
@@ -980,35 +978,38 @@ class GalleryFilestoresApiControllerWriteOpsTest {
     verifyNoInteractions(inventoryLinkManager);
   }
 
-  private static NfsFolderDetails folderListing(NfsResourceDetails... content) {
-    NfsFolderDetails folder = new NfsFolderDetails("parent");
-    folder.getContent().addAll(List.of(content));
-    return folder;
-  }
-
   @Test
-  void getFilestoreItemLinkedDocuments_perUserLoginFilesystemRefusedWhenParentNotListable()
+  void getFilestoreItemLinkedDocuments_perUserLoginFilesystemRefusedWhenTheItemsTypeCannotBeRead()
       throws IOException {
     NfsClient client = loginToIrodsFilestore();
-    when(client.queryForNfsFolder(any())).thenThrow(new IOException("no access"));
+    // like SMBJ when the file a download would open is missing: a folder of that name elsewhere
+    // is not browsed in its place
+    when(client.isFolder(atPath("report.txt"))).thenThrow(new IOException("not found"));
 
     assertThrows(
-        NotFoundException.class, () -> controller.getFilestoreItemLinkedDocuments(1L, "/a", user));
+        NotFoundException.class,
+        () -> controller.getFilestoreItemLinkedDocuments(1L, "report.txt", user));
+    verify(client).isFolder(atPath("report.txt"));
+    verify(client, never()).createFileTree(any(), any(), any());
+    verify(client, never()).queryNfsFileForDownload(any());
     verifyNoInteractions(nfsFieldLinkManager);
     verifyNoInteractions(inventoryLinkManager);
+    verify(client).closeSession();
   }
 
   @Test
-  void getFilestoreItemLinkedDocuments_perUserLoginFilesystemRefusedForListedButUnreadableFile()
+  void getFilestoreItemLinkedDocuments_perUserLoginFilesystemRefusedForUnreadableFile()
       throws IOException {
     NfsClient client = loginToIrodsFilestore();
-    // like SFTP, where ls lists a file the caller cannot open
-    when(client.queryForNfsFolder(any())).thenReturn(folderListing(new NfsFileDetails("a.dat")));
+    // like SFTP, where a file the caller cannot open still has a type to read
+    when(client.isFolder(atPath("/a.dat"))).thenReturn(false);
     when(client.queryNfsFileForDownload(any())).thenThrow(new IOException("permission denied"));
 
     assertThrows(
         NotFoundException.class,
         () -> controller.getFilestoreItemLinkedDocuments(1L, "/a.dat", user));
+    verify(client).isFolder(atPath("/a.dat"));
+    verify(client, never()).createFileTree(any(), any(), any());
     verifyNoInteractions(nfsFieldLinkManager);
     verifyNoInteractions(inventoryLinkManager);
     verify(client).closeSession();
@@ -1018,7 +1019,7 @@ class GalleryFilestoresApiControllerWriteOpsTest {
   void getFilestoreItemLinkedDocuments_perUserLoginFilesystemAnswersForReadableFile()
       throws IOException {
     NfsClient client = loginToIrodsFilestore();
-    when(client.queryForNfsFolder(any())).thenReturn(folderListing(new NfsFileDetails("a.dat")));
+    when(client.isFolder(atPath("/a.dat"))).thenReturn(false);
     NfsFileDetails readable = new NfsFileDetails("a.dat");
     readable.setRemoteInputStream(new ByteArrayInputStream(new byte[0]));
     when(client.queryNfsFileForDownload(any())).thenReturn(readable);
@@ -1030,12 +1031,12 @@ class GalleryFilestoresApiControllerWriteOpsTest {
   }
 
   @Test
-  void getFilestoreItemLinkedDocuments_perUserLoginOpensAFileItsParentListingLeavesOut()
+  void getFilestoreItemLinkedDocuments_perUserLoginJudgesAFileByTheItemADownloadOpens()
       throws IOException {
     NfsClient client = loginToIrodsFilestore();
     // like SMBJ under a server URL naming a folder after the share: report.txt opens
-    // projectreport.txt at the share root, while the parent "" lists the folder itself
-    when(client.queryForNfsFolder(atPath(""))).thenReturn(folderListing());
+    // projectreport.txt at the share root, whatever else is named report.txt
+    when(client.isFolder(atPath("report.txt"))).thenReturn(false);
     NfsFileDetails readable = new NfsFileDetails("projectreport.txt");
     readable.setRemoteInputStream(new ByteArrayInputStream(new byte[0]));
     when(client.queryNfsFileForDownload(atPath("report.txt"))).thenReturn(readable);
@@ -1043,18 +1044,21 @@ class GalleryFilestoresApiControllerWriteOpsTest {
 
     assertThat(controller.getFilestoreItemLinkedDocuments(1L, "report.txt", user)).isEmpty();
     verify(client).releaseNfsFileAfterDownload(readable);
+    verify(client, never()).createFileTree(any(), any(), any());
   }
 
   @Test
   void getFilestoreItemLinkedDocuments_perUserLoginFilesystemAnswersForListableFolder()
       throws IOException {
     NfsClient client = loginToIrodsFilestore();
-    when(client.queryForNfsFolder(any())).thenReturn(folderListing(new NfsFolderDetails("XRD")));
+    when(client.isFolder(atPath("/XRD"))).thenReturn(true);
     when(client.createFileTree(eq("/XRD"), any(), any())).thenReturn(new NfsFileTreeNode());
     when(nfsFieldLinkManager.getLinkedDocuments(1L, "/XRD/", user)).thenReturn(List.of());
 
     assertThat(controller.getFilestoreItemLinkedDocuments(1L, "/XRD/", user)).isEmpty();
     verify(client, never()).queryNfsFileForDownload(any());
+    // the item itself is asked: a parent's listing can hide a folder whose name starts with a dot
+    verify(client, never()).queryForNfsFolder(any());
     verify(client).closeSession();
   }
 
@@ -1067,8 +1071,7 @@ class GalleryFilestoresApiControllerWriteOpsTest {
       throws IOException {
     NfsClient client = loginToIrodsFilestore();
     nfsManager.getNfsFileStore(1L).setPath("/data");
-    when(client.queryForNfsFolder(atPath("/data/XRD")))
-        .thenReturn(folderListing(new NfsFileDetails("run.dat")));
+    when(client.isFolder(atPath("/data/XRD/run.dat"))).thenReturn(false);
     NfsFileDetails readable = new NfsFileDetails("run.dat");
     readable.setRemoteInputStream(new ByteArrayInputStream(new byte[0]));
     when(client.queryNfsFileForDownload(atPath("/data/XRD/run.dat"))).thenReturn(readable);
@@ -1082,8 +1085,7 @@ class GalleryFilestoresApiControllerWriteOpsTest {
       throws IOException {
     NfsClient client = loginToIrodsFilestore();
     nfsManager.getNfsFileStore(1L).setPath("/data");
-    when(client.queryForNfsFolder(atPath("/data/XRD")))
-        .thenReturn(folderListing(new NfsFolderDetails("raw")));
+    when(client.isFolder(atPath("/data/XRD/raw"))).thenReturn(true);
     when(client.createFileTree(eq("/data/XRD/raw"), any(), any()))
         .thenReturn(new NfsFileTreeNode());
     when(nfsFieldLinkManager.getLinkedDocuments(1L, "/XRD/raw/", user)).thenReturn(List.of());
@@ -1095,8 +1097,8 @@ class GalleryFilestoresApiControllerWriteOpsTest {
   void getFilestoreItemLinkedDocuments_perUserLoginFilesystemRefusedForUnlistableFolder()
       throws IOException {
     NfsClient client = loginToIrodsFilestore();
-    // like SMB, whose folder query still answers when listing the folder is denied
-    when(client.queryForNfsFolder(any())).thenReturn(folderListing(new NfsFolderDetails("XRD")));
+    // like SMB, where a folder's type still reads when listing the folder is denied
+    when(client.isFolder(atPath("/XRD"))).thenReturn(true);
     when(client.createFileTree(any(), any(), any())).thenThrow(new IOException("access denied"));
 
     assertThrows(
@@ -1104,23 +1106,10 @@ class GalleryFilestoresApiControllerWriteOpsTest {
         () -> controller.getFilestoreItemLinkedDocuments(1L, "/XRD/", user));
     assertThrows(
         NotFoundException.class, () -> controller.getFilestoreItemLinkedDocuments(1L, "/", user));
+    verify(client).isFolder(any());
+    verify(client, never()).queryNfsFileForDownload(any());
     verifyNoInteractions(nfsFieldLinkManager);
     verifyNoInteractions(inventoryLinkManager);
-  }
-
-  @Test
-  void getFilestoreItemLinkedDocuments_perUserLoginAcceptsFolderListedByItsFullPath()
-      throws IOException {
-    NfsClient client = loginToIrodsFilestore();
-    nfsManager.getNfsFileStore(1L).setPath("/tempZone/home/alice");
-    // iRODS names a listed collection by its absolute path
-    when(client.queryForNfsFolder(atPath("/tempZone/home/alice")))
-        .thenReturn(folderListing(new NfsFolderDetails("/tempZone/home/alice/test")));
-    when(client.createFileTree(eq("/tempZone/home/alice/test"), any(), any()))
-        .thenReturn(new NfsFileTreeNode());
-    when(nfsFieldLinkManager.getLinkedDocuments(1L, "/test/", user)).thenReturn(List.of());
-
-    assertThat(controller.getFilestoreItemLinkedDocuments(1L, "/test/", user)).isEmpty();
   }
 
   @ParameterizedTest
@@ -1135,8 +1124,7 @@ class GalleryFilestoresApiControllerWriteOpsTest {
       String basePath, String linkPath, String parentPath) throws IOException {
     NfsClient client = loginToIrodsFilestore();
     nfsManager.getNfsFileStore(1L).setPath(basePath);
-    when(client.queryForNfsFolder(atPath(parentPath)))
-        .thenReturn(folderListing(new NfsFileDetails("run.dat")));
+    when(client.isFolder(atPath(parentPath + "/run.dat"))).thenReturn(false);
     NfsFileDetails readable = new NfsFileDetails("run.dat");
     readable.setRemoteInputStream(new ByteArrayInputStream(new byte[0]));
     when(client.queryNfsFileForDownload(atPath(parentPath + "/run.dat"))).thenReturn(readable);

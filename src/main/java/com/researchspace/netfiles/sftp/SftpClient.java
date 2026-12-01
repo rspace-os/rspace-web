@@ -246,6 +246,17 @@ public class SftpClient extends NfsAbstractClient implements NfsClient {
     return nfsDetails;
   }
 
+  @Override
+  public boolean isFolder(NfsTarget nfsTarget) throws NfsException {
+    try {
+      synchronized (this) {
+        return getSftpChannel().stat(nfsTarget.getPath()).isDir();
+      }
+    } catch (SftpException e) {
+      throw new NfsException("couldn't read the type of: " + nfsTarget, e);
+    }
+  }
+
   protected String getFileNameFromFullPath(String resolvedPath) {
     if (StringUtils.isEmpty(resolvedPath)) {
       return "";
