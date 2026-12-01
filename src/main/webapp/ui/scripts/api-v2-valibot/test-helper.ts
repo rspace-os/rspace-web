@@ -12,7 +12,6 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), "../../../../../..
 /** Test documents are deliberately partial, and some deliberately invalid, so the scripts' runtime checks can reject them. */
 export const fixture = (document: unknown): OpenApiDocument => document as OpenApiDocument;
 
-/** With `modelTypeChecks`, Orval also writes its schema/model checks and the adapter enforces them, as in `generate:api-v2`. */
 export function generate(document: OpenApiDocument, { modelTypeChecks = false } = {}): GeneratedSources {
   assertSupportedSpec(document);
   const scratch = resolve(root, "target/api-v2-scratch");

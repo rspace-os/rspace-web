@@ -70,12 +70,21 @@ describe("resource invalidation", () => {
     ])(contextOf(document));
     expect(rules[1].invalidates).toContainEqual({ query: "searchCatalogue" });
     const overlapping = buildInvalidationRules([
-      { onMutations: ["updateBooking"], invalidates: [{ query: "getBooking" }, { query: "listBookings" }] },
+      {
+        onMutations: ["updateBooking"],
+        invalidates: [{ query: "getBooking", params: ["id"] }, { query: "listBookings" }],
+      },
+    ])(contextOf(document));
+    expect(overlapping[1].invalidates).toHaveLength(5);
+    const twoKeys = buildInvalidationRules([
+      { onMutations: ["updateBooking"], invalidates: [{ query: "getBooking", params: ["parentId"] }] },
     ])(contextOf(document));
     expect(
-      overlapping[1].invalidates.filter((target) => typeof target !== "string" && target.query === "getBooking"),
-    ).toEqual([{ query: "getBooking", params: ["id"] }]);
-    expect(overlapping[1].invalidates).toHaveLength(5);
+      twoKeys[1].invalidates.filter((target) => typeof target !== "string" && target.query === "getBooking"),
+    ).toEqual([
+      { query: "getBooking", params: ["id"] },
+      { query: "getBooking", params: ["parentId"] },
+    ]);
     expect(() => buildInvalidationRules([{ onMutations: ["unknown"], invalidates: [] }])(contextOf(document))).toThrow(
       "Unknown mutation",
     );
@@ -84,6 +93,11 @@ describe("resource invalidation", () => {
         contextOf(document),
       ),
     ).toThrow("Unknown query");
+    expect(() =>
+      buildInvalidationRules([{ onMutations: ["updateBooking"], invalidates: [{ query: "getBooking" }] }])(
+        contextOf(document),
+      ),
+    ).toThrow("Query getBooking needs params for id");
   });
 });
 
@@ -109,7 +123,8 @@ it("invalidates exactly each rule's queries from every generated mutation", asyn
   for (const rule of rules) {
     const start = generated.indexOf(`export const ${camel(`get-${rule.onMutations[0]}-mutation-options`)} =`);
     expect(start, rule.onMutations[0]).toBeGreaterThanOrEqual(0);
-    const options = generated.slice(start, generated.indexOf("\nexport ", start + 1));
+    const end = generated.indexOf("\nexport ", start + 1);
+    const options = generated.slice(start, end === -1 ? undefined : end);
     // The call text, so a target that lost its path parameters (`getGetBookingQueryKey()`) fails too.
     const invalidated = [...options.matchAll(/\bget\w+QueryKey\([^)]*\)/g)].map((match) => match[0]);
     expect(invalidated.sort(), rule.onMutations[0]).toEqual(

@@ -195,10 +195,11 @@ queries by ID.
 
 Cross-resource effects are explicit entries in
 `src/modules/common/api/v2/crossResourceInvalidation.ts`, using `onMutations` and `invalidates`
-targets with `query` and optional `params`. `mutationInvalidates` is a function of the mutations and queries
-Orval generates, and Orval supplies each cross-tag target's `file`. Unknown mutation or query names fail
-generation, where Orval would only warn. Config tests check mutation coverage and that each generated mutation
-invalidates exactly its rule's queries.
+targets with `query` and `params`; `params` may be left out only when the query's path has no parameters.
+`mutationInvalidates` is a function of the mutations and queries Orval generates, and Orval supplies each
+cross-tag target's `file`. Unknown mutation or query names fail generation, where Orval would only warn, and so
+does a target with fewer `params` than its query's path parameters. Config tests check mutation coverage and
+that each generated mutation invalidates exactly its rule's queries.
 
 Bulk `createMany*`, `updateMany*` and `deleteMany*` rules refresh list and count queries. Their
 domain hooks also use generated `invalidate*` helpers for each affected record identified by the
