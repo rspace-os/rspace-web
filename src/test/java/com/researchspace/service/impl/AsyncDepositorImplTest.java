@@ -520,7 +520,7 @@ public class AsyncDepositorImplTest {
             "<a href=\"https://doi.org/10.1/x\">https://doi.org/10.1/x</a> was added to the plan.",
             "<a href=\"https://doi.org/10.1/x\">https://doi.org/10.1/x</a> could not be added."
                 + " Denied. You can add this link to the plan by hand.",
-            "Dataverse returned no DOI and no link, so nothing was added.",
+            "Dataverse returned no link that RSpace could add to the plan, so nothing was added.",
             "Online plan (DMPonline)",
             "RSpace cannot yet update plans on DMPonline, so the plan was not updated.",
             "DMPTool is switched off, so the plan was not updated.",

@@ -6703,7 +6703,7 @@ export default interface Resources {
           "intro": "RSpace tried to add your deposit on \"{0}\" to {1, plural, one {the plan you selected} other {the plans you selected}}.",
           "notConnected": "{0} is not connected, so the plan was not updated.",
           "notSupported": "RSpace cannot yet update plans on {0}, so the plan was not updated.",
-          "nothingToSend": "{0} returned no DOI and no link, so nothing was added.",
+          "nothingToSend": "{0} returned no link that RSpace could add to the plan, so nothing was added.",
           "planHeading": "{0} ({1})",
           "plansNotFound": "{0, plural, one {A plan you selected no longer exists, so it was not updated.} other {# plans you selected no longer exist, so they were not updated.}}",
           "platformOff": "{0} is switched off, so the plan was not updated.",
