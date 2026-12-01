@@ -1,6 +1,7 @@
 package com.researchspace.testutils;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.fail;
 
 import com.researchspace.auth.GlobalInitSysadminAuthenticationToken;
@@ -12,6 +13,7 @@ import com.researchspace.service.FolderManager;
 import com.researchspace.service.GlobalInitManager;
 import com.researchspace.service.GroupManager;
 import com.researchspace.service.IApplicationInitialisor;
+import com.researchspace.service.RepositoryFactory;
 import com.researchspace.service.UserManager;
 import com.researchspace.service.impl.GroupSharedSnippetsFolderAppInitialiser;
 import com.researchspace.webapp.controller.MVCTestBase;
@@ -24,6 +26,8 @@ import org.apache.shiro.subject.Subject;
 import org.apache.shiro.util.ThreadContext;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.aop.framework.AopProxyUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -39,6 +43,7 @@ public class RunConfigWiringTestIT extends MVCTestBase {
   @Autowired private GroupManager groupManager;
   @Autowired private FolderManager folderManager;
   @Autowired private UserManager userManager;
+  @Autowired private RepositoryFactory repoFactory;
 
   @Autowired
   @Qualifier("globalInitSysadminRealm")
@@ -56,6 +61,19 @@ public class RunConfigWiringTestIT extends MVCTestBase {
         new DefaultSecurityManager(Collections.singletonList(sysadminRealm));
     SecurityUtils.setSecurityManager(sm);
     ThreadContext.unbindSubject();
+  }
+
+  /** Adapters keep the configured user's client in a field, so they must never be shared. */
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "zenodoRepository",
+        "figshareRepository",
+        "dryadRepository",
+        "digitalCommonsDataRepository"
+      })
+  public void eachRepositoryLookupGetsItsOwnAdapter(String beanName) {
+    assertNotSame(repoFactory.getRepository(beanName), repoFactory.getRepository(beanName));
   }
 
   @Test

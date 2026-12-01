@@ -205,12 +205,13 @@ public class ProductionConfig extends BaseConfig {
    * @return the repository adapter
    */
   @Bean(name = "figshareRepository")
+  @Scope(ConfigurableBeanFactory.SCOPE_PROTOTYPE)
   public IRepository figshareRepository() {
     FigshareRSpaceRepository repo = new FigshareRSpaceRepository();
     try {
       if (StringUtils.isNotBlank(figshareLicensesPath)
           && StringUtils.isNotBlank(figshareCategoriesPath)) {
-        log.info(
+        log.debug(
             "Setting Figshare categories and licenses from static files, "
                 + "Categories: [{}]  Licenses: {}",
             figshareCategoriesPath,
@@ -218,7 +219,7 @@ public class ProductionConfig extends BaseConfig {
         repo.setStaticFigshareConfig(
             Files.readString(Path.of(figshareLicensesPath)),
             Files.readString(Path.of(figshareCategoriesPath)));
-        log.info("Licenses are: {}", repo.getFigshareLicenses());
+        log.debug("Licenses are: {}", repo.getFigshareLicenses());
       }
     } catch (Exception e) {
       log.error("Error setting static categories and subjects from JSON file: {}", e.getMessage());
@@ -233,6 +234,7 @@ public class ProductionConfig extends BaseConfig {
    * @return the repository adapter
    */
   @Bean(name = "dryadRepository")
+  @Scope(ConfigurableBeanFactory.SCOPE_PROTOTYPE)
   public IRepository dryadRepository() {
     DryadRSpaceRepository repo = new DryadRSpaceRepository();
     logSettingRepositoryImplementation(repo);
@@ -287,6 +289,6 @@ public class ProductionConfig extends BaseConfig {
   }
 
   private void logSettingRepositoryImplementation(IRepository repo) {
-    log.info("Setting in repository implementation {}", repo);
+    log.debug("Setting in repository implementation {}", repo);
   }
 }
