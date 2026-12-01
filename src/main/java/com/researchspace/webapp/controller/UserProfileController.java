@@ -135,7 +135,7 @@ import org.springframework.web.servlet.ModelAndView;
 
 /** Controller for UserProfile page */
 @Controller
-@RequestMapping({"/userform*", "/public/publicView/userform*"})
+@RequestMapping("/userform*")
 public class UserProfileController extends BaseController {
 
   private static final String IMAGES_DEFAULT_PROFILE_IMAGE_PNG = "/images/defaultProfileImage.png";
