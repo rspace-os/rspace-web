@@ -13,12 +13,14 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.researchspace.Constants;
 import com.researchspace.model.EcatDocumentFile;
 import com.researchspace.model.EcatImage;
 import com.researchspace.model.EcatImageAnnotation;
 import com.researchspace.model.FieldAttachment;
 import com.researchspace.model.Group;
 import com.researchspace.model.ImageBlob;
+import com.researchspace.model.RecordGroupSharing;
 import com.researchspace.model.User;
 import com.researchspace.model.field.Field;
 import com.researchspace.model.record.StructuredDocument;
@@ -30,6 +32,7 @@ import java.io.ByteArrayInputStream;
 import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.regex.Matcher;
@@ -64,8 +67,27 @@ public class ImageControllerMVCIT extends MVCTestBase {
 
   @AfterEach
   public void tearDown() throws Exception {
+    unpublishRecordsPublishedByThisTest();
     super.tearDown();
     RSpaceTestUtils.logout();
+  }
+
+  private record PublishedRecord(Long recordId, User publisher) {}
+
+  private final List<PublishedRecord> publishedRecords = new ArrayList<>();
+
+  private void publishAndRegisterForCleanup(User publisher, Long recordId) {
+    publishDocumentForUser(publisher, recordId);
+    publishedRecords.add(new PublishedRecord(recordId, publisher));
+  }
+
+  private void unpublishRecordsPublishedByThisTest() {
+    for (PublishedRecord published : publishedRecords) {
+      for (RecordGroupSharing share : sharingMgr.getRecordSharingInfo(published.recordId)) {
+        unPublishDocumentForUser(published.publisher, share.getId());
+      }
+    }
+    publishedRecords.clear();
   }
 
   @Test
@@ -602,5 +624,134 @@ public class ImageControllerMVCIT extends MVCTestBase {
     // check can't get annotation string either
     result = mockMvc.perform(getSketchImageAnnotationStringURL(fld, sketch.getId())).andReturn();
     assertAuthorizationException(result);
+  }
+
+  private static final String ORIGINAL_SKETCH = "zwibbler3.[{\"test\":\"text\"}]";
+
+  private MockHttpServletRequestBuilder overwriteSketch(String path, EcatImageAnnotation sketch)
+      throws IOException {
+    return post(path)
+        .param("image", getBase64Image())
+        .param("sketchId", sketch.getId() + "")
+        .param("fieldId", sketch.getParentId() + "")
+        .param("annotations", "overwritten");
+  }
+
+  /** A plain user can't publish; a group member can. */
+  private User createPublisher() throws Exception {
+    return setUpGroupCreateDocumentAndUserWithUserHavingRole(
+            "publisher", Constants.USER_ROLE, false, 1)
+        .user;
+  }
+
+  private EcatImageAnnotation createPublishedDocumentWithSketch() throws Exception {
+    User owner = createPublisher();
+    StructuredDocument doc = createBasicDocumentInRootFolderWithText(owner, "any");
+    EcatImageAnnotation sketch = addSketchToField(doc.getFields().get(0), owner);
+    publishAndRegisterForCleanup(owner, doc.getId());
+    return sketch;
+  }
+
+  private void assertSketchUnchanged(EcatImageAnnotation sketch) {
+    assertEquals(ORIGINAL_SKETCH, imgAnnotationMgr.get(sketch.getId(), null).getAnnotations());
+  }
+
+  @Test
+  public void saveSketchRefusedWithoutLogin() throws Exception {
+    StructuredDocument doc = createBasicDocumentInRootFolderWithText(testUser, "any");
+    EcatImageAnnotation sketch = addSketchToField(doc.getFields().get(0), testUser);
+    assertEquals(ORIGINAL_SKETCH, sketch.getAnnotations());
+    logoutCurrentUser();
+
+    MvcResult result =
+        mockMvc
+            .perform(overwriteSketch("/public/publicView/image/ajax/saveSketch", sketch))
+            .andReturn();
+
+    assertAuthorizationException(result);
+    assertSketchUnchanged(sketch);
+  }
+
+  @Test
+  public void guestCanViewSketchButNotSaveIt() throws Exception {
+    EcatImageAnnotation sketch = createPublishedDocumentWithSketch();
+    logoutCurrentUser();
+    PublicDocumentsUtilities.loginAnonymousUser();
+
+    mockMvc
+        .perform(get("/public/publicView/image/getImageSketch/{id}/{unused}", sketch.getId(), "1"))
+        .andExpect(status().isOk());
+
+    MvcResult result =
+        mockMvc
+            .perform(overwriteSketch("/public/publicView/image/ajax/saveSketch", sketch))
+            .andReturn();
+
+    assertAuthorizationException(result);
+    assertSketchUnchanged(sketch);
+  }
+
+  @Test
+  public void readOnlyUserCannotSaveSketch() throws Exception {
+    // publishing gives every user READ, so other can view but must not edit the sketch
+    EcatImageAnnotation sketch = createPublishedDocumentWithSketch();
+    logoutAndLoginAs(other);
+
+    mockMvc.perform(getSketchURL(sketch.getId().intValue())).andExpect(status().isOk());
+
+    MvcResult result =
+        mockMvc.perform(overwriteSketch("/image/ajax/saveSketch", sketch)).andReturn();
+
+    assertAuthorizationException(result);
+    assertSketchUnchanged(sketch);
+  }
+
+  @Test
+  public void readOnlyUserCannotAddImageAnnotation() throws Exception {
+    User owner = createPublisher();
+    StructuredDocument doc = createBasicDocumentInRootFolderWithText(owner, "any");
+    Field field = doc.getFields().get(0);
+    EcatImage image = addImageToField(field, owner);
+    publishAndRegisterForCleanup(owner, doc.getId());
+    logoutAndLoginAs(other);
+
+    MvcResult result =
+        mockMvc
+            .perform(
+                getSaveImageAnnotationURL()
+                    .param("annotations", "added")
+                    .param("image", getBase64Image())
+                    .param("imageId", image.getId() + "")
+                    .param("parentId", field.getId() + "")
+                    .principal(new MockPrincipal(other.getUsername())))
+            .andReturn();
+
+    assertAuthorizationException(result);
+    assertNull(imgAnnotationMgr.getByParentIdAndImageId(field.getId(), image.getId(), owner));
+  }
+
+  @Test
+  public void readOnlyUserCannotChangeImageAnnotation() throws Exception {
+    User owner = createPublisher();
+    StructuredDocument doc = createBasicDocumentInRootFolderWithText(owner, "any");
+    Field field = doc.getFields().get(0);
+    EcatImageAnnotation annotation = addImageAnnotationToField(field, owner);
+    String original = annotation.getAnnotations();
+    publishAndRegisterForCleanup(owner, doc.getId());
+    logoutAndLoginAs(other);
+
+    MvcResult result =
+        mockMvc
+            .perform(
+                getSaveImageAnnotationURL()
+                    .param("annotations", "overwritten")
+                    .param("image", getBase64Image())
+                    .param("imageId", annotation.getImageId() + "")
+                    .param("parentId", field.getId() + "")
+                    .principal(new MockPrincipal(other.getUsername())))
+            .andReturn();
+
+    assertAuthorizationException(result);
+    assertEquals(original, imgAnnotationMgr.get(annotation.getId(), null).getAnnotations());
   }
 }
