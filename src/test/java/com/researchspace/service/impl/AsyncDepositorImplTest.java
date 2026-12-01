@@ -13,16 +13,13 @@ import static org.mockito.Mockito.when;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.researchspace.archive.ArchiveResult;
-import com.researchspace.files.service.FileStore;
-import com.researchspace.model.EcatDocumentFile;
 import com.researchspace.model.User;
 import com.researchspace.model.apps.App;
 import com.researchspace.model.comms.NotificationType;
 import com.researchspace.model.dmps.DMPSource;
-import com.researchspace.model.dmps.DMPUser;
-import com.researchspace.model.dmps.DmpDto;
 import com.researchspace.model.dtos.RaidGroupAssociationDTO;
 import com.researchspace.model.dtos.RaidUpdateResult;
+import com.researchspace.model.repository.PlanReference;
 import com.researchspace.model.repository.RepoDepositConfig;
 import com.researchspace.model.repository.RepoDepositMeta;
 import com.researchspace.repository.spi.IRepository;
@@ -30,10 +27,10 @@ import com.researchspace.repository.spi.LicenseDefs;
 import com.researchspace.repository.spi.RepositoryOperationResult;
 import com.researchspace.repository.spi.SubmissionMetadata;
 import com.researchspace.service.CommunicationManager;
-import com.researchspace.service.DMPManager;
 import com.researchspace.service.JsonMessageSource;
 import com.researchspace.service.MessageSourceUtils;
 import com.researchspace.service.dmp.DepositReport;
+import com.researchspace.service.dmp.PlanReferenceResolver;
 import com.researchspace.service.dmp.PlanReportResult;
 import com.researchspace.service.dmp.PlanReportStatus;
 import com.researchspace.service.dmp.ValueOutcome;
@@ -46,7 +43,6 @@ import java.io.File;
 import java.net.MalformedURLException;
 import java.net.URISyntaxException;
 import java.net.URL;
-import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -61,7 +57,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
-import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 import org.mockito.Mock;
@@ -78,8 +73,7 @@ public class AsyncDepositorImplTest {
   @Mock CommunicationManager comm;
   private @Mock RaIDServiceClientAdapter mockRaidServiceClientAdapter;
   private @Mock DMPUpdateHandler dmpUpdateHandler;
-  private @Mock DMPManager dmpManager;
-  private @Mock FileStore fileStore;
+  private @Mock PlanReferenceResolver planReferenceResolver;
   private @Mock IRepository repository;
   AsyncDepositorImpl depositor;
 
@@ -1009,12 +1003,12 @@ public class AsyncDepositorImplTest {
             .get();
 
     assertTrue(result.isSucceeded(), result.getMessage());
-    Mockito.verifyNoInteractions(dmpManager, fileStore);
+    Mockito.verifyNoInteractions(planReferenceResolver);
   }
 
   @Test
   void twoTickedPlansOnZenodoStillFailTheDeposit() throws Exception {
-    givenDepositorWithPlans(plan(1L), plan(2L));
+    givenDepositorWithPlans(new Long[] {1L, 2L}, plan("https://a.org/1"), plan("https://a.org/2"));
 
     RepositoryOperationResult result =
         depositor
@@ -1052,18 +1046,12 @@ public class AsyncDepositorImplTest {
             .get();
 
     assertTrue(result.isSucceeded(), result.getMessage());
-    Mockito.verifyNoInteractions(dmpManager, dmpUpdateHandler);
+    Mockito.verifyNoInteractions(planReferenceResolver, dmpUpdateHandler);
   }
 
   @Test
   void oneTickedPlanSetsPlanDoiOnDepositMetadata() throws Exception {
-    DMPUser plan = plan(1L);
-    givenDepositorWithPlans(plan);
-    File dmpJson = File.createTempFile("dmp", ".json");
-    Files.writeString(
-        dmpJson.toPath(),
-        "{\"items\":[{\"dmp\":{\"dmp_id\":{\"identifier\":\"https://doi.org/10.48321/D1X\"}}}]}");
-    when(fileStore.findFile(Mockito.any())).thenReturn(dmpJson);
+    givenDepositorWithPlans(new Long[] {1L}, plan("https://doi.org/10.48321/D1X"));
     givenDepositSucceeds();
 
     depositor
@@ -1082,102 +1070,13 @@ public class AsyncDepositorImplTest {
     assertEquals(Optional.of("https://doi.org/10.48321/D1X"), metadata.getValue().getDmpDoi());
   }
 
-  @ParameterizedTest
-  @CsvSource({
-    "DMP_TOOL, dmptool-plan.pdf",
-    "DMP_ONLINE, dmptool-plan.pdf",
-    "DMP_TOOL, argos-plan.json",
-    "ARGOS, dmponline-plan.json",
-    "DMP_TOOL, missing.json",
-  })
-  void planFileThatCannotBeReadIsDepositedWithoutPlanIdentifier(DMPSource source, String fileName)
-      throws Exception {
-    givenDepositorWithPlans(plan(1L, source));
-    givenPlanFile(fileName);
-    givenDepositSucceeds();
-
-    assertTrue(depositedMetadata(App.APP_ZENODO).getDmpDoi().isEmpty());
-  }
-
-  @ParameterizedTest
-  @EnumSource(
-      value = DMPSource.class,
-      names = {"UNKNOWN", "DSW", "DMP_ASSISTANT"})
-  void planFromPlatformWithoutReaderIsDepositedWithoutPlanIdentifier(DMPSource source)
-      throws Exception {
-    givenDepositorWithPlans(plan(1L, source));
-    givenDepositSucceeds();
-
-    assertTrue(depositedMetadata(App.APP_ZENODO).getDmpDoi().isEmpty());
-    Mockito.verifyNoInteractions(fileStore);
-  }
-
-  @ParameterizedTest
-  @CsvSource({
-    "DMP_TOOL, dmptool-plan.json, https://doi.org/10.48321/D1X",
-    "DMP_TOOL, dmptool-plan-second-item.json, https://doi.org/10.48321/D1X",
-    "DMP_ONLINE, dmponline-plan.json, https://dmponline.dcc.ac.uk/plans/12345",
-    "DMP_ONLINE, dmponline-plan-v2.json, https://dmponline.dcc.ac.uk/plans/12345",
-    "ARGOS, argos-plan.json, 10.5281/zenodo.123",
-  })
-  void planIdentifierIsReadByThePlansOwnPlatformWhateverIsSwitchedOn(
-      DMPSource source, String fileName, String expected) throws Exception {
-    givenDepositorWithPlans(plan(1L, source));
-    givenPlanFile(fileName);
-    givenDepositSucceeds();
-
-    assertEquals(Optional.of(expected), depositedMetadata(App.APP_ZENODO).getDmpDoi());
-  }
-
-  @Test
-  void tickedIdThatIsNotTheUsersPlanIsDepositedWithoutPlanIdentifier() throws Exception {
-    givenDepositorWithPlans(plan(2L));
-    givenDepositSucceeds();
-
-    assertTrue(depositedMetadata(APP_ZENODO).getDmpDoi().isEmpty());
-    Mockito.verifyNoInteractions(fileStore);
-  }
-
-  @Test
-  void argosPlanWithoutDoiIsDepositedWithoutPlanIdentifier() throws Exception {
-    givenDepositorWithPlans(plan(1L, DMPSource.ARGOS));
-    givenPlanFile("argos-plan-without-doi.json");
-    givenDepositSucceeds();
-
-    assertTrue(depositedMetadata(APP_ZENODO).getDmpDoi().isEmpty());
-  }
-
-  private void givenPlanFile(String fileName) throws Exception {
-    when(fileStore.findFile(Mockito.any()))
-        .thenReturn(new File("src/test/resources/TestResources/dmpSources/" + fileName));
-  }
-
-  private SubmissionMetadata depositedMetadata(String appName) throws Exception {
-    RepositoryOperationResult result =
-        depositor
-            .depositArchive(
-                new App(appName, "Repo", true),
-                anyUser,
-                repository,
-                depositConfigWithPlans(appName, 1L),
-                null,
-                CompletableFuture.completedFuture(new ArchiveResult()))
-            .get();
-    assertTrue(result.isSucceeded(), result.getMessage());
-    ArgumentCaptor<SubmissionMetadata> metadata = ArgumentCaptor.forClass(SubmissionMetadata.class);
-    Mockito.verify(repository)
-        .submitDeposit(Mockito.any(), Mockito.any(), metadata.capture(), Mockito.any());
-    return metadata.getValue();
-  }
-
-  private void givenDepositorWithPlans(DMPUser... plans) {
-    when(dmpManager.findDMPsForUser(anyUser)).thenReturn(List.of(plans));
+  private void givenDepositorWithPlans(Long[] tickedIds, PlanReference... plans) {
+    when(planReferenceResolver.resolve(anyUser, List.of(tickedIds))).thenReturn(List.of(plans));
     wireDepositor();
   }
 
   private void wireDepositor() {
-    ReflectionTestUtils.setField(depositor, "dmpManager", dmpManager);
-    ReflectionTestUtils.setField(depositor, "fileStore", fileStore);
+    ReflectionTestUtils.setField(depositor, "planReferenceResolver", planReferenceResolver);
   }
 
   private void givenDepositSucceeds() throws Exception {
@@ -1185,15 +1084,8 @@ public class AsyncDepositorImplTest {
         .thenReturn(new RepositoryOperationResult(true, "done", null, null));
   }
 
-  private DMPUser plan(long id) {
-    return plan(id, DMPSource.DMP_TOOL);
-  }
-
-  private DMPUser plan(long id, DMPSource source) {
-    DMPUser plan = new DMPUser(anyUser, new DmpDto("id" + id, "title" + id, source, null, null));
-    ReflectionTestUtils.setField(plan, "id", id);
-    plan.setDmpDownloadFile(new EcatDocumentFile());
-    return plan;
+  private PlanReference plan(String identifier) {
+    return new PlanReference("title", DMPSource.DMP_TOOL, "DMPTool", identifier);
   }
 
   private RepoDepositConfig depositConfigWithPlans(String appName, Long... planIds) {
