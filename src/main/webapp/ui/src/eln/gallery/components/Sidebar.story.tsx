@@ -16,6 +16,7 @@ import DmpImportDialogs, { type DmpImportTarget } from "@/eln-dmp-integration/Dm
 import { UiPreferences } from "@/hooks/api/useUiPreference";
 import { DisableDragAndDropByDefault } from "@/hooks/ui/useFileImportDragAndDrop";
 import { ACCENT_COLOR } from "../../../assets/branding/rspace/gallery";
+import type { GallerySection } from "../common";
 import { dummyId, Filestore, type GalleryFile, type Id } from "../useGalleryListing";
 import Sidebar from "./Sidebar";
 import SidebarCreateMenu from "./SidebarCreateMenu";
@@ -42,7 +43,15 @@ export const queryClient = new QueryClient({
   },
 });
 
-function SidebarStory({ folderId, path }: { folderId: Id; path: ReadonlyArray<GalleryFile> | null }): React.ReactNode {
+function SidebarStory({
+  folderId,
+  path,
+  onlySection,
+}: {
+  folderId: Id;
+  path: ReadonlyArray<GalleryFile> | null;
+  onlySection?: GallerySection;
+}): React.ReactNode {
   return (
     <React.StrictMode>
       <ErrorBoundary>
@@ -55,7 +64,8 @@ function SidebarStory({ folderId, path }: { folderId: Id; path: ReadonlyArray<Ga
                     <Alerts>
                       <LandmarksProvider>
                         <Sidebar
-                          selectedSection="Images"
+                          selectedSection={onlySection ?? "Images"}
+                          onlySection={onlySection}
                           setSelectedSection={() => {}}
                           drawerOpen={true}
                           setDrawerOpen={() => {}}
@@ -134,6 +144,11 @@ export function DMPToolCreateMenuStory({ isPicker }: { isPicker: boolean }): Rea
 
 export function DefaultSidebar(): React.ReactNode {
   return <SidebarStory folderId={dummyId()} path={null} />;
+}
+
+/** Sidebar of a picker that allows the Filestores section alone. */
+export function FilestoresOnlySidebar(): React.ReactNode {
+  return <SidebarStory folderId={dummyId()} path={null} onlySection="NetworkFiles" />;
 }
 
 /** Sidebar while browsing inside an S3 filestore root. */

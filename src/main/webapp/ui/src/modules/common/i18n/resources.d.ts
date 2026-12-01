@@ -1969,6 +1969,7 @@ export default interface Resources {
       },
       "empty": {
         "addFilestore": "Add a filestore in the Create menu.",
+        "addFilestoreInGallery": "To add a filestore, open the Gallery and choose Create > Add a Filestore.",
         "errorLoadingFiles": "Error loading files.",
         "folder": "The folder \"{folderName}\" is empty.",
         "folderSearch": "Nothing in the folder \"{folderName}\" matches the search term \"{searchTerm}\".",
@@ -2950,7 +2951,7 @@ export default interface Resources {
           "fieldBeingEdited": "The field \"{name}\" is being edited. Update or cancel the edit before saving.",
           "invalidFieldType": "Invalid field type.",
           "linkRelationAndTargetRequired": "Link fields require a relation type and target.",
-          "linkTargetRequired": "The link field \"{name}\" needs its Target Global ID set. Set a target or cancel the edit.",
+          "linkTargetRequired": "The link field \"{name}\" needs a target. Set one or cancel the edit.",
           "nameTooLong": "Name must be no longer than 255 characters.",
           "newFieldBeingAdded": "A new field is being added. Apply or discard it before saving.",
           "textContentMustBeString": "The content of textual extra fields must be a string."
@@ -3214,8 +3215,10 @@ export default interface Resources {
         "download": "Download",
         "editor": {
           "browseEln": "Browse ELN",
+          "browseFilestores": "Browse filestores",
           "browseInventory": "Browse Inventory",
           "latest": "Latest",
+          "onlyFilestoreItems": "Choose a file or folder inside a filestore.",
           "pinVersion": "Pin version",
           "pinVersionFor": "Pin version for {globalId}",
           "pinnedVersion": "Pinned to v{version}",
@@ -3241,6 +3244,8 @@ export default interface Resources {
           "workspaceTreeLabel": "Workspace tree"
         },
         "field": {
+          "filestoreItemLabel": "{filestore}: {path}",
+          "filestoreTarget": "Filestore item {target}",
           "label": "Link field",
           "namedLabel": "Link field {name}"
         },

@@ -968,6 +968,7 @@ export function useGalleryListing({
   sortOrder,
   orderBy,
   foldersOnly,
+  withoutCreateMenu,
 }: {
   /**
    * The location within the Gallery that this listing should show. A location
@@ -1004,6 +1005,12 @@ export function useGalleryListing({
    * move dialog where only folders are shown.
    */
   foldersOnly?: boolean;
+
+  /**
+   * The listing is shown without the Create menu, as in a picker limited to one
+   * section, so an empty Filestores section points to the Gallery's menu instead.
+   */
+  withoutCreateMenu?: boolean;
 }): {
   galleryListing: FetchingData.Fetched<
     | { tag: "empty"; reason: string; refreshing: boolean }
@@ -1200,7 +1207,8 @@ export function useGalleryListing({
         if (searchTerm !== "") return t("listing.empty.folderSearch", { folderName, searchTerm });
         return t("listing.empty.folder", { folderName });
       }
-      if (s === "NetworkFiles") return t("listing.empty.addFilestore");
+      if (s === "NetworkFiles")
+        return t(withoutCreateMenu ? "listing.empty.addFilestoreInGallery" : "listing.empty.addFilestore");
       if (searchTerm !== "")
         return t("listing.empty.sectionSearch", { section: gallerySectionCollectiveNoun[s], searchTerm });
       return t("listing.empty.section", { section: gallerySectionCollectiveNoun[s] });

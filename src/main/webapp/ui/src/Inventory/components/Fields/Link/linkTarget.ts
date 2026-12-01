@@ -1,4 +1,6 @@
+import type { GalleryFile } from "@/eln/gallery/useGalleryListing";
 import i18n from "@/modules/common/i18n";
+import type { FilestoreLinkTarget } from "@/stores/definitions/ExtraField";
 
 /**
  * Shared client-side validation for link targets, used by both the extra-field
@@ -65,4 +67,27 @@ export function validateTarget(targetGlobalId: string, sourceGlobalId: string): 
   if (isSelfLink(sourceGlobalId, targetGlobalId))
     return { ok: false, reason: i18n.t("inventory:fields.link.targetValidation.selfLink") };
   return { ok: true, reason: "" };
+}
+
+// Blank as the server's StringUtils.isBlank reads it, through Java's Character.isWhitespace, which
+// differs from String.prototype.trim: no-break spaces and U+FEFF are not blank, U+001C-U+001F are.
+// biome-ignore lint/suspicious/noControlCharactersInRegex: Java's whitespace set includes these control characters
+const JAVA_BLANK = /^[\t-\r\u001c-\u0020\u1680\u2000-\u2006\u2008-\u200a\u2028\u2029\u205f\u3000]*$/;
+
+/**
+ * The link target for a file or folder picked inside a filestore, or null for anything else (the
+ * filestore itself or its root, an item of another Gallery section). The path is given in the form
+ * the server stores, so a re-picked item compares equal to the saved link.
+ */
+export function filestoreTargetOf(file: GalleryFile): { target: FilestoreLinkTarget; filestoreName: string } | null {
+  // tested by property, not by class, to keep the Gallery listing module out of the Inventory bundle
+  const filestore = file.path[0];
+  if (!("remotePath" in file) || typeof file.remotePath !== "string" || typeof filestore?.id !== "number") return null;
+  const relativePath = file.remotePath.replace(/^\/+|\/+$/g, "");
+  // the server's rule: a blank path is the filestore's root, and a "." or ".." segment resolves to nothing
+  if (JAVA_BLANK.test(relativePath) || relativePath.split("/").some((s) => s === "." || s === "..")) return null;
+  return {
+    target: { filestoreId: filestore.id, remotePath: `/${relativePath}` },
+    filestoreName: filestore.name,
+  };
 }
