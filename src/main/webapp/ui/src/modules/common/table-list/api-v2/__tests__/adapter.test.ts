@@ -150,6 +150,8 @@ describe("runtime custom fields", () => {
     { definition: timeDefinition, fieldType: "text", valueType: "time" },
     { definition: choiceDefinition, fieldType: "select", valueType: "choice" },
     { definition: radioDefinition, fieldType: "select", valueType: "radio", options: ["BSL-1", "BSL-2", "BSL-3"] },
+    { definition: { ...radioDefinition, options: [] }, fieldType: "text", valueType: "radio", options: [] },
+    { definition: { ...choiceDefinition, options: [] }, fieldType: "text", valueType: "choice", options: [] },
   ])(
     "derives a filterable, optional $fieldType column from a $valueType definition",
     ({ definition, fieldType, valueType, options, operators = [], excludedOperators = [] }) => {
