@@ -19,9 +19,12 @@ public class LuceneSearchIndexInitialisor implements IApplicationInitialisor {
 
   private Logger log = LoggerFactory.getLogger(AbstractAppInitializor.class);
 
-  // if not not null, should be a boolean value on whether to re-index text index on startup or not
-  @Value("${rs.indexOnstartup}")
-  private String indexOnstartup;
+  // each falls back to rs.indexOnstartup, which deployments set before these existed
+  @Value("${rs.db.indexOnstartup:${rs.indexOnstartup}}")
+  private String dbIndexOnStartup;
+
+  @Value("${rs.attachment.indexOnstartup:${rs.indexOnstartup}}")
+  private String attachmentIndexOnStartup;
 
   private @Autowired TextSearchDao textDao;
   private @Autowired IFileIndexer indexer;
@@ -41,21 +44,35 @@ public class LuceneSearchIndexInitialisor implements IApplicationInitialisor {
 
   @Override
   public void onAppStartup(ApplicationContext applicationContext) {
-    if (!"true".equals(indexOnstartup)) {
-      log.info("'rs.indexOnstartup' not true, was [{}]. *Not* reindexing", indexOnstartup);
-      return;
+    if ("true".equals(dbIndexOnStartup)) {
+      reindexDatabase();
+    } else {
+      log.info(
+          "'rs.db.indexOnstartup' (or 'rs.indexOnstartup') not true, was [{}]. *Not* reindexing"
+              + " database",
+          dbIndexOnStartup);
     }
+    if ("true".equals(attachmentIndexOnStartup)) {
+      reindexAttachments();
+    } else {
+      log.info(
+          "'rs.attachment.indexOnstartup' (or 'rs.indexOnstartup') not true, was [{}]. *Not*"
+              + " reindexing attachments",
+          attachmentIndexOnStartup);
+    }
+  }
 
+  private void reindexDatabase() {
     log.info("Database text indexing starting...");
     try {
       textDao.indexText();
       log.info("Database text indexing complete");
     } catch (InterruptedException e) {
-      log.warn(
-          "Failure to index database text, proceeding with Lucene Attachment indexing : {}",
-          e.getMessage());
+      log.warn("Failure to index database text : {}", e.getMessage());
     }
+  }
 
+  private void reindexAttachments() {
     log.info("Deleting all indices from Lucene FileStore index");
     try {
       indexer.init(true);
@@ -84,10 +101,6 @@ public class LuceneSearchIndexInitialisor implements IApplicationInitialisor {
    *   for testing
    * =========================
    */
-
-  protected void setIndexOnStartUp(String indexOnStartUp) {
-    this.indexOnstartup = indexOnStartUp;
-  }
 
   protected void setTextDao(TextSearchDao textDao) {
     this.textDao = textDao;

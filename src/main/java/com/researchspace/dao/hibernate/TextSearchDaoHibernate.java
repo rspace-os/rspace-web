@@ -8,6 +8,7 @@ import com.researchspace.dao.TextSearchDao;
 import com.researchspace.model.inventory.InventoryRecord;
 import com.researchspace.model.record.BaseRecord;
 import com.researchspace.model.record.BaseRecordAdaptable;
+import com.researchspace.search.impl.IndexRebuildProgress;
 import java.io.IOException;
 import java.util.List;
 import org.hibernate.Session;
@@ -42,7 +43,11 @@ public class TextSearchDaoHibernate implements TextSearchDao {
 
     SearchSession fullTxt = Search.session(ssn);
     log.info("Starting to rebuild text index.");
-    fullTxt.massIndexer().batchSizeToLoadObjects(DEFAULT_BATCH_SIZE).startAndWait();
+    fullTxt
+        .massIndexer()
+        .batchSizeToLoadObjects(DEFAULT_BATCH_SIZE)
+        .monitor(new IndexRebuildProgress("Database search index"))
+        .startAndWait();
     log.info("Finished rebuilding text index.");
   }
 

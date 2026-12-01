@@ -90,6 +90,12 @@
     <!--  Always give info messages on application start up -->
     <Logger name="com.researchspace.service.impl.AbstractAppInitializor" level="INFO"/>
 
+    <!-- search index rebuild progress -->
+    <Logger name="com.researchspace.search.impl.IndexRebuildProgress" level="INFO"/>
+
+    <!-- "Using fallback font" warnings for PDFs using fonts not installed on the server -->
+    <Logger name="org.apache.pdfbox.pdmodel.font" level="ERROR"/>
+
     <!-- This does not get logged to console as well but just using the secure
       event appender -->
     <Logger additivity="false"
