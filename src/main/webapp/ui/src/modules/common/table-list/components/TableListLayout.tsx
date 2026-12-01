@@ -1,6 +1,6 @@
 import { onlineManager } from "@tanstack/react-query";
 import type { Namespace } from "i18next";
-import { use, useCallback, useId, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { use, useCallback, useId, useMemo, useState, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
 import {
   createTableListAlertsStore,
@@ -9,10 +9,10 @@ import {
 } from "@/modules/common/stores/tableListAlertsStore";
 import { TooltipProvider } from "@/modules/common/ui/tooltip";
 import { cn } from "@/modules/common/utils/cn";
+import { TableListFocusContext, useTableListFocus } from "../hooks/useTableListFocus";
 import { TableListPageRegistryContext } from "../TableListPageRegistry";
 import type { TableListProps } from "../types";
 import { topLevelFilterCount } from "../utils/filterDrafts";
-import { createTableListAlertsView, type TableListAlertsDomView } from "../utils/tableListAlertsView";
 import { RestoredViewIssue } from "./RestoredViewIssue";
 import { TableListAlertStack } from "./TableListAlerts";
 import { TableListControlPanel } from "./TableListControlPanel";
@@ -67,30 +67,20 @@ export function TableListLayout<TDocument extends Record<string, unknown>>({
   const controlPanelId = useId();
   const [own] = useState<{ store?: TableListAlertsStore }>({});
   const alerts = alertsStore ?? privateStore(own);
-  const alertStackRef = useRef<HTMLDivElement>(null);
-  const alertsView = useRef<TableListAlertsDomView | null>(null);
-  const onAlertPresented = useCallback((renderKey: number) => alertsView.current?.present(renderKey), []);
   const registry = use(TableListPageRegistryContext);
   const slug = config.slug;
   const parameterPrefix = persistenceIdentity?.parameterPrefix;
   const storageKey = persistenceIdentity?.storageKey;
   const collectionLabel = t(config.labels.pluralKey);
-  // Stable per identity: a new callback would re-run the cleanup, cancelling a focus watch that an alert just started.
+  const { attach: attachFocus, registry: focusRegistry } = useTableListFocus(
+    alerts,
+    controlPanelId,
+    `"${slug}" (${collectionLabel})`,
+  );
+  // Stable per identity: a new callback re-attaches the store, dropping a focus request an alert just made.
   const attachRoot = useCallback(
     (node: HTMLElement) => {
-      const view = createTableListAlertsView({
-        root: node,
-        stack: () => alertStackRef.current,
-        store: alerts,
-        label: `"${slug}" (${collectionLabel})`,
-      });
-      const attached = alerts.getState().attach(controlPanelId, view);
-      if (attached) {
-        alertsView.current = view;
-        // Alert items commit before this ref, so ones that reported while this table was re-attaching were missed.
-        for (const item of alertStackRef.current?.querySelectorAll<HTMLElement>("[data-table-list-alert-key]") ?? [])
-          view.present(Number(item.dataset.tableListAlertKey));
-      }
+      const detach = attachFocus(node);
       const release =
         parameterPrefix === undefined || storageKey === undefined
           ? undefined
@@ -100,13 +90,10 @@ export function TableListLayout<TDocument extends Record<string, unknown>>({
             ]);
       return () => {
         release?.();
-        view.dispose();
-        if (!attached) return;
-        alerts.getState().detach(controlPanelId, view);
-        if (alertsView.current === view) alertsView.current = null;
+        detach();
       };
     },
-    [alerts, collectionLabel, controlPanelId, parameterPrefix, registry, slug, storageKey],
+    [attachFocus, controlPanelId, parameterPrefix, registry, slug, storageKey],
   );
   const filterCount = features.filtering === false ? 0 : topLevelFilterCount(features.filtering.value.expression);
   const tableUiColumns = useMemo(() => {
@@ -149,7 +136,9 @@ export function TableListLayout<TDocument extends Record<string, unknown>>({
             </div>
           )}
           <div className={cn(variant === "card" && "rounded-sm border bg-card px-3")}>
-            <TableListAlertStack ref={alertStackRef} instanceId={controlPanelId} onPresented={onAlertPresented} />
+            <TableListFocusContext value={focusRegistry}>
+              <TableListAlertStack instanceId={controlPanelId} />
+            </TableListFocusContext>
             {clientSide === false && !online ? (
               <p role="status" className="py-3 text-sm text-muted-foreground">
                 {t("tableList.offline")}

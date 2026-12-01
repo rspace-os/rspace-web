@@ -5,7 +5,6 @@ import { type AlertEntry, createTableListAlertsStore, type TableListAlertsView }
 function fakeView(label = "fake") {
   return {
     label,
-    armPush: vi.fn<(entry: AlertEntry) => void>(),
     dismiss: vi.fn((_id: string, commit: () => void) => commit()),
     commit: vi.fn((change: () => void) => change()),
     undoFailed: vi.fn<(entry: AlertEntry) => void>(),
@@ -38,19 +37,6 @@ describe("tableListAlertsStore", () => {
     push({ id: "a", message: "A again" });
     expect(ids(store)).toEqual(["a", "b"]);
     expect(store.getState().entries[0].renderKey).toBeGreaterThan(b.renderKey);
-  });
-
-  it("arms the attached view for the newest entry before publishing it", () => {
-    const store = createTableListAlertsStore();
-    const view = fakeView();
-    store.getState().attach("table", view);
-    view.armPush.mockImplementation((entry) => {
-      expect(store.getState().entries.some(({ renderKey }) => renderKey === entry.renderKey)).toBe(false);
-    });
-
-    store.getState().push({ id: "a", message: "A" }, { id: "b", message: "B" });
-
-    expect(view.armPush).toHaveBeenCalledExactlyOnceWith(store.getState().entries[0]);
   });
 
   it("dismisses without a view, and through the attached one", () => {
@@ -203,7 +189,8 @@ describe("tableListAlertsStore", () => {
     expect(error).toHaveBeenCalledExactlyOnceWith(expect.stringMatching(/\(Second\).*\(First\) already shows/));
     expect(store.getState().attachedTo).toBe("first");
     store.getState().push({ id: "a", message: "A" });
-    expect(first.armPush).toHaveBeenCalledOnce();
+    store.getState().dismiss("a");
+    expect(first.dismiss).toHaveBeenCalledExactlyOnceWith("a", expect.any(Function));
   });
 
   it("marks entries presented, keeps them for the same table and drops them for a different one", () => {

@@ -1,6 +1,7 @@
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { type ReactNode, StrictMode, useState } from "react";
+import { flushSync } from "react-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { silenceConsole } from "@/__tests__/helpers/silenceConsole";
 import {
@@ -8,7 +9,8 @@ import {
   type TableListAlertsStore,
   useCreateTableListAlertsStore,
 } from "@/modules/common/stores/tableListAlertsStore";
-import { TableList, type TableListAlert, useTableListAlerts } from "../TableList";
+import { TableList, type TableListAlert, type TableListProps, useTableListAlerts } from "../TableList";
+import { createTableListPageRegistry, TableListPageRegistryContext } from "../TableListPageRegistry";
 import { config, emptyFilters, records, type TestRecord } from "./fixtures/tableList";
 
 function RowActions({
@@ -179,7 +181,6 @@ function PushingTable({
   nested,
   nestedFirst = false,
   undoable = false,
-  pluralKey = config.labels.pluralKey,
 }: {
   name: string;
   alertsStore?: TableListAlertsStore;
@@ -190,13 +191,11 @@ function PushingTable({
   nestedFirst?: boolean;
   /** Gives the pushed alerts an Undo that returns focus to the row. */
   undoable?: boolean;
-  /** Changes the table's collection label, which re-attaches it to its store. */
-  pluralKey?: typeof config.labels.pluralKey;
 }) {
   return (
     <TableList
       alertsStore={alertsStore}
-      config={pluralKey === config.labels.pluralKey ? config : { ...config, labels: { ...config.labels, pluralKey } }}
+      config={config}
       rows={rows}
       getRowId={(row) => row.id}
       presentations={{ table: "all", cards: false }}
@@ -623,18 +622,20 @@ describe("TableList alert stores", () => {
   it("counts an alert shown in the commit that re-attaches its table, so another table drops it", async () => {
     const user = userEvent.setup();
     const store = createTableListAlertsStore();
-    function Relabel() {
-      const [step, setStep] = useState<"first" | "relabelled" | "second">("first");
+    // A new page registry gives the table a new root callback, so it detaches and attaches again in one commit.
+    const registries = [createTableListPageRegistry(), createTableListPageRegistry()];
+    function Reattach() {
+      const [step, setStep] = useState<"first" | "reattached" | "second">("first");
       return (
         <>
           <button
             type="button"
             onClick={() => {
-              store.getState().push({ id: "relabelled", message: "Shown while relabelling." });
-              setStep("relabelled");
+              store.getState().push({ id: "reattached", message: "Shown while re-attaching." });
+              setStep("reattached");
             }}
           >
-            {"Relabel and report"}
+            {"Re-attach and report"}
           </button>
           <button type="button" onClick={() => setStep("second")}>
             {"Switch views"}
@@ -642,25 +643,306 @@ describe("TableList alert stores", () => {
           {step === "second" ? (
             <PushingTable key="second" name="second" alertsStore={store} />
           ) : (
-            <PushingTable
-              key="first"
-              name="first"
-              alertsStore={store}
-              pluralKey={step === "first" ? config.labels.pluralKey : config.labels.singularKey}
-            />
+            <TableListPageRegistryContext value={registries[step === "first" ? 0 : 1]}>
+              <PushingTable key="first" name="first" alertsStore={store} />
+            </TableListPageRegistryContext>
           )}
         </>
       );
     }
-    render(<Relabel />);
+    render(<Reattach />);
 
-    await user.click(screen.getByRole("button", { name: "Relabel and report" }));
-    await screen.findByRole("listitem", { name: "Shown while relabelling." });
-    expect(store.getState().entries).toMatchObject([{ id: "relabelled", presented: true }]);
+    await user.click(screen.getByRole("button", { name: "Re-attach and report" }));
+    await screen.findByRole("listitem", { name: "Shown while re-attaching." });
+    expect(store.getState().entries).toMatchObject([{ id: "reattached", presented: true }]);
 
     await user.click(screen.getByRole("button", { name: "Switch views" }));
 
-    expect(screen.queryByRole("listitem", { name: "Shown while relabelling." })).not.toBeInTheDocument();
+    expect(screen.queryByRole("listitem", { name: "Shown while re-attaching." })).not.toBeInTheDocument();
     expect(store.getState().entries).toEqual([]);
+  });
+});
+
+/** A table whose row actions report straight into `store`, with an Undo that returns focus to the row. */
+function StoreTable({
+  store,
+  generation = 0,
+  ...props
+}: {
+  store: TableListAlertsStore;
+  /** Re-keys each row's control, replacing it while the row-actions wrapper stays mounted. */
+  generation?: number;
+} & Partial<TableListProps<TestRecord>>) {
+  return (
+    <TableList
+      alertsStore={store}
+      config={config}
+      rows={records}
+      getRowId={(row) => row.id}
+      presentations={{ table: "all", cards: false }}
+      features={{
+        filtering: { value: emptyFilters, onChange: () => undefined },
+        sorting: false,
+        pagination: false,
+        columns: false,
+      }}
+      rowActions={{
+        id: "actions",
+        label: "Actions",
+        renderCell: ({ row }) => (
+          <button
+            key={generation}
+            type="button"
+            onClick={() =>
+              store.getState().push({
+                id: `changed-${row.id}`,
+                message: `Changed ${row.title}.`,
+                undo: { run: async () => undefined, focusRowId: row.id },
+              })
+            }
+          >
+            {`Change ${row.title}`}
+          </button>
+        ),
+        renderInteraction: () => null,
+      }}
+      {...props}
+    />
+  );
+}
+
+describe("TableList alert focus", () => {
+  it("focuses the alert when a child-only update removes the acting control", async () => {
+    const user = userEvent.setup();
+    const hide = Promise.withResolvers<void>();
+    function HidingReport({ row }: { row: TestRecord }) {
+      const alerts = useTableListAlerts();
+      const [hidden, setHidden] = useState(false);
+      if (hidden) return null;
+      return (
+        <button
+          type="button"
+          onClick={() => {
+            alerts.push({ id: `hidden-${row.id}`, message: `Hid ${row.title}.` });
+            void hide.promise.then(() => setHidden(true));
+          }}
+        >
+          {`Hide ${row.title}`}
+        </button>
+      );
+    }
+    render(
+      <TableList
+        config={config}
+        rows={records.slice(0, 1)}
+        getRowId={(row) => row.id}
+        presentations={{ table: "all", cards: false }}
+        features={{ filtering: false, sorting: false, pagination: false, columns: false }}
+        rowActions={{
+          id: "actions",
+          label: "Actions",
+          renderCell: ({ row }) => <HidingReport row={row} />,
+          renderInteraction: () => null,
+        }}
+      />,
+    );
+
+    const hideAlpha = screen.getByRole("button", { name: "Hide Alpha" });
+    await user.click(hideAlpha);
+    const alert = within(alertList()).getByRole("listitem", { name: "Hid Alpha." });
+    expect(hideAlpha).toHaveFocus();
+
+    await act(async () => hide.resolve());
+
+    expect(hideAlpha).not.toBeInTheDocument();
+    await waitFor(() => expect(alert).toHaveFocus());
+  });
+
+  it("counts the focus window of a batch pushed before mount from when its table shows it", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const store = storeWith({ id: "older", message: "Older." }, { id: "newer", message: "Newer." });
+    await act(() => vi.advanceTimersByTimeAsync(3000));
+    function Page({ acting, table, generation = 0 }: { acting: boolean; table: boolean; generation?: number }) {
+      return (
+        <>
+          {acting && <button type="button">{"Acting"}</button>}
+          {table && <StoreTable store={store} generation={generation} />}
+        </>
+      );
+    }
+    const { rerender } = render(<Page acting table={false} />);
+    act(() => screen.getByRole("button", { name: "Acting" }).focus());
+
+    rerender(<Page acting table />);
+    const newer = await screen.findByRole("listitem", { name: "Newer." });
+    expect(screen.getByRole("button", { name: "Acting" })).toHaveFocus();
+    await act(() => vi.advanceTimersByTimeAsync(1000));
+
+    // Removing the acting control and changing a row control in one commit lets the table see focus go.
+    rerender(<Page acting={false} table generation={1} />);
+
+    await waitFor(() => expect(newer).toHaveFocus());
+  });
+
+  it("moves focus to the neighbouring alert when the owner dismisses one while focus is inside it", async () => {
+    const user = userEvent.setup();
+    const store = createTableListAlertsStore();
+    render(<StoreTable store={store} />);
+    act(() =>
+      store.getState().push(
+        {
+          id: "first",
+          message: "First change.",
+          actions: (
+            <button type="button" onClick={() => store.getState().dismiss("first")}>
+              {"Done"}
+            </button>
+          ),
+        },
+        { id: "second", message: "Second change." },
+      ),
+    );
+
+    await user.click(screen.getByRole("button", { name: "Done" }));
+
+    expect(screen.queryByRole("listitem", { name: "First change." })).not.toBeInTheDocument();
+    expect(screen.getByRole("listitem", { name: "Second change." })).toHaveFocus();
+  });
+
+  it("drops a batch pushed after mount, shown by the alert stack alone, when another table takes the store", async () => {
+    const user = userEvent.setup();
+    const store = createTableListAlertsStore();
+    function Switcher() {
+      const [view, setView] = useState<"first" | "second">("first");
+      return (
+        <>
+          <button type="button" onClick={() => setView("second")}>
+            {"Switch views"}
+          </button>
+          <PushingTable key={view} name={view} alertsStore={store} />
+        </>
+      );
+    }
+    render(<Switcher />);
+    act(() => store.getState().push({ id: "a", message: "Batch A." }, { id: "b", message: "Batch B." }));
+    await screen.findByRole("listitem", { name: "Batch B." });
+    await waitFor(() => expect(store.getState().entries.every(({ presented }) => presented)).toBe(true));
+
+    await user.click(screen.getByRole("button", { name: "Switch views" }));
+
+    expect(screen.queryByRole("listitem")).not.toBeInTheDocument();
+    expect(store.getState().entries).toEqual([]);
+  });
+
+  it("does not show in the next table an alert the previous one showed in the commit just before", () => {
+    const store = createTableListAlertsStore();
+    let switchViews: () => void = () => undefined;
+    function Switcher() {
+      const [view, setView] = useState<"first" | "second">("first");
+      switchViews = () => setView("second");
+      return <PushingTable key={view} name={view} alertsStore={store} />;
+    }
+    render(<Switcher />);
+
+    act(() => {
+      flushSync(() => store.getState().push({ id: "shown", message: "Shown by the first table." }));
+      expect(screen.getByRole("listitem", { name: "Shown by the first table." })).toBeInTheDocument();
+      flushSync(() => switchViews());
+    });
+
+    expect(screen.queryByRole("listitem")).not.toBeInTheDocument();
+    expect(store.getState().entries).toEqual([]);
+  });
+
+  it("follows a restored row's control when it is replaced inside its row actions", async () => {
+    const user = userEvent.setup();
+    const store = createTableListAlertsStore();
+    const { rerender } = render(<StoreTable store={store} />);
+    await user.click(screen.getByRole("button", { name: "Change Beta" }));
+    await user.click(screen.getByRole("button", { name: "common:tableList.alerts.undo" }));
+    const before = screen.getByRole("button", { name: "Change Beta" });
+    await waitFor(() => expect(before).toHaveFocus());
+
+    rerender(<StoreTable store={store} generation={1} />);
+
+    const after = screen.getByRole("button", { name: "Change Beta" });
+    expect(after).not.toBe(before);
+    await waitFor(() => expect(after).toHaveFocus());
+  });
+
+  it("keeps focus on a restored row whose control is replaced after another alert is pushed", async () => {
+    const user = userEvent.setup();
+    const store = createTableListAlertsStore();
+    const { rerender } = render(<StoreTable store={store} />);
+    await user.click(screen.getByRole("button", { name: "Change Beta" }));
+    await user.click(screen.getByRole("button", { name: "common:tableList.alerts.undo" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Change Beta" })).toHaveFocus());
+    act(() => store.getState().push({ id: "later", message: "Later change." }));
+    await screen.findByRole("listitem", { name: "Later change." });
+
+    rerender(<StoreTable store={store} generation={1} />);
+
+    const after = screen.getByRole("button", { name: "Change Beta" });
+    await waitFor(() => expect(after).toHaveFocus());
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(after).toHaveFocus();
+  });
+
+  it("focuses the restored row when its undo also pushes an alert", async () => {
+    const user = userEvent.setup();
+    const store = createTableListAlertsStore();
+    const withoutBeta = records.filter((row) => row.id !== "2");
+    const { rerender } = render(<StoreTable store={store} rows={withoutBeta} />);
+    act(() =>
+      store.getState().push({
+        id: "removed-2",
+        message: "Removed Beta.",
+        undo: {
+          run: () => store.getState().push({ id: "restored-2", message: "Restored Beta." }),
+          focusRowId: "2",
+        },
+      }),
+    );
+    await user.click(screen.getByRole("button", { name: "common:tableList.alerts.undo" }));
+    await screen.findByRole("listitem", { name: "Restored Beta." });
+
+    rerender(<StoreTable store={store} rows={records} />);
+
+    await waitFor(() => expect(screen.getByRole("button", { name: "Change Beta" })).toHaveFocus());
+  });
+
+  it("focuses the restored row when another alert is pushed while it is on its way", async () => {
+    const user = userEvent.setup();
+    const store = createTableListAlertsStore();
+    const withoutBeta = records.filter((row) => row.id !== "2");
+    const { rerender } = render(<StoreTable store={store} rows={withoutBeta} />);
+    act(() =>
+      store.getState().push({
+        id: "removed-2",
+        message: "Removed Beta.",
+        undo: { run: async () => undefined, focusRowId: "2" },
+      }),
+    );
+    await user.click(screen.getByRole("button", { name: "common:tableList.alerts.undo" }));
+    await waitFor(() => expect(screen.queryByRole("listitem", { name: "Removed Beta." })).not.toBeInTheDocument());
+    act(() => store.getState().push({ id: "other", message: "Other change." }));
+    await screen.findByRole("listitem", { name: "Other change." });
+
+    rerender(<StoreTable store={store} rows={records} />);
+
+    await waitFor(() => expect(screen.getByRole("button", { name: "Change Beta" })).toHaveFocus());
+  });
+
+  it("focuses the restored row's first control in DOM order when table and cards both render it", async () => {
+    const user = userEvent.setup();
+    const store = createTableListAlertsStore();
+    render(<StoreTable store={store} presentations={{ table: "all", cards: "all" }} />);
+    const [first, second] = screen.getAllByRole("button", { name: "Change Beta" });
+    expect(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+    await user.click(second);
+    await user.click(screen.getByRole("button", { name: "common:tableList.alerts.undo" }));
+
+    await waitFor(() => expect(first).toHaveFocus());
   });
 });
