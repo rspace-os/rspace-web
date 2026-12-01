@@ -439,6 +439,7 @@
                     <exclude>com.github.rspace-os:rspace-external-auth</exclude>
                     <exclude>com.github.rspace-os:rspace-license-server-entities</exclude>
                     <exclude>com.github.rspace-os:rspace-document-conversion-spi</exclude>
+                    <exclude>com.github.rspace-os:rspace-egnyte</exclude>
                     <exclude>com.github.rspace-os:rspace-dataverse-adapter</exclude>
                     <exclude>com.github.rspace-os:rspace-figshare-adapter</exclude>
                     <exclude>com.github.rspace-os:rspace-dryad-adapter</exclude>
