@@ -163,7 +163,7 @@ public class FileIndexSearchTest {
     }
     // even though an earlier file fails, this still gets indexed
     assertThat(searcher.searchFiles(odtSearch, createAnyUser("any"))).hasSize(1);
-    // the image isn't counted
+    // Picture1.png isn't accepted for indexing, so it's left out of the total
     assertThat(capture.logContents)
         .startsWith("Attachment search index: rebuild ended after ")
         .endsWith(", 5 of 6 indexed, 1 not indexed");

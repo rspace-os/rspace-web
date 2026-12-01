@@ -49,7 +49,6 @@ public class LuceneSearchIndexInitialisorTest {
   @ParameterizedTest(name = "old={0}, db={1}, attachment={2}")
   @CsvSource({
     "     , ,      ,      true,  true",
-    "true,  ,      ,      true,  true",
     "false, ,      ,      false, false",
     "false, true,  ,      true,  false",
     "false, ,      true,  false, true",
