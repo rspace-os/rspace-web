@@ -10,6 +10,7 @@ import static org.apache.commons.text.StringEscapeUtils.escapeHtml4;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.MissingNode;
 import com.researchspace.archive.ArchiveResult;
 import com.researchspace.argos.model.ArgosDMP;
 import com.researchspace.files.service.FileStore;
@@ -657,7 +658,7 @@ public class AsyncDepositorImpl implements IAsyncArchiveDepositor {
 
   // DMPonline saves the plan's dmp object, DMPTool its API response holding the plan
   private static Optional<String> extractUrlFromDmpFile(JsonNode dmpFile) {
-    JsonNode dmp = dmpFile.has("dmp_id") ? dmpFile : dmpFile.path("items").path(0).path("dmp");
+    JsonNode dmp = dmpFile.has("dmp_id") ? dmpFile : firstPlanItem(dmpFile.path("items"));
     // DMPonline stores its API address; the browser-facing plan page drops the API segment
     String url =
         dmp.path("dmp_id")
@@ -666,6 +667,15 @@ public class AsyncDepositorImpl implements IAsyncArchiveDepositor {
             .replace("/api/v1", "")
             .replace("/api/v2", "");
     return new UrlValidator().isValid(url) ? Optional.of(url) : Optional.empty();
+  }
+
+  private static JsonNode firstPlanItem(JsonNode items) {
+    for (JsonNode item : items) {
+      if (item.has("dmp")) {
+        return item.path("dmp");
+      }
+    }
+    return MissingNode.getInstance();
   }
 
   private SubmissionMetadata generateSubmissionMetaData(
