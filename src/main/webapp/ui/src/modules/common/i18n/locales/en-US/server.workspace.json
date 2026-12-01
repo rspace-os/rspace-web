@@ -276,7 +276,6 @@
     "navigation": {
       "errors": {
         "notAParent": "Folder {0} is not a parent of {1}",
-        "pathNotAccessible": "The record named ''{0}'' does not exist in the path, or cannot be accessed. {1}",
         "sharedContextUndetermined": "Cannot infer shared context for Notebook with ID=[{0}], as \"grandParentId\" param is not set"
       }
     },
@@ -876,12 +875,6 @@
     },
     "cameraViewLabel": "Camera view:",
     "chooseFileAriaLabel": "Choose a file",
-    "egnyte": {
-      "connectedNotice": "Your RSpace account is connected to Egnyte filestore.",
-      "disconnectButton": "Disconnect",
-      "notConfiguredNotice": "There is a problem with your connection to Egnyte filestore, please <a href=\"/egnyte/egnyteConnectionSetup\">re-authenticate</a>.",
-      "setupHeading": "Egnyte filestore setup"
-    },
     "lastLoginLabel": "Last Login:",
     "usernameWithAlias": "{0}, login alias: {1}",
     "otherProfileHeading": "User Profile",

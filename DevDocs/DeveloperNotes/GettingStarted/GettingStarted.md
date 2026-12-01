@@ -6,6 +6,9 @@ These instructions are for anyone wanting to run RSpace from source code, on the
 
 ## Initial Setup
 
+For agent-driven browser testing, see [Browser MCP quick setup](BrowserMCP.md)
+for Playwright Chrome/Firefox and Chrome DevTools commands for Codex and Claude Code.
+
 ### Recommended hardware
 
 For production setup we recommend a Linux-based server with at least 8GB RAM. More details: 
@@ -37,7 +40,7 @@ if you don't have it already.
 ### Install pnpm
 
 Maven's frontend build requires standalone pnpm on `PATH`. Maven invokes pnpm
-from `PATH`; it does not install pnpm. The root `package.json` pins Node.js in
+from `PATH`; it does not install pnpm. The root `package.json` pins Node.js 26 in
 `devEngines.runtime`, and pnpm downloads that Node.js version for installs,
 scripts and Maven builds, checking it against the lockfile.
 
