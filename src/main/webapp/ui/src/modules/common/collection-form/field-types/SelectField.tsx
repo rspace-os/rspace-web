@@ -33,12 +33,11 @@ function normalizeOption(option: SelectOption, disabled: boolean): NormalizedSel
 }
 
 function CardSelectFieldControl<TDocument extends Record<string, unknown>>(props: SelectFieldControlProps<TDocument>) {
-  const { disabled, fieldApi, fieldConfig, label, options } = props;
+  const { disabled, fieldApi, fieldConfig, options } = props;
 
   return (
     <RadioGroup
       {...controlAttributes(props)}
-      aria-label={label}
       className="grid-cols-1 sm:grid-cols-2 lg:grid-cols-3"
       disabled={disabled}
       inputRef={fieldApi.props.ref}
@@ -62,12 +61,11 @@ function CardSelectFieldControl<TDocument extends Record<string, unknown>>(props
 }
 
 function RadioSelectFieldControl<TDocument extends Record<string, unknown>>(props: SelectFieldControlProps<TDocument>) {
-  const { disabled, fieldApi, fieldConfig, id, label, options } = props;
+  const { disabled, fieldApi, fieldConfig, id, options } = props;
 
   return (
     <RadioGroup
       {...controlAttributes(props)}
-      aria-label={label}
       className="grid-cols-1 gap-x-5 gap-y-1 sm:flex sm:flex-wrap sm:items-center"
       disabled={disabled}
       inputRef={fieldApi.props.ref}
@@ -76,28 +74,20 @@ function RadioSelectFieldControl<TDocument extends Record<string, unknown>>(prop
       value={typeof fieldApi.input === "string" ? fieldApi.input : undefined}
     >
       {options.map((option, index) => {
-        const optionId = `${id}-option-${index}`;
-        const optionLabelId = `${optionId}-label`;
+        const optionLabelId = `${id}-option-${index}-label`;
 
         return (
-          <div className="flex items-center gap-2" key={option.value}>
-            <RadioGroupItem
-              aria-labelledby={optionLabelId}
-              disabled={option.disabled}
-              id={optionId}
-              value={option.value}
-            />
-            <label
-              className={cn(
-                "select-none",
-                disabled || fieldConfig.readOnly || option.disabled ? "cursor-default" : "cursor-pointer",
-              )}
-              htmlFor={optionId}
-              id={optionLabelId}
-            >
-              {option.content}
-            </label>
-          </div>
+          // biome-ignore lint/a11y/noLabelWithoutControl: The label wraps its radio; inside a Base UI field the radio takes a generated id, so htmlFor cannot reach it.
+          <label
+            className={cn(
+              "flex items-center gap-2 select-none",
+              disabled || fieldConfig.readOnly || option.disabled ? "cursor-default" : "cursor-pointer",
+            )}
+            key={option.value}
+          >
+            <RadioGroupItem aria-labelledby={optionLabelId} disabled={option.disabled} value={option.value} />
+            <span id={optionLabelId}>{option.content}</span>
+          </label>
         );
       })}
     </RadioGroup>
