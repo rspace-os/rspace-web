@@ -277,6 +277,8 @@ function FiltersMenu({
             }
             // Lets rows that remove a filter (such as a filter chip) hand focus back to this control.
             data-table-list-filters
+            // Its popover opens the filter panel, so closing the panel returns here.
+            data-table-list-panel-trigger="filters"
             variant={open || panelOpen || appliedCount > 0 ? "secondary" : "outline"}
           />
         }
