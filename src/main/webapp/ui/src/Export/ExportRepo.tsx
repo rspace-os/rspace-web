@@ -18,7 +18,7 @@ import type { DMPUserInternalId } from "@/eln-dmp-integration/linkedPlan";
 import DMPTableSmall from "../eln-dmp-integration/DMPTool/DMPTableSmall";
 import { mapNullable } from "../util/Util";
 import type { Validator } from "../util/Validator";
-import { chosenLicense, listedPlans, plansToSend } from "./repositories/buildRepositoryConfig";
+import { chosenLicense, chosenSubject, listedPlans, plansToSend } from "./repositories/buildRepositoryConfig";
 import { type Person, REPOS_WITHOUT_PEOPLE_OR_SUBJECT, type Repo, type RepositoryForm } from "./repositories/common";
 import DataverseRepo from "./repositories/DataverseRepo";
 import DigitalCommonsDataRepo from "./repositories/DigitalCommonsDataRepo";
@@ -144,7 +144,7 @@ function ExportRepo({ validator, repoList, form, onFormChange, loadTags }: Expor
 
       const needsPeopleAndSubject = !REPOS_WITHOUT_PEOPLE_OR_SUBJECT.has(repo.repoName);
       if (form.description.length > 2) validations.description = true;
-      if (!needsPeopleAndSubject || form.subject !== "") validations.subject = true;
+      if (!needsPeopleAndSubject || chosenSubject(form, repo) !== "") validations.subject = true;
       if (form.title.length > 2) validations.title = true;
       if (!needsPeopleAndSubject || form.authors.length) validations.author = true;
       if (!needsPeopleAndSubject || form.contacts.length) validations.contact = true;
@@ -295,7 +295,7 @@ function ExportRepo({ validator, repoList, form, onFormChange, loadTags }: Expor
               authors={form.authors}
               title={form.title}
               description={form.description}
-              subject={form.subject}
+              subject={chosenSubject(form, repo)}
               license={licenseIndex}
             />
           </>
@@ -314,7 +314,7 @@ function ExportRepo({ validator, repoList, form, onFormChange, loadTags }: Expor
               title={form.title}
               description={form.description}
               license={licenseIndex}
-              subject={form.subject}
+              subject={chosenSubject(form, repo)}
               onTagsChange={onTagsChange}
               tags={form.tags}
               fetchingTags={fetchingTags}
@@ -338,7 +338,7 @@ function ExportRepo({ validator, repoList, form, onFormChange, loadTags }: Expor
               description={form.description}
               license={licenseIndex}
               publish={form.publish}
-              subject={form.subject}
+              subject={chosenSubject(form, repo)}
             />
           </>
         )}

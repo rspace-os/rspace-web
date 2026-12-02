@@ -42,13 +42,25 @@ export const chosenLicense = (form: RepositoryForm, repo: Repo): Repo["license"]
   repo.license.licenses.find(({ licenseDefinition }) => licenseDefinition.name === form.licenseName) ??
   repo.license.licenses[0];
 
-/** Dataverse's metadata language and Dryad's funder are kept side by side, and each is sent only to its repository. */
+/** The subject shown and sent: the remembered one when the chosen repository lists it, otherwise none. */
+export const chosenSubject = (form: RepositoryForm, repo: Repo): string =>
+  repo.subjects.some(({ name }) => name === form.subject) ? form.subject : "";
+
+/**
+ * Dataverse's metadata language and Dryad's funder are kept side by side, and each is sent only to its
+ * repository. The language is sent only when the chosen Dataverse configuration lists it.
+ */
 const otherPropertiesFor = (
-  repoName: string,
+  repo: Repo,
   { metadataLanguage, funder }: RepositoryForm["otherProperties"],
 ): RepositoryForm["otherProperties"] => {
-  if (repoName === "app.dataverse" && metadataLanguage) return { metadataLanguage };
-  if (repoName === "app.dryad" && funder) return { funder };
+  if (
+    repo.repoName === "app.dataverse" &&
+    metadataLanguage &&
+    repo.metadataLanguages?.some(({ locale }) => locale === metadataLanguage)
+  )
+    return { metadataLanguage };
+  if (repo.repoName === "app.dryad" && funder) return { funder };
   return {};
 };
 
@@ -63,13 +75,13 @@ export function buildRepositoryConfig(form: RepositoryForm, repoList: ReadonlyAr
   const meta = {
     title: form.title,
     description: form.description,
-    subject: form.subject,
+    subject: chosenSubject(form, repo),
     licenseName: license?.licenseDefinition.name ?? "",
     licenseUrl: license?.licenseDefinition.url ?? "",
     authors: form.authors,
     contacts: form.contacts,
     publish: form.publish,
-    otherProperties: otherPropertiesFor(repo.repoName, form.otherProperties),
+    otherProperties: otherPropertiesFor(repo, form.otherProperties),
     tags: form.tags,
   };
   return {
