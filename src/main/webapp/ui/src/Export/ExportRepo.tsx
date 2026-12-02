@@ -27,6 +27,8 @@ import FigshareRepo from "./repositories/FigshareRepo";
 import type { Tag } from "./repositories/Tags";
 import ZenodoRepo from "./repositories/ZenodoRepo";
 
+type RepositoryFormField = "repoChoice" | "title" | "description" | "subject" | "license" | "publish";
+
 const STANDARD_VALIDATIONS = {
   description: false,
   title: false,
@@ -158,15 +160,29 @@ function ExportRepo({ validator, repoList, form, onFormChange, loadTags }: Expor
     });
   }, [validator, repoList, form]);
 
-  const handleChange = ({ target: { name, value } }: { target: { name: string; value: string } }) => {
-    if (name === "repoChoice") {
-      onFormChange({ repoChoice: Number(value) });
-    } else if (name === "license") {
-      onFormChange({ licenseName: repoList[form.repoChoice].license.licenses[Number(value)].licenseDefinition.name });
-    } else if (name === "publish") {
-      onFormChange({ publish: value === "true" });
-    } else if (name === "title" || name === "description" || name === "subject") {
-      onFormChange({ [name]: value });
+  // Only these names are accepted, so a repository form that sends any other field fails to type-check
+  const handleChange = ({ target: { name, value } }: { target: { name: RepositoryFormField; value: string } }) => {
+    switch (name) {
+      case "repoChoice":
+        onFormChange({ repoChoice: Number(value) });
+        return;
+      case "license":
+        onFormChange({
+          licenseName: repoList[form.repoChoice].license.licenses[Number(value)].licenseDefinition.name,
+        });
+        return;
+      case "publish":
+        onFormChange({ publish: value === "true" });
+        return;
+      case "title":
+      case "description":
+      case "subject":
+        onFormChange({ [name]: value });
+        return;
+      default: {
+        const unhandled: never = name;
+        throw new Error(`Unhandled Repository step field: ${String(unhandled)}`);
+      }
     }
   };
 
@@ -234,7 +250,7 @@ function ExportRepo({ validator, repoList, form, onFormChange, loadTags }: Expor
             aria-label={t("export.repositories.labels.choice")}
             name="repoChoice"
             value={form.repoChoice.toString()}
-            onChange={handleChange}
+            onChange={({ target: { value } }) => handleChange({ target: { name: "repoChoice", value } })}
           >
             {repoList.map((r, i) => (
               <div key={r.repoName}>
