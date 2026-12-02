@@ -31,10 +31,10 @@ that resolves, and Inventory items now refer to one through the same Link field.
    end with one, where the path would otherwise run into the last folder name; under an empty or "/"
    filestore path it takes the request as sent, as a link saved there without the slash can name
    another file than one with it.
-   Where the client sends the file's own id on the filestore (iRODS), the row keeps it too, as
-   ADR 0015 point 2 does for document links. Unlike a document link, whose text still holds the id,
-   nothing else records it, so a link saved without it gets one only when the filestore's owner
-   picks the item again.
+   Where the client sends the item's own id on the filestore (iRODS gives files and folders one),
+   the row keeps it too, as ADR 0015 point 2 does for document links. Unlike a document link, whose
+   text still holds the id, nothing else records it, so a link saved without it gets one only when
+   the filestore's owner picks the item again.
 3. Only the owner of a filestore can link through it, and only the owner is told its name by the
    link target summary; anyone else, and an unknown filestore, get the identical redacted answer
    (ADR 0002). Read access to the filesystem was rejected as the rule: filestores are personal
