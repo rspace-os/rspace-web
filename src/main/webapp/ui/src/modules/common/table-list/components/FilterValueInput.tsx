@@ -4,6 +4,10 @@ import type { ResolvedFieldConfig, SelectOption } from "@/modules/common/collect
 import type { FilterOperator } from "@/modules/common/collection/filterOperators";
 import { selectOptionText } from "@/modules/common/collection/utils";
 import { RelationshipPicker } from "@/modules/common/relationship-picker/RelationshipPicker";
+import {
+  formatRelationshipValues,
+  parseRelationshipValues,
+} from "@/modules/common/relationship-picker/relationshipValues";
 import { type RelationshipSource, relationshipSourceForPicker } from "@/modules/common/relationship-picker/sources";
 import { Input } from "@/modules/common/ui/input";
 import { MultiSelect } from "@/modules/common/ui/multi-select";
@@ -99,8 +103,8 @@ export function FilterValueInput<TDocument>({
             compact
             browseWhenEmpty={control.source.browsable === true}
             multiple={multiple}
-            value={multiple ? listValue(value).join(",") : scalarValue(value)}
-            onChange={(next) => onChange(multiple ? next.split(",").filter(Boolean) : next)}
+            value={multiple ? formatRelationshipValues(listValue(value)) : scalarValue(value)}
+            onChange={(next) => onChange(multiple ? [...parseRelationshipValues(next, [control.source])] : next)}
           />
         </Suspense>
       );

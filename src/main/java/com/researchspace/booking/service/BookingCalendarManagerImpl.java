@@ -1,7 +1,5 @@
 package com.researchspace.booking.service;
 
-import static com.researchspace.featureflags.FeatureFlags.BOOKING_ENABLED;
-
 import com.researchspace.booking.dao.BookingCalendarPermissionGateDao;
 import com.researchspace.booking.dao.BookingCalendarSubscriptionDao;
 import com.researchspace.booking.dao.BookingConfigurationDao;
@@ -556,13 +554,10 @@ public class BookingCalendarManagerImpl implements BookingCalendarManager {
 
   private void requireMutationCapability(
       BookingConfiguration configuration, User subject, String capability) {
-    ResolvedResourceAccess access = accessManager.resolveForMutation(configuration, subject);
-    if (!access.hasCapability(BookingResourceRoleScheme.READ_RESOURCE)) {
-      throw new BookingCalendarNotFoundException();
-    }
-    if (!access.hasCapability(capability)) {
-      throw new AuthorizationException("errors.api.v2.forbidden");
-    }
+    BookingItemPermissions.requireForMutation(
+        accessManager.resolveForMutation(configuration, subject),
+        capability,
+        BookingCalendarNotFoundException::new);
   }
 
   private void requireFeatureRead(User subject) {
@@ -575,24 +570,19 @@ public class BookingCalendarManagerImpl implements BookingCalendarManager {
   }
 
   private void requireFeatureEnabled(User subject) {
-    if (!featureFlags.isFeatureFlagEnabled(BOOKING_ENABLED, subject)) {
-      throw new BookingCalendarNotFoundException();
-    }
+    BookingAccessGuards.requireEnabled(
+        featureFlags, subject, BookingCalendarNotFoundException::new);
   }
 
   private static void requirePersonalCaller(User subject, User actor) {
     requireActiveUser(subject);
     requireActiveUser(actor);
-    if (!Objects.equals(subject.getId(), actor.getId())) {
-      throw new AuthorizationException("errors.api.v2.forbidden");
-    }
+    BookingAccessGuards.requireDirectCaller(subject, actor);
   }
 
   private static void requirePersonalIdentity(User subject, User actor) {
-    if (subject == null
-        || actor == null
-        || subject.getId() == null
-        || !Objects.equals(subject.getId(), actor.getId())) {
+    BookingAccessGuards.requireDirectCaller(subject, actor);
+    if (subject.getId() == null) {
       throw new AuthorizationException("errors.api.v2.forbidden");
     }
   }

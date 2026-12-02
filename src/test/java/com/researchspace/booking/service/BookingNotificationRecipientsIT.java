@@ -61,10 +61,12 @@ import com.researchspace.service.NotificationPostCommitExecutor;
 import com.researchspace.service.impl.CommunicationEmailBroadcaster;
 import com.researchspace.service.impl.CommunicationManagerImpl;
 import com.researchspace.service.impl.EmailContentGenerator;
+import com.researchspace.testutils.ConcurrencyTestSupport;
 import com.researchspace.testutils.RealTransactionSpringTestBase;
 import jakarta.ws.rs.NotFoundException;
 import java.sql.Connection;
 import java.sql.SQLException;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
@@ -1218,8 +1220,7 @@ class BookingNotificationRecipientsIT extends RealTransactionSpringTestBase {
                           .getValueAsBoolean()));
     } finally {
       allowPermissionResolution.countDown();
-      pool.shutdownNow();
-      assertTrue(pool.awaitTermination(10, TimeUnit.SECONDS));
+      ConcurrencyTestSupport.shutdown(pool, Duration.ofSeconds(10));
       restoreRecipientDao();
     }
 
@@ -1434,14 +1435,7 @@ class BookingNotificationRecipientsIT extends RealTransactionSpringTestBase {
   }
 
   private static void await(CountDownLatch latch) {
-    try {
-      if (!latch.await(30, TimeUnit.SECONDS)) {
-        throw new AssertionError("Timed out waiting for the notification snapshot test");
-      }
-    } catch (InterruptedException exception) {
-      Thread.currentThread().interrupt();
-      throw new AssertionError(exception);
-    }
+    ConcurrencyTestSupport.await(latch, Duration.ofSeconds(30));
   }
 
   private record BookingSetup(

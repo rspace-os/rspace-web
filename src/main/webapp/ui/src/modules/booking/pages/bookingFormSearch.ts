@@ -1,8 +1,10 @@
 import { isPlainDate } from "@/modules/booking/domain/bookingTime";
+import { normaliseInstrumentGlobalId } from "@/modules/booking/domain/instrumentGlobalId";
 
 export function bookingFormSearch(search: Record<string, unknown>): { date?: string; target?: string } {
+  const target = typeof search.target === "string" ? normaliseInstrumentGlobalId(search.target) : null;
   return {
     date: typeof search.date === "string" && isPlainDate(search.date) ? search.date : undefined,
-    ...(typeof search.target === "string" && /^IN\d+$/.test(search.target) ? { target: search.target } : {}),
+    ...(target === null ? {} : { target }),
   };
 }

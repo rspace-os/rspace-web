@@ -167,7 +167,7 @@ describe("AvailabilityBar", () => {
     await user.click(
       screen.getByRole("button", { name: "Confocal microscope, Booked, Aug 12, 2026, 09:00–10:00, 1 event" }),
     );
-    await user.click(await screen.findByLabelText("Show details for Confocal microscope, 09:00–10:00"));
+    await user.click(await screen.findByLabelText(/^Show details for Booked by Ada, 09:00\s*–\s*10:00$/));
     expect(screen.getByRole("link", { name: "Imaging suite" })).toHaveAttribute("href", "/globalId/IC456");
     rerender(
       availabilityBar({
@@ -480,7 +480,7 @@ describe("AvailabilityBar", () => {
       const dialog = await screen.findByRole("dialog");
       const disclosure = within(dialog).getByLabelText(
         new RegExp(
-          `^Show details for ${kind === "BOOKING" ? "Confocal microscope" : "Maintenance"}, 09:00\\s*–\\s*10:00$`,
+          `^Show details for ${kind === "BOOKING" ? "Booked by Ada Lovelace" : "Maintenance"}, 09:00\\s*–\\s*10:00$`,
         ),
       );
       expect(within(dialog).getByText(kind === "BOOKING" ? "Booked by Ada Lovelace" : "Maintenance")).toBeVisible();
@@ -585,7 +585,7 @@ describe("AvailabilityBar", () => {
       }),
     );
     const dialog = await screen.findByRole("dialog");
-    await user.click(within(dialog).getByLabelText(/^Show details for Confocal microscope, 09:00\s*–\s*10:00$/));
+    await user.click(within(dialog).getByLabelText(/^Show details for Booked by Ada Lovelace, 09:00\s*–\s*10:00$/));
 
     expect(within(dialog).getByText("Booked by Ada Lovelace")).toBeVisible();
     expect(within(dialog).getByText("Cell imaging")).toBeVisible();

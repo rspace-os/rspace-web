@@ -1,6 +1,7 @@
 import * as v from "valibot";
 import { WALL_TIME } from "@/modules/booking/domain/bookingOpeningHours";
 import { type BookingWindowDraft, isPlainDate } from "@/modules/booking/domain/bookingTime";
+import { isInstrumentGlobalId } from "@/modules/booking/domain/instrumentGlobalId";
 
 export type BookingCreationDraft = {
   targetGlobalId?: string;
@@ -14,7 +15,12 @@ const occurrenceSchema = v.optional(v.union([v.literal("earlier"), v.literal("la
 
 const bookingCreationDraftSchema = v.pipe(
   v.object({
-    targetGlobalId: v.optional(v.pipe(v.string(), v.regex(/^IN\d+$/))),
+    targetGlobalId: v.optional(
+      v.pipe(
+        v.string(),
+        v.check((value) => isInstrumentGlobalId(value)),
+      ),
+    ),
     window: v.object({
       startDate: dateSchema,
       startTime: timeSchema,

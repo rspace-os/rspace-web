@@ -1,6 +1,5 @@
 package com.researchspace.booking.api.v2;
 
-import static com.researchspace.featureflags.FeatureFlags.BOOKING_ENABLED;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
@@ -21,6 +20,7 @@ import com.researchspace.service.UserManager;
 import com.researchspace.service.impl.AbstractAppInitializor;
 import com.researchspace.testutils.ApiV2Fixture;
 import com.researchspace.testutils.ApiV2WebIntegrationTest;
+import com.researchspace.testutils.BookingFlagScope;
 import java.util.List;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -55,7 +55,7 @@ class BookingSettingsControllerMVCIT {
   private ApiV2Fixture fixture;
   private MockMvc mockMvc;
   private User sysadmin;
-  private boolean originalBookingEnabled;
+  private BookingFlagScope bookingFlag;
   private BookingSchedulingSettings originalSettings;
   private BookingDisplaySettings originalDisplaySettings;
 
@@ -66,9 +66,7 @@ class BookingSettingsControllerMVCIT {
     sysadmin = userManager.getUserByUsername(AbstractAppInitializor.SYSADMIN_UNAME);
     originalSettings = BookingSchedulingSettings.from(settingsManager.getDefaults(sysadmin));
     originalDisplaySettings = BookingDisplaySettings.from(settingsManager.getDefaults(sysadmin));
-    originalBookingEnabled =
-        featureFlags.getFeatureFlag(BOOKING_ENABLED, sysadmin).orElseThrow().isBaselineValue();
-    setBookingEnabled(true);
+    bookingFlag = BookingFlagScope.enable(featureFlags, sysadmin);
   }
 
   @AfterEach
@@ -92,7 +90,7 @@ class BookingSettingsControllerMVCIT {
         current.getConfigurationVersion(),
         sysadmin,
         sysadmin);
-    setBookingEnabled(originalBookingEnabled);
+    bookingFlag.close();
     fixture.cleanUp();
   }
 
@@ -135,7 +133,7 @@ class BookingSettingsControllerMVCIT {
 
   @Test
   void rejectsRequestsWhenBookingIsDisabled() throws Exception {
-    setBookingEnabled(false);
+    bookingFlag.set(false);
     mockMvc
         .perform(get("/api/v2/booking-settings").header("apiKey", fixture.userKey()))
         .andExpect(status().isNotFound());
@@ -383,13 +381,6 @@ class BookingSettingsControllerMVCIT {
                 .content(body(before.isAllowDoubleBooking())))
         .andExpect(status().isPreconditionFailed())
         .andExpect(jsonPath("$.code").value("errors.api.v2.bookingConfiguration.stale"));
-  }
-
-  private void setBookingEnabled(boolean enabled) {
-    featureFlags
-        .updateFeatureFlag(
-            BOOKING_ENABLED, new FeatureFlagManager.Patch(enabled, false, null), sysadmin, sysadmin)
-        .orElseThrow();
   }
 
   private static String body(boolean allowDoubleBooking) {

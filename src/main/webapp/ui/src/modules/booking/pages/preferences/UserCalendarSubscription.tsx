@@ -13,7 +13,7 @@ import {
   type UserCalendarSubscriptionStatus,
   userCalendarSubscriptionQuery,
 } from "@/modules/booking/domain/bookableItemCalendarSubscription";
-import { ApiV2ProblemError } from "@/modules/common/api/v2/ApiV2ProblemError";
+import { isApiV2Problem } from "@/modules/common/api/v2/ApiV2ProblemError";
 import type { getUserBookingCalendarSubscription } from "@/modules/common/api/v2/generated/users/users";
 import { getGetUserBookingCalendarSubscriptionQueryKey } from "@/modules/common/api/v2/generated/users/users";
 import {
@@ -113,7 +113,7 @@ export function UserCalendarSubscription() {
       setCachedSubscription(rotated);
     },
     onError: async (error) => {
-      if (error instanceof ApiV2ProblemError && error.status === 412) {
+      if (isApiV2Problem(error, { status: 412 })) {
         const refreshed = await status.refetch();
         const nextFocus = focusTargetAfterRefetch(refreshed);
         if (nextFocus === "create") setLinkFeedback("disconnected");
@@ -147,7 +147,7 @@ export function UserCalendarSubscription() {
     },
   });
   const pending = create.isPending || rotate.isPending || revoke.isPending;
-  const rotateConflict = rotate.error instanceof ApiV2ProblemError && rotate.error.status === 412;
+  const rotateConflict = isApiV2Problem(rotate.error, { status: 412 });
 
   useEffect(() => {
     if (confirmingReplace || pending || dialogRestoresFocus.current) return;

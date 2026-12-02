@@ -52,10 +52,11 @@ const resource = {
       const page = params.page ?? 1;
       const limit = params.limit ?? 5;
       return {
-        ...v2ListEnvelope(storyRecords.slice((page - 1) * limit, page * limit)),
-        ...(params.totals ? { totalDocs: storyRecords.length } : {}),
-        page,
-        limit,
+        ...v2ListEnvelope(storyRecords.slice((page - 1) * limit, page * limit), {
+          page,
+          limit,
+          totals: params.totals ? storyRecords.length : false,
+        }),
         hasNextPage: page * limit < storyRecords.length,
       };
     },

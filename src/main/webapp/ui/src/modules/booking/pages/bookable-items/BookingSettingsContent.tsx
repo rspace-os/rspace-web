@@ -13,18 +13,16 @@ import {
   SchedulingSettingsSchema,
 } from "@/modules/booking/configuration/schedulingSettingsSchema";
 import {
+  BookingDisplayPreferencesFormSchema,
   browserTimeZone,
-  hasValidAvailabilityWindow,
-  hasValidCustomTimezone,
 } from "@/modules/booking/domain/bookingDisplayPreferences";
-import { ApiV2ProblemError } from "@/modules/common/api/v2/ApiV2ProblemError";
+import { isApiV2Problem } from "@/modules/common/api/v2/ApiV2ProblemError";
 import {
   invalidateGetAdminBookingSettings,
   invalidateGetBookingSettings,
 } from "@/modules/common/api/v2/generated/booking-settings/booking-settings";
 import type { BookingDisplayPreferencesReplacement } from "@/modules/common/api/v2/generated/models/bookingDisplayPreferencesReplacement";
 import { invalidateGetMyBookingPreferences } from "@/modules/common/api/v2/generated/users/users";
-import { BookingDisplayPreferencesReplacementSchema } from "@/modules/common/api/v2/generated/valibot/schemas";
 import { DirtyNavigationGuard } from "@/modules/common/navigation/DirtyNavigationGuard";
 import { Button } from "@/modules/common/ui/button";
 import { FieldError } from "@/modules/common/ui/field";
@@ -80,11 +78,7 @@ export function BookingSettingsContent() {
       await invalidateGetMyBookingPreferences(queryClient);
     },
   });
-  const preferenceValues = { ...displaySettings, customTimezone: displaySettings.customTimezone ?? null };
-  const displaySettingsValid =
-    v.safeParse(BookingDisplayPreferencesReplacementSchema, displaySettings).success &&
-    hasValidAvailabilityWindow(preferenceValues) &&
-    hasValidCustomTimezone(preferenceValues);
+  const displaySettingsValid = v.is(BookingDisplayPreferencesFormSchema, displaySettings);
   const dirty = isDirty(form) || !isEqual(displaySettings, displayInput(settings));
 
   // Refresh the server baseline only when no local edits (including weekday hours) would be lost.
@@ -94,7 +88,7 @@ export function BookingSettingsContent() {
     }
   }, [loadedSettings, settings, dirty, mutation.isPending]);
 
-  const stale = mutation.error instanceof ApiV2ProblemError && mutation.error.status === 412;
+  const stale = isApiV2Problem(mutation.error, { status: 412 });
 
   const saved = mutation.isSuccess && !dirty;
   const pending = mutation.isPending || reloading;

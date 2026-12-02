@@ -12,34 +12,29 @@ import {
   type BookingFormSubmission,
   type EditableBooking,
 } from "@/modules/booking/creation/BookingForm";
+import { isEditableBooking } from "@/modules/booking/creation/editableBooking";
 import { TimelineWindowEditor } from "@/modules/booking/creation/TimelineWindowEditor";
 import { timelinePolicy } from "@/modules/booking/creation/timelineRange";
+import { useBookingDraftAvailability } from "@/modules/booking/creation/useBookingDraftAvailability";
 import {
   bookingProblemFeedback,
   isBookingConflictError,
   isBookingOutcomeUncertain,
-  withBookingProblemConflict,
 } from "@/modules/booking/creation/useCreateBooking";
-import { bookingConflicts, calendarAvailabilityRow } from "@/modules/booking/domain/availability";
 import { type BookingListDocument, bookingEditMutationOptions, fetchBooking } from "@/modules/booking/domain/booking";
 import { useBookingTimeFormat } from "@/modules/booking/domain/bookingDisplayPreferences";
-import { ALWAYS_OPEN } from "@/modules/booking/domain/bookingOpeningHours";
+import { invalidateBookingRecord } from "@/modules/booking/domain/bookingInvalidation";
 import {
   bookingDisplayLocale,
   formatBookingDateTime,
   wallClockDraftFromInstants,
 } from "@/modules/booking/domain/bookingTime";
-import { useCalendarAvailability } from "@/modules/booking/domain/useCalendarAvailability";
 import { createBookingEventNotice, useBookingNotices } from "@/modules/booking/feedback/BookingNotices";
-import { ApiV2ProblemError } from "@/modules/common/api/v2/ApiV2ProblemError";
+import { bookingFormFeedback } from "@/modules/booking/pages/bookings/bookingFormFeedback";
+import { isApiV2Problem } from "@/modules/common/api/v2/ApiV2ProblemError";
 import { getSearchCalendarEventsQueryKey } from "@/modules/common/api/v2/generated/booking-calendar/booking-calendar";
 import { getSearchCalendarCatalogueQueryKey } from "@/modules/common/api/v2/generated/booking-catalogue/booking-catalogue";
-import {
-  getUpdateBookingMutationOptions,
-  invalidateGetBooking,
-  invalidateListBookings,
-} from "@/modules/common/api/v2/generated/bookings/bookings";
-import { epochMillisecondsOf } from "@/modules/common/time/instant";
+import { getUpdateBookingMutationOptions } from "@/modules/common/api/v2/generated/bookings/bookings";
 import { Alert, AlertDescription } from "@/modules/common/ui/alert";
 import { Button } from "@/modules/common/ui/button";
 import { Skeleton } from "@/modules/common/ui/skeleton";
@@ -47,8 +42,8 @@ import { Skeleton } from "@/modules/common/ui/skeleton";
 /** A save rejected because the booking changed after the version the draft was saved against. */
 function isStaleEditError(error: unknown): boolean {
   return (
-    error instanceof ApiV2ProblemError &&
-    (error.status === 412 || error.code === "errors.api.v2.booking.concurrentModification")
+    isApiV2Problem(error, { status: 412 }) ||
+    isApiV2Problem(error, { code: "errors.api.v2.booking.concurrentModification" })
   );
 }
 
@@ -108,6 +103,12 @@ export function InlineBookingEditor({
   const [formState, setFormState] = React.useState<BookingFormState | null>(null);
   const [windowAdjustment, setWindowAdjustment] = React.useState<BookingFormState["draft"]>();
   const updateOptions = getUpdateBookingMutationOptions(queryClient);
+  const refreshBooking = () =>
+    Promise.all([
+      invalidateBookingRecord(queryClient, event.id),
+      queryClient.invalidateQueries({ queryKey: getSearchCalendarEventsQueryKey() }),
+      queryClient.invalidateQueries({ queryKey: getSearchCalendarCatalogueQueryKey() }),
+    ]);
   const editOptions = bookingEditMutationOptions(queryClient, base, staleEdit);
   const mutation = useMutation({
     mutationFn: ({ submission, version }: { submission: BookingFormSubmission; version: number }) =>
@@ -154,23 +155,11 @@ export function InlineBookingEditor({
             onClose();
           } else {
             setRejectedVersion(version);
-            if (server.target && server.canEdit && server.state === "CONFIRMED" && server.privacy === "full") {
-              setLatest({
-                ...event,
-                ...server,
-                target: server.target,
-                canEdit: true,
-                state: "CONFIRMED",
-                privacy: "full",
-              });
+            if (isEditableBooking(server)) {
+              setLatest({ ...event, ...server });
             }
           }
-          await Promise.all([
-            invalidateListBookings(queryClient),
-            invalidateGetBooking(queryClient, event.id),
-            queryClient.invalidateQueries({ queryKey: getSearchCalendarEventsQueryKey() }),
-            queryClient.invalidateQueries({ queryKey: getSearchCalendarCatalogueQueryKey() }),
-          ]);
+          await refreshBooking();
         } catch {
           // Keep the original precondition until the server can be checked.
           setRejectedVersion(version);
@@ -179,16 +168,8 @@ export function InlineBookingEditor({
         }
         return;
       }
-      if (
-        error instanceof ApiV2ProblemError &&
-        (error.code === "errors.api.v2.forbidden" || error.code === "errors.api.v2.booking.state.transition")
-      ) {
-        await Promise.all([
-          invalidateListBookings(queryClient),
-          invalidateGetBooking(queryClient, event.id),
-          queryClient.invalidateQueries({ queryKey: getSearchCalendarEventsQueryKey() }),
-          queryClient.invalidateQueries({ queryKey: getSearchCalendarCatalogueQueryKey() }),
-        ]);
+      if (isApiV2Problem(error, { code: ["errors.api.v2.forbidden", "errors.api.v2.booking.state.transition"] })) {
+        await refreshBooking();
       }
       await editOptions.onError(error);
     },
@@ -222,36 +203,14 @@ export function InlineBookingEditor({
     });
     editorRef.current?.querySelector<HTMLElement>("textarea")?.focus();
   };
-  // Checked as soon as both endpoints are entered, before the item's rules are met.
   const enteredWindow = formState?.enteredWindow;
-  const intervalChanged = Boolean(
-    enteredWindow &&
-      (Temporal.Instant.compare(enteredWindow.start, base.start) !== 0 ||
-        Temporal.Instant.compare(enteredWindow.end, base.end) !== 0),
-  );
-  const availabilityRow = configuration.data
-    ? calendarAvailabilityRow({
-        ...configuration.data,
-        eventKind: event.kind,
-        // Opening hours are the form's own check, so closed time must not read as an overlap here.
-        ...ALWAYS_OPEN,
-        // Fetch overlaps even when the configuration permits double booking so the form can explain them.
-        allowDoubleBooking: false,
-      })
-    : undefined;
-  const availabilityInterval = enteredWindow
-    ? {
-        ...enteredWindow,
-        date: formState.draft.startDate,
-        timeZone: configuration.data?.timezone ?? timezone,
-        elapsedMinutes: (epochMillisecondsOf(enteredWindow.end) - epochMillisecondsOf(enteredWindow.start)) / 60_000,
-      }
-    : { start: "", end: "", date: "", timeZone: timezone, elapsedMinutes: 0 };
-  const availability = useCalendarAvailability(
-    availabilityRow && intervalChanged ? [availabilityRow] : [],
-    availabilityInterval,
-  );
-  const checkingAvailability = Boolean(availabilityRow && intervalChanged && availability.isPending);
+  const availability = useBookingDraftAvailability({
+    formState: formState ?? undefined,
+    displayTimezone: timezone,
+    eventKind: event.kind,
+    originalWindow: { start: base.start, end: base.end },
+    excludedBookingId: event.id,
+  });
   // Keeps the policy's identity, so the timeline editor's adjuster is rebuilt only when the item or kind changes.
   const policy = React.useMemo(
     () =>
@@ -260,19 +219,6 @@ export function InlineBookingEditor({
         : undefined,
     [configuration.data, event.kind],
   );
-  const availabilityViolation = Boolean(
-    availability.isSuccess &&
-      availability.data.get(event.target.globalId)?.some((interval) => interval.source.id !== `booking:${event.id}`),
-  );
-  const conflicts = availabilityViolation
-    ? bookingConflicts(availability.data?.get(event.target.globalId) ?? [], timezone, event.id)
-    : [];
-  const canOverlapBookings =
-    event.kind === "BOOKING" &&
-    configuration.data?.allowDoubleBooking === true &&
-    conflicts.length > 0 &&
-    conflicts.every(({ kind }) => kind === "BOOKING");
-  const conflictBlocksSubmission = availabilityViolation && !canOverlapBookings;
 
   if (configuration.isPending) {
     return (
@@ -308,6 +254,16 @@ export function InlineBookingEditor({
   const problem = bookingProblemFeedback(saveError, bookingT, {
     displayTimezone: timezone,
     target: configuration.data,
+  });
+  const feedback = bookingFormFeedback({
+    problem,
+    availability,
+    interactionActive: false,
+    fallbackError:
+      !saveError && availability.violation && availability.conflicts.length === 0
+        ? bookingT("bookings.errors.overlap")
+        : undefined,
+    t: bookingT,
   });
   return (
     <>
@@ -376,15 +332,8 @@ export function InlineBookingEditor({
                   setCheckingOutcome(true);
                   try {
                     const server = await fetchBooking(event.id);
-                    if (server.target && server.canEdit && server.state === "CONFIRMED" && server.privacy === "full") {
-                      setLatest({
-                        ...event,
-                        ...server,
-                        target: server.target,
-                        canEdit: true,
-                        state: "CONFIRMED",
-                        privacy: "full",
-                      });
+                    if (isEditableBooking(server)) {
+                      setLatest({ ...event, ...server });
                     }
                   } catch {
                     // Leave retry and discard available after an unsuccessful re-check.
@@ -415,19 +364,11 @@ export function InlineBookingEditor({
           booking={base}
           configuration={configuration.data}
           pending={mutation.isPending || checkingOutcome}
-          error={
-            isBookingOutcomeUncertain(saveError)
-              ? t("bookings.errors.outcomeUncertain")
-              : (problem.message ??
-                (!saveError && availabilityViolation && conflicts.length === 0
-                  ? t("bookings.errors.overlap")
-                  : undefined))
-          }
-          conflicts={withBookingProblemConflict(conflicts, problem.conflict)}
-          conflictSeverity={canOverlapBookings && !isBookingConflictError(mutation.error) ? "warning" : "error"}
+          {...feedback}
+          error={isBookingOutcomeUncertain(saveError) ? t("bookings.errors.outcomeUncertain") : feedback.error}
           submissionBlocked={
-            checkingAvailability ||
-            conflictBlocksSubmission ||
+            availability.checking ||
+            availability.blocksSubmission ||
             isBookingConflictError(mutation.error) ||
             (staleEdit && (!latest || confirmedVersion !== latest.version)) ||
             checkingOutcome

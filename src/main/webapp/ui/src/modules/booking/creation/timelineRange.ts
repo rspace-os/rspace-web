@@ -439,12 +439,7 @@ export function proposeDragRange(
   // Calendar increments are measured in elapsed minutes across clock changes.
   let best: Temporal.Instant | undefined;
   for (let days = rule.days; days <= Math.ceil(limit / 1380) + rule.days; days += rule.days) {
-    const targetDate = fixed
-      .toZonedDateTimeISO(policy.schedulingTimezone)
-      .toPlainDate()
-      .add({ days: forward ? days : -days });
-    const time = fixed.toZonedDateTimeISO(policy.schedulingTimezone).toPlainTime().toString({ smallestUnit: "minute" });
-    const resolution = resolveWallClock(targetDate.toString(), time, policy.schedulingTimezone);
+    const { resolution } = dayIncrementEnd(fixed, policy.schedulingTimezone, forward ? days : -days);
     if (resolution.kind !== "unique") continue;
     const moved = Temporal.Instant.from(resolution.instant);
     if (Math.abs(moved.since(fixed).total("minutes")) > limit) break;

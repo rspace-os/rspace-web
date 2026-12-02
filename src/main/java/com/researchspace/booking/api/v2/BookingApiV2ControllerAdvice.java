@@ -27,10 +27,13 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 @Order(Ordered.HIGHEST_PRECEDENCE)
 public class BookingApiV2ControllerAdvice extends ApiV2ControllerAdvice {
   private final MessageSourceUtils messages;
+  private final BookingViewerClock viewerClock;
 
-  public BookingApiV2ControllerAdvice(MessageSourceUtils messages, ApiV2ProblemFactory problems) {
+  public BookingApiV2ControllerAdvice(
+      MessageSourceUtils messages, ApiV2ProblemFactory problems, BookingViewerClock viewerClock) {
     super(messages, problems);
     this.messages = messages;
+    this.viewerClock = viewerClock;
   }
 
   @ExceptionHandler(InvalidBookingSchedulingSettingsException.class)
@@ -50,7 +53,8 @@ public class BookingApiV2ControllerAdvice extends ApiV2ControllerAdvice {
   public ResponseEntity<ApiV2Problem> handleBookingPolicy(BookingPolicyException ex) {
     String code = ex.reason().errorCode();
     Object[] arguments =
-        BookingPolicyProblemArguments.of(ex, messages, LocaleContextHolder.getLocale());
+        BookingPolicyProblemArguments.of(
+            ex, messages, LocaleContextHolder.getLocale(), viewerClock.hourCycle());
     if (ex.maximumDurationMinutes().isEmpty()) {
       return problems.problem(HttpStatus.BAD_REQUEST, code, arguments);
     }

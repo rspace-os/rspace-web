@@ -89,6 +89,7 @@ public final class TimeSlotBookingResourceOperations
   private final FeatureFlagManager featureFlags;
   private final CollectionDescription<TimeSlotBooking> description;
   private final BookingLocationFilterManager locations;
+  private final BookingViewerClock viewerClock;
 
   public TimeSlotBookingResourceOperations(
       TimeSlotBookingManager manager,
@@ -97,8 +98,10 @@ public final class TimeSlotBookingResourceOperations
           CollectionDescription<TimeSlotBooking> description,
       MessageSourceUtils messages,
       BookingLocationFilterManager locations,
-      BookingCreateExecutor creates) {
+      BookingCreateExecutor creates,
+      BookingViewerClock viewerClock) {
     this.creates = creates;
+    this.viewerClock = viewerClock;
     this.messages = messages;
     this.manager = manager;
     this.featureFlags = featureFlags;
@@ -119,7 +122,10 @@ public final class TimeSlotBookingResourceOperations
                 .arguments(
                     exception ->
                         BookingPolicyProblemArguments.of(
-                            exception, messages, LocaleContextHolder.getLocale()))
+                            exception,
+                            messages,
+                            LocaleContextHolder.getLocale(),
+                            viewerClock.hourCycle()))
                 .extensions(
                     exception ->
                         exception.maximumDurationMinutes().isEmpty()
@@ -147,7 +153,7 @@ public final class TimeSlotBookingResourceOperations
                 .status(HttpStatus.CONFLICT)
                 .documentedError(
                     "errors.api.v2.booking.target.unavailable",
-                    "The selected target is unavailable.")
+                    "The selected target is missing, disabled or not readable by the caller.")
                 .build(),
             ApiV2ErrorMapping.forException(BookingOverlapException.class)
                 .status(HttpStatus.CONFLICT)
@@ -309,14 +315,8 @@ public final class TimeSlotBookingResourceOperations
     if (filter == null) {
       return request;
     }
-    return new ResourceRequest(
-        BookingRequesterFilters.visibleRequestersOnly(filter, subject.getId()),
-        request.serverConstraint(),
-        request.sort(),
-        request.page(),
-        request.fieldSelections(),
-        request.includes(),
-        request.runtime());
+    return request.withFilter(
+        BookingRequesterFilters.visibleRequestersOnly(filter, subject.getId()));
   }
 
   @Override
