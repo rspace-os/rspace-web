@@ -7,6 +7,7 @@ import TransRichText from "@/modules/common/i18n/TransRichText";
 import ApiService from "../../common/InvApiService";
 import { decodeTagString, encodeTagString } from "../../components/Tags/ParseEncodedTagStrings";
 import { allAreValid, IsInvalid, IsValid, type ValidationResult } from "../../components/ValidatingSubmitButton";
+import { isSameFilestoreTarget } from "../../Inventory/components/Fields/Link/linkTarget";
 import type { SortProperty } from "../../Inventory/components/Tables/SortableProperty";
 import { getErrorMessage } from "../../util/error";
 import { capImageAt1MB } from "../../util/images";
@@ -1357,8 +1358,7 @@ export default class InventoryBaseRecord
           existingLink.relationType === incomingLink.relationType &&
           existingLink.targetGlobalId === incomingLink.targetGlobalId &&
           (existingLink.versionPin ?? null) === (incomingLink.versionPin ?? null) &&
-          (existingLink.filestoreTarget?.filestoreId ?? null) === (incomingLink.filestoreTarget?.filestoreId ?? null) &&
-          (existingLink.filestoreTarget?.remotePath ?? null) === (incomingLink.filestoreTarget?.remotePath ?? null));
+          isSameFilestoreTarget(existingLink.filestoreTarget, incomingLink.filestoreTarget));
       const areEqual = isEqual(pick(field, ["name", "type"]), pick(updatedField, ["name", "type"])) && linkUnchanged;
       if (areEqual) {
         field.setAttributes(attrs);
