@@ -217,6 +217,36 @@ describe("ExportRepo", () => {
     await switchFromZenodoToDataverse();
   });
 
+  test("asks for a subject again after switching to a repository that does not list the chosen one", async () => {
+    const user = userEvent.setup();
+    const repos = [
+      { ...repoList[0], repoName: "app.dataverse", displayName: "Dataverse", repoCfg: -1 },
+      {
+        ...repoList[0],
+        repoName: "app.figshare",
+        displayName: "Figshare",
+        subjects: [{ id: null, name: "Chemistry", parentSubject: null }],
+        repoCfg: -1,
+      },
+    ];
+    const { validator, request } = renderStep(repos, {
+      answers: {
+        title: "Survey data",
+        description: "Survey data",
+        subject: "History",
+        // seeded, so the repository forms do not look up the current user
+        authors: [{ uniqueName: "user user", email: "user@user.com", type: "Author" }],
+        contacts: [{ uniqueName: "user user", email: "user@user.com", type: "Contact" }],
+      },
+    });
+    await expect(validator.isValid()).resolves.toBe(true);
+
+    await user.click(screen.getByRole("radio", { name: "Figshare" }));
+
+    await expect(validator.isValid()).resolves.toBe(false);
+    expect(request()?.meta.subject).toBe("");
+  });
+
   describe("Plans sent with the export", () => {
     const plans: Array<Plan> = [
       {

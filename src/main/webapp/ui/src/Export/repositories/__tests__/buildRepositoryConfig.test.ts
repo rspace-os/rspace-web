@@ -15,7 +15,8 @@ const plan = (id: number): Plan => ({
 const mkRepo = (repoName: string): Repo => ({
   repoName,
   displayName: repoName,
-  subjects: [],
+  subjects: [{ id: null, name: "Physics", parentSubject: null }],
+  metadataLanguages: [{ title: "French", locale: "fr" }],
   license: {
     licenseRequired: true,
     otherLicensePermitted: false,
@@ -122,6 +123,18 @@ describe("buildRepositoryConfig", () => {
   ])("sends only the other properties %s uses", (repoName, expected) => {
     const form = { ...DEFAULT_REPOSITORY_FORM, otherProperties: { metadataLanguage: "fr", funder: '{"name":"NSF"}' } };
     expect(meta(buildRepositoryConfig(form, [mkRepo(repoName)])).otherProperties).toEqual(expected);
+  });
+
+  test("sends no subject when the chosen repository does not list the remembered one", () => {
+    const config = buildRepositoryConfig({ ...DEFAULT_REPOSITORY_FORM, subject: "Astronomy" }, [
+      mkRepo("app.dataverse"),
+    ]);
+    expect(meta(config).subject).toBe("");
+  });
+
+  test("sends no metadata language that the Dataverse configuration does not list", () => {
+    const form = { ...DEFAULT_REPOSITORY_FORM, otherProperties: { metadataLanguage: "de" } };
+    expect(meta(buildRepositoryConfig(form, [mkRepo("app.dataverse")])).otherProperties).toEqual({});
   });
 
   test("builds no repository part when no repository is listed", () => {
