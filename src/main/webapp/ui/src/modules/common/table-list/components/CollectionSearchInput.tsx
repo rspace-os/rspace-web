@@ -50,6 +50,7 @@ export function CollectionSearchInput({
       />
       <Input
         aria-label={t("tableList.search.label", { collection: collectionLabel })}
+        data-table-list-search
         className="h-8 bg-background pr-9 pl-9"
         placeholder={t("tableList.search.label", { collection: collectionLabel })}
         value={draft}
