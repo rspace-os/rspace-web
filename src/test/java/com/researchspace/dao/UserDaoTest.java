@@ -33,6 +33,7 @@ import java.util.*;
 import java.util.stream.Collectors;
 import org.apache.commons.io.IOUtils;
 import org.hibernate.Hibernate;
+import org.hibernate.proxy.HibernateProxy;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -157,20 +158,26 @@ public class UserDaoTest extends BaseDaoTestCase {
 
   @Test
   public void saveUserOfDetachedUserWhoseMembershipWasDeleted() {
-    User staleMember = detachedGroupMemberWithMembershipDeleted();
+    StaleMember stale = detachedMemberOfTwoGroupsWithOneMembershipDeleted();
+    User staleMember = stale.user();
 
     staleMember.setFirstName("changed");
     userDao.saveUser(staleMember);
     clearSession();
 
     assertEquals("changed", userDao.get(staleMember.getId()).getFirstName());
-    assertThat(staleMember.getUserGroups()).isEmpty();
+    assertThat(staleMember.getUserGroups())
+        .extracting(ug -> ug.getGroup().getId())
+        .containsExactly(stale.keptGroupId());
   }
 
   @Test
   public void saveUserOfDetachedUserWhoseDeletedMembershipIsOnlyInTheSnapshot() {
-    User staleMember = detachedGroupMemberWithMembershipDeleted();
-    staleMember.getUserGroups().clear();
+    StaleMember stale = detachedMemberOfTwoGroupsWithOneMembershipDeleted();
+    User staleMember = stale.user();
+    staleMember
+        .getUserGroups()
+        .removeIf(ug -> ug.getGroup().getId().equals(stale.removedGroupId()));
 
     staleMember.setFirstName("changed");
     userDao.saveUser(staleMember);
@@ -179,29 +186,39 @@ public class UserDaoTest extends BaseDaoTestCase {
     assertEquals("changed", userDao.get(staleMember.getId()).getFirstName());
   }
 
-  private User detachedGroupMemberWithMembershipDeleted() {
+  private record StaleMember(User user, Long removedGroupId, Long keptGroupId) {}
+
+  private StaleMember detachedMemberOfTwoGroupsWithOneMembershipDeleted() {
     User pi = createAndSaveUserIfNotExists(getRandomAlphabeticString("pi"), Constants.PI_ROLE);
     User member = createAndSaveUserIfNotExists(getRandomAlphabeticString("m"));
-    Group group = createGroup(getRandomAlphabeticString("g"), pi);
-    group.addMember(pi, RoleInGroup.PI);
-    group.addMember(member, RoleInGroup.DEFAULT);
-    grpdao.save(group);
+    Long removedGroupId = groupWithMember(pi, member).getId();
+    Long keptGroupId = groupWithMember(pi, member).getId();
     clearSession();
     User staleMember = userDao.get(member.getId());
     sessionFactory.getCurrentSession().evict(staleMember);
     sessionFactory
         .getCurrentSession()
-        .createMutationQuery("delete from UserGroup ug where ug.user.id = :id")
-        .setParameter("id", member.getId())
+        .createMutationQuery(
+            "delete from UserGroup ug where ug.user.id = :userId and ug.group.id = :groupId")
+        .setParameter("userId", member.getId())
+        .setParameter("groupId", removedGroupId)
         .executeUpdate();
     clearSession();
-    return staleMember;
+    return new StaleMember(staleMember, removedGroupId, keptGroupId);
+  }
+
+  private Group groupWithMember(User pi, User member) {
+    Group group = createGroup(getRandomAlphabeticString("g"), pi);
+    group.addMember(pi, RoleInGroup.PI);
+    group.addMember(member, RoleInGroup.DEFAULT);
+    return grpdao.save(group);
   }
 
   @Test
   public void saveUserOfDetachedProxy() {
     Long id = detachedUserWithUserRole().getId();
     User proxy = sessionFactory.getCurrentSession().getReference(User.class, id);
+    assertInstanceOf(HibernateProxy.class, proxy);
     Hibernate.initialize(proxy);
     sessionFactory.getCurrentSession().evict(proxy);
 
