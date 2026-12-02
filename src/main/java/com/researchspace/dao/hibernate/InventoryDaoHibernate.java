@@ -9,6 +9,7 @@ import com.researchspace.model.sort.InventorySort;
 import com.researchspace.service.inventory.InventoryPermissionUtils;
 import jakarta.persistence.LockModeType;
 import java.io.Serializable;
+import java.util.Collection;
 import java.util.List;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -37,6 +38,26 @@ public class InventoryDaoHibernate<T extends InventoryRecord, PK extends Seriali
     // refresh would drop unflushed changes, and fails for a record not yet inserted
     getSession().flush();
     getSession().refresh(record, LockModeType.PESSIMISTIC_WRITE);
+  }
+
+  /**
+   * Locks the rows of these records, in id order, until the transaction ends. It reads only ids, so
+   * no row of an eager association is locked with them. Ids with no record of this type lock
+   * nothing.
+   */
+  public void lockRowsInIdOrder(Collection<Long> ids) {
+    if (ids.isEmpty()) {
+      return;
+    }
+    getSession()
+        .createQuery(
+            "select record.id from "
+                + persistentClass.getSimpleName()
+                + " record where record.id in :ids order by record.id",
+            Long.class)
+        .setParameterList("ids", ids)
+        .setLockMode(LockModeType.PESSIMISTIC_WRITE)
+        .getResultList();
   }
 
   protected String getOwnedByAndPermittedItemsSqlQueryFragment(

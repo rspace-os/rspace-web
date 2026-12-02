@@ -79,4 +79,10 @@ public interface ContainerDao extends GenericDao<Container, Long> {
    * {@code InventoryDaoHibernate#refreshForUpdate}.
    */
   void refreshForUpdate(Container record);
+
+  /**
+   * Locks the rows of these records, in id order, until the transaction ends; see {@code
+   * InventoryDaoHibernate#lockRowsInIdOrder}.
+   */
+  void lockRowsInIdOrder(Collection<Long> ids);
 }

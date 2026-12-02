@@ -1,6 +1,7 @@
 package com.researchspace.dao;
 
 import com.researchspace.model.inventory.SampleEntity;
+import java.util.Collection;
 
 /** For DAO operations common to all Inventory {@link SampleEntity} subtypes. */
 public interface SampleEntityDao<T extends SampleEntity> extends GenericDao<T, Long> {
@@ -33,4 +34,10 @@ public interface SampleEntityDao<T extends SampleEntity> extends GenericDao<T, L
    * {@code InventoryDaoHibernate#refreshForUpdate}.
    */
   void refreshForUpdate(T record);
+
+  /**
+   * Locks the rows of these records, in id order, until the transaction ends; see {@code
+   * InventoryDaoHibernate#lockRowsInIdOrder}.
+   */
+  void lockRowsInIdOrder(Collection<Long> ids);
 }
