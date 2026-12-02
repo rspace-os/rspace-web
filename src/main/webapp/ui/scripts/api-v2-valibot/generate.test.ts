@@ -11,11 +11,9 @@ type SecurityRequirement = NonNullable<OpenApiDocument["security"]>[number];
 function document(schemas: Record<string, unknown>, paths: Record<string, unknown> = {}): OpenApiDocument {
   return fixture({ security: [{ bearerAuth: [] }], components: { schemas }, paths });
 }
-// Runtime checks evaluate the emitted expressions; type assertions are checked separately by tsc.
 function compile(schemas: Record<string, unknown>): Record<string, v.GenericSchema> {
   const source = generate(document(schemas))
     .schemas.replace(/^import .*;$/gm, "")
-    .split("type Assert<")[0]
     .replaceAll("export const", "const");
   return new Function(
     "v",
@@ -328,4 +326,39 @@ describe("operation registry", () => {
 
 it("does not silently drop union sibling validation", () => {
   expect(() => schema({ anyOf: [{ type: "string" }], maxLength: 5 })).toThrow("Unsupported union sibling maxLength");
+});
+
+describe("model type checks", () => {
+  const checked = { type: "object", properties: { id: { type: "integer" } } };
+
+  it("passes when Orval checks every component", () => {
+    expect(() => generate(document({ Checked: checked }), { modelTypeChecks: true })).not.toThrow();
+  });
+  it("fails generation when Orval skips a component's checks", () => {
+    const skipped = { type: "object", properties: { size: { type: "integer", default: 10 } } };
+    expect(() => generate(document({ Checked: checked, Sized: skipped }), { modelTypeChecks: true })).toThrow(
+      "Orval skipped the model type checks of Sized (the default of an optional property",
+    );
+  });
+  it("fails generation when a component has no check", () => {
+    const native = 'import * as v from "valibot";\nexport const Checked = v.object({});\n';
+    expect(() => adapt(document({ Checked: checked }), native, { modelTypeChecks: true })).toThrow(
+      "Missing model type checks for Checked",
+    );
+  });
+  it("accepts a check that Biome puts on one line", () => {
+    const native = [
+      'import * as v from "valibot";',
+      "export const Checked = v.object({});",
+      "type SchemaModelTypeChecks = {",
+      "  Checked: [Assert<Extends<A, B>>, Assert<Extends<B, A>>];",
+      "};",
+      "",
+    ].join("\n");
+    expect(() => adapt(document({ Checked: checked }), native, { modelTypeChecks: true })).not.toThrow();
+    const later = native.replace("  Checked: [", "  Other: [").concat("type Later = {\n  Checked: [A];\n};\n");
+    expect(() => adapt(document({ Checked: checked }), later, { modelTypeChecks: true })).toThrow(
+      "Missing model type checks for Checked",
+    );
+  });
 });

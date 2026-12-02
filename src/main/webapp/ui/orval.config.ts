@@ -1,14 +1,11 @@
-import { readFileSync } from "node:fs";
 import { defineConfig, jsDoc, type OpenApiInfoObject } from "orval";
 import { buildInvalidationRules, getOperations } from "./scripts/api-v2-invalidation";
 import { filteredWhereOperations } from "./scripts/api-v2-valibot/filters";
 import { mutatorOverrides as deriveMutatorOverrides } from "./scripts/api-v2-valibot/mutators";
-import { parseOpenApiDocument } from "./scripts/api-v2-valibot/openapi";
+import { readApiV2OpenApi } from "./scripts/api-v2-valibot/openapi";
 import { crossResourceInvalidation } from "./src/modules/common/api/v2/crossResourceInvalidation";
 
-const spec = parseOpenApiDocument(
-  readFileSync(new URL("./src/modules/common/api/v2/openapi.generated.json", import.meta.url), "utf8"),
-);
+const spec = readApiV2OpenApi();
 // Binary successes select apiV2BlobFetch from the spec; operations whose response headers (ETag, Location) callers
 // read are listed here. Every operation declaring an ETag is either listed or excluded explicitly.
 const mutatorOverrides = deriveMutatorOverrides(spec, {
@@ -82,7 +79,7 @@ export default defineConfig({
           useSuspenseQuery: true,
           signal: true,
           useInvalidate: true,
-          mutationInvalidates: buildInvalidationRules(spec, crossResourceInvalidation),
+          mutationInvalidates: buildInvalidationRules(crossResourceInvalidation),
         },
         operations,
       },
@@ -95,7 +92,11 @@ export default defineConfig({
       mode: "single",
       target: "./src/modules/common/api/v2/generated/valibot/native.ts",
       formatter: "biome",
-      override: { valibot: { generateReusableSchemas: true } },
+      override: {
+        valibot: { generateReusableSchemas: true },
+        // Fails `pnpm tsc` when a component schema's output and its HTTP model are not assignable both ways.
+        modelTypeChecks: { models: "./src/modules/common/api/v2/generated/models" },
+      },
     },
   },
 });

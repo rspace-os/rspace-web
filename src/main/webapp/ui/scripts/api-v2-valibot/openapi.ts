@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import type {
   OpenApiDocument,
   OpenApiMediaTypeObject,
@@ -20,6 +22,13 @@ export type Content = Record<string, OpenApiMediaTypeObject>;
 export const parseOpenApiDocument = (text: string): OpenApiDocument =>
   secureJsonParse(text, null, { protoAction: "error", constructorAction: "error" });
 
+/** The UI's REST API v2 directory: the committed OpenAPI document and the `generated` client beside it. */
+export const API_V2_DIR = fileURLToPath(new URL("../../src/modules/common/api/v2/", import.meta.url));
+
+/** The committed REST API v2 OpenAPI document. */
+export const readApiV2OpenApi = (): OpenApiDocument =>
+  parseOpenApiDocument(readFileSync(`${API_V2_DIR}openapi.generated.json`, "utf8"));
+
 const componentSchemaPrefix = "#/components/schemas/";
 
 /**
@@ -34,6 +43,40 @@ export function componentRefName(ref: unknown): string | undefined {
 /** True for a `$ref` object, the only OpenAPI value whose `$ref` is a string. */
 export const isReference = (value: unknown): value is OpenApiReferenceObject =>
   typeof value === "object" && value !== null && "$ref" in value && typeof value.$ref === "string";
+
+type ComponentSection = "schemas" | "requestBodies" | "responses" | "parameters";
+
+/**
+ * Follows `#/components/<section>/<name>` references until a value that is not one, which for schemas may be a boolean
+ * schema. Fails on a reference into another section, a cycle or a missing component.
+ */
+export function resolveComponent<T extends object | boolean>(
+  document: OpenApiDocument,
+  value: T | OpenApiReferenceObject,
+  section: ComponentSection,
+): T;
+export function resolveComponent<T extends object | boolean>(
+  document: OpenApiDocument,
+  value: T | OpenApiReferenceObject | undefined,
+  section: ComponentSection,
+): T | undefined;
+export function resolveComponent<T extends object | boolean>(
+  document: OpenApiDocument,
+  value: T | OpenApiReferenceObject | undefined,
+  section: ComponentSection,
+): T | undefined {
+  const prefix = `#/components/${section}/`;
+  const seen = new Set<string>();
+  let current = value;
+  while (isReference(current)) {
+    const ref = current.$ref;
+    if (!ref.startsWith(prefix) || seen.has(ref)) throw new Error(`Unsupported reference ${ref}`);
+    seen.add(ref);
+    current = document.components?.[section]?.[ref.slice(prefix.length)] as T | OpenApiReferenceObject | undefined;
+    if (current === undefined) throw new Error(`Missing reference ${ref}`);
+  }
+  return current;
+}
 
 /** The HTTP methods Orval generates operations for. */
 export const httpMethods = Object.values(Verbs);
@@ -65,5 +108,14 @@ export const schemaType = (schema: SchemaOrReference | undefined): unknown =>
 export function operationsOf(item: OpenApiPathItemObject): [HttpMethod, OpenApiOperationObject][] {
   return Object.entries(item).flatMap(([method, operation]) =>
     methods.has(method) ? [[method as HttpMethod, operation as OpenApiOperationObject]] : [],
+  );
+}
+
+/** Every operation of the document with its path and method, in document order. */
+export function operations(document: OpenApiDocument): [string, HttpMethod, OpenApiOperationObject][] {
+  return Object.entries(document.paths ?? {}).flatMap(([path, item]) =>
+    operationsOf(item).map(
+      ([method, operation]) => [path, method, operation] as [string, HttpMethod, OpenApiOperationObject],
+    ),
   );
 }
