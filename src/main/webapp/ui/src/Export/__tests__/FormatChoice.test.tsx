@@ -2,8 +2,8 @@ import { act, render, screen } from "@testing-library/react";
 import MockAdapter from "axios-mock-adapter";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import axios from "@/common/axios";
-import { mkValidator } from "../../util/Validator";
 import FormatChoice from "../FormatChoice";
+import WithExportForm from "./WithExportForm";
 
 const mockAxios = new MockAdapter(axios);
 beforeEach(() => {
@@ -15,22 +15,18 @@ describe("FormatChoice", () => {
     test("When the repo/uiConfig endpoint returns an empty list, the switch should be disabled.", async () => {
       mockAxios.onGet("/repository/ajax/repo/uiConfig").reply(200, []);
       render(
-        <FormatChoice
-          exportSelection={{
-            type: "selection",
-            exportTypes: [],
-            exportNames: [],
-            exportIds: [],
+        <WithExportForm
+          values={{
+            exportSelection: {
+              type: "selection",
+              exportTypes: [],
+              exportNames: [],
+              exportIds: [],
+            },
           }}
-          exportConfigUpdate={() => {}}
-          archiveType={""}
-          allowFileStores={false}
-          repoSelected={false}
-          fileStoresSelected={false}
-          allVersions={false}
-          updateFileStores={() => {}}
-          validator={mkValidator()}
-        />,
+        >
+          {(form) => <FormatChoice form={form} allowFileStores={false} defaultPageSize="A4" />}
+        </WithExportForm>,
       );
       expect(
         await screen.findByRole("checkbox", {
@@ -73,22 +69,18 @@ describe("FormatChoice", () => {
         },
       ]);
       render(
-        <FormatChoice
-          exportSelection={{
-            type: "selection",
-            exportTypes: [],
-            exportNames: [],
-            exportIds: [],
+        <WithExportForm
+          values={{
+            exportSelection: {
+              type: "selection",
+              exportTypes: [],
+              exportNames: [],
+              exportIds: [],
+            },
           }}
-          exportConfigUpdate={() => {}}
-          archiveType={""}
-          allowFileStores={false}
-          repoSelected={false}
-          fileStoresSelected={false}
-          allVersions={false}
-          updateFileStores={() => {}}
-          validator={mkValidator()}
-        />,
+        >
+          {(form) => <FormatChoice form={form} allowFileStores={false} defaultPageSize="A4" />}
+        </WithExportForm>,
       );
       expect(
         await screen.findByRole("checkbox", { name: "workspace:export.format.chooser.exportToRepository" }),
@@ -100,22 +92,18 @@ describe("FormatChoice", () => {
       mockAxios.onGet("deploymentproperties/ajax/property").reply(200, true);
       await act(() =>
         render(
-          <FormatChoice
-            exportSelection={{
-              type: "selection",
-              exportTypes: ["NORMAL"],
-              exportNames: ["foo"],
-              exportIds: ["1"],
+          <WithExportForm
+            values={{
+              exportSelection: {
+                type: "selection",
+                exportTypes: ["NORMAL"],
+                exportNames: ["foo"],
+                exportIds: ["1"],
+              },
             }}
-            exportConfigUpdate={() => {}}
-            archiveType={""}
-            allowFileStores={false}
-            repoSelected={false}
-            fileStoresSelected={false}
-            allVersions={false}
-            updateFileStores={() => {}}
-            validator={mkValidator()}
-          />,
+          >
+            {(form) => <FormatChoice form={form} allowFileStores={false} defaultPageSize="A4" />}
+          </WithExportForm>,
         ),
       );
       const wordElement = screen.getByText("workspace:export.format.chooser.formats.docHeading");
@@ -125,22 +113,18 @@ describe("FormatChoice", () => {
       mockAxios.onGet("deploymentproperties/ajax/property").reply(200, false);
       await act(() =>
         render(
-          <FormatChoice
-            exportSelection={{
-              type: "selection",
-              exportTypes: ["NORMAL"],
-              exportNames: ["foo"],
-              exportIds: ["1"],
+          <WithExportForm
+            values={{
+              exportSelection: {
+                type: "selection",
+                exportTypes: ["NORMAL"],
+                exportNames: ["foo"],
+                exportIds: ["1"],
+              },
             }}
-            exportConfigUpdate={() => {}}
-            archiveType={""}
-            allowFileStores={false}
-            repoSelected={false}
-            fileStoresSelected={false}
-            allVersions={false}
-            updateFileStores={() => {}}
-            validator={mkValidator()}
-          />,
+          >
+            {(form) => <FormatChoice form={form} allowFileStores={false} defaultPageSize="A4" />}
+          </WithExportForm>,
         ),
       );
       const wordElement = screen.queryAllByText("workspace:export.format.chooser.formats.docHeading");
@@ -157,22 +141,18 @@ describe("FormatChoice", () => {
       mockAxios.onGet("deploymentproperties/ajax/property").reply(200, true);
       await act(() =>
         render(
-          <FormatChoice
-            exportSelection={{
-              type: "selection",
-              exportTypes: ["NORMAL", "NORMAL"],
-              exportNames: ["foo", "bar"],
-              exportIds: ["1", "2"],
+          <WithExportForm
+            values={{
+              exportSelection: {
+                type: "selection",
+                exportTypes: ["NORMAL", "NORMAL"],
+                exportNames: ["foo", "bar"],
+                exportIds: ["1", "2"],
+              },
             }}
-            exportConfigUpdate={() => {}}
-            archiveType={""}
-            allowFileStores={false}
-            repoSelected={false}
-            fileStoresSelected={false}
-            allVersions={false}
-            updateFileStores={() => {}}
-            validator={mkValidator()}
-          />,
+          >
+            {(form) => <FormatChoice form={form} allowFileStores={false} defaultPageSize="A4" />}
+          </WithExportForm>,
         ),
       );
       expect(
@@ -185,22 +165,18 @@ describe("FormatChoice", () => {
       mockAxios.onGet("deploymentproperties/ajax/property").reply(200, true);
       await act(() =>
         render(
-          <FormatChoice
-            exportSelection={{
-              type: "selection",
-              exportTypes: ["FOLDER"],
-              exportNames: ["foo"],
-              exportIds: ["1"],
+          <WithExportForm
+            values={{
+              exportSelection: {
+                type: "selection",
+                exportTypes: ["FOLDER"],
+                exportNames: ["foo"],
+                exportIds: ["1"],
+              },
             }}
-            exportConfigUpdate={() => {}}
-            archiveType={""}
-            allowFileStores={false}
-            repoSelected={false}
-            fileStoresSelected={false}
-            allVersions={false}
-            updateFileStores={() => {}}
-            validator={mkValidator()}
-          />,
+          >
+            {(form) => <FormatChoice form={form} allowFileStores={false} defaultPageSize="A4" />}
+          </WithExportForm>,
         ),
       );
       expect(
@@ -213,22 +189,18 @@ describe("FormatChoice", () => {
       mockAxios.onGet("deploymentproperties/ajax/property").reply(200, true);
       await act(() =>
         render(
-          <FormatChoice
-            exportSelection={{
-              type: "selection",
-              exportTypes: ["NOTEBOOK"],
-              exportNames: ["foo"],
-              exportIds: ["1"],
+          <WithExportForm
+            values={{
+              exportSelection: {
+                type: "selection",
+                exportTypes: ["NOTEBOOK"],
+                exportNames: ["foo"],
+                exportIds: ["1"],
+              },
             }}
-            exportConfigUpdate={() => {}}
-            archiveType={""}
-            allowFileStores={false}
-            repoSelected={false}
-            fileStoresSelected={false}
-            allVersions={false}
-            updateFileStores={() => {}}
-            validator={mkValidator()}
-          />,
+          >
+            {(form) => <FormatChoice form={form} allowFileStores={false} defaultPageSize="A4" />}
+          </WithExportForm>,
         ),
       );
       expect(
@@ -241,22 +213,18 @@ describe("FormatChoice", () => {
       mockAxios.onGet("deploymentproperties/ajax/property").reply(200, true);
       await act(() =>
         render(
-          <FormatChoice
-            exportSelection={{
-              type: "selection",
-              exportTypes: ["MEDIA_FILE"],
-              exportNames: ["foo"],
-              exportIds: ["1"],
+          <WithExportForm
+            values={{
+              exportSelection: {
+                type: "selection",
+                exportTypes: ["MEDIA_FILE"],
+                exportNames: ["foo"],
+                exportIds: ["1"],
+              },
             }}
-            exportConfigUpdate={() => {}}
-            archiveType={""}
-            allowFileStores={false}
-            repoSelected={false}
-            fileStoresSelected={false}
-            allVersions={false}
-            updateFileStores={() => {}}
-            validator={mkValidator()}
-          />,
+          >
+            {(form) => <FormatChoice form={form} allowFileStores={false} defaultPageSize="A4" />}
+          </WithExportForm>,
         ),
       );
       expect(
@@ -270,22 +238,18 @@ describe("FormatChoice", () => {
     test("When the selected documents are all media files, .pdf export should be denied.", async () => {
       await act(() =>
         render(
-          <FormatChoice
-            exportSelection={{
-              type: "selection",
-              exportTypes: ["MEDIA_FILE", "MEDIA_FILE"],
-              exportNames: ["foo", "bar"],
-              exportIds: ["1", "2"],
+          <WithExportForm
+            values={{
+              exportSelection: {
+                type: "selection",
+                exportTypes: ["MEDIA_FILE", "MEDIA_FILE"],
+                exportNames: ["foo", "bar"],
+                exportIds: ["1", "2"],
+              },
             }}
-            exportConfigUpdate={() => {}}
-            archiveType={""}
-            allowFileStores={false}
-            repoSelected={false}
-            fileStoresSelected={false}
-            allVersions={false}
-            updateFileStores={() => {}}
-            validator={mkValidator()}
-          />,
+          >
+            {(form) => <FormatChoice form={form} allowFileStores={false} defaultPageSize="A4" />}
+          </WithExportForm>,
         ),
       );
       expect(
