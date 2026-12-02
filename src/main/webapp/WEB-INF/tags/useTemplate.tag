@@ -3,7 +3,7 @@
 <%@ taglib prefix="axt" tagdir="/WEB-INF/tags" %>
 <%@ taglib uri="http://www.springframework.org/tags" prefix="spring" %>
 
-<script nonce="${requestScope.cspNonce}" src="<rst:assetUrl value='/scripts/tags/useTemplate.js'/>"></script>
+<script src="<rst:assetUrl value='/scripts/tags/useTemplate.js'/>"></script>
 
 <style nonce="${requestScope.cspNonce}">
     #useTemplateDlgDesc, #useTemplateDlgName {

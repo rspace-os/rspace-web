@@ -37,15 +37,12 @@ public class ViteClientTag extends TagSupport {
         pageContext.getOut().write(BundleTag.reactRefreshPreambleHtml(request));
       }
       if (getRenderedAssetKeys().add(DEDUPE_KEY)) {
-        HttpServletRequest request = (HttpServletRequest) pageContext.getRequest();
         pageContext
             .getOut()
             .write(
                 "<script type=\"module\" src=\""
                     + StringEscapeUtils.escapeHtml4(CLIENT_URL)
-                    + "\""
-                    + BundleTag.nonceAttribute(request)
-                    + "></script>");
+                    + "\"></script>");
       }
     } catch (IOException e) {
       throw new JspException("Failed to render Vite client tag", e);

@@ -39,26 +39,26 @@
   <link rel="stylesheet" href="<rst:assetUrl value='/scripts/bower_components/jquery.fancytree/dist/skin-bootstrap/ui.fancytree.min.css'/>" />
   <link rel="stylesheet" href="<rst:assetUrl value='/styles/tags/fileTreeBrowser.css'/>" />
 
-  <script nonce="${requestScope.cspNonce}" src="<rst:assetUrl value='/scripts/pages/workspace/clientUISettings.js'/>"></script>
-  <script nonce="${requestScope.cspNonce}" src="<rst:assetUrl value='/scripts/bower_components/jquery.scrollTo/jquery.scrollTo.min.js'/>"></script>
-  <script nonce="${requestScope.cspNonce}" src="<rst:assetUrl value='/scripts/bower_components/jquery.fancytree/dist/jquery.fancytree-all.min.js'/>"></script>
-  <script nonce="${requestScope.cspNonce}" src="<rst:assetUrl value='/scripts/tags/fileTreeBrowser.js'/>"></script>
-  <script nonce="${requestScope.cspNonce}" src="<rst:assetUrl value='/scripts/tags/fileTreeBrowserSorter.js'/>"></script>
-  <script nonce="${requestScope.cspNonce}" src="<rst:assetUrl value='/scripts/pages/utils/autocomplete_mod.js'/>"></script>
-  <script nonce="${requestScope.cspNonce}" src="<rst:assetUrl value='/scripts/pages/workspace/crudops.js'/>"></script>
-  <script nonce="${requestScope.cspNonce}" src="<rst:assetUrl value='/scripts/jqueryFileTree/jqueryFileTreeSorter.js'/>"></script>
-  <script nonce="${requestScope.cspNonce}" src="<rst:assetUrl value='/scripts/bower_components/jqui-multi-dates-picker/jquery-ui.multidatespicker.js'/>"></script>
-  <script nonce="${requestScope.cspNonce}" src="<rst:assetUrl value='/scripts/bower_components/jqueryui-timepicker-addon/dist/jquery-ui-timepicker-addon.min.js'/>"></script>
+  <script src="<rst:assetUrl value='/scripts/pages/workspace/clientUISettings.js'/>"></script>
+  <script src="<rst:assetUrl value='/scripts/bower_components/jquery.scrollTo/jquery.scrollTo.min.js'/>"></script>
+  <script src="<rst:assetUrl value='/scripts/bower_components/jquery.fancytree/dist/jquery.fancytree-all.min.js'/>"></script>
+  <script src="<rst:assetUrl value='/scripts/tags/fileTreeBrowser.js'/>"></script>
+  <script src="<rst:assetUrl value='/scripts/tags/fileTreeBrowserSorter.js'/>"></script>
+  <script src="<rst:assetUrl value='/scripts/pages/utils/autocomplete_mod.js'/>"></script>
+  <script src="<rst:assetUrl value='/scripts/pages/workspace/crudops.js'/>"></script>
+  <script src="<rst:assetUrl value='/scripts/jqueryFileTree/jqueryFileTreeSorter.js'/>"></script>
+  <script src="<rst:assetUrl value='/scripts/bower_components/jqui-multi-dates-picker/jquery-ui.multidatespicker.js'/>"></script>
+  <script src="<rst:assetUrl value='/scripts/bower_components/jqueryui-timepicker-addon/dist/jquery-ui-timepicker-addon.min.js'/>"></script>
 
-  <script nonce="${requestScope.cspNonce}" src="<rst:assetUrl value='/scripts/pages/workspace.js'/>"></script>
-  <script nonce="${requestScope.cspNonce}" src="<rst:assetUrl value='/scripts/pages/workspace/workspaceSearch.js'/>"></script>
-  <script nonce="${requestScope.cspNonce}" src="<rst:assetUrl value='/scripts/tinymce/tinymce5109/dompurify.min.js'/>"></script>
-  <script nonce="${requestScope.cspNonce}" src="<rst:assetUrl value='/scripts/pages/messaging/notifications.js'/>"></script>
-  <script nonce="${requestScope.cspNonce}" src="<rst:assetUrl value='/scripts/pages/messaging/messages.js'/>"></script>
+  <script src="<rst:assetUrl value='/scripts/pages/workspace.js'/>"></script>
+  <script src="<rst:assetUrl value='/scripts/pages/workspace/workspaceSearch.js'/>"></script>
+  <script src="<rst:assetUrl value='/scripts/tinymce/tinymce5109/dompurify.min.js'/>"></script>
+  <script src="<rst:assetUrl value='/scripts/pages/messaging/notifications.js'/>"></script>
+  <script src="<rst:assetUrl value='/scripts/pages/messaging/messages.js'/>"></script>
 
-  <script nonce="${requestScope.cspNonce}" src="<rst:assetUrl value='/scripts/jqueryFileTree/jqueryFileTree.js'/>"></script>
-  <script nonce="${requestScope.cspNonce}" src="<rst:assetUrl value='/scripts/pages/messaging/messageCreation.js'/>"></script>
-  <script nonce="${requestScope.cspNonce}" src="<rst:assetUrl value='/scripts/pages/workspace/calendarDialog.js'/>"></script>
+  <script src="<rst:assetUrl value='/scripts/jqueryFileTree/jqueryFileTree.js'/>"></script>
+  <script src="<rst:assetUrl value='/scripts/pages/messaging/messageCreation.js'/>"></script>
+  <script src="<rst:assetUrl value='/scripts/pages/workspace/calendarDialog.js'/>"></script>
 
   <!-- Moved to default.jsp -->
   <!-- <script src="<rst:assetUrl value='/scripts/bower_components/bootstrap/dist/js/bootstrap.js'/>"></script> -->

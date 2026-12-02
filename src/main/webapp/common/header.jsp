@@ -1,7 +1,7 @@
 <%@ include file="/common/taglibs.jsp"%>
 
 <rst:hasDeploymentProperty name="cloud" value="true">
-  <script nonce="${requestScope.cspNonce}" src="<rst:assetUrl value='/scripts/pages/signup/google-signin.js'/>"></script>
+  <script src="<rst:assetUrl value='/scripts/pages/signup/google-signin.js'/>"></script>
   <script nonce="${requestScope.cspNonce}" src="https://accounts.google.com/gsi/client?onload=onLoad" async defer></script>
 </rst:hasDeploymentProperty>
 
@@ -111,7 +111,7 @@
 
     <rst:hasDeploymentProperty name="standalone" value="false">
       <c:if test="${empty sessionScope.com_rs_timezone or  sessionScope.firstRequest == true}">
-        <script nonce="${requestScope.cspNonce}" src="<rst:assetUrl value='/scripts/bower_components/jstz-detect/jstz.min.js'/>"></script>
+        <script src="<rst:assetUrl value='/scripts/bower_components/jstz-detect/jstz.min.js'/>"></script>
         <script nonce="${requestScope.cspNonce}" type="text/javascript">
           $(document).ready(function () {
             // this will be run on 1st pageload in session or

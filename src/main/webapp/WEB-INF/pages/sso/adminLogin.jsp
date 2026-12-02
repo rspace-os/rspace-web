@@ -3,7 +3,7 @@
     <title><spring:message code="adminLogin.title"/></title>
     <meta name="heading" content="<spring:message code='login.heading'/>"/>
 
-    <script nonce="${requestScope.cspNonce}" src="<rst:assetUrl value='/scripts/bower_components/bootstrap/dist/js/bootstrap.js'/>"></script>
+    <script src="<rst:assetUrl value='/scripts/bower_components/bootstrap/dist/js/bootstrap.js'/>"></script>
 
     <link href="<rst:assetUrl value='/styles/sign-in-up-common.css'/>" rel="stylesheet">
     <link href="<rst:assetUrl value='/styles/bootstrap-custom-flat.css'/>" rel="stylesheet">
@@ -12,7 +12,7 @@
 
     <%-- key icon. FontAwesome doesn't work for some reason. Futher investigation is needed. --%>
     <link href="<rst:assetUrl value='/styles/fontello-key/css/fontello.css'/>" rel="stylesheet">
-    <script nonce="${requestScope.cspNonce}" src="<rst:assetUrl value='/scripts/global.js'/>"></script>
+    <script src="<rst:assetUrl value='/scripts/global.js'/>"></script>
 </head>
 
 <div class="page">
