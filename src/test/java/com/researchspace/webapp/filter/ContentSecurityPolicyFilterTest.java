@@ -192,6 +192,35 @@ class ContentSecurityPolicyFilterTest {
   }
 
   @Test
+  void addsValidatedAdditionalOriginsOnlyToTheirConfiguredDirectives() throws Exception {
+    ContentSecurityPolicyFilter filter =
+        new ContentSecurityPolicyFilter(
+            "report-only",
+            "",
+            "",
+            "",
+            "",
+            "https://API.example.org:443/, https://api.example.org",
+            "https://frames.example.org:8443",
+            "https://forms.example.org",
+            "https://embedder.example.org");
+
+    String policy = policyFor(filter, "/workspace", "");
+
+    assertThat(policy)
+        .contains(
+            "connect-src 'self' https://lighthouse.helpdocs.io https://www.protocols.io"
+                + " https://api.example.org")
+        .contains("frame-src 'self' ")
+        .contains(" https://frames.example.org:8443")
+        .contains("form-action 'self' https://forms.example.org")
+        .contains("frame-ancestors 'self' https://embedder.example.org")
+        .containsOnlyOnce("https://api.example.org")
+        .doesNotContain("https://API.example.org:443")
+        .doesNotContain("script-src 'self' https://api.example.org");
+  }
+
+  @Test
   void allowsTeamsAncestorsOnlyForTeamsEmbeddingRoutes() throws Exception {
     ContentSecurityPolicyFilter filter = filter("report-only", "");
 
@@ -225,6 +254,31 @@ class ContentSecurityPolicyFilterTest {
         () ->
             new ContentSecurityPolicyFilter(
                 "report-only", "", "", "", "https://user:pass@collabora.example.org/discovery"));
+  }
+
+  @Test
+  void rejectsUnsafeAdditionalOrigins() {
+    assertThrows(
+        IllegalArgumentException.class,
+        () -> filterWithAdditionalConnectOrigin("http://api.example.org"));
+    assertThrows(
+        IllegalArgumentException.class,
+        () -> filterWithAdditionalConnectOrigin("https://user:pass@api.example.org"));
+    assertThrows(
+        IllegalArgumentException.class,
+        () -> filterWithAdditionalConnectOrigin("https://api.example.org/path"));
+    assertThrows(
+        IllegalArgumentException.class,
+        () -> filterWithAdditionalConnectOrigin("https://api.example.org?directive=frame-src"));
+    assertThrows(
+        IllegalArgumentException.class,
+        () -> filterWithAdditionalConnectOrigin("https://api.example.org#fragment"));
+    assertThrows(
+        IllegalArgumentException.class,
+        () -> filterWithAdditionalConnectOrigin("https://*.example.org"));
+    assertThrows(
+        IllegalArgumentException.class,
+        () -> filterWithAdditionalConnectOrigin("https://api.example.org,"));
   }
 
   @Test
@@ -276,6 +330,10 @@ class ContentSecurityPolicyFilterTest {
 
   private static ContentSecurityPolicyFilter filter(String mode, String reportUri) {
     return new ContentSecurityPolicyFilter(mode, reportUri, "", "", "");
+  }
+
+  private static ContentSecurityPolicyFilter filterWithAdditionalConnectOrigin(String origin) {
+    return new ContentSecurityPolicyFilter("report-only", "", "", "", "", origin, "", "", "");
   }
 
   private static String policyFor(

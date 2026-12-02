@@ -9,6 +9,7 @@ import java.net.URI;
 import java.security.SecureRandom;
 import java.util.ArrayList;
 import java.util.Base64;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
@@ -55,6 +56,10 @@ public class ContentSecurityPolicyFilter extends OncePerRequestFilter {
   private final String reportUri;
   private final String analyticsOrigin;
   private final String collaboraOrigin;
+  private final List<String> additionalConnectOrigins;
+  private final List<String> additionalFrameOrigins;
+  private final List<String> additionalFormActionOrigins;
+  private final List<String> additionalFrameAncestorOrigins;
   private final SecureRandom secureRandom = new SecureRandom();
 
   @Autowired
@@ -63,7 +68,12 @@ public class ContentSecurityPolicyFilter extends OncePerRequestFilter {
       @Value("${security.csp.report-uri:}") String reportUri,
       @Value("${analytics.server.host:}") String analyticsServerHost,
       @Value("${analytics.server.key:}") String analyticsServerKey,
-      @Value("${collabora.wopi.discovery.url:}") String collaboraDiscoveryUrl) {
+      @Value("${collabora.wopi.discovery.url:}") String collaboraDiscoveryUrl,
+      @Value("${security.csp.additional.connect-src-origins:}") String additionalConnectOrigins,
+      @Value("${security.csp.additional.frame-src-origins:}") String additionalFrameOrigins,
+      @Value("${security.csp.additional.form-action-origins:}") String additionalFormActionOrigins,
+      @Value("${security.csp.additional.frame-ancestors-origins:}")
+          String additionalFrameAncestorOrigins) {
     this.policyHeader = policyHeaderForMode(mode);
     this.reportUri = validateReportUri(reportUri);
     this.analyticsOrigin =
@@ -72,6 +82,36 @@ public class ContentSecurityPolicyFilter extends OncePerRequestFilter {
             : originFromConfiguredUrl(analyticsServerHost, "analytics.server.host", false);
     this.collaboraOrigin =
         originFromConfiguredUrl(collaboraDiscoveryUrl, "collabora.wopi.discovery.url", true);
+    this.additionalConnectOrigins =
+        originsFromConfiguredList(
+            additionalConnectOrigins, "security.csp.additional.connect-src-origins");
+    this.additionalFrameOrigins =
+        originsFromConfiguredList(
+            additionalFrameOrigins, "security.csp.additional.frame-src-origins");
+    this.additionalFormActionOrigins =
+        originsFromConfiguredList(
+            additionalFormActionOrigins, "security.csp.additional.form-action-origins");
+    this.additionalFrameAncestorOrigins =
+        originsFromConfiguredList(
+            additionalFrameAncestorOrigins, "security.csp.additional.frame-ancestors-origins");
+  }
+
+  ContentSecurityPolicyFilter(
+      String mode,
+      String reportUri,
+      String analyticsServerHost,
+      String analyticsServerKey,
+      String collaboraDiscoveryUrl) {
+    this(
+        mode,
+        reportUri,
+        analyticsServerHost,
+        analyticsServerKey,
+        collaboraDiscoveryUrl,
+        "",
+        "",
+        "",
+        "");
   }
 
   @Override
@@ -113,12 +153,15 @@ public class ContentSecurityPolicyFilter extends OncePerRequestFilter {
     List<String> connectSources =
         new ArrayList<>(List.of("'self'", HELPDOCS_API_ORIGIN, "https://www.protocols.io"));
     addIfConfigured(connectSources, analyticsOrigin);
+    addConfigured(connectSources, additionalConnectOrigins);
 
     List<String> frameSources = new ArrayList<>();
     frameSources.add("'self'");
     frameSources.addAll(SUPPORTED_FRAME_ORIGINS);
+    addConfigured(frameSources, additionalFrameOrigins);
 
     List<String> formActionSources = new ArrayList<>(List.of("'self'"));
+    addConfigured(formActionSources, additionalFormActionOrigins);
     if (isOfficeOnlinePath(path)) {
       frameSources.add(OFFICE_APPS_ORIGIN);
       formActionSources.add(OFFICE_APPS_ORIGIN);
@@ -127,6 +170,7 @@ public class ContentSecurityPolicyFilter extends OncePerRequestFilter {
       addIfConfigured(formActionSources, collaboraOrigin);
     }
     List<String> frameAncestorSources = new ArrayList<>(List.of("'self'"));
+    addConfigured(frameAncestorSources, additionalFrameAncestorOrigins);
     if (isTeamsEmbed(request, path)) {
       frameAncestorSources.addAll(TEAMS_FRAME_ANCESTORS);
     }
@@ -155,6 +199,10 @@ public class ContentSecurityPolicyFilter extends OncePerRequestFilter {
     if (!source.isEmpty() && !sources.contains(source)) {
       sources.add(source);
     }
+  }
+
+  private static void addConfigured(List<String> sources, List<String> configuredSources) {
+    configuredSources.forEach(source -> addIfConfigured(sources, source));
   }
 
   private static boolean isOfficeOnlinePath(String path) {
@@ -276,10 +324,47 @@ public class ContentSecurityPolicyFilter extends OncePerRequestFilter {
 
     String normalizedScheme = scheme.toLowerCase(Locale.ROOT);
     String normalizedHost = host.toLowerCase(Locale.ROOT);
+    int port = uri.getPort();
+    boolean defaultPort =
+        ("https".equals(normalizedScheme) && port == 443)
+            || ("http".equals(normalizedScheme) && port == 80);
     return normalizedScheme
         + "://"
         + (normalizedHost.indexOf(':') >= 0 ? "[" + normalizedHost + "]" : normalizedHost)
-        + (uri.getPort() >= 0 ? ":" + uri.getPort() : "");
+        + (port >= 0 && !defaultPort ? ":" + port : "");
+  }
+
+  private static List<String> originsFromConfiguredList(
+      String configuredOrigins, String propertyName) {
+    String candidateList = StringUtils.trimToEmpty(configuredOrigins);
+    if (candidateList.isEmpty()) {
+      return List.of();
+    }
+
+    Set<String> origins = new LinkedHashSet<>();
+    for (String configuredOrigin : candidateList.split(",", -1)) {
+      String candidate = StringUtils.trimToEmpty(configuredOrigin);
+      if (candidate.isEmpty()) {
+        throw new IllegalArgumentException(
+            propertyName + " must be a comma-separated list without empty entries");
+      }
+
+      URI uri;
+      try {
+        uri = URI.create(candidate);
+      } catch (IllegalArgumentException invalidUri) {
+        throw new IllegalArgumentException(
+            propertyName + " must contain only valid origins", invalidUri);
+      }
+      if ((uri.getRawPath() != null && !uri.getRawPath().isEmpty() && !"/".equals(uri.getRawPath()))
+          || uri.getRawQuery() != null
+          || uri.getRawFragment() != null) {
+        throw new IllegalArgumentException(
+            propertyName + " must contain origins without paths, queries, or fragments");
+      }
+      origins.add(originFromConfiguredUrl(candidate, propertyName, false));
+    }
+    return List.copyOf(origins);
   }
 
   private static boolean isLoopbackHttp(String scheme, String host) {

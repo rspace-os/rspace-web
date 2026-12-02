@@ -9,6 +9,27 @@ authorisation of resources. Originally we used Spring Security but moved
 to Shiro because of ease and simplicity of its instance-based permission
 features.
 
+## Content Security Policy
+
+`ContentSecurityPolicyFilter` creates a fresh nonce for every response and emits either the
+`Content-Security-Policy-Report-Only` or `Content-Security-Policy` header, selected through
+`security.csp.mode`. Keep new scripts and runtime-created style elements nonce-aware rather than
+adding `unsafe-inline`.
+
+Deployments that use an integration not covered by the built-in policy can add exact origins to a
+specific directive through these comma-separated properties:
+
+- `security.csp.additional.connect-src-origins`
+- `security.csp.additional.frame-src-origins`
+- `security.csp.additional.form-action-origins`
+- `security.csp.additional.frame-ancestors-origins`
+
+For example, `security.csp.additional.frame-src-origins=https://viewer.example.org` permits that
+origin only in `frame-src`. Values are normalized and deduplicated. They must be HTTPS origins,
+except for HTTP loopback development origins, and cannot contain paths, queries, fragments,
+credentials, wildcards, CSP keywords, or broad schemes. Configured additions apply to every route;
+prefer the narrowest directive and keep route-specific product integrations in application code.
+
 ## Apache Shiro
 
 Is configured in `WEB-INF/security.xml`, which defines role based access
