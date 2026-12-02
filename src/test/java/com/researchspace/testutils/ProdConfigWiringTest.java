@@ -11,14 +11,17 @@ import com.researchspace.service.LicenseService;
 import com.researchspace.service.UserManager;
 import com.researchspace.service.impl.DeveloperGroupSetup;
 import com.researchspace.service.impl.GroupSharedSnippetsFolderAppInitialiser;
+import com.researchspace.service.impl.LuceneSearchIndexInitialisor;
 import com.researchspace.spring.taskexecutors.ShiroThreadBindingSubjectThreadPoolExecutor;
 import java.util.List;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.springframework.aop.framework.AopProxyUtils;
+import org.springframework.aop.support.AopUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.context.ApplicationContext;
 import org.springframework.test.context.TestPropertySource;
 
 /**
@@ -50,6 +53,8 @@ public class ProdConfigWiringTest {
   private ShiroThreadBindingSubjectThreadPoolExecutor docConverterTaskExecutor;
 
   @Autowired private GlobalInitManager globalInitManager;
+
+  @Autowired private ApplicationContext context;
 
   @BeforeAll
   public static void skipFastRuns() throws Exception {
@@ -89,6 +94,13 @@ public class ProdConfigWiringTest {
     }
     // run seeded dev groups; prod must keep doing so when rs.dev.groupcreation=true
     assertTrue(containsDevGroupSetup, "No init for developer groups");
+    assertThat(inits)
+        .filteredOn(init -> AopUtils.getTargetClass(init) == LuceneSearchIndexInitialisor.class)
+        .hasSize(1);
+    // a second, differently named definition (as a scan plus an @Bean once gave) is an unused copy
+    assertThat(context.getBeansOfType(IApplicationInitialisor.class).values())
+        .filteredOn(init -> AopUtils.getTargetClass(init) == LuceneSearchIndexInitialisor.class)
+        .hasSize(1);
   }
 
   @Test

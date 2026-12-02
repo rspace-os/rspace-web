@@ -487,7 +487,9 @@ These optional settings configure  behaviour of the RSpace application.
 * **max.tiff.conversionSize** The max file size in bytes at which conversion of TIFF images to .png working images will be attempted. The default is 8192000 (8Mb)
 * **rs.attachment.lucene.index.dir** The directory where Lucene indexes are stored. Must be writable by Tomcat.  Default is `$TOMCAT_HOME/LuceneFTsearchIndices`
 * **rs.hibernate.searchIndex.folder** The directory where database full-text indexes are stored. Must be writable by Tomcat.  Default is `$TOMCAT_HOME/FTsearchIndices`
-* **rs.indexOnstartup**  true/false. Default is `true`. Controls whether text-data is re-indexed or not at application start-up. Setting to false will result in faster startup times.
+* **rs.indexOnstartup** true/false. Default is `true`. Whether both search indexes are rebuilt every time RSpace starts. RSpace is unavailable until the rebuild finishes, and progress is written to the log. Set to `false` for faster startup. To rebuild only one index, use the two properties below.
+* **rs.db.indexOnstartup** true/false. Not set by default, so `rs.indexOnstartup` applies. Whether the database search index is rebuilt at startup. This index covers documents, notebooks, folders, snippets, comments, Inventory items and the names and descriptions of Gallery files.
+* **rs.attachment.indexOnstartup** true/false. Not set by default, so `rs.indexOnstartup` applies. Whether the attachment search index is rebuilt at startup. This index covers the text inside Gallery files. For example, `rs.indexOnstartup=false` with `rs.db.indexOnstartup=true` rebuilds only the database index.
 
 #### UI customization
 * **ui.bannerImage.path** A URI to a png, gif or jpg that can be used to replace the RSpace logo. E.g. file:/etc/rspace/mylogo.png. Default is standard RSpace logo.

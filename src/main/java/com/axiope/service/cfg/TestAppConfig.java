@@ -123,11 +123,12 @@ public class TestAppConfig extends BaseConfig {
 
   @Bean
   public GlobalInitManager globalInitManager(
-      @Qualifier("dBDataIntegrityChecker") IApplicationInitialisor dBDataIntegrityChecker) {
+      @Qualifier("dBDataIntegrityChecker") IApplicationInitialisor dBDataIntegrityChecker,
+      @Qualifier("indexer") IApplicationInitialisor indexer) {
     GlobalInitManagerImpl mgr = new GlobalInitManagerImpl();
     List<IApplicationInitialisor> inits = new ArrayList<IApplicationInitialisor>();
     inits.add(fileStoreRootDetector());
-    inits.add(indexer());
+    inits.add(indexer);
     inits.add(chemistryIndexer());
     inits.add(chemistryImageUpdater());
     // must be before devGrpSetup
