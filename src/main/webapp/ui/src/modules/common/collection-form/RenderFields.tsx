@@ -1,7 +1,9 @@
-import { type FormStore, useField } from "@formisch/react";
-import type { ReactNode } from "react";
+import type { FormStore } from "@formisch/react";
+import { type ReactNode, useContext } from "react";
 import { FieldGroup } from "@/modules/common/ui/field";
 import { cn } from "@/modules/common/utils/cn";
+import { CollectionFormSchemaContext } from "./collectionFormSchema";
+import { FieldValues } from "./FieldValues";
 import { FormField } from "./FormField";
 import { BooleanField } from "./field-types/BooleanField";
 import { DateTimeField } from "./field-types/DateTimeField";
@@ -11,7 +13,6 @@ import { RowField } from "./field-types/RowField";
 import { SectionField } from "./field-types/SectionField";
 import { SelectField } from "./field-types/SelectField";
 import { TextField } from "./field-types/TextField";
-import { formData } from "./formData";
 import type {
   FieldLayout,
   FormFieldConfig,
@@ -24,7 +25,7 @@ import {
   RESPONSIVE_INLINE_FIELD_GRID_CLASS_NAME,
 } from "./responsiveFieldLayout";
 
-/** Renders `children` only while `condition` holds, re-evaluating as the form's values change. */
+/** Renders `children` only while `condition` holds, re-evaluating as its declared keys change. */
 function ConditionalGroup<TDocument>({
   children,
   condition,
@@ -34,10 +35,11 @@ function ConditionalGroup<TDocument>({
   condition: GroupCondition<TDocument>;
   form: FormStore;
 }) {
-  // ponytail: root useField installs formisch's listener despite its non-empty path type;
-  // formData narrows the subscription to the keys the condition reads.
-  useField(form, { path: [] as unknown as [string] });
-  return condition({ data: formData<TDocument>(form) }) ? children : null;
+  return (
+    <FieldValues form={form} keys={condition.keys}>
+      {(data) => (condition.when({ data: data as Partial<TDocument> }) ? children : null)}
+    </FieldValues>
+  );
 }
 
 // Section and row carry no `name`, so they key by position.
@@ -104,7 +106,9 @@ export function RenderFields<TDocument extends Record<string, unknown>>({
   layout = "stacked",
   density = "comfortable",
   className,
+  schema,
 }: RenderFieldsProps<TDocument>) {
+  const inheritedSchema = useContext(CollectionFormSchemaContext);
   const nestedProps = {
     form,
     relationshipOptionAvailability,
@@ -132,15 +136,22 @@ export function RenderFields<TDocument extends Record<string, unknown>>({
 
   // Inline fields stack until this component's own container is wide enough
   // for the shared 12rem label column. Field details stay in the control column.
-  return layout === "inline" ? (
-    <div className={cn(RESPONSIVE_INLINE_FIELD_CONTAINER_CLASS_NAME, className)}>
-      <div className={cn(RESPONSIVE_INLINE_FIELD_GRID_CLASS_NAME, density === "compact" ? "gap-y-2" : "gap-y-4")}>
-        {renderedFields}
+  const content =
+    layout === "inline" ? (
+      <div className={cn(RESPONSIVE_INLINE_FIELD_CONTAINER_CLASS_NAME, className)}>
+        <div className={cn(RESPONSIVE_INLINE_FIELD_GRID_CLASS_NAME, density === "compact" ? "gap-y-2" : "gap-y-4")}>
+          {renderedFields}
+        </div>
       </div>
-    </div>
-  ) : (
-    <FieldGroup density={density} className={className}>
-      {renderedFields}
-    </FieldGroup>
+    ) : (
+      <FieldGroup density={density} className={className}>
+        {renderedFields}
+      </FieldGroup>
+    );
+  // Sections and rows nest RenderFields without a schema; they inherit the outer one.
+  return (
+    <CollectionFormSchemaContext.Provider value={schema ?? inheritedSchema}>
+      {content}
+    </CollectionFormSchemaContext.Provider>
   );
 }

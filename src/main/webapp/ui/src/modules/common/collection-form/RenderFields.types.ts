@@ -1,7 +1,12 @@
 import type { FieldStore, FormSchema, FormStore } from "@formisch/react";
-import type { CollectionTranslationKey, ResolvedFieldConfig } from "@/modules/common/collection/config";
+import type {
+  CollectionTranslationKey,
+  FieldDependency,
+  ResolvedFieldConfig,
+} from "@/modules/common/collection/config";
 import type { RelationshipSource } from "@/modules/common/relationship-picker/sources";
 import type { RelationshipOptionAvailability, RelationshipOptions } from "@/modules/common/relationship-picker/types";
+import type { BoundFormSchema } from "./collectionFormSchema";
 
 /** Pickable relationship targets, keyed by the `relationTo` a relationship field declares. */
 export type RelationshipSources = Readonly<Record<string, RelationshipSource>>;
@@ -28,11 +33,11 @@ export type FieldLayout = "stacked" | "inline";
 export type FieldDensity = "comfortable" | "compact";
 
 /**
- * Decides whether a section or row is shown, from the values currently being edited.
- * It re-runs on every edit. A hidden group keeps its values; only its controls are removed.
- * A single field uses `form.condition` on its own config instead.
+ * Decides whether a section or row is shown, from the values of its declared keys; build it with
+ * `dependsOn`. A hidden group keeps its values; only its controls are removed. A single field uses
+ * `form.condition` on its own config instead.
  */
-export type GroupCondition<TDocument> = (context: { data: Partial<TDocument> }) => boolean;
+export type GroupCondition<TDocument> = FieldDependency<TDocument>;
 
 export type SectionFieldConfig<TDocument> = {
   type: "section";
@@ -64,6 +69,11 @@ export type RenderFieldsProps<TDocument extends Record<string, unknown>> = {
   layout?: FieldLayout;
   density?: FieldDensity;
   className?: string;
+  /**
+   * The schema `useCollectionForm` returned with `form`. Required when a condition declares keys,
+   * which are checked against it; nested sections and rows inherit it.
+   */
+  schema?: BoundFormSchema;
 };
 
 /** What a section or row hands on to the RenderFields it nests. */

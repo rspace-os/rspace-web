@@ -315,6 +315,29 @@ Set `form: false` for a field that the form must omit. A field form configuratio
 description, widget, width, or display condition. `RenderFields` also supports row and section
 layout entries.
 
+Build a field, section or row condition with `dependsOn(keys, when)`, and select option
+disabling with `optionsDependOn(keys, test)`, from `collection-form/dependencies.ts`. Each
+declared key gets its own Formisch subscription, so the condition re-runs only when one of its
+keys changes, and `when` can read only those keys from `data`; any other read is not
+subscribed. A form with conditions creates its store with `useCollectionForm`, which returns the
+store with the schema it was built from, and passes both to `RenderFields`:
+
+```tsx
+const { form, schema } = useCollectionForm({ schema: ExperimentInputSchema, initialInput });
+
+<RenderFields fields={fields} form={form} schema={schema} />
+```
+
+`RenderFields` checks every declared key against that schema's `entries` and throws for a key
+the schema lacks, or when keys are declared without a schema. Sections and rows inherit the
+schema. The schema must be a Valibot object, loose object or strict object; variant and
+intersect roots are not supported.
+
+Scalar, select and relationship fields render in a Base UI `Field`, which names, describes and
+marks invalid the Base UI control inside it. A control Base UI does not wire, such as the
+native textarea, keeps its own `id`, `aria-describedby` and `aria-invalid`. Array and object
+editors keep the plain field frame and receive those attributes as props.
+
 A relationship field uses `relationshipSources` when its target has a registered remote source.
 Otherwise, pass static choices through `relationshipOptions`. Pass
 `relationshipOptionAvailability` when another record can make an option unavailable.

@@ -10,8 +10,8 @@ import {
 import { useFieldLabels } from "@/modules/common/collection/useFieldLabels";
 import { FieldContent } from "@/modules/common/ui/field";
 import { FieldHelpTooltip } from "@/modules/common/ui/field-help-tooltip";
+import { FieldValues } from "./FieldValues";
 import { baseUiFrame, structuredFrame } from "./FormFieldFrame";
-import { formData } from "./formData";
 import type { ControlProps, FieldLayout, RelationshipOptions } from "./RenderFields.types";
 import { RESPONSIVE_INLINE_FIELD_ROW_CLASS_NAME } from "./responsiveFieldLayout";
 
@@ -49,16 +49,6 @@ export function FormField<
   const path: [string] = [fieldConfig.name];
   const fieldApi = useField(form, { path });
   const formConfig = fieldConfig.form || undefined;
-
-  if (
-    formConfig?.condition &&
-    !formConfig.condition({
-      data: formData<TDocument>(form),
-      value: fieldApi.input as FieldConditionContext<TDocument>["value"],
-    })
-  ) {
-    return null;
-  }
 
   const description =
     formConfig?.description ?? (formConfig?.descriptionKey ? keyText(formConfig.descriptionKey) : undefined);
@@ -107,8 +97,8 @@ export function FormField<
 
   // Inline wins over `orientation`: a two-column grid has one place for the
   // label and one for the control, whichever order the field type prefers.
-  if (layout === "inline") {
-    return (
+  const frame =
+    layout === "inline" ? (
       <Frame.Root {...frameState} className={RESPONSIVE_INLINE_FIELD_ROW_CLASS_NAME}>
         {/* Only once the row is two columns: the label cell would otherwise stretch to the row and
             drop its text to the top, above a control centred in its own 36 px line. self-start keeps
@@ -128,25 +118,32 @@ export function FormField<
           {details}
         </FieldContent>
       </Frame.Root>
-    );
-  }
-
-  return orientation === "horizontal" ? (
-    <Frame.Root {...frameState} orientation="horizontal">
-      {control}
-      <FieldContent>
-        <div className="flex min-w-0 items-center gap-1">
-          <Frame.Label htmlFor={labelFor}>{label}</Frame.Label>
-          {checkboxHelp}
-        </div>
+    ) : orientation === "horizontal" ? (
+      <Frame.Root {...frameState} orientation="horizontal">
+        {control}
+        <FieldContent>
+          <div className="flex min-w-0 items-center gap-1">
+            <Frame.Label htmlFor={labelFor}>{label}</Frame.Label>
+            {checkboxHelp}
+          </div>
+          {details}
+        </FieldContent>
+      </Frame.Root>
+    ) : (
+      <Frame.Root {...frameState}>
+        <Frame.Label htmlFor={labelFor}>{labelBody}</Frame.Label>
+        {control}
         {details}
-      </FieldContent>
-    </Frame.Root>
-  ) : (
-    <Frame.Root {...frameState}>
-      <Frame.Label htmlFor={labelFor}>{labelBody}</Frame.Label>
-      {control}
-      {details}
-    </Frame.Root>
+      </Frame.Root>
+    );
+
+  const condition = formConfig?.condition;
+  if (!condition) return frame;
+  // The own value is read here, in this component's subscription, never inside FieldValues.
+  const value = fieldApi.input as FieldConditionContext<TDocument>["value"];
+  return (
+    <FieldValues form={form} keys={condition.keys}>
+      {(data) => (condition.when({ data: data as Partial<TDocument>, value }) ? frame : null)}
+    </FieldValues>
   );
 }

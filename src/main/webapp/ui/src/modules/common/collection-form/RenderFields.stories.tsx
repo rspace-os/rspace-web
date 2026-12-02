@@ -1,4 +1,4 @@
-import { type FormStore, useField, useForm } from "@formisch/react";
+import { type FormStore, useField } from "@formisch/react";
 import type { Meta, StoryObj } from "@storybook/tanstack-react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
@@ -8,9 +8,11 @@ import { resolveCollectionConfig } from "@/modules/common/collection/resolveConf
 import I18nRoot from "@/modules/common/i18n/I18nRoot";
 import { Card, CardContent, CardHeader, CardTitle } from "@/modules/common/ui/card";
 import { Switch } from "@/modules/common/ui/switch";
+import { dependsOn } from "./dependencies";
 import { RenderFields } from "./RenderFields";
 import type { FormFieldConfig, RelationshipOptions, ToOneRelationshipValue } from "./RenderFields.types";
 import { FormWithValues } from "./renderFieldsStorySupport.story";
+import { useCollectionForm } from "./useCollectionForm";
 
 type ExampleDocument = {
   id: string;
@@ -60,7 +62,7 @@ const exampleConfig = resolveCollectionConfig<ExampleDocument>({
       form: {
         widget: "textarea",
         descriptionKey: "collectionForm.examples.fields.titleDescription",
-        condition: ({ data, value }) => data.enabled === true && value !== "hide",
+        condition: dependsOn(["enabled"], ({ data, value }) => data.enabled === true && value !== "hide"),
       },
     },
     {
@@ -170,7 +172,15 @@ const conditionalFormFields: readonly FormFieldConfig<ExampleDocument>[] = [
       field.name === "title"
         ? [field]
         : field.name === "score" && field.type === "number"
-          ? [{ ...field, form: { ...(field.form || {}), condition: ({ data }) => data.status === "review" } }]
+          ? [
+              {
+                ...field,
+                form: {
+                  ...(field.form || {}),
+                  condition: dependsOn<ExampleDocument, ["status"]>(["status"], ({ data }) => data.status === "review"),
+                },
+              },
+            ]
           : [],
     ),
   },
@@ -178,7 +188,7 @@ const conditionalFormFields: readonly FormFieldConfig<ExampleDocument>[] = [
     type: "section",
     labelKey: "collectionForm.examples.relationships",
     fields: relationshipFormFields,
-    condition: ({ data }) => data.enabled === true,
+    condition: dependsOn(["enabled"], ({ data }) => data.enabled === true),
   },
 ];
 
@@ -275,7 +285,7 @@ function RenderFieldsExample({
     ),
     collaboratorIds: v.array(v.string()),
   });
-  const form = useForm({
+  const { form, schema: boundSchema } = useCollectionForm({
     schema,
     initialInput: defaultValues,
     validate: "input",
@@ -285,6 +295,7 @@ function RenderFieldsExample({
     disabled,
     form,
     relationshipOptions,
+    schema: boundSchema,
   };
 
   let fields: ReactNode;
