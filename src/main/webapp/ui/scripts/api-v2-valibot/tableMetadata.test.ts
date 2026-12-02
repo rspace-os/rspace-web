@@ -1,7 +1,5 @@
-import { readFileSync } from "node:fs";
-import { dirname, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { readApiV2OpenApi } from "./openapi.ts";
 import { tableListMetadata } from "./tableMetadata.ts";
 
 type Json = Record<string, unknown>;
@@ -132,13 +130,8 @@ describe("tableListMetadata", () => {
   });
 
   it("reads every generated list contract", () => {
-    const committed: { paths: Record<string, { get?: Json }> } = JSON.parse(
-      readFileSync(
-        resolve(dirname(fileURLToPath(import.meta.url)), "../../src/modules/common/api/v2/openapi.generated.json"),
-        "utf8",
-      ),
-    );
-    const resources = Object.entries(committed.paths).flatMap(([path, item]) =>
+    const committed = readApiV2OpenApi();
+    const resources = Object.entries(committed.paths ?? {}).flatMap(([path, item]) =>
       /^\/api\/v2\/[^/]+$/.test(path) && item.get?.["x-rspace-operation"] === "LIST"
         ? [path.slice("/api/v2/".length)]
         : [],
