@@ -704,7 +704,9 @@ export const BookingDisplayPreferencesReplacement = v.object({
         (value) => value.length <= 255 || (value.length <= 510 && [...value].length <= 255),
         "Invalid length: Expected <=255",
       ),
-      v.description("Required only when timezoneMode is CUSTOM; must be a valid IANA timezone."),
+      v.description(
+        "Required only when timezoneMode is CUSTOM; must be an IANA region ID that browsers support (not SystemV/* or EST5EDT-style IDs).",
+      ),
     ),
   ),
   timezoneMode: BookingTimezoneMode,
@@ -740,6 +742,9 @@ export const BookingSettingsPatch = v.object({
       v.check(
         (value) => value.length <= 255 || (value.length <= 510 && [...value].length <= 255),
         "Invalid length: Expected <=255",
+      ),
+      v.description(
+        "When supplied, an IANA region ID that browsers support (not SystemV/* or EST5EDT-style IDs). Omit it to keep the stored zone.",
       ),
     ),
   ),

@@ -53,7 +53,8 @@ public final class BookingDisplayPreferencesController {
       @Size(max = 255, message = "{errors.api.v2.bookingDisplayPreferences.timeZone.invalid}")
           @Schema(
               description =
-                  "Required only when timezoneMode is CUSTOM; must be a valid IANA timezone.",
+                  "Required only when timezoneMode is CUSTOM; must be an IANA region ID that"
+                      + " browsers support (not SystemV/* or EST5EDT-style IDs).",
               example = "America/New_York",
               nullable = true)
           String customTimezone) {

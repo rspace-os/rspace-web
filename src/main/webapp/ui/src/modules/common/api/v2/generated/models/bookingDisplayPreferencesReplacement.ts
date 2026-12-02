@@ -14,7 +14,7 @@ export interface BookingDisplayPreferencesReplacement {
   /** @pattern ^(?:[01]\d|2[0-3]):[0-5]\d$ */
   availabilityWindowStart: string;
   /**
-   * Required only when timezoneMode is CUSTOM; must be a valid IANA timezone.
+   * Required only when timezoneMode is CUSTOM; must be an IANA region ID that browsers support (not SystemV/* or EST5EDT-style IDs).
    * @minLength 0
    * @maxLength 255
    * @nullable
