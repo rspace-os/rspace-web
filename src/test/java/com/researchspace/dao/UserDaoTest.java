@@ -186,6 +186,21 @@ public class UserDaoTest extends BaseDaoTestCase {
     assertEquals("changed", userDao.get(staleMember.getId()).getFirstName());
   }
 
+  @Test
+  public void saveUserOfDetachedUserKeepsMembershipAddedButNotYetSaved() {
+    StaleMember stale = detachedMemberOfTwoGroupsWithOneMembershipDeleted();
+    User staleMember = stale.user();
+    User otherPi = createAndSaveUserIfNotExists(getRandomAlphabeticString("pi"), Constants.PI_ROLE);
+    Group joined = createGroup(getRandomAlphabeticString("g"), otherPi);
+    joined.addMember(staleMember, RoleInGroup.DEFAULT);
+
+    userDao.saveUser(staleMember);
+
+    assertThat(staleMember.getUserGroups())
+        .extracting(ug -> ug.getGroup().getId())
+        .containsExactlyInAnyOrder(stale.keptGroupId(), joined.getId());
+  }
+
   private record StaleMember(User user, Long removedGroupId, Long keptGroupId) {}
 
   private StaleMember detachedMemberOfTwoGroupsWithOneMembershipDeleted() {

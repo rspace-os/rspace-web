@@ -222,13 +222,13 @@ public class UserDaoHibernate extends GenericDaoHibernate<User, Long> implements
     Set<Long> ids =
         memberships.stream().map(UserGroup::getId).filter(Objects::nonNull).collect(toSet());
     if (!ids.isEmpty()) {
-      Set<Long> existing =
-          new HashSet<>(
-              getSession()
-                  .createQuery("select ug.id from UserGroup ug where ug.id in :ids", Long.class)
-                  .setParameterList("ids", ids)
-                  .list());
-      memberships.removeIf(ug -> ug.getId() != null && !existing.contains(ug.getId()));
+      Set<Long> deleted = new HashSet<>(ids);
+      deleted.removeAll(
+          getSession()
+              .createQuery("select ug.id from UserGroup ug where ug.id in :ids", Long.class)
+              .setParameterList("ids", ids)
+              .list());
+      memberships.removeIf(ug -> deleted.contains(ug.getId()));
     }
     user.setUserGroups(memberships);
   }
