@@ -4,7 +4,7 @@ import type { ApiV2CollectionParams, ApiV2ListOperation } from "@/modules/common
 import type { ApiV2FilterResource } from "@/modules/common/api/v2/apiV2Where";
 import type {
   CollectionConfig,
-  CollectionRow,
+  FieldConfig,
   FieldName,
   ResolvedCollectionConfig,
 } from "@/modules/common/collection/config";
@@ -13,9 +13,12 @@ import type { ApiV2CollectionMetadata } from "../api-v2/metadata";
 import { useApiV2RuntimeFields } from "../api-v2/queries";
 import {
   type ApiV2CollectionFetchOptions,
+  type ApiV2CollectionProjection,
   type ApiV2CollectionResourceOf,
   type ApiV2FilterResourceOf,
+  type ApiV2Row,
   apiV2CollectionRequestParams,
+  type FixedGuarantee,
   projectedState,
 } from "../api-v2/requestParams";
 import type { ApiV2DocumentMapping, ApiV2DocumentSchema } from "../api-v2/schema";
@@ -158,20 +161,44 @@ export function withApiV2Status<TRow extends Record<string, unknown>>(
   return withRequestError;
 }
 
+/**
+ * The hook options. The row type comes from `request.projection` alone (`P`); every other row position is `NoInfer`, so
+ * a renderer cannot widen the guarantee. A fixed `P` requires the request that selects it.
+ */
 export type UseApiV2TableListOptions<
   TDocument extends Record<string, unknown>,
   TEntry extends ApiV2CollectionResourceOf<TEntry>,
   TId extends FieldName<TDocument> = FieldName<TDocument>,
   TTitle extends FieldName<TDocument> = FieldName<TDocument>,
   TSchema extends ApiV2DocumentSchema<TDocument> = ApiV2DocumentSchema<TDocument>,
+  P extends ApiV2CollectionProjection<TDocument> = "visible",
+> = ApiV2TableListBaseOptions<TDocument, TEntry, TId, TTitle, TSchema, P> &
+  ([FixedGuarantee<P>] extends [never] ? unknown : { request: { projection: P } });
+
+type ApiV2TableListBaseOptions<
+  TDocument extends Record<string, unknown>,
+  TEntry extends ApiV2CollectionResourceOf<TEntry>,
+  TId extends FieldName<TDocument>,
+  TTitle extends FieldName<TDocument>,
+  TSchema extends ApiV2DocumentSchema<TDocument>,
+  P extends ApiV2CollectionProjection<TDocument>,
 > = {
   resource: TEntry;
-  config: CollectionConfig<TDocument, TId, TTitle>;
-  request?: ApiV2CollectionFetchOptions<TDocument, ApiV2FilterResourceOf<NoInfer<TEntry>>>;
+  // tsc does not measure the recursive configuration type as contravariant in its row, so `fields` is restated to make it
+  // compare each renderer against the row.
+  config: CollectionConfig<TDocument, TId, TTitle, NoInfer<ApiV2Row<TDocument, TId, TTitle, P>>> & {
+    fields: readonly FieldConfig<TDocument, NoInfer<ApiV2Row<TDocument, TId, TTitle, P>>>[];
+  };
+  request?: ApiV2CollectionFetchOptions<
+    TDocument,
+    ApiV2FilterResourceOf<NoInfer<TEntry>>,
+    NoInfer<ApiV2Row<TDocument, TId, TTitle, P>>,
+    P
+  >;
   metadata?: ApiV2CollectionMetadata<TDocument>;
   /** Recover page-owned presets after parsing, before queries or saved-view validation. */
   normalizeFilterExpression?: (expression: FilterExpression<TDocument> | null) => FilterExpression<TDocument> | null;
-  table?: TableOptions<CollectionRow<TDocument, TId | TTitle>>;
+  table?: TableOptions<NoInfer<ApiV2Row<TDocument, TId, TTitle, P>>>;
   query?: ApiV2TableListQueryOptions;
 } & ApiV2DocumentMapping<TDocument, TSchema, TEntry>;
 
@@ -189,7 +216,8 @@ export type UsePersistedApiV2TableListOptions<
   TId extends FieldName<TDocument> = FieldName<TDocument>,
   TTitle extends FieldName<TDocument> = FieldName<TDocument>,
   TSchema extends ApiV2DocumentSchema<TDocument> = ApiV2DocumentSchema<TDocument>,
-> = UseApiV2TableListOptions<TDocument, TEntry, TId, TTitle, TSchema> & {
+  P extends ApiV2CollectionProjection<TDocument> = "visible",
+> = UseApiV2TableListOptions<TDocument, TEntry, TId, TTitle, TSchema, P> & {
   /** The table's descriptor, also spread into its route with `tableViewRouteOptions`. */
   persistence: TableViewDescriptor<"issue">;
 };
@@ -200,11 +228,12 @@ function useApiV2TableListFromStore<
   const TId extends FieldName<TDocument> = FieldName<TDocument>,
   const TTitle extends FieldName<TDocument> = FieldName<TDocument>,
   TSchema extends ApiV2DocumentSchema<TDocument> = ApiV2DocumentSchema<TDocument>,
+  const P extends ApiV2CollectionProjection<TDocument> = "visible",
 >(
-  options: UseApiV2TableListOptions<TDocument, TEntry, TId, TTitle, TSchema>,
+  options: ApiV2TableListBaseOptions<TDocument, TEntry, TId, TTitle, TSchema, P>,
   store: TableViewStore,
   persistence?: TableViewDescriptor,
-): UseApiV2TableListResult<TDocument, CollectionRow<TDocument, TId | TTitle>, ApiV2FilterResourceOf<TEntry>> {
+): UseApiV2TableListResult<TDocument, ApiV2Row<TDocument, TId, TTitle, P>, ApiV2FilterResourceOf<TEntry>> {
   const {
     resource,
     config,
@@ -215,7 +244,7 @@ function useApiV2TableListFromStore<
     table,
     query,
   } = options;
-  type Row = CollectionRow<TDocument, TId | TTitle>;
+  type Row = ApiV2Row<TDocument, TId, TTitle, P>;
   const featureEnabled = (feature: "filtering" | "sorting" | "columns") => table?.features?.[feature] !== false;
 
   const { raw } = store;
@@ -238,8 +267,20 @@ function useApiV2TableListFromStore<
       }),
     [config, documentSchema, options.mapDocument, fields.metadata, runtimeFields],
   );
+  // The adapter erases the row type; the options' `config` type is what holds each renderer to `Row`.
   const rowConfig = adapter.config as unknown as ResolvedCollectionConfig<Row>;
   const [base] = useState(() => initialQueryState(rowConfig, table?.initialState));
+  const projection = request?.projection ?? "visible";
+  const guaranteed = [config.idField, config.useAsTitle, ...(projection === "visible" ? [] : projection.fixed)];
+  const guaranteedKey = guaranteed.join(",");
+  // A guaranteed name the request never selects (a virtual field, or an unconfigured one the API cannot project) fails
+  // once at build time rather than on every response. Keyed on the names: an inline projection is new every render.
+  useMemo(() => {
+    const state = { ...base, visibleFields: [], page: { pageIndex: 0, pageSize: 1 } };
+    const selected = new Set(adapter.selectedFields(projectedState(adapter, state, projection)));
+    const missing = guaranteed.filter((name) => !selected.has(name));
+    if (missing.length > 0) throw new Error(`API V2 table never selects guaranteed fields: ${missing.join(", ")}`);
+  }, [adapter, guaranteedKey]);
   const normalizeExpression = normalizeFilterExpression as
     | ((expression: FilterExpression<Row> | null) => FilterExpression<Row> | null)
     | undefined;
@@ -300,17 +341,20 @@ function useApiV2TableListFromStore<
     page: { pageIndex: 0, pageSize: 1 },
   });
   const parsePage = (body: unknown, state: CollectionQueryState<Row>) => {
-    const projected = projectedState(adapter, state, request?.projection ?? "visible");
+    const projected = projectedState(adapter, state, projection);
     const page = adapter.parseResponse(body, adapter.selectedFields(projected));
+    // Wire validation requires every selected field, so only a mapper that drops a guaranteed one fails here.
+    for (const row of page.rows) {
+      const missing = guaranteed.filter((name) => row[name] === undefined);
+      if (missing.length > 0) throw new Error(`API V2 row mapping dropped guaranteed fields: ${missing.join(", ")}`);
+    }
     request?.validateRows?.(page.rows);
     return page;
   };
   const tableOptions = {
     ...table,
-    // The configuration keeps the strict document type, and a row carries the projection. A field
-    // renderer reads its own field only, and it declares each other field it reads in
-    // `list.dependencies`, which the request then selects. A renderer therefore never reads a field
-    // that the response omitted.
+    // A fixed projection ignores visible columns, so a field a renderer needs goes in the projection, not in
+    // `dependencies`.
     config: rowConfig,
     dataSource: {
       type: "remote" as const,
@@ -381,9 +425,10 @@ export function useApiV2TableList<
   const TId extends FieldName<TDocument> = FieldName<TDocument>,
   const TTitle extends FieldName<TDocument> = FieldName<TDocument>,
   TSchema extends ApiV2DocumentSchema<TDocument> = ApiV2DocumentSchema<TDocument>,
+  const P extends ApiV2CollectionProjection<TDocument> = "visible",
 >(
-  options: UseApiV2TableListOptions<TDocument, TEntry, TId, TTitle, TSchema>,
-): UseApiV2TableListResult<TDocument, CollectionRow<TDocument, TId | TTitle>, ApiV2FilterResourceOf<TEntry>> {
+  options: UseApiV2TableListOptions<TDocument, TEntry, TId, TTitle, TSchema, P>,
+): UseApiV2TableListResult<TDocument, ApiV2Row<TDocument, TId, TTitle, P>, ApiV2FilterResourceOf<TEntry>> {
   return useApiV2TableListFromStore(options, useLocalTableView());
 }
 
@@ -398,8 +443,9 @@ export function usePersistedApiV2TableList<
   const TId extends FieldName<TDocument> = FieldName<TDocument>,
   const TTitle extends FieldName<TDocument> = FieldName<TDocument>,
   TSchema extends ApiV2DocumentSchema<TDocument> = ApiV2DocumentSchema<TDocument>,
+  const P extends ApiV2CollectionProjection<TDocument> = "visible",
 >(
-  options: UsePersistedApiV2TableListOptions<TDocument, TEntry, TId, TTitle, TSchema>,
-): UseApiV2TableListResult<TDocument, CollectionRow<TDocument, TId | TTitle>, ApiV2FilterResourceOf<TEntry>> {
+  options: UsePersistedApiV2TableListOptions<TDocument, TEntry, TId, TTitle, TSchema, P>,
+): UseApiV2TableListResult<TDocument, ApiV2Row<TDocument, TId, TTitle, P>, ApiV2FilterResourceOf<TEntry>> {
   return useApiV2TableListFromStore(options, useUrlTableView(options.persistence), options.persistence);
 }
