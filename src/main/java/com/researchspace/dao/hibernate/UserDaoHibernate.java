@@ -2,6 +2,7 @@ package com.researchspace.dao.hibernate;
 
 import static java.util.stream.Collectors.groupingBy;
 import static java.util.stream.Collectors.toList;
+import static java.util.stream.Collectors.toSet;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.researchspace.Constants;
@@ -21,6 +22,7 @@ import com.researchspace.model.RoleInGroup;
 import com.researchspace.model.SignupSource;
 import com.researchspace.model.TokenBasedVerification;
 import com.researchspace.model.User;
+import com.researchspace.model.UserGroup;
 import com.researchspace.model.UserPreference;
 import com.researchspace.model.UserProfile;
 import com.researchspace.model.dtos.UserRoleView;
@@ -48,6 +50,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Map.Entry;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
@@ -192,6 +195,9 @@ public class UserDaoHibernate extends GenericDaoHibernate<User, Long> implements
   /** {@inheritDoc} */
   public User saveUser(User user) {
     log.debug("user's id: {}", user.getId());
+    if (user.getId() != null && !getSession().contains(user)) {
+      dropDeletedMemberships(user);
+    }
     User saved = persistOrMerge(user);
     // this will force the throwing of a constraint violation exception
     // now, if there is one, so that it can be handled in the service layer.
@@ -204,6 +210,27 @@ public class UserDaoHibernate extends GenericDaoHibernate<User, Long> implements
       user.setRoles(new HashSet<>(saved.getRoles()));
     }
     return saved;
+  }
+
+  /**
+   * A detached user, often the one cached in the login session, can still hold a membership deleted
+   * since it was loaded, in its set or in the set's load-time snapshot. A merge loads both by id
+   * and fails on the missing row, so the user gets a plain set of the memberships that still exist.
+   */
+  private void dropDeletedMemberships(User user) {
+    Set<UserGroup> memberships = new HashSet<>(user.getUserGroups());
+    Set<Long> ids =
+        memberships.stream().map(UserGroup::getId).filter(Objects::nonNull).collect(toSet());
+    if (!ids.isEmpty()) {
+      Set<Long> existing =
+          new HashSet<>(
+              getSession()
+                  .createQuery("select ug.id from UserGroup ug where ug.id in :ids", Long.class)
+                  .setParameterList("ids", ids)
+                  .list());
+      memberships.removeIf(ug -> ug.getId() != null && !existing.contains(ug.getId()));
+    }
+    user.setUserGroups(memberships);
   }
 
   /**
