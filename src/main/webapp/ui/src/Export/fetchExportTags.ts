@@ -46,7 +46,8 @@ export function parseExportTags(body: unknown): Result<Array<Tag>> {
  *
  * @param archiveType The chosen format, which decides the endpoint.
  * @param exportRequest The export request, without a repository configuration.
- * @return The tags, or an empty list if they could not be fetched or read.
+ * @return The tags.
+ * @throws If the tags could not be fetched or read.
  */
 export async function fetchExportTags(archiveType: ArchiveType | "", exportRequest: object): Promise<Array<Tag>> {
   const url =
@@ -54,16 +55,14 @@ export async function fetchExportTags(archiveType: ArchiveType | "", exportReque
       ? "/export/ajax/exportRecordTagsArchive"
       : "/export/ajax/exportRecordTagsPdfsAndDocs";
 
-  try {
-    const response = await axios.post<unknown>(url, exportRequest);
-    return parseExportTags(response.data)
+  const response = await axios.post<unknown>(url, exportRequest);
+  return (
+    parseExportTags(response.data)
       .mapError(([e]) => {
         console.error(e);
         return e;
       })
-      .orElse<Array<Tag>>([]);
-  } catch (e) {
-    console.error(e);
-    return [] as Array<Tag>;
-  }
+      // an unreadable response is a failure too, so that the repository pane tries again on its next visit
+      .elseThrow()
+  );
 }

@@ -1,8 +1,8 @@
 import Card from "@mui/material/Card";
 import Stack from "@mui/material/Stack";
-import { observable, runInAction } from "mobx";
+import { useStore } from "@tanstack/react-form";
 import type React from "react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import axios from "@/common/axios";
 import { useConfirm } from "../components/ConfirmProvider";
@@ -10,8 +10,8 @@ import LoadingFade from "../components/LoadingFade";
 import { formatFileSize } from "../util/files";
 import { sum } from "../util/iterators";
 import type { UseState } from "../util/types";
-import type { Validator } from "../util/Validator";
-import type { ExportSelection, FileSystem } from "./common";
+import type { FileSystem } from "./common";
+import { DEFAULT_FILE_STORE_SCAN, type ExportForm, type FileStoreScan } from "./exportForm";
 import FileFilters from "./fileStoreComponents/FileFilters";
 import FoundLinksListing from "./fileStoreComponents/FoundLinksListing";
 import LinkAvailabilityScan from "./fileStoreComponents/LinkAvailabilityScan";
@@ -44,20 +44,6 @@ import { type ScanResultsSummary, summariseScan } from "./fileStoreComponents/su
  *
  */
 
-type ExportConfig = {
-  archiveType: string;
-  repository: boolean;
-  fileStores: boolean;
-  allVersions: boolean;
-  repoData: Array<unknown>;
-};
-
-type NfsConfig = {
-  excludedFileExtensions: string; // comma-separated
-  includeNfsFiles: boolean;
-  maxFileSizeInMB: number | string;
-};
-
 type ExportPlanId = number;
 
 type FullExportPlan = {
@@ -67,24 +53,72 @@ type FullExportPlan = {
   currentlyAllowedArchiveSizeMB: number;
 };
 
-type ExportFileStoreArgs = {
-  exportConfig: ExportConfig;
-  exportSelection: ExportSelection;
-  nfsConfig: NfsConfig;
-  updateFilters: {
-    (key: "maxFileSizeInMB", value: number | string): void;
-    (key: "excludedFileExtensions", value: string): void;
+/**
+ * Why the user did not go ahead with an export that includes filestore links.
+ */
+type FileStoreExportRejection = "loggedOut" | "scanNotPerformed" | "archiveTooLarge";
+
+/**
+ * Asks the user to confirm an export whose filestore links might not all be
+ * included, or tells them that the export is too large to proceed.
+ *
+ * @return A function that resolves to the reason the export should not go
+ *         ahead, or to undefined when it can.
+ */
+export function useFileStoreExportConfirmation(): (
+  scan: FileStoreScan,
+) => Promise<FileStoreExportRejection | undefined> {
+  const { t } = useTranslation(["workspace", "common"]);
+  const confirm = useConfirm();
+
+  return async (scan) => {
+    if (scan.totalFilesFound > 0 && scan.loggedOutFileSystems > 0) {
+      if (
+        !(await confirm("", t("export.fileStore.validation.loggedOut"), t("export.fileStore.validation.proceedButton")))
+      )
+        return "loggedOut";
+    }
+
+    if (!scan.scanResultsPresent) {
+      if (
+        !(await confirm(
+          "",
+          t("export.fileStore.validation.scanNotPerformed"),
+          t("export.fileStore.validation.proceedButton"),
+        ))
+      )
+        return "scanNotPerformed";
+    }
+
+    if (
+      scan.scanResultsPresent &&
+      scan.maxArchiveSizeBytes !== 0 &&
+      scan.scanResultsTotalFileSize >= scan.currentlyAllowedArchiveSizeBytes
+    ) {
+      await confirm(
+        "",
+        scan.scanResultsTotalFileSize > scan.maxArchiveSizeBytes
+          ? t("export.fileStore.validation.exceedsGlobalLimit", {
+              size: formatFileSize(scan.scanResultsTotalFileSize),
+            })
+          : t("export.fileStore.validation.exceedsDiskSpace", {
+              size: formatFileSize(scan.scanResultsTotalFileSize),
+            }),
+        t("common:actions.ok"),
+        "",
+      );
+      return "archiveTooLarge";
+    }
+
+    return undefined;
   };
-  validator: Validator;
+}
+
+type ExportFileStoreArgs = {
+  form: ExportForm;
 };
 
-export default function ExportFileStore({
-  exportConfig,
-  exportSelection,
-  nfsConfig,
-  updateFilters,
-  validator,
-}: ExportFileStoreArgs): React.ReactNode {
+function ExportFileStore({ form }: ExportFileStoreArgs): React.ReactNode {
   const { t } = useTranslation(["workspace", "common"]);
   const [loadingQuickPlan, setLoadingQuickPlan]: UseState<boolean> = useState(false);
   const [loadingFullPlan, setLoadingFullPlan]: UseState<boolean> = useState(false);
@@ -93,74 +127,21 @@ export default function ExportFileStore({
   const [fileSystems, setFileSystems] = useState<Array<FileSystem>>([]);
   const [checkedFileSystems, setCheckedFileSystems] = useState<Array<FileSystem>>([]);
   const [planId, setPlanId]: UseState<ExportPlanId> = useState(0);
-  const [maxFileSizeInMB, setMaxFileSizeInMB]: UseState<number | string> = useState(nfsConfig.maxFileSizeInMB);
-  const [excludedFileExtensions, setExcludedFileExtensions]: UseState<string> = useState(
-    nfsConfig.excludedFileExtensions,
-  );
+  const { maxFileSizeInMB, excludedFileExtensions } = useStore(form.store, (state) => state.values.nfsConfig);
 
   // summary of the latest full export plan scan, if any
   const [scanSummary, setScanSummary] = useState<ScanResultsSummary | null>(null);
+  // the scan lives in the shared form, so a response that arrives after the pane has closed must not write it
+  const unmounted = useRef(false);
 
-  const [validationData] = useState(
-    observable({
-      totalFilesFound: 0,
-      loggedOut: [] as Array<FileSystem>,
-      scanResultsPresent: false,
-      maxArchiveSizeBytes: 0,
-      scanResultsTotalFileSize: 0,
-      currentlyAllowedArchiveSizeBytes: 0,
-    }),
-  );
+  const planRequest = () => {
+    const { exportDetails, exportSelection, nfsConfig } = form.state.values;
+    return { exportConfig: exportDetails, exportSelection, nfsConfig };
+  };
 
-  const confirm = useConfirm();
-
-  useEffect(() => {
-    validator.setValidFunc(async () => {
-      if (validationData.totalFilesFound > 0 && validationData.loggedOut.length > 0) {
-        if (
-          !(await confirm(
-            "",
-            t("export.fileStore.validation.loggedOut"),
-            t("export.fileStore.validation.proceedButton"),
-          ))
-        )
-          return false;
-      }
-
-      if (!validationData.scanResultsPresent) {
-        if (
-          !(await confirm(
-            "",
-            t("export.fileStore.validation.scanNotPerformed"),
-            t("export.fileStore.validation.proceedButton"),
-          ))
-        )
-          return false;
-      }
-
-      if (
-        validationData.scanResultsPresent &&
-        validationData.maxArchiveSizeBytes !== 0 &&
-        validationData.scanResultsTotalFileSize >= validationData.currentlyAllowedArchiveSizeBytes
-      ) {
-        await confirm(
-          "",
-          validationData.scanResultsTotalFileSize > validationData.maxArchiveSizeBytes
-            ? t("export.fileStore.validation.exceedsGlobalLimit", {
-                size: formatFileSize(validationData.scanResultsTotalFileSize),
-              })
-            : t("export.fileStore.validation.exceedsDiskSpace", {
-                size: formatFileSize(validationData.scanResultsTotalFileSize),
-              }),
-          t("common:actions.ok"),
-          "",
-        );
-        return false;
-      }
-
-      return true;
-    });
-  }, [confirm, t, validationData, validator]);
+  const updateScan = (update: Partial<FileStoreScan>) => {
+    form.setFieldValue("fileStoreScan", (scan) => ({ ...scan, ...update }));
+  };
 
   const fileStoreCheck = async () => {
     const url = "/nfsExport/ajax/createQuickExportPlan";
@@ -170,7 +151,8 @@ export default function ExportFileStore({
       const response = await axios.post<{
         foundFileSystems: Array<FileSystem>;
         planId: ExportPlanId;
-      }>(url, { exportConfig, exportSelection, nfsConfig });
+      }>(url, planRequest());
+      if (unmounted.current) return;
 
       const fileSystems = response.data.foundFileSystems;
       setFileSystems(fileSystems);
@@ -178,9 +160,9 @@ export default function ExportFileStore({
       const newTotalFilesFound = sum(fileSystems.map((fs) => fs.foundNfsLinks.length));
       setTotalFilesFound(newTotalFilesFound);
 
-      runInAction(() => {
-        validationData.loggedOut = fileSystems.filter((fs) => !fs.loggedAs);
-        validationData.totalFilesFound = newTotalFilesFound;
+      updateScan({
+        loggedOutFileSystems: fileSystems.filter((fs) => !fs.loggedAs).length,
+        totalFilesFound: newTotalFilesFound,
       });
 
       setPlanId(response.data.planId);
@@ -196,20 +178,17 @@ export default function ExportFileStore({
     setLoadingFullPlan(true);
     setCheckedFileSystems([]);
     try {
-      const response = await axios.post<FullExportPlan>(url, {
-        exportConfig,
-        exportSelection,
-        nfsConfig,
-      });
+      const response = await axios.post<FullExportPlan>(url, planRequest());
+      if (unmounted.current) return;
       console.log("full scan result", response.data);
       const summary = summariseScan(response.data.foundFileSystems);
       setScanSummary(summary);
       setCheckedFileSystems(response.data.foundFileSystems);
-      runInAction(() => {
-        validationData.scanResultsTotalFileSize = summary.totalFileSize;
-        validationData.scanResultsPresent = true;
-        validationData.maxArchiveSizeBytes = response.data.maxArchiveSizeMBProp * 1024 * 1024;
-        validationData.currentlyAllowedArchiveSizeBytes = response.data.currentlyAllowedArchiveSizeMB * 1024 * 1024;
+      updateScan({
+        scanResultsTotalFileSize: summary.totalFileSize,
+        scanResultsPresent: true,
+        maxArchiveSizeBytes: response.data.maxArchiveSizeMBProp * 1024 * 1024,
+        currentlyAllowedArchiveSizeBytes: response.data.currentlyAllowedArchiveSizeMB * 1024 * 1024,
       });
     } catch (error) {
       console.error(error);
@@ -219,7 +198,13 @@ export default function ExportFileStore({
   };
 
   useEffect(() => {
+    unmounted.current = false;
+    // the scan results shown by this pane start afresh each time it is opened
+    form.setFieldValue("fileStoreScan", DEFAULT_FILE_STORE_SCAN);
     void fileStoreCheck();
+    return () => {
+      unmounted.current = true;
+    };
   }, []);
 
   return (
@@ -250,15 +235,9 @@ export default function ExportFileStore({
 
           <FileFilters
             maxFileSizeInMB={maxFileSizeInMB}
-            setMaxFileSizeInMB={(max) => {
-              setMaxFileSizeInMB(max);
-              updateFilters("maxFileSizeInMB", max);
-            }}
+            setMaxFileSizeInMB={(max) => form.setFieldValue("nfsConfig.maxFileSizeInMB", max)}
             excludedFileExtensions={excludedFileExtensions}
-            setExcludedFileExtensions={(ext) => {
-              setExcludedFileExtensions(ext);
-              updateFilters("excludedFileExtensions", ext);
-            }}
+            setExcludedFileExtensions={(ext) => form.setFieldValue("nfsConfig.excludedFileExtensions", ext)}
           />
 
           <LinkAvailabilityScan
@@ -272,3 +251,5 @@ export default function ExportFileStore({
     </Stack>
   );
 }
+
+export default ExportFileStore;

@@ -7,12 +7,11 @@ import axios from "@/common/axios";
  * Looks up the funders that match what the user types into Dryad's funder
  * field, using Crossref's API.
  *
- * @param onFundersFetched Called after each successful lookup.
  * @return The funders found by the latest lookup, and an input change handler
  *         for the funder field that runs a lookup once three or more
  *         characters have been typed.
  */
-export default function useCrossrefFunders(onFundersFetched: () => void): {
+export default function useCrossrefFunders(): {
   crossrefFunders: Array<{ name: string }>;
   handleFetchCrossrefFunder: (
     event: React.SyntheticEvent<Element, Event>,
@@ -33,8 +32,8 @@ export default function useCrossrefFunders(onFundersFetched: () => void): {
       }>("https://api.crossref.org/funders", {
         params: searchParams,
       });
+      // Only the local suggestion list changes, so a late response cannot write into an export opened after this one.
       setCrossrefFunders(data.message.items);
-      onFundersFetched();
     } catch (error) {
       console.error("Error retrieving funders from crossref API:", error);
     }

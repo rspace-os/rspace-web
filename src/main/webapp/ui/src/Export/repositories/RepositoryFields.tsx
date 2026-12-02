@@ -1,6 +1,6 @@
 import type { AutocompleteInputChangeReason } from "@mui/material/Autocomplete";
-import { observer } from "mobx-react-lite";
 import type React from "react";
+import type { RepositoryForm } from "../exportForm";
 import type { Person, Repo, StandardValidations } from "./common";
 import DataverseRepo from "./DataverseRepo";
 import DigitalCommonsDataRepo from "./DigitalCommonsDataRepo";
@@ -11,17 +11,10 @@ import ZenodoRepo from "./ZenodoRepo";
 
 type RepositoryFieldsArgs = {
   repo: Repo;
-  values: {
-    title: string;
-    description: string;
-    subject: string;
-    license: number;
-    publish: boolean;
-    authors: Array<Person>;
-    contacts: Array<Person>;
-    tags: Array<Tag>;
-    metadataLanguage: string;
-  };
+  values: Pick<
+    RepositoryForm,
+    "title" | "description" | "subject" | "license" | "publish" | "authors" | "contacts" | "tags" | "metadataLanguage"
+  >;
   inputValidations: StandardValidations | DryadValidations;
   submitAttempt: boolean;
   handleChange: (event: {
@@ -142,8 +135,4 @@ function RepositoryFields({
   }
 }
 
-/*
- * The values are read here, rather than by ExportRepo, so this component
- * observes them for itself.
- */
-export default observer(RepositoryFields);
+export default RepositoryFields;
