@@ -112,10 +112,13 @@ Use React functional components with TypeScript. Prefer React Query for new serv
 
 <important if="changing user-visible behavior">
 
-- Put backend user-facing text in the `server.*.json` catalogs under `src/main/webapp/ui/src/modules/common/i18n/locales/en-US/`; resolve through the injected message source. Do not add properties bundles. Exempt logs and internal messages.
-- Frontend English catalogs live in `src/main/webapp/ui/src/modules/common/i18n/locales/en-US/`; use semantic keys. Follow `DevDocs/DeveloperNotes/i18n.md`.
-- New frontend text: use `t()` with literal `defaultValue`, run `pnpm run i18n:extract --sync-primary`, review catalogs, remove `defaultValue`, then run `pnpm run i18n:types`, `pnpm run i18n:lint`, and `pnpm run tsc`. Never use `--sync-all`.
-- Wrap raw JSX text in `t()` before extraction. Use ICU syntax for interpolation and plurals.
+Follow `DevDocs/DeveloperNotes/i18n.md`. Logs and internal messages are exempt.
+
+- All English text lives in `src/main/webapp/ui/src/modules/common/i18n/locales/en-US/`: backend text in the `server.*.json` catalogs, frontend text in the module namespaces. Use semantic keys. Do not add properties bundles.
+- Backend code resolves keys through the injected message source; frontend code through `t()`.
+- Write each key in full as one string literal at the point of use, in Java and TypeScript alike. Do not build keys from prefix constants, concatenation, template literals, or `String.format`; extraction, type generation, and search cannot see them. To pick a key at runtime, map each case to a complete literal key with a `switch` or an `as const` map.
+- Use ICU syntax for interpolation and plurals. Do not compose sentences from fragments.
+- New frontend text: wrap raw JSX text in `t()` with a literal `defaultValue`, run `pnpm run i18n:extract --sync-primary`, review the catalogs, remove `defaultValue`, then run `pnpm run i18n:types`, `pnpm run i18n:lint`, and `pnpm run tsc`. Never use `--sync-all`.
 </important>
 
 <important if="changing schema or persistence">
