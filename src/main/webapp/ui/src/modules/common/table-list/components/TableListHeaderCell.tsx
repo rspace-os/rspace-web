@@ -48,7 +48,6 @@ export function TableListHeaderCell<TDocument extends Record<string, unknown>>({
   const label = meta ? fieldLabel(meta) : header.column.id;
   const description = meta?.description ?? (meta?.descriptionKey ? keyText(meta.descriptionKey) : null);
   const headerLabelId = `${resizeId}-${header.id}-label`;
-  const resizeLabelId = `${resizeId}-${header.id}-resize`;
 
   const renderLabel = (): ReactNode => {
     if (header.column.id === selectionColumnId && selectAllControl) {
@@ -110,7 +109,7 @@ export function TableListHeaderCell<TDocument extends Record<string, unknown>>({
       {header.column.id !== selectionColumnId && header.column.getCanResize() ? (
         <button
           type="button"
-          aria-labelledby={`${resizeLabelId} ${headerLabelId}`}
+          aria-label={t("tableList.actions.resizeColumn", { column: label })}
           className="group absolute inset-y-0 right-0 z-10 w-2 cursor-col-resize touch-none select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           onMouseDown={header.getResizeHandler()}
           onTouchStart={header.getResizeHandler()}
@@ -130,9 +129,6 @@ export function TableListHeaderCell<TDocument extends Record<string, unknown>>({
             onResize(header.column.id, size);
           }}
         >
-          <span id={resizeLabelId} className="sr-only">
-            {t("tableList.actions.resizeColumn")}
-          </span>
           <span
             aria-hidden="true"
             data-active={header.column.getIsResizing()}

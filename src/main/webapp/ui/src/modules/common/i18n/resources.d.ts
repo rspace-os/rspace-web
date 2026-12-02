@@ -1710,7 +1710,7 @@ export default interface Resources {
         "removeSort": "Remove {column} from sorting",
         "resetColumns": "Reset columns",
         "resetToDefaults": "Reset filters, sorting, and columns to defaults",
-        "resizeColumn": "Resize column",
+        "resizeColumn": "Resize column {column}",
         "sortBy": "Sort by {column}"
       },
       "alerts": {
