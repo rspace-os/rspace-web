@@ -38,7 +38,9 @@ const initialInput: Data = {
   details: { level: "low" },
 };
 
-function fields(target: FieldFormConfig<Data, "text" | "textarea" | "time"> | undefined) {
+type TextForm = FieldFormConfig<Data, "text" | "textarea" | "time"> | undefined;
+
+function fields(target: TextForm, notes?: TextForm) {
   return resolveCollectionConfig<Data>({
     slug: "dependencies",
     idField: "id",
@@ -48,6 +50,7 @@ function fields(target: FieldFormConfig<Data, "text" | "textarea" | "time"> | un
     fields: [
       { name: "id", type: "text", labelKey: "tableListExamples:fields.id", form: false },
       { name: "target", type: "text", label: "Target", form: target },
+      ...(notes ? [{ name: "notes" as const, type: "text" as const, label: "Notes", form: notes }] : []),
     ],
   }).fields;
 }
@@ -88,22 +91,27 @@ afterEach(() => {
 
 describe("declared condition dependencies", () => {
   it("re-evaluates a condition for its own key and not for another", () => {
-    const evaluations = { count: 0 };
-    render(
-      <Harness
-        formFields={fields({
-          condition: dependsOn(["status"], ({ data }) => {
-            evaluations.count++;
-            return data.status === "show";
-          }),
-        })}
-      />,
+    const evaluations = { status: 0, notes: 0 };
+    const formFields = fields(
+      {
+        condition: dependsOn(["status"], ({ data }) => {
+          evaluations.status++;
+          return data.status === "show";
+        }),
+      },
+      {
+        condition: dependsOn(["notes"], () => {
+          evaluations.notes++;
+          return true;
+        }),
+      },
     );
-    const before = evaluations.count;
+    render(<Harness formFields={formFields} />);
+    const before = { ...evaluations };
     change(["notes"], "unrelated");
-    expect(evaluations.count).toBe(before);
+    expect(evaluations).toEqual({ status: before.status, notes: before.notes + 1 });
     change(["status"], "hide");
-    expect(evaluations.count).toBe(before + 1);
+    expect(evaluations).toEqual({ status: before.status + 1, notes: before.notes + 1 });
     expect(target()).not.toBeInTheDocument();
   });
 
