@@ -16,7 +16,7 @@ import { flushSync } from "react-dom";
 import { describe, expect, it, vi } from "vitest";
 import { resolveCollectionConfig } from "@/modules/common/collection/resolveConfig";
 import { initialQueryState, usePersistedTableList, useTableList } from "../hooks/useTableList";
-import { resolvedFromParsed, useTableViewState } from "../hooks/useTableViewState";
+import { useTableViewState } from "../hooks/useTableViewState";
 import type { TableViewStore } from "../hooks/useTableViewStore";
 import { tableViewDescriptor } from "../persistence";
 import type { CollectionQueryState, FilterExpression } from "../types";
@@ -43,8 +43,7 @@ const base = initialQueryState(config);
 
 /** A raw view whose search is this value cannot be adopted, like a view waiting for metadata. */
 const blockedSearch = "blocked";
-const resolve = (raw: RawTableView) =>
-  raw.search === blockedSearch ? null : resolvedFromParsed(parseRawTableView(raw, config));
+const resolve = (raw: RawTableView) => (raw.search === blockedSearch ? null : parseRawTableView(raw, config));
 const rawView = (members: Partial<RawTableView> = {}): RawTableView => ({ ...emptyRawTableView, ...members });
 
 /** A store over `raw` that records every write and hands it to `apply`. */
@@ -98,7 +97,7 @@ function useSpyView({
     config,
     base,
     store: spyStore(raw, writes, setRaw),
-    resolved: metadataPending ? null : resolve(raw),
+    parsed: metadataPending ? null : resolve(raw),
   });
   return { ...view, navigate: setRaw };
 }
@@ -162,7 +161,7 @@ function Owner({
   const [raw, setRaw] = useState(initial);
   navigation.navigate = setRaw;
   renders?.push(raw.search ?? "");
-  const view = useTableViewState({ config, base, store: spyStore(raw, writes, setRaw), resolved: resolve(raw) });
+  const view = useTableViewState({ config, base, store: spyStore(raw, writes, setRaw), parsed: resolve(raw) });
   useRecordCommits(probe, view);
   return <>{children?.(view)}</>;
 }
@@ -565,7 +564,7 @@ describe("useTableViewState", () => {
       const parent: { setStore?: (store: TableViewStore) => void } = {};
       function TransitionOwner({ store }: { store: TableViewStore }) {
         renders.push(store.raw.search ?? "");
-        const view = useTableViewState({ config, base, store, resolved: resolve(store.raw) });
+        const view = useTableViewState({ config, base, store, parsed: resolve(store.raw) });
         useRecordCommits(probe, view);
         return <Gate when={view.state.filters.search === "b"} promise={never.promise} />;
       }
@@ -685,7 +684,7 @@ describe("useTableViewState", () => {
               config,
               base,
               store: spyStore(raw, writes, url.set, "url"),
-              resolved: resolve(raw),
+              parsed: resolve(raw),
             });
             useRecordCommits(probe, view);
             return <Gate when={view.state.filters.search === "b"} promise={gate.promise} />;
