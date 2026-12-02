@@ -1681,7 +1681,7 @@ public class RecordManagerTest extends SpringTransactionalTest {
   private ISearchResults<BaseRecord> listGallery(
       EcatImage[] images, GalleryFilterCriteria filter, User user) {
     return recordMgr.getGalleryItems(
-        images[0].getParent().getId(), pgCrit, filter, RecordTypeFilter.GALLERY_FILTER, user);
+        images[0].getParent().getId(), pgCrit, filter, RecordTypeFilter.GALLERY_FILTER, user, null);
   }
 
   @Test

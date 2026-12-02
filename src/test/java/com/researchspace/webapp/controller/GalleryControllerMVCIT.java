@@ -223,7 +223,7 @@ public class GalleryControllerMVCIT extends MVCTestBase {
     // now order by name, should be OK
     AjaxReturnObject<GalleryData> data =
         galleryController.getUploadedFiles(
-            MediaUtils.IMAGES_MEDIA_FLDER_NAME, 0, false, pgcrit, null);
+            MediaUtils.IMAGES_MEDIA_FLDER_NAME, 0, false, pgcrit, null, null);
     assertNotNull(data.getData());
 
     EcatImage image1 = addImageToGallery(owner);
@@ -235,8 +235,99 @@ public class GalleryControllerMVCIT extends MVCTestBase {
             0,
             false,
             pgcrit,
-            new GalleryFilterCriteria(newname));
+            new GalleryFilterCriteria(newname),
+            null);
     assertEquals(1, data.getData().getItems().getHits().intValue());
+  }
+
+  @Test
+  void linkedFileJumpsToItsPageAtTheGalleryRoot() throws Exception {
+    Folder root = recordManager.getGalleryMediaFolderForUser(DOCUMENT_MEDIA_FLDER_NAME, owner);
+    EcatDocumentFile linked =
+        mediaMgr.saveNewDocument(
+            "linked.docx", new ByteArrayInputStream(new byte[2]), owner, root, null);
+    for (int i = 0; i < 20; i++) {
+      createSubFolder(root, "Newer " + i, owner);
+    }
+
+    mockMvc
+        .perform(documentGalleryListing(0L).param("pageContaining", linked.getId().toString()))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.items.pageNumber").value(1))
+        .andExpect(jsonPath("$.data.items.hitsPerPage").value(20))
+        .andExpect(jsonPath("$.data.items.results[0].id").value(linked.getId()));
+  }
+
+  @Test
+  void linkedFolderJumpsWithinASubfolderUnlessTheListingIsRestricted() throws Exception {
+    Folder root = recordManager.getGalleryMediaFolderForUser(DOCUMENT_MEDIA_FLDER_NAME, owner);
+    Folder parent = createSubFolder(root, "Parent", owner);
+    Folder linked = createSubFolder(parent, "Linked folder", owner);
+    for (int i = 0; i < 19; i++) {
+      createSubFolder(parent, "Newer " + i, owner);
+    }
+    String linkedId = linked.getId().toString();
+
+    mockMvc
+        .perform(documentGalleryListing(parent.getId()).param("pageContaining", linkedId))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.items.pageNumber").value(1))
+        .andExpect(jsonPath("$.data.items.hitsPerPage").value(19))
+        .andExpect(jsonPath("$.data.items.results[0].id").value(linked.getId()));
+
+    mockMvc
+        .perform(
+            documentGalleryListing(parent.getId())
+                .param("pageContaining", linkedId)
+                .param("name", "Newer 0"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.items.pageNumber").value(0))
+        .andExpect(jsonPath("$.data.items.hits").value(1))
+        .andExpect(jsonPath("$.data.items.results[0].name").value("Newer 0"));
+
+    mockMvc
+        .perform(
+            documentGalleryListing(parent.getId())
+                .param("pageContaining", linkedId)
+                .param("foldersOnly", "true"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.items.pageNumber").value(0))
+        .andExpect(jsonPath("$.data.items.results[?(@.id == %s)]", linkedId).isEmpty());
+
+    Folder outside = createSubFolder(root, "Outside the listing", owner);
+    mockMvc
+        .perform(
+            documentGalleryListing(parent.getId())
+                .param("pageContaining", outside.getId().toString())
+                .param("pageNumber", "1"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.items.pageNumber").value(1))
+        .andExpect(jsonPath("$.data.items.results[0].id").value(linked.getId()));
+  }
+
+  @Test
+  void pageContainingDoesNotGrantAccessToAnUnreadableFolder() throws Exception {
+    User other = createAndSaveUser(getRandomAlphabeticString("other"));
+    initUser(other);
+    Folder root = recordManager.getGalleryMediaFolderForUser(DOCUMENT_MEDIA_FLDER_NAME, other);
+    Folder linked = createSubFolder(root, "Private folder", other);
+
+    MvcResult result =
+        mockMvc
+            .perform(
+                documentGalleryListing(root.getId())
+                    .param("pageContaining", linked.getId().toString()))
+            .andReturn();
+    assertAuthorizationException(result);
+  }
+
+  private MockHttpServletRequestBuilder documentGalleryListing(Long parentId) {
+    return get("/gallery/getUploadedFiles")
+        .principal(owner::getUsername)
+        .param("mediatype", DOCUMENT_MEDIA_FLDER_NAME)
+        .param("currentFolderId", parentId.toString())
+        .param("orderBy", "modificationDate")
+        .param("sortOrder", "DESC");
   }
 
   @Test
@@ -246,7 +337,7 @@ public class GalleryControllerMVCIT extends MVCTestBase {
     User subject = createInitAndLoginAnyUser();
     AjaxReturnObject<GalleryData> res =
         galleryController.getUploadedFiles(
-            MediaUtils.IMAGES_MEDIA_FLDER_NAME, 0, false, pgcrit, null);
+            MediaUtils.IMAGES_MEDIA_FLDER_NAME, 0, false, pgcrit, null, null);
     assertNotNull(res.getData());
 
     final int initialImgSize = res.getData().getItems().getHits();
@@ -256,7 +347,7 @@ public class GalleryControllerMVCIT extends MVCTestBase {
 
     AjaxReturnObject<GalleryData> res2 =
         galleryController.getUploadedFiles(
-            MediaUtils.IMAGES_MEDIA_FLDER_NAME, 0, false, pgcrit, null);
+            MediaUtils.IMAGES_MEDIA_FLDER_NAME, 0, false, pgcrit, null, null);
     assertEquals(
         initialImgSize + 1,
         res2.getData().getItems().getHits().intValue()); // 3 images + shared folder
@@ -265,7 +356,7 @@ public class GalleryControllerMVCIT extends MVCTestBase {
     // Assert unknown file format goes to MiscelleaneousDocument Folder
     AjaxReturnObject<GalleryData> miscResult =
         galleryController.getUploadedFiles(
-            MediaUtils.MISC_MEDIA_FLDER_NAME, 0, false, pgcrit, null);
+            MediaUtils.MISC_MEDIA_FLDER_NAME, 0, false, pgcrit, null, null);
     assertNotNull(miscResult.getData());
     assertTrue(miscResult.getData().isOnRoot());
 
@@ -281,7 +372,7 @@ public class GalleryControllerMVCIT extends MVCTestBase {
 
     AjaxReturnObject<GalleryData> miscResult2 =
         galleryController.getUploadedFiles(
-            MediaUtils.MISC_MEDIA_FLDER_NAME, 0, false, pgcrit, null);
+            MediaUtils.MISC_MEDIA_FLDER_NAME, 0, false, pgcrit, null, null);
     assertEquals(
         initialMiscSize + 1,
         miscResult2.getData().getItems().getHits().intValue()); // 1 file + shared folder
@@ -296,7 +387,7 @@ public class GalleryControllerMVCIT extends MVCTestBase {
 
     AjaxReturnObject<GalleryData> audioCount =
         galleryController.getUploadedFiles(
-            MediaUtils.AUDIO_MEDIA_FLDER_NAME, 0, false, pgcrit, null);
+            MediaUtils.AUDIO_MEDIA_FLDER_NAME, 0, false, pgcrit, null, null);
     assertNotNull(audioCount.getData());
     final int initialAudioSize = audioCount.getData().getItems().getHits();
 
@@ -311,7 +402,7 @@ public class GalleryControllerMVCIT extends MVCTestBase {
     galleryController.uploadFile(mfAudio, null, null, null);
     AjaxReturnObject<GalleryData> res3 =
         galleryController.getUploadedFiles(
-            MediaUtils.AUDIO_MEDIA_FLDER_NAME, 0, false, pgcrit, null);
+            MediaUtils.AUDIO_MEDIA_FLDER_NAME, 0, false, pgcrit, null, null);
     assertEquals(initialAudioSize + 1, res3.getData().getItems().getHits().intValue());
 
     Long audioFileId = assertAudioFileAdded(res3);
@@ -370,7 +461,7 @@ public class GalleryControllerMVCIT extends MVCTestBase {
 
     AjaxReturnObject<GalleryData> res =
         galleryController.getUploadedFiles(
-            MediaUtils.IMAGES_MEDIA_FLDER_NAME, 0, false, pgcrit, null);
+            MediaUtils.IMAGES_MEDIA_FLDER_NAME, 0, false, pgcrit, null, null);
     assertNotNull(res.getData());
     final int initialImgCount = res.getData().getItems().getHits().intValue();
 
@@ -415,7 +506,7 @@ public class GalleryControllerMVCIT extends MVCTestBase {
     // ensure just one new file in the gallery
     AjaxReturnObject<GalleryData> res2 =
         galleryController.getUploadedFiles(
-            MediaUtils.IMAGES_MEDIA_FLDER_NAME, 0, false, pgcrit, null);
+            MediaUtils.IMAGES_MEDIA_FLDER_NAME, 0, false, pgcrit, null, null);
     assertNotNull(res2.getData());
     final int finalImgSize = res2.getData().getItems().getHits().intValue();
     assertEquals(initialImgCount + 1, finalImgSize);
@@ -428,7 +519,8 @@ public class GalleryControllerMVCIT extends MVCTestBase {
     mockPrincipal = user::getUsername;
 
     AjaxReturnObject<GalleryData> res =
-        galleryController.getUploadedFiles(CHEMISTRY_MEDIA_FLDER_NAME, 0, false, pgcrit, null);
+        galleryController.getUploadedFiles(
+            CHEMISTRY_MEDIA_FLDER_NAME, 0, false, pgcrit, null, null);
     assertNotNull(res.getData());
     final int initialChemCount = res.getData().getItems().getHits();
 
@@ -486,7 +578,8 @@ public class GalleryControllerMVCIT extends MVCTestBase {
 
     // ensure just one new file in the gallery
     AjaxReturnObject<GalleryData> res2 =
-        galleryController.getUploadedFiles(CHEMISTRY_MEDIA_FLDER_NAME, 0, false, pgcrit, null);
+        galleryController.getUploadedFiles(
+            CHEMISTRY_MEDIA_FLDER_NAME, 0, false, pgcrit, null, null);
     assertNotNull(res2.getData());
     final int finalChemSize = res2.getData().getItems().getHits();
     assertEquals(initialChemCount + 1, finalChemSize);
@@ -717,7 +810,7 @@ public class GalleryControllerMVCIT extends MVCTestBase {
     User user = createInitAndLoginAnyUser();
     create5FolderAnd5DocsInGalleryDocFolder(user);
     AjaxReturnObject<GalleryData> data =
-        galleryController.getUploadedFiles(DOCUMENT_MEDIA_FLDER_NAME, 0, true, pgcrit, null);
+        galleryController.getUploadedFiles(DOCUMENT_MEDIA_FLDER_NAME, 0, true, pgcrit, null, null);
     assertEquals(5, data.getData().getItems().getHits().intValue());
     assertThat(data.getData().getItems().getResults())
         .allMatch(folderItem -> folderItem.getType().equals("Folder"));
@@ -728,7 +821,7 @@ public class GalleryControllerMVCIT extends MVCTestBase {
     User user = createInitAndLoginAnyUser();
     create5FolderAnd5DocsInGalleryDocFolder(user);
     AjaxReturnObject<GalleryData> data =
-        galleryController.getUploadedFiles(DOCUMENT_MEDIA_FLDER_NAME, 0, false, pgcrit, null);
+        galleryController.getUploadedFiles(DOCUMENT_MEDIA_FLDER_NAME, 0, false, pgcrit, null, null);
     assertEquals(10, data.getData().getItems().getHits().intValue());
   }
 
