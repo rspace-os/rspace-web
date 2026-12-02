@@ -13,7 +13,7 @@ import { useRowActionColumn } from "../hooks/useRowActionColumn";
 import { TableListFocusContext, useTableListFocus } from "../hooks/useTableListFocus";
 import { TableListPageRegistryContext } from "../TableListPageRegistry";
 import type { TableListProps } from "../types";
-import { topLevelFilterCount } from "../utils/filterDrafts";
+import { visibleFilterCount } from "../utils/filterDrafts";
 import { RestoredViewIssue } from "./RestoredViewIssue";
 import { TableListAlertStack } from "./TableListAlerts";
 import { TableListControlPanel } from "./TableListControlPanel";
@@ -90,7 +90,7 @@ export function TableListLayout<TDocument extends Record<string, unknown>>({
     },
     [attachFocus, controlPanelId, parameterPrefix, registry, slug, storageKey],
   );
-  const filterCount = features.filtering === false ? 0 : topLevelFilterCount(features.filtering.value.expression);
+  const filterCount = visibleFilterCount(features.filtering);
   const { uiColumns: tableUiColumns, interaction } = useRowActionColumn({ rowActions, uiColumns, rows, getRowId });
   return (
     <TooltipProvider delay={250}>
