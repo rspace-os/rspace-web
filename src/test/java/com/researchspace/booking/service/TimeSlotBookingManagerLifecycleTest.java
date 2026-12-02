@@ -302,6 +302,7 @@ class TimeSlotBookingManagerLifecycleTest {
                 actor));
 
     User sysadminAuditActor = mock(User.class);
+    when(sysadminAuditActor.isEnabled()).thenReturn(true);
     when(sysadminAuditActor.hasSysadminRole()).thenReturn(true);
     assertThrows(
         AuthorizationException.class,
