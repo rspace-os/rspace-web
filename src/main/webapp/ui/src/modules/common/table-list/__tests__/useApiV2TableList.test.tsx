@@ -699,6 +699,23 @@ describe("a rejected edit", () => {
     expect(new URLSearchParams(history.location.search).get("instruments.where")).toBe("name=contains=a0");
   });
 
+  it("keeps the URL of an accepted edit made earlier in the same handler", async () => {
+    recordCollectionRequests();
+    const { history } = renderHarness(params("name=contains=a0"));
+    await screen.findByRole("cell", { name: "Centrifuge" });
+
+    act(() => {
+      harness.table?.setFilters({
+        search: "",
+        expression: { kind: "comparison", field: "name", operator: "contains", value: "b" },
+      } as never);
+      harness.table?.setFilters(overLimitFilters as never);
+    });
+
+    expect(await screen.findByText("common:tableList.error.title")).toBeVisible();
+    expect(new URLSearchParams(history.location.search).get("instruments.where")).toBe("name=contains=b");
+  });
+
   it("is dropped by Back and Forward", async () => {
     const requests = recordCollectionRequests();
     const { history } = renderHarness(params("name=contains=a0"));
