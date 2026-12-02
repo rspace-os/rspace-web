@@ -1,8 +1,9 @@
 # API v2 Valibot adapter
 
-`pnpm generate:api-v2` generates the HTTP client, then Orval's reusable Valibot
-output, then runs `generate.ts`, `resources.ts` and `filters.ts` with Node, which runs TypeScript directly. Both Orval projects read the committed API v2
-OpenAPI document. The adapter reads `generated/valibot/native.ts` unchanged
+`pnpm generate:api-v2` runs `run.ts` with Node, which runs TypeScript directly. It calls Orval's `generate` with
+`orval.config.ts` for the HTTP client and Orval's reusable Valibot output, then the steps in `generate.ts`,
+`resources.ts` and `filters.ts`, in that order, and stops at the first failing step, naming it.
+Both Orval projects read the committed API v2 OpenAPI document. The adapter reads `generated/valibot/native.ts` unchanged
 and writes `schemas.ts` and `operations.ts` beside it. Biome then checks and formats all three
 files, as Orval does for its own output. No schema translator is retained.
 
