@@ -19,17 +19,14 @@ public class IndexRebuildProgress implements MassIndexingMonitor {
   private static final Logger log = LoggerFactory.getLogger(IndexRebuildProgress.class);
 
   private final String indexName;
-  private final String done;
+  private final String doneLabel;
   private final long total;
   private final long startNanos = System.nanoTime();
   private final AtomicLong indexed = new AtomicLong();
 
-  /**
-   * @param done the word the log uses for a finished item, e.g. "indexed"
-   */
-  public IndexRebuildProgress(String indexName, String done, long total) {
+  public IndexRebuildProgress(String indexName, String doneLabel, long total) {
     this.indexName = indexName;
-    this.done = done;
+    this.doneLabel = doneLabel;
     this.total = total;
   }
 
@@ -45,7 +42,7 @@ public class IndexRebuildProgress implements MassIndexingMonitor {
     if (previous / LOG_EVERY < current / LOG_EVERY) {
       log.info(
           "{}: {} of {} {} ({}%)",
-          indexName, current, total, done, total == 0 ? 0 : current * 100 / total);
+          indexName, current, total, doneLabel, total == 0 ? 0 : current * 100 / total);
     }
   }
 
@@ -53,7 +50,7 @@ public class IndexRebuildProgress implements MassIndexingMonitor {
   @Override
   public void indexingCompleted() {
     long indexedCount = indexed.get();
-    logSummary(indexedCount, Math.max(0, total - indexedCount) + " not " + done);
+    logSummary(indexedCount, Math.max(0, total - indexedCount) + " not " + doneLabel);
   }
 
   /** Summary for a caller that counts its own failures; it may have stopped early. */
@@ -73,7 +70,7 @@ public class IndexRebuildProgress implements MassIndexingMonitor {
             TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startNanos)),
         indexedCount,
         total,
-        done,
+        doneLabel,
         outcome);
   }
 
