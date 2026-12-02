@@ -34,7 +34,11 @@ function persistedView(
 
 /** Client-row tables still use a query; each test gets its own client. */
 const render = (ui: ReactNode) =>
-  renderElement(<QueryClientProvider client={new QueryClient()}>{ui}</QueryClientProvider>);
+  renderElement(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      {ui}
+    </QueryClientProvider>,
+  );
 const columns = (fields: readonly string[]) => JSON.stringify({ fields });
 const stored = (key = storageKey) => {
   const value = window.localStorage.getItem(key);

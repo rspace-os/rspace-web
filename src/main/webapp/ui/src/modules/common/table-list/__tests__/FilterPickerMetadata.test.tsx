@@ -47,7 +47,7 @@ describe("metadata-selected relationship filter controls", () => {
       ],
     });
     render(
-      <QueryClientProvider client={new QueryClient()}>
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
         <FilterValueInput field={config.fields[1]} operator="equals" value="" number={1} onChange={vi.fn()} />
       </QueryClientProvider>,
     );
