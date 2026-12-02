@@ -14,6 +14,7 @@ import type { CollectionConfig } from "@/modules/common/collection/config";
 import commonEnglish from "@/modules/common/i18n/locales/en-US/common.json";
 import type { ApiV2CollectionAdapter } from "../api-v2/adapter";
 import type { ApiV2CollectionMetadata } from "../api-v2/metadata";
+import type { ApiV2Row } from "../api-v2/requestParams";
 import { TableListFilters } from "../components/TableListFilters";
 import { TableListErrorState } from "../components/TableListStates";
 import { useApiV2TableList } from "../hooks/useApiV2TableList";
@@ -39,7 +40,7 @@ const instrumentSchema = v.object({
   }),
 });
 const documentSchema = v.object({ id: v.number(), name: v.string(), target: instrumentSchema, room: instrumentSchema });
-const config: CollectionConfig<Document, "id", "name"> = {
+const config: CollectionConfig<Document, "id", "name", ApiV2Row<Document, "id", "name", "visible">> = {
   slug: "language-records",
   idField: "id",
   useAsTitle: "name",
