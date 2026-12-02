@@ -281,7 +281,7 @@ public class AsyncDepositorImpl implements IAsyncArchiveDepositor {
     try {
       String msg =
           messages.format(
-              DMP_NOTIFICATION_KEY + "updateFailed",
+              "email.notification.dmpUpdateCompleteNotification.updateFailed",
               List.of(escapeHtml(repositoryName), planCount));
       commMgr.systemNotify(NotificationType.PROCESS_COMPLETED, msg, subject.getUsername(), true);
     } catch (RuntimeException e) {
@@ -436,14 +436,17 @@ public class AsyncDepositorImpl implements IAsyncArchiveDepositor {
                 "heading",
                 title,
                 "outcome",
-                messages.getMessage(DMP_NOTIFICATION_KEY + "unknownSource")));
+                messages.getMessage(
+                    "email.notification.dmpUpdateCompleteNotification.unknownSource")));
         continue;
       }
       String platformName = messages.getMessage(platformNameKey(planResult.platform()));
       plans.add(
           Map.of(
               "heading",
-              messages.format(DMP_NOTIFICATION_KEY + "planHeading", List.of(title, platformName)),
+              messages.format(
+                  "email.notification.dmpUpdateCompleteNotification.planHeading",
+                  List.of(title, platformName)),
               "outcome",
               planOutcomeLines(planResult, platformName, deposit)));
     }
@@ -451,7 +454,7 @@ public class AsyncDepositorImpl implements IAsyncArchiveDepositor {
     config.put("repo", escapeHtml(deposit.repositoryApp()));
     config.put(
         "doi", deposit.identifier() == null ? null : escapeHtml4(deposit.identifier().toString()));
-    config.put("identifierKey", deposit.sendsDoiLink() ? "doiLink" : "identifierLink");
+    config.put("doiLink", deposit.sendsDoiLink());
     config.put("repoLink", repositoryLink == null ? null : escapeHtml4(repositoryLink.toString()));
     config.put("msg", messages);
     config.put("plans", plans);
@@ -460,15 +463,14 @@ public class AsyncDepositorImpl implements IAsyncArchiveDepositor {
         "missingPlans",
         missingPlans == 0
             ? null
-            : messages.format(DMP_NOTIFICATION_KEY + "plansNotFound", List.of(missingPlans)));
+            : messages.format(
+                "email.notification.dmpUpdateCompleteNotification.plansNotFound",
+                List.of(missingPlans)));
     String msg =
         VelocityEngineUtils.mergeTemplateIntoString(
             velocity, "dmpUpdateCompleteNotification.vm", "UTF-8", config);
     commMgr.systemNotify(NotificationType.PROCESS_COMPLETED, msg, subject.getUsername(), true);
   }
-
-  private static final String DMP_NOTIFICATION_KEY =
-      "email.notification.dmpUpdateCompleteNotification.";
 
   private String planOutcomeLines(
       PlanReportResult planResult, String platformName, DepositReport deposit) {
@@ -479,27 +481,38 @@ public class AsyncDepositorImpl implements IAsyncArchiveDepositor {
               .collect(Collectors.joining("<br/>"));
       case NOTHING_TO_SEND ->
           messages.format(
-              DMP_NOTIFICATION_KEY + "nothingToSend", List.of(escapeHtml(deposit.repositoryApp())));
+              "email.notification.dmpUpdateCompleteNotification.nothingToSend",
+              List.of(escapeHtml(deposit.repositoryApp())));
       case NOT_SUPPORTED ->
-          messages.format(DMP_NOTIFICATION_KEY + "notSupported", List.of(platformName));
+          messages.format(
+              "email.notification.dmpUpdateCompleteNotification.notSupported",
+              List.of(platformName));
       case PLATFORM_OFF ->
-          messages.format(DMP_NOTIFICATION_KEY + "platformOff", List.of(platformName));
+          messages.format(
+              "email.notification.dmpUpdateCompleteNotification.platformOff",
+              List.of(platformName));
       case NOT_CONNECTED ->
-          messages.format(DMP_NOTIFICATION_KEY + "notConnected", List.of(platformName));
-      case UNKNOWN_SOURCE -> messages.getMessage(DMP_NOTIFICATION_KEY + "unknownSource");
+          messages.format(
+              "email.notification.dmpUpdateCompleteNotification.notConnected",
+              List.of(platformName));
+      case UNKNOWN_SOURCE ->
+          messages.getMessage("email.notification.dmpUpdateCompleteNotification.unknownSource");
     };
   }
 
   private String valueOutcomeLine(ValueOutcome outcome) {
     if (outcome.value() == null) {
       return messages.format(
-          DMP_NOTIFICATION_KEY + "failedNoValue", List.of(escapeHtml(outcome.error())));
+          "email.notification.dmpUpdateCompleteNotification.failedNoValue",
+          List.of(escapeHtml(outcome.error())));
     }
     String value = escapeHtml(outcome.value());
     return outcome.written()
-        ? messages.format(DMP_NOTIFICATION_KEY + "valueWritten", List.of(value))
+        ? messages.format(
+            "email.notification.dmpUpdateCompleteNotification.valueWritten", List.of(value))
         : messages.format(
-            DMP_NOTIFICATION_KEY + "valueFailed", List.of(value, escapeHtml(outcome.error())));
+            "email.notification.dmpUpdateCompleteNotification.valueFailed",
+            List.of(value, escapeHtml(outcome.error())));
   }
 
   private static String escapeHtml(String text) {
