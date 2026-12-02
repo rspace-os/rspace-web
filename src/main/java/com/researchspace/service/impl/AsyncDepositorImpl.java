@@ -621,8 +621,9 @@ public class AsyncDepositorImpl implements IAsyncArchiveDepositor {
 
   /**
    * Puts the ticked plans' links on the deposit metadata for every repository: all of them as a
-   * JSON list, and the only one in the single plan slot when exactly one plan is ticked. Several
-   * ticked plans are refused on Zenodo, which reads only the single slot.
+   * JSON list, as each platform published them, and the only one in the single plan slot when
+   * exactly one plan is ticked. On Zenodo that slot drops {@code /api/v1}, as before RSDEV-1696.
+   * Several ticked plans are refused on Zenodo, which reads only the single slot.
    */
   private SubmissionMetadata setPlanIdentifierOnSubmissionMetadata(
       SubmissionMetadata metadata, RepoDepositConfig archiveConfig) {
@@ -640,7 +641,13 @@ public class AsyncDepositorImpl implements IAsyncArchiveDepositor {
     }
     metadata.getOtherProperties().put(DMP_IDENTIFIERS_PROPERTY, JacksonUtil.toJson(identifiers));
     if (plans.size() == 1) {
-      metadata.setDmpDoi(Optional.of(identifiers.get(0)));
+      String identifier = identifiers.get(0);
+      // Zenodo has always received the plan page rather than a DMPonline v1 API address
+      metadata.setDmpDoi(
+          Optional.of(
+              APP_ZENODO.equals(archiveConfig.getAppName())
+                  ? identifier.replace("/api/v1", "")
+                  : identifier));
     }
     return metadata;
   }

@@ -51,12 +51,12 @@ class PlanReferenceResolverTest {
   @CsvSource({
     "DMP_TOOL, dmptool-plan.json, https://doi.org/10.48321/D1X",
     "DMP_TOOL, dmptool-plan-second-item.json, https://doi.org/10.48321/D1X",
-    "DMP_ONLINE, dmponline-plan.json, https://dmponline.dcc.ac.uk/plans/12345",
-    "DMP_ONLINE, dmponline-plan-v2.json, https://dmponline.dcc.ac.uk/plans/12345",
+    "DMP_ONLINE, dmponline-plan.json, https://dmponline.dcc.ac.uk/api/v1/plans/12345",
+    "DMP_ONLINE, dmponline-plan-v2.json, https://dmponline.dcc.ac.uk/api/v2/plans/12345",
     "ARGOS, argos-plan.json, https://doi.org/10.5281/zenodo.123",
   })
-  void identifierIsReadFromThePlansStoredFile(DMPSource source, String file, String expected)
-      throws Exception {
+  void identifierIsReadFromThePlansStoredFileAsPublished(
+      DMPSource source, String file, String expected) throws Exception {
     givenPlans(plan(1L, source, null, null));
     givenPlanFile(file);
 
@@ -80,15 +80,15 @@ class PlanReferenceResolverTest {
     givenPlans(plan(1L, DMPSource.DMP_ASSISTANT, null, null));
     givenPlanFile("dmp-assistant-plan.json");
 
-    assertEquals("https://dmp-pgd.ca/plans/12", resolveOne().identifier());
+    assertEquals("https://dmp-pgd.ca/api/v2/plans/12", resolveOne().identifier());
   }
 
   @Test
-  void dmpAssistantPlanFallsBackToItsStoredPlanLinkWithoutTheApiPart() throws Exception {
+  void dmpAssistantPlanFallsBackToItsStoredPlanLinkAsStored() throws Exception {
     givenPlans(plan(1L, DMPSource.DMP_ASSISTANT, null, "https://dmp-pgd.ca/api/v2/plans/12"));
     givenPlanFile("empty-plan.json");
 
-    assertEquals("https://dmp-pgd.ca/plans/12", resolveOne().identifier());
+    assertEquals("https://dmp-pgd.ca/api/v2/plans/12", resolveOne().identifier());
   }
 
   @Test

@@ -43,8 +43,9 @@ public class PlanReferenceResolver {
 
   /**
    * The identifier is, in order: the one read from the plan's stored file (DMPtool, DMPonline, DMP
-   * Assistant, Argos), the stored DOI link, the stored plan link without its API part. A bare DOI
-   * becomes a doi.org link and a value that is not a web address is skipped.
+   * Assistant, Argos), the stored DOI link, the stored plan link. It is kept as the platform
+   * published it, which for a plan without a DOI is its API address. A bare DOI becomes a doi.org
+   * link and a value that is not a web address is skipped.
    *
    * @param user the exporter, whose plans are searched
    * @param tickedPlanIds row ids of the ticked plans; may be null
@@ -73,7 +74,7 @@ public class PlanReferenceResolver {
         readFileIdentifier(plan)
             .flatMap(PlanReferenceResolver::asLink)
             .or(() -> asLink(plan.getDoiLink()))
-            .or(() -> asLink(withoutApiPart(plan.getDmpLink())))
+            .or(() -> asLink(plan.getDmpLink()))
             .orElse(null);
     if (identifier == null) {
       log.warn("Plan {} has no identifier to attach to the export", plan.getId());
@@ -116,7 +117,7 @@ public class PlanReferenceResolver {
         dmpFile.has("dmp_id")
             ? dmpFile
             : dmpFile.has("dmp") ? dmpFile.path("dmp") : firstPlanItem(dmpFile.path("items"));
-    return Optional.of(withoutApiPart(dmp.path("dmp_id").path("identifier").asText()));
+    return Optional.of(dmp.path("dmp_id").path("identifier").asText());
   }
 
   private static JsonNode firstPlanItem(JsonNode items) {
@@ -126,11 +127,6 @@ public class PlanReferenceResolver {
       }
     }
     return MissingNode.getInstance();
-  }
-
-  // platforms store their API address; the browser-facing plan page drops the API segment
-  private static String withoutApiPart(String link) {
-    return link == null ? null : link.replace("/api/v1", "").replace("/api/v2", "");
   }
 
   private static Optional<String> asLink(String value) {
