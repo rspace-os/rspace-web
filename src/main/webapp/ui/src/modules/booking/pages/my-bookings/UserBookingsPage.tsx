@@ -3,14 +3,12 @@ import { CalendarClockIcon, HistoryIcon, RefreshCwIcon } from "lucide-react";
 import { useQueryState } from "nuqs";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
-import { BookingListDocumentTableValidation, mapBookingListDocument } from "@/modules/booking/domain/booking";
+import { BookingListDocumentTableValidation } from "@/modules/booking/domain/booking";
 import { useBookingDisplayPreferences } from "@/modules/booking/domain/bookingDisplayPreferences";
-import { assertApiV2Selected } from "@/modules/common/api/v2/apiV2Selected";
 import type { ApiV2WhereObject } from "@/modules/common/api/v2/apiV2Where";
 import { apiV2Resources } from "@/modules/common/api/v2/generated/apiV2Resources";
 import { countBookings, getCountBookingsQueryOptions } from "@/modules/common/api/v2/generated/bookings/bookings";
 import type { ApiV2CountResult } from "@/modules/common/api/v2/generated/models/apiV2CountResult";
-import type { BookingsRead } from "@/modules/common/api/v2/generated/models/bookingsRead";
 import { useAlignedMinute } from "@/modules/common/hooks/useAlignedMinute";
 import { usePersistedApiV2TableList } from "@/modules/common/table-list/hooks/useApiV2TableList";
 import { TableList, type TableListRowActions } from "@/modules/common/table-list/TableList";
@@ -20,7 +18,7 @@ import { ButtonGroup } from "@/modules/common/ui/button-group";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/modules/common/ui/tooltip";
 import { Heading } from "@/modules/common/ui/typography";
 import { type BookingRow, BookingRowActions } from "./BookingRowActions";
-import { bookingListConfig, myBookingsTable } from "./bookingList";
+import { bookingListConfig, mapProjectedBooking, myBookingsTable, projection } from "./bookingList";
 import { type MyBookingsPeriod, myBookingsPeriodParser } from "./search";
 
 const bookingListResource = {
@@ -43,30 +41,6 @@ const bookingListResource = {
   },
 } satisfies typeof apiV2Resources.bookings;
 
-const projection = {
-  fixed: [
-    "id",
-    "version",
-    "target",
-    "canViewConfiguration",
-    "timezone",
-    "start",
-    "end",
-    "state",
-    "privacy",
-    "purpose",
-    "canEdit",
-    "canCancel",
-    "bookedBy",
-    "createdAt",
-    "updatedAt",
-  ],
-} as const;
-/** Rows carry the fixed projection, so its guaranteed fields are asserted before mapping. */
-function mapProjectedBooking(document: BookingsRead) {
-  assertApiV2Selected("bookings", document, projection.fixed);
-  return mapBookingListDocument(document);
-}
 const emptyDescriptionKeys = {
   upcoming: "myBookings.empty.upcoming",
   past: "myBookings.empty.past",

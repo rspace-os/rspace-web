@@ -1,14 +1,13 @@
 import { Link } from "@tanstack/react-router";
 import { CalendarClockIcon, EyeIcon, PencilIcon } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import type { BookingListDocument } from "@/modules/booking/domain/booking";
 import { formatAgendaPeriod } from "@/modules/booking/domain/bookingTime";
-import type { CollectionRow } from "@/modules/common/collection/config";
 import { buttonVariants } from "@/modules/common/ui/button";
 import { TooltipIconLink } from "@/modules/common/ui/tooltip-icon-link";
 import { DeleteBookingDialog } from "../bookings/DeleteBookingDialog";
+import type { BookingRow } from "./bookingList";
 
-export type BookingRow = CollectionRow<BookingListDocument, "id" | "target" | "canViewConfiguration" | "state">;
+export type { BookingRow };
 
 const iconButtonClassName = buttonVariants({ size: "icon-lg", variant: "outline" });
 
