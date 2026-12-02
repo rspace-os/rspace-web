@@ -29,30 +29,30 @@ class IndexRebuildProgressTest {
 
   @Test
   void logsEveryThousandItemsAndSummary() {
-    IndexRebuildProgress progress = new IndexRebuildProgress("Test index", 2500);
+    IndexRebuildProgress progress = new IndexRebuildProgress("Test index", "processed", 2500);
     // a no-op: the total is fixed up front
     progress.addToTotalCount(100);
 
     progress.documentsAdded(999);
     assertThat(capture.logContents).isEmpty();
     progress.documentsAdded(1);
-    assertEquals("Test index: 1000 of 2500 indexed (40%)", capture.logContents);
+    assertEquals("Test index: 1000 of 2500 processed (40%)", capture.logContents);
 
     capture.clearLog();
     // a batch crossing a multiple of 1000 logs once, with the count after the batch
     progress.documentsAdded(1450);
-    assertEquals("Test index: 2450 of 2500 indexed (98%)", capture.logContents);
+    assertEquals("Test index: 2450 of 2500 processed (98%)", capture.logContents);
 
     capture.clearLog();
     progress.indexingCompleted();
     assertThat(capture.logContents)
         .startsWith("Test index: rebuild ended after ")
-        .endsWith(", 2450 of 2500 indexed, 50 not indexed");
+        .endsWith(", 2450 of 2500 processed, 50 not processed");
   }
 
   @Test
   void summaryNamesFailuresAndItemsNotAttempted() {
-    IndexRebuildProgress progress = new IndexRebuildProgress("Test index", 10);
+    IndexRebuildProgress progress = new IndexRebuildProgress("Test index", "indexed", 10);
     progress.documentsAdded(6);
 
     progress.indexingCompleted(1);

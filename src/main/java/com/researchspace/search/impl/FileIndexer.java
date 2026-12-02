@@ -162,7 +162,7 @@ public class FileIndexer extends AttachmentSearchBase implements IFileIndexer {
     extractFiles(folder, fileList);
     fileList.removeIf(file -> !accept(file));
     IndexRebuildProgress progress =
-        new IndexRebuildProgress("Attachment search index", fileList.size());
+        new IndexRebuildProgress("Attachment search index", "indexed", fileList.size());
     int failed = 0;
     try {
       for (File fx : fileList) {

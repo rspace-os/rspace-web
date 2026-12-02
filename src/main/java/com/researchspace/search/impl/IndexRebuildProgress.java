@@ -8,10 +8,9 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Logs the progress of a search index rebuild every {@link #LOG_EVERY} indexed items, and a summary
- * when it completes. Its logger is kept at INFO in log4j2.xml so production logs show it. Also
- * serves as the Hibernate Search mass indexer's monitor, whose methods may be called from several
- * threads.
+ * Logs the progress of a search index rebuild every {@link #LOG_EVERY} items, and a summary when it
+ * completes. Its logger is kept at INFO in log4j2.xml so production logs show it. Also serves as
+ * the Hibernate Search mass indexer's monitor, whose methods may be called from several threads.
  */
 public class IndexRebuildProgress implements MassIndexingMonitor {
 
@@ -20,12 +19,17 @@ public class IndexRebuildProgress implements MassIndexingMonitor {
   private static final Logger log = LoggerFactory.getLogger(IndexRebuildProgress.class);
 
   private final String indexName;
+  private final String done;
   private final long total;
   private final long startNanos = System.nanoTime();
   private final AtomicLong indexed = new AtomicLong();
 
-  public IndexRebuildProgress(String indexName, long total) {
+  /**
+   * @param done the word the log uses for a finished item, e.g. "indexed"
+   */
+  public IndexRebuildProgress(String indexName, String done, long total) {
     this.indexName = indexName;
+    this.done = done;
     this.total = total;
   }
 
@@ -40,8 +44,8 @@ public class IndexRebuildProgress implements MassIndexingMonitor {
     long current = previous + increment;
     if (previous / LOG_EVERY < current / LOG_EVERY) {
       log.info(
-          "{}: {} of {} indexed ({}%)",
-          indexName, current, total, total == 0 ? 0 : current * 100 / total);
+          "{}: {} of {} {} ({}%)",
+          indexName, current, total, done, total == 0 ? 0 : current * 100 / total);
     }
   }
 
@@ -49,7 +53,7 @@ public class IndexRebuildProgress implements MassIndexingMonitor {
   @Override
   public void indexingCompleted() {
     long indexedCount = indexed.get();
-    logSummary(indexedCount, Math.max(0, total - indexedCount) + " not indexed");
+    logSummary(indexedCount, Math.max(0, total - indexedCount) + " not " + done);
   }
 
   /** Summary for a caller that counts its own failures; it may have stopped early. */
@@ -63,12 +67,13 @@ public class IndexRebuildProgress implements MassIndexingMonitor {
 
   private void logSummary(long indexedCount, String outcome) {
     log.info(
-        "{}: rebuild ended after {}, {} of {} indexed, {}",
+        "{}: rebuild ended after {}, {} of {} {}, {}",
         indexName,
         DurationFormatUtils.formatDurationHMS(
             TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startNanos)),
         indexedCount,
         total,
+        done,
         outcome);
   }
 

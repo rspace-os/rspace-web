@@ -48,7 +48,9 @@ public class TextSearchDaoHibernate implements TextSearchDao {
     fullTxt
         .massIndexer()
         .batchSizeToLoadObjects(DEFAULT_BATCH_SIZE)
-        .monitor(new IndexRebuildProgress("Database search index", countIndexedEntities()))
+        // "processed": the mass indexer also reports entities that routing keeps out of the index
+        .monitor(
+            new IndexRebuildProgress("Database search index", "processed", countIndexedEntities()))
         .startAndWait();
     log.info("Finished rebuilding text index.");
   }

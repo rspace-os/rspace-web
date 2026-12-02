@@ -33,10 +33,10 @@ public class TextSearchDaoHibernateIT extends RealTransactionSpringTestBase {
       capture.stop();
       getTxMger().rollback(status);
     }
-    // the summary is logged last; indexed must equal the non-zero total
+    // the summary is logged last; processed must equal the non-zero total
     assertThat(capture.logContents)
         .containsPattern(
-            "Database search index: rebuild ended after .*, ([1-9]\\d*) of \\1 indexed, 0 not"
-                + " indexed$");
+            "Database search index: rebuild ended after .*, ([1-9]\\d*) of \\1 processed, 0 not"
+                + " processed$");
   }
 }
