@@ -1,5 +1,6 @@
 package com.researchspace.booking.service;
 
+import static com.researchspace.booking.service.TimeSlotBookingActiveUserTest.assertRejected;
 import static com.researchspace.featureflags.FeatureFlags.BOOKING_ENABLED;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -38,6 +39,8 @@ import java.util.Optional;
 import org.hibernate.exception.GenericJDBCException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 
@@ -300,6 +303,16 @@ class BookingNotificationSubscriptionManagerTest {
                 owner,
                 actor));
     verify(userManager, never()).setPreference(any(), any(), any());
+  }
+
+  @ParameterizedTest
+  @EnumSource(InactiveUserCase.class)
+  void rejectsAnInactiveSubjectOrActor(InactiveUserCase inactive) {
+    User inactiveUser = inactive.user();
+
+    assertRejected(inactive, () -> manager.getPreferences(inactiveUser, owner));
+    assertRejected(inactive, () -> manager.getPreferences(owner, inactiveUser));
+    verify(userManager, never()).getPreferenceForUser(any(), any());
   }
 
   private void stubPreference(Preference preference, boolean enabled) {
