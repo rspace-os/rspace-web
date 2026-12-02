@@ -111,7 +111,6 @@ export async function generateResources(
   const imports = files.map((file, index) => `import * as resource${index} from ${JSON.stringify(file)};`);
   const filters = filteredWhereOperations(document);
   const checks: string[] = [];
-  // The operation types the emitted assertions name, recorded as each assertion is emitted.
   const assertedTypes = new Set<string>();
   const assertion = (type: string, check: string) => {
     assertedTypes.add(type);

@@ -334,7 +334,7 @@ describe.skipIf(server.browser !== "chromium")("high contrast", () => {
     document.documentElement.classList.add("dark");
     await expectReadable(aa);
 
-    // Raising destructive to 7:1 under high contrast changes every destructive consumer; it is a follow-up.
+    // Destructive stays at 4.5:1: raising it to 7:1 under high contrast would change every destructive consumer.
     await emulateHighContrast();
     const highContrast = (tone: string) =>
       tone === "destructive" ? ["color-contrast"] : ["color-contrast", "color-contrast-enhanced"];

@@ -60,7 +60,7 @@ const config = {
   ],
 };
 
-// Recorded from the URLSearchParams path this object replaced, so cached pages and saved views keep their keys.
+// Pinned so cached pages and saved views keep their keys.
 const recordedUrl =
   "/api/v2/instruments?page=2&limit=20&sort=-name&where=name%3Dcontains%3D%22centri+fuge%22%3BcustomFields.SF104%3D%3DBSL-2&depth=2&totals=true&fields[instruments]=id%2Cname%2CcustomFields.SF104";
 const recordedHashKey =
