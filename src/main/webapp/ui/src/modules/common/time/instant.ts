@@ -15,7 +15,7 @@ export function truncateToMilliseconds(instant: Temporal.Instant): Temporal.Inst
   return instant.round({ smallestUnit: "millisecond", roundingMode: "trunc" });
 }
 
-/** The REST API v2 wire format for an instant: UTC with exactly three fractional digits, as `Date#toISOString` printed. */
+/** The REST API v2 wire format for an instant: UTC with exactly three fractional digits, like `Date#toISOString`. */
 export function instantToWire(instant: Temporal.Instant): string {
   return instant.toString({ fractionalSecondDigits: 3 });
 }
@@ -41,7 +41,7 @@ export function localInputToInstant(text: string): Temporal.Instant | null {
   }
 }
 
-/** Epoch milliseconds of an ISO 8601 instant, or `NaN` for other text, as `Date.parse` returned. */
+/** Epoch milliseconds of an ISO 8601 instant, or `NaN` for other text, like `Date.parse`. */
 export function epochMillisecondsOf(value: string): number {
   return parseInstant(value)?.epochMilliseconds ?? Number.NaN;
 }

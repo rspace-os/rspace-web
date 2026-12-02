@@ -52,7 +52,6 @@ export type RuntimeFieldSearchResource<N extends string> = {
 
 export type RuntimeFieldSearchParams = { q: string; limit?: number };
 
-/** Several catalogs of one resource, searched in one request. */
 export type RuntimeFieldSearch = {
   readonly resourceName: string;
   /** The distinct catalog namespaces requested, each published by the resource. */
