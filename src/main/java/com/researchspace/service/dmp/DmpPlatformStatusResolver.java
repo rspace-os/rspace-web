@@ -33,16 +33,14 @@ public class DmpPlatformStatusResolver {
    * @return the message key of the platform's display name
    */
   public static String platformNameKey(DMPSource source) {
-    String platform =
-        switch (source) {
-          case DMP_TOOL -> "dmpTool";
-          case DMP_ONLINE -> "dmpOnline";
-          case ARGOS -> "argos";
-          case DMP_ASSISTANT -> "dmpAssistant";
-          case DSW -> "dsw";
-          case UNKNOWN -> throw new IllegalArgumentException("A plan's platform is unknown");
-        };
-    return "apps.dmp.platformName." + platform;
+    return switch (source) {
+      case DMP_TOOL -> "apps.dmp.platformName.dmpTool";
+      case DMP_ONLINE -> "apps.dmp.platformName.dmpOnline";
+      case ARGOS -> "apps.dmp.platformName.argos";
+      case DMP_ASSISTANT -> "apps.dmp.platformName.dmpAssistant";
+      case DSW -> "apps.dmp.platformName.dsw";
+      case UNKNOWN -> throw new IllegalArgumentException("A plan's platform is unknown");
+    };
   }
 
   /**

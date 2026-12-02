@@ -13,7 +13,11 @@ $missingPlans
 #end
 #if($doi)
 <p>
-$msg.format("email.notification.dmpUpdateCompleteNotification.${identifierKey}", [$doi])
+#if($doiLink)
+$msg.format("email.notification.dmpUpdateCompleteNotification.doiLink", [$doi])
+#else
+$msg.format("email.notification.dmpUpdateCompleteNotification.identifierLink", [$doi])
+#end
 </p>
 #end
 #if($repoLink)
