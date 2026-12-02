@@ -1,8 +1,5 @@
 import type { ResolvedCollectionConfig, ResolvedFieldConfig } from "@/modules/common/collection/config";
-import {
-  formatRelationshipValues,
-  parseRelationshipValues,
-} from "@/modules/common/relationship-picker/relationshipValues";
+import { uniqueRelationshipValues } from "@/modules/common/relationship-picker/relationshipValues";
 import { type RelationshipSource, relationshipSourceForPicker } from "@/modules/common/relationship-picker/sources";
 import { tableListRelationshipSources } from "../relationshipSources";
 import type { FilterExpression } from "../types";
@@ -38,6 +35,6 @@ export function normalizeRelationshipFilterValues<TDocument>(
   const field = config.fields.find((candidate) => candidate.name === expression.field);
   const source = field && identitySourceFor(field, tableListRelationshipSources(config.relationshipSources));
   if (!source) return expression;
-  const values = parseRelationshipValues(formatRelationshipValues(value), [source]);
+  const values = uniqueRelationshipValues(value, [source]);
   return values.length === 0 ? expression : { ...expression, value: [...values] };
 }

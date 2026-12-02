@@ -95,7 +95,7 @@ public class BookingNotificationContentCustomizer implements NotificationContent
       ZoneId browserZone,
       String acceptLanguage) {
     ResolvedBookingDisplayPreferences preferences =
-        displayPreferences.getForNotificationRecipient(viewer).orElse(null);
+        displayPreferences.findWhereAvailable(viewer).orElse(null);
     ZoneId displayZone =
         BookingNotificationMessageFormatter.zoneFor(
             preferences, browserZone, institutionClock.getZone());
