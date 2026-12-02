@@ -1,4 +1,4 @@
-import type { ParseKeys } from "i18next";
+import type { Namespace, ParseKeys, TFunction } from "i18next";
 import type { CSSProperties, ReactElement, ReactNode } from "react";
 import type Resources from "@/modules/common/i18n/resources";
 import type { RelationshipSource } from "@/modules/common/relationship-picker/sources";
@@ -9,6 +9,14 @@ import type { RuntimeFieldValueType } from "./runtimeFields";
 export type CollectionTranslationKey =
   | { [N in keyof Resources]: `${N}:${ParseKeys<N>}` }[keyof Resources]
   | ParseKeys<"common">;
+
+/**
+ * Views `t` as taking a collection key. i18next's overloads infer the result from a literal key, which a value typed as
+ * the whole key union defeats (see `lazyT`); the key's own type still checks it. Collection labels take no options.
+ */
+export function collectionText(t: TFunction<Namespace>): (key: CollectionTranslationKey) => string {
+  return t as unknown as (key: string) => string;
+}
 
 export type FieldName<TDocument> = Extract<keyof TDocument, string>;
 

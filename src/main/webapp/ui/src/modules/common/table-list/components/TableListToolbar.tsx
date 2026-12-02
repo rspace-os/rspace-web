@@ -126,8 +126,8 @@ export function TableListToolbar<TDocument>({
           <Button
             aria-label={
               filterCount
-                ? t("tableList.filters.applied", { count: filterCount })
-                : t("tableList.filters.noneApplied", { count: filterCount })
+                ? t("tableList.filters.applied", { label: t("tableList.toolbar.filters"), count: filterCount })
+                : t("tableList.filters.noneApplied", { label: t("tableList.toolbar.filters"), count: filterCount })
             }
             aria-controls={controlPanelId}
             aria-expanded={activePanel === "filters"}
@@ -145,9 +145,7 @@ export function TableListToolbar<TDocument>({
           <Button
             aria-label={
               sortingCount > 0
-                ? t("tableList.sorting.applied", {
-                    count: sortingCount,
-                  })
+                ? t("tableList.sorting.applied", { label: t("tableList.toolbar.sorting"), count: sortingCount })
                 : undefined
             }
             aria-controls={controlPanelId}
@@ -165,7 +163,11 @@ export function TableListToolbar<TDocument>({
             // Only named explicitly once the count matters; otherwise the button text is the name.
             aria-label={
               columnsChanged
-                ? t("tableList.columns.customised", { count: visibleColumnCount, total: listableColumnCount })
+                ? t("tableList.columns.customised", {
+                    label: t("tableList.toolbar.columns"),
+                    count: visibleColumnCount,
+                    total: listableColumnCount,
+                  })
                 : undefined
             }
             aria-controls={controlPanelId}
