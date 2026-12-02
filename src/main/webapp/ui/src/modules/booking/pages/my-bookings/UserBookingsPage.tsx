@@ -17,7 +17,7 @@ import { TableList, type TableListRowActions } from "@/modules/common/table-list
 import { Badge } from "@/modules/common/ui/badge";
 import { Button } from "@/modules/common/ui/button";
 import { ButtonGroup } from "@/modules/common/ui/button-group";
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/modules/common/ui/tooltip";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/modules/common/ui/tooltip";
 import { Heading } from "@/modules/common/ui/typography";
 import { type BookingRow, BookingRowActions } from "./BookingRowActions";
 import { bookingListConfig, myBookingsTable } from "./bookingList";
@@ -172,102 +172,96 @@ export function UserBookingsPage({ requesterId, title }: UserBookingsPageProps) 
   };
 
   return (
-    <TooltipProvider delay={250}>
-      <main className="space-y-6 p-4 sm:p-8">
-        <header className="space-y-1">
-          <Heading level={3} as="h1">
-            {title}
-          </Heading>
-          <p className="text-sm text-muted-foreground">
-            {t("myBookings.timezone", { timezone: preferences.timeZone })}
-          </p>
-        </header>
-        <div className="space-y-2">
-          <ButtonGroup aria-label={t("myBookings.period.legend")}>
-            <Button
-              type="button"
-              size="sm"
-              variant={period === "upcoming" ? "secondary" : "outline"}
-              aria-label={
-                upcomingCount.isSuccess
-                  ? t("myBookings.period.withCount", {
-                      label: t("myBookings.period.upcoming"),
-                      count: upcomingCount.data.totalIsLowerBound
-                        ? t("myBookings.count.lowerBound")
-                        : upcomingCount.data.totalDocs,
-                    })
-                  : t("myBookings.period.upcoming")
-              }
-              aria-pressed={period === "upcoming"}
-              onClick={() => selectPeriod("upcoming")}
-            >
-              <CalendarClockIcon aria-hidden="true" />
-              {t("myBookings.period.upcoming")}{" "}
-              {upcomingCount.isSuccess && (
-                <Badge
-                  variant={period === "upcoming" ? "secondary" : "outline"}
-                  className="pointer-events-none min-w-5 px-1"
-                  aria-label={
-                    upcomingCount.data.totalIsLowerBound
-                      ? t("myBookings.count.lowerBoundAccessible")
-                      : t("myBookings.count.accessible", { count: upcomingCount.data.totalDocs })
-                  }
-                >
-                  {" "}
-                  {upcomingCount.data.totalIsLowerBound
-                    ? t("myBookings.count.lowerBound")
-                    : upcomingCount.data.totalDocs}
-                </Badge>
-              )}
-              {upcomingCount.isPending && (
-                <span role="status" className="sr-only">
-                  {t("myBookings.count.loading")}
-                </span>
-              )}
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant={period === "past" ? "secondary" : "outline"}
-              aria-label={t("myBookings.period.past")}
-              aria-pressed={period === "past"}
-              onClick={() => selectPeriod("past")}
-            >
-              <HistoryIcon aria-hidden="true" />
-              {t("myBookings.period.past")}
-            </Button>
-          </ButtonGroup>
-          {upcomingCount.isError && (
-            <div className="flex items-center gap-2 text-sm text-destructive" role="alert">
-              <span>{t("myBookings.count.error")}</span>
-              <Tooltip>
-                <TooltipTrigger
-                  render={
-                    <Button
-                      type="button"
-                      size="icon-xs"
-                      variant="outline"
-                      aria-label={commonT("actions.retry")}
-                      onClick={() => void upcomingCount.refetch()}
-                    />
-                  }
-                >
-                  <RefreshCwIcon aria-hidden="true" />
-                </TooltipTrigger>
-                <TooltipContent role="tooltip">{commonT("actions.retry")}</TooltipContent>
-              </Tooltip>
-            </div>
-          )}
-        </div>
-        <TableList
-          {...table.tableProps}
-          variant="transparent"
-          presentations={{ table: "wide", cards: "narrow" }}
-          emptyDescription={t(emptyDescriptionKeys[period])}
-          rowActions={rowActions}
-          hideHeader
-        />
-      </main>
-    </TooltipProvider>
+    <main className="space-y-6 p-4 sm:p-8">
+      <header className="space-y-1">
+        <Heading level={3} as="h1">
+          {title}
+        </Heading>
+        <p className="text-sm text-muted-foreground">{t("myBookings.timezone", { timezone: preferences.timeZone })}</p>
+      </header>
+      <div className="space-y-2">
+        <ButtonGroup aria-label={t("myBookings.period.legend")}>
+          <Button
+            type="button"
+            size="sm"
+            variant={period === "upcoming" ? "secondary" : "outline"}
+            aria-label={
+              upcomingCount.isSuccess
+                ? t("myBookings.period.withCount", {
+                    label: t("myBookings.period.upcoming"),
+                    count: upcomingCount.data.totalIsLowerBound
+                      ? t("myBookings.count.lowerBound")
+                      : upcomingCount.data.totalDocs,
+                  })
+                : t("myBookings.period.upcoming")
+            }
+            aria-pressed={period === "upcoming"}
+            onClick={() => selectPeriod("upcoming")}
+          >
+            <CalendarClockIcon aria-hidden="true" />
+            {t("myBookings.period.upcoming")}{" "}
+            {upcomingCount.isSuccess && (
+              <Badge
+                variant={period === "upcoming" ? "secondary" : "outline"}
+                className="pointer-events-none min-w-5 px-1"
+                aria-label={
+                  upcomingCount.data.totalIsLowerBound
+                    ? t("myBookings.count.lowerBoundAccessible")
+                    : t("myBookings.count.accessible", { count: upcomingCount.data.totalDocs })
+                }
+              >
+                {" "}
+                {upcomingCount.data.totalIsLowerBound ? t("myBookings.count.lowerBound") : upcomingCount.data.totalDocs}
+              </Badge>
+            )}
+            {upcomingCount.isPending && (
+              <span role="status" className="sr-only">
+                {t("myBookings.count.loading")}
+              </span>
+            )}
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant={period === "past" ? "secondary" : "outline"}
+            aria-label={t("myBookings.period.past")}
+            aria-pressed={period === "past"}
+            onClick={() => selectPeriod("past")}
+          >
+            <HistoryIcon aria-hidden="true" />
+            {t("myBookings.period.past")}
+          </Button>
+        </ButtonGroup>
+        {upcomingCount.isError && (
+          <div className="flex items-center gap-2 text-sm text-destructive" role="alert">
+            <span>{t("myBookings.count.error")}</span>
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <Button
+                    type="button"
+                    size="icon-xs"
+                    variant="outline"
+                    aria-label={commonT("actions.retry")}
+                    onClick={() => void upcomingCount.refetch()}
+                  />
+                }
+              >
+                <RefreshCwIcon aria-hidden="true" />
+              </TooltipTrigger>
+              <TooltipContent role="tooltip">{commonT("actions.retry")}</TooltipContent>
+            </Tooltip>
+          </div>
+        )}
+      </div>
+      <TableList
+        {...table.tableProps}
+        variant="transparent"
+        presentations={{ table: "wide", cards: "narrow" }}
+        emptyDescription={t(emptyDescriptionKeys[period])}
+        rowActions={rowActions}
+        hideHeader
+      />
+    </main>
   );
 }
