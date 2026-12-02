@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useInsertionEffect, useRef, useState } from "react";
 import type { FieldName, ResolvedCollectionConfig, SortRule } from "@/modules/common/collection/config";
 import { serializeRsqlExpression } from "../rsql";
 import type { CollectionQueryState, FilterExpression } from "../types";
@@ -119,9 +119,13 @@ export function useTableViewState<TDocument>({
 
   const blocked = !current.adopted;
   const state = blocked ? base : (current.pending ?? current.state);
-  // Read only in handlers: two setters in one handler compose on the first one's result.
+  // Never read during render: two setters in one handler compose on the first one's result.
   const latest = useRef({ state, blocked, raw: store.raw });
-  latest.current = { state, blocked, raw: store.raw };
+  // Publish only a committed render, before its ref attachments and layout effects run. Descendants' ref detaches
+  // and layout effect cleanups earlier in the same commit still see the previous commit.
+  useInsertionEffect(() => {
+    latest.current = { state, blocked, raw: store.raw };
+  });
 
   const commit = (update: (state: CollectionQueryState<TDocument>) => CollectionQueryState<TDocument>) => {
     if (latest.current.blocked) return;
