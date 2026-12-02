@@ -3,6 +3,7 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { expectAccessible } from "@/__tests__/accessibility";
+import { setupRealAppI18n } from "@/__tests__/helpers/realI18n";
 import { resolveCollectionConfig } from "@/modules/common/collection/resolveConfig";
 import { queryKeys } from "@/modules/common/hooks/auth";
 import type { RuntimeFieldDefinition } from "../api-v2/runtimeFieldCatalog";
@@ -286,7 +287,7 @@ describe("TableList filters", () => {
   it("uses user-entered chips without suggesting values for a free-text in filter", async () => {
     const user = userEvent.setup();
     const onChange = vi.fn();
-    const { container } = render(
+    render(
       <TableList
         config={config}
         rows={records}
@@ -313,7 +314,6 @@ describe("TableList filters", () => {
     const selectedValues = within(screen.getByRole("listitem"));
     expect(selectedValues.getByText("Alpha, Inc.")).toBeVisible();
     expect(selectedValues.getByText("Beta")).toBeVisible();
-    await expectAccessible(container);
     await user.click(screen.getByRole("button", { name: "common:tableList.actions.applyFilters" }));
 
     expect(onChange).toHaveBeenCalledWith({
@@ -410,5 +410,38 @@ describe("TableList filters", () => {
     expect(await screen.findByRole("option", { name: "common:tableList.filters.operators.equals" })).toBeVisible();
     expect(screen.queryByRole("option", { name: "common:tableList.filters.operators.in" })).not.toBeInTheDocument();
     expect(screen.queryByRole("option", { name: "common:tableList.filters.operators.notIn" })).not.toBeInTheDocument();
+  });
+});
+
+describe("TableList filters in English", () => {
+  // In cimode a toolbar button's aria-label and its visible text are different keys, so axe's
+  // label-content-name-mismatch rule could never pass.
+  setupRealAppI18n();
+
+  it("keeps the filter panel accessible while entering free-text chips", async () => {
+    const user = userEvent.setup();
+    const { container } = render(
+      <TableList
+        config={config}
+        rows={records}
+        getRowId={(row) => row.id}
+        features={{
+          filtering: { value: emptyFilters, onChange: vi.fn() },
+          sorting: false,
+          pagination: false,
+          columns: false,
+        }}
+      />,
+    );
+
+    await user.click(screen.getByRole("button", { name: "Filters, none applied" }));
+    await user.click(screen.getByRole("button", { name: "Add filter" }));
+    await user.click(screen.getByRole("combobox", { name: "Operator for filter 1" }));
+    await user.click(await screen.findByRole("option", { name: "is one of" }));
+    await user.type(screen.getByRole("combobox", { name: "Value for filter 1" }), "Alpha, Inc.{Enter}");
+    await user.tab();
+
+    expect(within(screen.getByRole("listitem")).getByText("Alpha, Inc.")).toBeVisible();
+    await expectAccessible(container);
   });
 });

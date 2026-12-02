@@ -175,7 +175,7 @@ export function TableListToolbar<TDocument>({
           >
             <Columns3Icon aria-hidden="true" data-icon="inline-start" />
             {t("tableList.toolbar.columns")}
-            {columnsChanged ? <CountBadge count={visibleColumnCount} /> : null}
+            {columnsChanged ? <CountBadge count={visibleColumnCount} spaced /> : null}
           </Button>
         ) : null}
         {viewChanged ? (
