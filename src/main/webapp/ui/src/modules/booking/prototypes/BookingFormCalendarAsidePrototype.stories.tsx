@@ -265,7 +265,6 @@ function VerticalDraftEditor({
       >
         <button
           type="button"
-          aria-label="Move draft booking"
           className="absolute inset-x-1 inset-y-3 z-10 flex cursor-grab touch-none items-start text-left text-xs font-semibold"
           onPointerDown={(event) => begin("move", event)}
           onPointerMove={move}
@@ -280,6 +279,7 @@ function VerticalDraftEditor({
               {time(visibleRange.start)}–{time(visibleRange.end)}
             </span>
           </span>
+          <span className="sr-only">, move draft booking</span>
         </button>
         <button
           type="button"
