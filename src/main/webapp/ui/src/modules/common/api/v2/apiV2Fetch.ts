@@ -49,27 +49,25 @@ function invalidRequestError(issues: readonly v.BaseIssue<unknown>[]): ApiV2Prob
 }
 
 /**
- * `v.safeParse`, or `undefined` when a decoder throws. `v.isoTimestamp()` accepts text such as `2025-02-30T12:00:00Z`
- * that `Temporal.Instant.from` then rejects with a `RangeError` instead of a Valibot issue.
+ * `v.safeParse`, failing with an invalid date-time issue when a decoder throws. `v.isoTimestamp()` accepts text such
+ * as `2025-02-30T12:00:00Z` that `Temporal.Instant.from` then rejects with a `RangeError` instead of a Valibot issue.
  */
-function safeParseDecoding<TSchema extends v.GenericSchema>(schema: TSchema, input: unknown) {
+function safeParseDecoding<TSchema extends v.GenericSchema>(
+  schema: TSchema,
+  input: unknown,
+): v.SafeParseResult<TSchema> | { success: false; issues: [v.BaseIssue<unknown>] } {
   try {
     return v.safeParse(schema, input);
   } catch (error) {
-    if (error instanceof RangeError) return undefined;
-    throw error;
+    if (!(error instanceof RangeError)) throw error;
+    const message = i18n.t("common:apiErrors.apiV2.invalidDateTime");
+    return {
+      success: false,
+      issues: [
+        { kind: "transformation", type: "transform", input, expected: null, received: "an invalid date-time", message },
+      ],
+    };
   }
-}
-
-function undecodableIssue(input: unknown): v.BaseIssue<unknown> {
-  return {
-    kind: "transformation",
-    type: "transform",
-    input,
-    expected: null,
-    received: "an invalid date-time",
-    message: i18n.t("common:apiErrors.apiV2.invalidDateTime"),
-  };
 }
 
 async function httpError(response: Response, signal?: AbortSignal | null): Promise<ApiV2ProblemError> {
@@ -136,7 +134,6 @@ async function apiV2Response(
       ]);
     }
     const result = safeParseDecoding(operation.request, body);
-    if (!result) throw invalidRequestError([undecodableIssue(body)]);
     if (!result.success) throw invalidRequestError(result.issues);
   }
   const headers = new Headers(init.headers);
