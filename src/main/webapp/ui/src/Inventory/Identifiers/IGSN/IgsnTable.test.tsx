@@ -123,6 +123,20 @@ describe("IGSN Table", () => {
     });
   });
 
+  test("Clearing the search drops a typed search that has not run yet", async () => {
+    const user = userEvent.setup();
+    render(<SimpleIgsnTable />);
+    await waitForTableLoaded();
+
+    await user.type(screen.getByRole("searchbox"), "test");
+    await user.click(screen.getByRole("button", { name: "inventory:search.controls.searchbar.clearSearch" }));
+    // Outlasts the 300 ms debounce, so a pending search would have run by now.
+    await new Promise((resolve) => setTimeout(resolve, 400));
+
+    expect(screen.getByRole("searchbox")).toHaveValue("");
+    expect(identifiersRequestParams().at(-1)?.get("identifier") ?? null).toBeNull();
+  });
+
   test("There should be a menu for changing column visibility", async () => {
     const user = userEvent.setup();
     render(<SimpleIgsnTable />);
