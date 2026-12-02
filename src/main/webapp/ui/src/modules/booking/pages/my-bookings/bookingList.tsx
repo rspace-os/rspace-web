@@ -1,11 +1,14 @@
 import type { ReactNode } from "react";
 import { BookableItemName } from "@/modules/booking/components/BookableItemName";
+import { assertApiV2Selected } from "@/modules/common/api/v2/apiV2Selected";
+import type { BookingsRead } from "@/modules/common/api/v2/generated/models/bookingsRead";
 import type { CollectionConfig } from "@/modules/common/collection/config";
 import i18n from "@/modules/common/i18n";
+import type { ApiV2Row } from "@/modules/common/table-list/api-v2/requestParams";
 import { tableViewDescriptor } from "@/modules/common/table-list/persistence";
 import { InventoryItem } from "@/modules/common/ui/inventory-item";
 import { instrumentRelationshipSources } from "@/modules/inventory/instrumentRelationshipSource";
-import type { BookingListDocument } from "../../domain/booking";
+import { type BookingListDocument, mapBookingListDocument } from "../../domain/booking";
 
 function dateTime(value: BookingListDocument["start"], timeZone: string): ReactNode {
   return (
@@ -17,6 +20,35 @@ function dateTime(value: BookingListDocument["start"], timeZone: string): ReactN
   );
 }
 
+/** The fields every My Bookings row carries. */
+export const projection = {
+  fixed: [
+    "id",
+    "version",
+    "target",
+    "canViewConfiguration",
+    "timezone",
+    "start",
+    "end",
+    "state",
+    "privacy",
+    "purpose",
+    "canEdit",
+    "canCancel",
+    "bookedBy",
+    "createdAt",
+    "updatedAt",
+  ],
+} as const;
+/** Rows carry the fixed projection, so its guaranteed fields are asserted before mapping. */
+export function mapProjectedBooking(document: BookingsRead) {
+  assertApiV2Selected("bookings", document, projection.fixed);
+  return mapBookingListDocument(document);
+}
+
+/** One My Bookings row: the fixed projection's fields are always present. */
+export type BookingRow = ApiV2Row<BookingListDocument, "id", "target", typeof projection>;
+
 const slug = "my-bookings";
 const defaultColumns = ["target", "start", "end", "purpose"] as const;
 
@@ -26,7 +58,7 @@ export const myBookingsTable = tableViewDescriptor({ slug, defaultColumns }, "is
   tableId: "booking-my-bookings",
 });
 
-export function bookingListConfig(timeZone: string): CollectionConfig<BookingListDocument> {
+export function bookingListConfig(timeZone: string): CollectionConfig<BookingListDocument, "id", "target", BookingRow> {
   return {
     slug,
     relationshipSources: instrumentRelationshipSources,
@@ -100,5 +132,5 @@ export function bookingListConfig(timeZone: string): CollectionConfig<BookingLis
       },
       { name: "timezone", type: "text", labelKey: "booking:myBookings.fields.timezone", list: false },
     ],
-  } satisfies CollectionConfig<BookingListDocument>;
+  } satisfies CollectionConfig<BookingListDocument, "id", "target", BookingRow>;
 }
