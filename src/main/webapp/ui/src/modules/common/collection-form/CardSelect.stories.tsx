@@ -1,7 +1,9 @@
 import { useForm } from "@formisch/react";
+import type { Meta, StoryObj } from "@storybook/tanstack-react";
 import { ArchiveIcon, CircleCheckIcon, FileTextIcon, ScanSearchIcon } from "lucide-react";
 import * as v from "valibot";
 import { resolveCollectionConfig } from "@/modules/common/collection/resolveConfig";
+import I18nRoot from "@/modules/common/i18n/I18nRoot";
 import { RenderFields } from "./RenderFields";
 import { FormWithValues } from "./renderFieldsStorySupport.story";
 
@@ -67,7 +69,7 @@ const cardSelectConfig = resolveCollectionConfig<CardSelectDocument>({
   ],
 });
 
-export function CardSelectStory() {
+function CardSelectExample() {
   const form = useForm({
     schema: v.object({ enabled: v.boolean(), status: v.string() }),
     initialInput: { enabled: false, status: "draft" },
@@ -79,3 +81,21 @@ export function CardSelectStory() {
     </FormWithValues>
   );
 }
+
+const meta = {
+  title: "Components/Collection Form/Card Select",
+  component: CardSelectExample,
+  tags: ["autodocs"],
+  decorators: [
+    (Story) => (
+      <I18nRoot namespaces={["common"]}>
+        <Story />
+      </I18nRoot>
+    ),
+  ],
+} satisfies Meta<typeof CardSelectExample>;
+
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+export const CardSelect: Story = {};

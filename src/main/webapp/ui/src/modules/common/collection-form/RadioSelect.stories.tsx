@@ -1,6 +1,8 @@
 import { useForm } from "@formisch/react";
+import type { Meta, StoryObj } from "@storybook/tanstack-react";
 import * as v from "valibot";
 import { resolveCollectionConfig } from "@/modules/common/collection/resolveConfig";
+import I18nRoot from "@/modules/common/i18n/I18nRoot";
 import { RenderFields } from "./RenderFields";
 import { FormWithValues } from "./renderFieldsStorySupport.story";
 
@@ -43,7 +45,7 @@ const radioSelectConfig = resolveCollectionConfig<RadioSelectDocument>({
   ],
 });
 
-export function RadioSelectStory({ disabled = false, readOnly = false }: { disabled?: boolean; readOnly?: boolean }) {
+function RadioSelectExample({ disabled = false, readOnly = false }: { disabled?: boolean; readOnly?: boolean }) {
   const form = useForm({
     schema: v.object({
       allowOff: v.boolean(),
@@ -62,3 +64,21 @@ export function RadioSelectStory({ disabled = false, readOnly = false }: { disab
     </FormWithValues>
   );
 }
+
+const meta = {
+  title: "Components/Collection Form/Radio Select",
+  component: RadioSelectExample,
+  tags: ["autodocs"],
+  decorators: [
+    (Story) => (
+      <I18nRoot namespaces={["common"]}>
+        <Story />
+      </I18nRoot>
+    ),
+  ],
+} satisfies Meta<typeof RadioSelectExample>;
+
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+export const RadioSelect: Story = {};

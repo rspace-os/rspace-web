@@ -1,11 +1,14 @@
 import { Form, useForm } from "@formisch/react";
+import type { Meta, StoryObj } from "@storybook/tanstack-react";
 import { MapPinIcon } from "lucide-react";
+import { expect, userEvent, within } from "storybook/test";
 import * as v from "valibot";
 import { resolveCollectionConfig } from "@/modules/common/collection/resolveConfig";
+import { RenderFields } from "@/modules/common/collection-form/RenderFields";
+import type { RelationshipOptions, ToOneRelationshipValue } from "@/modules/common/collection-form/RenderFields.types";
+import I18nRoot from "@/modules/common/i18n/I18nRoot";
 import { InventoryItem } from "@/modules/common/ui/inventory-item";
-import { instrumentRelationshipSources } from "@/modules/inventory/instrumentRelationshipSource";
-import { RenderFields } from "./RenderFields";
-import type { RelationshipOptions, ToOneRelationshipValue } from "./RenderFields.types";
+import { instrumentRelationshipSources } from "./instrumentRelationshipSource";
 
 type InventoryRelationshipDocument = {
   inventoryItemId: ToOneRelationshipValue<string> | null;
@@ -83,7 +86,7 @@ const inventoryRelationshipOptions: RelationshipOptions = {
   ],
 };
 
-export function InventoryRelationshipStory() {
+function InstrumentRelationshipExample() {
   const form = useForm({
     schema: v.object({
       inventoryItemId: v.nullable(
@@ -107,3 +110,32 @@ export function InventoryRelationshipStory() {
     </Form>
   );
 }
+
+const meta = {
+  title: "Inventory/Instrument Relationship Field",
+  component: InstrumentRelationshipExample,
+  tags: ["autodocs"],
+  decorators: [
+    (Story) => (
+      <I18nRoot namespaces={["common"]}>
+        <Story />
+      </I18nRoot>
+    ),
+  ],
+} satisfies Meta<typeof InstrumentRelationshipExample>;
+
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+export const InventoryItemRelationship: Story = {
+  play: async ({ canvasElement }) => {
+    await userEvent.click(within(canvasElement).getByRole("combobox", { name: "Inventory item" }));
+    const option = within(canvasElement.ownerDocument.body).getByRole("option", {
+      name: "Zeiss LSM 900 confocal",
+    });
+    const item = option.querySelector<HTMLElement>('[data-slot="item"]');
+    if (!item) throw new Error("Expected the inventory option to render an Item");
+    await expect(getComputedStyle(item).padding).toBe("0px");
+    await userEvent.keyboard("{Escape}");
+  },
+};
