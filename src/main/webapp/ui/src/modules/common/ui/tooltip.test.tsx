@@ -1,4 +1,5 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "./tooltip";
@@ -17,11 +18,12 @@ afterEach(() => vi.useRealTimers());
 
 /** Hovers the trigger and reports whether the tooltip is open 1 ms before `at` and at `at`. */
 async function openTimes(ui: ReactNode, at: number) {
+  const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
   render(ui);
-  const trigger = screen.getByRole("button", { name: "Hover me" });
-  fireEvent.pointerEnter(trigger, { pointerType: "mouse" });
-  fireEvent.mouseEnter(trigger);
-  fireEvent.mouseMove(trigger);
+  // Testing Library ends the hover on a 0 ms timer, which Vitest's fake clock only runs when advanced.
+  const hovered = user.hover(screen.getByRole("button", { name: "Hover me" }));
+  await act(() => vi.advanceTimersByTimeAsync(0));
+  await hovered;
   await act(() => vi.advanceTimersByTimeAsync(at - 1));
   const before = screen.queryByText("Hint") !== null;
   await act(() => vi.advanceTimersByTimeAsync(1));
