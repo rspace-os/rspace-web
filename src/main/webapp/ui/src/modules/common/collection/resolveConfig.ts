@@ -1,3 +1,4 @@
+import * as v from "valibot";
 import type {
   CollectionConfig,
   FieldConfig,
@@ -35,6 +36,14 @@ function directSearchField<TDocument, TRow>(
   return null;
 }
 
+const childShapeSchema = v.looseObject({ type: v.picklist(Object.keys(fieldTypeRules)) });
+const childNameSchema = v.pipe(
+  v.string(),
+  v.check((name) => name.trim() !== ""),
+);
+const childFieldsSchema = v.pipe(v.array(v.unknown()), v.nonEmpty());
+
+/** Depth first and in order, so each child is fully checked before its next sibling. */
 function validateDeclaredChildren<TDocument, TRow>(
   field: FieldConfig<TDocument, TRow>,
   ancestors = new Set<object>(),
@@ -49,7 +58,7 @@ function validateDeclaredChildren<TDocument, TRow>(
   }
   if (field.type !== "array" && field.type !== "object") return;
   if (ancestors.has(field)) throw new Error(`Cyclic child fields: ${field.name}`);
-  if (!Array.isArray(field.fields) || field.fields.length === 0) {
+  if (!v.is(childFieldsSchema, field.fields)) {
     throw new Error(`${field.type} field ${field.name} must declare non-empty child fields`);
   }
   if (queryCapabilities) {
@@ -58,10 +67,10 @@ function validateDeclaredChildren<TDocument, TRow>(
   const names = new Set<string>();
   const nested = new Set(ancestors).add(field);
   for (const child of field.fields) {
-    if (typeof child !== "object" || child === null || !Object.hasOwn(fieldTypeRules, child.type)) {
+    if (!v.is(childShapeSchema, child)) {
       throw new Error(`Invalid child field declaration: ${field.name}`);
     }
-    if (typeof child.name !== "string" || !child.name.trim() || names.has(child.name))
+    if (!v.is(childNameSchema, child.name) || names.has(child.name))
       throw new Error(`Duplicate or empty child field: ${field.name}.${child.name}`);
     names.add(child.name);
     if (child.type === "relationship")
