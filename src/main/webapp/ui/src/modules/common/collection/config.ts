@@ -72,9 +72,25 @@ export type FieldListConfig<TDocument, TRow = TDocument> = {
   };
 };
 
+/** What a condition sees: the declared keys' values, and for a single field its own value. */
 export type FieldConditionContext<TDocument> = {
   data: Partial<TDocument>;
-  value: TDocument[FieldName<TDocument>] | undefined;
+  value?: TDocument[FieldName<TDocument>];
+};
+
+/**
+ * A condition with the form keys it reads. Build one with `dependsOn` so that `when` can read only
+ * the declared keys; each key must be a field of the form schema.
+ */
+export type FieldDependency<TDocument> = {
+  readonly keys: readonly string[];
+  readonly when: (context: FieldConditionContext<TDocument>) => boolean;
+};
+
+/** Option disabling with the form keys it reads; build one with `optionsDependOn`. */
+export type OptionsDependency<TDocument> = {
+  readonly keys: readonly string[];
+  readonly test: (option: SelectOption, data: Partial<TDocument>) => boolean;
 };
 
 export type FieldFormConfig<TDocument, TWidget extends string> = {
@@ -82,7 +98,7 @@ export type FieldFormConfig<TDocument, TWidget extends string> = {
   description?: string;
   widget?: TWidget;
   width?: CSSProperties["width"];
-  condition?: (context: FieldConditionContext<TDocument>) => boolean;
+  condition?: FieldDependency<TDocument>;
 };
 
 export type SelectOption =
@@ -99,7 +115,7 @@ export type SelectOption =
     };
 
 export type SelectFieldFormConfig<TDocument> = FieldFormConfig<TDocument, "select" | "card" | "radio"> & {
-  isOptionDisabled?: (option: SelectOption, data: Partial<TDocument>) => boolean;
+  isOptionDisabled?: OptionsDependency<TDocument>;
 };
 
 export type LabelText = { text: string } | { key: CollectionTranslationKey };

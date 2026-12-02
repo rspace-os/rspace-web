@@ -6,6 +6,7 @@ import { expect, it } from "vitest";
 import { expectAccessible } from "@/__tests__/accessibility";
 import type { StructuredFieldProps } from "@/modules/common/collection/config";
 import { resolveCollectionConfig } from "@/modules/common/collection/resolveConfig";
+import { dependsOn } from "../dependencies";
 import { RenderFields } from "../RenderFields";
 
 type ExampleDocument = { id: string; rows: Array<{ quantity: number }> };
@@ -50,7 +51,7 @@ function Example({ disabled = false, readOnly = false, show = true }) {
         form: {
           component: RowEditor,
           descriptionKey: "tableListExamples:fields.titleDescription",
-          condition: () => show,
+          condition: dependsOn([], () => show),
         },
         fields: [
           {
