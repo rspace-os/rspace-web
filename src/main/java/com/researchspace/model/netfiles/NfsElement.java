@@ -23,7 +23,8 @@ public class NfsElement implements IFieldLinkableElement, Serializable {
 
   private static final long serialVersionUID = -2900833776423439208L;
 
-  public static final Pattern ExpectedLinkFormat = Pattern.compile("\\d+:/?.+");
+  // DOTALL: a file name may hold line separators, which S3 keys allow
+  public static final Pattern ExpectedLinkFormat = Pattern.compile("\\d+:/?.+", Pattern.DOTALL);
   private static final String NFS_ELEMENT_LINK_FORMAT = "%d:%s";
 
   public static final String FULL_PATH_DATA_ATTR_NAME = "data-fullpath";
@@ -47,8 +48,8 @@ public class NfsElement implements IFieldLinkableElement, Serializable {
   /**
    * Parses a link value written by {@link #toString()}, {@code fileStoreId:relativePath}.
    *
-   * @return the link with its file store id and path, which may itself hold colons, or empty if the
-   *     value is not in that format or the id is not a positive {@code long}
+   * @return the link with its file store id and path, which may itself hold colons and line breaks,
+   *     or empty if the value is not in that format or the id is not a positive {@code long}
    */
   public static Optional<NfsElement> fromLink(String link) {
     if (link == null || !ExpectedLinkFormat.matcher(link).matches()) {

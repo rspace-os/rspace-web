@@ -38,7 +38,14 @@ public class NfsElementTest {
   }
 
   @ParameterizedTest
-  @ValueSource(strings = {"/x/y/z/file.txt", "x/y/z/file.txt", "/a:b/run:01.dat"})
+  @ValueSource(
+      strings = {
+        "/x/y/z/file.txt",
+        "x/y/z/file.txt",
+        "/a:b/run:01.dat",
+        "/run\u2028notes/report.dat",
+        "/line\nbreak.txt"
+      })
   public void fromLinkReversesToString(String path) {
     NfsElement element = new NfsElement(26L, path);
     assertEquals(Optional.of(element), NfsElement.fromLink(element.toString()));
