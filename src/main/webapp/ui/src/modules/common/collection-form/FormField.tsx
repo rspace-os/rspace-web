@@ -2,7 +2,11 @@ import { type FormStore, useField } from "@formisch/react";
 import type { Namespace } from "i18next";
 import { type ReactNode, useId } from "react";
 import { useTranslation } from "react-i18next";
-import { collectionText, type FieldConditionContext, type ResolvedFieldConfig } from "@/modules/common/collection/config";
+import {
+  collectionText,
+  type FieldConditionContext,
+  type ResolvedFieldConfig,
+} from "@/modules/common/collection/config";
 import { useFieldLabels } from "@/modules/common/collection/useFieldLabels";
 import { Field, FieldContent, FieldDescription, FieldError, FieldLabel } from "@/modules/common/ui/field";
 import { FieldHelpTooltip } from "@/modules/common/ui/field-help-tooltip";
