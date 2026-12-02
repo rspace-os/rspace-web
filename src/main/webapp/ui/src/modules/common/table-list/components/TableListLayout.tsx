@@ -136,7 +136,7 @@ export function TableListLayout<TDocument extends Record<string, unknown>>({
                   hideFilterPanel={hideFilterPanel}
                   debounceSearch={debounceSearch}
                   onPanelChange={setActivePanel}
-                  onReset={() => setActivePanel(null)}
+                  onAfterReset={() => setActivePanel(null)}
                 />
                 <TableListControlPanel
                   runtimeFields={runtimeFields}

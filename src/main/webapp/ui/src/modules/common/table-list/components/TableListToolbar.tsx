@@ -37,7 +37,7 @@ export function TableListToolbar<TDocument>({
   hideFilterPanel = false,
   debounceSearch = false,
   onPanelChange,
-  onReset,
+  onAfterReset,
 }: {
   config: ResolvedCollectionConfig<TDocument>;
   collectionLabel: string;
@@ -52,7 +52,8 @@ export function TableListToolbar<TDocument>({
   /** Debounce client-side search when its value also drives remote work. */
   debounceSearch?: boolean;
   onPanelChange: (panel: TableListControlPanel) => void;
-  onReset: () => void;
+  /** Runs after the toolbar's reset. */
+  onAfterReset: () => void;
 }) {
   const { t } = useTranslation("common");
   const filtering = features.filtering;
@@ -195,7 +196,7 @@ export function TableListToolbar<TDocument>({
                     toFirstPage(features.pagination);
                     filterButtons?.onReset();
                     setSearchResetSignal((current) => current + 1);
-                    onReset();
+                    onAfterReset();
                   }}
                 />
               }
