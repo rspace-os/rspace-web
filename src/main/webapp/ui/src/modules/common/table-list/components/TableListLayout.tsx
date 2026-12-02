@@ -4,9 +4,8 @@ import { use, useCallback, useId, useMemo, useState, useSyncExternalStore } from
 import { useTranslation } from "react-i18next";
 import { collectionText } from "@/modules/common/collection/config";
 import {
-  createTableListAlertsStore,
-  type TableListAlertsStore,
   TableListAlertsStoreProvider,
+  useCreateTableListAlertsStore,
 } from "@/modules/common/stores/tableListAlertsStore";
 import { TooltipProvider } from "@/modules/common/ui/tooltip";
 import { cn } from "@/modules/common/utils/cn";
@@ -24,12 +23,6 @@ import { type TableListControlPanel as ControlPanel, TableListToolbar } from "./
 const subscribeOnline = (onChange: () => void) => onlineManager.subscribe(onChange);
 
 const getOnline = () => onlineManager.isOnline();
-
-/** A table's own alerts store, created the first time the table is rendered without an `alertsStore`. */
-function privateStore(holder: { store?: TableListAlertsStore }): TableListAlertsStore {
-  holder.store ??= createTableListAlertsStore();
-  return holder.store;
-}
 
 export function TableListLayout<TDocument extends Record<string, unknown>>({
   config,
@@ -67,8 +60,8 @@ export function TableListLayout<TDocument extends Record<string, unknown>>({
   const [activePanel, setActivePanel] = useState<ControlPanel | null>(null);
   const [activeRowAction, setActiveRowAction] = useState<{ actionId: string; rowId: string } | null>(null);
   const controlPanelId = useId();
-  const [own] = useState<{ store?: TableListAlertsStore }>({});
-  const alerts = alertsStore ?? privateStore(own);
+  const ownStore = useCreateTableListAlertsStore();
+  const alerts = alertsStore ?? ownStore;
   const registry = use(TableListPageRegistryContext);
   const slug = config.slug;
   const parameterPrefix = persistenceIdentity?.parameterPrefix;
