@@ -9,15 +9,14 @@ import { useConfirm } from "../components/ConfirmProvider";
 import LoadingFade from "../components/LoadingFade";
 import { formatFileSize } from "../util/files";
 import { sum } from "../util/iterators";
-import { Optional } from "../util/optional";
-import RsSet, { flattenWithUnion } from "../util/set";
 import type { UseState } from "../util/types";
 import type { Validator } from "../util/Validator";
-import type { ExportSelection, FileLink, FileSystem, FolderLink, MixedLink } from "./common";
+import type { ExportSelection, FileSystem } from "./common";
 import FileFilters from "./fileStoreComponents/FileFilters";
 import FoundLinksListing from "./fileStoreComponents/FoundLinksListing";
 import LinkAvailabilityScan from "./fileStoreComponents/LinkAvailabilityScan";
 import LoginStatus from "./fileStoreComponents/LoginStatus";
+import { type ScanResultsSummary, summariseScan } from "./fileStoreComponents/summariseScan";
 
 /*
  * When exporting RSpace documents that contain references to files in
@@ -99,11 +98,8 @@ export default function ExportFileStore({
     nfsConfig.excludedFileExtensions,
   );
 
-  // extracted and computed data from full export plan scan
-  const [scanResultsPresent, setScanResultsPresent] = useState(false);
-  const [scanResultsOmittedCount, setScanResultsOmittedCount] = useState(0);
-  const [scanResultsAvailableCount, setScanResultsAvailableCount] = useState(0);
-  const [scanResultsTotalFileSize, setScanResultsTotalFileSize] = useState(0);
+  // summary of the latest full export plan scan, if any
+  const [scanSummary, setScanSummary] = useState<ScanResultsSummary | null>(null);
 
   const [validationData] = useState(
     observable({
@@ -195,57 +191,6 @@ export default function ExportFileStore({
     }
   };
 
-  const calculateFullScanSummary = (plan: FullExportPlan) => {
-    console.log("full scan result", plan);
-
-    const fileSystems: RsSet<FileSystem> = new RsSet(plan.foundFileSystems);
-
-    const omittedCount = sum(
-      fileSystems.map(
-        // checkedNfsLinkMessages will contain an error message for each link that is to be omitted
-        (fileSystem) => Object.keys(fileSystem.checkedNfsLinkMessages).length,
-      ),
-    );
-
-    const isFile = (link: MixedLink): link is FileLink => link.type === "file";
-    const isFolder = (link: MixedLink): link is FolderLink => link.type === "folder";
-
-    // FileSystem is bundled with each link for further filtering
-    const links: RsSet<{ fs: FileSystem; link: MixedLink }> = flattenWithUnion(
-      fileSystems.map((fs) =>
-        new RsSet(fs.checkedNfsLinks).mapOptional((link) => (link ? Optional.present({ fs, link }) : Optional.empty())),
-      ),
-    );
-
-    const includedLinks: RsSet<MixedLink> = links
-      .filter(
-        // again, checkedNfsLinkMessages contains an error for each omitted link
-        ({ fs, link }) => !fs.checkedNfsLinkMessages[link.fileSystemFullPath],
-      )
-      .map(({ link }) => link);
-
-    const rootFileLinks: RsSet<FileLink> = includedLinks.mapOptional((link) =>
-      isFile(link) ? Optional.present(link) : Optional.empty(),
-    );
-    const rootFolderLinks: RsSet<FolderLink> = includedLinks.mapOptional((link) =>
-      isFolder(link) ? Optional.present(link) : Optional.empty(),
-    );
-
-    const linksToFilesInsideAFolder: RsSet<FileLink> = flattenWithUnion(
-      rootFolderLinks.map((link) =>
-        new RsSet(link.content).mapOptional((link) => (isFile(link) ? Optional.present(link) : Optional.empty())),
-      ),
-    );
-    const fileLinks: RsSet<FileLink> = rootFileLinks.union(linksToFilesInsideAFolder);
-
-    setScanResultsOmittedCount(omittedCount);
-    setScanResultsAvailableCount(fileLinks.size);
-    setScanResultsTotalFileSize(sum(fileLinks.map((link) => link.size)));
-    runInAction(() => {
-      validationData.scanResultsTotalFileSize = sum(fileLinks.map((link) => link.size));
-    });
-  };
-
   const fileStoreScan = async () => {
     const url = `/nfsExport/ajax/createFullExportPlan?planId=${planId}`;
     setLoadingFullPlan(true);
@@ -256,10 +201,12 @@ export default function ExportFileStore({
         exportSelection,
         nfsConfig,
       });
-      calculateFullScanSummary(response.data);
+      console.log("full scan result", response.data);
+      const summary = summariseScan(response.data.foundFileSystems);
+      setScanSummary(summary);
       setCheckedFileSystems(response.data.foundFileSystems);
-      setScanResultsPresent(true);
       runInAction(() => {
+        validationData.scanResultsTotalFileSize = summary.totalFileSize;
         validationData.scanResultsPresent = true;
         validationData.maxArchiveSizeBytes = response.data.maxArchiveSizeMBProp * 1024 * 1024;
         validationData.currentlyAllowedArchiveSizeBytes = response.data.currentlyAllowedArchiveSizeMB * 1024 * 1024;
@@ -315,10 +262,7 @@ export default function ExportFileStore({
           />
 
           <LinkAvailabilityScan
-            scanResultsPresent={scanResultsPresent}
-            scanResultsAvailableCount={scanResultsAvailableCount}
-            scanResultsTotalFileSize={scanResultsTotalFileSize}
-            scanResultsOmittedCount={scanResultsOmittedCount}
+            scanSummary={scanSummary}
             fileStoreScan={() => void fileStoreScan()}
             loadingScanResults={loadingFullPlan}
             checkedFileSystems={checkedFileSystems}
