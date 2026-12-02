@@ -122,7 +122,9 @@ same `E2E_CLOUD` value sets the server property and selects the test suite.
 Short suites share a job to save runners: `E2E_BROWSER=mobile,api` runs the
 mobile and API projects together.
 
-The server starts with the `prod` Spring profile, the same wiring customers run.
+The server starts with the `prod` Spring profile and the dev deployment
+properties. Those properties turn off the CSRF filter and licensing and allow
+permissive CORS, so an e2e pass does not cover CSRF or CORS.
 
 Accounts created through the signup form and groups created through the UI are
 left behind; only `clientSysadmin.createUser` accounts are disabled at teardown.

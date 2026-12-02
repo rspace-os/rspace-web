@@ -97,9 +97,12 @@ There are three main profiles:
 When you run `prod` locally, properties set the environment differences, not
 the profile. Examples are `email.enabled`, `license.server.active`,
 `aspose.enabled`, `api.throttling.enabled` and `rs.dev.groupcreation`, which
-creates the dev lab groups when the Liquibase `dev-test` seed users exist.
+creates the dev lab groups when the Liquibase `dev-test` seed users exist. It
+logs in as `sysadmin1` with the built-in password, so never set it on a
+customer server.
 Frontend dev mode turns on per-request cache busting and manifest reloads. It is
-on when `reactDevMode=true` or `frontendDevMode=true`.
+on when `reactDevMode=true` or `frontendDevMode=true`, or the legacy `run`
+profile is active.
 
 RSpace picks the profile when the app starts, not when it is built. Passing
 `-Dspring.profiles.active` to `mvn package` does not change the WAR.

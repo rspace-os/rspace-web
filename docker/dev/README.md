@@ -509,6 +509,9 @@ The stack reproduces the documented local workflow, just containerized:
 `RSPACE_SPRING_PROFILE=run` only works on a database that `run` created. `up`
 reuses this worktree's database, and on one that `prod` created, account
 creation fails. Try `run` in a separate worktree, which gets its own database.
+The other direction works: `prod` on a database that `run` created gives each
+new user one example (Experiment) instead of four, because `run` never created
+the Lab Protocol, RT-PCR and ELISA forms.
 To keep `RSPACE_SPRING_PROFILE=run`, set it in `docker/dev/.env`. On the command line
 it only applies to that one command, and the next `up` or `restart` starts `prod`
 again.

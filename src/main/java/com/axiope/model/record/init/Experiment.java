@@ -81,7 +81,7 @@ public class Experiment extends BuiltinContent implements IBuiltinContent {
   private void setFieldData(StructuredDocument doc, String fieldName, String data) {
     Field field = doc.getField(fieldName);
     if (field == null) {
-      log.warn("Experiment form has no field [{}]; skipping example data", fieldName);
+      log.info("Form [{}] has no field [{}]; skipping", getFormName(), fieldName);
       return;
     }
     field.setFieldData(data);
