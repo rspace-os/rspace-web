@@ -2,6 +2,7 @@ import { stripTypeScriptTypes } from "node:module";
 import type { OpenApiDocument } from "orval";
 import * as v from "valibot";
 import { describe, expect, it } from "vitest";
+import { generate as adapt } from "./generate.ts";
 import { parseOpenApiDocument } from "./openapi.ts";
 import { fixture, generate } from "./test-helper.ts";
 
@@ -282,7 +283,9 @@ describe("operation registry", () => {
   });
   it("rejects duplicate operation IDs and unsupported inline parameter and error-response schemas", () => {
     const operation = { operationId: "same", responses: {} };
-    expect(() => generate(document({}, { "/": { get: operation, post: operation } }))).toThrow("duplicate operationId");
+    const duplicated = document({}, { "/": { get: operation, post: operation } });
+    expect(() => generate(duplicated)).toThrow("Duplicate operationId");
+    expect(() => adapt(duplicated, 'import * as v from "valibot";\n')).toThrow("Missing or duplicate operationId same");
     expect(() =>
       generate(
         document(
