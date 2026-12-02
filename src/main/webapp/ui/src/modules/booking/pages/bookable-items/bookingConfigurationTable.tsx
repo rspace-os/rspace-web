@@ -1,9 +1,11 @@
 import { createElement } from "react";
 import { BookableItemName } from "@/modules/booking/components/BookableItemName";
+import { schedulingSettingsFieldNames } from "@/modules/booking/configuration/schedulingSettingsSchema";
 import { INCREMENT_UNITS } from "@/modules/booking/domain/bookingIncrement";
 import type { CollectionConfig, CollectionRow } from "@/modules/common/collection/config";
 import { resolveCollectionConfig } from "@/modules/common/collection/resolveConfig";
 import i18n from "@/modules/common/i18n";
+import type { ApiV2Row } from "@/modules/common/table-list/api-v2/requestParams";
 import { tableViewDescriptor } from "@/modules/common/table-list/persistence";
 import { Badge } from "@/modules/common/ui/badge";
 import { InventoryItem } from "@/modules/common/ui/inventory-item";
@@ -174,10 +176,32 @@ export const bookingConfigurationConfig = {
       form: false,
     },
   ],
-} satisfies CollectionConfig<BookingConfiguration>;
+  // Renderers see the minimal row: other tables reuse this configuration with a visible projection.
+} satisfies CollectionConfig<BookingConfiguration, "id", "target", BookingConfigurationRow>;
 
 /** One row of the bookable-items table. `target` is null when its item cannot be resolved. */
 export type BookingConfigurationRow = CollectionRow<BookingConfiguration, "id" | "target">;
+
+/** The fields every All Bookable Items row carries; the page's dialogs and actions read them. */
+export const bookableItemsProjection = {
+  fixed: [
+    "id",
+    "configurationVersion",
+    "target",
+    "enabled",
+    "timezone",
+    ...schedulingSettingsFieldNames,
+    "updatedAt",
+    "effectiveRole",
+    "roleSources",
+    "capabilities",
+    "ownerHealth",
+    "state",
+  ],
+} as const;
+
+/** One row of the All Bookable Items page, which requests `bookableItemsProjection`. */
+export type BookableItemsPageRow = ApiV2Row<BookingConfiguration, "id", "target", typeof bookableItemsProjection>;
 
 export const bookingConfigurationFields = resolveCollectionConfig(bookingConfigurationConfig).fields;
 
