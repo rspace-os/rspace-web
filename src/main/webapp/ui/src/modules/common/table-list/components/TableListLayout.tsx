@@ -59,7 +59,8 @@ export function TableListLayout<TDocument extends Record<string, unknown>>({
   const keyText = collectionText(t);
   const online = useSyncExternalStore(subscribeOnline, getOnline, getOnline);
   const [activePanel, setActivePanel] = useState<ControlPanel | null>(null);
-  const controlPanelId = useId();
+  const instanceId = useId();
+  const controlPanelId = `${instanceId}-panel`;
   const ownStore = useCreateTableListAlertsStore();
   const alerts = alertsStore ?? ownStore;
   const registry = use(TableListPageRegistryContext);
@@ -69,7 +70,7 @@ export function TableListLayout<TDocument extends Record<string, unknown>>({
   const collectionLabel = keyText(config.labels.pluralKey);
   const { attach: attachFocus, registry: focusRegistry } = useTableListFocus(
     alerts,
-    controlPanelId,
+    instanceId,
     `"${slug}" (${collectionLabel})`,
   );
   // Stable per identity: a new callback re-attaches the store, dropping a focus request an alert just made.
@@ -79,7 +80,7 @@ export function TableListLayout<TDocument extends Record<string, unknown>>({
       const release =
         parameterPrefix === undefined || storageKey === undefined
           ? undefined
-          : registry.register(controlPanelId, slug, [
+          : registry.register(instanceId, slug, [
               { kind: "parameterPrefix", value: parameterPrefix },
               { kind: "storageKey", value: storageKey },
             ]);
@@ -88,7 +89,7 @@ export function TableListLayout<TDocument extends Record<string, unknown>>({
         detach();
       };
     },
-    [attachFocus, controlPanelId, parameterPrefix, registry, slug, storageKey],
+    [attachFocus, instanceId, parameterPrefix, registry, slug, storageKey],
   );
   const filterCount = visibleFilterCount(features.filtering);
   const { uiColumns: tableUiColumns, interaction } = useRowActionColumn({ rowActions, uiColumns, rows, getRowId });
@@ -113,7 +114,7 @@ export function TableListLayout<TDocument extends Record<string, unknown>>({
           )}
           <div className={cn(variant === "card" && "rounded-sm border bg-card px-3")}>
             <TableListFocusContext value={focusRegistry}>
-              <TableListAlertStack instanceId={controlPanelId} />
+              <TableListAlertStack instanceId={instanceId} />
             </TableListFocusContext>
             {clientSide === false && !online ? (
               <p role="status" className="py-3 text-sm text-muted-foreground">
