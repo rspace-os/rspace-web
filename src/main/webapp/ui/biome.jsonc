@@ -117,7 +117,6 @@
               "level": "error",
               "options": {
                 "paths": {
-                  "@/hooks/ui/useDebounce": "Debounce with TanStack Pacer (@tanstack/react-pacer).",
                   "es-toolkit": {
                     "importNames": ["debounce"],
                     "message": "Debounce with TanStack Pacer (@tanstack/react-pacer)."
