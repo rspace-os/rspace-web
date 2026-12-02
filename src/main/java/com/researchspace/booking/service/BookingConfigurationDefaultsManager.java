@@ -11,13 +11,6 @@ public interface BookingConfigurationDefaultsManager {
   /** Returns the required singleton row for any authenticated actor. */
   BookingConfigurationDefaults getDefaults(User actor);
 
-  /**
-   * Returns the global singleton row without checking a caller. For internal resolution that has no
-   * acting user, such as display preferences for notification recipients; callers own any access
-   * check.
-   */
-  BookingConfigurationDefaults getGlobalDefaults();
-
   /** Returns the singleton row for a system administrator. */
   BookingConfigurationDefaults getAdminDefaults(User actor);
 

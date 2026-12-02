@@ -63,19 +63,19 @@ public class BookingDisplayPreferencesManagerImpl implements BookingDisplayPrefe
 
   private final UserManager userManager;
   private final ObjectMapper objectMapper;
-  private final BookingConfigurationDefaultsManager defaultsManager;
+  private final BookingGlobalDefaultsReader defaultsReader;
   private final FeatureFlagManager featureFlags;
   private final Clock institutionClock;
 
   public BookingDisplayPreferencesManagerImpl(
       UserManager userManager,
       ObjectMapper objectMapper,
-      BookingConfigurationDefaultsManager defaultsManager,
+      BookingGlobalDefaultsReader defaultsReader,
       FeatureFlagManager featureFlags,
       @Qualifier(BookingTimeConfig.INSTITUTION_CLOCK) Clock institutionClock) {
     this.userManager = userManager;
     this.objectMapper = objectMapper;
-    this.defaultsManager = defaultsManager;
+    this.defaultsReader = defaultsReader;
     this.featureFlags = featureFlags;
     this.institutionClock = institutionClock;
   }
@@ -87,12 +87,12 @@ public class BookingDisplayPreferencesManagerImpl implements BookingDisplayPrefe
   }
 
   @Override
-  public Optional<ResolvedBookingDisplayPreferences> getForNotificationRecipient(User recipient) {
-    if (!BookingSubjects.isActive(recipient)
-        || !featureFlags.isFeatureFlagEnabled(BOOKING_ENABLED, recipient)) {
+  public Optional<ResolvedBookingDisplayPreferences> findWhereAvailable(User user) {
+    if (!BookingSubjects.isActive(user)
+        || !featureFlags.isFeatureFlagEnabled(BOOKING_ENABLED, user)) {
       return Optional.empty();
     }
-    return Optional.of(getForAuthorizedSubject(recipient));
+    return Optional.of(getForAuthorizedSubject(user));
   }
 
   @Override
@@ -158,7 +158,7 @@ public class BookingDisplayPreferencesManagerImpl implements BookingDisplayPrefe
   }
 
   private BookingDisplaySettings globalDefaults() {
-    BookingConfigurationDefaults defaults = defaultsManager.getGlobalDefaults();
+    BookingConfigurationDefaults defaults = defaultsReader.getGlobalDefaults();
     BookingDisplaySettings settings = BookingDisplaySettings.from(defaults);
     BookingConfigurationDefaultsManagerImpl.requireValid(settings);
     return settings;
