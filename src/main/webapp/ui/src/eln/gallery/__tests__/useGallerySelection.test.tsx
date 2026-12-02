@@ -1,7 +1,7 @@
 import { act, render } from "@testing-library/react";
 import { describe, expect, test } from "vitest";
 import type { GalleryFile } from "../useGalleryListing";
-import { GallerySelection, useGallerySelection } from "../useGallerySelection";
+import { GallerySelection, useClearSelectionWhenClosed, useGallerySelection } from "../useGallerySelection";
 
 type Selection = ReturnType<typeof useGallerySelection>;
 
@@ -51,5 +51,33 @@ describe("GallerySelection", () => {
 
     expect(selections[0].includes(file)).toBe(false);
     expect(selections[0].includes(other)).toBe(true);
+  });
+
+  test("a dialog that stays mounted starts each use with nothing selected", () => {
+    const selections: Array<Selection> = [];
+    function Dialog({ open }: { open: boolean }) {
+      selections.push(useGallerySelection());
+      useClearSelectionWhenClosed(open);
+      return null;
+    }
+    const { rerender } = render(
+      <GallerySelection>
+        <Dialog open />
+      </GallerySelection>,
+    );
+    act(() => selections[0].append(file));
+
+    rerender(
+      <GallerySelection>
+        <Dialog open={false} />
+      </GallerySelection>,
+    );
+    rerender(
+      <GallerySelection>
+        <Dialog open />
+      </GallerySelection>,
+    );
+
+    expect(selections[selections.length - 1].isEmpty).toBe(true);
   });
 });
