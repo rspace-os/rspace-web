@@ -32,6 +32,7 @@ import com.researchspace.model.collection.Sort;
 import jakarta.persistence.TypedQuery;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.IntStream;
 import org.hibernate.Session;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -192,9 +193,7 @@ class CollectionQueryExecutorTest {
     PaginatedCriteriaBuilder<WidgetRow> paginated = erasedMock(PaginatedCriteriaBuilder.class);
     PagedList<WidgetRow> rows = erasedMock(PagedList.class);
     var values =
-        java.util.stream.IntStream.range(0, rowCount)
-            .mapToObj(i -> new WidgetRow((long) i, "Row " + i))
-            .toList();
+        IntStream.range(0, rowCount).mapToObj(i -> new WidgetRow((long) i, "Row " + i)).toList();
     when(projection.page((pageNumber - 1) * 2, 3)).thenReturn(paginated);
     when(paginated.withCountQuery(false)).thenReturn(paginated);
     when(paginated.getResultList()).thenReturn(rows);

@@ -16,6 +16,7 @@ import com.researchspace.model.collection.types.TextFieldType;
 import java.math.BigDecimal;
 import java.util.Date;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -113,7 +114,7 @@ public final class CollectionFieldTypes {
         Objects.requireNonNull(javaType, "Structured Java type"),
         Objects.requireNonNull(inputKind, "Structured input kind"),
         new CollectionFieldType.Schema(
-            inputKind.name().toLowerCase(java.util.Locale.ROOT), null, null, structure),
+            inputKind.name().toLowerCase(Locale.ROOT), null, null, structure),
         Objects.requireNonNull(parser, "Structured parser"),
         Objects.requireNonNull(serializer, "Structured serializer"));
   }
