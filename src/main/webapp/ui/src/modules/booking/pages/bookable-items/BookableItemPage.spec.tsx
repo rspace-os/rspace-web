@@ -804,7 +804,7 @@ describe("BookableItemPage", () => {
     await expect.element(pageObj.maximumDuration).toHaveAttribute("aria-invalid", "true");
     await expect.element(pageObj.maximumDuration).toHaveFocus();
     await expect
-      .element(page.getByText("Use 0, or a multiple of the time increment (15 minutes). The system limit is 366 days."))
+      .element(page.getByText("The maximum must be 0 or at least the time increment (15 minutes)."))
       .toBeVisible();
     expect(pageObj.maximumDuration.element().getAttribute("aria-describedby")).toContain("maximum-duration-error");
   });
