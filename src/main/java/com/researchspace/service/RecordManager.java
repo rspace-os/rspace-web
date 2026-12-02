@@ -504,6 +504,9 @@ public interface RecordManager {
    * @param pgCrit pgCrit a non-<code>null</code> {@link PaginationCriteria}
    * @param galleryFilter
    * @param recordTypefilter
+   * @param user the user requesting the listing
+   * @param pageContaining optional record id used to select the page for a supported sort when the
+   *     name filter is disabled and the record is in the listing
    * @return An {@link ISearchResults}
    */
   ISearchResults<BaseRecord> getGalleryItems(
@@ -511,7 +514,8 @@ public interface RecordManager {
       PaginationCriteria<BaseRecord> pgCrit,
       GalleryFilterCriteria galleryFilter,
       RecordTypeFilter recordTypefilter,
-      User user);
+      User user,
+      Long pageContaining);
 
   /**
    * Sets a new name for a record or folder, truncating it if need be to fit in the allowed database
