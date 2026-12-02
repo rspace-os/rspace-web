@@ -32,9 +32,8 @@ operations `apiV2SerializeQuery` as Orval's `paramsSerializer`, so a `where` obj
 The schema-only preflight rejects unsupported keywords, formats, references and
 inline schemas, including errors and headers. New schema constructs require an
 explicit extension of the supported subset and tests; Orval accepting a construct
-does not bypass this drift check. Orval 8.50 can fail generation on loosely validated constructs
-(`override.valibot.unsupported: "error"`), but it rejects `idn-email`, `uri-reference` and `oneOf`, which the
-API uses on purpose, so that mode stays off and this preflight stays.
+does not bypass this drift check. `DevDocs/DeveloperNotes/RestApiV2FrontendClient.md` explains why Orval's own strict
+mode stays off.
 
 Orval 8.52 emits `v.readonly()` for `readOnly` arrays and types each lazy reference that closes a
 cycle with the exported input and output types it generates. Native validation actions are kept as
@@ -42,8 +41,7 @@ Orval emits them, including `v.url()` for `format: uri` and Unicode-aware length
 
 `schemas.ts` preserves the `<ComponentName>Schema` exports. Orval's `modelTypeChecks` option, which `orval.config.ts`
 points at the HTTP models, appends two-way assignability assertions between each component schema and its model to
-`native.ts`, compiled by `pnpm tsc`. Orval writes a comment instead of an assertion for a component it cannot compare;
-`generate.ts` fails generation on such a comment and on a component without an entry.
+`native.ts`, compiled by `pnpm tsc`. `generate.ts` fails generation on a skipped or missing component (see the DevDocs page).
 
 `operations.ts` registers JSON bodies and JSON success schemas by operation ID,
 status and media type. It keeps public and browser-session metadata, and empty
