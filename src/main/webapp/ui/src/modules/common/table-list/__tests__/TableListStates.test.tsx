@@ -81,7 +81,6 @@ describe("TableList states", () => {
       [
         "text-foreground",
         "[&_[data-inventory-item]]:p-0",
-        "[&_[data-unknown-item]]:p-0",
         "[&_[data-slot=badge]]:rounded-sm",
         "[&_[data-slot=button]]:rounded-sm",
         "[&_[data-slot=input]]:rounded-sm",
