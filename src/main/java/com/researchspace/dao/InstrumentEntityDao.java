@@ -1,6 +1,7 @@
 package com.researchspace.dao;
 
 import com.researchspace.model.inventory.InstrumentEntity;
+import java.util.Collection;
 
 /** For DAO operations on Inventory InstrumentEntity. */
 public interface InstrumentEntityDao<T extends InstrumentEntity> extends GenericDao<T, Long> {
@@ -13,4 +14,10 @@ public interface InstrumentEntityDao<T extends InstrumentEntity> extends Generic
    * {@code InventoryDaoHibernate#refreshForUpdate}.
    */
   void refreshForUpdate(T record);
+
+  /**
+   * Locks the rows of these records, in id order, until the transaction ends; see {@code
+   * InventoryDaoHibernate#lockRowsInIdOrder}.
+   */
+  void lockRowsInIdOrder(Collection<Long> ids);
 }

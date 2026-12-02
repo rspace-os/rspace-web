@@ -7,6 +7,7 @@ import com.researchspace.model.PaginationCriteria;
 import com.researchspace.model.User;
 import com.researchspace.model.inventory.Container;
 import com.researchspace.model.inventory.Container.ContainerType;
+import java.util.Collection;
 import java.util.List;
 
 /** For DAO operations on Inventory Container. */
@@ -71,4 +72,10 @@ public interface ContainerDao extends GenericDao<Container, Long> {
    * {@code InventoryDaoHibernate#refreshForUpdate}.
    */
   void refreshForUpdate(Container record);
+
+  /**
+   * Locks the rows of these records, in id order, until the transaction ends; see {@code
+   * InventoryDaoHibernate#lockRowsInIdOrder}.
+   */
+  void lockRowsInIdOrder(Collection<Long> ids);
 }

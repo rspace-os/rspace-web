@@ -13,6 +13,7 @@ import com.researchspace.api.v1.model.ApiInstrumentSearchResult;
 import com.researchspace.api.v1.model.ApiSampleWithFullSubSamples;
 import com.researchspace.api.v1.model.ApiUser;
 import com.researchspace.core.testutil.CoreTestUtils;
+import com.researchspace.dao.InstrumentDao;
 import com.researchspace.model.Group;
 import com.researchspace.model.PaginationCriteria;
 import com.researchspace.model.User;
@@ -20,6 +21,10 @@ import com.researchspace.model.inventory.Instrument;
 import com.researchspace.model.inventory.InventoryRecord;
 import com.researchspace.service.inventory.impl.InstrumentEntityApiManagerImpl;
 import com.researchspace.testutils.RealTransactionSpringTestBase;
+import java.sql.Connection;
+import java.sql.SQLException;
+import java.sql.Statement;
+import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
@@ -28,9 +33,12 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.transaction.support.TransactionTemplate;
 
 public class InstrumentEntityApiManagerIT extends RealTransactionSpringTestBase {
+
+  private @Autowired InstrumentDao instrumentDao;
 
   @BeforeEach
   public void setUp() throws Exception {
@@ -328,6 +336,50 @@ public class InstrumentEntityApiManagerIT extends RealTransactionSpringTestBase 
           doInTransaction(() -> instrumentApiMgr.getApiInstrumentById(created.getId(), owner))
               .getOwner()
               .getUsername());
+    } finally {
+      release.countDown();
+      pool.shutdownNow();
+    }
+  }
+
+  @Test
+  public void lockRowsInIdOrder_holdsTheRowLockUntilTheTransactionEnds() throws Exception {
+    User owner = createAndSaveUser(CoreTestUtils.getRandomName(10));
+    setUpUserWithoutCustomContent(owner);
+    ApiInstrument created = createBasicInstrumentForUser(owner, "row-locked");
+    CountDownLatch locked = new CountDownLatch(1);
+    CountDownLatch release = new CountDownLatch(1);
+    ExecutorService pool = Executors.newFixedThreadPool(1);
+    try {
+      Future<?> holder =
+          pool.submit(
+              () ->
+                  new TransactionTemplate(getTxMger())
+                      .executeWithoutResult(
+                          tx -> {
+                            instrumentDao.lockRowsInIdOrder(List.of(created.getId()));
+                            locked.countDown();
+                            awaitOrFail(release);
+                          }));
+      assertTrue(locked.await(30, TimeUnit.SECONDS));
+      try (Connection connection = dataSource.getConnection();
+          Statement statement = connection.createStatement()) {
+        statement.execute("set session innodb_lock_wait_timeout = 1");
+        try {
+          SQLException waited =
+              assertThrows(
+                  SQLException.class,
+                  () ->
+                      statement.executeUpdate(
+                          "update InstrumentEntity set name = 'overtaken' where id = "
+                              + created.getId()));
+          assertThat(waited.getMessage()).containsIgnoringCase("lock wait timeout");
+        } finally {
+          statement.execute("set session innodb_lock_wait_timeout = default");
+        }
+      }
+      release.countDown();
+      holder.get(60, TimeUnit.SECONDS);
     } finally {
       release.countDown();
       pool.shutdownNow();
