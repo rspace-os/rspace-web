@@ -1,13 +1,14 @@
 import { type ColumnDef, createColumnHelper } from "@tanstack/react-table";
+import { isPlainObject } from "es-toolkit";
 import type { Namespace } from "i18next";
-import { useMemo } from "react";
+import { type ReactNode, useMemo } from "react";
 import { useTranslation } from "react-i18next";
-import type { FieldValueSource, ResolvedFieldConfig } from "@/modules/common/collection/config";
+import type { FieldListConfig, FieldValueSource, ResolvedFieldConfig } from "@/modules/common/collection/config";
 import { useFieldLabels } from "@/modules/common/collection/useFieldLabels";
 import { valueBehaviourOf } from "../fieldValueBehaviour";
 import type { TableListProps, TableListUiColumn } from "../types";
 import { displayValue } from "../utils/displayValue";
-import { selectionColumnId, type tableListFeatures } from "../utils/features";
+import { type ColumnMeta, selectionColumnId, type tableListFeatures } from "../utils/features";
 
 /** The raw value a derived column reads from its relationship target or runtime-field response. */
 function sourceValue<TDocument extends Record<string, unknown>>(
@@ -15,11 +16,45 @@ function sourceValue<TDocument extends Record<string, unknown>>(
   source: FieldValueSource<TDocument>,
 ): unknown {
   const holder = source.kind === "relationshipTarget" ? row[source.owner] : row[source.responseField];
-  if (typeof holder !== "object" || holder === null || Array.isArray(holder)) return undefined;
-  if (source.kind === "runtimeField") return (holder as Record<string, unknown>)[source.id];
-  const target = (holder as Record<string, unknown>).value;
-  if (typeof target !== "object" || target === null || Array.isArray(target)) return undefined;
-  return (target as Record<string, unknown>)[source.targetField];
+  if (!isPlainObject(holder)) return undefined;
+  if (source.kind === "runtimeField") return holder[source.id];
+  const target: unknown = holder.value;
+  return isPlainObject(target) ? target[source.targetField] : undefined;
+}
+
+function fieldMeta<TDocument>(
+  field: ResolvedFieldConfig<TDocument>,
+  list: FieldListConfig<TDocument> | undefined,
+  label: string,
+): ColumnMeta {
+  return {
+    labelKey: field.labelKey,
+    label: field.label,
+    derivedLabel: field.derivedLabel,
+    origin: field.origin,
+    item: { ...list?.item, label },
+    descriptionKey: list?.descriptionKey,
+    description: list?.description,
+  };
+}
+
+function uiMeta<TDocument>(column: TableListUiColumn<TDocument>): ColumnMeta {
+  return {
+    label: typeof column.label === "string" ? column.label : column.id,
+    item: { ...column.item, label: column.label },
+  };
+}
+
+function TitleButton({ onClick, children }: { onClick: () => void; children: ReactNode }) {
+  return (
+    <button
+      type="button"
+      className="font-medium text-link hover:underline focus-visible:rounded-sm focus-visible:ring-2 focus-visible:ring-ring"
+      onClick={onClick}
+    >
+      {children}
+    </button>
+  );
 }
 
 /** The table's column definitions: an optional selection column, the listed fields, then the UI columns. */
@@ -37,85 +72,66 @@ export function useTableListColumnDefs<TDocument extends Record<string, unknown>
   onRowOpen: TableListProps<TDocument>["onRowOpen"];
   sortingEnabled: boolean;
   uiColumns: readonly TableListUiColumn<TDocument>[];
-}) {
+}): readonly ColumnDef<typeof tableListFeatures, TDocument, unknown>[] {
   const { i18n, t } = useTranslation<Namespace>("common");
   const language = i18n.resolvedLanguage ?? i18n.language;
   const { fieldLabel } = useFieldLabels();
   return useMemo(() => {
     const columnHelper = createColumnHelper<typeof tableListFeatures, TDocument>();
     const locale = { language, yes: t("actions.yes"), no: t("actions.no") };
-    return [
-      ...(hasSelection
-        ? [
-            columnHelper.display({
-              id: selectionColumnId,
-              header: () => null,
-              cell: () => null,
-              size: 28,
-              minSize: 28,
-              maxSize: 28,
-              enableSorting: false,
-              enableResizing: false,
-            }),
-          ]
-        : []),
-      ...listFields.map((field) => {
-        const listConfig = field.list || undefined;
-        return columnHelper.accessor((row) => row[field.name], {
+
+    const selectionColumn = columnHelper.display({
+      id: selectionColumnId,
+      header: () => null,
+      cell: () => null,
+      size: 28,
+      minSize: 28,
+      maxSize: 28,
+      enableSorting: false,
+      enableResizing: false,
+    });
+
+    const fieldColumn = (field: ResolvedFieldConfig<TDocument>) => {
+      const list = field.list || undefined;
+      const label = fieldLabel(field);
+      const { displayFormat } = valueBehaviourOf(field, { idField: config.idField });
+      const isTitle = field.name === config.useAsTitle;
+      return columnHelper.accessor(
+        // Derived columns return their shown value so client-side sorting orders by it, not by the owner object.
+        (row): unknown => (list?.valueSource ? sourceValue(row, list.valueSource) : row[field.name]),
+        {
           id: field.name,
-          header: () => {
-            return listConfig?.renderHeader ? listConfig.renderHeader({ config, field }) : fieldLabel(field);
+          header: () => (list?.renderHeader ? list.renderHeader({ config, field }) : label),
+          cell: ({ row, getValue }) => {
+            const content = list?.renderCell
+              ? list.renderCell({ config, field, row: row.original, value: row.original[field.name] })
+              : displayValue(getValue(), locale, displayFormat);
+            if (!isTitle || !onRowOpen) return content;
+            return <TitleButton onClick={() => onRowOpen(row.original)}>{content}</TitleButton>;
           },
-          cell: ({ row }) => {
-            const value = row.original[field.name];
-            const content = listConfig?.renderCell
-              ? listConfig.renderCell({ config, field, row: row.original, value })
-              : displayValue(
-                  listConfig?.valueSource ? sourceValue(row.original, listConfig.valueSource) : value,
-                  locale,
-                  valueBehaviourOf(field, { idField: config.idField }).displayFormat,
-                );
-            if (field.name === config.useAsTitle && onRowOpen) {
-              return (
-                <button
-                  type="button"
-                  className="font-medium text-link hover:underline focus-visible:rounded-sm focus-visible:ring-2 focus-visible:ring-ring"
-                  onClick={() => onRowOpen(row.original)}
-                >
-                  {content}
-                </button>
-              );
-            }
-            return content;
-          },
-          meta: {
-            labelKey: field.labelKey,
-            label: field.label,
-            derivedLabel: field.derivedLabel,
-            origin: field.origin,
-            item: { ...listConfig?.item, label: fieldLabel(field) },
-            descriptionKey: listConfig?.descriptionKey,
-            description: listConfig?.description,
-          },
-          size: listConfig?.width,
-          minSize: listConfig?.minWidth,
+          meta: fieldMeta(field, list, label),
+          size: list?.width,
+          minSize: list?.minWidth,
           enableSorting: sortingEnabled && field.capabilities.sortable,
-        });
-      }),
-      ...uiColumns.map((column) =>
-        columnHelper.display({
-          id: column.id,
-          header: () => column.label,
-          cell: ({ row }) => column.renderCell(row.original, row.id),
-          size: column.width,
-          minSize: column.minWidth,
-          enableSorting: false,
-          meta: {
-            label: typeof column.label === "string" ? column.label : column.id,
-            item: { ...column.item, label: column.label },
-          },
-        }),
-      ),
-    ] as unknown as readonly ColumnDef<typeof tableListFeatures, TDocument, unknown>[];
+        },
+      );
+    };
+
+    const uiColumn = (column: TableListUiColumn<TDocument>) =>
+      columnHelper.display({
+        id: column.id,
+        header: () => column.label,
+        cell: ({ row }) => column.renderCell(row.original, row.id),
+        size: column.width,
+        minSize: column.minWidth,
+        enableSorting: false,
+        meta: uiMeta(column),
+      });
+
+    return columnHelper.columns([
+      ...(hasSelection ? [selectionColumn] : []),
+      ...listFields.map(fieldColumn),
+      ...uiColumns.map(uiColumn),
+    ]);
   }, [language, t, config, hasSelection, listFields, onRowOpen, sortingEnabled, uiColumns, fieldLabel]);
 }
