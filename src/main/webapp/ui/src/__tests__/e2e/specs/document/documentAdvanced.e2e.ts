@@ -79,6 +79,40 @@ test.describe("Document editor menus and history", () => {
     await popup.close();
   });
 
+  test("As a user, I can follow a table's bottom-right link and download the table as CSV", async ({
+    page,
+    context,
+    clientDocuments,
+    pageWorkspace,
+  }) => {
+    await context.route("**/csv-test-target", (route) => route.fulfill({ body: "CSV link destination" }));
+    const document = await clientDocuments.create({
+      name: uniqueName("e2e-table-csv"),
+      fields: [
+        {
+          content: `<table style="width: 360px;"><tbody>
+<tr><td>Sample</td><td>Reference</td></tr>
+<tr><td style="height: 36px;">A</td><td style="text-align: right; vertical-align: middle;"><a href="/csv-test-target" target="_blank">Go</a></td></tr>
+</tbody></table>`,
+        },
+      ],
+    });
+    const viewed = await pageWorkspace.openDocument(document.id);
+    const field = await viewed.getFieldViewContent("", 0);
+    const link = field.getByRole("link", { name: "Go", exact: true });
+    await link.hover();
+    const downloadButton = field.getByRole("button", { name: "Download as CSV", exact: true });
+    await expect(downloadButton).toHaveCSS("opacity", "1");
+    const [popup] = await Promise.all([page.waitForEvent("popup"), link.click()]);
+    await expect(popup.getByText("CSV link destination", { exact: true })).toBeVisible();
+    await popup.close();
+
+    await link.hover();
+    const [download] = await Promise.all([page.waitForEvent("download"), downloadButton.click()]);
+    expect(await download.failure()).toBeNull();
+    expect(download.suggestedFilename()).toMatch(/\.csv$/);
+  });
+
   test("As a user, each saved equation revision retains its original LaTeX, and an HTML payload never renders or executes", async ({
     page,
     pageWorkspace,
