@@ -1,9 +1,10 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { camel, type MutationInvalidatesContext, type OpenApiDocument } from "orval";
+import type { MutationInvalidatesContext, OpenApiDocument } from "orval";
 import { describe, expect, it } from "vitest";
 import { orvalOperationName, orvalQueryKeyName, parseOpenApiDocument } from "../api-v2-valibot/openapi.ts";
 import { fixture } from "../api-v2-valibot/test-helper.ts";
+import { invalidatedKeyCalls, invalidatedPrefixes, mutationOptionsSource } from "./generatedInvalidations";
 import { buildInvalidationRules, getOperations } from "./index";
 
 /**
@@ -69,6 +70,10 @@ describe("resource invalidation", () => {
       { onMutations: ["updateBooking"], invalidates: [{ query: "searchCatalogue" }] },
     ])(contextOf(document));
     expect(rules[1].invalidates).toContainEqual({ query: "searchCatalogue" });
+    const broad = buildInvalidationRules([{ onMutations: ["updateBooking"], invalidates: [{ query: "getBooking" }] }])(
+      contextOf(document),
+    );
+    expect(broad[1].invalidates).toContainEqual({ query: "getBooking" });
     const overlapping = buildInvalidationRules([
       {
         onMutations: ["updateBooking"],
@@ -93,11 +98,6 @@ describe("resource invalidation", () => {
         contextOf(document),
       ),
     ).toThrow("Unknown query");
-    expect(() =>
-      buildInvalidationRules([{ onMutations: ["updateBooking"], invalidates: [{ query: "getBooking" }] }])(
-        contextOf(document),
-      ),
-    ).toThrow("Query getBooking needs params for id");
   });
 });
 
@@ -121,20 +121,28 @@ it("invalidates exactly each rule's queries from every generated mutation", asyn
   expect(rules.map((rule) => rule.onMutations[0])).toEqual(context.mutations.map((mutation) => mutation.operationName));
   const generated = sources(resolve(root, "src/modules/common/api/v2/generated")).join("\n");
   for (const rule of rules) {
-    const start = generated.indexOf(`export const ${camel(`get-${rule.onMutations[0]}-mutation-options`)} =`);
-    expect(start, rule.onMutations[0]).toBeGreaterThanOrEqual(0);
-    const end = generated.indexOf("\nexport ", start + 1);
-    const options = generated.slice(start, end === -1 ? undefined : end);
-    // The call text, so a target that lost its path parameters (`getGetBookingQueryKey()`) fails too.
-    const invalidated = [...options.matchAll(/\bget\w+QueryKey\([^)]*\)/g)].map((match) => match[0]);
+    const options = mutationOptionsSource(generated, rule.onMutations[0]);
+    expect(options, rule.onMutations[0]).toBeDefined();
+    const invalidated = invalidatedKeyCalls(options ?? "");
+    const prefixes = invalidatedPrefixes(options ?? "");
+    const targets = rule.invalidates.map((target) => {
+      const { query, params = [] } = typeof target === "string" ? { query: target } : target;
+      const args = Array.isArray(params) ? params : Object.values(params);
+      const path = context.queries.find((candidate) => candidate.queryKeys.includes(query))?.path ?? "";
+      return { query, args, path };
+    });
+    const broad = targets.filter(({ args, path }) => args.length === 0 && path.includes("{"));
     expect(invalidated.sort(), rule.onMutations[0]).toEqual(
-      rule.invalidates
-        .map((target) => {
-          const { query, params = [] } = typeof target === "string" ? { query: target } : target;
-          const args = Array.isArray(params) ? params : Object.values(params);
-          return `${orvalQueryKeyName(query)}(${args.map((arg) => (typeof arg === "string" ? `variables.${arg}` : JSON.stringify(arg.literal))).join(", ")})`;
-        })
+      targets
+        .filter((target) => !broad.includes(target))
+        .map(
+          ({ query, args }) =>
+            `${orvalQueryKeyName(query)}(${args.map((arg) => (typeof arg === "string" ? `variables.${arg}` : JSON.stringify(arg.literal))).join(", ")})`,
+        )
         .sort(),
+    );
+    expect(prefixes.sort(), rule.onMutations[0]).toEqual(
+      broad.map(({ path }) => path.slice(0, path.indexOf("{"))).sort(),
     );
   }
 });

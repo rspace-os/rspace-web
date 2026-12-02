@@ -19,8 +19,7 @@ const resourceOf = (path: string) => path.replace(/^\/api\/v2\//, "").split("/")
 
 /**
  * Orval's `mutationInvalidates`. In tags-split mode Orval sets `file` on targets in another tag's file. Orval only
- * warns about unknown operation names; these rules throw. They also throw for a target with fewer params than its
- * query's path parameters: Orval reads only inline path parameters there, and this spec declares them by reference.
+ * warns about unknown operation names; these rules throw.
  */
 export function buildInvalidationRules(cross: typeof crossResourceInvalidation = []): MutationInvalidatesFn {
   return ({ mutations, queries }) => {
@@ -60,8 +59,6 @@ export function buildInvalidationRules(cross: typeof crossResourceInvalidation =
       for (const target of targets) {
         const query = queries.find((candidate) => candidate.queryKeys.includes(target.query));
         if (!query) throw new Error(`Unknown query: ${target.query}`);
-        if ((target.params?.length ?? 0) < query.pathParams.length)
-          throw new Error(`Query ${target.query} needs params for ${query.pathParams.join(", ")}`);
         merged.set(JSON.stringify([target.query, target.params ?? []]), target);
       }
       return { onMutations: [mutation.operationName], invalidates: [...merged.values()] };
