@@ -153,7 +153,7 @@ class ApiV2OpenApiGeneratorTest {
                         .mutationErrors("create-error", "update-error")
                         .expose(Set.of())
                         .build())),
-            com.researchspace.api.v2.openapi.ApiV2OpenApiTestText.english(),
+            ApiV2OpenApiTestText.english(),
             "Test API",
             "2.0.0");
   }
@@ -643,7 +643,7 @@ class ApiV2OpenApiGeneratorTest {
                                 .mutationErrors("create-error", "update-error")
                                 .expose(Set.of())
                                 .build())),
-                    com.researchspace.api.v2.openapi.ApiV2OpenApiTestText.english(),
+                    ApiV2OpenApiTestText.english(),
                     "Test API",
                     "2.0.0")
                 .generate());
