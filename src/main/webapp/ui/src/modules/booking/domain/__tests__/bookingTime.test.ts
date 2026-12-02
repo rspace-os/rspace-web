@@ -212,6 +212,31 @@ describe("bookingTime", () => {
     expect(period).toBe("10:00–11:00");
   });
 
+  test("shows offsets for an agenda period inside a repeated hour", () => {
+    // 02:10–02:50 on 25 October happens twice in Berlin; this is the first occurrence, at +02:00.
+    const period = formatAgendaPeriod("2026-10-25T00:10:00Z", "2026-10-25T00:50:00Z", "Europe/Berlin", "en-GB");
+
+    expect(period.match(/GMT\+2/g)).toHaveLength(2);
+  });
+
+  test("shows each offset for an agenda period across a clock change", () => {
+    const period = formatAgendaPeriod("2026-10-25T00:30:00Z", "2026-10-25T01:30:00Z", "Europe/Berlin", "en-GB");
+
+    expect(period).toMatch(/GMT\+2.*GMT\+1/);
+  });
+
+  test("keeps the agenda offset off an unambiguous range on a clock-change day", () => {
+    expect(formatAgendaPeriod("2026-10-25T08:00:00Z", "2026-10-25T09:00:00Z", "Europe/Berlin", "en-GB")).toBe(
+      "09:00–10:00",
+    );
+  });
+
+  test("shows the offset on both endpoints of a same-day booking period on a clock-change day", () => {
+    const period = formatBookingPeriod("2026-10-25T08:00:00Z", "2026-10-25T09:00:00Z", "Europe/Berlin", "en-GB", "H24");
+
+    expect(period.match(/\+01:00/g)).toHaveLength(2);
+  });
+
   test("writes booking notice dates in the app language", () => {
     const values = bookingAddedNoticeValues(
       Temporal.Instant.from("2026-11-02T13:00:00Z"),

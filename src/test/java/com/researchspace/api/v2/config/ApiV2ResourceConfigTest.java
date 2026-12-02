@@ -22,6 +22,7 @@ import com.researchspace.api.v2.resource.ApiV2ResourceSpec;
 import com.researchspace.api.v2.resource.ResourceOperations;
 import com.researchspace.api.v2.user.UserResourceOperations;
 import com.researchspace.booking.api.v2.BookingConfigurationResourceOperations;
+import com.researchspace.booking.api.v2.BookingViewerClock;
 import com.researchspace.booking.api.v2.TimeSlotBookingResourceOperations;
 import com.researchspace.booking.config.BookingResourceAccessConfiguration;
 import com.researchspace.booking.config.BookingTimeConfig;
@@ -283,6 +284,7 @@ class ApiV2ResourceConfigTest {
         () -> mock(BookingConfigurationTargetManager.class));
     context.registerBean(TimeSlotBookingManager.class, () -> mock(TimeSlotBookingManager.class));
     context.registerBean(BookingCreateExecutor.class, () -> mock(BookingCreateExecutor.class));
+    context.registerBean(BookingViewerClock.class, () -> mock(BookingViewerClock.class));
     context.registerBean(MessageSourceUtils.class, () -> mock(MessageSourceUtils.class));
     context.registerBean(
         BookingLocationFilterManager.class, () -> mock(BookingLocationFilterManager.class));

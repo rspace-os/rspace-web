@@ -266,7 +266,7 @@ describe("AllBookableItemsPage", () => {
         },
       ),
     );
-    const { container } = renderBookableItemsPage();
+    renderBookableItemsPage();
 
     const targetName = await screen.findByRole("link", { name: "Confocal microscope" });
     expect(targetName).toHaveAttribute("href", "/booking/bookable-items/IN123");
@@ -295,7 +295,23 @@ describe("AllBookableItemsPage", () => {
       await screen.findByRole("menuitem", { name: "booking:bookableItems.actions.deletePermanently" }),
     ).toBeVisible();
     expect(screen.getByRole("menuitem", { name: "booking:bookableItems.actions.archive" })).toBeVisible();
+  });
+
+  it("keeps the populated table accessible in English", async () => {
+    // In cimode the toolbar, sort and record-link labels are keys while their visible text is not, so axe's
+    // label-content-name-mismatch rule could never pass.
+    const user = userEvent.setup();
+    server.use(
+      http.get<never, never, ListBookingConfigurations200>("/api/v2/booking-configurations", () =>
+        HttpResponse.json(collectionPage([bookingConfiguration])),
+      ),
+    );
+    const { container } = renderBookableItemsPage("/booking/all-items", await realI18nWrapper());
+
+    await user.click(await screen.findByRole("button", { name: "Actions for Confocal microscope" }));
+    expect(await screen.findByRole("menuitem", { name: "Archive" })).toBeVisible();
     await user.keyboard("{Escape}");
+    expect(screen.getByRole("link", { name: "Open IN123" })).toBeVisible();
     await expectAccessible(container);
   });
 

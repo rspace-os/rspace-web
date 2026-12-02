@@ -5,6 +5,7 @@ import static com.researchspace.featureflags.FeatureFlags.BOOKING_ENABLED;
 import com.researchspace.booking.config.BookingTimeConfig;
 import com.researchspace.booking.dao.BookingNotificationSubscriptionDao;
 import com.researchspace.model.User;
+import com.researchspace.model.booking.BookingSubjects;
 import com.researchspace.model.comms.NotificationType;
 import com.researchspace.model.preference.Preference;
 import com.researchspace.service.FeatureFlagManager;
@@ -93,7 +94,9 @@ public class BookingNotificationRecipientReader {
               && !recipient
                   .getValueForPreference(Preference.BOOKING_NOTIFY_OWN_ACTIONS)
                   .getValueAsBoolean())
-          || !(active(recipient) && enabled.contains(recipientId) && readable.contains(recipientId))
+          || !(BookingSubjects.isActive(recipient)
+              && enabled.contains(recipientId)
+              && readable.contains(recipientId))
           || !recipient.wantsNotificationFor(event)) {
         continue;
       }
@@ -103,7 +106,7 @@ public class BookingNotificationRecipientReader {
     }
 
     if (includeRequester
-        && active(requester)
+        && BookingSubjects.isActive(requester)
         && enabled.contains(requesterId)
         && readable.contains(requesterId)) {
       selected.add(snapshot(requester, event, true, displays.get(requesterId)));
@@ -128,9 +131,5 @@ public class BookingNotificationRecipientReader {
         BookingNotificationMessageFormatter.zoneFor(display, null, institutionClock.getZone());
     return new BookingNotificationRecipient(
         recipient, displayZone, display.timeFormat(), requester);
-  }
-
-  private static boolean active(User user) {
-    return user != null && user.isEnabled() && !user.isAccountLocked();
   }
 }

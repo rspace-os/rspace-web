@@ -7,6 +7,7 @@ import com.researchspace.inventory.model.ApiV2ContainerResource;
 import com.researchspace.inventory.model.ApiV2InstrumentResource;
 import com.researchspace.model.User;
 import com.researchspace.model.booking.BookableTargetType;
+import com.researchspace.model.booking.BookingSubjects;
 import com.researchspace.model.collection.AccessContext;
 import com.researchspace.model.collection.CollectionDescription;
 import com.researchspace.model.collection.FilterExpression;
@@ -60,7 +61,7 @@ public class BookingLocationQuery {
       String name,
       FilterExpression readConstraint,
       FilterExpression editConstraint) {
-    if (caller == null || !caller.isEnabled() || caller.isAccountLocked()) {
+    if (!BookingSubjects.isActive(caller)) {
       return new Predicate(RsqlCollectionQuery.FALSE_EXPRESSION, Map.of());
     }
     String target = name + "Target";

@@ -419,67 +419,62 @@ public final class ApiV2AuditStrictSearch {
   }
 
   private Optional<BoundaryLine> firstNonblankLine(FileManifest file) {
-    try (FileChannel channel = open(file);
-        InputStream input = boundedInputStream(channel, file.size());
-        BufferedReader reader =
-            new BufferedReader(new InputStreamReader(input, StandardCharsets.UTF_8))) {
-      int lineNumber = 0;
-      String line;
-      while ((line = reader.readLine()) != null) {
-        lineNumber++;
-        if (!line.isBlank()) {
-          return Optional.of(new BoundaryLine(line, lineNumber));
-        }
-      }
-      return Optional.empty();
-    } catch (StrictReadException ex) {
-      throw ex;
-    } catch (IOException | SecurityException ex) {
-      throw failure(file.safeName(), 0, ex);
-    }
+    return withChannel(
+        file,
+        channel -> {
+          try (BufferedReader reader = lineReader(channel, file.size())) {
+            int lineNumber = 0;
+            String line;
+            while ((line = reader.readLine()) != null) {
+              lineNumber++;
+              if (!line.isBlank()) {
+                return Optional.of(new BoundaryLine(line, lineNumber));
+              }
+            }
+            return Optional.empty();
+          }
+        });
   }
 
   private BoundaryLine lastNonblankLine(FileManifest file) {
     if (file.size() == 0) {
       throw failure(file.safeName(), 1, null);
     }
-    try (FileChannel channel = open(file)) {
-      long position = file.size();
-      ByteBuffer block = ByteBuffer.allocate(TAIL_READ_BLOCK_SIZE);
-      ByteArrayOutputStream reversed = new ByteArrayOutputStream();
-      boolean firstBlock = true;
-      while (position > 0) {
-        int blockSize = (int) Math.min(TAIL_READ_BLOCK_SIZE, position);
-        position -= blockSize;
-        readBlock(channel, block, position, blockSize);
-        if (firstBlock && block.get(blockSize - 1) != '\n') {
-          throw failure(file.safeName(), 0, null);
-        }
-        firstBlock = false;
-        for (int index = blockSize - 1; index >= 0; index--) {
-          byte value = block.get(index);
-          if (value == '\n') {
-            String candidate = reverseUtf8(reversed);
-            if (!candidate.isBlank()) {
-              // Line 0 means unknown; counting a tail line would scan excluded files in full.
-              return new BoundaryLine(candidate, 0);
+    return withChannel(
+        file,
+        channel -> {
+          long position = file.size();
+          ByteBuffer block = ByteBuffer.allocate(TAIL_READ_BLOCK_SIZE);
+          ByteArrayOutputStream reversed = new ByteArrayOutputStream();
+          boolean firstBlock = true;
+          while (position > 0) {
+            int blockSize = (int) Math.min(TAIL_READ_BLOCK_SIZE, position);
+            position -= blockSize;
+            readBlock(channel, block, position, blockSize);
+            if (firstBlock && block.get(blockSize - 1) != '\n') {
+              throw failure(file.safeName(), 0, null);
             }
-            reversed.reset();
-          } else if (value != '\r') {
-            reversed.write(value);
+            firstBlock = false;
+            for (int index = blockSize - 1; index >= 0; index--) {
+              byte value = block.get(index);
+              if (value == '\n') {
+                String candidate = reverseUtf8(reversed);
+                if (!candidate.isBlank()) {
+                  // Line 0 means unknown; counting a tail line would scan excluded files in full.
+                  return new BoundaryLine(candidate, 0);
+                }
+                reversed.reset();
+              } else if (value != '\r') {
+                reversed.write(value);
+              }
+            }
           }
-        }
-      }
-      String candidate = reverseUtf8(reversed);
-      if (!candidate.isBlank()) {
-        return new BoundaryLine(candidate, 1);
-      }
-      throw failure(file.safeName(), 1, null);
-    } catch (StrictReadException ex) {
-      throw ex;
-    } catch (IOException | SecurityException ex) {
-      throw failure(file.safeName(), 0, ex);
-    }
+          String candidate = reverseUtf8(reversed);
+          if (!candidate.isBlank()) {
+            return new BoundaryLine(candidate, 1);
+          }
+          throw failure(file.safeName(), 1, null);
+        });
   }
 
   private static void readBlock(FileChannel channel, ByteBuffer block, long position, int size)
@@ -527,27 +522,26 @@ public final class ApiV2AuditStrictSearch {
       Request request,
       AuditTrailSearchElement restricted,
       Consumer<AuditTrailSearchResult> retain) {
-    try (FileChannel channel = open(file);
-        InputStream input = boundedInputStream(channel, file.size());
-        BufferedReader reader =
-            new BufferedReader(new InputStreamReader(input, StandardCharsets.UTF_8))) {
-      int lineNumber = 0;
-      String line;
-      while ((line = reader.readLine()) != null) {
-        lineNumber++;
-        if (line.isBlank()) {
-          continue;
-        }
-        Optional<ParsedLine> parsed = parseAuditLine(line, file, lineNumber);
-        if (parsed.isPresent() && matches(parsed.get(), request, restricted, file, lineNumber)) {
-          retain.accept(parsed.get().result());
-        }
-      }
-    } catch (StrictReadException ex) {
-      throw ex;
-    } catch (IOException | SecurityException ex) {
-      throw failure(file.safeName(), 0, ex);
-    }
+    withChannel(
+        file,
+        channel -> {
+          try (BufferedReader reader = lineReader(channel, file.size())) {
+            int lineNumber = 0;
+            String line;
+            while ((line = reader.readLine()) != null) {
+              lineNumber++;
+              if (line.isBlank()) {
+                continue;
+              }
+              Optional<ParsedLine> parsed = parseAuditLine(line, file, lineNumber);
+              if (parsed.isPresent()
+                  && matches(parsed.get(), request, restricted, file, lineNumber)) {
+                retain.accept(parsed.get().result());
+              }
+            }
+          }
+          return null;
+        });
   }
 
   private Optional<ParsedLine> parseAuditLine(String line, FileManifest file, int lineNumber) {
@@ -760,39 +754,36 @@ public final class ApiV2AuditStrictSearch {
   }
 
   private void validateAppend(FileManifest before, FileManifest after, Request request) {
-    try (FileChannel channel = open(after)) {
-      channel.position(before.size());
-      long appendedSize = after.size() - before.size();
-      try (InputStream input = boundedInputStream(channel, appendedSize);
-          BufferedReader reader =
-              new BufferedReader(new InputStreamReader(input, StandardCharsets.UTF_8))) {
-        int lineNumber = 0;
-        String line;
-        while ((line = reader.readLine()) != null) {
-          lineNumber++;
-          if (line.isBlank()) {
-            continue;
+    withChannel(
+        after,
+        channel -> {
+          channel.position(before.size());
+          long appendedSize = after.size() - before.size();
+          try (BufferedReader reader = lineReader(channel, appendedSize)) {
+            int lineNumber = 0;
+            String line;
+            while ((line = reader.readLine()) != null) {
+              lineNumber++;
+              if (line.isBlank()) {
+                continue;
+              }
+              Optional<ParsedLine> parsed = parseAuditLine(line, after, lineNumber);
+              if (parsed.isPresent() && parsed.get().timestamp().isBefore(request.toExclusive())) {
+                throw failure(after.safeName(), lineNumber, null);
+              }
+            }
           }
-          Optional<ParsedLine> parsed = parseAuditLine(line, after, lineNumber);
-          if (parsed.isPresent() && parsed.get().timestamp().isBefore(request.toExclusive())) {
-            throw failure(after.safeName(), lineNumber, null);
+          BasicFileAttributes finalAttributes = attributes(after.path());
+          if (finalAttributes.size() != after.size()
+              || !finalAttributes.lastModifiedTime().equals(after.modifiedTime())
+              || !Objects.equals(finalAttributes.fileKey(), after.fileKey())) {
+            throw failure(after.safeName(), 0, null);
           }
-        }
-      }
-      BasicFileAttributes finalAttributes = attributes(after.path());
-      if (finalAttributes.size() != after.size()
-          || !finalAttributes.lastModifiedTime().equals(after.modifiedTime())
-          || !Objects.equals(finalAttributes.fileKey(), after.fileKey())) {
-        throw failure(after.safeName(), 0, null);
-      }
-      if (appendedSize > 0 && readByte(channel, after.size() - 1) != '\n') {
-        throw failure(after.safeName(), 0, null);
-      }
-    } catch (StrictReadException ex) {
-      throw ex;
-    } catch (IOException | SecurityException ex) {
-      throw failure(after.safeName(), 0, ex);
-    }
+          if (appendedSize > 0 && readByte(channel, after.size() - 1) != '\n') {
+            throw failure(after.safeName(), 0, null);
+          }
+          return null;
+        });
   }
 
   private static boolean sameIdentity(FileManifest before, FileManifest after) {
@@ -820,14 +811,30 @@ public final class ApiV2AuditStrictSearch {
     return FileChannel.open(file.path(), READ_OPTIONS);
   }
 
-  private static InputStream boundedInputStream(FileChannel channel, long maxCount)
-      throws IOException {
+  /** Opens the file, runs the read and reports any I/O or access failure against the file. */
+  private static <T> T withChannel(FileManifest file, ChannelRead<T> read) {
+    try (FileChannel channel = open(file)) {
+      return read.apply(channel);
+    } catch (IOException | SecurityException ex) {
+      throw failure(file.safeName(), 0, ex);
+    }
+  }
+
+  @FunctionalInterface
+  private interface ChannelRead<T> {
+    T apply(FileChannel channel) throws IOException;
+  }
+
+  /** Reads at most {@code maxCount} bytes as UTF-8 lines; closing it leaves the channel open. */
+  private static BufferedReader lineReader(FileChannel channel, long maxCount) throws IOException {
     // validateAppend checks the channel's final byte after the reader closes.
-    return BoundedInputStream.builder()
-        .setInputStream(Channels.newInputStream(channel))
-        .setMaxCount(maxCount)
-        .setPropagateClose(false)
-        .get();
+    InputStream input =
+        BoundedInputStream.builder()
+            .setInputStream(Channels.newInputStream(channel))
+            .setMaxCount(maxCount)
+            .setPropagateClose(false)
+            .get();
+    return new BufferedReader(new InputStreamReader(input, StandardCharsets.UTF_8));
   }
 
   private static StrictReadException failure(String safeName, int lineNumber, Throwable cause) {

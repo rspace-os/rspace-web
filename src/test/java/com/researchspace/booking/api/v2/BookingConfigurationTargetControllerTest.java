@@ -16,12 +16,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.researchspace.api.v2.auth.ApiV2Caller;
-import com.researchspace.api.v2.controller.ApiV2ControllerAdvice;
 import com.researchspace.api.v2.controller.ApiV2ProblemFactory;
+import com.researchspace.api.v2.controller.ApiV2ProblemTestSupport;
 import com.researchspace.booking.service.BookingConfigurationTarget;
 import com.researchspace.booking.service.BookingConfigurationTargetManager;
 import com.researchspace.model.User;
-import com.researchspace.service.JsonMessageSource;
 import com.researchspace.service.MessageSourceUtils;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
@@ -44,13 +43,13 @@ class BookingConfigurationTargetControllerTest {
 
   @BeforeEach
   void setUp() {
-    MessageSourceUtils messages = new MessageSourceUtils();
-    messages.setMessageSource(new JsonMessageSource());
+    MessageSourceUtils messages = ApiV2ProblemTestSupport.jsonMessages();
     mvc =
         MockMvcBuilders.standaloneSetup(new BookingConfigurationTargetController(manager))
             .setControllerAdvice(
-                new ApiV2ControllerAdvice(messages, new ApiV2ProblemFactory(messages)),
-                new BookingApiV2ControllerAdvice(messages, new ApiV2ProblemFactory(messages)))
+                ApiV2ProblemTestSupport.problemAdvice(),
+                new BookingApiV2ControllerAdvice(
+                    messages, new ApiV2ProblemFactory(messages), mock(BookingViewerClock.class)))
             .build();
   }
 

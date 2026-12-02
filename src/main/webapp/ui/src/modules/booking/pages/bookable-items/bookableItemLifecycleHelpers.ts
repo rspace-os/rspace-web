@@ -1,4 +1,4 @@
-import { ApiV2ProblemError } from "@/modules/common/api/v2/ApiV2ProblemError";
+import { isApiV2Problem } from "@/modules/common/api/v2/ApiV2ProblemError";
 import type { BookingConfigurationRow } from "./bookingConfiguration";
 
 export type BookableItemsBulkAction = "enable" | "disable" | "archive";
@@ -20,8 +20,8 @@ export function lifecycleErrorKey<
   TChanged extends LifecycleErrorKey,
   TFallback extends LifecycleErrorKey,
 >(error: unknown, fallback: TFallback, stale: TStale, stateChanged: TChanged): TStale | TChanged | TFallback {
-  if (error instanceof ApiV2ProblemError && error.status === 412) return stale;
-  if (error instanceof ApiV2ProblemError && error.status === 409) return stateChanged;
+  if (isApiV2Problem(error, { status: 412 })) return stale;
+  if (isApiV2Problem(error, { status: 409 })) return stateChanged;
   return fallback;
 }
 

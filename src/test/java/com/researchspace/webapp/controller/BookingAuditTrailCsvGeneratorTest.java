@@ -39,7 +39,7 @@ public class BookingAuditTrailCsvGeneratorTest {
     ReflectionTestUtils.setField(
         auditTrailSearchResultCsvGenerator,
         "auditResultDecorators",
-        List.of(new BookingAuditResultDecorator(messages)));
+        List.of(new BookingAuditResultDecorator(messages, null)));
   }
 
   User anyUser = TestFactory.createAnyUser("any");

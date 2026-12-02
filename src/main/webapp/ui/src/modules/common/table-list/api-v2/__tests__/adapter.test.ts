@@ -293,13 +293,13 @@ describe("runtime custom fields", () => {
   it("validates typed runtime values and carries descriptors for each projected column", () => {
     const built = adapter([hazardClassDefinition, temperature]);
     const page = built.parseResponse(
-      {
-        ...v2ListEnvelope([
+      v2ListEnvelope(
+        [
           { id: 1, name: "Freezer", customFields: { SF104: "BSL-2", SF108: -80 } },
           { id: 2, name: "Bench", customFields: { SF104: null } },
-        ]),
-        limit: 20,
-      },
+        ],
+        { limit: 20 },
+      ),
       ["id", "name", "customFields"] as never,
     );
     expect(page.rows[0].customFields).toEqual({ SF104: "BSL-2", SF108: -80 });
