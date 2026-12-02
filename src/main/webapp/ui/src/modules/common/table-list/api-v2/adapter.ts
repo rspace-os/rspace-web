@@ -193,10 +193,9 @@ export function buildApiV2CollectionAdapter<TDocument, R extends ApiV2FilterReso
       // back as text so the projection parses exactly as the server's JSON would.
       const envelope = parseOrThrow(objectInput, encodeInstants(input));
       const result = parseOrThrow(v.object({ docs: v.array(projection) }), envelope);
-      // Column visibility is runtime state: only selected fields can be present. Validation above
-      // proves their wire types. This single assertion lets the mapper consume the schema output: the
-      // mapping arms tie each mapper to the schema that validated its input, and permit the identity
-      // mapper only when that output fits TDocument.
+      // Validation above proves the selected fields' wire types. This single assertion lets the mapper consume the
+      // schema output: the mapping arms tie each mapper to the schema that validated its input, and permit the
+      // identity mapper only when that output fits TDocument.
       const toDocument = (mapDocument ?? ((document: Record<string, unknown>) => document)) as (
         document: Record<string, unknown>,
       ) => TDocument;
