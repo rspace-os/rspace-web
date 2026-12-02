@@ -306,6 +306,7 @@ public class BookingConfigurationManagerImpl implements BookingConfigurationMana
   @Override
   public List<BookingConfiguration> updateConfigurations(
       ResourceRequest request, Patch patch, User subject, User actor) {
+    BookingAccessGuards.requireActive(subject, actor);
     if (patch.state() != null) {
       throw new BookingConfigurationLifecycleException();
     }
