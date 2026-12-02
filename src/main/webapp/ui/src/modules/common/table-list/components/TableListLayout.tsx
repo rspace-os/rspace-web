@@ -2,6 +2,7 @@ import { onlineManager } from "@tanstack/react-query";
 import type { Namespace } from "i18next";
 import { use, useCallback, useId, useMemo, useState, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
+import { useCollectionText } from "@/modules/common/collection/useFieldLabels";
 import {
   createTableListAlertsStore,
   type TableListAlertsStore,
@@ -61,6 +62,7 @@ export function TableListLayout<TDocument extends Record<string, unknown>>({
   persistenceIdentity,
 }: TableListProps<TDocument>) {
   const { t } = useTranslation<Namespace>("common");
+  const keyText = useCollectionText();
   const online = useSyncExternalStore(subscribeOnline, getOnline, getOnline);
   const [activePanel, setActivePanel] = useState<ControlPanel | null>(null);
   const [activeRowAction, setActiveRowAction] = useState<{ actionId: string; rowId: string } | null>(null);
@@ -71,7 +73,7 @@ export function TableListLayout<TDocument extends Record<string, unknown>>({
   const slug = config.slug;
   const parameterPrefix = persistenceIdentity?.parameterPrefix;
   const storageKey = persistenceIdentity?.storageKey;
-  const collectionLabel = t(config.labels.pluralKey);
+  const collectionLabel = keyText(config.labels.pluralKey);
   const { attach: attachFocus, registry: focusRegistry } = useTableListFocus(
     alerts,
     controlPanelId,

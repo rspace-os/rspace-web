@@ -10,11 +10,21 @@ type FieldLabelInput = {
   origin?: Pick<FieldOrigin, "sourceLabel" | "via">;
 };
 
+/**
+ * Translates a collection key. i18next's overloads infer the result from a literal key, which a value typed as the
+ * whole key union defeats (see `lazyT`), so the key goes through a plain signature; its own type still checks it.
+ */
+export function useCollectionText(): (key: CollectionTranslationKey) => string {
+  const { t } = useTranslation<Namespace>("common");
+  return t as (key: string) => string;
+}
+
 export function useFieldLabels() {
   const { t } = useTranslation<Namespace>("common");
+  const keyText = useCollectionText();
 
   return useMemo(() => {
-    const text = (label: LabelText): string => ("text" in label ? label.text : t(label.key));
+    const text = (label: LabelText): string => ("text" in label ? label.text : keyText(label.key));
     const relationshipLabel = (via: RelationshipLabel, label: string) => {
       const owner = text(via.label);
       return owner === "" ? label : t("tableList.fields.hierarchicalLabel", { owner, field: label });
@@ -22,7 +32,7 @@ export function useFieldLabels() {
     const ownFieldLabel = (field: FieldLabelInput): string => {
       if (field.derivedLabel) return text(field.derivedLabel);
       if (field.labelKey === undefined) return "";
-      return t(field.labelKey);
+      return keyText(field.labelKey);
     };
     const fieldLabel = (field: FieldLabelInput): string => {
       if (field.label !== undefined) return field.label;
@@ -37,5 +47,5 @@ export function useFieldLabels() {
       return source ? t("tableList.fields.labelWithSource", { label, source }) : label;
     };
     return { text, fieldLabel, fieldOptionLabel };
-  }, [t]);
+  }, [t, keyText]);
 }
