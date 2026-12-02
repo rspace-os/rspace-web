@@ -4,6 +4,7 @@ import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { expectAccessible } from "@/__tests__/accessibility";
 import { renderWithRealI18n } from "@/__tests__/helpers/realI18n";
+import { getIndexOfTableCell } from "@/__tests__/tableQueries";
 import type { CollectionConfig } from "@/modules/common/collection/config";
 import { resolveCollectionConfig } from "@/modules/common/collection/resolveConfig";
 import { formatDateTime } from "@/modules/common/i18n/localeFormat";
@@ -335,6 +336,66 @@ describe("TableList data table", () => {
 
     expect(screen.getByRole("cell", { name: "Matching" })).toBeVisible();
     expect(screen.queryByRole("cell", { name: "Other" })).not.toBeInTheDocument();
+  });
+
+  it("sorts a client-side relationship-target column by the target value", () => {
+    type BookedRecord = {
+      id: string;
+      title: string;
+      booker: { relationTo: "people"; value: { name: string } };
+      bookerName?: string;
+    };
+    const bookedConfig = resolveCollectionConfig<BookedRecord>({
+      slug: "bookedRecords",
+      idField: "id",
+      labels: { singularKey: "tableListExamples:record", pluralKey: "tableListExamples:records" },
+      useAsTitle: "title",
+      defaultColumns: ["title", "bookerName"],
+      fields: [
+        { name: "id", type: "text", labelKey: "tableListExamples:fields.id", list: false },
+        { name: "title", type: "text", labelKey: "tableListExamples:fields.title" },
+        {
+          name: "booker",
+          type: "relationship",
+          relationTo: "people",
+          hasMany: false,
+          labelKey: "tableListExamples:fields.owner",
+          list: false,
+        },
+        {
+          name: "bookerName",
+          type: "text",
+          label: "Booker",
+          capabilities: { sortable: true },
+          list: { valueSource: { kind: "relationshipTarget", owner: "booker", targetField: "name" } },
+        },
+      ],
+    } satisfies CollectionConfig<BookedRecord>);
+    const bookedRows: readonly BookedRecord[] = [
+      { id: "1", title: "First", booker: { relationTo: "people", value: { name: "Grace" } } },
+      { id: "2", title: "Second", booker: { relationTo: "people", value: { name: "Ada" } } },
+      { id: "3", title: "Third", booker: { relationTo: "people", value: { name: "Linus" } } },
+    ];
+
+    render(
+      <TableList<BookedRecord>
+        config={bookedConfig}
+        rows={bookedRows}
+        getRowId={(row) => row.id}
+        clientSide
+        features={{
+          filtering: false,
+          sorting: { value: [{ field: "bookerName", direction: "asc" }], onChange: vi.fn() },
+          pagination: false,
+          columns: false,
+        }}
+      />,
+    );
+
+    const [headerRow, ...bodyRows] = within(screen.getByRole("table")).getAllByRole("row");
+    const bookerIndex = getIndexOfTableCell(headerRow, "Booker");
+    const bookerCells = bodyRows.map((row) => within(row).getAllByRole("cell")[bookerIndex].textContent);
+    expect(bookerCells).toEqual(["Ada", "Grace", "Linus"]);
   });
 
   it("selects and clears only the visible rows while retaining unloaded IDs", async () => {
