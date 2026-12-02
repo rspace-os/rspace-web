@@ -1,6 +1,7 @@
 import { onlineManager } from "@tanstack/react-query";
 import type { Namespace } from "i18next";
 import { use, useId, useState, useSyncExternalStore } from "react";
+import { flushSync } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { collectionText } from "@/modules/common/collection/config";
 import {
@@ -79,13 +80,20 @@ export function TableListLayout<TDocument extends Record<string, unknown>>({
   const parameterPrefix = persistenceIdentity?.parameterPrefix;
   const storageKey = persistenceIdentity?.storageKey;
   const collectionLabel = keyText(config.labels.pluralKey);
-  const { attach: attachFocus, registry: focusRegistry } = useTableListFocus(
-    alerts,
-    instanceId,
-    `"${slug}" (${collectionLabel})`,
-  );
+  const {
+    attach: attachFocus,
+    registry: focusRegistry,
+    focusPanelTrigger,
+    focusAfterReset,
+  } = useTableListFocus(alerts, instanceId, `"${slug}" (${collectionLabel})`);
   useTableListRegistration(registry, instanceId, slug, parameterPrefix, storageKey);
   const filterCount = visibleFilterCount(features.filtering);
+  // Closing unmounts the control that closed it (its close or Apply button), so focus returns to the panel's trigger.
+  const closePanel = () => {
+    if (activePanel === null) return;
+    flushSync(() => setActivePanel(null));
+    focusPanelTrigger(activePanel);
+  };
   const { uiColumns: tableUiColumns, interaction } = useRowActionColumn({ rowActions, uiColumns, rows, getRowId });
   return (
     <TableListAlertsStoreProvider store={alerts}>
@@ -127,6 +135,7 @@ export function TableListLayout<TDocument extends Record<string, unknown>>({
                 debounceSearch={debounceSearch}
                 onPanelChange={setActivePanel}
                 onAfterReset={() => setActivePanel(null)}
+                focusAfterReset={focusAfterReset}
               />
               <TableListControlPanel
                 runtimeFields={runtimeFields}
@@ -135,7 +144,7 @@ export function TableListLayout<TDocument extends Record<string, unknown>>({
                 controlPanelId={controlPanelId}
                 config={config}
                 features={features}
-                onClose={() => setActivePanel(null)}
+                onClose={closePanel}
               />
               <TableListDataTable
                 config={config}
