@@ -14,7 +14,7 @@ it.each([true, false])(
   "uses the item's maintenance capability (%s), without requiring a global role",
   async (allowed) => {
     const user = userEvent.setup();
-    const queryClient = new QueryClient();
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     queryClient.setQueryData(["rspace.common.auth", "oauthToken"], OAUTH_TOKEN);
     queryClient.setQueryData(getGetCurrentUserQueryKey(), currentUser);
     const store = createBookingCreationStore();
