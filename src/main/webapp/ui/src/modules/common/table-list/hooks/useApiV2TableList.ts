@@ -31,7 +31,7 @@ import {
   type UseTableListResult,
   useTableListQuery,
 } from "./useTableList";
-import { resolvedFromParsed, useTableViewState } from "./useTableViewState";
+import { useTableViewState, viewQueryMembers } from "./useTableViewState";
 import { type TableViewStore, useLocalTableView, useUrlTableView } from "./useTableViewStore";
 
 type TableOptions<TRow extends Record<string, unknown>> = Omit<UseTableListOptions<TRow>, "config" | "dataSource">;
@@ -60,6 +60,19 @@ function discoverySelectors<TRow extends Record<string, unknown>>(
   for (const name of initialState?.visibleFields ?? []) selectors.add(String(name));
   collectFilterFields(initialState?.filters?.expression ?? null, selectors);
   return [...selectors];
+}
+
+/** A parsed view without the members of disabled features, so their invalid values never block the table. */
+function gatedView<T>(
+  parsed: ParsedTableView<T>,
+  enabled: (feature: "filtering" | "sorting" | "columns") => boolean,
+): ParsedTableView<T> {
+  return {
+    search: enabled("filtering") ? parsed.search : undefined,
+    where: enabled("filtering") ? parsed.where : undefined,
+    sort: enabled("sorting") ? parsed.sort : undefined,
+    columns: enabled("columns") ? parsed.columns : undefined,
+  };
 }
 
 type ApiV2TableListQueryOptions = {
@@ -231,32 +244,16 @@ function useApiV2TableListFromStore<
       return error;
     }
   };
-  const parsed = parseRawTableView(raw, rowConfig);
-  const resolvedView: ParsedTableView<Row> = {
-    search: featureEnabled("filtering") ? parsed.search : undefined,
-    where: featureEnabled("filtering") ? parsed.where : undefined,
-    sort: featureEnabled("sorting") ? parsed.sort : undefined,
-    columns: featureEnabled("columns") ? parsed.columns : undefined,
-  };
+  const resolvedView = gatedView(parseRawTableView(raw, rowConfig), featureEnabled);
   const unresolved = resolvedView.where === null || resolvedView.sort === null || resolvedView.columns === null;
-  const restoredState = (): CollectionQueryState<Row> => {
-    const filters = {
-      search: resolvedView.search ?? base.filters.search,
-      expression: resolvedView.where === undefined ? base.filters.expression : resolvedView.where,
-    };
-    return {
-      filters: {
-        ...filters,
-        expression: normalizeExpression ? normalizeExpression(filters.expression) : filters.expression,
-      },
-      sorting: resolvedView.sort ?? base.sorting,
-      visibleFields: resolvedView.columns ?? base.visibleFields,
-      page: { pageIndex: 0, pageSize: 1 },
-    };
-  };
+  const restoredState = (): CollectionQueryState<Row> => ({
+    ...viewQueryMembers(base, resolvedView, table?.features, normalizeExpression),
+    page: { pageIndex: 0, pageSize: 1 },
+  });
   const invalid =
     store.malformed ||
     fields.missing.length > 0 ||
+    // Ahead of restoredState(), which would take the base value for an invalid member.
     unresolved ||
     (!fields.pending && requestError(restoredState()) !== null);
   const blocked = fields.pending || fields.error !== null || invalid;
@@ -267,7 +264,7 @@ function useApiV2TableListFromStore<
     features: table?.features,
     normalizeFilterExpression: normalizeExpression,
     reject: requestError,
-    resolved: blocked ? null : resolvedFromParsed(resolvedView),
+    parsed: blocked ? null : resolvedView,
   });
   const stateError = view.blocked ? null : requestError(view.state);
   const ready = (state: CollectionQueryState<Row>) => !view.blocked && requestError(state) === null;
