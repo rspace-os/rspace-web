@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.researchspace.model.DeploymentPropertyType;
 import com.researchspace.model.User;
 import com.researchspace.model.UserKeyPair;
+import com.researchspace.model.netfiles.NfsElement;
 import com.researchspace.model.netfiles.NfsFileStore;
 import com.researchspace.model.netfiles.NfsFileStoreInfo;
 import com.researchspace.model.netfiles.NfsFileSystemInfo;
@@ -205,7 +206,8 @@ public class NfsController extends BaseController {
       HttpServletRequest request,
       Principal p) {
 
-    if (StringUtils.isEmpty(namePath) || !namePath.contains(":")) {
+    if (StringUtils.isEmpty(namePath)
+        || !NfsElement.ExpectedLinkFormat.matcher(namePath).matches()) {
       throw new IllegalArgumentException(
           getText("netFileStores.errors.invalidNamePathFormat", new Object[] {namePath}));
     }
@@ -214,8 +216,8 @@ public class NfsController extends BaseController {
     Map<Long, NfsClient> nfsClients = retrieveNfsClientsMapFromSession(request);
 
     /* links to file store documents are stored as fileStoreId:relativePath,
-     * so this method resolves such link to full path */
-    String[] namePathArray = namePath.split(":");
+     * so this method resolves such link to full path; the path itself may hold colons */
+    String[] namePathArray = namePath.split(":", 2);
     Long fileStoreId = Long.valueOf(namePathArray[0]);
     String path = namePathArray[1];
     NfsTarget nfsTarget = new NfsTarget(path, nfsId);
@@ -255,7 +257,8 @@ public class NfsController extends BaseController {
       HttpServletRequest request,
       Principal p) {
 
-    if (StringUtils.isEmpty(namePath) || !namePath.contains(":")) {
+    if (StringUtils.isEmpty(namePath)
+        || !NfsElement.ExpectedLinkFormat.matcher(namePath).matches()) {
       throw new IllegalArgumentException(
           getText("netFileStores.errors.invalidNamePathFormat", new Object[] {namePath}));
     }
@@ -264,8 +267,8 @@ public class NfsController extends BaseController {
     Map<Long, NfsClient> nfsClients = retrieveNfsClientsMapFromSession(request);
 
     /* links to file store documents are stored as fileStoreId:relativePath,
-     * so this method resolves such link to full path */
-    String[] namePathArray = namePath.split(":");
+     * so this method resolves such link to full path; the path itself may hold colons */
+    String[] namePathArray = namePath.split(":", 2);
     Long fileStoreId = Long.valueOf(namePathArray[0]);
     String relativePath = namePathArray[1];
 
