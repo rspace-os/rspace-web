@@ -75,6 +75,7 @@ import com.researchspace.model.record.RecordInformation;
 import com.researchspace.model.record.RecordToFolder;
 import com.researchspace.model.record.Snippet;
 import com.researchspace.model.record.StructuredDocument;
+import com.researchspace.model.sort.RecordSort;
 import com.researchspace.model.views.FolderRecordPair;
 import com.researchspace.model.views.RSpaceDocView;
 import com.researchspace.model.views.RecordCopyResult;
@@ -1080,7 +1081,8 @@ public class RecordManagerImpl implements RecordManager {
       PaginationCriteria<BaseRecord> pgCrit,
       GalleryFilterCriteria galleryFilter,
       RecordTypeFilter recordTypefilter,
-      User user) {
+      User user,
+      Long pageContaining) {
 
     if (galleryFilter != null && galleryFilter.isEnabled()) {
       String searchTerm = galleryFilter.getRawName();
@@ -1097,6 +1099,16 @@ public class RecordManagerImpl implements RecordManager {
         return folderFilter.match(input);
       }
     } else {
+      if (pageContaining != null) {
+        recordDao
+            .getPositionInFolder(
+                parentId,
+                pageContaining,
+                recordTypefilter,
+                RecordSort.fromRequest(pgCrit.getOrderBy()),
+                pgCrit.getSortOrder())
+            .ifPresent(position -> pgCrit.setPageNumber(position / pgCrit.getResultsPerPage()));
+      }
       return listFolderRecords(parentId, pgCrit, recordTypefilter);
     }
   }

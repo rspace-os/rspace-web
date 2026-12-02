@@ -30,6 +30,7 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 import org.apache.commons.lang3.StringUtils;
@@ -49,10 +50,12 @@ public class RecordDaoHibernate extends GenericDaoHibernate<Record, Long> implem
   private static final String COUNT_OWNERS_QUERY =
       "select count(id) as countLong, owner.username as username from BaseRecord  ";
   private static final String PARENT_ID = "parentId";
+  private static final String RECORD_ID = "recordId";
   private static final String USER_ID = "userId";
+  private static final String RECORDS_IN_FOLDER_WHERE =
+      " where " + "c.recordInFolderDeleted=false and br.deleted=false and c.folder.id=:parentId ";
   private static final String RECORDS_IN_FOLDER_QUERY =
-      " from BaseRecord br inner join br.parents c where "
-          + "c.recordInFolderDeleted=false and br.deleted=false and c.folder.id=:parentId ";
+      " from BaseRecord br inner join br.parents c" + RECORDS_IN_FOLDER_WHERE;
 
   // Variant with a LEFT JOIN FETCH on EcatImage.originalImage so that the proxy is resolved
   // within the current session when the result page is returned, avoiding
@@ -61,7 +64,7 @@ public class RecordDaoHibernate extends GenericDaoHibernate<Record, Long> implem
   private static final String RECORDS_IN_FOLDER_QUERY_WITH_IMAGE_FETCH =
       " from BaseRecord br inner join br.parents c"
           + " left join fetch treat(br as EcatImage).originalImage"
-          + " where c.recordInFolderDeleted=false and br.deleted=false and c.folder.id=:parentId ";
+          + RECORDS_IN_FOLDER_WHERE;
 
   public RecordDaoHibernate() {
     super(Record.class);
@@ -129,6 +132,45 @@ public class RecordDaoHibernate extends GenericDaoHibernate<Record, Long> implem
   }
 
   @Override
+  public Optional<Long> getPositionInFolder(
+      Long parentId,
+      Long recordId,
+      RecordTypeFilter recordFilter,
+      RecordSort sort,
+      SortOrder order) {
+    if (sort != RecordSort.NAME
+        && sort != RecordSort.CREATION_DATE
+        && sort != RecordSort.MODIFICATION_DATE) {
+      return Optional.empty();
+    }
+
+    Session session = getSession();
+    String listing = RECORDS_IN_FOLDER_QUERY + createInClause(recordFilter);
+    Long memberId =
+        session
+            .createQuery("select br.id " + listing + " and br.id = :recordId", Long.class)
+            .setParameter(PARENT_ID, parentId)
+            .setParameter(RECORD_ID, recordId)
+            .uniqueResult();
+    if (memberId == null) {
+      return Optional.empty();
+    }
+
+    String field = editInfoField(sort);
+    String comparison = order == SortOrder.ASC ? "<" : ">";
+    String targetKey = "(select t." + field + " from BaseRecord t where t.id = :recordId)";
+    String beforeTarget =
+        " and (br.%1$s %2$s %3$s or (br.%1$s = %3$s and br.id %2$s :recordId))"
+            .formatted(field, comparison, targetKey);
+    return Optional.of(
+        session
+            .createQuery("select count(br.id) " + listing + beforeTarget, Long.class)
+            .setParameter(PARENT_ID, parentId)
+            .setParameter(RECORD_ID, recordId)
+            .getSingleResult());
+  }
+
+  @Override
   public List<BaseRecord> loadRecordFromResults(List<Object> results) {
     List<BaseRecord> toReturn = new ArrayList<>();
     for (Object row : results) {
@@ -186,28 +228,14 @@ public class RecordDaoHibernate extends GenericDaoHibernate<Record, Long> implem
    * (e.g. EcatImage.originalImage). Template ordering needs a different query, see the caller.
    */
   static String makeOrderBy(RecordSort sort, SortOrder sortOrder) {
-    String field;
-    switch (sort) {
-      case NAME:
-        field = "name";
-        break;
-      case CREATION_DATE:
-        field = "creationDate";
-        break;
-      case CREATION_DATE_MILLIS:
-        field = "creationDateMillis";
-        break;
-      case MODIFICATION_DATE:
-        field = "modificationDate";
-        break;
-      case MODIFICATION_DATE_MILLIS:
-        field = "modificationDateMillis";
-        break;
-      case TEMPLATE:
-      default:
-        return " order by br.editInfo.modificationDateMillis " + SortOrder.DESC;
+    if (sort == RecordSort.TEMPLATE) {
+      return " order by br.editInfo.modificationDateMillis " + SortOrder.DESC;
     }
-    return " order by br.editInfo." + field + " " + sortOrder;
+    return " order by br." + editInfoField(sort) + " " + sortOrder + ", br.id " + sortOrder;
+  }
+
+  private static String editInfoField(RecordSort sort) {
+    return "editInfo." + sort.key();
   }
 
   @Override
