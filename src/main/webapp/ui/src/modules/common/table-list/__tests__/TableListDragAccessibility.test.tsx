@@ -45,7 +45,7 @@ describe("Table list drag-and-drop instructions", () => {
 
   it("are translated in the column panel", async () => {
     render(
-      <QueryClientProvider client={new QueryClient()}>
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
         <TableListColumns
           controlPanelId="table-list-control-panel"
           config={config}
