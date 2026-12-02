@@ -1,4 +1,4 @@
-import { execFileSync } from "node:child_process";
+import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -33,11 +33,15 @@ export function generate(document: OpenApiDocument, options?: { modelImport?: st
       resolve(directory, "config.mjs"),
       `export default { validation: { input: ${JSON.stringify(resolve(directory, "spec.json"))}, output: { target: ${JSON.stringify(resolve(directory, "native.ts"))}, client: "valibot", mode: "single", override: { valibot: { generateReusableSchemas: true } } } } };`,
     );
-    execFileSync(
+    const orval = spawnSync(
       process.execPath,
       [resolve(root, "node_modules/orval/dist/bin/orval.mjs"), "--config", resolve(directory, "config.mjs")],
-      { stdio: "pipe" },
+      { encoding: "utf8" },
     );
+    if (orval.error) throw orval.error;
+    // Orval reports spec validation failures on stdout.
+    if (orval.status !== 0)
+      throw new Error(`Orval failed (${orval.signal ?? orval.status}):\n${orval.stdout ?? ""}${orval.stderr ?? ""}`);
     const result = adapt(
       document,
       existsSync(resolve(directory, "native.ts"))
