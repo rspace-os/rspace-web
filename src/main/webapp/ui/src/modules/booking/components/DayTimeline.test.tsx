@@ -512,8 +512,9 @@ describe("DayTimeline table row", () => {
     const closed = screen.getAllByTestId("day-timeline-closed-hours");
     expect(closed).toHaveLength(2);
     expect(closed[0]).toHaveStyle({ left: "0%", width: "37.5%" });
-    expect(closed[1].style.left).toBe(`${((17 * 60) / 1440) * 100}%`);
-    expect(closed[1].style.width).toBe(`${((7 * 60) / 1440) * 100}%`);
+    // jsdom, like browsers, rounds percentages when it serializes inline styles.
+    expect(Number.parseFloat(closed[1].style.left)).toBeCloseTo(((17 * 60) / 1440) * 100, 3);
+    expect(Number.parseFloat(closed[1].style.width)).toBeCloseTo(((7 * 60) / 1440) * 100, 3);
     expect(document.querySelector('[data-event-id="early"]')).toBeInTheDocument();
 
     rerender(timeline([{ startMinute: 0, endMinute: 24 * 60 }]));
