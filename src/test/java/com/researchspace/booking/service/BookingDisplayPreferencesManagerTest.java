@@ -197,4 +197,52 @@ class BookingDisplayPreferencesManagerTest {
   private static BookingConfigurationDefaults defaults() {
     return BookingSettingsTestFixtures.defaults();
   }
+
+  @Test
+  void rejectsAnUnsupportedZoneOnWrite() {
+    assertEquals(
+        InvalidBookingDisplaySettingsException.Reason.TIMEZONE,
+        assertThrows(
+                InvalidBookingDisplaySettingsException.class,
+                () ->
+                    manager.replace(
+                        new BookingDisplaySettings(
+                            "09:00",
+                            "17:00",
+                            BookingTimezoneMode.CUSTOM,
+                            "SystemV/EST5",
+                            BookingTimeFormat.AUTOMATIC),
+                        subject,
+                        actor))
+            .reason());
+    verifyNoInteractions(userManager);
+  }
+
+  @Test
+  void readsALegacyZoneStoredAsAUserOverride() {
+    preference(
+        """
+        {"version":1,"availabilityWindowStart":"08:00","availabilityWindowEnd":"18:00",
+        "timezoneMode":"CUSTOM","customTimezone":"SystemV/EST5","timeFormat":"AUTOMATIC"}
+        """);
+
+    var resolved = manager.get(subject, actor);
+
+    assertTrue(resolved.overridden());
+    assertEquals("SystemV/EST5", resolved.customTimezone());
+  }
+
+  @Test
+  void readsALegacyZoneStoredAsTheGlobalDefault() {
+    BookingConfigurationDefaults defaults = defaults();
+    defaults.setTimezoneMode(BookingTimezoneMode.CUSTOM);
+    defaults.setCustomTimezone("SystemV/EST5");
+    when(defaultsManager.getDefaults(subject)).thenReturn(defaults);
+    preference("");
+
+    var resolved = manager.get(subject, actor);
+
+    assertFalse(resolved.overridden());
+    assertEquals("SystemV/EST5", resolved.customTimezone());
+  }
 }
