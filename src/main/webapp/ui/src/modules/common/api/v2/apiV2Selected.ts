@@ -14,7 +14,7 @@ export type ApiV2ReadDocument<R extends ApiV2ReadResource> = (typeof apiV2Resour
   : never;
 
 /** True for a fixed-length tuple whose every element is one string literal key. */
-type IsLiteralTuple<F extends readonly unknown[]> =
+export type IsLiteralTuple<F extends readonly unknown[]> =
   IsTuple<F> extends true
     ? false extends {
         [I in keyof F]: IsStringLiteral<F[I]> extends true ? (IsUnion<F[I]> extends true ? false : true) : false;

@@ -7,20 +7,20 @@ import type {
 } from "./config";
 import { fieldTypeRules, isFilterOperatorCompatible } from "./fieldTypes";
 
-function assertKnownField<TDocument>(
+function assertKnownField<TDocument, TRow>(
   name: FieldName<TDocument>,
-  fields: ReadonlyMap<FieldName<TDocument>, ResolvedFieldConfig<TDocument>>,
+  fields: ReadonlyMap<FieldName<TDocument>, ResolvedFieldConfig<TDocument, TRow>>,
   role: string,
-): ResolvedFieldConfig<TDocument> {
+): ResolvedFieldConfig<TDocument, TRow> {
   const field = fields.get(name);
   if (!field) throw new Error(`Unknown ${role} field: ${name}`);
   return field;
 }
 
-function directSearchField<TDocument>(
+function directSearchField<TDocument, TRow>(
   name: SearchSelector<TDocument>,
-  fields: ReadonlyMap<FieldName<TDocument>, ResolvedFieldConfig<TDocument>>,
-): ResolvedFieldConfig<TDocument> | null {
+  fields: ReadonlyMap<FieldName<TDocument>, ResolvedFieldConfig<TDocument, TRow>>,
+): ResolvedFieldConfig<TDocument, TRow> | null {
   const selector = String(name);
   const dot = selector.indexOf(".");
   if (dot < 0) return assertKnownField(name as FieldName<TDocument>, fields, "searchable");
@@ -34,15 +34,28 @@ function directSearchField<TDocument>(
   return null;
 }
 
+// The first signature infers the document from renderers that read it whole, which the row parameter alone would not.
 export function resolveCollectionConfig<
   TDocument,
   TId extends FieldName<TDocument> = FieldName<TDocument>,
   TTitle extends FieldName<TDocument> = FieldName<TDocument>,
->(config: CollectionConfig<TDocument, TId, TTitle>): ResolvedCollectionConfig<TDocument, TId, TTitle> {
+>(config: CollectionConfig<TDocument, TId, TTitle>): ResolvedCollectionConfig<TDocument, TId, TTitle>;
+export function resolveCollectionConfig<
+  TDocument,
+  TId extends FieldName<TDocument>,
+  TTitle extends FieldName<TDocument>,
+  TRow,
+>(config: CollectionConfig<TDocument, TId, TTitle, TRow>): ResolvedCollectionConfig<TDocument, TId, TTitle, TRow>;
+export function resolveCollectionConfig<
+  TDocument,
+  TId extends FieldName<TDocument>,
+  TTitle extends FieldName<TDocument>,
+  TRow,
+>(config: CollectionConfig<TDocument, TId, TTitle, TRow>): ResolvedCollectionConfig<TDocument, TId, TTitle, TRow> {
   if (config.slug.trim() === "") throw new Error("Collection slug must not be empty");
   if (config.fields.length === 0) throw new Error("A collection must define at least one field");
 
-  const resolvedFieldsByName = new Map<FieldName<TDocument>, ResolvedFieldConfig<TDocument>>();
+  const resolvedFieldsByName = new Map<FieldName<TDocument>, ResolvedFieldConfig<TDocument, TRow>>();
   for (const field of config.fields) {
     if (resolvedFieldsByName.has(field.name)) throw new Error(`Duplicate field: ${field.name}`);
     if (field.labelKey === undefined && field.label === undefined && field.derivedLabel === undefined) {
