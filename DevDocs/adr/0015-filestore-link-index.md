@@ -43,6 +43,10 @@ nothing in the schema says which documents link a Filestore item, unlike Gallery
    its home) the lookup fails closed: a user's own links through a relative and an absolute base do
    not meet, nor do document links that older Gallery versions wrote without the slash through a
    filestore with no base.
+   Where a link also carries the file's own id on the filestore (iRODS links do), the row stores it
+   too: the link opens the file by that id, so the id still names the file after it has moved away
+   from the stored path. Lookups match by path only. Storing the id from the start lets the one
+   backfill fill it for existing links, instead of a second scan of every text field later.
 3. Rows follow autosaved content, as `FieldAttachment` does: a link counts as soon as it is in the
    editor, and cancelling an edit re-reads the saved content.
 4. A link whose filestore id does not exist in this instance is skipped, not failed: archive imports
@@ -59,4 +63,5 @@ nothing in the schema says which documents link a Filestore item, unlike Gallery
 ## Consequences
 
 Content written to fields without passing through the maintained points (direct DAO writes, future
-importers) leaves the index stale until the field is next autosaved or the backfill is re-run.
+importers) leaves the index stale until an autosave of that field adds or removes a linked element,
+such as an attachment or a link, or the backfill is re-run.
