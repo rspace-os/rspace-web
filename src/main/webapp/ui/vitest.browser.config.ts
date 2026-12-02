@@ -168,8 +168,6 @@ export default defineConfig({
     reporters: process.env.CI ? ["default", "junit"] : ["default"],
     outputFile: process.env.CI ? { junit: `browser-junit-${browsers.join("-")}.xml` } : undefined,
     browser: {
-      commands: {
-      },
       enabled: true,
       headless: true,
       screenshotFailures: false,
