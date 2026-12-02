@@ -534,6 +534,21 @@ describe("TableList alert stores", () => {
     await waitFor(() => expect(screen.getByRole("button", { name: "Report Alpha to outer" })).toHaveFocus());
   });
 
+  it("keeps a table's own store while the page lends it another one", async () => {
+    const user = userEvent.setup();
+    const supplied = storeWith({ id: "supplied", message: "From the page." });
+    const { rerender } = render(<PushingTable name="table" />);
+    await user.click(screen.getByRole("button", { name: "Report Alpha to table" }));
+
+    rerender(<PushingTable name="table" alertsStore={supplied} />);
+    expect(within(alertList()).getByRole("listitem", { name: "From the page." })).toBeVisible();
+    expect(screen.queryByRole("listitem", { name: "table changed Alpha." })).not.toBeInTheDocument();
+
+    rerender(<PushingTable name="table" />);
+    expect(within(alertList()).getByRole("listitem", { name: "table changed Alpha." })).toBeVisible();
+    expect(screen.queryByRole("listitem", { name: "From the page." })).not.toBeInTheDocument();
+  });
+
   it("reports a store given to two mounted tables and shows its alerts once", () => {
     restoreConsole = silenceConsole(["error"], [/already shows/]);
     const consoleError = console.error;
