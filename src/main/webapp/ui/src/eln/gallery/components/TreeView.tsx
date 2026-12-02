@@ -26,7 +26,7 @@ import { usePdfPreview } from "./CallablePdfPreview";
 import { useSnapGenePreview } from "./CallableSnapGenePreview";
 import { useSnippetPreview } from "./CallableSnippetPreview";
 import GalleryThumbnail from "./GalleryThumbnail";
-import LoadMoreButton from "./LoadMoreButton";
+import LoadMoreButton, { focusIsOnShowEarlierItems } from "./LoadMoreButton";
 import { useFolderOpen } from "./OpenFolderProvider";
 import PlaceholderLabel from "./PlaceholderLabel";
 
@@ -439,7 +439,7 @@ const TreeView = ({
     listing.tag === "list" ? listing.list.find((file) => filter(file) !== "hide")?.treeViewItemId : undefined;
   React.useEffect(() => {
     if (listing.refreshing || prependFrom === null || firstItemIndex === null || firstItemIndex >= prependFrom) return;
-    if (firstVisibleItem) apiRef.current?.focusItem(null, firstVisibleItem);
+    if (firstVisibleItem && focusIsOnShowEarlierItems()) apiRef.current?.focusItem(null, firstVisibleItem);
     setPrependFrom(null);
   }, [apiRef, firstItemIndex, firstVisibleItem, listing.refreshing, prependFrom]);
 

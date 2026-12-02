@@ -82,7 +82,7 @@ import { useSnippetPreview } from "./CallableSnippetPreview";
 import Carousel from "./Carousel";
 import GalleryThumbnail from "./GalleryThumbnail";
 import { InfoPanelForLargeViewports, InfoPanelForSmallViewports } from "./InfoPanel";
-import LoadMoreButton from "./LoadMoreButton";
+import LoadMoreButton, { focusIsOnShowEarlierItems } from "./LoadMoreButton";
 import { useFolderOpen } from "./OpenFolderProvider";
 import PlaceholderLabel from "./PlaceholderLabel";
 import TreeView from "./TreeView";
@@ -836,12 +836,12 @@ const GridView = observer(({ listing }: { listing: GalleryListing }) => {
   const [prependFrom, setPrependFrom] = React.useState<number | null>(null);
   const firstItemIndex = listing.tag === "list" ? listing.firstItemIndex : null;
   const prepended = prependFrom !== null && firstItemIndex !== null && firstItemIndex < prependFrom;
-  if (prepended && (tabIndexCoord.x !== 0 || tabIndexCoord.y !== 0)) {
+  if (prepended && focusIsOnShowEarlierItems() && (tabIndexCoord.x !== 0 || tabIndexCoord.y !== 0)) {
     setTabIndexCoord({ x: 0, y: 0 });
   }
   React.useEffect(() => {
     if (!prepended) return;
-    focusFileCardRef.current?.focus();
+    if (focusIsOnShowEarlierItems()) focusFileCardRef.current?.focus();
     setPrependFrom(null);
   }, [prepended]);
 
