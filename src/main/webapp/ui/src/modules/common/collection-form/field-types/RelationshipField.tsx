@@ -19,22 +19,7 @@ import { Skeleton } from "@/modules/common/ui/skeleton";
 import { FormField } from "../FormField";
 import { emptyNullableValue } from "../fieldValues";
 import type { ControlProps, FieldRendererProps, RelationshipOption } from "../RenderFields.types";
-
-function relationshipIdentifiers(value: unknown): readonly (string | number)[] {
-  if (typeof value === "string" || typeof value === "number") return [value];
-  if (typeof value !== "object" || value === null) return [];
-
-  const relationship = value as { globalId?: unknown; value?: unknown };
-  const identifiers: (string | number)[] = [];
-  if (typeof relationship.globalId === "string") identifiers.push(relationship.globalId);
-  if (typeof relationship.value === "string" || typeof relationship.value === "number") {
-    identifiers.push(relationship.value);
-  } else if (typeof relationship.value === "object" && relationship.value !== null && "id" in relationship.value) {
-    const id = relationship.value.id;
-    if (typeof id === "string" || typeof id === "number") identifiers.push(id);
-  }
-  return identifiers;
-}
+import { relationshipIdentifiers } from "./relationshipIdentifiers";
 
 function relationshipGlobalId(value: unknown, prefix: string): string {
   const identifiers = relationshipIdentifiers(value);
