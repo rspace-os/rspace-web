@@ -3,6 +3,7 @@ package com.researchspace.api.v2.contract;
 import static com.researchspace.testutils.BookingResourceTestFixtures.configureBooking;
 import static com.researchspace.testutils.BookingResourceTestFixtures.enableBookings;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -34,16 +35,19 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.context.WebApplicationContext;
 
 /**
- * HTTP acceptance contract for booking-configuration creation authorization and the Active/Archived
- * lifecycle.
+ * HTTP acceptance contract for booking-configuration and booking creation authorization and the
+ * Active/Archived lifecycle.
  */
 @ApiV2WebIntegrationTest
 class BookingConfigurationLifecycleMVCIT {
+
+  private static final long MISSING_INSTRUMENT_ID = Long.MAX_VALUE;
 
   private final WebApplicationContext context;
   private final InstrumentDao instrumentDao;
@@ -124,6 +128,28 @@ class BookingConfigurationLifecycleMVCIT {
         .andExpect(jsonPath("$.code").value("errors.api.v2.forbidden"));
     assertNoConfiguration(ownedInstrumentId);
     assertNoConfiguration(otherInstrumentId);
+  }
+
+  @Test
+  void unreadableTargetIsAnsweredLikeAMissingOne() throws Exception {
+    long unreadableId = instrumentHiddenFromOtherUser();
+
+    String unreadable = createAsOtherUser(configurationDocument(unreadableId));
+    String missing = createAsOtherUser(configurationDocument(MISSING_INSTRUMENT_ID));
+
+    assertEquals(missing, unreadable);
+    assertNoConfiguration(unreadableId);
+  }
+
+  @Test
+  void bookingOnAnUnreadableTargetIsAnsweredLikeAMissingOne() throws Exception {
+    long unreadableId = instrumentHiddenFromOtherUser();
+    configureBooking(fixture, unreadableId, "UTC", fixture.userKey());
+
+    String unreadable = bookAsOtherUser(unreadableId);
+    String missing = bookAsOtherUser(MISSING_INSTRUMENT_ID);
+
+    assertEquals(missing, unreadable);
   }
 
   @Test
@@ -361,6 +387,50 @@ class BookingConfigurationLifecycleMVCIT {
             get("/api/v2/instruments/" + instrumentId).header("apiKey", fixture.otherUserKey()))
         .andExpect(status().isOk());
     return instrumentId;
+  }
+
+  private long instrumentHiddenFromOtherUser() {
+    enableBookings(fixture);
+    long instrumentId = fixture.instrument(fixture.user(), fixture.marker());
+    User nonOwner = fixture.otherUser();
+    transactions.executeWithoutResult(
+        ignored -> {
+          var instrument = instrumentDao.get(instrumentId);
+          instrument.setSharingMode(InventorySharingMode.OWNER_ONLY);
+          assertFalse(inventoryPermissions.canUserReadInventoryRecord(instrument, nonOwner));
+        });
+    return instrumentId;
+  }
+
+  /** The status line and problem body of a configuration create by the other user. */
+  private String createAsOtherUser(String document) throws Exception {
+    return response(
+        post("/api/v2/booking-configurations")
+            .header("apiKey", fixture.otherUserKey())
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(document));
+  }
+
+  /** The status line and problem body of a booking create by the other user. */
+  private String bookAsOtherUser(long instrumentId) throws Exception {
+    Instant start = Instant.now().plus(7, ChronoUnit.DAYS).truncatedTo(ChronoUnit.HOURS);
+    return response(
+        post("/api/v2/bookings")
+            .header("apiKey", fixture.otherUserKey())
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(
+                """
+                {"target":{"relationTo":"instruments","value":%d},"start":"%s","end":"%s"}
+                """
+                    .formatted(instrumentId, start, start.plus(1, ChronoUnit.HOURS))));
+  }
+
+  private String response(MockHttpServletRequestBuilder request) throws Exception {
+    MvcResult result = mockMvc.perform(request).andReturn();
+    assertTrue(result.getResponse().getStatus() >= 400, result.getResponse().getContentAsString());
+    return result.getResponse().getStatus()
+        + " "
+        + objectMapper.readTree(result.getResponse().getContentAsByteArray());
   }
 
   private void assertNoConfiguration(long instrumentId) {
