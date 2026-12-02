@@ -13,6 +13,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.researchspace.api.v2.auth.ApiV2AuthenticationException;
 import com.researchspace.api.v2.controller.ApiV2CrudController;
 import com.researchspace.api.v2.openapi.ApiV2OpenApiGenerator;
+import com.researchspace.api.v2.openapi.ApiV2OpenApiTestText;
 import com.researchspace.api.v2.query.ApiV2ResourceRequestParser;
 import com.researchspace.api.v2.resource.ApiV2EndpointCatalog;
 import com.researchspace.api.v2.resource.ApiV2EndpointSpec;
@@ -122,11 +123,7 @@ class ApiV2ResourceConfigTest {
       var document =
           new ObjectMapper()
               .valueToTree(
-                  new ApiV2OpenApiGenerator(
-                          catalog,
-                          com.researchspace.api.v2.openapi.ApiV2OpenApiTestText.english(),
-                          "Test",
-                          "2")
+                  new ApiV2OpenApiGenerator(catalog, ApiV2OpenApiTestText.english(), "Test", "2")
                       .generate());
       String metadata = document.toString();
       assertTrue(metadata.contains("target.customFields"));
