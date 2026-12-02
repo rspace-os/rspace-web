@@ -450,7 +450,10 @@ class DMPUpdateHandlerTest {
 
   private DepositReport deposit(String doi, String landing) throws Exception {
     return new DepositReport(
-        "Repo", doi == null ? null : new URL(doi), landing == null ? null : new URL(landing));
+        "Repo",
+        doi == null ? null : new URL(doi),
+        landing == null ? null : new URL(landing),
+        doi != null);
   }
 
   private PlanReportResult reported(DMPUser plan) {
