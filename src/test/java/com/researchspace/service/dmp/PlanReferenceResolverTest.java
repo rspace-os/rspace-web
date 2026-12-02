@@ -25,6 +25,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -54,6 +55,7 @@ class PlanReferenceResolverTest {
     "DMP_ONLINE, dmponline-plan.json, https://dmponline.dcc.ac.uk/api/v1/plans/12345",
     "DMP_ONLINE, dmponline-plan-v2.json, https://dmponline.dcc.ac.uk/api/v2/plans/12345",
     "ARGOS, argos-plan.json, https://doi.org/10.5281/zenodo.123",
+    "DMP_ASSISTANT, dmp-assistant-plan-root-dmp.json, https://dmp-pgd.ca/api/v2/plans/12",
   })
   void identifierIsReadFromThePlansStoredFileAsPublished(
       DMPSource source, String file, String expected) throws Exception {
@@ -103,6 +105,21 @@ class PlanReferenceResolverTest {
     givenPlans(plan(1L, DMPSource.DSW, null, "https://dsw.example.org/projects/abc"));
 
     assertEquals("https://dsw.example.org/projects/abc", resolveOne().identifier());
+  }
+
+  @Test
+  void storedDoiLinkThatIsNotAWebAddressFallsBackToThePlanLink() {
+    givenPlans(plan(1L, DMPSource.DSW, "not a link", "https://dsw.example.org/projects/abc"));
+
+    assertEquals("https://dsw.example.org/projects/abc", resolveOne().identifier());
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"ftp://x/y", "javascript:alert(1)"})
+  void storedPlanLinkThatIsNotAnHttpAddressGivesNoIdentifier(String link) {
+    givenPlans(plan(1L, DMPSource.DSW, null, link));
+
+    assertNull(resolveOne().identifier());
   }
 
   @Test
