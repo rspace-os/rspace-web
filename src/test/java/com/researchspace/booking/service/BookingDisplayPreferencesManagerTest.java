@@ -35,14 +35,14 @@ import org.mockito.ArgumentCaptor;
 class BookingDisplayPreferencesManagerTest {
 
   private final UserManager userManager = mock(UserManager.class);
-  private final BookingConfigurationDefaultsManager defaultsManager =
-      mock(BookingConfigurationDefaultsManager.class);
+  private final BookingGlobalDefaultsReader defaultsReader =
+      mock(BookingGlobalDefaultsReader.class);
   private final FeatureFlagManager featureFlags = mock(FeatureFlagManager.class);
   private final Clock institutionClock =
       Clock.fixed(Instant.parse("2026-08-28T12:00:00Z"), ZoneId.of("Europe/Berlin"));
   private final BookingDisplayPreferencesManager manager =
       new BookingDisplayPreferencesManagerImpl(
-          userManager, new ObjectMapper(), defaultsManager, featureFlags, institutionClock);
+          userManager, new ObjectMapper(), defaultsReader, featureFlags, institutionClock);
 
   private User subject;
   private User actor;
@@ -52,7 +52,7 @@ class BookingDisplayPreferencesManagerTest {
     subject = user(7L, "subject");
     actor = user(9L, "actor");
     when(featureFlags.isFeatureFlagEnabled(BOOKING_ENABLED, subject)).thenReturn(true);
-    when(defaultsManager.getGlobalDefaults()).thenReturn(defaults());
+    when(defaultsReader.getGlobalDefaults()).thenReturn(defaults());
   }
 
   @Test
@@ -73,7 +73,7 @@ class BookingDisplayPreferencesManagerTest {
   void inheritsTheGlobalTimeFormat() {
     BookingConfigurationDefaults defaults = defaults();
     defaults.setTimeFormat(BookingTimeFormat.H12);
-    when(defaultsManager.getGlobalDefaults()).thenReturn(defaults);
+    when(defaultsReader.getGlobalDefaults()).thenReturn(defaults);
     preference("");
 
     assertEquals(BookingTimeFormat.H12, manager.get(subject, actor).timeFormat());
@@ -156,10 +156,10 @@ class BookingDisplayPreferencesManagerTest {
   void notificationPreferenceLookupFallsBackWithoutThrowingForUnavailableRecipients() {
     when(featureFlags.isFeatureFlagEnabled(BOOKING_ENABLED, subject)).thenReturn(false);
 
-    assertTrue(manager.getForNotificationRecipient(subject).isEmpty());
+    assertTrue(manager.findWhereAvailable(subject).isEmpty());
 
     when(subject.isEnabled()).thenReturn(false);
-    assertTrue(manager.getForNotificationRecipient(subject).isEmpty());
+    assertTrue(manager.findWhereAvailable(subject).isEmpty());
   }
 
   @Test
@@ -233,7 +233,7 @@ class BookingDisplayPreferencesManagerTest {
     BookingConfigurationDefaults defaults = defaults();
     defaults.setTimezoneMode(BookingTimezoneMode.CUSTOM);
     defaults.setCustomTimezone("SystemV/EST5");
-    when(defaultsManager.getGlobalDefaults()).thenReturn(defaults);
+    when(defaultsReader.getGlobalDefaults()).thenReturn(defaults);
     preference("");
 
     var resolved = manager.get(subject, actor);

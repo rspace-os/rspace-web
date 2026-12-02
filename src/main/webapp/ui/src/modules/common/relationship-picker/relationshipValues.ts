@@ -6,10 +6,15 @@ import type { RelationshipSource } from "./sources";
  * that name the same entity: the same owning source and the same value after that source normalises it.
  */
 export function parseRelationshipValues(value: string, sources: readonly RelationshipSource[]): readonly string[] {
-  const items = value
-    .split(",")
-    .map((item) => item.trim())
-    .filter(Boolean);
+  return uniqueRelationshipValues(value.split(","), sources);
+}
+
+/** {@link parseRelationshipValues} for values already split, keeping each item whole even if it contains a comma. */
+export function uniqueRelationshipValues(
+  values: readonly string[],
+  sources: readonly RelationshipSource[],
+): readonly string[] {
+  const items = values.map((item) => item.trim()).filter(Boolean);
   return uniqBy(items, (item) => {
     const owner = sources.find((candidate) => candidate.ownsValue(item));
     return JSON.stringify([owner?.id ?? "unknown", owner?.normalizeValue?.(item) ?? item]);

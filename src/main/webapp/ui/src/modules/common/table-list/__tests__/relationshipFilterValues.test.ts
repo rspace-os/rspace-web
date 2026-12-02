@@ -47,6 +47,15 @@ describe("relationship filter values read from a URL or saved view", () => {
     expect(normalize(blank)).toBe(blank);
   });
 
+  it("keeps an operand holding a comma whole, so request validation rejects it", () => {
+    expect(normalize({ kind: "comparison", field: "target", operator: "in", value: ["IN9,IN2"] })).toEqual({
+      kind: "comparison",
+      field: "target",
+      operator: "in",
+      value: ["IN9,IN2"],
+    });
+  });
+
   it("leaves fields without a picker unchanged", () => {
     const names: FilterExpression<Row> = { kind: "comparison", field: "name", operator: "in", value: ["a", "a "] };
     expect(normalize(names)).toBe(names);

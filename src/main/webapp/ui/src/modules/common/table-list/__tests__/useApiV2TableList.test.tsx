@@ -560,6 +560,14 @@ describe("API v2 saved views", () => {
     expect(requests.every((request) => request === "target=in=(IN9,IN2)")).toBe(true);
   });
 
+  it.each(["target==in0009", 'target==" in0009 "'])("sends the canonical identity for %s", async (rule) => {
+    const requests = recordCollectionRequests();
+    renderHarness(params(rule));
+    await screen.findByRole("cell", { name: "Centrifuge" });
+    expect(requests.length).toBeGreaterThan(0);
+    expect(requests.every((request) => request === "target==IN9")).toBe(true);
+  });
+
   it("waits for runtime definitions before requesting the filtered collection", async () => {
     const requests = recordCollectionRequests();
     const { promise: pending, resolve: finish } = Promise.withResolvers<void>();
@@ -582,9 +590,11 @@ describe("API v2 saved views", () => {
   const invalidList = "target=in=(IN42,XX43)";
   const tooManyPatterns = Array.from({ length: 11 }, (_, index) => `name=contains=a${index}`).join(";");
   const unknownColumns = JSON.stringify({ fields: ["name", "nope"] });
+  const quotedComma = 'target=in=("IN9,IN2")';
   it.each<{ label: string; searchParams: string; rule?: string; stored?: string; emptyCatalog?: boolean }>([
     { label: "a missing saved field", searchParams: params(where), rule: where, emptyCatalog: true },
     { label: "an invalid URL picker identity", searchParams: params(invalidTarget), rule: invalidTarget },
+    { label: "a URL picker operand holding a comma", searchParams: params(quotedComma), rule: quotedComma },
     { label: "a URL view over a filter limit", searchParams: params(tooManyPatterns), rule: tooManyPatterns },
     { label: "an unsortable URL sort", searchParams: "instruments.sort=target" },
     {
