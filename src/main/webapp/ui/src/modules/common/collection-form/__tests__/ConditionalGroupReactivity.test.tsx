@@ -1,11 +1,12 @@
-import { useForm } from "@formisch/react";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import * as v from "valibot";
 import { describe, expect, it } from "vitest";
 import type { FieldConfig } from "@/modules/common/collection/config";
 import { resolveCollectionConfig } from "@/modules/common/collection/resolveConfig";
+import { dependsOn, optionsDependOn } from "../dependencies";
 import { RenderFields } from "../RenderFields";
+import { useCollectionForm } from "../useCollectionForm";
 
 type RenderedData = {
   id: string;
@@ -37,7 +38,7 @@ function resolvedFields(fields: readonly FieldConfig<RenderedData>[]) {
 }
 
 function ConditionalTextHarness({ evaluations }: { evaluations: { count: number } }) {
-  const form = useForm({
+  const { form, schema } = useCollectionForm({
     schema: renderedSchema,
     initialInput: { id: "1", status: "show", notes: "", conditional: "", selection: "", enabled: true },
   });
@@ -49,18 +50,18 @@ function ConditionalTextHarness({ evaluations }: { evaluations: { count: number 
       type: "text",
       labelKey: "tableListExamples:fields.draft",
       form: {
-        condition: ({ data }) => {
+        condition: dependsOn(["status"], ({ data }) => {
           evaluations.count++;
           return data.status === "show";
-        },
+        }),
       },
     },
   ]);
-  return <RenderFields form={form} fields={fields} />;
+  return <RenderFields form={form} schema={schema} fields={fields} />;
 }
 
 function ConditionalRowHarness({ evaluations }: { evaluations: { count: number } }) {
-  const form = useForm({
+  const { form, schema } = useCollectionForm({
     schema: renderedSchema,
     initialInput: { id: "1", status: "show", notes: "", conditional: "", selection: "", enabled: true },
   });
@@ -72,16 +73,22 @@ function ConditionalRowHarness({ evaluations }: { evaluations: { count: number }
   const row = {
     type: "row" as const,
     fields: fields.filter((field) => field.name === "conditional"),
-    condition: ({ data }: { data: Partial<RenderedData> }) => {
+    condition: dependsOn<RenderedData, ["status"]>(["status"], ({ data }) => {
       evaluations.count++;
       return data.status === "show";
-    },
+    }),
   };
-  return <RenderFields form={form} fields={[...fields.filter((field) => field.name !== "conditional"), row]} />;
+  return (
+    <RenderFields
+      form={form}
+      schema={schema}
+      fields={[...fields.filter((field) => field.name !== "conditional"), row]}
+    />
+  );
 }
 
 function SelectWithoutDisabledHarness({ optionReads }: { optionReads: { count: number } }) {
-  const form = useForm({
+  const { form, schema } = useCollectionForm({
     schema: renderedSchema,
     initialInput: { id: "1", status: "", notes: "", conditional: "", selection: "", enabled: true },
   });
@@ -103,13 +110,13 @@ function SelectWithoutDisabledHarness({ optionReads }: { optionReads: { count: n
     },
   });
 
-  return <RenderFields form={form} fields={fields} />;
+  return <RenderFields form={form} schema={schema} fields={fields} />;
 }
 
 type SelectWidget = "card" | "radio" | "select";
 
 function SelectWithDisabledOptionHarness({ widget }: { widget: SelectWidget }) {
-  const form = useForm({
+  const { form, schema } = useCollectionForm({
     schema: renderedSchema,
     initialInput: { id: "1", status: "", notes: "", conditional: "", selection: "", enabled: true },
   });
@@ -122,12 +129,12 @@ function SelectWithDisabledOptionHarness({ widget }: { widget: SelectWidget }) {
       options: ["Available", "Locked"],
       form: {
         widget,
-        isOptionDisabled: (option, data) => option === "Locked" && !data.enabled,
+        isOptionDisabled: optionsDependOn(["enabled"], (option, data) => option === "Locked" && !data.enabled),
       },
     },
   ]);
 
-  return <RenderFields form={form} fields={fields} />;
+  return <RenderFields form={form} schema={schema} fields={fields} />;
 }
 
 describe("RenderFields form data reactivity", () => {
