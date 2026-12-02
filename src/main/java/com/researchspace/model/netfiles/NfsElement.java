@@ -6,9 +6,11 @@ import com.researchspace.model.core.GlobalIdPrefix;
 import com.researchspace.model.core.GlobalIdentifier;
 import com.researchspace.model.field.LocalizedIllegalArgumentException;
 import java.io.Serializable;
+import java.util.Optional;
 import java.util.regex.Pattern;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import org.apache.commons.lang3.math.NumberUtils;
 
 /**
  * This does not correspond to a DB entity - we do not store individual links to external filesystem
@@ -40,6 +42,21 @@ public class NfsElement implements IFieldLinkableElement, Serializable {
   public NfsElement(Long fileStoreId, String relPath) {
     this.fileStoreId = fileStoreId;
     this.path = relPath;
+  }
+
+  /**
+   * Parses a link value written by {@link #toString()}, {@code fileStoreId:relativePath}.
+   *
+   * @return the link with its file store id and path, which may itself hold colons, or empty if the
+   *     value is not in that format or the id is not a positive {@code long}
+   */
+  public static Optional<NfsElement> fromLink(String link) {
+    if (link == null || !ExpectedLinkFormat.matcher(link).matches()) {
+      return Optional.empty();
+    }
+    String[] parts = link.split(":", 2);
+    long fileStoreId = NumberUtils.toLong(parts[0], 0);
+    return fileStoreId > 0 ? Optional.of(new NfsElement(fileStoreId, parts[1])) : Optional.empty();
   }
 
   @Override
