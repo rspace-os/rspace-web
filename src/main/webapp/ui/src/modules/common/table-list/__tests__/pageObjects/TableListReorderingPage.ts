@@ -319,7 +319,7 @@ export class TableListReorderingPage {
 
   async cancelMouseDrag(): Promise<void> {
     await userEvent.keyboard("{Escape}");
-    // Release the real button too, so the next drag starts from a clean pointer.
+    // Release the pressed button too, so the next drag starts from a clean pointer.
     await userEvent.pointer({ keys: "[/MouseLeft]" });
     this.mousePosition = null;
     await nextFrame();
