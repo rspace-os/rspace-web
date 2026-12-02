@@ -427,6 +427,7 @@ describe("TableList alerts", () => {
     await user.click(screen.getByRole("button", { name: "Remove Gamma" }));
     await user.click(within(alertList()).getByRole("button", { name: "common:tableList.alerts.undo" }));
     await act(() => vi.advanceTimersByTimeAsync(1000));
+    expect(document.activeElement).not.toHaveAttribute("data-table-list-filters");
     rerender(<Harness restores={false} persistenceIdentity={{ parameterPrefix: "b", storageKey: "b" }} />);
 
     await act(() => vi.advanceTimersByTimeAsync(4500));
