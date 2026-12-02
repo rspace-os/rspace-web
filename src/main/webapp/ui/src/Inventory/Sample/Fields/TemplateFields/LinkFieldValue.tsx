@@ -14,7 +14,7 @@ import { DATACITE_RELATION_TYPES } from "../../../components/Fields/Link/datacit
 import { supportsVersionPin } from "../../../components/Fields/Link/iconForGlobalId";
 import LinkEditor from "../../../components/Fields/Link/LinkEditor";
 import LinkField from "../../../components/Fields/Link/LinkField";
-import { validateTarget } from "../../../components/Fields/Link/linkTarget";
+import { isSameFilestoreTarget, validateTarget } from "../../../components/Fields/Link/linkTarget";
 import { checkLinkTargetExists } from "../../../components/Fields/Link/linkTargetExists";
 import useLinkTargetSummary from "../../../components/Fields/Link/useLinkTargetSummary";
 
@@ -113,24 +113,35 @@ function LinkFieldValue({
   // Keyed on the target's values, not its object: a refetch rebuilds the field models.
   const committedFilestoreId = committedFilestoreTarget?.filestoreId;
   const committedRemotePath = committedFilestoreTarget?.remotePath;
+  const committedNfsId = committedFilestoreTarget?.nfsId ?? null;
   useEffect(() => {
     setStagedRelationType(committedRelationType);
     setStagedTargetGlobalId(committedTargetGlobalId);
     setStagedVersionPin(committedVersionPin);
     setStagedFilestoreTarget(
       committedFilestoreId !== undefined && committedRemotePath !== undefined
-        ? { filestoreId: committedFilestoreId, remotePath: committedRemotePath }
+        ? {
+            filestoreId: committedFilestoreId,
+            remotePath: committedRemotePath,
+            ...(committedNfsId !== null && { nfsId: committedNfsId }),
+          }
         : null,
     );
     setStagedFilestoreName("");
-  }, [committedRelationType, committedTargetGlobalId, committedVersionPin, committedFilestoreId, committedRemotePath]);
+  }, [
+    committedRelationType,
+    committedTargetGlobalId,
+    committedVersionPin,
+    committedFilestoreId,
+    committedRemotePath,
+    committedNfsId,
+  ]);
 
   const changed =
     stagedRelationType !== committedRelationType ||
     stagedTargetGlobalId !== committedTargetGlobalId ||
     stagedVersionPin !== committedVersionPin ||
-    stagedFilestoreTarget?.filestoreId !== committedFilestoreTarget?.filestoreId ||
-    stagedFilestoreTarget?.remotePath !== committedFilestoreTarget?.remotePath;
+    !isSameFilestoreTarget(stagedFilestoreTarget, committedFilestoreTarget);
 
   // Block record Save while the editor is open or holds unapplied changes; the `hasLink` guard
   // keeps an empty optional field saveable. A dedicated flag, not field.error, so an open editor

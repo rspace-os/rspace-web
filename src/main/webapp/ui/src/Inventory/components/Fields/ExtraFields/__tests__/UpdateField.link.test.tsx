@@ -57,11 +57,13 @@ vi.mock("../../Link/useLinkTargetSummary", () => ({
   default: (globalId: string) => mockUseLinkTargetSummary(globalId) as unknown,
 }));
 
-const { mockDeploymentProperty, pickedFile } = vi.hoisted(() => {
+const { mockDeploymentProperty, pickedFile, irodsFile } = vi.hoisted(() => {
   const filestoreNode = { id: 12, name: "My S3", path: [] };
   return {
     mockDeploymentProperty: vi.fn(),
     pickedFile: { id: null, name: "run.dat", path: [filestoreNode], remotePath: "/XRD/run.dat" },
+    // the same path as pickedFile, listed with an id of its own as iRODS does
+    irodsFile: { id: 4711, nfsId: 4711, name: "run.dat", path: [filestoreNode], remotePath: "/XRD/run.dat" },
   };
 });
 vi.mock("@/hooks/api/useDeploymentProperty", async (importOriginal) => ({
@@ -73,9 +75,14 @@ vi.mock("@/eln/gallery/picker", async () => {
   return {
     default: ({ open, onSubmit }: { open: boolean; onSubmit: (files: unknown) => void }) =>
       open ? (
-        <button type="button" onClick={() => onSubmit(new RsSet([pickedFile]))}>
-          {"pick run.dat"}
-        </button>
+        <>
+          <button type="button" onClick={() => onSubmit(new RsSet([pickedFile]))}>
+            {"pick run.dat"}
+          </button>
+          <button type="button" onClick={() => onSubmit(new RsSet([irodsFile]))}>
+            {"pick run.dat on iRODS"}
+          </button>
+        </>
       ) : null,
   };
 });
@@ -752,5 +759,59 @@ describe("UpdateField — filestore target", () => {
     await pickFilestoreItem(user);
 
     expect(screen.getByRole("button", { name: UPDATE_FIELD_LABEL })).toBeEnabled();
+  });
+
+  async function pickIrodsItem(user: ReturnType<typeof userEvent.setup>) {
+    await user.click(screen.getByRole("button", { name: "inventory:fields.link.editor.browseFilestores" }));
+    await user.click(await screen.findByRole("button", { name: "pick run.dat on iRODS" }));
+  }
+
+  it("commits the id of a picked item that has one", async () => {
+    const record = makeRecord();
+    const user = userEvent.setup();
+    renderUpdateField(makeExtraField(), record);
+
+    await user.type(screen.getByRole("textbox", { name: FIELD_NAME_LABEL }), "Raw data");
+    await selectFieldType("Link");
+    await user.type(screen.getByRole("combobox", { name: RELATION_TYPE_LABEL }), "IsSourceOf");
+    await pickIrodsItem(user);
+    await user.click(screen.getByRole("button", { name: UPDATE_FIELD_LABEL }));
+
+    // eslint-disable-next-line @typescript-eslint/unbound-method -- mock inspection
+    const updateExtraField = record.updateExtraField;
+    expect(vi.mocked(updateExtraField).mock.calls.at(-1)?.[1].link?.filestoreTarget).toEqual({
+      filestoreId: 12,
+      remotePath: "/XRD/run.dat",
+      nfsId: 4711,
+    });
+  });
+
+  it.each([
+    ["holds another id", { nfsId: 9 }],
+    ["was saved without an id", {}],
+  ])("takes a re-pick of the same path as a change when the link %s", async (_case, storedId) => {
+    const record = makeRecord();
+    const user = userEvent.setup();
+    const extraField = makeExtraField({
+      id: 4,
+      name: "Raw data",
+      type: "Link",
+      initial: false,
+      link: {
+        relationType: "IsSourceOf",
+        targetGlobalId: "",
+        versionPin: null,
+        filestoreTarget: { filestoreId: 12, remotePath: "/XRD/run.dat", ...storedId },
+      },
+    });
+    renderUpdateField(extraField, record);
+
+    await pickIrodsItem(user);
+    expect(screen.getByRole("button", { name: UPDATE_FIELD_LABEL })).toBeEnabled();
+    await user.click(screen.getByRole("button", { name: UPDATE_FIELD_LABEL }));
+
+    // eslint-disable-next-line @typescript-eslint/unbound-method -- mock inspection
+    const updateExtraField = record.updateExtraField;
+    expect(vi.mocked(updateExtraField).mock.calls.at(-1)?.[1].link?.filestoreTarget?.nfsId).toBe(4711);
   });
 });

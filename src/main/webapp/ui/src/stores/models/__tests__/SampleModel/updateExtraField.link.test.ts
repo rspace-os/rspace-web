@@ -187,4 +187,60 @@ describe("InventoryBaseRecord.updateExtraField with a link payload", () => {
     expect(dirtySpy).toHaveBeenCalled();
     expect(ef.link?.filestoreTarget?.remotePath).toBe("/XRD/other.dat");
   });
+
+  function seedFilestoreLink(nfsId: number) {
+    const sample = makeMockSample();
+    sample.currentlyEditableFields.add("extraFields");
+    sample.addExtraField({
+      id: 1,
+      globalId: "EF1",
+      name: "raw data",
+      lastModified: null,
+      type: "link",
+      content: "",
+      parentGlobalId: sample.globalId,
+      editing: false,
+      initial: false,
+      link: {
+        relationType: "IsSourceOf",
+        targetGlobalId: null,
+        versionPin: null,
+        filestoreTarget: { filestoreId: 12, remotePath: "/XRD/run.dat", nfsId },
+      },
+    });
+    return sample;
+  }
+
+  function repick(sample: ReturnType<typeof makeMockSample>, nfsId: number) {
+    sample.updateExtraField("raw data", {
+      name: "raw data",
+      type: "Link",
+      link: {
+        relationType: "IsSourceOf",
+        targetGlobalId: "",
+        versionPin: null,
+        filestoreTarget: { filestoreId: 12, remotePath: "/XRD/run.dat", nfsId },
+      },
+    });
+  }
+
+  test("dirties the field when only the filestore item's own id changes", () => {
+    const sample = seedFilestoreLink(9);
+    const ef = sample.extraFields[0];
+    const dirtySpy = vi.spyOn(ef, "setAttributesDirty");
+
+    repick(sample, 4711);
+
+    expect(dirtySpy).toHaveBeenCalled();
+    expect(ef.link?.filestoreTarget?.nfsId).toBe(4711);
+  });
+
+  test("does not dirty the field when the same filestore item, id included, is applied again", () => {
+    const sample = seedFilestoreLink(4711);
+    const dirtySpy = vi.spyOn(sample.extraFields[0], "setAttributesDirty");
+
+    repick(sample, 4711);
+
+    expect(dirtySpy).not.toHaveBeenCalled();
+  });
 });

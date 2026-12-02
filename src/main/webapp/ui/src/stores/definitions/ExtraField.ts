@@ -4,7 +4,12 @@ import type { InventoryRecord } from "./InventoryRecord";
 
 export type ExtraFieldType = "Text" | "Number" | "Link";
 
-export type FilestoreLinkTarget = { filestoreId: number; remotePath: string };
+export type FilestoreLinkTarget = {
+  filestoreId: number;
+  remotePath: string;
+  /** The item's own id on the filestore (iRODS); absent when the filestore gives none. */
+  nfsId?: number | null;
+};
 
 export type ExtraInventoryLink = {
   relationType: string;

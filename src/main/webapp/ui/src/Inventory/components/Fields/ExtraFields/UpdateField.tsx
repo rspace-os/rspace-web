@@ -14,7 +14,7 @@ import { match } from "../../../../util/Util";
 import { DATACITE_RELATION_TYPES, isValidDataCiteRelationType } from "../Link/dataciteRelationTypes";
 import { isInventoryGlobalId, supportsVersionPin } from "../Link/iconForGlobalId";
 import LinkEditor from "../Link/LinkEditor";
-import { validateTarget } from "../Link/linkTarget";
+import { isSameFilestoreTarget, validateTarget } from "../Link/linkTarget";
 import { checkLinkTargetExists } from "../Link/linkTargetExists";
 import useLinkTargetSummary from "../Link/useLinkTargetSummary";
 
@@ -109,8 +109,7 @@ export default function UpdateField({ extraField, index, record }: UpdateFieldAr
     (linkState.relationType !== initialLink.relationType ||
       linkState.targetGlobalId !== initialLink.targetGlobalId ||
       linkState.versionPin !== initialLink.versionPin ||
-      linkState.filestoreTarget?.filestoreId !== initialLink.filestoreTarget?.filestoreId ||
-      linkState.filestoreTarget?.remotePath !== initialLink.filestoreTarget?.remotePath);
+      !isSameFilestoreTarget(linkState.filestoreTarget, initialLink.filestoreTarget));
 
   // Surface an invalid in-progress edit of an existing link (e.g. a removed
   // target) on the model, so the record-level Save is blocked with an error
