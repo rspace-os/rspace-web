@@ -19,7 +19,6 @@ import com.researchspace.service.dmp.ValueOutcome;
 import com.researchspace.testutils.TestFactory;
 import java.net.URL;
 import java.util.List;
-import java.util.Locale;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -57,7 +56,7 @@ class DmpToolReporterTest {
         .thenReturn(new ServiceOperationResult<>("DMP updated", true));
 
     PlanReportResult result =
-        reporter.report(plan, new DepositReport("Repo", new URL(DOI), null), user);
+        reporter.report(plan, new DepositReport("Repo", new URL(DOI), null, true), user);
 
     assertEquals(
         new PlanReportResult(
@@ -69,42 +68,13 @@ class DmpToolReporterTest {
   }
 
   @Test
-  void dxDoiOrgLinkIsSentAsDoi() throws Exception {
-    String dxDoi = "https://DX.doi.org/10.1234/abc";
-    when(provider.addRelatedIdentifierToDMP("123", "doi", dxDoi, user))
-        .thenReturn(new ServiceOperationResult<>("DMP updated", true));
-
-    PlanReportResult result =
-        reporter.report(plan, new DepositReport("Repo", new URL(dxDoi), null), user);
-
-    assertEquals(List.of(new ValueOutcome(dxDoi, true, null)), result.values());
-  }
-
-  @Test
-  void upperCaseDoiHostIsSentAsDoiUnderTurkishLocale() throws Exception {
-    String upperDoi = "https://DOI.ORG/10.1234/abc";
-    when(provider.addRelatedIdentifierToDMP("123", "doi", upperDoi, user))
-        .thenReturn(new ServiceOperationResult<>("DMP updated", true));
-    Locale before = Locale.getDefault();
-    Locale.setDefault(Locale.forLanguageTag("tr-TR"));
-    try {
-      PlanReportResult result =
-          reporter.report(plan, new DepositReport("Repo", new URL(upperDoi), null), user);
-
-      assertEquals(List.of(new ValueOutcome(upperDoi, true, null)), result.values());
-    } finally {
-      Locale.setDefault(before);
-    }
-  }
-
-  @Test
   void handleLinkInTheDoiSlotIsSentAsUrl() throws Exception {
     String handle = "https://hdl.handle.net/1902.1/12345";
     when(provider.addRelatedIdentifierToDMP("123", "url", handle, user))
         .thenReturn(new ServiceOperationResult<>("DMP updated", true));
 
     PlanReportResult result =
-        reporter.report(plan, new DepositReport("Repo", new URL(handle), null), user);
+        reporter.report(plan, new DepositReport("Repo", new URL(handle), null, false), user);
 
     assertEquals(List.of(new ValueOutcome(handle, true, null)), result.values());
   }
@@ -115,7 +85,7 @@ class DmpToolReporterTest {
         .thenReturn(new ServiceOperationResult<>("DMP updated", true));
 
     PlanReportResult result =
-        reporter.report(plan, new DepositReport("Repo", null, new URL(LANDING)), user);
+        reporter.report(plan, new DepositReport("Repo", null, new URL(LANDING), false), user);
 
     assertEquals(List.of(new ValueOutcome(LANDING, true, null)), result.values());
   }
@@ -128,7 +98,7 @@ class DmpToolReporterTest {
                 Optional.of("DMPTool refused the update (error 403).")));
 
     PlanReportResult result =
-        reporter.report(plan, new DepositReport("Repo", new URL(DOI), null), user);
+        reporter.report(plan, new DepositReport("Repo", new URL(DOI), null, true), user);
 
     assertEquals(
         List.of(new ValueOutcome(DOI, false, "DMPTool refused the update (error 403).")),
@@ -141,7 +111,7 @@ class DmpToolReporterTest {
         .thenThrow(new IllegalStateException("boom"));
 
     PlanReportResult result =
-        reporter.report(plan, new DepositReport("Repo", new URL(DOI), null), user);
+        reporter.report(plan, new DepositReport("Repo", new URL(DOI), null, true), user);
 
     assertEquals(PlanReportStatus.REPORTED, result.status());
     assertEquals(

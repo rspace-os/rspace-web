@@ -57,6 +57,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -84,6 +85,14 @@ public class AsyncDepositorImpl implements IAsyncArchiveDepositor {
 
   @Value("${aws.s3.hasS3Access}")
   private boolean hasS3Access;
+
+  /** Comma-separated hosts whose links are DOI links, such as {@code doi.org}. */
+  @Value("${deposit.doi.hosts}")
+  private String doiHosts;
+
+  void setDoiHosts(String doiHosts) {
+    this.doiHosts = doiHosts;
+  }
 
   private @Autowired UserExternalIdResolver extIdResolver;
   private @Autowired UserManager userManager;
@@ -292,10 +301,19 @@ public class AsyncDepositorImpl implements IAsyncArchiveDepositor {
   /** The DOI link if there is one, otherwise the repository link (Dryad's made public). */
   DepositReport buildDepositReport(
       RepositoryOperationResult result, String repositoryName, String appName) {
-    if (result.getDoiUrl() != null) {
-      return new DepositReport(repositoryName, result.getDoiUrl(), null);
+    URL doiSlot = result.getDoiUrl();
+    if (doiSlot != null) {
+      return new DepositReport(repositoryName, doiSlot, null, isOnDoiHost(doiSlot));
     }
-    return new DepositReport(repositoryName, null, repositoryLink(result, appName));
+    return new DepositReport(repositoryName, null, repositoryLink(result, appName), false);
+  }
+
+  private boolean isOnDoiHost(URL link) {
+    String host = link.getHost();
+    return host != null
+        && Arrays.stream(doiHosts.split(","))
+            .map(configured -> configured.trim().toLowerCase(Locale.ROOT))
+            .anyMatch(host.toLowerCase(Locale.ROOT)::equals);
   }
 
   /** The deposit's repository link, with Dryad's edit link made public. */

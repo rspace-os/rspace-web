@@ -54,6 +54,7 @@ import java.net.URL;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
@@ -125,6 +126,7 @@ public class AsyncDepositorImplTest {
     depositor.setMessages(new MessageSourceUtils(new JsonMessageSource()));
     depositor.setCommMgr(comm);
     depositor.setDmpUpdateHandler(dmpUpdateHandler);
+    depositor.setDoiHosts("doi.org, dx.doi.org");
   }
 
   @Test
@@ -558,7 +560,8 @@ public class AsyncDepositorImplTest {
 
     DepositReport report = depositor.buildDepositReport(result, "Figshare", App.APP_FIGSHARE);
 
-    assertEquals(new DepositReport("Figshare", new URL("https://doi.org/10.1/x"), null), report);
+    assertEquals(
+        new DepositReport("Figshare", new URL("https://doi.org/10.1/x"), null, true), report);
   }
 
   @Test
@@ -569,7 +572,45 @@ public class AsyncDepositorImplTest {
     DepositReport report = depositor.buildDepositReport(result, "Figshare", App.APP_FIGSHARE);
 
     assertEquals(
-        new DepositReport("Figshare", null, new URL("https://figshare.com/s/abc")), report);
+        new DepositReport("Figshare", null, new URL("https://figshare.com/s/abc"), false), report);
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "https://doi.org/10.1/x, true",
+    "https://DX.doi.org/10.1/x, true",
+    "https://hdl.handle.net/1902.1/12345, false",
+    "https://doi.org.example/10.1/x, false"
+  })
+  void depositReportCallsOnlyALinkOnAConfiguredHostADoiLink(String link, boolean doi)
+      throws Exception {
+    RepositoryOperationResult result = new RepositoryOperationResult(true, "", null, new URL(link));
+
+    assertEquals(
+        doi, depositor.buildDepositReport(result, "Dataverse", App.APP_DATAVERSE).sendsDoiLink());
+  }
+
+  @Test
+  void upperCaseDoiHostIsADoiLinkUnderTurkishLocale() throws Exception {
+    RepositoryOperationResult result =
+        new RepositoryOperationResult(true, "", null, new URL("https://DOI.ORG/10.1/x"));
+    Locale before = Locale.getDefault();
+    Locale.setDefault(Locale.forLanguageTag("tr-TR"));
+    try {
+      assertTrue(
+          depositor.buildDepositReport(result, "Dataverse", App.APP_DATAVERSE).sendsDoiLink());
+    } finally {
+      Locale.setDefault(before);
+    }
+  }
+
+  @Test
+  void configuredDoiHostReplacesTheDefaultHosts() throws Exception {
+    depositor.setDoiHosts("localhost");
+    RepositoryOperationResult result =
+        new RepositoryOperationResult(true, "", null, new URL("http://localhost:9099/doi/10.1/x"));
+
+    assertTrue(depositor.buildDepositReport(result, "Zenodo", App.APP_ZENODO).sendsDoiLink());
   }
 
   @Test
@@ -577,7 +618,7 @@ public class AsyncDepositorImplTest {
     RepositoryOperationResult result = new RepositoryOperationResult(true, "", null, null);
 
     assertEquals(
-        new DepositReport("Figshare", null, null),
+        new DepositReport("Figshare", null, null, false),
         depositor.buildDepositReport(result, "Figshare", App.APP_FIGSHARE));
   }
 
@@ -651,7 +692,8 @@ public class AsyncDepositorImplTest {
   void planNotificationFollowsDepositNotificationWithOneLinePerOutcome() throws Exception {
     URL doi = new URL("https://doi.org/10.1/x");
     RepoDepositConfig cfg = configWithPlans(App.APP_DATAVERSE, 1L);
-    when(dmpUpdateHandler.report(new DepositReport("Dataverse", doi, null), anyUser, List.of(1L)))
+    when(dmpUpdateHandler.report(
+            new DepositReport("Dataverse", doi, null, true), anyUser, List.of(1L)))
         .thenReturn(
             List.of(
                 reported("Written <plan>", new ValueOutcome(doi.toString(), true, null)),
@@ -701,7 +743,8 @@ public class AsyncDepositorImplTest {
   @Test
   void hostileTextIsEscapedInPlanNotification() throws Exception {
     String hostileLink = "https://repo.example/ds?x=\"><script>alert(1)</script>";
-    when(dmpUpdateHandler.report(new DepositReport("Repo<b>", null, null), anyUser, List.of(1L)))
+    when(dmpUpdateHandler.report(
+            new DepositReport("Repo<b>", null, null, false), anyUser, List.of(1L)))
         .thenReturn(
             List.of(reported("A plan", new ValueOutcome(hostileLink, false, "<img src=x>."))));
 
@@ -750,7 +793,7 @@ public class AsyncDepositorImplTest {
         configWithPlans(App.APP_DRYAD.toUpperCase(), 1L));
 
     Mockito.verify(dmpUpdateHandler)
-        .report(new DepositReport("Dryad", null, landing), anyUser, List.of(1L));
+        .report(new DepositReport("Dryad", null, landing, false), anyUser, List.of(1L));
   }
 
   @Test
@@ -758,7 +801,7 @@ public class AsyncDepositorImplTest {
     URL landing = new URL("https://dv.example/ds");
     URL handle = new URL("https://hdl.handle.net/1902.1/12345");
     when(dmpUpdateHandler.report(
-            new DepositReport("Dataverse", handle, null), anyUser, List.of(1L)))
+            new DepositReport("Dataverse", handle, null, false), anyUser, List.of(1L)))
         .thenReturn(List.of(reported("A plan", new ValueOutcome(handle.toString(), true, null))));
 
     depositor.postDeposit(
@@ -780,7 +823,7 @@ public class AsyncDepositorImplTest {
   void planNotificationHasNoDoiParagraphWithoutDoi() throws Exception {
     URL landing = new URL("https://dv.example/ds");
     when(dmpUpdateHandler.report(
-            new DepositReport("Dataverse", null, landing), anyUser, List.of(1L)))
+            new DepositReport("Dataverse", null, landing, false), anyUser, List.of(1L)))
         .thenReturn(List.of(reported("A plan", new ValueOutcome(landing.toString(), true, null))));
 
     depositor.postDeposit(
@@ -801,7 +844,8 @@ public class AsyncDepositorImplTest {
   @Test
   void failedOutcomeWithoutValueRendersNoEmptyLink() throws Exception {
     RepoDepositConfig cfg = configWithPlans(App.APP_DATAVERSE, 1L);
-    when(dmpUpdateHandler.report(new DepositReport("Dataverse", null, null), anyUser, List.of(1L)))
+    when(dmpUpdateHandler.report(
+            new DepositReport("Dataverse", null, null, false), anyUser, List.of(1L)))
         .thenReturn(List.of(reported("A plan", new ValueOutcome(null, false, "It failed."))));
 
     depositor.postDeposit(
@@ -876,7 +920,8 @@ public class AsyncDepositorImplTest {
       throws Exception {
     List<Long> tickedIds = ticked.length == 0 ? List.of(1L) : List.of(ticked);
     URL doi = new URL("https://doi.org/10.1/x");
-    when(dmpUpdateHandler.report(new DepositReport("Dataverse", doi, null), anyUser, tickedIds))
+    when(dmpUpdateHandler.report(
+            new DepositReport("Dataverse", doi, null, true), anyUser, tickedIds))
         .thenReturn(results);
 
     depositor.postDeposit(
