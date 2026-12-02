@@ -104,6 +104,56 @@ describe("several tables on one page", () => {
     expect(error).not.toHaveBeenCalled();
   });
 
+  it("lets another table take a key once the table holding it unmounts", () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const { rerender } = render(
+      <TableListPageRegistryProvider>
+        <Table key="first" label="First table" identity={identity("records", "records")} />
+      </TableListPageRegistryProvider>,
+    );
+    rerender(
+      <TableListPageRegistryProvider>
+        <Table key="second" label="Second table" identity={identity("records", "records")} />
+      </TableListPageRegistryProvider>,
+    );
+
+    expect(error).not.toHaveBeenCalled();
+  });
+
+  it("does not report again when a table gets a new but equal identity", () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const { rerender } = renderTables(identity("records", "a"), identity("records", "b"));
+    expect(error).toHaveBeenCalledOnce();
+
+    rerender(
+      <TableListPageRegistryProvider>
+        <Table label="First table" identity={identity("records", "a")} />
+        <Table label="Second table" identity={identity("records", "b")} />
+      </TableListPageRegistryProvider>,
+    );
+
+    expect(error).toHaveBeenCalledOnce();
+  });
+
+  it("moves a table's claims when its identity changes", () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const tables = (first: TableListPersistenceIdentity, second?: TableListPersistenceIdentity, third?: boolean) => (
+      <TableListPageRegistryProvider>
+        <Table label="First table" identity={first} />
+        <Table label="Second table" identity={second} />
+        {third ? <Table label="Third table" identity={identity("b", "b")} /> : null}
+      </TableListPageRegistryProvider>
+    );
+    const { rerender } = render(tables(identity("a", "a")));
+
+    rerender(tables(identity("b", "b"), identity("a", "a")));
+    expect(error).not.toHaveBeenCalled();
+
+    rerender(tables(identity("b", "b"), identity("a", "a"), true));
+    expect(error).toHaveBeenCalledTimes(2);
+    expect(error.mock.calls.map(([message]) => message).join("\n")).not.toContain('"a"');
+  });
+
   it("releases only the unmounted table's claims", () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
     const registry = createTableListPageRegistry();
