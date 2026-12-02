@@ -2,13 +2,14 @@ package com.researchspace.webapp.controller;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.researchspace.booking.service.BookingDisplayPreferencesManager;
 import com.researchspace.booking.service.BookingDisplayPreferencesManager.ResolvedBookingDisplayPreferences;
+import com.researchspace.core.testutil.CoreTestUtils;
+import com.researchspace.core.testutil.StringAppenderForTestLogging;
 import com.researchspace.core.util.SearchResultsImpl;
 import com.researchspace.model.PaginationCriteria;
 import com.researchspace.model.User;
@@ -25,10 +26,11 @@ import com.researchspace.service.UserManager;
 import com.researchspace.service.audit.search.AuditTrailHandler;
 import com.researchspace.service.audit.search.AuditTrailSearchResult;
 import com.researchspace.testutils.TestFactory;
-import jakarta.ws.rs.NotFoundException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
+import org.apache.logging.log4j.LogManager;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -90,25 +92,40 @@ class AuditTrailControllerBookingClockTest {
     HistoricData first = event(AuditDomain.BOOKING);
     HistoricData second = event(AuditDomain.BOOKING);
     returns(first, second);
-    when(preferences.get(viewer, viewer)).thenReturn(preferences(BookingTimeFormat.H24));
+    when(preferences.findWhereAvailable(viewer))
+        .thenReturn(Optional.of(preferences(BookingTimeFormat.H24)));
 
     controller.search(config, errors(), page);
 
-    verify(preferences).get(viewer, viewer);
+    verify(preferences).findWhereAvailable(viewer);
     assertEquals(details("h23"), first.getDetails());
     assertEquals(details("h23"), second.getDetails());
   }
 
   @Test
-  void bookingPageUsesTheLocaleClockWhenThePreferenceReadFails() {
+  void bookingPageUsesTheLocaleClockWithoutWarningWhenBookingIsOffForTheViewer() {
+    StringAppenderForTestLogging log = controllerLog();
     HistoricData booking = event(AuditDomain.BOOKING);
     returns(booking);
-    when(preferences.get(viewer, viewer)).thenThrow(new NotFoundException());
+    when(preferences.findWhereAvailable(viewer)).thenReturn(Optional.empty());
 
     controller.search(config, errors(), page);
 
     assertEquals(details(null), booking.getDetails());
-    assertNotEquals(details("h23"), booking.getDetails());
+    assertEquals("", log.logContents);
+  }
+
+  @Test
+  void bookingPageWarnsAndUsesTheLocaleClockWhenThePreferenceReadFails() {
+    StringAppenderForTestLogging log = controllerLog();
+    HistoricData booking = event(AuditDomain.BOOKING);
+    returns(booking);
+    when(preferences.findWhereAvailable(viewer)).thenThrow(new IllegalStateException("broken"));
+
+    controller.search(config, errors(), page);
+
+    assertEquals(details(null), booking.getDetails());
+    assertThat(log.logContents).contains("Could not read the Booking time format");
   }
 
   @Test
@@ -119,6 +136,10 @@ class AuditTrailControllerBookingClockTest {
 
     assertThat(csv).contains("Monday 09:00–17:00");
     verifyNoInteractions(preferences);
+  }
+
+  private static StringAppenderForTestLogging controllerLog() {
+    return CoreTestUtils.configureStringLogger(LogManager.getLogger(AuditTrailController.class));
   }
 
   private void returns(HistoricData... events) {

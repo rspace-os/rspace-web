@@ -20,7 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Service("bookingConfigurationDefaultsManager")
 @Transactional
 public class BookingConfigurationDefaultsManagerImpl
-    implements BookingConfigurationDefaultsManager {
+    implements BookingConfigurationDefaultsManager, BookingGlobalDefaultsReader {
 
   private final BookingConfigurationDefaultsDao defaultsDao;
   private final Validator validator;

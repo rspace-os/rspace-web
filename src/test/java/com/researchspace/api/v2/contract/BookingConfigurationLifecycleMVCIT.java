@@ -408,7 +408,8 @@ class BookingConfigurationLifecycleMVCIT {
         post("/api/v2/booking-configurations")
             .header("apiKey", fixture.otherUserKey())
             .contentType(MediaType.APPLICATION_JSON)
-            .content(document));
+            .content(document),
+        "errors.api.v2.bookingConfiguration.create");
   }
 
   /** The status line and problem body of a booking create by the other user. */
@@ -422,12 +423,22 @@ class BookingConfigurationLifecycleMVCIT {
                 """
                 {"target":{"relationTo":"instruments","value":%d},"start":"%s","end":"%s"}
                 """
-                    .formatted(instrumentId, start, start.plus(1, ChronoUnit.HOURS))));
+                    .formatted(instrumentId, start, start.plus(1, ChronoUnit.HOURS))),
+        "errors.api.v2.booking.create");
   }
 
-  private String response(MockHttpServletRequestBuilder request) throws Exception {
-    MvcResult result = mockMvc.perform(request).andReturn();
-    assertTrue(result.getResponse().getStatus() >= 400, result.getResponse().getContentAsString());
+  /** Asserts the concealed answer: a 400 with the create code naming only the target. */
+  private String response(MockHttpServletRequestBuilder request, String expectedCode)
+      throws Exception {
+    MvcResult result =
+        mockMvc
+            .perform(request)
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.code").value(expectedCode))
+            .andExpect(jsonPath("$.invalidParams.length()").value(1))
+            .andExpect(jsonPath("$.invalidParams[0].name").value("target"))
+            .andExpect(jsonPath("$.invalidParams[0].reason").value("invalidValue"))
+            .andReturn();
     return result.getResponse().getStatus()
         + " "
         + objectMapper.readTree(result.getResponse().getContentAsByteArray());
