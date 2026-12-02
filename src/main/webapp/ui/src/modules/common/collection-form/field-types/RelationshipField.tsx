@@ -59,12 +59,9 @@ function RelationshipOptionsContent({
 }
 
 function RelationshipFieldControl<TDocument extends Record<string, unknown>>({
-  describedBy,
   disabled,
   fieldApi,
   fieldConfig,
-  id,
-  invalid,
   label,
   relationshipOptionAvailability,
   relationshipOptions,
@@ -75,7 +72,6 @@ function RelationshipFieldControl<TDocument extends Record<string, unknown>>({
   const options = relationshipOptions[fieldConfig.relationTo] ?? [];
   const isDisabled = disabled || fieldConfig.readOnly;
   const common = {
-    id,
     name: fieldConfig.name,
     disabled: isDisabled,
     required: fieldConfig.required,
@@ -120,8 +116,6 @@ function RelationshipFieldControl<TDocument extends Record<string, unknown>>({
           }}
           {...common}
           autoFocus={fieldApi.props.autoFocus}
-          ariaDescribedBy={describedBy}
-          ariaInvalid={invalid}
           ariaLabel={label}
           className="rounded-sm"
           inputRef={fieldApi.props.ref}
@@ -153,9 +147,6 @@ function RelationshipFieldControl<TDocument extends Record<string, unknown>>({
       >
         <ComboboxInput
           {...common}
-          aria-label={label}
-          aria-describedby={describedBy}
-          aria-invalid={invalid || undefined}
           className="rounded-sm"
           clearLabel={t("collectionForm.actions.clear", { field: label })}
           placeholder={t("collectionForm.relationship.search", { field: label })}
@@ -200,9 +191,6 @@ function RelationshipFieldControl<TDocument extends Record<string, unknown>>({
         </ComboboxValue>
         <ComboboxChipsInput
           {...common}
-          aria-label={label}
-          aria-describedby={describedBy}
-          aria-invalid={invalid || undefined}
           placeholder={t("collectionForm.relationship.search", { field: label })}
           ref={fieldApi.props.ref}
           onFocus={fieldApi.props.onFocus}
