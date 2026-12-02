@@ -34,6 +34,27 @@ public record ResourceRequest(
         filter, serverConstraint, sort, page, fieldSelections, includes, runtime, max);
   }
 
+  /**
+   * This request with its caller filter replaced, keeping the server constraint, sort, page,
+   * projections and count bound.
+   *
+   * @param replacement the new filter, or {@code null} for none
+   */
+  public ResourceRequest withFilter(FilterExpression replacement) {
+    return new ResourceRequest(
+        replacement, serverConstraint, sort, page, fieldSelections, includes, runtime, countMax);
+  }
+
+  /**
+   * This request with its page replaced, keeping every other component including the count bound.
+   *
+   * @param replacement the new page; never {@code null}
+   */
+  public ResourceRequest withPage(Page replacement) {
+    return new ResourceRequest(
+        filter, serverConstraint, sort, replacement, fieldSelections, includes, runtime, countMax);
+  }
+
   /** Restricts this request to one ID while retaining query constraints and projections. */
   public ResourceRequest forId(String idField, Object id) {
     FilterExpression target =

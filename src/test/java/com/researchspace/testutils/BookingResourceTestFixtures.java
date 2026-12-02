@@ -3,6 +3,7 @@ package com.researchspace.testutils;
 import static com.researchspace.featureflags.FeatureFlags.BOOKING_ENABLED;
 
 import com.researchspace.api.v1.model.ApiInstrument;
+import com.researchspace.api.v2.resource.ApiV2ErrorMappingTestSupport;
 import com.researchspace.api.v2.resource.ApiV2ResourceException;
 import com.researchspace.api.v2.resource.ApiV2ResourceSpec;
 import com.researchspace.api.v2.resource.ResourceOperation;
@@ -54,11 +55,7 @@ public final class BookingResourceTestFixtures {
 
   public static ApiV2ResourceException translate(
       ApiV2ResourceSpec<?, ?> spec, ResourceOperation operation, RuntimeException failure) {
-    return spec.errorMappings().get(operation).stream()
-        .filter(mapping -> mapping.exceptionType() == failure.getClass())
-        .findFirst()
-        .orElseThrow()
-        .translate(failure);
+    return ApiV2ErrorMappingTestSupport.translate(spec, operation, failure);
   }
 
   public static ResolvedResourceReference<BookableTargetType, Long> resolved(long id) {

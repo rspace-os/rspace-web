@@ -447,6 +447,27 @@ export function formatBookingPeriod(
   });
 }
 
+function wallClockIsAmbiguous(zoned: Temporal.ZonedDateTime, timeZone: string): boolean {
+  const localTime = `${String(zoned.hour).padStart(2, "0")}:${String(zoned.minute).padStart(2, "0")}`;
+  return resolveWallClock(zoned.toPlainDate().toString(), localTime, timeZone).kind === "ambiguous";
+}
+
+/**
+ * Whether a range's times need their UTC offsets to be read correctly: the endpoints' offsets differ, or either wall
+ * time falls in a repeated hour.
+ */
+export function needsOffset(
+  startZoned: Temporal.ZonedDateTime,
+  endZoned: Temporal.ZonedDateTime,
+  timeZone: string,
+): boolean {
+  return (
+    startZoned.offset !== endZoned.offset ||
+    wallClockIsAmbiguous(startZoned, timeZone) ||
+    wallClockIsAmbiguous(endZoned, timeZone)
+  );
+}
+
 /**
  * Formats two instants as a range. A time-only formatter (no date field, `dateStyle` included, and no time zone name)
  * uses Intl's range format, which shares the day period, when both instants fall on the same local date and format
@@ -496,19 +517,12 @@ export function formatAgendaPeriod(
     minute: "2-digit",
     ...hourCycle,
   });
-  const offsetFormatter = bookingDateTimeFormatter(resolvedLocale, {
-    timeZone: timezone,
-    hour: "2-digit",
-    timeZoneName: "shortOffset",
-  });
-  const startMilliseconds = Temporal.Instant.from(start).epochMilliseconds;
-  const endMilliseconds = Temporal.Instant.from(end).epochMilliseconds;
-  const offset = (epochMilliseconds: number) =>
-    offsetFormatter.formatToParts(epochMilliseconds).find((part) => part.type === "timeZoneName")?.value;
-  const startOffset = offset(startMilliseconds);
-  const endOffset = offset(endMilliseconds);
+  const startZoned = zonedDateTime(start, timezone);
+  const endZoned = zonedDateTime(end, timezone);
+  const startMilliseconds = startZoned.epochMilliseconds;
+  const endMilliseconds = endZoned.epochMilliseconds;
 
-  if (startOffset && startOffset === endOffset) {
+  if (!needsOffset(startZoned, endZoned, timezone)) {
     return formatInstantRange(timeFormatter, startMilliseconds, endMilliseconds);
   }
 

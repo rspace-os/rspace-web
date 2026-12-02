@@ -262,14 +262,13 @@ describe("booking layout", () => {
       }
     });
     try {
-      const { container } = renderAt("/booking", false, undefined, access);
+      renderAt("/booking", false, undefined, access);
 
       expect(await screen.findByRole("link", { name: "booking:sidebar.calendar" })).toBeInTheDocument();
       expect(signalRequests).toBe(0);
       expect(screen.queryByRole("button", { name: "booking:sidebar.administration" })).not.toBeInTheDocument();
       expect(screen.queryByRole("link", { name: "booking:sidebar.bookableItems" })).not.toBeInTheDocument();
       expect(screen.queryByRole("link", { name: "booking:sidebar.settings" })).not.toBeInTheDocument();
-      await expectAccessible(container);
     } finally {
       server.events.removeAllListeners("request:start");
     }
@@ -353,8 +352,13 @@ describe("booking layout in English", () => {
   // label-content-name-mismatch rule could never pass.
   setupRealAppI18n();
 
-  it("keeps the dashboard shell accessible", async () => {
-    const { container } = renderAt("/booking");
+  it.each([
+    { hasSysAdminRole: true, access: { readableConfigurations: 1, eligibleTargets: 0 } },
+    { hasSysAdminRole: false, access: { readableConfigurations: 0, eligibleTargets: 0 } },
+    { hasSysAdminRole: false, access: { readableConfigurations: 1, eligibleTargets: 0 } },
+    { hasSysAdminRole: false, access: { readableConfigurations: 0, eligibleTargets: 1 } },
+  ])("keeps the dashboard shell accessible for %j", async ({ hasSysAdminRole, access }) => {
+    const { container } = renderAt("/booking", hasSysAdminRole, undefined, access);
 
     expect(await screen.findByRole("link", { name: "Calendar" })).toBeVisible();
     expect(await screen.findByRole("heading", { name: "Dashboard" })).toBeVisible();

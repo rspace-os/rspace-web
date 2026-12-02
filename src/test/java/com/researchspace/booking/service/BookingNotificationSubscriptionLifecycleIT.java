@@ -1,6 +1,7 @@
 package com.researchspace.booking.service;
 
 import static com.researchspace.core.testutil.CoreTestUtils.getRandomName;
+import static com.researchspace.testutils.ConcurrencyTestSupport.await;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.researchspace.api.v1.model.ApiInstrument;
@@ -14,7 +15,9 @@ import com.researchspace.model.booking.ResolvedBookableTarget;
 import com.researchspace.model.events.InventoryTransferEvent;
 import com.researchspace.model.inventory.Instrument;
 import com.researchspace.model.preference.Preference;
+import com.researchspace.testutils.ConcurrencyTestSupport;
 import com.researchspace.testutils.RealTransactionSpringTestBase;
+import java.time.Duration;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -139,19 +142,7 @@ class BookingNotificationSubscriptionLifecycleIT extends RealTransactionSpringTe
       assertTrue(transfer.get(20, TimeUnit.SECONDS));
     } finally {
       allowConfigurationCommit.countDown();
-      pool.shutdownNow();
-      assertTrue(pool.awaitTermination(10, TimeUnit.SECONDS));
-    }
-  }
-
-  private static void await(CountDownLatch latch) {
-    try {
-      if (!latch.await(20, TimeUnit.SECONDS)) {
-        throw new AssertionError("Timed out waiting for concurrent test step");
-      }
-    } catch (InterruptedException exception) {
-      Thread.currentThread().interrupt();
-      throw new AssertionError(exception);
+      ConcurrencyTestSupport.shutdown(pool, Duration.ofSeconds(10));
     }
   }
 }

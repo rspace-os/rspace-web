@@ -1,5 +1,4 @@
 import { Form, isDirty, useField, useForm } from "@formisch/react";
-import type { QueryClient } from "@tanstack/react-query";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link, type ShouldBlockFn, useNavigate } from "@tanstack/react-router";
 import { pick } from "es-toolkit";
@@ -14,14 +13,10 @@ import {
   schedulingSettingsFieldNames,
 } from "@/modules/booking/configuration/schedulingSettingsSchema";
 import { bookingTimeZoneOptions } from "@/modules/booking/domain/bookingDisplayPreferences";
+import { invalidateBookingCatalogueQueries } from "@/modules/booking/domain/bookingInvalidation";
+import { normaliseInstrumentGlobalId } from "@/modules/booking/domain/instrumentGlobalId";
 import { useBookingNotices } from "@/modules/booking/feedback/BookingNotices";
-import { ApiV2ProblemError } from "@/modules/common/api/v2/ApiV2ProblemError";
-import {
-  getCountBookingCatalogueAvailabilityQueryKey,
-  getSearchBookingCatalogueLocationsQueryKey,
-  getSearchBookingCatalogueQueryKey,
-  getSearchCalendarCatalogueQueryKey,
-} from "@/modules/common/api/v2/generated/booking-catalogue/booking-catalogue";
+import { isApiV2Problem } from "@/modules/common/api/v2/ApiV2ProblemError";
 import { getSearchBookingConfigurationTargetsQueryKey } from "@/modules/common/api/v2/generated/booking-configuration-targets/booking-configuration-targets";
 import {
   invalidateListBookingConfigurations,
@@ -90,7 +85,7 @@ const bookingConfigurationTargetSource: RelationshipSource = {
         }),
       ),
     ),
-  ownsValue: (value) => /^IN\d+$/i.test(value.trim()),
+  ownsValue: (value) => normaliseInstrumentGlobalId(value) !== null,
   toOption: (document, context) => {
     const instrument = parseOrThrow(withoutDecoding(BookingConfigurationTargetSchema), document);
     if (
@@ -212,13 +207,13 @@ export function AddBookableItemForm({
       // The new configuration is readable, and its instrument is no longer an eligible target.
       await Promise.all([
         invalidateListBookingConfigurations(queryClient, undefined, { cancelRefetch: false }),
-        joinBookingCatalogueRefresh(queryClient),
+        invalidateBookingCatalogueQueries(queryClient, { cancelRefetch: false }),
         queryClient.invalidateQueries({ queryKey: getSearchBookingConfigurationTargetsQueryKey() }),
       ]);
       if (!release()) void navigate({ to: "/booking/all-items" });
     },
     onError: async (error) => {
-      if (error instanceof ApiV2ProblemError && error.code === TARGET_CONFLICT) {
+      if (isApiV2Problem(error, { code: TARGET_CONFLICT })) {
         await queryClient.invalidateQueries({ queryKey: getSearchBookingConfigurationTargetsQueryKey() });
       }
     },
@@ -231,9 +226,7 @@ export function AddBookableItemForm({
   const formDisabled = createMutation.isPending || createMutation.isSuccess;
   const failedForSelectedTarget = createMutation.variables?.target.value === selectedTargetId;
   const conflict =
-    createMutation.error instanceof ApiV2ProblemError &&
-    createMutation.error.code === TARGET_CONFLICT &&
-    failedForSelectedTarget
+    isApiV2Problem(createMutation.error, { code: TARGET_CONFLICT }) && failedForSelectedTarget
       ? createMutation.error
       : null;
   const canComplete = selectedTargetId !== undefined && conflict === null;
@@ -270,16 +263,5 @@ export function AddBookableItemForm({
         ) : null}
       </Form>
     </main>
-  );
-}
-
-function joinBookingCatalogueRefresh(queryClient: QueryClient) {
-  return Promise.all(
-    [
-      getSearchBookingCatalogueQueryKey(),
-      getSearchBookingCatalogueLocationsQueryKey(),
-      getSearchCalendarCatalogueQueryKey(),
-      getCountBookingCatalogueAvailabilityQueryKey(),
-    ].map((queryKey) => queryClient.invalidateQueries({ queryKey }, { cancelRefetch: false })),
   );
 }

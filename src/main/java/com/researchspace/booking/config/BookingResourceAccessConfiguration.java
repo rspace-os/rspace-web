@@ -5,6 +5,7 @@ import com.researchspace.model.booking.ApiV2BookingConfigurationResource;
 import com.researchspace.model.booking.ApiV2TimeSlotBookingResource;
 import com.researchspace.model.booking.BookingConfiguration;
 import com.researchspace.model.booking.BookingRequesterFilters;
+import com.researchspace.model.booking.BookingSubjects;
 import com.researchspace.model.booking.TimeSlotBooking;
 import com.researchspace.model.collection.AccessFunction;
 import com.researchspace.model.collection.AccessPolicy;
@@ -39,9 +40,7 @@ public class BookingResourceAccessConfiguration {
         "A logged-in user may read Booking configurations for currently readable Inventory items.",
         Set.of(AccessPolicy.AUTHENTICATION_REQUIRED),
         context -> {
-          if (!context.isAuthenticated()
-              || !context.user().isEnabled()
-              || context.user().isAccountLocked()) {
+          if (!context.isAuthenticated() || !BookingSubjects.isActive(context.user())) {
             return AccessResult.denied(AccessPolicy.AUTHENTICATION_REQUIRED);
           }
           return AccessResult.allowedWhere(BookingRequesterFilters.READABLE_ITEM);

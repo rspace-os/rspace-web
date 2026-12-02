@@ -167,7 +167,7 @@ describe("AvailabilityBar", () => {
     await user.click(
       screen.getByRole("button", { name: "Confocal microscope, Booked, Aug 12, 2026, 09:00–10:00, 1 event" }),
     );
-    await user.click(await screen.findByLabelText("Show details for Confocal microscope, 09:00–10:00"));
+    await user.click(await screen.findByLabelText(/^Show details for Booked by Ada, 09:00\s*–\s*10:00$/));
     expect(screen.getByRole("link", { name: "Imaging suite" })).toHaveAttribute("href", "/globalId/IC456");
     rerender(
       availabilityBar({

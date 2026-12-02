@@ -6,6 +6,19 @@ Other Inventory editors can book and manage their own eligible bookings;
 full-read users can view and subscribe. Limited read does not grant Booking
 access. Run-as requests use the effective subject's permissions.
 
+Booking managers require every user taking part in a call to be active
+(`BookingSubjects.isActive`: present, enabled and not locked). A delegated call
+checks both the subject and the actor before any authorization read or mutation.
+A missing user is `errors.api.v2.authenticationRequired` and a disabled or
+locked one `errors.api.v2.forbidden`; both are 403 over HTTP.
+
+A mutation on a target the subject cannot read conceals the target: it fails
+exactly as it would for a missing one. Booking create answers 409
+`errors.booking.timeSlotBooking.target.unavailable`; configuration create answers 400
+`errors.booking.configuration.target.invalid`, checked inside the sorted
+target-lock loop before zone validation and every row's capability check. A
+reader without the needed capability still gets 403.
+
 The requester can still read their own past and future bookings after losing
 item access. The response redacts the item and configuration relationship;
 the UI displays "Unknown item". This permits no editing, cancellation,

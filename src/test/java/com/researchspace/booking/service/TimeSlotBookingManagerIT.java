@@ -1,6 +1,5 @@
 package com.researchspace.booking.service;
 
-import static com.researchspace.featureflags.FeatureFlags.BOOKING_ENABLED;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import com.researchspace.api.v1.model.ApiInstrument;
@@ -16,6 +15,7 @@ import com.researchspace.model.booking.ResolvedBookableTarget;
 import com.researchspace.model.booking.TimeSlotBooking;
 import com.researchspace.model.inventory.Instrument;
 import com.researchspace.service.FeatureFlagManager;
+import com.researchspace.testutils.BookingFlagScope;
 import com.researchspace.testutils.RealTransactionSpringTestBase;
 import java.time.Clock;
 import java.time.Instant;
@@ -58,25 +58,17 @@ public class TimeSlotBookingManagerIT extends RealTransactionSpringTestBase {
     this.institutionClock = institutionClock;
   }
 
-  private boolean originalBookingBaseline;
+  private BookingFlagScope bookingFlag;
 
   @BeforeEach
   public void enableBooking() {
     User sysadmin = getSysAdminUser();
-    originalBookingBaseline =
-        featureFlags.getFeatureFlag(BOOKING_ENABLED, sysadmin).orElseThrow().isBaselineValue();
-    featureFlags.updateFeatureFlag(
-        BOOKING_ENABLED, new FeatureFlagManager.Patch(true, false, null), sysadmin, sysadmin);
+    bookingFlag = BookingFlagScope.enable(featureFlags, sysadmin);
   }
 
   @AfterEach
   public void restoreBookingBaseline() {
-    User sysadmin = getSysAdminUser();
-    featureFlags.updateFeatureFlag(
-        BOOKING_ENABLED,
-        new FeatureFlagManager.Patch(originalBookingBaseline, false, null),
-        sysadmin,
-        sysadmin);
+    bookingFlag.close();
   }
 
   @Test

@@ -13,13 +13,9 @@ import { useTranslation } from "react-i18next";
 import { useBookingCalendarFileDownload } from "@/modules/booking/components/BookingCalendarFileButton";
 import { bookingProblemMessage } from "@/modules/booking/creation/useCreateBooking";
 import { restoreBooking } from "@/modules/booking/domain/booking";
+import { invalidateBookingRecord } from "@/modules/booking/domain/bookingInvalidation";
 import type { BookingTimeFormat } from "@/modules/booking/domain/bookingTime";
 import { formatAgendaPeriod, formatBookingPeriod } from "@/modules/booking/domain/bookingTime";
-import {
-  invalidateCountBookings,
-  invalidateGetBooking,
-  invalidateListBookings,
-} from "@/modules/common/api/v2/generated/bookings/bookings";
 import { useTableListAlerts } from "@/modules/common/table-list/TableList";
 import { buttonVariants } from "@/modules/common/ui/button";
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/modules/common/ui/menu";
@@ -150,11 +146,7 @@ export function BookingRowActions({
               undo: {
                 run: async () => {
                   await restoreBooking(row.id, cancelled.version ?? 0);
-                  await Promise.all([
-                    invalidateListBookings(queryClient),
-                    invalidateCountBookings(queryClient),
-                    invalidateGetBooking(queryClient, row.id),
-                  ]);
+                  await invalidateBookingRecord(queryClient, row.id);
                 },
                 focusRowId: String(row.id),
                 describeError: (error) =>

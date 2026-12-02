@@ -1,17 +1,20 @@
 package com.researchspace.webapp.controller;
 
+import com.ibm.icu.text.DateFormat;
 import com.ibm.icu.text.ListFormatter;
 import com.researchspace.core.util.JacksonUtil;
 import com.researchspace.core.util.ListFormatUtils;
 import com.researchspace.model.audittrail.AuditAction;
 import com.researchspace.model.audittrail.AuditDomain;
 import com.researchspace.model.audittrail.HistoricData;
+import com.researchspace.model.booking.BookingClockFormat;
 import com.researchspace.model.booking.BookingConfigurationState;
 import com.researchspace.model.booking.BookingState;
 import com.researchspace.model.core.GlobalIdPrefix;
 import com.researchspace.service.MessageSourceUtils;
 import java.time.DayOfWeek;
 import java.time.Instant;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
@@ -235,16 +238,20 @@ final class BookingAuditDetails {
 
   /** The recorded snapshot except its identifier, or an empty string when there is nothing else. */
   static String format(Map<String, Object> data, MessageSourceUtils messages, Locale locale) {
-    return format(data, messages, locale, false);
+    return format(data, messages, locale, false, null);
   }
 
   /**
    * As {@link #format(Map, MessageSourceUtils, Locale)}; {@code forDisplay} also words known
-   * states, kinds, units, modes and booleans, and localizes instants and opening hours. The CSV
-   * keeps the raw values as its stable format.
+   * states, kinds, units, modes and booleans, and localizes instants and opening hours in {@code
+   * hourCycle}. The CSV keeps the raw values as its stable format.
    */
   static String format(
-      Map<String, Object> data, MessageSourceUtils messages, Locale locale, boolean forDisplay) {
+      Map<String, Object> data,
+      MessageSourceUtils messages,
+      Locale locale,
+      boolean forDisplay,
+      String hourCycle) {
     Stream<String> known =
         LABEL_ORDER.stream()
             .filter(
@@ -256,7 +263,7 @@ final class BookingAuditDetails {
                     entry(
                         messages.getMessageForLocale(
                             LABEL_PREFIX + RENAMED_LABELS.getOrDefault(key, key), locale),
-                        value(key, data.get(key), locale, messages, forDisplay),
+                        value(key, data.get(key), locale, hourCycle, messages, forDisplay),
                         messages,
                         locale));
     // Fields outside the current snapshots have no label, so they keep their recorded name.
@@ -272,7 +279,7 @@ final class BookingAuditDetails {
                 key ->
                     entry(
                         key,
-                        value(key, data.get(key), locale, messages, forDisplay),
+                        value(key, data.get(key), locale, hourCycle, messages, forDisplay),
                         messages,
                         locale));
     return join(Stream.concat(known, other).toList(), messages, locale);
@@ -320,7 +327,12 @@ final class BookingAuditDetails {
   }
 
   private static String value(
-      String key, Object value, Locale locale, MessageSourceUtils messages, boolean forDisplay) {
+      String key,
+      Object value,
+      Locale locale,
+      String hourCycle,
+      MessageSourceUtils messages,
+      boolean forDisplay) {
     if (value == null) {
       // A permanent deletion records no name when its instrument was already gone.
       return messages.getMessageForLocale(
@@ -334,13 +346,13 @@ final class BookingAuditDetails {
       return messages.getMessageForLocale(DISPLAY_VALUES.get(value), locale);
     }
     if (("start".equals(key) || "end".equals(key)) && value instanceof Number epochMillis) {
-      return instant(Instant.ofEpochMilli(epochMillis.longValue()), locale, forDisplay);
+      return instant(Instant.ofEpochMilli(epochMillis.longValue()), locale, hourCycle, forDisplay);
     }
     if (!"purpose".equals(key)
         && !"cancellationReason".equals(key)
         && value instanceof String text
         && ISO_INSTANT.matcher(text).matches()) {
-      return recordedInstant(text, locale, forDisplay);
+      return recordedInstant(text, locale, hourCycle, forDisplay);
     }
     String targetGlobalId = "target".equals(key) ? targetGlobalId(value) : null;
     if (targetGlobalId != null) {
@@ -353,7 +365,9 @@ final class BookingAuditDetails {
           ? messages.getMessageForLocale(MESSAGE_PREFIX + "emptyValue", locale)
           : ListFormatUtils.formatList(
               openingHours.stream()
-                  .map(entry -> weekdayHours((Map<?, ?>) entry, messages, locale, forDisplay))
+                  .map(
+                      entry ->
+                          weekdayHours((Map<?, ?>) entry, messages, locale, hourCycle, forDisplay))
                   .toList(),
               locale,
               ListFormatter.Type.UNITS);
@@ -364,13 +378,17 @@ final class BookingAuditDetails {
   }
 
   private static String weekdayHours(
-      Map<?, ?> entry, MessageSourceUtils messages, Locale locale, boolean forDisplay) {
+      Map<?, ?> entry,
+      MessageSourceUtils messages,
+      Locale locale,
+      String hourCycle,
+      boolean forDisplay) {
     return messages.getMessage(
         MESSAGE_PREFIX + "weekdayHours",
         new Object[] {
           weekday(entry.get("dayOfWeek"), locale),
-          wallTime((String) entry.get("start"), locale, forDisplay),
-          wallTime(displayEnd((String) entry.get("end")), locale, forDisplay)
+          wallTime((String) entry.get("start"), locale, hourCycle, forDisplay),
+          wallTime(displayEnd((String) entry.get("end")), locale, hourCycle, forDisplay)
         },
         locale);
   }
@@ -384,9 +402,10 @@ final class BookingAuditDetails {
   }
 
   // Snapshots record Instant.toString(), which keeps every fraction down to nanoseconds.
-  private static String recordedInstant(String instant, Locale locale, boolean forDisplay) {
+  private static String recordedInstant(
+      String instant, Locale locale, String hourCycle, boolean forDisplay) {
     try {
-      return instant(Instant.parse(instant), locale, forDisplay);
+      return instant(Instant.parse(instant), locale, hourCycle, forDisplay);
     } catch (DateTimeParseException ex) {
       log.warn(
           "Audit value {} looks like an instant but does not parse; shown as recorded", instant);
@@ -395,24 +414,32 @@ final class BookingAuditDetails {
   }
 
   /** The labels say UTC, so the table shows a localized UTC date-time; the CSV keeps ISO text. */
-  private static String instant(Instant instant, Locale locale, boolean forDisplay) {
+  private static String instant(
+      Instant instant, Locale locale, String hourCycle, boolean forDisplay) {
     Instant seconds = instant.truncatedTo(ChronoUnit.SECONDS);
-    return forDisplay
+    if (!forDisplay) {
+      return seconds.toString();
+    }
+    return hourCycle == null
         ? DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM)
             .withLocale(locale)
             .withZone(ZoneOffset.UTC)
             .format(seconds)
-        : seconds.toString();
+        : BookingClockFormat.formatDateTime(
+            LocalDateTime.ofInstant(seconds, ZoneOffset.UTC),
+            locale,
+            hourCycle,
+            DateFormat.MEDIUM,
+            DateFormat.MEDIUM);
   }
 
-  /** An {@code HH:mm} wall time in {@code locale}'s clock for display, as recorded for the CSV. */
-  private static String wallTime(String time, Locale locale, boolean forDisplay) {
+  /** An {@code HH:mm} wall time in the viewer's clock for display, as recorded for the CSV. */
+  private static String wallTime(String time, Locale locale, String hourCycle, boolean forDisplay) {
     if (!forDisplay) {
       return time;
     }
     try {
-      return LocalTime.parse(time)
-          .format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(locale));
+      return BookingClockFormat.formatTime(LocalTime.parse(time), locale, hourCycle);
     } catch (DateTimeParseException ex) {
       log.warn("Audit opening time {} does not parse; shown as recorded", time);
       return time;

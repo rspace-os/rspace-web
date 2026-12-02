@@ -13,6 +13,7 @@ import {
 } from "react";
 import { useTranslation } from "react-i18next";
 import type { BookingMutation } from "@/modules/booking/domain/booking";
+import { isInstrumentGlobalId } from "@/modules/booking/domain/instrumentGlobalId";
 import { calendarEventFocusHref } from "@/modules/booking/pages/calendar/calendarEventFocus";
 import { type TableListAlert, TableListAlertItem } from "@/modules/common/table-list/TableList";
 import { buttonVariants } from "@/modules/common/ui/button";
@@ -37,7 +38,8 @@ const EMPTY_BOOKING_NOTICES: Pick<BookingNoticesValue, "notify"> = { notify: noo
 function hostForPath(pathname: string): BookingNoticeHost | null {
   if (pathname === "/booking/calendar" || pathname.startsWith("/booking/calendar/")) return "calendar";
   if (pathname === "/booking/all-items") return "bookable-items";
-  if (/^\/booking\/bookable-items\/IN\d+(?:\/|$)/.test(pathname)) return "item-detail";
+  const [, section, page, globalId] = pathname.split("/");
+  if (section === "booking" && page === "bookable-items" && isInstrumentGlobalId(globalId)) return "item-detail";
   return null;
 }
 

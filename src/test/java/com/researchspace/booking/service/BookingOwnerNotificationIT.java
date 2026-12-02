@@ -1,6 +1,5 @@
 package com.researchspace.booking.service;
 
-import static com.researchspace.featureflags.FeatureFlags.BOOKING_ENABLED;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -22,6 +21,7 @@ import com.researchspace.model.inventory.Instrument;
 import com.researchspace.model.inventory.InventoryRecord;
 import com.researchspace.model.record.IllegalAddChildOperation;
 import com.researchspace.service.FeatureFlagManager;
+import com.researchspace.testutils.BookingFlagScope;
 import com.researchspace.testutils.RealTransactionSpringTestBase;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -56,26 +56,18 @@ public class BookingOwnerNotificationIT extends RealTransactionSpringTestBase {
     this.featureFlags = featureFlags;
   }
 
-  private boolean originalBookingBaseline;
+  private BookingFlagScope bookingFlag;
 
   @BeforeEach
   public void setUp() throws Exception {
     super.setUp();
     User sysadmin = getSysAdminUser();
-    originalBookingBaseline =
-        featureFlags.getFeatureFlag(BOOKING_ENABLED, sysadmin).orElseThrow().isBaselineValue();
-    featureFlags.updateFeatureFlag(
-        BOOKING_ENABLED, new FeatureFlagManager.Patch(true, false, null), sysadmin, sysadmin);
+    bookingFlag = BookingFlagScope.enable(featureFlags, sysadmin);
   }
 
   @AfterEach
   public void restoreBookingBaseline() throws Exception {
-    User sysadmin = getSysAdminUser();
-    featureFlags.updateFeatureFlag(
-        BOOKING_ENABLED,
-        new FeatureFlagManager.Patch(originalBookingBaseline, false, null),
-        sysadmin,
-        sysadmin);
+    bookingFlag.close();
     super.tearDown();
   }
 

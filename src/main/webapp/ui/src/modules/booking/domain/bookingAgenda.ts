@@ -4,7 +4,7 @@ import {
   bookingHourCycle,
   bookingLocale,
   formatInstantRange,
-  resolveWallClock,
+  needsOffset,
 } from "@/modules/booking/domain/bookingTime";
 import i18n from "@/modules/common/i18n";
 import type { BookingListDocument } from "./booking";
@@ -39,19 +39,6 @@ export function formatBookingAgendaDate(date: string, locale: string, currentYea
     day: "numeric",
     ...(plainDate.year === currentYear ? {} : { year: "numeric" }),
   });
-}
-
-function wallClockIsAmbiguous(zoned: Temporal.ZonedDateTime, timeZone: string): boolean {
-  const localTime = `${String(zoned.hour).padStart(2, "0")}:${String(zoned.minute).padStart(2, "0")}`;
-  return resolveWallClock(zoned.toPlainDate().toString(), localTime, timeZone).kind === "ambiguous";
-}
-
-function needsOffset(startZoned: Temporal.ZonedDateTime, endZoned: Temporal.ZonedDateTime, timeZone: string): boolean {
-  return (
-    startZoned.offset !== endZoned.offset ||
-    wallClockIsAmbiguous(startZoned, timeZone) ||
-    wallClockIsAmbiguous(endZoned, timeZone)
-  );
 }
 
 export function formatBookingAgendaTimeRange(

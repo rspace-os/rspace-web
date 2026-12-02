@@ -6,6 +6,7 @@ import static org.mockito.Mockito.mock;
 import com.researchspace.api.v2.controller.ApiV2ControllerAdvice;
 import com.researchspace.api.v2.controller.ApiV2Problem;
 import com.researchspace.api.v2.controller.ApiV2ProblemFactory;
+import com.researchspace.api.v2.resource.ApiV2ErrorMappingTestSupport;
 import com.researchspace.api.v2.resource.ResourceOperation;
 import com.researchspace.booking.service.*;
 import com.researchspace.booking.service.BookingCreateExecutor;
@@ -30,7 +31,9 @@ class BookingApiV2ControllerAdviceTest {
   private final StaticMessageSource source = new StaticMessageSource();
   private final BookingApiV2ControllerAdvice advice =
       new BookingApiV2ControllerAdvice(
-          new MessageSourceUtils(source), new ApiV2ProblemFactory(new MessageSourceUtils(source)));
+          new MessageSourceUtils(source),
+          new ApiV2ProblemFactory(new MessageSourceUtils(source)),
+          mock(BookingViewerClock.class));
 
   @Test
   void scheduling() {
@@ -106,12 +109,8 @@ class BookingApiV2ControllerAdviceTest {
       for (var reason : InvalidBookingSchedulingSettingsException.Reason.values()) {
         register(reason.errorCode());
         var mapping =
-            spec.errorMappings().get(operation).stream()
-                .filter(
-                    error ->
-                        error.exceptionType() == InvalidBookingSchedulingSettingsException.class)
-                .findFirst()
-                .orElseThrow();
+            ApiV2ErrorMappingTestSupport.registeredFor(
+                spec, operation, InvalidBookingSchedulingSettingsException.class);
         check(
             shared.handleResourceException(
                 mapping.translate(new InvalidBookingSchedulingSettingsException(reason))),
@@ -121,10 +120,8 @@ class BookingApiV2ControllerAdviceTest {
     }
     register(BookingConfigurationLifecycleException.MESSAGE_KEY);
     var lifecycle =
-        spec.errorMappings().get(ResourceOperation.UPDATE).stream()
-            .filter(error -> error.exceptionType() == BookingConfigurationLifecycleException.class)
-            .findFirst()
-            .orElseThrow();
+        ApiV2ErrorMappingTestSupport.registeredFor(
+            spec, ResourceOperation.UPDATE, BookingConfigurationLifecycleException.class);
     check(
         shared.handleResourceException(
             lifecycle.translate(new BookingConfigurationLifecycleException())),
@@ -141,7 +138,8 @@ class BookingApiV2ControllerAdviceTest {
             ApiV2TimeSlotBookingResource.DESCRIPTION,
             mock(MessageSourceUtils.class),
             mock(BookingLocationFilterManager.class),
-            mock(BookingCreateExecutor.class));
+            mock(BookingCreateExecutor.class),
+            mock(BookingViewerClock.class));
     var spec = operations.timeSlotBookingApiV2Resource();
     var shared =
         new ApiV2ControllerAdvice(
@@ -152,10 +150,8 @@ class BookingApiV2ControllerAdviceTest {
         if (reason == BookingPolicyException.Reason.MAXIMUM_DURATION) continue;
         register(reason.errorCode());
         var mapping =
-            spec.errorMappings().get(operation).stream()
-                .filter(error -> error.exceptionType() == BookingPolicyException.class)
-                .findFirst()
-                .orElseThrow();
+            ApiV2ErrorMappingTestSupport.registeredFor(
+                spec, operation, BookingPolicyException.class);
         check(
             shared.handleResourceException(mapping.translate(policyFailure(reason))),
             HttpStatus.BAD_REQUEST,

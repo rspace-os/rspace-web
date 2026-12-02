@@ -1,9 +1,11 @@
 import { Temporal } from "@js-temporal/polyfill";
 import { HttpResponse, http } from "msw";
+import * as v from "valibot";
 import { describe, expect, it } from "vitest";
 import { server } from "@/__tests__/mswServer";
 import { getMyBookingPreferences } from "@/modules/common/api/v2/generated/users/users";
 import {
+  BookingDisplayPreferencesFormSchema,
   bookingTimeZoneOptions,
   mapBookingDisplayPreferences,
   minuteOfDay,
@@ -70,5 +72,36 @@ describe("Booking display preferences", () => {
 
     document = { ...inherited, timeFormat: "SOMETIMES" };
     await expect(readDocument()).rejects.toThrow();
+  });
+});
+
+describe("BookingDisplayPreferencesFormSchema", () => {
+  const replacement = {
+    availabilityWindowStart: "08:00",
+    availabilityWindowEnd: "18:00",
+    timezoneMode: "BROWSER" as const,
+    customTimezone: null,
+    timeFormat: "AUTOMATIC" as const,
+  };
+
+  it.each([
+    ["an inherited replacement", {}],
+    ["a window ending at midnight", { availabilityWindowEnd: "24:00" }],
+    ["a valid custom time zone", { timezoneMode: "CUSTOM", customTimezone: "America/New_York" }],
+  ] as const)("accepts %s", (_name, change) => {
+    expect(v.is(BookingDisplayPreferencesFormSchema, { ...replacement, ...change })).toBe(true);
+  });
+
+  it.each([
+    ["an undefined custom time zone", { customTimezone: undefined }],
+    ["a missing time format", { timeFormat: undefined }],
+    ["a window that ends before it starts", { availabilityWindowStart: "18:00", availabilityWindowEnd: "08:00" }],
+    ["an empty window", { availabilityWindowStart: "08:00", availabilityWindowEnd: "08:00" }],
+    ["a start outside the opening-hours format", { availabilityWindowStart: "8:00" }],
+    ["a custom mode without a time zone", { timezoneMode: "CUSTOM", customTimezone: null }],
+    ["an unknown custom time zone", { timezoneMode: "CUSTOM", customTimezone: "Mars/Olympus" }],
+    ["a time zone outside custom mode", { customTimezone: "America/New_York" }],
+  ] as const)("rejects %s", (_name, change) => {
+    expect(v.is(BookingDisplayPreferencesFormSchema, { ...replacement, ...change })).toBe(false);
   });
 });

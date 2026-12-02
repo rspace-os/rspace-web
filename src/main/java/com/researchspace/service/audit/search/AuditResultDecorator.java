@@ -1,5 +1,7 @@
 package com.researchspace.service.audit.search;
 
+import com.researchspace.model.User;
+import java.util.List;
 import java.util.Locale;
 
 /**
@@ -13,10 +15,10 @@ public interface AuditResultDecorator {
   boolean supports(AuditTrailSearchResult result);
 
   /**
-   * Sets the page's display fields on a supported result: its action, type, details (shown in place
-   * of the recorded description) and resource link.
+   * Sets the page's display fields on each supported result: its action, type, name, details (shown
+   * in place of the recorded description) and resource link, as {@code viewer} reads them.
    */
-  void decorate(AuditTrailSearchResult result, Locale locale);
+  void decorate(List<AuditTrailSearchResult> results, User viewer, Locale locale);
 
   /** The CSV action, type, name and description of a supported result. */
   CsvColumns csvColumns(AuditTrailSearchResult result, Locale locale);

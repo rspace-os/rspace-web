@@ -137,6 +137,14 @@ Unicode `hc` clock cycle. An explicit H12 or H24 Booking preference overrides th
 `BookingNotificationContentCustomizer` or the `BookingNotificationRecipient` snapshot for email. It maps the
 explicit choices to ICU `h12` or `h23`, using `h23` so midnight is 00:00.
 
+`BookingClockFormat` (in `model/booking`) owns that mapping and the ICU formatting, so other Booking
+text uses the same clock. Policy problem details, such as the missing day end in
+`errors.booking.timeSlotBooking.dayEndMissing`, write their time in the requesting subject's H12 or H24
+preference through `BookingViewerClock`; with Automatic, or when the preference cannot be read while
+the error is built, they keep the request locale's clock. Audit-trail details shown in the page use
+the viewer's preference the same way. The audit CSV keeps its fixed locale and clock, because it is a
+data export.
+
 Email has no browser region. Browser timezone mode falls back to the institution zone; Custom and
 Institution modes use their configured zones. With Automatic, the email clock follows the app
 language; an explicit H12 or H24 preference overrides that clock. The email header uses the same saved recipient zone and clock as the body. Booking email subjects name the event and instrument; other notification subjects and headers retain their existing behavior. The stored email message remains

@@ -22,7 +22,8 @@ import org.junit.jupiter.api.Test;
 class BookingAuditResultDecoratorTest {
 
   private final MessageSourceUtils messages = new MessageSourceUtils(new JsonMessageSource());
-  private final BookingAuditResultDecorator decorator = new BookingAuditResultDecorator(messages);
+  private final BookingAuditResultDecorator decorator =
+      new BookingAuditResultDecorator(messages, null);
 
   @Test
   void wordsACancelledBookingAsThePageDid() {
@@ -97,13 +98,14 @@ class BookingAuditResultDecoratorTest {
     HistoricData event =
         new HistoricData(AuditDomain.BOOKING, action, "Any User", AuditData.fromJson(json), "any");
     event.setDescription(description);
-    decorator.decorate(new AuditTrailSearchResult(event, 0L), Locale.US);
+    decorator.decorate(new AuditTrailSearchResult(event, 0L), Locale.US, null);
     return event;
   }
 
   private String details(HistoricData event) {
     String details =
-        BookingAuditDetails.format(BookingAuditDetails.payload(event), messages, Locale.US, true);
+        BookingAuditDetails.format(
+            BookingAuditDetails.payload(event), messages, Locale.US, true, null);
     assertFalse(details.isBlank());
     return details;
   }

@@ -1,11 +1,10 @@
 package com.researchspace.booking.service;
 
 import com.ibm.icu.text.DateFormat;
-import com.ibm.icu.text.DateTimePatternGenerator;
-import com.ibm.icu.util.TimeZone;
-import com.ibm.icu.util.ULocale;
 import com.researchspace.booking.service.BookingDisplayPreferencesManager.ResolvedBookingDisplayPreferences;
+import com.researchspace.model.booking.BookingClockFormat;
 import com.researchspace.model.booking.BookingTimeFormat;
+import com.researchspace.model.booking.BookingTimeZones;
 import com.researchspace.model.comms.Notification;
 import com.researchspace.model.comms.NotificationType;
 import com.researchspace.model.comms.data.BookingNotificationData;
@@ -13,20 +12,16 @@ import com.researchspace.service.MessageSourceUtils;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.nio.charset.StandardCharsets;
-import java.time.DateTimeException;
 import java.time.Instant;
-import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.FormatStyle;
-import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Optional;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.text.StringEscapeUtils;
 import org.slf4j.Logger;
@@ -99,12 +94,15 @@ public class BookingNotificationMessageFormatter {
       return browserZone == null ? fallbackZone : browserZone;
     }
     return switch (preferences.timezoneMode()) {
-      case CUSTOM -> validZone(preferences.customTimezone()).orElse(fallbackZone);
-      case INSTITUTION -> validZone(preferences.institutionTimezone()).orElse(fallbackZone);
+      case CUSTOM ->
+          BookingTimeZones.parseStored(preferences.customTimezone()).orElse(fallbackZone);
+      case INSTITUTION ->
+          BookingTimeZones.parseStored(preferences.institutionTimezone()).orElse(fallbackZone);
       case BROWSER ->
           browserZone != null
               ? browserZone
-              : validZone(preferences.institutionTimezone()).orElse(fallbackZone);
+              : BookingTimeZones.parseStored(preferences.institutionTimezone())
+                  .orElse(fallbackZone);
     };
   }
 
@@ -145,7 +143,13 @@ public class BookingNotificationMessageFormatter {
       Locale locale,
       Locale regionalLocale,
       BookingTimeFormat timeFormat) {
-    return render(type, data, zone, locale, hourCycleKeyword(timeFormat, regionalLocale), "");
+    return render(
+        type,
+        data,
+        zone,
+        locale,
+        BookingClockFormat.hourCycleKeyword(timeFormat, regionalLocale),
+        "");
   }
 
   /**
@@ -160,20 +164,13 @@ public class BookingNotificationMessageFormatter {
       ZoneId zone,
       Locale locale,
       BookingTimeFormat timeFormat) {
-    return render(type, data, zone, locale, hourCycleKeyword(timeFormat, null), absoluteLinkBase);
-  }
-
-  /**
-   * The Unicode {@code hc} keyword for writing times: the explicit clock of {@code timeFormat} when
-   * there is one, otherwise the clock of {@code regionalLocale}, or null for the usual clock of the
-   * message language when both are absent.
-   */
-  static String hourCycleKeyword(BookingTimeFormat timeFormat, Locale regionalLocale) {
-    String explicit = timeFormat == null ? null : timeFormat.hourCycleKeyword();
-    if (explicit != null) {
-      return explicit;
-    }
-    return regionalLocale == null ? null : regionalHourCycleKeyword(regionalLocale);
+    return render(
+        type,
+        data,
+        zone,
+        locale,
+        BookingClockFormat.hourCycleKeyword(timeFormat, null),
+        absoluteLinkBase);
   }
 
   private String render(
@@ -283,13 +280,14 @@ public class BookingNotificationMessageFormatter {
    */
   public static String formatEmailTimestamp(
       Instant instant, BookingNotificationData data, MessageSourceUtils messages, Locale locale) {
-    ZoneId zone = validZone(data.getEmailDisplayTimezone()).orElse(ZoneOffset.UTC);
+    ZoneId zone =
+        BookingTimeZones.parseStored(data.getEmailDisplayTimezone()).orElse(ZoneOffset.UTC);
     return formatInstant(
         instant.toString(),
         zone,
         messages,
         locale,
-        hourCycleKeyword(data.getEmailTimeFormat(), null));
+        BookingClockFormat.hourCycleKeyword(data.getEmailTimeFormat(), null));
   }
 
   private static String formatRangeEnd(
@@ -328,53 +326,12 @@ public class BookingNotificationMessageFormatter {
                 .withLocale(locale)
                 .withZone(zone)
                 .format(value)
-            : formatWithHourCycle(value.toLocalDateTime(), locale, hourCycle, includeDate);
+            : includeDate
+                ? BookingClockFormat.formatDateTime(
+                    value.toLocalDateTime(), locale, hourCycle, DateFormat.MEDIUM, DateFormat.SHORT)
+                : BookingClockFormat.formatTime(value.toLocalTime(), locale, hourCycle);
     String zoneName = DateTimeFormatter.ofPattern("z", locale).withZone(zone).format(value);
     return messages.getMessage(
         ZONED_TIME_KEY, new Object[] {localDateTime, zoneName, zone.getId()}, locale);
-  }
-
-  /**
-   * Formats a wall-clock time in {@code locale}'s words and field order with the 12- or 24-hour
-   * clock named by the Unicode {@code hc} keyword {@code hourCycle}, as the booking pages do.
-   * java.time ignores that keyword, so this uses ICU, which also backs the browser's {@code Intl}
-   * API.
-   */
-  private static String formatWithHourCycle(
-      LocalDateTime wallClock, Locale locale, String hourCycle, boolean includeDate) {
-    ULocale withHourCycle =
-        new ULocale.Builder()
-            .setLocale(ULocale.forLocale(locale))
-            .setUnicodeLocaleKeyword("hc", hourCycle)
-            .build();
-    // ICU formatters are not thread-safe, so each call builds its own. The wall clock is already
-    // in the display zone, so ICU formats it in GMT and never maps the zone to its own tz data.
-    DateFormat formatter =
-        includeDate
-            ? DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT, withHourCycle)
-            : DateFormat.getTimeInstance(DateFormat.SHORT, withHourCycle);
-    formatter.setTimeZone(TimeZone.GMT_ZONE);
-    return formatter.format(Date.from(wallClock.toInstant(ZoneOffset.UTC)));
-  }
-
-  private static String regionalHourCycleKeyword(Locale regionalLocale) {
-    return switch (DateTimePatternGenerator.getInstance(ULocale.forLocale(regionalLocale))
-        .getDefaultHourCycle()) {
-      case HOUR_CYCLE_11 -> "h11";
-      case HOUR_CYCLE_12 -> "h12";
-      case HOUR_CYCLE_23 -> "h23";
-      case HOUR_CYCLE_24 -> "h24";
-    };
-  }
-
-  private static Optional<ZoneId> validZone(String value) {
-    if (value == null || value.isBlank()) {
-      return Optional.empty();
-    }
-    try {
-      return Optional.of(ZoneId.of(value));
-    } catch (DateTimeException ex) {
-      return Optional.empty();
-    }
   }
 }

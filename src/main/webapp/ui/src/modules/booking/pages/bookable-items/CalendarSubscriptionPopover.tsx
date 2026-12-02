@@ -9,7 +9,7 @@ import {
   bookableItemCalendarSubscriptionQuery,
   calendarApplicationUrls,
 } from "@/modules/booking/domain/bookableItemCalendarSubscription";
-import { ApiV2ProblemError } from "@/modules/common/api/v2/ApiV2ProblemError";
+import { isApiV2Problem } from "@/modules/common/api/v2/ApiV2ProblemError";
 import {
   getGetBookingCalendarSubscriptionQueryKey,
   useCreateBookingCalendarSubscription,
@@ -127,7 +127,7 @@ export function CalendarSubscriptionPopover({
       setFocusGoogle(true);
     },
     onError: async (error) => {
-      if (error instanceof ApiV2ProblemError && error.status === 412) {
+      if (isApiV2Problem(error, { status: 412 })) {
         const refreshed = await status.refetch();
         if (!openRef.current) return;
         setConfirming(null);
@@ -291,7 +291,7 @@ export function CalendarSubscriptionPopover({
   };
 
   const manageLink = () => {
-    const rotateConflict = rotateMutation.error instanceof ApiV2ProblemError && rotateMutation.error.status === 412;
+    const rotateConflict = isApiV2Problem(rotateMutation.error, { status: 412 });
     return (
       <div className="space-y-2 border-t pt-4">
         {confirming ? (

@@ -1,9 +1,8 @@
 package com.researchspace.booking.service;
 
-import static com.researchspace.featureflags.FeatureFlags.BOOKING_ENABLED;
-
 import com.researchspace.dao.BookingInstrumentQueryDao;
 import com.researchspace.model.User;
+import com.researchspace.model.booking.BookingSubjects;
 import com.researchspace.service.FeatureFlagManager;
 import com.researchspace.service.inventory.InventoryPermissionUtils;
 import jakarta.ws.rs.NotFoundException;
@@ -32,12 +31,10 @@ public class BookingConfigurationTargetManagerImpl implements BookingConfigurati
 
   @Override
   public List<BookingConfigurationTarget> search(String query, int limit, User subject) {
-    if (subject == null || !subject.isEnabled() || subject.isAccountLocked()) {
+    if (!BookingSubjects.isActive(subject)) {
       throw new AuthorizationException("errors.api.v2.authenticationRequired");
     }
-    if (!featureFlags.isFeatureFlagEnabled(BOOKING_ENABLED, subject)) {
-      throw new NotFoundException();
-    }
+    BookingAccessGuards.requireEnabled(featureFlags, subject, NotFoundException::new);
     return instrumentDao.searchEligibleBookingTargets(query, limit, subject).stream()
         .map(
             instrument ->
