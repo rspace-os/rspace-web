@@ -7,7 +7,6 @@ import { NuqsTestingAdapter, type OnUrlUpdateFunction } from "nuqs/adapters/test
 import { type ComponentProps, Suspense, useState } from "react";
 import * as v from "valibot";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createTestQueryClient, queryClientWrapper } from "@/__tests__/helpers/testQueryClient";
 import { v2ListEnvelope } from "@/__tests__/helpers/v2ListEnvelope";
 import { MemoryHistoryNuqsAdapter } from "@/__tests__/MemoryHistoryNuqsAdapter";
 import { server } from "@/__tests__/mswServer";
@@ -108,6 +107,14 @@ function Harness({
 const harness: {
   table?: { setFilters: (filters: never) => void; setPage: (page: { pageIndex: number; pageSize: number }) => void };
 } = {};
+function createTestQueryClient(): QueryClient {
+  return new QueryClient({ defaultOptions: { queries: { retry: false } } });
+}
+function queryClientWrapper(client: QueryClient = createTestQueryClient()) {
+  return function QueryClientWrapper({ children }: { children: React.ReactNode }) {
+    return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+  };
+}
 function Providers({ children, searchParams = "" }: { children: React.ReactNode; searchParams?: string }) {
   const [client] = useState(createTestQueryClient);
   return (
