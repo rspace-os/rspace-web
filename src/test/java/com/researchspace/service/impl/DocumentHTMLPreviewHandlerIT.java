@@ -12,12 +12,18 @@ import com.researchspace.service.DocumentHTMLPreviewHandler;
 import com.researchspace.testutils.RealTransactionSpringTestBase;
 import com.researchspace.testutils.TestGroup;
 import org.apache.shiro.authz.AuthorizationException;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
 public class DocumentHTMLPreviewHandlerIT extends RealTransactionSpringTestBase {
 
   private @Autowired DocumentHTMLPreviewHandler previewer;
+
+  @BeforeEach
+  public void setUp() throws Exception {
+    super.setUp();
+  }
 
   @Test
   public void previewIsAuthorisedOnEveryRequestWhetherCachedOrNot() {
