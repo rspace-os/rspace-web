@@ -3,6 +3,7 @@ import { NuqsAdapter } from "nuqs/adapters/react";
 import { useState } from "react";
 import { fn } from "storybook/test";
 import * as v from "valibot";
+import type { CollectionRow } from "@/modules/common/collection/config";
 import { resolveCollectionConfig } from "@/modules/common/collection/resolveConfig";
 import I18nRoot from "@/modules/common/i18n/I18nRoot";
 import { usePersistedTableList, useTableList } from "./hooks/useTableList";
@@ -22,7 +23,13 @@ export const researchRecordSchema = v.object({
   modifiedAt: v.string(),
 });
 
-export const storyConfig = resolveCollectionConfig<ResearchRecord>({
+// The minimal row lets the API v2 story use this configuration too: there a row always carries only the id and title.
+export const storyConfig = resolveCollectionConfig<
+  ResearchRecord,
+  "id",
+  "title",
+  CollectionRow<ResearchRecord, "id" | "title">
+>({
   slug: "research-records",
   idField: "id",
   labels: {

@@ -35,13 +35,14 @@ export type HeaderRendererContext<TDocument> = {
   field: ResolvedFieldConfig<TDocument>;
 };
 
-export type CellRendererContext<TDocument> = HeaderRendererContext<TDocument> & {
-  row: TDocument;
+/** `TRow` is the row a cell receives, which may carry fewer fields than the document (an API v2 projection). */
+export type CellRendererContext<TDocument, TRow = TDocument> = HeaderRendererContext<TDocument> & {
+  row: TRow;
   value: TDocument[FieldName<TDocument>];
 };
 
 export type HeaderRenderer<TDocument> = (context: HeaderRendererContext<TDocument>) => ReactNode;
-export type CellRenderer<TDocument> = (context: CellRendererContext<TDocument>) => ReactNode;
+export type CellRenderer<TDocument, TRow = TDocument> = (context: CellRendererContext<TDocument, TRow>) => ReactNode;
 
 export type FieldCapabilities = {
   sortable?: boolean;
@@ -51,7 +52,7 @@ export type FieldCapabilities = {
 
 export type ResolvedFieldCapabilities = Required<FieldCapabilities>;
 
-export type FieldListConfig<TDocument> = {
+export type FieldListConfig<TDocument, TRow = TDocument> = {
   /** Initial column width in CSS pixels. */
   width?: number;
   /** Smallest user-selected column width in CSS pixels. */
@@ -59,7 +60,7 @@ export type FieldListConfig<TDocument> = {
   descriptionKey?: CollectionTranslationKey;
   description?: string;
   renderHeader?: HeaderRenderer<TDocument>;
-  renderCell?: CellRenderer<TDocument>;
+  renderCell?: CellRenderer<TDocument, TRow>;
   /** Raw source metadata for a locale-sensitive value rendered by the table presentation. */
   valueSource?: FieldValueSource<TDocument>;
   dependencies?: readonly FieldName<TDocument>[];
@@ -120,6 +121,7 @@ export type FieldOrigin = {
 type BaseFieldConfig<
   TDocument,
   TFormConfig extends FieldFormConfig<TDocument, string> = FieldFormConfig<TDocument, never>,
+  TRow = TDocument,
 > = {
   name: FieldName<TDocument>;
   /** Translated label; derived API fields use `derivedLabel` instead. */
@@ -132,35 +134,35 @@ type BaseFieldConfig<
   capabilities?: FieldCapabilities;
   origin?: FieldOrigin;
   filterPicker?: RelationshipFilterPicker;
-  list?: false | FieldListConfig<TDocument>;
+  list?: false | FieldListConfig<TDocument, TRow>;
   form?: false | TFormConfig;
 };
 
-export type FieldConfig<TDocument> =
-  | (BaseFieldConfig<TDocument, FieldFormConfig<TDocument, "text" | "textarea" | "time">> & {
+export type FieldConfig<TDocument, TRow = TDocument> =
+  | (BaseFieldConfig<TDocument, FieldFormConfig<TDocument, "text" | "textarea" | "time">, TRow> & {
       type: "text";
       maximumLength?: number;
     })
-  | (BaseFieldConfig<TDocument> & {
+  | (BaseFieldConfig<TDocument, FieldFormConfig<TDocument, never>, TRow> & {
       type: "number";
     })
-  | (BaseFieldConfig<TDocument> & {
+  | (BaseFieldConfig<TDocument, FieldFormConfig<TDocument, never>, TRow> & {
       type: "boolean";
     })
-  | (BaseFieldConfig<TDocument> & {
+  | (BaseFieldConfig<TDocument, FieldFormConfig<TDocument, never>, TRow> & {
       type: "dateTime";
     })
-  | (BaseFieldConfig<TDocument, SelectFieldFormConfig<TDocument>> & {
+  | (BaseFieldConfig<TDocument, SelectFieldFormConfig<TDocument>, TRow> & {
       type: "select";
       options: readonly SelectOption[];
     })
-  | (BaseFieldConfig<TDocument> & {
+  | (BaseFieldConfig<TDocument, FieldFormConfig<TDocument, never>, TRow> & {
       type: "relationship";
       relationTo: string;
       hasMany: boolean;
     });
 
-export type ResolvedFieldConfig<TDocument> = FieldConfig<TDocument> & {
+export type ResolvedFieldConfig<TDocument, TRow = TDocument> = FieldConfig<TDocument, TRow> & {
   capabilities: ResolvedFieldCapabilities;
 };
 
@@ -168,12 +170,13 @@ export type ResolvedFieldConfig<TDocument> = FieldConfig<TDocument> & {
  * `TId` and `TTitle` carry the literal `idField` and `useAsTitle` names. A request always selects
  * these two fields, so `CollectionRow` uses them to state which fields a row always carries. Declare
  * a configuration with `satisfies` rather than a type annotation, because an annotation widens both
- * names back to every field name and the row type then states nothing.
+ * names back to every field name and the row type then states nothing. `TRow` is the row cell renderers receive.
  */
 export type CollectionConfig<
   TDocument,
   TId extends FieldName<TDocument> = FieldName<TDocument>,
   TTitle extends FieldName<TDocument> = FieldName<TDocument>,
+  TRow = TDocument,
 > = {
   slug: string;
   idField: TId;
@@ -192,15 +195,16 @@ export type CollectionConfig<
   };
   relationshipSources?: Readonly<Record<string, RelationshipSource>>;
   runtimeNamespaces?: readonly string[];
-  fields: readonly FieldConfig<TDocument>[];
+  fields: readonly FieldConfig<TDocument, TRow>[];
 };
 
 export type ResolvedCollectionConfig<
   TDocument,
   TId extends FieldName<TDocument> = FieldName<TDocument>,
   TTitle extends FieldName<TDocument> = FieldName<TDocument>,
-> = Omit<CollectionConfig<TDocument, TId, TTitle>, "fields"> & {
-  fields: readonly ResolvedFieldConfig<TDocument>[];
+  TRow = TDocument,
+> = Omit<CollectionConfig<TDocument, TId, TTitle, TRow>, "fields"> & {
+  fields: readonly ResolvedFieldConfig<TDocument, TRow>[];
   runtimeSources?: readonly RuntimeNamespaceSummary[];
 };
 

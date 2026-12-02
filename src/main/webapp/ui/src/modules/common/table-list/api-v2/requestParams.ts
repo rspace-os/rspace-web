@@ -1,10 +1,12 @@
+import type { IsStringLiteral, IsUnion } from "type-fest";
 import type {
   ApiV2CollectionParams,
   ApiV2ListOperation,
   ApiV2RuntimeFieldsOperation,
 } from "@/modules/common/api/v2/apiV2Resources";
+import type { IsLiteralTuple } from "@/modules/common/api/v2/apiV2Selected";
 import type { ApiV2FilterResource, ApiV2WhereObject } from "@/modules/common/api/v2/apiV2Where";
-import type { FieldName } from "@/modules/common/collection/config";
+import type { CollectionRow, FieldName } from "@/modules/common/collection/config";
 import type { CollectionQueryState, FilterExpression } from "../types";
 import { allOf } from "../utils/expressions";
 import type { ApiV2CollectionAdapter } from "./adapter";
@@ -40,6 +42,32 @@ export type ApiV2CollectionResourceOf<TEntry> = ApiV2CollectionResource<
 
 export type ApiV2CollectionProjection<TDocument> = "visible" | { fixed: readonly FieldName<TDocument>[] };
 
+/** `K` when it is exactly one string literal; a union or a widened name guarantees nothing. */
+export type Single<K> = IsStringLiteral<K> extends true ? (IsUnion<K> extends true ? never : K) : never;
+
+/**
+ * The names a projection type guarantees: a fixed projection's names when it is one literal tuple, else none. A union
+ * of projections, a union of tuples or a widened array might select any one of its members.
+ */
+export type FixedGuarantee<P> =
+  IsUnion<P> extends true
+    ? never
+    : P extends { readonly fixed: infer F extends readonly unknown[] }
+      ? IsUnion<F> extends true
+        ? never
+        : IsLiteralTuple<F> extends true
+          ? Extract<F[number], string>
+          : never
+      : never;
+
+/** A row of an API v2 table: the id, the title and a literal fixed projection are always present. */
+export type ApiV2Row<
+  TDocument,
+  TId extends FieldName<TDocument>,
+  TTitle extends FieldName<TDocument>,
+  P,
+> = CollectionRow<TDocument, Extract<Single<TId> | Single<TTitle> | FixedGuarantee<P>, FieldName<TDocument>>>;
+
 type BaseFilterValue<TDocument, R extends ApiV2FilterResource> = FilterExpression<TDocument> | ApiV2WhereObject<R>;
 
 /**
@@ -52,13 +80,18 @@ export type ApiV2BaseFilter<TDocument, R extends ApiV2FilterResource> = [R] exte
       | ((expression: FilterExpression<TDocument> | null) => FilterExpression<TDocument> | undefined)
   : ApiV2WhereObject<R> | ((expression: FilterExpression<TDocument> | null) => ApiV2WhereObject<R> | undefined);
 
-export type ApiV2CollectionFetchOptions<TDocument, R extends ApiV2FilterResource = never> = {
+export type ApiV2CollectionFetchOptions<
+  TDocument,
+  R extends ApiV2FilterResource = never,
+  TRow = TDocument,
+  P extends ApiV2CollectionProjection<TDocument> = ApiV2CollectionProjection<TDocument>,
+> = {
   depth?: number;
   /** Identity used for selection resets, never query keys. */
   authScope?: string | number;
-  projection?: ApiV2CollectionProjection<TDocument>;
+  projection?: P;
   baseFilter?: ApiV2BaseFilter<TDocument, R>;
-  validateRows?: (rows: readonly TDocument[]) => void;
+  validateRows?: (rows: readonly TRow[]) => void;
 };
 
 export function projectedState<TDocument>(
