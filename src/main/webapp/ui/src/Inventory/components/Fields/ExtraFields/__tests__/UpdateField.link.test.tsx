@@ -814,4 +814,25 @@ describe("UpdateField — filestore target", () => {
     const updateExtraField = record.updateExtraField;
     expect(vi.mocked(updateExtraField).mock.calls.at(-1)?.[1].link?.filestoreTarget?.nfsId).toBe(4711);
   });
+
+  it("takes a re-pick of the same item with the same id as no change", async () => {
+    const user = userEvent.setup();
+    const extraField = makeExtraField({
+      id: 4,
+      name: "Raw data",
+      type: "Link",
+      initial: false,
+      link: {
+        relationType: "IsSourceOf",
+        targetGlobalId: "",
+        versionPin: null,
+        filestoreTarget: { filestoreId: 12, remotePath: "/XRD/run.dat", nfsId: 4711 },
+      },
+    });
+    renderUpdateField(extraField, makeRecord());
+
+    await pickIrodsItem(user);
+
+    expect(screen.getByRole("button", { name: UPDATE_FIELD_LABEL })).toBeDisabled();
+  });
 });

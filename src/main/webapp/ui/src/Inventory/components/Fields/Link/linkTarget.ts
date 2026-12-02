@@ -92,7 +92,10 @@ export function filestoreTargetOf(file: GalleryFile): { target: FilestoreLinkTar
   return { target, filestoreName: filestore.name };
 }
 
-/** Same filestore, path and id, an absent id counting as null; the server's validator has the matching rule. */
+/**
+ * Same filestore, path and id, an absent id counting as null. Stricter than the server, which keeps
+ * a stored id when the payload has none.
+ */
 export function isSameFilestoreTarget(
   a: FilestoreLinkTarget | null | undefined,
   b: FilestoreLinkTarget | null | undefined,

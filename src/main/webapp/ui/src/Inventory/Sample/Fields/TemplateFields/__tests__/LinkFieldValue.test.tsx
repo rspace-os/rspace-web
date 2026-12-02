@@ -915,6 +915,22 @@ describe("LinkFieldValue", () => {
     expect(screen.getByRole("button", { name: "inventory:sample.fields.linkFieldValue.applyLabel" })).toBeDisabled();
   });
 
+  it("does not read a refetched link whose id alone changed as changed", () => {
+    const setLinkEditInProgress = vi.fn();
+    const field = linkField({ setLinkEditInProgress, link: committedFilestoreLink({ nfsId: 9 }) });
+    const { rerender } = renderItemField(field);
+
+    // the same path saved again with another id, e.g. from another tab
+    const refetched = { ...field, link: committedFilestoreLink({ nfsId: 4711 }) } as Field;
+    rerender(
+      <ThemeProvider theme={materialTheme}>
+        <LinkFieldValue field={refetched} sourceGlobalId="SA1" disabled={false} allowFilestoreTarget />
+      </ThemeProvider>,
+    );
+
+    expect(setLinkEditInProgress).toHaveBeenLastCalledWith(false);
+  });
+
   it("offers no Browse filestores unless the caller allows a filestore target", () => {
     // the template editor renders this component without the prop
     mockDeploymentProperty.mockClear();
