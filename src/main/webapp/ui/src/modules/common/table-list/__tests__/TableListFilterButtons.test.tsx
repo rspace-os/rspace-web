@@ -118,6 +118,18 @@ describe("TableList filter buttons", () => {
     expect(screen.queryByRole("switch", { name: "Available now" })).not.toBeInTheDocument();
   });
 
+  it("returns focus to the popover's Filters button when the filter panel it opened is closed", async () => {
+    const user = userEvent.setup();
+    render(<Harness presentation="menu" />);
+    const filters = screen.getByRole("button", { name: "common:tableList.filters.noneApplied" });
+    await user.click(filters);
+    await user.click(await screen.findByRole("button", { name: "common:tableList.filters.editFilters" }));
+
+    await user.click(await screen.findByRole("button", { name: "common:tableList.actions.closeFilters" }));
+
+    expect(filters).toHaveFocus();
+  });
+
   it("keeps quick filters in the toolbar when there is no filter panel to open", () => {
     render(<Harness presentation="menu" hideFilterPanel />);
     expect(screen.getByRole("button", { name: "Available now" })).toHaveAttribute("aria-pressed", "false");
