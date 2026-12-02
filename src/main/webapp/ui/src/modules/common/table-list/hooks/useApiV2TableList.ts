@@ -114,6 +114,24 @@ function useApiV2Totals<R extends ApiV2FilterResource>({
   return totals.data;
 }
 
+/** The restored-view issue for a restore problem, or none. */
+function restoredViewIssueFor(
+  problem: TableListRestoredViewIssue["kind"] | null,
+  raw: Pick<RawTableView, "where" | "columns">,
+  retry: () => unknown,
+  remove: () => void,
+): TableListRestoredViewIssue | undefined {
+  if (problem === null) return undefined;
+  return {
+    kind: problem,
+    encoded: raw.where ?? raw.columns ?? "",
+    retry: () => {
+      void retry();
+    },
+    remove,
+  };
+}
+
 /**
  * The table props with the API v2 status applied in order. A request the query codec rejects is an error. Pending
  * runtime fields then show loading with every control off, replacing `features`; otherwise a restored view that cannot
@@ -208,19 +226,17 @@ function useApiV2TableListFromStore<
     metadata: suppliedMetadata,
   });
   const { runtimeFields, selectRuntimeField } = fields;
-  const metadata = fields.metadata;
-  const authScope = fields.scope;
-  const dataScope = JSON.stringify([resource.name, authScope]);
+  const dataScope = JSON.stringify([resource.name, fields.scope]);
   const adapter = useMemo(
     () =>
       buildApiV2CollectionAdapter<TDocument, ApiV2FilterResourceOf<TEntry>>({
         config,
-        metadata,
+        metadata: fields.metadata,
         runtimeFields,
         documentSchema,
         mapDocument: options.mapDocument,
       }),
-    [config, documentSchema, options.mapDocument, metadata, runtimeFields],
+    [config, documentSchema, options.mapDocument, fields.metadata, runtimeFields],
   );
   const rowConfig = adapter.config as unknown as ResolvedCollectionConfig<Row>;
   const [base] = useState(() => initialQueryState(rowConfig, table?.initialState));
@@ -236,13 +252,18 @@ function useApiV2TableListFromStore<
   });
   // The query codec throws for a state the metadata forbids (a limit, a wildcard, an invalid picker
   // value). Such a state must never be built while rendering, so callers check it here first.
-  const requestError = (state: CollectionQueryState<Row>): unknown => {
+  const attemptParams = (
+    state: CollectionQueryState<Row>,
+  ): { params: ApiV2CollectionParams<ApiV2FilterResourceOf<TEntry>> } | { error: unknown } => {
     try {
-      parametersFor(state);
-      return null;
+      return { params: parametersFor(state) };
     } catch (error) {
-      return error;
+      return { error };
     }
+  };
+  const requestError = (state: CollectionQueryState<Row>): unknown => {
+    const attempt = attemptParams(state);
+    return "error" in attempt ? attempt.error : null;
   };
   const resolvedView = gatedView(parseRawTableView(raw, rowConfig), featureEnabled);
   const unresolved = resolvedView.where === null || resolvedView.sort === null || resolvedView.columns === null;
@@ -250,13 +271,17 @@ function useApiV2TableListFromStore<
     ...viewQueryMembers(base, resolvedView, table?.features, normalizeExpression),
     page: { pageIndex: 0, pageSize: 1 },
   });
-  const invalid =
-    store.malformed ||
-    fields.missing.length > 0 ||
-    // Ahead of restoredState(), which would take the base value for an invalid member.
-    unresolved ||
-    (!fields.pending && requestError(restoredState()) !== null);
-  const blocked = fields.pending || fields.error !== null || invalid;
+  const restoreProblem: TableListRestoredViewIssue["kind"] | null =
+    fields.error !== null
+      ? "network"
+      : store.malformed ||
+          fields.missing.length > 0 ||
+          // Ahead of restoredState(), which would take the base value for an invalid member.
+          unresolved ||
+          (!fields.pending && requestError(restoredState()) !== null)
+        ? "invalid"
+        : null;
+  const blocked = fields.pending || restoreProblem !== null;
   const view = useTableViewState<Row>({
     config: rowConfig,
     base,
@@ -266,8 +291,9 @@ function useApiV2TableListFromStore<
     reject: requestError,
     parsed: blocked ? null : resolvedView,
   });
-  const stateError = view.blocked ? null : requestError(view.state);
-  const ready = (state: CollectionQueryState<Row>) => !view.blocked && requestError(state) === null;
+  // The query hook reads only `view.state`, so one codec run per render serves the key, the request and `enabled`.
+  const current = view.blocked ? null : attemptParams(view.state);
+  const stateError = current !== null && "error" in current ? current.error : null;
   const totalState = (state: CollectionQueryState<Row>) => ({
     ...state,
     visibleFields: [],
@@ -289,15 +315,18 @@ function useApiV2TableListFromStore<
     dataSource: {
       type: "remote" as const,
       dataScope,
-      queryKey: (state: CollectionQueryState<Row>) =>
-        ready(state) ? resource.list.queryKey(parametersFor(state)) : resource.list.queryKey(),
+      queryKey: () =>
+        current !== null && "params" in current ? resource.list.queryKey(current.params) : resource.list.queryKey(),
       wire: {
-        request: (state: CollectionQueryState<Row>, { signal }: { signal: AbortSignal }) =>
-          resource.list.request(parametersFor(state), { signal }),
+        request: (_state: CollectionQueryState<Row>, { signal }: { signal: AbortSignal }) => {
+          // Unreachable: the query is disabled without parameters.
+          if (current === null || !("params" in current)) throw new Error("API V2 table request without parameters");
+          return resource.list.request(current.params, { signal });
+        },
         select: parsePage,
       },
       ...query,
-      enabled: ready,
+      enabled: current !== null && "params" in current,
     },
   };
   const result = tableListResult<Row>(
@@ -331,17 +360,7 @@ function useApiV2TableListFromStore<
     {
       requestError: stateError,
       pending: fields.pending,
-      restoredViewIssue:
-        invalid || fields.error
-          ? {
-              kind: fields.error ? "network" : "invalid",
-              encoded: raw.where ?? raw.columns ?? "",
-              retry: () => {
-                void fields.retry();
-              },
-              remove: store.remove,
-            }
-          : undefined,
+      restoredViewIssue: restoredViewIssueFor(restoreProblem, raw, fields.retry, store.remove),
     },
   );
   return {
