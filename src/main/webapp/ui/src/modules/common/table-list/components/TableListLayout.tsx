@@ -1,6 +1,6 @@
 import { onlineManager } from "@tanstack/react-query";
 import type { Namespace } from "i18next";
-import { use, useCallback, useId, useState, useSyncExternalStore } from "react";
+import { use, useId, useState, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
 import { collectionText } from "@/modules/common/collection/config";
 import {
@@ -10,7 +10,7 @@ import {
 import { cn } from "@/modules/common/utils/cn";
 import { useRowActionColumn } from "../hooks/useRowActionColumn";
 import { TableListFocusContext, useTableListFocus } from "../hooks/useTableListFocus";
-import { TableListPageRegistryContext } from "../TableListPageRegistry";
+import { TableListPageRegistryContext, useTableListRegistration } from "../TableListPageRegistry";
 import type { TableListProps } from "../types";
 import { visibleFilterCount } from "../utils/filterDrafts";
 import { RestoredViewIssue } from "./RestoredViewIssue";
@@ -84,29 +84,12 @@ export function TableListLayout<TDocument extends Record<string, unknown>>({
     instanceId,
     `"${slug}" (${collectionLabel})`,
   );
-  // Stable per identity: a new callback re-attaches the store, dropping a focus request an alert just made.
-  const attachRoot = useCallback(
-    (node: HTMLElement) => {
-      const detach = attachFocus(node);
-      const release =
-        parameterPrefix === undefined || storageKey === undefined
-          ? undefined
-          : registry.register(instanceId, slug, [
-              { kind: "parameterPrefix", value: parameterPrefix },
-              { kind: "storageKey", value: storageKey },
-            ]);
-      return () => {
-        release?.();
-        detach();
-      };
-    },
-    [attachFocus, instanceId, parameterPrefix, registry, slug, storageKey],
-  );
+  useTableListRegistration(registry, instanceId, slug, parameterPrefix, storageKey);
   const filterCount = visibleFilterCount(features.filtering);
   const { uiColumns: tableUiColumns, interaction } = useRowActionColumn({ rowActions, uiColumns, rows, getRowId });
   return (
     <TableListAlertsStoreProvider store={alerts}>
-      <section ref={attachRoot} data-table-list className={cn("text-foreground", childOverrides)}>
+      <section ref={attachFocus} data-table-list className={cn("text-foreground", childOverrides)}>
         {hideHeader ? null : (
           <div className={cn(variant === "card" && "mb-5")}>
             <TableListHeader
