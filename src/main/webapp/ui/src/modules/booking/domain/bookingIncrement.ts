@@ -119,10 +119,7 @@ export function incrementViolation(
   if (wholeIncrements && Temporal.PlainTime.compare(zonedStart.toPlainTime(), zonedEnd.toPlainTime()) === 0) {
     return null;
   }
-  if (
-    wholeIncrements &&
-    resolveWallClock(zonedEnd.toPlainDate().toString(), localTimeString(zonedStart), timezone).kind === "nonexistent"
-  ) {
+  if (wholeIncrements && dayIncrementEnd(startInstant, timezone, days).resolution.kind === "nonexistent") {
     return "dayEndMissing";
   }
   return "duration";
