@@ -8,8 +8,9 @@ import {
   type ResolvedFieldConfig,
 } from "@/modules/common/collection/config";
 import { useFieldLabels } from "@/modules/common/collection/useFieldLabels";
-import { Field, FieldContent, FieldDescription, FieldError, FieldLabel } from "@/modules/common/ui/field";
+import { FieldContent } from "@/modules/common/ui/field";
 import { FieldHelpTooltip } from "@/modules/common/ui/field-help-tooltip";
+import { baseUiFrame, structuredFrame } from "./FormFieldFrame";
 import { formData } from "./formData";
 import type { ControlProps, FieldLayout, RelationshipOptions } from "./RenderFields.types";
 import { RESPONSIVE_INLINE_FIELD_ROW_CLASS_NAME } from "./responsiveFieldLayout";
@@ -20,6 +21,7 @@ export function FormField<
 >({
   children,
   disabled,
+  explicitControlWiring = false,
   fieldConfig,
   form,
   layout = "stacked",
@@ -30,6 +32,8 @@ export function FormField<
 }: {
   children: (props: ControlProps<TDocument, TType>) => ReactNode;
   disabled: boolean;
+  /** For a control Base UI's field does not wire: the label targets `id`, and the control wires itself. */
+  explicitControlWiring?: boolean;
   fieldConfig: Extract<ResolvedFieldConfig<TDocument>, { type: TType }>;
   form: FormStore;
   layout?: FieldLayout;
@@ -59,7 +63,7 @@ export function FormField<
   const description =
     formConfig?.description ?? (formConfig?.descriptionKey ? keyText(formConfig.descriptionKey) : undefined);
   const descriptionId = description ? `${id}-description` : undefined;
-  const errors = fieldApi.errors?.map((message) => ({ message })) ?? [];
+  const errors = fieldApi.errors ?? [];
   const invalid = errors.length > 0;
   const errorId = invalid ? `${id}-error` : undefined;
   const describedBy = [descriptionId, errorId].filter(Boolean).join(" ") || undefined;
@@ -86,14 +90,18 @@ export function FormField<
     relationshipOptions,
     relationshipSources,
   });
+  const structured = fieldConfig.type === "array" || fieldConfig.type === "object";
+  const Frame = structured ? structuredFrame : baseUiFrame;
+  const labelFor = structured || explicitControlWiring ? id : undefined;
+  const frameState = { disabled, invalid, readOnly: Boolean(fieldConfig.readOnly) };
   const details = (
     <>
       {description ? (
-        <FieldDescription id={descriptionId} className={checkboxHelp ? "sr-only" : undefined}>
+        <Frame.Description id={descriptionId} className={checkboxHelp ? "sr-only" : undefined}>
           {description}
-        </FieldDescription>
+        </Frame.Description>
       ) : null}
-      <FieldError id={errorId} errors={errors} />
+      <Frame.Error id={errorId} errors={errors} />
     </>
   );
 
@@ -101,20 +109,16 @@ export function FormField<
   // label and one for the control, whichever order the field type prefers.
   if (layout === "inline") {
     return (
-      <Field
-        className={RESPONSIVE_INLINE_FIELD_ROW_CLASS_NAME}
-        data-disabled={disabled || fieldConfig.readOnly}
-        data-invalid={invalid}
-      >
+      <Frame.Root {...frameState} className={RESPONSIVE_INLINE_FIELD_ROW_CLASS_NAME}>
         {/* Only once the row is two columns: the label cell would otherwise stretch to the row and
             drop its text to the top, above a control centred in its own 36 px line. self-start keeps
             the label box to that same 36 px at the top of the row, so a tall control (a textarea)
             aligns the label with its first line rather than its middle. Stacked, the label sits
             directly above its control and needs no line box of its own. */}
         <div className="flex min-w-0 items-center gap-1 @md:self-start">
-          <FieldLabel htmlFor={id} className="@md:min-h-9 @md:items-center @md:self-start">
+          <Frame.Label htmlFor={labelFor} className="@md:min-h-9 @md:items-center @md:self-start">
             {labelBody}
-          </FieldLabel>
+          </Frame.Label>
           {checkboxHelp}
         </div>
         {/* min-h-9 matches an input's height, so a short control (a switch) keeps
@@ -123,26 +127,26 @@ export function FormField<
           {control}
           {details}
         </FieldContent>
-      </Field>
+      </Frame.Root>
     );
   }
 
   return orientation === "horizontal" ? (
-    <Field orientation="horizontal" data-disabled={disabled || fieldConfig.readOnly} data-invalid={invalid}>
+    <Frame.Root {...frameState} orientation="horizontal">
       {control}
       <FieldContent>
         <div className="flex min-w-0 items-center gap-1">
-          <FieldLabel htmlFor={id}>{label}</FieldLabel>
+          <Frame.Label htmlFor={labelFor}>{label}</Frame.Label>
           {checkboxHelp}
         </div>
         {details}
       </FieldContent>
-    </Field>
+    </Frame.Root>
   ) : (
-    <Field data-disabled={disabled || fieldConfig.readOnly} data-invalid={invalid}>
-      <FieldLabel htmlFor={id}>{labelBody}</FieldLabel>
+    <Frame.Root {...frameState}>
+      <Frame.Label htmlFor={labelFor}>{labelBody}</Frame.Label>
       {control}
       {details}
-    </Field>
+    </Frame.Root>
   );
 }
