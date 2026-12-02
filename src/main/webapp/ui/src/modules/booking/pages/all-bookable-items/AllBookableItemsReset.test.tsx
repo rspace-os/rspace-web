@@ -66,7 +66,7 @@ function renderAllBookableItems(initialEntry: string) {
   return router.history;
 }
 
-it("resets search, sorting and columns together, leaving none of them in the URL", async () => {
+it("resets search, sorting and columns together, leaving none of them in the URL and focus on Filters", async () => {
   const names = parameterNames(allBookableItemsTable);
   const view = new URLSearchParams({
     [names.search]: "confocal",
@@ -85,4 +85,5 @@ it("resets search, sorting and columns together, leaving none of them in the URL
   });
   expect(screen.getByRole("textbox", { name: "common:tableList.search.label" })).toHaveValue("");
   expect(screen.queryByRole("button", { name: "common:tableList.actions.resetToDefaults" })).not.toBeInTheDocument();
+  expect(document.activeElement).toHaveAttribute("data-table-list-filters");
 });
