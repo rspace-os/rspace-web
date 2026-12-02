@@ -152,7 +152,6 @@
     "ketcher-standalone": "3.21.0",
     "leaflet": "1.9.4",
     "mobx": "7.1.8",
-    "mobx-react": "10.0.4",
     "mobx-react-lite": "5.1.4",
     "pdfjs-dist": "6.5.438",
     "photoswipe": "5.4.4",

@@ -378,9 +378,6 @@ importers:
       mobx:
         specifier: 7.1.8
         version: 7.1.8
-      mobx-react:
-        specifier: 10.0.4
-        version: 10.0.4(@types/react@19.3.3)(mobx@7.1.8)(react@19.3.1)
       mobx-react-lite:
         specifier: 5.1.4
         version: 5.1.4(@types/react@19.3.3)(mobx@7.1.8)(react@19.3.1)
@@ -5601,19 +5598,6 @@ packages:
 
   mobx-react-lite@5.1.4:
     resolution: {integrity: sha512-05czVT1a+xN/ngy1zxhKH5dhXh3F/9ER6Ioh2ysZYzIm/mPDXWVj8AkiPsjnXtDYLNdn/etxCB0cX2bRZGOKsw==}
-    peerDependencies:
-      '@types/mobx': '*'
-      '@types/react': '*'
-      mobx: ^7.0.0
-      react: ^18 || ^19
-    peerDependenciesMeta:
-      '@types/mobx':
-        optional: true
-      '@types/react':
-        optional: true
-
-  mobx-react@10.0.4:
-    resolution: {integrity: sha512-O3luF6o+UZ2AV3dBPj+kWxTVF7dk8vlcwMEW67n87AucLiYlF4lke6886b5mEHTOCijHvjgqOd9SUrepWAT+Ng==}
     peerDependencies:
       '@types/mobx': '*'
       '@types/react': '*'
@@ -12659,14 +12643,6 @@ snapshots:
   mobx-react-lite@5.1.4(@types/react@19.3.3)(mobx@7.1.8)(react@19.3.1):
     dependencies:
       mobx: 7.1.8
-      react: 19.3.1
-    optionalDependencies:
-      '@types/react': 19.3.3
-
-  mobx-react@10.0.4(@types/react@19.3.3)(mobx@7.1.8)(react@19.3.1):
-    dependencies:
-      mobx: 7.1.8
-      mobx-react-lite: 5.1.4(@types/react@19.3.3)(mobx@7.1.8)(react@19.3.1)
       react: 19.3.1
     optionalDependencies:
       '@types/react': 19.3.3
