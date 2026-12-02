@@ -307,6 +307,7 @@ export function CalendarSubscriptionPopover({
                 variant="destructive"
                 size="sm"
                 disabled={changing || status.data === undefined}
+                focusableWhenDisabled={rotateMutation.isPending || revokeMutation.isPending}
                 aria-busy={rotateMutation.isPending || revokeMutation.isPending}
                 onClick={() =>
                   confirming === "replace"
