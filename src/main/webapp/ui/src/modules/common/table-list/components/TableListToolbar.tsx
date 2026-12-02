@@ -272,8 +272,8 @@ function FiltersMenu({
           <Button
             aria-label={
               appliedCount
-                ? t("tableList.filters.applied", { count: appliedCount })
-                : t("tableList.filters.noneApplied", { count: appliedCount })
+                ? t("tableList.filters.applied", { label: t("tableList.toolbar.filters"), count: appliedCount })
+                : t("tableList.filters.noneApplied", { label: t("tableList.toolbar.filters"), count: appliedCount })
             }
             // Lets rows that remove a filter (such as a filter chip) hand focus back to this control.
             data-table-list-filters
