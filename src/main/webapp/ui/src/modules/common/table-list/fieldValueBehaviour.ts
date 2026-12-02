@@ -17,8 +17,6 @@ import {
 import { booleanScalar, dateTimeScalar, numberScalar } from "./schema";
 import type { FilterScalar } from "./types";
 
-type ScalarFieldType = "text" | "number" | "boolean" | "dateTime" | "select" | "relationship";
-
 export type ValueBehaviour = {
   /** Schema for a typed URL `where` scalar; absent keeps the string. */
   urlScalar?: v.GenericSchema<string, number | boolean | Temporal.Instant>;
@@ -61,7 +59,7 @@ const text: ValueBehaviour = {
   prefersEquals: false,
 };
 
-const valueBehaviours: Readonly<Record<ScalarFieldType, ValueBehaviour>> = {
+const valueBehaviours: Readonly<Record<FieldType, ValueBehaviour>> = {
   text,
   number: {
     ...text,
@@ -88,10 +86,6 @@ const valueBehaviours: Readonly<Record<ScalarFieldType, ValueBehaviour>> = {
   relationship: { ...text, prefersEquals: true },
 };
 
-function isScalarFieldType(type: FieldType): type is ScalarFieldType {
-  return Object.hasOwn(valueBehaviours, type);
-}
-
 export type ResolvedValueBehaviour = {
   behaviour: ValueBehaviour;
   inputType: HTMLInputTypeAttribute;
@@ -113,8 +107,7 @@ export function valueBehaviourOf<TDocument>(
   field: ResolvedFieldConfig<TDocument> | undefined,
   { idField }: { idField?: string } = {},
 ): ResolvedValueBehaviour {
-  // The default also covers field types added after the scalar ones, which this module does not list.
-  const behaviour = field && isScalarFieldType(field.type) ? valueBehaviours[field.type] : text;
+  const behaviour = field ? valueBehaviours[field.type] : text;
   const runtimeType = field?.origin?.runtimeValueType;
   const runtime = runtimeType === undefined ? undefined : runtimeFieldTypeRules[runtimeType];
   const displayFormat = (field && fieldTypeRules[field.type].displayFormat) ?? runtime?.displayFormat;
