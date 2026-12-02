@@ -4,6 +4,7 @@ import type { SelectOption } from "@/modules/common/collection/config";
 import { selectOptionText } from "@/modules/common/collection/utils";
 import { Combobox, ComboboxContent, ComboboxInput, ComboboxItem, ComboboxList } from "@/modules/common/ui/combobox";
 import { RadioGroup, RadioGroupItem } from "@/modules/common/ui/radio-group";
+import { cn } from "@/modules/common/utils/cn";
 import { controlAttributes } from "../controlAttributes";
 import { FormField } from "../FormField";
 import { emptyNullableValue } from "../fieldValues";
@@ -87,7 +88,10 @@ function RadioSelectFieldControl<TDocument extends Record<string, unknown>>(prop
               value={option.value}
             />
             <label
-              className={`select-none ${disabled || fieldConfig.readOnly || option.disabled ? "cursor-default" : "cursor-pointer"}`}
+              className={cn(
+                "select-none",
+                disabled || fieldConfig.readOnly || option.disabled ? "cursor-default" : "cursor-pointer",
+              )}
               htmlFor={optionId}
               id={optionLabelId}
             >
