@@ -178,7 +178,6 @@ function VerticalDraft({ range, onChange }: { range: Range; onChange: (next: Ran
       >
         <button
           type="button"
-          aria-label="Move draft booking"
           className="absolute inset-x-1 inset-y-3 z-10 flex cursor-grab touch-none items-start gap-1 text-left"
           onPointerDown={(event) => begin("move", event)}
           onPointerMove={move}
@@ -191,6 +190,7 @@ function VerticalDraft({ range, onChange }: { range: Range; onChange: (next: Ran
             <span className="block">Draft</span>
             <span className="block whitespace-nowrap">{draftRange(visible)}</span>
           </span>
+          <span className="sr-only">, move draft booking</span>
         </button>
         <button
           type="button"
