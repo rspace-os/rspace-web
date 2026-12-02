@@ -1,9 +1,11 @@
 import "@/modules/common/styles/index.css";
+import { composeStories } from "@storybook/tanstack-react";
 import { cleanup, render } from "@testing-library/react";
 import { afterEach, describe, expect, test } from "vitest";
 import { RenderFieldsPage } from "./pageObjects/RenderFieldsPage";
-import { RenderFieldsStory } from "./RenderFields.story";
+import * as stories from "./RenderFields.stories";
 
+const { Default } = composeStories(stories);
 const form = new RenderFieldsPage();
 
 function rowItem(control: Element): DOMRect {
@@ -20,7 +22,7 @@ describe("RowField", () => {
   test("lays out fields at configured and equal widths", async () => {
     render(
       <div style={{ width: 800 }}>
-        <RenderFieldsStory />
+        <Default />
       </div>,
     );
 
@@ -41,7 +43,7 @@ describe("RowField", () => {
   test("makes each field full width inside a small container", async () => {
     render(
       <section aria-label="Small form container" style={{ width: 320 }}>
-        <RenderFieldsStory />
+        <Default />
       </section>,
     );
 

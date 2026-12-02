@@ -1,16 +1,22 @@
 import "@/modules/common/styles/index.css";
 import { Form, useForm } from "@formisch/react";
+import { composeStories } from "@storybook/tanstack-react";
 import { cleanup, render } from "@testing-library/react";
 import * as v from "valibot";
 import { afterEach, describe, expect, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { expectNoAxeViolations } from "@/__tests__/pageObjects/accessibility";
 import { resolveCollectionConfig } from "@/modules/common/collection/resolveConfig";
+import * as cardSelectStories from "./CardSelect.stories";
 import { RenderFieldsPage } from "./pageObjects/RenderFieldsPage";
+import * as radioSelectStories from "./RadioSelect.stories";
 import { RenderFields } from "./RenderFields";
-import { CardSelectStory, RadioSelectStory, RenderFieldsStory } from "./RenderFields.story";
+import * as renderFieldsStories from "./RenderFields.stories";
 import "./__tests__/i18n/collectionFormExamples";
 
+const { ConditionalGroups, Default, Disabled, PrototypeItemDetails } = composeStories(renderFieldsStories);
+const { CardSelect } = composeStories(cardSelectStories);
+const { RadioSelect } = composeStories(radioSelectStories);
 const form = new RenderFieldsPage();
 
 function labelBounds(control: Element): DOMRect {
@@ -130,7 +136,7 @@ describe("RenderFields focus and blur validation", () => {
 
 describe("RenderFields", () => {
   test("renders the configured fields accessibly", async () => {
-    render(<RenderFieldsStory />);
+    render(<Default />);
 
     await expect.element(form.recordDetailsSection).toBeVisible();
     await expect.element(form.relationshipsSection).toBeVisible();
@@ -138,8 +144,14 @@ describe("RenderFields", () => {
     await expectNoAxeViolations();
   });
 
+  test("names controls with translated text under the story's I18nRoot decorator", async () => {
+    render(<Default />);
+
+    await expect.element(page.getByRole("button", { name: "Clear Status" })).toBeVisible();
+  });
+
   test("writes user changes to the form", async () => {
-    render(<RenderFieldsStory />);
+    render(<Default />);
 
     await form.setTitle("Updated title");
     await form.setScore("17");
@@ -153,7 +165,7 @@ describe("RenderFields", () => {
   });
 
   test("renders string, object, and React select options", async () => {
-    render(<RenderFieldsStory />);
+    render(<Default />);
 
     await form.openStatus();
 
@@ -163,7 +175,7 @@ describe("RenderFields", () => {
   });
 
   test("filters select options as the user types", async () => {
-    render(<RenderFieldsStory />);
+    render(<Default />);
 
     await form.typeStatus("Pub");
 
@@ -172,7 +184,7 @@ describe("RenderFields", () => {
   });
 
   test("reactively applies field conditions", async () => {
-    render(<RenderFieldsStory />);
+    render(<Default />);
 
     await expect.element(form.notes).toBeVisible();
     await form.toggleEnabled();
@@ -184,7 +196,7 @@ describe("RenderFields", () => {
   });
 
   test("reactively shows sections by their group condition", async () => {
-    render(<RenderFieldsStory presentation="conditional" />);
+    render(<ConditionalGroups />);
 
     await expect.element(form.relationshipsSection).toBeVisible();
     await form.toggleEnabled();
@@ -195,7 +207,7 @@ describe("RenderFields", () => {
   });
 
   test("closes up a row when one of its fields is hidden", async () => {
-    render(<RenderFieldsStory presentation="conditional" />);
+    render(<ConditionalGroups />);
     const visibleRowItems = () =>
       [...document.querySelectorAll("[data-slot=field-row-item]")].filter(
         (item) => getComputedStyle(item).display !== "none",
@@ -209,7 +221,7 @@ describe("RenderFields", () => {
   });
 
   test("associates descriptions and validation errors with their controls", async () => {
-    render(<RenderFieldsStory />);
+    render(<Default />);
 
     await expect.element(form.notes).toHaveAccessibleDescription("The human-readable name of the record.");
     await form.setTitle("");
@@ -218,7 +230,7 @@ describe("RenderFields", () => {
   });
 
   test("disables every rendered control", async () => {
-    render(<RenderFieldsStory disabled />);
+    render(<Disabled />);
 
     await expect.element(form.title).toBeDisabled();
     await expect.element(form.notes).toBeDisabled();
@@ -233,7 +245,7 @@ describe("RenderFields", () => {
   test("uses a wider label column and keeps descriptions beneath inline controls", async () => {
     render(
       <div style={{ width: 900 }}>
-        <RenderFieldsStory presentation="item-details" />
+        <PrototypeItemDetails />
       </div>,
     );
 
@@ -263,7 +275,7 @@ describe("RenderFields", () => {
   test("stacks inline fields when their container is narrow", async () => {
     render(
       <div style={{ width: 420 }}>
-        <RenderFieldsStory presentation="item-details" />
+        <PrototypeItemDetails />
       </div>,
     );
 
@@ -282,7 +294,7 @@ describe("RenderFields", () => {
 
 describe("RenderFields card select", () => {
   test("renders rich option labels in an accessible responsive group", async () => {
-    render(<CardSelectStory />);
+    render(<CardSelect />);
 
     await expect.element(form.cardStatusGroup).toHaveClass("grid-cols-1", "sm:grid-cols-2", "lg:grid-cols-3");
     await expect.element(form.cardStatus("Draft")).toBeChecked();
@@ -295,7 +307,7 @@ describe("RenderFields card select", () => {
   });
 
   test("selects cards with the keyboard and reacts to the complete form input", async () => {
-    render(<CardSelectStory />);
+    render(<CardSelect />);
 
     await form.chooseNextCardStatus("Draft");
     await expect.element(form.cardStatus("In review")).toBeChecked();
@@ -312,7 +324,7 @@ describe("RenderFields card select", () => {
 
 describe("RenderFields radio select", () => {
   test("renders compact labelled choices and updates the form from the visible option label", async () => {
-    render(<RadioSelectStory />);
+    render(<RadioSelect />);
 
     await expect.element(form.subscriptionGroup).toHaveAccessibleName("Status");
     await expect.element(form.subscriptionGroup).toHaveAccessibleDescription("The human-readable name of the record.");
@@ -329,7 +341,7 @@ describe("RenderFields radio select", () => {
   });
 
   test("does not change a read-only radio choice", async () => {
-    render(<RadioSelectStory readOnly />);
+    render(<RadioSelect readOnly />);
 
     await form.toggleAllowOff();
     await form.chooseSubscription("Off");
@@ -337,7 +349,7 @@ describe("RenderFields radio select", () => {
   });
 
   test("disables all radio choices when the field is disabled", async () => {
-    render(<RadioSelectStory disabled />);
+    render(<RadioSelect disabled />);
 
     await expect.element(form.subscriptionOption("On")).toBeDisabled();
     await expect.element(form.subscriptionOption("Off")).toBeDisabled();
