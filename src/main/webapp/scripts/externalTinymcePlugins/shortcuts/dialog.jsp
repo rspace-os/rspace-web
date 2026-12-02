@@ -9,8 +9,8 @@
   <rst:bundle bundle="tinymceShortcuts" />
   <link rel="stylesheet" type="text/css" href="<rst:assetUrl value='/styles/bootstrap-custom-flat.css'/>" />
   <link rel="stylesheet" type="text/css" href="<rst:assetUrl value='/scripts/externalTinymcePlugins/shortcuts/styles/style.css'/>" />
-  <script nonce="${requestScope.cspNonce}" src="<rst:assetUrl value='/scripts/bower_components/jquery/dist/jquery.min.js'/>"></script>
-  <script nonce="${requestScope.cspNonce}" src="<rst:assetUrl value='/scripts/global.js'/>"></script>
+  <script src="<rst:assetUrl value='/scripts/bower_components/jquery/dist/jquery.min.js'/>"></script>
+  <script src="<rst:assetUrl value='/scripts/global.js'/>"></script>
 </head>
 
 <body class="bootstrap-custom-flat bootstrap-namespace">

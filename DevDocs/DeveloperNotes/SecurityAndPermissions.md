@@ -13,8 +13,11 @@ features.
 
 `ContentSecurityPolicyFilter` creates a fresh nonce for every response and emits either the
 `Content-Security-Policy-Report-Only` or `Content-Security-Policy` header, selected through
-`security.csp.mode`. Keep new scripts and runtime-created style elements nonce-aware rather than
-adding `unsafe-inline`.
+`security.csp.mode`. Inline scripts, cross-origin scripts, and runtime-created style elements must
+receive the request nonce rather than relying on `unsafe-inline`. Same-origin external scripts are
+already authorized by `script-src 'self'` and should not receive a redundant nonce. Before adding
+`strict-dynamic`, consolidate parser-inserted scripts into trusted entrypoints or restore nonces to
+those entrypoints because supporting browsers ignore `'self'` when `strict-dynamic` is active.
 
 Deployments that use an integration not covered by the built-in policy can add exact origins to a
 specific directive through these comma-separated properties:

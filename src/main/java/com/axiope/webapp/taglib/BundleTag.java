@@ -190,12 +190,7 @@ public class BundleTag extends TagSupport {
       return;
     }
 
-    writeTag(
-        "<script type=\"module\" src=\""
-            + escapeHtml(src)
-            + "\""
-            + nonceAttribute(getRequest())
-            + "></script>");
+    writeTag("<script type=\"module\" src=\"" + escapeHtml(src) + "\"></script>");
   }
 
   void renderClassicScriptTag(String src) throws JspException {
@@ -204,8 +199,7 @@ public class BundleTag extends TagSupport {
       return;
     }
 
-    writeTag(
-        "<script src=\"" + escapeHtml(src) + "\"" + nonceAttribute(getRequest()) + "></script>");
+    writeTag("<script src=\"" + escapeHtml(src) + "\"></script>");
   }
 
   void writeTag(String html) throws JspException {

@@ -24,19 +24,19 @@
 <link rel="stylesheet" href="<rst:assetUrl value='/styles/plugins/autocomplete.css'/>" />
 <link rel="stylesheet" href="<rst:assetUrl value='/scripts/bower_components/font-awesome/css/font-awesome.min.css'/>" />
 <rst:bundle bundle="tinymceGalleryUtils" />
-<script nonce="${requestScope.cspNonce}" src="<rst:assetUrl value='/scripts/bower_components/file-saverjs/FileSaver.js'/>"></script>
-<script nonce="${requestScope.cspNonce}" src="<rst:assetUrl value='/scripts/bower_components/tableexport.js/dist/js/tableexport.js'/>"></script>
-<script nonce="${requestScope.cspNonce}" src="<rst:assetUrl value='/scripts/tinymce/tinymce5109/plugins/codesample/js/prism.js'/>"></script>
-<script nonce="${requestScope.cspNonce}" src="<rst:assetUrl value='/scripts/bower_components/jquery-tagit/js/tag-it.min.js'/>"></script>
-<script nonce="${requestScope.cspNonce}" src="<rst:assetUrl value='/scripts/bower_components/jqueryui-timepicker-addon/dist/jquery-ui-timepicker-addon.min.js'/>"></script>
-<script nonce="${requestScope.cspNonce}" src="<rst:assetUrl value='/scripts/bower_components/jquery.scrollTo/jquery.scrollTo.min.js'/>"></script>
-<script nonce="${requestScope.cspNonce}" src="<rst:assetUrl value='/scripts/jwplayer.js'/>"></script>
-<script nonce="${requestScope.cspNonce}" src="<rst:assetUrl value='/scripts/jqueryFileTree/jqueryFileTree.js'/>"></script>
-<script nonce="${requestScope.cspNonce}" src="<rst:assetUrl value='/scripts/pages/utils/autocomplete_mod.js'/>"></script>
-<script nonce="${requestScope.cspNonce}" src="<rst:assetUrl value='/scripts/pages/workspace/clientUISettings.js'/>"></script>
-<script nonce="${requestScope.cspNonce}" src="<rst:assetUrl value='/scripts/tags/publishDlg.js'/>"></script>
-<script nonce="${requestScope.cspNonce}" src="<rst:assetUrl value='/scripts/pages/coreEditor.js'/>"></script>
-<script nonce="${requestScope.cspNonce}" src="<rst:assetUrl value='/scripts/pages/workspace/editor/documentView.js'/>"></script>
+<script src="<rst:assetUrl value='/scripts/bower_components/file-saverjs/FileSaver.js'/>"></script>
+<script src="<rst:assetUrl value='/scripts/bower_components/tableexport.js/dist/js/tableexport.js'/>"></script>
+<script src="<rst:assetUrl value='/scripts/tinymce/tinymce5109/plugins/codesample/js/prism.js'/>"></script>
+<script src="<rst:assetUrl value='/scripts/bower_components/jquery-tagit/js/tag-it.min.js'/>"></script>
+<script src="<rst:assetUrl value='/scripts/bower_components/jqueryui-timepicker-addon/dist/jquery-ui-timepicker-addon.min.js'/>"></script>
+<script src="<rst:assetUrl value='/scripts/bower_components/jquery.scrollTo/jquery.scrollTo.min.js'/>"></script>
+<script src="<rst:assetUrl value='/scripts/jwplayer.js'/>"></script>
+<script src="<rst:assetUrl value='/scripts/jqueryFileTree/jqueryFileTree.js'/>"></script>
+<script src="<rst:assetUrl value='/scripts/pages/utils/autocomplete_mod.js'/>"></script>
+<script src="<rst:assetUrl value='/scripts/pages/workspace/clientUISettings.js'/>"></script>
+<script src="<rst:assetUrl value='/scripts/tags/publishDlg.js'/>"></script>
+<script src="<rst:assetUrl value='/scripts/pages/coreEditor.js'/>"></script>
+<script src="<rst:assetUrl value='/scripts/pages/workspace/editor/documentView.js'/>"></script>
     <axt:toolbar hideSearch="true">
       <jsp:attribute name="menu">
         <axt:saveAsTemplate structuredDocument="${structuredDocument}"></axt:saveAsTemplate>

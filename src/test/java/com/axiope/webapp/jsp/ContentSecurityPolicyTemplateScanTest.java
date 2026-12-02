@@ -22,7 +22,9 @@ class ContentSecurityPolicyTemplateScanTest {
   private static final Pattern COMMENTS =
       Pattern.compile("<!--.*?-->|<%--.*?--%>", Pattern.CASE_INSENSITIVE | Pattern.DOTALL);
   private static final Pattern SCRIPT_START =
-      Pattern.compile("<script\\b([^>]*)>", Pattern.CASE_INSENSITIVE | Pattern.DOTALL);
+      Pattern.compile(
+          "<script\\b((?:<rst:assetUrl\\b[^>]*>|[^>])*)>",
+          Pattern.CASE_INSENSITIVE | Pattern.DOTALL);
   private static final Pattern SCRIPT_BLOCK =
       Pattern.compile(
           "<script\\b[^>]*>.*?</script\\s*>", Pattern.CASE_INSENSITIVE | Pattern.DOTALL);
@@ -35,13 +37,15 @@ class ContentSecurityPolicyTemplateScanTest {
           "\\bnonce\\s*=\\s*([\"'])\\$\\{requestScope\\.cspNonce}\\1", Pattern.CASE_INSENSITIVE);
   private static final Pattern SRC_ATTRIBUTE =
       Pattern.compile("\\bsrc\\s*=", Pattern.CASE_INSENSITIVE);
+  private static final Pattern SRC_VALUE_ATTRIBUTE =
+      Pattern.compile("\\bsrc\\s*=\\s*([\"'])(.*?)\\1", Pattern.CASE_INSENSITIVE | Pattern.DOTALL);
   private static final Pattern TYPE_ATTRIBUTE =
       Pattern.compile("\\btype\\s*=\\s*([\"'])(.*?)\\1", Pattern.CASE_INSENSITIVE | Pattern.DOTALL);
   private static final Pattern INLINE_EVENT_ATTRIBUTE =
       Pattern.compile("<[^>]*\\son[a-z]+\\s*=", Pattern.CASE_INSENSITIVE | Pattern.DOTALL);
 
   @Test
-  void renderedJspScriptsAndStylesUseTheRequestNonce() throws IOException {
+  void renderedJspScriptsAndStylesUseOnlyNecessaryRequestNonces() throws IOException {
     List<String> offenders = new ArrayList<>();
     try (Stream<Path> files = Files.walk(WEBAPP)) {
       files
@@ -52,10 +56,17 @@ class ContentSecurityPolicyTemplateScanTest {
                 Matcher scripts = SCRIPT_START.matcher(content);
                 while (scripts.find()) {
                   String attributes = scripts.group(1);
-                  if (isExecutableScript(attributes)
-                      && !NONCE_ATTRIBUTE.matcher(attributes).find()) {
-                    offenders.add(
-                        location(file, content, scripts.start()) + " executable <script>");
+                  if (isExecutableScript(attributes)) {
+                    boolean requiresNonce = scriptRequiresNonce(attributes);
+                    boolean hasNonce = NONCE_ATTRIBUTE.matcher(attributes).find();
+                    if (requiresNonce && !hasNonce) {
+                      offenders.add(
+                          location(file, content, scripts.start()) + " executable <script>");
+                    } else if (!requiresNonce && hasNonce) {
+                      offenders.add(
+                          location(file, content, scripts.start())
+                              + " redundant same-origin <script> nonce");
+                    }
                   }
                 }
 
@@ -71,6 +82,16 @@ class ContentSecurityPolicyTemplateScanTest {
     }
 
     assertThat(offenders).as("Rendered JSP/tag CSP violations: " + offenders).isEmpty();
+  }
+
+  @Test
+  void sameOriginExternalScriptsDoNotRequireTheRequestNonce() {
+    assertThat(scriptRequiresNonce("")).isTrue();
+    assertThat(scriptRequiresNonce(" src=\"https://cdn.example.org/app.js\"")).isTrue();
+    assertThat(scriptRequiresNonce(" src=\"//cdn.example.org/app.js\"")).isTrue();
+    assertThat(scriptRequiresNonce(" src=\"/ui/dist/app.js\"")).isFalse();
+    assertThat(scriptRequiresNonce(" src=\"<rst:assetUrl value='/scripts/pages/workspace.js'/>\""))
+        .isFalse();
   }
 
   @Test
@@ -147,6 +168,16 @@ class ContentSecurityPolicyTemplateScanTest {
         || value.equals("application/javascript")
         || value.equals("text/ecmascript")
         || value.equals("application/ecmascript");
+  }
+
+  private static boolean scriptRequiresNonce(String attributes) {
+    Matcher source = SRC_VALUE_ATTRIBUTE.matcher(attributes);
+    if (!source.find()) {
+      return true;
+    }
+    String value = source.group(2).trim();
+    return value.startsWith("//")
+        || (!value.startsWith("/") && !value.startsWith("<rst:assetUrl "));
   }
 
   private static void addInlineEventOffenders(Path file, String content, List<String> offenders) {

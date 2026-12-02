@@ -1,6 +1,6 @@
 <%@ taglib uri="http://researchspace.com/tags" prefix="rst" %>
 
-<script nonce="${requestScope.cspNonce}" src="<rst:assetUrl value='/scripts/tags/export.js'/>"></script>
+<script src="<rst:assetUrl value='/scripts/tags/export.js'/>"></script>
 
 <link rel="stylesheet" href="<rst:assetUrl value='/scripts/bootstrap-namespace/bootstrap-namespace.min.css'/>" />
 <link rel="stylesheet" href="<rst:assetUrl value='/styles/pages/workspace/workspace-dialogs.css'/>" />

@@ -7,9 +7,7 @@
 </script>
 
 <c:if test="${not empty extMessaging}">
-  <script nonce="${requestScope.cspNonce}"
-    src="<rst:assetUrl value='/scripts/pages/messaging/extMessagingCreation.js'/>"
-  ></script>
+  <script src="<rst:assetUrl value='/scripts/pages/messaging/extMessagingCreation.js'/>"></script>
   <c:forEach items="${extMessaging}" var="extMessageTarget">
     <c:if
       test="${not empty extMessageTarget and extMessageTarget.available and extMessageTarget.enabled}"
@@ -25,4 +23,4 @@
   </c:forEach>
 </c:if>
 
-<script nonce="${requestScope.cspNonce}" src="<rst:assetUrl value='/scripts/pages/messaging/messageCreation.js'/>"></script>
+<script src="<rst:assetUrl value='/scripts/pages/messaging/messageCreation.js'/>"></script>
