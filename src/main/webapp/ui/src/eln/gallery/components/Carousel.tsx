@@ -10,13 +10,12 @@ import React from "react";
 import { useTranslation } from "react-i18next";
 import { Document, Page } from "react-pdf";
 import { incrementForever, take } from "../../../util/iterators";
-import type { Optional } from "../../../util/optional";
 import usePrimaryAction, {
   useAsposePreviewOfGalleryFile,
   useImagePreviewOfGalleryFile,
   usePdfPreviewOfGalleryFile,
 } from "../primaryActionHooks";
-import { type GalleryFile, idToString } from "../useGalleryListing";
+import { type GalleryFile, type GalleryListing, idToString } from "../useGalleryListing";
 import { useGallerySelection } from "../useGallerySelection";
 import { useAsposePreview } from "./CallableAsposePreview";
 import { useImagePreview } from "./CallableImagePreview";
@@ -363,25 +362,13 @@ const Preview = ({ file, zoom, visible }: { file: GalleryFile; zoom: number; vis
   return null;
 };
 
-type CarouselArgs = {
-  listing:
-    | { tag: "empty"; reason: string; refreshing: boolean }
-    | {
-        tag: "list";
-        list: ReadonlyArray<GalleryFile>;
-        totalHits: number;
-        loadMore: Optional<() => Promise<void>>;
-        refreshing: boolean;
-      };
-};
-
 /**
  * The carousel view of files allows the user to view files one at a time,
  * using the preview (image or pdf) of the file to identify it. The user can
  * also zoom in and out of the preview; crucial when working with large image
  * files that vary only in small details.
  */
-export default function Carousel({ listing }: CarouselArgs): React.ReactNode {
+export default function Carousel({ listing }: { listing: GalleryListing }): React.ReactNode {
   const [visibleIndex, setVisibleIndex] = React.useState(0);
   const selection = useGallerySelection();
   const [zoom, setZoom] = React.useState(1);
@@ -484,7 +471,7 @@ export default function Carousel({ listing }: CarouselArgs): React.ReactNode {
             fontWeight: 500,
           }}
         >
-          {`${visibleIndex + 1} / ${listing.totalHits}`}
+          {`${listing.firstItemIndex + visibleIndex + 1} / ${listing.totalHits}`}
         </Typography>
         <Box sx={{ flexGrow: 1 }} />
         <ButtonGroup

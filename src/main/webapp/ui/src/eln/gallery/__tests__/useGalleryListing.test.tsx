@@ -1,11 +1,12 @@
-import { afterEach, describe, expect, test } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
 import "@/__tests__/__mocks__/useOauthToken";
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, renderHook, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import MockAdapter from "axios-mock-adapter";
 import React from "react";
 import { silenceConsole } from "@/__tests__/helpers/silenceConsole";
 import axios from "@/common/axios";
+import AlertContext from "@/stores/contexts/Alert";
 import * as FetchingData from "../../../util/fetchingData";
 import {
   Description,
@@ -16,6 +17,7 @@ import {
   RemoteFile,
   useGalleryListing,
 } from "../useGalleryListing";
+import { GallerySelection, useGallerySelection } from "../useGallerySelection";
 import page1 from "./getUploadedFiles_1.json";
 
 import page2 from "./getUploadedFiles_2.json";
@@ -73,8 +75,7 @@ function WrapperComponent() {
 }
 
 /**
- * Like the Gallery's automatic paging for a linked item: asks for the next
- * page in the same commit as a search reloads the listing.
+ * Asks for the next page in the same commit as a search reloads the listing.
  */
 function LoadMoreDuringReloadWrapper() {
   const listingOf = React.useMemo(() => ({ tag: "section" as const, section: "Images" as const, path: [] }), []);
@@ -323,6 +324,527 @@ describe("useGalleryListing", () => {
     expect(screen.getByTestId("owner-name")).toHaveTextContent("gallery:unknownOwner");
     expect(screen.getByTestId("owner-username")).toHaveTextContent("null");
     expect(screen.getByTestId("is-shared-folder")).toHaveTextContent("false");
+  });
+});
+
+const LINKED_ID = 77;
+
+function listingPage(pageNumber: number, ids: number[], totalPages = 4) {
+  return {
+    data: {
+      parentId: 1,
+      items: {
+        pageNumber,
+        hitsPerPage: 19,
+        totalPages,
+        totalHits: totalPages * 19,
+        results: ids.map((id) => ({
+          ...page1.data.items.results[0],
+          id,
+          oid: { idString: `GL${id}` },
+          name: `image-${id}.png`,
+        })),
+      },
+    },
+  };
+}
+
+function mockListing(
+  respond: (pageNumber: number, params: URLSearchParams) => [number, unknown] | Promise<[number, unknown]>,
+) {
+  mockAxios.onGet("/gallery/getUploadedFiles").reply(({ params }) => {
+    const search = params as URLSearchParams;
+    return respond(Number(search.get("pageNumber")), search);
+  });
+}
+
+function defaultPage(pageNumber: number, params: URLSearchParams): [number, unknown] {
+  return params.has("pageContaining")
+    ? [200, listingPage(1, [LINKED_ID])]
+    : [200, listingPage(pageNumber, [pageNumber])];
+}
+
+function listingRequests() {
+  return mockAxios.history.get
+    .filter(({ url }) => url === "/gallery/getUploadedFiles")
+    .map(({ params }) => {
+      const search = params as URLSearchParams;
+      return [Number(search.get("pageNumber")), search.get("pageContaining"), search.get("sortOrder")];
+    });
+}
+
+type ListingProps = {
+  sortOrder: "ASC" | "DESC";
+  section?: "Images" | "NetworkFiles";
+  pageContaining?: number;
+};
+
+const linkedListing: ListingProps = { sortOrder: "DESC", pageContaining: LINKED_ID };
+
+function renderListing(initialProps: ListingProps = linkedListing) {
+  const addAlert = vi.fn();
+  const hook = renderHook(
+    ({ sortOrder, section = "Images", pageContaining }: ListingProps) => {
+      const listingOf = React.useMemo(() => ({ tag: "section" as const, section, path: [] }), [section]);
+      const selection = useGallerySelection();
+      return {
+        ...useGalleryListing({ listingOf, searchTerm: "", sortOrder, orderBy: "modificationDate", pageContaining }),
+        selection,
+      };
+    },
+    {
+      initialProps,
+      wrapper: ({ children }) => (
+        <AlertContext.Provider value={{ addAlert, removeAlert: () => {} }}>
+          <GallerySelection>{children}</GallerySelection>
+        </AlertContext.Provider>
+      ),
+    },
+  );
+
+  function settledListing() {
+    return FetchingData.getSuccessValue(hook.result.current.galleryListing).elseThrow();
+  }
+
+  function files() {
+    const listing = settledListing();
+    if (listing.tag !== "list") throw new Error("Expected gallery files");
+    return listing;
+  }
+
+  return {
+    ...hook,
+    addAlert,
+    files,
+    settledListing,
+    ids: () => files().list.map(({ id }) => id),
+    loadMore: () =>
+      act(() =>
+        files().loadMore.orElseGet(() => {
+          throw new Error("Missing Load more");
+        })(),
+      ),
+    loadPrevious: () =>
+      act(() =>
+        files().loadPrevious.orElseGet(() => {
+          throw new Error("Missing Show earlier items");
+        })(),
+      ),
+    refresh: () => act(() => hook.result.current.refreshListing()),
+    waitForFiles: () =>
+      waitFor(() =>
+        expect(hook.result.current.galleryListing).toMatchObject({
+          tag: "success",
+          value: { tag: "list", refreshing: false },
+        }),
+      ),
+  };
+}
+
+describe("linked Gallery listing", () => {
+  test("opens at the returned page, appends the next page and prepends down to page zero", async () => {
+    mockListing(defaultPage);
+    const gallery = renderListing();
+    await gallery.waitForFiles();
+
+    expect(gallery.ids()).toEqual([LINKED_ID]);
+    expect(gallery.files().firstItemIndex).toBe(19);
+    await gallery.loadMore();
+    expect(gallery.ids()).toEqual([LINKED_ID, 2]);
+    await gallery.loadPrevious();
+    expect(gallery.ids()).toEqual([0, LINKED_ID, 2]);
+    expect(gallery.files().firstItemIndex).toBe(0);
+    expect(gallery.files().loadPrevious.isEmpty()).toBe(true);
+    expect(listingRequests()).toEqual([
+      [0, "77", "DESC"],
+      [2, null, "DESC"],
+      [0, null, "DESC"],
+    ]);
+  });
+
+  test("consumes the jump on success and a changed target alone never reloads", async () => {
+    mockListing(defaultPage);
+    const gallery = renderListing();
+    await gallery.waitForFiles();
+
+    await act(async () => gallery.rerender({ ...linkedListing, pageContaining: 88 }));
+    expect(listingRequests()).toEqual([[0, "77", "DESC"]]);
+
+    gallery.rerender(linkedListing);
+    gallery.rerender({ ...linkedListing, sortOrder: "ASC" });
+    await gallery.waitForFiles();
+
+    expect(listingRequests()).toEqual([
+      [0, "77", "DESC"],
+      [0, null, "ASC"],
+    ]);
+    expect(gallery.ids()).toEqual([0]);
+  });
+
+  test("an identical reload retries a pending jump and drops the stale response", async () => {
+    const stale = Promise.withResolvers<void>();
+    let initial = true;
+    mockListing(async () => {
+      if (initial) {
+        initial = false;
+        await stale.promise;
+        return [200, listingPage(3, [300])];
+      }
+      return [200, listingPage(1, [LINKED_ID])];
+    });
+    const listingOf = { tag: "section" as const, section: "Images" as const, path: [] };
+    const { result, rerender } = renderHook(
+      (of) =>
+        useGalleryListing({
+          listingOf: of,
+          searchTerm: "",
+          sortOrder: "DESC",
+          orderBy: "name",
+          pageContaining: LINKED_ID,
+        }),
+      { initialProps: listingOf },
+    );
+    await waitFor(() => expect(listingRequests()).toHaveLength(1));
+
+    rerender({ ...listingOf });
+    await waitFor(() => expect(result.current.galleryListing.tag).toBe("success"));
+    await act(async () => stale.resolve());
+
+    expect(listingRequests()).toEqual([
+      [0, "77", "DESC"],
+      [0, "77", "DESC"],
+    ]);
+    expect(result.current.galleryListing).toMatchObject({ value: { list: [{ id: LINKED_ID }], firstItemIndex: 19 } });
+  });
+
+  test("drops a slow initial response after the sorted listing commits", async () => {
+    const slow = Promise.withResolvers<void>();
+    mockListing(async (_page, params) => {
+      if (params.get("sortOrder") === "DESC") {
+        await slow.promise;
+        return [200, listingPage(3, [300], 4)];
+      }
+      return [200, listingPage(1, [LINKED_ID], 2)];
+    });
+    const gallery = renderListing();
+    await waitFor(() => expect(listingRequests()).toHaveLength(1));
+    gallery.rerender({ ...linkedListing, sortOrder: "ASC" });
+    await gallery.waitForFiles();
+
+    await act(async () => slow.resolve());
+
+    expect(gallery.ids()).toEqual([LINKED_ID]);
+    expect(gallery.files().firstItemIndex).toBe(19);
+    expect(gallery.files().loadMore.isEmpty()).toBe(true);
+    expect(listingRequests()).toEqual([
+      [0, "77", "DESC"],
+      [0, "77", "ASC"],
+    ]);
+  });
+
+  test.each([
+    { failure: "HTTP failure", response: [500, {}] as [number, unknown], retry: "reload" },
+    {
+      failure: "error envelope",
+      response: [200, { exceptionMessage: "Listing failed" }] as [number, unknown],
+      retry: "reload",
+    },
+    {
+      failure: "error envelope",
+      response: [200, { exceptionMessage: "Listing failed" }] as [number, unknown],
+      retry: "refresh",
+    },
+  ])("retries a jump after $failure by $retry", async ({ response, retry }) => {
+    const restoreConsole = silenceConsole(["error"], ["Request failed with status code 500", "Listing failed"]);
+    try {
+      let fail = true;
+      mockListing((page, params) => (fail ? response : defaultPage(page, params)));
+      const gallery = renderListing();
+      await waitFor(() => expect(gallery.result.current.galleryListing).toMatchObject({ value: { tag: "empty" } }));
+      expect(gallery.addAlert).toHaveBeenCalledTimes(1);
+
+      fail = false;
+      if (retry === "refresh") await gallery.refresh();
+      else gallery.rerender({ ...linkedListing, sortOrder: "ASC" });
+      await gallery.waitForFiles();
+
+      expect(gallery.ids()).toEqual([LINKED_ID]);
+      expect(listingRequests().map(([, target]) => target)).toEqual(["77", "77"]);
+    } finally {
+      restoreConsole();
+    }
+  });
+
+  test("refreshes only the visible page window and clamps its upper bound after responses settle", async () => {
+    const pending = Promise.withResolvers<void>();
+    let refresh = false;
+    mockListing(async (page, params) => {
+      if (!refresh) return defaultPage(page, params);
+      if (page === 2) await pending.promise;
+      return [200, listingPage(page, page === 1 ? [100] : [], 2)];
+    });
+    const gallery = renderListing();
+    await gallery.waitForFiles();
+    await gallery.loadMore();
+
+    refresh = true;
+    await gallery.refresh();
+    await waitFor(() => expect(listingRequests()).toHaveLength(4));
+    expect(listingRequests().slice(2)).toEqual([
+      [1, null, "DESC"],
+      [2, null, "DESC"],
+    ]);
+    expect(gallery.files()).toMatchObject({ firstItemIndex: 19, refreshing: true, totalHits: 76 });
+    expect(gallery.files().loadMore.isEmpty()).toBe(false);
+    expect(gallery.ids()).toEqual([LINKED_ID, 2]);
+
+    await act(async () => pending.resolve());
+
+    expect(gallery.files()).toMatchObject({ firstItemIndex: 19, refreshing: false, totalHits: 38 });
+    expect(gallery.files().loadMore.isEmpty()).toBe(true);
+    expect(gallery.ids()).toEqual([100]);
+    await gallery.refresh();
+    expect(listingRequests().slice(4)).toEqual([[1, null, "DESC"]]);
+  });
+
+  test("reloads page zero when refresh removes the entire visible window", async () => {
+    let refresh = false;
+    mockListing((page, params) =>
+      refresh ? [200, listingPage(page, page === 0 ? [100] : [], 1)] : defaultPage(page, params),
+    );
+    const gallery = renderListing();
+    await gallery.waitForFiles();
+
+    refresh = true;
+    await gallery.refresh();
+    await waitFor(() => expect(gallery.ids()).toEqual([100]));
+
+    expect(gallery.files().firstItemIndex).toBe(0);
+    expect(gallery.files().refreshing).toBe(false);
+    expect(listingRequests()).toEqual([
+      [0, "77", "DESC"],
+      [1, null, "DESC"],
+      [0, null, "DESC"],
+    ]);
+  });
+
+  test("an emptied folder refreshes page zero without reloading and can subsequently show new files", async () => {
+    let empty = false;
+    mockListing((page, params) => (empty ? [200, listingPage(page, [], 0)] : defaultPage(page, params)));
+    const gallery = renderListing({ sortOrder: "DESC" });
+    await gallery.waitForFiles();
+
+    empty = true;
+    await gallery.refresh();
+    expect(gallery.settledListing()).toMatchObject({ tag: "empty", refreshing: false });
+    expect(listingRequests()).toEqual([
+      [0, null, "DESC"],
+      [0, null, "DESC"],
+    ]);
+
+    empty = false;
+    await gallery.refresh();
+    expect(gallery.ids()).toEqual([0]);
+    expect(listingRequests()).toEqual([
+      [0, null, "DESC"],
+      [0, null, "DESC"],
+      [0, null, "DESC"],
+    ]);
+  });
+
+  test("retries a prepend superseded by refresh and adds the earlier page exactly once", async () => {
+    const firstPrepend = Promise.withResolvers<void>();
+    const pendingRefresh = Promise.withResolvers<void>();
+    let earlierRequests = 0;
+    mockListing(async (page, params) => {
+      if (params.has("pageContaining")) return defaultPage(page, params);
+      if (page === 1) {
+        await pendingRefresh.promise;
+        return [200, listingPage(1, [700])];
+      }
+      earlierRequests += 1;
+      if (earlierRequests === 1) {
+        await firstPrepend.promise;
+        return [200, listingPage(0, [999])];
+      }
+      return [200, listingPage(0, [0])];
+    });
+    const gallery = renderListing();
+    await gallery.waitForFiles();
+
+    await gallery.loadPrevious();
+    await gallery.refresh();
+    expect(gallery.files().refreshing).toBe(true);
+
+    await act(async () => firstPrepend.resolve());
+    expect(gallery.ids()).toEqual([LINKED_ID]);
+
+    await act(async () => pendingRefresh.resolve());
+    expect(gallery.ids()).toEqual([0, 700]);
+    expect(gallery.files().firstItemIndex).toBe(0);
+    expect(gallery.files().loadPrevious.isEmpty()).toBe(true);
+    expect(listingRequests()).toEqual([
+      [0, "77", "DESC"],
+      [0, null, "DESC"],
+      [1, null, "DESC"],
+      [0, null, "DESC"],
+    ]);
+  });
+
+  test("a stale refresh callback reads the bounds after prepend and the order after sort", async () => {
+    let refreshing = false;
+    mockListing((page, params) => (refreshing ? [200, listingPage(page, [100 + page])] : defaultPage(page, params)));
+    const gallery = renderListing();
+    await gallery.waitForFiles();
+    const staleRefresh = gallery.result.current.refreshListing;
+
+    await gallery.loadPrevious();
+    refreshing = true;
+    await act(staleRefresh);
+    expect(gallery.ids()).toEqual([100, 101]);
+    expect(listingRequests().slice(2)).toEqual([
+      [0, null, "DESC"],
+      [1, null, "DESC"],
+    ]);
+
+    gallery.rerender({ ...linkedListing, sortOrder: "ASC" });
+    await gallery.waitForFiles();
+    await act(staleRefresh);
+
+    expect(gallery.ids()).toEqual([100]);
+    expect(listingRequests().slice(4)).toEqual([
+      [0, null, "ASC"],
+      [0, null, "ASC"],
+    ]);
+  });
+
+  test("a newer refresh from the same callback supersedes an older refresh", async () => {
+    const slow = Promise.withResolvers<void>();
+    let refreshes = 0;
+    mockListing(async (page, params) => {
+      if (params.has("pageContaining")) return defaultPage(page, params);
+      refreshes += 1;
+      if (refreshes === 1) {
+        await slow.promise;
+        return [200, listingPage(page, [999], 1)];
+      }
+      return [200, listingPage(page, [700])];
+    });
+    const gallery = renderListing();
+    await gallery.waitForFiles();
+    const refresh = gallery.result.current.refreshListing;
+
+    await act(refresh);
+    expect(gallery.files().refreshing).toBe(true);
+    await act(refresh);
+    expect(gallery.ids()).toEqual([700]);
+
+    await act(async () => slow.resolve());
+
+    expect(gallery.ids()).toEqual([700]);
+    expect(gallery.files().refreshing).toBe(false);
+    expect(listingRequests()).toHaveLength(3);
+  });
+
+  test("a refresh superseded by sorting cannot replace the new pages, selection or bounds", async () => {
+    const slow = Promise.withResolvers<void>();
+    mockListing(async (page, params) => {
+      if (params.get("sortOrder") === "ASC" || params.has("pageContaining")) return defaultPage(page, params);
+      await slow.promise;
+      return [200, listingPage(page, [999], 2)];
+    });
+    const gallery = renderListing();
+    await gallery.waitForFiles();
+    await gallery.refresh();
+    expect(gallery.files().refreshing).toBe(true);
+
+    gallery.rerender({ ...linkedListing, sortOrder: "ASC" });
+    await gallery.waitForFiles();
+    await gallery.loadMore();
+    const selected = gallery.files().list[1];
+    gallery.result.current.selection.append(selected);
+    await act(async () => slow.resolve());
+
+    expect(gallery.ids()).toEqual([0, 1]);
+    expect(gallery.files()).toMatchObject({ firstItemIndex: 0, refreshing: false });
+    expect(gallery.result.current.selection.includes(selected)).toBe(true);
+    await gallery.loadMore();
+    expect(gallery.ids()).toEqual([0, 1, 2]);
+    expect(listingRequests().slice(-3)).toEqual([
+      [0, null, "ASC"],
+      [1, null, "ASC"],
+      [2, null, "ASC"],
+    ]);
+  });
+
+  test("a refresh requested in the same commit as a sort leaves the sorted listing pageable", async () => {
+    mockListing(defaultPage);
+    const gallery = renderListing();
+    await gallery.waitForFiles();
+
+    await act(async () => {
+      await gallery.result.current.refreshListing();
+      gallery.rerender({ ...linkedListing, sortOrder: "ASC" });
+    });
+    await gallery.waitForFiles();
+    await gallery.loadMore();
+
+    expect(gallery.ids()).toEqual([0, 1]);
+    expect(gallery.files().refreshing).toBe(false);
+  });
+
+  test("a mount effect requesting refresh during the initial load adds no request", async () => {
+    const initial = Promise.withResolvers<void>();
+    mockListing(async (page, params) => {
+      await initial.promise;
+      return defaultPage(page, params);
+    });
+    const listingOf = { tag: "section" as const, section: "Images" as const, path: [] };
+    const { result } = renderHook(() => {
+      const listing = useGalleryListing({
+        listingOf,
+        searchTerm: "",
+        sortOrder: "DESC",
+        orderBy: "name",
+        foldersOnly: true,
+      });
+      // The Move dialog and expanded TreeView nodes call refresh on mount.
+      React.useEffect(() => {
+        void listing.refreshListing();
+      }, []);
+      return listing.galleryListing;
+    });
+    await waitFor(() => expect(listingRequests()).toHaveLength(1));
+
+    await act(async () => initial.resolve());
+
+    expect(result.current).toMatchObject({ tag: "success", value: { tag: "list", refreshing: false } });
+    expect(listingRequests()).toEqual([[0, null, "DESC"]]);
+  });
+
+  test("a stale local refresh cannot replace the Network Files listing and direct refresh still works", async () => {
+    mockListing(defaultPage);
+    mockAxios.onGet("gallery/filestores").reply(200, [
+      {
+        id: 33,
+        name: "Filestore",
+        fileSystem: { id: 34, name: "Filesystem", clientType: "S3" },
+      },
+    ]);
+    const gallery = renderListing();
+    await gallery.waitForFiles();
+    const localRefresh = gallery.result.current.refreshListing;
+
+    gallery.rerender({ ...linkedListing, section: "NetworkFiles" });
+    await waitFor(() => expect(gallery.ids()).toEqual([33]));
+    await act(localRefresh);
+    expect(gallery.ids()).toEqual([33]);
+    expect(listingRequests()).toEqual([[0, "77", "DESC"]]);
+
+    await gallery.refresh();
+    expect(gallery.ids()).toEqual([33]);
+    expect(gallery.files().refreshing).toBe(false);
+    expect(mockAxios.history.get.filter(({ url }) => url === "gallery/filestores")).toHaveLength(2);
   });
 });
 

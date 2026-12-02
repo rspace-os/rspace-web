@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import "@/__tests__/__mocks__/useOauthToken";
 import "@/__tests__/__mocks__/matchMedia";
 import "@/__tests__/__mocks__/useWebSocketNotifications";
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import MockAdapter from "axios-mock-adapter";
 import fc from "fast-check";
@@ -124,7 +124,7 @@ function mockNetwork() {
   mockAxios.onGet("/deploymentproperties/ajax/property").reply(200, false);
 
   // UiPreferences provider.
-  mockAxios.onGet("/userform/ajax/preference").reply(200, {});
+  mockAxios.onGet("/userform/ajax/preference?preference=UI_JSON_SETTINGS").reply(200, {});
   mockAxios.onPost("/userform/ajax/preference").reply(200, {});
 
   // AppBar navigation data.
@@ -732,11 +732,22 @@ describe("Gallery", () => {
       };
     }
 
-    /** A folder listed with each page's entries given in order; `failingPage` answers 500. */
-    function mockPagedFolder(
-      pages: ReadonlyArray<ReadonlyArray<ReturnType<typeof listingEntry>>>,
-      { failingPage, slowPage }: { failingPage?: number; slowPage?: Promise<void> } = {},
-    ) {
+    function mockPagedFolder({
+      pages = [
+        [listingEntry(1, "newest.png")],
+        [listingEntry(LINKED_ITEM_ID, "linked.png"), listingEntry(2, "neighbor.png")],
+        [listingEntry(3, "oldest.png")],
+      ],
+      beforeReply = (_pageNumber: number) => Promise.resolve(),
+      failingPage,
+    }: {
+      pages?: ReadonlyArray<ReadonlyArray<ReturnType<typeof listingEntry>>>;
+      beforeReply?: (pageNumber: number) => Promise<void>;
+      failingPage?: number;
+    } = {}) {
+      server.use(
+        http.get("/gallery/ajax/getLinkedDocuments/:id", () => HttpResponse.json({ data: [], success: true })),
+      );
       mockAxios.onGet(`/api/v1/files/${LINKED_ITEM_ID}`).reply(200, {
         id: LINKED_ITEM_ID,
         globalId: `GL${LINKED_ITEM_ID}`,
@@ -748,136 +759,182 @@ describe("Gallery", () => {
         parentFolderId: 123,
       });
       mockAxios.onGet("/gallery/getUploadedFiles").reply(async ({ params }) => {
-        const pageNumber = Number((params as URLSearchParams).get("pageNumber"));
+        const searchParams = params as URLSearchParams;
+        const requestedPage = Number(searchParams.get("pageNumber"));
+        const linkedPage = pages.findIndex((entries) => entries.some(({ id }) => id === LINKED_ITEM_ID));
+        const pageNumber =
+          searchParams.get("pageContaining") === String(LINKED_ITEM_ID) && linkedPage >= 0 ? linkedPage : requestedPage;
+        await beforeReply(pageNumber);
         if (pageNumber === failingPage) return [500, {}];
-        if (pageNumber > 0) await slowPage;
         return [
           200,
           {
             data: {
               parentId: 123,
-              items: { totalHits: pages.flat().length, totalPages: pages.length, results: pages[pageNumber] ?? [] },
+              items: {
+                pageNumber,
+                hitsPerPage: 19,
+                totalHits: (pages.length - 1) * 19 + (pages.at(-1)?.length ?? 0),
+                totalPages: pages.length,
+                results: pages[pageNumber] ?? [],
+              },
             },
-            error: null,
-            success: true,
-            errorMsg: null,
           },
         ];
       });
     }
 
-    function requestedPages(searchTerm = ""): Array<string | null> {
+    function requestedPages() {
       return mockAxios.history.get
-        .filter(({ url }) => /getUploadedFiles/.test(url ?? ""))
-        .map(({ params }) => params as URLSearchParams)
-        .filter((params) => params.get("name") === searchTerm)
-        .map((params) => params.get("pageNumber"));
+        .filter(({ url }) => url === "/gallery/getUploadedFiles")
+        .map(({ params }) => {
+          const searchParams = params as URLSearchParams;
+          return [searchParams.get("pageNumber"), searchParams.get("pageContaining"), searchParams.get("name")];
+        });
     }
 
-    test("loads pages until the linked item is found, then selects it", async () => {
-      mockPagedFolder([
-        [listingEntry(1, "newest.png")],
-        [listingEntry(LINKED_ITEM_ID, "linked.png")],
-        [listingEntry(2, "oldest.png")],
-      ]);
+    const earlierItems = { name: "gallery:showEarlierItems" };
+    const loadMore = { name: "gallery:loadMore" };
+    const linkedCard = { name: "linked.png" };
+    const newestCard = { name: "newest.png" };
+
+    test("selects the linked item from one listing request", async () => {
+      mockPagedFolder();
 
       render(<GalleryStory urlSuffix={`/item/${LINKED_ITEM_ID}`} />);
 
       await waitFor(() => {
-        expect(screen.getByRole("gridcell", { name: /linked\.png/ })).toHaveAttribute("aria-selected", "true");
+        expect(screen.getByRole("gridcell", linkedCard)).toHaveAttribute("aria-selected", "true");
       });
-      expect(requestedPages()).toEqual(["0", "1"]);
+      expect(screen.queryByRole("gridcell", newestCard)).not.toBeInTheDocument();
+      expect(screen.queryByRole("gridcell", { name: "oldest.png" })).not.toBeInTheDocument();
+      expect(requestedPages()).toEqual([["0", String(LINKED_ITEM_ID), ""]]);
     });
 
-    test("stops at the last page when the linked item is not in the folder", async () => {
-      mockPagedFolder([[listingEntry(1, "newest.png")], [listingEntry(2, "oldest.png")]]);
+    test("keeps the first page when the server cannot find the linked item", async () => {
+      mockPagedFolder({ pages: [[listingEntry(1, "newest.png")], [listingEntry(2, "oldest.png")]] });
 
       render(<GalleryStory urlSuffix={`/item/${LINKED_ITEM_ID}`} />);
 
-      expect(await screen.findByRole("gridcell", { name: /oldest\.png/ })).toBeInTheDocument();
-      expect(requestedPages()).toEqual(["0", "1"]);
+      expect(await screen.findByRole("gridcell", newestCard)).toBeInTheDocument();
+      expect(screen.queryByRole("button", earlierItems)).not.toBeInTheDocument();
+      expect(requestedPages()).toEqual([["0", String(LINKED_ITEM_ID), ""]]);
     });
 
-    test("pressing Load more while the linked item's page is loading does not request it twice", async () => {
-      const user = userEvent.setup();
-      const { promise: slowPage, resolve: releasePages } = Promise.withResolvers<void>();
-      mockPagedFolder(
-        [
-          [listingEntry(1, "newest.png")],
-          [listingEntry(2, "middle.png")],
-          [listingEntry(LINKED_ITEM_ID, "linked.png")],
-        ],
-        { slowPage },
-      );
-
-      render(<GalleryStory urlSuffix={`/item/${LINKED_ITEM_ID}`} />);
-
-      await waitFor(() => {
-        expect(requestedPages()).toEqual(["0", "1"]);
-      });
-      await user.click(screen.getByRole("button", { name: "gallery:loadMore" }));
-      releasePages();
-
-      await waitFor(() => {
-        expect(screen.getByRole("gridcell", { name: /linked\.png/ })).toHaveAttribute("aria-selected", "true");
-      });
-      expect(requestedPages()).toEqual(["0", "1", "2"]);
-      expect(screen.getByRole("gridcell", { name: /middle\.png/ })).toBeInTheDocument();
-    });
-
-    test("a page still loading for the old listing does not hold up Load more after a search", async () => {
-      const user = userEvent.setup();
-      const { promise: slowPage, resolve: releasePages } = Promise.withResolvers<void>();
-      mockPagedFolder([[listingEntry(1, "newest.png")], [listingEntry(LINKED_ITEM_ID, "linked.png")]], {
-        slowPage,
-      });
-
-      render(<GalleryStory urlSuffix={`/item/${LINKED_ITEM_ID}`} />);
-
-      await waitFor(() => {
-        expect(requestedPages()).toEqual(["0", "1"]);
-      });
-      await user.type(screen.getByPlaceholderText("gallery:mainPanel.searchPlaceholder"), "newest{Enter}");
-      await waitFor(() => {
-        expect(requestedPages("newest")).toEqual(["0"]);
-      });
-      await user.click(await screen.findByRole("button", { name: "gallery:loadMore" }));
-
-      // the old listing's page 1 is still pending
-      await waitFor(() => {
-        expect(requestedPages("newest")).toEqual(["0", "1"]);
-      });
-      releasePages();
-    });
-
-    test("a failed page is not retried on its own, and a search afterwards pages only on request", async () => {
+    test("a failed Load more request can be retried by pressing the button", async () => {
       const user = userEvent.setup();
       const restoreConsole = silenceConsole(["error"], ["Request failed with status code 500"]);
       try {
-        mockPagedFolder([[listingEntry(1, "newest.png")], [listingEntry(LINKED_ITEM_ID, "linked.png")]], {
-          failingPage: 1,
-        });
+        mockPagedFolder({ failingPage: 2 });
 
         render(<GalleryStory urlSuffix={`/item/${LINKED_ITEM_ID}`} />);
 
+        const button = await screen.findByRole("button", loadMore);
+        await user.click(button);
         await waitFor(() => {
-          expect(requestedPages()).toEqual(["0", "1"]);
+          expect(requestedPages()).toEqual([
+            ["0", String(LINKED_ITEM_ID), ""],
+            ["2", null, ""],
+          ]);
         });
-        // the failed page can still be requested by hand
-        expect(screen.getByRole("button", { name: "gallery:loadMore" })).toBeVisible();
-
-        await user.type(screen.getByPlaceholderText("gallery:mainPanel.searchPlaceholder"), "newest{Enter}");
-        expect(await screen.findByRole("gridcell", { name: /newest\.png/ })).toBeInTheDocument();
-        await waitFor(() => {
-          expect(requestedPages("newest")).toEqual(["0"]);
-        });
-        // give a wrongly resumed auto-paging the chance to request page 1
-        await new Promise((resolve) => setTimeout(resolve, 100));
-        expect(requestedPages("newest")).toEqual(["0"]);
-        expect(requestedPages()).toEqual(["0", "1"]);
+        expect(button).toBeVisible();
+        await user.click(button);
+        expect(requestedPages()).toEqual([
+          ["0", String(LINKED_ITEM_ID), ""],
+          ["2", null, ""],
+          ["2", null, ""],
+        ]);
       } finally {
         restoreConsole();
       }
+    });
+
+    test("search reloads from page zero and leaves focus on the search field", async () => {
+      const user = userEvent.setup();
+      mockPagedFolder();
+
+      render(<GalleryStory urlSuffix={`/item/${LINKED_ITEM_ID}`} />);
+
+      await screen.findByRole("button", earlierItems);
+      const search = screen.getByPlaceholderText("gallery:mainPanel.searchPlaceholder");
+      await user.type(search, "newest{Enter}");
+
+      expect(await screen.findByRole("gridcell", newestCard)).toBeInTheDocument();
+      expect(search).toHaveFocus();
+      expect(screen.queryByRole("button", earlierItems)).not.toBeInTheDocument();
+      expect(requestedPages()).toEqual([
+        ["0", String(LINKED_ITEM_ID), ""],
+        ["0", null, "newest"],
+      ]);
+
+      await user.click(screen.getByRole("button", loadMore));
+      expect(await screen.findByRole("gridcell", linkedCard)).toBeInTheDocument();
+      expect(requestedPages()).toEqual([
+        ["0", String(LINKED_ITEM_ID), ""],
+        ["0", null, "newest"],
+        ["1", null, "newest"],
+      ]);
+    });
+
+    test.each([false, true])(
+      "grid focuses the new first card after prepend (moved within grid: %s)",
+      async (moveFocus) => {
+        const user = userEvent.setup();
+        const earlierPage = Promise.withResolvers<void>();
+        mockPagedFolder({ beforeReply: (pageNumber) => (pageNumber === 0 ? earlierPage.promise : Promise.resolve()) });
+
+        render(<GalleryStory urlSuffix={`/item/${LINKED_ITEM_ID}`} />);
+
+        const button = await screen.findByRole("button", earlierItems);
+        if (moveFocus) {
+          act(() => button.focus());
+          await user.tab();
+          expect(screen.getByRole("gridcell", linkedCard).parentElement).toHaveFocus();
+          await user.keyboard("{ArrowRight}");
+          expect(screen.getByRole("gridcell", { name: "neighbor.png" }).parentElement).toHaveFocus();
+        }
+        await user.click(button);
+        expect(button).toHaveFocus();
+        expect(screen.queryByRole("gridcell", newestCard)).not.toBeInTheDocument();
+
+        earlierPage.resolve();
+
+        expect((await screen.findByRole("gridcell", newestCard)).parentElement).toHaveFocus();
+        expect(screen.queryByRole("button", earlierItems)).not.toBeInTheDocument();
+      },
+    );
+
+    test("tree focuses the new first item after prepending the earlier page", async () => {
+      const user = userEvent.setup();
+      const earlierPage = Promise.withResolvers<void>();
+      mockPagedFolder({ beforeReply: (pageNumber) => (pageNumber === 0 ? earlierPage.promise : Promise.resolve()) });
+
+      render(<GalleryStory urlSuffix={`/item/${LINKED_ITEM_ID}`} />);
+
+      await screen.findByRole("gridcell", linkedCard);
+      await user.click(screen.getByRole("button", { name: "gallery:mainPanel.views" }));
+      await user.click(screen.getByText("gallery:mainPanel.treeView"));
+      const button = await screen.findByRole("button", earlierItems);
+      await user.click(button);
+      expect(button).toHaveFocus();
+
+      earlierPage.resolve();
+
+      expect(await screen.findByRole("treeitem", newestCard)).toHaveFocus();
+      expect(screen.queryByRole("button", earlierItems)).not.toBeInTheDocument();
+    });
+
+    test("carousel counts the linked item from its position in the folder", async () => {
+      const user = userEvent.setup();
+      mockPagedFolder();
+
+      render(<GalleryStory urlSuffix={`/item/${LINKED_ITEM_ID}`} />);
+
+      await screen.findByRole("gridcell", linkedCard);
+      await user.click(screen.getByRole("button", { name: "gallery:mainPanel.views" }));
+      await user.click(screen.getByText("gallery:mainPanel.carouselView"));
+
+      expect(await screen.findByText("20 / 39")).toBeVisible();
     });
   });
 

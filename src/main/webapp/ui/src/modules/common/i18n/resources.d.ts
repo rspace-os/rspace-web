@@ -2156,6 +2156,7 @@ export default interface Resources {
       "filesAndFolders": "{fileCount} {fileCount, plural, one {file} other {files}}, {folderCount} {folderCount, plural, one {folder} other {folders}} selected",
       "folders": "{count} {count, plural, one {folder} other {folders}} selected"
     },
+    "showEarlierItems": "Show earlier items",
     "sidebar": {
       "addFilestore": "Add a Filestore",
       "createFilestoreFolder": "New Filestore Folder",
