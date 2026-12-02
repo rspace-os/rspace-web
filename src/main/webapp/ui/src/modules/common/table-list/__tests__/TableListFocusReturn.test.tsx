@@ -114,3 +114,35 @@ describe("TableList focus when a control unmounts", () => {
     expect(filtersButton()).toHaveFocus();
   });
 });
+
+function PageResetHarness() {
+  const [search, setSearch] = useState("Ada");
+  return (
+    <TableList
+      config={config}
+      rows={records}
+      getRowId={(row) => row.id}
+      // A page resets through its router, which commits after the click.
+      onReset={() => queueMicrotask(() => setSearch(""))}
+      features={{
+        filtering: { value: { search, expression: null }, onChange: (next) => setSearch(next.search) },
+        sorting: false,
+        pagination: false,
+        columns: false,
+      }}
+    />
+  );
+}
+
+describe("TableList focus after a page's own reset", () => {
+  it("ends on Filters once the page's resetView removes the Reset button", async () => {
+    const user = userEvent.setup();
+    render(<PageResetHarness />);
+
+    await user.click(reset());
+
+    expect(await screen.findByRole("textbox", { name: "common:tableList.search.label" })).toHaveValue("");
+    expect(screen.queryByRole("button", { name: "common:tableList.actions.resetToDefaults" })).not.toBeInTheDocument();
+    expect(filtersButton()).toHaveFocus();
+  });
+});
