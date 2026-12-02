@@ -3,7 +3,7 @@ import type { ResolvedCollectionConfig, ResolvedFieldConfig, SearchSelector } fr
 import type { FilterOperator } from "@/modules/common/collection/filterOperators";
 import { instantToWire } from "@/modules/common/time/instant";
 import { valueBehaviourOf } from "../fieldValueBehaviour";
-import type { FilterExpression, FilterScalar, FilterValue } from "../types";
+import type { FilterExpression, FilterScalar, FilterValue, TableListFeatures } from "../types";
 import { allOf } from "./expressions";
 
 export type DraftRule<TDocument> = {
@@ -111,8 +111,10 @@ export function defaultOperator<TDocument>(field: ResolvedFieldConfig<TDocument>
     : (field.capabilities.filterOperators[0] ?? "equals");
 }
 
-export function topLevelFilterCount<TDocument>(expression: FilterExpression<TDocument> | null): number {
-  return topLevelNodes(expression).length;
+/** The Filters badge count: the panel's top-level rules. */
+export function visibleFilterCount<TDocument>(filtering: TableListFeatures<TDocument>["filtering"]): number {
+  if (filtering === false) return 0;
+  return topLevelNodes(filtering.value.expression).length;
 }
 
 /** A blank rule for `field`, numbered after the existing rules. */
