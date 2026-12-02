@@ -4,7 +4,7 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { OpenApiDocument } from "orval";
 import { generate as adapt, type GeneratedSources } from "./generate.ts";
-import { isReference, operationsOf, responsesOf } from "./openapi.ts";
+import { isReference, operations, responsesOf } from "./openapi.ts";
 import { assertSupportedSpec } from "./preflight.ts";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../../../../../..");
@@ -22,12 +22,11 @@ export function generate(document: OpenApiDocument, { modelTypeChecks = false } 
       { openapi: "3.1.0", info: { title: "fragment", version: "1" }, paths: {} },
       structuredClone(document),
     );
-    for (const path of Object.values(spec.paths ?? {}))
-      for (const [, op] of operationsOf(path)) {
-        if (!op.operationId) continue;
-        if (!Object.keys(op.responses ?? {}).length) op.responses = { 204: { description: "No content" } };
-        for (const [, response] of responsesOf(op)) if (!isReference(response)) response.description ??= "Response";
-      }
+    for (const [, , op] of operations(spec)) {
+      if (!op.operationId) continue;
+      if (!Object.keys(op.responses ?? {}).length) op.responses = { 204: { description: "No content" } };
+      for (const [, response] of responsesOf(op)) if (!isReference(response)) response.description ??= "Response";
+    }
     writeFileSync(resolve(directory, "spec.json"), JSON.stringify(spec));
     writeFileSync(
       resolve(directory, "config.mjs"),
