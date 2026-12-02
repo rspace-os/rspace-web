@@ -34,7 +34,7 @@ info:
     #### Language support
 
     A high-level overview of API usage can be found on our [Github page](https://github.com/rspace-os/api-tutorial). We are also  developing rich language bindings and example code for `Python`, `Java` and others. Please suggest any use-cases or ideas for improving the API!
-  version: "2.28.0"
+  version: "2.29.0"
   license:
     name: AGPL-3.0 License
     url: https://www.gnu.org/licenses/agpl.html
@@ -1881,6 +1881,60 @@ paths:
       responses:
         "200":
           description: The item's created-by username and creation time (either may be null)
+  "/gallery/filestores/{filestoreId}/linkedDocuments":
+    get:
+      summary: List the ELN documents and Inventory items linking a filestore item
+      description: >-
+        Returns the current, non-deleted ELN documents whose text links the file or folder at
+        `remotePath` (relative to the filestore root), through any user's filestore of the same
+        filesystem; on filesystems with per-user logins only through the caller's own
+        filestores, since two logins can see different files at one path, and only where the
+        filesystem's client reads the item's full path and the link's (each the filestore's own
+        path followed by the item's path) as the same file by their leading slashes: SFTP, iRODS
+        and SMB under a server URL's folder can read a full path with a leading slash apart from
+        one without, SMBJ reads a first folder named like the share as the share, and iRODS a full
+        path starting with the account's home as it is, unless two slashes precede it.
+        `remotePath` is taken as sent, except that a missing leading slash is added under a
+        non-empty filestore path that does not end with one. Documents the caller cannot read
+        are returned as placeholders with `type` and `ownerFullName` only.
+        Inventory items whose Link field targets the item follow the documents, matched the same
+        way. Each row says what it is through `type`. An item the caller cannot read in full is
+        returned with its `type` and `ownerFullName` only. Items in the trash are not returned.
+        An item the caller can read appears once for each relation type its Link fields hold
+        towards the item, with that relation in `relationType`, ordered by Global ID and then
+        relation; an item the caller cannot read appears once.
+        Requires read access to the filesystem. On filesystems with per-user logins the user must
+        also be logged into the filesystem (see /login endpoint), and that login must be able to
+        read the item: list it if it is a folder, open it if it is a file. Any filestore type.
+      tags:
+        - Gallery Filestores
+      parameters:
+        - $ref: "#/components/parameters/filestoreIdParam"
+        - name: remotePath
+          in: query
+          required: true
+          description: Path of the file or folder, relative to the filestore root
+          schema:
+            type: string
+      responses:
+        "200":
+          description: The linking documents, oldest first, then the linking Inventory items
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/GalleryFilestoreLinkedDocument"
+        "400":
+          description: No `remotePath` given.
+        "401":
+          description: The user is not on the filesystem's read allowlist.
+        "403":
+          description: Not logged into a filesystem that needs a per-user login.
+        "404":
+          description: >-
+            Unknown filestore, an item the user's own filesystem login cannot read, or filestores
+            are disabled on this server.
   "/gallery/filestores/{filestoreId}/download":
     get:
       summary: Download from remote filestore
@@ -2128,8 +2182,12 @@ paths:
         convention, for the folder
         at `path` (relative to the filestore root) and returns it without writing
         anything. Auto-populated from the S3 file listing, the current user, and
-        the RSpace instance configuration. S3 only; non-S3 backends return
-        **404**.
+        the RSpace instance configuration. ELN documents linking the folder or its
+        files appear as `relatedIdentifiers` (URL, IsDocumentedBy), readable ones
+        only. Inventory items whose Link field targets the folder or one of its files
+        appear there too, readable ones only, with the inverse of the link's relation
+        (`IsReferencedBy` where DataCite 4.3 has no such inverse). S3 only; non-S3
+        backends return **404**.
       tags:
         - Gallery Filestores
       parameters:
@@ -2163,8 +2221,12 @@ paths:
         convention, for the folder
         at `path` and writes it into that folder as `<folder>.sidecar.yaml`
         (or `<bucketName>.sidecar.yaml` at the filestore root), overwriting any
-        existing one, recording a `CREATE` audit event. S3 only; non-S3 backends
-        return **404**.
+        existing one, recording a `CREATE` audit event. ELN documents linking the
+        folder or its files appear as `relatedIdentifiers` (URL, IsDocumentedBy),
+        readable ones only. Inventory items whose Link field targets the folder or one
+        of its files appear there too, readable ones only, with the inverse of the
+        link's relation (`IsReferencedBy` where DataCite 4.3 has no such inverse). S3
+        only; non-S3 backends return **404**.
       tags:
         - Gallery Filestores
       parameters:
@@ -4863,6 +4925,39 @@ components:
         content:
           type: string
           description: The serialized sidecar content (YAML).
+    GalleryFilestoreLinkedDocument:
+      description: An ELN document or an Inventory item linking a filestore item, as `type` says.
+        `id`, `globalId`, `name` and `relationType` are absent when the caller cannot read it;
+        `type` and `ownerFullName` are always given.
+      required:
+        - ownerFullName
+        - type
+      properties:
+        id:
+          type: integer
+          format: int64
+        globalId:
+          type: string
+          example: SD12345
+        name:
+          type: string
+        ownerFullName:
+          type: string
+        type:
+          type: string
+          enum:
+            - DOCUMENT
+            - SAMPLE
+            - SUBSAMPLE
+            - CONTAINER
+            - INSTRUMENT
+          description: "What the row is: an ELN document or the kind of Inventory item. Always present."
+        relationType:
+          type: string
+          example: IsSourceOf
+          description: >-
+            The DataCite relation type the Inventory item's Link field holds, with the item as
+            the subject. Only on Inventory item rows the caller can read; never on a document.
     ExternalStorageOperationResult:
       description: Per-file outcomes of a filestore write or transfer operation.
       properties:

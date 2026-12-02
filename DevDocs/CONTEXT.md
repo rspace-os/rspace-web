@@ -6,19 +6,22 @@ Ubiquitous language for the inventory "Related Items" Link-field feature
 ## Language
 
 **Link target**:
-The record an inventory Link field points at, identified by its Global ID.
-Either an Inventory item (SA/SS/IC/IN/IT) or an ELN record (SD/NB/GL).
+What an inventory Link field points at: a record identified by its Global ID,
+either an Inventory item (SA/SS/IC/IN/IT) or an ELN record (SD/NB/GL), or a
+Filestore item named by its filestore and its path there.
 _Avoid_: linked item, destination
 
 **Target deleted (pill)**:
-The link target currently exists in a soft-deleted state and is readable by
+The link target currently exists in a soft-deleted state, or for a Filestore
+item its filestore was removed from the Gallery, and the target is readable by
 the viewer. Only readable targets can surface this state at all.
 _Avoid_: trashed, removed
 
 **No access (pill)**:
 The link target is not readable by the current viewer, for whatever reason:
-unshared after the link was made, never shared with this viewer, or
-hard-deleted by another owner. The system deliberately does not distinguish
+unshared after the link was made, never shared with this viewer,
+hard-deleted by another owner, or for a Filestore item a filestore the viewer
+does not own. The system deliberately does not distinguish
 these causes, and the state is indistinguishable from "record does not exist"
 so that existence is never disclosed (see ADR-0002).
 _Avoid_: Item unshared, unshared, hidden
@@ -83,20 +86,24 @@ useful: removed for deleted or inaccessible ELN targets and for an ELN document
 whose pinned version is not found (their routes produce error pages), kept for
 deleted Inventory targets (the trash viewer works), for an Inventory item or
 Gallery file whose pinned version is not found (its view says so) and for all
-readable targets.
+other readable records. A Filestore item's card has no Open.
 _Avoid_: view, go to
 
 ## Related inventory items (Gallery info panel)
 
 **Referencing item**:
-An Inventory item that connects to a Gallery file the viewer is looking at, and
-so appears as a back-reference row in the Gallery info panel's "Related
-inventory items" section. The connection is one of two **relation kinds**:
-_Link_ or _Attachment_. The section shows both, one row per connection.
-_Avoid_: related item, back-link
+An Inventory item that connects to a Gallery file or a Filestore item the viewer
+is looking at, and so appears as a back-reference row in the Gallery info
+panel's "Related inventory items" section. For a Gallery file the connection is
+one of two **relation kinds**: _Link_ or _Attachment_, and the section shows
+both, one row per connection. A Filestore item can only be linked: it gets one
+row per item and relation type, and the items the viewer cannot read are
+counted per owner, never named.
+_Avoid_: related item, back-link, linking item
 
 **Link (relation kind)**:
-An `InventoryLink` on the item pointing at the Gallery file by Global ID (RSDEV-1131).
+An `InventoryLink` on the item pointing at the Gallery file by Global ID, or at
+a Filestore item by its filestore and path.
 Carries a DataCite _relation type_ (IsPartOf, References, ...) shown in the
 Relation column. No file bytes are copied.
 _Avoid_: reference, pointer
