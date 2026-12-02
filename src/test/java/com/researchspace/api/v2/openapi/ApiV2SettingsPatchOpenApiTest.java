@@ -48,7 +48,7 @@ class ApiV2SettingsPatchOpenApiTest {
         new ApiV2OpenApiDocumentService(
                 new ApiV2OpenApiGenerator(
                     new ApiV2ResourceCatalog(List.of()),
-                    com.researchspace.api.v2.openapi.ApiV2OpenApiTestText.english(),
+                    ApiV2OpenApiTestText.english(),
                     "API",
                     "2.0.0"),
                 new ApiV2EndpointCatalog(List.of()),

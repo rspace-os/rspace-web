@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.researchspace.api.v2.openapi.ApiV2OpenApiDocumentService;
 import com.researchspace.api.v2.openapi.ApiV2OpenApiGenerator;
+import com.researchspace.api.v2.openapi.ApiV2OpenApiTestText;
 import com.researchspace.api.v2.resource.ApiV2EndpointCatalog;
 import com.researchspace.api.v2.resource.ApiV2ResourceCatalog;
 import java.nio.file.Files;
@@ -40,7 +41,7 @@ class BookingOpenApiContractTest {
           new ApiV2OpenApiDocumentService(
                   new ApiV2OpenApiGenerator(
                       new ApiV2ResourceCatalog(List.of()),
-                      com.researchspace.api.v2.openapi.ApiV2OpenApiTestText.english(),
+                      ApiV2OpenApiTestText.english(),
                       "API",
                       "2.0.0"),
                   new ApiV2EndpointCatalog(List.of()),

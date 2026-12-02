@@ -68,11 +68,7 @@ class ApiV2OpenApiSecurityTest {
       var document =
           Json31.mapper()
               .valueToTree(
-                  new ApiV2OpenApiGenerator(
-                          catalog,
-                          com.researchspace.api.v2.openapi.ApiV2OpenApiTestText.english(),
-                          "API",
-                          "2.0.0")
+                  new ApiV2OpenApiGenerator(catalog, ApiV2OpenApiTestText.english(), "API", "2.0.0")
                       .generate());
       for (var resource : catalog.routableResources()) {
         boolean anonymous =
