@@ -16,6 +16,7 @@ import {
   GridToolbarExportContainer,
   useGridApiContext,
 } from "@mui/x-data-grid";
+import { useDebouncedCallback } from "@tanstack/react-pacer";
 import React from "react";
 import { useTranslation } from "react-i18next";
 import { DataGridWithRadioSelection } from "@/components/DataGridWithRadioSelection";
@@ -24,7 +25,6 @@ import SearchBarcodeIcon from "../../../assets/graphics/SearchBarcode";
 import AccentMenuItem from "../../../components/AccentMenuItem";
 import GlobalId from "../../../components/GlobalId";
 import MenuWithSelectedState from "../../../components/MenuWithSelectedState";
-import useDebounce from "../../../hooks/ui/useDebounce";
 import LinkableRecordFromGlobalId from "../../../stores/models/LinkableRecordFromGlobalId";
 import RsSet from "../../../util/set";
 import { DataGridColumn } from "../../../util/table";
@@ -82,10 +82,7 @@ function Toolbar({
   };
 
   const [localSearchTerm, setLocalSearchTerm] = React.useState(searchTerm);
-  const debouncedCallback = React.useCallback((value: string) => {
-    setSearchTerm(value);
-  }, []);
-  const debouncedSetSearchTerm = useDebounce<string>(debouncedCallback, 300);
+  const debouncedSetSearchTerm = useDebouncedCallback((value: string) => setSearchTerm(value), { wait: 300 });
 
   const handleSearchChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const value = event.target.value;
