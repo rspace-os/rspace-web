@@ -54,7 +54,6 @@ export function TableListToolbar<TDocument>({
   /** Debounce client-side search when its value also drives remote work. */
   debounceSearch?: boolean;
   onPanelChange: (panel: TableListControlPanel) => void;
-  /** Runs after the toolbar's reset. */
   onAfterReset: () => void;
   /** Moves focus off the Reset button, which the reset unmounts; called once the reset has rendered. */
   focusAfterReset: () => void;

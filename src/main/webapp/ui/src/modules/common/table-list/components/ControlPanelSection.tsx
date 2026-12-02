@@ -2,7 +2,6 @@ import { XIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { Button } from "@/modules/common/ui/button";
 
-/** A table control panel: its titled header with a close button, then its content. */
 export function ControlPanelSection({
   controlPanelId,
   title,
