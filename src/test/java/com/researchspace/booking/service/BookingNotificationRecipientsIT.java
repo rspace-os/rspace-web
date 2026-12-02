@@ -500,6 +500,46 @@ class BookingNotificationRecipientsIT extends RealTransactionSpringTestBase {
     assertTrue(emailCapture.deliveries().isEmpty(), ineligibility.name());
   }
 
+  @ParameterizedTest
+  @EnumSource(
+      value = RequesterIneligibility.class,
+      names = {"DISABLED", "LOCKED"})
+  void inactiveFirstSubscriberDoesNotBlockBookingChanges(RequesterIneligibility ineligibility)
+      throws Exception {
+    User owner = createInitAndLoginAnyUser();
+    User subscriber = createInitAndLoginAnyUser();
+    BookingSetup setup = createBookingSetup(owner, "Inactive subscriber " + getRandomName(6));
+    shareWithBookersOnly(setup.instrumentId(), createGroupForUsersWithDefaultPi(owner, subscriber));
+    ensureSubscribed(setup.instrumentId(), subscriber);
+    // The inactive subscriber must be the only candidate, so it is first in the snapshot read.
+    new TransactionTemplate(getTxMger())
+        .executeWithoutResult(
+            ignored -> {
+              BookableItemNotificationSubscription ownerSubscription =
+                  subscriptions
+                      .findByUserAndInstrument(owner.getId(), setup.instrumentId())
+                      .orElseThrow();
+              ownerSubscription.setEnabled(false);
+              subscriptions.saveAndFlush(ownerSubscription);
+            });
+    applyRequesterIneligibility(subscriber, ineligibility);
+
+    logoutAndLoginAs(owner);
+    TimeSlotBooking booking = createBooking(setup, owner);
+    bookingManager
+        .updateBooking(
+            booking.getId(),
+            new TimeSlotBookingManager.Patch(
+                null, null, false, null, BookingState.CANCELLED, "No longer needed"),
+            booking.getVersion(),
+            owner,
+            owner)
+        .orElseThrow();
+
+    assertNoNotification(subscriber);
+    assertNoNotification(subscriber, CANCELLED);
+  }
+
   @Test
   void usesTheBookingSnapshotWhenOuterSessionAlreadyLoadedPreferences() throws Exception {
     User owner = createInitAndLoginAnyUser();

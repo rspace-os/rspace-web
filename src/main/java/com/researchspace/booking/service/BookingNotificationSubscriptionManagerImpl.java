@@ -10,7 +10,6 @@ import com.researchspace.model.UserPreference;
 import com.researchspace.model.booking.BookableItemNotificationSubscription;
 import com.researchspace.model.booking.BookableTargetType;
 import com.researchspace.model.booking.BookingConfiguration;
-import com.researchspace.model.booking.BookingSubjects;
 import com.researchspace.model.inventory.Instrument;
 import com.researchspace.model.preference.Preference;
 import com.researchspace.service.CollectionMutationException;
@@ -27,7 +26,6 @@ import java.util.Objects;
 import java.util.TreeSet;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
-import org.apache.shiro.authz.AuthorizationException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -306,9 +304,7 @@ public class BookingNotificationSubscriptionManagerImpl
   }
 
   private void requireAccess(User subject, User actor) {
-    if (!BookingSubjects.isActive(subject) || !BookingSubjects.isActive(actor)) {
-      throw new AuthorizationException("errors.api.v2.forbidden");
-    }
+    BookingAccessGuards.requireActive(subject, actor);
     BookingAccessGuards.requireEnabled(featureFlags, subject, NotFoundException::new);
   }
 
