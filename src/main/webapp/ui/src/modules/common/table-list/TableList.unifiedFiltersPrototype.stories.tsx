@@ -62,19 +62,19 @@ const config = resolveCollectionConfig<Booking>({
     },
     ...(
       [
-        ["itemName", "Name", "Bookable item"],
-        ["itemLocation", "Location", "Bookable item"],
-        ["ownerName", "Name", "Booked by"],
-        ["ownerEmail", "Email", "Booked by"],
+        ["itemName", "Name", "target", "Bookable item"],
+        ["itemLocation", "Location", "target", "Bookable item"],
+        ["ownerName", "Name", "owner", "Booked by"],
+        ["ownerEmail", "Email", "owner", "Booked by"],
       ] as const
-    ).map(([name, label, group]) => ({
+    ).map(([name, label, via, group]) => ({
       name,
       type: "text" as const,
       label,
       origin: {
         kind: "relationshipTarget" as const,
         groupLabelKey: "tableList.fieldGroups.relationshipFields" as const,
-        via: { name: group, label: { text: group } },
+        via: { name: via, label: { text: group } },
       },
     })),
     ...(
