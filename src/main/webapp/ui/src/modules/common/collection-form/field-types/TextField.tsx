@@ -17,6 +17,10 @@ function TextFieldControl<TDocument>(props: ControlProps<TDocument, "text">) {
     return (
       <Textarea
         {...common}
+        // Base UI's field does not wire a native textarea.
+        id={props.id}
+        aria-describedby={props.describedBy}
+        aria-invalid={props.invalid || undefined}
         className="rounded-sm"
         value={value}
         maxLength={fieldConfig.maximumLength}
@@ -47,8 +51,9 @@ function TextFieldControl<TDocument>(props: ControlProps<TDocument, "text">) {
 }
 
 export function TextField<TDocument extends Record<string, unknown>>(props: FieldRendererProps<TDocument, "text">) {
+  const widget = props.fieldConfig.form ? props.fieldConfig.form.widget : undefined;
   return (
-    <FormField {...props}>
+    <FormField {...props} explicitControlWiring={widget === "textarea"}>
       {(controlProps) => <TextFieldControl {...controlProps} fieldConfig={props.fieldConfig} />}
     </FormField>
   );
