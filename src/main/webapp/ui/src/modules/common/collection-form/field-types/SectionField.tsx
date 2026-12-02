@@ -1,5 +1,7 @@
+import type { Namespace } from "i18next";
 import { useId } from "react";
-import { useCollectionText } from "@/modules/common/collection/useFieldLabels";
+import { useTranslation } from "react-i18next";
+import { collectionText } from "@/modules/common/collection/config";
 import { Card, CardContent, CardHeader } from "@/modules/common/ui/card";
 import { Separator } from "@/modules/common/ui/separator";
 import { cn } from "@/modules/common/utils/cn";
@@ -12,7 +14,8 @@ export function SectionField<TDocument extends Record<string, unknown>>({
   layout,
   ...nestedProps
 }: NestedFieldsProps & { fieldConfig: SectionFieldConfig<TDocument>; layout: FieldLayout }) {
-  const keyText = useCollectionText();
+  const { t } = useTranslation<Namespace>("common");
+  const keyText = collectionText(t);
   const headingId = `${useId()}-heading`;
 
   return (
