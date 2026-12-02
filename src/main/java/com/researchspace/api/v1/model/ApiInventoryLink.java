@@ -50,7 +50,8 @@ public class ApiInventoryLink {
     this.versionPin = link.getVersionPin();
     if (link.isFilestoreTarget()) {
       this.filestoreTarget =
-          new ApiInventoryLinkFilestoreTarget(link.getFilestoreId(), link.getTargetRemotePath());
+          new ApiInventoryLinkFilestoreTarget(
+              link.getFilestoreId(), link.getTargetRemotePath(), link.getTargetNfsId());
     }
   }
 

@@ -73,6 +73,19 @@ public class InventoryLinkDaoHibernateTest extends SpringTransactionalTest {
   }
 
   @Test
+  public void savesAndReloadsTheFilesOwnId() {
+    InventoryLink link = new InventoryLink();
+    link.setRelationType("IsSourceOf");
+    link.setFilestoreTarget(savedStore("invlinkfsid"), "/XRD/run.dat", 42L);
+
+    Long id = dao.save(link).getId();
+    flushDatabaseState();
+    sessionFactory.getCurrentSession().clear();
+
+    assertEquals(42L, dao.get(id).getTargetNfsId());
+  }
+
+  @Test
   public void theDatabaseRefusesARowNamingBothTargetKinds() {
     NfsFileStore store = savedStore("invlinkfs2");
     InventoryLink link = newLink("SA123", GlobalIdPrefix.SA, 123L, "References");

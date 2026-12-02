@@ -314,6 +314,16 @@ class InventoryLinkManagerImplUnitTest {
   }
 
   @Test
+  void createLinkToAFilestoreItemKeepsTheFilesOwnId() {
+    stubOwnedFilestore();
+    stubSavedLink();
+    ApiInventoryLink api = filestoreLink("/XRD/run.dat");
+    api.getFilestoreTarget().setNfsId(42L);
+
+    assertEquals(42L, linkManager.createLink(api, actor).getTargetNfsId());
+  }
+
+  @Test
   void aFilestoreTheActorDoesNotOwnFailsAsNotFound() {
     // the unstubbed resolver answers empty, as it does for another user's filestore and
     // for one that does not exist
