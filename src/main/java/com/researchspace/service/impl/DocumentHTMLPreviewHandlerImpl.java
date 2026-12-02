@@ -29,7 +29,14 @@ public class DocumentHTMLPreviewHandlerImpl implements DocumentHTMLPreviewHandle
   public DocHtmlPreview generateHtmlPreview(Long docId, User subject) {
     StructuredDocument structuredDocument =
         recordManager.getRecordWithFields(docId, subject).asStrucDoc();
-    return previewCache().get(docId, () -> renderPreview(structuredDocument));
+    Cache cache = previewCache();
+    DocHtmlPreview cached = cache.get(docId, DocHtmlPreview.class);
+    if (cached != null) {
+      return cached;
+    }
+    DocHtmlPreview preview = renderPreview(structuredDocument);
+    cache.put(docId, preview);
+    return preview;
   }
 
   private Cache previewCache() {
