@@ -89,7 +89,7 @@ export function TableListLayout<TDocument extends Record<string, unknown>>({
   const { uiColumns: tableUiColumns, interaction } = useRowActionColumn({ rowActions, uiColumns, rows, getRowId });
   return (
     <TableListAlertsStoreProvider store={alerts}>
-      <section ref={attachFocus} data-table-list className={cn("text-foreground", childOverrides)}>
+      <section ref={attachFocus} data-table-list className={`text-foreground ${childOverrides}`}>
         {hideHeader ? null : (
           <div className={cn(variant === "card" && "mb-5")}>
             <TableListHeader

@@ -151,7 +151,9 @@ describe("several tables on one page", () => {
 
     rerender(tables(identity("b", "b"), identity("a", "a"), true));
     expect(error).toHaveBeenCalledTimes(2);
-    expect(error.mock.calls.map(([message]) => message).join("\n")).not.toContain('"a"');
+    const messages = error.mock.calls.map(([message]) => String(message));
+    expect(messages.filter((message) => message.includes('parameterPrefix "b"'))).toHaveLength(1);
+    expect(messages.filter((message) => message.includes('storageKey "b"'))).toHaveLength(1);
   });
 
   it("releases only the unmounted table's claims", () => {
