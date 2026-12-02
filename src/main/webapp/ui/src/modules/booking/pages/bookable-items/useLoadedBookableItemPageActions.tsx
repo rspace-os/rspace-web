@@ -1,16 +1,10 @@
-import type { QueryClient } from "@tanstack/react-query";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { type RefObject, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { invalidateBookingCatalogueQueries } from "@/modules/booking/domain/bookingInvalidation";
 import { useBookingLocalNotices, useBookingNotices } from "@/modules/booking/feedback/BookingNotices";
-import { ApiV2ProblemError } from "@/modules/common/api/v2/ApiV2ProblemError";
-import {
-  getCountBookingCatalogueAvailabilityQueryKey,
-  getSearchBookingCatalogueLocationsQueryKey,
-  getSearchBookingCatalogueQueryKey,
-  getSearchCalendarCatalogueQueryKey,
-} from "@/modules/common/api/v2/generated/booking-catalogue/booking-catalogue";
+import { isApiV2Problem } from "@/modules/common/api/v2/ApiV2ProblemError";
 import { getSearchBookingConfigurationTargetsQueryKey } from "@/modules/common/api/v2/generated/booking-configuration-targets/booking-configuration-targets";
 import {
   invalidateGetBookingCalendarSubscription,
@@ -91,7 +85,7 @@ export function useLoadedBookableItemPageActions({ configuration, globalId }: Lo
 
   /** Rereads the item after a conflict, so the page shows the version the server holds. */
   const refetchOnConflict = (statuses: readonly number[]) => async (error: unknown) => {
-    if (error instanceof ApiV2ProblemError && statuses.includes(error.status)) {
+    if (isApiV2Problem(error, { status: statuses })) {
       await queryClient.refetchQueries({ queryKey: bookingConfigurationTargetQuery(globalId).queryKey });
     }
   };
@@ -106,7 +100,7 @@ export function useLoadedBookableItemPageActions({ configuration, globalId }: Lo
     onSuccess: async (_data, { input }) => {
       await Promise.all([
         invalidateListBookingConfigurations(queryClient, undefined, { cancelRefetch: false }),
-        joinBookingCatalogueRefresh(queryClient),
+        invalidateBookingCatalogueQueries(queryClient, { cancelRefetch: false }),
       ]);
       localNotices.notify({
         id: `bookable-item-${globalId}`,
@@ -127,7 +121,7 @@ export function useLoadedBookableItemPageActions({ configuration, globalId }: Lo
       leaveEdit();
     },
     onError: async (error) => {
-      if (error instanceof ApiV2ProblemError && error.status === 412) {
+      if (isApiV2Problem(error, { status: 412 })) {
         setStaleEdit(true);
         const queryKey = bookingConfigurationTargetQuery(globalId).queryKey;
         await queryClient.refetchQueries({ queryKey });
@@ -150,7 +144,7 @@ export function useLoadedBookableItemPageActions({ configuration, globalId }: Lo
       await Promise.all([
         invalidateListBookingConfigurations(queryClient, undefined, { cancelRefetch: false }),
         invalidateListBookings(queryClient, undefined, { cancelRefetch: false }),
-        joinBookingCatalogueRefresh(queryClient),
+        invalidateBookingCatalogueQueries(queryClient, { cancelRefetch: false }),
         invalidateGetBookingCalendarSubscription(queryClient, configuration.id, { cancelRefetch: false }),
       ]);
       setArchiveOpen(false);
@@ -173,7 +167,7 @@ export function useLoadedBookableItemPageActions({ configuration, globalId }: Lo
       await Promise.all([
         invalidateListBookingConfigurations(queryClient, undefined, { cancelRefetch: false }),
         invalidateListBookings(queryClient, undefined, { cancelRefetch: false }),
-        joinBookingCatalogueRefresh(queryClient),
+        invalidateBookingCatalogueQueries(queryClient, { cancelRefetch: false }),
         invalidateGetBookingCalendarSubscription(queryClient, configuration.id, { cancelRefetch: false }),
       ]);
       setSaveAnnouncement("restored");
@@ -211,7 +205,7 @@ export function useLoadedBookableItemPageActions({ configuration, globalId }: Lo
     onSuccess: async () => {
       await Promise.all([
         invalidateListBookingConfigurations(queryClient, undefined, { cancelRefetch: false }),
-        joinBookingCatalogueRefresh(queryClient),
+        invalidateBookingCatalogueQueries(queryClient, { cancelRefetch: false }),
       ]);
       void navigate({ to: "/booking", ignoreBlocker: true });
     },
@@ -271,15 +265,4 @@ export function useLoadedBookableItemPageActions({ configuration, globalId }: Lo
     discardConflictedDraft,
     localNotices,
   };
-}
-
-function joinBookingCatalogueRefresh(queryClient: QueryClient) {
-  return Promise.all(
-    [
-      getSearchBookingCatalogueQueryKey(),
-      getSearchBookingCatalogueLocationsQueryKey(),
-      getSearchCalendarCatalogueQueryKey(),
-      getCountBookingCatalogueAvailabilityQueryKey(),
-    ].map((queryKey) => queryClient.invalidateQueries({ queryKey }, { cancelRefetch: false })),
-  );
 }

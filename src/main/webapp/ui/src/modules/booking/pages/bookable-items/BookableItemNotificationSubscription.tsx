@@ -4,7 +4,7 @@ import { BellIcon, CheckIcon, SaveIcon, XIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { bookingNotificationSubscriptionQuery } from "@/modules/booking/domain/bookingNotificationSubscriptions";
-import { ApiV2ProblemError } from "@/modules/common/api/v2/ApiV2ProblemError";
+import { isApiV2Problem } from "@/modules/common/api/v2/ApiV2ProblemError";
 import {
   getGetMyBookingNotificationSubscriptionQueryKey,
   invalidateGetMyBookingNotificationSubscription,
@@ -71,7 +71,7 @@ function ItemNotificationEditor({
         setFeedback("saved");
       },
       onError: async (error) => {
-        if (error instanceof ApiV2ProblemError && error.status === 412) {
+        if (isApiV2Problem(error, { status: 412 })) {
           setFeedback("conflict");
           const latest = await queryClient.fetchQuery({
             ...bookingNotificationSubscriptionQuery(configurationId),
@@ -85,7 +85,7 @@ function ItemNotificationEditor({
           setBaselineEtag(etag(latest));
           return;
         }
-        if (error instanceof ApiV2ProblemError && (error.status === 403 || error.status === 404)) {
+        if (isApiV2Problem(error, { status: [403, 404] })) {
           await Promise.all([
             invalidateGetMyBookingNotificationSubscription(queryClient, configurationId),
             invalidateListBookingConfigurations(queryClient),

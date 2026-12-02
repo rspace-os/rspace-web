@@ -57,6 +57,36 @@ public final class ConcurrentChangeClassifier {
     return false;
   }
 
+  /**
+   * True when any cause in the chain is an {@link SQLException} carrying one of the vendor error
+   * codes. Stops at a cause already visited, so self-referencing and cyclic chains terminate.
+   */
+  public static boolean hasSqlErrorCode(Throwable failure, int... errorCodes) {
+    Set<Throwable> seen = Collections.newSetFromMap(new IdentityHashMap<>());
+    for (Throwable cause = failure; cause != null && seen.add(cause); cause = cause.getCause()) {
+      if (cause instanceof SQLException sql) {
+        for (int code : errorCodes) {
+          if (sql.getErrorCode() == code) {
+            return true;
+          }
+        }
+      }
+    }
+    return false;
+  }
+
+  /** True when any cause is an {@link SQLException} with SQLSTATE 40001 (serialization failure). */
+  public static boolean isSerializationFailure(Throwable failure) {
+    Set<Throwable> seen = Collections.newSetFromMap(new IdentityHashMap<>());
+    for (Throwable cause = failure; cause != null && seen.add(cause); cause = cause.getCause()) {
+      if (cause instanceof SQLException sql
+          && SQLSTATE_SERIALIZATION_FAILURE.equals(sql.getSQLState())) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   public static boolean isStale(Throwable failure) {
     Set<Throwable> seen = Collections.newSetFromMap(new IdentityHashMap<>());
     for (Throwable cause = failure; cause != null && seen.add(cause); cause = cause.getCause()) {

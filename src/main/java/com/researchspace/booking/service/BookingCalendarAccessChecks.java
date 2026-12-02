@@ -1,10 +1,9 @@
 package com.researchspace.booking.service;
 
-import static com.researchspace.featureflags.FeatureFlags.BOOKING_ENABLED;
-
 import com.researchspace.booking.service.BookingCalendarManagerImpl.BookingCalendarNotFoundException;
 import com.researchspace.model.User;
 import com.researchspace.model.booking.BookingConfiguration;
+import com.researchspace.model.booking.BookingSubjects;
 import com.researchspace.service.FeatureFlagManager;
 import com.researchspace.service.resourceaccess.ResolvedResourceAccess;
 import org.apache.shiro.authz.AuthorizationException;
@@ -23,13 +22,12 @@ final class BookingCalendarAccessChecks {
 
   static void requireFeatureRead(FeatureFlagManager featureFlags, User subject) {
     requireActiveUser(subject);
-    if (!featureFlags.isFeatureFlagEnabled(BOOKING_ENABLED, subject)) {
-      throw new BookingCalendarNotFoundException();
-    }
+    BookingAccessGuards.requireEnabled(
+        featureFlags, subject, BookingCalendarNotFoundException::new);
   }
 
   static void requireActiveUser(User user) {
-    if (!BookingDisplayPreferencesManagerImpl.active(user)) {
+    if (!BookingSubjects.isActive(user)) {
       throw new AuthorizationException("errors.api.v2.forbidden");
     }
   }

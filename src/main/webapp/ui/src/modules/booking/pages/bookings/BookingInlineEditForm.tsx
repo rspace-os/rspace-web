@@ -1,7 +1,7 @@
 import { type QueryClient, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Navigate, useNavigate } from "@tanstack/react-router";
 import { SaveIcon, XIcon } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useBookableItemConfiguration } from "@/modules/booking/creation/BookableItemPicker";
 import { BookingDayTimelineAside } from "@/modules/booking/creation/BookingDayTimelineAside";
@@ -19,7 +19,7 @@ import {
   ensureBookingDetails,
 } from "@/modules/booking/domain/booking";
 import { wallClockDraftFromInstants } from "@/modules/booking/domain/bookingTime";
-import { ApiV2ProblemError } from "@/modules/common/api/v2/ApiV2ProblemError";
+import { isApiV2Problem } from "@/modules/common/api/v2/ApiV2ProblemError";
 import {
   getGetBookingQueryKey,
   getUpdateBookingMutationOptions,
@@ -98,15 +98,14 @@ export default function BookingInlineEditForm() {
       if (updated) reportBookingUpdated(updated, base.target?.value.name ?? t("common:values.unknownItem"));
     },
     onError: async (error) => {
-      if (error instanceof ApiV2ProblemError && error.status === 412) {
+      if (isApiV2Problem(error, { status: 412 })) {
         // The conflict alert focuses itself when it mounts.
         setConflict(true);
         return;
       }
       if (
         isBookingOutcomeUncertain(error) ||
-        (error instanceof ApiV2ProblemError &&
-          (error.code === "errors.api.v2.forbidden" || error.code === "errors.api.v2.booking.state.transition"))
+        isApiV2Problem(error, { code: ["errors.api.v2.forbidden", "errors.api.v2.booking.state.transition"] })
       ) {
         await refreshBooking();
       }

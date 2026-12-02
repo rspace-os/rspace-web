@@ -125,7 +125,7 @@ public class InstrumentCustomFieldDaoHibernateImpl implements InstrumentCustomFi
       query.setParameter("requestedIds", ids);
     } else if (search != null) {
       query.whereExpression("LOWER(" + DEFINITION_ALIAS + ".name) LIKE :nameSearch ESCAPE '!'");
-      query.setParameter("nameSearch", "%" + LikeEscaper.escape(search) + "%");
+      query.setParameter("nameSearch", LikeEscaper.containsPattern(search));
     }
   }
 

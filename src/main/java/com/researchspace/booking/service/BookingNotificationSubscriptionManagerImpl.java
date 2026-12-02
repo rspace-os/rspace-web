@@ -5,12 +5,12 @@ import com.researchspace.booking.dao.BookingCalendarPermissionGateDao;
 import com.researchspace.booking.dao.BookingConfigurationDao;
 import com.researchspace.booking.dao.BookingNotificationSubscriptionDao;
 import com.researchspace.dao.InstrumentDao;
-import com.researchspace.featureflags.FeatureFlags;
 import com.researchspace.model.User;
 import com.researchspace.model.UserPreference;
 import com.researchspace.model.booking.BookableItemNotificationSubscription;
 import com.researchspace.model.booking.BookableTargetType;
 import com.researchspace.model.booking.BookingConfiguration;
+import com.researchspace.model.booking.BookingSubjects;
 import com.researchspace.model.inventory.Instrument;
 import com.researchspace.model.preference.Preference;
 import com.researchspace.service.CollectionMutationException;
@@ -306,17 +306,10 @@ public class BookingNotificationSubscriptionManagerImpl
   }
 
   private void requireAccess(User subject, User actor) {
-    if (subject == null
-        || actor == null
-        || !subject.isEnabled()
-        || !actor.isEnabled()
-        || subject.isAccountLocked()
-        || actor.isAccountLocked()) {
+    if (!BookingSubjects.isActive(subject) || !BookingSubjects.isActive(actor)) {
       throw new AuthorizationException("errors.api.v2.forbidden");
     }
-    if (!featureFlags.isFeatureFlagEnabled(FeatureFlags.BOOKING_ENABLED, subject)) {
-      throw new NotFoundException();
-    }
+    BookingAccessGuards.requireEnabled(featureFlags, subject, NotFoundException::new);
   }
 
   private record ResolvedItem(BookingConfiguration configuration, Instrument instrument) {}

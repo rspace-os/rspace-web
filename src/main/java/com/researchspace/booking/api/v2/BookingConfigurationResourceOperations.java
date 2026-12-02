@@ -101,7 +101,8 @@ public final class BookingConfigurationResourceOperations
                 .status(HttpStatus.BAD_REQUEST)
                 .documentedError(
                     "errors.api.v2.bookingConfiguration.target.invalid",
-                    "The target is not an eligible instrument.")
+                    "The target is missing, not an eligible instrument, or not readable by the"
+                        + " caller.")
                 .build(),
             ApiV2ErrorMapping.forException(BookingConfigurationTargetConflictException.class)
                 .status(HttpStatus.CONFLICT)
