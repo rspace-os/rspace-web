@@ -1,17 +1,35 @@
 import { Tooltip as TooltipPrimitive } from "@base-ui/react/tooltip";
+import { createContext, use } from "react";
 
 import { cn } from "@/modules/common/utils/cn";
 
-function TooltipProvider({ delay = 0, ...props }: TooltipPrimitive.Provider.Props) {
-  return <TooltipPrimitive.Provider data-slot="tooltip-provider" delay={delay} {...props} />;
+/** How long a pointer rests on a trigger before its tooltip opens, with or without a provider. */
+const defaultDelay = 250;
+
+// A trigger's own `delay` beats its provider's, so a trigger defaults only outside a provider.
+const InsideProvider = createContext(false);
+
+function TooltipProvider({ delay = defaultDelay, ...props }: TooltipPrimitive.Provider.Props) {
+  return (
+    <InsideProvider value={true}>
+      <TooltipPrimitive.Provider data-slot="tooltip-provider" delay={delay} {...props} />
+    </InsideProvider>
+  );
 }
 
 function Tooltip({ ...props }: TooltipPrimitive.Root.Props) {
   return <TooltipPrimitive.Root data-slot="tooltip" {...props} />;
 }
 
-function TooltipTrigger({ ...props }: TooltipPrimitive.Trigger.Props) {
-  return <TooltipPrimitive.Trigger data-slot="tooltip-trigger" {...props} />;
+function TooltipTrigger({ delay, ...props }: TooltipPrimitive.Trigger.Props) {
+  const insideProvider = use(InsideProvider);
+  return (
+    <TooltipPrimitive.Trigger
+      data-slot="tooltip-trigger"
+      delay={delay ?? (insideProvider ? undefined : defaultDelay)}
+      {...props}
+    />
+  );
 }
 
 function TooltipContent({
