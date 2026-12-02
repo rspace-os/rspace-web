@@ -243,6 +243,6 @@ export const apiV2CollectionMetadata = ${JSON.stringify(tableListMetadata(docume
   return biomeFormat(source, "tableListMetadata.ts");
 }
 
-export async function generateTableMetadataFile(document: unknown, output: string): Promise<void> {
+export async function generateTableMetadataFile(document: OpenApiDocument, output: string): Promise<void> {
   await writeFile(output, generateTableMetadata(document));
 }
