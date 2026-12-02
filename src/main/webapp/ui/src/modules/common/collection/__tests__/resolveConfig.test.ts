@@ -304,6 +304,74 @@ describe("declared array metadata", () => {
     expect(() => resolve({ ...array(), fields: [{ ...fields[0], name: " " }] })).toThrow("empty child field");
   });
 
+  describe("error precedence", () => {
+    const named = (name: unknown, type: unknown = "text") => ({
+      name,
+      type,
+      labelKey: "tableListExamples:fields.title",
+    });
+
+    it("reports an earlier malformed child before a later cycle", () => {
+      const cycle: FieldConfig<Record<string, unknown>>[] = [];
+      cycle.push({
+        name: "cycle",
+        type: "object",
+        labelKey: "tableListExamples:fields.status",
+        form: false,
+        fields: cycle,
+      });
+      const invalid = array();
+      Reflect.set(invalid, "fields", [named("broken", "unknown"), cycle[0]]);
+      expect(() => resolve(invalid)).toThrow("Invalid child field declaration: title");
+    });
+
+    it("reports an earlier malformed child before a later duplicate", () => {
+      const invalid = array();
+      Reflect.set(invalid, "fields", [named("first"), named(5, "text"), named("first")]);
+      expect(() => resolve(invalid)).toThrow("Duplicate or empty child field: title.5");
+    });
+
+    it("reports an invalid type before a blank name", () => {
+      const invalid = array();
+      Reflect.set(invalid, "fields", [named(" ", "unknown")]);
+      expect(() => resolve(invalid)).toThrow("Invalid child field declaration: title");
+    });
+
+    it.each([
+      ["empty", ""],
+      ["non-string", 5],
+    ])("reports a %s name as empty", (_, name) => {
+      const invalid = array();
+      Reflect.set(invalid, "fields", [named(name)]);
+      expect(() => resolve(invalid)).toThrow(`Duplicate or empty child field: title.${name}`);
+    });
+
+    it("accepts one acyclic child shared by two parents", () => {
+      const shared = fields[0];
+      const left = {
+        name: "left",
+        type: "object",
+        labelKey: "tableListExamples:fields.notes",
+        fields: [shared],
+      } as const;
+      const right = { ...left, name: "right" };
+      expect(() => resolve({ ...array(), fields: [left, right] })).not.toThrow();
+    });
+
+    it("names the nested parent when its child fields are empty", () => {
+      const nested = { name: "inner", type: "array", labelKey: "tableListExamples:fields.notes", fields: [] } as const;
+      const outer = {
+        name: "outer",
+        type: "object",
+        labelKey: "tableListExamples:fields.notes",
+        fields: [nested],
+      } as const;
+      expect(() => resolve({ ...array(), fields: [outer] })).toThrow(
+        "array field inner must declare non-empty child fields",
+      );
+    });
+  });
+
   it("requires a custom editor and rejects array sorting or filtering", () => {
     const custom = array();
     Reflect.deleteProperty(custom, "form");
