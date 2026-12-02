@@ -1,10 +1,11 @@
-import { useForm } from "@formisch/react";
 import type { Meta, StoryObj } from "@storybook/tanstack-react";
 import * as v from "valibot";
 import { resolveCollectionConfig } from "@/modules/common/collection/resolveConfig";
 import I18nRoot from "@/modules/common/i18n/I18nRoot";
+import { optionsDependOn } from "./dependencies";
 import { RenderFields } from "./RenderFields";
 import { FormWithValues } from "./renderFieldsStorySupport.story";
+import { useCollectionForm } from "./useCollectionForm";
 
 type RadioSelectDocument = {
   allowOff: boolean;
@@ -35,10 +36,10 @@ const radioSelectConfig = resolveCollectionConfig<RadioSelectDocument>({
       form: {
         widget: "radio",
         descriptionKey: "collectionForm.examples.fields.titleDescription",
-        isOptionDisabled: (option, data) => {
+        isOptionDisabled: optionsDependOn(["allowOff"], (option, data) => {
           const value = typeof option === "string" ? option : option.value;
           return value === "off" && data.allowOff !== true;
-        },
+        }),
       },
       options: radioSelectOptions,
     },
@@ -46,7 +47,7 @@ const radioSelectConfig = resolveCollectionConfig<RadioSelectDocument>({
 });
 
 function RadioSelectExample({ disabled = false, readOnly = false }: { disabled?: boolean; readOnly?: boolean }) {
-  const form = useForm({
+  const { form, schema } = useCollectionForm({
     schema: v.object({
       allowOff: v.boolean(),
       subscription: v.pipe(v.string(), v.nonEmpty("Choose a subscription.")),
@@ -60,7 +61,7 @@ function RadioSelectExample({ disabled = false, readOnly = false }: { disabled?:
 
   return (
     <FormWithValues form={form}>
-      <RenderFields fields={fields} form={form} disabled={disabled} />
+      <RenderFields fields={fields} form={form} schema={schema} disabled={disabled} />
     </FormWithValues>
   );
 }

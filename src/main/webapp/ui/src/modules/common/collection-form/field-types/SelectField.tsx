@@ -6,9 +6,9 @@ import { Combobox, ComboboxContent, ComboboxInput, ComboboxItem, ComboboxList } 
 import { RadioGroup, RadioGroupItem } from "@/modules/common/ui/radio-group";
 import { cn } from "@/modules/common/utils/cn";
 import { controlAttributes } from "../controlAttributes";
+import { FieldValues } from "../FieldValues";
 import { FormField } from "../FormField";
 import { emptyNullableValue } from "../fieldValues";
-import { formData } from "../formData";
 import type { ControlProps, FieldRendererProps } from "../RenderFields.types";
 
 type SelectFieldControlProps<TDocument> = ControlProps<TDocument, "select"> & {
@@ -150,23 +150,25 @@ export function SelectField<TDocument extends Record<string, unknown>>(props: Fi
           if (widget === "radio") throw new Error("Radio select does not support multiple values");
         }
 
-        const isOptionDisabled = formConfig?.isOptionDisabled;
-        const data = isOptionDisabled ? formData<TDocument>(props.form) : undefined;
-        const options = fieldConfig.options.map((option) =>
-          normalizeOption(option, isOptionDisabled && data ? isOptionDisabled(option, data) : false),
-        );
-        const controlPropsWithOptions = {
-          ...controlProps,
-          fieldConfig,
-          options,
-        };
         const controls: Record<typeof widget, (props: SelectFieldControlProps<TDocument>) => ReactNode> = {
           card: (controlProps) => <CardSelectFieldControl {...controlProps} />,
           radio: (controlProps) => <RadioSelectFieldControl {...controlProps} />,
           select: (controlProps) => <ComboboxSelectFieldControl {...controlProps} />,
         };
+        const renderControl = (isDisabled: (option: SelectOption) => boolean) =>
+          controls[widget]({
+            ...controlProps,
+            fieldConfig,
+            options: fieldConfig.options.map((option) => normalizeOption(option, isDisabled(option))),
+          });
 
-        return controls[widget](controlPropsWithOptions);
+        const isOptionDisabled = formConfig?.isOptionDisabled;
+        if (!isOptionDisabled) return renderControl(() => false);
+        return (
+          <FieldValues form={props.form} keys={isOptionDisabled.keys}>
+            {(data) => renderControl((option) => isOptionDisabled.test(option, data as Partial<TDocument>))}
+          </FieldValues>
+        );
       }}
     </FormField>
   );
