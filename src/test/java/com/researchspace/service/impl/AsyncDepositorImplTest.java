@@ -1006,6 +1006,35 @@ public class AsyncDepositorImplTest {
   }
 
   @Test
+  void zenodoPlanSlotDropsTheApiV1PartButTheListKeepsTheIdentifierAsPublished() throws Exception {
+    givenDepositSucceeds();
+    RepoDepositConfig cfg =
+        withLinkedPlans(
+            depositConfigWithPlans(APP_ZENODO, 1L),
+            plan("https://dmponline.dcc.ac.uk/api/v1/plans/12345"));
+
+    SubmissionMetadata metadata = depositedMetadata(APP_ZENODO, cfg);
+
+    assertEquals(Optional.of("https://dmponline.dcc.ac.uk/plans/12345"), metadata.getDmpDoi());
+    assertEquals(
+        List.of("https://dmponline.dcc.ac.uk/api/v1/plans/12345"), planIdentifiersIn(metadata));
+  }
+
+  @Test
+  void planSlotOutsideZenodoKeepsTheIdentifierAsPublished() throws Exception {
+    givenDepositSucceeds();
+    RepoDepositConfig cfg =
+        withLinkedPlans(
+            depositConfigWithPlans(APP_DATAVERSE, 1L),
+            plan("https://dmponline.dcc.ac.uk/api/v1/plans/12345"));
+
+    SubmissionMetadata metadata = depositedMetadata(APP_DATAVERSE, cfg);
+
+    assertEquals(
+        Optional.of("https://dmponline.dcc.ac.uk/api/v1/plans/12345"), metadata.getDmpDoi());
+  }
+
+  @Test
   void twoTickedPlansOnZenodoStillFailTheDeposit() throws Exception {
     RepoDepositConfig cfg =
         withLinkedPlans(
