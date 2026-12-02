@@ -7,10 +7,12 @@ import { NuqsTestingAdapter, type OnUrlUpdateFunction } from "nuqs/adapters/test
 import { type ComponentProps, Suspense, useState } from "react";
 import * as v from "valibot";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { silenceConsole } from "@/__tests__/helpers/silenceConsole";
 import { v2ListEnvelope } from "@/__tests__/helpers/v2ListEnvelope";
 import { MemoryHistoryNuqsAdapter } from "@/__tests__/MemoryHistoryNuqsAdapter";
 import { server } from "@/__tests__/mswServer";
 import { resolveCollectionConfig } from "@/modules/common/collection/resolveConfig";
+import type { ApiV2CollectionMetadata } from "../api-v2/metadata";
 import { useApiV2RuntimeFields } from "../api-v2/queries";
 import { useApiV2TableList, usePersistedApiV2TableList, withApiV2Status } from "../hooks/useApiV2TableList";
 import { tableViewDescriptor } from "../persistence";
@@ -195,6 +197,105 @@ describe("API v2 row validation", () => {
     await waitFor(() => expect(result.current?.tableProps.status).toBe("error"));
     expect(result.current.tableProps.error).toEqual(new Error("Invalid row interval"));
     expect(result.current.tableProps.rows).toEqual([]);
+  });
+
+  type NotedInstrument = Instrument & { notes?: string };
+  const notedMetadata: ApiV2CollectionMetadata<NotedInstrument> = metadata;
+
+  function serveTargets() {
+    server.use(
+      http.get("/api/v2/instruments", ({ request }) =>
+        HttpResponse.json({
+          ...v2ListEnvelope(
+            [{ id: 1, name: "Centrifuge", target: "Lab", notes: "Calibrated" }],
+            new URL(request.url).searchParams.get("totals") === "true",
+          ),
+          limit: 20,
+        }),
+      ),
+    );
+  }
+
+  it.each([
+    {
+      case: "a virtual fixed field",
+      render: () =>
+        useApiV2TableList({
+          resource,
+          // A filter-only selector: published for filtering, never projected.
+          config: {
+            ...config,
+            fields: [
+              ...config.fields.filter((field) => field.name !== "target"),
+              {
+                name: "target" as const,
+                labelKey: "tableListExamples:fields.owner" as const,
+                type: "text" as const,
+                form: false as const,
+              },
+            ],
+          },
+          documentSchema,
+          metadata: { ...metadata, fields: ["id", "name"] },
+          request: { projection: { fixed: ["target"] } },
+        }),
+      missing: "target",
+    },
+    {
+      case: "an unconfigured fixed field the API cannot project",
+      render: () =>
+        useApiV2TableList({
+          resource,
+          config,
+          documentSchema,
+          mapDocument: (document): NotedInstrument => ({ ...document, notes: "" }),
+          metadata: notedMetadata,
+          request: { projection: { fixed: ["notes"] } },
+        }),
+      missing: "notes",
+    },
+  ])("rejects $case at build time", ({ render: renderTable, missing }) => {
+    const restore = silenceConsole(["error"], ["never selects guaranteed fields"]);
+    expect(() => renderHook(renderTable, { wrapper: queryClientWrapper() })).toThrow(
+      `API V2 table never selects guaranteed fields: ${missing}`,
+    );
+    restore();
+  });
+
+  it("selects an unconfigured fixed field the API can project", async () => {
+    serveTargets();
+    const { result } = renderHook(
+      () =>
+        useApiV2TableList({
+          resource,
+          config,
+          documentSchema: v.object({ ...documentSchema.entries, notes: v.string() }),
+          metadata: notedMetadata,
+          request: { projection: { fixed: ["notes"] } },
+        }),
+      { wrapper: queryClientWrapper() },
+    );
+    await waitFor(() =>
+      expect(result.current.tableProps.rows).toEqual([{ id: 1, name: "Centrifuge", notes: "Calibrated" }]),
+    );
+  });
+
+  it("reports an error when a mapper drops a guaranteed field", async () => {
+    serveTargets();
+    const { result } = renderHook(
+      () =>
+        useApiV2TableList({
+          resource,
+          config,
+          documentSchema,
+          mapDocument: ({ id, name }): Instrument => ({ id, name }),
+          metadata,
+          request: { projection: { fixed: ["target"] } },
+        }),
+      { wrapper: queryClientWrapper() },
+    );
+    await waitFor(() => expect(result.current.tableProps.status).toBe("error"));
+    expect(result.current.tableProps.error).toEqual(new Error("API V2 row mapping dropped guaranteed fields: target"));
   });
 });
 
