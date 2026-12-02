@@ -22,11 +22,11 @@
 
     <link rel="stylesheet" href="<rst:assetUrl value='/styles/journal.css'/>" />
     <link rel="stylesheet" href="<rst:assetUrl value='/styles/messages.css'/>" />
-    <script nonce="${requestScope.cspNonce}" src="<rst:assetUrl value='/scripts/bower_components/jquery-tagit/js/tag-it.min.js'/>"></script>
-    <script nonce="${requestScope.cspNonce}" src="<rst:assetUrl value='/scripts/pages/utils/autocomplete_mod.js'/>"></script>
-    <script nonce="${requestScope.cspNonce}" src="<rst:assetUrl value='/scripts/tinymce/tinymce5109/plugins/codesample/js/prism.js'/>"></script>
-    <script nonce="${requestScope.cspNonce}" src="<rst:assetUrl value='/scripts/bower_components/jqueryui-timepicker-addon/dist/jquery-ui-timepicker-addon.min.js'/>"></script>
-    <script nonce="${requestScope.cspNonce}"	src="<rst:assetUrl value='/scripts/pages/workspace/clientUISettings.js'/>"></script>
+    <script src="<rst:assetUrl value='/scripts/bower_components/jquery-tagit/js/tag-it.min.js'/>"></script>
+    <script src="<rst:assetUrl value='/scripts/pages/utils/autocomplete_mod.js'/>"></script>
+    <script src="<rst:assetUrl value='/scripts/tinymce/tinymce5109/plugins/codesample/js/prism.js'/>"></script>
+    <script src="<rst:assetUrl value='/scripts/bower_components/jqueryui-timepicker-addon/dist/jquery-ui-timepicker-addon.min.js'/>"></script>
+    <script	src="<rst:assetUrl value='/scripts/pages/workspace/clientUISettings.js'/>"></script>
     <script nonce="${requestScope.cspNonce}" type="text/javascript">
         var notebookId = ${selectedNotebookId};
         var notebookPath = "<c:url value='/'/>";
@@ -62,7 +62,7 @@
         </c:choose>
         var entryCount = ${entryCount};
     </script>
-    <script nonce="${requestScope.cspNonce}" src="<rst:assetUrl value='/scripts/tags/publishDlg.js'/>"></script>
+    <script src="<rst:assetUrl value='/scripts/tags/publishDlg.js'/>"></script>
     <rst:bundle bundle="tinymceGalleryUtils" />
-    <script nonce="${requestScope.cspNonce}"	src="<rst:assetUrl value='/scripts/pages/coreEditor.js'/>"></script>
-    <script nonce="${requestScope.cspNonce}" src="<rst:assetUrl value='/scripts/pages/notebookEditor.js'/>"></script>
+    <script	src="<rst:assetUrl value='/scripts/pages/coreEditor.js'/>"></script>
+    <script src="<rst:assetUrl value='/scripts/pages/notebookEditor.js'/>"></script>

@@ -4,7 +4,7 @@
 
 <%@ attribute name="parentId" required="true" type="java.lang.Long"%>
 
-<script nonce="${requestScope.cspNonce}" src="<rst:assetUrl value='/scripts/tags/importFromProtocolsIo.js'/>"></script>
+<script src="<rst:assetUrl value='/scripts/tags/importFromProtocolsIo.js'/>"></script>
 
 <style nonce="${requestScope.cspNonce}">
 .seamless {

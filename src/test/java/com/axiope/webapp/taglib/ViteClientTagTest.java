@@ -72,9 +72,7 @@ public class ViteClientTagTest {
     assertEquals(TagSupport.SKIP_BODY, tag.doStartTag());
     assertThat(output.toString())
         .as("Expected /ui/dist/@vite/client script tag, got: " + output)
-        .contains(
-            "<script type=\"module\" src=\"/ui/dist/@vite/client\" "
-                + "nonce=\"unit-test-nonce\"></script>");
+        .contains("<script type=\"module\" src=\"/ui/dist/@vite/client\"></script>");
     assertThat(output.toString())
         .as("Expected nonced React refresh preamble, got: " + output)
         .contains("<script type=\"module\" nonce=\"unit-test-nonce\">import RefreshRuntime")

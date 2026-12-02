@@ -2,7 +2,7 @@
 <meta name="google-signin-client_id" content="731959816562-p2igqsv375nta4bd0g3c3tkq5r90kpg5.apps.googleusercontent.com">
 
 <rst:hasDeploymentProperty name="cloud" value="true">
-  <script nonce="${requestScope.cspNonce}" src="<rst:assetUrl value='/scripts/pages/signup/google-signin.js'/>"></script>
+  <script src="<rst:assetUrl value='/scripts/pages/signup/google-signin.js'/>"></script>
   <script nonce="${requestScope.cspNonce}" src="https://accounts.google.com/gsi/client?onload=onLoad" async defer></script>
 </rst:hasDeploymentProperty>
 
@@ -112,7 +112,7 @@
 
     <rst:hasDeploymentProperty name="standalone" value="false">
       <c:if test="${empty sessionScope.com_rs_timezone or  sessionScope.firstRequest == true}">
-        <script nonce="${requestScope.cspNonce}" src="<rst:assetUrl value='/scripts/bower_components/jstz-detect/jstz.min.js'/>"></script>
+        <script src="<rst:assetUrl value='/scripts/bower_components/jstz-detect/jstz.min.js'/>"></script>
         <script nonce="${requestScope.cspNonce}" type="text/javascript">
           $(document).ready(function () {
             // this will be run on 1st pageload in session or

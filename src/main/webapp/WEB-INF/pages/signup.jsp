@@ -4,9 +4,9 @@
     <meta name="heading" content="<spring:message code='signup.heading'/>"/>
     <meta name="google-signin-client_id" content="731959816562-p2igqsv375nta4bd0g3c3tkq5r90kpg5.apps.googleusercontent.com">
     <link href="<rst:assetUrl value='/scripts/bower_components/Apprise-v2/apprise-v2.css'/>" rel="stylesheet" />
-    <script nonce="${requestScope.cspNonce}" src="<rst:assetUrl value='/scripts/bower_components/Apprise-v2/apprise-v2.js'/>"></script>
-    <script nonce="${requestScope.cspNonce}" src="<rst:assetUrl value='/scripts/global.js'/>"></script>
-    <script nonce="${requestScope.cspNonce}" src="<rst:assetUrl value='/scripts/pages/utils/autocomplete_mod.js'/>"></script>
+    <script src="<rst:assetUrl value='/scripts/bower_components/Apprise-v2/apprise-v2.js'/>"></script>
+    <script src="<rst:assetUrl value='/scripts/global.js'/>"></script>
+    <script src="<rst:assetUrl value='/scripts/pages/utils/autocomplete_mod.js'/>"></script>
   <script nonce="${requestScope.cspNonce}">
 
     $(document).ready(function () {
@@ -19,11 +19,11 @@
     });
   </script>
     <rst:hasDeploymentProperty name="cloud" value="true">
-      <script nonce="${requestScope.cspNonce}" src="<rst:assetUrl value='/scripts/bower_components/blockui/jquery.blockUI.js'/>"></script>
-      <script nonce="${requestScope.cspNonce}" src="<rst:assetUrl value='/scripts/pages/signup/signup.js'/>"></script>
+      <script src="<rst:assetUrl value='/scripts/bower_components/blockui/jquery.blockUI.js'/>"></script>
+      <script src="<rst:assetUrl value='/scripts/pages/signup/signup.js'/>"></script>
       <script nonce="${requestScope.cspNonce}" src="https://accounts.google.com/gsi/client" async defer></script>
-      <script nonce="${requestScope.cspNonce}" src="<rst:assetUrl value='/scripts/pages/signup/google-signin.js'/>"></script>
-      <script nonce="${requestScope.cspNonce}" src="<rst:assetUrl value='/scripts/bower_components/mustache/v420/mustache.min.js'/>"></script>
+      <script src="<rst:assetUrl value='/scripts/pages/signup/google-signin.js'/>"></script>
+      <script src="<rst:assetUrl value='/scripts/bower_components/mustache/v420/mustache.min.js'/>"></script>
     </rst:hasDeploymentProperty>
 
     <link href="<rst:assetUrl value='/styles/sign-in-up-common.css'/>" rel="stylesheet">
@@ -265,7 +265,7 @@
 
 </div>
 
-<script nonce="${requestScope.cspNonce}" src="<rst:assetUrl value='/scripts/bower_components/bootstrap/dist/js/bootstrap.js'/>"></script>
+<script src="<rst:assetUrl value='/scripts/bower_components/bootstrap/dist/js/bootstrap.js'/>"></script>
 <script nonce="${requestScope.cspNonce}" type="text/javascript">
   $(document).ready(function() {
     $.fn.bootstrapButton = $.fn.button.noConflict();

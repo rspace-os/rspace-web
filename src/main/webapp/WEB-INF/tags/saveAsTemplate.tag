@@ -3,7 +3,7 @@
 <%@ taglib uri="http://www.springframework.org/tags" prefix="spring" %>
 <%@ attribute name="structuredDocument" required="true" type="com.researchspace.model.record.StructuredDocument" %>
 
-<script nonce="${requestScope.cspNonce}" src="<rst:assetUrl value='/scripts/tags/saveAsTemplate.js'/>"></script>
+<script src="<rst:assetUrl value='/scripts/tags/saveAsTemplate.js'/>"></script>
 
 <style nonce="${requestScope.cspNonce}">
     #saveAsTemplateNameDiv {
