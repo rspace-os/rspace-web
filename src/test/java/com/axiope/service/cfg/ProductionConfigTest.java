@@ -27,6 +27,7 @@ class ProductionConfigTest {
   @Test
   void registersPropertyGatedBookingFixturesInProductionStartup() {
     ProductionConfig config = new ProductionConfig();
+    IApplicationInitialisor indexer = new AbstractAppInitializor();
     IApplicationInitialisor featureFlagInitialisor = new AbstractAppInitializor();
     IApplicationInitialisor bookingFixtures =
         config.bookingFixtures(
@@ -49,10 +50,13 @@ class ProductionConfigTest {
         () ->
             assertIncludesBookingFixtures(
                 config.globalInitManager(
-                    new AbstractAppInitializor(), featureFlagInitialisor, bookingFixtures)),
+                    new AbstractAppInitializor(),
+                    indexer,
+                    featureFlagInitialisor,
+                    bookingFixtures)),
         () ->
             assertIncludesBookingFixtures(
-                config.globalInitManagerTest(featureFlagInitialisor, bookingFixtures)));
+                config.globalInitManagerTest(indexer, featureFlagInitialisor, bookingFixtures)));
   }
 
   private static void assertIncludesBookingFixtures(GlobalInitManager manager) {
