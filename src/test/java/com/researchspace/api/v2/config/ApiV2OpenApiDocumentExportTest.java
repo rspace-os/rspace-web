@@ -11,6 +11,7 @@ import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.researchspace.api.v2.openapi.ApiV2OpenApiDocumentService;
 import com.researchspace.api.v2.openapi.ApiV2OpenApiGenerator;
+import com.researchspace.api.v2.openapi.ApiV2OpenApiTestText;
 import com.researchspace.api.v2.openapi.ApiV2TestHandlerMappings;
 import com.researchspace.api.v2.resource.ApiV2EndpointCatalog;
 import com.researchspace.api.v2.resource.ApiV2ResourceCatalog;
@@ -134,7 +135,7 @@ class ApiV2OpenApiDocumentExportTest {
                   new ApiV2OpenApiDocumentService(
                           new ApiV2OpenApiGenerator(
                               catalog,
-                              com.researchspace.api.v2.openapi.ApiV2OpenApiTestText.english(),
+                              ApiV2OpenApiTestText.english(),
                               "RSpace REST API v2",
                               "2.0.0"),
                           context.getBean(ApiV2EndpointCatalog.class),
