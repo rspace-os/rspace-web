@@ -1029,6 +1029,29 @@ public class AsyncDepositorImplTest {
   }
 
   @Test
+  void failureToSendThePlanUpdateNotificationDoesNotEscapePostDeposit() throws Exception {
+    URL doi = new URL("https://doi.org/1/x");
+    when(dmpUpdateHandler.report(Mockito.any(), Mockito.eq(anyUser), Mockito.eq(List.of(1L))))
+        .thenReturn(List.of(reported("A plan", new ValueOutcome(doi.toString(), true, null))));
+    Mockito.doReturn(null)
+        .doThrow(new IllegalStateException("no notification"))
+        .when(comm)
+        .systemNotify(Mockito.any(), Mockito.anyString(), Mockito.any(), Mockito.anyBoolean());
+
+    assertDoesNotThrow(
+        () ->
+            depositor.postDeposit(
+                new RepositoryOperationResult(true, "done", null, doi),
+                new App(APP_DATAVERSE, "Dataverse", true),
+                anyUser,
+                null,
+                configWithPlans(App.APP_DATAVERSE, 1L)));
+
+    Mockito.verify(comm, Mockito.times(2))
+        .systemNotify(Mockito.any(), Mockito.anyString(), Mockito.any(), Mockito.anyBoolean());
+  }
+
+  @Test
   void twoTickedPlansOnDataverseAreDepositedWithoutPlanDoiAndBothAreReported() throws Exception {
     wireDepositor();
     givenDepositSucceeds();
