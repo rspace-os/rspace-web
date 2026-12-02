@@ -70,7 +70,7 @@ function Example({
             <button
               key={edge}
               type="button"
-              aria-label={`${edge} time`}
+              aria-label={`${range[edge].slice(11, 16)} ${edge} time`}
               aria-disabled={!adjuster?.canResize(edge)}
               className="absolute z-10 grid min-h-11 min-w-11 touch-none place-items-center rounded focus-visible:outline-2 focus-visible:outline-ring hover:bg-primary/10 aria-disabled:opacity-40"
               style={
