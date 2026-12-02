@@ -110,3 +110,14 @@ export const GallerySelection = ({
 export function useGallerySelection(): Selection {
   return React.useContext(SelectionContext);
 }
+
+/**
+ * Clears the nearest Selection whenever `open` is false. For dialogs that stay
+ * mounted between uses, so that each use starts with nothing selected.
+ */
+export function useClearSelectionWhenClosed(open: boolean): void {
+  const selection = useGallerySelection();
+  React.useEffect(() => {
+    if (!open) selection.clear();
+  }, [open, selection]);
+}

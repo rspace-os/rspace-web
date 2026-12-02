@@ -32,7 +32,7 @@ import MainPanel from "../components/MainPanel";
 import OpenFolderProvider from "../components/OpenFolderProvider";
 import Sidebar from "../components/Sidebar";
 import { type GalleryFile, useGalleryListing } from "../useGalleryListing";
-import { GallerySelection, useGallerySelection } from "../useGallerySelection";
+import { GallerySelection, useClearSelectionWhenClosed, useGallerySelection } from "../useGallerySelection";
 import usePickerSection from "./usePickerSection";
 
 const Picker = observer(
@@ -52,6 +52,7 @@ const Picker = observer(
     const sidebarId = React.useId();
     const viewport = useViewportDimensions();
     const selection = useGallerySelection();
+    useClearSelectionWhenClosed(open);
     const { t } = useTranslation("common");
     const theme = useTheme();
     // Float the info panel above this dialog, but keep its menus/dialogs above
