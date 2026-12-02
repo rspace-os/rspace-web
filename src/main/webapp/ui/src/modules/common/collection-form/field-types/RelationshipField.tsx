@@ -6,6 +6,10 @@ import { useTranslation } from "react-i18next";
 import * as v from "valibot";
 import { collectionText } from "@/modules/common/collection/config";
 import { RelationshipPicker } from "@/modules/common/relationship-picker/RelationshipPicker";
+import {
+  formatRelationshipValues,
+  parseRelationshipValues,
+} from "@/modules/common/relationship-picker/relationshipValues";
 import { databaseId } from "@/modules/common/relationship-picker/sources";
 import type { RelationshipOption, ToOneRelationshipValue } from "@/modules/common/relationship-picker/types";
 import {
@@ -46,9 +50,7 @@ function pickerValue(input: unknown, globalIdPrefix: string | undefined, hasMany
     const value = referencedValue(input);
     return value === undefined ? "" : `${globalIdPrefix}${value}`;
   }
-  return referencedValues(input)
-    .map((value) => `${globalIdPrefix}${value}`)
-    .join(",");
+  return formatRelationshipValues(referencedValues(input).map((value) => `${globalIdPrefix}${value}`));
 }
 
 /**
@@ -160,8 +162,7 @@ function RelationshipFieldControl<TDocument extends Record<string, unknown>>(
           onChange={(globalId) => {
             if (fieldConfig.hasMany) {
               fieldApi.onChange(
-                globalId
-                  .split(",")
+                parseRelationshipValues(globalId, [source])
                   .map((selectedGlobalId) => databaseId(source, selectedGlobalId))
                   .filter((id) => id !== null)
                   .map(reference),

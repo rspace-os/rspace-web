@@ -16,6 +16,7 @@ import com.researchspace.model.booking.BookingOpeningHoursCodec;
 import com.researchspace.model.booking.BookingOpeningHoursEntry;
 import com.researchspace.model.booking.BookingSchedulingSettings;
 import com.researchspace.model.booking.BookingTimeFormat;
+import com.researchspace.model.booking.BookingTimeZones;
 import com.researchspace.model.booking.BookingTimezoneMode;
 import com.researchspace.service.FeatureFlagManager;
 import io.swagger.v3.oas.annotations.Operation;
@@ -34,8 +35,6 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.time.Clock;
-import java.time.DateTimeException;
-import java.time.ZoneId;
 import java.util.List;
 import java.util.function.Function;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -211,6 +210,9 @@ public final class BookingSettingsController {
           BookingTimezoneMode timezoneMode,
       @Size(max = 255, message = "{errors.booking.displayPreferences.timeZone.invalid}")
           @Schema(
+              description =
+                  "When supplied, an IANA region ID that browsers support (not SystemV/* or"
+                      + " EST5EDT-style IDs). Omit it to keep the stored zone.",
               types = {"string", "null"},
               nullable = true)
           String customTimezone,
@@ -221,18 +223,7 @@ public final class BookingSettingsController {
 
     @AssertTrue(message = "{errors.booking.displayPreferences.timeZone.invalid}")
     public boolean isCustomTimezoneValid() {
-      if (customTimezone == null) {
-        return true;
-      }
-      if (customTimezone.isBlank()) {
-        return false;
-      }
-      try {
-        ZoneId.of(customTimezone);
-        return true;
-      } catch (DateTimeException ex) {
-        return false;
-      }
+      return customTimezone == null || BookingTimeZones.isSupported(customTimezone);
     }
 
     /**

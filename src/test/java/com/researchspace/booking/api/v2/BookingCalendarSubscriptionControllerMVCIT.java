@@ -4,6 +4,7 @@ import static com.researchspace.featureflags.FeatureFlags.BOOKING_ENABLED;
 import static com.researchspace.testutils.BookingResourceTestFixtures.configureBooking;
 import static com.researchspace.testutils.BookingResourceTestFixtures.enableBookings;
 import static com.researchspace.testutils.BookingResourceTestFixtures.useSnapshotIsolation;
+import static com.researchspace.testutils.ConcurrencyTestSupport.await;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -766,17 +767,6 @@ class BookingCalendarSubscriptionControllerMVCIT {
     }
     SQLException sqlException = assertInstanceOf(SQLException.class, cause);
     assertEquals(1020, sqlException.getErrorCode());
-  }
-
-  private static void await(CountDownLatch latch) {
-    try {
-      if (!latch.await(20, TimeUnit.SECONDS)) {
-        throw new AssertionError("Timed out waiting for concurrent test step");
-      }
-    } catch (InterruptedException exception) {
-      Thread.currentThread().interrupt();
-      throw new AssertionError(exception);
-    }
   }
 
   private void setBookingEnabled(boolean enabled) {

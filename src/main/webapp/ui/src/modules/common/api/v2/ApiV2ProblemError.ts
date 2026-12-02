@@ -27,6 +27,21 @@ export class ApiV2ProblemError extends ApiV2Error {
 }
 
 /**
+ * Whether `error` is a problem response matching every given criterion. A criterion given as a list matches any of
+ * its values.
+ */
+export function isApiV2Problem(
+  error: unknown,
+  criteria: { status?: number | readonly number[]; code?: string | readonly string[] } = {},
+): error is ApiV2ProblemError {
+  if (!(error instanceof ApiV2ProblemError)) return false;
+  const { status, code } = criteria;
+  if (status !== undefined && !(typeof status === "number" ? [status] : status).includes(error.status)) return false;
+  if (code === undefined) return true;
+  return error.code !== undefined && (typeof code === "string" ? [code] : code).includes(error.code);
+}
+
+/**
  * Why a response could not be used:
  * - `undeclared`: the registry does not declare its status and media type;
  * - `invalidBody`: the body fails its schema (the Valibot error is the `cause`);

@@ -125,7 +125,10 @@ describe("BookableItemPage", () => {
     expect(patchRequest?.headers.get("If-Match")).toBe('"2"');
     await expect(patchRequest?.json()).resolves.toEqual({ state: "ACTIVE" });
     expect(await screen.findByRole("button", { name: "booking:bookings.actions.newBooking" })).toBeVisible();
-    expect(screen.getByRole("button", { name: "booking:bookableItems.actions.menu" })).toHaveFocus();
+    // The refetch can render the active page before the mutation settles and the next frame refocuses the trigger.
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "booking:bookableItems.actions.menu" })).toHaveFocus(),
+    );
     await waitFor(() => expect(queryClient.getQueryState(catalogueQueryKey)?.isInvalidated).toBe(true));
   });
 

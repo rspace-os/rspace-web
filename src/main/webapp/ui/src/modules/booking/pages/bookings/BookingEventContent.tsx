@@ -8,6 +8,7 @@ import { useBookableItemConfiguration } from "@/modules/booking/creation/Bookabl
 import { BookingItemInformationCard } from "@/modules/booking/creation/BookingItemInformation";
 import { type BookingMutation, BookingUnavailableError, bookingQueryOptions } from "@/modules/booking/domain/booking";
 import { useBookingDisplayPreferences } from "@/modules/booking/domain/bookingDisplayPreferences";
+import { invalidateBookingRecord } from "@/modules/booking/domain/bookingInvalidation";
 import { currentWallClock, formatAgendaPeriod, formatBookingPeriod } from "@/modules/booking/domain/bookingTime";
 import {
   BookingLocalNotices,
@@ -15,11 +16,6 @@ import {
   useBookingLocalNotices,
 } from "@/modules/booking/feedback/BookingNotices";
 import { ApiV2Error } from "@/modules/common/api/v2/ApiV2ProblemError";
-import {
-  invalidateCountBookings,
-  invalidateGetBooking,
-  invalidateListBookings,
-} from "@/modules/common/api/v2/generated/bookings/bookings";
 import { detailColumnsClassName, detailPageClassName } from "@/modules/common/app/detailPageLayout";
 import { Badge } from "@/modules/common/ui/badge";
 import { Button, buttonVariants } from "@/modules/common/ui/button";
@@ -112,11 +108,7 @@ export function BookingEventContent() {
   const target = document.target;
   const canViewItem = document.canViewConfiguration && target !== null;
   const refreshBooking = async () => {
-    await Promise.all([
-      invalidateListBookings(queryClient),
-      invalidateCountBookings(queryClient),
-      invalidateGetBooking(queryClient, bookingId),
-    ]);
+    await invalidateBookingRecord(queryClient, bookingId);
   };
   const eventName = target?.value.name ?? t("common:values.unknownItem");
   const period = formatAgendaPeriod(

@@ -22,7 +22,7 @@ import com.researchspace.api.v2.auth.ApiV2Caller;
 import com.researchspace.api.v2.controller.ApiV2ControllerAdvice;
 import com.researchspace.api.v2.controller.ApiV2PreHandlerProblemResolver;
 import com.researchspace.api.v2.controller.ApiV2ProblemFactory;
-import com.researchspace.api.v2.json.ApiV2JsonMappers;
+import com.researchspace.api.v2.controller.ApiV2ProblemTestSupport;
 import com.researchspace.booking.api.v2.BookingSettingsController.SettingsPatch;
 import com.researchspace.booking.service.BookingConfigurationDefaultsManager;
 import com.researchspace.booking.service.InvalidBookingSchedulingSettingsException;
@@ -79,8 +79,8 @@ class BookingSettingsPatchTest {
     validator.setValidationMessageSource(messageSource);
     validator.afterPropertiesSet();
 
-    MappingJackson2HttpMessageConverter converter = new MappingJackson2HttpMessageConverter();
-    ApiV2JsonMappers.register(converter, BookingSettingsController.SettingsPatch.class);
+    MappingJackson2HttpMessageConverter converter =
+        ApiV2ProblemTestSupport.bodyConverter(BookingSettingsController.SettingsPatch.class);
     mockMvc =
         MockMvcBuilders.standaloneSetup(
                 new BookingSettingsController(manager, featureFlags, Clock.systemUTC()))
@@ -88,7 +88,8 @@ class BookingSettingsPatchTest {
             .setControllerAdvice(
                 new BookingApiV2ControllerAdvice(
                     new MessageSourceUtils(messageSource),
-                    new ApiV2ProblemFactory(new MessageSourceUtils(messageSource))))
+                    new ApiV2ProblemFactory(new MessageSourceUtils(messageSource)),
+                    mock(BookingViewerClock.class)))
             .setValidator(validator)
             .build();
 
@@ -326,5 +327,22 @@ class BookingSettingsPatchTest {
       assertEquals(1440, rendered.get("slotGranularityMinutes").asLong());
       assertEquals("HOURS", rendered.get("incrementUnit").asText());
     }
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"SystemV/EST5", "EST5EDT", "Not/AZone", " "})
+  void rejectsAnUnsupportedSuppliedZoneBeforeWriting(String zone) throws Exception {
+    mockMvc
+        .perform(patchRequest("{\"customTimezone\":\"" + zone + "\"}"))
+        .andExpect(status().isBadRequest());
+    verifyNoInteractions(manager);
+  }
+
+  @Test
+  void acceptsASupportedSuppliedZone() throws Exception {
+    mockMvc
+        .perform(patchRequest("{\"timezoneMode\":\"CUSTOM\",\"customTimezone\":\"Europe/Berlin\"}"))
+        .andExpect(status().isOk());
+    verify(manager).updateDefaults(any(), any(), anyLong(), any(), any());
   }
 }

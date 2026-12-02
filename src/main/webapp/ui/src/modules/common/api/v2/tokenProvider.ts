@@ -1,7 +1,12 @@
 import { jwtDecode } from "jwt-decode";
 import i18n from "@/modules/common/i18n";
 import { isExpiringSoon } from "../../utils/auth";
-import { ApiV2ProblemError, ApiV2SessionEndedError, ApiV2UnexpectedResponseError } from "./ApiV2ProblemError";
+import {
+  type ApiV2ProblemError,
+  ApiV2SessionEndedError,
+  ApiV2UnexpectedResponseError,
+  isApiV2Problem,
+} from "./ApiV2ProblemError";
 import { createUiOAuthToken } from "./generated/oauth/oauth";
 
 export class ApiV2IdentityChangedError extends Error {
@@ -49,7 +54,7 @@ function refreshTokenHash(token: string): string | undefined {
 /** Token issuance answers like this only when the browser session has ended. */
 function sessionEnded(error: unknown): error is ApiV2ProblemError | ApiV2UnexpectedResponseError {
   return (
-    (error instanceof ApiV2ProblemError && (error.status === 401 || error.status === 403)) ||
+    isApiV2Problem(error, { status: [401, 403] }) ||
     (error instanceof ApiV2UnexpectedResponseError && error.reason === "undeclared" && error.media === "text/html")
   );
 }

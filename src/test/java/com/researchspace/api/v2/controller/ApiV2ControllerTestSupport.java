@@ -1,7 +1,5 @@
 package com.researchspace.api.v2.controller;
 
-import com.fasterxml.jackson.databind.DeserializationFeature;
-import com.researchspace.api.v2.json.ApiV2JsonMappers;
 import com.researchspace.api.v2.resource.ApiV2ResourceSpec;
 import com.researchspace.api.v2.resource.DeletePolicy;
 import com.researchspace.api.v2.resource.IdempotencyPolicy;
@@ -12,7 +10,6 @@ import com.researchspace.maintenance.model.ApiV2MaintenanceResource;
 import com.researchspace.maintenance.model.ScheduledMaintenance;
 import com.researchspace.maintenance.service.MaintenanceManager;
 import com.researchspace.service.JsonMessageSource;
-import com.researchspace.service.MessageSourceUtils;
 import java.util.ArrayList;
 import org.springframework.http.converter.json.MappingJackson2HttpMessageConverter;
 import org.springframework.test.web.servlet.MockMvc;
@@ -37,9 +34,7 @@ final class ApiV2ControllerTestSupport {
   }
 
   static ApiV2ControllerAdvice problemAdvice() {
-    return new ApiV2ControllerAdvice(
-        new MessageSourceUtils(new JsonMessageSource()),
-        new ApiV2ProblemFactory(new MessageSourceUtils(new JsonMessageSource())));
+    return ApiV2ProblemTestSupport.problemAdvice();
   }
 
   static void registerPreHandlerProblems(MockMvc mvc) {
@@ -55,10 +50,7 @@ final class ApiV2ControllerTestSupport {
   }
 
   static MappingJackson2HttpMessageConverter bodyConverter() {
-    MappingJackson2HttpMessageConverter converter = new MappingJackson2HttpMessageConverter();
-    converter.getObjectMapper().enable(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS);
-    ApiV2JsonMappers.register(converter);
-    return converter;
+    return ApiV2ProblemTestSupport.bodyConverter();
   }
 
   static LocalValidatorFactoryBean jsonValidator() {

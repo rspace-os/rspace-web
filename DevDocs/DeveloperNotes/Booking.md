@@ -119,6 +119,14 @@ It is immutable afterwards: patch and bulk-update requests that include it recei
 framework's normal `400 Bad Request` response. The Add bookable item form offers it as a searchable
 select that defaults to the institution timezone; the edit form omits it.
 
+Every write that supplies a zone (configuration creates, the user's display-preference replacement
+and the admin settings patch) must name a zone `BookingTimeZones.isSupported` accepts: an IANA
+region ID that Java and every supported browser know, excluding `SystemV/*` and the POSIX-style
+`CST6CDT`, `EST5EDT`, `MST7MDT` and `PST8PDT`. Stored values stay lenient: entity validation,
+settings saves that leave the zone untouched, and reads of preferences, defaults, notifications
+and calendar feeds accept any zone `ZoneId.of` parses, through `BookingTimeZones.parseStored` with
+each reader's existing fallback.
+
 ## Booking windows and reconciliation
 
 Booking creation requires a start strictly in the future and an end after the start.

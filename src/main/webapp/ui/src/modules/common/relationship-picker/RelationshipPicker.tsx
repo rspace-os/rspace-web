@@ -1,5 +1,4 @@
 import { useDebouncer } from "@tanstack/react-pacer";
-import { uniqBy } from "es-toolkit";
 import type { TFunction } from "i18next";
 import { type FocusEventHandler, type Ref, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -20,18 +19,8 @@ import {
 import { Spinner } from "@/modules/common/ui/spinner";
 import { cn } from "@/modules/common/utils/cn";
 import { useRelationshipOptionAvailability, useRelationshipOptions, useSelectedRelationshipOptions } from "./queries";
+import { formatRelationshipValues, parseRelationshipValues } from "./relationshipValues";
 import type { RelationshipOptionWithSource, RelationshipSource } from "./sources";
-
-function splitValue(value: string, sources: readonly RelationshipSource[]): readonly string[] {
-  const items = value
-    .split(",")
-    .map((item) => item.trim())
-    .filter(Boolean);
-  return uniqBy(items, (item) => {
-    const owner = sources.find((candidate) => candidate.ownsValue(item));
-    return JSON.stringify([owner?.id ?? "unknown", owner?.normalizeValue?.(item) ?? item]);
-  });
-}
 
 /** The sources that search a term: an empty term only browsable ones, any other term those whose minimum it meets. */
 function searchableSources(sources: readonly RelationshipSource[], trimmedTerm: string): readonly RelationshipSource[] {
@@ -168,7 +157,7 @@ export function RelationshipPicker({
 
   const selected = useSelectedRelationshipOptions({
     sources,
-    values: splitValue(value, sources),
+    values: parseRelationshipValues(value, sources),
     authScope,
     labels,
   });
@@ -317,7 +306,7 @@ export function RelationshipPicker({
         value={selected}
         onValueChange={(next: RelationshipOptionWithSource[]) => {
           if (!next.some(optionIsDisabled)) {
-            onChange(next.map((option) => String(option.value)).join(","));
+            onChange(formatRelationshipValues(next.map((option) => String(option.value))));
           }
         }}
       >
