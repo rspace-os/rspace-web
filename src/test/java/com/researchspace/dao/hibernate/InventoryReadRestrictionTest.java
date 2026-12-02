@@ -20,6 +20,7 @@ import com.researchspace.service.inventory.InstrumentReadAccess;
 import com.researchspace.service.inventory.InventoryPermissionUtils;
 import java.util.List;
 import java.util.Set;
+import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -171,7 +172,7 @@ class InventoryReadRestrictionTest {
   }
 
   private FilterExpression filter() {
-    return org.junit.jupiter.api.Assertions.assertInstanceOf(
+    return Assertions.assertInstanceOf(
         FilterExpression.class,
         access
             .check(new AccessContext(user, Operation.READ, "instruments"))
