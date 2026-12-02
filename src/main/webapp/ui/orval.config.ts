@@ -1,14 +1,11 @@
-import { readFileSync } from "node:fs";
 import { defineConfig, jsDoc, type OpenApiInfoObject } from "orval";
 import { buildInvalidationRules, getOperations } from "./scripts/api-v2-invalidation";
 import { filteredWhereOperations } from "./scripts/api-v2-valibot/filters";
 import { mutatorOverrides as deriveMutatorOverrides } from "./scripts/api-v2-valibot/mutators";
-import { parseOpenApiDocument } from "./scripts/api-v2-valibot/openapi";
+import { readApiV2OpenApi } from "./scripts/api-v2-valibot/openapi";
 import { crossResourceInvalidation } from "./src/modules/common/api/v2/crossResourceInvalidation";
 
-const spec = parseOpenApiDocument(
-  readFileSync(new URL("./src/modules/common/api/v2/openapi.generated.json", import.meta.url), "utf8"),
-);
+const spec = readApiV2OpenApi();
 // Binary successes select apiV2BlobFetch from the spec; operations whose response headers (ETag, Location) callers
 // read are listed here. Every operation declaring an ETag is either listed or excluded explicitly.
 const mutatorOverrides = deriveMutatorOverrides(spec, {

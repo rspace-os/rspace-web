@@ -1,19 +1,17 @@
 import type { MutationInvalidatesFn, OpenApiDocument } from "orval";
 import type { crossResourceInvalidation } from "../../src/modules/common/api/v2/crossResourceInvalidation";
-import { operationsOf } from "../api-v2-valibot/openapi.ts";
+import { operations } from "../api-v2-valibot/openapi.ts";
 
 interface InvalidationTarget {
   query: string;
   params?: string[];
 }
 export function getOperations(document: OpenApiDocument) {
-  return Object.entries(document.paths ?? {}).flatMap(([path, item]) =>
-    operationsOf(item).map(([method, operation]) => {
-      const { operationId } = operation;
-      if (!operationId) throw new Error(`Missing operationId: ${method} ${path}`);
-      return { ...operation, operationId, path, method };
-    }),
-  );
+  return operations(document).map(([path, method, operation]) => {
+    const { operationId } = operation;
+    if (!operationId) throw new Error(`Missing operationId: ${method} ${path}`);
+    return { ...operation, operationId, path, method };
+  });
 }
 const resourceOf = (path: string) => path.replace(/^\/api\/v2\//, "").split("/")[0];
 

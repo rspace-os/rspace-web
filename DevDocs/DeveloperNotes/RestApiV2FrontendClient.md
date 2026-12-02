@@ -25,7 +25,7 @@ controllers without a database. With `-DupdateApiV2OpenApiFixture=true` it write
 `src/main/webapp/ui/src/modules/common/api/v2/openapi.generated.json`; without the flag it fails if
 that file differs from the backend.
 
-`pnpm generate:api-v2` runs the HTTP output first, the native Valibot output second, the adapter next, the resource registry and guaranteed read fields after it, and the `where` filter types last. Both Orval projects read the committed spec. Keep this order: the HTTP output's `clean: true`
+`pnpm generate:api-v2` runs `scripts/api-v2-valibot/run.ts`, which generates the HTTP output first, the native Valibot output second, the adapter next, the resource registry and guaranteed read fields after it, and the `where` filter types last. Both Orval projects read the committed spec. Keep this order: the HTTP output's `clean: true`
 can delete validation files generated before it. The Valibot project uses `client: "valibot"`,
 `mode: "single"` and `override.valibot.generateReusableSchemas: true`, with an isolated target and
 no `output.schemas` setting.
