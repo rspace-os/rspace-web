@@ -83,7 +83,6 @@ export function BookingSummaryList({
               key={booking.id}
               accordionName={accordionName}
               heading={itemName}
-              summaryLabel={itemName}
               period={period}
               periodTooltip={periodTooltip}
               purpose={booking.purpose}
