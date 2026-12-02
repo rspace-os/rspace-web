@@ -1,4 +1,4 @@
-import { createContext, type ReactNode, useState } from "react";
+import { createContext, type ReactNode, useLayoutEffect, useState } from "react";
 
 type Claim = { kind: "parameterPrefix" | "storageKey"; value: string };
 
@@ -45,4 +45,24 @@ export const TableListPageRegistryContext = createContext<TableListPageRegistry>
 export function TableListPageRegistryProvider({ children }: { children: ReactNode }) {
   const [registry] = useState(createTableListPageRegistry);
   return <TableListPageRegistryContext value={registry}>{children}</TableListPageRegistryContext>;
+}
+
+/**
+ * Claims a persisted table's URL prefix and storage key while it is mounted (and not hidden by Suspense). Only the
+ * identity's strings are dependencies, so a new but equal identity object keeps the claim.
+ */
+export function useTableListRegistration(
+  registry: TableListPageRegistry,
+  instanceId: string,
+  slug: string,
+  parameterPrefix: string | undefined,
+  storageKey: string | undefined,
+): void {
+  useLayoutEffect(() => {
+    if (parameterPrefix === undefined || storageKey === undefined) return;
+    return registry.register(instanceId, slug, [
+      { kind: "parameterPrefix", value: parameterPrefix },
+      { kind: "storageKey", value: storageKey },
+    ]);
+  }, [registry, instanceId, slug, parameterPrefix, storageKey]);
 }
