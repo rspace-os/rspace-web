@@ -4,7 +4,8 @@ import type { Namespace } from "i18next";
 import { ArrowDownIcon, ArrowUpDownIcon, ArrowUpIcon, CircleHelpIcon } from "lucide-react";
 import type { AriaAttributes, ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { useCollectionText, useFieldLabels } from "@/modules/common/collection/useFieldLabels";
+import { collectionText } from "@/modules/common/collection/config";
+import { useFieldLabels } from "@/modules/common/collection/useFieldLabels";
 import { TableHead } from "@/modules/common/ui/table";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/modules/common/ui/tooltip";
 import { cn } from "@/modules/common/utils/cn";
@@ -41,7 +42,7 @@ export function TableListHeaderCell<TDocument extends Record<string, unknown>>({
   onResize: (columnId: string, size: number) => void;
 }) {
   const { t } = useTranslation<Namespace>("common");
-  const keyText = useCollectionText();
+  const keyText = collectionText(t);
   const { fieldLabel } = useFieldLabels();
   const direction = header.column.getIsSorted();
   const meta = header.column.columnDef.meta;
@@ -109,6 +110,8 @@ export function TableListHeaderCell<TDocument extends Record<string, unknown>>({
       {header.column.id !== selectionColumnId && header.column.getCanResize() ? (
         <button
           type="button"
+          // A named label, not aria-labelledby on its own child: axe's button-name check on that crashed Firefox's page
+          // (Playwright 1.65) after the responsive table switched views.
           aria-label={t("tableList.actions.resizeColumn", { column: label })}
           className="group absolute inset-y-0 right-0 z-10 w-2 cursor-col-resize touch-none select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           onMouseDown={header.getResizeHandler()}
