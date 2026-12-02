@@ -362,8 +362,7 @@ export function AvailabilityBar({
                         <BookingSummaryAccordion
                           key={source.id}
                           accordionName={accordionName}
-                          heading={maintenance ? t("bookings.maintenanceLabel") : item.name}
-                          summaryLabel={
+                          heading={
                             maintenance
                               ? t("bookings.maintenanceLabel")
                               : actor
