@@ -53,6 +53,7 @@ import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.BeanCreationException;
+import org.springframework.context.MessageSource;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.core.NestedExceptionUtils;
@@ -150,8 +151,7 @@ class ApiV2ResourceConfigTest {
 
   static AnnotationConfigApplicationContext newContext() {
     AnnotationConfigApplicationContext context = new AnnotationConfigApplicationContext();
-    context.registerBean(
-        "messageSource", org.springframework.context.MessageSource.class, JsonMessageSource::new);
+    context.registerBean("messageSource", MessageSource.class, JsonMessageSource::new);
     context.registerBean(ResourceMutationManager.class, ResourceMutationManager::new);
     context.registerBean(MaintenanceManager.class, () -> mock(MaintenanceManager.class));
     context.registerBean(UserManager.class, () -> mock(UserManager.class));
