@@ -365,6 +365,12 @@ class BookingConfigurationManagerTest {
     when(currentOwner.getId()).thenReturn(2L);
     Instrument staleRelationshipTarget = instrument(12L, formerOwner);
     Instrument lockedTarget = instrument(12L, currentOwner);
+    when(itemPermissions.resolve(any(BookingConfiguration.class), eq(formerOwner)))
+        .thenReturn(
+            new ResolvedResourceAccess(
+                Optional.of(BookingResourceRoleScheme.VIEWER),
+                Set.of(BookingResourceRoleScheme.READ_RESOURCE),
+                List.of()));
     when(itemPermissions.resolveForMutation(any(BookingConfiguration.class), eq(formerOwner)))
         .thenReturn(ResolvedResourceAccess.none());
     when(instrumentDao.lockById(12L)).thenReturn(Optional.of(lockedTarget));
