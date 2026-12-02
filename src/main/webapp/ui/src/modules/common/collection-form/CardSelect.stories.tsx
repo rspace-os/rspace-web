@@ -1,11 +1,12 @@
-import { useForm } from "@formisch/react";
 import type { Meta, StoryObj } from "@storybook/tanstack-react";
 import { ArchiveIcon, CircleCheckIcon, FileTextIcon, ScanSearchIcon } from "lucide-react";
 import * as v from "valibot";
 import { resolveCollectionConfig } from "@/modules/common/collection/resolveConfig";
 import I18nRoot from "@/modules/common/i18n/I18nRoot";
+import { optionsDependOn } from "./dependencies";
 import { RenderFields } from "./RenderFields";
 import { FormWithValues } from "./renderFieldsStorySupport.story";
+import { useCollectionForm } from "./useCollectionForm";
 
 type CardSelectDocument = {
   enabled: boolean;
@@ -38,10 +39,10 @@ const cardSelectConfig = resolveCollectionConfig<CardSelectDocument>({
       labelKey: "collectionForm.examples.fields.status",
       form: {
         widget: "card",
-        isOptionDisabled: (option, data) => {
+        isOptionDisabled: optionsDependOn(["enabled"], (option, data) => {
           const value = typeof option === "string" ? option : option.value;
           return value === "archived" || (value === "published" && data.enabled !== true);
-        },
+        }),
       },
       options: [
         {
@@ -70,14 +71,14 @@ const cardSelectConfig = resolveCollectionConfig<CardSelectDocument>({
 });
 
 function CardSelectExample() {
-  const form = useForm({
+  const { form, schema } = useCollectionForm({
     schema: v.object({ enabled: v.boolean(), status: v.string() }),
     initialInput: { enabled: false, status: "draft" },
   });
 
   return (
     <FormWithValues form={form}>
-      <RenderFields fields={cardSelectConfig.fields} form={form} />
+      <RenderFields fields={cardSelectConfig.fields} form={form} schema={schema} />
     </FormWithValues>
   );
 }
