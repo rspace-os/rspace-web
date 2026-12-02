@@ -55,7 +55,10 @@ export function useBookingDraftAvailability({
         elapsedMinutes: (epochMillisecondsOf(window.end) - epochMillisecondsOf(window.start)) / 60_000,
       }
     : { start: "", end: "", date: "", timeZone: displayTimezone, elapsedMinutes: 0 };
-  const availability = useCalendarAvailability(row && intervalChanged ? [{ ...row, eventKind }] : [], interval);
+  // The server re-checks on submit, so a failed lookup warns at once and leaves Save enabled.
+  const availability = useCalendarAvailability(row && intervalChanged ? [{ ...row, eventKind }] : [], interval, {
+    failFast: true,
+  });
   const checking = Boolean(row && intervalChanged && availability.isPending);
   const intervals = availability.isSuccess ? (availability.data.get(target?.globalId ?? "") ?? []) : [];
   const violation = Boolean(

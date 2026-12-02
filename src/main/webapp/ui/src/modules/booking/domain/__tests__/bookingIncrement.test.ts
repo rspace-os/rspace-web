@@ -7,6 +7,7 @@ import {
   incrementFitsSchedule,
   incrementRule,
   incrementViolation,
+  maximumProblem,
   snapEndToIncrement,
   validIncrement,
   validMaximumForIncrement,
@@ -49,6 +50,27 @@ describe("shared increment vectors", () => {
           : "valid";
     expect(result).toBe(vector.expected);
   });
+});
+
+describe("maximum problems", () => {
+  it.each([
+    [0, 1440, "DAYS", null],
+    [576_000, 1440, "DAYS", "aboveLimit"],
+    [1000, 1440, "DAYS", "belowIncrement"],
+    [1500, 1440, "DAYS", null],
+    [600_000, 15, "MINUTES", "aboveLimit"],
+    [10, 15, "MINUTES", "belowIncrement"],
+    [20, 15, "MINUTES", "notMultiple"],
+    [60.5, 15, "MINUTES", "wholeMinutes"],
+    [90, 120, "HOURS", "belowIncrement"],
+    [150, 120, "HOURS", "notMultiple"],
+    [60, 0, "MINUTES", "increment"],
+  ] as const)(
+    "maximum %d with a %d-minute %s increment: %s",
+    (maximum, slotGranularityMinutes, incrementUnit, expected) => {
+      expect(maximumProblem(maximum, { slotGranularityMinutes, incrementUnit })).toBe(expected);
+    },
+  );
 });
 
 describe("end snapping", () => {

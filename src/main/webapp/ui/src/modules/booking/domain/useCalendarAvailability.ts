@@ -57,9 +57,14 @@ export async function loadCalendarAvailability(
   );
 }
 
+/**
+ * Bookings overlapping the rows over the interval. `failFast` skips the app's retries for a check the server repeats
+ * on submit, so a failure is reported at once instead of after the retry back-off.
+ */
 export function useCalendarAvailability(
   rows: readonly CalendarAvailabilityRow[],
   intervalOrDate: AbsoluteDisplayInterval | string,
+  { failFast = false }: { failFast?: boolean } = {},
 ) {
   const interval =
     typeof intervalOrDate === "string"
@@ -79,6 +84,8 @@ export function useCalendarAvailability(
         fields: { bookings: apiV2Fields(BOOKING_READ_FIELDS), instruments: "id,globalId,name,deleted" },
       }),
       "calendarAvailability",
+      // A separate entry, so the calendar's observers of the same bookings keep their retries.
+      ...(failFast ? ["failFast"] : []),
     ],
     queryFn: ({ signal }) =>
       interval.elapsedMinutes === 0
@@ -94,6 +101,7 @@ export function useCalendarAvailability(
         bookings,
       ),
     enabled: rows.length > 0,
+    ...(failFast ? { retry: false } : {}),
     staleTime: 30_000,
     meta: navigationProgressQueryMeta,
   });

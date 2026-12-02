@@ -542,6 +542,24 @@ describe("API v2 saved views", () => {
     expect(requests.every((request) => request === where)).toBe(true);
   });
 
+  it.each([
+    ["URL", true],
+    ["local-storage", false],
+  ])("collapses duplicate picker values in a %s view before the first request", async (_, fromUrl) => {
+    const requests = recordCollectionRequests();
+    const duplicates = "target=in=(in9,IN0009,IN2,IN9)";
+    if (!fromUrl) {
+      window.localStorage.setItem(
+        storageKey,
+        JSON.stringify({ v: 1, search: null, where: duplicates, columns: null, sort: null }),
+      );
+    }
+    renderHarness(fromUrl ? params(duplicates) : "");
+    await screen.findByRole("cell", { name: "Centrifuge" });
+    expect(requests.length).toBeGreaterThan(0);
+    expect(requests.every((request) => request === "target=in=(IN9,IN2)")).toBe(true);
+  });
+
   it("waits for runtime definitions before requesting the filtered collection", async () => {
     const requests = recordCollectionRequests();
     const { promise: pending, resolve: finish } = Promise.withResolvers<void>();
