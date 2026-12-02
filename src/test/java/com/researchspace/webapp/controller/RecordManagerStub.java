@@ -314,7 +314,8 @@ public class RecordManagerStub implements RecordManager {
       PaginationCriteria<BaseRecord> pgCrit,
       GalleryFilterCriteria galleryFilter,
       RecordTypeFilter recordTypefilter,
-      User user) {
+      User user,
+      Long pageContaining) {
     return null;
   }
 

@@ -1,6 +1,7 @@
 package com.researchspace.dao;
 
 import com.researchspace.core.util.ISearchResults;
+import com.researchspace.core.util.SortOrder;
 import com.researchspace.model.EcatMediaFile;
 import com.researchspace.model.PaginationCriteria;
 import com.researchspace.model.User;
@@ -10,11 +11,13 @@ import com.researchspace.model.record.Record;
 import com.researchspace.model.record.RecordInformation;
 import com.researchspace.model.record.RecordToFolder;
 import com.researchspace.model.record.StructuredDocument;
+import com.researchspace.model.sort.RecordSort;
 import com.researchspace.model.views.RSpaceDocView;
 import com.researchspace.model.views.RecordTypeFilter;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
 public interface RecordDao extends GenericDao<Record, Long> {
@@ -31,6 +34,18 @@ public interface RecordDao extends GenericDao<Record, Long> {
       Long parentId,
       PaginationCriteria<? extends BaseRecord> pgCrit,
       RecordTypeFilter recordTypefilter);
+
+  /**
+   * Finds the zero-based position of a record in the filtered folder listing for the given sort.
+   *
+   * @return the position, or empty if the record is outside the listing or the sort is unsupported
+   */
+  Optional<Long> getPositionInFolder(
+      Long parentId,
+      Long recordId,
+      RecordTypeFilter recordFilter,
+      RecordSort sort,
+      SortOrder order);
 
   /**
    * Retrieves a list of ids of all the visible, non-deleted, normal (i.e., not templates)

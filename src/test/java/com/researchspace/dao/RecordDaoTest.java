@@ -19,12 +19,15 @@ import com.researchspace.model.record.RSForm;
 import com.researchspace.model.record.Record;
 import com.researchspace.model.record.RecordFactory;
 import com.researchspace.model.record.StructuredDocument;
+import com.researchspace.model.sort.RecordSort;
 import com.researchspace.model.views.RecordTypeFilter;
 import com.researchspace.testutils.TestFactory;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.orm.ObjectRetrievalFailureException;
 
@@ -53,6 +56,76 @@ public class RecordDaoTest extends BaseDaoTestCase {
   @Test
   public void getMediaLinkedRecords() {
     assertThat(dao.getInfosOfDocumentsLinkedToMediaFile(1L)).isEmpty();
+  }
+
+  @ParameterizedTest
+  @EnumSource(
+      value = RecordSort.class,
+      names = {"NAME", "MODIFICATION_DATE"})
+  void positionMatchesListingAcrossPagesOfTiedRecords(RecordSort sort) {
+    User user = createAndSaveRandomUser();
+    initialiseContentWithEmptyContent(user);
+    logoutAndLoginAs(user);
+    Long parentId =
+        folderMgr.createNewFolder(user.getRootFolder().getId(), "listing", user).getId();
+    Folder zulu = folderMgr.createNewFolder(parentId, "Zulu", user);
+    zulu.setModificationDate(1000L);
+    folderMgr.createNewFolder(parentId, "bravo", user).setModificationDate(2000L);
+    Folder target = folderMgr.createNewFolder(parentId, "BRAVO", user);
+    target.setModificationDate(2000L);
+    for (int i = 0; i < 3; i++) {
+      folderMgr.createNewFolder(parentId, "Bravo", user).setModificationDate(2000L);
+    }
+    folderMgr.createNewFolder(parentId, "Alpha", user).setModificationDate(3000L);
+
+    int pageSize = 2;
+    for (SortOrder order : SortOrder.values()) {
+      long position =
+          dao.getPositionInFolder(parentId, target.getId(), null, sort, order).orElseThrow();
+      assertEquals(order == SortOrder.ASC ? 2L : 4L, position);
+      PaginationCriteria<BaseRecord> page =
+          PaginationCriteria.createForClass(
+              BaseRecord.class, sort.key(), order.name(), position / pageSize, pageSize);
+      assertThat(dao.getPaginatedChildRecordsOfParentWithFilter(parentId, page, null).getResults())
+          .extracting(BaseRecord::getId)
+          .element((int) (position % pageSize))
+          .isEqualTo(target.getId());
+    }
+    assertThat(dao.getPositionInFolder(parentId, zulu.getId(), null, sort, SortOrder.ASC))
+        .contains(sort == RecordSort.NAME ? 6L : 0L);
+  }
+
+  @Test
+  void positionExcludesDeletedRecordsAndRecordsOutsideTheListing() {
+    User user = createAndSaveRandomUser();
+    initialiseContentWithEmptyContent(user);
+    logoutAndLoginAs(user);
+    Folder parent = folderMgr.createNewFolder(user.getRootFolder().getId(), "listing", user);
+    Long parentId = parent.getId();
+    Folder target = folderMgr.createNewFolder(parentId, "Zulu", user);
+    Folder deleted = folderMgr.createNewFolder(parentId, "A deleted folder", user);
+    deleted.setRecordDeleted(true);
+    Folder removed = folderMgr.createNewFolder(parentId, "A removed folder", user);
+    removed.getParents().iterator().next().markRecordInFolderDeleted(true);
+    StructuredDocument document = createBasicDocumentInFolder(user, parent, "content");
+    Folder other = folderMgr.createNewFolder(user.getRootFolder().getId(), "another folder", user);
+    RecordTypeFilter folders = new RecordTypeFilter(EnumSet.of(RecordType.FOLDER), true);
+
+    assertThat(
+            dao.getPositionInFolder(
+                parentId, target.getId(), folders, RecordSort.NAME, SortOrder.ASC))
+        .contains(0L);
+    for (BaseRecord excluded : List.of(deleted, removed, document, other)) {
+      assertThat(
+              dao.getPositionInFolder(
+                  parentId, excluded.getId(), folders, RecordSort.NAME, SortOrder.ASC))
+          .as("position of %s", excluded.getName())
+          .isEmpty();
+    }
+    for (RecordSort sort : List.of(RecordSort.MODIFICATION_DATE_MILLIS, RecordSort.TEMPLATE)) {
+      assertThat(dao.getPositionInFolder(parentId, target.getId(), folders, sort, SortOrder.ASC))
+          .isEmpty();
+    }
   }
 
   @Test
