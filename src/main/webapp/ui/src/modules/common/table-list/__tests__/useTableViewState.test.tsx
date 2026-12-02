@@ -120,7 +120,6 @@ function useRecordCommits(probe: Probe, view: { state: State; blocked: boolean; 
   });
 }
 
-/** Suspends on `promise` while `when` holds. */
 function Gate({ when, promise }: { when: boolean; promise: Promise<void> }) {
   if (when) use(promise);
   return null;
