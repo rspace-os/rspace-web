@@ -50,11 +50,11 @@
         }
       },
       "errors.api.v2.booking.target.unavailable" : {
-        "summary" : "The selected target is unavailable.",
+        "summary" : "The selected target is missing, disabled or not readable by the caller.",
         "value" : {
           "code" : "errors.api.v2.booking.target.unavailable",
           "status" : 409,
-          "title" : "The selected target is unavailable."
+          "title" : "The selected target is missing, disabled or not readable by the caller."
         }
       },
       "errors.api.v2.booking.window" : {
@@ -90,11 +90,11 @@
         }
       },
       "errors.api.v2.bookingConfiguration.target.invalid" : {
-        "summary" : "The target is not an eligible instrument.",
+        "summary" : "The target is missing, not an eligible instrument, or not readable by the caller.",
         "value" : {
           "code" : "errors.api.v2.bookingConfiguration.target.invalid",
           "status" : 400,
-          "title" : "The target is not an eligible instrument."
+          "title" : "The target is missing, not an eligible instrument, or not readable by the caller."
         }
       }
     },
@@ -3024,7 +3024,7 @@
             "type" : "string"
           },
           "customTimezone" : {
-            "description" : "Required only when timezoneMode is CUSTOM; must be a valid IANA timezone.",
+            "description" : "Required only when timezoneMode is CUSTOM; must be an IANA region ID that browsers support (not SystemV/* or EST5EDT-style IDs).",
             "example" : "America/New_York",
             "maxLength" : 255,
             "minLength" : 0,
@@ -3158,6 +3158,7 @@
             "type" : [ "integer", "null" ]
           },
           "customTimezone" : {
+            "description" : "When supplied, an IANA region ID that browsers support (not SystemV/* or EST5EDT-style IDs). Omit it to keep the stored zone.",
             "maxLength" : 255,
             "minLength" : 0,
             "type" : [ "string", "null" ]
@@ -5843,7 +5844,7 @@
                 }
               }
             },
-            "description" : "The scheduling settings are invalid. The target is not an eligible instrument."
+            "description" : "The scheduling settings are invalid. The target is missing, not an eligible instrument, or not readable by the caller."
           },
           "401" : {
             "$ref" : "#/components/responses/Unauthenticated"
@@ -5963,7 +5964,7 @@
                 }
               }
             },
-            "description" : "The scheduling settings are invalid. The target is not an eligible instrument."
+            "description" : "The scheduling settings are invalid. The target is missing, not an eligible instrument, or not readable by the caller."
           },
           "401" : {
             "$ref" : "#/components/responses/Unauthenticated"
@@ -6215,7 +6216,7 @@
                 }
               }
             },
-            "description" : "The scheduling settings are invalid. The target is not an eligible instrument."
+            "description" : "The scheduling settings are invalid. The target is missing, not an eligible instrument, or not readable by the caller."
           },
           "401" : {
             "$ref" : "#/components/responses/Unauthenticated"
@@ -6402,7 +6403,7 @@
                 }
               }
             },
-            "description" : "The scheduling settings are invalid. The target is not an eligible instrument."
+            "description" : "The scheduling settings are invalid. The target is missing, not an eligible instrument, or not readable by the caller."
           },
           "401" : {
             "$ref" : "#/components/responses/Unauthenticated"
@@ -7244,7 +7245,7 @@
                 }
               }
             },
-            "description" : "The selected target is unavailable. The interval overlaps another booking or maintenance event. The problem's conflict member identifies the first such event. The interval is free but falls inside the buffer around another booking or maintenance event. The problem's conflict, bufferBeforeMinutes, and bufferAfterMinutes members describe it. The schedule changed while the booking was being created."
+            "description" : "The selected target is missing, disabled or not readable by the caller. The interval overlaps another booking or maintenance event. The problem's conflict member identifies the first such event. The interval is free but falls inside the buffer around another booking or maintenance event. The problem's conflict, bufferBeforeMinutes, and bufferAfterMinutes members describe it. The schedule changed while the booking was being created."
           },
           "415" : {
             "$ref" : "#/components/responses/UnsupportedMediaType"
@@ -7487,7 +7488,7 @@
                 }
               }
             },
-            "description" : "The selected target is unavailable. The interval overlaps another booking or maintenance event. The problem's conflict member identifies the first such event. The interval is free but falls inside the buffer around another booking or maintenance event. The problem's conflict, bufferBeforeMinutes, and bufferAfterMinutes members describe it. The requested state transition is invalid."
+            "description" : "The selected target is missing, disabled or not readable by the caller. The interval overlaps another booking or maintenance event. The problem's conflict member identifies the first such event. The interval is free but falls inside the buffer around another booking or maintenance event. The problem's conflict, bufferBeforeMinutes, and bufferAfterMinutes members describe it. The requested state transition is invalid."
           },
           "412" : {
             "content" : {
