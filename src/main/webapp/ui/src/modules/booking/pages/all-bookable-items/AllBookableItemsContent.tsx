@@ -3,7 +3,6 @@ import { Link } from "@tanstack/react-router";
 import { PlusIcon } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { schedulingSettingsFieldNames } from "@/modules/booking/configuration/schedulingSettings";
 import type { ApiV2WhereObject } from "@/modules/common/api/v2/apiV2Where";
 import { apiV2Resources } from "@/modules/common/api/v2/generated/apiV2Resources";
 import {
@@ -50,7 +49,9 @@ import {
 } from "../bookable-items/bookableItemLifecycleHelpers";
 import {
   archiveBookingConfiguration,
+  type BookableItemsPageRow,
   type BookingConfigurationRow,
+  bookableItemsProjection,
   bookableItemsTable,
   bookingConfigurationConfig,
   permanentlyDeleteBookingConfiguration,
@@ -58,23 +59,6 @@ import {
 } from "../bookable-items/bookingConfiguration";
 import { mapBookingConfiguration } from "../bookable-items/bookingConfigurationSchema";
 import { PermanentDeleteBookableItemDialog } from "../bookable-items/PermanentDeleteBookableItemDialog";
-
-const bookableItemsProjection = {
-  fixed: [
-    "id",
-    "configurationVersion",
-    "target",
-    "enabled",
-    "timezone",
-    ...schedulingSettingsFieldNames,
-    "updatedAt",
-    "effectiveRole",
-    "roleSources",
-    "capabilities",
-    "ownerHealth",
-    "state",
-  ],
-} as const;
 
 const maximumBookableItemsSelection = 1000;
 const maximumOwnerAttentionCandidates = 1000;
@@ -209,7 +193,7 @@ export function AllBookableItemsContent() {
     },
     [bulkMutation],
   );
-  const rowActions = useMemo<TableListRowActions<BookingConfigurationRow>>(
+  const rowActions = useMemo<TableListRowActions<BookableItemsPageRow>>(
     () => ({
       id: "actions",
       label: t("bookableItems.fields.actions"),
