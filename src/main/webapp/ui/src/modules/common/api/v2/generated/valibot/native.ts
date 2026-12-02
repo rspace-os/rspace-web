@@ -654,7 +654,9 @@ export const BookingDisplayPreferencesReplacement = v.object({
       v.string(),
       v.minLength(0),
       v.maxCodePoints(255),
-      v.description("Required only when timezoneMode is CUSTOM; must be a valid IANA timezone."),
+      v.description(
+        "Required only when timezoneMode is CUSTOM; must be an IANA region ID that browsers support (not SystemV/* or EST5EDT-style IDs).",
+      ),
     ),
   ),
   timezoneMode: BookingTimezoneMode,
@@ -683,7 +685,16 @@ export const BookingSettingsPatch = v.object({
   availabilityWindowStart: v.nullish(v.pipe(v.string(), v.regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/))),
   bufferAfterMinutes: v.nullish(v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(10080))),
   bufferBeforeMinutes: v.nullish(v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(10080))),
-  customTimezone: v.nullish(v.pipe(v.string(), v.minLength(0), v.maxCodePoints(255))),
+  customTimezone: v.nullish(
+    v.pipe(
+      v.string(),
+      v.minLength(0),
+      v.maxCodePoints(255),
+      v.description(
+        "When supplied, an IANA region ID that browsers support (not SystemV/* or EST5EDT-style IDs). Omit it to keep the stored zone.",
+      ),
+    ),
+  ),
   customTimezoneValid: v.optional(v.boolean()),
   incrementUnit: v.optional(
     v.pipe(
