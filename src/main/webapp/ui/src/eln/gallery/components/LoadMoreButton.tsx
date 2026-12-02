@@ -8,11 +8,13 @@ const SHOW_EARLIER_ITEMS = "data-show-earlier-items";
  * Whether focus is still where pressing "Show earlier items" left it: on that
  * button, or nowhere because the button went once the first page arrived. Only
  * then should the listing move focus to the items it prepended; a user who has
- * moved on while the page loaded keeps their focus.
+ * moved on while the page loaded keeps their focus, even if they clicked
+ * somewhere that cannot take it.
  */
 export function focusIsOnShowEarlierItems(): boolean {
   const active = document.activeElement;
-  return active === null || active === document.body || active.hasAttribute(SHOW_EARLIER_ITEMS);
+  if (active === null || active === document.body) return document.querySelector(`[${SHOW_EARLIER_ITEMS}]`) === null;
+  return active.hasAttribute(SHOW_EARLIER_ITEMS);
 }
 
 /**

@@ -833,15 +833,30 @@ const GridView = observer(({ listing }: { listing: GalleryListing }) => {
     if (gridHasFocus) focusFileCardRef.current?.focus();
   }, [tabIndexCoord]);
 
-  const [prependFrom, setPrependFrom] = React.useState<number | null>(null);
-  const firstItemIndex = listing.tag === "list" ? listing.firstItemIndex : null;
-  const prepended = prependFrom !== null && firstItemIndex !== null && firstItemIndex < prependFrom;
-  if (prepended && focusIsOnShowEarlierItems() && (tabIndexCoord.x !== 0 || tabIndexCoord.y !== 0)) {
-    setTabIndexCoord({ x: 0, y: 0 });
+  /*
+   * Where the listing stood when Show earlier items was pressed. Once the
+   * earlier page is prepended, the roving tab stop is moved in the same render:
+   * down by the number of items added if the user is in the grid, so the same
+   * card keeps it, otherwise to the new first card. The effect then focuses that
+   * card if focus was left with the button.
+   */
+  const [prependFrom, setPrependFrom] = React.useState<{
+    firstItemIndex: number;
+    length: number;
+    tabStopMoved?: true;
+  } | null>(null);
+  const prepended =
+    prependFrom !== null && listing.tag === "list" && listing.firstItemIndex < prependFrom.firstItemIndex;
+  if (prepended && !prependFrom.tabStopMoved) {
+    const position = gridHasFocus
+      ? tabIndexCoord.y * cols + tabIndexCoord.x + listing.list.length - prependFrom.length
+      : 0;
+    setTabIndexCoord({ x: position % cols, y: Math.floor(position / cols) });
+    setPrependFrom({ ...prependFrom, tabStopMoved: true });
   }
   React.useEffect(() => {
     if (!prepended) return;
-    if (focusIsOnShowEarlierItems()) focusFileCardRef.current?.focus();
+    if (!gridHasFocus && focusIsOnShowEarlierItems()) focusFileCardRef.current?.focus();
     setPrependFrom(null);
   }, [prepended]);
 
@@ -884,7 +899,7 @@ const GridView = observer(({ listing }: { listing: GalleryListing }) => {
           <LoadMoreButton
             earlier
             onClick={() => {
-              setPrependFrom(listing.firstItemIndex);
+              setPrependFrom({ firstItemIndex: listing.firstItemIndex, length: listing.list.length });
               return loadPrevious();
             }}
           />

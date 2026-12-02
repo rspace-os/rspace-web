@@ -984,6 +984,53 @@ describe("Gallery", () => {
       },
     );
 
+    test("grid keeps focus on the card the user moved to while the earlier page loaded", async () => {
+      const user = userEvent.setup();
+      const earlierPage = Promise.withResolvers<void>();
+      mockPagedFolder({ beforeReply: (pageNumber) => (pageNumber === 0 ? earlierPage.promise : Promise.resolve()) });
+
+      render(<GalleryStory urlSuffix={`/item/${LINKED_ITEM_ID}`} />);
+
+      const button = await screen.findByRole("button", earlierItems);
+      await user.click(button);
+      await user.tab();
+      await user.keyboard("{ArrowRight}");
+      expect(screen.getByRole("gridcell", { name: "neighbor.png" }).parentElement).toHaveFocus();
+
+      earlierPage.resolve();
+
+      expect(await screen.findByRole("gridcell", newestCard)).toBeInTheDocument();
+      await waitFor(() => {
+        expect(screen.getByRole("gridcell", { name: "neighbor.png" }).parentElement).toHaveFocus();
+      });
+    });
+
+    test("grid leaves focus alone when the user clicked away and more earlier items remain", async () => {
+      const user = userEvent.setup();
+      const earlierPage = Promise.withResolvers<void>();
+      mockPagedFolder({
+        pages: [
+          [listingEntry(1, "newest.png")],
+          [listingEntry(4, "newer.png")],
+          [listingEntry(LINKED_ITEM_ID, "linked.png"), listingEntry(2, "neighbor.png")],
+        ],
+        beforeReply: (pageNumber) => (pageNumber === 1 ? earlierPage.promise : Promise.resolve()),
+      });
+
+      render(<GalleryStory urlSuffix={`/item/${LINKED_ITEM_ID}`} />);
+
+      const button = await screen.findByRole("button", earlierItems);
+      await user.click(button);
+      act(() => button.blur());
+      expect(document.body).toHaveFocus();
+
+      earlierPage.resolve();
+
+      expect(await screen.findByRole("gridcell", { name: "newer.png" })).toBeInTheDocument();
+      expect(screen.getByRole("button", earlierItems)).toBeVisible();
+      expect(document.body).toHaveFocus();
+    });
+
     test("tree focuses the new first item after prepending the earlier page", async () => {
       const user = userEvent.setup();
       const earlierPage = Promise.withResolvers<void>();
