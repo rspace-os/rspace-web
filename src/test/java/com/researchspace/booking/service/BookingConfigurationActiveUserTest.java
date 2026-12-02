@@ -11,6 +11,7 @@ import com.researchspace.model.User;
 import com.researchspace.model.booking.BookableTargetReference;
 import com.researchspace.model.booking.BookableTargetType;
 import com.researchspace.model.booking.BookingConfiguration;
+import com.researchspace.model.booking.BookingConfigurationState;
 import com.researchspace.model.collection.FilterExpression;
 import com.researchspace.model.collection.Operator;
 import com.researchspace.model.collection.ResourceRequest;
@@ -68,6 +69,15 @@ class BookingConfigurationActiveUserTest {
                     (manager, users) ->
                         manager.updateConfigurations(
                             bulk, new Patch(true, null), users[0], users[1])),
+            Arguments.of(
+                "bulk state update",
+                (BiConsumer<BookingConfigurationManager, User[]>)
+                    (manager, users) ->
+                        manager.updateConfigurations(
+                            bulk,
+                            new Patch(null, null, null, BookingConfigurationState.ARCHIVED),
+                            users[0],
+                            users[1])),
             Arguments.of(
                 "bulk archive",
                 (BiConsumer<BookingConfigurationManager, User[]>)

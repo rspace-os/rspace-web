@@ -45,6 +45,11 @@ public class BookingConfigurationDefaultsManagerImpl
   }
 
   @Override
+  public BookingConfigurationDefaults getGlobalDefaults() {
+    return requiredDefaults();
+  }
+
+  @Override
   public BookingConfigurationDefaults getAdminDefaults(User actor) {
     BookingAccessGuards.requireSysadmin(actor);
     return requiredDefaults();

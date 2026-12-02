@@ -1,5 +1,6 @@
 package com.researchspace.booking.service;
 
+import static com.researchspace.booking.service.TimeSlotBookingActiveUserTest.assertRejected;
 import static com.researchspace.featureflags.FeatureFlags.BOOKING_ENABLED;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -27,6 +28,8 @@ import java.time.Instant;
 import java.time.ZoneId;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.ArgumentCaptor;
 
 class BookingDisplayPreferencesManagerTest {
@@ -49,7 +52,7 @@ class BookingDisplayPreferencesManagerTest {
     subject = user(7L, "subject");
     actor = user(9L, "actor");
     when(featureFlags.isFeatureFlagEnabled(BOOKING_ENABLED, subject)).thenReturn(true);
-    when(defaultsManager.getDefaults(subject)).thenReturn(defaults());
+    when(defaultsManager.getGlobalDefaults()).thenReturn(defaults());
   }
 
   @Test
@@ -70,7 +73,7 @@ class BookingDisplayPreferencesManagerTest {
   void inheritsTheGlobalTimeFormat() {
     BookingConfigurationDefaults defaults = defaults();
     defaults.setTimeFormat(BookingTimeFormat.H12);
-    when(defaultsManager.getDefaults(subject)).thenReturn(defaults);
+    when(defaultsManager.getGlobalDefaults()).thenReturn(defaults);
     preference("");
 
     assertEquals(BookingTimeFormat.H12, manager.get(subject, actor).timeFormat());
@@ -128,21 +131,25 @@ class BookingDisplayPreferencesManagerTest {
 
   @Test
   void rejectsInvalidSettingsAndUnavailableCallers() {
+    BookingDisplaySettings reversedWindow =
+        new BookingDisplaySettings(
+            "18:00", "08:00", BookingTimezoneMode.INSTITUTION, null, BookingTimeFormat.AUTOMATIC);
     assertThrows(
         InvalidBookingDisplaySettingsException.class,
-        () ->
-            manager.replace(
-                new BookingDisplaySettings(
-                    "18:00",
-                    "08:00",
-                    BookingTimezoneMode.INSTITUTION,
-                    null,
-                    BookingTimeFormat.AUTOMATIC),
-                subject,
-                actor));
+        () -> manager.replace(reversedWindow, subject, actor));
 
     when(featureFlags.isFeatureFlagEnabled(BOOKING_ENABLED, subject)).thenReturn(false);
     assertThrows(NotFoundException.class, () -> manager.get(subject, actor));
+  }
+
+  @ParameterizedTest
+  @EnumSource(InactiveUserCase.class)
+  void rejectsAnInactiveSubjectOrActor(InactiveUserCase inactive) {
+    User inactiveUser = inactive.user();
+
+    assertRejected(inactive, () -> manager.get(inactiveUser, actor));
+    assertRejected(inactive, () -> manager.get(subject, inactiveUser));
+    verifyNoInteractions(userManager);
   }
 
   @Test
@@ -190,20 +197,19 @@ class BookingDisplayPreferencesManagerTest {
 
   @Test
   void rejectsAnUnsupportedZoneOnWrite() {
+    BookingDisplaySettings unsupported =
+        new BookingDisplaySettings(
+            "09:00",
+            "17:00",
+            BookingTimezoneMode.CUSTOM,
+            "SystemV/EST5",
+            BookingTimeFormat.AUTOMATIC);
+
     assertEquals(
         InvalidBookingDisplaySettingsException.Reason.TIMEZONE,
         assertThrows(
                 InvalidBookingDisplaySettingsException.class,
-                () ->
-                    manager.replace(
-                        new BookingDisplaySettings(
-                            "09:00",
-                            "17:00",
-                            BookingTimezoneMode.CUSTOM,
-                            "SystemV/EST5",
-                            BookingTimeFormat.AUTOMATIC),
-                        subject,
-                        actor))
+                () -> manager.replace(unsupported, subject, actor))
             .reason());
     verifyNoInteractions(userManager);
   }
@@ -227,7 +233,7 @@ class BookingDisplayPreferencesManagerTest {
     BookingConfigurationDefaults defaults = defaults();
     defaults.setTimezoneMode(BookingTimezoneMode.CUSTOM);
     defaults.setCustomTimezone("SystemV/EST5");
-    when(defaultsManager.getDefaults(subject)).thenReturn(defaults);
+    when(defaultsManager.getGlobalDefaults()).thenReturn(defaults);
     preference("");
 
     var resolved = manager.get(subject, actor);
