@@ -14,6 +14,7 @@ import type {
   TableListProps,
   TableListStatus,
 } from "../types";
+import { normalizeRelationshipFilterValues } from "../utils/relationshipFilterValues";
 import { parseRawTableView } from "../utils/viewStorage";
 import { type TableListFeatureSelection, useTableViewState } from "./useTableViewState";
 import { type TableViewStore, useLocalTableView, useUrlTableView } from "./useTableViewStore";
@@ -203,6 +204,7 @@ function useClientTableList<TDocument extends Record<string, unknown>>(
     base,
     store,
     features,
+    normalizeFilterExpression: (expression) => expression && normalizeRelationshipFilterValues(expression, config),
     parsed,
   });
   const query = useTableListQuery(config, view.state, options.dataSource);

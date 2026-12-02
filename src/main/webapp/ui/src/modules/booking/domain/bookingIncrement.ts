@@ -71,13 +71,23 @@ export function validMaximumForIncrement(
   maximumMinutes: number,
   settings: Pick<IncrementSettings, "slotGranularityMinutes" | "incrementUnit">,
 ): boolean {
-  if (maximumMinutes === 0) return true;
+  return maximumProblem(maximumMinutes, settings) === null;
+}
+
+/** The first item-maximum rule broken; "increment" when the increment itself is unusable. */
+export type MaximumProblem = "wholeMinutes" | "aboveLimit" | "increment" | "belowIncrement" | "notMultiple";
+
+export function maximumProblem(
+  maximumMinutes: number,
+  settings: Pick<IncrementSettings, "slotGranularityMinutes" | "incrementUnit">,
+): MaximumProblem | null {
+  if (maximumMinutes === 0) return null;
   const increment = settings.slotGranularityMinutes;
-  if (!Number.isInteger(maximumMinutes) || maximumMinutes > MAX_BOOKING_DURATION_MINUTES || increment <= 0) {
-    return false;
-  }
-  if (maximumMinutes < increment) return false;
-  return settings.incrementUnit === "DAYS" || maximumMinutes % increment === 0;
+  if (!Number.isInteger(maximumMinutes)) return "wholeMinutes";
+  if (maximumMinutes > MAX_BOOKING_DURATION_MINUTES) return "aboveLimit";
+  if (!(increment > 0)) return "increment";
+  if (maximumMinutes < increment) return "belowIncrement";
+  return settings.incrementUnit === "DAYS" || maximumMinutes % increment === 0 ? null : "notMultiple";
 }
 
 function onWholeMinute(instant: Temporal.Instant): boolean {
