@@ -198,7 +198,7 @@ public class GroupDaoHibernateTest extends SpringTransactionalTest {
   }
 
   @Test
-  public void groupMembershipsLoadInFreshSessionBeforeMemberUserIsLoaded() {
+  public void groupMembershipsLoadInFreshSession() {
     User pi = createAndSaveUserIfNotExists(getRandomAlphabeticString("pi"), Constants.PI_ROLE);
     User member = createAndSaveUserIfNotExists(getRandomAlphabeticString("member"));
     Group grp = createGroup(getRandomAlphabeticString("grp"), pi);
@@ -228,6 +228,34 @@ public class GroupDaoHibernateTest extends SpringTransactionalTest {
     UserGroup membership = ugDao.get(membershipId);
 
     assertTrue(Hibernate.isInitialized(membership.getGroup()));
+  }
+
+  @Test
+  public void membershipsFoundByUserIdInFreshSession() {
+    User pi1 = createAndSaveUserIfNotExists(getRandomAlphabeticString("pi"), Constants.PI_ROLE);
+    User pi2 = createAndSaveUserIfNotExists(getRandomAlphabeticString("pi"), Constants.PI_ROLE);
+    User member = createAndSaveUserIfNotExists(getRandomAlphabeticString("member"));
+    User loner = createAndSaveUserIfNotExists(getRandomAlphabeticString("loner"));
+    Group g1 = createGroup(getRandomAlphabeticString("grp"), pi1);
+    g1.addMember(pi1, RoleInGroup.PI);
+    g1.addMember(member, RoleInGroup.DEFAULT);
+    g1.addMember(loner, RoleInGroup.DEFAULT);
+    grpDao.save(g1);
+    Group g2 = createGroup(getRandomAlphabeticString("grp"), pi2);
+    g2.addMember(pi2, RoleInGroup.PI);
+    g2.addMember(member, RoleInGroup.DEFAULT);
+    grpDao.save(g2);
+    flushDatabaseState();
+    clearSessionAndEvictAll();
+
+    List<UserGroup> twoGroups = ugDao.findByUserId(member.getId());
+    clearSessionAndEvictAll();
+    List<UserGroup> oneGroup = ugDao.findByUserId(loner.getId());
+
+    assertThat(twoGroups)
+        .extracting(ug -> ug.getGroup().getId())
+        .containsExactlyInAnyOrder(g1.getId(), g2.getId());
+    assertThat(oneGroup).extracting(ug -> ug.getGroup().getId()).containsExactly(g1.getId());
   }
 
   private boolean userViewHasUser(User user, List<UserView> users) {
