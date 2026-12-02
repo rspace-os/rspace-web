@@ -1,6 +1,7 @@
 import { isEqual } from "es-toolkit";
 import { ArrowDownUpIcon, Columns3Icon, ListFilterIcon, RotateCcwIcon } from "lucide-react";
 import { useState } from "react";
+import { flushSync } from "react-dom";
 import { useTranslation } from "react-i18next";
 import type { ResolvedCollectionConfig } from "@/modules/common/collection/config";
 import { formatNumber } from "@/modules/common/i18n/localeFormat";
@@ -38,6 +39,7 @@ export function TableListToolbar<TDocument>({
   debounceSearch = false,
   onPanelChange,
   onAfterReset,
+  focusAfterReset,
 }: {
   config: ResolvedCollectionConfig<TDocument>;
   collectionLabel: string;
@@ -54,6 +56,8 @@ export function TableListToolbar<TDocument>({
   onPanelChange: (panel: TableListControlPanel) => void;
   /** Runs after the toolbar's reset. */
   onAfterReset: () => void;
+  /** Moves focus off the Reset button, which the reset unmounts; called once the reset has rendered. */
+  focusAfterReset: () => void;
 }) {
   const { t } = useTranslation("common");
   const filtering = features.filtering;
@@ -134,6 +138,7 @@ export function TableListToolbar<TDocument>({
             aria-expanded={activePanel === "filters"}
             // Lets rows that remove a filter (such as a filter chip) hand focus back to this control.
             data-table-list-filters
+            data-table-list-panel-trigger="filters"
             variant={activePanel === "filters" || filterCount > 0 ? "secondary" : "outline"}
             onClick={() => onPanelChange("filters")}
           >
@@ -151,6 +156,7 @@ export function TableListToolbar<TDocument>({
             }
             aria-controls={controlPanelId}
             aria-expanded={activePanel === "sorting"}
+            data-table-list-panel-trigger="sorting"
             variant={activePanel === "sorting" || sortingCount > 0 ? "secondary" : "outline"}
             onClick={() => onPanelChange("sorting")}
           >
@@ -173,6 +179,7 @@ export function TableListToolbar<TDocument>({
             }
             aria-controls={controlPanelId}
             aria-expanded={activePanel === "columns"}
+            data-table-list-panel-trigger="columns"
             variant={activePanel === "columns" || columnsChanged ? "secondary" : "outline"}
             onClick={() => onPanelChange("columns")}
           >
@@ -190,13 +197,17 @@ export function TableListToolbar<TDocument>({
                   size="icon"
                   variant="ghost"
                   onClick={() => {
-                    if (filtering !== false) filtering.onChange({ search: "", expression: null });
-                    if (features.sorting !== false) features.sorting.onChange(defaultSorting);
-                    if (features.columns !== false) features.columns.onChange(config.defaultColumns);
-                    toFirstPage(features.pagination);
-                    filterButtons?.onReset();
-                    setSearchResetSignal((current) => current + 1);
-                    onAfterReset();
+                    // Rendered first, so focus lands on the remounted search field rather than the one it replaces.
+                    flushSync(() => {
+                      if (filtering !== false) filtering.onChange({ search: "", expression: null });
+                      if (features.sorting !== false) features.sorting.onChange(defaultSorting);
+                      if (features.columns !== false) features.columns.onChange(config.defaultColumns);
+                      toFirstPage(features.pagination);
+                      filterButtons?.onReset();
+                      setSearchResetSignal((current) => current + 1);
+                      onAfterReset();
+                    });
+                    focusAfterReset();
                   }}
                 />
               }

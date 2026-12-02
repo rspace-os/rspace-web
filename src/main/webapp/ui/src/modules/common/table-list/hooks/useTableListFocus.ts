@@ -2,6 +2,7 @@ import { createContext, useCallback, useLayoutEffect, useRef, useState } from "r
 import { flushSync } from "react-dom";
 import { type CheckOptions, isFocusable, tabbable } from "tabbable";
 import type { TableListAlertsStore, TableListAlertsView } from "@/modules/common/stores/tableListAlertsStore";
+import type { TableListControlPanel } from "../components/TableListToolbar";
 
 /** Records a committed alert item's node by render key; the returned cleanup unregisters it. */
 export type TableListFocusRegistry = {
@@ -74,11 +75,21 @@ function rowTarget(root: Element, rowId: string): HTMLElement | SVGElement | und
   );
 }
 
-/** With no alert left and no row to return to, the table's Filters control, else its search. */
-function fallbackTarget(root: Element): HTMLElement | undefined {
+function firstShown(root: Element, selector: string): HTMLElement | undefined {
   const options = checkOptions();
-  const shown = (element: HTMLElement) => isFocusable(element, options);
-  return ownElements(root, "[data-table-list-filters]").find(shown) ?? ownElements(root, "input").find(shown);
+  return ownElements(root, selector).find((element) => isFocusable(element, options));
+}
+
+/**
+ * With no alert left and no row to return to, the table's Filters control, else its search, else its first other
+ * toolbar control: these stay mounted whatever the view, unlike the Reset button.
+ */
+function fallbackTarget(root: Element): HTMLElement | undefined {
+  return (
+    firstShown(root, "[data-table-list-filters]") ??
+    firstShown(root, "[data-table-list-search]") ??
+    firstShown(root, "[data-table-list-panel-trigger]")
+  );
 }
 
 function clearRequest(attachment: Attachment) {
@@ -241,7 +252,14 @@ export function useTableListFocus(
   store: TableListAlertsStore,
   instanceId: string,
   label: string,
-): { attach: (root: HTMLElement) => () => void; registry: TableListFocusRegistry } {
+): {
+  attach: (root: HTMLElement) => () => void;
+  registry: TableListFocusRegistry;
+  /** Focuses the toolbar control that opens `panel`, once the panel it opened has closed. */
+  focusPanelTrigger: (panel: TableListControlPanel) => void;
+  /** Focuses the fallback control after a reset removed the Reset button; it wins over an alert the reset showed. */
+  focusAfterReset: () => void;
+} {
   const [state] = useState(createFocusState);
   // Read when another table clashes, so a relabel does not re-attach and drop pending focus work.
   const labelRef = useRef(label);
@@ -307,5 +325,22 @@ export function useTableListFocus(
     [instanceId, state, store],
   );
 
-  return { attach, registry };
+  const focusPanelTrigger = useCallback(
+    (panel: TableListControlPanel) => {
+      const root = state.attachment?.root;
+      if (!root) return;
+      // Compared, not put in a selector, as row ids are.
+      const options = checkOptions();
+      ownElements(root, "[data-table-list-panel-trigger]")
+        .find((element) => element.dataset.tableListPanelTrigger === panel && isFocusable(element, options))
+        ?.focus();
+    },
+    [state],
+  );
+
+  const focusAfterReset = useCallback(() => {
+    if (state.attachment) requestFocus(state, state.attachment, { kind: "fallback" });
+  }, [state]);
+
+  return { attach, registry, focusPanelTrigger, focusAfterReset };
 }
