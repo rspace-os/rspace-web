@@ -1,5 +1,5 @@
 import { useInsertionEffect, useRef, useState } from "react";
-import type { FieldName, ResolvedCollectionConfig, SortRule } from "@/modules/common/collection/config";
+import type { ResolvedCollectionConfig } from "@/modules/common/collection/config";
 import { serializeRsqlExpression } from "../rsql";
 import type { CollectionQueryState, FilterExpression } from "../types";
 import { nonDefaultColumns, nonDefaultSorting, serializeFilters, serializeSorting } from "../utils/queryString";
@@ -12,24 +12,6 @@ export type TableListFeatureSelection = {
   pagination?: boolean;
   columns?: boolean;
 };
-
-/** A raw view resolved against the table. An absent or unusable member is `undefined` and takes the base value. */
-export type ResolvedTableView<TDocument> = {
-  search?: string;
-  expression?: FilterExpression<TDocument> | null;
-  sorting?: readonly SortRule<TDocument>[];
-  visibleFields?: readonly FieldName<TDocument>[];
-};
-
-/** A parsed view's members to adopt: an invalid (`null`) member, like an absent one, falls back to the base view. */
-export function resolvedFromParsed<TDocument>(parsed: ParsedTableView<TDocument>): ResolvedTableView<TDocument> {
-  return {
-    search: parsed.search,
-    expression: parsed.where ?? undefined,
-    sorting: parsed.sort ?? undefined,
-    visibleFields: parsed.columns ?? undefined,
-  };
-}
 
 type ViewState<TDocument> = {
   /** The raw view signature this state belongs to. */
@@ -51,15 +33,37 @@ function withPageReset<TDocument>(
 }
 
 /**
+ * The filters, sorting and columns a parsed view gives the table. An absent or invalid (`null`) member, or one of a
+ * disabled feature, takes the base value.
+ */
+export function viewQueryMembers<TDocument>(
+  base: CollectionQueryState<TDocument>,
+  parsed: ParsedTableView<TDocument>,
+  features?: TableListFeatureSelection,
+  normalize?: (expression: FilterExpression<TDocument> | null) => FilterExpression<TDocument> | null,
+): Pick<CollectionQueryState<TDocument>, "filters" | "sorting" | "visibleFields"> {
+  const enabled = (feature: keyof TableListFeatureSelection) => features?.[feature] !== false;
+  const filters = enabled("filtering")
+    ? { search: parsed.search ?? base.filters.search, expression: parsed.where ?? base.filters.expression }
+    : base.filters;
+  return {
+    filters: normalize ? { ...filters, expression: normalize(filters.expression) } : filters,
+    sorting: enabled("sorting") ? (parsed.sort ?? base.sorting) : base.sorting,
+    visibleFields: enabled("columns") ? (parsed.columns ?? base.visibleFields) : base.visibleFields,
+  };
+}
+
+/**
  * The table's query state, adopted from the store's raw view during render and committed back to it by every
- * setter. `resolved` is `null` while the raw view cannot be adopted (blocked): the state is then `base` and
- * edits are ignored until the view resolves or `store.remove()` clears it.
+ * setter. `parsed` is `null` while the raw view cannot be adopted (blocked): the state is then `base` and
+ * edits are ignored until the view resolves or `store.remove()` clears it. An invalid (`null`) member of `parsed`
+ * takes the base value like an absent one.
  */
 export function useTableViewState<TDocument>({
   config,
   base,
   store,
-  resolved,
+  parsed,
   features,
   normalizeFilterExpression,
   reject,
@@ -67,7 +71,7 @@ export function useTableViewState<TDocument>({
   config: ResolvedCollectionConfig<TDocument>;
   base: CollectionQueryState<TDocument>;
   store: TableViewStore;
-  resolved: ResolvedTableView<TDocument> | null;
+  parsed: ParsedTableView<TDocument> | null;
   features?: TableListFeatureSelection;
   normalizeFilterExpression?: (expression: FilterExpression<TDocument> | null) => FilterExpression<TDocument> | null;
   /** The reason a state cannot be requested, or `null`. A rejected edit stays pending and is not written. */
@@ -78,21 +82,8 @@ export function useTableViewState<TDocument>({
     normalizeFilterExpression
       ? { ...state, filters: { ...state.filters, expression: normalizeFilterExpression(state.filters.expression) } }
       : state;
-  const adopt = (current: CollectionQueryState<TDocument>, view: ResolvedTableView<TDocument>) =>
-    withPageReset(
-      current,
-      normalize({
-        ...current,
-        filters: enabled("filtering")
-          ? {
-              search: view.search ?? base.filters.search,
-              expression: view.expression === undefined ? base.filters.expression : view.expression,
-            }
-          : base.filters,
-        sorting: enabled("sorting") ? (view.sorting ?? base.sorting) : base.sorting,
-        visibleFields: enabled("columns") ? (view.visibleFields ?? base.visibleFields) : base.visibleFields,
-      }),
-    );
+  const adopt = (current: CollectionQueryState<TDocument>, view: ParsedTableView<TDocument>) =>
+    withPageReset(current, { ...current, ...viewQueryMembers(base, view, features, normalizeFilterExpression) });
   const serialize = (state: CollectionQueryState<TDocument>): RawTableView => ({
     search: enabled("filtering") ? state.filters.search || null : null,
     where:
@@ -105,16 +96,15 @@ export function useTableViewState<TDocument>({
 
   const [view, setView] = useState<ViewState<TDocument>>(() => ({
     seen: store.rawSignature,
-    adopted: resolved !== null,
-    state: resolved === null ? base : adopt(base, resolved),
+    adopted: parsed !== null,
+    state: parsed === null ? base : adopt(base, parsed),
     pending: null,
   }));
   // Adopt a new raw view during render. Navigation always wins: it drops a pending edit, even when blocked.
   let current = view;
   if (current.seen !== store.rawSignature)
     current = { ...current, seen: store.rawSignature, adopted: false, pending: null };
-  if (!current.adopted && resolved !== null)
-    current = { ...current, adopted: true, state: adopt(current.state, resolved) };
+  if (!current.adopted && parsed !== null) current = { ...current, adopted: true, state: adopt(current.state, parsed) };
   if (current !== view) setView(current);
 
   const blocked = !current.adopted;
