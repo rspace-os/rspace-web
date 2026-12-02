@@ -18,8 +18,7 @@ import net.fortuna.ical4j.util.UidGenerator;
 /** Generates a basic .ics file for a Request */
 public class ICSEventGenerator {
 
-  public net.fortuna.ical4j.model.Calendar createICalEventFor(
-      MessageOrRequest mor, String summary) {
+  public Calendar createICalEventFor(MessageOrRequest mor, String summary) {
     Calendar icalendar = getIcal4jCalendarInstance();
     LocalDate date =
         mor.getRequestedCompletionDate().toInstant().atZone(ZoneId.systemDefault()).toLocalDate();
@@ -39,7 +38,7 @@ public class ICSEventGenerator {
     return icalendar;
   }
 
-  public net.fortuna.ical4j.model.Calendar createICalEventFor(CalendarEvent event) {
+  public Calendar createICalEventFor(CalendarEvent event) {
     Calendar icalendar = getIcal4jCalendarInstance();
     Instant startDatetime =
         event.getStartTime() != null ? event.getStartTime().toInstant() : Instant.now();
