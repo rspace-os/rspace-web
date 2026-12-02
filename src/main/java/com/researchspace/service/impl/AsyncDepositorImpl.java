@@ -633,7 +633,7 @@ public class AsyncDepositorImpl implements IAsyncArchiveDepositor {
     }
     if (plans.size() > 1 && APP_ZENODO.equals(archiveConfig.getAppName())) {
       throw new DepositValidationException(
-          messages.getMessage("apps.dmp.errors.zenodoSinglePlanOnly"));
+          messages.getMessage("workspace:export.repositories.dmp.zenodoLimit"));
     }
     List<String> identifiers =
         plans.stream().filter(PlanReference::hasIdentifier).map(PlanReference::identifier).toList();
