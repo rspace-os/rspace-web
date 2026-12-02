@@ -145,8 +145,8 @@ describe("filter selectors derived from published relationship targets", () => {
 
   it("keeps the target fields the expanded document schema declares", () => {
     const page = adapter.parseResponse(
-      {
-        ...v2ListEnvelope([
+      v2ListEnvelope(
+        [
           {
             id: "1",
             target: {
@@ -155,9 +155,9 @@ describe("filter selectors derived from published relationship targets", () => {
             },
             room: { relationTo: "instruments", value: { id: 8, name: "Lab", deleted: false } },
           },
-        ]),
-        limit: 10,
-      },
+        ],
+        { limit: 10 },
+      ),
       ["id", "target", "room"] as never[],
     );
     const field = adapter.config.fields.find((candidate) => String(candidate.name) === "target.globalId");

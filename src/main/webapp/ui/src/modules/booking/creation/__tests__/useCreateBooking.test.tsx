@@ -6,6 +6,18 @@ import { createTestI18n } from "@/__tests__/helpers/createTestI18n";
 import { server } from "@/__tests__/mswServer";
 import { upcomingBooking } from "@/modules/booking/pages/my-bookings/mocks/bookingMocks";
 import { ApiV2ProblemError, ApiV2SessionEndedError } from "@/modules/common/api/v2/ApiV2ProblemError";
+import {
+  getCountBookingCatalogueAvailabilityQueryKey,
+  getSearchBookingCatalogueLocationsQueryKey,
+  getSearchBookingCatalogueQueryKey,
+  getSearchCalendarCatalogueQueryKey,
+} from "@/modules/common/api/v2/generated/booking-catalogue/booking-catalogue";
+import {
+  getCountBookingConfigurationsQueryKey,
+  getGetBookingConfigurationQueryKey,
+  getListBookingConfigurationAuditEventsQueryKey,
+  getListBookingConfigurationsQueryKey,
+} from "@/modules/common/api/v2/generated/booking-configurations/booking-configurations";
 import { getCountBookingsQueryKey, getListBookingsQueryKey } from "@/modules/common/api/v2/generated/bookings/bookings";
 import bookingEnglish from "@/modules/common/i18n/locales/en-US/booking.json";
 import type { BookingFormSubmission } from "../BookingForm";
@@ -61,7 +73,7 @@ it("maps a past start rejection separately from a reversed interval", () => {
 
 it("invalidates every booking view after creation, including the item list and availability index", async () => {
   server.use(http.post("/api/v2/bookings", () => HttpResponse.json(upcomingBooking)));
-  const queryClient = new QueryClient();
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const keys = [
     [...getListBookingsQueryKey({ page: 1 }), "calendarAvailability"],
     getListBookingsQueryKey({ page: 2 }),
@@ -79,7 +91,7 @@ it("invalidates every booking view after creation, including the item list and a
 
 it("treats a lost create response as uncertain and refreshes booking queries", async () => {
   server.use(http.post("/api/v2/bookings", () => HttpResponse.error()));
-  const queryClient = new QueryClient();
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const key = getListBookingsQueryKey();
   queryClient.setQueryData(key, []);
   const { result } = renderHook(() => useCreateBooking(), {
@@ -241,6 +253,45 @@ it("lets a listed overlap speak for itself but keeps the buffer sentence", async
   expect(bookingProblemFeedback(null, t, context)).toEqual({});
 });
 
+it("refreshes the item and every catalogue read when the target became unavailable", async () => {
+  server.use(
+    http.post("/api/v2/bookings", () =>
+      HttpResponse.json(
+        { status: 409, title: "Unavailable", code: "errors.booking.timeSlotBooking.target.unavailable" },
+        { status: 409 },
+      ),
+    ),
+  );
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const id = bookingSubmission.target.configurationId;
+  const refreshed = [
+    getListBookingConfigurationsQueryKey(),
+    getCountBookingConfigurationsQueryKey(),
+    getGetBookingConfigurationQueryKey(id),
+    getListBookingConfigurationAuditEventsQueryKey(id),
+    getSearchBookingCatalogueQueryKey(),
+    getSearchBookingCatalogueLocationsQueryKey(),
+    getSearchCalendarCatalogueQueryKey(),
+    getCountBookingCatalogueAvailabilityQueryKey(),
+  ];
+  const kept = [getListBookingsQueryKey(), getGetBookingConfigurationQueryKey(id + 1)];
+  for (const key of [...refreshed, ...kept]) queryClient.setQueryData(key, {});
+  const { result } = renderHook(() => useCreateBooking(), {
+    wrapper: ({ children }) => <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>,
+  });
+
+  await act(async () => {
+    await result.current.mutateAsync(bookingSubmission).catch(() => undefined);
+  });
+
+  expect(
+    queryClient
+      .getQueryCache()
+      .findAll({ predicate: (query) => query.state.isInvalidated })
+      .map((query) => query.queryKey),
+  ).toEqual(refreshed);
+});
+
 it("refreshes bookings after a buffer rejection", async () => {
   server.use(
     http.post("/api/v2/bookings", () =>
@@ -250,7 +301,7 @@ it("refreshes bookings after a buffer rejection", async () => {
       ),
     ),
   );
-  const queryClient = new QueryClient();
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const key = [...getListBookingsQueryKey(), "calendarAvailability"];
   queryClient.setQueryData(key, []);
   const { result } = renderHook(() => useCreateBooking(), {
@@ -277,7 +328,7 @@ it("reuses the create key after a lost response and starts a new intent after su
       return keys.length === 1 ? HttpResponse.error() : HttpResponse.json(upcomingBooking);
     }),
   );
-  const queryClient = new QueryClient();
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const { result } = renderHook(() => useCreateBooking(), {
     wrapper: ({ children }) => <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>,
   });

@@ -16,19 +16,17 @@ import {
   SchedulingSettingsSchema,
 } from "@/modules/booking/configuration/schedulingSettingsSchema";
 import {
+  BookingDisplayPreferencesFormSchema,
   browserTimeZone,
   displayPreferenceReplacementFieldNames,
-  hasValidAvailabilityWindow,
-  hasValidCustomTimezone,
 } from "@/modules/booking/domain/bookingDisplayPreferences";
-import { ApiV2ProblemError } from "@/modules/common/api/v2/ApiV2ProblemError";
+import { isApiV2Problem } from "@/modules/common/api/v2/ApiV2ProblemError";
 import {
   getGetAdminBookingSettingsQueryKey,
   invalidateGetBookingSettings,
 } from "@/modules/common/api/v2/generated/booking-settings/booking-settings";
 import type { BookingDisplayPreferencesReplacement } from "@/modules/common/api/v2/generated/models/bookingDisplayPreferencesReplacement";
 import { invalidateGetMyBookingPreferences } from "@/modules/common/api/v2/generated/users/users";
-import { BookingDisplayPreferencesReplacementSchema } from "@/modules/common/api/v2/generated/valibot/schemas";
 import { DirtyNavigationGuard } from "@/modules/common/navigation/DirtyNavigationGuard";
 import { SettingsLayout } from "@/modules/common/settings/SettingsLayout";
 import { SubmitOnEnter, useSettingsDraft } from "@/modules/common/settings/settingsDrafts";
@@ -105,11 +103,7 @@ function BookingSettingsForm() {
       await invalidateGetMyBookingPreferences(queryClient);
     },
   });
-  const preferenceValues = { ...displaySettings, customTimezone: displaySettings.customTimezone ?? null };
-  const displaySettingsValid =
-    v.safeParse(BookingDisplayPreferencesReplacementSchema, displaySettings).success &&
-    hasValidAvailabilityWindow(preferenceValues) &&
-    hasValidCustomTimezone(preferenceValues);
+  const displaySettingsValid = v.is(BookingDisplayPreferencesFormSchema, displaySettings);
   const schedulingDirty = isDirty(form);
   const displayDirty = !isEqual(displaySettings, displayInput(settings));
   const dirty = schedulingDirty || displayDirty;
@@ -121,7 +115,7 @@ function BookingSettingsForm() {
     }
   }, [loadedSettings, settings, dirty, mutation.isPending]);
 
-  const stale = mutation.error instanceof ApiV2ProblemError && mutation.error.status === 412;
+  const stale = isApiV2Problem(mutation.error, { status: 412 });
 
   const pending = mutation.isPending || reloading;
   const formId = useSettingsDraft({

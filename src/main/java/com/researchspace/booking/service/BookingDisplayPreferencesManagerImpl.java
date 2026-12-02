@@ -10,6 +10,7 @@ import com.researchspace.model.User;
 import com.researchspace.model.UserPreference;
 import com.researchspace.model.booking.BookingConfigurationDefaults;
 import com.researchspace.model.booking.BookingDisplaySettings;
+import com.researchspace.model.booking.BookingSubjects;
 import com.researchspace.model.booking.BookingTimeFormat;
 import com.researchspace.model.booking.BookingTimezoneMode;
 import com.researchspace.model.preference.Preference;
@@ -88,7 +89,8 @@ public class BookingDisplayPreferencesManagerImpl implements BookingDisplayPrefe
 
   @Override
   public Optional<ResolvedBookingDisplayPreferences> getForNotificationRecipient(User recipient) {
-    if (!active(recipient) || !featureFlags.isFeatureFlagEnabled(BOOKING_ENABLED, recipient)) {
+    if (!BookingSubjects.isActive(recipient)
+        || !featureFlags.isFeatureFlagEnabled(BOOKING_ENABLED, recipient)) {
       return Optional.empty();
     }
     return Optional.of(getForAuthorizedSubject(recipient));
@@ -135,7 +137,7 @@ public class BookingDisplayPreferencesManagerImpl implements BookingDisplayPrefe
   public ResolvedBookingDisplayPreferences replace(
       BookingDisplaySettings settings, User subject, User actor) {
     requireAccess(subject, actor);
-    BookingConfigurationDefaultsManagerImpl.requireValid(settings);
+    BookingConfigurationDefaultsManagerImpl.requireValidForWrite(settings);
     try {
       userManager.setPreference(
           Preference.BOOKING_DISPLAY_PREFERENCES,
@@ -206,15 +208,9 @@ public class BookingDisplayPreferencesManagerImpl implements BookingDisplayPrefe
   }
 
   private void requireAccess(User subject, User actor) {
-    if (!active(subject) || !active(actor)) {
+    if (!BookingSubjects.isActive(subject) || !BookingSubjects.isActive(actor)) {
       throw new AuthorizationException("errors.api.v2.forbidden");
     }
-    if (!featureFlags.isFeatureFlagEnabled(BOOKING_ENABLED, subject)) {
-      throw new NotFoundException();
-    }
-  }
-
-  static boolean active(User user) {
-    return user != null && user.isEnabled() && !user.isAccountLocked();
+    BookingAccessGuards.requireEnabled(featureFlags, subject, NotFoundException::new);
   }
 }

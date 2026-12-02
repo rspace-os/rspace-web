@@ -23,9 +23,7 @@ import com.researchspace.model.booking.TimeSlotBooking;
 import com.researchspace.model.collection.AccessContext;
 import com.researchspace.model.collection.AccessResult;
 import com.researchspace.model.collection.CollectionDescription;
-import com.researchspace.model.collection.FieldSelection;
 import com.researchspace.model.collection.FilterExpression;
-import com.researchspace.model.collection.IncludeTree;
 import com.researchspace.model.collection.Operator;
 import com.researchspace.model.collection.RelationshipReadAccess;
 import com.researchspace.model.collection.ResourcePage;
@@ -117,7 +115,7 @@ public class TimeSlotBookingManagerImpl implements TimeSlotBookingManager {
   @Override
   public ResourcePage<TimeSlotBooking> getBookings(
       ResourceRequest request, User actor, RsqlCollectionQuery.Predicate restriction) {
-    requireAuthenticated(actor);
+    BookingAccessGuards.requireActive(actor);
     ResourceRequest authorized = authorizeRead(bookingDescription, request, actor);
     ResourcePage<TimeSlotBooking> page =
         restriction == null
@@ -129,14 +127,14 @@ public class TimeSlotBookingManagerImpl implements TimeSlotBookingManager {
 
   @Override
   public long countBookings(ResourceRequest request, User actor) {
-    requireAuthenticated(actor);
+    BookingAccessGuards.requireActive(actor);
     return bookingDao.countReadableResources(
         authorizeRead(bookingDescription, request, actor), targetAccess(actor));
   }
 
   @Override
   public Optional<TimeSlotBooking> getBooking(Long id, User actor) {
-    requireAuthenticated(actor);
+    BookingAccessGuards.requireActive(actor);
     Optional<TimeSlotBooking> booking =
         bookingDao
             .getReadableResources(
@@ -150,7 +148,7 @@ public class TimeSlotBookingManagerImpl implements TimeSlotBookingManager {
 
   @Override
   public void requireCanViewAudit(TimeSlotBooking booking, User actor) {
-    requireAuthenticated(actor);
+    BookingAccessGuards.requireActive(actor);
     requireCapability(
         booking.getBookingConfiguration(), actor, BookingResourceRoleScheme.VIEW_AUDIT);
   }
@@ -217,7 +215,7 @@ public class TimeSlotBookingManagerImpl implements TimeSlotBookingManager {
   }
 
   private Date calendarCutoff(User actor, Date refreshedAt, int maxEvents) {
-    requireAuthenticated(actor);
+    BookingAccessGuards.requireActive(actor);
     Objects.requireNonNull(refreshedAt, "Calendar refresh time");
     if (maxEvents < 1) {
       throw new IllegalArgumentException("Calendar event limit must be positive");
@@ -242,8 +240,7 @@ public class TimeSlotBookingManagerImpl implements TimeSlotBookingManager {
   @Override
   public Optional<TimeSlotBooking> replayCreate(
       Create create, String key, User subject, User actor) {
-    requireAuthenticated(subject);
-    requireAuthenticated(actor);
+    BookingAccessGuards.requireActive(subject, actor);
     Optional<TimeSlotBooking> existing = bookingDao.findByCreatorAndKey(actor.getId(), key);
     existing.ifPresent(
         booking -> {
@@ -261,7 +258,7 @@ public class TimeSlotBookingManagerImpl implements TimeSlotBookingManager {
 
   @Override
   public TimeSlotBooking createBooking(Create create, String key, User subject, User actor) {
-    requireAuthenticated(subject);
+    BookingAccessGuards.requireActive(subject, actor);
     Objects.requireNonNull(create, "Create booking command");
     requireInstrument(create.target());
     validateWindow(create.start(), create.end());
@@ -271,14 +268,12 @@ public class TimeSlotBookingManagerImpl implements TimeSlotBookingManager {
                 () -> configurationDao.lockActiveByTarget(create.target().reference()))
             .filter(BookingConfiguration::isEnabled)
             .orElseThrow(BookingTargetUnavailableException::new);
-    if (!accessManager
-        .resolveForMutation(configuration, subject)
-        .hasCapability(
-            create.kind() == BookingEventKind.MAINTENANCE
-                ? BookingResourceRoleScheme.CREATE_BLOCKOUT
-                : BookingResourceRoleScheme.CREATE_BOOKING)) {
-      throw new AuthorizationException("errors.api.v2.forbidden");
-    }
+    BookingItemPermissions.requireForMutation(
+        accessManager.resolveForMutation(configuration, subject),
+        create.kind() == BookingEventKind.MAINTENANCE
+            ? BookingResourceRoleScheme.CREATE_BLOCKOUT
+            : BookingResourceRoleScheme.CREATE_BOOKING,
+        BookingTargetUnavailableException::new);
     BookingSchedulingPolicy.ConflictInterval conflict =
         validateScheduling(configuration, create.kind(), create.start(), create.end());
     requireNoConflict(
@@ -331,7 +326,7 @@ public class TimeSlotBookingManagerImpl implements TimeSlotBookingManager {
 
   private Optional<TimeSlotBooking> updateBooking(
       Long id, Patch patch, Long expectedVersion, User subject, User actor) {
-    requireAuthenticated(subject);
+    BookingAccessGuards.requireActive(subject, actor);
     Objects.requireNonNull(patch, "Patch booking command");
     String cancellationReason = normalizeCancellationReason(patch.cancellationReason());
     validateCancellationReason(cancellationReason, patch.state());
@@ -705,17 +700,7 @@ public class TimeSlotBookingManagerImpl implements TimeSlotBookingManager {
   }
 
   private static ResourceRequest idRequest(Long id) {
-    return new ResourceRequest(
-        new FilterExpression.Comparison("id", Operator.EQUAL, List.of(id), false),
-        List.of(),
-        new ResourceRequest.Page(1, 1),
-        FieldSelection.all(),
-        IncludeTree.empty());
-  }
-
-  private static void requireAuthenticated(User actor) {
-    if (actor == null) {
-      throw new AuthorizationException("errors.api.v2.authenticationRequired");
-    }
+    return ResourceRequest.unpaged(
+        new FilterExpression.Comparison("id", Operator.EQUAL, List.of(id), false));
   }
 }

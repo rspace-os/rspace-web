@@ -1,6 +1,5 @@
 package com.researchspace.booking.api.v2;
 
-import static com.researchspace.featureflags.FeatureFlags.BOOKING_ENABLED;
 import static com.researchspace.testutils.BookingResourceTestFixtures.bookInstrument;
 import static com.researchspace.testutils.BookingResourceTestFixtures.configureBooking;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -24,6 +23,7 @@ import com.researchspace.service.impl.AbstractAppInitializor;
 import com.researchspace.service.inventory.InstrumentEntityApiManager;
 import com.researchspace.testutils.ApiV2Fixture;
 import com.researchspace.testutils.ApiV2WebIntegrationTest;
+import com.researchspace.testutils.BookingFlagScope;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.util.List;
@@ -57,22 +57,20 @@ class BookingCalendarControllerMVCIT {
 
   private ApiV2Fixture fixture;
   private MockMvc mockMvc;
-  private boolean originalBookingBaseline;
+  private BookingFlagScope bookingFlag;
 
   @BeforeEach
   void setUp() {
     fixture = ApiV2Fixture.in(context);
     mockMvc = fixture.mockMvc();
     User sysadmin = sysadmin();
-    originalBookingBaseline =
-        featureFlags.getFeatureFlag(BOOKING_ENABLED, sysadmin).orElseThrow().isBaselineValue();
-    setBookingEnabled(true);
+    bookingFlag = BookingFlagScope.enable(featureFlags, sysadmin);
   }
 
   @AfterEach
   void tearDown() {
     fixture.cleanUp();
-    setBookingEnabled(originalBookingBaseline);
+    bookingFlag.close();
   }
 
   @Test
@@ -98,7 +96,7 @@ class BookingCalendarControllerMVCIT {
 
   @Test
   void calendarEndpointsHideBeforeParsingDisabledFeatureQueries() throws Exception {
-    setBookingEnabled(false);
+    bookingFlag.set(false);
 
     mockMvc
         .perform(
@@ -345,13 +343,5 @@ class BookingCalendarControllerMVCIT {
 
   private User sysadmin() {
     return userManager.getUserByUsername(AbstractAppInitializor.SYSADMIN_UNAME);
-  }
-
-  private void setBookingEnabled(boolean enabled) {
-    User sysadmin = sysadmin();
-    featureFlags
-        .updateFeatureFlag(
-            BOOKING_ENABLED, new FeatureFlagManager.Patch(enabled, false, null), sysadmin, sysadmin)
-        .orElseThrow();
   }
 }

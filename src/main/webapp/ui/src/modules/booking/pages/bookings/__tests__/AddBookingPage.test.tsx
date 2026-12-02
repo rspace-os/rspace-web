@@ -30,6 +30,7 @@ import { Suspense } from "react";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { expectAccessible } from "@/__tests__/accessibility";
 import { currentUser as currentUserFixture } from "@/__tests__/helpers/currentUserFixture";
+import { setupRealAppI18n } from "@/__tests__/helpers/realI18n";
 import { oauthTokenHandler } from "@/__tests__/mocks/oauthTokenMocks";
 import { server } from "@/__tests__/mswServer";
 import { createBooking } from "@/modules/booking/domain/booking";
@@ -232,7 +233,6 @@ describe("AddBookingPage", () => {
     expect(within(mobileItemInformation).getByText("booking:bookings.itemInformation.open")).toBeVisible();
     expect(screen.queryByRole("button", { name: "booking:bookings.itemInformation.title" })).not.toBeInTheDocument();
     expect(screen.queryByText("booking:bookings.form.openingHours")).not.toBeInTheDocument();
-    await expectAccessible(document.body);
     expect(screen.getAllByRole("combobox")).toHaveLength(1);
     await fillWindow(user);
     for (const endpoint of ["start", "end"]) {
@@ -574,5 +574,24 @@ describe("AddBookingPage", () => {
     await user.click(screen.getByRole("button", { name: "booking:bookings.form.submit" }));
 
     expect(await screen.findByText("booking:bookings.errors.maximumDurationLimit")).toBeVisible();
+  });
+});
+
+describe("AddBookingPage in English", () => {
+  // In cimode the item's record link is labelled by a key while it shows the global ID, so axe's
+  // label-content-name-mismatch rule could never pass.
+  setupRealAppI18n();
+
+  it("keeps the resolved booking form accessible", async () => {
+    server.use(
+      oauthTokenHandler(),
+      http.get("/api/v2/booking-catalogue", () => HttpResponse.json(bookingCatalogueResponse([catalogueOption]))),
+    );
+    const { queryClient } = renderPage();
+    queryClient.setQueryData(getListBookingsQueryKey(), { docs: [] });
+
+    const itemInformation = await screen.findByRole("complementary", { name: "Item information" });
+    expect(within(itemInformation).getByRole("link", { name: "Open IN123" })).toBeVisible();
+    await expectAccessible(document.body);
   });
 });

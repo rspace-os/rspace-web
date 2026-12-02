@@ -2,7 +2,9 @@ package com.researchspace.booking.api.v2;
 
 import static com.researchspace.testutils.BookingResourceTestFixtures.translate;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -58,7 +60,9 @@ class TimeSlotBookingProblemContractTest {
     LocaleContextHolder.setLocale(Locale.US);
     MessageSourceUtils messages = new MessageSourceUtils();
     messages.setMessageSource(new JsonMessageSource());
-    advice = new BookingApiV2ControllerAdvice(messages, new ApiV2ProblemFactory(messages));
+    advice =
+        new BookingApiV2ControllerAdvice(
+            messages, new ApiV2ProblemFactory(messages), mock(BookingViewerClock.class));
     operations =
         new TimeSlotBookingResourceOperations(
             mock(TimeSlotBookingManager.class),
@@ -66,7 +70,8 @@ class TimeSlotBookingProblemContractTest {
             ApiV2TimeSlotBookingResource.DESCRIPTION,
             messages,
             mock(BookingLocationFilterManager.class),
-            mock(BookingCreateExecutor.class));
+            mock(BookingCreateExecutor.class),
+            mock(BookingViewerClock.class));
   }
 
   @AfterEach
@@ -191,5 +196,39 @@ class TimeSlotBookingProblemContractTest {
   /** Round-trips through text so numbers compare by value, as a client would parse them. */
   private JsonNode body(ResponseEntity<ApiV2Problem> response) throws Exception {
     return json.readTree(json.writeValueAsString(response.getBody()));
+  }
+
+  @Test
+  void aMissingDayEndUsesTheViewersClockThroughBothPaths() throws Exception {
+    MessageSourceUtils messages = messageSource();
+    BookingViewerClock h24Viewer = mock(BookingViewerClock.class);
+    when(h24Viewer.hourCycle()).thenReturn("h23");
+    BookingApiV2ControllerAdvice viewerAdvice =
+        new BookingApiV2ControllerAdvice(messages, new ApiV2ProblemFactory(messages), h24Viewer);
+    TimeSlotBookingResourceOperations viewerOperations =
+        new TimeSlotBookingResourceOperations(
+            mock(TimeSlotBookingManager.class),
+            mock(FeatureFlagManager.class),
+            ApiV2TimeSlotBookingResource.DESCRIPTION,
+            messages,
+            mock(BookingLocationFilterManager.class),
+            mock(BookingCreateExecutor.class),
+            h24Viewer);
+    BookingPolicyException failure =
+        BookingPolicyException.dayEndMissing(
+            LocalTime.of(14, 30), LocalDate.of(2026, 3, 29), ZoneId.of("Europe/Berlin"));
+
+    JsonNode body = body(viewerAdvice.handleBookingPolicy(failure));
+
+    assertTrue(
+        body.path("detail").asText().contains("end at 14:30 on March 29, 2026"), body.toString());
+    assertEquals(
+        body,
+        body(
+            viewerAdvice.handleResourceException(
+                translate(
+                    viewerOperations.timeSlotBookingApiV2Resource(),
+                    ResourceOperation.CREATE,
+                    failure))));
   }
 }

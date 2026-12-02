@@ -17,6 +17,7 @@ import com.researchspace.api.v2.model.ApiV2AuditQuery;
 import com.researchspace.api.v2.model.ApiV2AuditResult;
 import com.researchspace.api.v2.resource.ApiV2AuditLog;
 import com.researchspace.api.v2.resource.ApiV2AuditStrictSearch;
+import com.researchspace.api.v2.resource.ApiV2ErrorMappingTestSupport;
 import com.researchspace.api.v2.resource.ApiV2ResourceCatalog;
 import com.researchspace.api.v2.resource.ApiV2ResourceException;
 import com.researchspace.api.v2.resource.ApiV2ResourceRegistration;
@@ -96,7 +97,8 @@ class TimeSlotBookingResourceOperationsTest {
           ApiV2TimeSlotBookingResource.DESCRIPTION,
           mock(MessageSourceUtils.class),
           mock(BookingLocationFilterManager.class, invocation -> invocation.getArgument(0)),
-          creates);
+          creates,
+          mock(BookingViewerClock.class));
   private final User actor = mock(User.class);
 
   @BeforeEach
@@ -153,12 +155,8 @@ class TimeSlotBookingResourceOperationsTest {
         .forEach(
             (operation, status) -> {
               var mapping =
-                  spec.errorMappings().get(operation).stream()
-                      .filter(
-                          error ->
-                              error.exceptionType() == BookingConcurrentModificationException.class)
-                      .findFirst()
-                      .orElseThrow();
+                  ApiV2ErrorMappingTestSupport.registeredFor(
+                      spec, operation, BookingConcurrentModificationException.class);
               assertEquals(status, mapping.translate(conflict).status());
             });
   }

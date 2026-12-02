@@ -17,6 +17,7 @@ import { Suspense } from "react";
 import { describe, expect, it } from "vitest";
 import { expectAccessible } from "@/__tests__/accessibility";
 import { currentUser as currentUserFixture } from "@/__tests__/helpers/currentUserFixture";
+import { setupRealAppI18n } from "@/__tests__/helpers/realI18n";
 import { v2ListEnvelope } from "@/__tests__/helpers/v2ListEnvelope";
 import { server } from "@/__tests__/mswServer";
 import { DEFAULT_SCHEDULING_SETTINGS } from "@/modules/booking/configuration/schedulingSettingsSchema";
@@ -194,7 +195,7 @@ describe("booking layout", () => {
   });
 
   it("is supplied to the shell by the booking route", async () => {
-    const { container } = renderAt("/booking");
+    renderAt("/booking");
     expect(await screen.findByRole("heading", { name: "booking:sidebar.dashboard" })).toHaveClass(
       "text-2xl",
       "font-semibold",
@@ -232,8 +233,6 @@ describe("booking layout", () => {
       "href",
       expect.stringMatching(/^\/booking\/calendar\/bookings\/add\?date=\d{4}-\d{2}-\d{2}$/),
     );
-
-    await expectAccessible(container);
   });
 
   it("returns to Dashboard from Calendar for non-sysadmins", async () => {
@@ -263,14 +262,13 @@ describe("booking layout", () => {
       }
     });
     try {
-      const { container } = renderAt("/booking", false, undefined, access);
+      renderAt("/booking", false, undefined, access);
 
       expect(await screen.findByRole("link", { name: "booking:sidebar.calendar" })).toBeInTheDocument();
       expect(signalRequests).toBe(0);
       expect(screen.queryByRole("button", { name: "booking:sidebar.administration" })).not.toBeInTheDocument();
       expect(screen.queryByRole("link", { name: "booking:sidebar.bookableItems" })).not.toBeInTheDocument();
       expect(screen.queryByRole("link", { name: "booking:sidebar.settings" })).not.toBeInTheDocument();
-      await expectAccessible(container);
     } finally {
       server.events.removeAllListeners("request:start");
     }
@@ -346,5 +344,24 @@ describe("booking layout", () => {
     expect(await screen.findByRole("link", { name: "booking:sidebar.calendar" })).toBeInTheDocument();
     expect(await screen.findByRole("heading", { level: 1, name: "Confocal microscope" })).toBeVisible();
     expect(await screen.findByRole("button", { name: "booking:bookableItems.actions.save" })).toBeVisible();
+  });
+});
+
+describe("booking layout in English", () => {
+  // In cimode the dashboard's today button is labelled by a key while it shows the day number, so axe's
+  // label-content-name-mismatch rule could never pass.
+  setupRealAppI18n();
+
+  it.each([
+    { hasSysAdminRole: true, access: { readableConfigurations: 1, eligibleTargets: 0 } },
+    { hasSysAdminRole: false, access: { readableConfigurations: 0, eligibleTargets: 0 } },
+    { hasSysAdminRole: false, access: { readableConfigurations: 1, eligibleTargets: 0 } },
+    { hasSysAdminRole: false, access: { readableConfigurations: 0, eligibleTargets: 1 } },
+  ])("keeps the dashboard shell accessible for %j", async ({ hasSysAdminRole, access }) => {
+    const { container } = renderAt("/booking", hasSysAdminRole, undefined, access);
+
+    expect(await screen.findByRole("link", { name: "Calendar" })).toBeVisible();
+    expect(await screen.findByRole("heading", { name: "Dashboard" })).toBeVisible();
+    await expectAccessible(container);
   });
 });

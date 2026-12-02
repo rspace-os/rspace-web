@@ -1,5 +1,6 @@
 package com.researchspace.service.resourceaccess;
 
+import com.researchspace.api.ConcurrentChangeClassifier;
 import com.researchspace.dao.resourceaccess.ResourceAccessDao;
 import com.researchspace.model.User;
 import com.researchspace.model.audittrail.AuditAction;
@@ -8,7 +9,6 @@ import com.researchspace.model.resourceaccess.ResourceAudience;
 import com.researchspace.model.resourceaccess.ResourceGranteeKeys;
 import com.researchspace.model.resourceaccess.ResourceRoleAssignment;
 import com.researchspace.service.MessageSourceUtils;
-import java.sql.SQLException;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -23,6 +23,7 @@ import java.util.Set;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
+import org.apache.commons.lang3.exception.ExceptionUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -38,6 +39,8 @@ public class ResourceAccessManagerImpl implements ResourceAccessManager {
 
   private static final Logger log = LoggerFactory.getLogger(ResourceAccessManagerImpl.class);
   private static final int RECORD_CHANGED_SINCE_READ = 1020;
+  private static final int LOCK_DEADLOCK = 1213;
+  private static final int LOCK_WAIT_TIMEOUT = 1205;
 
   private final ResourceAccessDao gateway;
   private final ResourceRoleSchemeRegistry schemes;
@@ -490,20 +493,16 @@ public class ResourceAccessManagerImpl implements ResourceAccessManager {
     }
   }
 
+  /**
+   * Lock conflicts, stale optimistic state and serialization failures become STALE. Duplicate keys
+   * stay as they are: they signal a conflicting insert, not a stale read.
+   */
   private static boolean concurrentLockFailure(Throwable exception) {
-    Throwable current = exception;
-    while (current != null) {
-      if (current instanceof PessimisticLockingFailureException
-          || (current instanceof SQLException sqlException
-              && (sqlException.getErrorCode() == RECORD_CHANGED_SINCE_READ
-                  || sqlException.getErrorCode() == 1213
-                  || sqlException.getErrorCode() == 1205))) {
-        return true;
-      }
-      Throwable cause = current.getCause();
-      current = cause == current ? null : cause;
-    }
-    return false;
+    return ExceptionUtils.indexOfType(exception, PessimisticLockingFailureException.class) >= 0
+        || ConcurrentChangeClassifier.hasSqlErrorCode(
+            exception, RECORD_CHANGED_SINCE_READ, LOCK_DEADLOCK, LOCK_WAIT_TIMEOUT)
+        || ConcurrentChangeClassifier.isStale(exception)
+        || ConcurrentChangeClassifier.isSerializationFailure(exception);
   }
 
   private static void requirePersistedRoles(

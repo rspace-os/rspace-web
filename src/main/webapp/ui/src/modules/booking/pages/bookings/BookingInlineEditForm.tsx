@@ -19,7 +19,7 @@ import {
   ensureBookingDetails,
 } from "@/modules/booking/domain/booking";
 import { wallClockDraftFromInstants } from "@/modules/booking/domain/bookingTime";
-import { ApiV2ProblemError } from "@/modules/common/api/v2/ApiV2ProblemError";
+import { isApiV2Problem } from "@/modules/common/api/v2/ApiV2ProblemError";
 import {
   getGetBookingQueryKey,
   getUpdateBookingMutationOptions,
@@ -102,16 +102,14 @@ function BookingInlineEditSession({ onDiscard }: { onDiscard: () => void }) {
       if (updated) reportBookingUpdated(updated, base.target?.value.name ?? t("common:values.unknownItem"));
     },
     onError: async (error) => {
-      if (error instanceof ApiV2ProblemError && error.status === 412) {
+      if (isApiV2Problem(error, { status: 412 })) {
         // The conflict alert focuses itself when it mounts.
         setConflict(true);
         return;
       }
       if (
         isBookingOutcomeUncertain(error) ||
-        (error instanceof ApiV2ProblemError &&
-          (error.code === "errors.api.v2.forbidden" ||
-            error.code === "errors.booking.timeSlotBooking.state.transition"))
+        isApiV2Problem(error, { code: ["errors.api.v2.forbidden", "errors.booking.timeSlotBooking.state.transition"] })
       ) {
         await refreshBooking();
       }

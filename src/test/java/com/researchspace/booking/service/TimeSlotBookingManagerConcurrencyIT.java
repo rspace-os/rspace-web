@@ -1,8 +1,8 @@
 package com.researchspace.booking.service;
 
 import static com.researchspace.booking.service.TimeSlotBookingManagerIT.sevenDaysFromNow;
-import static com.researchspace.featureflags.FeatureFlags.BOOKING_ENABLED;
 import static com.researchspace.testutils.BookingTestSchedules.hours;
+import static com.researchspace.testutils.ConcurrencyTestSupport.await;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
@@ -34,11 +34,14 @@ import com.researchspace.model.collection.IncludeTree;
 import com.researchspace.model.collection.Operator;
 import com.researchspace.model.collection.ResourceRequest;
 import com.researchspace.service.FeatureFlagManager;
+import com.researchspace.testutils.BookingFlagScope;
+import com.researchspace.testutils.ConcurrencyTestSupport;
 import com.researchspace.testutils.RealTransactionSpringTestBase;
 import jakarta.persistence.LockModeType;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Proxy;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
@@ -103,25 +106,17 @@ public class TimeSlotBookingManagerConcurrencyIT extends RealTransactionSpringTe
     this.institutionClock = institutionClock;
   }
 
-  private boolean originalBookingBaseline;
+  private BookingFlagScope bookingFlag;
 
   @BeforeEach
   public void enableBooking() {
     User sysadmin = getSysAdminUser();
-    originalBookingBaseline =
-        featureFlags.getFeatureFlag(BOOKING_ENABLED, sysadmin).orElseThrow().isBaselineValue();
-    featureFlags.updateFeatureFlag(
-        BOOKING_ENABLED, new FeatureFlagManager.Patch(true, false, null), sysadmin, sysadmin);
+    bookingFlag = BookingFlagScope.enable(featureFlags, sysadmin);
   }
 
   @AfterEach
   public void restoreBookingBaseline() {
-    User sysadmin = getSysAdminUser();
-    featureFlags.updateFeatureFlag(
-        BOOKING_ENABLED,
-        new FeatureFlagManager.Patch(originalBookingBaseline, false, null),
-        sysadmin,
-        sysadmin);
+    bookingFlag.close();
   }
 
   @ParameterizedTest
@@ -254,8 +249,7 @@ public class TimeSlotBookingManagerConcurrencyIT extends RealTransactionSpringTe
       assertEquals(version + 1, saved.getConfigurationVersion());
     } finally {
       secondCached.countDown();
-      workers.shutdownNow();
-      assertTrue(workers.awaitTermination(20, TimeUnit.SECONDS));
+      ConcurrencyTestSupport.shutdown(workers);
     }
   }
 
@@ -492,8 +486,7 @@ public class TimeSlotBookingManagerConcurrencyIT extends RealTransactionSpringTe
     } finally {
       snapshotRead.countDown();
       competingCreateCommitted.countDown();
-      pool.shutdownNow();
-      assertTrue(pool.awaitTermination(10, TimeUnit.SECONDS));
+      ConcurrencyTestSupport.shutdown(pool, Duration.ofSeconds(10));
     }
   }
 
@@ -681,8 +674,7 @@ public class TimeSlotBookingManagerConcurrencyIT extends RealTransactionSpringTe
       assertEquals(Integer.valueOf(0), countLiveBookings(setup.configurationId()));
     } finally {
       createStarted.countDown();
-      pool.shutdownNow();
-      assertTrue(pool.awaitTermination(10, TimeUnit.SECONDS));
+      ConcurrencyTestSupport.shutdown(pool, Duration.ofSeconds(10));
     }
   }
 
@@ -777,8 +769,7 @@ public class TimeSlotBookingManagerConcurrencyIT extends RealTransactionSpringTe
       assertEquals(Integer.valueOf(0), countLiveBookings(setup.configurationId()));
     } finally {
       archiveRead.countDown();
-      pool.shutdownNow();
-      assertTrue(pool.awaitTermination(10, TimeUnit.SECONDS));
+      ConcurrencyTestSupport.shutdown(pool, Duration.ofSeconds(10));
     }
   }
 
@@ -843,8 +834,7 @@ public class TimeSlotBookingManagerConcurrencyIT extends RealTransactionSpringTe
     } finally {
       releaseHolder.countDown();
       startContenders.countDown();
-      pool.shutdownNow();
-      assertTrue(pool.awaitTermination(10, TimeUnit.SECONDS));
+      ConcurrencyTestSupport.shutdown(pool, Duration.ofSeconds(10));
     }
   }
 
@@ -877,15 +867,6 @@ public class TimeSlotBookingManagerConcurrencyIT extends RealTransactionSpringTe
       return null;
     } catch (RuntimeException exception) {
       return exception;
-    }
-  }
-
-  static void await(CountDownLatch latch) {
-    try {
-      assertTrue(latch.await(20, TimeUnit.SECONDS));
-    } catch (InterruptedException exception) {
-      Thread.currentThread().interrupt();
-      throw new AssertionError(exception);
     }
   }
 
@@ -1064,8 +1045,7 @@ public class TimeSlotBookingManagerConcurrencyIT extends RealTransactionSpringTe
       return writeResult.get(20, TimeUnit.SECONDS);
     } finally {
       writeStarted.countDown();
-      pool.shutdownNow();
-      assertTrue(pool.awaitTermination(10, TimeUnit.SECONDS));
+      ConcurrencyTestSupport.shutdown(pool, Duration.ofSeconds(10));
     }
   }
 }

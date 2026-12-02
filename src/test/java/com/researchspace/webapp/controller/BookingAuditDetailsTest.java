@@ -2,6 +2,7 @@ package com.researchspace.webapp.controller;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.researchspace.model.audittrail.AuditAction;
 import com.researchspace.model.audittrail.AuditData;
@@ -220,10 +221,10 @@ class BookingAuditDetailsTest {
   }
 
   private void decorate(AuditTrailSearchResult... results) {
-    BookingAuditResultDecorator decorator = new BookingAuditResultDecorator(messages);
+    BookingAuditResultDecorator decorator = new BookingAuditResultDecorator(messages, null);
     for (AuditTrailSearchResult result : results) {
       if (decorator.supports(result)) {
-        decorator.decorate(result, Locale.US);
+        decorator.decorate(result, Locale.US, null);
       }
     }
   }
@@ -234,5 +235,28 @@ class BookingAuditDetailsTest {
     data.getData().put("state", "ACTIVE");
     return new AuditTrailSearchResult(
         new HistoricData(domain, AuditAction.WRITE, "Any User", data, "any"), 0L);
+  }
+
+  @Test
+  void displayTimesFollowTheViewersClockOverTheLocales() {
+    AuditTrailSearchResult h24InUs = result(AuditDomain.BOOKING, "booking-configurations:9");
+    AuditTrailSearchResult h12InUk = result(AuditDomain.BOOKING, "booking-configurations:9");
+    for (AuditTrailSearchResult result : List.of(h24InUs, h12InUk)) {
+      Map<String, Object> data = result.getEvent().getData().getData();
+      data.put("deletedAt", "2026-09-28T18:29:48.5Z");
+      data.put("openingHours", List.of(Map.of("dayOfWeek", 1, "start", "09:00", "end", "17:30")));
+    }
+
+    BookingAuditResultDecorator decorator = new BookingAuditResultDecorator(messages, null);
+    decorator.decorate(h24InUs, Locale.US, "h23");
+    decorator.decorate(h12InUk, Locale.UK, "h12");
+
+    assertEquals(
+        "Status: Active; Opening hours: Monday 09:00–17:30;"
+            + " Deleted at (UTC): Sep 28, 2026, 18:29:48",
+        h24InUs.getEvent().getDetails());
+    String uk = h12InUk.getEvent().getDetails().replace('\u202f', ' ');
+    assertTrue(uk.contains("Monday 9:00 am–5:30 pm"), uk);
+    assertTrue(uk.contains("6:29:48 pm"), uk);
   }
 }
