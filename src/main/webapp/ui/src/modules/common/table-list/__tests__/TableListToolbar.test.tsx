@@ -20,19 +20,20 @@ function renderToolbar(calls: string[]) {
       filterCount={0}
       onPanelChange={() => undefined}
       onAfterReset={() => calls.push("after")}
+      focusAfterReset={() => calls.push("focus")}
     />,
   );
   return screen.getByRole("button", { name: "common:tableList.actions.resetToDefaults" });
 }
 
 describe("TableListToolbar reset", () => {
-  it("runs onAfterReset after the built-in reset", async () => {
+  it("runs onAfterReset, then moves focus, after the built-in reset", async () => {
     const user = userEvent.setup();
     const calls: string[] = [];
     const reset = renderToolbar(calls);
 
     await user.click(reset);
 
-    expect(calls).toEqual(["filtering", "after"]);
+    expect(calls).toEqual(["filtering", "after", "focus"]);
   });
 });

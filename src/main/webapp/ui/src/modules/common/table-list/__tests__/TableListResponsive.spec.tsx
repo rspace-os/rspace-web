@@ -1,7 +1,7 @@
 import "@/modules/common/styles/index.css";
 import { cleanup, render } from "@testing-library/react";
 import { afterEach, describe, expect, test } from "vitest";
-import { page, userEvent } from "vitest/browser";
+import { type Locator, page, userEvent } from "vitest/browser";
 import { expectNoAxeViolations } from "@/__tests__/pageObjects/accessibility";
 import { TableListResponsivePage } from "./pageObjects/TableListResponsivePage";
 import { NarrowCardGridStory, TableListResponsiveStory } from "./TableListResponsive.story";
@@ -63,5 +63,26 @@ describe("TableList responsive presentations", () => {
     } finally {
       await page.viewport(originalViewport.width, originalViewport.height);
     }
+  });
+
+  test.each([
+    ["a click", (reset: Locator) => userEvent.click(reset)],
+    [
+      "Enter",
+      async (reset: Locator) => {
+        (reset.element() as HTMLElement).focus();
+        await userEvent.keyboard("{Enter}");
+      },
+    ],
+  ])("moves focus to Filters when Reset by %s removes the Reset button", async (_how, press) => {
+    render(<TableListResponsiveStory />);
+    const tableList = new TableListResponsivePage();
+    await userEvent.fill(tableList.search, "Maya");
+    await expect.element(tableList.resetButton).toBeVisible();
+
+    await press(tableList.resetButton);
+
+    await expect.element(tableList.resetButton).not.toBeInTheDocument();
+    await expect.element(tableList.filtersButton).toHaveFocus();
   });
 });

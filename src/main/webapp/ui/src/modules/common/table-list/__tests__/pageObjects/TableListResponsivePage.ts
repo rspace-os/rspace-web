@@ -25,6 +25,10 @@ export class TableListResponsivePage {
     return page.getByRole("button", { name: /^Filters/ });
   }
 
+  get resetButton(): Locator {
+    return page.getByRole("button", { name: "Reset filters, sorting, and columns to defaults" });
+  }
+
   get nextPage(): Locator {
     return page.getByRole("button", { name: "Next page" });
   }
