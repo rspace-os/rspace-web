@@ -88,12 +88,14 @@
                       "@/modules/**",
                       "../src/modules/**",
                       "../modules/**",
-                      // The i18n singleton, the REST API v2 token provider and the global styles are shared start-up, not feature code.
+                      // The i18n singleton, the REST API v2 token provider, the app-wide tooltip provider and the global styles are
+                      // shared start-up, not feature code.
                       "!@/modules/common/i18n",
                       "!@/modules/common/api/v2/tokenProvider",
                       "!../src/modules/common/api/v2/tokenProvider",
                       "!../src/modules/common/i18n/I18nRoot",
-                      "!../src/modules/common/styles/index.css"
+                      "!../src/modules/common/styles/index.css",
+                      "!../src/modules/common/ui/tooltip"
                     ],
                     "message": "Shared test setup must stay feature-neutral. Import a feature's catalog or fixtures from the spec, story or fixture that needs them."
                   }

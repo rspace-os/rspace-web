@@ -77,6 +77,17 @@ describe("TableList states", () => {
     expect(screen.queryByRole("button", { name: "common:tableList.actions.nextPage" })).not.toBeInTheDocument();
     expect(screen.getByRole("table")).toBeVisible();
     expect(screen.queryByRole("region", { name: "common:tableList.cardView" })).not.toBeInTheDocument();
+    expect(container.querySelector("[data-table-list]")?.className).toBe(
+      [
+        "text-foreground",
+        "[&_[data-inventory-item]]:p-0",
+        "[&_[data-unknown-item]]:p-0",
+        "[&_[data-slot=badge]]:rounded-sm",
+        "[&_[data-slot=button]]:rounded-sm",
+        "[&_[data-slot=input]]:rounded-sm",
+        "[&_svg]:size-3.5!",
+      ].join(" "),
+    );
     await expectAccessible(container);
   });
 
