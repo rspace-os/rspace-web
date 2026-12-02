@@ -632,7 +632,8 @@ public class AsyncDepositorImpl implements IAsyncArchiveDepositor {
       return metadata;
     }
     if (plans.size() > 1 && APP_ZENODO.equals(archiveConfig.getAppName())) {
-      throw new DepositValidationException(messages.getMessage("apps.dmp.errors.zenodoSinglePlanOnly"));
+      throw new DepositValidationException(
+          messages.getMessage("apps.dmp.errors.zenodoSinglePlanOnly"));
     }
     List<String> identifiers =
         plans.stream().filter(PlanReference::hasIdentifier).map(PlanReference::identifier).toList();
@@ -653,22 +654,19 @@ public class AsyncDepositorImpl implements IAsyncArchiveDepositor {
   }
 
   private SubmissionMetadata generateSubmissionMetaData(
-      User subject, ExportFileResult exportFileResult, RepoDepositConfig archiveConfig)
-      throws IOException {
+      User subject, ExportFileResult exportFileResult, RepoDepositConfig archiveConfig) {
     return generateArchiveSubmissionMetaData(
         subject, exportFileResult.getIgsnInventoryLinkedItems(), archiveConfig);
   }
 
   private SubmissionMetadata generateArchiveSubmissionMetaData(
-      User subject, ArchiveResult archiveResult, RepoDepositConfig archiveConfig)
-      throws IOException {
+      User subject, ArchiveResult archiveResult, RepoDepositConfig archiveConfig) {
     return generateArchiveSubmissionMetaData(
         subject, archiveResult.getIgsnInventoryLinkedItems(), archiveConfig);
   }
 
   private SubmissionMetadata generateArchiveSubmissionMetaData(
-      User subject, Set<String> igsnInventoryLinkedItems, RepoDepositConfig archiveConfig)
-      throws IOException {
+      User subject, Set<String> igsnInventoryLinkedItems, RepoDepositConfig archiveConfig) {
     SubmissionMetadata metadata = new SubmissionMetadata();
     addOrcidIdsForAuthorsIfAvailable(archiveConfig);
     List<IDepositor> authors = new ArrayList<>(archiveConfig.getMeta().getAuthors());
