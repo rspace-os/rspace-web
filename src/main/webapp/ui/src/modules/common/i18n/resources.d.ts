@@ -1719,7 +1719,7 @@ export default interface Resources {
       },
       "cardView": "{collection} cards",
       "columns": {
-        "customised": "Columns, {count, number} of {total, number} shown",
+        "customised": "{label}, {count, number} of {total, number} shown",
         "hidden": "Hidden",
         "hiddenEmpty": "Drag a shown column here to hide it",
         "shown": "Shown",
@@ -1759,7 +1759,7 @@ export default interface Resources {
       },
       "filters": {
         "alsoShowAsColumn": "Show as column",
-        "applied": "Filters {count, plural, one {# rule applied} other {# rules applied}}",
+        "applied": "{label} {count, plural, one {# rule applied} other {# rules applied}}",
         "customField": {
           "noMatch": "No matching custom field.",
           "option": "Custom field…",
@@ -1793,7 +1793,7 @@ export default interface Resources {
           "enterValue": "Enter a value",
           "remove": "Remove {value}"
         },
-        "noneApplied": "Filters, none applied",
+        "noneApplied": "{label}, none applied",
         "openRecord": "Open {globalId}",
         "operator": "Operator for filter {number, number}",
         "operatorSearch": {
@@ -1860,7 +1860,7 @@ export default interface Resources {
         "selectRow": "Select {row}"
       },
       "sorting": {
-        "applied": "Sort {count, plural, one {# rule active} other {# rules active}}",
+        "applied": "{label} {count, plural, one {# rule active} other {# rules active}}",
         "ascending": "Ascending",
         "descending": "Descending",
         "direction": "Direction for {column}",
