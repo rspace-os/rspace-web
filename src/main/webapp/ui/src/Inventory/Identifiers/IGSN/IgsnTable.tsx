@@ -16,7 +16,7 @@ import {
   GridToolbarExportContainer,
   useGridApiContext,
 } from "@mui/x-data-grid";
-import { useDebouncedCallback } from "@tanstack/react-pacer";
+import { useDebouncer } from "@tanstack/react-pacer";
 import React from "react";
 import { useTranslation } from "react-i18next";
 import { DataGridWithRadioSelection } from "@/components/DataGridWithRadioSelection";
@@ -82,12 +82,19 @@ function Toolbar({
   };
 
   const [localSearchTerm, setLocalSearchTerm] = React.useState(searchTerm);
-  const debouncedSetSearchTerm = useDebouncedCallback((value: string) => setSearchTerm(value), { wait: 300 });
+  const searchDebouncer = useDebouncer((value: string) => setSearchTerm(value), { wait: 300 });
 
   const handleSearchChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const value = event.target.value;
     setLocalSearchTerm(value);
-    debouncedSetSearchTerm(value);
+    searchDebouncer.maybeExecute(value);
+  };
+
+  // Cancels the typed search still waiting to run, so it cannot overwrite this one when it fires.
+  const replaceSearch = (value: string) => {
+    searchDebouncer.cancel();
+    setLocalSearchTerm(value);
+    setSearchTerm(value);
   };
 
   const [scannerOpen, setScannerOpen] = React.useState(false);
@@ -114,10 +121,7 @@ function Toolbar({
               <InputAdornment position="end">
                 <IconButton
                   aria-label={t("search.controls.searchbar.clearSearch")}
-                  onClick={() => {
-                    setLocalSearchTerm("");
-                    setSearchTerm("");
-                  }}
+                  onClick={() => replaceSearch("")}
                   edge="end"
                   size="small"
                 >
@@ -139,10 +143,7 @@ function Toolbar({
       </Button>
       <BarcodeScanner
         open={scannerOpen}
-        onScan={(result) => {
-          setLocalSearchTerm(result.rawValue);
-          setSearchTerm(result.rawValue);
-        }}
+        onScan={(result) => replaceSearch(result.rawValue)}
         onClose={() => setScannerOpen(false)}
         cameraErrorMessage={t("barcodeScanner.cameraErrorSearchBox")}
       />
