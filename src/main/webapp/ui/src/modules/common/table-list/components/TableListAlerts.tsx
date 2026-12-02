@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next";
+import { useShallow } from "zustand/react/shallow";
 import type { AlertEntry } from "@/modules/common/stores/tableListAlertsStore";
 import { useTableListAlertsStore } from "@/modules/common/stores/tableListAlertsStore";
 import { TableListAlertItem } from "./TableListAlertItem";
@@ -11,11 +12,13 @@ const noAlerts: readonly AlertEntry[] = [];
  */
 export function TableListAlertStack({ instanceId }: { instanceId: string }) {
   const { t } = useTranslation("common");
-  const entries = useTableListAlertsStore((state) => state.entries);
-  const attached = useTableListAlertsStore((state) => state.attachedTo === instanceId);
-  const undo = useTableListAlertsStore((state) => state.undo);
-  const dismiss = useTableListAlertsStore((state) => state.dismiss);
-  const alerts = attached ? entries : noAlerts;
+  const { alerts, undo, dismiss } = useTableListAlertsStore(
+    useShallow((state) => ({
+      alerts: state.attachedTo === instanceId ? state.entries : noAlerts,
+      undo: state.undo,
+      dismiss: state.dismiss,
+    })),
+  );
   return (
     // A plain polite live region: announces added alerts without claiming the page's single "status" role.
     <div aria-live="polite" aria-relevant="additions text">
