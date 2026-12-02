@@ -127,10 +127,7 @@ class ApiV2ResourceConfigTest {
               Json31.mapper()
                   .valueToTree(
                       new ApiV2OpenApiGenerator(
-                              catalog,
-                              com.researchspace.api.v2.openapi.ApiV2OpenApiTestText.english(),
-                              "Test",
-                              "2")
+                              catalog, ApiV2OpenApiTestText.english(), "Test", "2")
                           .generate()));
       var bookingList = document.path("paths").path("/api/v2/booking-configurations").path("get");
       var parameters = bookingList.path("parameters");
