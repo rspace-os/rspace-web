@@ -1,6 +1,8 @@
+import type { Namespace } from "i18next";
 import type { ReactNode } from "react";
+import { useTranslation } from "react-i18next";
 import type { ResolvedCollectionConfig } from "@/modules/common/collection/config";
-import { useCollectionText } from "@/modules/common/collection/useFieldLabels";
+import { collectionText } from "@/modules/common/collection/config";
 import { cn } from "@/modules/common/utils/cn";
 
 export function TableListHeader<TDocument>({
@@ -16,7 +18,8 @@ export function TableListHeader<TDocument>({
   headingClassName?: string;
   divided: boolean;
 }) {
-  const keyText = useCollectionText();
+  const { t } = useTranslation<Namespace>("common");
+  const keyText = collectionText(t);
 
   return (
     <header className={cn("flex flex-col justify-between gap-5 sm:flex-row sm:items-end", divided && "border-b pb-5")}>

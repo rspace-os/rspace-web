@@ -1,7 +1,13 @@
 import type { Namespace } from "i18next";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
-import type { CollectionTranslationKey, FieldOrigin, LabelText, RelationshipLabel } from "./config";
+import {
+  type CollectionTranslationKey,
+  collectionText,
+  type FieldOrigin,
+  type LabelText,
+  type RelationshipLabel,
+} from "./config";
 
 type FieldLabelInput = {
   labelKey?: CollectionTranslationKey;
@@ -10,18 +16,9 @@ type FieldLabelInput = {
   origin?: Pick<FieldOrigin, "sourceLabel" | "via">;
 };
 
-/**
- * Translates a collection key. i18next's overloads infer the result from a literal key, which a value typed as the
- * whole key union defeats (see `lazyT`), so the key goes through a plain signature; its own type still checks it.
- */
-export function useCollectionText(): (key: CollectionTranslationKey) => string {
-  const { t } = useTranslation<Namespace>("common");
-  return t as (key: string) => string;
-}
-
 export function useFieldLabels() {
   const { t } = useTranslation<Namespace>("common");
-  const keyText = useCollectionText();
+  const keyText = collectionText(t);
 
   return useMemo(() => {
     const text = (label: LabelText): string => ("text" in label ? label.text : keyText(label.key));
