@@ -4,7 +4,7 @@ import type { Namespace } from "i18next";
 import { ArrowDownIcon, ArrowUpDownIcon, ArrowUpIcon, CircleHelpIcon } from "lucide-react";
 import type { AriaAttributes, ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { useFieldLabels } from "@/modules/common/collection/useFieldLabels";
+import { useCollectionText, useFieldLabels } from "@/modules/common/collection/useFieldLabels";
 import { TableHead } from "@/modules/common/ui/table";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/modules/common/ui/tooltip";
 import { cn } from "@/modules/common/utils/cn";
@@ -41,11 +41,12 @@ export function TableListHeaderCell<TDocument extends Record<string, unknown>>({
   onResize: (columnId: string, size: number) => void;
 }) {
   const { t } = useTranslation<Namespace>("common");
+  const keyText = useCollectionText();
   const { fieldLabel } = useFieldLabels();
   const direction = header.column.getIsSorted();
   const meta = header.column.columnDef.meta;
   const label = meta ? fieldLabel(meta) : header.column.id;
-  const description = meta?.description ?? (meta?.descriptionKey ? t(meta.descriptionKey) : null);
+  const description = meta?.description ?? (meta?.descriptionKey ? keyText(meta.descriptionKey) : null);
   const headerLabelId = `${resizeId}-${header.id}-label`;
   const resizeLabelId = `${resizeId}-${header.id}-resize`;
 

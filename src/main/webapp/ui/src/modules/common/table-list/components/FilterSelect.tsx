@@ -1,6 +1,5 @@
-import type { Namespace } from "i18next";
 import { useState } from "react";
-import { useTranslation } from "react-i18next";
+import { useCollectionText } from "@/modules/common/collection/useFieldLabels";
 import {
   Combobox,
   ComboboxCollection,
@@ -33,13 +32,13 @@ export function FilterSelect({
   labels: { placeholder: string; noMatch: string; clear: string; trigger: string };
   onChange: (value: string) => void;
 }) {
-  const { t } = useTranslation<Namespace>("common");
+  const keyText = useCollectionText();
   const [open, setOpen] = useState(false);
 
   const byKey = Map.groupBy(options, (option) => option.groupKey ?? option.groupLabelKey ?? "");
   const groups: OptionGroup[] = [...byKey].map(([key, [first, ...rest]]) => ({
     key,
-    heading: first.groupLabel ?? (first.groupLabelKey === null ? null : t(first.groupLabelKey)),
+    heading: first.groupLabel ?? (first.groupLabelKey === null ? null : keyText(first.groupLabelKey)),
     items: [first, ...rest],
   }));
 
