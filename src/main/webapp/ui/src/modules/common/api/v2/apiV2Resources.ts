@@ -61,7 +61,7 @@ export interface ApiV2RuntimeFieldsOperation<N extends string> {
   queryKey: (namespace: N, params?: ApiV2RuntimeFieldParams) => QueryKey;
 }
 
-/** Query parameters a runtime-field search accepts: repeated namespaces and a required search term. */
+/** `namespace` is sent as repeated query parameters. */
 export type ApiV2RuntimeFieldSearchParams<N extends string> = { namespace: N[]; q: string; limit?: number };
 
 /** A search over several of a resource's runtime-field catalogs; `N` is the literal union of its namespaces. */
