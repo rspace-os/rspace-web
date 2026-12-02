@@ -1,7 +1,9 @@
 import { type FormStore, useField } from "@formisch/react";
+import type { Namespace } from "i18next";
 import { type ReactNode, useId } from "react";
-import type { FieldConditionContext, ResolvedFieldConfig } from "@/modules/common/collection/config";
-import { useCollectionText, useFieldLabels } from "@/modules/common/collection/useFieldLabels";
+import { useTranslation } from "react-i18next";
+import { collectionText, type FieldConditionContext, type ResolvedFieldConfig } from "@/modules/common/collection/config";
+import { useFieldLabels } from "@/modules/common/collection/useFieldLabels";
 import { Field, FieldContent, FieldDescription, FieldError, FieldLabel } from "@/modules/common/ui/field";
 import { FieldHelpTooltip } from "@/modules/common/ui/field-help-tooltip";
 import { formData } from "./formData";
@@ -32,7 +34,8 @@ export function FormField<
   relationshipOptions: RelationshipOptions;
   relationshipSources: ControlProps<TDocument, TType>["relationshipSources"];
 }) {
-  const keyText = useCollectionText();
+  const { t } = useTranslation<Namespace>("common");
+  const keyText = collectionText(t);
   const { fieldLabel } = useFieldLabels();
   const id = `${useId()}-${fieldConfig.name}`;
   const path: [string] = [fieldConfig.name];
