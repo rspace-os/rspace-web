@@ -85,7 +85,7 @@ function CalendarToolbarPrototype({
 }) {
   const variants = variant === "All" ? (Object.keys(VARIANTS) as Variant[]) : [variant];
   return (
-    <TooltipProvider delay={250}>
+    <TooltipProvider>
       <main className="min-h-screen bg-muted/40 p-4 text-foreground">
         <div className="mx-auto space-y-10" style={{ maxWidth: frameWidth }}>
           {variants.map((name) => (
