@@ -186,10 +186,8 @@ export function AllBookableItemsTable({
             <>
               {t("allBookableItems.primer.description")}
               <WhenEligibleToAdd>
-                <>
-                  {" "}
-                  <Link to="/booking/bookable-items/add">{t("bookableItems.addTitle")}</Link>
-                </>
+                {" "}
+                <Link to="/booking/bookable-items/add">{t("bookableItems.addTitle")}</Link>
               </WhenEligibleToAdd>
             </>
           ) : undefined
