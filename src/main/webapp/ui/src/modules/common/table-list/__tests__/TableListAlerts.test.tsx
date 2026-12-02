@@ -100,16 +100,19 @@ function Harness({
   failUndo = false,
   refetched = Promise.resolve(),
   restores = true,
+  persistenceIdentity,
 }: {
   failUndo?: boolean;
   refetched?: Promise<void>;
   /** Whether an undo brings its row back. */
   restores?: boolean;
+  persistenceIdentity?: TableListProps<TestRecord>["persistenceIdentity"];
 }) {
   const [removedIds, setRemovedIds] = useState<ReadonlySet<string>>(new Set());
   return (
     <TableList
       config={config}
+      persistenceIdentity={persistenceIdentity}
       rows={records.filter(({ id }) => !removedIds.has(id))}
       getRowId={(row) => row.id}
       presentations={{ table: "all", cards: false }}
@@ -411,6 +414,22 @@ describe("TableList alerts", () => {
     expect(document.activeElement).not.toHaveAttribute("data-table-list-filters");
 
     await act(() => vi.advanceTimersByTimeAsync(1500));
+    expect(document.activeElement).toHaveAttribute("data-table-list-filters");
+  });
+
+  it("keeps a pending focus request when the table's persistence identity changes", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    const { rerender } = render(
+      <Harness restores={false} persistenceIdentity={{ parameterPrefix: "a", storageKey: "a" }} />,
+    );
+
+    await user.click(screen.getByRole("button", { name: "Remove Gamma" }));
+    await user.click(within(alertList()).getByRole("button", { name: "common:tableList.alerts.undo" }));
+    await act(() => vi.advanceTimersByTimeAsync(1000));
+    rerender(<Harness restores={false} persistenceIdentity={{ parameterPrefix: "b", storageKey: "b" }} />);
+
+    await act(() => vi.advanceTimersByTimeAsync(4500));
     expect(document.activeElement).toHaveAttribute("data-table-list-filters");
   });
 
