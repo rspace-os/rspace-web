@@ -14,7 +14,6 @@ import {
 } from "@/modules/booking/configuration/schedulingSettingsSchema";
 import { bookingTimeZoneOptions } from "@/modules/booking/domain/bookingDisplayPreferences";
 import { invalidateBookingCatalogueQueries } from "@/modules/booking/domain/bookingInvalidation";
-import { normaliseInstrumentGlobalId } from "@/modules/booking/domain/instrumentGlobalId";
 import { useBookingNotices } from "@/modules/booking/feedback/BookingNotices";
 import { isApiV2Problem } from "@/modules/common/api/v2/ApiV2ProblemError";
 import { getSearchBookingConfigurationTargetsQueryKey } from "@/modules/common/api/v2/generated/booking-configuration-targets/booking-configuration-targets";
@@ -23,23 +22,17 @@ import {
   useCreateBookingConfiguration,
 } from "@/modules/common/api/v2/generated/booking-configurations/booking-configurations";
 import type { BookingConfigurationsCreate } from "@/modules/common/api/v2/generated/models/bookingConfigurationsCreate";
-import {
-  BookingConfigurationsCreateSchema,
-  BookingConfigurationTargetSchema,
-} from "@/modules/common/api/v2/generated/valibot/schemas";
-import { withoutDecoding } from "@/modules/common/api/v2/withDecoded";
+import { BookingConfigurationsCreateSchema } from "@/modules/common/api/v2/generated/valibot/schemas";
 import { RenderFields } from "@/modules/common/collection-form/RenderFields";
 import { DirtyNavigationGuard } from "@/modules/common/navigation/DirtyNavigationGuard";
-import { parseOrThrow } from "@/modules/common/queries/parseOrThrow";
 import { RelationshipPicker } from "@/modules/common/relationship-picker/RelationshipPicker";
-import type { RelationshipSource } from "@/modules/common/relationship-picker/sources";
 import { databaseId } from "@/modules/common/relationship-picker/sources";
 import { Button, buttonVariants } from "@/modules/common/ui/button";
 import { Separator } from "@/modules/common/ui/separator";
 import { Heading } from "@/modules/common/ui/typography";
-import { instrumentRelationshipOption } from "@/modules/inventory/instrumentRelationshipSource";
 import { bookingConfigurationFields } from "./bookingConfiguration";
-import { MINIMUM_TARGET_QUERY_LENGTH, searchBookingTargets } from "./bookingConfigurationApi";
+import { MINIMUM_TARGET_QUERY_LENGTH } from "./bookingConfigurationApi";
+import { bookingConfigurationTargetSource } from "./bookingConfigurationTargetSource";
 
 const createBookableItemFormSchema = v.intersect([
   v.object({ ...BookingConfigurationsCreateSchema.entries, enabled: v.boolean(), ...schedulingSettingsEntries }),
@@ -59,37 +52,6 @@ function withInstitutionTimeZone(institutionTimezone: string) {
 }
 
 type TargetSelection = { type: "empty" } | { type: "instrument"; id: number } | { type: "unsupported" };
-
-const bookingConfigurationTargetSource: RelationshipSource = {
-  id: "booking-configuration-targets",
-  globalIdPrefix: "IN",
-  search: (term, signal) =>
-    term.trim().length > 0 && term.trim().length < MINIMUM_TARGET_QUERY_LENGTH
-      ? Promise.resolve([])
-      : searchBookingTargets(term, signal),
-  batchSize: 1,
-  resolveMany: async (values, signal) =>
-    Object.fromEntries(
-      await Promise.all(
-        values.map(async (value) => {
-          const targets = await searchBookingTargets(value, signal);
-          return [value, targets.find((target) => target.globalId?.toUpperCase() === value.toUpperCase()) ?? null];
-        }),
-      ),
-    ),
-  ownsValue: (value) => normaliseInstrumentGlobalId(value) !== null,
-  toOption: (document, context) => {
-    const instrument = parseOrThrow(withoutDecoding(BookingConfigurationTargetSchema), document);
-    if (
-      instrument.globalId === undefined ||
-      instrument.name === undefined ||
-      instrument.id === undefined ||
-      instrument.deleted !== false
-    )
-      throw new Error("Booking target identity is missing");
-    return instrumentRelationshipOption(instrument, context);
-  },
-};
 
 function targetSelection(input: unknown): TargetSelection {
   if (

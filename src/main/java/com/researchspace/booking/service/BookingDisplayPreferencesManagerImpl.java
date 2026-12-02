@@ -22,7 +22,6 @@ import java.util.Collection;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
-import org.apache.shiro.authz.AuthorizationException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -107,7 +106,7 @@ public class BookingDisplayPreferencesManagerImpl implements BookingDisplayPrefe
   public Map<Long, ResolvedBookingDisplayPreferences> resolveForNotificationSnapshots(
       Collection<User> recipients) {
     if (recipients.isEmpty()) return Map.of();
-    BookingDisplaySettings defaults = globalDefaults(recipients.iterator().next());
+    BookingDisplaySettings defaults = globalDefaults();
     Map<Long, ResolvedBookingDisplayPreferences> result = new HashMap<>();
     for (User recipient : recipients) {
       String value =
@@ -127,10 +126,10 @@ public class BookingDisplayPreferencesManagerImpl implements BookingDisplayPrefe
 
   private ResolvedBookingDisplayPreferences resolve(String value, User subject) {
     if (value == null || value.isBlank()) {
-      return resolved(globalDefaults(subject), false);
+      return resolved(globalDefaults(), false);
     }
     BookingDisplaySettings stored = readStored(value, subject);
-    return stored == null ? resolved(globalDefaults(subject), false) : resolved(stored, true);
+    return stored == null ? resolved(globalDefaults(), false) : resolved(stored, true);
   }
 
   @Override
@@ -158,8 +157,8 @@ public class BookingDisplayPreferencesManagerImpl implements BookingDisplayPrefe
         subject.getUsername());
   }
 
-  private BookingDisplaySettings globalDefaults(User subject) {
-    BookingConfigurationDefaults defaults = defaultsManager.getDefaults(subject);
+  private BookingDisplaySettings globalDefaults() {
+    BookingConfigurationDefaults defaults = defaultsManager.getGlobalDefaults();
     BookingDisplaySettings settings = BookingDisplaySettings.from(defaults);
     BookingConfigurationDefaultsManagerImpl.requireValid(settings);
     return settings;
@@ -208,9 +207,7 @@ public class BookingDisplayPreferencesManagerImpl implements BookingDisplayPrefe
   }
 
   private void requireAccess(User subject, User actor) {
-    if (!BookingSubjects.isActive(subject) || !BookingSubjects.isActive(actor)) {
-      throw new AuthorizationException("errors.api.v2.forbidden");
-    }
+    BookingAccessGuards.requireActive(subject, actor);
     BookingAccessGuards.requireEnabled(featureFlags, subject, NotFoundException::new);
   }
 }
