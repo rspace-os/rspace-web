@@ -224,11 +224,7 @@ class ContentSecurityPolicyFilterTest {
         IllegalArgumentException.class,
         () ->
             new ContentSecurityPolicyFilter(
-                "report-only",
-                "",
-                "",
-                "",
-                "https://user:pass@collabora.example.org/discovery"));
+                "report-only", "", "", "", "https://user:pass@collabora.example.org/discovery"));
   }
 
   @Test
