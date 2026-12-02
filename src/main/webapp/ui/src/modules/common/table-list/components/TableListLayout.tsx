@@ -7,7 +7,6 @@ import {
   TableListAlertsStoreProvider,
   useCreateTableListAlertsStore,
 } from "@/modules/common/stores/tableListAlertsStore";
-import { TooltipProvider } from "@/modules/common/ui/tooltip";
 import { cn } from "@/modules/common/utils/cn";
 import { useRowActionColumn } from "../hooks/useRowActionColumn";
 import { TableListFocusContext, useTableListFocus } from "../hooks/useTableListFocus";
@@ -106,84 +105,78 @@ export function TableListLayout<TDocument extends Record<string, unknown>>({
   const filterCount = visibleFilterCount(features.filtering);
   const { uiColumns: tableUiColumns, interaction } = useRowActionColumn({ rowActions, uiColumns, rows, getRowId });
   return (
-    <TooltipProvider delay={250}>
-      <TableListAlertsStoreProvider store={alerts}>
-        <section
-          ref={attachRoot}
-          data-table-list
-          className={cn("text-foreground", childOverrides)}
-        >
-          {hideHeader ? null : (
-            <div className={cn(variant === "card" && "mb-5")}>
-              <TableListHeader
+    <TableListAlertsStoreProvider store={alerts}>
+      <section ref={attachRoot} data-table-list className={cn("text-foreground", childOverrides)}>
+        {hideHeader ? null : (
+          <div className={cn(variant === "card" && "mb-5")}>
+            <TableListHeader
+              config={config}
+              collectionLabel={collectionLabel}
+              createAction={createAction}
+              headingClassName={headingClassName}
+              divided={variant === "transparent"}
+            />
+          </div>
+        )}
+        <div className={cn(variant === "card" && "rounded-sm border bg-card px-3")}>
+          <TableListFocusContext value={focusRegistry}>
+            <TableListAlertStack instanceId={instanceId} />
+          </TableListFocusContext>
+          {clientSide === false && !online ? (
+            <p role="status" className="py-3 text-sm text-muted-foreground">
+              {t("tableList.offline")}
+            </p>
+          ) : null}
+          {restoredViewIssue ? (
+            <RestoredViewIssue issue={restoredViewIssue} />
+          ) : (
+            <>
+              <TableListToolbar
                 config={config}
                 collectionLabel={collectionLabel}
-                createAction={createAction}
-                headingClassName={headingClassName}
-                divided={variant === "transparent"}
+                features={features}
+                clientSide={clientSide}
+                activePanel={activePanel}
+                controlPanelId={controlPanelId}
+                filterCount={filterCount}
+                filterButtons={filterButtons}
+                hideFilterPanel={hideFilterPanel}
+                debounceSearch={debounceSearch}
+                onPanelChange={setActivePanel}
+                onAfterReset={() => setActivePanel(null)}
               />
-            </div>
+              <TableListControlPanel
+                runtimeFields={runtimeFields}
+                authScope={authScope}
+                activePanel={activePanel}
+                controlPanelId={controlPanelId}
+                config={config}
+                features={features}
+                onClose={() => setActivePanel(null)}
+              />
+              <TableListDataTable
+                config={config}
+                rows={rows}
+                getRowId={getRowId}
+                features={features}
+                clientSide={clientSide}
+                status={status}
+                error={error}
+                onRowOpen={onRowOpen}
+                collectionLabel={collectionLabel}
+                reserveEmptyRows={reserveEmptyRows}
+                uiColumns={tableUiColumns}
+                selection={selection}
+                presentations={presentations}
+                renderRows={renderRows}
+                renderRowsWhenEmpty={renderRowsWhenEmpty}
+                emptyDescription={emptyDescription}
+              />
+            </>
           )}
-          <div className={cn(variant === "card" && "rounded-sm border bg-card px-3")}>
-            <TableListFocusContext value={focusRegistry}>
-              <TableListAlertStack instanceId={instanceId} />
-            </TableListFocusContext>
-            {clientSide === false && !online ? (
-              <p role="status" className="py-3 text-sm text-muted-foreground">
-                {t("tableList.offline")}
-              </p>
-            ) : null}
-            {restoredViewIssue ? (
-              <RestoredViewIssue issue={restoredViewIssue} />
-            ) : (
-              <>
-                <TableListToolbar
-                  config={config}
-                  collectionLabel={collectionLabel}
-                  features={features}
-                  clientSide={clientSide}
-                  activePanel={activePanel}
-                  controlPanelId={controlPanelId}
-                  filterCount={filterCount}
-                  filterButtons={filterButtons}
-                  hideFilterPanel={hideFilterPanel}
-                  debounceSearch={debounceSearch}
-                  onPanelChange={setActivePanel}
-                  onAfterReset={() => setActivePanel(null)}
-                />
-                <TableListControlPanel
-                  runtimeFields={runtimeFields}
-                  authScope={authScope}
-                  activePanel={activePanel}
-                  controlPanelId={controlPanelId}
-                  config={config}
-                  features={features}
-                  onClose={() => setActivePanel(null)}
-                />
-                <TableListDataTable
-                  config={config}
-                  rows={rows}
-                  getRowId={getRowId}
-                  features={features}
-                  clientSide={clientSide}
-                  status={status}
-                  error={error}
-                  onRowOpen={onRowOpen}
-                  collectionLabel={collectionLabel}
-                  reserveEmptyRows={reserveEmptyRows}
-                  uiColumns={tableUiColumns}
-                  selection={selection}
-                  presentations={presentations}
-                  renderRows={renderRows}
-                  renderRowsWhenEmpty={renderRowsWhenEmpty}
-                  emptyDescription={emptyDescription}
-                />
-              </>
-            )}
-          </div>
-        </section>
-        {interaction}
-      </TableListAlertsStoreProvider>
-    </TooltipProvider>
+        </div>
+      </section>
+      {interaction}
+    </TableListAlertsStoreProvider>
   );
 }
