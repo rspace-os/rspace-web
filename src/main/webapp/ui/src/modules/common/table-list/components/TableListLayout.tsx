@@ -1,6 +1,6 @@
 import { onlineManager } from "@tanstack/react-query";
 import type { Namespace } from "i18next";
-import { use, useCallback, useId, useMemo, useState, useSyncExternalStore } from "react";
+import { use, useCallback, useId, useState, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
 import { collectionText } from "@/modules/common/collection/config";
 import {
@@ -9,6 +9,7 @@ import {
 } from "@/modules/common/stores/tableListAlertsStore";
 import { TooltipProvider } from "@/modules/common/ui/tooltip";
 import { cn } from "@/modules/common/utils/cn";
+import { useRowActionColumn } from "../hooks/useRowActionColumn";
 import { TableListFocusContext, useTableListFocus } from "../hooks/useTableListFocus";
 import { TableListPageRegistryContext } from "../TableListPageRegistry";
 import type { TableListProps } from "../types";
@@ -58,7 +59,6 @@ export function TableListLayout<TDocument extends Record<string, unknown>>({
   const keyText = collectionText(t);
   const online = useSyncExternalStore(subscribeOnline, getOnline, getOnline);
   const [activePanel, setActivePanel] = useState<ControlPanel | null>(null);
-  const [activeRowAction, setActiveRowAction] = useState<{ actionId: string; rowId: string } | null>(null);
   const controlPanelId = useId();
   const ownStore = useCreateTableListAlertsStore();
   const alerts = alertsStore ?? ownStore;
@@ -91,26 +91,7 @@ export function TableListLayout<TDocument extends Record<string, unknown>>({
     [attachFocus, controlPanelId, parameterPrefix, registry, slug, storageKey],
   );
   const filterCount = features.filtering === false ? 0 : topLevelFilterCount(features.filtering.value.expression);
-  const tableUiColumns = useMemo(() => {
-    if (!rowActions) return uiColumns;
-    return [
-      ...(uiColumns ?? []),
-      {
-        ...rowActions,
-        item: { ...rowActions.item, placement: "footer" as const },
-        renderCell: (row: TDocument, rowId: string) => (
-          // Lets an alert's undo return focus to the row it brings back.
-          <div data-table-list-row-actions={rowId} className="contents">
-            {rowActions.renderCell({
-              row,
-              activate: (actionId) => setActiveRowAction({ actionId, rowId }),
-            })}
-          </div>
-        ),
-      },
-    ];
-  }, [rowActions, uiColumns]);
-  const activeRow = activeRowAction ? rows.find((row) => getRowId(row) === activeRowAction.rowId) : undefined;
+  const { uiColumns: tableUiColumns, interaction } = useRowActionColumn({ rowActions, uiColumns, rows, getRowId });
   return (
     <TooltipProvider delay={250}>
       <TableListAlertsStoreProvider store={alerts}>
@@ -188,13 +169,7 @@ export function TableListLayout<TDocument extends Record<string, unknown>>({
             )}
           </div>
         </section>
-        {activeRowAction && activeRow && rowActions
-          ? rowActions.renderInteraction({
-              actionId: activeRowAction.actionId,
-              row: activeRow,
-              close: () => setActiveRowAction(null),
-            })
-          : null}
+        {interaction}
       </TableListAlertsStoreProvider>
     </TooltipProvider>
   );
