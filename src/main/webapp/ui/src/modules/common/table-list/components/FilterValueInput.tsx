@@ -8,24 +8,15 @@ import {
   formatRelationshipValues,
   parseRelationshipValues,
 } from "@/modules/common/relationship-picker/relationshipValues";
-import { type RelationshipSource, relationshipSourceForPicker } from "@/modules/common/relationship-picker/sources";
+import type { RelationshipSource } from "@/modules/common/relationship-picker/sources";
 import { Input } from "@/modules/common/ui/input";
 import { MultiSelect } from "@/modules/common/ui/multi-select";
 import { Skeleton } from "@/modules/common/ui/skeleton";
 import { valueBehaviourOf } from "../fieldValueBehaviour";
 import { tableListRelationshipSources } from "../relationshipSources";
 import { type DraftValue, listValue, scalarValue } from "../utils/filterDrafts";
+import { identitySourceFor } from "../utils/relationshipFilterValues";
 import { FilterSelect } from "./FilterSelect";
-
-function identitySourceFor<TDocument>(
-  field: ResolvedFieldConfig<TDocument>,
-  sources: Readonly<Record<string, RelationshipSource>>,
-): RelationshipSource | undefined {
-  if (field.filterPicker) {
-    return relationshipSourceForPicker(field.filterPicker, sources);
-  }
-  return field.type === "relationship" ? sources[field.relationTo] : undefined;
-}
 
 type ValueControl =
   | { kind: "presence" }

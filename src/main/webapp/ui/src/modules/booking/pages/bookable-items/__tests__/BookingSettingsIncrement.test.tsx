@@ -157,18 +157,45 @@ describe("Booking settings time increment", () => {
     });
   });
 
+  it.each([
+    ["MINUTES", 15, "600000", "maximumDurationAboveLimit"],
+    ["MINUTES", 15, "10", "maximumDurationBelowIncrement"],
+    ["MINUTES", 15, "20", "maximumDurationMultiple"],
+    ["HOURS", 120, "10000", "maximumDurationAboveLimit"],
+    ["HOURS", 120, "1.5", "maximumDurationBelowIncrement"],
+    ["HOURS", 120, "2.5", "maximumDurationMultiple"],
+    ["DAYS", 1440, "400", "maximumDurationAboveLimit"],
+    ["DAYS", 1440, "0.5", "maximumDurationDays"],
+  ] as const)(
+    "names the broken maximum rule for a %s increment of %i minutes and a maximum of %s in that unit",
+    async (incrementUnit, minutes, typed, key) => {
+      const user = userEvent.setup();
+      serve({ slotGranularityMinutes: minutes, incrementUnit });
+      renderBookingSettingsPage();
+
+      await setNumber(
+        user,
+        await screen.findByRole("spinbutton", { name: "booking:settings.fields.maximumDuration" }),
+        typed,
+      );
+      expect(maximum()).toHaveAccessibleDescription(
+        `booking:settings.fields.maximumDurationDescription booking:settings.errors.${key}`,
+      );
+    },
+  );
+
   it("revalidates an untouched maximum when the unit or quantity changes", async () => {
     const user = userEvent.setup();
     const submitted = serve({ maxBookingDurationMinutes: 90 });
     renderBookingSettingsPage();
 
     await screen.findByRole("spinbutton", { name: "booking:settings.fields.granularity" });
-    expect(screen.queryByText("booking:settings.errors.maximumDuration")).not.toBeInTheDocument();
+    expect(screen.queryByText("booking:settings.errors.maximumDurationBelowIncrement")).not.toBeInTheDocument();
     await user.click(unit("Hours"));
     expect(increment()).toHaveValue(15);
-    expect(screen.getByText("booking:settings.errors.maximumDuration")).toBeVisible();
+    expect(screen.getByText("booking:settings.errors.maximumDurationBelowIncrement")).toBeVisible();
     await setNumber(user, increment(), "1.5");
-    expect(screen.queryByText("booking:settings.errors.maximumDuration")).not.toBeInTheDocument();
+    expect(screen.queryByText("booking:settings.errors.maximumDurationBelowIncrement")).not.toBeInTheDocument();
 
     // 1.5 Hours becomes 1.5 Days: shown invalid, never rounded.
     await user.click(unit("Days"));

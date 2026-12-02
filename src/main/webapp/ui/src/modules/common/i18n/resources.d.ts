@@ -815,7 +815,7 @@ export default interface Resources {
         "notAvailable": "Not available",
         "notAvailableFrom": "Not available · Available from {time}"
       },
-      "description": "Availability period: {period}.{full, select, yes { Available for the full period.} other {{available, select, none {} other { Available: {available}.}}{booking, select, none {} other { Booked: {booking}.}}{blockout, select, none {} other { Unavailable: {blockout}.}}{overlap, select, none {} other { Booked and unavailable: {overlap}.}}}}{gap, select, none {} other { Gap before or after a booking: {gap}.}}{hasNow, select, yes { {now}} other {}}",
+      "description": "Availability period: {period}.{full, select, yes { Available for the full period.} other {}}{available, select, none {} other { Available: {available}.}}{booking, select, none {} other { Booked: {booking}.}}{blockout, select, none {} other { Unavailable: {blockout}.}}{overlap, select, none {} other { Booked and unavailable: {overlap}.}}{gap, select, none {} other { Gap before or after a booking: {gap}.}}{hasNow, select, yes { {now}} other {}}",
       "emptyWindow": "This display window contains no time on this date because the clocks change.",
       "label": "{itemName} availability",
       "now": "Current time: {time}.",
@@ -1769,8 +1769,11 @@ export default interface Resources {
         "incrementRange": "Enter an increment from 1 minute to {max, plural, one {# minute} other {# minutes}}.",
         "incrementWholeDays": "Enter a whole number of days.",
         "incrementWholeMinutes": "The increment must be a whole number of minutes.",
-        "maximumDuration": "Use 0, or a multiple of the time increment ({increment}). The system limit is {limit}.",
+        "maximumDurationAboveLimit": "The maximum cannot exceed the system limit of {limit}.",
+        "maximumDurationBelowIncrement": "The maximum must be 0 or at least the time increment ({increment}).",
         "maximumDurationDays": "The maximum must be 0 or at least {minutes, number} elapsed minutes for this {days, plural, one {#-day} other {#-day}} increment.",
+        "maximumDurationMultiple": "Use 0, or a multiple of the time increment ({increment}).",
+        "maximumDurationWholeMinutes": "The maximum must be a whole number of minutes.",
         "openingHours": "Use an opening start before the end, or enter {midnight} as the end to close at midnight.",
         "save": "RSpace could not save the booking settings. Try again.",
         "stale": "These settings changed after you opened this page. Reload the page and try again."
