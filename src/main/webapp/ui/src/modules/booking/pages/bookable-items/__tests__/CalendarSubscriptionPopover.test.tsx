@@ -441,6 +441,7 @@ describe("CalendarSubscriptionPopover", () => {
       await refreshStarted.promise;
 
       expect(confirm).toHaveFocus();
+      expect(confirm).toHaveAttribute("aria-disabled", "true");
       const linkField = screen.getByRole("textbox", {
         name: "booking:bookableItemDetails.calendarSubscription.copyPrompt",
       });

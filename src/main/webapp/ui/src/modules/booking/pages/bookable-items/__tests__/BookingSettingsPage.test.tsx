@@ -290,9 +290,9 @@ describe("BookingSettingsPage", () => {
     await user.clear(maximum);
     await user.type(maximum, "7");
     expect(maximum).toHaveAccessibleDescription(
-      "booking:settings.fields.maximumDurationDescription booking:settings.errors.maximumDuration",
+      "booking:settings.fields.maximumDurationDescription booking:settings.errors.maximumDurationMultiple",
     );
-    expect(screen.getByText("booking:settings.errors.maximumDuration")).toBeVisible();
+    expect(screen.getByText("booking:settings.errors.maximumDurationMultiple")).toBeVisible();
     await user.click(screen.getByRole("button", { name: "booking:settings.actions.save" }));
 
     expect(patches).toBe(0);
