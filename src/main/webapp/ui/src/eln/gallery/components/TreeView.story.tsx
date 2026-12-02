@@ -217,6 +217,8 @@ export function TreeViewWithFiles(): React.ReactNode {
     list: [mockFolder, mockImageFile, mockPdfFile],
     totalHits: 3,
     loadMore: Optional.empty<() => Promise<void>>(),
+    firstItemIndex: 0,
+    loadPrevious: Optional.empty<() => Promise<void>>(),
     refreshing: false,
   };
 
@@ -261,6 +263,8 @@ export function TreeViewLoading(): React.ReactNode {
     list: [mockFolder, mockImageFile],
     totalHits: 2,
     loadMore: Optional.present(() => Promise.resolve()),
+    firstItemIndex: 0,
+    loadPrevious: Optional.empty<() => Promise<void>>(),
     refreshing: true,
   };
 
@@ -311,6 +315,8 @@ export function TreeViewFoldersOnly(): React.ReactNode {
     list: [mockFolder, mockSubFolder],
     totalHits: 2,
     loadMore: Optional.empty<() => Promise<void>>(),
+    firstItemIndex: 0,
+    loadPrevious: Optional.empty<() => Promise<void>>(),
     refreshing: false,
   };
 

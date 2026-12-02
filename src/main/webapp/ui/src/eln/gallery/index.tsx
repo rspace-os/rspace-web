@@ -105,6 +105,7 @@ const WholePage = ({
   } = useGalleryListing({
     listingOf,
     searchTerm: appliedSearchTerm,
+    pageContaining: autoSelect?.length === 1 ? autoSelect[0] : undefined,
     orderBy,
     sortOrder,
   });
@@ -153,39 +154,6 @@ const WholePage = ({
        */
     }
   }, [autoSelect, galleryListing]);
-
-  /*
-   * A linked item need not be on the first page of its folder, so pages are
-   * loaded until it turns up or the folder runs out. This happens once per
-   * link, and stops once the user sorts or searches, so their own listing
-   * pages only on request. A page is asked for once per listing it would
-   * extend, so a failed page, which leaves the listing as it was, is not asked
-   * for again.
-   */
-  const [autoPagingStoppedFor, setAutoPagingStoppedFor] = React.useState<ReadonlyArray<number> | null>(null);
-  const [pageRequestedFor, setPageRequestedFor] = React.useState<ReadonlyArray<GalleryFile> | null>(null);
-  const stopAutoPaging = () => {
-    setAutoPagingStoppedFor(autoSelect ?? null);
-  };
-  React.useEffect(() => {
-    if (!autoSelect?.length || autoPagingStoppedFor === autoSelect) return;
-    if (liveListing.tag !== "success") return;
-    if (liveListing.value.tag === "empty" || !liveList) {
-      setAutoPagingStoppedFor(autoSelect);
-      return;
-    }
-    if (pageRequestedFor === liveList) return;
-    const wanted = new Set(autoSelect.map((id) => `${id}`));
-    const found = liveList.some(({ id }) => wanted.has(idToString(id).orElse("")));
-    if (found || liveListing.value.loadMore.isEmpty()) {
-      setAutoPagingStoppedFor(autoSelect);
-      return;
-    }
-    liveListing.value.loadMore.do((loadMore) => {
-      setPageRequestedFor(liveList);
-      void loadMore();
-    });
-  }, [autoSelect, autoPagingStoppedFor, pageRequestedFor, liveListing, liveList]);
 
   const [largerViewportSidebarOpenState, setLargerViewportSidebarOpenState] = useUiPreference<boolean>(
     PREFERENCES.GALLERY_SIDEBAR_OPEN,
@@ -319,17 +287,10 @@ const WholePage = ({
                           key={null}
                           sortOrder={sortOrder}
                           orderBy={orderBy}
-                          setSortOrder={(newSortOrder) => {
-                            stopAutoPaging();
-                            setSortOrder(newSortOrder);
-                          }}
-                          setOrderBy={(newOrderBy) => {
-                            stopAutoPaging();
-                            setOrderBy(newOrderBy);
-                          }}
+                          setSortOrder={setSortOrder}
+                          setOrderBy={setOrderBy}
                           appliedSearchTerm={appliedSearchTerm}
                           setAppliedSearchTerm={(newTerm) => {
-                            stopAutoPaging();
                             FetchingData.getSuccessValue(path).do((p) => {
                               if (p.length > 0) {
                                 trackEvent("user:search:folder:gallery");
@@ -547,6 +508,10 @@ function GalleryFileInFolder() {
     };
   }, [fileIdParam, versionParam]);
 
+  const folderId =
+    resolution.tag === "success" && resolution.value.tag !== "redirectToLive" ? resolution.value.folderId : null;
+  const listingOf = React.useMemo(() => (folderId === null ? null : { tag: "folder" as const, folderId }), [folderId]);
+
   const autoSelect = React.useMemo(
     () =>
       Parsers.isNotBottom(fileIdParam)
@@ -575,9 +540,10 @@ function GalleryFileInFolder() {
     error: (error) => t("landingPage.error", { error }),
     success: (resolved) => {
       if (resolved.tag === "redirectToLive") return <Navigate to={galleryItemHref(String(fileIdParam))} replace />;
+      if (!listingOf) return null;
       return (
         <WholePage
-          listingOf={{ tag: "folder", folderId: resolved.folderId }}
+          listingOf={listingOf}
           setSelectedSection={({ mediaType }) => {
             navigate(`/gallery/?mediaType=${mediaType}`);
           }}

@@ -3,9 +3,16 @@ import type React from "react";
 import { useTranslation } from "react-i18next";
 
 /**
- * A simple button, styled for use in the gallery listing to load more items.
+ * A simple button, styled for use in the gallery listing to load more items,
+ * or, with `earlier`, the items before the first one shown.
  */
-export default function LoadMoreButton({ onClick }: { onClick: () => Promise<void> }): React.ReactNode {
+export default function LoadMoreButton({
+  onClick,
+  earlier = false,
+}: {
+  onClick: () => Promise<void>;
+  earlier?: boolean;
+}): React.ReactNode {
   const { t } = useTranslation("gallery");
 
   return (
@@ -19,7 +26,7 @@ export default function LoadMoreButton({ onClick }: { onClick: () => Promise<voi
         paddingRight: "32px",
       }}
     >
-      {t("loadMore")}
+      {earlier ? t("showEarlierItems") : t("loadMore")}
     </Button>
   );
 }

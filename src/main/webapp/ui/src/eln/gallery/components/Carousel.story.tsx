@@ -42,6 +42,8 @@ export function SimpleCarousel() {
             ),
             totalHits: 8,
             loadMore: Optional.empty<() => Promise<void>>(),
+            firstItemIndex: 0,
+            loadPrevious: Optional.empty<() => Promise<void>>(),
             refreshing: false,
           }}
         />
