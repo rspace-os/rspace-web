@@ -6157,6 +6157,16 @@ components:
           type: string
           description: Path inside the filestore; returned with a leading slash and without a trailing slash. Inner slashes are kept, since they name different S3 keys.
           example: /XRD/run.dat
+        nfsId:
+          type: integer
+          format: int64
+          nullable: true
+          description: >
+            The item's own id on the filestore, where the filestore gives its files and folders one:
+            iRODS does; S3, SFTP and SMB do not. Optional, and returned only when the link holds one.
+            An update that sends the same filestore and path without it keeps the stored id; a
+            different id is a change, which only the owner of the filestore can make.
+          example: 10042
       required:
         - filestoreId
         - remotePath

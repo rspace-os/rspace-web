@@ -60,5 +60,26 @@ describe("computed: paramsForBackend", () => {
       // (empty) content trips the backend's mandatory-field content check
       expect(params).not.toHaveProperty("content");
     });
+
+    test("send back the filestore item's own id the API returned", () => {
+      const field = makeMockField({
+        type: "link",
+        allowedRelationTypes: ["IsSourceOf"],
+        link: {
+          relationType: "IsSourceOf",
+          targetGlobalId: null,
+          versionPin: null,
+          filestoreTarget: { filestoreId: 12, remotePath: "/XRD/run.dat", nfsId: 4711 },
+        },
+      });
+
+      const params = field.paramsForBackend as Record<string, unknown>;
+      expect(params.link).toEqual({
+        relationType: "IsSourceOf",
+        targetGlobalId: "",
+        versionPin: null,
+        filestoreTarget: { filestoreId: 12, remotePath: "/XRD/run.dat", nfsId: 4711 },
+      });
+    });
   });
 });

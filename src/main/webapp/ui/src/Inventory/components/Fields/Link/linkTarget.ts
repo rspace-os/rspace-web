@@ -77,7 +77,8 @@ const JAVA_BLANK = /^[\t-\r\u001c-\u0020\u1680\u2000-\u2006\u2008-\u200a\u2028\u
 /**
  * The link target for a file or folder picked inside a filestore, or null for anything else (the
  * filestore itself or its root, an item of another Gallery section). The path is given in the form
- * the server stores, so a re-picked item compares equal to the saved link.
+ * the server stores, so a re-picked item compares equal to the saved link, and the target carries
+ * the item's own id where the filestore gives one.
  */
 export function filestoreTargetOf(file: GalleryFile): { target: FilestoreLinkTarget; filestoreName: string } | null {
   // tested by property, not by class, to keep the Gallery listing module out of the Inventory bundle
@@ -86,8 +87,22 @@ export function filestoreTargetOf(file: GalleryFile): { target: FilestoreLinkTar
   const relativePath = file.remotePath.replace(/^\/+|\/+$/g, "");
   // the server's rule: a blank path is the filestore's root, and a "." or ".." segment resolves to nothing
   if (JAVA_BLANK.test(relativePath) || relativePath.split("/").some((s) => s === "." || s === "..")) return null;
-  return {
-    target: { filestoreId: filestore.id, remotePath: `/${relativePath}` },
-    filestoreName: filestore.name,
-  };
+  const target: FilestoreLinkTarget = { filestoreId: filestore.id, remotePath: `/${relativePath}` };
+  if ("nfsId" in file && typeof file.nfsId === "number") target.nfsId = file.nfsId;
+  return { target, filestoreName: filestore.name };
+}
+
+/**
+ * Same filestore, path and id, an absent id counting as null. Stricter than the server, which keeps
+ * a stored id when the payload has none.
+ */
+export function isSameFilestoreTarget(
+  a: FilestoreLinkTarget | null | undefined,
+  b: FilestoreLinkTarget | null | undefined,
+): boolean {
+  return (
+    (a?.filestoreId ?? null) === (b?.filestoreId ?? null) &&
+    (a?.remotePath ?? null) === (b?.remotePath ?? null) &&
+    (a?.nfsId ?? null) === (b?.nfsId ?? null)
+  );
 }

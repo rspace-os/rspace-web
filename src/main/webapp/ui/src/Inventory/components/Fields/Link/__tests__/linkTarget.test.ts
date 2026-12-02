@@ -1,6 +1,6 @@
 import { describe, expect, it, test } from "vitest";
 import type { GalleryFile } from "@/eln/gallery/useGalleryListing";
-import { filestoreTargetOf, isSelfLink, validateTarget } from "../linkTarget";
+import { filestoreTargetOf, isSameFilestoreTarget, isSelfLink, validateTarget } from "../linkTarget";
 
 describe("validateTarget", () => {
   test("accepts all inventory prefixes, including sample templates", () => {
@@ -130,5 +130,65 @@ describe("filestoreTargetOf", () => {
     const local = { id: 5, name: "gel.png", globalId: "GL5", path: [gallerySubfolder] } as unknown as GalleryFile;
 
     expect(filestoreTargetOf(local)).toBeNull();
+  });
+
+  it("carries the item's own id when the listing gives one, for a file and for a folder", () => {
+    const file = {
+      id: 4711,
+      nfsId: 4711,
+      name: "run.dat",
+      path: [filestoreNode],
+      remotePath: "/XRD/run.dat",
+    } as unknown as GalleryFile;
+    // a folder has an id too (iRODS collection id) and can be listed with a trailing slash
+    const folder = {
+      id: 4712,
+      nfsId: 4712,
+      name: "XRD",
+      path: [filestoreNode],
+      remotePath: "/XRD/",
+    } as unknown as GalleryFile;
+
+    expect(filestoreTargetOf(file)?.target).toEqual({ filestoreId: 12, remotePath: "/XRD/run.dat", nfsId: 4711 });
+    expect(filestoreTargetOf(folder)?.target).toEqual({ filestoreId: 12, remotePath: "/XRD", nfsId: 4712 });
+  });
+
+  it("leaves the id out when the listing gives none", () => {
+    // S3, SFTP and SMB rows carry nfsId: null
+    const file = {
+      id: null,
+      nfsId: null,
+      name: "run.dat",
+      path: [filestoreNode],
+      remotePath: "/XRD/run.dat",
+    } as unknown as GalleryFile;
+
+    expect(filestoreTargetOf(file)?.target).not.toHaveProperty("nfsId");
+  });
+});
+
+describe("isSameFilestoreTarget", () => {
+  const stored = { filestoreId: 12, remotePath: "/XRD/run.dat", nfsId: 4711 };
+
+  it("is true for the same filestore, path and id, and for no target on either side", () => {
+    expect(isSameFilestoreTarget(stored, { ...stored })).toBe(true);
+    expect(isSameFilestoreTarget(null, undefined)).toBe(true);
+  });
+
+  it("reads an absent id as a null one", () => {
+    expect(
+      isSameFilestoreTarget({ filestoreId: 12, remotePath: "/a" }, { filestoreId: 12, remotePath: "/a", nfsId: null }),
+    ).toBe(true);
+  });
+
+  it.each([
+    ["another filestore", { ...stored, filestoreId: 13 }],
+    ["another path", { ...stored, remotePath: "/XRD/other.dat" }],
+    ["another id", { ...stored, nfsId: 9 }],
+    ["no id", { filestoreId: 12, remotePath: "/XRD/run.dat" }],
+    ["no target", null],
+  ])("is false against %s, in either order", (_case, other) => {
+    expect(isSameFilestoreTarget(stored, other)).toBe(false);
+    expect(isSameFilestoreTarget(other, stored)).toBe(false);
   });
 });

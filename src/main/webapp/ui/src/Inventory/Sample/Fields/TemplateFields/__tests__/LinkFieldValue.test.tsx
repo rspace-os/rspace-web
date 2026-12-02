@@ -69,11 +69,13 @@ vi.mock("@/Inventory/components/Fields/Link/LinkField", () => ({
   ),
 }));
 
-const { mockDeploymentProperty, pickedFile } = vi.hoisted(() => {
+const { mockDeploymentProperty, pickedFile, irodsFile } = vi.hoisted(() => {
   const filestoreNode = { id: 12, name: "My S3", path: [] };
   return {
     mockDeploymentProperty: vi.fn(),
     pickedFile: { id: null, name: "run.dat", path: [filestoreNode], remotePath: "/XRD/run.dat" },
+    // the same path as pickedFile, listed with an id of its own as iRODS does
+    irodsFile: { id: 4711, nfsId: 4711, name: "run.dat", path: [filestoreNode], remotePath: "/XRD/run.dat" },
   };
 });
 vi.mock("@/hooks/api/useDeploymentProperty", async (importOriginal) => ({
@@ -85,9 +87,14 @@ vi.mock("@/eln/gallery/picker", async () => {
   return {
     default: ({ open, onSubmit }: { open: boolean; onSubmit: (files: unknown) => void }) =>
       open ? (
-        <button type="button" onClick={() => onSubmit(new RsSet([pickedFile]))}>
-          {"pick run.dat"}
-        </button>
+        <>
+          <button type="button" onClick={() => onSubmit(new RsSet([pickedFile]))}>
+            {"pick run.dat"}
+          </button>
+          <button type="button" onClick={() => onSubmit(new RsSet([irodsFile]))}>
+            {"pick run.dat on iRODS"}
+          </button>
+        </>
       ) : null,
   };
 });
@@ -840,6 +847,88 @@ describe("LinkFieldValue", () => {
     expect(screen.getByRole("combobox", { name: "inventory:fields.extraFields.fields.relationType" })).toHaveValue(
       "References",
     );
+  });
+
+  function committedFilestoreLink(storedId: { nfsId?: number }) {
+    return {
+      relationType: "IsDerivedFrom",
+      targetGlobalId: "",
+      versionPin: null,
+      filestoreTarget: { filestoreId: 12, remotePath: "/XRD/run.dat", ...storedId },
+    };
+  }
+
+  it("keeps the item's own id when only the relation of a committed link is edited", async () => {
+    const user = userEvent.setup();
+    const setAttributesDirty = vi.fn();
+    renderItemField(linkField({ setAttributesDirty, link: committedFilestoreLink({ nfsId: 4711 }) }));
+
+    await user.click(screen.getByRole("button", { name: "inventory:fields.link.linkField.editLink" }));
+    await user.click(screen.getByRole("button", { name: "Open" }));
+    await user.click(screen.getByRole("option", { name: "References" }));
+    await user.click(screen.getByRole("button", { name: "inventory:sample.fields.linkFieldValue.applyLabel" }));
+
+    expect(setAttributesDirty).toHaveBeenCalledWith({
+      link: {
+        relationType: "References",
+        targetGlobalId: "",
+        versionPin: null,
+        filestoreTarget: { filestoreId: 12, remotePath: "/XRD/run.dat", nfsId: 4711 },
+      },
+    });
+  });
+
+  it.each([
+    ["holds another id", { nfsId: 9 }],
+    ["was saved without an id", {}],
+  ])("takes a re-pick of the same path as a change when the link %s", async (_case, storedId) => {
+    const user = userEvent.setup();
+    const setAttributesDirty = vi.fn();
+    renderItemField(linkField({ setAttributesDirty, link: committedFilestoreLink(storedId) }));
+
+    await user.click(screen.getByRole("button", { name: "inventory:fields.link.linkField.editLink" }));
+    await user.click(screen.getByRole("button", { name: "inventory:fields.link.editor.browseFilestores" }));
+    await user.click(await screen.findByRole("button", { name: "pick run.dat on iRODS" }));
+    const apply = screen.getByRole("button", { name: "inventory:sample.fields.linkFieldValue.applyLabel" });
+    expect(apply).toBeEnabled();
+    await user.click(apply);
+
+    expect(setAttributesDirty).toHaveBeenCalledWith({
+      link: {
+        relationType: "IsDerivedFrom",
+        targetGlobalId: "",
+        versionPin: null,
+        filestoreTarget: { filestoreId: 12, remotePath: "/XRD/run.dat", nfsId: 4711 },
+      },
+    });
+  });
+
+  it("does not read a committed link that holds an id as changed", async () => {
+    // an untouched link must not block the record's Save
+    const user = userEvent.setup();
+    const setLinkEditInProgress = vi.fn();
+    renderItemField(linkField({ setLinkEditInProgress, link: committedFilestoreLink({ nfsId: 4711 }) }));
+
+    expect(setLinkEditInProgress).toHaveBeenLastCalledWith(false);
+
+    await user.click(screen.getByRole("button", { name: "inventory:fields.link.linkField.editLink" }));
+    expect(screen.getByRole("button", { name: "inventory:sample.fields.linkFieldValue.applyLabel" })).toBeDisabled();
+  });
+
+  it("does not read a refetched link whose id alone changed as changed", () => {
+    const setLinkEditInProgress = vi.fn();
+    const field = linkField({ setLinkEditInProgress, link: committedFilestoreLink({ nfsId: 9 }) });
+    const { rerender } = renderItemField(field);
+
+    // the same path saved again with another id, e.g. from another tab
+    const refetched = { ...field, link: committedFilestoreLink({ nfsId: 4711 }) } as Field;
+    rerender(
+      <ThemeProvider theme={materialTheme}>
+        <LinkFieldValue field={refetched} sourceGlobalId="SA1" disabled={false} allowFilestoreTarget />
+      </ThemeProvider>,
+    );
+
+    expect(setLinkEditInProgress).toHaveBeenLastCalledWith(false);
   });
 
   it("offers no Browse filestores unless the caller allows a filestore target", () => {

@@ -19,7 +19,7 @@ public class ApiInventoryLinkFilestoreTarget {
 
   private String remotePath;
 
-  /** The file's own id on the filestore, where it has one (iRODS); optional. */
+  /** The file's or folder's own id on the filestore, where it has one (iRODS); optional. */
   @JsonInclude(JsonInclude.Include.NON_NULL)
   private Long nfsId;
 
