@@ -740,11 +740,15 @@ describe("Gallery", () => {
       ],
       beforeReply = (_pageNumber: number) => Promise.resolve(),
       failingPage,
+      errorEnvelopeOncePage,
     }: {
       pages?: ReadonlyArray<ReadonlyArray<ReturnType<typeof listingEntry>>>;
       beforeReply?: (pageNumber: number) => Promise<void>;
       failingPage?: number;
+      /** answered once with an HTTP 200 that carries an `exceptionMessage` */
+      errorEnvelopeOncePage?: number;
     } = {}) {
+      let errorEnvelopeSent = false;
       server.use(
         http.get("/gallery/ajax/getLinkedDocuments/:id", () => HttpResponse.json({ data: [], success: true })),
       );
@@ -766,6 +770,10 @@ describe("Gallery", () => {
           searchParams.get("pageContaining") === String(LINKED_ITEM_ID) && linkedPage >= 0 ? linkedPage : requestedPage;
         await beforeReply(pageNumber);
         if (pageNumber === failingPage) return [500, {}];
+        if (pageNumber === errorEnvelopeOncePage && !errorEnvelopeSent) {
+          errorEnvelopeSent = true;
+          return [200, { exceptionMessage: "Listing failed" }];
+        }
         return [
           200,
           {
@@ -849,6 +857,52 @@ describe("Gallery", () => {
       }
     });
 
+    test("an error answer to Show earlier items alerts once and leaves that page to retry", async () => {
+      const user = userEvent.setup();
+      const restoreConsole = silenceConsole(["error"], ["Listing failed"]);
+      try {
+        mockPagedFolder({ errorEnvelopeOncePage: 0 });
+
+        render(<GalleryStory urlSuffix={`/item/${LINKED_ITEM_ID}`} />);
+
+        const button = await screen.findByRole("button", earlierItems);
+        await user.click(button);
+        expect(await screen.findAllByText("gallery:listing.alerts.retrieveGalleryFilesFailed")).toHaveLength(1);
+        expect(button).toBeVisible();
+
+        await user.click(button);
+        expect(await screen.findByRole("gridcell", newestCard)).toBeInTheDocument();
+        expect(requestedPages()).toEqual([
+          ["0", String(LINKED_ITEM_ID), ""],
+          ["0", null, ""],
+          ["0", null, ""],
+        ]);
+      } finally {
+        restoreConsole();
+      }
+    });
+
+    test("sorting from the linked page reloads from page zero without moving focus into the grid", async () => {
+      const user = userEvent.setup();
+      mockPagedFolder();
+
+      render(<GalleryStory urlSuffix={`/item/${LINKED_ITEM_ID}`} />);
+
+      await screen.findByRole("button", earlierItems);
+      await user.click(screen.getByRole("button", { name: "gallery:mainPanel.sort" }));
+      await user.click(screen.getByText("gallery:mainPanel.sortOptions.name"));
+
+      expect(await screen.findByRole("gridcell", newestCard)).toBeInTheDocument();
+      expect(screen.queryByRole("button", earlierItems)).not.toBeInTheDocument();
+      expect(screen.getByRole("grid", { name: "gallery:mainPanel.gridViewLabel" })).not.toContainElement(
+        document.activeElement as HTMLElement | null,
+      );
+      expect(requestedPages()).toEqual([
+        ["0", String(LINKED_ITEM_ID), ""],
+        ["0", null, ""],
+      ]);
+    });
+
     test("search reloads from page zero and leaves focus on the search field", async () => {
       const user = userEvent.setup();
       mockPagedFolder();
@@ -901,6 +955,31 @@ describe("Gallery", () => {
 
         expect((await screen.findByRole("gridcell", newestCard)).parentElement).toHaveFocus();
         expect(screen.queryByRole("button", earlierItems)).not.toBeInTheDocument();
+      },
+    );
+
+    test.each(["grid", "tree"])(
+      "%s leaves focus where the user moved it while the earlier page loaded",
+      async (view) => {
+        const user = userEvent.setup();
+        const earlierPage = Promise.withResolvers<void>();
+        mockPagedFolder({ beforeReply: (pageNumber) => (pageNumber === 0 ? earlierPage.promise : Promise.resolve()) });
+
+        render(<GalleryStory urlSuffix={`/item/${LINKED_ITEM_ID}`} />);
+
+        await screen.findByRole("gridcell", linkedCard);
+        if (view === "tree") {
+          await user.click(screen.getByRole("button", { name: "gallery:mainPanel.views" }));
+          await user.click(screen.getByText("gallery:mainPanel.treeView"));
+        }
+        await user.click(await screen.findByRole("button", earlierItems));
+        const search = screen.getByPlaceholderText("gallery:mainPanel.searchPlaceholder");
+        await user.click(search);
+
+        earlierPage.resolve();
+
+        expect(await screen.findByRole(view === "grid" ? "gridcell" : "treeitem", newestCard)).toBeInTheDocument();
+        expect(search).toHaveFocus();
       },
     );
 

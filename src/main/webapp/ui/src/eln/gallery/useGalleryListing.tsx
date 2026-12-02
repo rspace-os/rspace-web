@@ -1019,8 +1019,9 @@ export function useGalleryListing({
 
   /**
    * The id of a record whose page the listing should open on, such as the item
-   * a Gallery link names. It applies to the first load only, until a response
-   * that carried it succeeds; every later reload starts at the first page.
+   * a Gallery link names. Each load of the first page sends it until a response
+   * that carried it succeeds; after that, reloads start at the first page until
+   * a different id is passed.
    */
   pageContaining?: number;
 }): {
@@ -1778,6 +1779,7 @@ export function useGalleryListing({
           params: listingParams(p, s, requestedPage),
         });
         if (superseded) return;
+        throwListingError(data);
         const files = parseGalleryFiles(data, token, p);
         if (prepending) {
           setGalleryListing((listing) => [...files, ...listing]);
@@ -1789,7 +1791,17 @@ export function useGalleryListing({
         setRequestedPage(null);
       } catch (e) {
         console.error(e);
-        if (!superseded) setRequestedPage(null);
+        if (superseded) return;
+        setRequestedPage(null);
+        if (e instanceof Error) {
+          addAlert(
+            mkAlert({
+              variant: "error",
+              title: t("listing.alerts.retrieveGalleryFilesFailed"),
+              message: e.message,
+            }),
+          );
+        }
       }
     })();
     return () => {
@@ -1819,7 +1831,8 @@ export function useGalleryListing({
    * refreshes the listing as it is then. A reload, or a newer request, cancels
    * a refresh on its way through the cleanup. The handled request is read but
    * is not a dependency, so marking it does not cancel the refresh just
-   * started.
+   * started. A request made while the listing loads waits and then runs once,
+   * since the action behind it may have finished after the load's response.
    */
   React.useEffect(() => {
     if (loading || refreshRequest === handledRefreshRequest) return;
