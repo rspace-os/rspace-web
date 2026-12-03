@@ -6729,8 +6729,7 @@ export default interface Resources {
     "header": {
       "runAs": {
         "activeBanner": "Currently operating as {0}."
-      },
-      "switchToEnglish": "{0} in English"
+      }
     },
     "mainMenu": {
       "heading": "Welcome!"
