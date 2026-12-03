@@ -1,6 +1,8 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
+import type { CollectionConfig } from "@/modules/common/collection/config";
+import { resolveCollectionConfig } from "@/modules/common/collection/resolveConfig";
 import { TableList } from "../TableList";
 import type { FilterState, TableListFeatures } from "../types";
 import { config, records, type TestRecord } from "./fixtures/tableList";
@@ -83,5 +85,55 @@ describe("TableList search", () => {
 
     await advancePastDebounce();
     expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it("searches target fields in a client-side to-many relationship", () => {
+    type RelatedRecord = {
+      id: string;
+      title: string;
+      targets: { relationTo: "people"; value: readonly { name: string }[] };
+    };
+    const relationshipConfig = resolveCollectionConfig<RelatedRecord>({
+      slug: "relatedRecords",
+      idField: "id",
+      labels: { singularKey: "tableListExamples:record", pluralKey: "tableListExamples:records" },
+      useAsTitle: "title",
+      defaultColumns: ["title"],
+      listSearchableFields: ["targets.name"],
+      fields: [
+        { name: "id", type: "text", labelKey: "tableListExamples:fields.id", list: false },
+        { name: "title", type: "text", labelKey: "tableListExamples:fields.title" },
+        {
+          name: "targets",
+          type: "relationship",
+          relationTo: "people",
+          hasMany: true,
+          labelKey: "tableListExamples:fields.collaborators",
+          list: false,
+        },
+      ],
+    } satisfies CollectionConfig<RelatedRecord>);
+    const relatedRows: readonly RelatedRecord[] = [
+      { id: "1", title: "Matching", targets: { relationTo: "people", value: [{ name: "Ada" }] } },
+      { id: "2", title: "Other", targets: { relationTo: "people", value: [{ name: "Grace" }] } },
+    ];
+
+    render(
+      <TableList<RelatedRecord>
+        config={relationshipConfig}
+        rows={relatedRows}
+        getRowId={(row) => row.id}
+        clientSide
+        features={{
+          filtering: { value: { search: "ada", expression: null }, onChange: vi.fn() },
+          sorting: false,
+          pagination: false,
+          columns: false,
+        }}
+      />,
+    );
+
+    expect(screen.getByRole("cell", { name: "Matching" })).toBeVisible();
+    expect(screen.queryByRole("cell", { name: "Other" })).not.toBeInTheDocument();
   });
 });
