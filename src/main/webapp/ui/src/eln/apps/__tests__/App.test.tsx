@@ -7,10 +7,13 @@ import userEvent from "@testing-library/user-event";
 import App from "../App";
 import "@/__tests__/assertSemanticHeadings";
 import { ThemeProvider } from "@mui/material/styles";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import MockAdapter from "axios-mock-adapter";
 import { silenceConsole } from "@/__tests__/helpers/silenceConsole";
+import { server } from "@/__tests__/mswServer";
 import axios from "@/common/axios";
 import ErrorBoundary from "@/components/ErrorBoundary";
+import { languagePreferenceHandlers } from "@/modules/common/language/__tests__/languageMocks";
 import materialTheme from "../../../theme";
 import allIntegrationsAreDisabled from "./allIntegrationsAreDisabled.json";
 
@@ -45,15 +48,19 @@ beforeEach(() => {
   mockAxios.onGet("livechatProperties").reply(200, {
     livechatEnabled: false,
   });
+  // The app bar's Language entry reads the preference once the user has loaded.
+  server.use(...languagePreferenceHandlers());
 });
 
 function renderApp() {
   return render(
-    <ThemeProvider theme={materialTheme}>
-      <ErrorBoundary>
-        <App />
-      </ErrorBoundary>
-    </ThemeProvider>,
+    <QueryClientProvider client={new QueryClient()}>
+      <ThemeProvider theme={materialTheme}>
+        <ErrorBoundary>
+          <App />
+        </ErrorBoundary>
+      </ThemeProvider>
+    </QueryClientProvider>,
   );
 }
 
