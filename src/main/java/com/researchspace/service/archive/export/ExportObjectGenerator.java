@@ -45,6 +45,7 @@ import java.net.MalformedURLException;
 import java.net.URISyntaxException;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -120,6 +121,13 @@ public class ExportObjectGenerator {
 
   protected void setExportConfig(IArchiveExportConfig exportConfig) {
     this.exportConfig = exportConfig;
+  }
+
+  // the exporter's language, resolved once per export
+  private Locale locale;
+
+  protected void setLocale(Locale locale) {
+    this.locale = locale;
   }
 
   /*
@@ -262,7 +270,7 @@ public class ExportObjectGenerator {
       ExportedRecord exportedRecord) {
     exportedRecord.setOutFile(outputDocFile);
     exportedRecord.setRecordFolder(recordFolder);
-    getWriter().writeExportObject(outputDocFile, exportedRecord);
+    getWriter().writeExportObject(outputDocFile, exportedRecord, locale);
     archived.add(exportedRecord);
   }
 

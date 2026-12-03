@@ -26,6 +26,9 @@ import com.researchspace.archive.model.IArchiveExportConfig;
 import com.researchspace.core.testutil.FileTestUtils;
 import com.researchspace.core.util.FieldParserConstants;
 import com.researchspace.core.util.ZipUtils;
+import com.researchspace.i18n.LanguageSettings;
+import com.researchspace.i18n.LanguageSettingsHolder;
+import com.researchspace.i18n.StoredLanguageSettings;
 import com.researchspace.linkedelements.FieldContents;
 import com.researchspace.linkedelements.FieldParser;
 import com.researchspace.model.Community;
@@ -42,6 +45,7 @@ import com.researchspace.model.UserGroup;
 import com.researchspace.model.audit.AuditedEntity;
 import com.researchspace.model.core.GlobalIdentifier;
 import com.researchspace.model.field.Field;
+import com.researchspace.model.preference.Preference;
 import com.researchspace.model.record.BaseRecord;
 import com.researchspace.model.record.Folder;
 import com.researchspace.model.record.Notebook;
@@ -79,6 +83,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.test.util.ReflectionTestUtils;
 
 /**
  * This test class is outside of the Spring tests transaction environment. This is because auditing
@@ -202,6 +207,45 @@ public class ArchiveManagerServiceIT extends RealTransactionSpringTestBase {
     Collection<File> mathSVGFiles =
         FileUtils.listFiles(tempImportFolder, new String[] {"svg"}, true);
     assertThat(mathSVGFiles).hasSize(1);
+  }
+
+  @Test
+  public void htmlExportIsInTheExportersLanguage() throws Exception {
+    User user = createInitAndLoginAnyUser();
+    StructuredDocument doc = createBasicDocumentInRootFolderWithText(user, "text");
+    userMgr.setPreference(Preference.UI_LANGUAGE, "de-DE", user.getUsername());
+    LanguageSettingsHolder holder = applicationContext.getBean(LanguageSettingsHolder.class);
+    Object previous = ReflectionTestUtils.getField(holder, "current");
+    // only en-US ships, so enable de-DE directly; its text falls back to en-US
+    ReflectionTestUtils.setField(
+        holder,
+        "current",
+        new StoredLanguageSettings(
+            new LanguageSettings(List.of("en-US", "de-DE"), "en-US", true, false), "test"));
+    try {
+      ArchiveExportConfig expCfg = createDefaultArchiveConfig(user, tempExportFolder);
+      ImmutableExportRecordList list = createExportList(doc.getOid(), expCfg);
+      expCfg.setArchiveType(ArchiveExportConfig.HTML);
+      archiveService =
+          applicationContext.getBean("htmlexportWriter", ArchiveExportServiceManager.class);
+      String zipFileName =
+          archiveService
+              .exportArchive(new ArchiveManifest(), list, expCfg)
+              .getExportFile()
+              .getName();
+      ZipUtils.extractZip(new File(tempExportFolder, zipFileName), tempImportFolder);
+
+      Collection<File> htmlFiles =
+          FileUtils.listFiles(tempImportFolder, new String[] {"html"}, true);
+      assertThat(htmlFiles).isNotEmpty();
+      for (File html : htmlFiles) {
+        assertThat(FileUtils.readFileToString(html, StandardCharsets.UTF_8))
+            .as(html.getName())
+            .contains("<html lang=\"de-DE\">");
+      }
+    } finally {
+      ReflectionTestUtils.setField(holder, "current", previous);
+    }
   }
 
   @Test

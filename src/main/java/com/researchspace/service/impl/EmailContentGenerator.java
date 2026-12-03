@@ -1,5 +1,6 @@
 package com.researchspace.service.impl;
 
+import com.researchspace.model.User;
 import com.researchspace.service.EmailContent;
 import com.researchspace.service.LocaleBoundMessages;
 import com.researchspace.service.MessageSourceUtils;
@@ -36,11 +37,40 @@ public class EmailContentGenerator {
       Object[] subjectArgs,
       String htmlTemplate,
       Map<String, Object> velocityModel) {
-    Locale locale = getLocale();
+    return render(getLocale(), subjectKey, subjectArgs, htmlTemplate, velocityModel);
+  }
+
+  /**
+   * Renders an email in its recipient's language, as {@link UserLocaleService#getLocaleFor(User)}
+   * resolves it.
+   *
+   * @param recipient the person the email is for, or null for the default language
+   */
+  public EmailContent renderFor(
+      User recipient,
+      String subjectKey,
+      Object[] subjectArgs,
+      String htmlTemplate,
+      Map<String, Object> velocityModel) {
+    return render(
+        userLocaleService.getLocaleFor(recipient),
+        subjectKey,
+        subjectArgs,
+        htmlTemplate,
+        velocityModel);
+  }
+
+  private EmailContent render(
+      Locale locale,
+      String subjectKey,
+      Object[] subjectArgs,
+      String htmlTemplate,
+      Map<String, Object> velocityModel) {
     String subject = messages.getMessage(subjectKey, subjectArgs, locale);
     return fromHtmlFragment(subject, mergeTemplate(htmlTemplate, velocityModel, locale), locale);
   }
 
+  /** The default language, for emails whose recipient has no account or is not known here. */
   Locale getLocale() {
     return userLocaleService.getDefaultLocale();
   }
