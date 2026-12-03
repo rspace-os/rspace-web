@@ -17,27 +17,6 @@ public record OpenApiOperationDocumentation(
     Map<String, Object> extensions,
     Map<Integer, Class<?>> problemSchemas) {
 
-  public OpenApiOperationDocumentation(
-      String summary,
-      String description,
-      List<String> tags,
-      boolean deprecated,
-      Object requestExample,
-      Object responseExample,
-      Map<Integer, Response> responses,
-      Map<String, Object> extensions) {
-    this(
-        summary,
-        description,
-        tags,
-        deprecated,
-        requestExample,
-        responseExample,
-        responses,
-        extensions,
-        Map.of());
-  }
-
   /** Documentation for one response. Error responses also carry their stable problem codes. */
   public record Response(String description, Map<String, String> errors) {
     public Response(String description, String errorCode) {
@@ -88,7 +67,7 @@ public record OpenApiOperationDocumentation(
 
   public static final OpenApiOperationDocumentation EMPTY =
       new OpenApiOperationDocumentation(
-          null, null, List.of(), false, null, null, Map.of(), Map.of());
+          null, null, List.of(), false, null, null, Map.of(), Map.of(), Map.of());
 
   public OpenApiOperationDocumentation {
     problemSchemas = Map.copyOf(problemSchemas);
