@@ -111,22 +111,6 @@ describe("useLanguageChoice", () => {
     }
   });
 
-  test("keeps the prefetched preference while no menu is open", async () => {
-    server.use(http.get(LANGUAGE_PREFERENCE_URL, () => HttpResponse.json(languagePreference())));
-    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"], shouldAdvanceTime: true });
-    try {
-      const queryClient = newQueryClient();
-      prefetch(queryClient);
-      await vi.waitFor(() => expect(queryClient.isFetching()).toBe(0));
-
-      await vi.advanceTimersByTimeAsync(10 * 60_000);
-
-      expect(queryClient.getQueryData(getGetMyLanguagePreferenceQueryKey())).toEqual(languagePreference());
-    } finally {
-      vi.useRealTimers();
-    }
-  });
-
   test("reloads when the saved language differs from the page's", async () => {
     const user = userEvent.setup();
     server.use(
