@@ -67,6 +67,11 @@ export function isRelationshipWireSelector(selector: string): boolean {
   return /^[^.]+\.(?:value|relationTo)$/.test(selector);
 }
 
+/** `<relationship>.globalId` searches a relationship by the target's global ID, an exact match. */
+export function isGlobalIdSelector(selector: string): boolean {
+  return /^[^.]+\.globalId$/.test(selector);
+}
+
 const relationshipFieldsGroup: CollectionTranslationKey = "tableList.fieldGroups.relationshipFields";
 const customFieldsGroup: CollectionTranslationKey = "tableList.fieldGroups.customFields";
 
