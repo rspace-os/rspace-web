@@ -171,6 +171,37 @@ describe("useLanguageChoice", () => {
     expect(await within(profile.container).findByText("chosen: en-US")).toBeInTheDocument();
   });
 
+  test("a read that started before a save in another root does not bring back the old choice", async () => {
+    const user = userEvent.setup();
+    let holdReads = false;
+    let releaseReads = () => {};
+    const heldReads = new Promise<void>((resolve) => {
+      releaseReads = resolve;
+    });
+    server.use(
+      http.get(LANGUAGE_PREFERENCE_URL, async () => {
+        if (holdReads) await heldReads;
+        return HttpResponse.json(preference());
+      }),
+      http.put(LANGUAGE_PREFERENCE_URL, () => HttpResponse.json(preference({ language: "en-US" }))),
+    );
+    const appBar = renderChooser("en-US");
+    const profileClient = newQueryClient();
+    const profile = renderChooser("en-US", profileClient);
+    expect(await within(profile.container).findByText("chosen: automatic")).toBeInTheDocument();
+    holdReads = true;
+    void profileClient.refetchQueries({ queryKey: getGetMyLanguagePreferenceQueryKey() });
+    await vi.waitFor(() => expect(profileClient.isFetching()).toBe(1));
+
+    await user.click(within(appBar.container).getByRole("button", { name: "Save" }));
+    expect(await within(profile.container).findByText("chosen: en-US")).toBeInTheDocument();
+    releaseReads();
+
+    await vi.waitFor(() => expect(profileClient.isFetching()).toBe(0));
+    expect(profileClient.getQueryData(getGetMyLanguagePreferenceQueryKey())).toMatchObject({ language: "en-US" });
+    expect(within(profile.container).getByText("chosen: en-US")).toBeInTheDocument();
+  });
+
   test("saves Automatic as null", async () => {
     const user = userEvent.setup();
     let saved: unknown;
