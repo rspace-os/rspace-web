@@ -3,12 +3,15 @@ import TranslateIcon from "@mui/icons-material/Translate";
 import Alert from "@mui/material/Alert";
 import AlertTitle from "@mui/material/AlertTitle";
 import Button from "@mui/material/Button";
+import ClickAwayListener from "@mui/material/ClickAwayListener";
 import ListItemIcon from "@mui/material/ListItemIcon";
 import ListItemText from "@mui/material/ListItemText";
-import Menu from "@mui/material/Menu";
 import MenuItem from "@mui/material/MenuItem";
+import MenuList from "@mui/material/MenuList";
+import Paper, { paperClasses } from "@mui/material/Paper";
+import Popper from "@mui/material/Popper";
 import { useQueryClient } from "@tanstack/react-query";
-import { type KeyboardEvent, type ReactNode, useMemo, useState } from "react";
+import { type KeyboardEvent, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import AccentMenuItem from "@/components/AccentMenuItem";
 import type { MuiLanguageMenuSlot } from "@/components/AppBar";
@@ -35,7 +38,14 @@ function LanguageMenuItem({ closeAccountMenu }: { closeAccountMenu: () => void }
   const preference = useLanguagePreference();
   const { save, isSaving } = useLanguageChoice();
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
-  const [layer, setLayer] = useState<HTMLLIElement | null>(null);
+  const popper = useRef<{ update: () => unknown } | null>(null);
+  const accountMenu = anchor?.closest<HTMLElement>(`.${paperClasses.root}`) ?? null;
+  useEffect(() => {
+    // Opened while the account menu still grows, the submenu was placed against its transform; place it again.
+    const place = () => popper.current?.update();
+    accountMenu?.addEventListener("transitionend", place);
+    return () => accountMenu?.removeEventListener("transitionend", place);
+  }, [accountMenu]);
   if (!canChoose(preference)) return null;
   const inLanguage = pageLanguage();
   const current = currentChoice(preference);
@@ -56,6 +66,11 @@ function LanguageMenuItem({ closeAccountMenu }: { closeAccountMenu: () => void }
     closeAccountMenu();
     if (value !== current) save(value);
   };
+  // Back to the Language entry, with the account menu still open.
+  const backToEntry = () => {
+    anchor?.focus();
+    setAnchor(null);
+  };
   return (
     <>
       <AccentMenuItem
@@ -71,53 +86,60 @@ function LanguageMenuItem({ closeAccountMenu }: { closeAccountMenu: () => void }
         }}
       />
       {/*
-       * MUI hides everything in a modal's container but the modal from assistive technology. Mounted inside the
-       * account menu, the submenu leaves that menu, and the Language entry it expands, readable. The account menu
-       * already locks the page's scroll.
+       * Not a modal: a modal would hide the account menu from assistive technology, or, mounted in its list, put focus
+       * guards among its items. The account menu's paper holds the submenu, after its list, so the account menu's
+       * focus trap lets focus in; fixed positioning keeps the paper from clipping it.
        */}
-      <li role="none" ref={setLayer} />
-      <Menu
-        container={layer}
-        disableScrollLock
+      <Popper
+        open={Boolean(anchor)}
         anchorEl={anchor}
-        open={Boolean(anchor && layer)}
-        onClose={() => setAnchor(null)}
-        anchorOrigin={{ vertical: "top", horizontal: "left" }}
-        transformOrigin={{ vertical: "top", horizontal: "right" }}
-        slotProps={{
-          list: {
-            "aria-label": t("language.menu.label"),
-            // Back to the Language entry, with the account menu still open; the submenu restores focus as it closes.
-            onKeyDown: (event: KeyboardEvent<HTMLUListElement>) => {
-              if (event.key === "ArrowLeft") {
-                event.preventDefault();
-                event.stopPropagation();
-                setAnchor(null);
-              }
-            },
-          },
-          // About eight languages tall, then it scrolls; typing a letter jumps to a language.
-          paper: { sx: { maxHeight: "min(344px, calc(100vh - 96px))" } },
+        container={accountMenu}
+        popperRef={(instance) => {
+          popper.current = instance;
         }}
+        placement="left-start"
+        popperOptions={{ strategy: "fixed" }}
+        role="presentation"
+        sx={(theme) => ({ zIndex: theme.zIndex.modal })}
       >
-        {options.map((option) => (
-          // The selected item takes focus when the menu opens, which scrolls it into view.
-          <MenuItem
-            key={option.value}
-            role="menuitemradio"
-            aria-checked={option.value === current}
-            selected={option.value === current}
-            disabled={isSaving}
-            onClick={() => choose(option.value)}
+        <ClickAwayListener onClickAway={() => setAnchor(null)}>
+          <Paper
+            elevation={8}
+            // About eight languages tall, then it scrolls; typing a letter jumps to a language.
+            sx={{ maxHeight: "min(344px, calc(100vh - 96px))", overflowY: "auto" }}
+            onKeyDown={(event: KeyboardEvent<HTMLDivElement>) => {
+              // The account menu would otherwise act on these keys too: they reach it through the React tree.
+              event.stopPropagation();
+              if (["ArrowLeft", "Escape", "Tab"].includes(event.key)) {
+                event.preventDefault();
+                backToEntry();
+              }
+            }}
           >
-            <ListItemIcon>{option.value === current ? <CheckIcon fontSize="small" /> : null}</ListItemIcon>
-            <ListItemText>{option.label}</ListItemText>
-            {option.detail ? (
-              <ListItemText sx={{ ml: 3, textAlign: "right", color: "text.secondary" }}>{option.detail}</ListItemText>
-            ) : null}
-          </MenuItem>
-        ))}
-      </Menu>
+            {/* The selected item takes focus when the menu opens, which scrolls it into view. */}
+            <MenuList autoFocusItem aria-label={t("language.menu.label")}>
+              {options.map((option) => (
+                <MenuItem
+                  key={option.value}
+                  role="menuitemradio"
+                  aria-checked={option.value === current}
+                  selected={option.value === current}
+                  disabled={isSaving}
+                  onClick={() => choose(option.value)}
+                >
+                  <ListItemIcon>{option.value === current ? <CheckIcon fontSize="small" /> : null}</ListItemIcon>
+                  <ListItemText>{option.label}</ListItemText>
+                  {option.detail ? (
+                    <ListItemText sx={{ ml: 3, textAlign: "right", color: "text.secondary" }}>
+                      {option.detail}
+                    </ListItemText>
+                  ) : null}
+                </MenuItem>
+              ))}
+            </MenuList>
+          </Paper>
+        </ClickAwayListener>
+      </Popper>
     </>
   );
 }
