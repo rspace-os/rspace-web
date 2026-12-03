@@ -8,8 +8,8 @@ import static org.mockito.Mockito.when;
 
 import com.researchspace.service.JsonMessageSource;
 import com.researchspace.service.MessageSourceUtils;
-import com.researchspace.service.UserLocaleService;
 import com.researchspace.slack.SlackMessage;
+import com.researchspace.testutils.TestUserLocales;
 import com.researchspace.webapp.controller.RecordAccessDeniedException;
 import com.researchspace.webapp.integrations.slack.SlackServiceImpl.MessageHistory;
 import java.net.URISyntaxException;
@@ -35,7 +35,7 @@ public class SlackServiceTest {
     slackService.setRestTemplate(restTemplate);
     ReflectionTestUtils.setField(
         slackService, "messages", new MessageSourceUtils(new JsonMessageSource()));
-    ReflectionTestUtils.setField(slackService, "userLocaleService", new UserLocaleService());
+    ReflectionTestUtils.setField(slackService, "userLocaleService", TestUserLocales.englishOnly());
   }
 
   @Test

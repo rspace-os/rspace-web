@@ -94,7 +94,8 @@ public class HTMLArchiveExporter extends AbstractArchiveExporter
   private String processNfsExportsTemplate(Set<ArchivalNfsFile> allNfs) {
     Map<String, Object> velocityModel = new HashMap<String, Object>();
     velocityModel.put("nfsList", allNfs);
-    velocityModel.put("msg", new LocaleBoundMessages(messages, userLocaleService.getLocale()));
+    velocityModel.put(
+        "msg", new LocaleBoundMessages(messages, userLocaleService.getDefaultLocale()));
     String msg =
         VelocityEngineUtils.mergeTemplateIntoString(
             velocity, "nfsExports.vm", "UTF-8", velocityModel);
@@ -261,7 +262,8 @@ public class HTMLArchiveExporter extends AbstractArchiveExporter
     velocityModel.put("folderName", pageTitle);
     velocityModel.put("manifest", manifest);
     velocityModel.put("includeLinkToNfsEports", includeLinkToNfsEports);
-    velocityModel.put("msg", new LocaleBoundMessages(messages, userLocaleService.getLocale()));
+    velocityModel.put(
+        "msg", new LocaleBoundMessages(messages, userLocaleService.getDefaultLocale()));
     String msg =
         VelocityEngineUtils.mergeTemplateIntoString(
             velocity, "htmlIndex.vm", "UTF-8", velocityModel);
@@ -271,7 +273,8 @@ public class HTMLArchiveExporter extends AbstractArchiveExporter
   private String processAZIndexTemplate(List<IndexItem> indexItems) {
     Map<String, Object> velocityModel = new HashMap<String, Object>();
     velocityModel.put("indexItems", indexItems);
-    velocityModel.put("msg", new LocaleBoundMessages(messages, userLocaleService.getLocale()));
+    velocityModel.put(
+        "msg", new LocaleBoundMessages(messages, userLocaleService.getDefaultLocale()));
     String msg =
         VelocityEngineUtils.mergeTemplateIntoString(
             velocity, "a-zIndex.vm", "UTF-8", velocityModel);
