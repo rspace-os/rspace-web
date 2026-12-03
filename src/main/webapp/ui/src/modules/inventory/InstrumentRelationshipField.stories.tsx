@@ -5,8 +5,8 @@ import { expect, userEvent, within } from "storybook/test";
 import * as v from "valibot";
 import { resolveCollectionConfig } from "@/modules/common/collection/resolveConfig";
 import { RenderFields } from "@/modules/common/collection-form/RenderFields";
-import type { RelationshipOptions, ToOneRelationshipValue } from "@/modules/common/collection-form/RenderFields.types";
 import I18nRoot from "@/modules/common/i18n/I18nRoot";
+import type { RelationshipOptions, ToOneRelationshipValue } from "@/modules/common/relationship-picker/types";
 import { InventoryItem } from "@/modules/common/ui/inventory-item";
 import { instrumentRelationshipSources } from "./instrumentRelationshipSource";
 

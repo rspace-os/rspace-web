@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { useTranslation } from "react-i18next";
 import { RelationshipPicker } from "@/modules/common/relationship-picker/RelationshipPicker";
 import { databaseId } from "@/modules/common/relationship-picker/sources";
+import type { RelationshipOption } from "@/modules/common/relationship-picker/types";
 import {
   Combobox,
   ComboboxChip,
@@ -18,7 +19,7 @@ import {
 import { Skeleton } from "@/modules/common/ui/skeleton";
 import { FormField } from "../FormField";
 import { emptyNullableValue } from "../fieldValues";
-import type { ControlProps, FieldRendererProps, RelationshipOption } from "../RenderFields.types";
+import type { ControlProps, FieldRendererProps } from "../RenderFields.types";
 import { relationshipIdentifiers } from "./relationshipIdentifiers";
 
 function relationshipGlobalId(value: unknown, prefix: string): string {

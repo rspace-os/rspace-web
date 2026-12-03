@@ -6,11 +6,12 @@ import { expect, userEvent, within } from "storybook/test";
 import * as v from "valibot";
 import { resolveCollectionConfig } from "@/modules/common/collection/resolveConfig";
 import I18nRoot from "@/modules/common/i18n/I18nRoot";
+import type { RelationshipOptions, ToOneRelationshipValue } from "@/modules/common/relationship-picker/types";
 import { Card, CardContent, CardHeader, CardTitle } from "@/modules/common/ui/card";
 import { Switch } from "@/modules/common/ui/switch";
 import { dependsOn } from "./dependencies";
 import { RenderFields } from "./RenderFields";
-import type { FormFieldConfig, RelationshipOptions, ToOneRelationshipValue } from "./RenderFields.types";
+import type { FormFieldConfig } from "./RenderFields.types";
 import { FormWithValues } from "./renderFieldsStorySupport.story";
 import { useCollectionForm } from "./useCollectionForm";
 
