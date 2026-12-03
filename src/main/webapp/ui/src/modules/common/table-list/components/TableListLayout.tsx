@@ -26,18 +26,6 @@ const subscribeOnline = (onChange: () => void) => onlineManager.subscribe(onChan
 
 const getOnline = () => onlineManager.isOnline();
 
-/** Restyles shared components rendered inside the table to its compact look. */
-const childOverrides = [
-  // Item rows carry their own padding; inside a table cell they sit flush.
-  "[&_[data-inventory-item]]:p-0",
-  // Small corners on badges, buttons and inputs, even where a caller rounds them more.
-  "[&_[data-slot=badge]]:rounded-sm",
-  "[&_[data-slot=button]]:rounded-sm",
-  "[&_[data-slot=input]]:rounded-sm",
-  // Compact icons throughout; `!` beats the size classes components put on their own icons.
-  "[&_svg]:size-3.5!",
-].join(" ");
-
 export function TableListLayout<TDocument extends Record<string, unknown>>({
   config,
   rows,
@@ -103,7 +91,7 @@ export function TableListLayout<TDocument extends Record<string, unknown>>({
   const { uiColumns: tableUiColumns, interaction } = useRowActionColumn({ rowActions, uiColumns, rows, getRowId });
   return (
     <TableListAlertsStoreProvider store={alerts}>
-      <section ref={attachFocus} data-table-list className={`text-foreground ${childOverrides}`}>
+      <section ref={attachFocus} data-table-list className="text-foreground">
         {hideHeader ? null : (
           <div className={cn(variant === "card" && "mb-5")}>
             <TableListHeader
