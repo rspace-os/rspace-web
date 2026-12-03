@@ -1,6 +1,5 @@
 package com.researchspace.booking.api.v2;
 
-import com.fasterxml.jackson.annotation.JsonAnySetter;
 import com.researchspace.api.v2.auth.ApiV2Caller;
 import com.researchspace.booking.service.BookingDisplayPreferencesManager;
 import com.researchspace.booking.service.BookingDisplayPreferencesManager.ResolvedBookingDisplayPreferences;
@@ -58,11 +57,6 @@ public final class BookingDisplayPreferencesController {
               example = "America/New_York",
               nullable = true)
           String customTimezone) {
-
-    @JsonAnySetter
-    void rejectUnknownField(String fieldName, Object ignoredValue) {
-      throw new IllegalArgumentException(fieldName);
-    }
 
     BookingDisplaySettings settings() {
       return new BookingDisplaySettings(
