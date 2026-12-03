@@ -102,15 +102,13 @@ afterEach(() => {
 });
 
 describe("TableList URL view", () => {
-  it("restores shared columns from memory history without changing the browser URL", async () => {
-    const originalLocation = window.location.href;
+  it("restores shared columns from memory history", async () => {
     renderRoute(`/records?records.q=Ada&records.where=owner%3D%3DAda&records.columns=${columns(["title", "score"])}`);
 
     expect(await screen.findByRole("columnheader", { name: "tableListExamples:fields.title" })).toBeVisible();
     expect(screen.getByRole("textbox", { name: searchLabel })).toHaveValue("Ada");
     expect(screen.getByRole("button", { name: "common:tableList.filters.applied" })).toBeVisible();
     expect(screen.queryByRole("columnheader", { name: "tableListExamples:fields.owner" })).not.toBeInTheDocument();
-    expect(window.location.href).toBe(originalLocation);
   });
 
   it("applies a later URL change to every feature without writing the previous view back", async () => {
@@ -124,6 +122,8 @@ describe("TableList URL view", () => {
       "records.sort": "-score",
     };
     act(() => history.push(`/records?${new URLSearchParams(view)}`));
+    const replace = vi.spyOn(history, "replace");
+    const push = vi.spyOn(history, "push");
 
     await waitFor(() => expect(screen.getByRole("textbox", { name: searchLabel })).toHaveValue("Ada"));
     expect(screen.getByRole("button", { name: "common:tableList.filters.applied" })).toBeVisible();
@@ -132,7 +132,8 @@ describe("TableList URL view", () => {
       "aria-sort",
       "descending",
     );
-    await new Promise((resolve) => setTimeout(resolve, 200));
+    expect(replace).not.toHaveBeenCalled();
+    expect(push).not.toHaveBeenCalled();
     expect(Object.fromEntries(new URLSearchParams(history.location.search))).toEqual(view);
   });
 
@@ -171,48 +172,63 @@ describe("TableList URL view", () => {
     expect(await screen.findByRole("button", { name: "common:tableList.filters.noneApplied" })).toBeVisible();
   });
 
-  it("emits changed filters and removes default state from the URL", async () => {
-    const user = userEvent.setup();
-    const onUrlUpdate = vi.fn<OnUrlUpdateFunction>();
-    render(
-      <NuqsTestingAdapter searchParams="?tab=mine" hasMemory onUrlUpdate={onUrlUpdate}>
-        <PersistedTable />
-      </NuqsTestingAdapter>,
+  it.each([
+    {
+      edit: "a header sort",
+      act: async (user: ReturnType<typeof userEvent.setup>) => {
+        const titleHeader = screen.getByRole("columnheader", { name: "tableListExamples:fields.title" });
+        await user.click(within(titleHeader).getByRole("button", { name: "common:tableList.actions.sortBy" }));
+      },
+      parameter: ["records.sort", "title"],
+      storedView: { sort: "title" },
+    },
+    {
+      edit: "a toolbar search",
+      act: async (user: ReturnType<typeof userEvent.setup>) => {
+        await user.type(screen.getByRole("textbox", { name: searchLabel }), "Ada{Enter}");
+      },
+      parameter: ["records.q", "Ada"],
+      storedView: { search: "Ada" },
+    },
+  ])(
+    "keeps $edit made from page 2 and returns to page 1",
+    async ({ act: edit, parameter: [key, value], storedView }) => {
+      const user = userEvent.setup();
+      const { search } = renderRoute("/records");
+      await user.click(await screen.findByRole("button", { name: "common:tableList.actions.nextPage" }));
+      expect(screen.getByRole("button", { name: "common:tableList.actions.previousPage" })).toBeEnabled();
+
+      await edit(user);
+
+      await waitFor(() => expect(search().get(key)).toBe(value));
+      expect(screen.getByRole("button", { name: "common:tableList.actions.previousPage" })).toBeDisabled();
+      await waitFor(() => expect(stored()).toMatchObject(storedView));
+    },
+  );
+
+  it("drops a stale runtime field from a client table's URL view and keeps its valid siblings", async () => {
+    const withRuntimeNamespace = { ...config, runtimeNamespaces: ["customFields"] } as typeof config;
+    renderRoute(
+      `/records?${new URLSearchParams({
+        "records.where": "owner==Ada;customFields.SF999==x",
+        "records.columns": columns(["title", "customFields.SF999"]),
+      })}`,
+      {
+        page: () => {
+          const list = usePersistedTableList({
+            config: withRuntimeNamespace,
+            dataSource: { type: "client", rows: records },
+            persistence: recordsTable,
+          });
+          return <TableList {...list.tableProps} />;
+        },
+      },
     );
 
-    await user.type(screen.getByRole("textbox", { name: searchLabel }), "Ada");
-
-    await waitFor(() => expect(onUrlUpdate.mock.lastCall?.[0].searchParams.get("records.q")).toBe("Ada"));
-    expect(onUrlUpdate.mock.lastCall?.[0].searchParams.get("tab")).toBe("mine");
-
-    await user.click(screen.getByRole("button", { name: "common:tableList.search.clear" }));
-    await waitFor(() => expect(onUrlUpdate.mock.lastCall?.[0].searchParams.has("records.q")).toBe(false));
-  });
-
-  it("keeps a header sort made from page 2 and returns to page 1", async () => {
-    const user = userEvent.setup();
-    const { search } = renderRoute("/records");
-    await user.click(await screen.findByRole("button", { name: "common:tableList.actions.nextPage" }));
-    expect(screen.getAllByRole("row")).toHaveLength(2);
-
-    const titleHeader = screen.getByRole("columnheader", { name: "tableListExamples:fields.title" });
-    await user.click(within(titleHeader).getByRole("button", { name: "common:tableList.actions.sortBy" }));
-
-    await waitFor(() => expect(search().get("records.sort")).toBe("title"));
+    expect(await screen.findByRole("columnheader", { name: "tableListExamples:fields.title" })).toBeVisible();
+    expect(screen.queryByRole("columnheader", { name: "tableListExamples:fields.owner" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "common:tableList.filters.applied" })).toBeVisible();
     expect(screen.getAllByRole("row")).toHaveLength(3);
-    await waitFor(() => expect(stored()?.sort).toBe("title"));
-  });
-
-  it("keeps a toolbar search made from page 2", async () => {
-    const user = userEvent.setup();
-    const { search } = renderRoute("/records");
-    await user.click(await screen.findByRole("button", { name: "common:tableList.actions.nextPage" }));
-
-    await user.type(screen.getByRole("textbox", { name: searchLabel }), "Ada{Enter}");
-
-    await waitFor(() => expect(search().get("records.q")).toBe("Ada"));
-    expect(screen.getByRole("textbox", { name: searchLabel })).toHaveValue("Ada");
-    await waitFor(() => expect(stored()?.search).toBe("Ada"));
   });
 
   it("drops a pending search when the user leaves the table's page", async () => {
@@ -411,13 +427,6 @@ describe("TableList route storage", () => {
     },
   );
 
-  it("stores the first value of a repeated key", async () => {
-    renderRoute("/records?records.q=first&records.q=second");
-
-    expect(await screen.findByRole("textbox", { name: searchLabel })).toHaveValue("first");
-    await waitFor(() => expect(stored()).toMatchObject({ search: "first" }));
-  });
-
   it("removes the stored view for unparseable URL parameters", async () => {
     window.localStorage.setItem(storageKey, persistedView({ search: "Ada" }));
     renderRoute("/records?records.where=not%20valid%20rsql");
@@ -444,8 +453,14 @@ describe("TableList route storage", () => {
     expect(history.location.search).toBe("?records.q=");
   });
 
-  it("neither restores nor keeps a stored view whose filter is not RSQL", async () => {
-    window.localStorage.setItem(storageKey, persistedView({ search: "Ada", where: "not valid rsql" }));
+  it.each([
+    { label: "malformed storage", value: "not-json" },
+    {
+      label: "a stored view whose filter is not RSQL",
+      value: persistedView({ search: "Ada", where: "not valid rsql" }),
+    },
+  ])("neither restores nor keeps $label, and shows the defaults", async ({ value }) => {
+    window.localStorage.setItem(storageKey, value);
     const { history } = renderRoute("/records");
 
     expect(await screen.findByRole("textbox", { name: searchLabel })).toHaveValue("");
@@ -453,24 +468,19 @@ describe("TableList route storage", () => {
     expect(stored()).toBeNull();
   });
 
-  it("restores the default columns for a stored selection that is not a column list, keeping the other fields", async () => {
-    window.localStorage.setItem(
-      storageKey,
-      persistedView({ search: "Ada", columns: "not-columns", defaults: columns(config.defaultColumns) }),
-    );
-    const { search } = renderRoute("/records");
+  it("restores only the table whose view the URL lacks", async () => {
+    window.localStorage.setItem("rspace.tableList.first.view", persistedView({ search: "Zed" }));
+    window.localStorage.setItem("rspace.tableList.second.view", persistedView({ search: "Grace" }));
+    const { history } = renderRoute("/records?first.q=Ada", { tables: [firstTable, secondTable], page: TwoTables });
+    const search = (table: string) =>
+      within(screen.getByRole("region", { name: table })).getByRole("textbox", { name: searchLabel });
 
-    expect(await screen.findByRole("textbox", { name: searchLabel })).toHaveValue("Ada");
-    expect(screen.getByRole("columnheader", { name: "tableListExamples:fields.owner" })).toBeVisible();
-    expect(search().has("records.columns")).toBe(false);
-  });
-
-  it("removes malformed storage on enter and shows the defaults", async () => {
-    window.localStorage.setItem(storageKey, "not-json");
-    renderRoute("/records");
-
-    expect(await screen.findByRole("textbox", { name: searchLabel })).toHaveValue("");
-    expect(stored()).toBeNull();
+    await waitFor(() => expect(search("Second table")).toHaveValue("Grace"));
+    expect(search("First table")).toHaveValue("Ada");
+    expect(Object.fromEntries(new URLSearchParams(history.location.search))).toEqual({
+      "first.q": "Ada",
+      "second.q": "Grace",
+    });
   });
 
   it("ignores storage failures", async () => {

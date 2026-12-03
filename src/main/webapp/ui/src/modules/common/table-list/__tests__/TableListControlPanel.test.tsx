@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
+import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { OAUTH_TOKEN } from "@/__tests__/mocks/oauthTokenMocks";
 import { server } from "@/__tests__/mswServer";
@@ -10,6 +11,7 @@ import { TableListControlPanel } from "../components/TableListControlPanel";
 import { TableList } from "../TableList";
 import type { TableListFeatures } from "../types";
 import { config, emptyFilters, records, type TestRecord } from "./fixtures/tableList";
+import { chooseFilterField } from "./tableListTestHelpers";
 
 function tableWithFeatures(features: TableListFeatures<TestRecord>) {
   return <TableList config={config} rows={records} getRowId={(row) => row.id} features={features} />;
@@ -169,6 +171,7 @@ describe("TableList control panel", () => {
       label: "flags a reordering of the default columns",
       columns: ["owner", "title", "score", "enabled", "modifiedAt"],
       buttonName: "common:tableList.columns.customised",
+      reset: "visible",
     },
   ])("$label", ({ columns, buttonName, count, reset }) => {
     renderWithColumns(columns);
@@ -232,5 +235,121 @@ describe("TableList control panel", () => {
     expect(onSortingChange).toHaveBeenCalledWith(config.defaultSort);
     expect(onColumnsChange).toHaveBeenCalledWith(config.defaultColumns);
     expect(onPageChange).toHaveBeenCalledWith({ pageIndex: 0, pageSize: 2 });
+  });
+
+  it.each([
+    {
+      change: "Apply in the filter panel",
+      edit: async (user: ReturnType<typeof userEvent.setup>) => {
+        await user.click(screen.getByRole("button", { name: "common:tableList.filters.noneApplied" }));
+        await user.click(screen.getByRole("button", { name: "common:tableList.actions.addFilter" }));
+        await user.type(screen.getByRole("textbox", { name: "common:tableList.filters.value" }), "Alpha");
+        await user.click(screen.getByRole("button", { name: "common:tableList.actions.applyFilters" }));
+      },
+    },
+    {
+      change: "a new rule in the sort panel",
+      edit: async (user: ReturnType<typeof userEvent.setup>) => {
+        await user.click(screen.getByRole("button", { name: "common:tableList.sorting.applied" }));
+        await user.click(screen.getByRole("button", { name: "common:tableList.actions.addSort" }));
+        await user.click(await screen.findByRole("menuitem", { name: "tableListExamples:fields.title" }));
+      },
+    },
+  ])("returns to the first page after $change", async ({ edit }) => {
+    const user = userEvent.setup();
+    const onPageChange = vi.fn();
+    render(
+      tableWithFeatures({
+        filtering: { value: emptyFilters, onChange: vi.fn() },
+        sorting: { value: config.defaultSort ?? [], onChange: vi.fn() },
+        pagination: { value: { pageIndex: 2, pageSize: 2 }, rowCount: 10, onChange: onPageChange },
+        columns: false,
+      }),
+    );
+
+    await edit(user);
+
+    expect(onPageChange).toHaveBeenCalledWith({ pageIndex: 0, pageSize: 2 });
+  });
+
+  it("shows a filtered field as a column, or hides it, from its rule", async () => {
+    const user = userEvent.setup();
+    const onColumnsChange = vi.fn();
+    render(
+      tableWithFeatures({
+        filtering: { value: emptyFilters, onChange: vi.fn() },
+        sorting: false,
+        pagination: false,
+        columns: { value: ["title", "owner"], onChange: onColumnsChange },
+      }),
+    );
+    await user.click(screen.getByRole("button", { name: "common:tableList.filters.noneApplied" }));
+    await user.click(screen.getByRole("button", { name: "common:tableList.actions.addFilter" }));
+    const alsoShow = () => screen.getByRole("checkbox", { name: "common:tableList.filters.alsoShowAsColumn" });
+    expect(alsoShow()).toBeChecked();
+
+    await user.click(alsoShow());
+    expect(onColumnsChange).toHaveBeenLastCalledWith(["owner"]);
+
+    await chooseFilterField(user, "tableListExamples:fields.score");
+    expect(alsoShow()).not.toBeChecked();
+    await user.click(alsoShow());
+    expect(onColumnsChange).toHaveBeenLastCalledWith(["title", "owner", "score"]);
+    expect(onColumnsChange).toHaveBeenCalledTimes(2);
+  });
+
+  it("offers no column toggle on a filter rule when columns are disabled", async () => {
+    const user = userEvent.setup();
+    render(
+      tableWithFeatures({
+        filtering: { value: emptyFilters, onChange: vi.fn() },
+        sorting: false,
+        pagination: false,
+        columns: false,
+      }),
+    );
+    await user.click(screen.getByRole("button", { name: "common:tableList.filters.noneApplied" }));
+    await user.click(screen.getByRole("button", { name: "common:tableList.actions.addFilter" }));
+
+    expect(
+      screen.queryByRole("checkbox", { name: "common:tableList.filters.alsoShowAsColumn" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("replaces the open filter panel's drafts when the applied filter changes elsewhere", async () => {
+    const user = userEvent.setup();
+    function Harness() {
+      const [filters, setFilters] = useState(emptyFilters);
+      return (
+        <>
+          <button
+            type="button"
+            onClick={() =>
+              setFilters({
+                search: "",
+                expression: { kind: "comparison", field: "owner", operator: "equals", value: "Grace" },
+              })
+            }
+          >
+            {"Go back"}
+          </button>
+          {tableWithFeatures({
+            filtering: { value: filters, onChange: setFilters },
+            sorting: false,
+            pagination: false,
+            columns: false,
+          })}
+        </>
+      );
+    }
+    render(<Harness />);
+    await user.click(screen.getByRole("button", { name: "common:tableList.filters.noneApplied" }));
+    await user.click(screen.getByRole("button", { name: "common:tableList.actions.addFilter" }));
+    await user.type(screen.getByRole("textbox", { name: "common:tableList.filters.value" }), "Stale draft");
+
+    await user.click(screen.getByRole("button", { name: "Go back" }));
+
+    expect(screen.queryByDisplayValue("Stale draft")).not.toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "common:tableList.filters.value" })).toHaveValue("Grace");
   });
 });
