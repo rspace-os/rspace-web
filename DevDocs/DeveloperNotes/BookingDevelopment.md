@@ -14,6 +14,11 @@ includes after their dependencies. `recurring-changeLog.xml` follows the
 application changesets, and `customUpdates-changeLog.xml` remains the final
 include.
 
+The Booking changesets are unreleased, so they are still edited in place to
+keep each table in its final shape. Liquibase rejects an edited changeset on a
+database that already ran it (checksum validation), so reset any development or
+feature-branch database that ran an earlier version of these changesets.
+
 ## Static development seed
 
 [`changeLog-rsdev-booking-dev-seed.xml`](../../src/main/resources/sqlUpdates/changeLog-rsdev-booking-dev-seed.xml)
