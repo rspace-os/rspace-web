@@ -308,7 +308,7 @@ describe("RenderFields radio select", () => {
     await expect.element(form.subscriptionOption("On")).toBeChecked();
     await expect.element(form.subscriptionOption("Off")).toBeDisabled();
 
-    await form.toggleAllowOff();
+    await form.toggleEnabled();
     await expect.element(form.subscriptionOption("Off")).not.toBeDisabled();
     await form.chooseSubscription("Off");
 
@@ -320,7 +320,7 @@ describe("RenderFields radio select", () => {
   test("does not change a read-only radio choice", async () => {
     render(<RadioSelect readOnly />);
 
-    await form.toggleAllowOff();
+    await form.toggleEnabled();
     await form.chooseSubscription("Off");
     await expect.element(form.subscriptionOption("On")).toBeChecked();
   });
