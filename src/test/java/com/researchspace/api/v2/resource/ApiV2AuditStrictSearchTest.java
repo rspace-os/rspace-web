@@ -1186,7 +1186,8 @@ class ApiV2AuditStrictSearchTest {
         false,
         search,
         searchableFields,
-        Set.of());
+        Set.of(),
+        Map.of());
   }
 
   private Path write(String filename, String content) throws IOException {
