@@ -3,24 +3,24 @@ import { HttpResponse, http } from "msw";
 import { describe, expect, it } from "vitest";
 import { server } from "@/__tests__/mswServer";
 import { ApiV2ProblemError } from "@/modules/common/api/v2/ApiV2ProblemError";
+import { getBookingCalendarSubscription } from "@/modules/common/api/v2/generated/booking-configurations/booking-configurations";
 import type { ApiV2Problem } from "@/modules/common/api/v2/generated/models/apiV2Problem";
-
 import {
   calendarApplicationUrls,
-  createCalendarSubscription,
+  calendarSubscriptionQuery,
   createUserCalendarSubscription,
-  fetchCalendarSubscriptionStatus,
-  fetchItemCalendarLinks,
   fetchUserCalendarSubscriptionStatus,
-  revokeCalendarSubscription,
   revokeUserCalendarSubscription,
-  rotateCalendarSubscription,
   rotateUserCalendarSubscription,
-  toWebcalUrl,
 } from "../bookableItemCalendarSubscription";
 
 const path = "/api/v2/booking-configurations/7/calendar-subscription";
 const timestamp = "2026-08-27T12:00:00.000Z";
+
+async function fetchCalendarSubscriptionStatus(configurationId: number, signal?: AbortSignal) {
+  const { select } = calendarSubscriptionQuery(configurationId);
+  return select?.(await getBookingCalendarSubscription(configurationId, { signal }));
+}
 
 describe("bookable item calendar subscription client", () => {
   it("gets and validates inactive and active status with the current URL", async () => {
@@ -77,53 +77,6 @@ describe("bookable item calendar subscription client", () => {
     await expect(fetchCalendarSubscriptionStatus(7)).rejects.toThrow();
   });
 
-  it("creates without a precondition and accepts HTTP or HTTPS context-path URLs", async () => {
-    const bodies: unknown[] = [];
-    server.use(
-      http.post(path, async ({ request }) => {
-        bodies.push(await request.text());
-        expect(request.headers.get("If-Match")).toBeNull();
-        return HttpResponse.json(
-          {
-            active: true,
-            updatedAt: timestamp,
-            subscriptionUrl: "http://localhost:8097/rspace/public/booking/calendars/feed.ics?token=value",
-          },
-          { status: 201, headers: { ETag: '"current"' } },
-        );
-      }),
-    );
-
-    await expect(createCalendarSubscription(7)).resolves.toMatchObject({ active: true, etag: '"current"' });
-    expect(bodies).toEqual([""]);
-  });
-
-  it("rotates through the rotate endpoint with the current ETag", async () => {
-    server.use(
-      http.post(`${path}/rotate`, ({ request }) => {
-        expect(request.headers.get("If-Match")).toBe('"current"');
-        return HttpResponse.json(
-          { active: true, updatedAt: timestamp, subscriptionUrl: "https://example.test/feed.ics?token=next" },
-          { headers: { ETag: '"next"' } },
-        );
-      }),
-    );
-
-    await expect(rotateCalendarSubscription(7, '"current"')).resolves.toMatchObject({
-      subscriptionUrl: "https://example.test/feed.ics?token=next",
-      etag: '"next"',
-    });
-  });
-
-  it("rejects malformed creation documents", async () => {
-    server.use(
-      http.post(path, () =>
-        HttpResponse.json({ active: false, updatedAt: null, subscriptionUrl: "javascript:alert(1)" }),
-      ),
-    );
-    await expect(createCalendarSubscription(7)).rejects.toThrow();
-  });
-
   it("parses a 403 API problem", async () => {
     const status = 403;
     server.use(
@@ -138,30 +91,14 @@ describe("bookable item calendar subscription client", () => {
     await expect(request).rejects.toEqual(expect.any(ApiV2ProblemError));
     await expect(request).rejects.toMatchObject({ status, code: `problem.${status}` });
   });
-
-  it("revokes only on a 204 response and does not parse a body", async () => {
-    let method = "";
-    server.use(
-      http.delete(path, ({ request }) => {
-        method = request.method;
-        return new HttpResponse(null, { status: 204 });
-      }),
-    );
-    await expect(revokeCalendarSubscription(7)).resolves.toBeUndefined();
-    expect(method).toBe("DELETE");
-
-    server.use(http.delete(path, () => HttpResponse.json({ active: false }, { status: 200 })));
-    await expect(revokeCalendarSubscription(7)).rejects.toThrow();
-  });
 });
 
 describe("calendar application URLs", () => {
   it("converts only the HTTP scheme and encodes complete application URLs", () => {
     const feed = "https://rspace.example/context/public/booking/calendars/feed.ics?token=a_b-c";
     const webcal = "webcal://rspace.example/context/public/booking/calendars/feed.ics?token=a_b-c";
-    expect(toWebcalUrl(feed)).toBe(webcal);
-    expect(toWebcalUrl(feed.replace("https://", "http://"))).toBe(webcal);
-    expect(() => toWebcalUrl("ftp://rspace.example/feed.ics")).toThrow();
+    expect(calendarApplicationUrls(feed.replace("https://", "http://")).apple).toBe(webcal);
+    expect(() => calendarApplicationUrls("ftp://rspace.example/feed.ics")).toThrow();
     expect(calendarApplicationUrls(feed)).toEqual({
       apple: webcal,
       google: `https://calendar.google.com/calendar/r?cid=${encodeURIComponent(webcal)}`,
@@ -224,21 +161,12 @@ describe("user booking calendar subscription client", () => {
     expect(methods).toEqual(["GET", "POST", "POST rotate", "DELETE"]);
   });
 
-  it("lists the caller's item links and rejects unsafe URLs", async () => {
-    const itemLinksPath = "/api/v2/users/me/bookable-item-calendar-subscriptions";
-    const link = {
-      configurationId: 7,
-      itemGlobalId: "IN12",
-      itemName: "Confocal",
-      updatedAt: timestamp,
-      subscriptionUrl: "https://example.test/feed.ics?token=item",
-    };
-    server.use(http.get(itemLinksPath, () => HttpResponse.json({ docs: [link] })));
-    await expect(fetchItemCalendarLinks()).resolves.toEqual([link]);
-
+  it("rejects malformed creation documents", async () => {
     server.use(
-      http.get(itemLinksPath, () => HttpResponse.json({ docs: [{ ...link, subscriptionUrl: "javascript:alert(1)" }] })),
+      http.post(userPath, () =>
+        HttpResponse.json({ active: false, updatedAt: null, subscriptionUrl: "javascript:alert(1)" }),
+      ),
     );
-    await expect(fetchItemCalendarLinks()).rejects.toThrow();
+    await expect(createUserCalendarSubscription()).rejects.toThrow();
   });
 });
