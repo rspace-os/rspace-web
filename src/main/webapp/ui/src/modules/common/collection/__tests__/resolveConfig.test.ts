@@ -96,6 +96,99 @@ describe("resolveCollectionConfig", () => {
       () => resolveCollectionConfig({ ...relationshipConfig, listSearchableFields: ["target.name", "target.name"] }),
       "Duplicate searchable",
     ],
+    [
+      "renderer dependency on an unknown field",
+      () =>
+        resolveCollectionConfig({
+          ...input,
+          fields: input.fields.map((field) =>
+            field.name === "title" ? { ...field, list: { dependencies: ["missing" as "score"] } } : field,
+          ),
+        }),
+      "Unknown renderer dependency for title field: missing",
+    ],
+    [
+      "default sort on an unsortable field",
+      () =>
+        resolveCollectionConfig({
+          ...input,
+          fields: input.fields.map((field) =>
+            field.name === "score" ? { ...field, capabilities: { sortable: false } } : field,
+          ),
+          defaultSort: [{ field: "score", direction: "asc" }],
+        }),
+      "Default sort field is not sortable: score",
+    ],
+    [
+      "default page size missing from the limits",
+      () => resolveCollectionConfig({ ...input, pagination: { defaultLimit: 7, limits: [5, 10] } }),
+      "Pagination limits must include the default limit",
+    ],
+    [
+      "non-positive page size",
+      () => resolveCollectionConfig({ ...input, pagination: { defaultLimit: 0, limits: [0, 10] } }),
+      "Pagination limits must be positive",
+    ],
+    [
+      "wildcard rule on a non-text field",
+      () =>
+        resolveCollectionConfig({
+          ...input,
+          fields: input.fields.map((field) =>
+            field.name === "score" ? { ...field, capabilities: { supportsWildcards: true } } : field,
+          ),
+        }),
+      "Wildcards are not compatible with number field score",
+    ],
+    [
+      "title field hidden from lists",
+      () =>
+        resolveCollectionConfig({
+          ...input,
+          fields: input.fields.map((field) => (field.name === "title" ? { ...field, list: false } : field)),
+        }),
+      "The title field must be visible in lists",
+    ],
+    [
+      "default column that is not listable",
+      () => resolveCollectionConfig({ ...input, defaultColumns: ["title", "id"] }),
+      "Default column is not listable: id",
+    ],
+    [
+      "duplicate default column",
+      () => resolveCollectionConfig({ ...input, defaultColumns: ["title", "title"] }),
+      "Duplicate default column: title",
+    ],
+    [
+      "field without a label",
+      () =>
+        resolveCollectionConfig({
+          ...input,
+          fields: [...input.fields, { name: "unlabelled" as "score", type: "number" } as never],
+        }),
+      "Field needs a labelKey, label or derivedLabel: unlabelled",
+    ],
+    [
+      "searchable field that is not listable",
+      () =>
+        resolveCollectionConfig({
+          ...input,
+          fields: input.fields.map((field) => (field.name === "id" ? { ...field, list: false } : field)),
+          listSearchableFields: ["id"],
+        }),
+      "Searchable field is not listable: id",
+    ],
+    [
+      "searchable field without contains",
+      () =>
+        resolveCollectionConfig({
+          ...input,
+          fields: input.fields.map((field) =>
+            field.name === "title" ? { ...field, capabilities: { filterOperators: ["equals"] } } : field,
+          ),
+        }),
+      "Searchable field does not support contains: title",
+    ],
   ])("rejects a %s", (_name, resolve, message) => {
     expect(resolve).toThrow(message);
   });

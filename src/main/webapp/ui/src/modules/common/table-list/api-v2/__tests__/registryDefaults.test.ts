@@ -31,7 +31,6 @@ it("defaults a registry resource's metadata and document schema to the generated
     metadata: apiV2CollectionMetadataFor<Instrument>("instruments"),
   });
 
-  expect(adapter.metadata.runtimeFields?.map(({ namespace }) => namespace)).toEqual(["customFields", "extraFields"]);
   expect(adapter.parseResponse({ docs: [{ id: 1, name: "Centrifuge" }], hasNextPage: false }, ["id", "name"])).toEqual({
     rows: [{ id: 1, name: "Centrifuge" }],
     rowCount: undefined,

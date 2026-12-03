@@ -82,10 +82,7 @@ describe("encodeInstants", () => {
     const [document] = v.parse(v.object({ docs: v.tuple([v.object({ untouched: v.unknown() })]) }), encoded).docs;
     expect(document.untouched).toBe(untouched);
     expect(input.docs[0].start).toBeInstanceOf(Temporal.Instant);
-  });
-
-  it("returns a container without instants as it is", () => {
-    const input = { docs: [{ id: 1 }] };
-    expect(encodeInstants(input)).toBe(input);
+    const withoutInstants = { docs: [{ id: 1 }] };
+    expect(encodeInstants(withoutInstants)).toBe(withoutInstants);
   });
 });

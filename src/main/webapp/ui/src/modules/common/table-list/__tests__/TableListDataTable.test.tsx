@@ -9,9 +9,7 @@ import type { CollectionConfig } from "@/modules/common/collection/config";
 import { resolveCollectionConfig } from "@/modules/common/collection/resolveConfig";
 import { formatDateTime } from "@/modules/common/i18n/localeFormat";
 import commonEnglish from "@/modules/common/i18n/locales/en-US/common.json";
-import { parseRsqlExpression, serializeRsqlExpression } from "../rsql";
 import { TableList } from "../TableList";
-import type { FilterExpression, FilterState } from "../types";
 import { config, firstPage, records, type TestRecord } from "./fixtures/tableList";
 
 const checkboxForRow = (title: string) =>
@@ -136,87 +134,7 @@ describe("TableList data table", () => {
     expect(screen.getByText("1,2,3")).toBeVisible();
   });
 
-  it("reflects sorting through aria-sort", async () => {
-    const user = userEvent.setup();
-    function Harness() {
-      const [sorting, setSorting] = useState<readonly { field: keyof TestRecord; direction: "asc" | "desc" }[]>([]);
-      return (
-        <TableList
-          config={config}
-          rows={records}
-          getRowId={(row) => row.id}
-          features={{
-            filtering: false,
-            sorting: { value: sorting, onChange: setSorting },
-            pagination: false,
-            columns: false,
-          }}
-        />
-      );
-    }
-    render(<Harness />);
-
-    const titleHeader = screen.getByRole("columnheader", { name: "tableListExamples:fields.title" });
-    expect(titleHeader).toHaveAttribute("aria-sort", "none");
-    await user.click(screen.getAllByRole("button", { name: "common:tableList.actions.sortBy" })[0]);
-    expect(titleHeader).toHaveAttribute("aria-sort", "ascending");
-  });
-
-  it.each<{
-    operator: "equals" | "greaterThan";
-    value: string;
-    expectedIds: readonly string[];
-  }>([
-    { operator: "equals", value: "2026-08-02T10:00:00Z", expectedIds: ["3"] },
-    { operator: "greaterThan", value: "2026-08-01T10:00:00Z", expectedIds: ["2", "3"] },
-  ])("keeps $operator date-time filtering stable after an RSQL round-trip", ({ operator, value, expectedIds }) => {
-    const initialExpression: FilterExpression<TestRecord> = {
-      kind: "comparison",
-      field: "modifiedAt",
-      operator,
-      value,
-    };
-    const restoredExpression = parseRsqlExpression(serializeRsqlExpression(initialExpression), config);
-    if (restoredExpression?.kind !== "comparison") {
-      throw new Error("Expected a restored date-time comparison");
-    }
-    function table(filters: FilterState<TestRecord>) {
-      return (
-        <TableList
-          config={config}
-          rows={records}
-          getRowId={(row) => row.id}
-          clientSide
-          renderRows={(rows) => (
-            <ol aria-label="Filtered record IDs">
-              {rows.map((row) => (
-                <li key={row.id}>{row.id}</li>
-              ))}
-            </ol>
-          )}
-          features={{
-            filtering: { value: filters, onChange: vi.fn() },
-            sorting: false,
-            pagination: false,
-            columns: false,
-          }}
-        />
-      );
-    }
-    const visibleIds = () =>
-      within(screen.getByRole("list", { name: "Filtered record IDs" }))
-        .getAllByRole("listitem")
-        .map((item) => item.textContent ?? "");
-    const { rerender } = render(table({ search: "", expression: initialExpression }));
-
-    expect(visibleIds()).toEqual(expectedIds);
-
-    rerender(table({ search: "", expression: restoredExpression }));
-
-    expect(visibleIds()).toEqual(expectedIds);
-  });
-
-  it("keeps remote rows in server order when sorting changes", async () => {
+  it("keeps remote rows in server order when a header sort changes aria-sort", async () => {
     const user = userEvent.setup();
     const serverRows = [records[2], records[0], records[1]];
     const renderedTitles = () =>
@@ -228,34 +146,56 @@ describe("TableList data table", () => {
     function Harness() {
       const [sorting, setSorting] = useState<readonly { field: keyof TestRecord; direction: "asc" | "desc" }[]>([]);
       return (
-        <>
-          <button type="button" onClick={() => setSorting([{ field: "title", direction: "asc" }])}>
-            {"Change remote sorting"}
-          </button>
-          <TableList
-            config={config}
-            rows={serverRows}
-            getRowId={(row) => row.id}
-            features={{
-              filtering: false,
-              sorting: { value: sorting, onChange: setSorting },
-              pagination: false,
-              columns: false,
-            }}
-          />
-        </>
+        <TableList
+          config={config}
+          rows={serverRows}
+          getRowId={(row) => row.id}
+          features={{
+            filtering: false,
+            sorting: { value: sorting, onChange: setSorting },
+            pagination: false,
+            columns: false,
+          }}
+        />
       );
     }
 
     render(<Harness />);
+    const titleHeader = screen.getByRole("columnheader", { name: "tableListExamples:fields.title" });
+    expect(titleHeader).toHaveAttribute("aria-sort", "none");
     expect(renderedTitles()).toEqual(["Gamma", "Alpha", "Beta"]);
 
-    await user.click(screen.getByRole("button", { name: "Change remote sorting" }));
-    expect(screen.getByRole("columnheader", { name: "tableListExamples:fields.title" })).toHaveAttribute(
-      "aria-sort",
-      "ascending",
-    );
+    await user.click(within(titleHeader).getByRole("button", { name: "common:tableList.actions.sortBy" }));
+
+    expect(titleHeader).toHaveAttribute("aria-sort", "ascending");
     expect(renderedTitles()).toEqual(["Gamma", "Alpha", "Beta"]);
+  });
+
+  it("calls renderRows only with rows, and shows the loading, empty and error states around it", () => {
+    const renderRows = vi.fn((rows: readonly TestRecord[]) => <p>{`${rows.length} rows`}</p>);
+    const props = {
+      config,
+      rows: [] as readonly TestRecord[],
+      getRowId: (row: TestRecord) => row.id,
+      renderRows,
+      features: { filtering: false, sorting: false, pagination: false, columns: false } as const,
+    };
+    const { rerender } = render(<TableList {...props} status="loading" />);
+    expect(screen.getByRole("region", { name: "common:tableList.view" })).toHaveAttribute("aria-busy", "true");
+    expect(renderRows).not.toHaveBeenCalled();
+
+    rerender(<TableList {...props} />);
+    expect(screen.getByText("common:tableList.empty.title")).toBeVisible();
+    expect(renderRows).not.toHaveBeenCalled();
+
+    rerender(<TableList {...props} renderRowsWhenEmpty />);
+    expect(renderRows).toHaveBeenLastCalledWith([]);
+    expect(screen.getByText("0 rows")).toBeVisible();
+
+    renderRows.mockClear();
+    rerender(<TableList {...props} renderRowsWhenEmpty status="error" error={new Error("Down")} />);
+    expect(screen.getByText("common:tableList.error.title")).toBeVisible();
+    expect(renderRows).not.toHaveBeenCalled();
   });
 
   it("updates remote cells when visible columns change without new rows", async () => {

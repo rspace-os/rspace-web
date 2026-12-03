@@ -25,25 +25,18 @@ const identityField = resolveCollectionConfig<{ target: string }>({
 
 describe("metadata-selected relationship filter controls", () => {
   it.each([
-    { type: "text" as const, role: "textbox", inputType: "text" },
-    { type: "number" as const, role: "spinbutton", inputType: "number" },
-    { type: "dateTime" as const, role: null, inputType: "datetime-local" },
-  ])("uses a $type input for a relationship scalar field", ({ type, role, inputType }) => {
-    const config = resolveCollectionConfig<{ target: string; "target.name": string }>({
-      slug: "related-scalars",
-      idField: "target",
-      useAsTitle: "target",
+    { type: "number" as const, inputType: "number", step: null },
+    { type: "dateTime" as const, inputType: "datetime-local", step: "any" },
+  ])("passes a $type field's input type and step to its value input", ({ type, inputType, step }) => {
+    const config = resolveCollectionConfig<{ id: string; value: string }>({
+      slug: "typed-values",
+      idField: "id",
+      useAsTitle: "id",
       labels: { singularKey: "tableListExamples:record", pluralKey: "tableListExamples:records" },
-      defaultColumns: ["target"],
+      defaultColumns: ["value"],
       fields: [
-        {
-          name: "target",
-          labelKey: "tableListExamples:fields.owner",
-          type: "relationship",
-          relationTo: "instruments",
-          hasMany: false,
-        },
-        { name: "target.name", labelKey: "tableListExamples:fields.targetName", type },
+        { name: "id", labelKey: "tableListExamples:fields.id", type: "text" },
+        { name: "value", labelKey: "tableListExamples:fields.score", type },
       ],
     });
     render(
@@ -51,11 +44,10 @@ describe("metadata-selected relationship filter controls", () => {
         <FilterValueInput field={config.fields[1]} operator="equals" value="" number={1} onChange={vi.fn()} />
       </QueryClientProvider>,
     );
-    const input =
-      role === null
-        ? screen.getByLabelText("common:tableList.filters.value")
-        : screen.getByRole(role, { name: "common:tableList.filters.value" });
+    const input = screen.getByLabelText("common:tableList.filters.value");
     expect(input).toHaveAttribute("type", inputType);
+    if (step === null) expect(input).not.toHaveAttribute("step");
+    else expect(input).toHaveAttribute("step", step);
     expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
   });
 

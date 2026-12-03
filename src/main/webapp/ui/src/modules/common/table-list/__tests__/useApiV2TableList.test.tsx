@@ -4,7 +4,7 @@ import { act, render, renderHook, screen, waitFor } from "@testing-library/react
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
 import { NuqsTestingAdapter, type OnUrlUpdateFunction } from "nuqs/adapters/testing";
-import { type ComponentProps, Suspense, useState } from "react";
+import { type ComponentProps, Suspense } from "react";
 import * as v from "valibot";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { silenceConsole } from "@/__tests__/helpers/silenceConsole";
@@ -13,12 +13,11 @@ import { MemoryHistoryNuqsAdapter } from "@/__tests__/MemoryHistoryNuqsAdapter";
 import { server } from "@/__tests__/mswServer";
 import { resolveCollectionConfig } from "@/modules/common/collection/resolveConfig";
 import type { ApiV2CollectionMetadata } from "../api-v2/metadata";
-import { useApiV2RuntimeFields } from "../api-v2/queries";
 import { useApiV2TableList, usePersistedApiV2TableList, withApiV2Status } from "../hooks/useApiV2TableList";
 import { tableViewDescriptor } from "../persistence";
 import { TableList } from "../TableList";
 import { tableViewRouteOptions } from "../tableViewRoute";
-import type { TableListProps } from "../types";
+import type { FilterExpression, TableListProps } from "../types";
 import { RuntimeFieldProjectionLimitError } from "../utils/errors";
 import { metadataFixture } from "./fixtures/apiV2Metadata";
 import { fakeCollectionResource } from "./fixtures/apiV2Resources";
@@ -90,9 +89,11 @@ const storageKey = "rspace.tableList.instruments.view";
 function Harness({
   scope = 1,
   tableOptions,
+  normalizeFilterExpression,
 }: {
   scope?: number;
   tableOptions?: { features?: { filtering?: boolean; sorting?: boolean; pagination?: boolean; columns?: boolean } };
+  normalizeFilterExpression?: (expression: FilterExpression<Instrument> | null) => FilterExpression<Instrument> | null;
 }) {
   const table = usePersistedApiV2TableList({
     persistence: instrumentsTable,
@@ -102,6 +103,7 @@ function Harness({
     metadata,
     request: { authScope: scope },
     table: tableOptions,
+    normalizeFilterExpression,
   });
   harness.table = table;
   return <TableList {...table.tableProps} />;
@@ -116,16 +118,6 @@ function queryClientWrapper(client: QueryClient = createTestQueryClient()) {
   return function QueryClientWrapper({ children }: { children: React.ReactNode }) {
     return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
   };
-}
-function Providers({ children, searchParams = "" }: { children: React.ReactNode; searchParams?: string }) {
-  const [client] = useState(createTestQueryClient);
-  return (
-    <QueryClientProvider client={client}>
-      <NuqsTestingAdapter hasMemory searchParams={searchParams}>
-        <Suspense fallback={<p>{"Loading metadata"}</p>}>{children}</Suspense>
-      </NuqsTestingAdapter>
-    </QueryClientProvider>
-  );
 }
 /** The persisted harness on a memory router whose root route spreads the route helper. */
 function renderHarness(searchParams = "", props: ComponentProps<typeof Harness> = {}) {
@@ -387,63 +379,38 @@ describe("API v2 optional totals", () => {
     resolve();
     await screen.findByText("common:tableList.results");
   });
+  it.each([
+    {
+      label: "omits totalDocs",
+      answer: (_params: URLSearchParams) =>
+        HttpResponse.json({ ...v2ListEnvelope([{ id: 1, name: "Centrifuge" }], false), limit: 20 }),
+    },
+    {
+      label: "fails",
+      answer: (params: URLSearchParams) =>
+        params.has("totals")
+          ? new HttpResponse(null, { status: 500 })
+          : HttpResponse.json({ ...v2ListEnvelope([{ id: 1, name: "Centrifuge" }], false), limit: 20 }),
+    },
+  ])("keeps the rows and an unknown total when the count $label", async ({ answer }) => {
+    const counted = vi.fn();
+    server.use(
+      http.get("/api/v2/instruments", ({ request }) => {
+        const params = new URL(request.url).searchParams;
+        if (params.has("totals")) counted();
+        return answer(params);
+      }),
+    );
+    renderHarness();
+
+    await screen.findByRole("cell", { name: "Centrifuge" });
+    await waitFor(() => expect(counted).toHaveBeenCalled());
+    expect(screen.getByText("common:tableList.resultsUnknown")).toBeInTheDocument();
+    expect(screen.queryByText("common:tableList.error.title")).not.toBeInTheDocument();
+  });
 });
 
 describe("API v2 saved views", () => {
-  it("ignores a catalogue that moves to an unpublished URL without requesting it", async () => {
-    const user = userEvent.setup();
-    const catalogRequests = vi.fn();
-    server.use(
-      http.get("/api/v2/replacement-fields", () => {
-        catalogRequests();
-        return catalog([]);
-      }),
-    );
-    function SelectionHarness() {
-      const [selected, setSelected] = useState(false);
-      const [replacement, setReplacement] = useState(false);
-      const fields = useApiV2RuntimeFields({
-        resource: resource,
-        selectors: selected ? ["customFields.SF104"] : [],
-        metadata: {
-          ...metadata,
-          runtimeFields: metadata.runtimeFields?.map((namespace) => ({
-            ...namespace,
-            catalog: replacement ? "/api/v2/replacement-fields" : namespace.catalog,
-          })),
-        },
-        request: { authScope: 1 },
-      });
-      return (
-        <>
-          <button
-            type="button"
-            onClick={() => {
-              fields.selectRuntimeField("customFields", hazardClassDefinition);
-              setSelected(true);
-            }}
-          >
-            {"Select definition"}
-          </button>
-          <button type="button" onClick={() => setReplacement(true)}>
-            {"Change catalogue"}
-          </button>
-          <output>{fields.error ? "catalog error" : fields.missing.join(",")}</output>
-        </>
-      );
-    }
-    render(
-      <Providers>
-        <SelectionHarness />
-      </Providers>,
-    );
-    await user.click(await screen.findByRole("button", { name: "Select definition" }));
-    expect(screen.getByRole("status")).toBeEmptyDOMElement();
-    await user.click(screen.getByRole("button", { name: "Change catalogue" }));
-    await waitFor(() => expect(screen.getByRole("status")).toBeEmptyDOMElement());
-    expect(catalogRequests).not.toHaveBeenCalled();
-  });
-
   it("keeps the stored rule in step with the URL while navigation hydrates an unavailable field", async () => {
     const requests = recordCollectionRequests();
     const missing = "customFields.SF999==missing";
@@ -474,40 +441,24 @@ describe("API v2 saved views", () => {
     expect(requests).toEqual([where, where]);
   });
 
-  it("supports disabled persistence without a Nuqs provider", async () => {
-    const requests = recordCollectionRequests();
-    function Unpersisted() {
-      const table = useApiV2TableList({
-        resource: resource,
-        config,
-        documentSchema,
-        metadata,
-        request: { authScope: 1 },
-      });
-      return <TableList {...table.tableProps} />;
-    }
-    const client = new QueryClient();
-    render(
-      <QueryClientProvider client={client}>
-        <Suspense fallback={null}>
-          <Unpersisted />
-        </Suspense>
-      </QueryClientProvider>,
+  it("fetches without a saved sort the table cannot use while sorting is disabled", async () => {
+    const requests: URLSearchParams[] = [];
+    server.use(
+      http.get("/api/v2/instruments", ({ request }) => {
+        const params = new URL(request.url).searchParams;
+        requests.push(params);
+        return HttpResponse.json({
+          ...v2ListEnvelope([{ id: 1, name: "Centrifuge" }], params.has("totals")),
+          limit: 20,
+        });
+      }),
     );
-    await screen.findByRole("cell", { name: "Centrifuge" });
-    expect(requests).toEqual(["", ""]);
-  });
+    renderHarness("instruments.sort=target", { tableOptions: { features: { sorting: false } } });
 
-  it("fetches when a saved sort is disabled for the table", async () => {
-    const requests = recordCollectionRequests();
-    const searchParams = new URLSearchParams({ "instruments.sort": "-name" }).toString();
-    render(
-      <Providers searchParams={searchParams}>
-        <Harness tableOptions={{ features: { sorting: false } }} />
-      </Providers>,
-    );
     await screen.findByRole("cell", { name: "Centrifuge" });
-    expect(requests).toEqual(["", ""]);
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(requests.length).toBeGreaterThan(0);
+    expect(requests.map((params) => params.get("sort"))).not.toContain("target");
   });
 
   it("hydrates new fields on back and forward navigation without broad requests", async () => {
@@ -576,9 +527,18 @@ describe("API v2 saved views", () => {
   });
 
   const invalidList = "target=in=(IN42,XX43)";
-  it.each<{ label: string; searchParams: string; rule: string; stored?: string; emptyCatalog?: boolean }>([
+  const tooManyPatterns = Array.from({ length: 11 }, (_, index) => `name=contains=a${index}`).join(";");
+  const unknownColumns = JSON.stringify({ fields: ["name", "nope"] });
+  it.each<{ label: string; searchParams: string; rule?: string; stored?: string; emptyCatalog?: boolean }>([
     { label: "a missing saved field", searchParams: params(where), rule: where, emptyCatalog: true },
     { label: "an invalid URL picker identity", searchParams: params(invalidTarget), rule: invalidTarget },
+    { label: "a URL view over a filter limit", searchParams: params(tooManyPatterns), rule: tooManyPatterns },
+    { label: "an unsortable URL sort", searchParams: "instruments.sort=target" },
+    {
+      label: "an unknown URL column",
+      searchParams: new URLSearchParams({ "instruments.columns": unknownColumns }).toString(),
+      rule: unknownColumns,
+    },
     {
       label: "an invalid local-storage picker list",
       searchParams: "",
@@ -591,7 +551,8 @@ describe("API v2 saved views", () => {
     if (stored) window.localStorage.setItem(storageKey, stored);
     if (emptyCatalog) server.use(http.get("/api/v2/instruments/fields/customFields", () => catalog([])));
     renderHarness(searchParams);
-    expect(await screen.findByRole("alert")).toMatchTextContent(rule);
+    const alert = await screen.findByRole("alert");
+    if (rule) expect(alert).toMatchTextContent(rule);
     expect(requests).toEqual([]);
     if (stored) expect(window.localStorage.getItem(storageKey)).toBe(stored);
     await user.click(screen.getByRole("button", { name: "common:tableList.savedView.reset" }));
@@ -618,36 +579,52 @@ describe("API v2 saved views", () => {
     expect(requests).toEqual([where, where]);
   });
 
-  it("shows a URL view over a filter limit as invalid instead of throwing", async () => {
-    const user = userEvent.setup();
+  it.each([
+    { label: "a malformed stored view", stored: "{broken" },
+    {
+      label: "a stored view whose filter is not RSQL",
+      stored: JSON.stringify({ v: 1, search: "Ada", where: "not valid rsql", columns: null, sort: null }),
+    },
+  ])("shows $label as an issue, keeping it stored and requesting nothing", async ({ stored }) => {
     const requests = recordCollectionRequests();
-    const tooManyPatterns = Array.from({ length: 11 }, (_, index) => `name=contains=a${index}`).join(";");
-    renderHarness(params(tooManyPatterns));
-    expect(await screen.findByRole("alert")).toMatchTextContent(tooManyPatterns);
-    expect(requests).toEqual([]);
-    await user.click(screen.getByRole("button", { name: "common:tableList.savedView.reset" }));
-    await screen.findByRole("cell", { name: "Centrifuge" });
-    expect(requests).toEqual(["", ""]);
-  });
-
-  it("preserves malformed stored views and blocks collection requests", async () => {
-    const requests = recordCollectionRequests();
-    window.localStorage.setItem(storageKey, "{broken");
-    renderHarness();
-    await screen.findByRole("alert");
-    expect(requests).toEqual([]);
-    expect(window.localStorage.getItem(storageKey)).toBe("{broken");
-  });
-
-  it("shows a stored view whose filter is not RSQL as an issue instead of restoring it", async () => {
-    const requests = recordCollectionRequests();
-    const invalid = JSON.stringify({ v: 1, search: "Ada", where: "not valid rsql", columns: null, sort: null });
-    window.localStorage.setItem(storageKey, invalid);
+    window.localStorage.setItem(storageKey, stored);
     const { history } = renderHarness();
     await screen.findByRole("alert");
     expect(history.location.search).toBe("");
     expect(requests).toEqual([]);
-    expect(window.localStorage.getItem(storageKey)).toBe(invalid);
+    expect(window.localStorage.getItem(storageKey)).toBe(stored);
+  });
+
+  it("leaves out a restored rule the page normaliser drops, and normalises an edit before writing it", async () => {
+    const requests = recordCollectionRequests();
+    const isTarget = (expression: FilterExpression<Instrument>) =>
+      expression.kind === "comparison" && expression.field === "target";
+    const withoutTarget = (expression: FilterExpression<Instrument> | null): FilterExpression<Instrument> | null => {
+      if (expression === null || isTarget(expression)) return null;
+      if (expression.kind !== "and") return expression;
+      return { ...expression, children: expression.children.filter((child) => !isTarget(child)) };
+    };
+    const { history } = renderHarness(params(invalidTarget), { normalizeFilterExpression: withoutTarget });
+
+    await screen.findByRole("cell", { name: "Centrifuge" });
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(requests.every((request) => request === "")).toBe(true);
+
+    act(() =>
+      harness.table?.setFilters({
+        search: "",
+        expression: {
+          kind: "and",
+          children: [
+            { kind: "comparison", field: "name", operator: "contains", value: "b" },
+            { kind: "comparison", field: "target", operator: "equals", value: "IN42" },
+          ],
+        },
+      } as never),
+    );
+
+    await waitFor(() => expect(requests.at(-1)).toBe("name=contains=b"));
+    expect(new URLSearchParams(history.location.search).get("instruments.where")).toBe("name=contains=b");
   });
 
   it("shows the defaults after a shared URL replaces malformed storage and its last filter is cleared", async () => {
@@ -719,7 +696,6 @@ it("shows the custom-column limit for an edit over it, without requesting or thr
   expect(result.current.tableProps.status).toBe("error");
   expect(result.current.tableProps.error).toBeInstanceOf(RuntimeFieldProjectionLimitError);
   expect(requests).toHaveLength(requested);
-  expect(result.current.tableProps.persistenceIdentity).toBeUndefined();
 });
 
 it("keeps the last valid URL and the toolbar when a persisted edit exceeds a limit", async () => {

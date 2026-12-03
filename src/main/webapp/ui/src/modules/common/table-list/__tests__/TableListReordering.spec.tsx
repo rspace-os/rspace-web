@@ -153,15 +153,29 @@ describe("TableList drag and drop", () => {
     await expect.element(table.commitCounts).toHaveTextContent("0,1,0");
   });
 
-  test("leaves sorting unchanged after an ordinary touch tap", async () => {
+  test("leaves sorting unchanged when a touch moves over another rule before the drag delay", async () => {
     const table = await renderStory();
     await table.openSorting();
 
-    const stateAfterDrop = table.text(table.sortingState);
-    await table.tapDragHandle(table.sortingHandle(1));
+    const stateBefore = table.text(table.sortingState);
+    await table.swipeDragHandle(table.sortingHandle(1), table.sortingHandle(3));
 
-    await expect.poll(() => table.text(table.sortingState)).toBe(stateAfterDrop);
+    await expect.poll(() => table.text(table.sortingState)).toBe(stateBefore);
     await expect.element(table.commitCounts).toHaveTextContent("0,0,0");
+  });
+
+  test("moves a hidden column into Shown from the keyboard and announces it by name", async () => {
+    const table = await renderStory();
+    await table.openColumns();
+
+    await table.keyboardMoveUp(table.hiddenColumnHandle("Enabled"));
+
+    await expect.element(table.shownColumnHandle("Enabled")).toBeInTheDocument();
+    await expect.poll(() => table.text(table.columnState)).toContain("enabled");
+    await expect.element(table.commitCounts).toHaveTextContent("0,0,1");
+    await expect
+      .poll(() => document.querySelector('[id^="DndLiveRegion"]')?.textContent)
+      .toMatch(/^Enabled was dropped over [A-Z][a-z]+\.$/);
   });
 
   test("auto-scrolls filters during a pointer drag and persists only after Apply", async () => {

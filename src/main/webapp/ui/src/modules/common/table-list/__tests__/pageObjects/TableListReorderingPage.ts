@@ -367,11 +367,23 @@ export class TableListReorderingPage {
     await nextFrame();
   }
 
-  async tapDragHandle(handle: Locator): Promise<void> {
+  /** A touch that moves onto `target` straight away, well before the sensor's 200 ms delay: a scroll, not a drag. */
+  async swipeDragHandle(handle: Locator, target: Locator): Promise<void> {
     const element = handle.element();
-    const point = center(element);
-    element.dispatchEvent(touchEvent("touchstart", element, point));
-    element.dispatchEvent(touchEvent("touchend", element, point));
+    const end = center(target.element());
+    element.dispatchEvent(touchEvent("touchstart", element, center(element)));
+    element.dispatchEvent(touchEvent("touchmove", element, end));
+    element.dispatchEvent(touchEvent("touchend", element, end));
+    await new Promise((resolve) => setTimeout(resolve, 300));
     await nextFrame();
+  }
+
+  async keyboardMoveUp(handle: Locator): Promise<void> {
+    handle.element().focus();
+    await userEvent.keyboard("{Space}");
+    await nextFrame();
+    await userEvent.keyboard("{ArrowUp}");
+    await nextFrame();
+    await userEvent.keyboard("{Space}");
   }
 }

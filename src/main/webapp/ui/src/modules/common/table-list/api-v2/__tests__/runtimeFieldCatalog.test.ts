@@ -199,14 +199,15 @@ describe("fetchRuntimeFieldDefinitions", () => {
       ...page,
       fields: [{ ...hazardClassDefinition, operators: ["=regex="] }],
     }));
-    await expect(fetchRuntimeFieldDefinitions(resource, ["SF1"])).rejects.toThrow();
+    await expect(fetchRuntimeFieldDefinitions(resource, ["SF1"])).rejects.toThrow(
+      "Validation failed: fields.0.operators.0",
+    );
   });
 
-  it("accepts a page that reports more results without an exact total", async () => {
-    const resource = fakeResource(async () => ({ fields: [hazardClassDefinition], hasMore: true, page: 1, limit: 50 }));
-    await expect(fetchRuntimeFieldDefinitions(resource, [hazardClassDefinition.id])).resolves.toEqual([
-      hazardClassDefinition,
-    ]);
+  // Field ids go unescaped into `where` and `fields[...]`.
+  it.each(["SF1;name==x", "a,b", "x y"])("rejects a catalog entry whose id is %j", async (id) => {
+    const resource = fakeResource(async () => ({ ...page, fields: [{ ...hazardClassDefinition, id }] }));
+    await expect(fetchRuntimeFieldDefinitions(resource, ["SF1"])).rejects.toThrow("Validation failed: fields.0.id");
   });
 
   it("rejects a catalog whose ID limit is not a positive integer", async () => {

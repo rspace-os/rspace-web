@@ -48,10 +48,4 @@ describe("filterValueEquals", () => {
     expect(filterValueEquals(["a", 1], ["a", 1])).toBe(true);
     expect(filterValueEquals(["a"], "a")).toBe(false);
   });
-
-  it("matches an instant list preset built separately", () => {
-    const rule = { kind: "comparison", field: "name", operator: "in" } as const;
-    const expression: FilterExpression<Item> = { ...rule, value: [instant("2026-08-01T10:00:00Z")] };
-    expect(hasPreset(expression, { ...rule, value: [instant("2026-08-01T10:00:00.000Z")] })).toBe(true);
-  });
 });

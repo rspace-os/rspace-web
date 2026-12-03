@@ -4,7 +4,7 @@ import { act, render, renderHook, screen, waitFor, within } from "@testing-libra
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
 import { useState } from "react";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { server } from "@/__tests__/mswServer";
 import {
   relationshipPickerQueryKeys,
@@ -157,9 +157,11 @@ describe("relationship picker search", () => {
 
   it("reports when a filtered search is still loading", async () => {
     const user = userEvent.setup();
+    const response = Promise.withResolvers<void>();
+    onTestFinished(() => response.resolve());
     server.use(
       http.get("/api/v2/instruments", async () => {
-        await new Promise((resolve) => setTimeout(resolve, 1000));
+        await response.promise;
         return HttpResponse.json({ docs: [] });
       }),
     );
@@ -167,7 +169,7 @@ describe("relationship picker search", () => {
 
     await user.type(screen.getByRole("combobox", { name: "Relationship" }), "Conf");
 
-    expect(await screen.findByText("common:loading")).toBeVisible();
+    expect(await screen.findByText("common:loading")).toHaveAttribute("role", "status");
   });
 
   it("searches by global ID through the row ID", async () => {
@@ -218,6 +220,45 @@ describe("relationship picker search", () => {
 
     expect(onChange).not.toHaveBeenCalled();
   });
+});
+
+describe("relationship picker availability", () => {
+  it.each([
+    { state: "still checking", loadUnavailable: () => new Promise<never>(() => undefined), multiple: false },
+    { state: "failed", loadUnavailable: () => Promise.reject(new Error("down")), multiple: false },
+    { state: "still checking", loadUnavailable: () => new Promise<never>(() => undefined), multiple: true },
+    { state: "failed", loadUnavailable: () => Promise.reject(new Error("down")), multiple: true },
+  ])(
+    "disables every option while availability is $state (multiple: $multiple)",
+    async ({ loadUnavailable, multiple }) => {
+      const user = userEvent.setup();
+      const onChange = vi.fn();
+      listInstruments();
+      render(
+        <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+          <RelationshipPicker
+            sources={[relationshipSources.instruments]}
+            availabilitySource={{
+              queryKey: ["test-relationship-option-availability", multiple],
+              loadUnavailable,
+              renderUnavailable: () => "unavailable",
+            }}
+            value=""
+            onChange={onChange}
+            ariaLabel="Relationship"
+            multiple={multiple}
+          />
+        </QueryClientProvider>,
+      );
+
+      await user.type(screen.getByRole("combobox", { name: "Relationship" }), "Conf");
+      const option = await screen.findByRole("option", { name: /^Confocal microscope/ });
+      await waitFor(() => expect(option).toHaveAttribute("aria-disabled", "true"));
+      await user.click(option);
+
+      expect(onChange).not.toHaveBeenCalled();
+    },
+  );
 });
 
 describe("relationship picker restore", () => {
@@ -346,7 +387,23 @@ describe("relationship picker restore", () => {
     );
     await expect(
       relationshipSources.instruments.resolveMany?.(["IN123"], new AbortController().signal),
-    ).rejects.toThrow();
+    ).rejects.toThrow("Relationship option response contains an incomplete instrument");
+  });
+
+  it("rejects an instrument whose global ID does not match its id", async () => {
+    server.use(
+      http.get("/api/v2/instruments", () =>
+        HttpResponse.json({
+          docs: [{ id: 123, name: "Confocal microscope", globalId: "IN999" }],
+          page: 1,
+          limit: 20,
+          hasNextPage: false,
+        }),
+      ),
+    );
+    await expect(
+      relationshipSources.instruments.resolveMany?.(["IN123"], new AbortController().signal),
+    ).rejects.toThrow("Relationship option response contains an invalid instrument");
   });
 
   it("ignores valid instruments outside the requested restore IDs", async () => {
@@ -371,7 +428,7 @@ describe("relationship picker restore", () => {
 
   it("chunks restores at 100 values even when a saved selector contains many targets", async () => {
     const batches: string[][] = [];
-    const source = fixtureSource;
+    const source = { ...fixtureSource, batchSize: 500 };
     server.use(
       http.get("/api/v2/relationship-fixtures", ({ request }) => {
         const ids = new URL(request.url).searchParams.get("ids")?.split(",") ?? [];
@@ -400,20 +457,40 @@ describe("relationship picker restore", () => {
     expect(result.current.every((option) => option.restoreStatus === undefined)).toBe(true);
   });
 
-  it("keeps malformed and unknown values visible without requesting them", () => {
-    const request = vi.fn();
+  it("keeps malformed and unknown values visible without requesting them", async () => {
+    const requested: string[] = [];
     server.use(
-      http.get("/api/v2/relationship-fixtures", () => {
-        request();
-        return HttpResponse.json({});
+      http.get("/api/v2/relationship-fixtures", ({ request }) => {
+        requested.push(new URL(request.url).searchParams.get("ids") ?? "");
+        return HttpResponse.json({ FX1: { globalId: "FX1", name: "Target 1" } });
       }),
     );
 
-    renderSelected("FXoops,OTHER42");
+    renderSelected("FXoops,OTHER42,FX1");
 
-    expect(screen.getByText("FXoops")).toBeVisible();
+    expect(await screen.findByText("Target 1")).toBeVisible();
+    expect(requested).toEqual(["FX1"]);
+    expect(screen.getByText("FXoops")).toHaveAttribute("aria-invalid", "true");
     expect(screen.getByText("OTHER42")).toBeVisible();
-    expect(request).not.toHaveBeenCalled();
+    expect(screen.getByText("OTHER42")).not.toHaveAttribute("aria-invalid");
+  });
+
+  it("shows a value whose document cannot become an option as a failed restore", async () => {
+    server.use(
+      http.get("/api/v2/relationship-fixtures", () =>
+        HttpResponse.json({ FX42: { globalId: "FX42", name: "Target 42" } }),
+      ),
+    );
+    const source = {
+      ...fixtureSource,
+      toOption: () => {
+        throw new Error("Unexpected document");
+      },
+    };
+
+    renderSelected("FX42", "caller-one", source);
+
+    expect(await screen.findByText("common:relationshipPicker.restoreFailed")).toBeVisible();
   });
 
   it("marks selected chips busy while a batched restore is pending", async () => {

@@ -67,36 +67,57 @@ describe("serializeRsql", () => {
     expect(serializeRsql(expression, selectors, limits)).toBe('(name=="a(",id==1);enabled==true');
   });
 
-  it("enforces backend limits and selector capabilities", () => {
-    expect(() => serializeRsql(comparison("id", "equals", "4*"), selectors, limits)).toThrow("Wildcards");
-    expect(() =>
-      serializeRsql({ kind: "comparison", field: "name", operator: "in", value: [] }, selectors, limits),
-    ).toThrow("at least one");
-    expect(() =>
-      serializeRsql(
-        { kind: "and", children: [comparison("name", "equals", "a"), comparison("name", "equals", "b")] },
-        selectors,
-        { ...limits, maximumComparisons: 1 },
-      ),
-    ).toThrow("comparison limit");
-    expect(() =>
-      serializeRsql(comparison("name", "matches", "A*"), selectors, { ...limits, maximumLikeComparisons: 0 }),
-    ).toThrow("Pattern comparison limit");
-    expect(() =>
-      serializeRsql(comparison("name", "contains", "Ada"), selectors, { ...limits, maximumLikeComparisons: 0 }),
-    ).toThrow("Pattern comparison limit");
-    expect(() =>
-      serializeRsql({ kind: "comparison", field: "name", operator: "in", value: ["a", "b"] }, selectors, {
-        ...limits,
-        maximumArguments: 1,
-      }),
-    ).toThrow("argument limit");
-    expect(() =>
-      serializeRsql(comparison("name", "equals", "a b"), selectors, { ...limits, maximumWhereLength: 10 }),
-    ).toThrow("length limit");
-    expect(() =>
-      serializeRsql({ kind: "comparison", field: "name", operator: "equals", value: null as never }, selectors, limits),
-    ).toThrow("Null filter values");
+  it.each<[string, FilterExpression<Row>, Partial<typeof limits>, string]>([
+    ["a wildcard on a selector without wildcards", comparison("id", "equals", "4*"), {}, "Wildcards"],
+    ["an empty list", { kind: "comparison", field: "name", operator: "in", value: [] }, {}, "at least one"],
+    [
+      "too many comparisons",
+      { kind: "and", children: [comparison("name", "equals", "a"), comparison("name", "equals", "b")] },
+      { maximumComparisons: 1 },
+      "comparison limit",
+    ],
+    [
+      "too many patterns",
+      comparison("name", "matches", "A*"),
+      { maximumLikeComparisons: 0 },
+      "Pattern comparison limit",
+    ],
+    [
+      "too many contains comparisons",
+      comparison("name", "contains", "Ada"),
+      { maximumLikeComparisons: 0 },
+      "Pattern comparison limit",
+    ],
+    [
+      "too many list arguments",
+      { kind: "comparison", field: "name", operator: "in", value: ["a", "b"] },
+      { maximumArguments: 1 },
+      "argument limit",
+    ],
+    ["a filter over the length limit", comparison("name", "equals", "a b"), { maximumWhereLength: 10 }, "length limit"],
+    [
+      "a filter whose encoded length is over the limit",
+      comparison("name", "equals", "Łódź".repeat(3)),
+      { maximumWhereLength: 30 },
+      "length limit",
+    ],
+    [
+      "a null value",
+      { kind: "comparison", field: "name", operator: "equals", value: null as never },
+      {},
+      "Null filter values",
+    ],
+    [
+      "an unknown selector",
+      { kind: "comparison", field: "owner" as keyof Row, operator: "equals", value: "x" },
+      {},
+      "Field is not filterable: owner",
+    ],
+    ["an unpublished operator", comparison("enabled", "notEquals", true), {}, "Operator != is not supported"],
+    ["an empty AND group", { kind: "and", children: [] }, {}, "must not be empty"],
+    ["an empty OR group", { kind: "or", children: [] }, {}, "must not be empty"],
+  ])("rejects %s", (_case, expression, limitOverrides, message) => {
+    expect(() => serializeRsql(expression, selectors, { ...limits, ...limitOverrides })).toThrow(message);
   });
 
   it("counts a wildcard equality on a wildcard selector as a pattern comparison", () => {

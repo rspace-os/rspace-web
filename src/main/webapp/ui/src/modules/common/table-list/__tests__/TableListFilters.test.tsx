@@ -8,6 +8,7 @@ import { resolveCollectionConfig } from "@/modules/common/collection/resolveConf
 import { queryKeys } from "@/modules/common/hooks/auth";
 import type { RuntimeFieldDefinition } from "../api-v2/runtimeFieldCatalog";
 import { TableListFilters } from "../components/TableListFilters";
+import { serializeRsqlExpression } from "../rsql";
 import { TableList } from "../TableList";
 import type { FilterState } from "../types";
 import { chooseFilterField, chooseFilterOperator, chooseFilterValue } from "./tableListTestHelpers";
@@ -284,44 +285,6 @@ describe("TableList filters", () => {
     expect(screen.queryByDisplayValue("Alpha")).not.toBeInTheDocument();
   });
 
-  it("uses user-entered chips without suggesting values for a free-text in filter", async () => {
-    const user = userEvent.setup();
-    const onChange = vi.fn();
-    render(
-      <TableList
-        config={config}
-        rows={records}
-        getRowId={(row) => row.id}
-        features={{
-          filtering: { value: emptyFilters, onChange },
-          sorting: false,
-          pagination: false,
-          columns: false,
-        }}
-      />,
-    );
-
-    await user.click(screen.getByRole("button", { name: "common:tableList.filters.noneApplied" }));
-    await user.click(screen.getByRole("button", { name: "common:tableList.actions.addFilter" }));
-    await chooseFilterOperator(user, "common:tableList.filters.operators.in");
-    const values = screen.getByRole("combobox", { name: "common:tableList.filters.value" });
-    await user.click(values);
-    expect(screen.queryByRole("option")).not.toBeInTheDocument();
-    await user.type(values, "Alpha, Inc.{Enter}");
-    await user.type(values, "Beta{Enter}");
-    await user.tab();
-
-    const selectedValues = within(screen.getByRole("listitem"));
-    expect(selectedValues.getByText("Alpha, Inc.")).toBeVisible();
-    expect(selectedValues.getByText("Beta")).toBeVisible();
-    await user.click(screen.getByRole("button", { name: "common:tableList.actions.applyFilters" }));
-
-    expect(onChange).toHaveBeenCalledWith({
-      search: "",
-      expression: { kind: "comparison", field: "title", operator: "in", value: ["Alpha, Inc.", "Beta"] },
-    });
-  });
-
   it("selects multiple values from a field's constant options", async () => {
     const user = userEvent.setup();
     const onChange = vi.fn();
@@ -386,7 +349,7 @@ describe("TableList filters", () => {
     });
   });
 
-  it("does not offer list operators for datetime fields", async () => {
+  it("offers only the field's own operators", async () => {
     const user = userEvent.setup();
     render(
       <TableList
@@ -411,6 +374,79 @@ describe("TableList filters", () => {
     expect(screen.queryByRole("option", { name: "common:tableList.filters.operators.in" })).not.toBeInTheDocument();
     expect(screen.queryByRole("option", { name: "common:tableList.filters.operators.notIn" })).not.toBeInTheDocument();
   });
+
+  it("keeps a nested OR group through an edit, and drops only that group when it is removed", async () => {
+    const user = userEvent.setup();
+    const onApply = vi.fn();
+    const group = {
+      kind: "or" as const,
+      children: [
+        { kind: "comparison" as const, field: "owner" as const, operator: "equals" as const, value: "Ada" },
+        { kind: "comparison" as const, field: "owner" as const, operator: "equals" as const, value: "Grace" },
+      ],
+    };
+    const titleRule = {
+      kind: "comparison" as const,
+      field: "title" as const,
+      operator: "contains" as const,
+      value: "A",
+    };
+    render(
+      <TableListFilters
+        controlPanelId="table-list-control-panel"
+        config={config}
+        expression={{ kind: "and", children: [titleRule, group] }}
+        onApply={onApply}
+        onClose={() => undefined}
+      />,
+    );
+    expect(screen.getByText("common:tableList.filters.savedGroup")).toBeVisible();
+    expect(screen.getByText(serializeRsqlExpression(group))).toBeVisible();
+
+    await user.click(screen.getByRole("button", { name: "common:tableList.actions.addFilter" }));
+    await user.type(screen.getAllByRole("textbox", { name: "common:tableList.filters.value" })[1], "B");
+    await user.click(screen.getByRole("button", { name: "common:tableList.actions.applyFilters" }));
+    expect(onApply).toHaveBeenLastCalledWith({
+      kind: "and",
+      children: [titleRule, { ...titleRule, value: "B" }, group],
+    });
+
+    const removeButtons = screen.getAllByRole("button", { name: "common:tableList.actions.removeFilter" });
+    await user.click(removeButtons[0]);
+    await user.click(screen.getByRole("button", { name: "common:tableList.actions.applyFilters" }));
+    expect(onApply).toHaveBeenLastCalledWith(
+      expect.objectContaining({ kind: "and", children: [titleRule, { ...titleRule, value: "B" }] }),
+    );
+  });
+
+  it("applies a Missing presence filter as false", async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(
+      <TableList
+        config={config}
+        rows={records}
+        getRowId={(row) => row.id}
+        features={{
+          filtering: { value: emptyFilters, onChange },
+          sorting: false,
+          pagination: false,
+          columns: false,
+        }}
+      />,
+    );
+
+    await user.click(screen.getByRole("button", { name: "common:tableList.filters.noneApplied" }));
+    await user.click(screen.getByRole("button", { name: "common:tableList.actions.addFilter" }));
+    await chooseFilterOperator(user, "common:tableList.filters.operators.exists");
+    await chooseFilterValue(user, "common:tableList.filters.missing");
+    await user.click(screen.getByRole("button", { name: "common:tableList.actions.applyFilters" }));
+
+    expect(onChange).toHaveBeenCalledWith({
+      search: "",
+      expression: { kind: "comparison", field: "title", operator: "exists", value: false },
+    });
+  });
 });
 
 describe("TableList filters in English", () => {
@@ -418,15 +454,16 @@ describe("TableList filters in English", () => {
   // label-content-name-mismatch rule could never pass.
   setupRealAppI18n();
 
-  it("keeps the filter panel accessible while entering free-text chips", async () => {
+  it("takes user-entered chips without suggesting values for a free-text in filter, accessibly", async () => {
     const user = userEvent.setup();
+    const onChange = vi.fn();
     const { container } = render(
       <TableList
         config={config}
         rows={records}
         getRowId={(row) => row.id}
         features={{
-          filtering: { value: emptyFilters, onChange: vi.fn() },
+          filtering: { value: emptyFilters, onChange },
           sorting: false,
           pagination: false,
           columns: false,
@@ -438,10 +475,21 @@ describe("TableList filters in English", () => {
     await user.click(screen.getByRole("button", { name: "Add filter" }));
     await user.click(screen.getByRole("combobox", { name: "Operator for filter 1" }));
     await user.click(await screen.findByRole("option", { name: "is one of" }));
-    await user.type(screen.getByRole("combobox", { name: "Value for filter 1" }), "Alpha, Inc.{Enter}");
+    const values = screen.getByRole("combobox", { name: "Value for filter 1" });
+    await user.click(values);
+    expect(screen.queryByRole("option")).not.toBeInTheDocument();
+    await user.type(values, "Alpha, Inc.{Enter}");
+    await user.type(values, "Beta{Enter}");
     await user.tab();
 
-    expect(within(screen.getByRole("listitem")).getByText("Alpha, Inc.")).toBeVisible();
+    const chips = within(screen.getByRole("listitem"));
+    expect(chips.getByText("Alpha, Inc.")).toBeVisible();
+    expect(chips.getByText("Beta")).toBeVisible();
     await expectAccessible(container);
+    await user.click(screen.getByRole("button", { name: "Apply filters" }));
+    expect(onChange).toHaveBeenCalledWith({
+      search: "",
+      expression: { kind: "comparison", field: "title", operator: "in", value: ["Alpha, Inc.", "Beta"] },
+    });
   });
 });

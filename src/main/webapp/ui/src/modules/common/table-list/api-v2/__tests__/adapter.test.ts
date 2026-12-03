@@ -229,41 +229,28 @@ describe("runtime custom fields", () => {
     ],
   };
 
-  it.each<[string, ApiV2CollectionMetadata<Instrument>, RuntimeFieldDefinition[], string[], number | undefined]>([
-    [
-      "refuses more custom columns than the server accepts",
-      metadata,
-      [hazardClassDefinition, temperature, { ...hazardClassDefinition, id: "SF9", selector: "customFields.SF9" }],
-      ["customFields.SF104", "customFields.SF108", "customFields.SF9"],
-      2,
-    ],
-    [
-      "counts the column limit per namespace, not across all of them",
-      filterOnlyHop,
-      [hazardClassDefinition],
-      ["name", "customFields.SF104"],
-      undefined,
-    ],
-  ])("%s", (_label, collectionMetadata, definitions, visibleFields, limit) => {
+  it("refuses more custom columns than the server accepts", () => {
+    const built = adapter([
+      hazardClassDefinition,
+      temperature,
+      { ...hazardClassDefinition, id: "SF9", selector: "customFields.SF9" },
+    ]);
+    const request = () =>
+      apiV2CollectionRequestParams(built, state(["customFields.SF104", "customFields.SF108", "customFields.SF9"]));
+
+    expect(request).toThrow(RuntimeFieldProjectionLimitError);
+    expect(request).toThrow(expect.objectContaining({ limit: 2 }));
+  });
+
+  it("counts the column limit per namespace, not across all of them", () => {
     const built = createApiV2CollectionAdapter<Instrument>({
       config,
       documentSchema,
-      metadata: collectionMetadata,
-      runtimeFields: [{ namespace: "customFields", definitions }],
+      metadata: filterOnlyHop,
+      runtimeFields: [{ namespace: "customFields", definitions: [hazardClassDefinition] }],
     });
-    let error: unknown;
-    try {
-      apiV2CollectionRequestParams(built, state(visibleFields));
-    } catch (caught) {
-      error = caught;
-    }
 
-    if (limit === undefined) {
-      expect(error).toBeUndefined();
-    } else {
-      expect(error).toBeInstanceOf(RuntimeFieldProjectionLimitError);
-      expect(error).toMatchObject({ limit });
-    }
+    expect(() => apiV2CollectionRequestParams(built, state(["name", "customFields.SF104"]))).not.toThrow();
   });
 
   it("projects a custom field reached through a relationship and carries its raw value source", () => {
@@ -317,6 +304,13 @@ describe("runtime custom fields", () => {
     );
     expect(page.rows[0].customFields).toEqual({ SF104: "BSL-2", SF108: -80 });
     expect(page.rows[1].customFields).toEqual({ SF104: null });
+    expect(() =>
+      built.parseResponse({ ...v2ListEnvelope([{ id: 3, name: "Shelf", customFields: { SF104: true } }]), limit: 20 }, [
+        "id",
+        "name",
+        "customFields",
+      ] as never),
+    ).toThrow("docs.0.customFields.SF104");
     expect(
       ["SF104", "SF108"].map((id) => built.config.fields.find((field) => String(field.name) === `customFields.${id}`)),
     ).toMatchObject([
@@ -361,11 +355,12 @@ describe("runtime custom fields", () => {
     ).toThrow("Runtime field selector shadows an existing selector: customFields.SF104");
   });
 
-  it("leaves a collection with no runtime namespace untouched", () => {
+  it("drops runtime definitions for a collection that publishes no runtime namespace", () => {
     const staticOnly = createApiV2CollectionAdapter<Instrument>({
       config,
       documentSchema,
       metadata: { ...metadata, runtimeFields: [] },
+      runtimeFields: [{ namespace: "customFields", definitions: [hazardClassDefinition] }],
     });
 
     expect(staticOnly.config.fields.map((field) => field.name)).toEqual(["id", "name"]);
@@ -461,4 +456,48 @@ it("re-parses a decoded date-time and an expanded relationship with the generate
   expect(mapped).toEqual([expected]);
   expect(rows).toEqual([expected]);
   expect(rows[0].owner).not.toHaveProperty("extension");
+});
+
+describe("declared fields", () => {
+  const withField = (field: (typeof config.fields)[number] | Record<string, unknown>) =>
+    ({ ...config, fields: [...config.fields, field] }) as typeof config;
+
+  it("rejects a configured field the API does not publish", () => {
+    expect(() =>
+      createApiV2CollectionAdapter<Instrument>({
+        config: withField({ name: "serial", labelKey: "tableListExamples:fields.owner", type: "text" }),
+        documentSchema,
+        metadata,
+      }),
+    ).toThrow("Collection config references unknown API field serial");
+  });
+
+  it("rejects a published field the document schema does not declare", () => {
+    expect(() =>
+      createApiV2CollectionAdapter<Instrument>({
+        config: withField({ name: "serial", labelKey: "tableListExamples:fields.owner", type: "text" }),
+        documentSchema,
+        metadata: { ...metadata, fields: ["id", "name", "serial" as never] },
+      }),
+    ).toThrow("Collection config references field serial, which the document schema does not declare");
+  });
+
+  it("accepts a filter-only field and never projects it", () => {
+    const built = createApiV2CollectionAdapter<Instrument>({
+      config: withField({ name: "serial", labelKey: "tableListExamples:fields.owner", type: "text", form: false }),
+      documentSchema,
+      metadata: {
+        ...metadata,
+        filtering: {
+          ...metadata.filtering,
+          selectors: {
+            ...metadata.filtering.selectors,
+            serial: { operators: ["=="], wildcards: false, fieldType: "text" },
+          },
+        },
+      },
+    });
+
+    expect(apiV2CollectionRequestParams(built, state(["name", "serial"])).fields?.instruments).toBe("id,name");
+  });
 });

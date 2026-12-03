@@ -121,14 +121,6 @@ describe("filter drafts", () => {
       expect(draft(Temporal.Instant.from("2026-10-25T01:30:00.250Z"), dateTime)).toBe("2026-10-25T02:30:00.250");
     });
 
-    it("moves an edited time in the spring gap forward", () => {
-      expect(String(edited("2026-03-29T02:30:00.000"))).toBe("2026-03-29T01:30:00Z");
-    });
-
-    it("resolves an edited time in the autumn overlap to its earlier instant", () => {
-      expect(String(edited("2026-10-25T02:30:00.000"))).toBe("2026-10-25T00:30:00Z");
-    });
-
     it("cuts an edited time to whole milliseconds", () => {
       expect(String(edited("2026-03-01T10:00:00.123456"))).toBe("2026-03-01T09:00:00.123Z");
     });

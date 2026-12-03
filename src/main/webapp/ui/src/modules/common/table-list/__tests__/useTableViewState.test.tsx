@@ -17,10 +17,11 @@ import { flushSync } from "react-dom";
 import { describe, expect, it, vi } from "vitest";
 import { resolveCollectionConfig } from "@/modules/common/collection/resolveConfig";
 import { initialQueryState, usePersistedTableList, useTableList } from "../hooks/useTableList";
-import { useTableViewState } from "../hooks/useTableViewState";
+import { type TableListFeatureSelection, useTableViewState } from "../hooks/useTableViewState";
 import type { TableViewStore } from "../hooks/useTableViewStore";
 import { tableViewDescriptor } from "../persistence";
 import type { CollectionQueryState, FilterExpression } from "../types";
+import { serializeColumns } from "../utils/queryString";
 import { emptyRawTableView, parseRawTableView, type RawTableView } from "../utils/viewStorage";
 
 type TestRecord = { id: string; title: string; owner: string; score: number };
@@ -86,11 +87,13 @@ function useSpyView({
   writes,
   metadataPending = false,
   renders = [],
+  features,
 }: {
   initial?: RawTableView;
   writes: RawTableView[];
   metadataPending?: boolean;
   renders?: string[];
+  features?: TableListFeatureSelection;
 }) {
   const [raw, setRaw] = useState(initial);
   renders.push(raw.search ?? "");
@@ -99,6 +102,7 @@ function useSpyView({
     base,
     store: spyStore(raw, writes, setRaw),
     parsed: metadataPending ? null : resolve(raw),
+    features,
   });
   return { ...view, navigate: setRaw };
 }
@@ -349,6 +353,50 @@ describe("useTableViewState", () => {
     expect(writes).toEqual([]);
   });
 
+  it.each([
+    { change: "a different filter", to: rawView({ search: "b" }), pageIndex: 0 },
+    { change: "a different sort", to: rawView({ search: "a", sort: "title" }), pageIndex: 0 },
+    {
+      change: "other columns only",
+      to: rawView({ search: "a", columns: serializeColumns<TestRecord>(["title", "score"]) }),
+      pageIndex: 3,
+    },
+  ])("navigating to $change leaves the page at $pageIndex", ({ to, pageIndex }) => {
+    const writes: RawTableView[] = [];
+    const { result } = renderHook(useSpyView, { initialProps: { writes, initial: rawView({ search: "a" }) } });
+    act(() => result.current.commit(toPage(3)));
+
+    act(() => result.current.navigate(to));
+
+    expect(result.current.state.page.pageIndex).toBe(pageIndex);
+  });
+
+  it.each([
+    {
+      disabled: "sorting",
+      features: { sorting: false },
+      ignored: sortBy("title"),
+      written: search("b"),
+      raw: rawView({ search: "b" }),
+    },
+    {
+      disabled: "filtering",
+      features: { filtering: false },
+      ignored: search("b"),
+      written: sortBy("title"),
+      raw: rawView({ sort: "title" }),
+    },
+  ])("does not write the view of disabled $disabled", ({ features, ignored, written, raw }) => {
+    const writes: RawTableView[] = [];
+    const { result } = renderHook(useSpyView, { initialProps: { writes, features } });
+
+    act(() => result.current.commit(ignored));
+    expect(writes).toEqual([]);
+    act(() => result.current.commit(written));
+
+    expect(writes).toEqual([raw]);
+  });
+
   describe("a setter kept from before a navigation", () => {
     it("changes only what it sets against the new view", () => {
       const writes: RawTableView[] = [];
@@ -387,70 +435,13 @@ describe("useTableViewState", () => {
       kept(sortBy("title"));
       kept(search("b"));
 
-      expect(writes).toEqual([rawView({ search: "a", sort: "title" }), rawView({ search: "b", sort: "title" })]);
+      expect(writes).toEqual([]);
     });
   });
 
   describe("during the commit of a navigation from editable A to blocked B", () => {
     const a = rawView({ search: "a" });
     const b = rawView({ search: blockedSearch });
-
-    it("ignores a descendant's ref attachment and layout effect setup", () => {
-      const calls: string[] = [];
-      const holder: { kept?: Commit } = {};
-      function Mounted() {
-        useLayoutEffect(() => {
-          calls.push("layout setup");
-          holder.kept?.(sortBy("title"));
-        }, []);
-        return (
-          <div
-            ref={() => {
-              calls.push("ref attach");
-              holder.kept?.(search("attached"));
-            }}
-          />
-        );
-      }
-      const { writes, probe, navigate } = renderOwner(a, ({ blocked }) => (blocked ? <Mounted /> : null));
-      holder.kept = probe.kept;
-
-      navigate(b);
-
-      expect(calls).toEqual(["ref attach", "layout setup"]);
-      expect(writes).toEqual([]);
-      expect(last(probe)).toMatchObject({ blocked: true, search: "" });
-    });
-
-    it("a removed descendant's layout effect cleanup and ref detach see A and write", () => {
-      const calls: string[] = [];
-      const holder: { kept?: Commit } = {};
-      function Removed() {
-        useLayoutEffect(
-          () => () => {
-            calls.push("layout cleanup");
-            holder.kept?.(sortBy("title"));
-          },
-          [],
-        );
-        return (
-          <div
-            ref={() => () => {
-              calls.push("ref detach");
-              holder.kept?.(search("detached"));
-            }}
-          />
-        );
-      }
-      const { writes, probe, navigate } = renderOwner(a, ({ blocked }) => (blocked ? null : <Removed />));
-      holder.kept = probe.kept;
-
-      navigate(b);
-
-      expect(calls).toEqual(["layout cleanup", "ref detach"]);
-      expect(writes).toEqual([rawView({ search: "a", sort: "title" }), rawView({ search: "detached", sort: "title" })]);
-      expect(last(probe)).toMatchObject({ blocked: false, search: "detached", sort: "title" });
-    });
 
     it("a removed descendant's passive effect cleanup sees B", () => {
       const holder: { kept?: Commit; called?: boolean } = {};
@@ -526,56 +517,6 @@ describe("useTableViewState", () => {
     expect(last(probe)).toMatchObject({ search: "hidden", sort: "title" });
   });
 
-  it("composes a handler's edit on a passive effect's edit from the previous render", () => {
-    const fired = { done: false };
-    function EditsOnMount({ commit }: { commit: Commit }) {
-      useEffect(() => {
-        if (fired.done) return;
-        fired.done = true;
-        commit(search("effect"));
-      });
-      return null;
-    }
-    const { writes, probe, rerender } = renderOwner(rawView({ search: "a" }));
-    const kept = probe.kept as Commit;
-    rerender(
-      <Owner initial={rawView({ search: "a" })} writes={writes} probe={probe} navigation={{}}>
-        {() => <EditsOnMount commit={kept} />}
-      </Owner>,
-    );
-
-    act(() => kept(sortBy("title")));
-
-    expect(writes).toEqual([rawView({ search: "effect" }), rawView({ search: "effect", sort: "title" })]);
-    expect(last(probe)).toMatchObject({ search: "effect", sort: "title" });
-  });
-
-  it("composes the first-page reset on a debounced search committed from a timer", async () => {
-    const writes: RawTableView[] = [];
-    const { result } = renderHook(useSpyView, { initialProps: { writes, initial: rawView({ search: "a" }) } });
-    act(() => result.current.commit(toPage(2)));
-    const { commit, state } = result.current;
-    const received: State[] = [];
-
-    await act(
-      () =>
-        new Promise<void>((done) =>
-          setTimeout(() => {
-            commit(search("typed"));
-            commit((current) => {
-              received.push(current);
-              return { ...current, page: { ...state.page, pageIndex: 0 } };
-            });
-            done();
-          }, 0),
-        ),
-    );
-
-    expect(received).toEqual([expect.objectContaining({ filters: expect.objectContaining({ search: "typed" }) })]);
-    expect(writes).toEqual([rawView({ search: "typed" })]);
-    expect(result.current.state).toMatchObject({ filters: { search: "typed" }, page: { pageIndex: 0 } });
-  });
-
   describe("a render React does not commit", () => {
     it("does not reach the visible setter while a transition to another view is suspended", async () => {
       const writes: RawTableView[] = [];
@@ -618,137 +559,93 @@ describe("useTableViewState", () => {
     });
 
     describe("leaves the last committed view to a setter while the hook's new view shows a fallback", () => {
-      it("with a local store, so an edit writes over the committed view", async () => {
+      function renderFallbackOwner(kind: "local" | "URL-shaped") {
         const gate = Promise.withResolvers<void>();
         const writes: RawTableView[] = [];
         const renders: string[] = [];
         const probe = newProbe();
-        const navigation: { navigate?: (raw: RawTableView) => void } = {};
-        render(
-          <Suspense fallback={<p>{"Loading"}</p>}>
-            <Owner
-              initial={rawView({ search: "a" })}
-              writes={writes}
-              probe={probe}
-              navigation={navigation}
-              renders={renders}
-            >
-              {({ state }) => <Gate when={state.filters.search === "b"} promise={gate.promise} />}
-            </Owner>
-          </Suspense>,
-        );
-        const committed = probe.committed.length;
-
-        await act(async () => navigation.navigate?.(rawView({ search: "b" })));
-        expect(screen.getByText("Loading")).toBeInTheDocument();
-        expect(renders).toContain("b");
-        expect(probe.committed).toHaveLength(committed);
-
-        await act(async () => probe.kept?.(sortBy("title")));
-        expect(writes).toEqual([rawView({ search: "a", sort: "title" })]);
-        expect(screen.queryByText("Loading")).not.toBeInTheDocument();
-        expect(last(probe)).toMatchObject({ search: "a", sort: "title" });
-
-        act(() => probe.kept?.(toPage(1)));
-        act(() => probe.kept?.(search("c")));
-        expect(writes).toEqual([rawView({ search: "a", sort: "title" }), rawView({ search: "c", sort: "title" })]);
-      });
-
-      it("with a local store, so a page-only edit makes no write, and republishes B once revealed", async () => {
-        const gate = Promise.withResolvers<void>();
-        const writes: RawTableView[] = [];
-        const probe = newProbe();
-        const navigation: { navigate?: (raw: RawTableView) => void } = {};
-        render(
-          <Suspense fallback={<p>{"Loading"}</p>}>
-            <Owner initial={rawView({ search: "a" })} writes={writes} probe={probe} navigation={navigation}>
-              {({ state }) => <Gate when={state.filters.search === "b"} promise={gate.promise} />}
-            </Owner>
-          </Suspense>,
-        );
-        await act(async () => navigation.navigate?.(rawView({ search: "b" })));
-        expect(screen.getByText("Loading")).toBeInTheDocument();
-
-        await act(async () => probe.kept?.(toPage(2)));
-        expect(writes).toEqual([]);
-
-        await act(async () => gate.resolve());
-        expect(screen.queryByText("Loading")).not.toBeInTheDocument();
-        expect(last(probe)).toMatchObject({ search: "b", sort: "" });
-        act(() => probe.kept?.(sortBy("title")));
-        expect(writes).toEqual([rawView({ search: "b", sort: "title" })]);
-      });
-
-      describe("with a URL-shaped store navigated to B", () => {
-        function renderUrlOwner() {
-          let current = rawView({ search: "a", sort: "score" });
-          const listeners = new Set<() => void>();
-          const url = {
-            get: () => current,
-            set: (next: RawTableView) => {
-              current = next;
-              for (const listener of listeners) listener();
-            },
-            subscribe: (listener: () => void) => {
-              listeners.add(listener);
-              return () => listeners.delete(listener);
-            },
-          };
-          const gate = Promise.withResolvers<void>();
-          const writes: RawTableView[] = [];
-          const renders: string[] = [];
-          const probe = newProbe();
-          function UrlOwner() {
-            const raw = useSyncExternalStore(url.subscribe, url.get);
-            renders.push(raw.search ?? "");
-            const view = useTableViewState({
-              config,
-              base,
-              store: spyStore(raw, writes, url.set, "url"),
-              parsed: resolve(raw),
-            });
-            useRecordCommits(probe, view);
-            return <Gate when={view.state.filters.search === "b"} promise={gate.promise} />;
-          }
+        const initial = rawView({ search: "a", sort: "score" });
+        const gated = (state: State) => <Gate when={state.filters.search === "b"} promise={gate.promise} />;
+        if (kind === "local") {
+          const navigation: { navigate?: (raw: RawTableView) => void } = {};
           render(
             <Suspense fallback={<p>{"Loading"}</p>}>
-              <UrlOwner />
+              <Owner initial={initial} writes={writes} probe={probe} navigation={navigation} renders={renders}>
+                {({ state }) => gated(state)}
+              </Owner>
             </Suspense>,
           );
-          return { url, gate, writes, renders, probe };
+          return { gate, writes, renders, probe, navigate: (raw: RawTableView) => navigation.navigate?.(raw) };
         }
-        const b = rawView({ search: "b" });
+        let current = initial;
+        const listeners = new Set<() => void>();
+        const url = {
+          get: () => current,
+          set: (next: RawTableView) => {
+            current = next;
+            for (const listener of listeners) listener();
+          },
+          subscribe: (listener: () => void) => {
+            listeners.add(listener);
+            return () => listeners.delete(listener);
+          },
+        };
+        function UrlOwner() {
+          const raw = useSyncExternalStore(url.subscribe, url.get);
+          renders.push(raw.search ?? "");
+          const view = useTableViewState({
+            config,
+            base,
+            store: spyStore(raw, writes, url.set, "url"),
+            parsed: resolve(raw),
+          });
+          useRecordCommits(probe, view);
+          return gated(view.state);
+        }
+        render(
+          <Suspense fallback={<p>{"Loading"}</p>}>
+            <UrlOwner />
+          </Suspense>,
+        );
+        return { gate, writes, renders, probe, navigate: url.set };
+      }
+      const b = rawView({ search: "b" });
 
-        it("writes the committed view plus a search edit", async () => {
-          const { url, writes, renders, probe } = renderUrlOwner();
+      it.each(["local", "URL-shaped"] as const)(
+        "with a %s store, so an edit writes over the committed view",
+        async (kind) => {
+          const { navigate, writes, renders, probe } = renderFallbackOwner(kind);
           const committed = probe.committed.length;
-          await act(async () => url.set(b));
+
+          await act(async () => navigate(b));
           expect(screen.getByText("Loading")).toBeInTheDocument();
           expect(renders).toContain("b");
           expect(probe.committed).toHaveLength(committed);
 
           await act(async () => probe.kept?.(search("c")));
-
           expect(writes).toEqual([rawView({ search: "c", sort: "score" })]);
-          expect(url.get()).toEqual(rawView({ search: "c", sort: "score" }));
-        });
+          expect(screen.queryByText("Loading")).not.toBeInTheDocument();
+          expect(last(probe)).toMatchObject({ search: "c", sort: "score" });
+        },
+      );
 
-        it("makes no write for a page-only edit, and republishes B once revealed", async () => {
-          const { url, gate, writes, probe } = renderUrlOwner();
-          await act(async () => url.set(b));
+      it.each(["local", "URL-shaped"] as const)(
+        "with a %s store, so a page-only edit makes no write, and republishes B once revealed",
+        async (kind) => {
+          const { navigate, gate, writes, probe } = renderFallbackOwner(kind);
+          await act(async () => navigate(b));
           expect(screen.getByText("Loading")).toBeInTheDocument();
 
           await act(async () => probe.kept?.(toPage(2)));
           expect(writes).toEqual([]);
-          expect(url.get()).toBe(b);
 
           await act(async () => gate.resolve());
           expect(screen.queryByText("Loading")).not.toBeInTheDocument();
           expect(last(probe)).toMatchObject({ search: "b", sort: "" });
           act(() => probe.kept?.(sortBy("title")));
           expect(writes).toEqual([rawView({ search: "b", sort: "title" })]);
-        });
-      });
+        },
+      );
     });
   });
 

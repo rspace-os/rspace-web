@@ -161,4 +161,16 @@ describe("a URL view resolved against the configuration", () => {
     expect(parsed.columns).toEqual(["title", "score"]);
     expect(dropped).toEqual(["customFields.SF104", "customFields.SF104"]);
   });
+
+  it("treats a column selection whose every field is stale as invalid, so the table shows its defaults", () => {
+    const stale = { isStale: (name: string) => name.startsWith("customFields.") };
+
+    const parsed = parseRawTableView(
+      { search: null, where: null, columns: JSON.stringify({ fields: ["customFields.SF104"] }), sort: null },
+      config,
+      stale,
+    );
+
+    expect(parsed.columns).toBeNull();
+  });
 });

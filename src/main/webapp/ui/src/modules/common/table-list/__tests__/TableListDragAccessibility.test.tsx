@@ -11,50 +11,59 @@ import { config } from "./fixtures/tableList";
 const instructions = "common:tableList.dragAndDrop.instructions";
 
 describe("Table list drag-and-drop instructions", () => {
-  it("are translated in the sort panel", async () => {
-    render(
-      <TableListSorting
-        controlPanelId="table-list-control-panel"
-        config={config}
-        sorting={[{ field: "title", direction: "asc" }]}
-        onChange={vi.fn()}
-        onClose={vi.fn()}
-      />,
-    );
-    expect(await screen.findByText(instructions)).toBeInTheDocument();
-  });
-
-  it("are translated in the filter panel", async () => {
-    const user = userEvent.setup();
-    render(
-      <TableList
-        config={config}
-        rows={[]}
-        getRowId={(row) => String(row.id)}
-        features={{
-          filtering: { value: { search: "", expression: null }, onChange: vi.fn() },
-          sorting: false,
-          pagination: false,
-          columns: false,
-        }}
-      />,
-    );
-    await user.click(screen.getByRole("button", { name: "common:tableList.filters.noneApplied" }));
-    expect(await screen.findByText(instructions)).toBeInTheDocument();
-  });
-
-  it("are translated in the column panel", async () => {
-    render(
-      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-        <TableListColumns
-          controlPanelId="table-list-control-panel"
-          config={config}
-          visibleFields={["title"]}
-          onChange={vi.fn()}
-          onClose={vi.fn()}
-        />
-      </QueryClientProvider>,
-    );
+  it.each([
+    {
+      panel: "sort",
+      open: async () => {
+        render(
+          <TableListSorting
+            controlPanelId="table-list-control-panel"
+            config={config}
+            sorting={[{ field: "title", direction: "asc" }]}
+            onChange={vi.fn()}
+            onClose={vi.fn()}
+          />,
+        );
+      },
+    },
+    {
+      panel: "filter",
+      open: async () => {
+        const user = userEvent.setup();
+        render(
+          <TableList
+            config={config}
+            rows={[]}
+            getRowId={(row) => String(row.id)}
+            features={{
+              filtering: { value: { search: "", expression: null }, onChange: vi.fn() },
+              sorting: false,
+              pagination: false,
+              columns: false,
+            }}
+          />,
+        );
+        await user.click(screen.getByRole("button", { name: "common:tableList.filters.noneApplied" }));
+      },
+    },
+    {
+      panel: "column",
+      open: async () => {
+        render(
+          <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+            <TableListColumns
+              controlPanelId="table-list-control-panel"
+              config={config}
+              visibleFields={["title"]}
+              onChange={vi.fn()}
+              onClose={vi.fn()}
+            />
+          </QueryClientProvider>,
+        );
+      },
+    },
+  ])("are translated in the $panel panel", async ({ open }) => {
+    await open();
     expect(await screen.findByText(instructions)).toBeInTheDocument();
   });
 });
