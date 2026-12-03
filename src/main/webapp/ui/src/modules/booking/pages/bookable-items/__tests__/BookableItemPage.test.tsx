@@ -61,6 +61,29 @@ describe("BookableItemPage", () => {
     await expectAccessible(container);
   });
 
+  it("shows the details tab for an unknown tab", async () => {
+    server.use(http.get("/api/v2/booking-configurations", () => HttpResponse.json(collectionPage([configuration], 2))));
+    renderPage("/booking/bookable-items/IN123/unknown");
+
+    expect(await screen.findByRole("tab", { name: "booking:bookableItemDetails.tabs.details" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+  });
+
+  it("redirects a tab the viewer may not see to the details tab", async () => {
+    const hidden = { ...configuration, capabilities: { ...configuration.capabilities, canViewAudit: false } };
+    server.use(http.get("/api/v2/booking-configurations", () => HttpResponse.json(collectionPage([hidden], 2))));
+    const { router } = renderPage("/booking/bookable-items/IN123/audit?edit=true");
+
+    await waitFor(() => expect(router.state.location.pathname).toBe("/booking/bookable-items/IN123/details"));
+    expect(router.state.location.search).toEqual({ edit: true });
+    expect(await screen.findByRole("tab", { name: "booking:bookableItemDetails.tabs.details" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+  });
+
   it("confirms a tab change before discarding staged permissions", async () => {
     const assignment = (id: number, role: string) => ({
       grantee: {
