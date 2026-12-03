@@ -97,6 +97,9 @@ export function LanguageSettingsSection() {
   const [stale, setStale] = useState(false);
   const [reloadFailed, setReloadFailed] = useState(false);
   const reloadRef = useRef<HTMLButtonElement>(null);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  // Reload disappears once it succeeds; focus on it moves to the heading instead of leaving the form.
+  const focusHeadingAfterReload = useRef(false);
   const [checkboxCells, setCheckboxCells] = useState<ReadonlyMap<string, HTMLElement>>(() => new Map());
   const checkboxCell = useCallback((cell: HTMLElement) => {
     const tag = cell.dataset.languageTag;
@@ -124,7 +127,12 @@ export function LanguageSettingsSection() {
   });
 
   useEffect(() => {
-    if (stale) reloadRef.current?.focus();
+    if (stale) {
+      reloadRef.current?.focus();
+    } else if (focusHeadingAfterReload.current) {
+      focusHeadingAfterReload.current = false;
+      headingRef.current?.focus();
+    }
   }, [stale]);
 
   const dirty = !sameDraft(draft, toDraft(baseline));
@@ -145,6 +153,7 @@ export function LanguageSettingsSection() {
     const latest = await query.refetch();
     setReloadFailed(!latest.isSuccess);
     if (latest.isSuccess) {
+      focusHeadingAfterReload.current = reloadRef.current?.matches(":focus") ?? false;
       setBaseline(latest.data);
       setDraft(toDraft(latest.data));
       setStale(false);
@@ -166,7 +175,7 @@ export function LanguageSettingsSection() {
       }}
     >
       <div className="flex items-center justify-between gap-4">
-        <Heading level={3} as="h2">
+        <Heading ref={headingRef} level={3} as="h2" tabIndex={-1} className="outline-none">
           {t("languages.title")}
         </Heading>
         <div className="flex items-center gap-2">

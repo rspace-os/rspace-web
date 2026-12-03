@@ -275,7 +275,7 @@ describe("Languages section", () => {
     await expect.element(sectionPage.alert).not.toBeInTheDocument();
   });
 
-  test("reports a concurrent change and moves focus to Reload", async () => {
+  test("reports a concurrent change, moves focus to Reload, then to the heading after reloading", async () => {
     await sectionPage.open();
     await sectionPage.audience("everyone").click();
     settings.changeElsewhere({ enabled: ["en-US", "fr-FR", "de-DE"] });
@@ -293,6 +293,9 @@ describe("Languages section", () => {
     await expect.element(sectionPage.alert).not.toBeInTheDocument();
     await expect.element(sectionPage.enabled(GERMAN)).toBeChecked();
     await expect.element(sectionPage.audience("choose")).toBeChecked();
+    // Reload is gone; focus stays in the section, on its heading.
+    await expect.element(sectionPage.reload).not.toBeInTheDocument();
+    await expect.poll(() => sectionPage.heading.element().matches(":focus")).toBe(true);
   });
 
   test("keeps unsaved edits when Languages is clicked again", async () => {
