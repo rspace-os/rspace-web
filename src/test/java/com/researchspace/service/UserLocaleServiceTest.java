@@ -33,6 +33,11 @@ class UserLocaleServiceTest {
         userManager);
   }
 
+  private static LanguageSettings settings(boolean userChoice, boolean browserDetection) {
+    return new LanguageSettings(
+        List.of("en-US", "fr-FR", "de-DE"), "en-US", userChoice, browserDetection);
+  }
+
   private void storePreference(String username, String tag) {
     when(userManager.getPreferenceForUsername(username, Preference.UI_LANGUAGE))
         .thenReturn(new UserPreference(Preference.UI_LANGUAGE, null, tag));
@@ -173,24 +178,34 @@ class UserLocaleServiceTest {
   void automaticReportsWhetherItsLanguageComesFromTheBrowser() {
     assertEquals(
         new UserLocaleService.AutomaticLanguage("fr-FR", true),
-        service(true, true).automatic(browser("fr-CA,de;q=0.5")));
+        UserLocaleService.automatic(settings(true, true), browser("fr-CA,de;q=0.5")));
     assertEquals(
         new UserLocaleService.AutomaticLanguage("en-US", false),
-        service(true, true).automatic(browser("it-IT")));
+        UserLocaleService.automatic(settings(true, true), browser("it-IT")));
     assertEquals(
         new UserLocaleService.AutomaticLanguage("en-US", false),
-        service(true, false).automatic(browser("fr-FR")));
-    verifyNoInteractions(userManager);
+        UserLocaleService.automatic(settings(true, false), browser("fr-FR")));
   }
 
   @Test
   void suggestionsListTheBrowsersEnabledLanguagesThenTheDefaultWhateverTheDetection() {
-    UserLocaleService service = service(true, false);
+    LanguageSettings settings = settings(true, false);
 
     assertEquals(
         List.of("de-DE", "fr-FR", "en-US"),
-        service.suggestions(browser("de-AT,it;q=0.9,fr;q=0.8,de;q=0.7,en;q=0.6"), 4));
-    assertEquals(List.of("de-DE"), service.suggestions(browser("de-AT,fr"), 1));
-    assertEquals(List.of("en-US"), service.suggestions(List.of(), 4));
+        UserLocaleService.suggestions(
+            settings, browser("de-AT,it;q=0.9,fr;q=0.8,de;q=0.7,en;q=0.6"), 4));
+    assertEquals(List.of("de-DE"), UserLocaleService.suggestions(settings, browser("de-AT,fr"), 1));
+    assertEquals(List.of("en-US"), UserLocaleService.suggestions(settings, List.of(), 4));
+  }
+
+  @Test
+  void resolvingFromReadSettingsFollowsTheSameSteps() {
+    assertEquals(FR_FR, UserLocaleService.resolve(settings(true, true), "fr-FR", browser("de-DE")));
+    assertEquals(DE_DE, UserLocaleService.resolve(settings(true, true), "", browser("de-DE")));
+    assertEquals(
+        EN_US, UserLocaleService.resolve(settings(true, false), "it-IT", browser("de-DE")));
+    assertEquals(
+        EN_US, UserLocaleService.resolve(settings(false, true), "fr-FR", browser("de-DE")));
   }
 }

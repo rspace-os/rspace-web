@@ -81,14 +81,31 @@ public class UserLocaleService {
   }
 
   /**
+   * The language for a page request under {@code settings}, given the person's stored choice: the
+   * same steps as {@link #resolve(String, List)}, for callers that already read both.
+   *
+   * @param settings the language settings, read once by the caller
+   * @param storedChoice the stored {@code UI_LANGUAGE} value; empty or null for Automatic
+   * @param acceptLanguage the request's Accept-Language ranges, highest priority first
+   */
+  public static Locale resolve(
+      LanguageSettings settings, String storedChoice, List<LanguageRange> acceptLanguage) {
+    if (!settings.userChoice() || settings.enabled().size() == 1) {
+      return Locale.forLanguageTag(settings.defaultLanguage());
+    }
+    return resolveChoosing(settings, ShippedLanguages.canonicalTag(storedChoice), acceptLanguage);
+  }
+
+  /**
    * What Automatic resolves to for a page request: the browser's language when people may choose
    * and browser detection is on and the browser asks for an enabled language, otherwise the
    * default.
    *
+   * @param settings the language settings, read once by the caller
    * @param acceptLanguage the request's Accept-Language ranges, highest priority first
    */
-  public AutomaticLanguage automatic(List<LanguageRange> acceptLanguage) {
-    LanguageSettings settings = languageSettings.settings();
+  public static AutomaticLanguage automatic(
+      LanguageSettings settings, List<LanguageRange> acceptLanguage) {
     if (settings.userChoice() && settings.browserDetection() && settings.enabled().size() > 1) {
       Optional<String> browser = matchEnabled(settings, acceptLanguage);
       if (browser.isPresent()) {
@@ -102,11 +119,12 @@ public class UserLocaleService {
    * The languages to offer first when someone chooses: the enabled languages the browser asks for,
    * in its order, then the default; whether or not browser detection is on.
    *
+   * @param settings the language settings, read once by the caller
    * @param acceptLanguage the request's Accept-Language ranges, highest priority first
    * @param limit the most to return
    */
-  public List<String> suggestions(List<LanguageRange> acceptLanguage, int limit) {
-    LanguageSettings settings = languageSettings.settings();
+  public static List<String> suggestions(
+      LanguageSettings settings, List<LanguageRange> acceptLanguage, int limit) {
     Set<String> suggested = new LinkedHashSet<>();
     for (LanguageRange range : acceptLanguage) {
       matchEnabled(settings, List.of(range)).ifPresent(suggested::add);
@@ -130,11 +148,18 @@ public class UserLocaleService {
     if (!settings.userChoice() || settings.enabled().size() == 1) {
       return Locale.forLanguageTag(settings.defaultLanguage());
     }
-    Optional<String> preferred = storedPreference(username).filter(settings::isEnabled);
+    return resolveChoosing(
+        settings, storedPreference(username), browserAvailable ? acceptLanguage : List.of());
+  }
+
+  /** Steps 2 to 4, for settings where people may choose among several languages. */
+  private static Locale resolveChoosing(
+      LanguageSettings settings, Optional<String> stored, List<LanguageRange> acceptLanguage) {
+    Optional<String> preferred = stored.filter(settings::isEnabled);
     if (preferred.isPresent()) {
       return Locale.forLanguageTag(preferred.get());
     }
-    if (browserAvailable && settings.browserDetection()) {
+    if (settings.browserDetection()) {
       Optional<String> browser = matchEnabled(settings, acceptLanguage);
       if (browser.isPresent()) {
         return Locale.forLanguageTag(browser.get());
