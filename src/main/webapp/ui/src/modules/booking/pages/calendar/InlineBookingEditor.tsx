@@ -1,19 +1,20 @@
-import { Temporal } from "@js-temporal/polyfill";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import * as React from "react";
 import { useTranslation } from "react-i18next";
 import { useBookableItemConfiguration } from "@/modules/booking/creation/BookableItemPicker";
 import { BookingForm, type BookingFormSubmission, type EditableBooking } from "@/modules/booking/creation/BookingForm";
 import { bookingProblemKey, isBookingOutcomeUncertain } from "@/modules/booking/creation/useCreateBooking";
-import { type BookingListDocument, isBookingOverlapError, updateBooking } from "@/modules/booking/domain/booking";
+import {
+  type BookingListDocument,
+  bookingEditMutationOptions,
+  isBookingOverlapError,
+} from "@/modules/booking/domain/booking";
 import { ApiV2ProblemError } from "@/modules/common/api/v2/ApiV2ProblemError";
-import { invalidateListBookingConfigurations } from "@/modules/common/api/v2/generated/booking-configurations/booking-configurations";
 import {
   getUpdateBookingMutationOptions,
   invalidateGetBooking,
   invalidateListBookings,
 } from "@/modules/common/api/v2/generated/bookings/bookings";
-import type { BookingsUpdate } from "@/modules/common/api/v2/generated/models/bookingsUpdate";
 import { Button } from "@/modules/common/ui/button";
 import { Skeleton } from "@/modules/common/ui/skeleton";
 
@@ -52,17 +53,9 @@ export function InlineBookingEditor({
   }, [editorId, anchorEvent, setEditors]);
   const configuration = useBookableItemConfiguration(event.target.globalId);
   const updateOptions = getUpdateBookingMutationOptions(queryClient);
+  const editOptions = bookingEditMutationOptions(queryClient, event);
   const mutation = useMutation({
-    mutationFn: (submission: BookingFormSubmission) => {
-      const start = Temporal.Instant.from(submission.window.start);
-      const end = Temporal.Instant.from(submission.window.end);
-      const patch: BookingsUpdate = {
-        ...(start.equals(event.start) ? {} : { start }),
-        ...(end.equals(event.end) ? {} : { end }),
-        ...(submission.purpose !== event.purpose ? { purpose: submission.purpose } : {}),
-      };
-      return Object.keys(patch).length === 0 ? Promise.resolve(event) : updateBooking(event.id, event.version, patch);
-    },
+    mutationFn: (submission: BookingFormSubmission) => editOptions.mutationFn(submission),
     onSuccess: async (updated, _variables, onMutateResult, mutationContext) => {
       if (updated) {
         await updateOptions.onSuccess?.(
@@ -89,9 +82,7 @@ export function InlineBookingEditor({
       ) {
         await Promise.all([invalidateListBookings(queryClient), invalidateGetBooking(queryClient, event.id)]);
       }
-      if (error instanceof ApiV2ProblemError && error.code === "errors.booking.timeSlotBooking.target.unavailable") {
-        await invalidateListBookingConfigurations(queryClient);
-      }
+      await editOptions.onError(error);
     },
   });
   const mutationHasError = React.useRef(false);
