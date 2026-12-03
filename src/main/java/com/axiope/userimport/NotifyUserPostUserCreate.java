@@ -48,7 +48,7 @@ public class NotifyUserPostUserCreate implements IPostUserCreationSetUp {
     }
     EmailContent message =
         emailContentGenerator.renderFor(
-            newUser, "email.account.defaultWelcome.subject", null, emailTemplateResource, rc);
+            newUser, "email.account.defaultWelcome.subject", emailTemplateResource, rc);
     log.info("Sending mail to {} at {}", newUser.getUsername(), newUser.getEmail());
     emailSender.sendEmail(message, List.of(newUser.getEmail()), null);
   }
