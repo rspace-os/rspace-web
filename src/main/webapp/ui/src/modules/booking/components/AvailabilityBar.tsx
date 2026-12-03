@@ -1,5 +1,6 @@
 import { Popover as PopoverPrimitive } from "@base-ui/react/popover";
 import { Temporal } from "@js-temporal/polyfill";
+import type { TFunction } from "i18next";
 import { CalendarClockIcon, ChevronRightIcon, WrenchIcon } from "lucide-react";
 import * as React from "react";
 import { useTranslation } from "react-i18next";
@@ -10,6 +11,7 @@ import {
   buildAvailabilitySlices,
   timestamp,
 } from "@/modules/booking/domain/availability";
+import { type NowPosition, nowPosition } from "@/modules/booking/domain/bookingTime";
 import { formatList } from "@/modules/common/i18n/listFormat";
 import { InventoryItem, InventoryLocationLink } from "@/modules/common/ui/inventory-item";
 import { PopoverContent, PopoverDescription, PopoverTitle } from "@/modules/common/ui/popover";
@@ -170,6 +172,17 @@ function BookingSourceAccordion({
   );
 }
 
+function availabilityNowLabel(t: TFunction<"booking">, position: NowPosition, time: string): string {
+  switch (position) {
+    case "before":
+      return t("availabilityBar.nowBeforeWindow", { time });
+    case "after":
+      return t("availabilityBar.nowAfterWindow", { time });
+    case "inside":
+      return t("availabilityBar.now", { time });
+  }
+}
+
 export function AvailabilityBar({
   intervals,
   periodStart,
@@ -190,7 +203,7 @@ export function AvailabilityBar({
   if (end === start)
     return <p className={cn("text-xs text-muted-foreground", className)}>{t("availabilityBar.emptyWindow")}</p>;
   const nowTimestamp = now === undefined ? null : timestamp(now, "now");
-  const nowPosition = nowTimestamp === null ? null : Math.max(0, Math.min(1, (nowTimestamp - start) / (end - start)));
+  const nowOffset = nowTimestamp === null ? null : Math.max(0, Math.min(1, (nowTimestamp - start) / (end - start)));
 
   const slices = buildAvailabilitySlices(intervals, new Date(start), new Date(end));
   const locale = supportedLocale(i18n.language);
@@ -242,11 +255,11 @@ export function AvailabilityBar({
   const nowLabel =
     nowTimestamp === null
       ? null
-      : nowTimestamp < start
-        ? t("availabilityBar.nowBeforeWindow", { time: itemDateTimeFormatter.format(nowTimestamp) })
-        : nowTimestamp >= end
-          ? t("availabilityBar.nowAfterWindow", { time: itemDateTimeFormatter.format(nowTimestamp) })
-          : t("availabilityBar.now", { time: itemDateTimeFormatter.format(nowTimestamp) });
+      : availabilityNowLabel(
+          t,
+          nowPosition(nowTimestamp, start, end, false),
+          itemDateTimeFormatter.format(nowTimestamp),
+        );
   const stateOrder: ReadonlyArray<AvailabilityState> = ["available", "booking", "blockout", "overlap"];
   const states =
     slices.length === 1 && slices[0].state === "available"
@@ -373,13 +386,13 @@ export function AvailabilityBar({
               />
             ))}
           </div>
-          {nowTimestamp !== null && nowLabel !== null && nowPosition !== null && (
+          {nowTimestamp !== null && nowLabel !== null && nowOffset !== null && (
             <time
               dateTime={new Date(nowTimestamp).toISOString()}
               title={nowLabel}
               data-slot="availability-bar-now"
               className="pointer-events-none absolute inset-y-0 z-30 w-0.5 bg-red-600"
-              style={{ left: `${nowPosition * 100}%` }}
+              style={{ left: `${nowOffset * 100}%` }}
             />
           )}
         </div>
