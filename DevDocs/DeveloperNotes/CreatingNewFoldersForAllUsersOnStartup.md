@@ -25,7 +25,7 @@ This is then made a bean in BaseConfig under the name of
 sharedSnippetsFolderCreator()
 ```
 
-ProductionConfig (prod profile) and TestAppConfig(run profile) (used in dev profile, NOT IN TESTS!) now add this to a
+ProductionConfig (prod profile) and TestAppConfig (legacy run profile, NOT IN TESTS!) now add this to a
 list of inits - see
 
 ```
