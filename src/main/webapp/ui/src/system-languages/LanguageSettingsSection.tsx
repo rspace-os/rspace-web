@@ -35,8 +35,11 @@ const AUDIENCE_SWITCHES: Record<
   browser: { userChoiceEnabled: true, browserLanguageDetection: true },
 };
 
-const audienceOf = (settings: LanguageSettings): Audience =>
-  !settings.userChoiceEnabled ? "everyone" : settings.browserLanguageDetection ? "browser" : "choose";
+function audienceOf(settings: LanguageSettings): Audience {
+  if (!settings.userChoiceEnabled) return "everyone";
+  if (settings.browserLanguageDetection) return "browser";
+  return "choose";
+}
 
 /**
  * The form edits the audience instead of its two switches. `enabledLanguages` stays in row order, so comparing it
@@ -88,10 +91,25 @@ function AudienceLabel({ audience }: { audience: Audience }) {
 }
 
 /** API v2 failures carry translated messages; anything else gets a generic one. */
-function SaveFailedMessage({ error }: { error: Error }) {
-  const { t } = useTranslation("system");
+function saveFailedMessage(error: Error, genericMessage: string): string {
   if (error instanceof ApiV2Error || error instanceof ApiV2IdentityChangedError) return error.message;
-  return t("languages.saveFailed");
+  return genericMessage;
+}
+
+/** A 412 stays reported until Reload succeeds; any other failed save until the next edit. */
+function SectionAlert({ stale, reloadFailed, error }: { stale: boolean; reloadFailed: boolean; error: Error | null }) {
+  const { t } = useTranslation("system");
+  if (stale) {
+    return <FieldError role="alert">{reloadFailed ? t("languages.loadFailed") : t("languages.conflict")}</FieldError>;
+  }
+  if (error) return <FieldError role="alert">{saveFailedMessage(error, t("languages.saveFailed"))}</FieldError>;
+  return null;
+}
+
+function SaveButtonIcon({ pending, saved }: { pending: boolean; saved: boolean }) {
+  if (pending) return <Spinner />;
+  if (saved) return <CheckIcon aria-hidden="true" />;
+  return <SaveIcon aria-hidden="true" />;
 }
 
 /**
@@ -172,6 +190,13 @@ export function LanguageSettingsSection() {
   const tableHeadingId = `${ids}-table`;
   const enabledWhileDefaultId = `${ids}-enabled-while-default`;
   const enabledCountId = `${ids}-enabled-count`;
+  const requiredId = (language: AdminLanguage) => `${ids}-required-${language.tag}`;
+  /** Why a row's checkbox is locked, if it is. */
+  const lockReasonId = (language: AdminLanguage, isDefault: boolean) => {
+    if (language.required) return requiredId(language);
+    if (isDefault) return enabledWhileDefaultId;
+    return undefined;
+  };
 
   return (
     <form
@@ -205,19 +230,13 @@ export function LanguageSettingsSection() {
             focusableWhenDisabled
             aria-busy={pending}
           >
-            {pending ? <Spinner /> : saved ? <CheckIcon aria-hidden="true" /> : <SaveIcon aria-hidden="true" />}
+            <SaveButtonIcon pending={pending} saved={saved} />
             {saved ? t("languages.saved") : t("common:actions.save")}
           </Button>
         </div>
       </div>
 
-      {stale ? (
-        <FieldError role="alert">{reloadFailed ? t("languages.loadFailed") : t("languages.conflict")}</FieldError>
-      ) : mutation.isError ? (
-        <FieldError role="alert">
-          <SaveFailedMessage error={mutation.error} />
-        </FieldError>
-      ) : null}
+      <SectionAlert stale={stale} reloadFailed={reloadFailed} error={mutation.error} />
       <p role="status" className={saved ? "text-sm text-muted-foreground" : "sr-only"}>
         {saved ? t("languages.savedNotice") : null}
       </p>
@@ -294,7 +313,7 @@ export function LanguageSettingsSection() {
                   </span>
                   <LanguageName language={language} />
                   {language.required ? (
-                    <span id={`${ids}-required-${language.tag}`} className="ml-auto text-muted-foreground">
+                    <span id={requiredId(language)} className="ml-auto text-muted-foreground">
                       {t("languages.table.alwaysEnabled")}
                     </span>
                   ) : null}
@@ -314,9 +333,7 @@ export function LanguageSettingsSection() {
             return createPortal(
               <Checkbox
                 aria-label={t("languages.table.enabledFor", { language: spokenName(language) })}
-                aria-describedby={
-                  language.required ? `${ids}-required-${language.tag}` : isDefault ? enabledWhileDefaultId : undefined
-                }
+                aria-describedby={lockReasonId(language, isDefault)}
                 checked={values.enabledLanguages.includes(language.tag)}
                 disabled={pending || language.required || isDefault}
                 onCheckedChange={(checked) => setEnabled(language.tag, checked)}
