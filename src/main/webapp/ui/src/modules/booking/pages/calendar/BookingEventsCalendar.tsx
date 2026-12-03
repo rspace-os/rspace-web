@@ -16,17 +16,6 @@ import { CalendarTimeGrid } from "./CalendarTimeGrid";
 import type { BookingCalendarResource, CalendarLayout, CalendarView } from "./calendarLayoutUtils";
 import { BookingEditorsContext } from "./InlineBookingEditor";
 
-export type {
-  BookingCalendarResource,
-  CalendarLayout,
-  CalendarView,
-} from "./calendarLayoutUtils";
-export {
-  calendarDates,
-  calendarLayouts,
-  calendarViews,
-} from "./calendarLayoutUtils";
-
 function additionalEventResourceCount(
   events: readonly BookingListDocument[],
   resources: readonly BookingCalendarResource[] | undefined,
