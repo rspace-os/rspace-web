@@ -12682,9 +12682,11 @@ export default interface Resources {
       "table": {
         "alwaysEnabled": "Always enabled",
         "defaultColumn": "Default",
+        "defaultFor": "Default, {language}",
         "defaultLanguage": "Default language",
         "enabledColumn": "Enabled",
         "enabledCount": "{enabled} of {total} enabled",
+        "enabledFor": "Enabled, {language}",
         "enabledWhileDefault": "Enabled while it is the default",
         "heading": "Enabled Languages",
         "languageColumn": "Language"
