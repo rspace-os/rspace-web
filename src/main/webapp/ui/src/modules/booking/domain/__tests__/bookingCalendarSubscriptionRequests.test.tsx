@@ -1,9 +1,9 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { hashKey, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
 import type * as v from "valibot";
-import { expect, it, vi } from "vitest";
+import { expect, it } from "vitest";
 import { server } from "@/__tests__/mswServer";
 import { CalendarSubscriptionPopover } from "@/modules/booking/pages/bookable-items/CalendarSubscriptionPopover";
 import { getGetBookingCalendarSubscriptionQueryOptions } from "@/modules/common/api/v2/generated/booking-configurations/booking-configurations";
@@ -15,7 +15,6 @@ it.each(["create", "rotate", "revoke"] as const)(
   "%s leaves item-status requests to the popover and invalidates the subscription list",
   async (action) => {
     const user = userEvent.setup();
-    const fetchSpy = vi.spyOn(globalThis, "fetch");
     const path = "/api/v2/booking-configurations/7/calendar-subscription";
     let active = action !== "create";
     let version = 1;
@@ -50,6 +49,12 @@ it.each(["create", "rotate", "revoke"] as const)(
     );
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const key = getGetBookingCalendarSubscriptionQueryOptions(7).queryKey;
+    // MSW request events omit fetches canceled before dispatch, so count the query's fetch attempts too.
+    let statusFetches = 0;
+    const unsubscribe = client.getQueryCache().subscribe((event) => {
+      if (event.type === "updated" && event.action.type === "fetch" && event.query.queryHash === hashKey(key))
+        statusFetches += 1;
+    });
     const listKey = getListMyBookableItemCalendarSubscriptionsQueryKey();
     client.setQueryData(listKey, { docs: [] });
     try {
@@ -81,20 +86,14 @@ it.each(["create", "rotate", "revoke"] as const)(
         );
       }
       await waitFor(() => expect(client.isFetching({ queryKey: key })).toBe(0));
-      // MSW request events omit fetches canceled before dispatch, so count attempted fetches too.
-      const statusRequests = fetchSpy.mock.calls.filter(([input, options]) => {
-        const method = input instanceof Request ? input.method : (options?.method ?? "GET");
-        const address = input instanceof Request ? input.url : input.toString();
-        return method === "GET" && new URL(address, window.location.origin).pathname === path;
-      });
-      expect(statusRequests).toHaveLength(action === "revoke" ? 2 : 1);
+      expect(statusFetches).toBe(action === "revoke" ? 2 : 1);
       expect(gets).toBe(action === "revoke" ? 2 : 1);
       expect(client.getQueryData(key)?.headers.get("ETag")).toBe('"2"');
       expect(client.getQueryState(listKey)?.isInvalidated).toBe(true);
     } finally {
       server.events.removeListener("request:start", countRequest);
+      unsubscribe();
       client.clear();
-      fetchSpy.mockRestore();
     }
   },
 );
