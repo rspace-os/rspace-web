@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
+import com.researchspace.i18n.LanguageSettings;
 import com.researchspace.i18n.LanguageSettingsFixture;
 import com.researchspace.testutils.ApiV2Fixture;
 import com.researchspace.testutils.ApiV2WebIntegrationTest;
@@ -187,12 +188,8 @@ class LanguagePreferenceControllerMVCIT {
 
   /** en-US, de-DE and fr-FR enabled; es-ES ships but is off. */
   static String settings(String defaultLanguage, boolean userChoice, boolean browserDetection) {
-    return "{\"enabled\":[\"en-US\",\"de-DE\",\"fr-FR\"],\"default\":\""
-        + defaultLanguage
-        + "\",\"userChoice\":"
-        + userChoice
-        + ",\"browserDetection\":"
-        + browserDetection
-        + "}";
+    return new LanguageSettings(
+            List.of("en-US", "de-DE", "fr-FR"), defaultLanguage, userChoice, browserDetection)
+        .toJson();
   }
 }
