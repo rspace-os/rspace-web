@@ -10,6 +10,7 @@ import {
 } from "@tanstack/react-router";
 import { act, render as renderElement, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { NuqsAdapter } from "nuqs/adapters/tanstack-router";
 import { NuqsTestingAdapter, type OnUrlUpdateFunction } from "nuqs/adapters/testing";
 import { type ReactNode, useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -64,19 +65,30 @@ function TwoTables() {
   );
 }
 
-/** A memory router with a home page and a `/records` page that spreads the route helper. */
+/**
+ * A memory router with a home page, a `/records` page that spreads the route helper, and a `/dashboard` page that
+ * waits for `dashboardLoader`. `appAdapter` uses the nuqs adapter the app mounts instead of the story adapter.
+ */
 function renderRoute(
   url: string,
   {
     tables = [recordsTable],
     page = () => <PersistedTable />,
-  }: { tables?: TableViewDescriptor[]; page?: () => ReactNode } = {},
+    dashboardLoader = () => Promise.resolve(),
+    appAdapter = false,
+  }: {
+    tables?: TableViewDescriptor[];
+    page?: () => ReactNode;
+    dashboardLoader?: () => Promise<void>;
+    appAdapter?: boolean;
+  } = {},
 ) {
+  const Adapter = appAdapter ? NuqsAdapter : MemoryHistoryNuqsAdapter;
   const rootRoute = createRootRoute({
     component: () => (
-      <MemoryHistoryNuqsAdapter>
+      <Adapter>
         <Outlet />
-      </MemoryHistoryNuqsAdapter>
+      </Adapter>
     ),
   });
   const home = createRoute({
@@ -90,8 +102,14 @@ function renderRoute(
     ...tableViewRouteOptions(tables),
     component: page,
   });
+  const dashboard = createRoute({
+    getParentRoute: () => rootRoute,
+    path: "/dashboard",
+    loader: dashboardLoader,
+    component: () => <h1>{"Dashboard"}</h1>,
+  });
   const history = createMemoryHistory({ initialEntries: [url] });
-  const router = createRouter({ routeTree: rootRoute.addChildren([home, recordsRoute]), history });
+  const router = createRouter({ routeTree: rootRoute.addChildren([home, recordsRoute, dashboard]), history });
   render(<RouterProvider router={router as never} />);
   return { router, history, search: () => new URLSearchParams(history.location.search) };
 }
@@ -250,6 +268,39 @@ describe("TableList URL view", () => {
     await new Promise((resolve) => setTimeout(resolve, 500));
 
     expect(history.location.pathname).toBe("/");
+    expect(history.location.search).toBe("");
+    expect(stored()).toBeNull();
+  });
+
+  it.each([
+    { adapter: "the app's nuqs adapter", appAdapter: true },
+    { adapter: "the memory-history adapter", appAdapter: false },
+  ])("keeps a pending search off the next page while that page loads, with $adapter", async ({ appAdapter }) => {
+    const user = userEvent.setup();
+    let finishLoading = () => {};
+    const { history } = renderRoute("/records", {
+      appAdapter,
+      dashboardLoader: () => new Promise<void>((resolve) => (finishLoading = resolve)),
+      page: () => {
+        const list = usePersistedTableList({
+          config,
+          dataSource: { type: "client", rows: records },
+          persistence: recordsTable,
+        });
+        return <TableList {...list.tableProps} debounceSearch />;
+      },
+    });
+    await user.type(await screen.findByRole("textbox", { name: searchLabel }), "Ada");
+
+    act(() => history.push("/dashboard"));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 500)));
+
+    // The router keeps the records page rendered while the dashboard loads, so its search commit still runs.
+    expect(screen.getByRole("textbox", { name: searchLabel })).toBeInTheDocument();
+    expect(history.location.pathname).toBe("/dashboard");
+    expect(history.location.search).toBe("");
+    act(() => finishLoading());
+    expect(await screen.findByRole("heading", { name: "Dashboard" })).toBeVisible();
     expect(history.location.search).toBe("");
     expect(stored()).toBeNull();
   });
