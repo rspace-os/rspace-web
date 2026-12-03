@@ -1,5 +1,5 @@
 import { Temporal } from "@js-temporal/polyfill";
-import { queryOptions, skipToken } from "@tanstack/react-query";
+import { type QueryClient, queryOptions, skipToken } from "@tanstack/react-query";
 import * as v from "valibot";
 import { ApiV2Error, ApiV2ProblemError, ApiV2SessionEndedError } from "@/modules/common/api/v2/ApiV2ProblemError";
 import { type ApiV2Selected, apiV2Fields, assertApiV2Selected } from "@/modules/common/api/v2/apiV2Selected";
@@ -253,6 +253,16 @@ export function bookingQueryOptions(id: number | undefined) {
     select: mapBookingDetails,
     retry: retryBookingRead,
   });
+}
+/** One booking through the booking page's query cache, as the page reads it. */
+export async function ensureBookingDetails(queryClient: QueryClient, id: number): Promise<BookingDetails> {
+  const { queryKey, retry } = bookingQueryOptions(id);
+  const document = await queryClient.ensureQueryData({
+    queryKey,
+    queryFn: ({ signal }) => requestBookingDetails(id, signal),
+    retry,
+  });
+  return mapBookingDetails(document);
 }
 export async function createBooking(input: BookingsCreate): Promise<BookingMutation> {
   return selectedMutation(await generatedCreateBooking(input));

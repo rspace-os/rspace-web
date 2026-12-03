@@ -24,6 +24,7 @@ import { oauthTokenHandler } from "@/__tests__/mocks/oauthTokenMocks";
 import { server } from "@/__tests__/mswServer";
 import { bookableItemFixtures, collectionPage } from "../../bookable-items/mocks/bookableItemsMocks";
 import { inheritedBrowserBookingPreferences } from "../../preferences/bookingPreferencesFixtures";
+import { canOpenBookingEdit } from "../BookingInlineEditForm";
 import { createBookingEventTestRouteTree } from "./bookingEventTestHarness";
 
 const document = {
@@ -358,6 +359,20 @@ describe("BookingInlineEditForm", () => {
       expect(router.state.location.pathname).toBe("/booking/calendar/bookings/41/edit");
     },
   );
+
+  it.each([
+    [true, document],
+    [false, { ...document, canEdit: false }],
+    [false, { ...document, state: "CANCELLED" }],
+  ])("opens the edit route only for an editable booking (%s)", async (expected, booking) => {
+    server.use(
+      oauthTokenHandler(),
+      http.get("/api/v2/bookings/41", () => HttpResponse.json(booking)),
+    );
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+
+    await expect(canOpenBookingEdit(queryClient, "41")).resolves.toBe(expected);
+  });
 
   it("normalises a non-editable direct edit URL without rendering a form", async () => {
     server.use(http.get("/api/v2/bookings/41", () => HttpResponse.json({ ...document, canEdit: false })));
