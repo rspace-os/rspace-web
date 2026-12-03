@@ -155,6 +155,41 @@ describe("relationship picker search", () => {
     expect(requests).toHaveLength(0);
   });
 
+  it("neither searches nor lists options for a term under the minimum length, and still browses an empty term", async () => {
+    const user = userEvent.setup();
+    const terms: string[] = [];
+    const source: RelationshipSource = {
+      ...fixtureSource,
+      search: async (term) => {
+        terms.push(term);
+        return [{ globalId: "FX1", name: "Fixture one" }];
+      },
+    };
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <RelationshipPicker
+          sources={[source]}
+          value=""
+          onChange={vi.fn()}
+          ariaLabel="Relationship"
+          browseWhenEmpty
+          minimumSearchLength={3}
+        />
+      </QueryClientProvider>,
+    );
+
+    await user.click(screen.getByRole("button", { name: "common:relationshipPicker.openOptions" }));
+    expect(await screen.findByRole("option", { name: "Fixture one" })).toBeVisible();
+
+    await user.type(screen.getByRole("combobox", { name: "Relationship" }), "F");
+    expect(await screen.findByText("common:relationshipPicker.searchTooShort")).toBeVisible();
+    expect(screen.queryByRole("option")).not.toBeInTheDocument();
+
+    await user.type(screen.getByRole("combobox", { name: "Relationship" }), "ix");
+    expect(await screen.findByRole("option", { name: "Fixture one" })).toBeVisible();
+    expect(terms).toEqual(["", "Fix"]);
+  });
+
   it("reports when a filtered search is still loading", async () => {
     const user = userEvent.setup();
     const response = Promise.withResolvers<void>();

@@ -148,7 +148,7 @@ export function RelationshipPicker({
   const trimmedTerm = term.trim();
   const hasSearchTerm = trimmedTerm !== "";
   const searchTooShort = hasSearchTerm && minimumSearchLength !== undefined && trimmedTerm.length < minimumSearchLength;
-  const showsOptions = hasSearchTerm || browseWhenEmpty;
+  const showsOptions = hasSearchTerm ? !searchTooShort : browseWhenEmpty;
   const labels = {
     idLinkLabel: (globalId: string) => t("relationshipPicker.openRecord", { globalId }),
     unavailableLabel: (value: string) => t("relationshipPicker.unavailable", { value }),
@@ -162,13 +162,16 @@ export function RelationshipPicker({
     authScope,
     labels,
   });
-  const { options, failed, loading } = useRelationshipOptions({
+  const search = useRelationshipOptions({
     sources,
     term,
     authScope,
     labels,
     enabled: showsOptions,
   });
+  // A disabled search still returns options cached for its term.
+  const options = showsOptions ? search.options : [];
+  const { failed, loading } = search;
   const availability = useRelationshipOptionAvailability({
     sourceId: sources[0]?.id ?? "none",
     options,
@@ -177,19 +180,19 @@ export function RelationshipPicker({
   });
   // Keeps the selected options selectable while a fresh search is in flight, so a chip never
   // disappears from the list mid-typing.
-  const items = showsOptions ? [...options] : [];
+  const items = [...options];
   for (const option of selected) {
     if (!items.some((candidate) => sameOption(candidate, option))) items.push(option);
   }
   let emptyMessage: string;
-  if (!showsOptions) {
+  if (searchTooShort) {
+    emptyMessage = t("relationshipPicker.searchTooShort", { count: minimumSearchLength });
+  } else if (!showsOptions) {
     emptyMessage = t("relationshipPicker.enterSearchTerm");
   } else if (failed) {
     emptyMessage = t("relationshipPicker.failed");
   } else if (!hasSearchTerm && browseEmptyMessage !== undefined) {
     emptyMessage = browseEmptyMessage;
-  } else if (searchTooShort) {
-    emptyMessage = t("relationshipPicker.searchTooShort", { count: minimumSearchLength });
   } else {
     emptyMessage = t("relationshipPicker.empty");
   }
