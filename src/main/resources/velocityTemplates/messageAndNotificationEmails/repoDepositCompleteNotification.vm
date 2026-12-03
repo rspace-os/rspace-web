@@ -6,8 +6,8 @@ $msg.getMessage("email.notification.repoDepositCompleteNotification.hereIsMessag
 $message
 <br/>
 #end
-#if($result.url)
-<a href="$result.url">$result.url</a>
+#if($url)
+<a href="$url">$url</a>
 #else
 <br>$msg.getMessage("email.notification.repoDepositCompleteNotification.noUrlRetrieved")</br>
 #end

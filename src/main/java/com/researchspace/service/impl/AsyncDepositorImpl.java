@@ -272,6 +272,9 @@ public class AsyncDepositorImpl implements IAsyncArchiveDepositor {
     Map<String, Object> config = new HashMap<>();
     config.put("result", result);
     config.put("message", escapedAndShortened(result.getMessage()));
+    if (result.getUrl() != null) {
+      config.put("url", escapeHtml4(result.getUrl().toString()));
+    }
     config.put("app", app);
     config.put("msg", messages);
 

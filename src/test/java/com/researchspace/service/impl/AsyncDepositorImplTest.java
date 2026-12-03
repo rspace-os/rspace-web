@@ -183,6 +183,29 @@ public class AsyncDepositorImplTest {
   }
 
   @Test
+  void repositoryUrlIsEscaped() throws MalformedURLException {
+    RepositoryOperationResult result =
+        new RepositoryOperationResult(
+            true, "hello", new URL("https://repo.example/a\"><b>x</b>"), null);
+    underTest.postDeposit(
+        result,
+        SystemPropertyTestFactory.createAnyApp(),
+        anyUser,
+        testFile,
+        new RepoDepositConfig());
+    ArgumentCaptor<String> notification = ArgumentCaptor.forClass(String.class);
+    Mockito.verify(comm)
+        .systemNotify(
+            Mockito.any(NotificationType.class),
+            notification.capture(),
+            Mockito.eq(anyUser.getUsername()),
+            Mockito.eq(true));
+    assertThat(notification.getValue())
+        .contains("href=\"https://repo.example/a&quot;&gt;&lt;b&gt;x&lt;/b&gt;\"")
+        .doesNotContain("<b>");
+  }
+
+  @Test
   public void testMessageDoiLinkWithRaidAndDataverse()
       throws MalformedURLException,
           URISyntaxException,
