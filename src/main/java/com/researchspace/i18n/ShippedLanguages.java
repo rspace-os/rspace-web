@@ -63,18 +63,9 @@ public class ShippedLanguages {
     return new ShippedLanguages(catalogTags);
   }
 
-  /** Every shipped language, English (United States) first, then by English name. */
-  public List<ShippedLanguage> all() {
-    return List.copyOf(byTag.values());
-  }
-
   /** The shipped language whose tag is {@code tag} once canonicalised, if any. */
   public Optional<ShippedLanguage> find(String tag) {
     return canonicalTag(tag).map(byTag::get);
-  }
-
-  public boolean isShipped(String tag) {
-    return find(tag).isPresent();
   }
 
   /**
