@@ -9,6 +9,7 @@ import com.axiope.search.SearchConfig;
 import com.axiope.search.SearchConstants;
 import com.axiope.search.SearchQueryParseException;
 import com.axiope.search.SearchUtils;
+import com.axiope.search.TypedIdRestriction;
 import com.researchspace.core.util.ISearchResults;
 import com.researchspace.core.util.SearchResultsImpl;
 import com.researchspace.dao.DAOUtils;
@@ -418,7 +419,8 @@ public class FullTextSearcherImpl implements IFullTextSearcher {
             .filter(this::isNotSubSampleOfTemplate)
             .filter(this::isNotWorkbench)
             .filter(rec -> isMatchingTemplateOption(rec, srchConfigInput.getSearchType()))
-            .filter(rec -> isMatchingBookableOption(rec, srchConfigInput))
+            // The one typed ID check: direct global-id/barcode hits skip the Lucene query.
+            .filter(rec -> isAdmittedByIdRestriction(rec, srchConfigInput.getIdRestriction()))
             .collect(Collectors.toList());
     finalHits = limitToRecordsWithGlobalId(finalHits, srchConfigInput.getLimitResultsToGlobalIds());
 
@@ -430,15 +432,9 @@ public class FullTextSearcherImpl implements IFullTextSearcher {
     return repaginateResults(srchConfig, searchResults);
   }
 
-  private boolean isMatchingBookableOption(
-      InventoryRecord record, InventorySearchConfig searchConfig) {
-    if (searchConfig.getBookable() == null) {
-      return true;
-    }
-    boolean bookable =
-        record instanceof Instrument
-            && searchConfig.getBookableInstrumentIds().contains(record.getId());
-    return searchConfig.getBookable() == bookable;
+  private boolean isAdmittedByIdRestriction(
+      InventoryRecord record, TypedIdRestriction restriction) {
+    return restriction == null || restriction.admits(record);
   }
 
   @Autowired private InventoryRecordRetriever invRecRetriever;
