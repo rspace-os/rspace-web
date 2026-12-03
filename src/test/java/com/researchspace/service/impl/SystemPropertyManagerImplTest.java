@@ -119,13 +119,13 @@ class SystemPropertyManagerImplTest {
   void languageSettingsAreRefusedByEverySave() {
     User sysadmin = TestFactory.createAnyUser("sysadmin");
     sysadmin.addRole(Role.SYSTEM_ROLE);
+    String name = SystemPropertyName.UI_LANGUAGES.getPropertyName();
     String stored = "{\"enabled\":[\"en-US\"],\"default\":\"en-US\"}";
     SystemPropertyValue languages =
         new SystemPropertyValue(
-            new SystemProperty(createAPropertyDescriptor("ui.languages", SettingsType.TEXT, "")),
-            stored);
+            new SystemProperty(createAPropertyDescriptor(name, SettingsType.TEXT, "")), stored);
     when(dao.get(7L)).thenReturn(languages);
-    when(dao.findByPropertyNameAndCommunity("ui.languages", null)).thenReturn(languages);
+    when(dao.findByPropertyNameAndCommunity(name, null)).thenReturn(languages);
     String changed = "{}";
 
     assertThrows(
