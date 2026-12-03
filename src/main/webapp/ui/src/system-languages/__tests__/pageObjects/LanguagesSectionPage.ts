@@ -49,12 +49,12 @@ export class LanguagesSectionPage {
 
   /** A row's checkbox, named by the Enabled column and the language. */
   enabled(languageName: string): Locator {
-    return page.getByRole("checkbox", { name: `Enabled ${languageName}`, exact: true });
+    return page.getByRole("checkbox", { name: `Enabled, ${languageName}`, exact: true });
   }
 
   /** A row's radio, named by the Default column and the language. */
   defaultRadio(languageName: string): Locator {
-    return page.getByRole("radio", { name: `Default ${languageName}`, exact: true });
+    return page.getByRole("radio", { name: `Default, ${languageName}`, exact: true });
   }
 
   async open(): Promise<void> {
@@ -71,5 +71,9 @@ export class LanguagesSectionPage {
       if (element.matches(":focus")) return;
       await userEvent.keyboard("{Tab}");
     }
+  }
+
+  async press(key: "Space" | "Tab" | "ArrowDown" | "ArrowUp"): Promise<void> {
+    await userEvent.keyboard(key === "Space" ? " " : `{${key}}`);
   }
 }
