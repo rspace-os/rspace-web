@@ -1,10 +1,12 @@
-import { type ColumnDef, createColumnHelper } from "@tanstack/react-table";
+import { Temporal } from "@js-temporal/polyfill";
+import { type ColumnDef, constructSortFn, createColumnHelper } from "@tanstack/react-table";
 import { isPlainObject } from "es-toolkit";
 import type { Namespace } from "i18next";
 import { type ReactNode, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import type { FieldListConfig, FieldValueSource, ResolvedFieldConfig } from "@/modules/common/collection/config";
 import { useFieldLabels } from "@/modules/common/collection/useFieldLabels";
+import { parseInstant } from "@/modules/common/time/instant";
 import { valueBehaviourOf } from "../fieldValueBehaviour";
 import type { TableListProps, TableListUiColumn } from "../types";
 import { displayValue } from "../utils/displayValue";
@@ -21,6 +23,17 @@ function sourceValue<TDocument extends Record<string, unknown>>(
   const target: unknown = holder.value;
   return isPlainObject(target) ? target[source.targetField] : undefined;
 }
+
+/**
+ * Orders date-time values chronologically; `Temporal.Instant` throws when compared with `<`. A missing or
+ * unreadable value sorts before every instant.
+ */
+const sortInstants = constructSortFn({
+  resolveDataValue: (value: unknown) =>
+    value instanceof Temporal.Instant ? value : typeof value === "string" ? parseInstant(value) : null,
+  sort: (a: Temporal.Instant | null, b: Temporal.Instant | null) =>
+    a === null || b === null ? Number(b === null) - Number(a === null) : Temporal.Instant.compare(a, b),
+});
 
 function fieldMeta<TDocument>(
   field: ResolvedFieldConfig<TDocument>,
@@ -94,7 +107,7 @@ export function useTableListColumnDefs<TDocument extends Record<string, unknown>
     const fieldColumn = (field: ResolvedFieldConfig<TDocument>) => {
       const list = field.list || undefined;
       const label = fieldLabel(field);
-      const { displayFormat } = valueBehaviourOf(field, { idField: config.idField });
+      const { behaviour, displayFormat } = valueBehaviourOf(field, { idField: config.idField });
       const isTitle = field.name === config.useAsTitle;
       return columnHelper.accessor(
         // Derived columns return their shown value so client-side sorting orders by it, not by the owner object.
@@ -113,6 +126,7 @@ export function useTableListColumnDefs<TDocument extends Record<string, unknown>
           size: list?.width,
           minSize: list?.minWidth,
           enableSorting: sortingEnabled && field.capabilities.sortable,
+          ...(behaviour.comparesAsInstant ? { sortFn: sortInstants } : {}),
         },
       );
     };
