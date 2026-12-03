@@ -134,7 +134,7 @@ export default defineConfig({
       "nuqs/adapters/tanstack-router",
       "nuqs/adapters/testing",
       "nuqs/adapters/custom",
-      // Bookable-item tabs are discovered lazily through the route tree.
+      // Imported only behind lazy routes, so the optimizer would otherwise discover it mid-run.
       "@base-ui/react/tabs",
       // Pulled in by Inventory/Identifiers/IGSN/IgsnTable at runtime; pre-bundling
       // prevents a mid-run optimizer reload that causes duplicate React/emotion instances.
