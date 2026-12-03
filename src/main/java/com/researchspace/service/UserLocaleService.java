@@ -6,10 +6,12 @@ import com.researchspace.i18n.ShippedLanguages;
 import com.researchspace.model.User;
 import com.researchspace.model.preference.Preference;
 import java.util.Comparator;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Locale.LanguageRange;
 import java.util.Optional;
+import java.util.Set;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Lazy;
@@ -77,6 +79,49 @@ public class UserLocaleService {
     return Locale.forLanguageTag(
         matchEnabled(settings, acceptLanguage).orElse(settings.defaultLanguage()));
   }
+
+  /**
+   * What Automatic resolves to for a page request: the browser's language when people may choose
+   * and browser detection is on and the browser asks for an enabled language, otherwise the
+   * default.
+   *
+   * @param acceptLanguage the request's Accept-Language ranges, highest priority first
+   */
+  public AutomaticLanguage automatic(List<LanguageRange> acceptLanguage) {
+    LanguageSettings settings = languageSettings.settings();
+    if (settings.userChoice() && settings.browserDetection() && settings.enabled().size() > 1) {
+      Optional<String> browser = matchEnabled(settings, acceptLanguage);
+      if (browser.isPresent()) {
+        return new AutomaticLanguage(browser.get(), true);
+      }
+    }
+    return new AutomaticLanguage(settings.defaultLanguage(), false);
+  }
+
+  /**
+   * The languages to offer first when someone chooses: the enabled languages the browser asks for,
+   * in its order, then the default; whether or not browser detection is on.
+   *
+   * @param acceptLanguage the request's Accept-Language ranges, highest priority first
+   * @param limit the most to return
+   */
+  public List<String> suggestions(List<LanguageRange> acceptLanguage, int limit) {
+    LanguageSettings settings = languageSettings.settings();
+    Set<String> suggested = new LinkedHashSet<>();
+    for (LanguageRange range : acceptLanguage) {
+      matchEnabled(settings, List.of(range)).ifPresent(suggested::add);
+    }
+    suggested.add(settings.defaultLanguage());
+    return suggested.stream().limit(limit).toList();
+  }
+
+  /**
+   * The language Automatic stands for.
+   *
+   * @param tag the language, as a canonical BCP 47 tag
+   * @param fromBrowser whether it comes from the browser's Accept-Language rather than the default
+   */
+  public record AutomaticLanguage(String tag, boolean fromBrowser) {}
 
   private Locale resolve(
       String username, List<LanguageRange> acceptLanguage, boolean browserAvailable) {
