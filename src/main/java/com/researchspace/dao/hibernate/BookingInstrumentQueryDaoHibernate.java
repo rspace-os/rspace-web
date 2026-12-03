@@ -168,9 +168,13 @@ public class BookingInstrumentQueryDaoHibernate extends InventoryDaoHibernate<In
   @Override
   public List<Instrument> searchEligibleBookingTargets(String query, int limit, User subject) {
     boolean byGlobalId = query.matches("(?i)IN[0-9]+");
+    Long instrumentId = byGlobalId ? canonicalId(query.substring(2)) : null;
+    if (byGlobalId && instrumentId == null) {
+      return List.of();
+    }
     String searchPredicate =
         byGlobalId
-            ? "concat('IN', cast(instrument.id as string)) = :query"
+            ? "instrument.id = :instrumentId"
             : "lower(instrument.editInfo.name) like :query escape '!'";
     StringBuilder hql =
         new StringBuilder("from Instrument instrument where type(instrument) = Instrument and")
@@ -186,13 +190,14 @@ public class BookingInstrumentQueryDaoHibernate extends InventoryDaoHibernate<In
     Query<Instrument> targetQuery =
         getSession()
             .createQuery(hql.toString(), Instrument.class)
-            .setParameter(
-                "query",
-                byGlobalId
-                    ? query.toUpperCase(Locale.ROOT)
-                    : "%" + LikeEscaper.escape(query.toLowerCase(Locale.ROOT)) + "%")
             .setParameter("targetType", BookableTargetType.INSTRUMENT)
             .setMaxResults(limit);
+    if (byGlobalId) {
+      targetQuery.setParameter("instrumentId", instrumentId);
+    } else {
+      targetQuery.setParameter(
+          "query", "%" + LikeEscaper.escape(query.toLowerCase(Locale.ROOT)) + "%");
+    }
     if (!subject.hasSysadminRole()) {
       targetQuery.setParameter("subjectId", subject.getId());
     }
@@ -269,5 +274,17 @@ public class BookingInstrumentQueryDaoHibernate extends InventoryDaoHibernate<In
                 row ->
                     new BookingCatalogueLocation(
                         (Long) row[1], (String) row[2], (ContainerType) row[3])));
+  }
+
+  /** The ID a global ID names: digits without a leading zero that fit a {@code long}, or none. */
+  private static Long canonicalId(String digits) {
+    if (digits.startsWith("0")) {
+      return null;
+    }
+    try {
+      return Long.parseLong(digits);
+    } catch (NumberFormatException overflow) {
+      return null;
+    }
   }
 }
