@@ -49,7 +49,7 @@ public record LanguageSettingsPatch(
   }
 
   private static String shippedTag(String tag, ShippedLanguages shipped) {
-    Optional<ShippedLanguage> language = tag == null ? Optional.empty() : shipped.find(tag);
+    Optional<ShippedLanguage> language = ShippedLanguages.wellFormedTag(tag).flatMap(shipped::find);
     return language
         .map(ShippedLanguage::tag)
         .orElseThrow(() -> new LanguageSettingsException(Reason.NOT_SHIPPED));
