@@ -15,13 +15,18 @@ import { SectionErrorBoundary } from "./SectionErrorBoundary";
  * Bootstrap styles never meet.
  */
 
-let open: { root: Root; queryClient: QueryClient } | undefined;
+/** The open section's root and query client live on #languagesArea, as the page's other islands keep theirs. */
+type LanguagesArea = HTMLElement & { languagesSection?: { root: Root; queryClient: QueryClient } };
 
 function areas() {
   return {
     mainArea: document.getElementById("mainArea"),
-    languagesArea: document.getElementById("languagesArea"),
+    languagesArea: document.getElementById("languagesArea") as LanguagesArea | null,
   };
+}
+
+function isOpen(): boolean {
+  return areas().languagesArea?.languagesSection !== undefined;
 }
 
 /** Renders the section into #languagesArea and hides #mainArea; a pending legacy response then lands out of sight. */
@@ -45,7 +50,7 @@ function openLanguagesSection(): void {
 
   const queryClient = new QueryClient();
   const root = createRoot(container);
-  open = { root, queryClient };
+  languagesArea.languagesSection = { root, queryClient };
   root.render(
     <StrictMode>
       <QueryClientProvider client={queryClient}>
@@ -66,10 +71,10 @@ function openLanguagesSection(): void {
 /** Unmounts the section, discarding unsaved edits, and shows #mainArea again. */
 export function closeLanguagesSection(): void {
   const { mainArea, languagesArea } = areas();
-  if (open) {
-    open.root.unmount();
-    open.queryClient.clear();
-    open = undefined;
+  if (languagesArea?.languagesSection) {
+    languagesArea.languagesSection.root.unmount();
+    languagesArea.languagesSection.queryClient.clear();
+    languagesArea.languagesSection = undefined;
   }
   languagesArea?.replaceChildren();
   languagesArea?.setAttribute("hidden", "");
@@ -86,8 +91,8 @@ function onSectionButtonClick(event: MouseEvent): void {
   if (!button) return;
   if (button.id === "languagesLink") {
     event.preventDefault();
-    if (!open) openLanguagesSection();
-  } else if (open) {
+    if (!isOpen()) openLanguagesSection();
+  } else if (isOpen()) {
     closeLanguagesSection();
   }
 }

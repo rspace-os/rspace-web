@@ -56,6 +56,7 @@ function splitIslandStyles(cssText: string): { shadow: CSSStyleSheet; document: 
  */
 const HOST_RESET = "@layer theme { :host { all: initial; display: block; } }";
 
+// Parsed once per page: the stylesheet never changes, and every open of the section adopts the same sheets.
 let styles: { shadow: CSSStyleSheet[]; document: CSSStyleSheet } | undefined;
 
 /** Gives a shadow root the island's styles, and the document the rules that only work there. */
