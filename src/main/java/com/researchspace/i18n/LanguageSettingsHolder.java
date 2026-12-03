@@ -53,4 +53,17 @@ public class LanguageSettingsHolder {
       lock.unlock();
     }
   }
+
+  /**
+   * Replaces the loaded settings; null makes the next call load them again. Production code only
+   * loads; tests serve fixed settings through it.
+   */
+  void replaceLoaded(StoredLanguageSettings stored) {
+    lock.lock();
+    try {
+      current = stored;
+    } finally {
+      lock.unlock();
+    }
+  }
 }
