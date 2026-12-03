@@ -1,3 +1,4 @@
+import { ApiV2UnexpectedResponseError } from "@/modules/common/api/v2/ApiV2ProblemError";
 import {
   type getAdminLanguageSettings,
   getGetAdminLanguageSettingsQueryKey,
@@ -19,7 +20,7 @@ type LanguageSettingsResponse = Awaited<ReturnType<typeof getAdminLanguageSettin
 
 function withEtag(response: LanguageSettingsResponse): LanguageSettings {
   const etag = response.headers.get("ETag");
-  if (!etag) throw new Error("Language settings response is missing ETag");
+  if (!etag) throw new ApiV2UnexpectedResponseError("invalidBody");
   return { ...response.body, etag };
 }
 

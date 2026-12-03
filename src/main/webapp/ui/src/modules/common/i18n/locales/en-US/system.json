@@ -14,6 +14,7 @@
     "reload": "Reload",
     "saved": "Saved",
     "savedNotice": "Saved. Pages people already have open keep their language until they reload.",
+    "saveFailed": "The language settings could not be saved.",
     "table": {
       "alwaysEnabled": "Always enabled",
       "defaultColumn": "Default",
