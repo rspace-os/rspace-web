@@ -78,9 +78,11 @@ public class BookingLocationFilterManagerImpl implements BookingLocationFilterMa
       return new Resolved(resolveLocations(request, caller), null);
     }
     FilterExpression rest =
-        remaining.isEmpty()
-            ? null
-            : remaining.size() == 1 ? remaining.get(0) : new FilterExpression.And(remaining);
+        switch (remaining.size()) {
+          case 0 -> null;
+          case 1 -> remaining.get(0);
+          default -> new FilterExpression.And(remaining);
+        };
     ResourceRequest listed =
         new ResourceRequest(
             rest,
