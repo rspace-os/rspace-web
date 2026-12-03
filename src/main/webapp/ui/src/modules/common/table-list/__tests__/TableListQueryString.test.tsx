@@ -215,6 +215,29 @@ describe("TableList URL view", () => {
     await waitFor(() => expect(stored()?.search).toBe("Ada"));
   });
 
+  it("drops a pending search when the user leaves the table's page", async () => {
+    const user = userEvent.setup();
+    const { history } = renderRoute("/records", {
+      page: () => {
+        const list = usePersistedTableList({
+          config,
+          dataSource: { type: "client", rows: records },
+          persistence: recordsTable,
+        });
+        return <TableList {...list.tableProps} debounceSearch />;
+      },
+    });
+    await user.type(await screen.findByRole("textbox", { name: searchLabel }), "Ada");
+
+    act(() => history.push("/"));
+    await screen.findByRole("link", { name: "Open records" });
+    await new Promise((resolve) => setTimeout(resolve, 500));
+
+    expect(history.location.pathname).toBe("/");
+    expect(history.location.search).toBe("");
+    expect(stored()).toBeNull();
+  });
+
   it("never touches the URL or storage for a local table", async () => {
     const user = userEvent.setup();
     const onUrlUpdate = vi.fn<OnUrlUpdateFunction>();

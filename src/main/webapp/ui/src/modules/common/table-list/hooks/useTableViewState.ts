@@ -116,9 +116,19 @@ export function useTableViewState<TDocument>({
   useInsertionEffect(() => {
     latest.current = { state, blocked, raw: store.raw };
   });
+  // A retained setter must not write the old table's view into whatever page replaced it. React destroys insertion
+  // effects only when the fiber is deleted, not when Suspense or `<Activity>` hides it, so edits made while hidden
+  // still land.
+  const unmounted = useRef(false);
+  useInsertionEffect(
+    () => () => {
+      unmounted.current = true;
+    },
+    [],
+  );
 
   const commit = (update: (state: CollectionQueryState<TDocument>) => CollectionQueryState<TDocument>) => {
-    if (latest.current.blocked) return;
+    if (unmounted.current || latest.current.blocked) return;
     const previous = latest.current.state;
     const next = withPageReset(previous, normalize(update(previous)));
     latest.current = { ...latest.current, state: next };
