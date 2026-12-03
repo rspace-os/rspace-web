@@ -1,4 +1,4 @@
-import { useBlocker, useLocation, useNavigate } from "@tanstack/react-router";
+import { useBlocker, useNavigate, useRouter } from "@tanstack/react-router";
 import { XIcon } from "lucide-react";
 import * as React from "react";
 import { useTranslation } from "react-i18next";
@@ -35,7 +35,7 @@ export function ActiveBookingCreationDialog({ creation }: { creation: BookingCre
   const { t: commonT } = useTranslation("common");
   const navigate = useNavigate();
   const preferences = useBookingDisplayPreferences();
-  const pathname = useLocation({ select: (location) => location.pathname });
+  const router = useRouter();
   const endCreation = useBookingCreationStore((state) => state.endCreation);
   const mutation = useCreateBooking();
   const [formState, setFormState] = React.useState<BookingFormState | null>(null);
@@ -43,7 +43,8 @@ export function ActiveBookingCreationDialog({ creation }: { creation: BookingCre
   const [confirmClose, setConfirmClose] = React.useState(false);
   const dirty = formState?.dirty ?? false;
   const closingRef = React.useRef(false);
-  const previousPathname = React.useRef(pathname);
+  // Cleared when the dialog hands focus to the page it opens instead of returning it to its trigger.
+  const returnFocusRef = React.useRef(true);
   const shouldBlock = React.useCallback(() => dirty && !closingRef.current, [dirty]);
   const blocker = useBlocker({
     shouldBlockFn: shouldBlock,
@@ -51,33 +52,33 @@ export function ActiveBookingCreationDialog({ creation }: { creation: BookingCre
     enableBeforeUnload: shouldBlock,
   });
 
+  // Stable, so the navigation subscription below is not renewed on every render.
   const closeCreation = React.useCallback(() => {
     closingRef.current = true;
     endCreation(creation.ownerId);
   }, [creation.ownerId, endCreation]);
 
-  const finish = React.useCallback(() => {
-    closeCreation();
-    window.setTimeout(() => document.getElementById(creation.triggerId)?.focus(), 0);
-  }, [closeCreation, creation.triggerId]);
+  // A navigation that leaves the page closes a clean dialog; a search-only change keeps it open.
+  React.useEffect(
+    () =>
+      router.subscribe("onResolved", ({ pathChanged }) => {
+        if (pathChanged && !dirty) closeCreation();
+      }),
+    [closeCreation, dirty, router],
+  );
 
-  React.useEffect(() => {
-    const routeChanged = previousPathname.current !== pathname;
-    previousPathname.current = pathname;
-    if (routeChanged && !dirty) finish();
-  }, [creation, dirty, finish, pathname]);
-
+  // A blocked navigation whose form has since become clean goes ahead without asking.
   React.useEffect(() => {
     if (blocker.status !== "blocked") return;
     if (!dirty) {
-      finish();
+      closeCreation();
       blocker.proceed();
     }
-  }, [blocker, dirty, finish]);
+  }, [blocker, closeCreation, dirty]);
 
   const requestClose = () => {
     if (dirty) setConfirmClose(true);
-    else finish();
+    else closeCreation();
   };
 
   const openMoreOptions = () => {
@@ -93,6 +94,7 @@ export function ActiveBookingCreationDialog({ creation }: { creation: BookingCre
       date: formState?.draft.startDate ?? creation.initialDate,
       target: formState?.target?.globalId ?? creation.target?.globalId,
     };
+    returnFocusRef.current = false;
     closeCreation();
     window.setTimeout(
       () =>
@@ -107,7 +109,7 @@ export function ActiveBookingCreationDialog({ creation }: { creation: BookingCre
 
   const discard = () => {
     setConfirmClose(false);
-    finish();
+    closeCreation();
     if (blocker.status === "blocked") blocker.proceed();
   };
 
@@ -199,6 +201,7 @@ export function ActiveBookingCreationDialog({ creation }: { creation: BookingCre
           sideOffset={8}
           collisionPadding={8}
           sticky
+          finalFocus={() => returnFocusRef.current && anchor}
           role="dialog"
           className="flex max-h-[calc(100dvh-2rem)] w-[min(42rem,calc(100vw-2rem))] max-w-none flex-col gap-0 overflow-hidden rounded-lg border border-primary p-0 ring-4 ring-ring/20"
           data-testid="compact-booking-dialog"
@@ -249,7 +252,7 @@ export function ActiveBookingCreationDialog({ creation }: { creation: BookingCre
             onStateChange={updateFormState}
             onSubmit={async (submission) => {
               await mutation.mutateAsync(submission);
-              finish();
+              closeCreation();
             }}
           />
         </PopoverContent>
