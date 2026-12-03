@@ -1,4 +1,4 @@
-import { useSuspenseQuery } from "@tanstack/react-query";
+import { useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { isEqual } from "es-toolkit";
 import { SaveIcon } from "lucide-react";
 import { useState } from "react";
@@ -10,10 +10,13 @@ import {
   browserTimeZone,
   isValidTimeZone,
   minuteOfDay,
-  useReplaceBookingDisplayPreferences,
-  useResetBookingDisplayPreferences,
 } from "@/modules/booking/domain/bookingDisplayPreferences";
 import type { BookingDisplayPreferencesReplacement } from "@/modules/common/api/v2/generated/models/bookingDisplayPreferencesReplacement";
+import {
+  getGetMyBookingPreferencesQueryKey,
+  useReplaceMyBookingPreferences,
+  useResetMyBookingPreferences,
+} from "@/modules/common/api/v2/generated/users/users";
 import { BookingDisplayPreferencesReplacementSchema } from "@/modules/common/api/v2/generated/valibot/schemas";
 import { DirtyNavigationGuard } from "@/modules/common/navigation/DirtyNavigationGuard";
 import { Button } from "@/modules/common/ui/button";
@@ -43,8 +46,18 @@ export function BookingPreferencesContent() {
     input: BookingDisplayPreferencesReplacement;
   }>();
   const input = draft?.input ?? inputFrom(document);
-  const replace = useReplaceBookingDisplayPreferences();
-  const reset = useResetBookingDisplayPreferences();
+  const queryClient = useQueryClient();
+  // Save answers with the stored document, so it goes straight into the cache. Reset answers with nothing, so the
+  // generated invalidation refetches; the draft stays until that refetch lands so the form never shows the old values.
+  const replace = useReplaceMyBookingPreferences({
+    skipInvalidation: true,
+    mutation: { onSuccess: (saved) => queryClient.setQueryData(getGetMyBookingPreferencesQueryKey(), saved) },
+  });
+  const reset = useResetMyBookingPreferences();
+  const adoptResetDocument = async () => {
+    await queryClient.refetchQueries({ queryKey: getGetMyBookingPreferencesQueryKey() }, { cancelRefetch: false });
+    setDraft(undefined);
+  };
   const browserZone = browserTimeZone() ?? document.institutionTimezone;
 
   const valid =
@@ -70,7 +83,7 @@ export function BookingPreferencesContent() {
         className="max-w-2xl space-y-6"
         onSubmit={(event) => {
           event.preventDefault();
-          if (valid && !pending) replace.mutate(input, { onSuccess: () => setDraft(undefined) });
+          if (valid && !pending) replace.mutate({ data: input }, { onSuccess: () => setDraft(undefined) });
         }}
       >
         <BookingDisplaySettingsFields
@@ -107,7 +120,7 @@ export function BookingPreferencesContent() {
             variant="outline"
             disabled={pending || (!document.overridden && !dirty)}
             aria-busy={reset.isPending}
-            onClick={() => reset.mutate(undefined, { onSuccess: () => setDraft(undefined) })}
+            onClick={() => reset.mutate(undefined, { onSuccess: adoptResetDocument })}
           >
             {t("preferences.actions.reset")}
           </Button>
