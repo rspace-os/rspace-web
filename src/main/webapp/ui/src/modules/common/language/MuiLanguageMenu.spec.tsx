@@ -1,7 +1,8 @@
 import { cleanup, render } from "@testing-library/react";
 import axe from "axe-core";
 import { http } from "msw/http";
-import { afterEach, beforeEach, describe, expect, test } from "vitest";
+import { afterEach, beforeEach, describe, expect, onTestFinished, test } from "vitest";
+import { page } from "vitest/browser";
 import { worker } from "@/__tests__/browserMocks";
 import { expectNoAxeViolations } from "@/__tests__/pageObjects/accessibility";
 import {
@@ -134,6 +135,19 @@ describe("MUI app bar Language submenu", () => {
 
     await expect.element(menu.language(/^Automatic/)).not.toBeInTheDocument();
     await expect.element(menu.languageEntry).not.toBeInTheDocument();
+  });
+
+  test("keeps every language on screen at phone width", async () => {
+    const { innerWidth: width, innerHeight: height } = window;
+    await page.viewport(320, 640);
+    onTestFinished(() => page.viewport(width, height));
+    worker.use(...languagePreferenceHandlers());
+    render(<MuiLanguageMenuStory />);
+
+    await menu.openSubmenu();
+
+    await expect.element(menu.language(/^Automatic/)).toHaveFocus();
+    await expect.poll(() => menu.languagesFitViewport()).toBe(true);
   });
 
   test("a save that keeps the page's language closes both menus and returns focus to the account menu button", async () => {

@@ -99,6 +99,8 @@ function LanguageMenuItem({ closeAccountMenu }: { closeAccountMenu: () => void }
         }}
         placement="left-start"
         popperOptions={{ strategy: "fixed" }}
+        // On a phone neither side of the account menu fits it: keep it on screen, over the account menu.
+        modifiers={[{ name: "preventOverflow", options: { altAxis: true, tether: false, padding: 8 } }]}
         role="presentation"
         sx={(theme) => ({ zIndex: theme.zIndex.modal })}
       >
@@ -106,7 +108,7 @@ function LanguageMenuItem({ closeAccountMenu }: { closeAccountMenu: () => void }
           <Paper
             elevation={8}
             // About eight languages tall, then it scrolls; typing a letter jumps to a language.
-            sx={{ maxHeight: "min(344px, calc(100vh - 96px))", overflowY: "auto" }}
+            sx={{ maxHeight: "min(344px, calc(100vh - 96px))", maxWidth: "calc(100vw - 16px)", overflowY: "auto" }}
             onKeyDown={(event: KeyboardEvent<HTMLDivElement>) => {
               if (event.key === "Tab") {
                 // Left to reach the account menu, which closes on Tab, so one press leaves both menus.
@@ -131,6 +133,8 @@ function LanguageMenuItem({ closeAccountMenu }: { closeAccountMenu: () => void }
                   selected={option.value === current}
                   disabled={isSaving}
                   onClick={() => choose(option.value)}
+                  // Wraps rather than running past the edge of a narrow screen.
+                  sx={{ whiteSpace: "normal" }}
                 >
                   <ListItemIcon>{option.value === current ? <CheckIcon fontSize="small" /> : null}</ListItemIcon>
                   <ListItemText>{option.label}</ListItemText>
