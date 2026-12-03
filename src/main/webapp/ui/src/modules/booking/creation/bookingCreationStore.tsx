@@ -55,11 +55,8 @@ export function BookingCreationStoreProvider({
   children: React.ReactNode;
   store?: StoreApi<BookingCreationStore>;
 }) {
-  const storeRef = React.useRef<StoreApi<BookingCreationStore> | null>(null);
-  storeRef.current ??= store ?? createBookingCreationStore();
-  return (
-    <BookingCreationStoreContext.Provider value={storeRef.current}>{children}</BookingCreationStoreContext.Provider>
-  );
+  const [value] = React.useState(() => store ?? createBookingCreationStore());
+  return <BookingCreationStoreContext.Provider value={value}>{children}</BookingCreationStoreContext.Provider>;
 }
 
 export function useBookingCreationStore<T>(selector: (state: BookingCreationStore) => T) {

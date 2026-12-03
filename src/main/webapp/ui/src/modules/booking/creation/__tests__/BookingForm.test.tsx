@@ -7,14 +7,14 @@ import {
   createRouter,
   RouterProvider,
 } from "@tanstack/react-router";
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
-import { type ReactNode, Suspense } from "react";
+import { type ReactNode, Suspense, useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { server } from "@/__tests__/mswServer";
 import { ALL_ISO_WEEKDAYS } from "@/modules/booking/domain/bookingOpeningHours";
-import { currentWallClock } from "@/modules/booking/domain/bookingTime";
+import { type BookingWindowDraft, currentWallClock } from "@/modules/booking/domain/bookingTime";
 import { BookingForm, type BookingFormSubmission } from "../BookingForm";
 import { cataloguePage, editableBooking, confocalTarget as target } from "./creationTestFixtures";
 
@@ -473,6 +473,94 @@ describe("BookingForm", () => {
     );
     await user.click(screen.getByRole("button", { name: "booking:bookings.form.cancel" }));
     expect(cancel).toHaveBeenCalledOnce();
+  });
+
+  it("applies a timeline adjustment to the window alone", async () => {
+    const user = userEvent.setup();
+    const stateChanged = vi.fn();
+    server.use(http.get("/api/v2/booking-catalogue", () => HttpResponse.json(cataloguePage([]))));
+    const adjusted: BookingWindowDraft = {
+      startDate: "2026-08-17",
+      startTime: "11:00",
+      endDate: "2026-08-17",
+      endTime: "12:00",
+    };
+    function AdjustableForm() {
+      const [adjustment, setAdjustment] = useState<BookingWindowDraft>();
+      return (
+        <>
+          <button type="button" onClick={() => setAdjustment(adjusted)}>
+            {"Adjust"}
+          </button>
+          <BookingForm
+            mode="add"
+            eventKind="BOOKING"
+            density="compact"
+            initialTarget={target}
+            lockTarget
+            initialWindow={{ startDate: "2026-08-17", startTime: "09:00", endDate: "2026-08-17", endTime: "10:00" }}
+            windowAdjustment={adjustment}
+            pending={false}
+            onStateChange={stateChanged}
+            onSubmit={vi.fn()}
+          />
+        </>
+      );
+    }
+    renderForm(<AdjustableForm />);
+    const purpose = await screen.findByRole("textbox", { name: "booking:bookings.form.purpose" });
+    await user.type(purpose, "Imaging");
+
+    await user.click(screen.getByRole("button", { name: "Adjust" }));
+
+    expect(screen.getByLabelText("booking:bookings.form.startTime")).toHaveValue("11:00");
+    expect(screen.getByLabelText("booking:bookings.form.endTime")).toHaveValue("12:00");
+    expect(purpose).toHaveValue("Imaging");
+    await waitFor(() =>
+      expect(stateChanged).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          dirty: true,
+          purpose: "Imaging",
+          target: expect.objectContaining({ globalId: target.globalId }),
+          draft: expect.objectContaining({ startTime: "11:00", endTime: "12:00" }),
+        }),
+      ),
+    );
+  });
+
+  it("issues one request for two submissions in the same render", async () => {
+    const user = userEvent.setup();
+    let release: (() => void) | undefined;
+    const submit = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          release = resolve;
+        }),
+    );
+    server.use(http.get("/api/v2/booking-catalogue", () => HttpResponse.json(cataloguePage([]))));
+    renderForm(
+      <BookingForm
+        mode="add"
+        eventKind="BOOKING"
+        initialTarget={target}
+        initialDate="2026-08-17"
+        pending={false}
+        onSubmit={submit}
+      />,
+    );
+    const start = await screen.findByRole("group", { name: "booking:bookings.form.start" });
+    const end = screen.getByRole("group", { name: "booking:bookings.form.end" });
+    await user.type(within(start).getByLabelText("booking:bookings.form.time"), "09:00");
+    await user.type(within(end).getByLabelText("booking:bookings.form.time"), "10:00");
+    const button = screen.getByRole("button", { name: "booking:bookings.form.submit" });
+
+    act(() => {
+      fireEvent.click(button);
+      fireEvent.click(button);
+    });
+
+    await waitFor(() => expect(submit).toHaveBeenCalledOnce());
+    await act(async () => release?.());
   });
 
   it("uses today in the selected item timezone when no Calendar date exists", async () => {

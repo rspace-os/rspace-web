@@ -58,10 +58,10 @@ export function TimelineWindowEditor({
   const canvas = canvasFor(anchor);
   const dayMinutes = zonedDayBounds(date, timezone).elapsedMinutes;
   const resolved = resolveBookingWindow(draft, timezone).window;
-  const policyKey = JSON.stringify(policy);
+  // Rebuilt only when the window, the day or the policy changes; the pointer handlers reuse it.
   const adjuster = React.useMemo(
     () => (resolved ? timelineAdjuster(resolved, { date, displayTimezone: timezone, policy }) : undefined),
-    [resolved?.start, resolved?.end, date, timezone, policyKey],
+    [resolved?.start, resolved?.end, date, timezone, policy],
   );
   const [preview, setPreview] = React.useState<TimelineRange | null>(null);
   const interaction = React.useRef<{
