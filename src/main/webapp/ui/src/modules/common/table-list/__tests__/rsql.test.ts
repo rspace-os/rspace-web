@@ -33,17 +33,29 @@ describe("table-list RSQL query state", () => {
     expect(parseRsqlExpression(serialized, config)).toEqual(expression);
   });
 
-  it("rejects invalid syntax, fields, operators, and typed values", () => {
-    expect(parseRsqlExpression("not rsql", config)).toBeNull();
-    expect(parseRsqlExpression("unknown==value", config)).toBeNull();
-    expect(parseRsqlExpression("enabled=contains=true", config)).toBeNull();
-    expect(parseRsqlExpression("score==many", config)).toBeNull();
-    expect(parseRsqlExpression("modifiedAt==yesterday", config)).toBeNull();
-    expect(parseRsqlExpression("modifiedAt==2026-02-30T10:00:00Z", config)).toBeNull();
+  it.each([
+    "not rsql",
+    "unknown==value",
+    "enabled=contains=true",
+    "score==many",
+    "modifiedAt==yesterday",
+    "modifiedAt==2026-02-30T10:00:00Z",
+    "modifiedAt==2026-08-01",
+    "modifiedAt==2026-08-01T10:00",
+  ])("rejects invalid syntax, fields, operators, typed values and offsetless date-times: %s", (rsql) => {
+    expect(parseRsqlExpression(rsql, config)).toBeNull();
   });
 
-  it.each(["2026-08-01", "2026-08-01T10:00"])("rejects the date-time %s without an offset", (value) => {
-    expect(parseRsqlExpression(`modifiedAt==${value}`, config)).toBeNull();
+  it.each([
+    [">", "=gt=", "greaterThan"],
+    [">=", "=ge=", "greaterThanOrEqual"],
+    ["<", "=lt=", "lessThan"],
+    ["<=", "=le=", "lessThanOrEqual"],
+  ] as const)("reads the symbolic operator %s and writes it back as %s", (symbol, token, operator) => {
+    const parsed = parseRsqlExpression(`score${symbol}4`, config);
+
+    expect(parsed).toEqual({ kind: "comparison", field: "score", operator, value: 4 });
+    expect(serializeRsqlExpression(parsed as FilterExpression<TestRecord>)).toBe(`score${token}4`);
   });
 
   it("round-trips a saved view's date-time filter unchanged", () => {
@@ -112,5 +124,21 @@ describe("table-list RSQL query state", () => {
       ],
     });
     expect(dropped).toEqual(["retired"]);
+  });
+
+  it("drops a group whose every selector is stale while its AND siblings stay", () => {
+    expect(
+      parseRsqlExpression("title==Alpha;(retired==old,retired==older)", config, {
+        isStale: (selector) => selector === "retired",
+      }),
+    ).toEqual({ kind: "comparison", field: "title", operator: "equals", value: "Alpha" });
+  });
+
+  it("rejects a whole expression whose stale selector sits beside an invalid sibling", () => {
+    expect(
+      parseRsqlExpression("title==Alpha;(retired==old,score==many)", config, {
+        isStale: (selector) => selector === "retired",
+      }),
+    ).toBeNull();
   });
 });
