@@ -200,6 +200,18 @@ class UserLocaleServiceTest {
   }
 
   @Test
+  void aLanguageTheBrowserRejectsIsNotSuggestedAsARegionalFallback() {
+    LanguageSettings settings = settings(true, false);
+
+    assertEquals(
+        List.of("de-DE", "en-US"),
+        UserLocaleService.suggestions(settings, browser("fr-CA, de-DE;q=0.8, fr-FR;q=0"), 4));
+    assertEquals(
+        List.of("de-DE", "en-US"),
+        UserLocaleService.suggestions(settings, browser("fr-CA, de-DE;q=0.8, fr;q=0"), 4));
+  }
+
+  @Test
   void resolvingFromReadSettingsFollowsTheSameSteps() {
     assertEquals(FR_FR, UserLocaleService.resolve(settings(true, true), "fr-FR", browser("de-DE")));
     assertEquals(DE_DE, UserLocaleService.resolve(settings(true, true), "", browser("de-DE")));

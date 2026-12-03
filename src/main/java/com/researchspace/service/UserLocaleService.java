@@ -127,7 +127,7 @@ public class UserLocaleService {
       LanguageSettings settings, List<LanguageRange> acceptLanguage, int limit) {
     Set<String> suggested = new LinkedHashSet<>();
     for (LanguageRange range : acceptLanguage) {
-      matchEnabled(settings, List.of(range)).ifPresent(suggested::add);
+      matchRange(settings, range, acceptLanguage).ifPresent(suggested::add);
     }
     suggested.add(settings.defaultLanguage());
     return suggested.stream().limit(limit).toList();
