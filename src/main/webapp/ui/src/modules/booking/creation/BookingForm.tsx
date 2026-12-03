@@ -1,6 +1,7 @@
 import { Form, useField, useForm } from "@formisch/react";
 import { Temporal } from "@js-temporal/polyfill";
 import { Link } from "@tanstack/react-router";
+import type { TFunction } from "i18next";
 import { CheckIcon, SaveIcon } from "lucide-react";
 import { useEffect, useEffectEvent, useId, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
@@ -195,6 +196,12 @@ function convertDraft(draft: BookingWindowDraft, from: EndpointTimezones, to: En
   };
 }
 
+function submitLabelFor(t: TFunction<"booking">, editing: boolean, eventKind: BookingEventKind): string {
+  if (editing) return t("bookings.form.save");
+  if (eventKind === "MAINTENANCE") return t("bookings.form.submitMaintenance");
+  return t("bookings.form.submit");
+}
+
 export function BookingForm(props: BookingFormProps) {
   const { t } = useTranslation("booking");
   const editing = props.mode === "edit";
@@ -357,11 +364,7 @@ export function BookingForm(props: BookingFormProps) {
   }, [dirty, displayDraft, enteredWindow, eventKind, purposeValue, target, window]);
   const compact = props.density === "compact";
   const inline = props.layout === "inline";
-  const submitLabel = editing
-    ? t("bookings.form.save")
-    : eventKind === "MAINTENANCE"
-      ? t("bookings.form.submitMaintenance")
-      : t("bookings.form.submit");
+  const submitLabel = submitLabelFor(t, editing, eventKind);
   const firstHours = target?.openingHours[0];
   const uniformHours =
     firstHours &&
@@ -517,7 +520,7 @@ export function BookingForm(props: BookingFormProps) {
           })}
         </p>
       </div>
-      {inline ? null : compact ? (
+      {!inline && compact && (
         <ActionBar
           className="sticky bottom-0 z-10 bg-popover"
           actions={[
@@ -541,7 +544,8 @@ export function BookingForm(props: BookingFormProps) {
             { label: t("bookings.form.cancel"), onClick: props.onCancel, alwaysVisible: true },
           ]}
         />
-      ) : (
+      )}
+      {!inline && !compact && (
         <div className="flex gap-3">
           <Button type="submit" disabled={busy || props.submissionBlocked} aria-busy={busy}>
             {editing ? <SaveIcon aria-hidden="true" /> : null}
