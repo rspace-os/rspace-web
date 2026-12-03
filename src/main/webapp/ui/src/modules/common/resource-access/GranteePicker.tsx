@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { GlobeIcon, UsersIcon } from "lucide-react";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
+import type { ResourceGranteeDirectoryEntry } from "@/modules/common/api/v2/generated/models/resourceGranteeDirectoryEntry";
 import { Avatar, AvatarFallback } from "@/modules/common/ui/avatar";
 import { Badge } from "@/modules/common/ui/badge";
 import {
@@ -14,7 +15,6 @@ import {
 } from "@/modules/common/ui/combobox";
 import { Label } from "@/modules/common/ui/label";
 import { userInitials } from "@/modules/common/ui/user-badge";
-import type { DirectoryEntry } from "./domain";
 import { type AccessResource, searchResourceGrantees } from "./resourceAccess";
 
 const MINIMUM_QUERY = 2;
@@ -38,7 +38,7 @@ export function GranteePicker({
   resourceId: number;
   assignedKeys: ReadonlySet<string>;
   disabled?: boolean;
-  onPick: (grantee: DirectoryEntry) => void;
+  onPick: (grantee: ResourceGranteeDirectoryEntry) => void;
 }) {
   const { t, i18n } = useTranslation("common");
   const inputId = useId();
@@ -58,7 +58,7 @@ export function GranteePicker({
   return (
     <div className="space-y-1">
       <Label htmlFor={inputId}>{t("resourceAccess.addUserOrGroup")}</Label>
-      <Combobox<DirectoryEntry>
+      <Combobox<ResourceGranteeDirectoryEntry>
         items={results}
         // The server already ranked and filtered; re-filtering locally would hide matches.
         filter={null}
@@ -83,7 +83,7 @@ export function GranteePicker({
         />
         <ComboboxContent className="rounded-sm">
           <ComboboxList>
-            {(entry: DirectoryEntry) => (
+            {(entry: ResourceGranteeDirectoryEntry) => (
               <ComboboxItem key={entry.key} value={entry}>
                 {entry.kind === "USER" ? (
                   <Avatar size="sm" aria-hidden="true">
