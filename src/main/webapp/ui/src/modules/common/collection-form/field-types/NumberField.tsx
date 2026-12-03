@@ -13,8 +13,6 @@ function NumberFieldControl<TDocument>(props: ControlProps<TDocument, "number">)
       value={typeof fieldApi.input === "number" ? fieldApi.input : ""}
       readOnly={fieldConfig.readOnly}
       ref={fieldApi.props.ref}
-      onFocus={fieldApi.props.onFocus}
-      onBlur={fieldApi.props.onBlur}
       onChange={(event) =>
         fieldApi.onChange(
           event.currentTarget.value === ""

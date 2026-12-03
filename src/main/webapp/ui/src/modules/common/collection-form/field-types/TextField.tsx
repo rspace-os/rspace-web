@@ -25,8 +25,6 @@ function TextFieldControl<TDocument>(props: ControlProps<TDocument, "text">) {
         maxLength={fieldConfig.maximumLength}
         readOnly={fieldConfig.readOnly}
         ref={fieldApi.props.ref}
-        onFocus={fieldApi.props.onFocus}
-        onBlur={fieldApi.props.onBlur}
         onChange={(event) => onChange(event.currentTarget.value)}
       />
     );
@@ -41,8 +39,6 @@ function TextFieldControl<TDocument>(props: ControlProps<TDocument, "text">) {
       maxLength={isTime ? undefined : fieldConfig.maximumLength}
       readOnly={fieldConfig.readOnly}
       ref={fieldApi.props.ref}
-      onFocus={fieldApi.props.onFocus}
-      onBlur={fieldApi.props.onBlur}
       onChange={(event) => onChange(event.currentTarget.value)}
     />
   );
