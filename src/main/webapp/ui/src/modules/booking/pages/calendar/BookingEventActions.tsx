@@ -5,7 +5,7 @@ import type { EditableBooking } from "@/modules/booking/creation/BookingForm";
 import type { BookingListDocument } from "@/modules/booking/domain/booking";
 import { buttonVariants } from "@/modules/common/ui/button";
 import { cn } from "@/modules/common/utils/cn";
-import { InlineBookingEditor } from "./BookingEventsCalendar";
+import { InlineBookingEditor } from "./InlineBookingEditor";
 
 const ACTION_COLUMNS = ["grid-cols-1", "grid-cols-1", "grid-cols-2", "grid-cols-3"];
 

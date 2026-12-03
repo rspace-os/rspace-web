@@ -10,7 +10,6 @@ import { zonedDayBounds } from "@/modules/booking/domain/bookingTime";
 import { Button } from "@/modules/common/ui/button";
 import { InventoryItem, InventoryLocationLink } from "@/modules/common/ui/inventory-item";
 import { Skeleton } from "@/modules/common/ui/skeleton";
-import { BookingEditorsContext } from "./BookingEventsCalendar";
 import { CalendarEventCard } from "./CalendarEventCard";
 import {
   actionsFor,
@@ -26,6 +25,7 @@ import {
   toTimelineEvent,
   useScrollToToday,
 } from "./calendarLayoutUtils";
+import { BookingEditorsContext } from "./InlineBookingEditor";
 
 export function ResourceDateGrid({
   dates,
