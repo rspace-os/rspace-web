@@ -88,8 +88,9 @@ export function reportedViolations(violations: readonly axe.Result[]): axe.Resul
   });
 }
 
-export async function expectNoAxeViolations(): Promise<void> {
-  const results = await withoutElementReflection(() => axe.run(document));
+/** Scans the whole document, or only `root` when a part of it (such as an open menu) is under test. */
+export async function expectNoAxeViolations(root: Element | Document = document): Promise<void> {
+  const results = await withoutElementReflection(() => axe.run(root));
   expect(reportedViolations(results.violations)).toEqual([]);
 }
 

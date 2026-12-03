@@ -307,6 +307,14 @@ export type TabKey = (typeof TAB_KEYS)[number];
 
 const isTabKey = (page: string): page is TabKey => TAB_KEYS.some((key) => key === page);
 
+/** The account menu's Language entry on the MUI app bar. */
+export type MuiLanguageMenuSlot = {
+  /** Called once the signed-in person has loaded, so the entry is ready before the menu opens. */
+  prefetch: () => void;
+  /** Rendered in the open account menu, before About RSpace; given a function that closes the account menu. */
+  render: (closeAccountMenu: () => void) => React.ReactNode;
+};
+
 type GalleryAppBarArgs = {
   /**
    * The app bar is used across the top of the pages that consistitute most of
@@ -351,6 +359,12 @@ type GalleryAppBarArgs = {
     title: string;
   };
 
+  /**
+   * The account menu's Language entry, shown only once the signed-in person has loaded, so an anonymous visitor (an
+   * error page) never requests a token for it.
+   */
+  languageMenu?: MuiLanguageMenuSlot;
+
   /** Pass `true` inside a full-page SPA that already provides an ambient `I18nRoot`, to avoid nesting a second one. */
   ambientI18n?: boolean;
 };
@@ -360,6 +374,7 @@ function GalleryAppBar({
   sidebarToggle,
   accessibilityTips,
   helpPage,
+  languageMenu,
   ambientI18n = false,
 }: GalleryAppBarArgs): React.ReactNode {
   const { t } = useTranslation("common");
@@ -381,6 +396,11 @@ function GalleryAppBar({
       success: ({ userDetails }) => userDetails.profileImgSrc,
     }),
   );
+  const isSignedIn = fetchedCurrentUser.tag === "success";
+  const prefetchLanguageMenu = languageMenu?.prefetch;
+  React.useEffect(() => {
+    if (isSignedIn) prefetchLanguageMenu?.();
+  }, [isSignedIn, prefetchLanguageMenu]);
   const [brandingHref, setBrandingHref] = useSessionStorage<string | null>("brandingHref", null);
   React.useEffect(() => {
     FetchingData.getSuccessValue(uiNavigationData).do(({ bannerImgSrc }) => {
@@ -885,6 +905,7 @@ function GalleryAppBar({
                     setAccountMenuAnchorEl(null);
                   }}
                 />
+                {isSignedIn && languageMenu?.render(() => setAccountMenuAnchorEl(null))}
                 <AccentMenuItem
                   title={t("appBar.aboutRSpace")}
                   avatar={<InfoIcon />}
