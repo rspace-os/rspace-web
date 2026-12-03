@@ -1,7 +1,7 @@
 package com.axiope.webapp.taglib;
 
 import com.researchspace.service.UserLocaleService;
-import com.researchspace.webapp.filter.LocaleFilter;
+import com.researchspace.webapp.filter.RequestAttributeLocaleResolver;
 import jakarta.servlet.jsp.JspException;
 import java.util.Locale;
 import org.apache.commons.lang3.StringUtils;
@@ -46,10 +46,10 @@ public class I18nMessagesTag extends BundleTag {
 
   /** The language {@code LocaleFilter} resolved for this request, else the default language. */
   Locale resolveLocale() {
-    Object resolved = getRequest().getAttribute(LocaleFilter.RESOLVED_LOCALE_TAG_REQUEST_ATTRIBUTE);
-    if (resolved instanceof String tag) {
-      return Locale.forLanguageTag(tag);
-    }
+    return RequestAttributeLocaleResolver.resolvedLocale(getRequest(), this::defaultLocale);
+  }
+
+  private Locale defaultLocale() {
     WebApplicationContext context =
         WebApplicationContextUtils.getWebApplicationContext(pageContext.getServletContext());
     return context == null
