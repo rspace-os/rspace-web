@@ -97,7 +97,7 @@ class EmailContentGeneratorTest {
     String template = "velocityTemplates/adminRunningAsUserNotification.vm";
 
     EmailContent forRecipient =
-        generator.renderFor(new User("recipient"), subject, null, template, model);
+        generator.renderFor(new User("recipient"), subject, template, model);
     EmailContent unknownRecipient = generator.render(subject, template, model);
 
     assertThat(forRecipient.htmlContent()).startsWith("<html lang=\"de-DE\">");

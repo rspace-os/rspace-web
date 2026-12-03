@@ -74,7 +74,6 @@ public class UsernameReminderByEmailHandler {
                   emailContentGenerator.renderFor(
                       user,
                       "email.account.usernameReminderMessage.subject",
-                      null,
                       "usernameReminderMessage.vm",
                       velocityModel);
               emailer.sendEmail(emailContent, List.of(email), null);
