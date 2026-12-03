@@ -7,6 +7,7 @@ import static com.researchspace.model.comms.NotificationType.NOTIFICATION_DOCUME
 import static com.researchspace.model.record.BaseRecord.DEFAULT_VARCHAR_LENGTH;
 import static com.researchspace.model.record.Folder.EXPORTS_FOLDER_NAME;
 import static org.apache.commons.lang3.StringUtils.trim;
+import static org.apache.commons.text.StringEscapeUtils.escapeHtml4;
 
 import com.axiope.search.SearchUtils;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -764,7 +765,7 @@ public class RecordManagerImpl implements RecordManager {
         userEditor,
         structuredDocument,
         cfg,
-        structuredDocument.getName() + " edited by " + userEditor.getUsername());
+        escapeHtml4(structuredDocument.getName()) + " edited by " + userEditor.getUsername());
     return new FolderRecordPair(structuredDocument, parentFolder);
   }
 

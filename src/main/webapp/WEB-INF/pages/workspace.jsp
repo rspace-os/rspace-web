@@ -51,6 +51,7 @@
 
   <script src="<rst:assetUrl value='/scripts/pages/workspace.js'/>"></script>
   <script src="<rst:assetUrl value='/scripts/pages/workspace/workspaceSearch.js'/>"></script>
+  <script src="<rst:assetUrl value='/scripts/tinymce/tinymce5109/dompurify.min.js'/>"></script>
   <script src="<rst:assetUrl value='/scripts/pages/messaging/notifications.js'/>"></script>
   <script src="<rst:assetUrl value='/scripts/pages/messaging/messages.js'/>"></script>
 

@@ -1,5 +1,7 @@
 package com.researchspace.service.impl;
 
+import static org.apache.commons.text.StringEscapeUtils.escapeHtml4;
+
 import com.researchspace.archive.ArchiveResult;
 import com.researchspace.archive.ExportScope;
 import com.researchspace.archive.model.ArchiveExportConfig;
@@ -179,7 +181,8 @@ public class PostRecordSigningExportHash implements PostSigningManager {
     commMgr.systemNotify(
         NotificationType.PROCESS_COMPLETED,
         String.format(
-            "Snapshot exports of the signed record %s have been generated", exported.getName()),
+            "Snapshot exports of the signed record %s have been generated",
+            escapeHtml4(exported.getName())),
         signer.getUsername(),
         true);
   }

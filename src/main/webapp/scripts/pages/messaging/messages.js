@@ -45,6 +45,7 @@
     		$.get(createURL('/dashboard/ajax/allMessages?orderBy='+orderBy+'&sortOrder='+'DESC'),
     				function (xhr) {
     			contentDiv$.html(xhr);
+    			renderMessageListHtml();
     		});
     	});
     	
@@ -58,6 +59,7 @@
     		$.get(createURL(link),
     				function (xhr) {
     			contentDiv$.html(xhr);
+    			renderMessageListHtml();
     		});
     	});
     
@@ -196,11 +198,7 @@
     			
     			$.get(createURL('/dashboard/ajax/allMessages'), function (html){
     				$('.messageList').html(html);
-    				$('.messageContent').each(function (index) {
-    					var currHTml = $(this).html();
-    	    			var unescapedMsg = RS.unescape(currHTml);
-    	    			$(this).html(unescapedMsg); 
-    				}); 
+    				renderMessageListHtml();
     			})
     			// load up on dialog open
     		},
