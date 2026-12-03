@@ -5,6 +5,8 @@ import static com.researchspace.i18n.ShippedLanguages.FALLBACK_TAG;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -106,6 +108,17 @@ public record LanguageSettings(
     }
     return new LanguageSettings(
         List.copyOf(enabled), defaultLanguage, userChoice, browserDetection);
+  }
+
+  /** The stored form of these settings, as {@link #from(String, ShippedLanguages)} reads it. */
+  public String toJson() {
+    ObjectNode root = MAPPER.createObjectNode();
+    ArrayNode enabledNode = root.putArray("enabled");
+    enabled.forEach(enabledNode::add);
+    root.put("default", defaultLanguage);
+    root.put("userChoice", userChoice);
+    root.put("browserDetection", browserDetection);
+    return root.toString();
   }
 
   public boolean isEnabled(String canonicalTag) {
