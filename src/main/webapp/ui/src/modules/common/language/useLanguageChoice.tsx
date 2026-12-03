@@ -1,5 +1,5 @@
 import { type QueryClient, useQueryClient } from "@tanstack/react-query";
-import { createContext, type ReactNode, useContext, useEffect, useMemo } from "react";
+import { createContext, type ReactNode, useContext, useEffect, useMemo, useState } from "react";
 import type { LanguagePreference } from "@/modules/common/api/v2/generated/models/languagePreference";
 import {
   getGetMyLanguagePreferenceQueryKey,
@@ -11,8 +11,12 @@ import { AUTOMATIC, needsReload, pageLanguage } from "./languageOptions";
 import { reloadPage } from "./reloadPage";
 
 export type LanguageChoice = {
-  /** Saves a language tag, or {@link AUTOMATIC}, then reloads when the page's language would change. */
+  /**
+   * Saves a language tag, or {@link AUTOMATIC}, then reloads when the page's language would change. Does nothing while
+   * a save is pending anywhere on the page.
+   */
   save: (choice: string) => void;
+  /** Whether a save is pending in any React root on the page; offer no choice until it settles. */
   isSaving: boolean;
   /** The last save's failure; the page stays as it was. */
   error: Error | null;
@@ -23,6 +27,12 @@ const LanguageChoiceContext = createContext<LanguageChoice | null>(null);
 
 /** Tells every provider on the page, in any React root, that the preference was saved. */
 const SAVED_EVENT = "rspace:language-preference-saved";
+
+/** Tells every provider on the page whether a save is pending, so two saves never overlap. */
+const SAVING_EVENT = "rspace:language-preference-saving";
+
+const announceSaving = (saving: boolean) =>
+  window.dispatchEvent(new CustomEvent<boolean>(SAVING_EVENT, { detail: saving }));
 
 /**
  * A save, in any React root, writes the saved preference into the cache, and a failed save reads it again. Opening a
@@ -71,9 +81,19 @@ export function LanguageChoiceProvider({ children }: { children: ReactNode }) {
     window.addEventListener(SAVED_EVENT, show);
     return () => window.removeEventListener(SAVED_EVENT, show);
   }, [queryClient]);
+  const [savingOnPage, setSavingOnPage] = useState(false);
+  useEffect(() => {
+    const track = (event: Event) => {
+      if (event instanceof CustomEvent) setSavingOnPage(event.detail === true);
+    };
+    window.addEventListener(SAVING_EVENT, track);
+    return () => window.removeEventListener(SAVING_EVENT, track);
+  }, []);
   const { mutate, reset, isPending, error } = useReplaceMyLanguagePreference({
     skipInvalidation: true,
     mutation: {
+      onMutate: () => announceSaving(true),
+      onSettled: () => announceSaving(false),
       onSuccess: (saved) => {
         // Every root shows the saved choice, also if the person stays on the page at an unsaved-work prompt.
         window.dispatchEvent(new CustomEvent<LanguagePreference>(SAVED_EVENT, { detail: saved }));
@@ -86,14 +106,15 @@ export function LanguageChoiceProvider({ children }: { children: ReactNode }) {
   const choice = useMemo(
     (): LanguageChoice => ({
       save: (value) => {
+        if (isPending || savingOnPage) return;
         reset();
         mutate({ data: { language: value === AUTOMATIC ? null : value } });
       },
-      isSaving: isPending,
+      isSaving: isPending || savingOnPage,
       error: error instanceof Error ? error : null,
       dismissError: reset,
     }),
-    [mutate, reset, isPending, error],
+    [mutate, reset, isPending, savingOnPage, error],
   );
   return <LanguageChoiceContext.Provider value={choice}>{children}</LanguageChoiceContext.Provider>;
 }

@@ -16,12 +16,12 @@ import { LANGUAGE_PREFERENCE_URL, languagePreference as preference } from "./lan
 
 function Chooser({ choice }: { choice: string }) {
   const current = useLanguagePreference();
-  const { save, error } = useLanguageChoice();
+  const { save, isSaving, error } = useLanguageChoice();
   return (
     <>
       <p>{`chosen: ${current.language ?? "automatic"}`}</p>
       {error ? <p role="alert">{error.message}</p> : null}
-      <button type="button" onClick={() => save(choice)}>
+      <button type="button" disabled={isSaving} onClick={() => save(choice)}>
         {"Save"}
       </button>
     </>
@@ -200,6 +200,34 @@ describe("useLanguageChoice", () => {
     await vi.waitFor(() => expect(profileClient.isFetching()).toBe(0));
     expect(profileClient.getQueryData(getGetMyLanguagePreferenceQueryKey())).toMatchObject({ language: "en-US" });
     expect(within(profile.container).getByText("chosen: en-US")).toBeInTheDocument();
+  });
+
+  test("offers no choice in any React root while a save is pending", async () => {
+    const user = userEvent.setup();
+    let saves = 0;
+    let releaseSave = () => {};
+    const heldSave = new Promise<void>((resolve) => {
+      releaseSave = resolve;
+    });
+    server.use(
+      http.get(LANGUAGE_PREFERENCE_URL, () => HttpResponse.json(preference())),
+      http.put(LANGUAGE_PREFERENCE_URL, async () => {
+        saves += 1;
+        await heldSave;
+        return HttpResponse.json(preference({ language: "en-US" }));
+      }),
+    );
+    const appBar = renderChooser("en-US");
+    const profile = renderChooser("en-US");
+    const profileSave = await within(profile.container).findByRole("button", { name: "Save" });
+
+    await user.click(await within(appBar.container).findByRole("button", { name: "Save" }));
+
+    await vi.waitFor(() => expect(profileSave).toBeDisabled());
+    expect(within(appBar.container).getByRole("button", { name: "Save" })).toBeDisabled();
+    releaseSave();
+    await vi.waitFor(() => expect(profileSave).toBeEnabled());
+    expect(saves).toBe(1);
   });
 
   test("saves Automatic as null", async () => {
