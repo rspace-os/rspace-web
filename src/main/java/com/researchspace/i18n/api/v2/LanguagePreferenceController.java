@@ -159,7 +159,7 @@ public final class LanguagePreferenceController {
     String value = "";
     if (replacement.language() != null) {
       value =
-          ShippedLanguages.canonicalTag(replacement.language())
+          ShippedLanguages.wellFormedTag(replacement.language())
               .filter(settings::isEnabled)
               .orElseThrow(() -> new LanguageSettingsException(Reason.NOT_ENABLED));
     }

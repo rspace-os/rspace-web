@@ -53,6 +53,11 @@ class LanguageSettingsPatchTest {
         Reason.NOT_SHIPPED,
         new LanguageSettingsPatch(Arrays.asList("en-US", null), null, null, null));
     assertRefused(Reason.NOT_SHIPPED, new LanguageSettingsPatch(null, "", null, null));
+    // Locale.forLanguageTag would truncate these to a shipped tag
+    assertRefused(
+        Reason.NOT_SHIPPED,
+        new LanguageSettingsPatch(List.of("en-US", "fr-FR-@"), null, null, null));
+    assertRefused(Reason.NOT_SHIPPED, new LanguageSettingsPatch(null, "en-US-@", null, null));
   }
 
   @Test

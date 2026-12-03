@@ -143,6 +143,9 @@ class LanguageSettingsAdminControllerMVCIT {
     patchSettings(etag, "{\"defaultLanguage\":\"not a tag\"}")
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.code").value("errors.languages.notShipped"));
+    patchSettings(etag, "{\"enabledLanguages\":[\"en-US\",\"de-DE-@\"]}")
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("errors.languages.notShipped"));
     patchSettings(etag, "{\"userChoiceEnabled\":false,\"theme\":\"dark\"}")
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.invalidParams").isNotEmpty());

@@ -133,7 +133,7 @@ class LanguagePreferenceControllerMVCIT {
 
   @Test
   void rejectsALanguageThatIsNotEnabled() throws Exception {
-    for (String language : new String[] {"es-ES", "xx-XX", "", "1"}) {
+    for (String language : new String[] {"es-ES", "xx-XX", "", "1", "de-DE-@"}) {
       putPreference("{\"language\":\"" + language + "\"}")
           .andExpect(status().isBadRequest())
           .andExpect(jsonPath("$.code").value("errors.languages.notEnabled"));
