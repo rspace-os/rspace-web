@@ -1,0 +1,133 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { HttpResponse, http } from "msw/http";
+import { afterEach, beforeEach, describe, expect, type Mock, test, vi } from "vitest";
+import { server } from "@/__tests__/mswServer";
+import { setPageReload } from "../reloadPage";
+import { LanguageChoiceProvider, useLanguageChoice, useLanguagePreference } from "../useLanguageChoice";
+import { LANGUAGE_PREFERENCE_URL, languagePreference as preference } from "./languageMocks";
+
+function Chooser({ choice }: { choice: string }) {
+  const current = useLanguagePreference();
+  const { save, error } = useLanguageChoice();
+  return (
+    <>
+      <p>{`chosen: ${current.language ?? "automatic"}`}</p>
+      {error ? <p role="alert">{error.message}</p> : null}
+      <button type="button" onClick={() => save(choice)}>
+        {"Save"}
+      </button>
+    </>
+  );
+}
+
+function renderChooser(choice: string) {
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(
+    <QueryClientProvider client={queryClient}>
+      <LanguageChoiceProvider>
+        <Chooser choice={choice} />
+      </LanguageChoiceProvider>
+    </QueryClientProvider>,
+  );
+}
+
+let reload: Mock<() => void>;
+let restoreReload: () => void;
+
+beforeEach(() => {
+  document.documentElement.lang = "en-US";
+  reload = vi.fn<() => void>();
+  restoreReload = setPageReload(reload);
+});
+
+afterEach(() => {
+  restoreReload();
+  document.documentElement.lang = "";
+});
+
+describe("useLanguageChoice", () => {
+  test("reloads when the saved language differs from the page's", async () => {
+    const user = userEvent.setup();
+    server.use(
+      http.get(LANGUAGE_PREFERENCE_URL, () => HttpResponse.json(preference())),
+      http.put(LANGUAGE_PREFERENCE_URL, () =>
+        HttpResponse.json(preference({ language: "de-DE", effectiveLanguage: "de-DE" })),
+      ),
+    );
+    renderChooser("de-DE");
+
+    await user.click(await screen.findByRole("button", { name: "Save" }));
+
+    await vi.waitFor(() => expect(reload).toHaveBeenCalledOnce());
+  });
+
+  test("keeps the page and shows the saved choice when the page's language does not change", async () => {
+    const user = userEvent.setup();
+    let saved: unknown;
+    server.use(
+      http.get(LANGUAGE_PREFERENCE_URL, () => HttpResponse.json(preference())),
+      http.put(LANGUAGE_PREFERENCE_URL, async ({ request }) => {
+        saved = await request.json();
+        return HttpResponse.json(preference({ language: "en-US" }));
+      }),
+    );
+    renderChooser("en-US");
+
+    await user.click(await screen.findByRole("button", { name: "Save" }));
+
+    expect(await screen.findByText("chosen: en-US")).toBeInTheDocument();
+    expect(saved).toEqual({ language: "en-US" });
+    expect(reload).not.toHaveBeenCalled();
+  });
+
+  test("saves Automatic as null", async () => {
+    const user = userEvent.setup();
+    let saved: unknown;
+    server.use(
+      http.get(LANGUAGE_PREFERENCE_URL, () =>
+        HttpResponse.json(preference({ language: "fr-CA", effectiveLanguage: "fr-CA" })),
+      ),
+      http.put(LANGUAGE_PREFERENCE_URL, async ({ request }) => {
+        saved = await request.json();
+        return HttpResponse.json(preference());
+      }),
+    );
+    renderChooser("automatic");
+
+    await user.click(await screen.findByRole("button", { name: "Save" }));
+
+    await vi.waitFor(() => expect(saved).toEqual({ language: null }));
+  });
+
+  test("reports a failed save and reads what is allowed again", async () => {
+    const user = userEvent.setup();
+    let reads = 0;
+    server.use(
+      http.get(LANGUAGE_PREFERENCE_URL, () => {
+        reads += 1;
+        return HttpResponse.json(preference());
+      }),
+      http.put(LANGUAGE_PREFERENCE_URL, () =>
+        HttpResponse.json(
+          {
+            type: "about:blank",
+            status: 403,
+            title: "Forbidden",
+            detail: "Your system administrator sets the language for everyone.",
+            code: "errors.languages.userChoiceDisabled",
+          },
+          { status: 403, headers: { "Content-Type": "application/problem+json" } },
+        ),
+      ),
+    );
+    renderChooser("de-DE");
+
+    await user.click(await screen.findByRole("button", { name: "Save" }));
+
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    await vi.waitFor(() => expect(reads).toBe(2));
+    expect(reload).not.toHaveBeenCalled();
+  });
+});
