@@ -20,6 +20,7 @@ import com.researchspace.model.RecordGroupSharing;
 import com.researchspace.model.Signature;
 import com.researchspace.model.SignatureInfo;
 import com.researchspace.model.User;
+import com.researchspace.model.preference.HierarchicalPermission;
 import com.researchspace.model.record.Notebook;
 import com.researchspace.model.record.StructuredDocument;
 import com.researchspace.service.RecordSharingManager;
@@ -28,6 +29,7 @@ import com.researchspace.service.SystemPropertyPermissionManager;
 import com.researchspace.session.UserSessionTracker;
 import com.researchspace.testutils.TestGroup;
 import java.util.Iterator;
+import org.apache.shiro.SecurityUtils;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
@@ -74,6 +76,7 @@ public class PublicStructuredDocumentControllerIT extends MVCTestBase {
     when(systemPropertyPermissionManagerMock.isPropertyAllowed(
             any(User.class), eq("public_sharing")))
         .thenReturn(true);
+    setPublishing(HierarchicalPermission.ALLOWED);
   }
 
   @AfterEach
@@ -93,8 +96,10 @@ public class PublicStructuredDocumentControllerIT extends MVCTestBase {
             "standardUser", Constants.USER_ROLE);
     RecordGroupSharing rgs = recShareMgr.getSharedRecordsForUser(setup.user).get(0);
     User anonymous = userMgr.getUserByUsername(RecordGroupSharing.ANONYMOUS_USER);
-    setup.structuredDocument.setSigned(true);
-    recordMgr.save(setup.structuredDocument, setup.user);
+    // reload: the setup copy predates publishing, so saving it would drop the published ACL
+    StructuredDocument published = recordMgr.get(setup.structuredDocument.getId()).asStrucDoc();
+    published.setSigned(true);
+    recordMgr.save(published, setup.user);
     logoutCurrentUser();
     ModelAndView result =
         controller.openDocument(rgs.getPublicLink(), modelTss, mockResponse, mockRequest);
@@ -170,12 +175,16 @@ public class PublicStructuredDocumentControllerIT extends MVCTestBase {
         setUpDocumentGroupAndPublishRecordWithPublisherHavingRole(
             "standardUser", Constants.USER_ROLE);
     RecordGroupSharing rgs = recShareMgr.getSharedRecordsForUser(setup.user).get(0);
+    logoutCurrentUser();
     when(systemPropertyPermissionManagerMock.isPropertyAllowed(
             any(User.class), eq("public_sharing")))
         .thenReturn(false);
-    controller.openDocument(rgs.getPublicLink(), modelTss, mockResponse, mockRequest);
+    ModelAndView result =
+        controller.openDocument(rgs.getPublicLink(), modelTss, mockResponse, mockRequest);
     String redirect = getRedirectUrl(mockResponse);
     Assertions.assertEquals("/public/publishIsDisabled", redirect);
+    Assertions.assertNull(result);
+    Assertions.assertNull(SecurityUtils.getSubject().getPrincipal());
   }
 
   private String getRedirectUrl(MockHttpServletResponse resp) {
@@ -192,6 +201,20 @@ public class PublicStructuredDocumentControllerIT extends MVCTestBase {
         rgs.getPublicLink(),
         controller.getPublicDocForRecordOrParentOfRecord(
             setup.structuredDocument.getGlobalIdentifier()));
+  }
+
+  @Test
+  public void shouldReturnEmptyStringWhenPublisherMayNoLongerPublish() throws Exception {
+    GroupSetUp setup =
+        setUpDocumentGroupAndPublishRecordWithPublisherHavingRole(
+            "standardUser", Constants.USER_ROLE);
+    when(systemPropertyPermissionManagerMock.isPropertyAllowed(
+            any(User.class), eq("public_sharing")))
+        .thenReturn(false);
+    assertThat(
+            controller.getPublicDocForRecordOrParentOfRecord(
+                setup.structuredDocument.getGlobalIdentifier()))
+        .isEmpty();
   }
 
   @Test

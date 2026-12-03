@@ -746,6 +746,7 @@ public class UserProfileControllerMVCIT extends MVCTestBase {
 
   @Test
   public void profileEndpointsNotReachableUnderPublicViewPrefix() throws Exception {
+    setPublishing(HierarchicalPermission.ALLOWED);
     User target = createInitAndLoginAnyUser();
     logoutCurrentUser();
     PublicDocumentsUtilities.loginAnonymousUser();
