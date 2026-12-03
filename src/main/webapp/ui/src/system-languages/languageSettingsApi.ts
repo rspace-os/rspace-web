@@ -24,9 +24,13 @@ function withEtag(response: LanguageSettingsResponse): LanguageSettings {
   return { ...response.body, etag };
 }
 
+/**
+ * Never stale, so the settings are fetched once and refetched only on Reload: the ETag cannot change under an
+ * unsaved draft, and a save sends the version the draft started from.
+ */
 export function languageSettingsQuery() {
   return getGetAdminLanguageSettingsSuspenseQueryOptions<LanguageSettings>({
-    query: { select: withEtag, retry: retryUnlessClientError },
+    query: { select: withEtag, retry: retryUnlessClientError, staleTime: Number.POSITIVE_INFINITY },
   });
 }
 
