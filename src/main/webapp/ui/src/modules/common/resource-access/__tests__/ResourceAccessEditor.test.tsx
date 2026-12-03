@@ -110,7 +110,7 @@ function row(name: string) {
 describe("ResourceAccessEditor", () => {
   it("uses name initials when an assignment includes a parenthesized username", async () => {
     server.use(
-      http.get("/api/v2/booking-configurations/9/access", () =>
+      http.get("/api/v2/test-resources/9/access", () =>
         HttpResponse.json(
           document(3, [{ ...owner, grantee: { ...owner.grantee, name: "Maria van den Heuvel (maria)" } }]),
         ),
@@ -125,7 +125,7 @@ describe("ResourceAccessEditor", () => {
 
   it("announces loading without exposing assignment controls before access resolves", async () => {
     const response = Promise.withResolvers<Response>();
-    server.use(http.get("/api/v2/booking-configurations/9/access", () => response.promise));
+    server.use(http.get("/api/v2/test-resources/9/access", () => response.promise));
     const { container } = editor();
     try {
       expect(await screen.findByRole("status")).toHaveTextContent("common:resourceAccess.loading");
@@ -144,16 +144,16 @@ describe("ResourceAccessEditor", () => {
     let directoryRequests = 0;
     let mutationRequests = 0;
     server.use(
-      http.get("/api/v2/booking-configurations/9/access", () => HttpResponse.json(document(3, [owner, second]))),
-      http.get("/api/v2/booking-configurations/9/access/grantees", () => {
+      http.get("/api/v2/test-resources/9/access", () => HttpResponse.json(document(3, [owner, second]))),
+      http.get("/api/v2/test-resources/9/access/grantees", () => {
         directoryRequests += 1;
         return HttpResponse.json({ docs: [] });
       }),
-      http.put("/api/v2/booking-configurations/9/access", () => {
+      http.put("/api/v2/test-resources/9/access", () => {
         mutationRequests += 1;
         return HttpResponse.json(document());
       }),
-      http.delete("/api/v2/booking-configurations/9/access/me", () => {
+      http.delete("/api/v2/test-resources/9/access/me", () => {
         mutationRequests += 1;
         return new HttpResponse(null, { status: 204 });
       }),
@@ -185,18 +185,18 @@ describe("ResourceAccessEditor", () => {
   it("renders inherited access as read-only and hides ACL and owner controls", async () => {
     let mutationRequests = 0;
     server.use(
-      http.get("/api/v2/booking-configurations/9/access", () =>
+      http.get("/api/v2/test-resources/9/access", () =>
         HttpResponse.json(document(3, [owner, second], "user:11", true)),
       ),
-      http.get("/api/v2/booking-configurations/9/access/grantees", () => {
+      http.get("/api/v2/test-resources/9/access/grantees", () => {
         mutationRequests += 1;
         return HttpResponse.json({ docs: [] });
       }),
-      http.put("/api/v2/booking-configurations/9/access", () => {
+      http.put("/api/v2/test-resources/9/access", () => {
         mutationRequests += 1;
         return HttpResponse.json(document());
       }),
-      http.delete("/api/v2/booking-configurations/9/access/me", () => {
+      http.delete("/api/v2/test-resources/9/access/me", () => {
         mutationRequests += 1;
         return new HttpResponse(null, { status: 204 });
       }),
@@ -227,8 +227,8 @@ describe("ResourceAccessEditor", () => {
   it("stages a picked grantee at the adapter's default role and saves one versioned replacement", async () => {
     let putRequest: Request | undefined;
     server.use(
-      http.get("/api/v2/booking-configurations/9/access", () => HttpResponse.json(document())),
-      http.get("/api/v2/booking-configurations/9/access/grantees", () =>
+      http.get("/api/v2/test-resources/9/access", () => HttpResponse.json(document())),
+      http.get("/api/v2/test-resources/9/access/grantees", () =>
         HttpResponse.json({
           docs: [
             { kind: "USER", id: 11, key: "user:11", name: "Ada Owner", detail: "ada" },
@@ -236,7 +236,7 @@ describe("ResourceAccessEditor", () => {
           ],
         }),
       ),
-      http.put("/api/v2/booking-configurations/9/access", async ({ request }) => {
+      http.put("/api/v2/test-resources/9/access", async ({ request }) => {
         putRequest = request;
         return HttpResponse.json(document(4, [owner]));
       }),
@@ -271,8 +271,8 @@ describe("ResourceAccessEditor", () => {
 
   it("keeps a row staged for removal visible until it is saved, and can restore it", async () => {
     server.use(
-      http.get("/api/v2/booking-configurations/9/access", () => HttpResponse.json(document(3, [owner, second]))),
-      http.get("/api/v2/booking-configurations/9/access/grantees", () => HttpResponse.json({ docs: [] })),
+      http.get("/api/v2/test-resources/9/access", () => HttpResponse.json(document(3, [owner, second]))),
+      http.get("/api/v2/test-resources/9/access/grantees", () => HttpResponse.json({ docs: [] })),
     );
     const user = userEvent.setup();
     editor();
@@ -291,8 +291,8 @@ describe("ResourceAccessEditor", () => {
 
   it("blocks removing the last owner but keeps the reason reachable", async () => {
     server.use(
-      http.get("/api/v2/booking-configurations/9/access", () => HttpResponse.json(document())),
-      http.get("/api/v2/booking-configurations/9/access/grantees", () => HttpResponse.json({ docs: [] })),
+      http.get("/api/v2/test-resources/9/access", () => HttpResponse.json(document())),
+      http.get("/api/v2/test-resources/9/access/grantees", () => HttpResponse.json({ docs: [] })),
     );
     editor();
     await screen.findByRole("table");
@@ -338,7 +338,7 @@ describe("ResourceAccessEditor", () => {
       role: "CONTRIBUTOR",
     };
     server.use(
-      http.get("/api/v2/booking-configurations/9/access", () =>
+      http.get("/api/v2/test-resources/9/access", () =>
         HttpResponse.json({
           scheme: "test-collection",
           version: 3,
@@ -353,7 +353,7 @@ describe("ResourceAccessEditor", () => {
           },
         }),
       ),
-      http.delete("/api/v2/booking-configurations/9/access/me", ({ request }) => {
+      http.delete("/api/v2/test-resources/9/access/me", ({ request }) => {
         leaveRequest = request;
         return new HttpResponse(null, { status: 204 });
       }),
@@ -392,8 +392,8 @@ describe("ResourceAccessEditor", () => {
     let current = document(3, [owner, second]);
     const requests: Request[] = [];
     server.use(
-      http.get("/api/v2/booking-configurations/9/access", () => HttpResponse.json(current)),
-      http.put("/api/v2/booking-configurations/9/access", ({ request }) => {
+      http.get("/api/v2/test-resources/9/access", () => HttpResponse.json(current)),
+      http.put("/api/v2/test-resources/9/access", ({ request }) => {
         requests.push(request.clone());
         return new HttpResponse(null, { status: 412 });
       }),
@@ -412,7 +412,7 @@ describe("ResourceAccessEditor", () => {
     await screen.findByRole("table");
     await user.click(row("Bob Steward").getByRole("button", { name: "common:resourceAccess.removeNamed" }));
     current = document(4, [owner, second, remote]);
-    await act(() => client.refetchQueries({ queryKey: ["api-v2", "test-collections", 9, "access"] }));
+    await act(() => client.refetchQueries({ queryKey: accessResource.access.queryKey(9) }));
     expect(row("Bob Steward").getByText("common:resourceAccess.staged.removed")).toBeInTheDocument();
     const save = screen.getByRole("button", { name: "common:resourceAccess.saveChanges" });
     await user.click(save);
@@ -421,7 +421,7 @@ describe("ResourceAccessEditor", () => {
     expect(table().getByText("Remote reader")).toBeInTheDocument();
 
     current = document(5, [owner, second, { ...remote, role: "CONTRIBUTOR" }]);
-    await act(() => client.refetchQueries({ queryKey: ["api-v2", "test-collections", 9, "access"] }));
+    await act(() => client.refetchQueries({ queryKey: accessResource.access.queryKey(9) }));
     await user.click(save);
     await waitFor(() => expect(requests).toHaveLength(2));
     expect(requests[1].headers.get("If-Match")).toBe('"4"');
@@ -450,7 +450,7 @@ describe("ResourceAccessEditor", () => {
       finishRefresh = resolve;
     });
     server.use(
-      http.get("/api/v2/booking-configurations/9/access", async () => {
+      http.get("/api/v2/test-resources/9/access", async () => {
         getCount += 1;
         if (getCount > 1) await refreshGate;
         return HttpResponse.json(
@@ -474,12 +474,12 @@ describe("ResourceAccessEditor", () => {
               ]),
         );
       }),
-      http.get("/api/v2/booking-configurations/9/access/grantees", () =>
+      http.get("/api/v2/test-resources/9/access/grantees", () =>
         HttpResponse.json({
           docs: [{ kind: "GROUP", id: 41, key: "group:41", name: "Imaging group", detail: "imaging" }],
         }),
       ),
-      http.put("/api/v2/booking-configurations/9/access", ({ request }) => {
+      http.put("/api/v2/test-resources/9/access", ({ request }) => {
         putCount += 1;
         if (putCount === 1) return new HttpResponse(null, { status: 412 });
         replacement = request;
