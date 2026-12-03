@@ -1,7 +1,5 @@
 package com.researchspace.model.units;
 
-import com.fasterxml.jackson.annotation.JsonFormat;
-import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.researchspace.model.field.LocalizedIllegalArgumentException;
 import java.util.Arrays;
 import java.util.Optional;
@@ -26,7 +24,6 @@ import tech.units.indriya.unit.Units;
  * amountIdTables.test.ts} fail until they agree.
  */
 @ToString
-@JsonFormat(shape = JsonFormat.Shape.OBJECT)
 public enum RSUnitDef {
 
   // no quantity type
@@ -119,7 +116,6 @@ public enum RSUnitDef {
     return Arrays.stream(values()).anyMatch(def -> def.getId().equals(id));
   }
 
-  @JsonIgnore
   public Unit<?> getDefinition() {
     return definition;
   }
@@ -155,22 +151,18 @@ public enum RSUnitDef {
     this.order = order;
   }
 
-  @JsonIgnore
   public boolean isMass() {
     return definition.isCompatible(Units.GRAM);
   }
 
-  @JsonIgnore
   public boolean isVolume() {
     return definition.isCompatible(Units.LITRE);
   }
 
-  @JsonIgnore
   public boolean isTemperature() {
     return definition.isCompatible(Units.KELVIN);
   }
 
-  @JsonIgnore
   public boolean isDimensionless() {
     return definition.isCompatible(AbstractUnit.ONE);
   }
@@ -179,7 +171,6 @@ public enum RSUnitDef {
    * Convenience for whether unit is mass, volume or dimensionless for measuring the physical amount
    * of something.
    */
-  @JsonIgnore
   public boolean isAmount() {
     return isMass() || isVolume() || isDimensionless();
   }
@@ -189,13 +180,11 @@ public enum RSUnitDef {
    * subsequent display order values (e.g. 8,9,10) are auto-convertible after QuantityUtils
    * operations
    */
-  @JsonIgnore
   public Integer getOrder() {
     return order;
   }
 
   /** Convenience for whether two definitions are compatible. */
-  @JsonIgnore
   public boolean isComparable(RSUnitDef otherUnit) {
     return getDefinition().isCompatible(otherUnit.getDefinition());
   }
