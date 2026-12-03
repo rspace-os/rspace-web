@@ -1,5 +1,5 @@
 import type { MutationInvalidatesFn, OpenApiDocument } from "orval";
-import type { crossResourceInvalidation } from "../../src/modules/common/api/v2/crossResourceInvalidation";
+import type { CrossResourceInvalidationRule } from "../../src/modules/common/api/v2/crossResourceInvalidation";
 import { operations } from "../api-v2-valibot/openapi.ts";
 
 interface InvalidationTarget {
@@ -19,7 +19,9 @@ const resourceOf = (path: string) => path.replace(/^\/api\/v2\//, "").split("/")
  * Orval's `mutationInvalidates`. In tags-split mode Orval sets `file` on targets in another tag's file. Orval only
  * warns about unknown operation names; these rules throw.
  */
-export function buildInvalidationRules(cross: typeof crossResourceInvalidation = []): MutationInvalidatesFn {
+export function buildInvalidationRules(
+  cross: readonly CrossResourceInvalidationRule<string>[] = [],
+): MutationInvalidatesFn {
   return ({ mutations, queries }) => {
     for (const rule of cross) {
       for (const name of rule.onMutations) {
