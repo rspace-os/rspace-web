@@ -4,9 +4,9 @@ import { getRelativeTime } from "../../Units";
 
 describe("getRelativeTime", () => {
   test("Simple example", () => {
-    const now = new Date();
-    const futureDate = new Date();
-    futureDate.setHours(now.getHours() + 2);
+    // Midday, so two hours ahead stays on the same calendar day.
+    const now = new Date(2026, 10, 23, 12, 0);
+    const futureDate = new Date(2026, 10, 23, 14, 0);
     vi.useFakeTimers();
     vi.setSystemTime(now);
     expect(getRelativeTime(futureDate)).toBe("in 2 hours");
