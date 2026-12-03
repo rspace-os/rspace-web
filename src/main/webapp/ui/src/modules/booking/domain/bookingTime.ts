@@ -69,6 +69,15 @@ export function sameDraft(left: BookingWindowDraft, right: BookingWindowDraft): 
   );
 }
 
+export type NowPosition = "before" | "inside" | "after";
+
+/** Where `now` falls against a window from `start` to `end`; `endInside` says whether `end` itself is inside. */
+export function nowPosition(now: number, start: number, end: number, endInside: boolean): NowPosition {
+  if (now < start) return "before";
+  if (now > end || (now === end && !endInside)) return "after";
+  return "inside";
+}
+
 export function parsePlainDate(value: string): Temporal.PlainDate {
   return Temporal.PlainDate.from(value);
 }
