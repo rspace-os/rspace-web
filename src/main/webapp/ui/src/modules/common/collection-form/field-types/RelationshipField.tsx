@@ -36,6 +36,16 @@ function relationshipGlobalId(value: unknown, prefix: string): string {
   return id === undefined ? "" : `${prefix}${id}`;
 }
 
+/** The picker's value: one global ID, or a comma-separated list for a to-many field. */
+function pickerValue(input: unknown, globalIdPrefix: string | undefined, hasMany: boolean): string {
+  if (!globalIdPrefix) return "";
+  if (!hasMany) return relationshipGlobalId(input, globalIdPrefix);
+  return (Array.isArray(input) ? input : [])
+    .map((item: unknown) => relationshipGlobalId(item, globalIdPrefix))
+    .filter((globalId) => globalId !== "")
+    .join(",");
+}
+
 function RelationshipOptionsContent({
   anchor,
   emptyMessage,
@@ -82,15 +92,7 @@ function RelationshipFieldControl<TDocument extends Record<string, unknown>>({
 
   const source = relationshipSources[fieldConfig.relationTo];
   if (source) {
-    const globalIdPrefix = source.globalIdPrefix;
-    const value = globalIdPrefix
-      ? fieldConfig.hasMany
-        ? (Array.isArray(fieldApi.input) ? fieldApi.input : [])
-            .map((item: unknown) => relationshipGlobalId(item, globalIdPrefix))
-            .filter((globalId) => globalId !== "")
-            .join(",")
-        : relationshipGlobalId(fieldApi.input, globalIdPrefix)
-      : "";
+    const value = pickerValue(fieldApi.input, source.globalIdPrefix, fieldConfig.hasMany);
 
     return (
       <Suspense fallback={<Skeleton className="h-9 w-full rounded-sm" />}>
