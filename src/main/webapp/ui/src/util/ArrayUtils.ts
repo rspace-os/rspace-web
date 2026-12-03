@@ -23,6 +23,8 @@ export function head<T>(array: ReadonlyArray<T>): Result<T> {
   return array.length > 0 ? Result.Ok(array[0]) : Result.Error([new Error("Array is empty")]);
 }
 
+export const isNonEmpty = <A>(as: ReadonlyArray<A>): as is readonly [A, ...A[]] => as.length > 0;
+
 /**
  * Pulls a representative value from any iterable, such as a Set of distinct
  * field values, without materializing it as an array.
