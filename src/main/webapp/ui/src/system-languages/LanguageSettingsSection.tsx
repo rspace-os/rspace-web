@@ -22,9 +22,9 @@ import {
 } from "./languageSettingsApi";
 
 /** The three choices over the two stored switches: with choice off, browser detection is off too. */
-type Audience = "everyone" | "choose" | "browser";
+const AUDIENCES = ["everyone", "choose", "browser"] as const;
 
-const AUDIENCES = ["everyone", "choose", "browser"] as const satisfies readonly Audience[];
+type Audience = (typeof AUDIENCES)[number];
 
 const AUDIENCE_SWITCHES: Record<
   Audience,
