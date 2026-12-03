@@ -13,14 +13,54 @@ export type TableListFeatureSelection = {
   columns?: boolean;
 };
 
-type ViewState<TDocument> = {
-  /** The raw view signature this state belongs to. */
-  seen: string;
-  adopted: boolean;
-  state: CollectionQueryState<TDocument>;
-  /** A rejected edit, shown with the table's error state until a valid edit or navigation replaces it. */
-  pending: CollectionQueryState<TDocument> | null;
-};
+/**
+ * The hook's view of the store. `seen` is the raw view signature the view belongs to. `blocked` keeps the state that
+ * adoption builds on but shows the base; `rejected` shows its pending edit with the table's error state until a valid
+ * edit or a navigation replaces it.
+ */
+export type ViewState<TDocument> =
+  | { kind: "blocked"; seen: string; state: CollectionQueryState<TDocument> }
+  | { kind: "ready"; seen: string; state: CollectionQueryState<TDocument> }
+  | {
+      kind: "rejected";
+      seen: string;
+      state: CollectionQueryState<TDocument>;
+      pending: CollectionQueryState<TDocument>;
+    };
+
+/** Applies the parsed raw view to a state. */
+type Adopt<TDocument> = (state: CollectionQueryState<TDocument>) => CollectionQueryState<TDocument>;
+
+export type ViewEvent<TDocument> =
+  /** The raw view signature changed. `adopt` is `null` while the new view cannot be adopted. */
+  | { type: "navigate"; seen: string; adopt: Adopt<TDocument> | null }
+  /** The raw view at the same signature can now be adopted. */
+  | { type: "resolve"; adopt: Adopt<TDocument> }
+  /** An edit that was written as the view with this signature. */
+  | { type: "accept"; seen: string; state: CollectionQueryState<TDocument> }
+  | { type: "reject"; pending: CollectionQueryState<TDocument> };
+
+/**
+ * The next view, or `view` itself when the event changes nothing. Navigation always wins: it drops a pending edit,
+ * even when the new view is blocked. An accepted edit replaces any view, so a setter whose committed view is not the
+ * hook's latest one writes over it. A rejection while blocked is dropped.
+ */
+export function transition<TDocument>(view: ViewState<TDocument>, event: ViewEvent<TDocument>): ViewState<TDocument> {
+  switch (event.type) {
+    case "navigate":
+      return event.adopt === null
+        ? { kind: "blocked", seen: event.seen, state: view.state }
+        : { kind: "ready", seen: event.seen, state: event.adopt(view.state) };
+    case "resolve":
+      return view.kind === "blocked" ? { kind: "ready", seen: view.seen, state: event.adopt(view.state) } : view;
+    case "accept":
+      return { kind: "ready", seen: event.seen, state: event.state };
+    case "reject":
+      return view.kind === "blocked"
+        ? view
+        : { kind: "rejected", seen: view.seen, state: view.state, pending: event.pending };
+  }
+}
 
 function withPageReset<TDocument>(
   previous: CollectionQueryState<TDocument>,
@@ -94,21 +134,21 @@ export function useTableViewState<TDocument>({
     sort: enabled("sorting") ? nonDefaultSorting(state.sorting, config.defaultSort ?? []) : null,
   });
 
-  const [view, setView] = useState<ViewState<TDocument>>(() => ({
-    seen: store.rawSignature,
-    adopted: parsed !== null,
-    state: parsed === null ? base : adopt(base, parsed),
-    pending: null,
-  }));
-  // Adopt a new raw view during render. Navigation always wins: it drops a pending edit, even when blocked.
+  const adoptParsed: Adopt<TDocument> | null = parsed === null ? null : (state) => adopt(state, parsed);
+  const [view, setView] = useState<ViewState<TDocument>>(() => {
+    const initial: ViewState<TDocument> = { kind: "blocked", seen: store.rawSignature, state: base };
+    return adoptParsed === null ? initial : transition(initial, { type: "resolve", adopt: adoptParsed });
+  });
+  // Adopt a new raw view during render.
   let current = view;
   if (current.seen !== store.rawSignature)
-    current = { ...current, seen: store.rawSignature, adopted: false, pending: null };
-  if (!current.adopted && parsed !== null) current = { ...current, adopted: true, state: adopt(current.state, parsed) };
+    current = transition(current, { type: "navigate", seen: store.rawSignature, adopt: adoptParsed });
+  else if (adoptParsed !== null) current = transition(current, { type: "resolve", adopt: adoptParsed });
   if (current !== view) setView(current);
 
-  const blocked = !current.adopted;
-  const state = blocked ? base : (current.pending ?? current.state);
+  const blocked = current.kind === "blocked";
+  const pending = current.kind === "rejected" ? current.pending : null;
+  const state = blocked ? base : (pending ?? current.state);
   // Never read during render: two setters in one handler compose on the first one's result.
   const latest = useRef({ state, blocked, raw: store.raw });
   // Publish only a committed render, before its ref attachments and layout effects run. Descendants' ref detaches
@@ -133,17 +173,17 @@ export function useTableViewState<TDocument>({
     const next = withPageReset(previous, normalize(update(previous)));
     latest.current = { ...latest.current, state: next };
     if ((reject?.(next) ?? null) !== null) {
-      setView((existing) => ({ ...existing, pending: next }));
+      setView((existing) => transition(existing, { type: "reject", pending: next }));
       return;
     }
     const raw = serialize(next);
     const signature = store.signatureOf(raw);
-    setView((existing) => ({ ...existing, seen: signature, adopted: true, state: next, pending: null }));
+    setView((existing) => transition(existing, { type: "accept", seen: signature, state: next }));
     if (store.signatureOf(latest.current.raw) !== signature) {
       latest.current = { ...latest.current, raw };
       store.write(raw);
     }
   };
 
-  return { state, blocked, pending: blocked ? null : current.pending, commit };
+  return { state, blocked, pending, commit };
 }
