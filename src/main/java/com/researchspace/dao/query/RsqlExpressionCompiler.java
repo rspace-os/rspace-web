@@ -1,6 +1,5 @@
 package com.researchspace.dao.query;
 
-import com.researchspace.booking.dao.BookingItemQuery;
 import com.researchspace.inventory.model.ApiV2InstrumentResource;
 import com.researchspace.inventory.model.InventorySharingReadFilters;
 import com.researchspace.model.User;
@@ -170,11 +169,17 @@ final class RsqlExpressionCompiler {
       return relationships.compileRelationshipField(comparison, state);
     }
     if (selector instanceof FilterSelector.Alias<?> shorthand) {
-      return state.merge(
-          BookingItemQuery.ownedBy(
-              (User) comparison.values().get(0),
-              alias + "." + shorthand.destination(),
-              state.targets));
+      Object predicate =
+          shorthand
+              .predicate()
+              .create(
+                  (User) comparison.values().get(0),
+                  alias + "." + shorthand.destination(),
+                  state.targets);
+      if (!(predicate instanceof RsqlCollectionQuery.Predicate compiled)) {
+        throw new IllegalStateException("Alias " + shorthand.name() + " built no query predicate");
+      }
+      return state.merge(compiled);
     }
     Operator operator = comparison.operator();
     if (!selector.operators().contains(operator)) {
