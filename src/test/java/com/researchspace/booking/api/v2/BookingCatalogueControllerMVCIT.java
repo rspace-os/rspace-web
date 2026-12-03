@@ -312,7 +312,8 @@ class BookingCatalogueControllerMVCIT {
             availabilityWindow(get("/api/v2/booking-catalogue"))
                 .queryParam("availability", "free-soon")
                 .header("apiKey", fixture.userKey()))
-        .andExpect(status().isBadRequest());
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("errors.api.v2.bookingCatalogue.availability.invalid"));
     mockMvc
         .perform(
             get("/api/v2/booking-catalogue")

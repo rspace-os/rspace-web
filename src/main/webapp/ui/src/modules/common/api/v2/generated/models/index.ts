@@ -189,6 +189,7 @@ export * from "./resourceGranteeKind.ts";
 export * from "./resourceRoleSource.ts";
 export * from "./resourceRoleSourceGrantee.ts";
 export * from "./resourceRoleSourceKind.ts";
+export * from "./searchBookingCatalogueAvailability.ts";
 export * from "./searchBookingCatalogueLocationsParams.ts";
 export * from "./searchBookingCatalogueParams.ts";
 export * from "./searchBookingConfigurationAccessGranteesParams.ts";
