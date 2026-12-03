@@ -53,7 +53,6 @@ public class UserController extends BaseController {
         contentGenerator.renderFor(
             user,
             "email.account.genericAccountActivation.subject",
-            null,
             "genericAccountActivation.vm",
             velocityModel);
     emailer.sendEmail(content, List.of(user.getEmail()), null);
@@ -76,11 +75,7 @@ public class UserController extends BaseController {
     rc.put("fullName", user.getFullName());
     EmailContent content =
         contentGenerator.renderFor(
-            user,
-            "email.account.genericAccountDenial.subject",
-            null,
-            "genericAccountDenial.vm",
-            rc);
+            user, "email.account.genericAccountDenial.subject", "genericAccountDenial.vm", rc);
     emailer.sendEmail(content, List.of(user.getEmail()), null);
     return "accountDenied";
   }

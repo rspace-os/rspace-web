@@ -240,7 +240,7 @@ public class LoginPasswordResetByEmailHandlerTest {
     when(userManager.getUsernameByToken(token.getToken())).thenReturn(Optional.of("someone"));
     when(userManager.applyLoginPasswordChange(command.getPassword(), token.getToken()))
         .thenReturn(token);
-    when(emailContentGenerator.renderFor(any(), anyString(), any(), anyString(), any()))
+    when(emailContentGenerator.renderFor(any(), anyString(), anyString(), any()))
         .thenReturn(emailContent);
   }
 
