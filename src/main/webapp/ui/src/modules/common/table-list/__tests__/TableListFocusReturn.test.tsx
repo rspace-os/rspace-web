@@ -135,7 +135,7 @@ function PageResetHarness() {
 }
 
 describe("TableList focus after a page's own reset", () => {
-  it("ends on Filters once the page's resetView removes the Reset button", async () => {
+  it("ends on Filters once the page's onReset removes the Reset button", async () => {
     const user = userEvent.setup();
     render(<PageResetHarness />);
 
