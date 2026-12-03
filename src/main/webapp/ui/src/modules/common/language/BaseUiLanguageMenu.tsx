@@ -1,7 +1,5 @@
 import { Menu as MenuPrimitive } from "@base-ui/react/menu";
-import { useQueryClient } from "@tanstack/react-query";
 import { CheckIcon, ChevronRightIcon, GlobeIcon } from "lucide-react";
-import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import type { LanguageMenuSlot } from "@/modules/common/app/AppBar.types";
 import { QueryBoundary } from "@/modules/common/queries/QueryBoundary";
@@ -18,7 +16,7 @@ import {
   pageLanguage,
 } from "./languageOptions";
 import NativeName from "./NativeName";
-import { prefetchLanguagePreference, useLanguageChoice, useLanguagePreference } from "./useLanguageChoice";
+import { PrefetchLanguagePreference, useLanguageChoice, useLanguagePreference } from "./useLanguageChoice";
 
 // Matches modules/common/ui/menu.tsx's item styling; the kit has no submenu or radio item wrappers.
 const itemClassName =
@@ -90,21 +88,15 @@ function LanguageSubmenu() {
 }
 
 /** The Language entry for the Base UI account menu. Pass it as `AppBarConfig.languageMenu`. */
-export function useBaseUiLanguageMenu(): LanguageMenuSlot {
-  const queryClient = useQueryClient();
-  return useMemo(
-    () => ({
-      prefetch: () => prefetchLanguagePreference(queryClient),
-      content: (
-        // Nothing while the preference loads or after it fails, so the account menu keeps its other entries.
-        <QueryBoundary fallback={null} error={() => null}>
-          <LanguageSubmenu />
-        </QueryBoundary>
-      ),
-    }),
-    [queryClient],
-  );
-}
+export const baseUiLanguageMenu: LanguageMenuSlot = {
+  prefetch: <PrefetchLanguagePreference />,
+  content: (
+    // Nothing while the preference loads or after it fails, so the account menu keeps its other entries.
+    <QueryBoundary fallback={null} error={() => null}>
+      <LanguageSubmenu />
+    </QueryBoundary>
+  ),
+};
 
 /** A failed save, under the Base UI app bar. Not a modal: the page stays usable and as it was. */
 export function BaseUiLanguageNotChanged() {
