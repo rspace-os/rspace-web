@@ -263,14 +263,26 @@ public class FieldLinksEntitySyncImpl implements FieldLinksEntitiesSynchronizer 
     // if we've added some links, we should delete the fieldMedia items, since we're
     // reverting to previous state - this won't be in the revision history, so we
     // can delete the row from the DB.
-    FieldContents addedContent = delta.getAdded();
-    if (addedContent.hasAnyElements()) {
-      for (EcatMediaFile emf : addedContent.getAllMediaFiles().getElements()) {
+    FieldContents removedContent = delta.getRemoved();
+    List<EcatMediaFile> addedMediaFiles = delta.getAdded().getAllMediaFiles().getElements();
+    if (!addedMediaFiles.isEmpty()) {
+      List<EcatMediaFile> savedMediaFiles =
+          fieldParser
+              .findFieldElementsInContent(field.getFieldData())
+              .getAllMediaFiles()
+              .getElements();
+      for (EcatMediaFile emf : addedMediaFiles) {
+        // The saved content can still use a file that the delta lists as added: the file's link
+        // has different markup there (for example the revision an earlier cancel added), or the
+        // file was inserted a second time. The saved content shares its link record with the
+        // draft, so keep it. The undelete below restores it if the autosave marked it deleted.
+        if (savedMediaFiles.contains(emf)) {
+          continue;
+        }
         field.removeMediaFileLink(emf).ifPresent(fa -> fieldDao.deleteFieldAttachment(fa));
         fieldDao.save(field);
       }
     }
-    FieldContents removedContent = delta.getRemoved();
     if (removedContent.hasAnyElements()) {
       // Only undelete links the autosave marked deleted. Creating a link here would skip the
       // permission checks a save makes, and could link a file the user cannot read.
