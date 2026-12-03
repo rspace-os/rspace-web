@@ -65,6 +65,8 @@ type ServerOptions = {
   onRead?: () => void;
   /** Receives each PUT body. */
   onSave?: (body: { language?: string | null }) => void;
+  /** Each PUT answers once this settles. */
+  holdSave?: Promise<void>;
 };
 
 /**
@@ -83,6 +85,7 @@ export function languagePreferenceHandlers(options: ServerOptions = {}): Request
     http.put(LANGUAGE_PREFERENCE_URL, async ({ request }) => {
       const body = (await request.json()) as { language?: string | null };
       options.onSave?.(body);
+      await options.holdSave;
       if (options.failSave) return problemResponse(503, "errors.api.v2.unavailable", "RSpace could not save it.");
       const language = body.language ?? null;
       stored = { ...stored, language, effectiveLanguage: language ?? stored.automaticLanguage };
