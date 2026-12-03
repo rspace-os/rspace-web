@@ -27,7 +27,7 @@ const itemClassName =
 function LanguageSubmenu() {
   const { t } = useTranslation("common");
   const preference = useLanguagePreference();
-  const { save } = useLanguageChoice();
+  const { save, isSaving } = useLanguageChoice();
   if (!canChoose(preference)) return null;
   const inLanguage = pageLanguage();
   const current = currentChoice(preference);
@@ -49,6 +49,7 @@ function LanguageSubmenu() {
           >
             <MenuPrimitive.RadioGroup
               value={current}
+              disabled={isSaving}
               onValueChange={(value) => {
                 if (value !== current) save(String(value));
               }}
