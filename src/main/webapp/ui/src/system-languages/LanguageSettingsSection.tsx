@@ -1,3 +1,4 @@
+import { useForm, useSelector } from "@tanstack/react-form";
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { CheckIcon, SaveIcon } from "lucide-react";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
@@ -20,15 +21,6 @@ import {
   saveLanguageSettings,
 } from "./languageSettingsApi";
 
-function toDraft(settings: LanguageSettings): LanguageSettingsDraft {
-  return {
-    enabledLanguages: settings.languages.filter((language) => language.enabled).map((language) => language.tag),
-    defaultLanguage: settings.defaultLanguage,
-    userChoiceEnabled: settings.userChoiceEnabled,
-    browserLanguageDetection: settings.browserLanguageDetection,
-  };
-}
-
 /** The three choices over the two stored switches: with choice off, browser detection is off too. */
 type Audience = "everyone" | "choose" | "browser";
 
@@ -43,15 +35,28 @@ const AUDIENCE_SWITCHES: Record<
   browser: { userChoiceEnabled: true, browserLanguageDetection: true },
 };
 
-const audienceOf = (draft: LanguageSettingsDraft): Audience =>
-  !draft.userChoiceEnabled ? "everyone" : draft.browserLanguageDetection ? "browser" : "choose";
+const audienceOf = (settings: LanguageSettings): Audience =>
+  !settings.userChoiceEnabled ? "everyone" : settings.browserLanguageDetection ? "browser" : "choose";
 
-const sameDraft = (a: LanguageSettingsDraft, b: LanguageSettingsDraft) =>
-  a.defaultLanguage === b.defaultLanguage &&
-  a.userChoiceEnabled === b.userChoiceEnabled &&
-  a.browserLanguageDetection === b.browserLanguageDetection &&
-  a.enabledLanguages.length === b.enabledLanguages.length &&
-  a.enabledLanguages.every((tag) => b.enabledLanguages.includes(tag));
+/**
+ * The form edits the audience instead of its two switches. `enabledLanguages` stays in row order, so comparing it
+ * with the defaults does not depend on the order the checkboxes were toggled in.
+ */
+type LanguageSettingsForm = Pick<LanguageSettingsDraft, "enabledLanguages" | "defaultLanguage"> & {
+  audience: Audience;
+};
+
+function formValues(settings: LanguageSettings): LanguageSettingsForm {
+  return {
+    audience: audienceOf(settings),
+    enabledLanguages: settings.languages.filter((language) => language.enabled).map((language) => language.tag),
+    defaultLanguage: settings.defaultLanguage,
+  };
+}
+
+function toPatch({ audience, ...values }: LanguageSettingsForm): LanguageSettingsDraft {
+  return { ...values, ...AUDIENCE_SWITCHES[audience] };
+}
 
 /** "Français (France) French (France)", or one name when both are the same; names the row's controls. */
 const spokenName = (language: AdminLanguage) =>
@@ -98,9 +103,10 @@ export function LanguageSettingsSection() {
   const { t } = useTranslation(["system", "common"]);
   const ids = useId();
   const queryClient = useQueryClient();
-  const query = useSuspenseQuery(languageSettingsQuery());
-  const [baseline, setBaseline] = useState(query.data);
-  const [draft, setDraft] = useState(() => toDraft(query.data));
+  const { data: settings, refetch } = useSuspenseQuery(languageSettingsQuery());
+  const form = useForm({ defaultValues: formValues(settings) });
+  const values = useSelector(form.store, (state) => state.values);
+  const dirty = !useSelector(form.store, (state) => state.isDefaultValue);
   // A 412 sticks until Reload fetches the current version; editing the stale draft must not clear it.
   const [stale, setStale] = useState(false);
   const [reloadFailed, setReloadFailed] = useState(false);
@@ -121,11 +127,10 @@ export function LanguageSettingsSection() {
       });
   }, []);
   const mutation = useMutation({
-    mutationFn: () => saveLanguageSettings(draft, baseline.etag),
-    onSuccess: ({ response, settings }) => {
+    mutationFn: (draft: LanguageSettingsForm) => saveLanguageSettings(toPatch(draft), settings.etag),
+    onSuccess: ({ response, settings: saved }) => {
       queryClient.setQueryData(languageSettingsQueryKey(), response);
-      setBaseline(settings);
-      setDraft(toDraft(settings));
+      form.reset(formValues(saved));
     },
     onError: (error) => {
       if (error instanceof ApiV2ProblemError && error.status === 412) {
@@ -143,27 +148,32 @@ export function LanguageSettingsSection() {
     }
   }, [stale]);
 
-  const dirty = !sameDraft(draft, toDraft(baseline));
   const saved = mutation.isSuccess && !dirty;
   const pending = mutation.isPending;
-  const languages = baseline.languages;
-  const update = (next: Partial<LanguageSettingsDraft>) => {
+  const languages = settings.languages;
+  const setAudience = (audience: Audience) => {
     mutation.reset();
-    setDraft((current) => ({ ...current, ...next }));
+    form.setFieldValue("audience", audience);
   };
-  const setEnabled = (tag: string, enabled: boolean) =>
-    update({
-      enabledLanguages: enabled
-        ? [...draft.enabledLanguages, tag]
-        : draft.enabledLanguages.filter((enabledTag) => enabledTag !== tag),
-    });
+  const setDefaultLanguage = (tag: string) => {
+    mutation.reset();
+    form.setFieldValue("defaultLanguage", tag);
+  };
+  const setEnabled = (tag: string, enabled: boolean) => {
+    mutation.reset();
+    form.setFieldValue(
+      "enabledLanguages",
+      languages
+        .filter((language) => (language.tag === tag ? enabled : values.enabledLanguages.includes(language.tag)))
+        .map((language) => language.tag),
+    );
+  };
   const reload = async () => {
-    const latest = await query.refetch();
+    const latest = await refetch();
     setReloadFailed(!latest.isSuccess);
     if (latest.isSuccess) {
       focusHeadingAfterReload.current = reloadRef.current?.matches(":focus") ?? false;
-      setBaseline(latest.data);
-      setDraft(toDraft(latest.data));
+      form.reset(formValues(latest.data));
       setStale(false);
       mutation.reset();
     }
@@ -179,7 +189,7 @@ export function LanguageSettingsSection() {
       className="max-w-2xl space-y-5 p-4"
       onSubmit={(event) => {
         event.preventDefault();
-        if (!pending && dirty && !stale) mutation.mutate();
+        if (!pending && dirty && !stale) mutation.mutate(form.state.values);
       }}
     >
       <div className="flex items-center justify-between gap-4">
@@ -224,8 +234,8 @@ export function LanguageSettingsSection() {
         {/* Plain labels: the kit's FieldLabel tints any label holding a checked control. */}
         <RadioGroup
           aria-labelledby={audienceId}
-          value={audienceOf(draft)}
-          onValueChange={(value: Audience) => update(AUDIENCE_SWITCHES[value])}
+          value={values.audience}
+          onValueChange={setAudience}
           disabled={pending}
           className="gap-2"
         >
@@ -256,7 +266,7 @@ export function LanguageSettingsSection() {
             {t("languages.table.languageColumn")}
           </span>
           <span id={enabledCountId}>
-            {t("languages.table.enabledCount", { enabled: draft.enabledLanguages.length, total: languages.length })}
+            {t("languages.table.enabledCount", { enabled: values.enabledLanguages.length, total: languages.length })}
           </span>
         </div>
         <span id={enabledWhileDefaultId} hidden>
@@ -270,13 +280,13 @@ export function LanguageSettingsSection() {
         >
           <RadioGroup
             aria-label={t("languages.table.defaultLanguage")}
-            value={draft.defaultLanguage}
-            onValueChange={(tag: string) => update({ defaultLanguage: tag })}
+            value={values.defaultLanguage}
+            onValueChange={setDefaultLanguage}
             disabled={pending}
             className="gap-0 divide-y"
           >
             {languages.map((language) => {
-              const enabled = draft.enabledLanguages.includes(language.tag);
+              const enabled = values.enabledLanguages.includes(language.tag);
               return (
                 <div key={language.tag} className="flex min-h-11 items-center gap-3 px-3 text-sm">
                   <span ref={checkboxCell} data-language-tag={language.tag} className="flex w-14 justify-center" />
@@ -305,14 +315,14 @@ export function LanguageSettingsSection() {
           {languages.map((language) => {
             const cell = checkboxCells.get(language.tag);
             if (!cell) return null;
-            const isDefault = language.tag === draft.defaultLanguage;
+            const isDefault = language.tag === values.defaultLanguage;
             return createPortal(
               <Checkbox
                 aria-label={t("languages.table.enabledFor", { language: spokenName(language) })}
                 aria-describedby={
                   language.required ? `${ids}-required-${language.tag}` : isDefault ? enabledWhileDefaultId : undefined
                 }
-                checked={draft.enabledLanguages.includes(language.tag)}
+                checked={values.enabledLanguages.includes(language.tag)}
                 disabled={pending || language.required || isDefault}
                 onCheckedChange={(checked) => setEnabled(language.tag, checked)}
               />,
