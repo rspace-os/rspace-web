@@ -290,7 +290,7 @@ export function LanguageSettingsSection() {
         <section
           aria-labelledby={tableHeadingId}
           aria-describedby={enabledCountId}
-          className="max-h-[25rem] overflow-y-auto overscroll-contain rounded-b-sm border border-t-0"
+          className="max-h-100 overflow-y-auto overscroll-contain rounded-b-sm border border-t-0"
         >
           <RadioGroup
             aria-label={t("languages.table.defaultLanguage")}
