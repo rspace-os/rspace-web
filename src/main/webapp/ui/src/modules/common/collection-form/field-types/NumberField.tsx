@@ -9,7 +9,6 @@ function NumberFieldControl<TDocument>(props: ControlProps<TDocument, "number">)
   return (
     <Input
       {...controlAttributes(props)}
-      className="rounded-sm"
       type="number"
       value={typeof fieldApi.input === "number" ? fieldApi.input : ""}
       readOnly={fieldConfig.readOnly}
