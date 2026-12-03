@@ -426,6 +426,17 @@ public class UserManagerImpl extends GenericManagerImpl<User, Long> implements U
   }
 
   @Override
+  @Cacheable(
+      value = CacheNames.USER_PREFERENCE,
+      key = "#username + #preference.name()",
+      cacheResolver = "userPreferenceCacheResolver")
+  public UserPreference getPreferenceForUsername(String username, Preference preference) {
+    return userDao
+        .getPreferenceForUsername(username, preference)
+        .orElseGet(() -> new UserPreference(preference, null, null));
+  }
+
+  @Override
   public User getAuthenticatedUserInSession() {
     Session session = SecurityUtils.getSubject().getSession();
     User user = (User) session.getAttribute(SessionAttributeUtils.USER);
