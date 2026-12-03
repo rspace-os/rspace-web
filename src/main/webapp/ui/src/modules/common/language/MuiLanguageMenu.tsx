@@ -15,6 +15,7 @@ import { type KeyboardEvent, type ReactNode, useEffect, useMemo, useRef, useStat
 import { useTranslation } from "react-i18next";
 import AccentMenuItem from "@/components/AccentMenuItem";
 import type { MuiLanguageMenuSlot } from "@/components/AppBar";
+import { QueryBoundary } from "@/modules/common/queries/QueryBoundary";
 import {
   AUTOMATIC,
   canChoose,
@@ -25,7 +26,6 @@ import {
   pageLanguage,
 } from "./languageOptions";
 import NativeName from "./NativeName";
-import QuietBoundary from "./QuietBoundary";
 import {
   LanguageChoiceProvider,
   prefetchLanguagePreference,
@@ -160,9 +160,10 @@ export function useMuiLanguageMenu(): MuiLanguageMenuSlot {
     () => ({
       prefetch: () => prefetchLanguagePreference(queryClient),
       render: (closeAccountMenu) => (
-        <QuietBoundary>
+        // Nothing while the preference loads or after it fails, so the account menu keeps its other entries.
+        <QueryBoundary fallback={null} error={() => null}>
           <LanguageMenuItem closeAccountMenu={closeAccountMenu} />
-        </QuietBoundary>
+        </QueryBoundary>
       ),
     }),
     [queryClient],
