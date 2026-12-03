@@ -6,7 +6,7 @@
 
     <changeSet id="2026-12-03-ui-languages" context="run" author="tchoi">
         <comment>RSDEV-1215: widen SystemPropertyValue.value from varchar(255) to TEXT, matching the
-            65535-character limit of SettingsType.TEXT, and add the ui.languages TEXT system property.
+            65535-byte limit of SettingsType.TEXT, and add the ui.languages TEXT system property.
             It holds the UI language settings (enabled languages, default language, whether people
             choose, browser detection) as one JSON object, so a change to them is one atomic row
             write. Type ordinal 4 = SettingsType.TEXT. SystemPropertyValue has no _AUD table.</comment>

@@ -19,6 +19,7 @@ import com.researchspace.testutils.RealTransactionSpringTestBase;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.ArrayList;
+import java.util.Locale;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
@@ -166,12 +167,16 @@ class UserPreferenceUniqueIT extends RealTransactionSpringTestBase {
     assertNull(cold.getUser());
     assertEquals("", cold.getValue());
     assertSame(cold, userMgr.getPreferenceForUsername(user.getUsername(), preference));
+    // a principal can differ in case from the stored username (SSO header, API realm)
+    String otherCase = user.getUsername().toUpperCase(Locale.ROOT);
+    assertSame(cold, userMgr.getPreferenceForUsername(otherCase, preference));
 
     userMgr.setPreference(preference, "fr-FR", user.getUsername());
 
     UserPreference reread = userMgr.getPreferenceForUsername(user.getUsername(), preference);
     assertEquals("fr-FR", reread.getValue());
-    assertSame(reread, userMgr.getPreferenceForUser(user, preference));
+    assertEquals("fr-FR", userMgr.getPreferenceForUsername(otherCase, preference).getValue());
+    assertEquals("fr-FR", userMgr.getPreferenceForUser(user, preference).getValue());
     assertThrows(
         IllegalArgumentException.class,
         () -> userMgr.setPreference(preference, "not a tag", user.getUsername()));
