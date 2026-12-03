@@ -139,7 +139,7 @@ describe("CalendarPage", () => {
     await user.tab();
     await waitFor(() => expect(screen.getByRole("button", { name: "Save changes" })).toBeEnabled());
     await user.click(screen.getByRole("button", { name: "Save changes" }));
-    await waitFor(() => expect(patches).toEqual([{ end: "2026-08-17T09:00:00Z" }]));
+    await waitFor(() => expect(patches).toEqual([{ start: "2026-08-17T08:00:00Z", end: "2026-08-17T09:00:00Z" }]));
     await waitFor(() => expect(within(card).queryByRole("button", { name: "Save changes" })).not.toBeInTheDocument());
     expect(refreshes).toBe(1);
   });

@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   BOOKING_READ_FIELDS,
   BookingUnavailableError,
+  bookingPatch,
   mapBookingSummary,
   retryBookingRead,
   type SelectedBooking,
@@ -80,5 +81,29 @@ describe("booking read retries", () => {
     ["a 503 problem", new ApiV2ProblemError(503, undefined, "Unavailable")],
   ])("retries %s twice", (_, error) => {
     expect([0, 1, 2].map((count) => retryBookingRead(count, error))).toEqual([true, true, false]);
+  });
+});
+
+describe("bookingPatch", () => {
+  const base = {
+    id: 41,
+    version: 7,
+    start: Temporal.Instant.from("2026-10-19T08:00:00Z"),
+    end: Temporal.Instant.from("2026-10-19T10:00:00Z"),
+    purpose: "Imaging",
+  };
+  const window = { start: "2026-10-19T08:00:00Z", end: "2026-10-19T10:00:00Z" };
+
+  it("sends start and end together when either changes or the edit is stale", () => {
+    expect(bookingPatch(base, { window: { ...window, end: "2026-10-19T09:00:00Z" }, purpose: "Imaging" })).toEqual({
+      start: base.start,
+      end: Temporal.Instant.from("2026-10-19T09:00:00Z"),
+    });
+    expect(bookingPatch(base, { window, purpose: "Imaging" }, true)).toEqual({ start: base.start, end: base.end });
+  });
+
+  it("sends only the purpose when the times are unchanged", () => {
+    expect(bookingPatch(base, { window, purpose: null })).toEqual({ purpose: null });
+    expect(bookingPatch(base, { window, purpose: "Imaging" })).toEqual({});
   });
 });
