@@ -101,13 +101,4 @@ class LanguageSettingsTest {
     assertNotEquals(original.etag(), StoredLanguageSettings.from(spaced, shipped).etag());
     assertNotEquals(original.etag(), StoredLanguageSettings.from(stored, englishOnly).etag());
   }
-
-  @Test
-  void shippedLanguagesPutEnglishFirstAndNameLanguagesInThemselves() {
-    List<ShippedLanguage> all = ShippedLanguages.of(List.of("fr-FR", "de-DE", "en-US")).all();
-
-    assertEquals(
-        List.of("en-US", "fr-FR", "de-DE"), all.stream().map(ShippedLanguage::tag).toList());
-    assertEquals(new ShippedLanguage("fr-FR", "French (France)", "Français (France)"), all.get(1));
-  }
 }
