@@ -295,6 +295,18 @@ describe("Languages section", () => {
     await expect.element(sectionPage.audience("choose")).toBeChecked();
   });
 
+  test("keeps unsaved edits when Languages is clicked again", async () => {
+    await sectionPage.open();
+    await sectionPage.enabled(GERMAN).click();
+    await expect.element(sectionPage.enabled(GERMAN)).toBeChecked();
+
+    await sectionPage.open();
+
+    await expect.element(sectionPage.enabled(GERMAN)).toBeChecked();
+    await expect.element(sectionPage.save).not.toHaveAttribute("aria-disabled", "true");
+    expect(languagesArea().childElementCount).toBe(1);
+  });
+
   test("has no accessibility violations", async () => {
     await sectionPage.open();
     await expect.element(sectionPage.heading).toBeVisible();

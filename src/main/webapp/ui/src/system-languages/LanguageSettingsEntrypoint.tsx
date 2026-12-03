@@ -76,14 +76,17 @@ export function closeLanguagesSection(): void {
   mainArea?.removeAttribute("hidden");
 }
 
-/** One delegated listener for the section buttons: Languages opens the section, any other button closes it. */
+/**
+ * One delegated listener for the section buttons: Languages opens the section, any other button closes it. Languages
+ * again, while the section is open, keeps it and its unsaved edits.
+ */
 function onSectionButtonClick(event: MouseEvent): void {
   if (!(event.target instanceof Element)) return;
   const button = event.target.closest(".buttonsBelowTopBar a");
   if (!button) return;
   if (button.id === "languagesLink") {
     event.preventDefault();
-    openLanguagesSection();
+    if (!open) openLanguagesSection();
   } else if (open) {
     closeLanguagesSection();
   }
