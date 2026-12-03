@@ -1,8 +1,9 @@
 import "@/modules/common/styles/index.css";
 import { cleanup, render } from "@testing-library/react";
 import { afterEach, describe, expect, test } from "vitest";
-import { type Locator, page, userEvent } from "vitest/browser";
+import { type Locator, userEvent } from "vitest/browser";
 import { expectNoAxeViolations } from "@/__tests__/pageObjects/accessibility";
+import { withViewport } from "@/__tests__/pageObjects/viewport";
 import { TableListResponsivePage } from "./pageObjects/TableListResponsivePage";
 import { NarrowCardGridStory, TableListResponsiveStory } from "./TableListResponsive.story";
 
@@ -22,10 +23,7 @@ describe("TableList responsive presentations", () => {
   });
 
   test("switches on container width and retains controls and table state", async () => {
-    const originalViewport = { width: window.innerWidth, height: window.innerHeight };
-    await page.viewport(1200, 900);
-
-    try {
+    await withViewport(1200, async () => {
       render(<TableListResponsiveStory />);
       const tableList = new TableListResponsivePage();
 
@@ -60,9 +58,7 @@ describe("TableList responsive presentations", () => {
       await expect.element(tableList.row("Organoid culture optimization")).toBeVisible();
       await expect.element(tableList.table.getByRole("columnheader", { name: "Owner" })).not.toBeInTheDocument();
       await expectNoAxeViolations();
-    } finally {
-      await page.viewport(originalViewport.width, originalViewport.height);
-    }
+    });
   });
 
   test.each([
