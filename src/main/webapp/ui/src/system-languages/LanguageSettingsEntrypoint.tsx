@@ -25,7 +25,7 @@ function areas() {
 }
 
 /** Renders the section into #languagesArea and hides #mainArea; a pending legacy response then lands out of sight. */
-export function openLanguagesSection(): void {
+function openLanguagesSection(): void {
   const { mainArea, languagesArea } = areas();
   if (!languagesArea) return;
   closeLanguagesSection();
