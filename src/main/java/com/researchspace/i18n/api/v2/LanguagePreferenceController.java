@@ -95,17 +95,14 @@ public final class LanguagePreferenceController {
 
   private final LanguageSettingsHolder languageSettings;
   private final ShippedLanguages shippedLanguages;
-  private final UserLocaleService userLocaleService;
   private final UserManager userManager;
 
   public LanguagePreferenceController(
       LanguageSettingsHolder languageSettings,
       ShippedLanguages shippedLanguages,
-      UserLocaleService userLocaleService,
       UserManager userManager) {
     this.languageSettings = languageSettings;
     this.shippedLanguages = shippedLanguages;
-    this.userLocaleService = userLocaleService;
     this.userManager = userManager;
   }
 
@@ -126,7 +123,11 @@ public final class LanguagePreferenceController {
               name = LocaleFilter.ACCEPT_LANGUAGE_RANGES_REQUEST_ATTRIBUTE,
               required = false)
           List<LanguageRange> acceptLanguage) {
-    return document(caller.subject().getUsername(), ranges(acceptLanguage));
+    String stored =
+        userManager
+            .getPreferenceForUsername(caller.subject().getUsername(), Preference.UI_LANGUAGE)
+            .getValue();
+    return document(languageSettings.settings(), stored, ranges(acceptLanguage));
   }
 
   @PutMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
@@ -162,17 +163,21 @@ public final class LanguagePreferenceController {
               .filter(settings::isEnabled)
               .orElseThrow(() -> new LanguageSettingsException(Reason.NOT_ENABLED));
     }
-    String username = caller.subject().getUsername();
-    userManager.setPreference(Preference.UI_LANGUAGE, value, username);
-    return document(username, ranges(acceptLanguage));
+    userManager.setPreference(Preference.UI_LANGUAGE, value, caller.subject().getUsername());
+    return document(settings, value, ranges(acceptLanguage));
   }
 
-  private Document document(String username, List<LanguageRange> acceptLanguage) {
-    LanguageSettings settings = languageSettings.settings();
-    AutomaticLanguage automatic = userLocaleService.automatic(acceptLanguage);
+  /** Builds the whole document from one settings read and one stored choice. */
+  private Document document(
+      LanguageSettings settings, String storedChoice, List<LanguageRange> acceptLanguage) {
+    AutomaticLanguage automatic = UserLocaleService.automatic(settings, acceptLanguage);
+    Optional<String> chosen =
+        settings.userChoice()
+            ? ShippedLanguages.canonicalTag(storedChoice).filter(settings::isEnabled)
+            : Optional.empty();
     return new Document(
-        chosenLanguage(username, settings).orElse(null),
-        userLocaleService.resolve(username, acceptLanguage).toLanguageTag(),
+        chosen.orElse(null),
+        UserLocaleService.resolve(settings, storedChoice, acceptLanguage).toLanguageTag(),
         automatic.tag(),
         automatic.fromBrowser() ? "browser" : "default",
         settings.defaultLanguage(),
@@ -180,17 +185,8 @@ public final class LanguagePreferenceController {
             .filter(language -> settings.isEnabled(language.tag()))
             .map(Language::from)
             .toList(),
-        userLocaleService.suggestions(acceptLanguage, MAX_SUGGESTIONS),
+        UserLocaleService.suggestions(settings, acceptLanguage, MAX_SUGGESTIONS),
         settings.userChoice());
-  }
-
-  private Optional<String> chosenLanguage(String username, LanguageSettings settings) {
-    String stored =
-        userManager.getPreferenceForUsername(username, Preference.UI_LANGUAGE).getValue();
-    if (!settings.userChoice()) {
-      return Optional.empty();
-    }
-    return ShippedLanguages.canonicalTag(stored).filter(settings::isEnabled);
   }
 
   /** The ranges {@link LocaleFilter} parsed; none when the filter did not run. */
