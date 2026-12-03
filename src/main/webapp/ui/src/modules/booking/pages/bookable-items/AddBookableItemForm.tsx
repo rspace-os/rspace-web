@@ -102,6 +102,30 @@ function targetSelection(input: unknown): TargetSelection {
     : { type: "unsupported" };
 }
 
+function TargetUnavailableAlert({ target, conflicted }: { target: TargetSelection; conflicted: boolean }) {
+  const { t } = useTranslation("booking");
+  if (target.type === "unsupported") {
+    return (
+      <p role="alert" className="text-sm text-destructive">
+        {t("bookableItems.availability.instrumentRequired")}
+      </p>
+    );
+  }
+  if (target.type !== "instrument" || !conflicted) return null;
+  return (
+    <p role="alert" className="text-sm text-destructive">
+      {t("bookableItems.availability.alreadyConfigured")}{" "}
+      <Link
+        to="/booking/bookable-items/$globalId/{-$tab}"
+        params={{ globalId: `IN${target.id}`, tab: undefined }}
+        className="underline"
+      >
+        {t("bookableItems.availability.viewExisting")}
+      </Link>
+    </p>
+  );
+}
+
 export function AddBookableItemForm({
   defaults,
 
@@ -183,22 +207,7 @@ export function AddBookableItemForm({
             className="w-full rounded-sm"
           />
         </div>
-        {target.type === "unsupported" ? (
-          <p role="alert" className="text-sm text-destructive">
-            {t("bookableItems.availability.instrumentRequired")}
-          </p>
-        ) : target.type === "instrument" && conflict !== null ? (
-          <p role="alert" className="text-sm text-destructive">
-            {t("bookableItems.availability.alreadyConfigured")}{" "}
-            <Link
-              to="/booking/bookable-items/$globalId/{-$tab}"
-              params={{ globalId: `IN${target.id}`, tab: undefined }}
-              className="underline"
-            >
-              {t("bookableItems.availability.viewExisting")}
-            </Link>
-          </p>
-        ) : null}
+        <TargetUnavailableAlert target={target} conflicted={conflict !== null} />
         {canComplete ? (
           <>
             <RenderFields fields={detailFields} form={form} disabled={createMutation.isPending} />
