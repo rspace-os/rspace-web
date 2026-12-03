@@ -3,8 +3,8 @@ import { StrictMode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { ensureApiV2TokenProvider } from "@/modules/common/api/v2/tokenProvider";
 import I18nRoot from "@/modules/common/i18n/I18nRoot";
-import QuietBoundary from "@/modules/common/language/QuietBoundary";
 import { LanguageChoiceProvider } from "@/modules/common/language/useLanguageChoice";
+import { QueryBoundary } from "@/modules/common/queries/QueryBoundary";
 import LanguagePreference from "./LanguagePreference";
 
 /**
@@ -20,9 +20,10 @@ export function mountLanguagePreference(container: HTMLElement): Root {
       <QueryClientProvider client={new QueryClient()}>
         <I18nRoot namespaces={["common"]}>
           <LanguageChoiceProvider>
-            <QuietBoundary>
+            {/* Nothing while the preference loads or after it fails, so the rest of My Profile stays usable. */}
+            <QueryBoundary fallback={null} error={() => null}>
               <LanguagePreference />
-            </QuietBoundary>
+            </QueryBoundary>
           </LanguageChoiceProvider>
         </I18nRoot>
       </QueryClientProvider>
