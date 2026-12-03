@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import { BookingDateControls, BookingTimeZoneBadge } from "@/modules/booking/components/BookingToolbar";
+import { BookingDateControls } from "@/modules/booking/components/BookingToolbar";
 import { Button } from "@/modules/common/ui/button";
 import {
   type CalendarLayout,
@@ -86,7 +86,6 @@ export function CalendarFilterControls({
       <fieldset className="min-w-0">
         <legend className="sr-only">{t("calendar.displayControls")}</legend>
         <div className="flex flex-wrap items-center gap-2">
-          <BookingTimeZoneBadge timeZone={timezone} label={t("availabilityBar.timezone", { timezone })} />
           <SegmentedControl
             legend={t("calendar.layout.legend")}
             options={calendarLayouts}
