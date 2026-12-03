@@ -34,8 +34,19 @@ public class StoichiometryHtmlGenerator {
   @Autowired private MessageSourceUtils messages;
   @Autowired private UserLocaleService userLocaleService;
 
-  @SneakyThrows
+  /** Adds the tables in {@code exporter}'s language. */
   public String addStoichiometryLinks(String html, User exporter) {
+    return addStoichiometryLinks(html, exporter, userLocaleService.getLocaleFor(exporter));
+  }
+
+  /**
+   * Adds the tables in {@code locale}, for exports whose language is already resolved.
+   *
+   * @param user the user the stoichiometry data is read as
+   * @param locale the language of the surrounding export
+   */
+  @SneakyThrows
+  public String addStoichiometryLinks(String html, User user, Locale locale) {
     StoichiometryTableData.serverPrefix = urlPrefix;
     Document doc = Jsoup.parse(html);
     Elements stoichiometryElements = doc.getElementsByAttribute("data-stoichiometry-table");
@@ -44,12 +55,11 @@ public class StoichiometryHtmlGenerator {
       StoichiometryDTO extracted =
           new ObjectMapper().readValue(stoichiometryAttribute, StoichiometryDTO.class);
       StoichiometryDTO stoichiometryDTO =
-          stoichiometryService.getById(extracted.getId(), extracted.getRevision(), exporter);
+          stoichiometryService.getById(extracted.getId(), extracted.getRevision(), user);
       List<StoichiometryTableData> molecules = new ArrayList<>();
       for (StoichiometryMoleculeDTO moleculeDTO : stoichiometryDTO.getMolecules()) {
         molecules.add(new StoichiometryTableData(moleculeDTO));
       }
-      Locale locale = userLocaleService.getLocaleFor(exporter);
       Map<String, Object> context = new HashMap<>();
       context.put("molecules", molecules);
       context.put("msg", new LocaleBoundMessages(messages, locale));
