@@ -5,7 +5,8 @@ import { worker } from "@/__tests__/browserMocks";
 import { expectNoAxeViolations } from "@/__tests__/pageObjects/accessibility";
 import {
   ENGLISH,
-  FEW_LANGUAGES,
+  FRENCH,
+  GERMAN,
   languagePreference,
   languagePreferenceHandlers,
   MANY_LANGUAGES,
@@ -81,7 +82,13 @@ describe("My Profile Language field", () => {
     worker.use(...languagePreferenceHandlers({ onSave: (body) => saved.push(body) }));
     mount();
     await expect.element(field()).toHaveValue("automatic");
-    expect(field().element().querySelectorAll("option")).toHaveLength(FEW_LANGUAGES.length + 1);
+    // An option holds text only, so it shows just the name that its lang describes.
+    expect(
+      [...field().element().querySelectorAll("option")].map((option) => [option.text, option.getAttribute("lang")]),
+    ).toEqual([
+      ["Automatic: English (United States)", null],
+      ...[ENGLISH, GERMAN, FRENCH].map(({ nativeName, tag }) => [nativeName, tag]),
+    ]);
     await expectNoAxeViolations();
 
     await userEvent.selectOptions(field(), "de-DE");
@@ -117,7 +124,10 @@ describe("My Profile Language field", () => {
     await userEvent.clear(field());
     await userEvent.type(field(), "japan");
     await expect.poll(() => page.getByRole("option").elements().length).toBe(1);
-    await page.getByRole("option", { name: /日本語/ }).click();
+    const japanese = page.getByRole("option", { name: /日本語/ });
+    await expect.element(japanese.getByText("日本語", { exact: true })).toHaveAttribute("lang", "ja");
+    await expect.element(japanese.getByText("Japanese", { exact: true })).not.toHaveAttribute("lang");
+    await japanese.click();
 
     await expect.poll(() => saved).toEqual([{ language: "ja" }]);
     await expect.poll(() => reloads).toBe(1);
