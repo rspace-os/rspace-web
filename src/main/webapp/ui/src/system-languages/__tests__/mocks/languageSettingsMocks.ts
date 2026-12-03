@@ -76,11 +76,11 @@ const SHIPPED: readonly (readonly [tag: string, englishName: string, nativeName:
   ["cy", "Welsh", "Cymraeg"],
 ];
 
-export function shippedLanguages(): Omit<AdminLanguage, "enabled">[] {
+function shippedLanguages(): Omit<AdminLanguage, "enabled">[] {
   return SHIPPED.map(([tag, englishName, nativeName]) => ({ tag, englishName, nativeName, required: tag === "en-US" }));
 }
 
-export type StoredSettings = {
+type StoredSettings = {
   enabled: string[];
   defaultLanguage: string;
   userChoiceEnabled: boolean;
