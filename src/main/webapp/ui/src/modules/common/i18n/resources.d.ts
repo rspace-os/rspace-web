@@ -374,20 +374,6 @@ export default interface Resources {
         },
         "usage": "You can import projects from Data Stewardship Wizard or FAIR Wizard into RSpace, and associate them as Data Management Plans with repository exports."
       },
-      "egnyte": {
-        "description": "Collaborate, sync and share your files with a security-focused enterprise solution.",
-        "fields": {
-          "domainUrl": "Egnyte Domain URL"
-        },
-        "helpLink": "Cloud Storage integrations docs",
-        "name": "Egnyte",
-        "setup": {
-          "instructions": "<ol><li>Provide your Egnyte domain URL and Save.</li><li>Enable the integration.</li><li>When editing a document, click on the Egnyte icon in the text editor toolbar.</li></ol>",
-          "provideDomain": "Provide your Egnyte domain URL and Save.",
-          "toolbar": "When editing a document, click on the Egnyte icon in the text editor toolbar."
-        },
-        "usage": "You can include files from Egnyte in your RSpace documents. Files are embedded as links to the Egnyte location of that file."
-      },
       "fieldmark": {
         "description": "Collect structured, geospatial sample and fieldwork data while offline, for easy importing into Inventory.",
         "fields": {
@@ -1983,6 +1969,7 @@ export default interface Resources {
       },
       "empty": {
         "addFilestore": "Add a filestore in the Create menu.",
+        "addFilestoreInGallery": "To add a filestore, open the Gallery and choose Create > Add a Filestore.",
         "errorLoadingFiles": "Error loading files.",
         "folder": "The folder \"{folderName}\" is empty.",
         "folderSearch": "Nothing in the folder \"{folderName}\" matches the search term \"{searchTerm}\".",
@@ -2121,7 +2108,8 @@ export default interface Resources {
     },
     "referencingInventoryItems": {
       "loadFailed": "Error loading related inventory items.",
-      "noRows": "No related inventory items"
+      "noRows": "No related inventory items",
+      "privateItems": "{count, plural, one {# private item belonging to {ownerFullName}} other {# private items belonging to {ownerFullName}}}"
     },
     "s3": {
       "errors": {
@@ -2964,7 +2952,7 @@ export default interface Resources {
           "fieldBeingEdited": "The field \"{name}\" is being edited. Update or cancel the edit before saving.",
           "invalidFieldType": "Invalid field type.",
           "linkRelationAndTargetRequired": "Link fields require a relation type and target.",
-          "linkTargetRequired": "The link field \"{name}\" needs its Target Global ID set. Set a target or cancel the edit.",
+          "linkTargetRequired": "The link field \"{name}\" needs a target. Set one or cancel the edit.",
           "nameTooLong": "Name must be no longer than 255 characters.",
           "newFieldBeingAdded": "A new field is being added. Apply or discard it before saving.",
           "textContentMustBeString": "The content of textual extra fields must be a string."
@@ -3228,8 +3216,10 @@ export default interface Resources {
         "download": "Download",
         "editor": {
           "browseEln": "Browse ELN",
+          "browseFilestores": "Browse filestores",
           "browseInventory": "Browse Inventory",
           "latest": "Latest",
+          "onlyFilestoreItems": "Choose a file or folder inside a filestore.",
           "pinVersion": "Pin version",
           "pinVersionFor": "Pin version for {globalId}",
           "pinnedVersion": "Pinned to v{version}",
@@ -3255,6 +3245,8 @@ export default interface Resources {
           "workspaceTreeLabel": "Workspace tree"
         },
         "field": {
+          "filestoreItemLabel": "{filestore}: {path}",
+          "filestoreTarget": "Filestore item {target}",
           "label": "Link field",
           "namedLabel": "Link field {name}"
         },
@@ -5667,14 +5659,6 @@ export default interface Resources {
           "versionCheck": "Could not check the version of the DSW server at the saved URL. Check the URL, or try again later."
         }
       },
-      "egnyte": {
-        "errors": {
-          "authenticationFailed": "Couldn't authenticate with provided credentials.",
-          "credentialsRequired": "Egnyte username and password must be provided.",
-          "invalidAccessToken": "Received un-workable Egnyte access token for provided credentials.",
-          "invalidDomainUrl": "Egnyte Domain URL must be an http:// or https:// address."
-        }
-      },
       "errors": {
         "cannotUpdateThisWay": "This App cannot be updated this way",
         "configPropertiesWrongApp": "Configuration properties do not belong to the requested app",
@@ -5797,15 +5781,6 @@ export default interface Resources {
         "closeWindowNotice": "You may now close this window.",
         "defaultTitle": "RSpace connection result",
         "title": "Connected"
-      },
-      "egnyte": {
-        "connectionSetup": {
-          "credentialsPrompt": "Please provide your Egnyte credential so RSpace can access your account.",
-          "passwordPlaceholder": "Egnyte Password",
-          "skipConfigLink": "Skip Egnyte configuration, go to Workspace",
-          "title": "Connect to Egnyte",
-          "usernamePlaceholder": "Egnyte Username"
-        }
       },
       "msoffice": {
         "officeView": {
@@ -8020,15 +7995,6 @@ export default interface Resources {
         "showingForSearchTerm": "Showing {0} for search term ''{1}''.",
         "userSearchPlaceholder": "Type a user's name, email or username"
       },
-      "egnyte": {
-        "authenticationAction": "Egnyte authentication",
-        "connectedSuccessfully": "Egnyte connected successfully",
-        "connectingToFilestore": "Connecting to Egnyte filestore...",
-        "connectionSavedOpeningWorkspace": "Egnyte connection details saved. Opening the Workspace...",
-        "notConfiguredToast": "Connection to your Egnyte account is not configured correctly, please fix it on <a href=\"/egnyte/egnyteConnectionSetup\">connection setup page</a>",
-        "skipConfirm": "Are you sure you want to skip Egnyte account configuration? The files uploaded to RSpace will not be saved in Egnyte.",
-        "skipConfirmOk": "Skip"
-      },
       "errors": {
         "required": "{0} is a required field."
       },
@@ -8378,11 +8344,6 @@ export default interface Resources {
           "confirmYes": "Yes, cancel",
           "message": "Please confirm that you wish to cancel - the changes you made won't be saved."
         },
-        "egnyte": {
-          "authError": "Egnyte authorization could not be verified. Please try connecting to Egnyte again.",
-          "configMissing": "Egnyte is not configured properly on this RSpace instance. Please contact your System Admin",
-          "domainMissing": "Egnyte Domain URL is not set, please go to Apps page and set it up."
-        },
         "googleDrive": {
           "authorizationIncomplete": "Google Drive authorization was not completed. Try again, keep the Google sign-in window open, and approve access when prompted.",
           "pickerTitle": "Select a file from Google Drive",
@@ -8481,7 +8442,6 @@ export default interface Resources {
         "actionChangeVerificationPasswordProcess": "Change verification password process",
         "actionCreatingApiKey": "Creating a new API key",
         "actionEditProfileProcess": "Edit profile process",
-        "actionRemovingEgnyteToken": "Removing Egnyte token",
         "actionSetVerificationPasswordProcess": "Set verification password process",
         "apiKeyDeleted": "Key deleted",
         "apiKeyNotDeleted": "Key was not deleted, please try again or ask support",
@@ -9608,7 +9568,6 @@ export default interface Resources {
           "dropboxLinkingEnabled": "Enables linking to Dropbox in text field editor. Relevant only if 'dropbox.available' is 'true'",
           "dryadAvailable": "Makes Dryad integration available. User can create new dryad submissionand attach RSpace exports or documents to that submission.",
           "dswAvailable": "Makes DSW integration available.",
-          "egnyteAvailable": "Makes Egnyte integration available to the users. After enabling the integration, users can link to Egnyte in text field editor",
           "fieldmarkAvailable": "Makes Fieldmark integration available.",
           "galaxyAvailable": "Makes Galaxy integration available.",
           "githubAvailable": "Makes Github integration available. After enabling, user can add links to files in Github repositories.",
@@ -10694,12 +10653,6 @@ export default interface Resources {
       },
       "cameraViewLabel": "Camera view:",
       "chooseFileAriaLabel": "Choose a file",
-      "egnyte": {
-        "connectedNotice": "Your RSpace account is connected to Egnyte filestore.",
-        "disconnectButton": "Disconnect",
-        "notConfiguredNotice": "There is a problem with your connection to Egnyte filestore, please <a href=\"/egnyte/egnyteConnectionSetup\">re-authenticate</a>.",
-        "setupHeading": "Egnyte filestore setup"
-      },
       "lastLoginLabel": "Last Login:",
       "otherProfileHeading": "User Profile",
       "ownProfileHeading": "My Profile",

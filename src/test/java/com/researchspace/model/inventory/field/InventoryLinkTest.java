@@ -196,6 +196,19 @@ class InventoryLinkTest {
   }
 
   @Test
+  void theFilesOwnIdIsCopiedWithTheFilestoreTargetAndClearedByAGlobalIdTarget() {
+    InventoryLink original = new InventoryLink();
+    original.setFilestoreTarget(s3Store(12L, ""), "/XRD/run.dat", 42L);
+
+    assertEquals(42L, original.getTargetNfsId());
+    assertEquals(42L, original.shallowCopy().getTargetNfsId());
+
+    original.setGlobalIdTarget(new GlobalIdentifier("SD42"));
+
+    assertNull(original.getTargetNfsId());
+  }
+
+  @Test
   void shallowCopyCarriesTheFilestoreTarget() {
     InventoryLink original = new InventoryLink();
     original.setRelationType("IsSourceOf");
