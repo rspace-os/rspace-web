@@ -36,19 +36,16 @@ class LanguageSettingsHolderTest {
 
   @Test
   void aFailedLoadServesEnglishAndTheNextCallRetries() {
-    when(manager.load()).thenThrow(new IllegalStateException("database down")).thenReturn(french);
+    when(manager.load())
+        .thenThrow(new IllegalStateException("database down"))
+        .thenThrow(new IllegalStateException("database down"))
+        .thenReturn(french);
     LanguageSettingsHolder holder = new LanguageSettingsHolder(manager);
 
+    assertNull(holder.stored());
     assertEquals(LanguageSettings.SEED, holder.settings());
     assertSame(french, holder.stored());
 
-    verify(manager, times(2)).load();
-  }
-
-  @Test
-  void storedIsNullWhileLoadingFails() {
-    when(manager.load()).thenThrow(new IllegalStateException("database down"));
-
-    assertNull(new LanguageSettingsHolder(manager).stored());
+    verify(manager, times(3)).load();
   }
 }
