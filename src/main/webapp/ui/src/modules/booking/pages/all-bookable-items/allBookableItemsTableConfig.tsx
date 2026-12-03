@@ -7,7 +7,10 @@ import { tableViewDescriptor } from "@/modules/common/table-list/persistence";
 import { InventoryItem, InventoryLocationLink } from "@/modules/common/ui/inventory-item";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/modules/common/ui/tooltip";
 import { UnknownItem } from "@/modules/common/ui/unknown-item";
-import type { BookingConfiguration as AllBookableItem } from "../bookable-items/bookingConfiguration";
+import type {
+  BookingConfiguration as AllBookableItem,
+  BookableItemsPageRow,
+} from "../bookable-items/bookingConfiguration";
 import { bookingConfigurationConfig } from "../bookable-items/bookingConfiguration";
 import { ownerPresetField } from "../ownerPreset";
 
@@ -67,7 +70,7 @@ function createAllBookableItemsConfig(openRecordLabel: (globalId: string) => str
         list: {
           width: 280,
           minWidth: 240,
-          renderCell: ({ row }: { row: AllBookableItem }) =>
+          renderCell: ({ row }) =>
             row.target ? (
               <div className="w-60 max-w-full whitespace-normal wrap-break-word">
                 <InventoryItem
@@ -95,7 +98,7 @@ function createAllBookableItemsConfig(openRecordLabel: (globalId: string) => str
         },
       },
     ],
-  } as const satisfies CollectionConfig<AllBookableItem>);
+  } as const satisfies CollectionConfig<AllBookableItem, "id", "target", BookableItemsPageRow>);
 }
 
 export { createAllBookableItemsConfig };
