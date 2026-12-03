@@ -119,8 +119,6 @@ function ComboboxSelectFieldControl<TDocument extends Record<string, unknown>>(
         showClear={!fieldConfig.required}
         triggerLabel={t("collectionForm.actions.openOptions", { field: label })}
         ref={fieldApi.props.ref}
-        onFocus={fieldApi.props.onFocus}
-        onBlur={fieldApi.props.onBlur}
       />
       <ComboboxContent>
         <ComboboxList>

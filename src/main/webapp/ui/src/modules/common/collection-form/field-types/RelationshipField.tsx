@@ -75,6 +75,8 @@ function RelationshipFieldControl<TDocument extends Record<string, unknown>>({
     name: fieldConfig.name,
     disabled: isDisabled,
     required: fieldConfig.required,
+    onFocus: fieldApi.props.onFocus,
+    onBlur: fieldApi.props.onBlur,
   };
 
   const source = relationshipSources[fieldConfig.relationTo];
@@ -118,8 +120,6 @@ function RelationshipFieldControl<TDocument extends Record<string, unknown>>({
           autoFocus={fieldApi.props.autoFocus}
           ariaLabel={label}
           inputRef={fieldApi.props.ref}
-          onFocus={fieldApi.props.onFocus}
-          onBlur={fieldApi.props.onBlur}
           showClear={!fieldConfig.required}
         />
       </Suspense>
@@ -151,8 +151,6 @@ function RelationshipFieldControl<TDocument extends Record<string, unknown>>({
           showClear={!fieldConfig.required}
           triggerLabel={t("collectionForm.actions.openOptions", { field: label })}
           ref={fieldApi.props.ref}
-          onFocus={fieldApi.props.onFocus}
-          onBlur={fieldApi.props.onBlur}
         />
         <RelationshipOptionsContent label={label} emptyMessage={t("collectionForm.relationship.empty")} />
       </Combobox>
@@ -191,8 +189,6 @@ function RelationshipFieldControl<TDocument extends Record<string, unknown>>({
           {...common}
           placeholder={t("collectionForm.relationship.search", { field: label })}
           ref={fieldApi.props.ref}
-          onFocus={fieldApi.props.onFocus}
-          onBlur={fieldApi.props.onBlur}
         />
       </ComboboxChips>
       <RelationshipOptionsContent anchor={anchor} label={label} emptyMessage={t("collectionForm.relationship.empty")} />
