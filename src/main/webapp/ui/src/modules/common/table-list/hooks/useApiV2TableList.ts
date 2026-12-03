@@ -393,14 +393,9 @@ function useApiV2TableListFromStore<
   // A rejected edit shows the table's error state and keeps the last valid view in the URL and storage,
   // so the toolbar stays usable; the next valid edit writes and fetches again.
   const features = result.tableProps.features;
+  const pagination = features.pagination === false ? false : { ...features.pagination, rowCount: totalRows };
   const tableProps = withApiV2Status(
-    {
-      ...result.tableProps,
-      features: {
-        ...features,
-        pagination: features.pagination === false ? false : { ...features.pagination, rowCount: totalRows },
-      },
-    },
+    { ...result.tableProps, features: { ...features, pagination } },
     {
       requestError: stateError,
       pending: fields.pending,
