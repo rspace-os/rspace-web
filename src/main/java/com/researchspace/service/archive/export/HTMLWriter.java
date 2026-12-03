@@ -102,7 +102,7 @@ public class HTMLWriter implements ExportObjectWriter {
     if (htmlExtracted.contains("data-stoichiometry-table")) {
       htmlExtracted =
           stoichiometryHtmlGenerator.addStoichiometryLinks(
-              htmlExtracted, exported.getExportedRecord().getOwner());
+              htmlExtracted, exported.getExportedRecord().getOwner(), locale);
     }
     return htmlExtracted;
   }
