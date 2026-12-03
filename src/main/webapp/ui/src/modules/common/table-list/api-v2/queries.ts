@@ -69,7 +69,6 @@ export function useApiV2RuntimeFields<TDocument, TEntry extends ApiV2CollectionR
           definitions: [
             ...(await fetchRuntimeFieldDefinitions(
               namespace.endpoint,
-              namespace,
               unresolved
                 .filter((name) => isRuntimeFieldInNamespace(name, namespace.namespace))
                 .map((name) => name.slice(namespace.namespace.length + 1)),
