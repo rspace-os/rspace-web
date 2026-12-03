@@ -5,6 +5,7 @@ import type { LanguageMenuSlot } from "@/modules/common/app/AppBar.types";
 import { QueryBoundary } from "@/modules/common/queries/QueryBoundary";
 import { Alert, AlertDescription, AlertTitle } from "@/modules/common/ui/alert";
 import { Button } from "@/modules/common/ui/button";
+import { MenuContent, menuItemClassName } from "@/modules/common/ui/menu";
 import { cn } from "@/modules/common/utils/cn";
 import {
   AUTOMATIC,
@@ -18,10 +19,6 @@ import {
 import NativeName from "./NativeName";
 import { PrefetchLanguagePreference, useLanguageChoice, useLanguagePreference } from "./useLanguageChoice";
 
-// Matches modules/common/ui/menu.tsx's item styling; the kit has no submenu or radio item wrappers.
-const itemClassName =
-  "flex cursor-default items-center gap-2 rounded-sm px-2 py-1.5 text-sm outline-none data-highlighted:bg-muted data-disabled:pointer-events-none data-disabled:opacity-50";
-
 function LanguageSubmenu() {
   const { t } = useTranslation("common");
   const preference = useLanguagePreference();
@@ -31,58 +28,56 @@ function LanguageSubmenu() {
   const current = currentChoice(preference);
   return (
     <MenuPrimitive.SubmenuRoot>
-      <MenuPrimitive.SubmenuTrigger className={itemClassName}>
+      <MenuPrimitive.SubmenuTrigger className={menuItemClassName}>
         {t("language.menu.label")}
         <span className="ml-auto text-muted-foreground">
           <NativeName language={findLanguage(preference, preference.effectiveLanguage)} />
         </span>
         <ChevronRightIcon aria-hidden="true" className="size-4 text-muted-foreground" />
       </MenuPrimitive.SubmenuTrigger>
-      <MenuPrimitive.Portal>
-        <MenuPrimitive.Positioner sideOffset={4} className="isolate z-50">
-          {/* About eight languages tall, then it scrolls; typing a letter jumps to a language. */}
-          <MenuPrimitive.Popup
-            aria-label={t("language.menu.label")}
-            className="max-h-[min(19rem,var(--available-height))] w-max min-w-60 overflow-y-auto overscroll-contain whitespace-nowrap rounded-sm border bg-popover p-1 text-popover-foreground shadow-lg outline-none"
-          >
-            <MenuPrimitive.RadioGroup
-              value={current}
-              disabled={isSaving}
-              onValueChange={(value) => {
-                if (value !== current) save(String(value));
-              }}
-            >
-              <MenuPrimitive.RadioItem value={AUTOMATIC} closeOnClick className={cn(itemClassName, "relative pl-8")}>
+      {/* About eight languages tall, then it scrolls; typing a letter jumps to a language. */}
+      <MenuContent
+        align="start"
+        sideOffset={4}
+        aria-label={t("language.menu.label")}
+        className="max-h-[min(19rem,var(--available-height))] w-max min-w-60 overflow-y-auto overscroll-contain whitespace-nowrap"
+      >
+        <MenuPrimitive.RadioGroup
+          value={current}
+          disabled={isSaving}
+          onValueChange={(value) => {
+            if (value !== current) save(String(value));
+          }}
+        >
+          <MenuPrimitive.RadioItem value={AUTOMATIC} closeOnClick className={cn(menuItemClassName, "relative pl-8")}>
+            <MenuPrimitive.RadioItemIndicator className="absolute left-2 inline-flex">
+              <CheckIcon aria-hidden="true" className="size-4" />
+            </MenuPrimitive.RadioItemIndicator>
+            {t("language.automatic")}
+            <span className="ml-auto pl-4 text-muted-foreground">
+              <NativeName language={findLanguage(preference, preference.automaticLanguage)} />
+            </span>
+          </MenuPrimitive.RadioItem>
+          {orderLanguages(preference, inLanguage).map((language) => {
+            const otherName = nameInPageLanguage(language, inLanguage);
+            return (
+              <MenuPrimitive.RadioItem
+                key={language.tag}
+                value={language.tag}
+                label={language.nativeName}
+                closeOnClick
+                className={cn(menuItemClassName, "relative pl-8")}
+              >
                 <MenuPrimitive.RadioItemIndicator className="absolute left-2 inline-flex">
                   <CheckIcon aria-hidden="true" className="size-4" />
                 </MenuPrimitive.RadioItemIndicator>
-                {t("language.automatic")}
-                <span className="ml-auto pl-4 text-muted-foreground">
-                  <NativeName language={findLanguage(preference, preference.automaticLanguage)} />
-                </span>
+                <NativeName language={language} />
+                {otherName ? <span className="ml-auto pl-4 text-muted-foreground">{otherName}</span> : null}
               </MenuPrimitive.RadioItem>
-              {orderLanguages(preference, inLanguage).map((language) => {
-                const otherName = nameInPageLanguage(language, inLanguage);
-                return (
-                  <MenuPrimitive.RadioItem
-                    key={language.tag}
-                    value={language.tag}
-                    label={language.nativeName}
-                    closeOnClick
-                    className={cn(itemClassName, "relative pl-8")}
-                  >
-                    <MenuPrimitive.RadioItemIndicator className="absolute left-2 inline-flex">
-                      <CheckIcon aria-hidden="true" className="size-4" />
-                    </MenuPrimitive.RadioItemIndicator>
-                    <NativeName language={language} />
-                    {otherName ? <span className="ml-auto pl-4 text-muted-foreground">{otherName}</span> : null}
-                  </MenuPrimitive.RadioItem>
-                );
-              })}
-            </MenuPrimitive.RadioGroup>
-          </MenuPrimitive.Popup>
-        </MenuPrimitive.Positioner>
-      </MenuPrimitive.Portal>
+            );
+          })}
+        </MenuPrimitive.RadioGroup>
+      </MenuContent>
     </MenuPrimitive.SubmenuRoot>
   );
 }
