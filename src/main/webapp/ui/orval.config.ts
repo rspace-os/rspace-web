@@ -14,6 +14,8 @@ const mutatorOverrides = deriveMutatorOverrides(spec, {
   headers: [
     "getAdminBookingSettings",
     "patchAdminBookingSettings",
+    "getAdminLanguageSettings",
+    "patchAdminLanguageSettings",
     "getBookingCalendarSubscription",
     "createBookingCalendarSubscription",
     "rotateBookingCalendarSubscription",
