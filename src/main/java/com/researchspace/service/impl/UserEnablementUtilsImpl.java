@@ -50,7 +50,8 @@ public class UserEnablementUtilsImpl implements UserEnablementUtils {
             ? "email.account.accountEnablementNotification.subjectEnabled"
             : "email.account.accountEnablementNotification.subjectDisabled";
     EmailContent content =
-        emailContentGenerator.render(subjectKey, "accountEnablementNotification.vm", velocityModel);
+        emailContentGenerator.renderFor(
+            user, subjectKey, null, "accountEnablementNotification.vm", velocityModel);
     emailer.sendEmail(content, List.of(user.getEmail()), null);
   }
 
