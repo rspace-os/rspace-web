@@ -26,10 +26,6 @@
             height: 79px; /* needed by IE 7 */
             background: #FFFFFF url("/images/greyedbgz.jpg")  repeat-x;
         }
-            div#switchLocale {
-                position: absolute;
-                right: 10px;
-            }
         div#branding {
             float: left;
             width: 127px;
