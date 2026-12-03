@@ -165,6 +165,8 @@ const writeConstraints = v.pipe(
     enum: v.optional(enumValues),
   }),
 );
+/** A field's write constraints: the declared bounds plus any other JSON Schema keyword the server sends. */
+export type ApiV2WriteConstraints = v.InferOutput<typeof writeConstraints>;
 const childEntries = {
   name: v.pipe(v.string(), v.regex(/\S/, "Child name must not be empty")),
   type: v.object({
