@@ -1,5 +1,5 @@
 import { type QueryKey, queryOptions, skipToken } from "@tanstack/react-query";
-import { chunk, uniq } from "es-toolkit";
+import { chunk } from "es-toolkit";
 import type * as v from "valibot";
 import type {
   ApiV2RequestOptions,
@@ -15,19 +15,13 @@ import { runtimeFieldCatalogRoute } from "./schemaPrimitives";
 
 export type RuntimeFieldDefinition = v.InferOutput<typeof runtimeFieldSchema>;
 
-export type RuntimeFieldCatalogPage = Omit<v.InferOutput<typeof catalogSchema>, "fields"> & {
+type RuntimeFieldCatalogPage = Omit<v.InferOutput<typeof catalogSchema>, "fields"> & {
   fields: Readonly<v.InferOutput<typeof catalogSchema>["fields"]>;
 };
 
-export type RuntimeFieldCatalogRequest = {
-  search?: string;
-  ids?: readonly string[];
-  page?: number;
-  limit?: number;
-  signal?: AbortSignal;
-};
+type RuntimeFieldRoute = Pick<ApiV2RuntimeFieldNamespace, "namespace" | "catalog">;
 
-type RuntimeFieldCatalogNamespace = Pick<ApiV2RuntimeFieldNamespace, "namespace" | "catalog">;
+type RuntimeFieldCatalogNamespace = Pick<ApiV2RuntimeFieldNamespace, "namespace" | "catalog" | "catalogMaximumIds">;
 
 /** A resource that publishes runtime-field catalogs for the namespaces it lists. */
 export type RuntimeFieldCatalogResource<N extends string> = {
@@ -39,6 +33,8 @@ export type RuntimeFieldCatalogResource<N extends string> = {
 /** One namespace's catalog, bound to a resource that publishes that namespace. */
 export type RuntimeFieldCatalog = {
   readonly resourceName: string;
+  /** The namespace record the catalog was bound from. */
+  readonly source: RuntimeFieldCatalogNamespace;
   readonly queryKey: (params?: ApiV2RuntimeFieldParams) => QueryKey;
   readonly request: (params?: ApiV2RuntimeFieldParams, options?: ApiV2RequestOptions) => Promise<unknown>;
 };
@@ -54,7 +50,10 @@ export type RuntimeFieldSearchParams = { q: string; limit?: number };
 
 export type RuntimeFieldSearch = {
   readonly resourceName: string;
-  /** The distinct catalog namespaces requested, each published by the resource. */
+  /**
+   * The distinct catalog namespaces requested that the resource publishes, in the resource's order, so the same set
+   * requested in any order shares one request and query key.
+   */
   readonly namespaces: readonly string[];
   readonly queryKey: (params: RuntimeFieldSearchParams) => QueryKey;
   readonly request: (params: RuntimeFieldSearchParams, options?: ApiV2RequestOptions) => Promise<unknown>;
@@ -71,22 +70,27 @@ export function runtimeFieldCatalogNamespace(namespace: string): string {
 }
 
 /** The resource whose runtime-field route, `/api/v2/<resource>/fields/<namespace>`, is this catalog. */
-function catalogResourceName({ namespace, catalog }: RuntimeFieldCatalogNamespace): string | undefined {
+function catalogResourceName({ namespace, catalog }: RuntimeFieldRoute): string | undefined {
   const route = runtimeFieldCatalogRoute.exec(catalog);
   return route && route[2] === runtimeFieldCatalogNamespace(namespace) ? route[1] : undefined;
 }
 
-/** The resource's catalog for a selector namespace, or `undefined` when the resource does not publish it. */
+/**
+ * The resource's catalog for a namespace, or `undefined` when the resource does not publish it or the namespace's
+ * catalog route names another resource. Checking the route here means no request goes to an unapproved URL.
+ */
 export function bindRuntimeFieldCatalog<N extends string>(
   resource: RuntimeFieldCatalogResource<N>,
-  namespace: string,
+  namespace: RuntimeFieldCatalogNamespace,
 ): RuntimeFieldCatalog | undefined {
-  const catalogNamespace = runtimeFieldCatalogNamespace(namespace);
+  if (catalogResourceName(namespace) !== resource.name) return undefined;
+  const catalogNamespace = runtimeFieldCatalogNamespace(namespace.namespace);
   const published = resource.runtimeFieldNamespaces?.find((candidate) => candidate === catalogNamespace);
   if (published === undefined) return undefined;
   const operation = resource.runtimeFields;
   return {
     resourceName: resource.name,
+    source: namespace,
     queryKey: (params) => operation.queryKey(published, params),
     request: (params, options) => operation.request(published, params, options),
   };
@@ -100,9 +104,8 @@ export function bindRuntimeFieldSearch<N extends string>(
   resource: RuntimeFieldSearchResource<N>,
   namespaces: readonly string[],
 ): RuntimeFieldSearch | undefined {
-  const published = uniq(namespaces.map(runtimeFieldCatalogNamespace)).flatMap(
-    (namespace) => resource.runtimeFieldNamespaces?.filter((candidate) => candidate === namespace) ?? [],
-  );
+  const requested = new Set(namespaces.map(runtimeFieldCatalogNamespace));
+  const published = resource.runtimeFieldNamespaces?.filter((candidate) => requested.has(candidate)) ?? [];
   if (published.length === 0) return undefined;
   const operation = resource.runtimeFieldSearch;
   return {
@@ -113,8 +116,14 @@ export function bindRuntimeFieldSearch<N extends string>(
   };
 }
 
+type RegisteredResource = (typeof apiV2Resources)[keyof typeof apiV2Resources];
+
+const registeredResources = new Map<string, RegisteredResource>(
+  Object.values(apiV2Resources).map((resource) => [resource.name, resource]),
+);
+
 function registeredResource(name: string | undefined) {
-  return Object.values(apiV2Resources).find((resource) => resource.name === name);
+  return name === undefined ? undefined : registeredResources.get(name);
 }
 
 /** The registered resource's catalog for a namespace, if that resource publishes the namespace's route. */
@@ -123,7 +132,7 @@ export function registeredRuntimeFieldCatalog(
 ): RuntimeFieldCatalog | undefined {
   const resource = registeredResource(catalogResourceName(namespace));
   return resource !== undefined && "runtimeFields" in resource
-    ? bindRuntimeFieldCatalog(resource, namespace.namespace)
+    ? bindRuntimeFieldCatalog(resource, namespace)
     : undefined;
 }
 
@@ -131,7 +140,7 @@ export function registeredRuntimeFieldCatalog(
  * One search per registered resource that the sources' catalog routes resolve to, with the sources it answers.
  * Sources whose route names no registered resource are skipped.
  */
-export function registeredRuntimeFieldSearches<S extends RuntimeFieldCatalogNamespace>(
+export function registeredRuntimeFieldSearches<S extends RuntimeFieldRoute>(
   sources: readonly S[],
 ): readonly { search: RuntimeFieldSearch; sources: readonly S[] }[] {
   return [...Map.groupBy(sources, catalogResourceName)].flatMap(([name, group]) => {
@@ -164,7 +173,7 @@ export function soleRuntimeFieldSearch<S>(
 }
 
 /** Each requested namespace's catalog page; a namespace missing from the response fails decoding. */
-export function mapRuntimeFieldSearch(
+function mapRuntimeFieldSearch(
   body: unknown,
   namespaces: readonly string[],
 ): ReadonlyMap<string, RuntimeFieldCatalogPage> {
@@ -213,48 +222,22 @@ export function runtimeFieldSearchQueryOptions(
   });
 }
 
-function selectionParams(request: RuntimeFieldCatalogRequest) {
-  if (request.ids?.length) return { ids: request.ids.join(",") };
-  if (request.search) return { q: request.search };
-  return {};
-}
-
-export async function fetchRuntimeFieldCatalog(
-  catalog: RuntimeFieldCatalog,
-  namespace: RuntimeFieldCatalogNamespace,
-  request: RuntimeFieldCatalogRequest = {},
-): Promise<RuntimeFieldCatalogPage> {
-  if (catalogResourceName(namespace) !== catalog.resourceName)
-    throw new Error("Unsupported runtime field catalog route");
-  const params = {
-    ...selectionParams(request),
-    ...(request.page === undefined ? {} : { page: request.page }),
-    ...(request.limit === undefined ? {} : { limit: request.limit }),
-  };
-  const body = await catalog.request(params, { signal: request.signal, redirect: "error" });
-  // UI catalog policy requires complete definitions and supported filter operators.
-  return parseOrThrow(catalogSchema, body);
-}
-
+/** The definitions of these catalog IDs, in the same order, fetched in batches of the catalog's published limit. */
 export async function fetchRuntimeFieldDefinitions(
   catalog: RuntimeFieldCatalog,
-  namespace: Pick<ApiV2RuntimeFieldNamespace, "namespace" | "catalog" | "catalogMaximumIds">,
   ids: readonly string[],
-  request: Omit<RuntimeFieldCatalogRequest, "ids" | "page" | "limit" | "search"> = {},
+  { signal }: { signal?: AbortSignal } = {},
 ): Promise<readonly RuntimeFieldDefinition[]> {
   if (ids.length === 0) return [];
-  const maximum = namespace.catalogMaximumIds;
-  if (!Number.isInteger(maximum) || maximum < 1) {
-    throw new Error("Runtime field catalog maximum IDs must be positive");
-  }
   const pages = await Promise.all(
-    chunk(ids, maximum).map((batch) => fetchRuntimeFieldCatalog(catalog, namespace, { ...request, ids: batch })),
+    chunk(ids, catalog.source.catalogMaximumIds).map(async (batch) => {
+      const body = await catalog.request({ ids: batch.join(",") }, { signal, redirect: "error" });
+      // UI catalog policy requires complete definitions and supported filter operators.
+      return parseOrThrow(catalogSchema, body);
+    }),
   );
   const byId = new Map(pages.flatMap((page) => page.fields).map((field) => [field.id, field] as const));
-  return ids.flatMap((id) => {
-    const field = byId.get(id);
-    return field === undefined ? [] : [field];
-  });
+  return ids.flatMap((id) => byId.get(id) ?? []);
 }
 
 export type RuntimeFieldCatalogForNamespace = { namespace: string; definitions: readonly RuntimeFieldDefinition[] };
