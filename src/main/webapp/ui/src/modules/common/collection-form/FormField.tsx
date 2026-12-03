@@ -8,11 +8,12 @@ import {
   type ResolvedFieldConfig,
 } from "@/modules/common/collection/config";
 import { useFieldLabels } from "@/modules/common/collection/useFieldLabels";
+import type { RelationshipOptions } from "@/modules/common/relationship-picker/types";
 import { FieldContent } from "@/modules/common/ui/field";
 import { FieldHelpTooltip } from "@/modules/common/ui/field-help-tooltip";
 import { FieldValues } from "./FieldValues";
 import { baseUiFrame, structuredFrame } from "./FormFieldFrame";
-import type { ControlProps, FieldLayout, RelationshipOptions } from "./RenderFields.types";
+import type { ControlProps, FieldLayout } from "./RenderFields.types";
 import { RESPONSIVE_INLINE_FIELD_ROW_CLASS_NAME } from "./responsiveFieldLayout";
 
 export function FormField<
