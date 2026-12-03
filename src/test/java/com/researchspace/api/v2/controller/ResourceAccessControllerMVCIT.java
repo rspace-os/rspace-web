@@ -2,16 +2,14 @@ package com.researchspace.api.v2.controller;
 
 import static com.researchspace.testutils.BookingResourceTestFixtures.configureBooking;
 import static com.researchspace.testutils.BookingResourceTestFixtures.enableBookings;
-import static org.hamcrest.Matchers.containsString;
-import static org.hamcrest.Matchers.equalTo;
-import static org.hamcrest.Matchers.nullValue;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.jayway.jsonpath.JsonPath;
 import com.researchspace.booking.dao.BookingConfigurationDao;
 import com.researchspace.core.util.JacksonUtil;
 import com.researchspace.model.User;
@@ -74,7 +72,9 @@ class ResourceAccessControllerMVCIT {
     mockMvc
         .perform(get(path).header("apiKey", fixture.userKey()))
         .andExpect(status().isOk())
-        .andExpect(header().string(HttpHeaders.ETAG, containsString("\"")))
+        .andExpect(
+            response ->
+                assertThat(response.getResponse().getHeader(HttpHeaders.ETAG)).contains("\""))
         .andExpect(jsonPath("$.scheme").value("booking-configurations"))
         .andExpect(jsonPath("$.inherited").value(true))
         .andExpect(jsonPath("$.assignments.length()").value(0))
@@ -91,8 +91,12 @@ class ResourceAccessControllerMVCIT {
         .andExpect(jsonPath("$.openingHours.length()").value(7))
         .andExpect(jsonPath("$.roleSources.length()").value(1))
         .andExpect(
-            jsonPath("$.roleSources[0]")
-                .value(equalTo(Map.of("kind", "IMPLICIT", "role", "OWNER"))))
+            response ->
+                assertThat(
+                        JsonPath.<Map<String, Object>>read(
+                            response.getResponse().getContentAsString(), "$.roleSources[0]"))
+                    .containsExactlyInAnyOrderEntriesOf(
+                        Map.of("kind", "IMPLICIT", "role", "OWNER")))
         .andExpect(jsonPath("$.ownerHealth").doesNotExist());
 
     mockMvc
@@ -101,7 +105,7 @@ class ResourceAccessControllerMVCIT {
                 .header("apiKey", fixture.sysadminKey()))
         .andExpect(status().isOk())
         // Sysadmins may read ownerHealth, but nothing computes it yet, so it renders as null.
-        .andExpect(jsonPath("$.ownerHealth").value(nullValue()));
+        .andExpect(jsonPath("$.ownerHealth").value((Object) null));
   }
 
   @Test
@@ -140,7 +144,9 @@ class ResourceAccessControllerMVCIT {
         mockMvc
             .perform(get(path).header("apiKey", fixture.otherUserKey()))
             .andExpect(status().isOk())
-            .andExpect(header().string(HttpHeaders.ETAG, containsString("\"")))
+            .andExpect(
+                response ->
+                    assertThat(response.getResponse().getHeader(HttpHeaders.ETAG)).contains("\""))
             .andExpect(jsonPath("$.inherited").value(true))
             .andExpect(jsonPath("$.assignments.length()").value(0))
             .andExpect(jsonPath("$.caller.granteeKey").value("user:" + readable.getId()))
