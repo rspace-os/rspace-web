@@ -207,17 +207,30 @@ export function AllBookableItemsContent() {
           onRestore={onRestore}
         />
       ),
-      renderInteraction: ({ actionId, row, close }) =>
-        actionId === "archive" ? (
-          <ArchiveBookableItemDialog configuration={row} close={close} onArchive={onArchive} onArchived={onChanged} />
-        ) : actionId === "permanent-delete" ? (
-          <PermanentDeleteBookableItemDialog
-            configuration={row}
-            close={close}
-            onDelete={onPermanentDelete}
-            onDeleted={onChanged}
-          />
-        ) : null,
+      renderInteraction: ({ actionId, row, close }) => {
+        switch (actionId) {
+          case "archive":
+            return (
+              <ArchiveBookableItemDialog
+                configuration={row}
+                close={close}
+                onArchive={onArchive}
+                onArchived={onChanged}
+              />
+            );
+          case "permanent-delete":
+            return (
+              <PermanentDeleteBookableItemDialog
+                configuration={row}
+                close={close}
+                onDelete={onPermanentDelete}
+                onDeleted={onChanged}
+              />
+            );
+          default:
+            return null;
+        }
+      },
     }),
     [directSysadmin, onArchive, onChanged, onPermanentDelete, onRestore, t],
   );
