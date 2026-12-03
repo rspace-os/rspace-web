@@ -151,16 +151,14 @@ function syncObserver(state: FocusState, attachment: Attachment) {
 }
 
 /**
- * Marks the recorded keys whose entries are still unpresented as presented. When the store's newest entry is among
- * them, it may take focus once the acting control has gone, for up to 2 s from now.
+ * Marks the recorded keys as presented in the store. When the store's newest entry is among those newly marked, it
+ * may take focus once the acting control has gone, for up to 2 s from now.
  */
 function markPresented(state: FocusState, attachment: Attachment, startWindow: boolean) {
   const { entries, markPresented: mark } = attachment.store.getState();
-  const unpresented = new Set(entries.filter(({ presented }) => !presented).map(({ renderKey }) => renderKey));
-  const batch = [...state.recorded].filter((renderKey) => unpresented.has(renderKey));
+  const batch = mark([...state.recorded]);
   state.recorded.clear();
   if (batch.length === 0) return;
-  mark(batch);
   const newest = entries[0].renderKey;
   // A restored row still on its way keeps the request: the undo asked for it explicitly. An alert shown meanwhile
   // does not take focus, and if the row never comes back the fallback does.
@@ -299,9 +297,12 @@ export function useTableListFocus(
           flushSync(commit);
           ((neighbour && state.nodes.get(neighbour.renderKey)) ?? fallbackTarget(root))?.focus();
         },
-        commit: (change) => flushSync(change),
-        undoFailed: (entry) => requestFocus(state, attachment, { kind: "alert", renderKey: entry.renderKey }),
-        undone: (entry) => {
+        undoFailed: (entry, change) => {
+          flushSync(change);
+          requestFocus(state, attachment, { kind: "alert", renderKey: entry.renderKey });
+        },
+        undone: (entry, change) => {
+          flushSync(change);
           const rowId = entry.undo?.focusRowId;
           if (rowId === undefined) requestFocus(state, attachment, { kind: "fallback" });
           // A row brought back by an undo appears once the table refetches; wait for it, but not forever.
