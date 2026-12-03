@@ -9,6 +9,7 @@
 
 import type { Temporal } from "@js-temporal/polyfill";
 import type { BookingCatalogueCapability } from "./bookingCatalogueCapability.ts";
+import type { SearchBookingCatalogueAvailability } from "./searchBookingCatalogueAvailability.ts";
 
 export type SearchBookingCatalogueParams = {
   q?: string;
@@ -18,7 +19,7 @@ export type SearchBookingCatalogueParams = {
   type?: string[];
   location?: string[];
   capability?: BookingCatalogueCapability;
-  availability?: string;
+  availability?: SearchBookingCatalogueAvailability;
   /** Inclusive interval start. */
   start?: Temporal.Instant;
   /** Exclusive interval end. */
