@@ -169,6 +169,13 @@ public class UserDaoTest extends BaseDaoTestCase {
     assertThat(staleMember.getUserGroups())
         .extracting(ug -> ug.getGroup().getId())
         .containsExactly(stale.keptGroupId());
+    clearSession();
+
+    staleMember.setFirstName("changed again");
+    userDao.saveUser(staleMember);
+    clearSession();
+
+    assertEquals("changed again", userDao.get(staleMember.getId()).getFirstName());
   }
 
   @Test
@@ -242,6 +249,16 @@ public class UserDaoTest extends BaseDaoTestCase {
     clearSession();
 
     assertEquals("changed", userDao.get(id).getFirstName());
+  }
+
+  @Test
+  public void saveUserOfDetachedProxyThatWasNeverLoaded() {
+    Long id = detachedUserWithUserRole().getId();
+    User proxy = sessionFactory.getCurrentSession().getReference(User.class, id);
+    sessionFactory.getCurrentSession().evict(proxy);
+    assertFalse(Hibernate.isInitialized(proxy));
+
+    assertEquals(id, userDao.saveUser(proxy).getId());
   }
 
   private User detachedUserWithUserRole() {

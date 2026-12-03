@@ -57,6 +57,7 @@ import java.util.TreeMap;
 import java.util.TreeSet;
 import org.apache.commons.collections.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
+import org.hibernate.Hibernate;
 import org.hibernate.Session;
 import org.hibernate.engine.spi.SessionImplementor;
 import org.hibernate.graph.GraphParser;
@@ -194,6 +195,10 @@ public class UserDaoHibernate extends GenericDaoHibernate<User, Long> implements
 
   /** {@inheritDoc} */
   public User saveUser(User user) {
+    if (!Hibernate.isInitialized(user)) {
+      // a proxy that was never loaded holds no edits, and its getters throw outside its session
+      return persistOrMerge(user);
+    }
     log.debug("user's id: {}", user.getId());
     if (user.getId() != null && !getSession().contains(user)) {
       dropDeletedMemberships(user);
