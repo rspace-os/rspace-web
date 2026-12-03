@@ -569,8 +569,11 @@ Authentication errors also contain `WWW-Authenticate: Bearer`.
 Spring uses the same problem format when rejecting a request before handler selection, including
 unsupported methods, which do not return HTML error pages.
 
-The server uses the deployment locale. It does not select an unavailable locale from
-`Accept-Language`.
+The response language depends on how the caller authenticates. A client using an API key, or
+OAuth without a browser session, gets the enabled language `Accept-Language` asks for, otherwise
+the default language; a language that is not enabled never changes the response. Calls from
+RSpace's own pages use the signed-in person's language. See [i18n](i18n.md) for the resolution
+order.
 
 Every REST API v2 response contains `Content-Language` and adds `Accept-Language` to the `Vary`
 header.
