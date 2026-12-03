@@ -29,8 +29,6 @@ function DateTimeFieldControl<TDocument>(props: ControlProps<TDocument, "dateTim
       value={toInputValue(fieldApi.input)}
       readOnly={fieldConfig.readOnly}
       ref={fieldApi.props.ref}
-      onFocus={fieldApi.props.onFocus}
-      onBlur={fieldApi.props.onBlur}
       onChange={(event) => fieldApi.onChange(fromInputValue(event.currentTarget.value, fieldConfig.nullable))}
     />
   );
