@@ -25,7 +25,6 @@ function DateTimeFieldControl<TDocument>(props: ControlProps<TDocument, "dateTim
   return (
     <Input
       {...controlAttributes(props)}
-      className="rounded-sm"
       type="datetime-local"
       value={toInputValue(fieldApi.input)}
       readOnly={fieldConfig.readOnly}

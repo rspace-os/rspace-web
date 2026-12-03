@@ -24,7 +24,7 @@ export function SectionField<TDocument extends Record<string, unknown>>({
       role="group"
       aria-labelledby={headingId}
       className={cn(
-        "rounded-sm shadow-none",
+        "shadow-none",
         variant === "transparent" && "border-0 bg-transparent ring-0",
         layout === "inline" && RESPONSIVE_INLINE_FIELD_SPAN_CLASS_NAME,
       )}

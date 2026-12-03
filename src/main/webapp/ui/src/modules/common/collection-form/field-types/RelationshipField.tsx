@@ -117,7 +117,6 @@ function RelationshipFieldControl<TDocument extends Record<string, unknown>>({
           {...common}
           autoFocus={fieldApi.props.autoFocus}
           ariaLabel={label}
-          className="rounded-sm"
           inputRef={fieldApi.props.ref}
           onFocus={fieldApi.props.onFocus}
           onBlur={fieldApi.props.onBlur}
@@ -147,7 +146,6 @@ function RelationshipFieldControl<TDocument extends Record<string, unknown>>({
       >
         <ComboboxInput
           {...common}
-          className="rounded-sm"
           clearLabel={t("collectionForm.actions.clear", { field: label })}
           placeholder={t("collectionForm.relationship.search", { field: label })}
           showClear={!fieldConfig.required}
@@ -173,7 +171,7 @@ function RelationshipFieldControl<TDocument extends Record<string, unknown>>({
       itemToStringLabel={(option) => option.label}
       onValueChange={(nextOptions) => fieldApi.onChange(nextOptions.map((option) => option.value))}
     >
-      <ComboboxChips ref={anchor} className="rounded-sm">
+      <ComboboxChips ref={anchor}>
         <ComboboxValue>
           {(nextOptions: RelationshipOption[]) =>
             nextOptions.map((option) => (
