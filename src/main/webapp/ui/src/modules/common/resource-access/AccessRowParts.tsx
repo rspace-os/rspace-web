@@ -167,6 +167,14 @@ export function RoleMenu({
   );
 }
 
+type RowAction = "restore" | "leave" | "remove";
+
+function rowAction(row: AccessRow): RowAction {
+  if (row.status === "removed") return "restore";
+  if (row.isSelf) return "leave";
+  return "remove";
+}
+
 /**
  * Remove, Leave, or Restore as one icon button. A blocked button uses `aria-disabled` rather than
  * `disabled` so it keeps focus and hover: its name and the reason still reach pointer and keyboard
@@ -191,18 +199,31 @@ export function RowActions({
   const { t } = useTranslation("common");
   const reasonId = useId();
   const grantee = row.assignment.grantee;
+  const actionText = (action: RowAction) => {
+    switch (action) {
+      case "restore":
+        return {
+          verb: t("resourceAccess.restore"),
+          label: t("resourceAccess.restoreNamed", { name: grantee.name }),
+          Icon: Undo2Icon,
+        };
+      case "leave":
+        return { verb: leaveLabel, label: t("resourceAccess.leaveSelf"), Icon: LogOutIcon };
+      case "remove":
+        return {
+          verb: t("resourceAccess.remove"),
+          label: t("resourceAccess.removeNamed", { name: grantee.name }),
+          Icon: Trash2Icon,
+        };
+    }
+  };
 
   // The audience is not a membership this editor revokes: its row carries no remove action.
   if (grantee.kind === "AUDIENCE") return null;
 
-  const restoring = row.status === "removed";
-  const verb = restoring ? t("resourceAccess.restore") : row.isSelf ? leaveLabel : t("resourceAccess.remove");
-  const label = restoring
-    ? t("resourceAccess.restoreNamed", { name: grantee.name })
-    : row.isSelf
-      ? t("resourceAccess.leaveSelf")
-      : t("resourceAccess.removeNamed", { name: grantee.name });
-  const Icon = restoring ? Undo2Icon : row.isSelf ? LogOutIcon : Trash2Icon;
+  const action = rowAction(row);
+  const restoring = action === "restore";
+  const { verb, label, Icon } = actionText(action);
 
   return (
     <Tooltip>
@@ -224,9 +245,7 @@ export function RowActions({
                 event.preventDefault();
                 return;
               }
-              if (restoring) onRestore();
-              else if (row.isSelf) onLeave();
-              else onRemove();
+              ({ restore: onRestore, leave: onLeave, remove: onRemove })[action]();
             }}
           />
         }
