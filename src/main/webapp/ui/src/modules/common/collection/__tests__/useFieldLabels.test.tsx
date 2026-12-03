@@ -1,4 +1,4 @@
-import { act, render, screen } from "@testing-library/react";
+import { act, renderHook } from "@testing-library/react";
 import { createInstance } from "i18next";
 import ICU from "i18next-icu";
 import { I18nextProvider, initReactI18next } from "react-i18next";
@@ -17,27 +17,20 @@ const emptyOwnerField = {
   origin: { via: { name: "owner", label: { text: "" } } },
 };
 
-function LabelHarness() {
+function useLabels() {
   const { fieldLabel, fieldOptionLabel } = useFieldLabels();
-
-  return (
-    <dl>
-      <dt>{"qualified"}</dt>
-      <dd>{fieldLabel(ownerField)}</dd>
-      <dt>{"qualified other namespace"}</dt>
-      <dd>{fieldLabel({ labelKey: "about:copyright" })}</dd>
-      <dt>{"empty owner"}</dt>
-      <dd>{fieldLabel(emptyOwnerField)}</dd>
-      <dt>{"source"}</dt>
-      <dd>{fieldOptionLabel({ ...ownerField, origin: { ...ownerField.origin, sourceLabel: "Template" } })}</dd>
-      <dt>{"literal"}</dt>
-      <dd>{fieldLabel({ labelKey: "tableList.targetFields.name", derivedLabel: { text: "targetFields.name" } })}</dd>
-      <dt>{"empty override"}</dt>
-      <dd>
-        {fieldLabel({ labelKey: "tableListExamples:fields.title", label: "", derivedLabel: { text: "Ignored" } })}
-      </dd>
-    </dl>
-  );
+  return {
+    qualified: fieldLabel(ownerField),
+    otherNamespace: fieldLabel({ labelKey: "about:copyright" }),
+    emptyOwner: fieldLabel(emptyOwnerField),
+    source: fieldOptionLabel({ ...ownerField, origin: { ...ownerField.origin, sourceLabel: "Template" } }),
+    literal: fieldLabel({ labelKey: "tableList.targetFields.name", derivedLabel: { text: "targetFields.name" } }),
+    emptyOverride: fieldLabel({
+      labelKey: "tableListExamples:fields.title",
+      label: "",
+      derivedLabel: { text: "Ignored" },
+    }),
+  };
 }
 
 async function createI18n() {
@@ -83,31 +76,42 @@ async function createI18n() {
   return i18n;
 }
 
+async function renderLabels() {
+  const i18n = await createI18n();
+  const view = renderHook(useLabels, {
+    wrapper: ({ children }) => <I18nextProvider i18n={i18n}>{children}</I18nextProvider>,
+  });
+  return { i18n, ...view };
+}
+
 describe("useFieldLabels", () => {
   it("translates qualified descriptors and preserves literal overrides", async () => {
-    const i18n = await createI18n();
-    render(
-      <I18nextProvider i18n={i18n}>
-        <LabelHarness />
-      </I18nextProvider>,
-    );
+    const { result } = await renderLabels();
 
-    expect(screen.getByText("Instrument → Name")).toBeInTheDocument();
-    expect(screen.getByText("Page title")).toBeInTheDocument();
-    expect(screen.getByText("empty owner").nextElementSibling).toHaveTextContent("Name");
-    expect(screen.getByText("Instrument → Name (Template)")).toBeInTheDocument();
-    expect(screen.getByText("targetFields.name")).toBeInTheDocument();
-    expect(screen.getByText("empty override").nextElementSibling).toBeEmptyDOMElement();
+    expect(result.current).toEqual({
+      qualified: "Instrument → Name",
+      otherNamespace: "Page title",
+      emptyOwner: "Name",
+      source: "Instrument → Name (Template)",
+      literal: "targetFields.name",
+      emptyOverride: "",
+    });
+  });
+
+  it("follows a language switch", async () => {
+    const { i18n, result } = await renderLabels();
 
     await act(async () => {
       await i18n.changeLanguage("fr-FR");
     });
 
-    expect(screen.getByText("Instrument de réservation → Nom")).toBeInTheDocument();
-    expect(screen.getByText("Titre de page")).toBeInTheDocument();
-    expect(screen.getByText("empty owner").nextElementSibling).toHaveTextContent("Nom");
-    expect(screen.getByText("Instrument de réservation → Nom (Template)")).toBeInTheDocument();
-    expect(screen.getByText("targetFields.name")).toBeInTheDocument();
-    expect(screen.getByText("empty override").nextElementSibling).toBeEmptyDOMElement();
+    expect(result.current).toEqual({
+      qualified: "Instrument de réservation → Nom",
+      otherNamespace: "Titre de page",
+      emptyOwner: "Nom",
+      source: "Instrument de réservation → Nom (Template)",
+      literal: "targetFields.name",
+      emptyOverride: "",
+    });
   });
 });

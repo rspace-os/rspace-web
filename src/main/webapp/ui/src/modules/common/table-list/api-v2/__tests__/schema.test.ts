@@ -40,6 +40,14 @@ it.each([
   ],
   ["a union whose first arm has no value", v.union([v.object({ relationTo: v.literal("instruments") }), expanded]), []],
   [
+    "a union whose first arm is a schema the check does not model",
+    v.object({
+      relationTo: v.literal("instruments"),
+      value: v.union([v.lazy(() => v.object({ id: v.number() })), v.object({ id: v.number(), name: v.string() })]),
+    }),
+    [],
+  ],
+  [
     "a value pipeline that transforms the document",
     v.object({
       relationTo: v.literal("instruments"),
