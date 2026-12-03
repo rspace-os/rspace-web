@@ -14,6 +14,8 @@ type HeaderArgs = {
 
 function Header({ sidebarId }: HeaderArgs): React.ReactNode {
   const { uiStore } = useStores();
+  // Read here, not in the function child: MuiLanguageChoice calls that outside this observer's render.
+  const sidebarOpen = uiStore.sidebarOpen;
 
   const handleToggleOpen = () => {
     uiStore.toggleSidebar();
@@ -28,11 +30,7 @@ function Header({ sidebarId }: HeaderArgs): React.ReactNode {
             currentPage="inventory"
             ambientI18n
             sidebarToggle={
-              <SidebarToggle
-                sidebarId={sidebarId}
-                setSidebarOpen={handleToggleOpen}
-                sidebarOpen={uiStore.sidebarOpen}
-              />
+              <SidebarToggle sidebarId={sidebarId} setSidebarOpen={handleToggleOpen} sidebarOpen={sidebarOpen} />
             }
             accessibilityTips={{
               supportsHighContrastMode: true,
