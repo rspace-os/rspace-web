@@ -29,7 +29,9 @@
 		_exportHashes = [];
 	}
 
+	// Names are escaped once here because every message below is built as HTML.
 	function _signatureAddWitness(name, date) {
+		name = RS.escapeHtml(name);
 		var hasWitnessed = !!date && date != "DECLINED";
 		if (hasWitnessed) {
 			_witnesses.push({ fullName: name, date: date });
@@ -45,7 +47,7 @@
 		if (signatureInfo) {
 			_signatureId = signatureInfo.id;
 			_signer = {
-				fullName: signatureInfo.signerFullName,
+				fullName: RS.escapeHtml(signatureInfo.signerFullName),
 				date: signatureInfo.signDate
 			};
 			$.each(signatureInfo.witnesses, function(name, date) {

@@ -12,9 +12,9 @@ import org.jsoup.select.Elements;
 class HTMLCleaner {
 
   // this covers the url either being at the start of a string, or separated
-  // by a space
-  private Pattern URL_WORD = Pattern.compile("(\\s|>)(https?://[^<>\\s]+)");
-  private Pattern URL_WORD2 = Pattern.compile("^(https?://[^<>\\s]+)");
+  // by a space. Quotes end the url so it cannot close the single-quoted href it is put in.
+  private Pattern URL_WORD = Pattern.compile("(\\s|>)(https?://[^<>\\s'\"]+)");
+  private Pattern URL_WORD2 = Pattern.compile("^(https?://[^<>\\s'\"]+)");
 
   private Pattern NEW_LINE = Pattern.compile("\r\n|\n|\r");
 

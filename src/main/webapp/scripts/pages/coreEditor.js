@@ -1240,6 +1240,7 @@ const RSPACE_EXTONTOLOGY_TAG_DELIMITER = "__RSP_EXTONT_TAG_DELIM__";
 const RSPACE_TAGS_FORWARD_SLASH_DELIM = "__rspactags_forsl__";
 const RSPACE_TAGS_COMMA_DELIM = "__rspactags_comma__";
 
+// Tags and tag metadata are kept as raw text; escape them wherever they are built into HTML.
 //View mode Functions are used when the document is first loaded, invoked by documentView.js and journal.js
 const setUpViewModeInfo = (latestTags) => {
     const tagInfoDialogHTMLViewMode = '<div id="tag-info-dialog-viewmode" title="' + RS.msg("legacyjs.workspace.coreEditor.tagInfoDialogTitle") + '" style="display:none">' +
@@ -1271,9 +1272,9 @@ const formatRecordTagsToTagPillsForViewMode = (recTags) => {
         .map((tag,pos) => {
             const hasMeta = tagDataValuesToMetaData.get(tag)?tagDataValuesToMetaData.get(tag).includes(RSPACE_ONTOLOGY_URL_DELIMITER):false;
             return (hasMeta ?
-            '<div id="tagpill'+pos+'" class="tagit-choice"><svg id="' + tag + '" xmlns="http://www.w3.org/2000/svg"  width="1.5em" height="0.8em" viewBox="30 -20 576 512"><!--! Font Awesome Free 6.4.2 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license (Commercial License) Copyright 2023 Fonticons, Inc. --><path d="M208 80c0-26.5 21.5-48 48-48h64c26.5 0 48 21.5 48 48v64c0 26.5-21.5 48-48 48h-8v40H464c30.9 0 56 25.1 56 56v32h8c26.5 0 48 21.5 48 48v64c0 26.5-21.5 48-48 48H464c-26.5 0-48-21.5-48-48V368c0-26.5 21.5-48 48-48h8V288c0-4.4-3.6-8-8-8H312v40h8c26.5 0 48 21.5 48 48v64c0 26.5-21.5 48-48 48H256c-26.5 0-48-21.5-48-48V368c0-26.5 21.5-48 48-48h8V280H112c-4.4 0-8 3.6-8 8v32h8c26.5 0 48 21.5 48 48v64c0 26.5-21.5 48-48 48H48c-26.5 0-48-21.5-48-48V368c0-26.5 21.5-48 48-48h8V288c0-30.9 25.1-56 56-56H264V192h-8c-26.5 0-48-21.5-48-48V80z"/></svg>':
+            '<div id="tagpill'+pos+'" class="tagit-choice"><svg id="' + RS.escapeHtml(tag) + '" xmlns="http://www.w3.org/2000/svg"  width="1.5em" height="0.8em" viewBox="30 -20 576 512"><!--! Font Awesome Free 6.4.2 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license (Commercial License) Copyright 2023 Fonticons, Inc. --><path d="M208 80c0-26.5 21.5-48 48-48h64c26.5 0 48 21.5 48 48v64c0 26.5-21.5 48-48 48h-8v40H464c30.9 0 56 25.1 56 56v32h8c26.5 0 48 21.5 48 48v64c0 26.5-21.5 48-48 48H464c-26.5 0-48-21.5-48-48V368c0-26.5 21.5-48 48-48h8V288c0-4.4-3.6-8-8-8H312v40h8c26.5 0 48 21.5 48 48v64c0 26.5-21.5 48-48 48H256c-26.5 0-48-21.5-48-48V368c0-26.5 21.5-48 48-48h8V280H112c-4.4 0-8 3.6-8 8v32h8c26.5 0 48 21.5 48 48v64c0 26.5-21.5 48-48 48H48c-26.5 0-48-21.5-48-48V368c0-26.5 21.5-48 48-48h8V288c0-30.9 25.1-56 56-56H264V192h-8c-26.5 0-48-21.5-48-48V80z"/></svg>':
                     '<div id="tagpill'+pos+'" class="tagit-choice-inv">' )
-                +tag+'</div>'});
+                +RS.escapeHtml(tag)+'</div>'});
     return tagTerms.join(" ");
 }
 // Change tags back to one comma-delimited string, destroy tag-it feature
@@ -1354,8 +1355,9 @@ const formatTagDisplayString = (tagWithMeta) => {
     const valToSave = replaceCommaDelimiterInTag(tagWithMeta.split(RSPACE_ONTOLOGY_URL_DELIMITER)[0].trim());
     const nameAndVersion = tagWithMeta.split(RSPACE_ONTOLOGY_NAME_DELIM)[1];
     const uri = tagWithMeta.split(RSPACE_ONTOLOGY_URL_DELIMITER)[1].split(RSPACE_ONTOLOGY_NAME_DELIM)[0];
-    const displayString = "<b>"+valToSave+"</b>" + " - ontology: <b>" + nameAndVersion.split(RSPACE_ONTOLOGY_VERSION_DELIM)[0] + "</b>, version: <b>"
-        +nameAndVersion.split(RSPACE_ONTOLOGY_VERSION_DELIM)[1] +"</b>" + ", uri:<b>" +uri+"</b>";
+    const displayString = "<b>" + RS.escapeHtml(valToSave) + "</b>" + " - ontology: <b>"
+        + RS.escapeHtml(nameAndVersion.split(RSPACE_ONTOLOGY_VERSION_DELIM)[0]) + "</b>, version: <b>"
+        + RS.escapeHtml(nameAndVersion.split(RSPACE_ONTOLOGY_VERSION_DELIM)[1]) + "</b>" + ", uri:<b>" + RS.escapeHtml(uri) + "</b>";
     navigator.clipboard.writeText(uri);
     return displayString;
 }
@@ -1373,7 +1375,7 @@ function initTagForm(selector) {
     $(selector).html("");
     var tagsHtml = "";
     $.each(tags, function (k, tag) {
-        tagsHtml += "<li>" + tag.trim() + "</li>";
+        tagsHtml += "<li>" + RS.escapeHtml(tag.trim()) + "</li>";
     });
 
     tagsHtml = (allowBioOntologies ? '<div class="smallText">' + RS.msg("legacyjs.workspace.coreEditor.bioOntologiesEnabled") + '</div>':
@@ -1492,11 +1494,11 @@ function initTagForm(selector) {
           },
           open: function( event, ui ) {//called when tagit displays the tags in the drop down
               $('ul.tagit-autocomplete').find("li").each(function(index){
-                  var cur_html = $(this).html();
-                  if(cur_html.indexOf(RSPACE_ONTOLOGY_URL_DELIMITER)===-1){
+                  var label = $(this).text();
+                  if(label.indexOf(RSPACE_ONTOLOGY_URL_DELIMITER)===-1){
                       return;
                   }
-                  $(this).html(formatTagDisplayString(cur_html));
+                  $(this).html(formatTagDisplayString(label));
               });
               return true;
           }
@@ -1509,7 +1511,7 @@ function initTagForm(selector) {
           let label = ui.tagLabel;
           const hasMeta = tagDataValuesToMetaData.get(label)?tagDataValuesToMetaData.get(label).includes(RSPACE_ONTOLOGY_URL_DELIMITER):false;
           if(hasMeta) {
-              $(ui.tag[0]).prepend('<svg id="' + label + '" xmlns="http://www.w3.org/2000/svg"  width="1.4em" height="0.8em" viewBox="30 -20 576 512"><!--! Font Awesome Free 6.4.2 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license (Commercial License) Copyright 2023 Fonticons, Inc. --><path d="M208 80c0-26.5 21.5-48 48-48h64c26.5 0 48 21.5 48 48v64c0 26.5-21.5 48-48 48h-8v40H464c30.9 0 56 25.1 56 56v32h8c26.5 0 48 21.5 48 48v64c0 26.5-21.5 48-48 48H464c-26.5 0-48-21.5-48-48V368c0-26.5 21.5-48 48-48h8V288c0-4.4-3.6-8-8-8H312v40h8c26.5 0 48 21.5 48 48v64c0 26.5-21.5 48-48 48H256c-26.5 0-48-21.5-48-48V368c0-26.5 21.5-48 48-48h8V280H112c-4.4 0-8 3.6-8 8v32h8c26.5 0 48 21.5 48 48v64c0 26.5-21.5 48-48 48H48c-26.5 0-48-21.5-48-48V368c0-26.5 21.5-48 48-48h8V288c0-30.9 25.1-56 56-56H264V192h-8c-26.5 0-48-21.5-48-48V80z"/></svg>');
+              $(ui.tag[0]).prepend('<svg id="' + RS.escapeHtml(label) + '" xmlns="http://www.w3.org/2000/svg"  width="1.4em" height="0.8em" viewBox="30 -20 576 512"><!--! Font Awesome Free 6.4.2 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license (Commercial License) Copyright 2023 Fonticons, Inc. --><path d="M208 80c0-26.5 21.5-48 48-48h64c26.5 0 48 21.5 48 48v64c0 26.5-21.5 48-48 48h-8v40H464c30.9 0 56 25.1 56 56v32h8c26.5 0 48 21.5 48 48v64c0 26.5-21.5 48-48 48H464c-26.5 0-48-21.5-48-48V368c0-26.5 21.5-48 48-48h8V288c0-4.4-3.6-8-8-8H312v40h8c26.5 0 48 21.5 48 48v64c0 26.5-21.5 48-48 48H256c-26.5 0-48-21.5-48-48V368c0-26.5 21.5-48 48-48h8V280H112c-4.4 0-8 3.6-8 8v32h8c26.5 0 48 21.5 48 48v64c0 26.5-21.5 48-48 48H48c-26.5 0-48-21.5-48-48V368c0-26.5 21.5-48 48-48h8V288c0-30.9 25.1-56 56-56H264V192h-8c-26.5 0-48-21.5-48-48V80z"/></svg>');
           } else {
               ui.tag.css("background-color", "#c0e2fc");
               ui.tag.css("color", "#6389a8");

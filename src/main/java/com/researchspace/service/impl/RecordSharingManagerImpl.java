@@ -4,6 +4,7 @@ import static com.researchspace.model.comms.NotificationType.NOTIFICATION_DOCUME
 import static com.researchspace.model.comms.NotificationType.NOTIFICATION_DOCUMENT_UNSHARED;
 import static com.researchspace.service.CommunicationNotifyPolicy.ALWAYS_NOTIFY;
 import static java.util.stream.Collectors.toSet;
+import static org.apache.commons.text.StringEscapeUtils.escapeHtml4;
 
 import com.ibm.icu.text.ListFormatter;
 import com.researchspace.core.util.ISearchResults;
@@ -363,7 +364,7 @@ public class RecordSharingManagerImpl implements RecordSharingManager {
   private String createSharingMessage(User subject, BaseRecord recordOrNotebook) {
     return messages.getMessage(
         "sharing.notification.sharedByUser",
-        new Object[] {recordOrNotebook.getName(), subject.getUsername()});
+        new Object[] {escapeHtml4(recordOrNotebook.getName()), subject.getUsername()});
   }
 
   // looks at 1st config element to see if it is autoshare context.
@@ -400,7 +401,7 @@ public class RecordSharingManagerImpl implements RecordSharingManager {
     return String.format(
         "%s stopped sharing %s (%s)",
         unsharing.getUsername(),
-        recordOrNotebook.getName(),
+        escapeHtml4(recordOrNotebook.getName()),
         recordOrNotebook.getGlobalIdentifier());
   }
 

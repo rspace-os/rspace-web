@@ -18,6 +18,7 @@
 
   <script src="<rst:assetUrl value='/scripts/jqueryFileTree/jqueryFileTree.js'/>"></script>
 
+  <script src="<rst:assetUrl value='/scripts/tinymce/tinymce5109/dompurify.min.js'/>"></script>
   <script src="<rst:assetUrl value='/scripts/pages/messaging/notifications.js'/>"></script>
   <script src="<rst:assetUrl value='/scripts/pages/messaging/messages.js'/>"></script>
   <div class="mainDocumentView">
