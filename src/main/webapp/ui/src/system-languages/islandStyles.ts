@@ -11,7 +11,7 @@ import islandCss from "@/modules/common/styles/index.css?inline";
  */
 
 /** `:root` selectors as the shadow host sees them; the host matches only `:host` and `:host()`. */
-export function hostSelector(selector: string): string {
+function hostSelector(selector: string): string {
   return selector
     .replaceAll(":root:not(.dark)", ":host")
     .replace(/:root:lang\(([^)]*)\)/g, ":host(:lang($1))")
@@ -40,7 +40,7 @@ function adapt(rules: CSSRuleList, deleteRule: (index: number) => void, document
 }
 
 /** Splits a stylesheet into the rules a shadow root can use and those only the document can apply. */
-export function splitIslandStyles(cssText: string): { shadow: CSSStyleSheet; document: CSSStyleSheet } {
+function splitIslandStyles(cssText: string): { shadow: CSSStyleSheet; document: CSSStyleSheet } {
   const shadow = new CSSStyleSheet();
   shadow.replaceSync(cssText);
   const documentRules: string[] = [];

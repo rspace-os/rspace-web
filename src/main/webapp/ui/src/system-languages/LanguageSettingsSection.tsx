@@ -5,6 +5,7 @@ import { useCallback, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { ApiV2Error, ApiV2ProblemError } from "@/modules/common/api/v2/ApiV2ProblemError";
+import { getGetAdminLanguageSettingsQueryKey } from "@/modules/common/api/v2/generated/admin/admin";
 import type { AdminLanguage } from "@/modules/common/api/v2/generated/models/adminLanguage";
 import { ApiV2IdentityChangedError } from "@/modules/common/api/v2/tokenProvider";
 import { Button } from "@/modules/common/ui/button";
@@ -17,7 +18,6 @@ import {
   type LanguageSettings,
   type LanguageSettingsDraft,
   languageSettingsQuery,
-  languageSettingsQueryKey,
   saveLanguageSettings,
 } from "./languageSettingsApi";
 
@@ -145,7 +145,7 @@ export function LanguageSettingsSection() {
   const mutation = useMutation({
     mutationFn: (draft: LanguageSettingsForm) => saveLanguageSettings(toPatch(draft), settings.etag),
     onSuccess: ({ response, settings: saved }) => {
-      queryClient.setQueryData(languageSettingsQueryKey(), response);
+      queryClient.setQueryData(getGetAdminLanguageSettingsQueryKey(), response);
       form.reset(formValues(saved));
     },
     onError: (error) => {

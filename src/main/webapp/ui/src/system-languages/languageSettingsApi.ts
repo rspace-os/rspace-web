@@ -1,7 +1,6 @@
 import { ApiV2UnexpectedResponseError } from "@/modules/common/api/v2/ApiV2ProblemError";
 import {
   type getAdminLanguageSettings,
-  getGetAdminLanguageSettingsQueryKey,
   getGetAdminLanguageSettingsSuspenseQueryOptions,
   patchAdminLanguageSettings,
 } from "@/modules/common/api/v2/generated/admin/admin";
@@ -42,5 +41,3 @@ export async function saveLanguageSettings(
   const response = await patchAdminLanguageSettings(draft, { "If-Match": expectedEtag });
   return { response, settings: withEtag(response) };
 }
-
-export const languageSettingsQueryKey = getGetAdminLanguageSettingsQueryKey;
