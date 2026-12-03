@@ -42,7 +42,7 @@ public class RSUnitDefsTest {
    * category and then catalog order. Labels are the frontend's own, so they are not compared.
    */
   @Test
-  public void frontendUnitTableMatchesApi() throws IOException {
+  public void frontendUnitTableMatchesSortedEnum() throws IOException {
     List<Map<String, Object>> frontend =
         new ObjectMapper()
                 .readValue(
@@ -51,13 +51,13 @@ public class RSUnitDefsTest {
                 .stream()
                 .map(u -> Map.of("id", u.get("id"), "category", u.get("category")))
                 .toList();
-    List<Map<String, Object>> api =
+    List<Map<String, Object>> expected =
         Arrays.stream(RSUnitDef.values())
             .sorted(
                 Comparator.comparing(RSUnitDef::getCategory).thenComparingInt(RSUnitDef::getOrder))
             .map(u -> Map.<String, Object>of("id", u.getId(), "category", u.getCategory()))
             .toList();
-    assertEquals(api, frontend);
+    assertEquals(expected, frontend);
   }
 
   private static final String UNIT_ID_SCHEMA = "/components/schemas/UnitId";
