@@ -83,7 +83,8 @@ export function DashboardCalendarDay(props: ComponentProps<typeof CalendarDayBut
     <Popover
       open={openDayKey === dateKey}
       onOpenChange={(nextOpen) => {
-        setOpenDayKey((current) => (nextOpen ? dateKey : current === dateKey ? null : current));
+        if (nextOpen) setOpenDayKey(dateKey);
+        else setOpenDayKey((current) => (current === dateKey ? null : current));
       }}
     >
       <PopoverTrigger
