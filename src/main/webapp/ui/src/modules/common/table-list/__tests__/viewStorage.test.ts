@@ -43,7 +43,7 @@ describe("a stored table view", () => {
 
   it("stores empty values as absent and removes an entirely empty view", () => {
     window.localStorage.setItem("key", "stale");
-    writeRawTableView("key", { search: "Ada", where: "", columns: null, sort: "" }, config.defaultColumns);
+    writeRawTableView("key", { search: "Ada", where: "", columns: null, sort: null }, config.defaultColumns);
     expect(JSON.parse(window.localStorage.getItem("key") as string)).toEqual({
       v: 1,
       search: "Ada",
@@ -54,6 +54,18 @@ describe("a stored table view", () => {
 
     writeRawTableView("key", { search: "", where: null, columns: null, sort: null }, config.defaultColumns);
     expect(window.localStorage.getItem("key")).toBeNull();
+  });
+
+  it("keeps an explicitly cleared sort apart from an absent one", () => {
+    writeRawTableView("key", { search: null, where: null, columns: null, sort: "" }, config.defaultColumns);
+    expect(JSON.parse(window.localStorage.getItem("key") as string)).toMatchObject({ sort: "" });
+    expect(readRawTableView(window.localStorage.getItem("key"), config.defaultColumns)).toEqual({
+      search: null,
+      where: null,
+      columns: null,
+      sort: "",
+    });
+    expect(readRawTableView(stored({ search: "Ada" }), config.defaultColumns)).toMatchObject({ sort: null });
   });
 
   it.each([
