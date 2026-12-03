@@ -38,6 +38,16 @@ function configurationInput(configuration: BookingConfiguration) {
 }
 
 /** Each edit session keeps the version and input it opened with, even after a refetch. */
+function SaveErrorAlert({ staleEdit, failed }: { staleEdit: boolean; failed: boolean }) {
+  const { t } = useTranslation("booking");
+  if (!staleEdit && !failed) return null;
+  return (
+    <p role="alert" className="text-sm text-destructive">
+      {staleEdit ? t("bookableItems.staleEdit") : t("bookableItems.editError")}
+    </p>
+  );
+}
+
 export function BookableItemConfigurationForm({
   configuration,
   globalId,
@@ -96,15 +106,7 @@ export function BookableItemConfigurationForm({
           layout="inline"
         />
         <SchedulingSettingsFields form={form} disabled={pending} layout="inline" />
-        {staleEdit ? (
-          <p role="alert" className="text-sm text-destructive">
-            {t("bookableItems.staleEdit")}
-          </p>
-        ) : failed ? (
-          <p role="alert" className="text-sm text-destructive">
-            {t("bookableItems.editError")}
-          </p>
-        ) : null}
+        <SaveErrorAlert staleEdit={staleEdit} failed={failed} />
       </Form>
       <AlertDialog
         open={pendingDisable !== null}
