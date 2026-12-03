@@ -11455,7 +11455,8 @@ export default interface Resources {
         "additionalPropertiesLink": "Additional Server Properties / Settings",
         "errors": {
           "communityWriteRequired": "Cannot change settings without community write permission",
-          "globalRequiresSysadmin": "Only a sysadmin can change a global system setting"
+          "globalRequiresSysadmin": "Only a sysadmin can change a global system setting",
+          "languagesReadOnly": "Language settings cannot be changed here"
         },
         "header": {
           "info": "Click on a setting name for additional description, or on a setting value to start editing."
