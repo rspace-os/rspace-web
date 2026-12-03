@@ -1,4 +1,5 @@
 import { cleanup, render } from "@testing-library/react";
+import axe from "axe-core";
 import { http } from "msw/http";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { worker } from "@/__tests__/browserMocks";
@@ -14,6 +15,17 @@ import { LanguageMenuPage } from "./pageObjects/LanguageMenuPage";
 import { setPageReload } from "./reloadPage";
 
 const menu = new LanguageMenuPage(/^Account Menu/);
+
+/*
+ * The shared axe helper skips aria-required-children for every component test, so the account menu, which the open
+ * submenu must leave holding only menu items, is checked for that one rule here.
+ */
+async function expectAccountMenuOwnsOnlyItems(): Promise<void> {
+  const accountMenu = menu.languageEntry.element().closest('[role="menu"]');
+  if (!accountMenu) throw new Error("The account menu is not open");
+  const results = await axe.run(accountMenu, { runOnly: { type: "rule", values: ["aria-required-children"] } });
+  expect(results.violations).toEqual([]);
+}
 
 let reloads = 0;
 let restoreReload: () => void;
@@ -61,6 +73,7 @@ describe("MUI app bar Language submenu", () => {
     await expect.element(menu.aboutRSpace).toBeInTheDocument();
     await expect.poll(() => menu.submenuLevelWithEntry()).toBe(true);
     await expectNoAxeViolations();
+    await expectAccountMenuOwnsOnlyItems();
   });
 
   test("works from the keyboard: type-ahead, then Escape returns to Language", async () => {
