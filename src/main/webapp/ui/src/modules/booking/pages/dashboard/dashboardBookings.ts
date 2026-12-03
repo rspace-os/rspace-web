@@ -42,11 +42,6 @@ type MonthlyDashboardBookingsRequest = BookingRequest & {
   end: string;
 };
 
-function throwIfAborted(signal?: AbortSignal): void {
-  if (!signal?.aborted) return;
-  throw signal.reason ?? new DOMException("The operation was aborted", "AbortError");
-}
-
 type BookingsWhere = ApiV2WhereObject<"Bookings">;
 
 export function monthlyBookingWhere(requesterId: number, start: string, end: string): BookingsWhere {
@@ -78,7 +73,7 @@ async function fetchDashboardBookingPage(
   signal?: AbortSignal,
   limit = 100,
 ) {
-  throwIfAborted(signal);
+  signal?.throwIfAborted();
   const result = await listBookings(dashboardParameters(where, page, limit), { signal });
   return { ...result, docs: result.docs.map(mapDashboardDocument) };
 }
@@ -201,7 +196,7 @@ export function groupDashboardBookingsByDay(
   return grouped;
 }
 
-export function upcomingDashboardBookingsQuery(requesterId: number, _timeZone: string, asOf: string) {
+export function upcomingDashboardBookingsQuery(requesterId: number, asOf: string) {
   return queryOptions({
     queryKey: getListBookingsQueryKey(dashboardParameters(upcomingBookingWhere(requesterId, asOf), 1, 5)),
     queryFn: ({ signal }) => fetchUpcomingDashboardBookings({ requesterId, asOf, signal }),
@@ -209,7 +204,7 @@ export function upcomingDashboardBookingsQuery(requesterId: number, _timeZone: s
     refetchOnWindowFocus: true,
   });
 }
-export function monthlyDashboardBookingsQuery(requesterId: number, _timeZone: string, start: string, end: string) {
+export function monthlyDashboardBookingsQuery(requesterId: number, start: string, end: string) {
   const parameters = dashboardParameters(monthlyBookingWhere(requesterId, start, end), 1);
   return queryOptions({
     queryKey: [...getListBookingsQueryKey(parameters), "dashboardMonthly"],
