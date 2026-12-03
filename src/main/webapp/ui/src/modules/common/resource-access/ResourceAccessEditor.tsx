@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { SaveIcon, TriangleAlertIcon } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ApiV2ProblemError } from "@/modules/common/api/v2/ApiV2ProblemError";
 import { DirtyNavigationGuard } from "@/modules/common/navigation/DirtyNavigationGuard";
@@ -33,7 +33,7 @@ import {
 import type { AccessDocument, DirectoryEntry, GranteeKind, ResourceAccessAssignment } from "./domain";
 import { accessDocument } from "./domain";
 import { GranteePicker } from "./GranteePicker";
-import { type AccessMutationFactories, type AccessResource, leaveResource } from "./resourceAccess";
+import type { AccessMutationFactories, AccessResource } from "./resourceAccess";
 
 /** The server's cap on user and group assignments per resource; the audience row does not count. */
 const NAMED_ASSIGNMENT_LIMIT = 100;
@@ -85,6 +85,10 @@ const startedFrom = (document: AccessDocument): Editing => ({
   recovery: "none",
 });
 
+function isPinned({ base, draft, recovery }: Editing) {
+  return base !== undefined && (recovery !== "none" || !sameDraft(draft, base.assignments));
+}
+
 function sameDraft(left: readonly ResourceAccessAssignment[], right: readonly ResourceAccessAssignment[]) {
   const rightByKey = new Map(right.map((assignment) => [assignment.grantee.key, assignment.role]));
   return (
@@ -118,24 +122,21 @@ function ResourceAccessEditorSession({
   const accessDenied = access.error instanceof ApiV2ProblemError && [401, 403, 404].includes(access.error.status);
   const [accessWasDenied, setAccessWasDenied] = useState(false);
   const [editing, setEditing] = useState<Editing>({ draft: [], conflicts: [], recovery: "none" });
-  const { base, draft, conflicts, recovery } = editing;
-  const updateDraft = (change: (current: readonly ResourceAccessAssignment[]) => readonly ResourceAccessAssignment[]) =>
-    setEditing((current) => ({ ...current, draft: change(current.draft) }));
+  // A dirty draft, or one in conflict recovery, stays pinned to the version it started from; a clean draft follows
+  // the latest document, so refetches are adopted without copying them into state.
+  const pinned = isPinned(editing);
+  const { base, draft, conflicts, recovery } = pinned || !access.data ? editing : startedFrom(access.data);
   const [assignmentSearch, setAssignmentSearch] = useState("");
   const [announcement, setAnnouncement] = useState("");
   const [leaveOpen, setLeaveOpen] = useState(false);
   const statusRef = useRef<HTMLParagraphElement>(null);
 
+  // Latches a denial: a later failed refetch replaces the 401/403/404 error, but the editor must stay closed until
+  // a refetch succeeds.
   useEffect(() => {
     if (accessDenied) setAccessWasDenied(true);
     else if (access.isSuccess) setAccessWasDenied(false);
   }, [accessDenied, access.isSuccess]);
-
-  useEffect(() => {
-    if (access.data && access.data !== base && recovery === "none" && (!base || sameDraft(draft, base.assignments))) {
-      setEditing(startedFrom(access.data));
-    }
-  }, [access.data, base, draft, recovery]);
 
   const inherited = access.data?.inherited === true;
   const effectiveReadOnly = readOnly || inherited;
@@ -210,15 +211,21 @@ function ResourceAccessEditorSession({
       onError: () => setAnnouncement(t("resourceAccess.leaveError")),
     },
   });
-  const leave = useMutation({ ...leaveOptions, mutationFn: ({ id }: { id: number }) => leaveResource(resource, id) });
+  const leave = useMutation({ ...leaveOptions, mutationFn: ({ id }: { id: number }) => resource.leaveAccess(id) });
 
-  useEffect(() => {
-    if (!dirty || !save.isSuccess) return;
-    save.reset();
-    setAnnouncement(t("resourceAccess.unsavedChanges"));
-  }, [dirty, save.isSuccess, save.reset, t]);
+  const updateDraft = (
+    change: (current: readonly ResourceAccessAssignment[]) => readonly ResourceAccessAssignment[],
+  ) => {
+    if (!base) return;
+    const next = change(draft);
+    setEditing({ base, draft: next, conflicts, recovery });
+    if (save.isSuccess && !sameDraft(next, base.assignments)) {
+      save.reset();
+      setAnnouncement(t("resourceAccess.unsavedChanges"));
+    }
+  };
 
-  const assignedKeys = useMemo(() => new Set(draft.map(({ grantee }) => grantee.key)), [draft]);
+  const assignedKeys = new Set(draft.map(({ grantee }) => grantee.key));
   const namedAssignmentCount = draft.filter(({ grantee }) => grantee.kind !== "AUDIENCE").length;
   const canManage = !effectiveReadOnly && access.data?.caller.capabilities.canManageAssignments === true;
 
