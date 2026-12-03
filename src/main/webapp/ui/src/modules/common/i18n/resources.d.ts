@@ -6907,6 +6907,7 @@ export default interface Resources {
         "sharedRecordsPerPage": "Number of shared items per page",
         "uiClientSettings": "UI client-side settings",
         "uiJsonSettings": "UI client-side settings, in json format",
+        "uiLanguage": "Language",
         "updateButton": {
           "label": "Update Preferences"
         },
@@ -8094,6 +8095,7 @@ export default interface Resources {
         "sortOrderRequired": "sort order cannot be null!"
       },
       "preference": {
+        "invalidLanguageTag": "[{0}] is not a language tag",
         "unknownEnumValue": "Unknown value [{0}] for [{1}]; expected one of {2}"
       },
       "quantity": {
