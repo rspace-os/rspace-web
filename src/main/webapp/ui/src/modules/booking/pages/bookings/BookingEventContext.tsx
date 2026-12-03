@@ -1,5 +1,13 @@
 import type { Temporal } from "@js-temporal/polyfill";
-import { createContext, type Dispatch, type ReactNode, type RefObject, type SetStateAction, useContext } from "react";
+import {
+  createContext,
+  type Dispatch,
+  type ReactNode,
+  type Ref,
+  type RefObject,
+  type SetStateAction,
+  useContext,
+} from "react";
 import type { BookingDetails } from "@/modules/booking/domain/booking";
 
 export type BookingEventContextValue = {
@@ -32,7 +40,7 @@ export function Panel({
   as?: "section" | "aside";
   heading: string;
   headingId: string;
-  headingRef?: RefObject<HTMLHeadingElement | null>;
+  headingRef?: Ref<HTMLHeadingElement>;
   action?: ReactNode;
   children: ReactNode;
 }) {
