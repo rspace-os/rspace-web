@@ -100,16 +100,12 @@ function LanguageSelect({ preference, id }: { preference: Preference; id: string
             language: findLanguage(preference, preference.automaticLanguage).nativeName,
           })}
         </option>
-        {orderLanguages(preference, inLanguage).map((language) => {
-          const otherName = nameInPageLanguage(language, inLanguage);
-          return (
-            <option key={language.tag} value={language.tag} lang={language.tag}>
-              {otherName
-                ? t("language.nameWithOtherName", { nativeName: language.nativeName, otherName })
-                : language.nativeName}
-            </option>
-          );
-        })}
+        {/* An option holds text only, so it carries just the name its `lang` describes. */}
+        {orderLanguages(preference, inLanguage).map((language) => (
+          <option key={language.tag} value={language.tag} lang={language.tag}>
+            {language.nativeName}
+          </option>
+        ))}
       </select>
     </>
   );
