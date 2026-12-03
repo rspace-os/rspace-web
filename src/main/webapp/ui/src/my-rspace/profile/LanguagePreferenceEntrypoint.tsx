@@ -11,7 +11,7 @@ import LanguagePreference from "./LanguagePreference";
  * Mounts the Language field in its own React root: the app bar's root does not reach this part of the page, so it
  * has its own query client and save.
  */
-export function mountLanguagePreference(container: HTMLElement): Root {
+export function mountLanguagePreference(container: HTMLElement, reload?: () => void): Root {
   // The app bar on the same page usually installed the provider already.
   ensureApiV2TokenProvider();
   const root = createRoot(container);
@@ -19,7 +19,7 @@ export function mountLanguagePreference(container: HTMLElement): Root {
     <StrictMode>
       <QueryClientProvider client={new QueryClient()}>
         <I18nRoot namespaces={["common"]}>
-          <LanguageChoiceProvider>
+          <LanguageChoiceProvider reload={reload}>
             {/* Nothing while the preference loads or after it fails, so the rest of My Profile stays usable. */}
             <QueryBoundary fallback={null} error={() => null}>
               <LanguagePreference />

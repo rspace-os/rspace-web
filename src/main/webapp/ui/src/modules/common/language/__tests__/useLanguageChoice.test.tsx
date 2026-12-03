@@ -5,7 +5,6 @@ import { HttpResponse, http } from "msw/http";
 import { afterEach, beforeEach, describe, expect, type Mock, test, vi } from "vitest";
 import { server } from "@/__tests__/mswServer";
 import { getGetMyLanguagePreferenceQueryKey } from "@/modules/common/api/v2/generated/users/users";
-import { setPageReload } from "../reloadPage";
 import {
   LanguageChoiceProvider,
   PrefetchLanguagePreference,
@@ -33,7 +32,7 @@ const newQueryClient = () => new QueryClient({ defaultOptions: { queries: { retr
 function renderChooser(choice: string, queryClient = newQueryClient()) {
   return render(
     <QueryClientProvider client={queryClient}>
-      <LanguageChoiceProvider>
+      <LanguageChoiceProvider reload={reload}>
         <Chooser choice={choice} />
       </LanguageChoiceProvider>
     </QueryClientProvider>,
@@ -50,16 +49,13 @@ function prefetch(queryClient: QueryClient) {
 }
 
 let reload: Mock<() => void>;
-let restoreReload: () => void;
 
 beforeEach(() => {
   document.documentElement.lang = "en-US";
   reload = vi.fn<() => void>();
-  restoreReload = setPageReload(reload);
 });
 
 afterEach(() => {
-  restoreReload();
   document.documentElement.lang = "";
 });
 

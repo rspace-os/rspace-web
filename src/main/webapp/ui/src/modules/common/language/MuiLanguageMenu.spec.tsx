@@ -13,7 +13,6 @@ import {
 } from "./__tests__/languageMocks";
 import { MuiLanguageMenuStory } from "./LanguageMenus.story";
 import { LanguageMenuPage } from "./pageObjects/LanguageMenuPage";
-import { setPageReload } from "./reloadPage";
 
 const menu = new LanguageMenuPage(/^Account Menu/);
 
@@ -29,19 +28,18 @@ async function expectAccountMenuOwnsOnlyItems(): Promise<void> {
 }
 
 let reloads = 0;
-let restoreReload: () => void;
+// A reload the test cannot perform; also what staying at an unsaved-work prompt looks like.
+const countReload = () => {
+  reloads += 1;
+};
 
 beforeEach(() => {
   document.documentElement.lang = "en-US";
   reloads = 0;
-  restoreReload = setPageReload(() => {
-    reloads += 1;
-  });
 });
 
 afterEach(() => {
   cleanup();
-  restoreReload();
 });
 
 describe("MUI app bar Language submenu", () => {
@@ -55,7 +53,7 @@ describe("MUI app bar Language submenu", () => {
         }),
       }),
     );
-    render(<MuiLanguageMenuStory />);
+    render(<MuiLanguageMenuStory reload={countReload} />);
 
     await menu.openSubmenu();
 
@@ -79,7 +77,7 @@ describe("MUI app bar Language submenu", () => {
 
   test("works from the keyboard: type-ahead, then Escape returns to Language", async () => {
     worker.use(...languagePreferenceHandlers());
-    render(<MuiLanguageMenuStory />);
+    render(<MuiLanguageMenuStory reload={countReload} />);
     await menu.openSubmenu();
     await expect.element(menu.language(/^Automatic/)).toHaveFocus();
 
@@ -93,7 +91,7 @@ describe("MUI app bar Language submenu", () => {
 
   test("opens from the keyboard with ArrowRight", async () => {
     worker.use(...languagePreferenceHandlers());
-    render(<MuiLanguageMenuStory />);
+    render(<MuiLanguageMenuStory reload={countReload} />);
     await menu.accountMenuButton.click();
     await expect.element(menu.languageEntry).toBeVisible();
 
@@ -108,7 +106,7 @@ describe("MUI app bar Language submenu", () => {
 
   test("ArrowLeft closes the submenu and returns to Language with the account menu open", async () => {
     worker.use(...languagePreferenceHandlers());
-    render(<MuiLanguageMenuStory />);
+    render(<MuiLanguageMenuStory reload={countReload} />);
     await menu.accountMenuButton.click();
     await menu.press("la");
     await menu.press("{ArrowRight}");
@@ -127,7 +125,7 @@ describe("MUI app bar Language submenu", () => {
     ["Shift+Tab", "{Shift>}{Tab}{/Shift}"],
   ])("%s closes both menus in one press", async (_name, keys) => {
     worker.use(...languagePreferenceHandlers());
-    render(<MuiLanguageMenuStory />);
+    render(<MuiLanguageMenuStory reload={countReload} />);
     await menu.openSubmenu();
     await expect.element(menu.language(/^Automatic/)).toHaveFocus();
 
@@ -142,7 +140,7 @@ describe("MUI app bar Language submenu", () => {
     await page.viewport(320, 640);
     onTestFinished(() => page.viewport(width, height));
     worker.use(...languagePreferenceHandlers());
-    render(<MuiLanguageMenuStory />);
+    render(<MuiLanguageMenuStory reload={countReload} />);
 
     await menu.openSubmenu();
 
@@ -153,7 +151,7 @@ describe("MUI app bar Language submenu", () => {
   test("a save that keeps the page's language closes both menus and returns focus to the account menu button", async () => {
     const saved: unknown[] = [];
     worker.use(...languagePreferenceHandlers({ onSave: (body) => saved.push(body) }));
-    render(<MuiLanguageMenuStory />);
+    render(<MuiLanguageMenuStory reload={countReload} />);
 
     await menu.choose(/^English/);
 
@@ -170,7 +168,7 @@ describe("MUI app bar Language submenu", () => {
     });
     const saved: unknown[] = [];
     worker.use(...languagePreferenceHandlers({ holdSave, onSave: (body) => saved.push(body) }));
-    render(<MuiLanguageMenuStory />);
+    render(<MuiLanguageMenuStory reload={countReload} />);
     await menu.choose(/^English/);
     await expect.poll(() => saved).toHaveLength(1);
 
@@ -192,7 +190,7 @@ describe("MUI app bar Language submenu", () => {
       }),
       ...languagePreferenceHandlers({ onRead: () => reads++ }),
     );
-    render(<MuiLanguageMenuStory />);
+    render(<MuiLanguageMenuStory reload={countReload} />);
 
     await expect.poll(() => userReads).toBeGreaterThan(0);
     await menu.accountMenuButton.click();
@@ -205,7 +203,7 @@ describe("MUI app bar Language submenu", () => {
   test("saves the choice, closes both menus and reloads the page in it", async () => {
     const saved: unknown[] = [];
     worker.use(...languagePreferenceHandlers({ onSave: (body) => saved.push(body) }));
-    render(<MuiLanguageMenuStory />);
+    render(<MuiLanguageMenuStory reload={countReload} />);
 
     await menu.choose(/^Deutsch/);
 
@@ -220,7 +218,7 @@ describe("MUI app bar Language submenu", () => {
         preference: languagePreference({ available: MANY_LANGUAGES, language: "sv", effectiveLanguage: "sv" }),
       }),
     );
-    render(<MuiLanguageMenuStory />);
+    render(<MuiLanguageMenuStory reload={countReload} />);
 
     await menu.openSubmenu();
 
@@ -232,7 +230,7 @@ describe("MUI app bar Language submenu", () => {
   test("a failed read hides only the Language entry", async () => {
     let reads = 0;
     worker.use(...languagePreferenceHandlers({ failRead: true, onRead: () => reads++ }));
-    render(<MuiLanguageMenuStory />);
+    render(<MuiLanguageMenuStory reload={countReload} />);
 
     await expect.poll(() => reads).toBeGreaterThan(0);
     await menu.accountMenuButton.click();
@@ -244,7 +242,7 @@ describe("MUI app bar Language submenu", () => {
 
   test("a failed save shows an alert under the app bar and keeps the page", async () => {
     worker.use(...languagePreferenceHandlers({ failSave: true }));
-    render(<MuiLanguageMenuStory />);
+    render(<MuiLanguageMenuStory reload={countReload} />);
 
     await menu.choose(/^Deutsch/);
 
