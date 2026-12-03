@@ -71,8 +71,8 @@ public class RSUnitDefsTest {
   @ParameterizedTest
   @ValueSource(
       strings = {
-        "src/main/webapp/resources/rspace_api_specs_2_28_0.yaml",
-        "src/main/webapp/resources/rspace_api_inventory_specs_2_28_0.yaml"
+        "src/main/webapp/resources/rspace_api_specs_2_29_0.yaml",
+        "src/main/webapp/resources/rspace_api_inventory_specs_2_29_0.yaml"
       })
   public void openApiUnitIdMatchesEnum(String specPath) throws IOException {
     JsonNode unitId = new YAMLMapper().readTree(Path.of(specPath).toFile()).at(UNIT_ID_SCHEMA);
@@ -98,7 +98,7 @@ public class RSUnitDefsTest {
   public void openApiSummableUnitIdMatchesSummingCategories() throws IOException {
     JsonNode summable =
         new YAMLMapper()
-            .readTree(Path.of("src/main/webapp/resources/rspace_api_specs_2_28_0.yaml").toFile())
+            .readTree(Path.of("src/main/webapp/resources/rspace_api_specs_2_29_0.yaml").toFile())
             .at("/components/schemas/SummableUnitId/enum");
     assertEquals(
         Arrays.stream(RSUnitDef.values())
@@ -114,7 +114,7 @@ public class RSUnitDefsTest {
   public void openApiUnitsExampleMatchesApi() throws IOException {
     JsonNode spec =
         new YAMLMapper()
-            .readTree(Path.of("src/main/webapp/resources/rspace_api_specs_2_28_0.yaml").toFile());
+            .readTree(Path.of("src/main/webapp/resources/rspace_api_specs_2_29_0.yaml").toFile());
     JsonNode example =
         spec.at(
             "/paths/~1units/get/responses/200/content/application~1json/examples/response/value");
