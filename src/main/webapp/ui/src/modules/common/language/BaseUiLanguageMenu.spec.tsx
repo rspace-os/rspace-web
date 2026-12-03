@@ -83,6 +83,25 @@ describe("Base UI app bar Language submenu", () => {
     await expect.element(menu.languages.first()).not.toBeInTheDocument();
   });
 
+  test("offers no choice while a save is pending", async () => {
+    let releaseSave = () => {};
+    const holdSave = new Promise<void>((resolve) => {
+      releaseSave = resolve;
+    });
+    const saved: unknown[] = [];
+    worker.use(...languagePreferenceHandlers({ holdSave, onSave: (body) => saved.push(body) }));
+    render(<BaseUiLanguageMenuStory />);
+    await menu.choose(/^English/);
+    await expect.poll(() => saved).toHaveLength(1);
+
+    await menu.openSubmenu();
+
+    await expect.element(menu.language(/^Deutsch/)).toHaveAttribute("aria-disabled", "true");
+    releaseSave();
+    await expect.element(menu.language(/^Deutsch/)).not.toHaveAttribute("aria-disabled", "true");
+    expect(saved).toEqual([{ language: "en-US" }]);
+  });
+
   test("scrolls past eight languages", async () => {
     worker.use(...languagePreferenceHandlers({ preference: languagePreference({ available: MANY_LANGUAGES }) }));
     render(<BaseUiLanguageMenuStory />);
