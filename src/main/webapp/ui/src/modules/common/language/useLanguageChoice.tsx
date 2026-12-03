@@ -7,7 +7,6 @@ import {
   useReplaceMyLanguagePreference,
 } from "@/modules/common/api/v2/generated/users/users";
 import { AUTOMATIC, needsReload, pageLanguage } from "./languageOptions";
-import { reloadPage } from "./reloadPage";
 
 export type LanguageChoice = {
   /**
@@ -64,7 +63,17 @@ export function useLanguagePreference() {
  * Holds the save for everything under it (a menu and the alert under its app bar), so a failure outlives the menu
  * that caused it. Each React root that offers the choice has its own provider.
  */
-export function LanguageChoiceProvider({ children }: { children: ReactNode }) {
+export function LanguageChoiceProvider({
+  children,
+  reload = () => window.location.reload(),
+}: {
+  children: ReactNode;
+  /**
+   * Reloads the page so it renders in the saved language. Editors that hold unsaved work ask first through
+   * `beforeunload`; if the person stays, the page keeps its language until the next full page load.
+   */
+  reload?: () => void;
+}) {
   const queryClient = useQueryClient();
   const queryKey = getGetMyLanguagePreferenceQueryKey();
   // Listens for saves in other React roots, each with its own query client (My Profile's field and its app bar).
@@ -97,7 +106,7 @@ export function LanguageChoiceProvider({ children }: { children: ReactNode }) {
       onSuccess: (saved) => {
         // Every root shows the saved choice, also if the person stays on the page at an unsaved-work prompt.
         window.dispatchEvent(new CustomEvent<LanguagePreference>(SAVED_EVENT, { detail: saved }));
-        if (needsReload(saved.effectiveLanguage, pageLanguage())) reloadPage();
+        if (needsReload(saved.effectiveLanguage, pageLanguage())) reload();
       },
       // The sysadmin may have changed what is allowed since the page loaded.
       onError: () => void queryClient.invalidateQueries({ queryKey }),
