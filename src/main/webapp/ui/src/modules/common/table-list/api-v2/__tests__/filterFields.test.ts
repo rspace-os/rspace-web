@@ -518,8 +518,24 @@ describe("filter selectors derived from published relationship targets", () => {
     expect(params.where).toBe("target.name=contains=scope");
   });
 
-  it("maps a global-ID search field to an exact relationship search", () => {
-    const searchable = adapterWithSearch(["target.name", "target.globalId"]);
+  const instrumentPickerMetadata = {
+    ...metadata,
+    filtering: {
+      ...metadata.filtering,
+      selectors: {
+        ...metadata.filtering.selectors,
+        target: {
+          operators: ["==", "=in="],
+          wildcards: false,
+          fieldType: "text",
+          picker: { resource: "instruments", identity: "globalId", globalIdPrefix: "IN" },
+        },
+      },
+    },
+  } satisfies ApiV2CollectionMetadata<Booking>;
+
+  it("maps a global-ID search field to an exact search through the picker's registered source", () => {
+    const searchable = adapterWithSearch(["target.name", "target.globalId"], instrumentPickerMetadata);
     const params = searchable.toRequestParams({
       filters: { search: "in2", expression: null },
       sorting: [],
@@ -531,7 +547,7 @@ describe("filter selectors derived from published relationship targets", () => {
   });
 
   it("keeps an out-of-range instrument identifier as plain text", () => {
-    const searchable = adapterWithSearch(["target.name", "target.globalId"]);
+    const searchable = adapterWithSearch(["target.name", "target.globalId"], instrumentPickerMetadata);
     const params = searchable.toRequestParams({
       filters: { search: "IN9223372036854775808", expression: null },
       sorting: [],
@@ -543,7 +559,7 @@ describe("filter selectors derived from published relationship targets", () => {
   });
 
   it("keeps non-instrument identifiers as ordinary name searches", () => {
-    const searchable = adapterWithSearch(["target.name", "target.globalId"]);
+    const searchable = adapterWithSearch(["target.name", "target.globalId"], instrumentPickerMetadata);
     const params = searchable.toRequestParams({
       filters: { search: "ic2", expression: null },
       sorting: [],
@@ -552,6 +568,13 @@ describe("filter selectors derived from published relationship targets", () => {
     });
 
     expect(params.where).toBe("target.name=contains=ic2");
+  });
+
+  it("adds no identity clause for a global-ID search field whose relationship has no picker", () => {
+    const searchable = adapterWithSearch(["target.name", "target.globalId"]);
+    const params = searchable.toRequestParams(state({ filters: { search: "IN2", expression: null } }));
+
+    expect(params.where).toBe("target.name=contains=IN2");
   });
 
   const nonTextSelectors = {
