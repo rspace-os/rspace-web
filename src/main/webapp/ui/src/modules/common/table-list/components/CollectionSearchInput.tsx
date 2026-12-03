@@ -71,7 +71,7 @@ export function CollectionSearchInput({
             commitNow("");
           }}
         >
-          <XIcon aria-hidden="true" />
+          <XIcon aria-hidden="true" className="size-3.5" />
         </button>
       ) : null}
     </div>

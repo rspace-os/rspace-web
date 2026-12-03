@@ -12,9 +12,9 @@ import { cn } from "@/modules/common/utils/cn";
 import { selectionColumnId, type tableListFeatures } from "../utils/features";
 
 function SortIcon({ direction }: { direction: false | "asc" | "desc" }) {
-  if (direction === "asc") return <ArrowUpIcon aria-hidden="true" />;
-  if (direction === "desc") return <ArrowDownIcon aria-hidden="true" />;
-  return <ArrowUpDownIcon aria-hidden="true" className="opacity-45" />;
+  if (direction === "asc") return <ArrowUpIcon aria-hidden="true" className="size-3.5" />;
+  if (direction === "desc") return <ArrowDownIcon aria-hidden="true" className="size-3.5" />;
+  return <ArrowUpDownIcon aria-hidden="true" className="size-3.5 opacity-45" />;
 }
 
 const ariaSortByDirection = { asc: "ascending", desc: "descending" } as const satisfies Record<
@@ -99,7 +99,7 @@ export function TableListHeaderCell<TDocument extends Record<string, unknown>>({
                 />
               }
             >
-              <CircleHelpIcon aria-hidden="true" className="size-3!" />
+              <CircleHelpIcon aria-hidden="true" className="size-3" />
             </TooltipTrigger>
             <TooltipContent side="bottom" align="start" className="rounded-sm">
               {description}
