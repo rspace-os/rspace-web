@@ -3,9 +3,11 @@ import { buildInvalidationRules, getOperations } from "./scripts/api-v2-invalida
 import { filteredWhereOperations } from "./scripts/api-v2-valibot/filters";
 import { mutatorOverrides as deriveMutatorOverrides } from "./scripts/api-v2-valibot/mutators";
 import { readApiV2OpenApi } from "./scripts/api-v2-valibot/openapi";
+import { bookingInvalidationRules } from "./src/modules/booking/api/invalidationRules";
 import { crossResourceInvalidation } from "./src/modules/common/api/v2/crossResourceInvalidation";
 
 const spec = readApiV2OpenApi();
+export const invalidationRules = [...crossResourceInvalidation, ...bookingInvalidationRules];
 // Binary successes select apiV2BlobFetch from the spec; operations whose response headers (ETag, Location) callers
 // read are listed here. Every operation declaring an ETag is either listed or excluded explicitly.
 const mutatorOverrides = deriveMutatorOverrides(spec, {
@@ -100,7 +102,7 @@ export default defineConfig({
           useSuspenseQuery: true,
           signal: true,
           useInvalidate: true,
-          mutationInvalidates: buildInvalidationRules(crossResourceInvalidation),
+          mutationInvalidates: buildInvalidationRules(invalidationRules),
         },
         operations,
       },
