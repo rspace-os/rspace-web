@@ -8,7 +8,6 @@ function BooleanFieldControl<TDocument>(props: ControlProps<TDocument, "boolean"
   return (
     <Checkbox
       {...controlAttributes(props)}
-      className="rounded-sm"
       checked={fieldApi.input === true}
       disabled={disabled || fieldConfig.readOnly}
       inputRef={fieldApi.props.ref}
