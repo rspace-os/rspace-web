@@ -7,7 +7,7 @@ import { useTranslation } from "react-i18next";
 import SearchContext from "../../../stores/contexts/Search";
 import type { ResultType } from "../../../stores/definitions/Search";
 import useStores from "../../../stores/use-stores";
-import { permalinkGlobalId } from "../permalinkGlobalId";
+import { permalinkGlobalId, permalinkResultType } from "../permalinkGlobalId";
 
 function ParameterChip({ label, onDelete }: { label: string; onDelete?: () => void }): React.ReactNode {
   return <Chip size="small" label={label} onDelete={onDelete} />;
@@ -22,7 +22,7 @@ function SearchParameterChips(): React.ReactNode {
     void searchStore.getBaskets();
   }, []);
 
-  const { resultType } = search.fetcher;
+  const { resultType, permalink } = search.fetcher;
   const currentBasket = search.currentBasket(searchStore.savedBaskets);
   const recordTypePluralLabels: Record<Exclude<ResultType, "ALL">, string> = {
     CONTAINER: t("recordTypes.container.plural"),
@@ -35,12 +35,13 @@ function SearchParameterChips(): React.ReactNode {
 
   return (
     <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: "wrap" }}>
-      {search.fetcher.permalink && (
+      {permalink && (
         <ParameterChip
-          label={t("search.parameterChips.globalId", { globalId: permalinkGlobalId(search.fetcher.permalink) })}
+          label={t("search.parameterChips.globalId", { globalId: permalinkGlobalId(permalink) })}
           onDelete={() => {
             // a deleted record's permalink also scopes the list to the trash
-            search.setDeletedItems("EXCLUDE");
+            search.setDeletedItems("EXCLUDE", false);
+            search.setTypeFilter(permalinkResultType(permalink));
           }}
         />
       )}
