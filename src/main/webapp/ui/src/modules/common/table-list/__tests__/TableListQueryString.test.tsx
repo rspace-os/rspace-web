@@ -478,6 +478,22 @@ describe("TableList route storage", () => {
     },
   );
 
+  it("keeps a cleared default sort when the page is reopened without table parameters", async () => {
+    const user = userEvent.setup();
+    const { history, search } = renderRoute("/records");
+    await user.click(await screen.findByRole("button", { name: "common:tableList.sorting.applied" }));
+    await user.click(screen.getByRole("button", { name: "common:tableList.actions.removeSort" }));
+    await waitFor(() => expect(search().get("records.sort")).toBe(""));
+    await waitFor(() => expect(stored()).toMatchObject({ sort: "" }));
+
+    act(() => history.push("/"));
+    await screen.findByRole("link", { name: "Open records" });
+    act(() => history.push("/records"));
+
+    await waitFor(() => expect(search().get("records.sort")).toBe(""));
+    expect(screen.getByRole("button", { name: "common:tableList.toolbar.sorting" })).toBeVisible();
+  });
+
   it("removes the stored view for unparseable URL parameters", async () => {
     window.localStorage.setItem(storageKey, persistedView({ search: "Ada" }));
     renderRoute("/records?records.where=not%20valid%20rsql");
