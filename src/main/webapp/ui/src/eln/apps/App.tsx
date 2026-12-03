@@ -12,6 +12,7 @@ import type React from "react";
 import { useContext, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import TransRichText from "@/modules/common/i18n/TransRichText";
+import { MuiLanguageChoice } from "@/modules/common/language/MuiLanguageMenu";
 import createAccentedTheme from "../../accentedTheme";
 import { ACCENT_COLOR } from "../../assets/branding/rspace/other";
 import AppBar from "../../components/AppBar";
@@ -171,16 +172,21 @@ function App(): React.ReactNode {
               },
             }}
           >
-            <AppBar
-              variant="page"
-              currentPage="Apps"
-              ambientI18n
-              accessibilityTips={{
-                supportsHighContrastMode: true,
-                supportsReducedMotion: true,
-                supports2xZoom: true,
-              }}
-            />
+            <MuiLanguageChoice>
+              {(languageMenu) => (
+                <AppBar
+                  variant="page"
+                  currentPage="Apps"
+                  ambientI18n
+                  accessibilityTips={{
+                    supportsHighContrastMode: true,
+                    supportsReducedMotion: true,
+                    supports2xZoom: true,
+                  }}
+                  languageMenu={languageMenu}
+                />
+              )}
+            </MuiLanguageChoice>
             <Box
               component="main"
               sx={{

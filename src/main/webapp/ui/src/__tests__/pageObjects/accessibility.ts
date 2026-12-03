@@ -55,8 +55,9 @@ function isDataGridOnly(violation: axe.Result): boolean {
   return violation.nodes.every((node) => node.html.includes("MuiDataGrid-main"));
 }
 
-export async function expectNoAxeViolations(): Promise<void> {
-  const results = await withoutElementReflection(() => axe.run(document));
+/** Scans the whole document, or only `root` when a part of it (such as an open menu) is under test. */
+export async function expectNoAxeViolations(root: Element | Document = document): Promise<void> {
+  const results = await withoutElementReflection(() => axe.run(root));
   expect(
     results.violations.filter((v) => {
       /*
