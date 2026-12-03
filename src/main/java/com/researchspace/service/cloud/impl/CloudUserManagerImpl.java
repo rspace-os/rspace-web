@@ -240,8 +240,10 @@ public class CloudUserManagerImpl implements CommunityUserManager {
     model.put("newEmailAddress", user.getEmail());
 
     EmailContent content =
-        emailContentGenerator.render(
+        emailContentGenerator.renderFor(
+            user,
             "email.account.emailChangeConfirmation.subject",
+            null,
             "emailChangeConfirmationMsg.vm",
             model);
     log.info("Sending confirmation mail to {} at old email {}", user.getUsername(), oldEmail);

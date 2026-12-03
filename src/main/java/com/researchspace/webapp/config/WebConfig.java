@@ -86,7 +86,7 @@ public class WebConfig extends WebMvcConfigurationSupport {
   @Value("${dev.storybook.preview.enabled:false}")
   private String storybookPreviewEnabled;
 
-  @Autowired UserLocaleService userLocaleService;
+  @Autowired private UserLocaleService userLocaleService;
 
   /** Pages and decorators use the language {@code LocaleFilter} resolved for the request. */
   @Bean

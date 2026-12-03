@@ -44,6 +44,7 @@ import com.researchspace.session.SessionAttributeUtils;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
 import org.apache.commons.lang3.StringUtils;
@@ -404,11 +405,15 @@ public class UserManagerImpl extends GenericManagerImpl<User, Long> implements U
     }
     UserPreference stored = userDao.upsertPreference(subject, preference, value);
     String key = username + preference.name();
+    String usernameKey = preferenceKeyForUsername(username, preference);
     TransactionSynchronizationManager.registerSynchronization(
         new TransactionSynchronization() {
           @Override
           public void afterCommit() {
             cacheManager.getCache(CacheNames.USER_PREFERENCE).evict(key);
+            if (!usernameKey.equals(key)) {
+              cacheManager.getCache(CacheNames.USER_PREFERENCE).evict(usernameKey);
+            }
             cacheManager.getCache(CacheNames.INTEGRATION_INFO).evict(key);
           }
         });
@@ -428,12 +433,23 @@ public class UserManagerImpl extends GenericManagerImpl<User, Long> implements U
   @Override
   @Cacheable(
       value = CacheNames.USER_PREFERENCE,
-      key = "#username + #preference.name()",
+      key =
+          "T(com.researchspace.service.impl.UserManagerImpl).preferenceKeyForUsername(#username,"
+              + " #preference)",
       cacheResolver = "userPreferenceCacheResolver")
   public UserPreference getPreferenceForUsername(String username, Preference preference) {
     return userDao
         .getPreferenceForUsername(username, preference)
         .orElseGet(() -> new UserPreference(preference, null, null));
+  }
+
+  /**
+   * The {@code USER_PREFERENCE} key for a lookup by username. Usernames match case-insensitively,
+   * and a principal (SSO header, API realm) can differ in case from the stored username, so the key
+   * is lower-cased; {@link #setPreference} evicts it as well as the stored-username key.
+   */
+  public static String preferenceKeyForUsername(String username, Preference preference) {
+    return username.toLowerCase(Locale.ROOT) + preference.name();
   }
 
   @Override

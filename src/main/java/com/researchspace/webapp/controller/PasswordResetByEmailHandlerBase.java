@@ -75,8 +75,12 @@ public abstract class PasswordResetByEmailHandlerBase {
               velocityModel.put("passwordType", getPasswordType());
 
               EmailContent emailContent =
-                  emailContentGenerator.render(
-                      getEmailSubjectKey(), "passwordResetMessage.vm", velocityModel);
+                  emailContentGenerator.renderFor(
+                      upc.getUser(),
+                      getEmailSubjectKey(),
+                      null,
+                      "passwordResetMessage.vm",
+                      velocityModel);
               emailer.sendEmail(emailContent, List.of(email), null);
 
               SECURITY_LOG.info(
@@ -205,8 +209,12 @@ public abstract class PasswordResetByEmailHandlerBase {
     velocityModel.put("passwordType", getPasswordType());
 
     EmailContent emailContent =
-        emailContentGenerator.render(
-            getCompletionEmailSubjectKey(), "passwordResetComplete.vm", velocityModel);
+        emailContentGenerator.renderFor(
+            upc.getUser(),
+            getCompletionEmailSubjectKey(),
+            null,
+            "passwordResetComplete.vm",
+            velocityModel);
     emailer.sendEmail(emailContent, List.of(upc.getEmail()), null);
   }
 
