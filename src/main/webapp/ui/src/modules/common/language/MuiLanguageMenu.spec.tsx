@@ -121,6 +121,21 @@ describe("MUI app bar Language submenu", () => {
     await expect.element(menu.aboutRSpace).toBeVisible();
   });
 
+  test.each([
+    ["Tab", "{Tab}"],
+    ["Shift+Tab", "{Shift>}{Tab}{/Shift}"],
+  ])("%s closes both menus in one press", async (_name, keys) => {
+    worker.use(...languagePreferenceHandlers());
+    render(<MuiLanguageMenuStory />);
+    await menu.openSubmenu();
+    await expect.element(menu.language(/^Automatic/)).toHaveFocus();
+
+    await menu.press(keys);
+
+    await expect.element(menu.language(/^Automatic/)).not.toBeInTheDocument();
+    await expect.element(menu.languageEntry).not.toBeInTheDocument();
+  });
+
   test("a save that keeps the page's language closes both menus and returns focus to the account menu button", async () => {
     const saved: unknown[] = [];
     worker.use(...languagePreferenceHandlers({ onSave: (body) => saved.push(body) }));
