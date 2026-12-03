@@ -773,12 +773,13 @@ function GalleryAppBar({
                 {FetchingData.match(uiNavigationData, {
                   loading: () => null,
                   error: (errorMsg) => (
-                    <ListItem>
+                    <ListItem role="none">
                       <ListItemText primary={t("appBar.errorLoadingDetails")} secondary={errorMsg} />
                     </ListItem>
                   ),
                   success: ({ userDetails }) => (
                     <ListItem
+                      role="none"
                       key="user details"
                       sx={{
                         py: 0,
@@ -967,6 +968,7 @@ function GalleryAppBar({
                 {FetchingData.getSuccessValue(uiNavigationData)
                   .map(({ bannerImgSrc }) => (
                     <ListItem
+                      role="none"
                       key="branding large"
                       sx={{
                         py: 0,

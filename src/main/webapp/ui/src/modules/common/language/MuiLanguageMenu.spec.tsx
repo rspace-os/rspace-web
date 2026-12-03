@@ -56,6 +56,10 @@ describe("MUI app bar Language submenu", () => {
       "Deutsch (Deutschland)German (Germany)",
     ]);
     await expect.element(menu.nativeName("Français (Canada)")).toHaveAttribute("lang", "fr-CA");
+    // The account menu stays in the accessibility tree: a hidden ancestor would leave these unfound.
+    await expect.element(menu.languageEntry).toHaveAttribute("aria-expanded", "true");
+    await expect.element(menu.aboutRSpace).toBeInTheDocument();
+    await expect.poll(() => menu.submenuLevelWithEntry()).toBe(true);
     await expectNoAxeViolations();
   });
 
@@ -85,7 +89,7 @@ describe("MUI app bar Language submenu", () => {
     await menu.press("{ArrowRight}");
 
     await expect.element(menu.language(/^Automatic/)).toHaveFocus();
-    await expect.element(menu.languageEntryUnderSubmenu).toHaveAttribute("aria-expanded", "true");
+    await expect.element(menu.languageEntry).toHaveAttribute("aria-expanded", "true");
   });
 
   test("a save that keeps the page's language closes both menus and returns focus to the account menu button", async () => {

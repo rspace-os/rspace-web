@@ -5,13 +5,13 @@ import AlertTitle from "@mui/material/AlertTitle";
 import Button from "@mui/material/Button";
 import ListItemIcon from "@mui/material/ListItemIcon";
 import ListItemText from "@mui/material/ListItemText";
+import Menu from "@mui/material/Menu";
 import MenuItem from "@mui/material/MenuItem";
 import { useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import AccentMenuItem from "@/components/AccentMenuItem";
 import type { MuiLanguageMenuSlot } from "@/components/AppBar";
-import { Menu } from "@/components/DialogBoundary";
 import {
   AUTOMATIC,
   canChoose,
@@ -35,6 +35,7 @@ function LanguageMenuItem({ closeAccountMenu }: { closeAccountMenu: () => void }
   const preference = useLanguagePreference();
   const { save } = useLanguageChoice();
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+  const [layer, setLayer] = useState<HTMLLIElement | null>(null);
   if (!canChoose(preference)) return null;
   const inLanguage = pageLanguage();
   const current = currentChoice(preference);
@@ -69,9 +70,17 @@ function LanguageMenuItem({ closeAccountMenu }: { closeAccountMenu: () => void }
           if (event.key === "ArrowRight") setAnchor(event.currentTarget);
         }}
       />
+      {/*
+       * MUI hides everything in a modal's container but the modal from assistive technology. Mounted inside the
+       * account menu, the submenu leaves that menu, and the Language entry it expands, readable. The account menu
+       * already locks the page's scroll.
+       */}
+      <li role="none" ref={setLayer} />
       <Menu
+        container={layer}
+        disableScrollLock
         anchorEl={anchor}
-        open={Boolean(anchor)}
+        open={Boolean(anchor && layer)}
         onClose={() => setAnchor(null)}
         anchorOrigin={{ vertical: "top", horizontal: "left" }}
         transformOrigin={{ vertical: "top", horizontal: "right" }}

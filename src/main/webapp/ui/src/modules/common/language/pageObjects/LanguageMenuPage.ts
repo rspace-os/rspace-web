@@ -12,11 +12,6 @@ export class LanguageMenuPage {
     return page.getByRole("menuitem", { name: /^Language/ });
   }
 
-  /** The Language entry while the MUI submenu is open, whose modal hides the account menu from the accessibility tree. */
-  get languageEntryUnderSubmenu(): Locator {
-    return page.getByRole("menuitem", { name: /^Language/, includeHidden: true });
-  }
-
   get aboutRSpace(): Locator {
     return page.getByRole("menuitem", { name: "About RSpace" });
   }
@@ -55,6 +50,13 @@ export class LanguageMenuPage {
     const list = this.languages.elements()[0]?.closest('[role="menu"]');
     if (!list) throw new Error("The Language submenu is not open");
     return list;
+  }
+
+  /** Whether the submenu's popup opens level with the Language entry's top, where it is anchored. */
+  submenuLevelWithEntry(): boolean {
+    const popup = this.submenu().closest(".MuiPaper-root")?.getBoundingClientRect();
+    const entry = this.languageEntry.element().getBoundingClientRect();
+    return Boolean(popup && Math.abs(popup.top - entry.top) <= 1);
   }
 
   /** Whether the submenu's list is taller than its popup, so it scrolls. */
