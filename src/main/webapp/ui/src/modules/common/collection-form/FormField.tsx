@@ -98,45 +98,51 @@ export function FormField<
 
   // Inline wins over `orientation`: a two-column grid has one place for the
   // label and one for the control, whichever order the field type prefers.
-  const frame =
-    layout === "inline" ? (
-      <Frame.Root {...frameState} className={RESPONSIVE_INLINE_FIELD_ROW_CLASS_NAME}>
-        {/* Only once the row is two columns: the label cell would otherwise stretch to the row and
-            drop its text to the top, above a control centred in its own 36 px line. self-start keeps
-            the label box to that same 36 px at the top of the row, so a tall control (a textarea)
-            aligns the label with its first line rather than its middle. Stacked, the label sits
-            directly above its control and needs no line box of its own. */}
-        <div className="flex min-w-0 items-center gap-1 @md:self-start">
-          <Frame.Label htmlFor={labelFor} className="@md:min-h-9 @md:items-center @md:self-start">
-            {labelBody}
-          </Frame.Label>
-          {checkboxHelp}
-        </div>
-        {/* min-h-9 matches an input's height, so a short control (a switch) keeps
-            the row the same height as the read-out row it replaces. */}
-        <FieldContent className="min-h-9 justify-center">
-          {control}
-          {details}
-        </FieldContent>
-      </Frame.Root>
-    ) : orientation === "horizontal" ? (
-      <Frame.Root {...frameState} orientation="horizontal">
-        {control}
-        <FieldContent>
-          <div className="flex min-w-0 items-center gap-1">
-            <Frame.Label htmlFor={labelFor}>{label}</Frame.Label>
+  const renderFrame = () => {
+    if (layout === "inline")
+      return (
+        <Frame.Root {...frameState} className={RESPONSIVE_INLINE_FIELD_ROW_CLASS_NAME}>
+          {/* Only once the row is two columns: the label cell would otherwise stretch to the row and
+              drop its text to the top, above a control centred in its own 36 px line. self-start keeps
+              the label box to that same 36 px at the top of the row, so a tall control (a textarea)
+              aligns the label with its first line rather than its middle. Stacked, the label sits
+              directly above its control and needs no line box of its own. */}
+          <div className="flex min-w-0 items-center gap-1 @md:self-start">
+            <Frame.Label htmlFor={labelFor} className="@md:min-h-9 @md:items-center @md:self-start">
+              {labelBody}
+            </Frame.Label>
             {checkboxHelp}
           </div>
-          {details}
-        </FieldContent>
-      </Frame.Root>
-    ) : (
+          {/* min-h-9 matches an input's height, so a short control (a switch) keeps
+              the row the same height as the read-out row it replaces. */}
+          <FieldContent className="min-h-9 justify-center">
+            {control}
+            {details}
+          </FieldContent>
+        </Frame.Root>
+      );
+    if (orientation === "horizontal")
+      return (
+        <Frame.Root {...frameState} orientation="horizontal">
+          {control}
+          <FieldContent>
+            <div className="flex min-w-0 items-center gap-1">
+              <Frame.Label htmlFor={labelFor}>{label}</Frame.Label>
+              {checkboxHelp}
+            </div>
+            {details}
+          </FieldContent>
+        </Frame.Root>
+      );
+    return (
       <Frame.Root {...frameState}>
         <Frame.Label htmlFor={labelFor}>{labelBody}</Frame.Label>
         {control}
         {details}
       </Frame.Root>
     );
+  };
+  const frame = renderFrame();
 
   const condition = formConfig?.condition;
   if (!condition) return frame;
