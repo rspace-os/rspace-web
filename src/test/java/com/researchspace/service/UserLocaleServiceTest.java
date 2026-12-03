@@ -168,4 +168,29 @@ class UserLocaleServiceTest {
     assertEquals(FR_FR, service.getDefaultLocale());
     assertEquals(EN_US, TestUserLocales.englishOnly().getDefaultLocale());
   }
+
+  @Test
+  void automaticReportsWhetherItsLanguageComesFromTheBrowser() {
+    assertEquals(
+        new UserLocaleService.AutomaticLanguage("fr-FR", true),
+        service(true, true).automatic(browser("fr-CA,de;q=0.5")));
+    assertEquals(
+        new UserLocaleService.AutomaticLanguage("en-US", false),
+        service(true, true).automatic(browser("it-IT")));
+    assertEquals(
+        new UserLocaleService.AutomaticLanguage("en-US", false),
+        service(true, false).automatic(browser("fr-FR")));
+    verifyNoInteractions(userManager);
+  }
+
+  @Test
+  void suggestionsListTheBrowsersEnabledLanguagesThenTheDefaultWhateverTheDetection() {
+    UserLocaleService service = service(true, false);
+
+    assertEquals(
+        List.of("de-DE", "fr-FR", "en-US"),
+        service.suggestions(browser("de-AT,it;q=0.9,fr;q=0.8,de;q=0.7,en;q=0.6"), 4));
+    assertEquals(List.of("de-DE"), service.suggestions(browser("de-AT,fr"), 1));
+    assertEquals(List.of("en-US"), service.suggestions(List.of(), 4));
+  }
 }
