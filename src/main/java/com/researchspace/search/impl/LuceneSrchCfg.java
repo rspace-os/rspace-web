@@ -5,6 +5,7 @@ import com.axiope.search.InventorySearchConfig;
 import com.axiope.search.InventorySearchConfig.InventorySearchType;
 import com.axiope.search.SearchConfig;
 import com.axiope.search.SearchConstants;
+import com.axiope.search.TypedIdRestriction;
 import com.researchspace.model.PaginationCriteria;
 import com.researchspace.model.SearchDepth;
 import com.researchspace.model.User;
@@ -64,16 +65,11 @@ public class LuceneSrchCfg {
     }
   }
 
-  /** Caller-relative Booking filter copied from an Inventory search configuration. */
-  public Boolean getBookable() {
-    return delegate instanceof InventorySearchConfig inventory ? inventory.getBookable() : null;
-  }
-
-  /** Database identifiers that satisfy the caller-relative Booking predicate. */
-  public Set<Long> getBookableInstrumentIds() {
+  /** The typed ID restriction of an Inventory search configuration, or {@code null}. */
+  public TypedIdRestriction getIdRestriction() {
     return delegate instanceof InventorySearchConfig inventory
-        ? inventory.getBookableInstrumentIds()
-        : Set.of();
+        ? inventory.getIdRestriction()
+        : null;
   }
 
   public int getMaxResults() {
