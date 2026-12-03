@@ -1,7 +1,7 @@
 import { Temporal } from "@js-temporal/polyfill";
 import { useQuery } from "@tanstack/react-query";
 import { AlertTriangleIcon, CalendarRangeIcon, RefreshCwIcon, SearchIcon } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ApiV2ProblemError } from "@/modules/common/api/v2/ApiV2ProblemError";
 import { getListBookingConfigurationAuditEventsQueryKey } from "@/modules/common/api/v2/generated/booking-configurations/booking-configurations";
@@ -80,7 +80,6 @@ export function BookableItemAuditLog({ configurationId }: { configurationId: num
   const [today] = useState(() => Temporal.Now.plainDateISO("UTC"));
   const [draft, setDraft] = useState<AuditDateRange>(() => auditPresetRange(30, today));
   const [applied, setApplied] = useState<AuditDateRange>(draft);
-  const [search, setSearch] = useState("");
   const [action, setAction] = useState<BookingAuditAction | "">("");
   const [errors, setErrors] = useState<Partial<Record<AuditDateField, AuditDateError>>>({});
   const [page, setPage] = useState(0);
@@ -89,6 +88,16 @@ export function BookableItemAuditLog({ configurationId }: { configurationId: num
   const toRef = useRef<HTMLInputElement>(null);
   const resultsHeadingRef = useRef<HTMLHeadingElement>(null);
   const bounds = auditRangeToQuery(applied);
+
+  // The table owns the search text; its rows come from the query below, which reads that search.
+  const table = useTableList({
+    config: auditEventConfig,
+    dataSource: { type: "client", rows: [] },
+    features: { sorting: false, pagination: false, columns: false },
+    reserveEmptyRows: false,
+  });
+  const search = table.state.filters.search;
+  const filtering = table.tableProps.features.filtering;
 
   // Plain useQuery: the filters and live status stay mounted while results load, and failures show inline.
   const audit = useQuery({
@@ -112,24 +121,6 @@ export function BookableItemAuditLog({ configurationId }: { configurationId: num
     retry: false,
   });
   const errorKind = audit.isError ? requestError(audit.error) : null;
-
-  const table = useTableList({
-    config: auditEventConfig,
-    dataSource: {
-      type: "client",
-      rows: audit.isError ? [] : (audit.data?.rows.slice(page * 20, (page + 1) * 20) ?? []),
-    },
-    initialState: { filters: { search, expression: null } },
-    features: { sorting: false, pagination: false, columns: false },
-    reserveEmptyRows: false,
-  });
-
-  useEffect(() => {
-    const nextSearch = table.state.filters.search;
-    if (nextSearch === search) return;
-    setSearch(nextSearch);
-    setPage(0);
-  }, [search, table.state.filters.search]);
 
   const resetResultSet = () => {
     setPage(0);
@@ -321,6 +312,17 @@ export function BookableItemAuditLog({ configurationId }: { configurationId: num
       ) : (
         <TableList
           {...table.tableProps}
+          rows={audit.isError ? [] : (audit.data?.rows.slice(page * 20, (page + 1) * 20) ?? [])}
+          features={{
+            ...table.tableProps.features,
+            filtering: filtering && {
+              ...filtering,
+              onChange: (filters) => {
+                setPage(0);
+                filtering.onChange(filters);
+              },
+            },
+          }}
           clientSide={false}
           status={audit.isPending ? "loading" : audit.isFetching ? "refreshing" : "idle"}
           emptyDescription={
