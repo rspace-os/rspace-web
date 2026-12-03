@@ -32,9 +32,12 @@ function storyQueryClient() {
 export function BaseUiLanguageMenuStory({
   queryClient,
   signedIn = true,
+  reload,
 }: {
   queryClient?: QueryClient;
   signedIn?: boolean;
+  /** Replaces the page reload after a save, which a story cannot perform. */
+  reload?: () => void;
 }) {
   const [{ client, router }] = useState(() => {
     const seeded = queryClient ?? storyQueryClient();
@@ -42,7 +45,7 @@ export function BaseUiLanguageMenuStory({
     if (!signedIn) seeded.removeQueries({ queryKey: getGetCurrentUserQueryKey() });
     const history = createMemoryHistory({ initialEntries: ["/"] });
     const rootRoute = createRootRouteWithContext<AppBarRouteContext>()({
-      component: AppShell,
+      component: () => <AppShell reloadPage={reload} />,
       beforeLoad: (): AppBarRouteContext => ({
         appBar: { currentPage: "workspace", authenticated: signedIn },
       }),
@@ -81,14 +84,14 @@ export function BaseUiLanguageMenuStory({
 }
 
 /** The MUI page app bar with its Language entry, as the JSP, Inventory, Gallery and Apps pages render it. */
-export function MuiLanguageMenuStory() {
+export function MuiLanguageMenuStory({ reload }: { reload?: () => void }) {
   const [queryClient] = useState(storyQueryClient);
   return (
     <div style={{ margin: 0, padding: 0 }}>
       <StyledEngineProvider injectFirst>
         <ThemeProvider theme={createAccentedTheme(testAccentColor)}>
           <QueryClientProvider client={queryClient}>
-            <MuiLanguageChoice>
+            <MuiLanguageChoice reload={reload}>
               {(languageMenu) => (
                 <MuiAppBar variant="page" currentPage="workspace" accessibilityTips={{}} languageMenu={languageMenu} />
               )}

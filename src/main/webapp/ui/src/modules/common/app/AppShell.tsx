@@ -55,7 +55,12 @@ function CloseMobileSidebarOnNavigation() {
   return null;
 }
 
-export default function AppShell() {
+export default function AppShell({
+  reloadPage,
+}: {
+  /** Replaces the page reload after a language save; see {@link LanguageChoiceProvider}. */
+  reloadPage?: () => void;
+}) {
   const context = useMatches({ select: resolveAppBarContext });
   const appBarConfig: AppBarConfig | false = context.appBar ?? { currentPage: "rspace", authenticated: false };
   const renderSidebar = context.sidebar;
@@ -113,14 +118,14 @@ export default function AppShell() {
   );
   if (!renderSidebar) {
     return (
-      <LanguageChoiceProvider>
+      <LanguageChoiceProvider reload={reloadPage}>
         <div className="flex min-h-svh w-full flex-col">{content}</div>
       </LanguageChoiceProvider>
     );
   }
 
   return (
-    <LanguageChoiceProvider>
+    <LanguageChoiceProvider reload={reloadPage}>
       <SidebarProvider
         className="flex-col"
         style={{ "--app-header-height": "calc(3rem + 3px)" } as React.CSSProperties}

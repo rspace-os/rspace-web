@@ -16,31 +16,28 @@ import {
 } from "./__tests__/languageMocks";
 import { BaseUiLanguageMenuStory } from "./LanguageMenus.story";
 import { LanguageMenuPage } from "./pageObjects/LanguageMenuPage";
-import { setPageReload } from "./reloadPage";
 
 const menu = new LanguageMenuPage(/^Account Menu/);
 
 let reloads = 0;
-let restoreReload: () => void;
+// A reload the test cannot perform; also what staying at an unsaved-work prompt looks like.
+const countReload = () => {
+  reloads += 1;
+};
 
 beforeEach(() => {
   document.documentElement.lang = "en-US";
   reloads = 0;
-  // A reload the test cannot perform; also what staying at an unsaved-work prompt looks like.
-  restoreReload = setPageReload(() => {
-    reloads += 1;
-  });
 });
 
 afterEach(() => {
   cleanup();
-  restoreReload();
 });
 
 describe("Base UI app bar Language submenu", () => {
   test("lists Automatic, the suggestions, then every other language by native name", async () => {
     worker.use(...languagePreferenceHandlers({ preference: languagePreference({ suggested: ["fr-CA", "en-US"] }) }));
-    render(<BaseUiLanguageMenuStory />);
+    render(<BaseUiLanguageMenuStory reload={countReload} />);
 
     await menu.openSubmenu();
 
@@ -57,7 +54,7 @@ describe("Base UI app bar Language submenu", () => {
 
   test("works from the keyboard: type-ahead, then Escape returns to Language", async () => {
     worker.use(...languagePreferenceHandlers());
-    render(<BaseUiLanguageMenuStory />);
+    render(<BaseUiLanguageMenuStory reload={countReload} />);
     await menu.accountMenuButton.click();
     await expect.element(menu.languageEntry).toBeVisible();
 
@@ -74,7 +71,7 @@ describe("Base UI app bar Language submenu", () => {
   test("saves the choice and reloads the page in it", async () => {
     const saved: unknown[] = [];
     worker.use(...languagePreferenceHandlers({ onSave: (body) => saved.push(body) }));
-    render(<BaseUiLanguageMenuStory />);
+    render(<BaseUiLanguageMenuStory reload={countReload} />);
 
     await menu.choose(/^Deutsch/);
 
@@ -90,7 +87,7 @@ describe("Base UI app bar Language submenu", () => {
     });
     const saved: unknown[] = [];
     worker.use(...languagePreferenceHandlers({ holdSave, onSave: (body) => saved.push(body) }));
-    render(<BaseUiLanguageMenuStory />);
+    render(<BaseUiLanguageMenuStory reload={countReload} />);
     await menu.choose(/^English/);
     await expect.poll(() => saved).toHaveLength(1);
 
@@ -104,7 +101,7 @@ describe("Base UI app bar Language submenu", () => {
 
   test("scrolls past eight languages", async () => {
     worker.use(...languagePreferenceHandlers({ preference: languagePreference({ available: MANY_LANGUAGES }) }));
-    render(<BaseUiLanguageMenuStory />);
+    render(<BaseUiLanguageMenuStory reload={countReload} />);
 
     await menu.openSubmenu();
 
@@ -115,7 +112,7 @@ describe("Base UI app bar Language submenu", () => {
   test("staying at an unsaved-work prompt keeps the page's language until the next full page load", async () => {
     worker.use(...languagePreferenceHandlers());
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    render(<BaseUiLanguageMenuStory queryClient={queryClient} />);
+    render(<BaseUiLanguageMenuStory reload={countReload} queryClient={queryClient} />);
     await menu.choose(/^Deutsch/);
     await expect.poll(() => reloads).toBe(1);
 
@@ -127,7 +124,7 @@ describe("Base UI app bar Language submenu", () => {
 
     cleanup();
     document.documentElement.lang = "de-DE";
-    render(<BaseUiLanguageMenuStory />);
+    render(<BaseUiLanguageMenuStory reload={countReload} />);
     await menu.accountMenuButton.click();
 
     await expect.element(menu.languageEntry).toHaveAccessibleName("Language Deutsch (Deutschland)");
@@ -137,7 +134,7 @@ describe("Base UI app bar Language submenu", () => {
   test("a failed read hides only the Language entry", async () => {
     let reads = 0;
     worker.use(...languagePreferenceHandlers({ failRead: true, onRead: () => reads++ }));
-    render(<BaseUiLanguageMenuStory />);
+    render(<BaseUiLanguageMenuStory reload={countReload} />);
 
     await expect.poll(() => reads).toBeGreaterThan(0);
     await menu.accountMenuButton.click();
@@ -156,7 +153,7 @@ describe("Base UI app bar Language submenu", () => {
       ...languagePreferenceHandlers({ onRead: () => reads++ }),
     );
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    render(<BaseUiLanguageMenuStory queryClient={queryClient} signedIn={false} />);
+    render(<BaseUiLanguageMenuStory reload={countReload} queryClient={queryClient} signedIn={false} />);
 
     await expect.poll(() => queryClient.getQueryState(getGetCurrentUserQueryKey())?.status).toBe("error");
     await expect.element(page.getByRole("link", { name: "Log In" })).toBeVisible();
@@ -165,7 +162,7 @@ describe("Base UI app bar Language submenu", () => {
 
   test("a failed save shows an alert under the app bar and keeps the page", async () => {
     worker.use(...languagePreferenceHandlers({ failSave: true }));
-    render(<BaseUiLanguageMenuStory />);
+    render(<BaseUiLanguageMenuStory reload={countReload} />);
 
     await menu.choose(/^Deutsch/);
 
@@ -183,7 +180,7 @@ describe("Base UI app bar Language submenu", () => {
         onRead: () => reads++,
       }),
     );
-    render(<BaseUiLanguageMenuStory />);
+    render(<BaseUiLanguageMenuStory reload={countReload} />);
 
     await expect.poll(() => reads).toBeGreaterThan(0);
     await menu.accountMenuButton.click();
