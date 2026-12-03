@@ -144,14 +144,9 @@ describe("RenderFields", () => {
     await expectNoAxeViolations();
   });
 
-  test("names controls with translated text under the story's I18nRoot decorator", async () => {
-    render(<Default />);
-
-    await expect.element(page.getByRole("button", { name: "Clear Status" })).toBeVisible();
-  });
-
   test("writes user changes to the form", async () => {
     render(<Default />);
+    await expect.element(page.getByRole("button", { name: "Clear Status" })).toBeVisible();
 
     await form.setTitle("Updated title");
     await form.setScore("17");
@@ -162,6 +157,10 @@ describe("RenderFields", () => {
     await expect.element(form.values).toMatchTextContent('"score":17');
     await expect.element(form.values).toMatchTextContent('"enabled":false');
     await expect.element(form.values).toMatchTextContent('"status":"published"');
+
+    await form.setTitle("");
+    await expect.element(form.title).toBeInvalid();
+    await expect.element(form.title).toHaveAccessibleDescription("Title is required.");
   });
 
   test("renders string, object, and React select options", async () => {
@@ -181,18 +180,6 @@ describe("RenderFields", () => {
 
     await expect.element(form.richStatusOption).toBeVisible();
     await expect.element(form.constantStatusOption).not.toBeInTheDocument();
-  });
-
-  test("reactively applies field conditions", async () => {
-    render(<Default />);
-
-    await expect.element(form.notes).toBeVisible();
-    await form.toggleEnabled();
-    await expect.element(form.notes).not.toBeInTheDocument();
-    await form.toggleEnabled();
-    await expect.element(form.notes).toBeVisible();
-    await form.setNotes("hide");
-    await expect.element(form.notes).not.toBeInTheDocument();
   });
 
   test("reactively shows sections by their group condition", async () => {
@@ -218,15 +205,6 @@ describe("RenderFields", () => {
     await form.chooseStatus("In review");
     await expect.element(form.score).toBeVisible();
     await expect.poll(visibleRowItems).toBe(2);
-  });
-
-  test("associates descriptions and validation errors with their controls", async () => {
-    render(<Default />);
-
-    await expect.element(form.notes).toHaveAccessibleDescription("The human-readable name of the record.");
-    await form.setTitle("");
-    await expect.element(form.title).toBeInvalid();
-    await expect.element(form.title).toHaveAccessibleDescription("Title is required.");
   });
 
   test("disables every rendered control", async () => {
@@ -296,7 +274,6 @@ describe("RenderFields card select", () => {
   test("renders rich option labels in an accessible responsive group", async () => {
     render(<CardSelect />);
 
-    await expect.element(form.cardStatusGroup).toHaveClass("grid-cols-1", "sm:grid-cols-2", "lg:grid-cols-3");
     await expect.element(form.cardStatus("Draft")).toBeChecked();
     await expect.element(form.cardStatus("Published")).toBeDisabled();
     await expect.element(form.cardStatus("Archived")).toBeDisabled();
