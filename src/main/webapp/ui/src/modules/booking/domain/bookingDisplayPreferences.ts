@@ -1,17 +1,10 @@
 import { Temporal } from "@js-temporal/polyfill";
-import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
+import { useSuspenseQuery } from "@tanstack/react-query";
 import { uniq } from "es-toolkit";
-import type { ErrorType } from "@/modules/common/api/v2/apiV2Fetch";
 import type { BookingDisplayPreferences } from "@/modules/common/api/v2/generated/models/bookingDisplayPreferences";
 import type { BookingDisplayPreferencesReplacement } from "@/modules/common/api/v2/generated/models/bookingDisplayPreferencesReplacement";
 import type { BookingTimezoneMode } from "@/modules/common/api/v2/generated/models/bookingTimezoneMode";
-import {
-  getGetMyBookingPreferencesQueryKey,
-  getGetMyBookingPreferencesSuspenseQueryOptions,
-  getMyBookingPreferences,
-  replaceMyBookingPreferences,
-  resetMyBookingPreferences,
-} from "@/modules/common/api/v2/generated/users/users";
+import { getGetMyBookingPreferencesSuspenseQueryOptions } from "@/modules/common/api/v2/generated/users/users";
 import { validOpeningHours } from "./bookingOpeningHours";
 
 export type BookingDisplayPreferencesDocument = BookingDisplayPreferences;
@@ -81,19 +74,6 @@ export function bookingDisplayPreferencesQueryOptions() {
   });
 }
 
-export async function fetchBookingDisplayPreferences(signal?: AbortSignal): Promise<BookingDisplayPreferencesDocument> {
-  return mapBookingDisplayPreferences(await getMyBookingPreferences({ signal }));
-}
-export async function replaceBookingDisplayPreferences(
-  input: BookingDisplayPreferencesReplacement,
-): Promise<BookingDisplayPreferencesDocument> {
-  checkBookingDisplayPreferences(input);
-  return mapBookingDisplayPreferences(await replaceMyBookingPreferences(input));
-}
-export async function resetBookingDisplayPreferences(): Promise<void> {
-  await resetMyBookingPreferences();
-}
-
 export function minuteOfDay(value: string): number {
   if (value === "24:00") return 24 * 60;
   const [hour, minute] = value.split(":").map(Number);
@@ -151,24 +131,6 @@ export function useBookingDisplayPreferences(): ResolvedBookingDisplayPreference
   return resolveBookingDisplayPreferences(useSuspenseQuery(bookingDisplayPreferencesQueryOptions()).data);
 }
 
-export function useReplaceBookingDisplayPreferences() {
-  const options = useQueryClient();
-  return useMutation<BookingDisplayPreferencesDocument, ErrorType<unknown>, BookingDisplayPreferencesReplacement>({
-    mutationFn: replaceBookingDisplayPreferences,
-    onSuccess: (data) => options.setQueryData(getGetMyBookingPreferencesQueryKey(), data),
-  });
-}
-
-export function useResetBookingDisplayPreferences() {
-  const options = useQueryClient();
-  return useMutation<BookingDisplayPreferencesDocument, ErrorType<unknown>, void>({
-    mutationFn: async () => {
-      await resetBookingDisplayPreferences();
-      return fetchBookingDisplayPreferences();
-    },
-    onSuccess: (data) => options.setQueryData(getGetMyBookingPreferencesQueryKey(), data),
-  });
-}
 export function todayInTimeZone(timeZone: string, now = Temporal.Now.instant()): string {
   return now.toZonedDateTimeISO(timeZone).toPlainDate().toString();
 }
