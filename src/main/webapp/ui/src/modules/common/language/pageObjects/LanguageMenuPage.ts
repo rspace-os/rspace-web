@@ -59,6 +59,14 @@ export class LanguageMenuPage {
     return Boolean(popup && Math.abs(popup.top - entry.top) <= 1);
   }
 
+  /** Whether every submenu entry lies within the viewport's width. */
+  languagesFitViewport(): boolean {
+    return this.languages.elements().every((element) => {
+      const { left, right } = element.getBoundingClientRect();
+      return left >= 0 && right <= window.innerWidth;
+    });
+  }
+
   /** Whether the submenu's list is taller than its popup, so it scrolls. */
   submenuScrolls(): boolean {
     const list = this.languages.elements()[0]?.closest<HTMLElement>('[role="menu"]');
