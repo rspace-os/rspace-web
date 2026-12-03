@@ -16,6 +16,11 @@ export class DayTimelinePage {
     return page.getByRole("button", { name: `Show details for ${title}`, exact: false });
   }
 
+  /** The busy card's toggle, whose name switches between "Show details" and "Hide details". */
+  get busyToggle(): Locator {
+    return page.getByRole("button", { name: /details for Busy/ });
+  }
+
   hideButton(period: string, title: string): Locator {
     return this.popup(period).getByRole("button", { name: `Hide details for ${title}, ${period}`, exact: true });
   }
