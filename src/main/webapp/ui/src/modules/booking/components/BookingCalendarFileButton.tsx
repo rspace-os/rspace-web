@@ -1,7 +1,8 @@
+import { useMutation } from "@tanstack/react-query";
 import { CalendarArrowDownIcon } from "lucide-react";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { downloadBookingCalendarFile } from "@/modules/booking/domain/bookingCalendarFile";
+import { saveBookingCalendarFile } from "@/modules/booking/domain/bookingCalendarFile";
 import { Button } from "@/modules/common/ui/button";
 import { Spinner } from "@/modules/common/ui/spinner";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/modules/common/ui/tooltip";
@@ -36,30 +37,24 @@ export function BookingCalendarFileButton({
   iconOnly = false,
 }: BookingCalendarFileButtonProps) {
   const { t } = useTranslation("booking");
-  const active = useRef(false);
-  const [pending, setPending] = useState(false);
   const [announcement, setAnnouncement] = useState("");
   const [failed, setFailed] = useState(false);
   const accessibleLabel = t("calendar.file.accessibleLabel", { item: itemName, period });
   const shortLabel = t("calendar.file.label");
 
-  const download = async () => {
-    if (active.current) return;
-    active.current = true;
-    setPending(true);
-    setFailed(false);
-    setAnnouncement(t("calendar.file.preparing", { item: itemName, period }));
-    try {
-      const filename = await downloadBookingCalendarFile(bookingId);
-      setAnnouncement(t("calendar.file.downloaded", { filename }));
-    } catch {
+  const download = useMutation({
+    mutationFn: () => saveBookingCalendarFile(bookingId),
+    onMutate: () => {
+      setFailed(false);
+      setAnnouncement(t("calendar.file.preparing", { item: itemName, period }));
+    },
+    onSuccess: (filename) => setAnnouncement(t("calendar.file.downloaded", { filename })),
+    onError: () => {
       setFailed(true);
       setAnnouncement(t("calendar.file.failed", { item: itemName, period }));
-    } finally {
-      active.current = false;
-      setPending(false);
-    }
-  };
+    },
+  });
+  const pending = download.isPending;
 
   const button = (
     <Button
@@ -70,8 +65,7 @@ export function BookingCalendarFileButton({
       aria-disabled={pending || undefined}
       className={cn(pending && "cursor-progress", className)}
       onClick={() => {
-        if (pending) return;
-        void download();
+        if (!pending) download.mutate();
       }}
     >
       {pending ? <Spinner className="size-4" aria-hidden="true" /> : <CalendarArrowDownIcon aria-hidden="true" />}
