@@ -9,7 +9,7 @@ import { worker } from "@/__tests__/browserMocks";
 import { apiV2TokenHandler } from "@/__tests__/mocks/oauthTokenMocks";
 import { emulateHighContrast, expectNoAxeViolations } from "@/__tests__/pageObjects/accessibility";
 import { closeLanguagesSection } from "../LanguageSettingsEntrypoint";
-import { languageName, languageSettingsServer, shippedLanguages } from "./mocks/languageSettingsMocks";
+import { languageSettingsServer } from "./mocks/languageSettingsMocks";
 import { LanguagesSectionPage } from "./pageObjects/LanguagesSectionPage";
 
 /*
@@ -18,9 +18,10 @@ import { LanguagesSectionPage } from "./pageObjects/LanguagesSectionPage";
  */
 
 const sectionPage = new LanguagesSectionPage();
-const ENGLISH = languageName("en-US");
-const FRENCH = languageName("fr-FR");
-const GERMAN = languageName("de-DE");
+// Rows name their language natively, then in English when the two differ.
+const ENGLISH = "English (United States)";
+const FRENCH = "Français (France) French (France)";
+const GERMAN = "Deutsch (Deutschland) German (Germany)";
 const LEGACY_SETTINGS_URL = "/system/ajax/legacySettings";
 let legacyStyle: HTMLStyleElement;
 const pageLang = document.documentElement.getAttribute("lang");
@@ -183,7 +184,7 @@ describe("Languages section", () => {
     const region = sectionPage.tableRegion.element();
     expect(region.scrollHeight).toBeGreaterThan(region.clientHeight);
     expect(region.querySelectorAll('[role="checkbox"]')).toHaveLength(65);
-    const last = languageName(shippedLanguages().at(-1)?.tag ?? "");
+    const last = "Cymraeg Welsh";
     await sectionPage.enabled(last).click();
     await expect.element(sectionPage.enabled(last)).toBeChecked();
     expect(region.scrollTop).toBeGreaterThan(0);
@@ -208,7 +209,8 @@ describe("Languages section", () => {
 
   describe("from the keyboard", () => {
     // English is locked in the first row; the next two rows are the first languages a keyboard user can enable.
-    const [, second, third] = shippedLanguages().map((language) => languageName(language.tag));
+    const second = "Afrikaans";
+    const third = "Shqip Albanian";
     const hasFocus = (locator: typeof sectionPage.save) => locator.element().matches(":focus");
 
     test("tabs through the Enabled checkboxes in row order and toggles one with Space", async () => {
