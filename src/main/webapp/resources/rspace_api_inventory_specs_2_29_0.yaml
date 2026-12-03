@@ -4875,8 +4875,7 @@ components:
       description: |
         The id of a unit of measure. RSpace supports this fixed set of units. Ids never change and
         are never reused. Units of one category measure the same thing, so the server can convert
-        between them; units of different categories cannot be mixed. `GET /api/v1/units` returns
-        the same list with each unit's label and category.
+        between them; units of different categories cannot be mixed.
 
         | Id | Name | Unit | Symbol | Category |
         |---|---|---|---|---|
