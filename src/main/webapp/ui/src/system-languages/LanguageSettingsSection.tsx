@@ -1,7 +1,7 @@
 import { useForm, useSelector } from "@tanstack/react-form";
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { CheckIcon, SaveIcon } from "lucide-react";
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { useCallback, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { ApiV2Error, ApiV2ProblemError } from "@/modules/common/api/v2/ApiV2ProblemError";
@@ -110,10 +110,8 @@ export function LanguageSettingsSection() {
   // A 412 sticks until Reload fetches the current version; editing the stale draft must not clear it.
   const [stale, setStale] = useState(false);
   const [reloadFailed, setReloadFailed] = useState(false);
-  const reloadRef = useRef<HTMLButtonElement>(null);
+  // Reload disappears once it succeeds; focus on it moves here instead of leaving the form.
   const headingRef = useRef<HTMLHeadingElement>(null);
-  // Reload disappears once it succeeds; focus on it moves to the heading instead of leaving the form.
-  const focusHeadingAfterReload = useRef(false);
   const [checkboxCells, setCheckboxCells] = useState<ReadonlyMap<string, HTMLElement>>(() => new Map());
   const checkboxCell = useCallback((cell: HTMLElement) => {
     const tag = cell.dataset.languageTag;
@@ -139,15 +137,6 @@ export function LanguageSettingsSection() {
     },
   });
 
-  useEffect(() => {
-    if (stale) {
-      reloadRef.current?.focus();
-    } else if (focusHeadingAfterReload.current) {
-      focusHeadingAfterReload.current = false;
-      headingRef.current?.focus();
-    }
-  }, [stale]);
-
   const saved = mutation.isSuccess && !dirty;
   const pending = mutation.isPending;
   const languages = settings.languages;
@@ -168,14 +157,14 @@ export function LanguageSettingsSection() {
         .map((language) => language.tag),
     );
   };
-  const reload = async () => {
+  const reload = async (reloadHadFocus: boolean) => {
     const latest = await refetch();
     setReloadFailed(!latest.isSuccess);
     if (latest.isSuccess) {
-      focusHeadingAfterReload.current = reloadRef.current?.matches(":focus") ?? false;
       form.reset(formValues(latest.data));
       setStale(false);
       mutation.reset();
+      if (reloadHadFocus) headingRef.current?.focus();
     }
   };
 
@@ -198,7 +187,13 @@ export function LanguageSettingsSection() {
         </Heading>
         <div className="flex items-center gap-2">
           {stale ? (
-            <Button ref={reloadRef} type="button" variant="outline" onClick={() => void reload()}>
+            // Reload mounts exactly when a save answers 412 and takes focus from Save, which that disables.
+            <Button
+              type="button"
+              variant="outline"
+              autoFocus
+              onClick={(event) => void reload(event.currentTarget.matches(":focus"))}
+            >
               {t("languages.reload")}
             </Button>
           ) : null}
