@@ -122,7 +122,7 @@ public class SystemPropertyValue implements Serializable {
     this.property = property;
   }
 
-  @Column(nullable = false)
+  @Column(nullable = false, columnDefinition = "TEXT")
   public String getValue() {
     return value;
   }
