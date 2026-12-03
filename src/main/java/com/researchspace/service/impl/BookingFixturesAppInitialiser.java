@@ -12,7 +12,6 @@ import com.researchspace.model.booking.BookingConfiguration;
 import com.researchspace.model.booking.BookingConfigurationState;
 import com.researchspace.model.booking.BookingOpeningHoursEntry;
 import com.researchspace.model.booking.BookingSchedulingSettings;
-import com.researchspace.model.booking.ResolvedBookableTarget;
 import com.researchspace.model.inventory.Container;
 import com.researchspace.model.inventory.Instrument;
 import com.researchspace.model.inventory.InventoryRecord.InventorySharingMode;
@@ -49,13 +48,6 @@ public class BookingFixturesAppInitialiser extends AbstractAppInitializor {
   private final UserDao userDao;
   private final ContainerDao containerDao;
   private final InstrumentDao instrumentDao;
-  private final ContainerApiManager containerManager;
-  private final InstrumentEntityApiManager instrumentManager;
-  private final MessageSourceUtils messages;
-  private final BookingConfigurationManager configurationManager;
-  private final TimeSlotBookingManager bookingManager;
-  private final BookingConfigurationDao configurationDao;
-  private final TimeSlotBookingDao bookingDao;
   private final BookingInventoryFixtureFactory inventoryFixtures;
   private final BookingSchedulingFixtureFactory schedulingFixtures;
 
@@ -75,13 +67,6 @@ public class BookingFixturesAppInitialiser extends AbstractAppInitializor {
     this.userDao = userDao;
     this.containerDao = containerDao;
     this.instrumentDao = instrumentDao;
-    this.containerManager = containerManager;
-    this.instrumentManager = instrumentManager;
-    this.messages = messages;
-    this.configurationManager = configurationManager;
-    this.bookingManager = bookingManager;
-    this.configurationDao = configurationDao;
-    this.bookingDao = bookingDao;
     this.inventoryFixtures =
         new BookingInventoryFixtureFactory(
             containerDao, instrumentDao, containerManager, instrumentManager, messages);
@@ -351,9 +336,5 @@ public class BookingFixturesAppInitialiser extends AbstractAppInitializor {
         endMinute,
         purpose,
         owner);
-  }
-
-  private static ResolvedBookableTarget target(Instrument instrument) {
-    return BookingSchedulingFixtureFactory.target(instrument);
   }
 }
