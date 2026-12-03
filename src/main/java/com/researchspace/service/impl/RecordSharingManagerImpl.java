@@ -8,6 +8,7 @@ import static java.util.stream.Collectors.toSet;
 import com.ibm.icu.text.ListFormatter;
 import com.researchspace.core.util.ISearchResults;
 import com.researchspace.core.util.ListFormatUtils;
+import com.researchspace.core.util.SearchResultsImpl;
 import com.researchspace.core.util.TransformerUtils;
 import com.researchspace.dao.CommunicationDao;
 import com.researchspace.dao.FolderDao;
@@ -60,8 +61,11 @@ import com.researchspace.service.GroupManager;
 import com.researchspace.service.IContentInitializer;
 import com.researchspace.service.MessageSourceUtils;
 import com.researchspace.service.NotificationConfig;
+import com.researchspace.service.PropertyAudience;
 import com.researchspace.service.RecordSharingManager;
 import com.researchspace.service.ShareRecordMessageOrRequestDTO;
+import com.researchspace.service.SystemPropertyName;
+import com.researchspace.service.SystemPropertyPermissionManager;
 import com.researchspace.service.UserFolderCreator;
 import com.researchspace.service.UserManager;
 import java.util.ArrayList;
@@ -121,6 +125,7 @@ public class RecordSharingManagerImpl implements RecordSharingManager {
   private @Autowired DocumentSharedStateCalculator docSharedStatusCalculator;
   private @Autowired IPropertyHolder properties;
   private @Autowired MessageSourceUtils messages;
+  private @Autowired SystemPropertyPermissionManager systemPropertyPermissionManager;
   private PermissionFactory permFac = new DefaultPermissionFactory();
 
   @Override
@@ -238,7 +243,16 @@ public class RecordSharingManagerImpl implements RecordSharingManager {
   @Override
   public ISearchResults<RecordGroupSharing> listAllPublishedRecordsForInternet(
       PaginationCriteria<RecordGroupSharing> pagCrit) {
-    return groupshareRecordDao.listAllPublishedRecordsForInternet(pagCrit);
+    PropertyAudience publishers =
+        systemPropertyPermissionManager.getPropertyAudience(
+            SystemPropertyName.PUBLIC_SHARING.getPropertyName());
+    if (publishers.isNobody()) {
+      return SearchResultsImpl.emptyResult(pagCrit);
+    }
+    return groupshareRecordDao.listAllPublishedRecordsForInternet(
+        pagCrit,
+        publishers.allowedByDefault() ? null : publishers.allowingCommunityIds(),
+        publishers.denyingCommunityIds());
   }
 
   @Override

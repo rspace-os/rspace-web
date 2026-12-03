@@ -160,6 +160,11 @@ public interface RecordSharingManager {
   ISearchResults<RecordGroupSharing> listUserRecordsPublished(
       User subject, PaginationCriteria<RecordGroupSharing> pagCrit);
 
+  /**
+   * Lists records published on the internet whose publisher is still allowed to publish.
+   *
+   * @param pagCrit paging, sorting and search for the list
+   */
   ISearchResults<RecordGroupSharing> listAllPublishedRecordsForInternet(
       PaginationCriteria<RecordGroupSharing> pagCrit);
 }

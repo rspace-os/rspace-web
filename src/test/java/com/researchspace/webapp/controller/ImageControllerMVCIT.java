@@ -23,6 +23,7 @@ import com.researchspace.model.ImageBlob;
 import com.researchspace.model.RecordGroupSharing;
 import com.researchspace.model.User;
 import com.researchspace.model.field.Field;
+import com.researchspace.model.preference.HierarchicalPermission;
 import com.researchspace.model.record.StructuredDocument;
 import com.researchspace.testutils.RSpaceTestUtils;
 import com.researchspace.testutils.TestFactory;
@@ -658,6 +659,7 @@ public class ImageControllerMVCIT extends MVCTestBase {
 
   @Test
   public void saveSketchRefusedWithoutLogin() throws Exception {
+    setPublishing(HierarchicalPermission.ALLOWED);
     StructuredDocument doc = createBasicDocumentInRootFolderWithText(testUser, "any");
     EcatImageAnnotation sketch = addSketchToField(doc.getFields().get(0), testUser);
     assertEquals(ORIGINAL_SKETCH, sketch.getAnnotations());
@@ -674,6 +676,7 @@ public class ImageControllerMVCIT extends MVCTestBase {
 
   @Test
   public void guestCanViewSketchButNotSaveIt() throws Exception {
+    setPublishing(HierarchicalPermission.ALLOWED);
     EcatImageAnnotation sketch = createPublishedDocumentWithSketch();
     logoutCurrentUser();
     PublicDocumentsUtilities.loginAnonymousUser();

@@ -18,6 +18,8 @@ import com.researchspace.model.dtos.WorkspaceListingConfig;
 import com.researchspace.model.field.StringFieldForm;
 import com.researchspace.model.field.TextField;
 import com.researchspace.model.field.TextFieldForm;
+import com.researchspace.model.permissions.IPermissionUtils;
+import com.researchspace.model.permissions.PermissionType;
 import com.researchspace.model.record.BaseRecord;
 import com.researchspace.model.record.Notebook;
 import com.researchspace.model.record.RSForm;
@@ -65,6 +67,8 @@ public class JournalControllerTest extends SpringTransactionalTest {
   private static final String TEXT_FIELD_NAME = "TEXT ";
   private static final String TEST_DATA_RECORD_NAME = "RECORD NAME ";
   private @Autowired JournalController journalController;
+  private @Autowired IPermissionUtils permissionUtils;
+  @Mock private IPermissionUtils permissionUtilsMock;
 
   private MockServletContext sc;
 
@@ -114,6 +118,7 @@ public class JournalControllerTest extends SpringTransactionalTest {
   @AfterEach
   public void tearDown() throws Exception {
     super.tearDown();
+    journalController.setPermissionUtils(permissionUtils);
     RSpaceTestUtils.logout();
     subjectThreadState.clear();
   }
@@ -325,7 +330,9 @@ public class JournalControllerTest extends SpringTransactionalTest {
     final Long targetParent = 0l;
     when(folderManager.getNotebook(eq(targetParent))).thenReturn(notebookMock);
     when(notebookMock.getOwner()).thenReturn(userMock);
-    when(notebookMock.isPublished()).thenReturn(true);
+    journalController.setPermissionUtils(permissionUtilsMock);
+    when(permissionUtilsMock.isPermitted(notebookMock, PermissionType.READ, userMock))
+        .thenReturn(true);
     stubAuthenticatedUser(true);
     stubSearchResults();
     // test search should return 20 records
@@ -340,11 +347,17 @@ public class JournalControllerTest extends SpringTransactionalTest {
       throws IOException {
     final Long targetParent = 0l;
     when(folderManager.getNotebook(eq(targetParent))).thenReturn(notebookMock);
+    journalController.setPermissionUtils(permissionUtilsMock);
+    when(permissionUtilsMock.isPermitted(notebookMock, PermissionType.READ, userMock))
+        .thenReturn(false);
     stubAuthenticatedUser(true);
     Exception exception =
         assertThrows(
             AuthorizationException.class,
             () -> journalController.searchText("abc", targetParent, 0, mockPrincipal));
+    assertEquals(
+        journalController.getResourceNotFoundMessage("Notebook", targetParent),
+        exception.getMessage());
   }
 
   /** I've extended the stub because I need getRecord to not return certain records */
