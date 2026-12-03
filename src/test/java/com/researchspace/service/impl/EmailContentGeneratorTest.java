@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import com.researchspace.i18n.LanguageSettings;
 import com.researchspace.model.User;
 import com.researchspace.model.UserPreference;
 import com.researchspace.model.preference.Preference;
@@ -63,7 +64,7 @@ class EmailContentGeneratorTest {
     Map<String, Object> model = new HashMap<>();
     model.put("runAs", TestFactory.createAnyUser("runAsUser"));
     model.put("systemUser", TestFactory.createAnyUser("systemUser"));
-    setDeploymentLocale("de-DE");
+    setDefaultLanguage("de-DE");
     EmailContent content =
         generator.render(
             "email.admin.adminRunningAsUserNotification.subject",
@@ -86,10 +87,7 @@ class EmailContentGeneratorTest {
         generator,
         "userLocaleService",
         TestUserLocales.with(
-            "{\"enabled\":[\"en-US\",\"de-DE\"],\"default\":\"en-US\","
-                + "\"userChoice\":true,\"browserDetection\":false}",
-            List.of("en-US", "de-DE"),
-            userManager));
+            new LanguageSettings(List.of("en-US", "de-DE"), "en-US", true, false), userManager));
     Map<String, Object> model = new HashMap<>();
     model.put("runAs", TestFactory.createAnyUser("runAsUser"));
     model.put("systemUser", TestFactory.createAnyUser("systemUser"));
@@ -129,7 +127,7 @@ class EmailContentGeneratorTest {
     model.put("systemUser", systemUser);
     model.put("accountDisabled", "true");
 
-    setDeploymentLocale("en-GB");
+    setDefaultLanguage("en-GB");
     EmailContent content =
         generator.render(
             "email.account.accountEnablementNotification.subjectEnabled",
@@ -142,7 +140,7 @@ class EmailContentGeneratorTest {
 
   @Test
   void escapesNotificationOriginatorNames() {
-    setDeploymentLocale("en-US");
+    setDefaultLanguage("en-US");
     var originator = TestFactory.createAnyUser("actor");
     originator.setId(7L);
     originator.setFirstName("Actor <script>");
@@ -158,7 +156,7 @@ class EmailContentGeneratorTest {
     assertThat(content.plainTextContent()).contains("Actor <script>");
   }
 
-  private void setDeploymentLocale(String languageTag) {
+  private void setDefaultLanguage(String languageTag) {
     ReflectionTestUtils.setField(
         generator, "userLocaleService", TestUserLocales.withDefault(languageTag));
   }

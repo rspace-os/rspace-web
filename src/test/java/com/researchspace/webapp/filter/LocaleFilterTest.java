@@ -8,6 +8,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.researchspace.Constants;
+import com.researchspace.i18n.LanguageSettings;
 import com.researchspace.model.UserPreference;
 import com.researchspace.model.preference.Preference;
 import com.researchspace.service.UserLocaleService;
@@ -51,9 +52,7 @@ class LocaleFilterTest {
     // en-US, fr-FR and de-DE enabled; people choose; no browser detection
     UserLocaleService service =
         TestUserLocales.with(
-            "{\"enabled\":[\"en-US\",\"fr-FR\",\"de-DE\"],\"default\":\"en-US\","
-                + "\"userChoice\":true,\"browserDetection\":false}",
-            List.of("en-US", "fr-FR", "de-DE"),
+            new LanguageSettings(List.of("en-US", "fr-FR", "de-DE"), "en-US", true, false),
             userManager);
 
     MockServletContext servletContext = new MockServletContext();
