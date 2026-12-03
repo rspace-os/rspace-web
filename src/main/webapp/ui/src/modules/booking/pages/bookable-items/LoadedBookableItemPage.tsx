@@ -35,13 +35,13 @@ import { BookingConfigurationActionsMenu } from "./BookingConfigurationActionsMe
 import { lifecycleErrorKey } from "./bookableItemLifecycleHelpers";
 import type { BookingConfiguration } from "./bookingConfiguration";
 import { bookingResourceAccessAdapter } from "./bookingResourceAccess";
-import { type BookableItemTab, useLoadedBookableItemPageActions } from "./useLoadedBookableItemPageActions";
+import {
+  type BookableItemTab,
+  isBookableItemTab,
+  useLoadedBookableItemPageActions,
+} from "./useLoadedBookableItemPageActions";
 
 export type { BookableItemTab } from "./useLoadedBookableItemPageActions";
-
-export function bookableItemTab(tab: string | undefined): BookableItemTab {
-  return tab === "details" || tab === "audit" || tab === "access" ? tab : "details";
-}
 
 function PageTab({ value, disabled, children }: { value: BookableItemTab; disabled: boolean; children: ReactNode }) {
   return (
@@ -103,7 +103,7 @@ export function LoadedBookableItemPage({
     leaveMutation,
     cancelEdit,
     handleLifecycleAction,
-  } = useLoadedBookableItemPageActions({ configuration, globalId, tab });
+  } = useLoadedBookableItemPageActions({ configuration, globalId });
   const formId = `bookable-item-details-${useId()}`;
   const permanentConfirmationId = `${formId}-permanent-delete-confirmation`;
   const target = configuration.target;
@@ -129,8 +129,8 @@ export function LoadedBookableItemPage({
         <Tabs.Root
           value={tab}
           onValueChange={(value) => {
-            if (updateMutation.isPending) return;
-            setTab(bookableItemTab(value));
+            if (updateMutation.isPending || !isBookableItemTab(value)) return;
+            setTab(value);
           }}
           className="min-w-0 space-y-6"
         >
@@ -222,7 +222,7 @@ export function LoadedBookableItemPage({
                             type="button"
                             size="sm"
                             variant="ghost"
-                            onClick={() => setEdit(true)}
+                            onClick={() => void setEdit(true)}
                           >
                             <PencilIcon aria-hidden="true" />
                             {t("bookableItemDetails.edit")}

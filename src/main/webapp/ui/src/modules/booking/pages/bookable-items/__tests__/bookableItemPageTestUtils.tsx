@@ -3,17 +3,22 @@ import "@/__tests__/__mocks__/matchMedia";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   createMemoryHistory,
-  createRootRoute,
+  createRootRouteWithContext,
   createRoute,
   createRouter,
   Outlet,
   RouterProvider,
+  redirect,
 } from "@tanstack/react-router";
 import { render } from "@testing-library/react";
 import { Suspense } from "react";
 import { vi } from "vitest";
 import BookableItemPage from "@/modules/booking/pages/bookable-items/BookableItemPage";
-import { bookableItemSearch } from "@/modules/booking/pages/bookable-items/search";
+import {
+  bookableItemParams,
+  bookableItemSearch,
+  isBookableItemTabHidden,
+} from "@/modules/booking/pages/bookable-items/search";
 import { useCurrentUserQuery } from "@/modules/common/queries/currentUser";
 import { inheritedBrowserBookingPreferences } from "../../preferences/bookingPreferencesFixtures";
 import { bookableItemFixtures } from "../mocks/bookableItemsMocks";
@@ -43,7 +48,7 @@ export function setupPage() {
 export function renderPage(initialEntry = "/booking/bookable-items/IN123") {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   queryClient.setQueryData(getGetMyBookingPreferencesQueryKey(), inheritedBrowserBookingPreferences);
-  const root = createRootRoute({ component: Outlet });
+  const root = createRootRouteWithContext<{ queryClient: QueryClient }>()({ component: Outlet });
   const bookingRoute = createRoute({ getParentRoute: () => root, path: "/booking", component: Outlet });
   const router = createRouter({
     routeTree: root.addChildren([
@@ -51,12 +56,25 @@ export function renderPage(initialEntry = "/booking/bookable-items/IN123") {
         createRoute({
           getParentRoute: () => bookingRoute,
           path: "/bookable-items/$globalId/{-$tab}/",
+          params: bookableItemParams,
           validateSearch: bookableItemSearch,
+          // Mirrors the app route's tab check.
+          beforeLoad: async ({ context, params, search }) => {
+            if (await isBookableItemTabHidden(context.queryClient, params.globalId, params.tab)) {
+              throw redirect({
+                to: "/booking/bookable-items/$globalId/{-$tab}",
+                params: { globalId: params.globalId, tab: "details" },
+                search,
+                replace: true,
+              });
+            }
+          },
           component: BookableItemPage,
         }),
       ]),
     ]),
     history: createMemoryHistory({ initialEntries: [initialEntry] }),
+    context: { queryClient },
   });
   const result = render(
     <QueryClientProvider client={queryClient}>
