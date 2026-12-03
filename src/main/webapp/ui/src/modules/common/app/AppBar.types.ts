@@ -16,6 +16,16 @@ export type AppBarConfig = {
   /** false = auth-optional page: authenticated bar if logged in, else public bar. Default true = authenticated-only. */
   authenticated?: boolean;
   renderHamburger?: () => ReactNode;
+  /** The account menu's Language entry. */
+  languageMenu?: LanguageMenuSlot;
+};
+
+/** An account menu entry whose data loads ahead of the menu. */
+export type LanguageMenuSlot = {
+  /** Called once the signed-in person has loaded, so the entry is ready before the menu opens. */
+  prefetch: () => void;
+  /** Rendered in the open menu, before About RSpace. */
+  content: ReactNode;
 };
 
 export type NavItem = {

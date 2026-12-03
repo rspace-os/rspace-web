@@ -7,6 +7,7 @@ import {
   SettingsIcon,
   UserIcon,
 } from "lucide-react";
+import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import RSpaceLogo from "@/assets/branding/rspace/logo.svg";
 import RSpaceLogoTight from "@/assets/branding/rspace/logo-tight.svg";
@@ -45,10 +46,13 @@ export function PublicAppBar({ renderHamburger }: AppBarConfig) {
   );
 }
 
-export default function AuthenticatedAppBar({ renderHamburger, currentPage }: AppBarConfig) {
+export default function AuthenticatedAppBar({ renderHamburger, currentPage, languageMenu }: AppBarConfig) {
   const { t } = useTranslation("common");
   useCurrentUserEventSync();
   const { data: currentUser } = useCurrentUserQuery();
+  const prefetchLanguageMenu = languageMenu?.prefetch;
+  // Renders only once the current user has loaded, so an anonymous visitor never requests the preference.
+  useEffect(() => prefetchLanguageMenu?.(), [prefetchLanguageMenu]);
   const { data: appConfig } = useAppConfigQuery();
   const { data: nextMaintenance } = useNextMaintenanceQuery();
   const config = appConfig ?? DEFAULT_APP_CONFIG;
@@ -140,7 +144,11 @@ export default function AuthenticatedAppBar({ renderHamburger, currentPage }: Ap
           <BellIcon />
         </a>
         <AccessibilityTips />
-        <AccountMenu currentUser={currentUser} bannerImageUrl={config.branding.bannerImageUrl} />
+        <AccountMenu
+          currentUser={currentUser}
+          bannerImageUrl={config.branding.bannerImageUrl}
+          languageMenu={languageMenu?.content}
+        />
         <HelpMenu
           helpLinks={config.helpLinks}
           livechatProperties={{
