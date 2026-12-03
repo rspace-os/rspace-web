@@ -33,7 +33,7 @@ import {
 function LanguageMenuItem({ closeAccountMenu }: { closeAccountMenu: () => void }) {
   const { t } = useTranslation("common");
   const preference = useLanguagePreference();
-  const { save } = useLanguageChoice();
+  const { save, isSaving } = useLanguageChoice();
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const [layer, setLayer] = useState<HTMLLIElement | null>(null);
   if (!canChoose(preference)) return null;
@@ -97,6 +97,7 @@ function LanguageMenuItem({ closeAccountMenu }: { closeAccountMenu: () => void }
             role="menuitemradio"
             aria-checked={option.value === current}
             selected={option.value === current}
+            disabled={isSaving}
             onClick={() => choose(option.value)}
           >
             <ListItemIcon>{option.value === current ? <CheckIcon fontSize="small" /> : null}</ListItemIcon>

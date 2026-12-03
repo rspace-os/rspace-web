@@ -105,6 +105,25 @@ describe("MUI app bar Language submenu", () => {
     expect(reloads).toBe(0);
   });
 
+  test("offers no choice while a save is pending", async () => {
+    let releaseSave = () => {};
+    const holdSave = new Promise<void>((resolve) => {
+      releaseSave = resolve;
+    });
+    const saved: unknown[] = [];
+    worker.use(...languagePreferenceHandlers({ holdSave, onSave: (body) => saved.push(body) }));
+    render(<MuiLanguageMenuStory />);
+    await menu.choose(/^English/);
+    await expect.poll(() => saved).toHaveLength(1);
+
+    await menu.openSubmenu();
+
+    await expect.element(menu.language(/^Deutsch/)).toHaveAttribute("aria-disabled", "true");
+    releaseSave();
+    await expect.element(menu.language(/^Deutsch/)).not.toHaveAttribute("aria-disabled", "true");
+    expect(saved).toEqual([{ language: "en-US" }]);
+  });
+
   test("never reads the preference when the current user cannot be read", async () => {
     let userReads = 0;
     let reads = 0;
