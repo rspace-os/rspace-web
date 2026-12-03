@@ -1,9 +1,16 @@
 import { Temporal } from "@js-temporal/polyfill";
 import { Minus, Plus } from "lucide-react";
 import * as React from "react";
+import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import { todayInTimeZone } from "@/modules/booking/domain/bookingDisplayPreferences";
-import { dayMinuteToZonedTime, wallClockToDayMinute, zonedDayBounds } from "@/modules/booking/domain/bookingTime";
+import {
+  dayMinuteToZonedTime,
+  type NowPosition,
+  nowPosition,
+  wallClockToDayMinute,
+  zonedDayBounds,
+} from "@/modules/booking/domain/bookingTime";
 import { elapsedNowMinute, useBookingNow } from "@/modules/booking/domain/useBookingNow";
 import { Button } from "@/modules/common/ui/button";
 import { cn } from "@/modules/common/utils/cn";
@@ -107,6 +114,16 @@ function NowMarker({
   );
 }
 
+function dayTimelineNowLabel(t: TFunction<"booking">, position: NowPosition, time: string): string {
+  switch (position) {
+    case "after":
+      return t("dayTimeline.now.afterWindow", { time });
+    case "before":
+    case "inside":
+      return t("dayTimeline.now.current", { time });
+  }
+}
+
 export function DayTimeline({
   date,
   timezone,
@@ -184,8 +201,7 @@ export function DayTimeline({
   const densityHourWidth =
     hourWidth ?? BASE_HOUR_WIDTH + Math.max(0, density - EVENTS_PER_BASE_HOUR) * DENSITY_WIDTH_STEP;
   const visibleMinutes = Math.max(snapIncrementMinutes, endWindow - startWindow);
-  const nowEdge =
-    nowMinute === undefined ? null : nowMinute < startWindow ? "before" : nowMinute > endWindow ? "after" : "inside";
+  const nowEdge = nowMinute === undefined ? null : nowPosition(nowMinute, startWindow, endWindow, true);
 
   React.useLayoutEffect(() => {
     const scroller = scrollerRef.current;
@@ -221,12 +237,7 @@ export function DayTimeline({
   const formattedDate = Temporal.PlainDate.from(date).toLocaleString(i18n.language, { dateStyle: "full" });
   const nowTime =
     nowMinute === undefined || nowEdge === null ? null : formatMinuteWithDayOffset(date, timezone, nowMinute);
-  const nowLabel =
-    nowTime === null || nowEdge === null
-      ? null
-      : nowEdge === "after"
-        ? t("dayTimeline.now.afterWindow", { time: nowTime })
-        : t("dayTimeline.now.current", { time: nowTime });
+  const nowLabel = nowTime === null || nowEdge === null ? null : dayTimelineNowLabel(t, nowEdge, nowTime);
   const tableRow = variant === "table-row";
   const eventAreaTop = tableRow ? 32 : 64;
   const setScrollerRef = React.useCallback((node: HTMLElement | null) => {
