@@ -225,7 +225,6 @@ public class CloudUserManagerImpl implements CommunityUserManager {
         emailContentGenerator.renderFor(
             user,
             "email.account.emailChangeVerification.subject",
-            null,
             "emailChangeVerificationMsg.vm",
             rc);
 
@@ -243,7 +242,6 @@ public class CloudUserManagerImpl implements CommunityUserManager {
         emailContentGenerator.renderFor(
             user,
             "email.account.emailChangeConfirmation.subject",
-            null,
             "emailChangeConfirmationMsg.vm",
             model);
     log.info("Sending confirmation mail to {} at old email {}", user.getUsername(), oldEmail);

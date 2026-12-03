@@ -47,17 +47,9 @@ public class EmailContentGenerator {
    * @param recipient the person the email is for, or null for the default language
    */
   public EmailContent renderFor(
-      User recipient,
-      String subjectKey,
-      Object[] subjectArgs,
-      String htmlTemplate,
-      Map<String, Object> velocityModel) {
+      User recipient, String subjectKey, String htmlTemplate, Map<String, Object> velocityModel) {
     return render(
-        userLocaleService.getLocaleFor(recipient),
-        subjectKey,
-        subjectArgs,
-        htmlTemplate,
-        velocityModel);
+        userLocaleService.getLocaleFor(recipient), subjectKey, null, htmlTemplate, velocityModel);
   }
 
   private EmailContent render(
