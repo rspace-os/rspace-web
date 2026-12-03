@@ -939,9 +939,10 @@ function GalleryAppBar({
                         justifyContent: "flex-end",
                       }}
                     >
+                      {/* Repeats the app bar's banner; a named image is not allowed among a menu's items. */}
                       <img
                         src={bannerImgSrc}
-                        alt={t("appBar.brandingAlt")}
+                        alt=""
                         style={{
                           maxWidth: "120px",
                           display: "block",
