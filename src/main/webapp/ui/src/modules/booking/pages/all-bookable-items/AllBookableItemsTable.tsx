@@ -16,7 +16,10 @@ import { TooltipIconLink } from "@/modules/common/ui/tooltip-icon-link";
 import { cn } from "@/modules/common/utils/cn";
 import { ArchiveBookableItemDialog } from "../bookable-items/ArchiveBookableItemDialog";
 import { BookableItemActionTriggers } from "../bookable-items/BookableItemActionTriggers";
-import type { BookingConfigurationRow as AllBookableItem } from "../bookable-items/bookingConfiguration";
+import type {
+  BookableItemsPageRow as AllBookableItem,
+  BookingConfigurationRow,
+} from "../bookable-items/bookingConfiguration";
 import {
   archiveBookingConfiguration,
   permanentlyDeleteBookingConfiguration,
@@ -38,7 +41,7 @@ type AllBookableItemsTableProps = {
     permanent?: boolean,
     options?: import("@tanstack/react-query").InvalidateOptions,
   ) => Promise<void>;
-  onRestore: (row: AllBookableItem) => Promise<void>;
+  onRestore: (row: BookingConfigurationRow) => Promise<void>;
 };
 
 export function AllBookableItemsTable({
