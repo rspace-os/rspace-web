@@ -25,22 +25,30 @@ const LanguageChoiceContext = createContext<LanguageChoice | null>(null);
 const SAVED_EVENT = "rspace:language-preference-saved";
 
 /**
- * Read once per page: a save, in any React root, writes the saved preference into the cache, and a failed save reads
- * it again.
+ * A save, in any React root, writes the saved preference into the cache, and a failed save reads it again. Opening a
+ * menu reuses the page's prefetch within this window; after it, the menu shows the cached choice and reads it again,
+ * so a tab left open picks up a choice saved in another tab.
  */
-const STALE_TIME = Number.POSITIVE_INFINITY;
+const STALE_TIME = 60_000;
+
+/** The prefetch has no observer until a menu opens; keep it for the page's lifetime rather than the 5-minute default. */
+const GC_TIME = Number.POSITIVE_INFINITY;
 
 /**
  * Starts loading the preference, once per page, so a language entry is ready before its menu opens. Call it only for
  * a signed-in person: the request mints a token, and a refused token sends the page to the login page.
  */
 export function prefetchLanguagePreference(queryClient: QueryClient): void {
-  void queryClient.prefetchQuery({ ...getGetMyLanguagePreferenceQueryOptions(), staleTime: STALE_TIME });
+  void queryClient.prefetchQuery({
+    ...getGetMyLanguagePreferenceQueryOptions(),
+    staleTime: STALE_TIME,
+    gcTime: GC_TIME,
+  });
 }
 
 /** The signed-in person's language preference; suspends while it loads. */
 export function useLanguagePreference() {
-  return useGetMyLanguagePreferenceSuspense({ query: { staleTime: STALE_TIME } }).data;
+  return useGetMyLanguagePreferenceSuspense({ query: { staleTime: STALE_TIME, gcTime: GC_TIME } }).data;
 }
 
 /**
