@@ -2,6 +2,7 @@ import { ChevronRight, LockKeyhole, Wrench } from "lucide-react";
 import * as React from "react";
 import { useTranslation } from "react-i18next";
 import { zonedDayBounds } from "@/modules/booking/domain/bookingTime";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/modules/common/ui/collapsible";
 import { Popover, PopoverContent, PopoverTrigger } from "@/modules/common/ui/popover";
 import { UserBadge } from "@/modules/common/ui/user-badge";
 import { cn } from "@/modules/common/utils/cn";
@@ -75,6 +76,7 @@ export function DayTimelineEventCard({
     ? t("dayTimeline.event.hideDetails", { title: labelledTitle, period: exactPeriod })
     : t("dayTimeline.event.showDetails", { title: labelledTitle, period: exactPeriod });
 
+  // Collapsible has no outside-press dismissal, so a pointer down outside the expanded busy card closes it here.
   React.useEffect(() => {
     if (!isBusy || !isExpanded) return;
     const closeOnOutsidePointer = (pointerEvent: PointerEvent) => {
@@ -142,15 +144,12 @@ export function DayTimelineEventCard({
         )}
       </time>
       {isBusy ? (
-        <button
+        <CollapsibleTrigger
           ref={triggerRef}
-          type="button"
-          aria-controls={detailsId}
-          aria-expanded={isExpanded}
           aria-label={toggleLabel}
           className={triggerClassName}
-          onClick={() => setExpanded(!isExpanded)}
           onKeyDown={(keyboardEvent) => {
+            // Collapsible has no Escape dismissal, so Escape on the trigger closes the expanded card here.
             if (keyboardEvent.key !== "Escape" || !isExpanded) return;
             keyboardEvent.preventDefault();
             setExpanded(false);
@@ -178,10 +177,10 @@ export function DayTimelineEventCard({
         <ChevronRight className={cn("size-3.5 transition-transform", isExpanded && "rotate-90")} />
       </span>
       {isBusy ? (
-        <div id={detailsId} hidden={!isExpanded} className="relative z-20 space-y-1 pt-1">
+        <CollapsibleContent id={detailsId} keepMounted className="relative z-20 space-y-1 pt-1">
           <time className="block font-medium">{exactPeriod}</time>
           {isExpanded ? renderEventActions?.(event, exactPeriod) : null}
-        </div>
+        </CollapsibleContent>
       ) : null}
       {event.startMinute < 0 && <span className="absolute inset-y-0 left-0 w-1 bg-current" aria-hidden="true" />}
       {event.endMinute > zonedDayBounds(date, timezone).elapsedMinutes && (
@@ -190,7 +189,9 @@ export function DayTimelineEventCard({
     </article>
   );
 
-  if (event.kind === "booking" && event.privacy === "busy") return compactCard;
+  if (event.kind === "booking" && event.privacy === "busy") {
+    return <Collapsible open={isExpanded} onOpenChange={(open) => setExpanded(open)} render={compactCard} />;
+  }
 
   return (
     <Popover
