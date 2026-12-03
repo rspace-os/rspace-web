@@ -1,6 +1,6 @@
 import { Temporal } from "@js-temporal/polyfill";
 import { HttpResponse, http } from "msw";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { server } from "@/__tests__/mswServer";
 import type { BookingListDocument } from "@/modules/booking/domain/booking";
 import { apiV2Fields } from "@/modules/common/api/v2/apiV2Selected";
@@ -278,44 +278,38 @@ describe("dashboard booking data", () => {
 
   it("passes abort through pagination and does not request a later page", async () => {
     const controller = new AbortController();
-    const requests: RequestInit[] = [];
-    const originalFetch = globalThis.fetch;
-    const response = (docs: readonly BookingListDocument[], page: number) =>
-      new Response(JSON.stringify(collectionResponse(docs, { page, hasNextPage: true })), {
-        headers: { "Content-Type": "application/json" },
-      });
-    const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation(async (_input, init) => {
-      requests.push(init ?? {});
-      controller.abort();
-      return response(
-        [
-          dashboardBookingFixture(1, 1, {
-            ...testBookingOverrides,
-            start: Temporal.Instant.from("2026-08-01T10:00:00Z"),
-            end: Temporal.Instant.from("2026-08-01T11:00:00Z"),
-          }),
-        ],
-        1,
-      );
-    });
+    const requestSignalsAborted: boolean[] = [];
+    server.use(
+      http.get("/api/v2/bookings", ({ request }) => {
+        controller.abort();
+        requestSignalsAborted.push(request.signal.aborted);
+        return HttpResponse.json(
+          collectionResponse(
+            [
+              dashboardBookingFixture(1, 1, {
+                ...testBookingOverrides,
+                start: Temporal.Instant.from("2026-08-01T10:00:00Z"),
+                end: Temporal.Instant.from("2026-08-01T11:00:00Z"),
+              }),
+            ],
+            { page: 1, hasNextPage: true },
+          ),
+        );
+      }),
+    );
 
-    try {
-      await expect(
-        fetchMonthlyDashboardBookings({
-          requesterId: -1,
-          start: "2026-07-27T22:00:00Z",
-          end: "2026-09-06T22:00:00Z",
+    await expect(
+      fetchMonthlyDashboardBookings({
+        requesterId: -1,
+        start: "2026-07-27T22:00:00Z",
+        end: "2026-09-06T22:00:00Z",
 
-          signal: controller.signal,
-        }),
-      ).rejects.toThrow();
-    } finally {
-      fetchMock.mockRestore();
-      expect(globalThis.fetch).toBe(originalFetch);
-    }
+        signal: controller.signal,
+      }),
+    ).rejects.toThrow();
 
-    expect(requests).toHaveLength(1);
-    expect(requests[0].signal).toBe(controller.signal);
+    // The request follows the caller's signal, and no later page is requested.
+    expect(requestSignalsAborted).toEqual([true]);
   });
 
   it("keeps month boundaries and grouping in the requested timezone", () => {
