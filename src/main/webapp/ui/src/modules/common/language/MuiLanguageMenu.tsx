@@ -63,7 +63,11 @@ function LanguageMenuItem({ closeAccountMenu }: { closeAccountMenu: () => void }
         avatar={<TranslateIcon />}
         compact
         aria-haspopup="menu"
+        aria-expanded={Boolean(anchor)}
         onClick={(event) => setAnchor(event.currentTarget)}
+        onKeyDown={(event) => {
+          if (event.key === "ArrowRight") setAnchor(event.currentTarget);
+        }}
       />
       <Menu
         anchorEl={anchor}
