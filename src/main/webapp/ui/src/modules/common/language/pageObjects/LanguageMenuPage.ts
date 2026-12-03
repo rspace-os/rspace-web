@@ -12,6 +12,11 @@ export class LanguageMenuPage {
     return page.getByRole("menuitem", { name: /^Language/ });
   }
 
+  /** The Language entry while the MUI submenu is open, whose modal hides the account menu from the accessibility tree. */
+  get languageEntryUnderSubmenu(): Locator {
+    return page.getByRole("menuitem", { name: /^Language/, includeHidden: true });
+  }
+
   get aboutRSpace(): Locator {
     return page.getByRole("menuitem", { name: "About RSpace" });
   }
