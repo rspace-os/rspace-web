@@ -2173,7 +2173,6 @@ export default interface Resources {
       "menu": {
         "label": "Language"
       },
-      "nameWithOtherName": "{nativeName} ({otherName})",
       "notChanged": {
         "fromField": "Your language was not changed. {reason} Try again.",
         "fromMenu": "{reason} Try again from the account menu.",
