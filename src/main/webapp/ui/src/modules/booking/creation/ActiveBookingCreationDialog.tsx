@@ -165,6 +165,12 @@ export function ActiveBookingCreationDialog({ creation }: { creation: BookingCre
     },
     creation: true,
   });
+  // Keeps the policy's identity, so the timeline editor's adjuster is rebuilt only when the item or kind changes.
+  const policy = React.useMemo(
+    () =>
+      availabilityTarget ? timelinePolicy(availabilityTarget, maintenance ? "MAINTENANCE" : "BOOKING") : undefined,
+    [availabilityTarget, maintenance],
+  );
   const anchor = document.getElementById(creation.triggerId);
   const markerDraft = windowAdjustment ?? formState?.draft ?? creation.window;
 
@@ -175,9 +181,7 @@ export function ActiveBookingCreationDialog({ creation }: { creation: BookingCre
           creation={creation}
           draft={markerDraft}
           timeZone={preferences.timeZone}
-          policy={
-            availabilityTarget ? timelinePolicy(availabilityTarget, maintenance ? "MAINTENANCE" : "BOOKING") : undefined
-          }
+          policy={policy}
           onChange={creation.timelineAdjustable ? setWindowAdjustment : undefined}
         />
       ) : null}
