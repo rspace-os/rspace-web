@@ -1,10 +1,11 @@
 import "@/modules/common/styles/index.css";
-import { type FormStore, useForm, validate } from "@formisch/react";
+import { type FormStore, getInput, useForm, validate } from "@formisch/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render } from "@testing-library/react";
 import * as v from "valibot";
 import { afterEach, describe, expect, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
+import { expectNoAxeViolations } from "@/__tests__/pageObjects/accessibility";
 import type { StructuredFieldProps } from "@/modules/common/collection/config";
 import { resolveCollectionConfig } from "@/modules/common/collection/resolveConfig";
 import type { RelationshipSource } from "@/modules/common/relationship-picker/sources";
@@ -134,7 +135,15 @@ const config = resolveCollectionConfig<FrameDocument>({
 });
 
 let currentForm: FormStore | undefined;
-function FrameForm({ disabled = false, readOnly = false }: { disabled?: boolean; readOnly?: boolean }) {
+function FrameForm({
+  disabled = false,
+  readOnly = false,
+  seeded = {},
+}: {
+  disabled?: boolean;
+  readOnly?: boolean;
+  seeded?: Partial<FrameDocument>;
+}) {
   const form = useForm({
     schema,
     initialInput: {
@@ -151,6 +160,7 @@ function FrameForm({ disabled = false, readOnly = false }: { disabled?: boolean;
       collaboratorIds: [],
       instrumentId: null,
       rows: [],
+      ...seeded,
     },
   });
   currentForm = form;
@@ -237,20 +247,84 @@ describe("collection form field frame", () => {
     expect(fieldRoot("Title")).toHaveAttribute("data-disabled", "true");
   });
 
-  test.each([
-    ["text", controls.Title],
-    ["multiline", controls.Notes],
-    ["number", controls.Score],
-  ])("a disabled %s control rejects edits", async (_, control) => {
-    render(<FrameForm disabled />);
-    await expect.element(control()).toBeDisabled();
-  });
-
   test("a read-only field is not disabled", async () => {
     render(<FrameForm readOnly />);
     await expect.element(controls.Title()).not.toBeDisabled();
     await expect.element(controls.Title()).toHaveAttribute("readonly");
     expect(fieldRoot("Title")).toHaveAttribute("data-disabled", "true");
+  });
+
+  test.each([
+    {
+      control: "Title",
+      path: "title",
+      edit: async () => {
+        await userEvent.click(controls.Title());
+        await userEvent.keyboard("changed");
+      },
+    },
+    {
+      control: "Score",
+      path: "score",
+      edit: async () => {
+        await userEvent.click(controls.Score());
+        await userEvent.keyboard("{ArrowUp}9");
+      },
+    },
+    {
+      control: "Modified",
+      path: "modifiedAt",
+      edit: async () => {
+        (controls.Modified().element() as HTMLInputElement).focus();
+        await userEvent.keyboard("{ArrowUp}");
+      },
+    },
+    {
+      control: "Status",
+      path: "status",
+      edit: async () => {
+        await userEvent.click(controls.Status(), { force: true });
+        await userEvent.keyboard("{ArrowDown}{ArrowDown}{Enter}");
+      },
+    },
+    {
+      control: "Size",
+      path: "size",
+      edit: async () => {
+        await userEvent.click(page.getByRole("radio", { name: "large" }), { force: true });
+      },
+    },
+    {
+      control: "Owner",
+      path: "ownerId",
+      edit: async () => {
+        await userEvent.click(controls.Owner(), { force: true });
+        await userEvent.keyboard("{Backspace}{Escape}");
+      },
+    },
+  ] as const)("a read-only $control control keeps its value through an edit", async ({ path, edit }) => {
+    const seeded = {
+      title: "A",
+      score: 1,
+      modifiedAt: "2026-08-17T10:00:00.000Z",
+      status: "draft",
+      size: "small",
+      ownerId: "u1",
+    } as const;
+    render(<FrameForm readOnly seeded={seeded} />);
+    await expect.element(controls.Title()).toBeVisible();
+
+    await edit();
+
+    expect(getInput(currentForm as FormStore, { path: [path] })).toEqual(seeded[path]);
+  });
+
+  test("passes accessibility checks with every control invalid, including a custom array editor", async () => {
+    render(<FrameForm />);
+    await validate(currentForm as FormStore);
+    await expect.element(controls.Rows()).toHaveAttribute("aria-invalid", "true");
+
+    await expectNoAxeViolations();
   });
 
   test("a multi-input editor keeps each input's own label and id", async () => {

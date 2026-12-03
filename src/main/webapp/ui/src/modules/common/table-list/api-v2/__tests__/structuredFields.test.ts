@@ -223,17 +223,88 @@ describe("declared structured fields", () => {
       visibleFields: ["rows", "owners"] as const,
     };
     expect(resolved.toRequestParams(state).fields?.records).toBe("id,title,rows,owners");
-    expect(() => resolved.toRequestParams({ ...state, sorting: [{ field: "rows", direction: "asc" }] })).toThrow();
+    expect(() => resolved.toRequestParams({ ...state, sorting: [{ field: "rows", direction: "asc" }] })).toThrow(
+      "Field is not sortable: rows",
+    );
     expect(() =>
       resolved.toRequestParams({
         ...state,
         filters: { search: "", expression: { kind: "comparison", field: "rows", operator: "equals", value: "one" } },
       }),
-    ).toThrow();
+    ).toThrow("Field is not filterable: rows");
   });
 
   it("rejects configured structured fields with a missing extension or incompatible type", () => {
     expect(() => adapter(metadata({}))).toThrow("must declare x-rspace-fields");
     expect(() => adapter(metadata({ rows: { ...rows, type: "object" } }))).toThrow("has a different structured type");
+  });
+
+  describe("against configured children", () => {
+    const rowsField = config.fields[2];
+    const withRows = (overrides: Record<string, unknown>) =>
+      ({
+        ...config,
+        fields: config.fields.map((field) => (field.name === "rows" ? { ...rowsField, ...overrides } : field)),
+      }) as typeof config;
+    const childrenOf = (field: unknown) => (field as { fields: Record<string, unknown>[] }).fields;
+    const resolvedRows = (supplied: typeof config) =>
+      createApiV2CollectionAdapter({ config: supplied, documentSchema, metadata: metadata() }).config.fields.find(
+        (entry) => entry.name === "rows",
+      );
+
+    it("keeps the API's constraints over a configured child that loosens them", () => {
+      const loosened = withRows({
+        fields: [
+          {
+            name: "dayOfWeek",
+            type: "number",
+            labelKey: "tableListExamples:fields.score",
+            required: false,
+            writeConstraints: { minimum: 0, maximum: 99 },
+          },
+          {
+            name: "details",
+            type: "object",
+            labelKey: "tableListExamples:fields.notes",
+            fields: [{ name: "label", type: "text", labelKey: "tableListExamples:fields.title", maximumLength: 100 }],
+          },
+        ],
+      });
+
+      const [dayOfWeek, details] = childrenOf(resolvedRows(loosened));
+      expect(dayOfWeek).toMatchObject({ required: true, writeConstraints: { minimum: 1, maximum: 7 } });
+      expect(childrenOf(details)[0]).toMatchObject({
+        name: "label",
+        labelKey: "tableListExamples:fields.title",
+        maximumLength: 12,
+      });
+    });
+
+    it("takes only the label of a configured child whose type differs", () => {
+      const retyped = withRows({
+        fields: [{ name: "dayOfWeek", type: "text", labelKey: "tableListExamples:fields.title", maximumLength: 5 }],
+      });
+      const [dayOfWeek] = childrenOf(resolvedRows(retyped));
+
+      expect(dayOfWeek).toMatchObject({ type: "number", labelKey: "tableListExamples:fields.title" });
+      expect(dayOfWeek).not.toHaveProperty("maximumLength");
+    });
+
+    it("keeps a field the configuration marks read-only read-only", () => {
+      const writable = { ...rows, readOnly: false };
+      const resolved = createApiV2CollectionAdapter({
+        config: withRows({ readOnly: true }),
+        documentSchema,
+        metadata: metadata({ rows: writable }),
+      }).config.fields.find((entry) => entry.name === "rows");
+
+      expect(resolved).toMatchObject({ readOnly: true });
+    });
+
+    it("rejects a scalar configuration for a field the API declares as structured", () => {
+      expect(() => adapter(metadata({ rows, title: rows }))).toThrow(
+        "Collection config field title must use type array",
+      );
+    });
   });
 });
