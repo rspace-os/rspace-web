@@ -1,3 +1,4 @@
+import { Temporal } from "@js-temporal/polyfill";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
@@ -336,6 +337,57 @@ describe("TableList data table", () => {
     const bookerIndex = getIndexOfTableCell(headerRow, "Booker");
     const bookerCells = bodyRows.map((row) => within(row).getAllByRole("cell")[bookerIndex].textContent);
     expect(bookerCells).toEqual(["Ada", "Grace", "Linus"]);
+  });
+
+  it("sorts a client-side date-time column of instants through its header control", async () => {
+    const user = userEvent.setup();
+    type TimedRecord = { id: string; title: string; modifiedAt: Temporal.Instant };
+    const timedConfig = resolveCollectionConfig<TimedRecord>({
+      slug: "timedRecords",
+      idField: "id",
+      labels: { singularKey: "tableListExamples:record", pluralKey: "tableListExamples:records" },
+      useAsTitle: "title",
+      defaultColumns: ["title", "modifiedAt"],
+      fields: [
+        { name: "id", type: "text", labelKey: "tableListExamples:fields.id", list: false },
+        { name: "title", type: "text", labelKey: "tableListExamples:fields.title" },
+        { name: "modifiedAt", type: "dateTime", labelKey: "tableListExamples:fields.modified" },
+      ],
+    } satisfies CollectionConfig<TimedRecord>);
+    const timedRows: readonly TimedRecord[] = [
+      { id: "1", title: "Middle", modifiedAt: Temporal.Instant.from("2026-08-02T10:00:00Z") },
+      { id: "2", title: "Earlier", modifiedAt: Temporal.Instant.from("2026-08-01T10:00:00Z") },
+      { id: "3", title: "Later", modifiedAt: Temporal.Instant.from("2026-08-03T10:00:00Z") },
+    ];
+
+    function Harness() {
+      const [sorting, setSorting] = useState<readonly { field: keyof TimedRecord; direction: "asc" | "desc" }[]>([]);
+      return (
+        <TableList<TimedRecord>
+          config={timedConfig}
+          rows={timedRows}
+          getRowId={(row) => row.id}
+          clientSide
+          features={{
+            filtering: false,
+            sorting: { value: sorting, onChange: setSorting },
+            pagination: false,
+            columns: false,
+          }}
+        />
+      );
+    }
+
+    render(<Harness />);
+    const modifiedHeader = screen.getByRole("columnheader", { name: "tableListExamples:fields.modified" });
+    await user.click(within(modifiedHeader).getByRole("button", { name: "common:tableList.actions.sortBy" }));
+
+    expect(modifiedHeader).toHaveAttribute("aria-sort", "descending");
+    const titles = within(screen.getByRole("table"))
+      .getAllByRole("row")
+      .slice(1)
+      .map((row) => within(row).getAllByRole("cell")[0].textContent);
+    expect(titles).toEqual(["Later", "Middle", "Earlier"]);
   });
 
   it("selects and clears only the visible rows while retaining unloaded IDs", async () => {
