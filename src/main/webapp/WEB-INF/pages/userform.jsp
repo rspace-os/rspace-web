@@ -262,6 +262,8 @@
 	<div class="col-xs-9">
 		<hr />
 		<c:if test="${canEdit == true}">
+			<%-- The Language field (languagePreference bundle); empty when only one language is enabled. --%>
+			<div id="languagePreference" class="col-xs-12"></div>
 			<jsp:include page="/WEB-INF/pages/admin/userprofile/preferences.jsp" />
 			<hr class="col-xs-12" />
 		</c:if>
@@ -611,3 +613,6 @@
 <rst:bundle bundle="oAuth" />
 <rst:bundle bundle="connectedApps" />
 <rst:bundle bundle="labgroupsTable" />
+<c:if test="${canEdit}">
+	<rst:bundle bundle="languagePreference" />
+</c:if>
