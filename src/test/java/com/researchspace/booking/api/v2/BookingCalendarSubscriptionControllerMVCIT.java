@@ -4,9 +4,7 @@ import static com.researchspace.featureflags.FeatureFlags.BOOKING_ENABLED;
 import static com.researchspace.testutils.BookingResourceTestFixtures.configureBooking;
 import static com.researchspace.testutils.BookingResourceTestFixtures.enableBookings;
 import static com.researchspace.testutils.BookingResourceTestFixtures.useSnapshotIsolation;
-import static org.hamcrest.Matchers.containsString;
-import static org.hamcrest.Matchers.not;
-import static org.hamcrest.Matchers.startsWith;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
@@ -22,6 +20,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.jayway.jsonpath.JsonPath;
 import com.researchspace.api.v1.model.ApiInstrument;
 import com.researchspace.api.v1.model.ApiInventoryRecordInfo.ApiInventorySharingMode;
 import com.researchspace.api.v1.model.ApiUser;
@@ -130,8 +129,10 @@ class BookingCalendarSubscriptionControllerMVCIT {
             .perform(get(USER_SUBSCRIPTION_PATH).header("apiKey", apiKey))
             .andExpect(status().isOk())
             .andExpect(header().string(HttpHeaders.ETAG, "\"inactive\""))
-            .andExpect(header().string("Cache-Control", containsString("no-store")))
-            .andExpect(header().string("Cache-Control", containsString("private")))
+            .andExpect(
+                response ->
+                    assertThat(response.getResponse().getHeader("Cache-Control"))
+                        .contains("no-store", "private"))
             .andExpect(jsonPath("$.active").value(false))
             .andExpect(jsonPath("$.subscriptionUrl").value((Object) null))
             .andReturn();
@@ -316,7 +317,9 @@ class BookingCalendarSubscriptionControllerMVCIT {
                 .header("apiKey", apiKey)
                 .header(HttpHeaders.IF_MATCH, gzipped))
         .andExpect(status().isOk())
-        .andExpect(header().string(HttpHeaders.ETAG, not(userEtag)));
+        .andExpect(
+            response ->
+                assertNotEquals(userEtag, response.getResponse().getHeader(HttpHeaders.ETAG)));
     mockMvc
         .perform(
             post(USER_SUBSCRIPTION_PATH + "/rotate")
@@ -400,8 +403,10 @@ class BookingCalendarSubscriptionControllerMVCIT {
     mockMvc
         .perform(get(path(configurationId)).header("apiKey", apiKey))
         .andExpect(status().isOk())
-        .andExpect(header().string("Cache-Control", containsString("no-store")))
-        .andExpect(header().string("Cache-Control", containsString("private")))
+        .andExpect(
+            response ->
+                assertThat(response.getResponse().getHeader("Cache-Control"))
+                    .contains("no-store", "private"))
         .andExpect(jsonPath("$.active").value(false))
         .andExpect(jsonPath("$.updatedAt").value((Object) null))
         .andExpect(jsonPath("$.subscriptionUrl").value((Object) null));
@@ -425,8 +430,10 @@ class BookingCalendarSubscriptionControllerMVCIT {
     mockMvc
         .perform(delete(path(configurationId)).header("apiKey", apiKey))
         .andExpect(status().isNoContent())
-        .andExpect(header().string("Cache-Control", containsString("no-store")))
-        .andExpect(header().string("Cache-Control", containsString("private")))
+        .andExpect(
+            response ->
+                assertThat(response.getResponse().getHeader("Cache-Control"))
+                    .contains("no-store", "private"))
         .andExpect(jsonPath("$").doesNotExist());
     mockMvc
         .perform(get(path(configurationId)).header("apiKey", apiKey))
@@ -450,10 +457,17 @@ class BookingCalendarSubscriptionControllerMVCIT {
     mockMvc
         .perform(get(ITEM_LINKS_PATH).header("apiKey", apiKey))
         .andExpect(status().isOk())
-        .andExpect(header().string("Cache-Control", containsString("no-store")))
+        .andExpect(
+            response ->
+                assertThat(response.getResponse().getHeader("Cache-Control")).contains("no-store"))
         .andExpect(jsonPath("$.docs.length()").value(1))
         .andExpect(jsonPath("$.docs[0].configurationId").value(configurationId))
-        .andExpect(jsonPath("$.docs[0].itemGlobalId").value(startsWith("IN")))
+        .andExpect(
+            response ->
+                assertThat(
+                        JsonPath.<String>read(
+                            response.getResponse().getContentAsString(), "$.docs[0].itemGlobalId"))
+                    .startsWith("IN"))
         .andExpect(jsonPath("$.docs[0].itemName").isString())
         .andExpect(jsonPath("$.docs[0].updatedAt").isString())
         .andExpect(jsonPath("$.docs[0].subscriptionUrl").value(url));
@@ -712,8 +726,10 @@ class BookingCalendarSubscriptionControllerMVCIT {
         mockMvc
             .perform(post(path(configurationId)).header("apiKey", apiKey))
             .andExpect(status().isCreated())
-            .andExpect(header().string("Cache-Control", containsString("no-store")))
-            .andExpect(header().string("Cache-Control", containsString("private")))
+            .andExpect(
+                response ->
+                    assertThat(response.getResponse().getHeader("Cache-Control"))
+                        .contains("no-store", "private"))
             .andExpect(jsonPath("$.active").value(true))
             .andExpect(jsonPath("$.updatedAt").isString())
             .andExpect(jsonPath("$.subscriptionUrl").isNotEmpty())
