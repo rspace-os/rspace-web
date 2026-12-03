@@ -23,11 +23,15 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
+import org.mockito.ArgumentCaptor;
+import org.mockito.Captor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.core.io.FileSystemResource;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.ResponseEntity;
+import org.springframework.util.MultiValueMap;
 import org.springframework.web.client.RestTemplate;
 
 @ExtendWith(MockitoExtension.class)
@@ -36,6 +40,7 @@ class SnapgeneWSClientImplTest {
   private static final byte[] DOWNLOADED = "converted".getBytes(StandardCharsets.UTF_8);
 
   @Mock RestTemplate template;
+  @Captor ArgumentCaptor<HttpEntity<MultiValueMap<String, Object>>> request;
   @TempDir File tempDir;
   SnapgeneWSClientImpl client;
 
@@ -71,6 +76,13 @@ class SnapgeneWSClientImplTest {
     String enzymes = client.enzymes(writeFile("sequence.fasta"), new ReportEnzymesConfig()).get();
 
     assertEquals("enzymes", enzymes);
+    verify(template)
+        .exchange(
+            eq(URI.create("http://snapgene.example/snapgene/reportEnzymes")),
+            eq(HttpMethod.POST),
+            request.capture(),
+            eq(String.class));
+    assertThat(sentFile(request.getValue())).doesNotExist();
     File tmp = FileUtils.getTempDirectory();
     assertThat(new File(tmp, serverFileName)).doesNotExist();
     assertThat(new File(tmp, new File(serverFileName).getName())).doesNotExist();
@@ -94,6 +106,38 @@ class SnapgeneWSClientImplTest {
 
     assertArrayEquals(DOWNLOADED, png);
     verify(template, times(1)).getForEntity(any(URI.class), eq(byte[].class));
+  }
+
+  @Test
+  void convertedDnaFileIsDeletedAfterPngExport() throws IOException {
+    when(template.exchange(
+            eq(URI.create("http://snapgene.example/snapgene/importDNAFile")),
+            eq(HttpMethod.POST),
+            any(HttpEntity.class),
+            eq(SnapgeneResponse.class)))
+        .thenReturn(ResponseEntity.ok(response("converted.dna")));
+    when(template.exchange(
+            eq(URI.create("http://snapgene.example/snapgene/exportPng")),
+            eq(HttpMethod.POST),
+            request.capture(),
+            eq(SnapgeneResponse.class)))
+        .thenReturn(ResponseEntity.ok(response("map.png")));
+    when(template.getForEntity(any(URI.class), eq(byte[].class)))
+        .thenReturn(ResponseEntity.ok(DOWNLOADED));
+
+    byte[] png =
+        client
+            .uploadAndDownloadPng(
+                writeFile("sequence.fasta"), GeneratePngMapConfig.builder().build())
+            .get();
+
+    assertArrayEquals(DOWNLOADED, png);
+    assertThat(sentFile(request.getValue())).doesNotExist();
+  }
+
+  private static File sentFile(HttpEntity<MultiValueMap<String, Object>> entity)
+      throws IOException {
+    return ((FileSystemResource) entity.getBody().getFirst("file")).getFile();
   }
 
   private SnapgeneResponse response(String outputFileName) {
