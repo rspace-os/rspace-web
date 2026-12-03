@@ -4,7 +4,6 @@ import type { ApiV2ReadOperation, ApiV2ResourceEntry } from "@/modules/common/ap
 import type { ResourceAccessDocument } from "@/modules/common/api/v2/generated/models/resourceAccessDocument";
 import type { ResourceAccessReplacement } from "@/modules/common/api/v2/generated/models/resourceAccessReplacement";
 import type { ResourceGranteeDirectoryDocument } from "@/modules/common/api/v2/generated/models/resourceGranteeDirectoryDocument";
-import { accessDocument } from "./domain";
 
 export type AccessResource = ApiV2ResourceEntry<
   string,
@@ -48,28 +47,6 @@ export type AccessMutationFactories = {
     options?: { mutation?: UseMutationOptions<void, ErrorType<unknown>, { id: number }> },
   ) => UseMutationOptions<void, ErrorType<unknown>, { id: number }>;
 };
-
-export async function fetchResourceAccess(resource: Pick<AccessResource, "access">, id: number, signal?: AbortSignal) {
-  return accessDocument(await resource.access.request(id, { signal }));
-}
-
-export async function replaceResourceAccess(
-  resource: Pick<AccessResource, "replaceAccess">,
-  id: number,
-  version: number,
-  assignments: ReadonlyArray<{ granteeKey: string; role: string }>,
-) {
-  return accessDocument(
-    await resource.replaceAccess(id, { assignments: [...assignments] }, { "If-Match": `"${version}"` }),
-  );
-}
-
-export async function leaveResource(
-  resource: ApiV2ResourceEntry<string, Pick<AccessResource, "leaveAccess">>,
-  id: number,
-): Promise<void> {
-  return resource.leaveAccess(id);
-}
 
 export async function searchResourceGrantees(
   resource: Pick<AccessResource, "grantees">,
