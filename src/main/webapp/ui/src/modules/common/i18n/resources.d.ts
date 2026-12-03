@@ -12677,6 +12677,7 @@ export default interface Resources {
       "conflict": "Another system administrator changed these settings. Reload to see their changes, then make yours again.",
       "loadFailed": "The language settings could not be loaded.",
       "reload": "Reload",
+      "saveFailed": "The language settings could not be saved.",
       "saved": "Saved",
       "savedNotice": "Saved. Pages people already have open keep their language until they reload.",
       "table": {

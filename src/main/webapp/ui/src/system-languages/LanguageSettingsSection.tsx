@@ -3,8 +3,9 @@ import { CheckIcon, SaveIcon } from "lucide-react";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
-import { ApiV2ProblemError } from "@/modules/common/api/v2/ApiV2ProblemError";
+import { ApiV2Error, ApiV2ProblemError } from "@/modules/common/api/v2/ApiV2ProblemError";
 import type { AdminLanguage } from "@/modules/common/api/v2/generated/models/adminLanguage";
+import { ApiV2IdentityChangedError } from "@/modules/common/api/v2/tokenProvider";
 import { Button } from "@/modules/common/ui/button";
 import { Checkbox } from "@/modules/common/ui/checkbox";
 import { FieldError } from "@/modules/common/ui/field";
@@ -79,6 +80,13 @@ function AudienceLabel({ audience }: { audience: Audience }) {
     case "browser":
       return t("languages.audience.browser");
   }
+}
+
+/** API v2 failures carry translated messages; anything else gets a generic one. */
+function SaveFailedMessage({ error }: { error: Error }) {
+  const { t } = useTranslation("system");
+  if (error instanceof ApiV2Error || error instanceof ApiV2IdentityChangedError) return error.message;
+  return t("languages.saveFailed");
 }
 
 /**
@@ -201,7 +209,9 @@ export function LanguageSettingsSection() {
       {stale ? (
         <FieldError role="alert">{reloadFailed ? t("languages.loadFailed") : t("languages.conflict")}</FieldError>
       ) : mutation.isError ? (
-        <FieldError role="alert">{mutation.error.message}</FieldError>
+        <FieldError role="alert">
+          <SaveFailedMessage error={mutation.error} />
+        </FieldError>
       ) : null}
       <p role="status" className={saved ? "text-sm text-muted-foreground" : "sr-only"}>
         {saved ? t("languages.savedNotice") : null}
