@@ -1,5 +1,8 @@
 package com.researchspace.booking.api.v2;
 
+import static com.researchspace.model.booking.BookingSchedulingSettings.MAX_BOOKING_DURATION_MINUTES;
+import static com.researchspace.model.booking.BookingSchedulingSettings.MAX_BUFFER_MINUTES;
+
 import com.fasterxml.jackson.databind.JsonNode;
 import com.researchspace.api.v2.auth.ApiV2Caller;
 import com.researchspace.api.v2.controller.ApiV2ConditionalRequest;
@@ -125,7 +128,9 @@ public final class BookingSettingsController {
   @Schema(name = "BookingSettingsPatch")
   public record SettingsPatch(
       @Min(value = 1, message = "{errors.api.v2.bookingConfiguration.granularity.invalid}")
-          @Max(value = 527040, message = "{errors.api.v2.bookingConfiguration.granularity.invalid}")
+          @Max(
+              value = MAX_BOOKING_DURATION_MINUTES,
+              message = "{errors.api.v2.bookingConfiguration.granularity.invalid}")
           @Schema(
               types = {"integer", "null"},
               nullable = true)
@@ -153,20 +158,20 @@ public final class BookingSettingsController {
               uniqueItems = false)
           JsonNode openingHours,
       @Min(value = 0, message = "{errors.api.v2.bookingConfiguration.buffer.invalid}")
-          @Max(value = 10_080, message = "{errors.api.v2.bookingConfiguration.buffer.invalid}")
+          @Max(value = MAX_BUFFER_MINUTES, message = "{errors.api.v2.bookingConfiguration.buffer.invalid}")
           @Schema(
               types = {"integer", "null"},
               nullable = true)
           Long bufferBeforeMinutes,
       @Min(value = 0, message = "{errors.api.v2.bookingConfiguration.buffer.invalid}")
-          @Max(value = 10_080, message = "{errors.api.v2.bookingConfiguration.buffer.invalid}")
+          @Max(value = MAX_BUFFER_MINUTES, message = "{errors.api.v2.bookingConfiguration.buffer.invalid}")
           @Schema(
               types = {"integer", "null"},
               nullable = true)
           Long bufferAfterMinutes,
       @Min(value = 0, message = "{errors.api.v2.bookingConfiguration.maximumDuration.invalid}")
           @Max(
-              value = 527_040,
+              value = MAX_BOOKING_DURATION_MINUTES,
               message = "{errors.api.v2.bookingConfiguration.maximumDuration.invalid}")
           @Schema(
               types = {"integer", "null"},
@@ -177,14 +182,14 @@ public final class BookingSettingsController {
               nullable = true)
           Boolean allowDoubleBooking,
       @Pattern(
-              regexp = "(?:[01]\\d|2[0-3]):[0-5]\\d",
+              regexp = BookingOpeningHoursCodec.WALL_TIME_PATTERN,
               message = "{errors.api.v2.bookingDisplayPreferences.availabilityWindow.invalid}")
           @Schema(
               types = {"string", "null"},
               nullable = true)
           String availabilityWindowStart,
       @Pattern(
-              regexp = "(?:(?:[01]\\d|2[0-3]):[0-5]\\d|24:00)",
+              regexp = BookingOpeningHoursCodec.CLOSING_TIME_PATTERN,
               message = "{errors.api.v2.bookingDisplayPreferences.availabilityWindow.invalid}")
           @Schema(
               types = {"string", "null"},
