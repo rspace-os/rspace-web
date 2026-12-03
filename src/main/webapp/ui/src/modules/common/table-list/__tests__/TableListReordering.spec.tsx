@@ -1,6 +1,17 @@
 import "@/modules/common/styles/index.css";
 import { cleanup, render } from "@testing-library/react";
 import { afterEach, describe, expect, test } from "vitest";
+import {
+  columnDragOverlayText,
+  columnWidth,
+  filterDraftOrder,
+  filterPreviewOffset,
+  filterScrollTop,
+  itemLeft,
+  itemTop,
+  itemWidth,
+  resizeIndicatorTransform,
+} from "./pageObjects/layoutReads";
 import { TableListReorderingPage } from "./pageObjects/TableListReorderingPage";
 import { reorderingStorageKey, reorderingWhere, TableListReorderingStory } from "./TableListReordering.story";
 
@@ -35,13 +46,13 @@ describe("TableList drag and drop", () => {
 
     const title = table.columnHandle("Title");
     const score = table.columnHandle("Score");
-    const titleWidthBefore = table.itemWidth(title);
-    const scoreBefore = table.itemLeft(score);
+    const titleWidthBefore = itemWidth(title);
+    const scoreBefore = itemLeft(score);
     await table.startMouseDrag(title);
     await table.moveMouseTo(score);
 
-    await expect.poll(() => table.itemLeft(score)).toBeLessThan(scoreBefore);
-    await expect.poll(() => table.itemWidth(title)).toBe(titleWidthBefore);
+    await expect.poll(() => itemLeft(score)).toBeLessThan(scoreBefore);
+    await expect.poll(() => itemWidth(title)).toBe(titleWidthBefore);
     await expect.element(table.columnState).toHaveTextContent("title,owner,score");
     await expect.element(table.commitCounts).toHaveTextContent("0,0,0");
 
@@ -65,7 +76,7 @@ describe("TableList drag and drop", () => {
     await expect.element(table.commitCounts).toHaveTextContent("0,0,0");
     await table.finishMouseDrag();
 
-    await expect.poll(() => table.text(table.columnState)).toBe("owner,score");
+    await expect.element(table.columnState).toHaveTextContent("owner,score");
     await expect.element(table.commitCounts).toHaveTextContent("0,0,1");
 
     await table.startMouseDrag(table.columnHandle("Enabled"));
@@ -74,17 +85,17 @@ describe("TableList drag and drop", () => {
     await expect.element(table.commitCounts).toHaveTextContent("0,0,1");
     await table.finishMouseDrag();
 
-    await expect.poll(() => table.text(table.columnState)).toContain("enabled");
-    await expect.poll(() => table.text(table.columnState)).not.toContain("title");
+    await expect.element(table.columnState).toMatchTextContent("enabled");
+    await expect.element(table.columnState).not.toMatchTextContent("title");
     await expect.element(table.commitCounts).toHaveTextContent("0,0,2");
 
     await table.resetCommitCounts();
-    const stateBeforeHiddenReorder = table.text(table.columnState);
+    const stateBeforeHiddenReorder = table.columnState.element().textContent ?? "";
     await table.startMouseDrag(table.hiddenColumnHandle("Modified"));
     await table.moveMouseTo(table.hiddenColumnHandle("Title"));
     await table.finishMouseDrag();
 
-    await expect.poll(() => table.text(table.columnState)).toBe(stateBeforeHiddenReorder);
+    await expect.element(table.columnState).toHaveTextContent(stateBeforeHiddenReorder);
     await expect.element(table.commitCounts).toHaveTextContent("0,0,0");
   });
 
@@ -93,7 +104,7 @@ describe("TableList drag and drop", () => {
     await table.openColumns();
 
     await table.startMouseDrag(table.hiddenColumnHandle("Enabled"));
-    await expect.poll(() => table.columnDragOverlayText()).toBe("Enabled");
+    await expect.poll(() => columnDragOverlayText()).toBe("Enabled");
     await table.moveMouseToColumnDropZoneEdge("shown");
     await expect.element(table.shownColumnHandle("Enabled")).toBeInTheDocument();
 
@@ -109,7 +120,7 @@ describe("TableList drag and drop", () => {
     const table = await renderStory();
     await table.openSorting();
 
-    await table.keyboardMoveDown(table.sortingHandle(1));
+    await table.keyboardMove(table.sortingHandle(1), "{ArrowDown}");
 
     await expect.element(table.sortingState).toHaveTextContent("owner:asc,title:asc,score:desc");
     await expect.element(table.commitCounts).toHaveTextContent("0,1,0");
@@ -118,8 +129,8 @@ describe("TableList drag and drop", () => {
       .toBe("Title was dropped over Owner.");
 
     await table.resetCommitCounts();
-    const beforeCancel = table.text(table.sortingState);
-    await table.keyboardCancelMove(table.sortingHandle(1));
+    const beforeCancel = table.sortingState.element().textContent ?? "";
+    await table.keyboardMove(table.sortingHandle(1), "{ArrowDown}", "{Escape}");
 
     await expect.element(table.sortingState).toHaveTextContent(beforeCancel);
     await expect.element(table.commitCounts).toHaveTextContent("0,0,0");
@@ -137,19 +148,19 @@ describe("TableList drag and drop", () => {
 
     const first = table.sortingHandle(1);
     const third = table.sortingHandle(3);
-    const thirdBefore = table.itemTop(third);
+    const thirdBefore = itemTop(third);
     table.startTouchDrag(first);
-    await expect.poll(() => table.isDragging(first)).toBe(true);
+    await expect.element(table.sortingItem(1)).toHaveClass("opacity-60");
     await table.moveTouchTo(table.sortingHandle(2));
     await table.moveTouchTo(third);
 
-    await expect.poll(() => table.itemTop(third)).toBeLessThan(thirdBefore);
+    await expect.poll(() => itemTop(third)).toBeLessThan(thirdBefore);
 
     await expect.element(table.sortingState).toHaveTextContent("title:asc,owner:asc,score:desc");
     await expect.element(table.commitCounts).toHaveTextContent("0,0,0");
     await table.finishTouchDrag();
 
-    await expect.poll(() => table.text(table.sortingState)).toBe("owner:asc,score:desc,title:asc");
+    await expect.element(table.sortingState).toHaveTextContent("owner:asc,score:desc,title:asc");
     await expect.element(table.commitCounts).toHaveTextContent("0,1,0");
   });
 
@@ -157,10 +168,10 @@ describe("TableList drag and drop", () => {
     const table = await renderStory();
     await table.openSorting();
 
-    const stateBefore = table.text(table.sortingState);
+    const stateBefore = table.sortingState.element().textContent ?? "";
     await table.swipeDragHandle(table.sortingHandle(1), table.sortingHandle(3));
 
-    await expect.poll(() => table.text(table.sortingState)).toBe(stateBefore);
+    await expect.element(table.sortingState).toHaveTextContent(stateBefore);
     await expect.element(table.commitCounts).toHaveTextContent("0,0,0");
   });
 
@@ -168,10 +179,10 @@ describe("TableList drag and drop", () => {
     const table = await renderStory();
     await table.openColumns();
 
-    await table.keyboardMoveUp(table.hiddenColumnHandle("Enabled"));
+    await table.keyboardMove(table.hiddenColumnHandle("Enabled"), "{ArrowUp}");
 
     await expect.element(table.shownColumnHandle("Enabled")).toBeInTheDocument();
-    await expect.poll(() => table.text(table.columnState)).toContain("enabled");
+    await expect.element(table.columnState).toMatchTextContent("enabled");
     await expect.element(table.commitCounts).toHaveTextContent("0,0,1");
     await expect
       .poll(() => document.querySelector('[id^="DndLiveRegion"]')?.textContent)
@@ -185,21 +196,21 @@ describe("TableList drag and drop", () => {
     await table.startMouseDrag(table.filterHandle(1));
     await table.moveMouseNearFilterBottom();
 
-    await expect.poll(() => table.filterScrollTop(), { timeout: 3000 }).toBeGreaterThan(0);
+    await expect.poll(() => filterScrollTop(table.filterList), { timeout: 3000 }).toBeGreaterThan(0);
     await expect.element(table.filterState).toHaveTextContent(initialFilters);
     await expect.element(table.commitCounts).toHaveTextContent("0,0,0");
 
     // Keep the pointer at the edge until auto-scroll previews a drop after the final row.
-    await expect.poll(() => table.filterPreviewOffset(12), { timeout: 12000 }).toBeLessThan(0);
+    await expect.poll(() => filterPreviewOffset(table.filterHandle(12)), { timeout: 12000 }).toBeLessThan(0);
     await table.finishMouseDrag();
 
-    await expect.poll(() => table.filterDraftOrder()).toBe(reorderedFilters);
+    await expect.poll(() => filterDraftOrder(table.filterList)).toBe(reorderedFilters);
 
     await expect.element(table.filterState).toHaveTextContent(initialFilters);
     await expect.element(table.commitCounts).toHaveTextContent("0,0,0");
     await table.applyFilters();
 
-    await expect.poll(() => table.text(table.filterState)).toBe(reorderedFilters);
+    await expect.element(table.filterState).toHaveTextContent(reorderedFilters);
     await expect.element(table.commitCounts).toHaveTextContent("1,0,0");
   });
 
@@ -207,7 +218,7 @@ describe("TableList drag and drop", () => {
     const table = await renderStory(true);
     await table.openColumns();
 
-    const stateBefore = table.text(table.columnState);
+    const stateBefore = table.columnState.element().textContent ?? "";
     const storageBefore = localStorage.getItem(reorderingStorageKey);
     await table.startMouseDrag(table.columnHandle("Title"));
     await table.moveMouseTo(table.columnHandle("Score"));
@@ -222,30 +233,30 @@ describe("TableList drag and drop", () => {
 describe("TableList column resizing", () => {
   test("resizes field and React columns without persisting their widths", async () => {
     const table = await renderStory(true);
-    const searchBefore = table.text(table.searchParameters);
+    const searchBefore = table.searchParameters.element().textContent ?? "";
     const storageBefore = localStorage.getItem(reorderingStorageKey);
 
-    const titleBefore = table.columnWidth("Title");
+    const titleBefore = columnWidth(table.resizeHandle("Title"));
     await table.startMouseColumnResize("Title");
     await table.moveMouseColumnResize(64);
-    await expect.poll(() => table.columnWidth("Title")).toBe(titleBefore);
-    await expect.poll(() => table.resizeIndicatorTransform("Title")).toBe("translateX(64px)");
+    await expect.poll(() => columnWidth(table.resizeHandle("Title"))).toBe(titleBefore);
+    await expect.poll(() => resizeIndicatorTransform(table.resizeHandle("Title"))).toBe("translateX(64px)");
     await table.finishMouseColumnResize();
-    await expect.poll(() => table.columnWidth("Title")).toBeGreaterThan(titleBefore + 48);
-    await expect.poll(() => table.resizeIndicatorTransform("Title")).toBe("translateX(0px)");
+    await expect.poll(() => columnWidth(table.resizeHandle("Title"))).toBeGreaterThan(titleBefore + 48);
+    await expect.poll(() => resizeIndicatorTransform(table.resizeHandle("Title"))).toBe("translateX(0px)");
 
     await table.resizeColumnWithTouch("Owner", -300);
-    await expect.poll(() => table.columnWidth("Owner")).toBeGreaterThanOrEqual(119);
-    await expect.poll(() => table.columnWidth("Owner")).toBeLessThan(121);
+    await expect.poll(() => columnWidth(table.resizeHandle("Owner"))).toBeGreaterThanOrEqual(119);
+    await expect.poll(() => columnWidth(table.resizeHandle("Owner"))).toBeLessThan(121);
 
     await table.resizeColumnWithKeyboard("Actions", "{ArrowLeft}{ArrowLeft}{ArrowLeft}");
-    await expect.poll(() => table.columnWidth("Actions")).toBeGreaterThanOrEqual(95);
-    await expect.poll(() => table.columnWidth("Actions")).toBeLessThan(97);
+    await expect.poll(() => columnWidth(table.resizeHandle("Actions"))).toBeGreaterThanOrEqual(95);
+    await expect.poll(() => columnWidth(table.resizeHandle("Actions"))).toBeLessThan(97);
 
     await table.resizeColumnWithKeyboard("Actions", "{Enter}");
-    await expect.poll(() => table.columnWidth("Actions")).toBeGreaterThanOrEqual(119);
+    await expect.poll(() => columnWidth(table.resizeHandle("Actions"))).toBeGreaterThanOrEqual(119);
 
-    expect(table.text(table.searchParameters)).toBe(searchBefore);
+    expect(table.searchParameters.element().textContent ?? "").toBe(searchBefore);
     expect(localStorage.getItem(reorderingStorageKey)).toBe(storageBefore);
   });
 });

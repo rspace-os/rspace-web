@@ -1,67 +1,6 @@
 import { type Locator, page, userEvent } from "vitest/browser";
-
-type Point = { x: number; y: number };
-
-function center(element: Element): Point {
-  const rect = element.getBoundingClientRect();
-  return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
-}
-
-function itemFor(handle: Locator): HTMLElement {
-  const item = handle.element().closest<HTMLElement>('li, [data-slot="badge"]');
-  if (!item) throw new Error(`No sortable item contains ${handle.toString()}`);
-  return item;
-}
-
-function touch(target: EventTarget, point: Point): Touch {
-  const init: TouchInit = {
-    identifier: 1,
-    target,
-    clientX: point.x,
-    clientY: point.y,
-    screenX: point.x,
-    screenY: point.y,
-    pageX: point.x,
-    pageY: point.y,
-    radiusX: 1,
-    radiusY: 1,
-    rotationAngle: 0,
-    force: 1,
-  };
-  return init as Touch;
-}
-
-function fallbackTouchEvent(): typeof TouchEvent {
-  const fallback = class extends Event {} as unknown as typeof TouchEvent;
-  Object.defineProperty(window, "TouchEvent", { configurable: true, value: fallback });
-  return fallback;
-}
-
-function touchEvent(type: string, target: EventTarget, point: Point): TouchEvent {
-  const contact = touch(target, point);
-  const ending = type === "touchend" || type === "touchcancel";
-  let TouchEventConstructor = window.TouchEvent;
-  if (!TouchEventConstructor) {
-    TouchEventConstructor = fallbackTouchEvent();
-  }
-  let event: TouchEvent;
-  try {
-    event = new TouchEventConstructor(type, { bubbles: true, cancelable: true });
-  } catch {
-    TouchEventConstructor = fallbackTouchEvent();
-    event = new TouchEventConstructor(type, { bubbles: true, cancelable: true });
-  }
-  Object.defineProperties(event, {
-    touches: { value: ending ? [] : [contact] },
-    targetTouches: { value: ending ? [] : [contact] },
-    changedTouches: { value: [contact] },
-  });
-  return event;
-}
-
-async function nextFrame(): Promise<void> {
-  await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
-}
+import { center, nextFrame, type Point } from "./layoutReads";
+import { touchEvent } from "./touchEvents";
 
 export class TableListReorderingPage {
   private mousePosition: Point | null = null;
@@ -125,6 +64,10 @@ export class TableListReorderingPage {
     return page.getByRole("button", { name: `Drag sort rule ${number}` });
   }
 
+  sortingItem(number: number): Locator {
+    return this.sortingList.getByRole("listitem").filter({ has: this.sortingHandle(number) });
+  }
+
   columnHandle(label: string): Locator {
     return page.getByRole("button", { name: `Drag ${label} column` });
   }
@@ -180,56 +123,6 @@ export class TableListReorderingPage {
     await userEvent.click(this.removeSort(label));
   }
 
-  text(locator: Locator): string {
-    return locator.element().textContent ?? "";
-  }
-
-  itemTop(handle: Locator): number {
-    return itemFor(handle).getBoundingClientRect().top;
-  }
-
-  itemLeft(handle: Locator): number {
-    return itemFor(handle).getBoundingClientRect().left;
-  }
-
-  itemWidth(handle: Locator): number {
-    return itemFor(handle).getBoundingClientRect().width;
-  }
-
-  isDragging(handle: Locator): boolean {
-    return itemFor(handle).classList.contains("opacity-60");
-  }
-
-  columnDragOverlayText(): string {
-    return document.querySelector<HTMLElement>('[data-slot="badge"][aria-hidden="true"]')?.textContent?.trim() ?? "";
-  }
-
-  filterScrollTop(): number {
-    return this.filterList.element().scrollTop;
-  }
-
-  filterPreviewOffset(number: number): number {
-    return new DOMMatrixReadOnly(itemFor(this.filterHandle(number)).style.transform).m42;
-  }
-
-  filterDraftOrder(): string {
-    return Array.from(this.filterList.element().querySelectorAll<HTMLInputElement>('input[type="text"]'))
-      .map((input) => input.value)
-      .join(",");
-  }
-
-  columnWidth(label: string): number {
-    const header = this.resizeHandle(label).element().closest("th");
-    if (!header) throw new Error(`No column header contains the ${label} resize handle`);
-    return header.getBoundingClientRect().width;
-  }
-
-  resizeIndicatorTransform(label: string): string {
-    const indicator = this.resizeHandle(label).element().querySelector<HTMLElement>('span[aria-hidden="true"]');
-    if (!indicator) throw new Error(`No resize indicator found for ${label}`);
-    return indicator.style.transform;
-  }
-
   async startMouseColumnResize(label: string): Promise<void> {
     // Hovering scrolls the handle and the test iframe into view, since the pointer only presses what is on screen.
     await userEvent.hover(this.resizeHandle(label));
@@ -278,10 +171,8 @@ export class TableListReorderingPage {
     await nextFrame();
   }
 
-  async moveMouseTo(target: Locator, yOffset = 0): Promise<void> {
-    const element = target.element();
-    const point = center(element);
-    this.mousePosition = { x: point.x, y: point.y + yOffset };
+  async moveMouseTo(target: Locator): Promise<void> {
+    this.mousePosition = center(target.element());
     await userEvent.pointer({ coords: { x: this.mousePosition.x, y: this.mousePosition.y } });
     await nextFrame();
   }
@@ -325,22 +216,17 @@ export class TableListReorderingPage {
     await nextFrame();
   }
 
-  async keyboardMoveDown(handle: Locator): Promise<void> {
+  async keyboardMove(
+    handle: Locator,
+    arrow: "{ArrowDown}" | "{ArrowUp}",
+    finish: "{Space}" | "{Escape}" = "{Space}",
+  ): Promise<void> {
     handle.element().focus();
     await userEvent.keyboard("{Space}");
     await nextFrame();
-    await userEvent.keyboard("{ArrowDown}");
+    await userEvent.keyboard(arrow);
     await nextFrame();
-    await userEvent.keyboard("{Space}");
-  }
-
-  async keyboardCancelMove(handle: Locator): Promise<void> {
-    handle.element().focus();
-    await userEvent.keyboard("{Space}");
-    await nextFrame();
-    await userEvent.keyboard("{ArrowDown}");
-    await nextFrame();
-    await userEvent.keyboard("{Escape}");
+    await userEvent.keyboard(finish);
   }
 
   startTouchDrag(handle: Locator): void {
@@ -350,11 +236,9 @@ export class TableListReorderingPage {
     element.dispatchEvent(touchEvent("touchstart", element, this.touchPosition));
   }
 
-  async moveTouchTo(target: Locator, yOffset = 0): Promise<void> {
+  async moveTouchTo(target: Locator): Promise<void> {
     if (!this.touchTarget) throw new Error("No touch drag is active");
-    const element = target.element();
-    const point = center(element);
-    this.touchPosition = { x: point.x, y: point.y + yOffset };
+    this.touchPosition = center(target.element());
     this.touchTarget.dispatchEvent(touchEvent("touchmove", this.touchTarget, this.touchPosition));
     await nextFrame();
   }
@@ -376,14 +260,5 @@ export class TableListReorderingPage {
     element.dispatchEvent(touchEvent("touchend", element, end));
     await new Promise((resolve) => setTimeout(resolve, 300));
     await nextFrame();
-  }
-
-  async keyboardMoveUp(handle: Locator): Promise<void> {
-    handle.element().focus();
-    await userEvent.keyboard("{Space}");
-    await nextFrame();
-    await userEvent.keyboard("{ArrowUp}");
-    await nextFrame();
-    await userEvent.keyboard("{Space}");
   }
 }
