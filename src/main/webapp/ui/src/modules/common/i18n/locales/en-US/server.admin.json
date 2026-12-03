@@ -342,6 +342,7 @@
       "uiClientSettings": "UI client-side settings",
       "uiJsonSettings": "UI client-side settings, in json format",
       "bookingDisplayPreferences": "Booking display preferences",
+      "uiLanguage": "Language",
       "updateButton": {
         "label": "Update Preferences"
       },

@@ -158,6 +158,26 @@ class UserPreferenceUniqueIT extends RealTransactionSpringTestBase {
   }
 
   @Test
+  void preferenceByUsernameReadsColdThenFollowsACommittedChange() {
+    User user = createAndSaveUser(getRandomAlphabeticString("langpref"));
+    Preference preference = Preference.UI_LANGUAGE;
+
+    UserPreference cold = userMgr.getPreferenceForUsername(user.getUsername(), preference);
+    assertNull(cold.getUser());
+    assertEquals("", cold.getValue());
+    assertSame(cold, userMgr.getPreferenceForUsername(user.getUsername(), preference));
+
+    userMgr.setPreference(preference, "fr-FR", user.getUsername());
+
+    UserPreference reread = userMgr.getPreferenceForUsername(user.getUsername(), preference);
+    assertEquals("fr-FR", reread.getValue());
+    assertSame(reread, userMgr.getPreferenceForUser(user, preference));
+    assertThrows(
+        IllegalArgumentException.class,
+        () -> userMgr.setPreference(preference, "not a tag", user.getUsername()));
+  }
+
+  @Test
   void rollbackDoesNotCachePreferenceOrIntegrationReadInsideTransaction() {
     User user = createAndSaveUser(getRandomAlphabeticString("rollbackprefcache"));
     Preference preference = Preference.DROPBOX;

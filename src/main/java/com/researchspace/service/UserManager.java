@@ -156,6 +156,16 @@ public interface UserManager extends GenericManager<User, Long> {
   UserPreference getPreferenceForUser(User user, Preference preference);
 
   /**
+   * Gets a preference by username without loading the user first. It shares {@link
+   * #getPreferenceForUser(User, Preference)}'s cache entry, which {@link #setPreference} evicts
+   * after commit.
+   *
+   * @return the stored preference; when the user has none, a {@link UserPreference} with no user
+   *     that holds the preference's default value
+   */
+  UserPreference getPreferenceForUsername(String username, Preference preference);
+
+  /**
    * Gets user from current Shiro session keyed by SessionAttributeUtils.USER.<br>
    * This object may be stale - if this is likely to be a problem then load a user using one of the
    * getUserBy.. methods in this class.

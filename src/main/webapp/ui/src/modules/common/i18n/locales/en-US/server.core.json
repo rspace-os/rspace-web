@@ -499,6 +499,7 @@
       "nameRequired": "name must be non-empty"
     },
     "preference": {
+      "invalidLanguageTag": "[{0}] is not a language tag",
       "unknownEnumValue": "Unknown value [{0}] for [{1}]; expected one of {2}"
     },
     "pagination": {
