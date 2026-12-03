@@ -1,7 +1,7 @@
 import "@/modules/common/styles/index.css";
 import { cleanup, render } from "@testing-library/react";
 import { afterEach, describe, expect, test } from "vitest";
-import { page } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import { expectNoAxeViolations } from "@/__tests__/pageObjects/accessibility";
 import { DayTimeline } from "./DayTimeline";
 import { LONG_ITEM_NAME } from "./DayTimeline.fixtures";
@@ -106,6 +106,29 @@ describe("DayTimeline expanded cards", () => {
     await expect.element(page.getByText("Booked by")).not.toBeInTheDocument();
     await expect.element(page.getByText("Cell imaging with the 63x oil objective.")).not.toBeInTheDocument();
     await expect.element(page.getByText("Read-only booking purpose.")).not.toBeInTheDocument();
+  });
+
+  test("toggles the busy card from the keyboard and dismisses it with Escape or an outside press", async () => {
+    render(<DayTimelineStory />);
+    const toggle = timeline.busyToggle;
+    toggle.element().focus();
+
+    await userEvent.keyboard("{Enter}");
+    await expect.element(toggle).toHaveAttribute("aria-expanded", "true");
+    await userEvent.keyboard(" ");
+    await expect.element(toggle).toHaveAttribute("aria-expanded", "false");
+    await userEvent.keyboard(" ");
+    await expect.element(toggle).toHaveAttribute("aria-expanded", "true");
+
+    await timeline.pressEscape();
+    await expect.element(toggle).toHaveAttribute("aria-expanded", "false");
+    await expect.element(toggle).toHaveFocus();
+
+    await toggle.click();
+    await expect.element(toggle).toHaveAttribute("aria-expanded", "true");
+    await timeline.outsideButton.click();
+    await expect.element(toggle).toHaveAttribute("aria-expanded", "false");
+    await expect.element(toggle).toHaveFocus();
   });
 
   test("has no accessibility violations with an expanded event", async () => {
