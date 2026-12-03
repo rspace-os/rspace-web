@@ -97,6 +97,17 @@ class UserLocaleServiceTest {
   }
 
   @Test
+  void aMoreSpecificAcceptedRangeOverridesABroaderRejection() {
+    UserLocaleService service =
+        TestUserLocales.with(
+            new LanguageSettings(List.of("en-US", "zh-Hant-TW"), "en-US", true, true), userManager);
+
+    assertEquals(
+        Locale.forLanguageTag("zh-Hant-TW"),
+        service.resolve(null, browser("zh-Hant, en-US;q=0.8, zh;q=0")));
+  }
+
+  @Test
   void anonymousRequestsHaveNoPreference() {
     assertEquals(EN_US, service(true, false).resolve(null, browser("de-DE")));
     assertEquals(DE_DE, service(true, true).resolve(null, browser("de-DE")));
