@@ -48,10 +48,10 @@ function CardSelectFieldControl<TDocument extends Record<string, unknown>>(props
       {options.map((option) => (
         <RadioGroupItem
           aria-label={option.textValue}
-          className="aspect-auto size-auto min-h-20 w-full cursor-pointer items-start justify-start gap-3 rounded-sm border bg-card p-4 text-left shadow-sm transition-colors after:hidden focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/30 disabled:cursor-not-allowed disabled:opacity-50 data-checked:border-primary/40 data-checked:bg-primary/5"
           disabled={option.disabled}
           key={option.value}
           value={option.value}
+          variant="card"
         >
           <span className="min-w-0">{option.content}</span>
         </RadioGroupItem>
@@ -114,7 +114,6 @@ function ComboboxSelectFieldControl<TDocument extends Record<string, unknown>>(
     >
       <ComboboxInput
         {...controlAttributes(props)}
-        className="rounded-sm"
         clearLabel={t("collectionForm.actions.clear", { field: label })}
         disabled={disabled || fieldConfig.readOnly}
         showClear={!fieldConfig.required}
