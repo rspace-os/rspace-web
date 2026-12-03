@@ -1,11 +1,20 @@
 import { parse } from "@rsql/parser";
 import { HttpResponse } from "msw";
 import type { ApiV2Problem } from "@/modules/common/api/v2/generated/models/apiV2Problem";
-import type { ListBookingConfigurations200 } from "@/modules/common/api/v2/generated/models/listBookingConfigurations200";
 import { dereferenceApiV2OpenApi } from "@/modules/common/api/v2/openApiReferences";
-import { apiV2OpenApi } from "./apiV2OpenApi";
+import apiV2OpenApi from "@/modules/common/api/v2/openapi.generated.json";
 
 type ExpressionNode = ReturnType<typeof parse>;
+
+/** The envelope every API v2 list operation returns around its resource's documents. */
+export type ApiV2ListEnvelope<TDocument = unknown> = {
+  docs: readonly TDocument[];
+  hasNextPage: boolean;
+  limit: number;
+  page: number;
+  totalDocs?: number;
+  totalIsLowerBound?: boolean;
+};
 
 type ListParameter = {
   name: string;
@@ -118,7 +127,7 @@ export function apiV2ListResult(docs: readonly unknown[], totalDocs: number, lim
     limit,
     page,
     hasNextPage,
-  } satisfies Omit<ListBookingConfigurations200, "docs"> & { docs: readonly unknown[] };
+  } satisfies ApiV2ListEnvelope;
 }
 
 /** A problem response shaped like the backend's 400. */

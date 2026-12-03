@@ -5,7 +5,8 @@ import { defineConfig, type Plugin } from "vite";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-const bookingPageOptimizeDeps = ["@base-ui/react/tabs"];
+// Dependencies imported only behind lazy routes, so Vite would otherwise discover them mid-run.
+const extraOptimizeDeps = ["@base-ui/react/tabs"];
 
 /**
  * `@storybook/tanstack-react` forces `@tanstack/react-store` and
@@ -29,7 +30,7 @@ export const nestTransitiveOptimizeDeps = (): Plugin => ({
           ? `@tanstack/react-router > @tanstack/react-store > ${dep}`
           : dep,
       );
-    config.optimizeDeps.include = [...new Set([...nested, ...bookingPageOptimizeDeps])];
+    config.optimizeDeps.include = [...new Set([...nested, ...extraOptimizeDeps])];
   },
 });
 
