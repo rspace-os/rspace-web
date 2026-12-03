@@ -11,7 +11,6 @@ import {
   languagePreferenceHandlers,
   MANY_LANGUAGES,
 } from "@/modules/common/language/__tests__/languageMocks";
-import { setPageReload } from "@/modules/common/language/reloadPage";
 import { mountLanguagePreference } from "./LanguagePreferenceEntrypoint";
 
 const field = () => page.getByRole("combobox", { name: "Language" });
@@ -19,30 +18,27 @@ const field = () => page.getByRole("combobox", { name: "Language" });
 let root: Root | undefined;
 let container: HTMLElement;
 let reloads = 0;
-let restoreReload: () => void;
 let reads = 0;
 
 function mount() {
   container = document.createElement("div");
   container.id = "languagePreference";
   document.body.append(container);
-  root = mountLanguagePreference(container);
+  root = mountLanguagePreference(container, () => {
+    reloads += 1;
+  });
 }
 
 beforeEach(() => {
   document.documentElement.lang = "en-US";
   reloads = 0;
   reads = 0;
-  restoreReload = setPageReload(() => {
-    reloads += 1;
-  });
 });
 
 afterEach(() => {
   root?.unmount();
   root = undefined;
   container.remove();
-  restoreReload();
 });
 
 describe("My Profile Language field", () => {
