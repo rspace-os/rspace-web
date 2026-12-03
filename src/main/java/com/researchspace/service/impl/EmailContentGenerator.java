@@ -42,7 +42,7 @@ public class EmailContentGenerator {
   }
 
   Locale getLocale() {
-    return userLocaleService.getLocale();
+    return userLocaleService.getDefaultLocale();
   }
 
   EmailContent fromHtmlFragment(String subject, String htmlFragment, Locale locale) {

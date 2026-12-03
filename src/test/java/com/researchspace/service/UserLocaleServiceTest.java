@@ -1,35 +1,141 @@
 package com.researchspace.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
 
 import com.researchspace.model.User;
+import com.researchspace.model.UserPreference;
+import com.researchspace.model.preference.Preference;
+import com.researchspace.testutils.TestUserLocales;
+import java.util.List;
 import java.util.Locale;
+import java.util.Locale.LanguageRange;
 import org.junit.jupiter.api.Test;
-import org.springframework.test.util.ReflectionTestUtils;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
 
-public class UserLocaleServiceTest {
+@ExtendWith(MockitoExtension.class)
+class UserLocaleServiceTest {
 
-  private final UserLocaleService service = new UserLocaleService();
+  private static final List<String> SHIPPED = List.of("en-US", "fr-FR", "de-DE", "it-IT");
+  private static final Locale EN_US = Locale.forLanguageTag("en-US");
+  private static final Locale FR_FR = Locale.forLanguageTag("fr-FR");
+  private static final Locale DE_DE = Locale.forLanguageTag("de-DE");
 
-  @Test
-  public void defaultsToEnUsWhenNoLocaleIsConfigured() {
-    assertEquals(Locale.forLanguageTag("en-US"), service.getLocale());
-    assertEquals(Locale.forLanguageTag("en-US"), service.getLocaleFor(new User("someUser")));
-    assertEquals(Locale.forLanguageTag("en-US"), service.getLocaleFor(null));
+  @Mock private UserManager userManager;
+
+  private UserLocaleService service(boolean userChoice, boolean browserDetection) {
+    return TestUserLocales.with(
+        "{\"enabled\":[\"en-US\",\"fr-FR\",\"de-DE\"],\"default\":\"en-US\",\"userChoice\":"
+            + userChoice
+            + ",\"browserDetection\":"
+            + browserDetection
+            + "}",
+        SHIPPED,
+        userManager);
+  }
+
+  private void storePreference(String username, String tag) {
+    when(userManager.getPreferenceForUsername(username, Preference.UI_LANGUAGE))
+        .thenReturn(new UserPreference(Preference.UI_LANGUAGE, null, tag));
+  }
+
+  private static List<LanguageRange> browser(String acceptLanguage) {
+    return LanguageRange.parse(acceptLanguage);
   }
 
   @Test
-  public void usesTheConfiguredLocaleForBothRequestAndUserLookups() {
-    ReflectionTestUtils.setField(service, "configuredLocaleTag", "fr-FR");
+  void choiceOffGivesTheDefaultWhateverThePreferenceAndBrowserSay() {
+    // detection stored as on is read as off without choice
+    UserLocaleService service = service(false, true);
 
-    assertEquals(Locale.forLanguageTag("fr-FR"), service.getLocale());
-    assertEquals(Locale.forLanguageTag("fr-FR"), service.getLocaleFor(new User("someUser")));
+    assertEquals(EN_US, service.resolve("alice", browser("de-DE")));
+    assertEquals(EN_US, service.resolve(null, browser("de-DE")));
+    assertEquals(EN_US, service.getLocaleFor(new User("alice")));
+    assertEquals(EN_US, service.resolveForApiClient(browser("de-DE")));
+    verifyNoInteractions(userManager);
   }
 
   @Test
-  public void fallsBackToEnUsWhenTheConfiguredLocaleIsInvalid() {
-    ReflectionTestUtils.setField(service, "configuredLocaleTag", "not a locale!!");
+  void anEnabledPreferenceWinsOverTheBrowser() {
+    storePreference("alice", "fr-FR");
 
-    assertEquals(Locale.forLanguageTag("en-US"), service.getLocale());
+    assertEquals(FR_FR, service(true, true).resolve("alice", browser("de-DE")));
+  }
+
+  @Test
+  void aDisabledPreferenceIsIgnored() {
+    storePreference("alice", "it-IT");
+
+    assertEquals(DE_DE, service(true, true).resolve("alice", browser("de-DE")));
+    assertEquals(EN_US, service(true, false).resolve("alice", browser("de-DE")));
+  }
+
+  @Test
+  void automaticFollowsTheBrowserOnlyWithDetectionOn() {
+    storePreference("alice", "");
+
+    assertEquals(DE_DE, service(true, true).resolve("alice", browser("de-DE,fr-FR;q=0.5")));
+    assertEquals(EN_US, service(true, false).resolve("alice", browser("de-DE,fr-FR;q=0.5")));
+  }
+
+  @Test
+  void theBrowserMatchesTheExactTagThenTheSameBaseLanguage() {
+    UserLocaleService service = service(true, true);
+
+    assertEquals(FR_FR, service.resolve(null, browser("it-CH,fr;q=0.8,de-DE;q=0.5")));
+    assertEquals(DE_DE, service.resolve(null, browser("de-CH")));
+    assertEquals(EN_US, service.resolve(null, browser("en-GB")));
+    assertEquals(EN_US, service.resolve(null, browser("ja-JP")));
+    assertEquals(EN_US, service.resolve(null, List.of()));
+  }
+
+  @Test
+  void anonymousRequestsHaveNoPreference() {
+    assertEquals(EN_US, service(true, false).resolve(null, browser("de-DE")));
+    assertEquals(DE_DE, service(true, true).resolve(null, browser("de-DE")));
+    verifyNoInteractions(userManager);
+  }
+
+  @Test
+  void outsideARequestThePreferenceOrTheDefaultApplies() {
+    storePreference("alice", "fr-FR");
+    UserLocaleService service = service(true, true);
+
+    assertEquals(FR_FR, service.getLocaleFor(new User("alice")));
+    assertEquals(EN_US, service.getLocaleFor(null));
+  }
+
+  @Test
+  void apiClientsGetAnEnabledLanguageTheyAskForOtherwiseTheDefault() {
+    UserLocaleService service = service(true, false);
+
+    assertEquals(DE_DE, service.resolveForApiClient(browser("de-DE")));
+    assertEquals(EN_US, service.resolveForApiClient(browser("ja-JP")));
+    assertEquals(EN_US, service.resolveForApiClient(List.of()));
+    verifyNoInteractions(userManager);
+  }
+
+  @Test
+  void aPreferenceThatCannotBeReadIsSkipped() {
+    when(userManager.getPreferenceForUsername("alice", Preference.UI_LANGUAGE))
+        .thenThrow(new IllegalStateException("database down"));
+
+    assertEquals(DE_DE, service(true, true).resolve("alice", browser("de-DE")));
+  }
+
+  @Test
+  void theDefaultLocaleComesFromTheSettings() {
+    UserLocaleService service =
+        TestUserLocales.with(
+            "{\"enabled\":[\"en-US\",\"fr-FR\"],\"default\":\"fr-FR\",\"userChoice\":true,"
+                + "\"browserDetection\":false}",
+            SHIPPED,
+            userManager);
+
+    assertEquals(FR_FR, service.getDefaultLocale());
+    assertEquals(EN_US, TestUserLocales.englishOnly().getDefaultLocale());
   }
 }
