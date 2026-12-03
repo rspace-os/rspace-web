@@ -1,4 +1,3 @@
-import { Temporal } from "@js-temporal/polyfill";
 import { type QueryClient, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Navigate, useNavigate } from "@tanstack/react-router";
 import { SaveIcon, XIcon } from "lucide-react";
@@ -9,17 +8,15 @@ import { BookingForm, type BookingFormState, type BookingFormSubmission } from "
 import { isBookingOutcomeUncertain } from "@/modules/booking/creation/useCreateBooking";
 import {
   type BookingDetails,
+  bookingEditMutationOptions,
   ensureBookingDetails,
   isBookingOverlapError,
-  updateBooking,
 } from "@/modules/booking/domain/booking";
 import { ApiV2ProblemError } from "@/modules/common/api/v2/ApiV2ProblemError";
-import { invalidateListBookingConfigurations } from "@/modules/common/api/v2/generated/booking-configurations/booking-configurations";
 import {
   getGetBookingQueryKey,
   getUpdateBookingMutationOptions,
 } from "@/modules/common/api/v2/generated/bookings/bookings";
-import type { BookingsUpdate } from "@/modules/common/api/v2/generated/models/bookingsUpdate";
 import { Button } from "@/modules/common/ui/button";
 import { Skeleton } from "@/modules/common/ui/skeleton";
 import { Panel, useBookingEvent } from "./BookingEventContext";
@@ -90,18 +87,9 @@ export default function BookingInlineEditForm() {
     requestAnimationFrame(() => editButtonRef.current?.focus());
   };
   const updateOptions = getUpdateBookingMutationOptions(queryClient);
+  const editOptions = bookingEditMutationOptions(queryClient, base);
   const mutation = useMutation({
-    mutationFn: async (submission: BookingFormSubmission) => {
-      const start = Temporal.Instant.from(submission.window.start);
-      const end = Temporal.Instant.from(submission.window.end);
-      const patch: BookingsUpdate = {
-        ...(start.equals(base.start) ? {} : { start }),
-        ...(end.equals(base.end) ? {} : { end }),
-        ...(submission.purpose !== base.purpose ? { purpose: submission.purpose } : {}),
-      };
-      if (Object.keys(patch).length === 0) return null;
-      return updateBooking(base.id, base.version, patch);
-    },
+    mutationFn: (submission: BookingFormSubmission) => editOptions.mutationFn(submission),
     onSuccess: async (updated, _submission, onMutateResult, mutationContext) => {
       setDirty(false);
       await toView();
@@ -135,9 +123,7 @@ export default function BookingInlineEditForm() {
       ) {
         await refreshBooking();
       }
-      if (error instanceof ApiV2ProblemError && error.code === "errors.booking.timeSlotBooking.target.unavailable") {
-        await invalidateListBookingConfigurations(queryClient);
-      }
+      await editOptions.onError(error);
       // The mutation renders its error and re-enables Save only after this callback settles.
       requestAnimationFrame(() => {
         if (!isBookingOverlapError(error)) {
