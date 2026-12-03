@@ -31,6 +31,7 @@ import com.researchspace.service.DiskSpaceLimitException;
 import com.researchspace.service.FilestoreAclChecker;
 import com.researchspace.service.MessageSourceUtils;
 import com.researchspace.service.RoRService;
+import com.researchspace.service.UserLocaleService;
 import com.researchspace.service.archive.ArchiveExportServiceManager;
 import com.researchspace.service.archive.ExportImport;
 import edu.kit.datamanager.ro_crate.RoCrate;
@@ -45,6 +46,7 @@ import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.LinkedList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 import org.apache.commons.io.FileUtils;
 import org.apache.commons.lang3.StringUtils;
@@ -67,6 +69,7 @@ public abstract class AbstractArchiveExporter implements ArchiveExportServiceMan
   private @Autowired RoRService rorService;
   private @Autowired FilestoreAclChecker filestoreAclChecker;
   private @Autowired MessageSourceUtils messages;
+  private @Autowired UserLocaleService userLocaleService;
 
   @Override
   public ArchiveResult exportArchive(
@@ -381,6 +384,9 @@ public abstract class AbstractArchiveExporter implements ArchiveExportServiceMan
     File archiveAssmblyFlder = context.getArchiveAssmblyFlder();
     exportObjectGenerator.setExportFolder(archiveAssmblyFlder);
     exportObjectGenerator.setExportConfig(aconfig);
+    Locale locale = userLocaleService.getLocaleFor(aconfig.getExporter());
+    context.setLocale(locale);
+    exportObjectGenerator.setLocale(locale);
     if (aconfig.isIncludeNfsLinks()) {
       NfsExportContext nfsContext = new NfsExportContext(aconfig);
       nfsContext.setAclChecker(filestoreAclChecker);
