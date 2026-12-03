@@ -21,9 +21,12 @@ import org.junit.jupiter.api.Test;
  * example {@code ${param.x eq 'true'}}, or pass string data through a serializer made for
  * JavaScript inside HTML.
  *
- * <p>The scan only sees the direct form inside {@code <script>} bodies. A value copied first with
+ * <p>A second scan rejects EL method results and {@code escapeXml="false"} in script blocks, since
+ * both can write data with no escaping (see {@link #noScriptBlockWritesUnescapedOutput()}).
+ *
+ * <p>Both scans only see the direct form inside {@code <script>} bodies. A value copied first with
  * {@code <c:set>}, or written into an event-handler attribute or a {@code javascript:} URL, gets
- * past it.
+ * past them, as do forms such as {@code escapeXml="${false}"} or {@code ${x['toJson']()}}.
  */
 class JspScriptRequestValueScanTest {
 
@@ -34,20 +37,38 @@ class JspScriptRequestValueScanTest {
   private static final Pattern BARE_REQUEST_VALUE =
       Pattern.compile(
           "\\$\\{\\s*(param|paramValues|header|headerValues|cookie)(\\s*(\\.\\s*\\w+|\\[[^\\]]+\\]))+\\s*\\}");
+  private static final Pattern UNESCAPED_OUTPUT =
+      Pattern.compile(
+          "escapeXml\\s*=\\s*[\"']false[\"']|\\$\\{[^}]*\\w\\s*\\(", Pattern.CASE_INSENSITIVE);
   private static final Pattern COMMENTS = Pattern.compile("<%--.*?--%>", Pattern.DOTALL);
 
   @Test
   void noScriptBlockWritesARequestValueAsItIs() throws IOException {
-    List<String> offenders = new ArrayList<>();
-    try (Stream<Path> files = Files.walk(WEBAPP_DIR)) {
-      files
-          .filter(p -> p.toString().matches(".*\\.(jsp|jspf|tag)$"))
-          .forEach(
-              file ->
-                  bareRequestValuesInScripts(read(file))
-                      .forEach(v -> offenders.add(file + ": " + v)));
-    }
-    assertThat(offenders).as("Request values written as they are into script blocks").isEmpty();
+    assertThat(scriptMatchesInWebapp(BARE_REQUEST_VALUE))
+        .as("Request values written as they are into script blocks")
+        .isEmpty();
+  }
+
+  /**
+   * {@link EscapeXmlELResolver} escapes resolved String values only, not method results, so {@code
+   * ${cfg.toJson()}} is written raw. {@code escapeXml="false"} removes the only escaping such a
+   * result would get. A {@code </script>} inside the data ends the block.
+   */
+  @Test
+  void noScriptBlockWritesUnescapedOutput() throws IOException {
+    assertThat(scriptMatchesInWebapp(UNESCAPED_OUTPUT))
+        .as("Script blocks writing method results or output with escaping turned off")
+        .isEmpty();
+  }
+
+  @Test
+  void scanCatchesUnescapedOutput() {
+    String jsp =
+        "<script>var a = <c:out value=\"${x.y}\" escapeXml='false'/>; var b = ${cfg.toJson()};"
+            + " var ok = ${cfg.name}; var ok2 = ${param.x eq 'true'};</script>"
+            + "<c:out value=\"${html}\" escapeXml=\"false\"/>";
+    assertThat(matchesInScripts(jsp, UNESCAPED_OUTPUT))
+        .containsExactly("escapeXml='false'", "${cfg.toJson(");
   }
 
   @Test
@@ -56,7 +77,7 @@ class JspScriptRequestValueScanTest {
         "<script>var a = ${cookie.foo.value}; var b = ${paramValues.foo[0]};"
             + " var c = ${param.x}; var d = ${paramValues.foo [0]}; var e = ${param . x};"
             + " var ok = ${param.x eq 'true'};</script>";
-    assertThat(bareRequestValuesInScripts(jsp))
+    assertThat(matchesInScripts(jsp, BARE_REQUEST_VALUE))
         .containsExactly(
             "${cookie.foo.value}",
             "${paramValues.foo[0]}",
@@ -65,11 +86,23 @@ class JspScriptRequestValueScanTest {
             "${param . x}");
   }
 
-  private static List<String> bareRequestValuesInScripts(String jsp) {
+  private static List<String> scriptMatchesInWebapp(Pattern pattern) throws IOException {
+    List<String> found = new ArrayList<>();
+    try (Stream<Path> files = Files.walk(WEBAPP_DIR)) {
+      files
+          .filter(p -> p.toString().matches(".*\\.(jsp|jspf|tag)$"))
+          .forEach(
+              file ->
+                  matchesInScripts(read(file), pattern).forEach(v -> found.add(file + ": " + v)));
+    }
+    return found;
+  }
+
+  private static List<String> matchesInScripts(String jsp, Pattern pattern) {
     List<String> found = new ArrayList<>();
     Matcher script = SCRIPT_BLOCK.matcher(COMMENTS.matcher(jsp).replaceAll(""));
     while (script.find()) {
-      Matcher value = BARE_REQUEST_VALUE.matcher(script.group(1));
+      Matcher value = pattern.matcher(script.group(1));
       while (value.find()) {
         found.add(value.group());
       }
