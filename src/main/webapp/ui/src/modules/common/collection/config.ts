@@ -3,6 +3,7 @@ import type { Namespace, ParseKeys, TFunction } from "i18next";
 import type { ComponentType, CSSProperties, ReactElement, ReactNode } from "react";
 import type Resources from "@/modules/common/i18n/resources";
 import type { RelationshipSource } from "@/modules/common/relationship-picker/sources";
+import type { ApiV2WriteConstraints } from "@/modules/common/table-list/api-v2/metadataSchemas";
 import type { FilterOperator } from "./filterOperators";
 import type { RelationshipFilterPicker } from "./relationshipFilterPicker";
 import type { RuntimeFieldValueType } from "./runtimeFields";
@@ -149,7 +150,7 @@ type BaseFieldConfig<
   nullable?: boolean;
   readOnly?: boolean;
   defaultValue?: unknown;
-  writeConstraints?: Readonly<Record<string, unknown>>;
+  writeConstraints?: Readonly<ApiV2WriteConstraints>;
   capabilities?: FieldCapabilities;
   origin?: FieldOrigin;
   filterPicker?: RelationshipFilterPicker;
