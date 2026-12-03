@@ -87,21 +87,19 @@ export function BaseUiLanguageMenuStory({
 export function MuiLanguageMenuStory({ reload }: { reload?: () => void }) {
   const [queryClient] = useState(storyQueryClient);
   return (
-    <div style={{ margin: 0, padding: 0 }}>
-      <StyledEngineProvider injectFirst>
-        <ThemeProvider theme={createAccentedTheme(testAccentColor)}>
-          <QueryClientProvider client={queryClient}>
-            <MuiLanguageChoice reload={reload}>
-              {(languageMenu) => (
-                <MuiAppBar variant="page" currentPage="workspace" accessibilityTips={{}} languageMenu={languageMenu} />
-              )}
-            </MuiLanguageChoice>
-            <main>
-              <article>{"Some content here to test the app bar."}</article>
-            </main>
-          </QueryClientProvider>
-        </ThemeProvider>
-      </StyledEngineProvider>
-    </div>
+    <StyledEngineProvider injectFirst>
+      <ThemeProvider theme={createAccentedTheme(testAccentColor)}>
+        <QueryClientProvider client={queryClient}>
+          <MuiLanguageChoice reload={reload}>
+            {(languageMenu) => (
+              <MuiAppBar variant="page" currentPage="workspace" accessibilityTips={{}} languageMenu={languageMenu} />
+            )}
+          </MuiLanguageChoice>
+          <main>
+            <article>{"Some content here to test the app bar."}</article>
+          </main>
+        </QueryClientProvider>
+      </ThemeProvider>
+    </StyledEngineProvider>
   );
 }
