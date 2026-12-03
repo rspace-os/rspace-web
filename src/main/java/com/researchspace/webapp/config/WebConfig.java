@@ -15,6 +15,8 @@ import com.researchspace.api.v2.controller.ApiV2PreHandlerProblemResolver;
 import com.researchspace.api.v2.controller.ApiV2RequestThrottlingInterceptor;
 import com.researchspace.api.v2.json.ApiV2JsonBodyTypes;
 import com.researchspace.api.v2.json.ApiV2JsonMappers;
+import com.researchspace.service.UserLocaleService;
+import com.researchspace.webapp.filter.RequestAttributeLocaleResolver;
 import com.researchspace.webapp.integrations.wopi.WopiAuthorisationInterceptor;
 import com.researchspace.webapp.integrations.wopi.WopiProofKeyValidationInterceptor;
 import java.nio.charset.Charset;
@@ -22,6 +24,7 @@ import java.util.List;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.format.support.FormattingConversionService;
 import org.springframework.http.MediaType;
@@ -31,6 +34,7 @@ import org.springframework.http.converter.json.AbstractJackson2HttpMessageConver
 import org.springframework.http.converter.json.MappingJackson2HttpMessageConverter;
 import org.springframework.validation.Validator;
 import org.springframework.web.servlet.HandlerExceptionResolver;
+import org.springframework.web.servlet.LocaleResolver;
 import org.springframework.web.servlet.config.annotation.CorsRegistry;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.ResourceHandlerRegistry;
@@ -81,6 +85,15 @@ public class WebConfig extends WebMvcConfigurationSupport {
 
   @Value("${dev.storybook.preview.enabled:false}")
   private String storybookPreviewEnabled;
+
+  @Autowired UserLocaleService userLocaleService;
+
+  /** Pages and decorators use the language {@code LocaleFilter} resolved for the request. */
+  @Bean
+  @Override
+  public LocaleResolver localeResolver() {
+    return new RequestAttributeLocaleResolver(userLocaleService);
+  }
 
   /** Share the JSON-backed validator so MVC resolves application constraint messages. */
   @Override

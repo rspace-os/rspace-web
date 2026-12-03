@@ -57,10 +57,10 @@ public class SysadminCreateUserFormConfigurerImpl implements SysadminCreateUserF
   public String getUsernamePatternTitle() {
     if (isStrictUsername()) {
       return messages.getMessageForLocale(
-          "system.createAccountForm.userName.strictTitle", userLocaleService.getLocale());
+          "system.createAccountForm.userName.strictTitle", userLocaleService.getDefaultLocale());
     } else {
       return messages.getMessageForLocale(
-          "system.createAccountForm.userName.relaxedTitle", userLocaleService.getLocale());
+          "system.createAccountForm.userName.relaxedTitle", userLocaleService.getDefaultLocale());
     }
   }
 

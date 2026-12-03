@@ -201,7 +201,7 @@ public class LabGroupStorageAlertManagerImpl implements LabGroupStorageAlertMana
     }
 
     User originator = userDao.getUserByUsername(Constants.SYSADMIN_UNAME);
-    Locale locale = userLocaleService.getLocale();
+    Locale locale = userLocaleService.getDefaultLocale();
     NumberFormat mbFormat = NumberFormat.getNumberInstance(locale);
     mbFormat.setMaximumFractionDigits(1);
     String threshold = mbFormat.format(thresholdMb.orElseThrow());

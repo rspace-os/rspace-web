@@ -13,6 +13,7 @@ import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.researchspace.webapp.filter.LocaleFilter;
 import jakarta.servlet.jsp.JspException;
 import jakarta.servlet.jsp.JspWriter;
 import jakarta.servlet.jsp.PageContext;
@@ -174,6 +175,17 @@ public class BundleTagTest {
     i18nTag.setPageContext(pageContext);
 
     assertEquals("/ui/dist/legacyMessages.en-US.js?v=1.2.3", i18nTag.catalogueUrl());
+  }
+
+  @Test
+  public void i18nMessagesTagLoadsTheCatalogueOfTheRequestsResolvedLanguage() {
+    stubRequest();
+    stubServletContext();
+    request.setAttribute(LocaleFilter.RESOLVED_LOCALE_TAG_REQUEST_ATTRIBUTE, "fr-FR");
+    I18nMessagesTag i18nTag = new I18nMessagesTag();
+    i18nTag.setPageContext(pageContext);
+
+    assertEquals("/ui/dist/legacyMessages.fr-FR.js", i18nTag.catalogueUrl());
   }
 
   @Test

@@ -13,10 +13,10 @@ import com.researchspace.integrations.galaxy.service.ExternalWorkFlowTestMother;
 import com.researchspace.model.externalWorkflows.ExternalWorkFlowData;
 import com.researchspace.service.JsonMessageSource;
 import com.researchspace.service.MessageSourceUtils;
-import com.researchspace.service.UserLocaleService;
 import com.researchspace.service.archive.ArchiveExternalWorkFlowDataTestMother;
 import com.researchspace.service.archive.ArchiveExternalWorkFlowInvocationTestMother;
 import com.researchspace.testutils.RSpaceTestUtils;
+import com.researchspace.testutils.TestUserLocales;
 import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -35,7 +35,7 @@ public class ExternalWorkflowHtmlGeneratorTest {
         RSpaceTestUtils.setupVelocity("src/main/resources/velocityTemplates"));
     ReflectionTestUtils.setField(
         generator, "messages", new MessageSourceUtils(new JsonMessageSource()));
-    ReflectionTestUtils.setField(generator, "userLocaleService", new UserLocaleService());
+    ReflectionTestUtils.setField(generator, "userLocaleService", TestUserLocales.englishOnly());
   }
 
   @Test
