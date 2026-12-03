@@ -111,9 +111,17 @@ public class UserLocaleService {
     }
   }
 
-  /** The enabled language matching the first range that matches any: exact, then base language. */
+  /**
+   * The enabled language matching the first range that matches any: exact, then base language. A
+   * language the request rejects with {@code q=0} is never a base-language fallback.
+   */
   static Optional<String> matchEnabled(
       LanguageSettings settings, List<LanguageRange> acceptLanguage) {
+    List<String> rejected =
+        acceptLanguage.stream()
+            .filter(range -> range.getWeight() <= 0 && !range.getRange().equals("*"))
+            .map(LanguageRange::getRange)
+            .toList();
     for (LanguageRange range : acceptLanguage) {
       if (range.getWeight() <= 0 || range.getRange().equals("*")) {
         continue;
@@ -129,6 +137,7 @@ public class UserLocaleService {
       List<String> sameLanguage =
           settings.enabled().stream()
               .filter(tag -> Locale.forLanguageTag(tag).getLanguage().equals(language))
+              .filter(tag -> !isRejected(tag, rejected))
               .toList();
       if (sameLanguage.contains(settings.defaultLanguage())) {
         return Optional.of(settings.defaultLanguage());
@@ -138,5 +147,12 @@ public class UserLocaleService {
       }
     }
     return Optional.empty();
+  }
+
+  /** Whether a zero-weight range covers the tag, by RFC 4647 basic filtering. */
+  private static boolean isRejected(String tag, List<String> rejectedRanges) {
+    String lowerTag = tag.toLowerCase(Locale.ROOT);
+    return rejectedRanges.stream()
+        .anyMatch(range -> lowerTag.equals(range) || lowerTag.startsWith(range + "-"));
   }
 }
