@@ -77,7 +77,6 @@
     <include relativeToChangelogFile="true" file="changeLog-rsdev-1187-resource-access.xml"/>
     <include relativeToChangelogFile="true" file="changeLog-rsdev-1187-booking-configuration.xml"/>
     <include relativeToChangelogFile="true" file="changeLog-rsdev-1187-time-slot-booking.xml"/>
-    <include relativeToChangelogFile="true" file="changeLog-booking-idempotency.xml"/>
     <include relativeToChangelogFile="true" file="changeLog-rsdev-1187-booking-settings.xml"/>
     <include relativeToChangelogFile="true" file="changeLog-rsdev-1187-booking-calendar-subscriptions.xml"/>
     <include relativeToChangelogFile="true" file="changeLog-rsdev-1173-booking-calendar-permission-gate.xml"/>
