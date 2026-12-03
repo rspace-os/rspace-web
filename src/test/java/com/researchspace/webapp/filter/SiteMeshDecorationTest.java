@@ -27,6 +27,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.core.io.FileSystemResourceLoader;
+import org.springframework.http.HttpHeaders;
 import org.springframework.mock.web.MockFilterConfig;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
@@ -45,6 +46,7 @@ class SiteMeshDecorationTest {
 
   private static final Path WEBAPP = Path.of("src/main/webapp");
   private static final String BODY = "1.129.0";
+  private static final String RESOLVED_TAG = "de-DE";
 
   private MockServletContext servletContext;
   private ErrorPageSiteMeshFilter filter;
@@ -108,6 +110,8 @@ class SiteMeshDecorationTest {
         serveErrorPage(404, "/404.jsp", failedUri, forwardServletPath);
 
     assertEquals("/WEB-INF/decorators/default.jsp", decoratorUsed(response));
+    assertEquals(RESOLVED_TAG, response.getHeader(HttpHeaders.CONTENT_LANGUAGE));
+    assertEquals(List.of(HttpHeaders.ACCEPT_LANGUAGE), response.getHeaders(HttpHeaders.VARY));
   }
 
   @ParameterizedTest
@@ -156,9 +160,10 @@ class SiteMeshDecorationTest {
   }
 
   /**
-   * ERROR-dispatches the error page at {@code location} after {@code failedUri} failed. A non-null
-   * {@code forwardServletPath} adds forward attributes the way Tomcat sets them for a URL under
-   * that multipart-mapped servlet; null leaves them out, as Jetty does.
+   * ERROR-dispatches the error page at {@code location} after {@code failedUri} failed, for a
+   * request {@link LocaleFilter} resolved to {@link #RESOLVED_TAG}. A non-null {@code
+   * forwardServletPath} adds forward attributes the way Tomcat sets them for a URL under that
+   * multipart-mapped servlet; null leaves them out, as Jetty does.
    */
   private MockHttpServletResponse serveErrorPage(
       int status, String location, String failedUri, String forwardServletPath) throws Exception {
@@ -166,6 +171,7 @@ class SiteMeshDecorationTest {
     request.setServletPath(location);
     request.setDispatcherType(DispatcherType.ERROR);
     request.setAttribute("jakarta.servlet.error.request_uri", failedUri);
+    request.setAttribute(LocaleFilter.RESOLVED_LOCALE_TAG_REQUEST_ATTRIBUTE, RESOLVED_TAG);
     if (forwardServletPath != null) {
       request.setAttribute("jakarta.servlet.forward.request_uri", failedUri);
       request.setAttribute("jakarta.servlet.forward.servlet_path", forwardServletPath);
