@@ -32,6 +32,12 @@ import {
   useLanguagePreference,
 } from "./useLanguageChoice";
 
+/** A language item's height, with its name on one line. */
+const LANGUAGE_ITEM_HEIGHT_PX = 41;
+
+/** The languages the submenu shows before it scrolls. */
+const LANGUAGES_IN_VIEW = 8;
+
 function LanguageMenuItem({ closeAccountMenu }: { closeAccountMenu: () => void }) {
   const { t } = useTranslation("common");
   const preference = useLanguagePreference();
@@ -107,8 +113,12 @@ function LanguageMenuItem({ closeAccountMenu }: { closeAccountMenu: () => void }
         <ClickAwayListener onClickAway={() => setAnchor(null)}>
           <Paper
             elevation={8}
-            // About eight languages tall, then it scrolls; typing a letter jumps to a language.
-            sx={{ maxHeight: "min(344px, calc(100vh - 96px))", maxWidth: "calc(100vw - 16px)", overflowY: "auto" }}
+            // Eight languages and the list's padding tall, then it scrolls; typing a letter jumps to a language.
+            sx={(theme) => ({
+              maxHeight: `min(calc(${LANGUAGES_IN_VIEW} * ${LANGUAGE_ITEM_HEIGHT_PX}px + ${theme.spacing(2)}), calc(100vh - ${theme.spacing(12)}))`,
+              maxWidth: `calc(100vw - ${theme.spacing(2)})`,
+              overflowY: "auto",
+            })}
             onKeyDown={(event: KeyboardEvent<HTMLDivElement>) => {
               if (event.key === "Tab") {
                 // Left to reach the account menu, which closes on Tab, so one press leaves both menus.
@@ -172,7 +182,7 @@ export function MuiLanguageNotChanged() {
   return (
     <Alert
       severity="error"
-      sx={{ borderRadius: 0 }}
+      square
       action={
         <Button color="inherit" size="small" onClick={dismissError}>
           {t("actions.dismiss")}
