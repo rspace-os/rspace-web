@@ -1,5 +1,6 @@
 package com.researchspace.i18n.api.v2;
 
+import com.fasterxml.jackson.annotation.JsonValue;
 import com.researchspace.api.v2.auth.ApiV2Caller;
 import com.researchspace.i18n.LanguageSettings;
 import com.researchspace.i18n.LanguageSettingsException;
@@ -19,6 +20,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.util.List;
+import java.util.Locale;
 import java.util.Locale.LanguageRange;
 import java.util.Optional;
 import org.springframework.http.MediaType;
@@ -40,6 +42,24 @@ import org.springframework.web.bind.annotation.RestController;
 public final class LanguagePreferenceController {
 
   static final int MAX_SUGGESTIONS = 4;
+
+  /** Where Automatic's language comes from; written in lower case. */
+  @Schema(
+      name = "LanguagePreferenceAutomaticSource",
+      description = "Where Automatic's language comes from.")
+  public enum AutomaticSource {
+    BROWSER,
+    DEFAULT;
+
+    @JsonValue
+    public String wireValue() {
+      return name().toLowerCase(Locale.ROOT);
+    }
+
+    static AutomaticSource of(AutomaticLanguage automatic) {
+      return automatic.fromBrowser() ? BROWSER : DEFAULT;
+    }
+  }
 
   @Schema(name = "LanguagePreferenceReplacement")
   public record Replacement(
@@ -79,10 +99,7 @@ public final class LanguagePreferenceController {
           String effectiveLanguage,
       @Schema(description = "The language Automatic resolves to for this request.")
           String automaticLanguage,
-      @Schema(
-              description = "Where Automatic's language comes from.",
-              allowableValues = {"browser", "default"})
-          String automaticSource,
+      AutomaticSource automaticSource,
       @Schema(description = "The institution's default language.") String defaultLanguage,
       @Schema(description = "The enabled languages, English (United States) first.")
           List<Language> available,
@@ -179,7 +196,7 @@ public final class LanguagePreferenceController {
         chosen.orElse(null),
         UserLocaleService.resolve(settings, storedChoice, acceptLanguage).toLanguageTag(),
         automatic.tag(),
-        automatic.fromBrowser() ? "browser" : "default",
+        AutomaticSource.of(automatic),
         settings.defaultLanguage(),
         shippedLanguages.all().stream()
             .filter(language -> settings.isEnabled(language.tag()))
