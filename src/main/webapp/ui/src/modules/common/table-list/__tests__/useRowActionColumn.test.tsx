@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import { useRowActionColumn } from "../hooks/useRowActionColumn";
 import { TableList } from "../TableList";
 import type { TableListRowActions, TableListUiColumn } from "../types";
-import { config, records } from "./fixtures/tableList";
+import { config, records, type TestRecord } from "./fixtures/tableList";
 
 type Row = { id: string; title: string };
 
@@ -90,5 +90,34 @@ describe("useRowActionColumn", () => {
     rerender({ rowActions, uiColumns: undefined, rows: [alpha, renamed], getRowId });
     expect(renderInteraction).toHaveBeenLastCalledWith(expect.objectContaining({ actionId: "edit", row: renamed }));
     expect(result.current.interaction).not.toBeNull();
+  });
+});
+
+describe("TableList row actions", () => {
+  it("keeps row-action cells mounted across refetches, even with an inline getRowId", async () => {
+    const user = userEvent.setup();
+    const rowActions = {
+      id: "actions",
+      label: "Actions",
+      renderCell: ({ row }: { row: TestRecord }) => <input aria-label={`Note for ${row.title}`} />,
+      renderInteraction: () => null,
+    };
+    const table = (rows: readonly TestRecord[]) => (
+      <TableList
+        config={config}
+        rows={rows}
+        getRowId={(row) => row.id}
+        presentations={{ table: "all", cards: false }}
+        features={{ filtering: false, sorting: false, pagination: false, columns: false }}
+        rowActions={rowActions}
+      />
+    );
+    const { rerender } = render(table(records));
+    await user.type(screen.getByRole("textbox", { name: "Note for Alpha" }), "open menu");
+
+    // A refetch hands the table a new rows array; a re-mounted cell would lose the input's state.
+    rerender(table(records.map((record) => ({ ...record }))));
+
+    expect(screen.getByRole("textbox", { name: "Note for Alpha" })).toHaveValue("open menu");
   });
 });
