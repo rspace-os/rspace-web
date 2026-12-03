@@ -1,5 +1,6 @@
 package com.researchspace.model.booking;
 
+import com.researchspace.booking.dao.BookingItemQuery;
 import com.researchspace.model.User;
 import com.researchspace.model.collection.AccessFunction;
 import com.researchspace.model.collection.AccessPolicy;
@@ -88,7 +89,9 @@ public final class ApiV2TimeSlotBookingResource {
             List.of(new Sort("id", true)),
             AccessPolicy.readOnly(readAccess),
             requesterInternalFilters())
-        .withFilter(new FilterSelector.Alias<>("targetOwner", "bookingConfiguration.target"));
+        .withFilter(
+            new FilterSelector.Alias<>(
+                "targetOwner", "bookingConfiguration.target", BookingItemQuery::ownedBy));
   }
 
   /** Builds the booking collection with its server-owned event visibility predicate. */
