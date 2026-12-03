@@ -5,7 +5,6 @@ import static com.axiope.search.IFullTextSearcher.ALL_LUCENE_SEARCH_STRATEGY;
 import static com.axiope.search.IFullTextSearcher.SINGLE_LUCENE_SEARCH_STRATEGY;
 import static com.axiope.search.SearchConstants.ALL_SEARCH_OPTION;
 import static com.axiope.search.SearchConstants.ATTACHMENT_SEARCH_OPTION;
-import static com.researchspace.featureflags.FeatureFlags.BOOKING_ENABLED;
 
 import com.axiope.search.IFileSearcher;
 import com.axiope.search.IFullTextSearcher;
@@ -21,8 +20,7 @@ import com.axiope.search.WorkspaceSearchConfig;
 import com.axiope.search.WorkspaceSearchInputValidator;
 import com.researchspace.Constants;
 import com.researchspace.api.v1.model.ApiInventorySearchResult;
-import com.researchspace.booking.dao.BookingConfigurationDao;
-import com.researchspace.booking.service.BookingResourceRoleScheme;
+import com.researchspace.booking.service.BookableInstruments;
 import com.researchspace.core.util.ISearchResults;
 import com.researchspace.dao.InstrumentTemplateDao;
 import com.researchspace.dao.SampleTemplateDao;
@@ -35,9 +33,9 @@ import com.researchspace.model.core.GlobalIdPrefix;
 import com.researchspace.model.core.GlobalIdentifier;
 import com.researchspace.model.dtos.WorkspaceListingConfig;
 import com.researchspace.model.inventory.InventoryRecord;
+import com.researchspace.model.inventory.InventoryRecord.InventoryRecordType;
 import com.researchspace.model.record.BaseRecord;
 import com.researchspace.properties.IPropertyHolder;
-import com.researchspace.service.FeatureFlagManager;
 import com.researchspace.service.FolderManager;
 import com.researchspace.service.MessageSourceUtils;
 import com.researchspace.service.RecordManager;
@@ -45,7 +43,6 @@ import com.researchspace.service.UserManager;
 import com.researchspace.service.inventory.BasketApiManager;
 import com.researchspace.service.inventory.InventoryPermissionUtils;
 import com.researchspace.service.inventory.SampleApiManager;
-import com.researchspace.service.resourceaccess.ResourceRoleScheme;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -79,9 +76,7 @@ public class SearchManagerImpl implements SearchManager {
   private @Autowired InventoryPermissionUtils invPermissionUtils;
   private @Autowired MessageSourceUtils messages;
   private @Autowired IPropertyHolder properties;
-  private @Autowired BookingConfigurationDao bookingConfigurationDao;
-  private @Autowired BookingResourceRoleScheme bookingRoleScheme;
-  private @Autowired FeatureFlagManager featureFlags;
+  private @Autowired BookableInstruments bookableInstruments;
 
   private ISearchResults<BaseRecord> getAttachments(WorkspaceListingConfig input, User user)
       throws IOException {
@@ -247,15 +242,9 @@ public class SearchManagerImpl implements SearchManager {
     if (deletedOption != null) {
       searchConfig.setDeletedOption(deletedOption);
     }
-    searchConfig.setBookable(bookable);
     if (bookable != null) {
-      searchConfig.setBookableInstrumentIds(
-          featureFlags.isFeatureFlagEnabled(BOOKING_ENABLED, user)
-              ? bookingConfigurationDao.findBookableInstrumentIds(
-                  user,
-                  bookingRoleScheme.rolesWithCapability(
-                      ResourceRoleScheme.READ_RESOURCE_CAPABILITY))
-              : Set.of());
+      searchConfig.restrictIdsOfType(
+          InventoryRecordType.INSTRUMENT, bookableInstruments.idsFor(user), bookable);
     }
 
     boolean filterOnly = bookable != null && StringUtils.isBlank(searchQuery);

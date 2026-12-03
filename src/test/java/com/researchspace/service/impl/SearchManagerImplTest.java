@@ -59,7 +59,7 @@ class SearchManagerImplTest {
         IllegalArgumentException.class,
         () ->
             searchManager.searchInventoryWithSimpleQuery(
-                "abcdefg", null, null, null, null, null, sysadmin));
+                "abcdefg", null, null, null, null, null, null, sysadmin));
     verifyNoInteractions(textSearchDao);
   }
 }
