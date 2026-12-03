@@ -157,6 +157,17 @@ class LanguageSettingsAdminControllerMVCIT {
   }
 
   @Test
+  void acceptsAWeakenedEtagAndRefusesAnUnquotedOne() throws Exception {
+    String etag = etag();
+    String unquoted = etag.substring(1, etag.length() - 1);
+
+    patchSettings(unquoted, "{\"userChoiceEnabled\":false}").andExpect(status().isBadRequest());
+    patchSettings("W/" + etag, "{\"userChoiceEnabled\":false}")
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.userChoiceEnabled").value(false));
+  }
+
+  @Test
   void aSecondPatchUsesTheEtagTheFirstReturned() throws Exception {
     MockHttpServletResponse first =
         patchSettings(etag(), "{\"enabledLanguages\":[\"en-US\",\"es-ES\"]}")
