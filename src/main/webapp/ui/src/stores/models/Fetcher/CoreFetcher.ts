@@ -59,6 +59,17 @@ const omitDefault = <T extends object>(obj: T): object => {
   return obj;
 };
 
+function parseBookable(value: string | null): boolean | null {
+  switch (value) {
+    case "true":
+      return true;
+    case "false":
+      return false;
+    default:
+      return null;
+  }
+}
+
 export const parseCoreFetcherArgsFromUrl = (searchParams: URLSearchParams): CoreFetcherArgs => {
   const query = searchParams.get("query");
   const pageSize = Result.fromNullable(
@@ -85,8 +96,7 @@ export const parseCoreFetcherArgsFromUrl = (searchParams: URLSearchParams): Core
     new Error(`Search parameter "deletedItems" is missing`),
   ).flatMap(parseDeletedItems);
   const requestable = searchParams.get("requestable");
-  const bookableParameter = searchParams.get("bookable");
-  const bookable = bookableParameter === "true" ? true : bookableParameter === "false" ? false : null;
+  const bookable = parseBookable(searchParams.get("bookable"));
   return {
     ...(query ? { query } : {}),
     ...(orderBy ? { orderBy } : {}),
