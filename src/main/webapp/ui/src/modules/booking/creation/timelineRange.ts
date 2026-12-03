@@ -301,7 +301,8 @@ export function timelineAdjuster(range: TimelineRange, context: TimelineContext)
     if (!(edge === "start" ? startVisible : endVisible)) return undefined;
     const ordered = resizeCandidates(edge).toSorted((left, right) => {
       const byDistance = distance(left, target) - distance(right, target);
-      return byDistance === 0n ? compare(left, right) : byDistance < 0n ? -1 : 1;
+      if (byDistance !== 0n) return byDistance < 0n ? -1 : 1;
+      return compare(left, right);
     });
     for (const candidate of ordered) {
       const next = resized(edge, candidate);

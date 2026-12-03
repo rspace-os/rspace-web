@@ -181,7 +181,7 @@ export function BookableItemPicker({
             )}
           </ComboboxList>
           <ComboboxEmpty>
-            {query.isPending ? null : query.isError ? t("bookings.errors.itemLoad") : t("bookings.form.itemNone")}
+            {!query.isPending && t(query.isError ? "bookings.errors.itemLoad" : "bookings.form.itemNone")}
           </ComboboxEmpty>
           {query.data && query.data.totalPages > 1 ? (
             <div className="flex items-center justify-between gap-2 border-t p-2">
