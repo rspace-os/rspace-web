@@ -54,22 +54,12 @@ public interface SearchManager {
    * @param ownedBy (optional) limit results to items belonging to a particular owner
    * @param deletedItemsOption (optional) to include or exclude items depending on their deleted
    *     status (default is exclude deleted)
+   * @param bookable (optional) keep only the instruments the user can book ({@code true}) or drop
+   *     them ({@code false})
    * @param pgCrit
    * @param user authenticated user (whose records will be searched)
    * @return
    */
-  default ApiInventorySearchResult searchInventoryWithSimpleQuery(
-      String searchQuery,
-      InventorySearchType searchType,
-      GlobalIdentifier parentOid,
-      String ownedBy,
-      InventorySearchDeletedOption deletedItemsOption,
-      PaginationCriteria<InventoryRecord> pgCrit,
-      User user) {
-    return searchInventoryWithSimpleQuery(
-        searchQuery, searchType, parentOid, ownedBy, deletedItemsOption, null, pgCrit, user);
-  }
-
   ApiInventorySearchResult searchInventoryWithSimpleQuery(
       String searchQuery,
       InventorySearchType searchType,
