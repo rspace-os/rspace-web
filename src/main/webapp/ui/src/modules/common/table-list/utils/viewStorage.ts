@@ -32,7 +32,10 @@ export const rawTableViewKeys = ["search", "where", "columns", "sort"] as const;
 
 export const emptyRawTableView: RawTableView = { search: null, where: null, columns: null, sort: null };
 
-/** An empty parameter counts as absent. */
+/**
+ * An empty parameter counts as absent, except for sort: an empty sort is the user's choice to clear a default
+ * sort, so it is kept apart from an absent one.
+ */
 const presentOrNull = (value: string | null | undefined): string | null => value || null;
 
 const serializeColumnList = (fields: readonly string[]) => serializeColumns<Record<string, unknown>>(fields);
@@ -82,7 +85,7 @@ export function readRawTableView(
     search: presentOrNull(search),
     where: presentOrNull(where),
     columns: columns && defaults !== undefined ? mergedColumns(columns, defaults, defaultColumns) : null,
-    sort: presentOrNull(sort),
+    sort,
   };
 }
 
@@ -102,12 +105,12 @@ export function removeStoredTableView(key: string): void {
   }
 }
 
-/** Stores the raw view, or removes the stored view when every value is empty. */
+/** Stores the raw view, or removes the stored view when every value is empty and no sort is present. */
 export function writeRawTableView(key: string, raw: RawTableView, defaultColumns: readonly string[]): void {
   const search = presentOrNull(raw.search);
   const where = presentOrNull(raw.where);
   const columns = presentOrNull(raw.columns);
-  const sort = presentOrNull(raw.sort);
+  const { sort } = raw;
   if (search === null && where === null && columns === null && sort === null) {
     removeStoredTableView(key);
     return;
