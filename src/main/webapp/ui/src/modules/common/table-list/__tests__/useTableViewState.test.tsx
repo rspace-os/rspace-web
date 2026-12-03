@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, render, renderHook, screen, waitFor } from "@testing-library/react";
 import { NuqsTestingAdapter, type OnUrlUpdateFunction } from "nuqs/adapters/testing";
 import {
+  Activity,
   type ReactNode,
   StrictMode,
   Suspense,
@@ -375,7 +376,7 @@ describe("useTableViewState", () => {
       expect(result.current.state).toBe(base);
     });
 
-    it("keeps composing after the owner unmounts", () => {
+    it("ignores a retained setter after the owner unmounts", () => {
       const writes: RawTableView[] = [];
       const { result, unmount } = renderHook(useSpyView, {
         initialProps: { writes, initial: rawView({ search: "a" }) },
@@ -498,6 +499,26 @@ describe("useTableViewState", () => {
     expect(screen.getByText("Loading")).toBeInTheDocument();
     await act(async () => suspension.resolve());
     expect(screen.queryByText("Loading")).not.toBeInTheDocument();
+    expect(last(probe)).toMatchObject({ search: "hidden" });
+    act(() => probe.kept?.(sortBy("title")));
+
+    expect(writes).toEqual([rawView({ search: "hidden" }), rawView({ search: "hidden", sort: "title" })]);
+    expect(last(probe)).toMatchObject({ search: "hidden", sort: "title" });
+  });
+
+  it("keeps an edit made while an Activity hides the table, and composes on it after the reveal", async () => {
+    const writes: RawTableView[] = [];
+    const probe = newProbe();
+    const table = (mode: "visible" | "hidden") => (
+      <Activity mode={mode}>
+        <Owner initial={rawView({ search: "a" })} writes={writes} probe={probe} navigation={{}} />
+      </Activity>
+    );
+    const { rerender } = render(table("visible"));
+    rerender(table("hidden"));
+
+    await act(async () => probe.kept?.(search("hidden")));
+    rerender(table("visible"));
     expect(last(probe)).toMatchObject({ search: "hidden" });
     act(() => probe.kept?.(sortBy("title")));
 
