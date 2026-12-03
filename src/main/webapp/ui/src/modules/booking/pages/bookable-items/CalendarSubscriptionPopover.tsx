@@ -5,6 +5,10 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CalendarIcon, CalendarPlusIcon, CheckIcon, CopyIcon, LoaderCircleIcon, XIcon } from "lucide-react";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import {
+  calendarApplicationUrls,
+  calendarSubscriptionQuery,
+} from "@/modules/booking/domain/bookableItemCalendarSubscription";
 import { ApiV2ProblemError } from "@/modules/common/api/v2/ApiV2ProblemError";
 import {
   getGetBookingCalendarSubscriptionQueryKey,
@@ -23,7 +27,6 @@ import {
   PopoverTrigger,
 } from "@/modules/common/ui/popover";
 import { Skeleton } from "@/modules/common/ui/skeleton";
-import { calendarApplicationUrls, calendarSubscriptionQuery } from "./bookableItemCalendarSubscription";
 
 function requireCalendarSubscriptionEtag<T extends { headers: Headers }>(response: T): T {
   if (!response.headers.get("ETag")) throw new Error("Calendar subscription response is missing ETag");
