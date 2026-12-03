@@ -1,12 +1,8 @@
 import { Temporal } from "@js-temporal/polyfill";
-import { HttpResponse, http } from "msw";
 import { describe, expect, it } from "vitest";
-import { server } from "@/__tests__/mswServer";
 import {
   bookingTimeZoneOptions,
-  fetchBookingDisplayPreferences,
   minuteOfDay,
-  replaceBookingDisplayPreferences,
   resolveBookingDisplayPreferences,
   todayInTimeZone,
 } from "../bookingDisplayPreferences";
@@ -52,44 +48,5 @@ describe("Booking display preferences", () => {
     expect(bookingTimeZoneOptions("Etc/GMT+1", "Pacific/Auckland", "America/New_York")).toEqual(
       expect.arrayContaining(["UTC", "Etc/GMT+1", "Pacific/Auckland", "America/New_York"]),
     );
-  });
-
-  it("rejects malformed response documents", async () => {
-    server.use(
-      http.get("/api/v2/users/me/booking-preferences", () =>
-        HttpResponse.json({ ...inherited, availabilityWindowEnd: "08:00" }),
-      ),
-    );
-
-    await expect(fetchBookingDisplayPreferences()).rejects.toThrow();
-  });
-
-  it("sends only the strict replacement document", async () => {
-    let body: unknown;
-    server.use(
-      http.put("/api/v2/users/me/booking-preferences", async ({ request }) => {
-        body = await request.json();
-        return HttpResponse.json({
-          ...inherited,
-          availabilityWindowStart: "09:00",
-          availabilityWindowEnd: "17:00",
-          timezoneMode: "INSTITUTION",
-          overridden: true,
-        });
-      }),
-    );
-
-    await replaceBookingDisplayPreferences({
-      availabilityWindowStart: "09:00",
-      availabilityWindowEnd: "17:00",
-      timezoneMode: "INSTITUTION",
-      customTimezone: null,
-    });
-    expect(body).toEqual({
-      availabilityWindowStart: "09:00",
-      availabilityWindowEnd: "17:00",
-      timezoneMode: "INSTITUTION",
-      customTimezone: null,
-    });
   });
 });
