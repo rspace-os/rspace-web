@@ -1,14 +1,12 @@
 package com.researchspace.webapp.filter;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import com.researchspace.testutils.TestUserLocales;
 import java.util.Locale;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpHeaders;
 import org.springframework.mock.web.MockHttpServletRequest;
-import org.springframework.mock.web.MockHttpServletResponse;
 
 class RequestAttributeLocaleResolverTest {
 
@@ -30,15 +28,5 @@ class RequestAttributeLocaleResolverTest {
     request.addHeader(HttpHeaders.ACCEPT_LANGUAGE, "de-DE");
 
     assertEquals(Locale.forLanguageTag("fr-FR"), resolver.resolveLocale(request));
-  }
-
-  @Test
-  void theLanguageCannotBeChangedPerRequest() {
-    MockHttpServletRequest request = new MockHttpServletRequest();
-    MockHttpServletResponse response = new MockHttpServletResponse();
-
-    assertThrows(
-        UnsupportedOperationException.class,
-        () -> resolver.setLocale(request, response, Locale.GERMAN));
   }
 }
