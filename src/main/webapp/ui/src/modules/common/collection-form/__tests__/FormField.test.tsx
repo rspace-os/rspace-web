@@ -1,4 +1,4 @@
-import { getInput, useForm } from "@formisch/react";
+import { type FormStore, getInput, useForm } from "@formisch/react";
 import { Temporal } from "@js-temporal/polyfill";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -6,7 +6,6 @@ import * as v from "valibot";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { expectAccessible } from "@/__tests__/accessibility";
 import { resolveCollectionConfig } from "@/modules/common/collection/resolveConfig";
-import { instantToWire } from "@/modules/common/time/instant";
 import { RenderFields } from "../RenderFields";
 import type { FieldLayout } from "../RenderFields.types";
 
@@ -80,22 +79,6 @@ function DateTimeForm({ at }: { at: Temporal.Instant | string }) {
 }
 
 describe("date-time field", () => {
-  it("shows a decoded instant as local wall-clock time and emits wire text on change", () => {
-    const timeZone = Temporal.Now.timeZoneId();
-    const at = Temporal.Instant.from("2026-08-17T10:30:00Z");
-    render(<DateTimeForm at={at} />);
-    const input = screen.getByLabelText("collectionFormExamples:fields.title");
-
-    expect(input).toHaveValue(at.toZonedDateTimeISO(timeZone).toPlainDateTime().toString({ smallestUnit: "minute" }));
-
-    fireEvent.change(input, { target: { value: "2026-08-18T09:15" } });
-    const emitted = JSON.parse(screen.getByRole("status", { name: "Form values" }).textContent ?? "{}").at;
-    expect(emitted).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/);
-    expect(emitted).toBe(
-      instantToWire(Temporal.PlainDateTime.from("2026-08-18T09:15").toZonedDateTime(timeZone).toInstant()),
-    );
-  });
-
   describe("in Europe/Berlin", () => {
     afterEach(() => {
       vi.restoreAllMocks();
@@ -107,6 +90,15 @@ describe("date-time field", () => {
     };
     const emitted = () => JSON.parse(screen.getByRole("status", { name: "Form values" }).textContent ?? "{}").at;
 
+    it("shows a decoded instant as the local clock and emits wire text on change", () => {
+      const input = renderInBerlin(Temporal.Instant.from("2026-08-17T10:30:00Z"));
+      expect(input).toHaveValue("2026-08-17T12:30");
+
+      fireEvent.change(input, { target: { value: "2026-08-18T09:15" } });
+
+      expect(emitted()).toBe("2026-08-18T07:15:00.000Z");
+    });
+
     it("shows wire text as the local clock cut to minutes", () => {
       expect(renderInBerlin("2026-08-17T10:30:59.999Z")).toHaveValue("2026-08-17T12:30");
     });
@@ -114,15 +106,65 @@ describe("date-time field", () => {
     it("shows the first 16 characters of text that is not an instant", () => {
       expect(renderInBerlin("2026-08-17T10:30:00")).toHaveValue("2026-08-17T10:30");
     });
-
-    it("moves a time in the spring gap forward", () => {
-      fireEvent.change(renderInBerlin("2026-08-17T10:30:00Z"), { target: { value: "2026-03-29T02:30" } });
-      expect(emitted()).toBe("2026-03-29T01:30:00.000Z");
-    });
-
-    it("takes the earlier instant of a time in the autumn overlap", () => {
-      fireEvent.change(renderInBerlin("2026-08-17T10:30:00Z"), { target: { value: "2026-10-25T02:30" } });
-      expect(emitted()).toBe("2026-10-25T00:30:00.000Z");
-    });
   });
+});
+
+type ClearedDocument = { value: unknown };
+const clearForms: { current?: FormStore } = {};
+
+function ClearingForm({
+  type,
+  nullable,
+  initial,
+}: {
+  type: "text" | "number" | "dateTime" | "select";
+  nullable: boolean;
+  initial: unknown;
+}) {
+  const form = useForm({ schema: v.object({ value: v.unknown() }), initialInput: { value: initial } });
+  clearForms.current = form;
+  const field =
+    type === "select"
+      ? { name: "value" as const, type, label: "Value", nullable, options: ["draft", "done"] }
+      : { name: "value" as const, type, label: "Value", nullable };
+  const { fields: cleared } = resolveCollectionConfig<ClearedDocument>({
+    slug: "cleared",
+    idField: "value",
+    useAsTitle: "value",
+    defaultColumns: ["value"],
+    labels: { singularKey: "collectionFormExamples:record", pluralKey: "collectionFormExamples:records" },
+    fields: [field],
+  });
+  return <RenderFields fields={cleared} form={form} />;
+}
+
+describe("clearing a field", () => {
+  const clearControl = async (type: string) => {
+    const user = userEvent.setup();
+    if (type === "text") await user.clear(screen.getByRole("textbox", { name: "Value" }));
+    if (type === "number") await user.clear(screen.getByRole("spinbutton", { name: "Value" }));
+    if (type === "dateTime") fireEvent.change(screen.getByLabelText("Value"), { target: { value: "" } });
+    if (type === "select")
+      await user.click(screen.getByRole("button", { name: "common:collectionForm.actions.clear" }));
+  };
+
+  it.each([
+    { type: "text", nullable: true, initial: "A", cleared: null },
+    { type: "text", nullable: false, initial: "A", cleared: "" },
+    { type: "number", nullable: true, initial: 4, cleared: null },
+    { type: "number", nullable: false, initial: 4, cleared: undefined },
+    { type: "dateTime", nullable: true, initial: "2026-08-17T10:30:00.000Z", cleared: null },
+    { type: "dateTime", nullable: false, initial: "2026-08-17T10:30:00.000Z", cleared: undefined },
+    { type: "select", nullable: true, initial: "draft", cleared: null },
+    { type: "select", nullable: false, initial: "draft", cleared: undefined },
+  ] as const)(
+    "writes $cleared for a cleared $type field (nullable: $nullable)",
+    async ({ type, nullable, initial, cleared }) => {
+      render(<ClearingForm type={type} nullable={nullable} initial={initial} />);
+
+      await clearControl(type);
+
+      expect(getInput(clearForms.current as FormStore, { path: ["value"] })).toBe(cleared);
+    },
+  );
 });

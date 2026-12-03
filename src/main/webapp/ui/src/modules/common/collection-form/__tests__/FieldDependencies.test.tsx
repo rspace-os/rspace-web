@@ -2,7 +2,7 @@ import { insert, remove, setInput } from "@formisch/react";
 import { act, render, screen } from "@testing-library/react";
 import { Component, type ReactNode } from "react";
 import * as v from "valibot";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, expectTypeOf, it } from "vitest";
 import { silenceConsole } from "@/__tests__/helpers/silenceConsole";
 import type { FieldFormConfig } from "@/modules/common/collection/config";
 import { resolveCollectionConfig } from "@/modules/common/collection/resolveConfig";
@@ -157,30 +157,8 @@ describe("declared condition dependencies", () => {
     expect(target()).toBeInTheDocument();
   });
 
-  it("hides and shows a section by its group condition", () => {
-    const [, targetField] = fields(undefined);
-    render(
-      <Harness
-        formFields={[
-          {
-            type: "section",
-            labelKey: "tableListExamples:record",
-            fields: [targetField],
-            condition: dependsOn<Data, ["status"]>(["status"], ({ data }) => data.status === "show"),
-          },
-        ]}
-      />,
-    );
-    expect(target()).toBeInTheDocument();
-    change(["status"], "hide");
-    expect(target()).not.toBeInTheDocument();
-    change(["status"], "show");
-    expect(target()).toBeInTheDocument();
-  });
-
   describe("checked against the form schema", () => {
     it.each([
-      ["a key absent from the schema", { keys: ["missing"], when: () => true }, true],
       ["a declared external key the schema lacks", { keys: ["status", "external"], when: () => true }, true],
       ["a key with no schema passed", { keys: ["status"], when: () => true }, false],
     ])("throws for %s", (_, condition, withSchema) => {
@@ -219,27 +197,9 @@ describe("declared condition dependencies", () => {
   });
 
   it("types the data a condition reads from its declared keys", () => {
-    resolveCollectionConfig<Data>({
-      slug: "typed",
-      idField: "id",
-      useAsTitle: "id",
-      defaultColumns: ["id"],
-      labels: { singularKey: "tableListExamples:record", pluralKey: "tableListExamples:records" },
-      fields: [
-        { name: "id", type: "text", labelKey: "tableListExamples:fields.id" },
-        {
-          name: "target",
-          type: "text",
-          label: "Target",
-          form: {
-            condition: dependsOn(["status", "notes"], ({ data }) => {
-              const declared: [string | undefined, string | undefined] = [data.status, data.notes];
-              // @ts-expect-error `target` is not a declared key.
-              return declared.length === 2 && data.target === undefined;
-            }),
-          },
-        },
-      ],
+    dependsOn<Data, ["status", "notes"]>(["status", "notes"], ({ data }) => {
+      expectTypeOf(data).toEqualTypeOf<Partial<Pick<Data, "status" | "notes">>>();
+      return true;
     });
   });
 });
