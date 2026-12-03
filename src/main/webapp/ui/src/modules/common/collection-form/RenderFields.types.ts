@@ -11,14 +11,6 @@ import type { BoundFormSchema } from "./collectionFormSchema";
 /** Pickable relationship targets, keyed by the `relationTo` a relationship field declares. */
 export type RelationshipSources = Readonly<Record<string, RelationshipSource>>;
 
-export type {
-  RelationshipOption,
-  RelationshipOptionAvailabilitySource,
-  RelationshipOptions,
-  ToOneRelationshipValue,
-  UnavailableRelationshipOption,
-} from "@/modules/common/relationship-picker/types";
-
 /**
  * `stacked` puts each label above its control. `inline` stacks in narrow
  * containers, then uses a shared 12rem label column with descriptions and
