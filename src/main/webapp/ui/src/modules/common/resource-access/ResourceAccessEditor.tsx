@@ -3,6 +3,8 @@ import { SaveIcon, TriangleAlertIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ApiV2ProblemError } from "@/modules/common/api/v2/ApiV2ProblemError";
+import type { ResourceGranteeDirectoryEntry } from "@/modules/common/api/v2/generated/models/resourceGranteeDirectoryEntry";
+import type { ResourceGranteeKind } from "@/modules/common/api/v2/generated/models/resourceGranteeKind";
 import { DirtyNavigationGuard } from "@/modules/common/navigation/DirtyNavigationGuard";
 import { Alert, AlertDescription, AlertTitle } from "@/modules/common/ui/alert";
 import {
@@ -30,7 +32,7 @@ import {
   draftWithRole,
   mergeAccessDraft,
 } from "./accessRows";
-import type { AccessDocument, DirectoryEntry, GranteeKind, ResourceAccessAssignment } from "./domain";
+import type { AccessDocument, ResourceAccessAssignment } from "./domain";
 import { accessDocument } from "./domain";
 import { GranteePicker } from "./GranteePicker";
 import type { AccessMutationFactories, AccessResource } from "./resourceAccess";
@@ -41,7 +43,7 @@ const NAMED_ASSIGNMENT_LIMIT = 100;
 export type ResourceAccessRole = {
   key: string;
   label: string;
-  allowedGranteeKinds: readonly GranteeKind[];
+  allowedGranteeKinds: readonly ResourceGranteeKind[];
 };
 
 export type ResourceAccessAdapter = {
@@ -229,7 +231,7 @@ function ResourceAccessEditorSession({
   const namedAssignmentCount = draft.filter(({ grantee }) => grantee.kind !== "AUDIENCE").length;
   const canManage = !effectiveReadOnly && access.data?.caller.capabilities.canManageAssignments === true;
 
-  const add = (grantee: DirectoryEntry, roleKey = adapter.defaultRole) => {
+  const add = (grantee: ResourceGranteeDirectoryEntry, roleKey = adapter.defaultRole) => {
     if (grantee.kind !== "AUDIENCE" && namedAssignmentCount >= NAMED_ASSIGNMENT_LIMIT) {
       setAnnouncement(t("resourceAccess.assignmentLimitError", { limit: NAMED_ASSIGNMENT_LIMIT }));
       return;
