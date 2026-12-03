@@ -189,9 +189,16 @@ export function MuiLanguageNotChanged() {
  * Gives an MUI page app bar its Language entry, with the save-failure alert under it. Render the app bar from the
  * function child.
  */
-export function MuiLanguageChoice({ children }: { children: (languageMenu: MuiLanguageMenuSlot) => ReactNode }) {
+export function MuiLanguageChoice({
+  children,
+  reload,
+}: {
+  children: (languageMenu: MuiLanguageMenuSlot) => ReactNode;
+  /** Replaces the page reload after a save; see {@link LanguageChoiceProvider}. */
+  reload?: () => void;
+}) {
   return (
-    <LanguageChoiceProvider>
+    <LanguageChoiceProvider reload={reload}>
       {children(languageMenu)}
       <MuiLanguageNotChanged />
     </LanguageChoiceProvider>
