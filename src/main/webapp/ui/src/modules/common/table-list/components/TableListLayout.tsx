@@ -130,7 +130,7 @@ export function TableListLayout<TDocument extends Record<string, unknown>>({
                 debounceSearch={debounceSearch}
                 onPanelChange={setActivePanel}
                 onAfterReset={() => setActivePanel(null)}
-                resetView={onReset}
+                onReset={onReset}
                 focusAfterReset={focusAfterReset}
               />
               <TableListControlPanel
