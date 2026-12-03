@@ -1,10 +1,13 @@
 package com.researchspace.service;
 
+import static java.util.Locale.FilteringMode.EXTENDED_FILTERING;
+
 import com.researchspace.i18n.LanguageSettings;
 import com.researchspace.i18n.LanguageSettingsHolder;
 import com.researchspace.i18n.ShippedLanguages;
 import com.researchspace.model.User;
 import com.researchspace.model.preference.Preference;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Locale.LanguageRange;
@@ -113,46 +116,61 @@ public class UserLocaleService {
 
   /**
    * The enabled language matching the first range that matches any: exact, then base language. A
-   * language the request rejects with {@code q=0} is never a base-language fallback.
+   * language the request rejects is never a base-language fallback.
    */
   static Optional<String> matchEnabled(
       LanguageSettings settings, List<LanguageRange> acceptLanguage) {
-    List<String> rejected =
-        acceptLanguage.stream()
-            .filter(range -> range.getWeight() <= 0 && !range.getRange().equals("*"))
-            .map(LanguageRange::getRange)
-            .toList();
     for (LanguageRange range : acceptLanguage) {
-      if (range.getWeight() <= 0 || range.getRange().equals("*")) {
-        continue;
-      }
-      Optional<String> requested = ShippedLanguages.canonicalTag(range.getRange());
-      if (requested.isEmpty()) {
-        continue;
-      }
-      if (settings.isEnabled(requested.get())) {
-        return requested;
-      }
-      String language = Locale.forLanguageTag(requested.get()).getLanguage();
-      List<String> sameLanguage =
-          settings.enabled().stream()
-              .filter(tag -> Locale.forLanguageTag(tag).getLanguage().equals(language))
-              .filter(tag -> !isRejected(tag, rejected))
-              .toList();
-      if (sameLanguage.contains(settings.defaultLanguage())) {
-        return Optional.of(settings.defaultLanguage());
-      }
-      if (!sameLanguage.isEmpty()) {
-        return Optional.of(sameLanguage.get(0));
+      Optional<String> match = matchRange(settings, range, acceptLanguage);
+      if (match.isPresent()) {
+        return match;
       }
     }
     return Optional.empty();
   }
 
-  /** Whether a zero-weight range covers the tag, by RFC 4647 basic filtering. */
-  private static boolean isRejected(String tag, List<String> rejectedRanges) {
-    String lowerTag = tag.toLowerCase(Locale.ROOT);
-    return rejectedRanges.stream()
-        .anyMatch(range -> lowerTag.equals(range) || lowerTag.startsWith(range + "-"));
+  /**
+   * The enabled language one accepted range matches: the exact tag, then the same base language
+   * (the default first) unless the request rejects it.
+   */
+  private static Optional<String> matchRange(
+      LanguageSettings settings, LanguageRange range, List<LanguageRange> acceptLanguage) {
+    if (range.getWeight() <= 0 || range.getRange().equals("*")) {
+      return Optional.empty();
+    }
+    Optional<String> requested = ShippedLanguages.canonicalTag(range.getRange());
+    if (requested.isEmpty() || settings.isEnabled(requested.get())) {
+      return requested;
+    }
+    String language = Locale.forLanguageTag(requested.get()).getLanguage();
+    List<String> sameLanguage =
+        settings.enabled().stream()
+            .filter(tag -> Locale.forLanguageTag(tag).getLanguage().equals(language))
+            .filter(tag -> !isRejected(tag, acceptLanguage))
+            .toList();
+    if (sameLanguage.contains(settings.defaultLanguage())) {
+      return Optional.of(settings.defaultLanguage());
+    }
+    return sameLanguage.stream().findFirst();
+  }
+
+  /**
+   * Whether the request rejects {@code tag}: the most specific range covering it, by RFC 4647
+   * extended filtering, has {@code q=0} (RFC 9110 section 12.5.4). The wildcard rejects nothing.
+   */
+  private static boolean isRejected(String tag, List<LanguageRange> acceptLanguage) {
+    return acceptLanguage.stream()
+        .filter(range -> !range.getRange().equals("*"))
+        .filter(range -> covers(range, tag))
+        .max(Comparator.comparingInt(range -> range.getRange().split("-").length))
+        .map(range -> range.getWeight() <= 0)
+        .orElse(false);
+  }
+
+  /** Whether {@code range}, whatever its weight, matches {@code tag}. */
+  private static boolean covers(LanguageRange range, String tag) {
+    return !Locale.filterTags(
+            List.of(new LanguageRange(range.getRange())), List.of(tag), EXTENDED_FILTERING)
+        .isEmpty();
   }
 }
