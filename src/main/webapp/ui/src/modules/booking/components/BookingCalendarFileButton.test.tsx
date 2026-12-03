@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
@@ -40,12 +41,14 @@ afterEach(() => {
 
 function renderButton(iconOnly = false) {
   return renderWithRealI18n(
-    <BookingCalendarFileButton
-      bookingId={12}
-      itemName="Confocal microscope"
-      period="12 Sep 2026, 10:00–12:00"
-      iconOnly={iconOnly}
-    />,
+    <QueryClientProvider client={new QueryClient()}>
+      <BookingCalendarFileButton
+        bookingId={12}
+        itemName="Confocal microscope"
+        period="12 Sep 2026, 10:00–12:00"
+        iconOnly={iconOnly}
+      />
+    </QueryClientProvider>,
     { resources, defaultNS: "booking" },
   );
 }
