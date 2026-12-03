@@ -5,6 +5,7 @@ import com.researchspace.service.MessageCatalogs;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
+import java.util.IllformedLocaleException;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -89,6 +90,23 @@ public class ShippedLanguages {
     }
     Locale locale = Locale.forLanguageTag(tag.trim());
     return locale.getLanguage().isEmpty() ? Optional.empty() : Optional.of(locale.toLanguageTag());
+  }
+
+  /**
+   * Like {@link #canonicalTag(String)} for a tag someone submits, but empty unless the whole tag is
+   * well-formed: {@link Locale#forLanguageTag(String)} drops a malformed tail, so {@code en-US-@}
+   * would otherwise read as {@code en-US}. Parses as {@code LanguageTagPreferenceValidator} does.
+   */
+  public static Optional<String> wellFormedTag(String tag) {
+    if (tag == null || tag.isBlank()) {
+      return Optional.empty();
+    }
+    try {
+      new Locale.Builder().setLanguageTag(tag.trim());
+    } catch (IllformedLocaleException e) {
+      return Optional.empty();
+    }
+    return canonicalTag(tag);
   }
 
   private static ShippedLanguage describe(Locale locale) {
