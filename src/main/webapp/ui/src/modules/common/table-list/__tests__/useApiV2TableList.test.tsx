@@ -353,6 +353,39 @@ describe("API v2 optional totals", () => {
     expect(countRequests().at(-1)?.get("sort")).toBe("-name");
   });
 
+  it("refreshes the total with the page when the table refetches", async () => {
+    let total = 21;
+    let countRequests = 0;
+    server.use(
+      http.get("/api/v2/instruments", ({ request }) => {
+        const counted = new URL(request.url).searchParams.get("totals") === "true";
+        if (counted) countRequests += 1;
+        return HttpResponse.json({
+          ...v2ListEnvelope([{ id: 1, name: "Centrifuge" }]),
+          ...(counted ? { totalDocs: total } : {}),
+          limit: 20,
+        });
+      }),
+    );
+    const QueryWrapper = queryClientWrapper();
+    const { result } = renderHook(() => useApiV2TableList({ resource, config, documentSchema, metadata }), {
+      wrapper: ({ children }) => (
+        <QueryWrapper>
+          <Suspense fallback={null}>{children}</Suspense>
+        </QueryWrapper>
+      ),
+    });
+    await waitFor(() => expect(result.current?.tableProps.features.pagination).toMatchObject({ rowCount: 21 }));
+
+    total = 22;
+    await act(async () => {
+      await result.current.refetch();
+    });
+
+    expect(result.current.tableProps.features.pagination).toMatchObject({ rowCount: 22 });
+    expect(countRequests).toBe(2);
+  });
+
   it("shows an unknown total while counting and disables next from the last slice", async () => {
     const user = userEvent.setup();
     const { promise, resolve } = Promise.withResolvers<void>();
