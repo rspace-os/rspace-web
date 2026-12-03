@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { queryOptions, useQuery } from "@tanstack/react-query";
 import { useRef } from "react";
 import { ApiV2Error, ApiV2SessionEndedError } from "@/modules/common/api/v2/ApiV2ProblemError";
 import type { ErrorType } from "@/modules/common/api/v2/apiV2Fetch";
@@ -23,15 +23,17 @@ export async function getFeatureFlags(): Promise<FeatureFlagResponse> {
   return featureFlagsFromDocuments(documents);
 }
 
-export function useFeatureFlags() {
-  return useQuery<FeatureFlagResponse, ErrorType<unknown>>({
+export const featureFlagsQueryOptions = () =>
+  queryOptions<FeatureFlagResponse, ErrorType<unknown>>({
     queryKey: [...getListFeatureFlagsQueryKey({ limit: 100 }), "featureFlags"],
     queryFn: getFeatureFlags,
-    placeholderData: disabledFeatureFlags,
     staleTime: Infinity,
     gcTime: Infinity,
     retry: retryFeatureFlagRead,
   });
+
+export function useFeatureFlags() {
+  return useQuery({ ...featureFlagsQueryOptions(), placeholderData: disabledFeatureFlags });
 }
 
 /** Retries twice, but never a 4xx answer or an ended session (whose status may be the login page's 200). */
