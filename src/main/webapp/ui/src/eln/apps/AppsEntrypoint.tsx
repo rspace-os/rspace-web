@@ -8,12 +8,16 @@ import Alerts from "../../components/Alerts/Alerts";
 import Analytics from "../../components/Analytics";
 import ErrorBoundary from "../../components/ErrorBoundary";
 import LoaderCircular from "../../components/LoadingCircular";
+import { ensureApiV2TokenProvider } from "../../modules/common/api/v2/tokenProvider";
 import I18nRoot from "../../modules/common/i18n/I18nRoot";
 import materialTheme, { COLORS } from "../../theme";
 import { hslToHex } from "../../util/colors";
 import App from "./App";
 
 const queryClient = new QueryClient();
+
+// The app bar's Language entry calls REST API v2.
+ensureApiV2TokenProvider();
 
 window.addEventListener("load", () => {
   const domContainer = document.getElementById("app");

@@ -1,6 +1,7 @@
 import { ThemeProvider } from "@mui/material/styles";
 import { observer } from "mobx-react-lite";
 import type React from "react";
+import { MuiLanguageChoice } from "@/modules/common/language/MuiLanguageMenu";
 import createAccentedTheme from "../../../accentedTheme";
 import { ACCENT_COLOR } from "../../../assets/branding/rspace/inventory";
 import AppBar from "../../../components/AppBar";
@@ -20,19 +21,28 @@ function Header({ sidebarId }: HeaderArgs): React.ReactNode {
 
   return (
     <ThemeProvider theme={createAccentedTheme(ACCENT_COLOR)}>
-      <AppBar
-        variant="page"
-        currentPage="inventory"
-        ambientI18n
-        sidebarToggle={
-          <SidebarToggle sidebarId={sidebarId} setSidebarOpen={handleToggleOpen} sidebarOpen={uiStore.sidebarOpen} />
-        }
-        accessibilityTips={{
-          supportsHighContrastMode: true,
-          supports2xZoom: true,
-          supportsSkipToContent: true,
-        }}
-      />
+      <MuiLanguageChoice>
+        {(languageMenu) => (
+          <AppBar
+            variant="page"
+            currentPage="inventory"
+            ambientI18n
+            sidebarToggle={
+              <SidebarToggle
+                sidebarId={sidebarId}
+                setSidebarOpen={handleToggleOpen}
+                sidebarOpen={uiStore.sidebarOpen}
+              />
+            }
+            accessibilityTips={{
+              supportsHighContrastMode: true,
+              supports2xZoom: true,
+              supportsSkipToContent: true,
+            }}
+            languageMenu={languageMenu}
+          />
+        )}
+      </MuiLanguageChoice>
     </ThemeProvider>
   );
 }
