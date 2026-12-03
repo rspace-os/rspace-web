@@ -3,22 +3,20 @@ import StyledEngineProvider from "@mui/styled-engine/StyledEngineProvider";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   createMemoryHistory,
-  createRootRoute,
+  createRootRouteWithContext,
   createRoute,
   createRouter,
-  Outlet,
   RouterProvider,
 } from "@tanstack/react-router";
 import { Suspense, useState } from "react";
 import testAccentColor from "@/__tests__/accentColor.json";
 import createAccentedTheme from "@/accentedTheme";
 import MuiAppBar from "@/components/AppBar";
+import { getGetCurrentUserQueryKey } from "@/modules/common/api/v2/generated/users/users";
 import { ensureApiV2TokenProvider } from "@/modules/common/api/v2/tokenProvider";
-import AuthenticatedAppBar from "@/modules/common/app/AppBar";
 import { seedAppBarQueries } from "@/modules/common/app/AppBar.story";
-import { BaseUiLanguageNotChanged, useBaseUiLanguageMenu } from "./BaseUiLanguageMenu";
+import AppShell, { type AppBarRouteContext } from "@/modules/common/app/AppShell";
 import { MuiLanguageChoice } from "./MuiLanguageMenu";
-import { LanguageChoiceProvider } from "./useLanguageChoice";
 
 ensureApiV2TokenProvider();
 
@@ -26,29 +24,29 @@ function storyQueryClient() {
   return new QueryClient({ defaultOptions: { queries: { retry: false } } });
 }
 
-function BaseUiShell() {
-  const languageMenu = useBaseUiLanguageMenu();
-  return (
-    <LanguageChoiceProvider>
-      <AuthenticatedAppBar currentPage="workspace" languageMenu={languageMenu} />
-      <BaseUiLanguageNotChanged />
-      <main>
-        <Outlet />
-      </main>
-    </LanguageChoiceProvider>
-  );
-}
-
 /**
- * The Base UI app bar with its Language entry, as AppShell renders it, on two in-app pages. Pass a query client to
- * keep its cache across a remount (an in-app navigation keeps it; a full page load does not).
+ * The app's AppShell, with the Base UI app bar and its Language entry, on two in-app pages. Pass a query client to
+ * keep its cache across a remount (an in-app navigation keeps it; a full page load does not). When `signedIn` is
+ * false the current user is not seeded, so it is read from the server, and the page allows anonymous visitors.
  */
-export function BaseUiLanguageMenuStory({ queryClient }: { queryClient?: QueryClient }) {
+export function BaseUiLanguageMenuStory({
+  queryClient,
+  signedIn = true,
+}: {
+  queryClient?: QueryClient;
+  signedIn?: boolean;
+}) {
   const [{ client, router }] = useState(() => {
     const seeded = queryClient ?? storyQueryClient();
     seedAppBarQueries(seeded);
+    if (!signedIn) seeded.removeQueries({ queryKey: getGetCurrentUserQueryKey() });
     const history = createMemoryHistory({ initialEntries: ["/"] });
-    const rootRoute = createRootRoute({ component: BaseUiShell });
+    const rootRoute = createRootRouteWithContext<AppBarRouteContext>()({
+      component: AppShell,
+      beforeLoad: (): AppBarRouteContext => ({
+        appBar: { currentPage: "workspace", authenticated: signedIn },
+      }),
+    });
     const firstPage = createRoute({
       getParentRoute: () => rootRoute,
       path: "/",
@@ -69,6 +67,7 @@ export function BaseUiLanguageMenuStory({ queryClient }: { queryClient?: QueryCl
       router: createRouter({
         routeTree: rootRoute.addChildren([firstPage, secondPage]),
         history,
+        context: {},
       }),
     };
   });
