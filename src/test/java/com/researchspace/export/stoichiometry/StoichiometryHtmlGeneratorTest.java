@@ -12,8 +12,8 @@ import com.researchspace.model.stoichiometry.MoleculeRole;
 import com.researchspace.service.JsonMessageSource;
 import com.researchspace.service.MessageSourceUtils;
 import com.researchspace.service.StoichiometryService;
-import com.researchspace.service.UserLocaleService;
 import com.researchspace.testutils.RSpaceTestUtils;
+import com.researchspace.testutils.TestUserLocales;
 import java.util.List;
 import org.apache.velocity.app.VelocityEngine;
 import org.junit.jupiter.api.BeforeEach;
@@ -47,7 +47,7 @@ public class StoichiometryHtmlGeneratorTest {
     ReflectionTestUtils.setField(generator, "urlPrefix", "https://test.researchspace.com");
     ReflectionTestUtils.setField(
         generator, "messages", new MessageSourceUtils(new JsonMessageSource()));
-    ReflectionTestUtils.setField(generator, "userLocaleService", new UserLocaleService());
+    ReflectionTestUtils.setField(generator, "userLocaleService", TestUserLocales.englishOnly());
 
     exporter = new User();
     exporter.setUsername("exporter");

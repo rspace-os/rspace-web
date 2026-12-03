@@ -67,8 +67,9 @@ public class HTMLWriter implements ExportObjectWriter {
       velocityModel.put("isImage", true);
     }
 
-    velocityModel.put("date", new LocaleAwareDateTool(userLocaleService.getLocale()));
-    velocityModel.put("msg", new LocaleBoundMessages(messages, userLocaleService.getLocale()));
+    velocityModel.put("date", new LocaleAwareDateTool(userLocaleService.getDefaultLocale()));
+    velocityModel.put(
+        "msg", new LocaleBoundMessages(messages, userLocaleService.getDefaultLocale()));
     addParentLink(velocityModel, exported.getExportedRecord());
     addTiffLinks(exported, velocityModel);
     String msg =
@@ -80,8 +81,9 @@ public class HTMLWriter implements ExportObjectWriter {
   private String createDocumentHTML(ExportedRecord exported) {
     Map<String, Object> velocityModel = new HashMap<String, Object>();
     velocityModel.put("document", exported.getArchivedRecord());
-    velocityModel.put("date", new LocaleAwareDateTool(userLocaleService.getLocale()));
-    velocityModel.put("msg", new LocaleBoundMessages(messages, userLocaleService.getLocale()));
+    velocityModel.put("date", new LocaleAwareDateTool(userLocaleService.getDefaultLocale()));
+    velocityModel.put(
+        "msg", new LocaleBoundMessages(messages, userLocaleService.getDefaultLocale()));
     // get all nfsFiles in the document from all fields, to add as footer: RSPAC-1354
     List<ArchivalNfsFile> nfsFiles = new ArrayList<>();
     if (exported.getArchivedRecord() != null) {

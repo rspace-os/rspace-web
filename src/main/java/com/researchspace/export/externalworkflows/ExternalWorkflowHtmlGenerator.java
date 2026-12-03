@@ -62,7 +62,7 @@ public class ExternalWorkflowHtmlGenerator {
   private String renderRows(List<ExternalWorkflowTableData> rows) {
     Map<String, Object> context = new HashMap<>();
     context.put("rows", rows);
-    context.put("msg", new LocaleBoundMessages(messages, userLocaleService.getLocale()));
+    context.put("msg", new LocaleBoundMessages(messages, userLocaleService.getDefaultLocale()));
     return VelocityEngineUtils.mergeTemplateIntoString(
         velocityEngine, "pdf/external-workflow-table.vm", "UTF-8", context);
   }
