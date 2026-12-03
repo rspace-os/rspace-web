@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { CheckIcon, SaveIcon } from "lucide-react";
-import { useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { ApiV2ProblemError } from "@/modules/common/api/v2/ApiV2ProblemError";
 import type { AdminLanguage } from "@/modules/common/api/v2/generated/models/adminLanguage";
@@ -51,9 +52,13 @@ const sameDraft = (a: LanguageSettingsDraft, b: LanguageSettingsDraft) =>
   a.enabledLanguages.length === b.enabledLanguages.length &&
   a.enabledLanguages.every((tag) => b.enabledLanguages.includes(tag));
 
-function LanguageName({ language, id }: { language: AdminLanguage; id: string }) {
+/** "Français (France) French (France)", or one name when both are the same; names the row's controls. */
+const spokenName = (language: AdminLanguage) =>
+  language.nativeName === language.englishName ? language.nativeName : `${language.nativeName} ${language.englishName}`;
+
+function LanguageName({ language }: { language: AdminLanguage }) {
   return (
-    <span id={id} className="flex flex-wrap gap-x-2">
+    <span className="flex flex-wrap gap-x-2">
       <span lang={language.tag} className="font-medium">
         {language.nativeName}
       </span>
@@ -92,6 +97,18 @@ export function LanguageSettingsSection() {
   const [stale, setStale] = useState(false);
   const [reloadFailed, setReloadFailed] = useState(false);
   const reloadRef = useRef<HTMLButtonElement>(null);
+  const [checkboxCells, setCheckboxCells] = useState<ReadonlyMap<string, HTMLElement>>(() => new Map());
+  const checkboxCell = useCallback((cell: HTMLElement) => {
+    const tag = cell.dataset.languageTag;
+    if (tag === undefined) return;
+    setCheckboxCells((cells) => new Map(cells).set(tag, cell));
+    return () =>
+      setCheckboxCells((cells) => {
+        const next = new Map(cells);
+        next.delete(tag);
+        return next;
+      });
+  }, []);
   const mutation = useMutation({
     mutationFn: () => saveLanguageSettings(draft, baseline.etag),
     onSuccess: ({ response, settings }) => {
@@ -137,8 +154,6 @@ export function LanguageSettingsSection() {
 
   const audienceId = `${ids}-audience`;
   const tableHeadingId = `${ids}-table`;
-  const enabledColumnId = `${ids}-enabled-column`;
-  const defaultColumnId = `${ids}-default-column`;
   const enabledWhileDefaultId = `${ids}-enabled-while-default`;
   const enabledCountId = `${ids}-enabled-count`;
 
@@ -210,12 +225,12 @@ export function LanguageSettingsSection() {
         <h3 id={tableHeadingId} className="mb-2 text-sm font-medium">
           {t("languages.table.heading")}
         </h3>
-        {/* The hidden column labels name each row's controls through aria-labelledby; the count stays readable. */}
+        {/* Each row's controls name their own column, so screen readers skip these labels; the count stays readable. */}
         <div className="flex items-center gap-3 border-b px-3 pb-1 text-xs text-muted-foreground">
-          <span aria-hidden="true" id={enabledColumnId} className="w-14 text-center">
+          <span aria-hidden="true" className="w-14 text-center">
             {t("languages.table.enabledColumn")}
           </span>
-          <span aria-hidden="true" id={defaultColumnId} className="w-14 text-center">
+          <span aria-hidden="true" className="w-14 text-center">
             {t("languages.table.defaultColumn")}
           </span>
           <span aria-hidden="true" className="flex-1">
@@ -233,13 +248,6 @@ export function LanguageSettingsSection() {
           aria-labelledby={tableHeadingId}
           aria-describedby={enabledCountId}
           className="max-h-[25rem] overflow-y-auto overscroll-contain rounded-b-sm border border-t-0"
-          // The Default radio group otherwise takes arrow keys pressed on a row's checkbox and selects the next
-          // radio; keep them for scrolling. Capture here runs before the group's own capture handler.
-          onKeyDownCapture={(event) => {
-            if (event.key.startsWith("Arrow") && !(event.target as Element).closest('[role="radio"]')) {
-              event.stopPropagation();
-            }
-          }}
         >
           <RadioGroup
             aria-label={t("languages.table.defaultLanguage")}
@@ -249,31 +257,20 @@ export function LanguageSettingsSection() {
             className="gap-0 divide-y"
           >
             {languages.map((language) => {
-              const nameId = `${ids}-name-${language.tag}`;
-              const requiredId = `${ids}-required-${language.tag}`;
               const enabled = draft.enabledLanguages.includes(language.tag);
-              const isDefault = language.tag === draft.defaultLanguage;
               return (
                 <div key={language.tag} className="flex min-h-11 items-center gap-3 px-3 text-sm">
-                  <span className="flex w-14 justify-center">
-                    <Checkbox
-                      aria-labelledby={`${enabledColumnId} ${nameId}`}
-                      aria-describedby={language.required ? requiredId : isDefault ? enabledWhileDefaultId : undefined}
-                      checked={enabled}
-                      disabled={pending || language.required || isDefault}
-                      onCheckedChange={(checked) => setEnabled(language.tag, checked)}
-                    />
-                  </span>
+                  <span ref={checkboxCell} data-language-tag={language.tag} className="flex w-14 justify-center" />
                   <span className="flex w-14 justify-center">
                     <RadioGroupItem
                       value={language.tag}
-                      aria-labelledby={`${defaultColumnId} ${nameId}`}
+                      aria-label={t("languages.table.defaultFor", { language: spokenName(language) })}
                       disabled={!enabled}
                     />
                   </span>
-                  <LanguageName language={language} id={nameId} />
+                  <LanguageName language={language} />
                   {language.required ? (
-                    <span id={requiredId} className="ml-auto text-muted-foreground">
+                    <span id={`${ids}-required-${language.tag}`} className="ml-auto text-muted-foreground">
                       {t("languages.table.alwaysEnabled")}
                     </span>
                   ) : null}
@@ -281,6 +278,29 @@ export function LanguageSettingsSection() {
               );
             })}
           </RadioGroup>
+          {/*
+           * Each row's checkbox renders outside the Default radio group and is portalled into its row's first cell.
+           * Inside the group in the React tree, Base UI's Checkbox joins the group's roving-focus composite: it loses
+           * its tab stop and its arrow keys select the next radio. The DOM keeps whole rows for screen readers.
+           */}
+          {languages.map((language) => {
+            const cell = checkboxCells.get(language.tag);
+            if (!cell) return null;
+            const isDefault = language.tag === draft.defaultLanguage;
+            return createPortal(
+              <Checkbox
+                aria-label={t("languages.table.enabledFor", { language: spokenName(language) })}
+                aria-describedby={
+                  language.required ? `${ids}-required-${language.tag}` : isDefault ? enabledWhileDefaultId : undefined
+                }
+                checked={draft.enabledLanguages.includes(language.tag)}
+                disabled={pending || language.required || isDefault}
+                onCheckedChange={(checked) => setEnabled(language.tag, checked)}
+              />,
+              cell,
+              language.tag,
+            );
+          })}
         </section>
       </div>
     </form>
