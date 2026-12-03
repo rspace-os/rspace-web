@@ -51,4 +51,4 @@ function MenuSeparator({ className, ...props }: MenuPrimitive.Separator.Props) {
   );
 }
 
-export { Menu, MenuContent, MenuItem, MenuLinkItem, MenuSeparator, MenuTrigger };
+export { Menu, MenuContent, MenuItem, MenuLinkItem, MenuSeparator, MenuTrigger, menuItemClassName };
