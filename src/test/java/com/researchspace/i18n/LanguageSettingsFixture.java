@@ -2,6 +2,7 @@ package com.researchspace.i18n;
 
 import com.researchspace.dao.SystemPropertyDao;
 import com.researchspace.model.system.SystemPropertyValue;
+import com.researchspace.service.SystemPropertyName;
 import java.util.List;
 import org.springframework.context.ApplicationContext;
 import org.springframework.test.util.AopTestUtils;
@@ -45,8 +46,8 @@ public final class LanguageSettingsFixture {
   }
 
   /**
-   * Serves {@code settings} without storing them. Only en-US ships with the build, so this is how
-   * a test enables another language without changing the catalogs.
+   * Serves {@code settings} without storing them. Only en-US ships with the build, so this is how a
+   * test enables another language without changing the catalogs.
    */
   public LanguageSettingsFixture serve(LanguageSettings settings) {
     holder.replaceLoaded(new StoredLanguageSettings(settings, "test"));
@@ -86,6 +87,7 @@ public final class LanguageSettingsFixture {
   }
 
   private SystemPropertyValue globalRow() {
-    return systemPropertyDao.findByPropertyNameAndCommunity("ui.languages", null);
+    return systemPropertyDao.findByPropertyNameAndCommunity(
+        SystemPropertyName.UI_LANGUAGES.getPropertyName(), null);
   }
 }

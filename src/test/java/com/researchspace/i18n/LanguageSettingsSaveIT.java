@@ -35,7 +35,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
-import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * A save holds the holder's lock from its compare to its publish, and publishes only once its
@@ -61,14 +60,14 @@ class LanguageSettingsSaveIT extends RealTransactionSpringTestBase {
   private final AtomicBoolean pauseNextSave = new AtomicBoolean(true);
   private final AtomicBoolean failAfterPause = new AtomicBoolean(false);
   private final ExecutorService threads = Executors.newCachedThreadPool();
-  private String originalRow;
+  private LanguageSettingsFixture languages;
   private User sysadmin;
   private LanguageSettingsStoreImpl manager;
 
   @BeforeEach
   void setUpPausingManager() {
     sysadmin = getSysAdminUser();
-    originalRow = writeRow(ORIGINAL);
+    languages = LanguageSettingsFixture.in(applicationContext).store(ORIGINAL);
     SystemPropertyDao pausingDao = mock(SystemPropertyDao.class, delegatesTo(systemPropertyDao));
     doAnswer(
             invocation -> {
@@ -91,7 +90,7 @@ class LanguageSettingsSaveIT extends RealTransactionSpringTestBase {
   void restore() {
     release.countDown();
     threads.shutdownNow();
-    writeRow(originalRow);
+    languages.restore();
   }
 
   @Test
@@ -117,7 +116,7 @@ class LanguageSettingsSaveIT extends RealTransactionSpringTestBase {
             ExecutionException.class, () -> competitor.get(TIMEOUT_SECONDS, TimeUnit.SECONDS));
     assertInstanceOf(LanguageSettingsException.class, stale.getCause());
     assertEquals(Reason.STALE, ((LanguageSettingsException) stale.getCause()).reason());
-    assertEquals(StoredLanguageSettings.from(readRow(), shipped), saved);
+    assertEquals(StoredLanguageSettings.from(languages.storedRow(), shipped), saved);
   }
 
   @Test
@@ -138,7 +137,7 @@ class LanguageSettingsSaveIT extends RealTransactionSpringTestBase {
     StoredLanguageSettings saved = competitor.get(TIMEOUT_SECONDS, TimeUnit.SECONDS);
     assertEquals(Locale.forLanguageTag("en-US"), reader.getDefaultLocale());
     assertFalse(saved.settings().userChoice());
-    assertEquals(StoredLanguageSettings.from(readRow(), shipped), holder.stored());
+    assertEquals(StoredLanguageSettings.from(languages.storedRow(), shipped), holder.stored());
   }
 
   @Test
@@ -163,7 +162,7 @@ class LanguageSettingsSaveIT extends RealTransactionSpringTestBase {
     StoredLanguageSettings saved = save.get(TIMEOUT_SECONDS, TimeUnit.SECONDS);
     assertEquals(saved, load.get(TIMEOUT_SECONDS, TimeUnit.SECONDS));
     assertEquals("de-DE", coldHolder.settings().defaultLanguage());
-    assertEquals(StoredLanguageSettings.from(readRow(), shipped), saved);
+    assertEquals(StoredLanguageSettings.from(languages.storedRow(), shipped), saved);
   }
 
   @Test
@@ -174,7 +173,7 @@ class LanguageSettingsSaveIT extends RealTransactionSpringTestBase {
     User user = createAndSaveUser(getRandomAlphabeticString("lang"));
 
     assertThrows(AuthorizationException.class, () -> holder.save(etag, NO_CHOICE, user));
-    assertEquals(ORIGINAL, readRow());
+    assertEquals(ORIGINAL, languages.storedRow());
   }
 
   private Future<StoredLanguageSettings> saveInBackground(
@@ -204,26 +203,5 @@ class LanguageSettingsSaveIT extends RealTransactionSpringTestBase {
       assertTrue(System.nanoTime() < deadline, "the thread never waited for the lock");
       Thread.sleep(10);
     }
-  }
-
-  private String readRow() {
-    return new TransactionTemplate(getTxMger())
-        .execute(
-            status ->
-                systemPropertyDao.findByPropertyNameAndCommunity("ui.languages", null).getValue());
-  }
-
-  /** Writes and commits the global row, returning its previous value. */
-  private String writeRow(String value) {
-    return new TransactionTemplate(getTxMger())
-        .execute(
-            status -> {
-              SystemPropertyValue row =
-                  systemPropertyDao.findByPropertyNameAndCommunity("ui.languages", null);
-              String previous = row.getValue();
-              row.setValue(value);
-              systemPropertyDao.save(row);
-              return previous;
-            });
   }
 }
