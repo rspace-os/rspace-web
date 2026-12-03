@@ -7,8 +7,8 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import com.researchspace.service.EmailContent;
 import com.researchspace.service.JsonMessageSource;
 import com.researchspace.service.MessageSourceUtils;
-import com.researchspace.service.UserLocaleService;
 import com.researchspace.testutils.TestFactory;
+import com.researchspace.testutils.TestUserLocales;
 import java.io.Writer;
 import java.util.HashMap;
 import java.util.Locale;
@@ -48,7 +48,7 @@ class EmailContentGeneratorTest {
     ReflectionTestUtils.setField(generator, "velocity", velocity);
     ReflectionTestUtils.setField(
         generator, "messages", new MessageSourceUtils(new JsonMessageSource()));
-    ReflectionTestUtils.setField(generator, "userLocaleService", new UserLocaleService());
+    ReflectionTestUtils.setField(generator, "userLocaleService", TestUserLocales.englishOnly());
   }
 
   @Test
@@ -125,8 +125,7 @@ class EmailContentGeneratorTest {
   }
 
   private void setDeploymentLocale(String languageTag) {
-    UserLocaleService locales =
-        (UserLocaleService) ReflectionTestUtils.getField(generator, "userLocaleService");
-    ReflectionTestUtils.setField(locales, "configuredLocaleTag", languageTag);
+    ReflectionTestUtils.setField(
+        generator, "userLocaleService", TestUserLocales.withDefault(languageTag));
   }
 }

@@ -274,7 +274,7 @@ public abstract class AbstractContentInitializer
   /** The built-in forms, including Experiment, as shipped to customers. */
   protected IBuiltinContent[] newBuiltInForms() {
     BuiltInPersistorFacade persistor = new BuiltInPersistorFacade(this);
-    Locale locale = userLocaleService.getLocale();
+    Locale locale = userLocaleService.getDefaultLocale();
     return new IBuiltinContent[] {
       new LabProtocol(persistor, locale),
       new Experiment(persistor, locale),

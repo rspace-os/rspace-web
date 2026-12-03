@@ -268,7 +268,8 @@ public class ProtocolsIOToDocumentConverterImpl extends AbstractExternalDocImpor
   String generateHtml(Protocol toImport) {
     Map<String, Object> velocityModel = new HashMap<>();
     velocityModel.put("protocol", toImport);
-    velocityModel.put("msg", new LocaleBoundMessages(messages, userLocaleService.getLocale()));
+    velocityModel.put(
+        "msg", new LocaleBoundMessages(messages, userLocaleService.getDefaultLocale()));
 
     return VelocityEngineUtils.mergeTemplateIntoString(
         velocity, "protocols_io.vm", "UTF-8", velocityModel);

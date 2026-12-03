@@ -62,7 +62,8 @@ public class HTMLExporterTest extends SpringTransactionalTest {
     Map<String, Object> velocityModel = new HashMap<>();
     velocityModel.put("indexItems", items);
     velocityModel.put("folderName", "myFolder");
-    velocityModel.put("msg", new LocaleBoundMessages(messages, userLocaleService.getLocale()));
+    velocityModel.put(
+        "msg", new LocaleBoundMessages(messages, userLocaleService.getDefaultLocale()));
 
     String msg =
         VelocityEngineUtils.mergeTemplateIntoString(
