@@ -145,6 +145,13 @@ document/page divs, the TinyMCE contenteditable iframe body.
   inherent to isolated component rendering (no main landmark, no h1, DataGrid
   presentation children, dialog-name for title-less dialogs, TinyMCE frame
   title). Match the originals before adding new exclusions.
+- **Firefox ARIA reflection crash.** Firefox 157-159 crash when an element's
+  `ariaLabelledByElements` (or another element-reflection property) is read from
+  Playwright's isolated world and from the page
+  ([Mozilla bug 2090055](https://bugzilla.mozilla.org/show_bug.cgi?id=2090055)).
+  Role and label locators read it in Playwright's world, and axe 4.14 reads it in
+  the page. `expectNoAxeViolations()` makes axe read IDREF attributes instead,
+  in Firefox and only during the scan, so run axe through it, not `axe.run`.
 - **CSV / download capture.** No Playwright download interception exists.
   Override `URL.createObjectURL`/`revokeObjectURL` and suppress the anchor
   `click`, then read `blob.text()` (see `StoichiometryTablePage.exportToCsv`).
