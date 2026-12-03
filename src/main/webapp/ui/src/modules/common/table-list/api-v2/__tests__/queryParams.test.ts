@@ -107,6 +107,42 @@ describe("createApiV2CollectionAdapter", () => {
         sorting: Array.from({ length: 6 }, () => ({ field: "title", direction: "asc" as const })),
       }),
     ).toThrow("Sort field limit");
+    expect(() => adapter.toRequestParams({ ...state, sorting: [{ field: "owner", direction: "asc" }] })).toThrow(
+      "owner",
+    );
+    expect(() => adapter.toRequestParams({ ...state, page: { pageIndex: -1, pageSize: 10 } })).toThrow();
+  });
+
+  it("passes a presence filter on a picker selector through without normalising it as an identity", () => {
+    const withPicker = createApiV2CollectionAdapter({
+      config: collectionConfig,
+      documentSchema,
+      metadata: {
+        ...metadata,
+        filtering: {
+          ...metadata.filtering,
+          selectors: {
+            ...metadata.filtering.selectors,
+            location: {
+              operators: ["==", "=exists="],
+              wildcards: false,
+              fieldType: "text",
+              picker: { resource: "containers", identity: "globalId", globalIdPrefix: "IC" },
+            },
+          },
+        },
+      },
+    });
+
+    expect(
+      withPicker.toRequestParams({
+        ...state,
+        filters: {
+          search: "",
+          expression: { kind: "comparison", field: "location" as never, operator: "exists", value: true },
+        },
+      }).where,
+    ).toBe("location=exists=true");
   });
 
   it("allows the published number of nested filter groups", () => {

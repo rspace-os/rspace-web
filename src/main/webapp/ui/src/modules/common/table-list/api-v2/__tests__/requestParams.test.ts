@@ -166,29 +166,73 @@ describe("apiV2CollectionRequestParams", () => {
       visibleFields: ["title"],
     };
 
-    const where = apiV2CollectionRequestParams(recordAdapter, state, { baseFilter }).where;
-    expect(where).toContain("owner=contains=ada");
-    expect(where).toContain("title=contains=scope");
+    expect(apiV2CollectionRequestParams(recordAdapter, state, { baseFilter }).where).toBe(
+      "owner=contains=ada;title=contains=scope",
+    );
     expect(
       apiV2CollectionRequestParams(
         recordAdapter,
         { ...state, filters: { search: "", expression: null } },
         { baseFilter },
       ).where,
-    ).toContain("owner=contains=ada");
+    ).toBe("owner=contains=ada");
+    const seen: unknown[] = [];
+    const conditional = (expression: (typeof state)["filters"]["expression"]) => {
+      seen.push(expression);
+      return expression === null ? undefined : baseFilter;
+    };
+    expect(apiV2CollectionRequestParams(recordAdapter, state, { baseFilter: conditional }).where).toBe(
+      "owner=contains=ada;title=contains=scope",
+    );
+    expect(
+      apiV2CollectionRequestParams(
+        recordAdapter,
+        { ...state, filters: { search: "", expression: null } },
+        { baseFilter: conditional },
+      ).where,
+    ).toBeUndefined();
+    expect(seen).toEqual([state.filters.expression, null]);
   });
 
-  it("requests the same URL and query key as the search-parameter path it replaced", () => {
-    const adapter = createApiV2CollectionAdapter<
-      Instrument,
-      ApiV2DocumentSchema<Instrument>,
-      typeof apiV2Resources.instruments
-    >({
+  const instrumentAdapter = () =>
+    createApiV2CollectionAdapter<Instrument, ApiV2DocumentSchema<Instrument>, typeof apiV2Resources.instruments>({
       config,
       documentSchema: runtimeDocumentSchema,
       metadata,
       runtimeFields: [{ namespace: "customFields", definitions: [hazardClassDefinition] }],
     });
+  const instrumentState = (
+    expression: CollectionQueryState<Instrument>["filters"]["expression"],
+    visibleFields: CollectionQueryState<Instrument>["visibleFields"] = ["name"],
+  ): CollectionQueryState<Instrument> => ({
+    filters: { search: "", expression },
+    sorting: [],
+    page: { pageIndex: 0, pageSize: 20 },
+    visibleFields,
+  });
+
+  it("turns a typed where object into a filter ANDed ahead of the user's", () => {
+    const params = apiV2CollectionRequestParams(
+      instrumentAdapter(),
+      instrumentState({ kind: "comparison", field: "name", operator: "contains", value: "fuge" }),
+      { baseFilter: { name: { contains: "centri" } } },
+    );
+
+    expect(params.where).toBe("name=contains=centri;name=contains=fuge");
+  });
+
+  it("keeps the visible custom columns under a fixed projection", () => {
+    const params = apiV2CollectionRequestParams(
+      instrumentAdapter(),
+      instrumentState(null, ["customFields.SF104" as "name"]),
+      { projection: { fixed: ["name"] } },
+    );
+
+    expect(params.fields).toEqual({ instruments: "id,name,customFields.SF104" });
+  });
+
+  it("requests the same URL and query key as the search-parameter path it replaced", () => {
+    const adapter = instrumentAdapter();
     const state: CollectionQueryState<Instrument> = {
       filters: {
         search: "",

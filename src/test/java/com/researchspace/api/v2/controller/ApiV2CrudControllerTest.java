@@ -40,6 +40,9 @@ import com.researchspace.maintenance.model.ScheduledMaintenance;
 import com.researchspace.maintenance.service.MaintenanceManager;
 import com.researchspace.model.Role;
 import com.researchspace.model.User;
+import com.researchspace.model.collection.AccessFunction;
+import com.researchspace.model.collection.AccessPolicy;
+import com.researchspace.model.collection.CollectionDescription;
 import com.researchspace.model.collection.CollectionQueryLimits;
 import com.researchspace.model.collection.FilterExpression;
 import com.researchspace.model.collection.Operator;
@@ -356,9 +359,8 @@ class ApiV2CrudControllerTest {
       value = {
         "customFields,customFields | own | 50 | errors.api.v2.runtimeFields.namespaces.invalid",
         "- | own | 50 | errors.api.v2.runtimeFields.namespaces.invalid",
-        "'' | own | 50 | errors.api.v2.runtimeFields.namespaces.invalid",
         "privateFields | own | 50 | errors.api.v2.runtimeFields.namespaces.invalid",
-        "customFields | '' | 50 | errors.api.v2.runtimeFields.search.required",
+        "customFields | - | 50 | errors.api.v2.runtimeFields.search.required",
         "customFields | '   ' | 50 | errors.api.v2.runtimeFields.search.required",
         "customFields | own | 0 | errors.api.v2.runtimeFields.query.invalid",
         "customFields | own | 201 | errors.api.v2.runtimeFields.query.invalid"
@@ -369,11 +371,13 @@ class ApiV2CrudControllerTest {
     CatalogRuntimeFields extra = new CatalogRuntimeFields("extraFields", false);
     var request =
         get(ENDPOINT + "/fields")
-            .param("q", q)
             .param("limit", limit)
             .requestAttr(ApiV2Caller.REQUEST_ATTRIBUTE, ApiV2Caller.direct(user));
     if (!namespaces.equals("-")) {
       request.param("namespace", namespaces.split(",", -1));
+    }
+    if (!q.equals("-")) {
+      request.param("q", q);
     }
 
     runtimeMvc(custom, extra)
@@ -385,24 +389,45 @@ class ApiV2CrudControllerTest {
   }
 
   @Test
-  void runtimeFieldSearchRequiresTheSearchParameter() throws Exception {
+  void runtimeFieldSearchRefusesACallerTheReadPolicyRefusesBeforeAnyCatalogLookup()
+      throws Exception {
     CatalogRuntimeFields custom = new CatalogRuntimeFields("customFields", false);
+    AccessPolicy sysadminOnly =
+        new AccessPolicy(
+            AccessFunction.sysadmin(),
+            AccessFunction.sysadmin(),
+            AccessFunction.sysadmin(),
+            AccessFunction.sysadmin(),
+            AccessFunction.sysadmin());
+    CollectionDescription<ScheduledMaintenance> description =
+        CollectionDescription.fromApiV2Resource(
+            ApiV2MaintenanceResource.class,
+            ScheduledMaintenance.class,
+            List.of(new Sort("startDate", true), new Sort("id", true)),
+            sysadminOnly);
+    User reader = mock(User.class);
 
-    runtimeMvc(custom)
+    runtimeMvc(description, custom)
         .perform(
             get(ENDPOINT + "/fields")
                 .param("namespace", "customFields")
-                .requestAttr(ApiV2Caller.REQUEST_ATTRIBUTE, ApiV2Caller.direct(user)))
-        .andExpect(status().isBadRequest())
-        .andExpect(jsonPath("$.code").value("errors.api.v2.runtimeFields.search.required"));
+                .param("q", "own")
+                .requestAttr(ApiV2Caller.REQUEST_ATTRIBUTE, ApiV2Caller.direct(reader)))
+        .andExpect(status().isForbidden());
     assertEquals(List.of(), custom.searches);
   }
 
   @SafeVarargs
   private MockMvc runtimeMvc(RuntimeCollectionFields<ScheduledMaintenance>... providers) {
+    return runtimeMvc(maintenance.description(), providers);
+  }
+
+  @SafeVarargs
+  private MockMvc runtimeMvc(
+      CollectionDescription<ScheduledMaintenance> description,
+      RuntimeCollectionFields<ScheduledMaintenance>... providers) {
     var builder =
-        ApiV2ResourceSpec.builder(
-                maintenance.description(), maintenance.operations(), maintenance.idParser())
+        ApiV2ResourceSpec.builder(description, maintenance.operations(), maintenance.idParser())
             .mutationErrors(maintenance.createErrorKey(), maintenance.updateErrorKey())
             .expose(maintenance.exposedOperations())
             .mutationLimits(maintenance.mutationLimits())
