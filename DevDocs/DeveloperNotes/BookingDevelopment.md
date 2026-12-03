@@ -26,8 +26,9 @@ runs only with the `dev-test` Liquibase context. It marks itself ran when any
 Booking configuration already exists, so it populates only a fresh development
 database. Its
 [`booking-dev-seed.sql`](../../src/main/resources/sqlUpdates/booking-dev-seed.sql)
-creates nine instruments, eight Booking configurations and 50 events. One
-instrument has no configuration and one configuration permits double booking.
+creates 11 instruments, ten Booking configurations and 50 events. One
+instrument has no configuration, one configuration permits double booking, and
+two configurations use one-day increments and any-start 15-minute increments.
 
 Liquibase calculates event dates from `CURRENT_DATE` when it runs. The seed
 creates events three days before that date, on that date and seven days after it
@@ -35,7 +36,7 @@ for `sysadmin1`, `user1a`, `user2b` and `user3c`. The instruments belong to `use
 and use Inventory's `OWNER_GROUPS` sharing mode. The trusted development-only SQL
 also inserts `ResourceAccess` and `ResourceRoleAssignment` rows, including
 `BOOKER` grants for the `ALL_USERS` audience, and attributes configuration
-creation to sysadmin `-12`. IDs in the `910100001` to `910100009` range keep these
+creation to sysadmin `-12`. IDs in the `910100001` to `910100011` range keep these
 rows separate from generated inventory data.
 
 The same changeset then runs
