@@ -87,8 +87,10 @@ type ApiV2TableListQueryOptions = {
 };
 
 /**
- * The total row count that labels pagination. Count identity excludes paging and projection, and prefix invalidation
- * after writes refreshes it along with the current page. `parameters` is only called while `enabled`.
+ * The total row count that labels pagination, and a refetch that refreshes it only while `enabled`. Count identity
+ * excludes paging and projection, and prefix invalidation after writes refreshes it along with the current page. It
+ * goes stale with the list query, so another tab's changes cannot leave an old total beside fresh rows. `parameters`
+ * is only called while `enabled`.
  */
 function useApiV2Totals<R extends ApiV2FilterResource>({
   list,
@@ -101,20 +103,20 @@ function useApiV2Totals<R extends ApiV2FilterResource>({
   enabled: boolean;
   parameters: () => ApiV2CollectionParams<R>;
   selectRowCount: (body: unknown) => number;
-  query: Pick<ApiV2TableListQueryOptions, "gcTime" | "refetchInterval" | "retry"> | undefined;
-}): number | undefined {
+  query: Pick<ApiV2TableListQueryOptions, "staleTime" | "gcTime" | "refetchInterval" | "retry"> | undefined;
+}): { rowCount: number | undefined; refetch: () => Promise<unknown> } {
   // Plain useQuery: the optional total only labels pagination; the table owns loading and errors.
   const totals = useQuery({
     queryKey: enabled ? list.queryKey(parameters()) : list.queryKey(),
     enabled,
-    staleTime: Infinity,
+    staleTime: query?.staleTime,
     gcTime: query?.gcTime,
     refetchInterval: query?.refetchInterval,
     retry: query?.retry,
     queryFn: ({ signal }) => list.request(parameters(), { signal }),
     select: selectRowCount,
   });
-  return totals.data;
+  return { rowCount: totals.data, refetch: async () => (enabled ? totals.refetch() : undefined) };
 }
 
 /** The restored-view issue for a restore problem, or none. */
@@ -379,7 +381,7 @@ function useApiV2TableListFromStore<
     useTableListQuery(rowConfig, view.state, tableOptions.dataSource),
     persistence,
   );
-  const totalRows = useApiV2Totals({
+  const totals = useApiV2Totals({
     list: resource.list,
     enabled: !view.blocked && stateError === null,
     parameters: () => parametersFor(totalState(view.state), true),
@@ -393,7 +395,7 @@ function useApiV2TableListFromStore<
   // A rejected edit shows the table's error state and keeps the last valid view in the URL and storage,
   // so the toolbar stays usable; the next valid edit writes and fetches again.
   const features = result.tableProps.features;
-  const pagination = features.pagination === false ? false : { ...features.pagination, rowCount: totalRows };
+  const pagination = features.pagination === false ? false : { ...features.pagination, rowCount: totals.rowCount };
   const tableProps = withApiV2Status(
     { ...result.tableProps, features: { ...features, pagination } },
     {
@@ -404,6 +406,7 @@ function useApiV2TableListFromStore<
   );
   return {
     ...result,
+    refetch: () => Promise.all([result.refetch(), totals.refetch()]),
     tableProps: {
       ...tableProps,
       runtimeFields: { definitions: runtimeFields, onSelect: selectRuntimeField },
