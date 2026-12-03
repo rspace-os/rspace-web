@@ -41,6 +41,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -366,7 +367,7 @@ public class ProtocolsIOConverterTest {
             .map(s -> s.getId() + "type:" + s.getTypeId())
             .collect(Collectors.toList())
             .toString());
-    String html = impl.generateHtml(protocol);
+    String html = impl.generateHtml(protocol, Locale.forLanguageTag("en-US"));
     log.info(html);
     assertThat(html).doesNotContain("$");
     FileUtils.write(new File(tempFolder, "pio.html"), html, UTF_8);
@@ -384,7 +385,7 @@ public class ProtocolsIOConverterTest {
             .map(s -> s.getId() + "type:" + s.getTypeId())
             .collect(Collectors.toList())
             .toString());
-    String html = impl.generateHtml(protocol);
+    String html = impl.generateHtml(protocol, Locale.forLanguageTag("en-US"));
     log.info(html);
     assertThat(html).doesNotContain("$");
     FileUtils.write(new File(tempFolder, "pio2.html"), html, UTF_8);
@@ -402,7 +403,7 @@ public class ProtocolsIOConverterTest {
             .map(s -> s.getId() + "type:" + s.getTypeId())
             .collect(Collectors.toList())
             .toString());
-    String html = impl.generateHtml(protocol);
+    String html = impl.generateHtml(protocol, Locale.forLanguageTag("en-US"));
     log.info(html);
     assertThat(html).doesNotContain("$");
     FileUtils.write(new File(tempFolder, "shakerStepComponentProtocol.html"), html, UTF_8);

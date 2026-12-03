@@ -222,8 +222,12 @@ public class CloudUserManagerImpl implements CommunityUserManager {
     rc.put("verifyLink", verifyLink);
 
     EmailContent content =
-        emailContentGenerator.render(
-            "email.account.emailChangeVerification.subject", "emailChangeVerificationMsg.vm", rc);
+        emailContentGenerator.renderFor(
+            user,
+            "email.account.emailChangeVerification.subject",
+            null,
+            "emailChangeVerificationMsg.vm",
+            rc);
 
     log.info("Sending mail to {} at unverified email: {}", user.getUsername(), email);
     emailSender.sendEmail(content, List.of(email), null);

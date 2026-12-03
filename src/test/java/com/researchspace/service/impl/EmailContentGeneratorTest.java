@@ -3,14 +3,21 @@ package com.researchspace.service.impl;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
+import com.researchspace.model.User;
+import com.researchspace.model.UserPreference;
+import com.researchspace.model.preference.Preference;
 import com.researchspace.service.EmailContent;
 import com.researchspace.service.JsonMessageSource;
 import com.researchspace.service.MessageSourceUtils;
+import com.researchspace.service.UserManager;
 import com.researchspace.testutils.TestFactory;
 import com.researchspace.testutils.TestUserLocales;
 import java.io.Writer;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import org.apache.velocity.app.VelocityEngine;
@@ -68,6 +75,33 @@ class EmailContentGeneratorTest {
     assertThat(content.htmlContent()).startsWith("<html lang=\"de-DE\">\n<body>\n");
     assertThat(content.htmlContent()).endsWith("\n</body>\n</html>");
     assertThat(content.plainTextContent()).contains("RSpace admin");
+  }
+
+  @Test
+  void rendersForTheRecipientsLanguageRatherThanTheDefault() {
+    UserManager userManager = mock(UserManager.class);
+    when(userManager.getPreferenceForUsername("recipient", Preference.UI_LANGUAGE))
+        .thenReturn(new UserPreference(Preference.UI_LANGUAGE, null, "de-DE"));
+    ReflectionTestUtils.setField(
+        generator,
+        "userLocaleService",
+        TestUserLocales.with(
+            "{\"enabled\":[\"en-US\",\"de-DE\"],\"default\":\"en-US\","
+                + "\"userChoice\":true,\"browserDetection\":false}",
+            List.of("en-US", "de-DE"),
+            userManager));
+    Map<String, Object> model = new HashMap<>();
+    model.put("runAs", TestFactory.createAnyUser("runAsUser"));
+    model.put("systemUser", TestFactory.createAnyUser("systemUser"));
+    String subject = "email.admin.adminRunningAsUserNotification.subject";
+    String template = "velocityTemplates/adminRunningAsUserNotification.vm";
+
+    EmailContent forRecipient =
+        generator.renderFor(new User("recipient"), subject, null, template, model);
+    EmailContent unknownRecipient = generator.render(subject, template, model);
+
+    assertThat(forRecipient.htmlContent()).startsWith("<html lang=\"de-DE\">");
+    assertThat(unknownRecipient.htmlContent()).startsWith("<html lang=\"en-US\">");
   }
 
   @Test
