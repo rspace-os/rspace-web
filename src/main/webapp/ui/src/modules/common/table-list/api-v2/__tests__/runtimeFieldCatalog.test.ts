@@ -4,11 +4,11 @@ import { hazardClassDefinition } from "../../__tests__/fixtures/tableList";
 import {
   bindRuntimeFieldCatalog,
   bindRuntimeFieldSearch,
-  fetchRuntimeFieldCatalog,
   fetchRuntimeFieldDefinitions,
-  mapRuntimeFieldSearch,
+  type RuntimeFieldSearch,
   registeredRuntimeFieldCatalog,
   registeredRuntimeFieldSearches,
+  runtimeFieldSearchQueryOptions,
   soleRuntimeFieldSearch,
 } from "../runtimeFieldCatalog";
 
@@ -20,39 +20,80 @@ const namespace = {
 const page = { fields: [hazardClassDefinition], totalFields: 1, hasMore: false, page: 1, limit: 50 };
 const emptyPage = { fields: [], totalFields: 0, hasMore: false, page: 1, limit: 50 };
 
+function fakeInstruments(
+  request: (namespace: string, params?: ApiV2RuntimeFieldParams, options?: RequestInit) => Promise<unknown>,
+) {
+  return {
+    name: "instruments",
+    runtimeFieldNamespaces: ["customFields"],
+    runtimeFields: { queryKey: () => [], request },
+  };
+}
+
 function fakeResource(
   request: (namespace: string, params?: ApiV2RuntimeFieldParams, options?: RequestInit) => Promise<unknown>,
 ) {
-  const catalog = bindRuntimeFieldCatalog(
-    { name: "instruments", runtimeFieldNamespaces: ["customFields"], runtimeFields: { queryKey: () => [], request } },
-    "customFields",
-  );
+  const catalog = bindRuntimeFieldCatalog(fakeInstruments(request), namespace);
   if (!catalog) throw new Error("The fake resource publishes customFields");
   return catalog;
 }
 
 describe("runtime field catalog binding", () => {
   it("binds only a namespace the resource publishes", () => {
-    const resource = {
-      name: "instruments",
-      runtimeFieldNamespaces: ["customFields"],
-      runtimeFields: { queryKey: () => [], request: async () => emptyPage },
-    };
-    expect(bindRuntimeFieldCatalog(resource, "target.customFields")?.resourceName).toBe("instruments");
-    expect(bindRuntimeFieldCatalog(resource, "extraFields")).toBeUndefined();
+    const resource = fakeInstruments(async () => emptyPage);
+    expect(bindRuntimeFieldCatalog(resource, { ...namespace, namespace: "target.customFields" })?.resourceName).toBe(
+      "instruments",
+    );
+    expect(
+      bindRuntimeFieldCatalog(resource, {
+        ...namespace,
+        namespace: "extraFields",
+        catalog: "/api/v2/instruments/fields/extraFields",
+      }),
+    ).toBeUndefined();
+  });
+
+  it.each([
+    "https://example.invalid/api/v2/instruments/fields/customFields",
+    "/api/v2/records/fields/customFields",
+    "/api/v2/instruments/fields/customFields?next=/api/v2/records",
+    "/api/v2/instruments/fields/extraFields",
+  ])("does not bind a catalog route the resource does not serve: %s", (catalog) => {
+    expect(
+      bindRuntimeFieldCatalog(
+        fakeInstruments(async () => emptyPage),
+        { ...namespace, catalog },
+      ),
+    ).toBeUndefined();
   });
 
   it("finds the registered resource that publishes a catalog route", () => {
     const catalog = "/api/v2/instruments/fields/extraFields";
-    expect(registeredRuntimeFieldCatalog({ namespace: "extraFields", catalog })?.queryKey({ ids: "SF1" })).toEqual([
-      catalog,
-      { ids: "SF1" },
-    ]);
     expect(
-      registeredRuntimeFieldCatalog({ namespace: "otherFields", catalog: "/api/v2/instruments/fields/otherFields" }),
+      registeredRuntimeFieldCatalog({ namespace: "extraFields", catalog, catalogMaximumIds: 50 })?.queryKey({
+        ids: "SF1",
+      }),
+    ).toEqual([catalog, { ids: "SF1" }]);
+    expect(
+      registeredRuntimeFieldCatalog({
+        namespace: "otherFields",
+        catalog: "/api/v2/instruments/fields/otherFields",
+        catalogMaximumIds: 50,
+      }),
     ).toBeUndefined();
     expect(
-      registeredRuntimeFieldCatalog({ namespace: "customFields", catalog: "/api/v2/users/fields/customFields" }),
+      registeredRuntimeFieldCatalog({
+        namespace: "customFields",
+        catalog: "/api/v2/users/fields/customFields",
+        catalogMaximumIds: 50,
+      }),
+    ).toBeUndefined();
+    expect(
+      registeredRuntimeFieldCatalog({
+        namespace: "customFields",
+        catalog: "https://example.invalid/api/v2/instruments/fields/customFields",
+        catalogMaximumIds: 50,
+      }),
     ).toBeUndefined();
   });
 });
@@ -74,6 +115,21 @@ describe("runtime field search binding", () => {
       { q: "cab", limit: 20, namespace: ["customFields", "extraFields"] },
       undefined,
     );
+  });
+
+  it("requests the published namespaces in the resource's order, whatever order they were asked in", () => {
+    const request = vi.fn(async () => ({}));
+    const search = bindRuntimeFieldSearch(
+      {
+        name: "instruments",
+        runtimeFieldNamespaces: ["customFields", "extraFields"],
+        runtimeFieldSearch: { queryKey: () => [], request },
+      },
+      ["extraFields", "customFields"],
+    );
+    expect(search?.namespaces).toEqual(["customFields", "extraFields"]);
+    void search?.request({ q: "cab" });
+    expect(request).toHaveBeenCalledWith({ q: "cab", namespace: ["customFields", "extraFields"] }, undefined);
   });
 
   it("groups registered sources by resource and skips unregistered routes", () => {
@@ -103,54 +159,71 @@ describe("runtime field search binding", () => {
     ).toThrow("instruments, users");
   });
 
-  it("decodes each requested namespace, including a truncated catalog", () => {
-    const catalogs = mapRuntimeFieldSearch(
-      {
+  describe("selecting each source's fields from the search response", () => {
+    const extraDefinition = { ...hazardClassDefinition, id: "SF9", selector: "extraFields.SF9" };
+    const search: RuntimeFieldSearch = {
+      resourceName: "instruments",
+      namespaces: ["customFields", "extraFields"],
+      queryKey: () => [],
+      request: async () => ({}),
+    };
+    const select = (body: unknown) =>
+      runtimeFieldSearchQueryOptions(
+        { search, sources: [{ namespace: "customFields" }, { namespace: "target.extraFields" }] },
+        { q: "cab" },
+        true,
+      ).select?.(body);
+
+    it("decodes each requested namespace, including a truncated catalog", () => {
+      const options = select({
         catalogs: {
           customFields: { fields: [hazardClassDefinition], hasMore: true, page: 1, limit: 20 },
-          extraFields: { ...emptyPage, limit: 20 },
+          extraFields: { ...page, limit: 20, fields: [extraDefinition] },
         },
-      },
-      ["customFields", "extraFields"],
-    );
-    expect(catalogs.get("customFields")?.hasMore).toBe(true);
-    expect(catalogs.get("customFields")?.totalFields).toBeUndefined();
-    expect(catalogs.get("extraFields")).toMatchObject({ fields: [], totalFields: 0 });
-  });
+      });
+      expect(options).toEqual([
+        { namespace: "customFields", definition: hazardClassDefinition },
+        { namespace: "target.extraFields", definition: extraDefinition },
+      ]);
+    });
 
-  it("rejects a response missing a requested namespace", () => {
-    expect(() => mapRuntimeFieldSearch({ catalogs: { customFields: page } }, ["customFields", "extraFields"])).toThrow(
-      "extraFields",
-    );
+    it("rejects a response missing a requested namespace", () => {
+      expect(() => select({ catalogs: { customFields: page } })).toThrow("has no extraFields catalog");
+    });
   });
 });
 
-describe("fetchRuntimeFieldCatalog", () => {
+describe("fetchRuntimeFieldDefinitions", () => {
   it("rejects a catalog entry with an unknown operator", async () => {
     const resource = fakeResource(async () => ({
       ...page,
       fields: [{ ...hazardClassDefinition, operators: ["=regex="] }],
     }));
-    await expect(fetchRuntimeFieldCatalog(resource, namespace)).rejects.toThrow();
+    await expect(fetchRuntimeFieldDefinitions(resource, ["SF1"])).rejects.toThrow();
   });
 
   it("accepts a page that reports more results without an exact total", async () => {
     const resource = fakeResource(async () => ({ fields: [hazardClassDefinition], hasMore: true, page: 1, limit: 50 }));
-    const result = await fetchRuntimeFieldCatalog(resource, namespace);
-    expect(result.hasMore).toBe(true);
-    expect(result.totalFields).toBeUndefined();
+    await expect(fetchRuntimeFieldDefinitions(resource, [hazardClassDefinition.id])).resolves.toEqual([
+      hazardClassDefinition,
+    ]);
   });
 
-  it.each([
-    "https://example.invalid/api/v2/instruments/fields/customFields",
-    "/api/v2/records/fields/customFields",
-    "/api/v2/instruments/fields/customFields?next=/api/v2/records",
-  ])("rejects an unapproved catalog URL before making a request: %s", async (catalog) => {
+  it("rejects a catalog whose ID limit is not a positive integer", async () => {
     const request = vi.fn(async () => emptyPage);
-    await expect(
-      fetchRuntimeFieldCatalog(fakeResource(request), { namespace: "customFields", catalog }),
-    ).rejects.toThrow("Unsupported runtime field catalog route");
+    const catalog = bindRuntimeFieldCatalog(fakeInstruments(request), { ...namespace, catalogMaximumIds: 0 });
+    if (!catalog) throw new Error("The fake resource publishes customFields");
+    await expect(fetchRuntimeFieldDefinitions(catalog, ["SF1"])).rejects.toThrow();
     expect(request).not.toHaveBeenCalled();
+  });
+
+  it("requests only the IDs with the caller's signal, without following redirects", async () => {
+    const request = vi.fn(async () => emptyPage);
+    const { signal } = new AbortController();
+    await expect(fetchRuntimeFieldDefinitions(fakeResource(request), ["SF104", "SF108"], { signal })).resolves.toEqual(
+      [],
+    );
+    expect(request).toHaveBeenCalledWith("customFields", { ids: "SF104,SF108" }, { signal, redirect: "error" });
   });
 
   it("hydrates saved definitions in batches within the published ID limit", async () => {
@@ -160,35 +233,13 @@ describe("fetchRuntimeFieldCatalog", () => {
       requested.push(ids);
       return {
         ...page,
-        fields: ids.map((id) => ({ ...hazardClassDefinition, id, selector: `customFields.${id}` })),
+        fields: ids.map((id) => ({ ...hazardClassDefinition, id, selector: `customFields.${id}` })).reverse(),
         totalFields: ids.length,
       };
     });
     const ids = Array.from({ length: 51 }, (_, index) => `SF${index + 1}`);
-    const fields = await fetchRuntimeFieldDefinitions(resource, namespace, ids);
+    const fields = await fetchRuntimeFieldDefinitions(resource, ids);
     expect(requested.map((batch) => batch.length)).toEqual([50, 1]);
     expect(fields.map((field) => field.id)).toEqual(ids);
-  });
-});
-
-describe("catalog request shape", () => {
-  it.each<[string, Parameters<typeof fetchRuntimeFieldCatalog>[2], ApiV2RuntimeFieldParams, typeof page]>([
-    ["validates and returns the actor-scoped catalog", undefined, {}, page],
-    [
-      "browses with a search term and a bounded page",
-      { search: "hazard", page: 2, limit: 200 },
-      { q: "hazard", page: 2, limit: 200 },
-      emptyPage,
-    ],
-    [
-      "hydrates specific IDs instead of searching, for a saved view",
-      { ids: ["SF104", "SF108"], search: "ignored" },
-      { ids: "SF104,SF108" },
-      emptyPage,
-    ],
-  ])("%s", async (_label, options, params, response) => {
-    const request = vi.fn(async () => response);
-    await expect(fetchRuntimeFieldCatalog(fakeResource(request), namespace, options)).resolves.toEqual(response);
-    expect(request).toHaveBeenCalledWith("customFields", params, { signal: undefined, redirect: "error" });
   });
 });
