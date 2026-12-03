@@ -3,7 +3,7 @@ import { CatchBoundary, HeadContent, Outlet, useMatches, useRouter, useRouterSta
 import { NuqsAdapter } from "nuqs/adapters/tanstack-router";
 import * as React from "react";
 import FeatureFlagDevtoolsMount from "@/featureFlags/FeatureFlagDevtoolsMount";
-import { BaseUiLanguageNotChanged, useBaseUiLanguageMenu } from "@/modules/common/language/BaseUiLanguageMenu";
+import { BaseUiLanguageNotChanged, baseUiLanguageMenu } from "@/modules/common/language/BaseUiLanguageMenu";
 import { LanguageChoiceProvider } from "@/modules/common/language/useLanguageChoice";
 import { navigationProgressQueryFilters } from "@/modules/common/queries/navigationProgress";
 import { TableListPageRegistryProvider } from "@/modules/common/table-list/TableListPageRegistry";
@@ -59,9 +59,8 @@ export default function AppShell() {
   const context = useMatches({ select: resolveAppBarContext });
   const appBarConfig: AppBarConfig | false = context.appBar ?? { currentPage: "rspace", authenticated: false };
   const renderSidebar = context.sidebar;
-  const languageMenu = useBaseUiLanguageMenu();
   const appBarProps = appBarConfig !== false && {
-    languageMenu,
+    languageMenu: baseUiLanguageMenu,
     ...appBarConfig,
     renderHamburger:
       appBarConfig.renderHamburger ?? (renderSidebar === undefined ? undefined : () => <SidebarTrigger />),
