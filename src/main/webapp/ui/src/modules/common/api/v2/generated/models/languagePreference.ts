@@ -21,7 +21,7 @@ export interface LanguagePreference {
   /** The language the caller's next page load uses, from this request's Accept-Language. */
   effectiveLanguage: string;
   /**
-   * The chosen language, or null for Automatic. A chosen language that is no longer enabled reads as null but stays stored.
+   * The chosen language, or null for Automatic. A chosen language that is no longer enabled, or any choice while people cannot choose, reads as null but stays stored.
    * @nullable
    */
   language: string | null;

@@ -286,23 +286,22 @@ describe("ensureApiV2TokenProvider", () => {
     const installed = provider();
     const restore = setApiV2TokenProvider(installed);
     try {
-      ensureApiV2TokenProvider()();
+      ensureApiV2TokenProvider();
       expect(getApiV2TokenProvider()).toBe(installed);
     } finally {
       restore();
     }
   });
 
-  it("installs a session provider when none is installed", () => {
-    const restore = ensureApiV2TokenProvider();
-    try {
-      const installed = getApiV2TokenProvider();
-      expect(installed).toBeInstanceOf(SessionTokenProvider);
-      ensureApiV2TokenProvider();
-      expect(getApiV2TokenProvider()).toBe(installed);
-    } finally {
-      restore();
-    }
-    expect(() => getApiV2TokenProvider()).toThrow(/setApiV2TokenProvider/);
+  it("installs a session provider when none is installed", async () => {
+    // A fresh module, so the provider it installs cannot leak into other tests.
+    vi.resetModules();
+    const fresh = await import("./tokenProvider");
+    expect(() => fresh.getApiV2TokenProvider()).toThrow(/setApiV2TokenProvider/);
+    fresh.ensureApiV2TokenProvider();
+    const installed = fresh.getApiV2TokenProvider();
+    expect(installed).toBeInstanceOf(fresh.SessionTokenProvider);
+    fresh.ensureApiV2TokenProvider();
+    expect(fresh.getApiV2TokenProvider()).toBe(installed);
   });
 });

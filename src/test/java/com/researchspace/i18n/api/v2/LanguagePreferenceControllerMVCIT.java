@@ -142,8 +142,13 @@ class LanguagePreferenceControllerMVCIT {
 
   @Test
   void rejectsUnknownFieldsAndWrongTypes() throws Exception {
-    putPreference("{\"language\":\"de-DE\",\"theme\":\"dark\"}").andExpect(status().isBadRequest());
-    putPreference("{\"language\":5}").andExpect(status().isBadRequest());
+    // invalidParams shows the strict v2 binding answered, not Spring's default 400
+    putPreference("{\"language\":\"de-DE\",\"theme\":\"dark\"}")
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.invalidParams").isNotEmpty());
+    putPreference("{\"language\":5}")
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.invalidParams").isNotEmpty());
     getPreference().andExpect(jsonPath("$.language").isEmpty());
   }
 
@@ -155,6 +160,7 @@ class LanguagePreferenceControllerMVCIT {
     getPreference()
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.userChoiceEnabled").value(false))
+        .andExpect(jsonPath("$.language").isEmpty())
         .andExpect(jsonPath("$.effectiveLanguage").value("de-DE"))
         .andExpect(jsonPath("$.automaticLanguage").value("de-DE"))
         .andExpect(jsonPath("$.automaticSource").value("default"));
