@@ -4,11 +4,7 @@ import { makeMockSample } from "./mocking";
 
 vi.mock("../../../use-stores", () => () => {});
 vi.mock("../../../../stores/stores/getRootStore", () => ({
-  default: () => ({
-    unitStore: {
-      getUnit: () => ({ label: "ml" }),
-    },
-  }),
+  default: () => ({}),
 }));
 
 const linkField = (id: number, link: FieldModelAttrs["link"]): FieldModelAttrs => ({
