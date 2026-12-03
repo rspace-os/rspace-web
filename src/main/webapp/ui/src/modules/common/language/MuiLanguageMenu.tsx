@@ -10,8 +10,7 @@ import MenuItem from "@mui/material/MenuItem";
 import MenuList from "@mui/material/MenuList";
 import Paper, { paperClasses } from "@mui/material/Paper";
 import Popper from "@mui/material/Popper";
-import { useQueryClient } from "@tanstack/react-query";
-import { type KeyboardEvent, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import AccentMenuItem from "@/components/AccentMenuItem";
 import type { MuiLanguageMenuSlot } from "@/components/AppBar";
@@ -28,7 +27,7 @@ import {
 import NativeName from "./NativeName";
 import {
   LanguageChoiceProvider,
-  prefetchLanguagePreference,
+  PrefetchLanguagePreference,
   useLanguageChoice,
   useLanguagePreference,
 } from "./useLanguageChoice";
@@ -38,10 +37,11 @@ function LanguageMenuItem({ closeAccountMenu }: { closeAccountMenu: () => void }
   const preference = useLanguagePreference();
   const { save, isSaving } = useLanguageChoice();
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+  // The Popper instance, to place the submenu again once the account menu has finished growing.
   const popper = useRef<{ update: () => unknown } | null>(null);
   const accountMenu = anchor?.closest<HTMLElement>(`.${paperClasses.root}`) ?? null;
+  // Opened while the account menu still grows, the submenu was placed against its transform; place it again.
   useEffect(() => {
-    // Opened while the account menu still grows, the submenu was placed against its transform; place it again.
     const place = () => popper.current?.update();
     accountMenu?.addEventListener("transitionend", place);
     return () => accountMenu?.removeEventListener("transitionend", place);
@@ -153,22 +153,16 @@ function LanguageMenuItem({ closeAccountMenu }: { closeAccountMenu: () => void }
   );
 }
 
-/** The Language entry for the MUI account menu. Pass it as the app bar's `languageMenu`. */
-export function useMuiLanguageMenu(): MuiLanguageMenuSlot {
-  const queryClient = useQueryClient();
-  return useMemo(
-    () => ({
-      prefetch: () => prefetchLanguagePreference(queryClient),
-      render: (closeAccountMenu) => (
-        // Nothing while the preference loads or after it fails, so the account menu keeps its other entries.
-        <QueryBoundary fallback={null} error={() => null}>
-          <LanguageMenuItem closeAccountMenu={closeAccountMenu} />
-        </QueryBoundary>
-      ),
-    }),
-    [queryClient],
-  );
-}
+/** The Language entry for the MUI account menu. */
+const languageMenu: MuiLanguageMenuSlot = {
+  prefetch: <PrefetchLanguagePreference />,
+  render: (closeAccountMenu) => (
+    // Nothing while the preference loads or after it fails, so the account menu keeps its other entries.
+    <QueryBoundary fallback={null} error={() => null}>
+      <LanguageMenuItem closeAccountMenu={closeAccountMenu} />
+    </QueryBoundary>
+  ),
+};
 
 /** A failed save, under the MUI app bar. Not a modal: the page stays usable and as it was. */
 export function MuiLanguageNotChanged() {
@@ -196,7 +190,6 @@ export function MuiLanguageNotChanged() {
  * function child.
  */
 export function MuiLanguageChoice({ children }: { children: (languageMenu: MuiLanguageMenuSlot) => ReactNode }) {
-  const languageMenu = useMuiLanguageMenu();
   return (
     <LanguageChoiceProvider>
       {children(languageMenu)}

@@ -8,7 +8,7 @@ import { getGetMyLanguagePreferenceQueryKey } from "@/modules/common/api/v2/gene
 import { setPageReload } from "../reloadPage";
 import {
   LanguageChoiceProvider,
-  prefetchLanguagePreference,
+  PrefetchLanguagePreference,
   useLanguageChoice,
   useLanguagePreference,
 } from "../useLanguageChoice";
@@ -40,6 +40,15 @@ function renderChooser(choice: string, queryClient = newQueryClient()) {
   );
 }
 
+/** Renders the app bar's prefetch on its own, as a page does before any menu opens. */
+function prefetch(queryClient: QueryClient) {
+  render(
+    <QueryClientProvider client={queryClient}>
+      <PrefetchLanguagePreference />
+    </QueryClientProvider>,
+  );
+}
+
 let reload: Mock<() => void>;
 let restoreReload: () => void;
 
@@ -64,7 +73,7 @@ describe("useLanguageChoice", () => {
       }),
     );
     const queryClient = newQueryClient();
-    prefetchLanguagePreference(queryClient);
+    prefetch(queryClient);
     await vi.waitFor(() => expect(queryClient.isFetching()).toBe(0));
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(Date.now() + 30_000);
@@ -89,7 +98,7 @@ describe("useLanguageChoice", () => {
       }),
     );
     const queryClient = newQueryClient();
-    prefetchLanguagePreference(queryClient);
+    prefetch(queryClient);
     await vi.waitFor(() => expect(queryClient.isFetching()).toBe(0));
     // Another tab saves English meanwhile.
     stored = preference({ language: "en-US" });
@@ -111,7 +120,7 @@ describe("useLanguageChoice", () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"], shouldAdvanceTime: true });
     try {
       const queryClient = newQueryClient();
-      prefetchLanguagePreference(queryClient);
+      prefetch(queryClient);
       await vi.waitFor(() => expect(queryClient.isFetching()).toBe(0));
 
       await vi.advanceTimersByTimeAsync(10 * 60_000);

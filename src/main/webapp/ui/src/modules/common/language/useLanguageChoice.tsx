@@ -1,10 +1,9 @@
-import { type QueryClient, useQueryClient } from "@tanstack/react-query";
-import { createContext, type ReactNode, useContext, useEffect, useMemo, useState } from "react";
+import { usePrefetchQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
+import { createContext, type ReactNode, useContext, useEffect, useState } from "react";
 import type { LanguagePreference } from "@/modules/common/api/v2/generated/models/languagePreference";
 import {
   getGetMyLanguagePreferenceQueryKey,
-  getGetMyLanguagePreferenceQueryOptions,
-  useGetMyLanguagePreferenceSuspense,
+  getGetMyLanguagePreferenceSuspenseQueryOptions,
   useReplaceMyLanguagePreference,
 } from "@/modules/common/api/v2/generated/users/users";
 import { AUTOMATIC, needsReload, pageLanguage } from "./languageOptions";
@@ -44,21 +43,21 @@ const STALE_TIME = 60_000;
 /** The prefetch has no observer until a menu opens; keep it for the page's lifetime rather than the 5-minute default. */
 const GC_TIME = Number.POSITIVE_INFINITY;
 
+const languagePreferenceQuery = () =>
+  getGetMyLanguagePreferenceSuspenseQueryOptions({ query: { staleTime: STALE_TIME, gcTime: GC_TIME } });
+
 /**
- * Starts loading the preference, once per page, so a language entry is ready before its menu opens. Call it only for
- * a signed-in person: the request mints a token, and a refused token sends the page to the login page.
+ * Starts loading the preference, once per page, so a language entry is ready before its menu opens. Render it only
+ * for a signed-in person: the request mints a token, and a refused token sends the page to the login page.
  */
-export function prefetchLanguagePreference(queryClient: QueryClient): void {
-  void queryClient.prefetchQuery({
-    ...getGetMyLanguagePreferenceQueryOptions(),
-    staleTime: STALE_TIME,
-    gcTime: GC_TIME,
-  });
+export function PrefetchLanguagePreference() {
+  usePrefetchQuery(languagePreferenceQuery());
+  return null;
 }
 
 /** The signed-in person's language preference; suspends while it loads. */
 export function useLanguagePreference() {
-  return useGetMyLanguagePreferenceSuspense({ query: { staleTime: STALE_TIME, gcTime: GC_TIME } }).data;
+  return useSuspenseQuery(languagePreferenceQuery()).data;
 }
 
 /**
@@ -68,7 +67,7 @@ export function useLanguagePreference() {
 export function LanguageChoiceProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
   const queryKey = getGetMyLanguagePreferenceQueryKey();
-  // A page can have several roots, each with its own query client (My Profile's field and its app bar).
+  // Listens for saves in other React roots, each with its own query client (My Profile's field and its app bar).
   useEffect(() => {
     const show = async (event: Event) => {
       if (!(event instanceof CustomEvent)) return;
@@ -82,6 +81,7 @@ export function LanguageChoiceProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener(SAVED_EVENT, show);
   }, [queryClient]);
   const [savingOnPage, setSavingOnPage] = useState(false);
+  // Listens for a save pending in any React root on the page.
   useEffect(() => {
     const track = (event: Event) => {
       if (event instanceof CustomEvent) setSavingOnPage(event.detail === true);
@@ -103,19 +103,16 @@ export function LanguageChoiceProvider({ children }: { children: ReactNode }) {
       onError: () => void queryClient.invalidateQueries({ queryKey }),
     },
   });
-  const choice = useMemo(
-    (): LanguageChoice => ({
-      save: (value) => {
-        if (isPending || savingOnPage) return;
-        reset();
-        mutate({ data: { language: value === AUTOMATIC ? null : value } });
-      },
-      isSaving: isPending || savingOnPage,
-      error: error instanceof Error ? error : null,
-      dismissError: reset,
-    }),
-    [mutate, reset, isPending, savingOnPage, error],
-  );
+  const choice: LanguageChoice = {
+    save: (value) => {
+      if (isPending || savingOnPage) return;
+      reset();
+      mutate({ data: { language: value === AUTOMATIC ? null : value } });
+    },
+    isSaving: isPending || savingOnPage,
+    error: error instanceof Error ? error : null,
+    dismissError: reset,
+  };
   return <LanguageChoiceContext.Provider value={choice}>{children}</LanguageChoiceContext.Provider>;
 }
 
