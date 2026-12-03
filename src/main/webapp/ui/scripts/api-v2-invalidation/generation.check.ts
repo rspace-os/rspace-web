@@ -30,6 +30,7 @@ it("retains operation IDs over a complete scratch generation through run.ts", ()
       "scripts/api-v2-invalidation",
       "scripts/api-v2-valibot",
       "src/modules/common/api/v2/crossResourceInvalidation.ts",
+      "src/modules/booking/api/invalidationRules.ts",
       "src/modules/common/api/v2/apiV2SerializeQuery.ts",
       "src/modules/common/api/v2/apiV2Where.ts",
       "src/modules/common/api/v2/openApiReferences.ts",
