@@ -69,7 +69,8 @@ public final class LanguagePreferenceController {
               nullable = true,
               description =
                   "The chosen language, or null for Automatic. A chosen language that is no longer"
-                      + " enabled reads as null but stays stored.")
+                      + " enabled, or any choice while people cannot choose, reads as null but"
+                      + " stays stored.")
           String language,
       @Schema(
               description =
@@ -186,6 +187,9 @@ public final class LanguagePreferenceController {
   private Optional<String> chosenLanguage(String username, LanguageSettings settings) {
     String stored =
         userManager.getPreferenceForUsername(username, Preference.UI_LANGUAGE).getValue();
+    if (!settings.userChoice()) {
+      return Optional.empty();
+    }
     return ShippedLanguages.canonicalTag(stored).filter(settings::isEnabled);
   }
 

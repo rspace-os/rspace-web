@@ -144,8 +144,11 @@ class LanguageSettingsAdminControllerMVCIT {
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.code").value("errors.languages.notShipped"));
     patchSettings(etag, "{\"userChoiceEnabled\":false,\"theme\":\"dark\"}")
-        .andExpect(status().isBadRequest());
-    patchSettings(etag, "{\"userChoiceEnabled\":\"false\"}").andExpect(status().isBadRequest());
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.invalidParams").isNotEmpty());
+    patchSettings(etag, "{\"userChoiceEnabled\":\"false\"}")
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.invalidParams").isNotEmpty());
 
     assertEquals(etag, etag());
   }

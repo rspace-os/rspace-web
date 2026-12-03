@@ -177,12 +177,11 @@ export function setApiV2TokenProvider(next: ApiV2TokenProvider): () => void {
 }
 
 /**
- * Installs a session provider with {@link defaultApiV2SessionHandlers} unless the page already has a provider, and
- * returns a function restoring the previous state. Entry points that can share a page with another (an island next to
- * the app bar) call this instead of {@link setApiV2TokenProvider}, so the page runs one token flow whichever loads
- * first.
+ * Installs a session provider with {@link defaultApiV2SessionHandlers} unless the page already has a provider. Entry
+ * points that can share a page with another (an island next to the app bar) call this instead of
+ * {@link setApiV2TokenProvider}, so the page runs one token flow whichever loads first. There is no undo: an island
+ * that unmounts must not remove the provider another entry point on the page relies on.
  */
-export function ensureApiV2TokenProvider(): () => void {
-  if (provider) return () => {};
-  return setApiV2TokenProvider(new SessionTokenProvider(defaultApiV2SessionHandlers));
+export function ensureApiV2TokenProvider(): void {
+  if (!provider) setApiV2TokenProvider(new SessionTokenProvider(defaultApiV2SessionHandlers));
 }
