@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import com.researchspace.i18n.LanguageSettings;
 import com.researchspace.model.User;
 import com.researchspace.model.UserPreference;
 import com.researchspace.model.preference.Preference;
@@ -19,7 +20,6 @@ import org.mockito.junit.jupiter.MockitoExtension;
 @ExtendWith(MockitoExtension.class)
 class UserLocaleServiceTest {
 
-  private static final List<String> SHIPPED = List.of("en-US", "fr-FR", "de-DE", "it-IT");
   private static final Locale EN_US = Locale.forLanguageTag("en-US");
   private static final Locale FR_FR = Locale.forLanguageTag("fr-FR");
   private static final Locale DE_DE = Locale.forLanguageTag("de-DE");
@@ -28,12 +28,8 @@ class UserLocaleServiceTest {
 
   private UserLocaleService service(boolean userChoice, boolean browserDetection) {
     return TestUserLocales.with(
-        "{\"enabled\":[\"en-US\",\"fr-FR\",\"de-DE\"],\"default\":\"en-US\",\"userChoice\":"
-            + userChoice
-            + ",\"browserDetection\":"
-            + browserDetection
-            + "}",
-        SHIPPED,
+        new LanguageSettings(
+            List.of("en-US", "fr-FR", "de-DE"), "en-US", userChoice, browserDetection),
         userManager);
   }
 
@@ -48,7 +44,6 @@ class UserLocaleServiceTest {
 
   @Test
   void choiceOffGivesTheDefaultWhateverThePreferenceAndBrowserSay() {
-    // detection stored as on is read as off without choice
     UserLocaleService service = service(false, true);
 
     assertEquals(EN_US, service.resolve("alice", browser("de-DE")));
@@ -139,10 +134,7 @@ class UserLocaleServiceTest {
   void theDefaultLocaleComesFromTheSettings() {
     UserLocaleService service =
         TestUserLocales.with(
-            "{\"enabled\":[\"en-US\",\"fr-FR\"],\"default\":\"fr-FR\",\"userChoice\":true,"
-                + "\"browserDetection\":false}",
-            SHIPPED,
-            userManager);
+            new LanguageSettings(List.of("en-US", "fr-FR"), "fr-FR", true, false), userManager);
 
     assertEquals(FR_FR, service.getDefaultLocale());
     assertEquals(EN_US, TestUserLocales.englishOnly().getDefaultLocale());
