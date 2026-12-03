@@ -131,6 +131,7 @@ export function LanguageSettingsSection() {
   // Reload disappears once it succeeds; focus on it moves here instead of leaving the form.
   const headingRef = useRef<HTMLHeadingElement>(null);
   const [checkboxCells, setCheckboxCells] = useState<ReadonlyMap<string, HTMLElement>>(() => new Map());
+  // Stable ref callback: a new one each render would detach and reattach every cell, setting state in a loop.
   const checkboxCell = useCallback((cell: HTMLElement) => {
     const tag = cell.dataset.languageTag;
     if (tag === undefined) return;
