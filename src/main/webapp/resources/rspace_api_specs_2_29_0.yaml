@@ -2822,37 +2822,6 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/DocumentShares"
-  /units:
-    get:
-      summary: A list of recognized units
-      description: >
-        Every unit RSpace supports, sorted by category and then by catalog order. Catalog order
-        is not always by size: in the volume category, the litre units come before the cubic
-        metre units. The list is fixed: it is the same as the `UnitId` schema, so clients may
-        hard-code it instead of fetching it.
-      tags:
-        - Units & Quantities
-      responses:
-        "200":
-          description: A list of unit definitions
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  $ref: "#/components/schemas/Unit"
-              examples:
-                response:
-                  value:
-                    - id: 15
-                      label: µg/µl
-                      category: concentration
-                    - id: 1
-                      label: items
-                      category: dimensionless
-                    - id: 20
-                      label: pg
-                      category: mass
   /quantities/add:
     get:
       summary: Add two quantities
@@ -3730,8 +3699,7 @@ components:
       description: |
         The id of a unit of measure. RSpace supports this fixed set of units. Ids never change and
         are never reused. Units of one category measure the same thing, so the server can convert
-        between them; units of different categories cannot be mixed. `GET /api/v1/units` returns
-        the same list with each unit's label and category.
+        between them; units of different categories cannot be mixed.
 
         | Id | Name | Unit | Symbol | Category |
         |---|---|---|---|---|
@@ -3837,25 +3805,6 @@ components:
         - 24
         - 25
         - 26
-    Unit:
-      type: object
-      description: A unit of measure RSpace supports.
-      properties:
-        id:
-          $ref: "#/components/schemas/UnitId"
-        label:
-          type: string
-          description: A short text label for the unit, e.g. `ml`.
-        category:
-          type: string
-          description: What the unit measures. Units of one category can be converted between.
-          enum:
-            - concentration
-            - dimensionless
-            - mass
-            - molarity
-            - temperature
-            - volume
     ChemicalSearchRequest:
       description: Request object for searching chemicals
     QuantityInfo:

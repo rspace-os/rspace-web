@@ -13,7 +13,6 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.dataformat.yaml.YAMLMapper;
-import com.researchspace.api.v1.controller.UnitsApiController;
 import com.researchspace.core.util.JacksonUtil;
 import java.io.IOException;
 import java.nio.file.Path;
@@ -39,8 +38,8 @@ import tech.units.indriya.unit.Units;
 public class RSUnitDefsTest {
 
   /**
-   * The frontend hardcodes the unit list; its ids, categories and order must match what GET
-   * /api/v1/units returns. Labels are the frontend's own, so they are not compared.
+   * The frontend hardcodes the unit list; its ids and categories must match this enum, sorted by
+   * category and then catalog order. Labels are the frontend's own, so they are not compared.
    */
   @Test
   public void frontendUnitTableMatchesApi() throws IOException {
@@ -53,7 +52,9 @@ public class RSUnitDefsTest {
                 .map(u -> Map.of("id", u.get("id"), "category", u.get("category")))
                 .toList();
     List<Map<String, Object>> api =
-        UnitsApiController.SORTED_UNITS.stream()
+        Arrays.stream(RSUnitDef.values())
+            .sorted(
+                Comparator.comparing(RSUnitDef::getCategory).thenComparingInt(RSUnitDef::getOrder))
             .map(u -> Map.<String, Object>of("id", u.getId(), "category", u.getCategory()))
             .toList();
     assertEquals(api, frontend);
@@ -107,31 +108,6 @@ public class RSUnitDefsTest {
             .sorted()
             .toList(),
         intsOf(summable));
-  }
-
-  /** The documented GET /units response must be what the endpoint serialises. */
-  @Test
-  public void openApiUnitsExampleMatchesApi() throws IOException {
-    JsonNode spec =
-        new YAMLMapper()
-            .readTree(Path.of("src/main/webapp/resources/rspace_api_specs_2_29_0.yaml").toFile());
-    JsonNode example =
-        spec.at(
-            "/paths/~1units/get/responses/200/content/application~1json/examples/response/value");
-    assertThat(example.size()).isPositive();
-    ObjectMapper json = new ObjectMapper();
-    elementsOf(example)
-        .forEach(
-            unit ->
-                assertEquals(
-                    json.valueToTree(RSUnitDef.getUnitById(unit.get("id").asInt())), unit));
-    assertEquals(
-        EnumSet.allOf(RSUnitDef.class).stream()
-            .map(RSUnitDef::getCategory)
-            .distinct()
-            .sorted()
-            .toList(),
-        textsOf(spec.at("/components/schemas/Unit/properties/category/enum")));
   }
 
   private static Stream<JsonNode> elementsOf(JsonNode array) {

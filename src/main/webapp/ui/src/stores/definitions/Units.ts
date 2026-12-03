@@ -21,10 +21,10 @@ export type Unit = {
 };
 
 /**
- * Every unit RSpace supports, in the order GET /api/v1/units returns them
- * (category, then catalog order). The backend `RSUnitDef` enum is the source of truth
- * for ids and categories, and `RSUnitDefsTest` fails if units.json drifts from
- * it. Labels are the frontend's own SI symbols, not the API's labels.
+ * Every unit RSpace supports, sorted by category and then catalog order. The
+ * backend `RSUnitDef` enum is the source of truth for ids and categories, and
+ * `RSUnitDefsTest` fails if units.json drifts from it. Labels are the
+ * frontend's own SI symbols, not the backend's labels.
  */
 const UNITS = unitsJson as ReadonlyArray<Unit>;
 
@@ -40,7 +40,7 @@ export const getUnit = (id: number): Unit | undefined => {
 };
 
 /**
- * The units of the given categories, smallest first within each category.
+ * The units of the given categories, in catalog order within each category.
  */
 export const unitsOfCategory = (categories: ReadonlyArray<string>): Array<Unit> =>
   UNITS.filter((u) => categories.includes(u.category)).map(displayUnit);
