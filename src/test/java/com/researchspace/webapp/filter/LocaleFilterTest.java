@@ -126,6 +126,29 @@ class LocaleFilterTest {
   }
 
   @Test
+  void anErrorDispatchRelabelsTheResponseWithTheResolvedLanguage() {
+    MockHttpServletRequest request = request("/404.jsp", null);
+    request.setAttribute(LocaleFilter.RESOLVED_LOCALE_TAG_REQUEST_ATTRIBUTE, "de-DE");
+    MockHttpServletResponse response = new MockHttpServletResponse();
+    response.addHeader(HttpHeaders.VARY, "Origin, accept-language");
+
+    LocaleFilter.applyContentLanguage(request, response);
+
+    assertEquals("de-DE", response.getHeader(HttpHeaders.CONTENT_LANGUAGE));
+    assertEquals(List.of("Origin, accept-language"), response.getHeaders(HttpHeaders.VARY));
+  }
+
+  @Test
+  void anErrorPageTheFilterNeverSawGetsNoContentLanguage() {
+    MockHttpServletResponse response = new MockHttpServletResponse();
+
+    LocaleFilter.applyContentLanguage(request("/403.jsp", null), response);
+
+    assertNull(response.getHeader(HttpHeaders.CONTENT_LANGUAGE));
+    assertNull(response.getHeader(HttpHeaders.VARY));
+  }
+
+  @Test
   void aFreshLoginPageIgnoresAnEnabledBrowserLanguageWithoutDetection() throws Exception {
     assertEquals(EN_US, run(request("/login", "fr-FR"), new MockHttpServletResponse()));
     verifyNoInteractions(userManager);

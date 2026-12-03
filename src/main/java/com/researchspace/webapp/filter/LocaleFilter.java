@@ -9,6 +9,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 import jakarta.servlet.jsp.jstl.core.Config;
 import java.io.IOException;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -77,8 +78,7 @@ public class LocaleFilter extends OncePerRequestFilter {
     LocaleContextHolder.setLocale(locale);
     request.setAttribute(RESOLVED_LOCALE_TAG_REQUEST_ATTRIBUTE, locale.toLanguageTag());
     Config.set(request, Config.FMT_LOCALE, locale);
-    response.setHeader(HttpHeaders.CONTENT_LANGUAGE, locale.toLanguageTag());
-    response.addHeader(HttpHeaders.VARY, HttpHeaders.ACCEPT_LANGUAGE);
+    applyContentLanguage(request, response);
 
     HttpSession session = request.getSession(false);
     if (session != null) {
@@ -105,6 +105,31 @@ public class LocaleFilter extends OncePerRequestFilter {
       chain.doFilter(request, response);
     } finally {
       LocaleContextHolder.setLocaleContext(previousLocaleContext);
+    }
+  }
+
+  /**
+   * Sets {@code Content-Language} to the language this filter resolved for the request, and adds
+   * {@code Vary: Accept-Language}. Container error dispatches call it again because {@code
+   * sendError} clears the headers this filter set. Does nothing when the filter never ran for the
+   * request, rather than guess a language.
+   *
+   * @param request the request, carrying {@link #RESOLVED_LOCALE_TAG_REQUEST_ATTRIBUTE}
+   * @param response the response to label
+   */
+  public static void applyContentLanguage(
+      HttpServletRequest request, HttpServletResponse response) {
+    if (!(request.getAttribute(RESOLVED_LOCALE_TAG_REQUEST_ATTRIBUTE) instanceof String tag)
+        || tag.isBlank()) {
+      return;
+    }
+    response.setHeader(HttpHeaders.CONTENT_LANGUAGE, tag);
+    boolean variesByAcceptLanguage =
+        response.getHeaders(HttpHeaders.VARY).stream()
+            .flatMap(value -> Arrays.stream(value.split(",")))
+            .anyMatch(value -> value.trim().equalsIgnoreCase(HttpHeaders.ACCEPT_LANGUAGE));
+    if (!variesByAcceptLanguage) {
+      response.addHeader(HttpHeaders.VARY, HttpHeaders.ACCEPT_LANGUAGE);
     }
   }
 
