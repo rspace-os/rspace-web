@@ -30,32 +30,31 @@ async function json<TSchema extends v.GenericSchema>(
   return v.parse(schema, await (await response(url, options)).json());
 }
 
-// The access contract exists before any collection opts in to its routes at layer 11.
+// A neutral resource: the editor works with any collection that exposes the access operations.
 export const accessResource = {
-  name: "booking-configurations",
+  name: "test-resources",
   access: {
-    request: (id, options) =>
-      json(`/api/v2/booking-configurations/${id}/access`, ResourceAccessDocumentSchema, options),
-    queryKey: (id) => [`/api/v2/booking-configurations/${id}/access`] as const,
+    request: (id, options) => json(`/api/v2/test-resources/${id}/access`, ResourceAccessDocumentSchema, options),
+    queryKey: (id) => [`/api/v2/test-resources/${id}/access`] as const,
   },
   replaceAccess: (id, data, headers, options) =>
-    json(`/api/v2/booking-configurations/${id}/access`, ResourceAccessDocumentSchema, {
+    json(`/api/v2/test-resources/${id}/access`, ResourceAccessDocumentSchema, {
       ...options,
       method: "PUT",
       headers: { "Content-Type": "application/json", ...headers },
       body: JSON.stringify(data),
     }),
   leaveAccess: async (id, options) => {
-    await response(`/api/v2/booking-configurations/${id}/access/me`, { ...options, method: "DELETE" });
+    await response(`/api/v2/test-resources/${id}/access/me`, { ...options, method: "DELETE" });
   },
   grantees: {
     request: (id, params, options) =>
       json(
-        `/api/v2/booking-configurations/${id}/access/grantees?${new URLSearchParams({ q: params.q, limit: String(params.limit ?? 20) })}`,
+        `/api/v2/test-resources/${id}/access/grantees?${new URLSearchParams({ q: params.q, limit: String(params.limit ?? 20) })}`,
         ResourceGranteeDirectoryDocumentSchema,
         options,
       ),
-    queryKey: (id, params) => [`/api/v2/booking-configurations/${id}/access/grantees`, params] as const,
+    queryKey: (id, params) => [`/api/v2/test-resources/${id}/access/grantees`, params] as const,
   },
 } satisfies AccessResource;
 
