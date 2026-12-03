@@ -26,105 +26,99 @@ function BookingEventTable({ globalId, timezone, period, cutoff }: BookingEventL
   const { t, i18n } = useTranslation("booking");
   const { t: commonT } = useTranslation("common");
 
-  const formatter = useMemo(
-    () =>
-      new Intl.DateTimeFormat(i18n.language, {
-        dateStyle: "medium",
-        timeStyle: "short",
-        timeZone: timezone,
-      }),
-    [i18n.language, timezone],
-  );
-  const config = useMemo(
-    () =>
-      resolveCollectionConfig({
-        slug: `bookable-item-${period}-events`,
-        idField: "id",
-        useAsTitle: "kind",
-        defaultColumns: ["start", "kind", "bookedBy", "purpose"],
-        pagination: { defaultLimit: 10, limits: [10] },
-        labels: {
-          singularKey: "booking:calendar.event" satisfies CollectionTranslationKey,
-          pluralKey:
-            period === "upcoming" ? "booking:bookableItemDetails.upcoming" : "booking:bookableItemDetails.past",
+  // Keeps the config's identity, so the table does not rebuild its column definitions on every render.
+  const config = useMemo(() => {
+    const formatter = new Intl.DateTimeFormat(i18n.language, {
+      dateStyle: "medium",
+      timeStyle: "short",
+      timeZone: timezone,
+    });
+    return resolveCollectionConfig({
+      slug: `bookable-item-${period}-events`,
+      idField: "id",
+      useAsTitle: "kind",
+      defaultColumns: ["start", "kind", "bookedBy", "purpose"],
+      pagination: { defaultLimit: 10, limits: [10] },
+      labels: {
+        singularKey: "booking:calendar.event" satisfies CollectionTranslationKey,
+        pluralKey: period === "upcoming" ? "booking:bookableItemDetails.upcoming" : "booking:bookableItemDetails.past",
+      },
+      fields: [
+        {
+          name: "id",
+          type: "number",
+          labelKey: "booking:calendar.fields.id" satisfies CollectionTranslationKey,
+          list: false,
         },
-        fields: [
-          {
-            name: "id",
-            type: "number",
-            labelKey: "booking:calendar.fields.id" satisfies CollectionTranslationKey,
-            list: false,
+        {
+          name: "start",
+          type: "dateTime",
+          labelKey: "booking:bookings.form.time" satisfies CollectionTranslationKey,
+          list: {
+            width: 280,
+            minWidth: 220,
+            dependencies: ["end"],
+            renderCell: ({ row }) => (
+              <time dateTime={row.start.toString()}>
+                {formatter.formatRange(row.start.epochMilliseconds, row.end.epochMilliseconds)}
+              </time>
+            ),
           },
-          {
-            name: "start",
-            type: "dateTime",
-            labelKey: "booking:bookings.form.time" satisfies CollectionTranslationKey,
-            list: {
-              width: 280,
-              minWidth: 220,
-              dependencies: ["end"],
-              renderCell: ({ row }) => (
-                <time dateTime={row.start.toString()}>
-                  {formatter.formatRange(row.start.epochMilliseconds, row.end.epochMilliseconds)}
-                </time>
-              ),
+        },
+        {
+          name: "end",
+          type: "dateTime",
+          labelKey: "booking:myBookings.fields.end" satisfies CollectionTranslationKey,
+          list: false,
+        },
+        {
+          name: "kind",
+          type: "text",
+          labelKey: "booking:bookableItemDetails.events.kind" satisfies CollectionTranslationKey,
+          list: {
+            width: 180,
+            renderCell: ({ row }) =>
+              row.kind === "MAINTENANCE" ? t("bookings.form.typeBlockout") : t("bookings.form.typeBooking"),
+          },
+        },
+        {
+          name: "bookedBy",
+          type: "text",
+          nullable: true,
+          labelKey: "booking:bookableItemDetails.events.actor" satisfies CollectionTranslationKey,
+          list: {
+            width: 220,
+            renderCell: ({ row }) => {
+              if (row.kind === "MAINTENANCE") {
+                return row.createdBy ? <UserBadge name={row.createdBy} /> : t("bookings.maintenanceLabel");
+              }
+              return row.privacy === "busy" || row.bookedBy === null ? (
+                t("bookableItemDetails.events.busy")
+              ) : (
+                <UserBadge name={row.bookedBy} />
+              );
             },
           },
-          {
-            name: "end",
-            type: "dateTime",
-            labelKey: "booking:myBookings.fields.end" satisfies CollectionTranslationKey,
-            list: false,
+        },
+        {
+          name: "createdBy",
+          type: "text",
+          nullable: true,
+          labelKey: "booking:bookableItemDetails.events.actor" satisfies CollectionTranslationKey,
+          list: false,
+        },
+        {
+          name: "purpose",
+          type: "text",
+          nullable: true,
+          labelKey: "booking:bookableItemDetails.events.purpose" satisfies CollectionTranslationKey,
+          list: {
+            renderCell: ({ row }) => (row.kind === "MAINTENANCE" || row.privacy === "full" ? row.purpose : null),
           },
-          {
-            name: "kind",
-            type: "text",
-            labelKey: "booking:bookableItemDetails.events.kind" satisfies CollectionTranslationKey,
-            list: {
-              width: 180,
-              renderCell: ({ row }) =>
-                row.kind === "MAINTENANCE" ? t("bookings.form.typeBlockout") : t("bookings.form.typeBooking"),
-            },
-          },
-          {
-            name: "bookedBy",
-            type: "text",
-            nullable: true,
-            labelKey: "booking:bookableItemDetails.events.actor" satisfies CollectionTranslationKey,
-            list: {
-              width: 220,
-              renderCell: ({ row }) => {
-                if (row.kind === "MAINTENANCE") {
-                  return row.createdBy ? <UserBadge name={row.createdBy} /> : t("bookings.maintenanceLabel");
-                }
-                return row.privacy === "busy" || row.bookedBy === null ? (
-                  t("bookableItemDetails.events.busy")
-                ) : (
-                  <UserBadge name={row.bookedBy} />
-                );
-              },
-            },
-          },
-          {
-            name: "createdBy",
-            type: "text",
-            nullable: true,
-            labelKey: "booking:bookableItemDetails.events.actor" satisfies CollectionTranslationKey,
-            list: false,
-          },
-          {
-            name: "purpose",
-            type: "text",
-            nullable: true,
-            labelKey: "booking:bookableItemDetails.events.purpose" satisfies CollectionTranslationKey,
-            list: {
-              renderCell: ({ row }) => (row.kind === "MAINTENANCE" || row.privacy === "full" ? row.purpose : null),
-            },
-          },
-        ],
-      } satisfies CollectionConfig<Booking>),
-    [formatter, period, t],
-  );
+        },
+      ],
+    } satisfies CollectionConfig<Booking>);
+  }, [i18n.language, period, t, timezone]);
   const queryPrefix = bookableItemEventsQueryKey({ globalId, period, cutoff, page: 0, limit: 1, totals: true });
   // Plain useQuery: the optional total only labels pagination; the table owns loading and errors.
   const totals = useQuery({
