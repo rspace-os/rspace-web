@@ -11,7 +11,7 @@ import {
   useLanguageChoice,
   useLanguagePreference,
 } from "../useLanguageChoice";
-import { LANGUAGE_PREFERENCE_URL, languagePreference as preference } from "./languageMocks";
+import { LANGUAGE_PREFERENCE_URL, languagePreference } from "./languageMocks";
 
 function Chooser({ choice }: { choice: string }) {
   const current = useLanguagePreference();
@@ -65,7 +65,7 @@ describe("useLanguageChoice", () => {
     server.use(
       http.get(LANGUAGE_PREFERENCE_URL, () => {
         reads += 1;
-        return HttpResponse.json(preference());
+        return HttpResponse.json(languagePreference());
       }),
     );
     const queryClient = newQueryClient();
@@ -85,7 +85,7 @@ describe("useLanguageChoice", () => {
   });
 
   test("shows the cached choice, then reads it again, when the menu opens more than a minute later", async () => {
-    let stored = preference();
+    let stored = languagePreference();
     let reads = 0;
     server.use(
       http.get(LANGUAGE_PREFERENCE_URL, () => {
@@ -97,7 +97,7 @@ describe("useLanguageChoice", () => {
     prefetch(queryClient);
     await vi.waitFor(() => expect(queryClient.isFetching()).toBe(0));
     // Another tab saves English meanwhile.
-    stored = preference({ language: "en-US" });
+    stored = languagePreference({ language: "en-US" });
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(Date.now() + 61_000);
     try {
@@ -112,7 +112,7 @@ describe("useLanguageChoice", () => {
   });
 
   test("keeps the prefetched preference while no menu is open", async () => {
-    server.use(http.get(LANGUAGE_PREFERENCE_URL, () => HttpResponse.json(preference())));
+    server.use(http.get(LANGUAGE_PREFERENCE_URL, () => HttpResponse.json(languagePreference())));
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"], shouldAdvanceTime: true });
     try {
       const queryClient = newQueryClient();
@@ -121,7 +121,7 @@ describe("useLanguageChoice", () => {
 
       await vi.advanceTimersByTimeAsync(10 * 60_000);
 
-      expect(queryClient.getQueryData(getGetMyLanguagePreferenceQueryKey())).toEqual(preference());
+      expect(queryClient.getQueryData(getGetMyLanguagePreferenceQueryKey())).toEqual(languagePreference());
     } finally {
       vi.useRealTimers();
     }
@@ -130,9 +130,9 @@ describe("useLanguageChoice", () => {
   test("reloads when the saved language differs from the page's", async () => {
     const user = userEvent.setup();
     server.use(
-      http.get(LANGUAGE_PREFERENCE_URL, () => HttpResponse.json(preference())),
+      http.get(LANGUAGE_PREFERENCE_URL, () => HttpResponse.json(languagePreference())),
       http.put(LANGUAGE_PREFERENCE_URL, () =>
-        HttpResponse.json(preference({ language: "de-DE", effectiveLanguage: "de-DE" })),
+        HttpResponse.json(languagePreference({ language: "de-DE", effectiveLanguage: "de-DE" })),
       ),
     );
     renderChooser("de-DE");
@@ -146,10 +146,10 @@ describe("useLanguageChoice", () => {
     const user = userEvent.setup();
     let saved: unknown;
     server.use(
-      http.get(LANGUAGE_PREFERENCE_URL, () => HttpResponse.json(preference())),
+      http.get(LANGUAGE_PREFERENCE_URL, () => HttpResponse.json(languagePreference())),
       http.put(LANGUAGE_PREFERENCE_URL, async ({ request }) => {
         saved = await request.json();
-        return HttpResponse.json(preference({ language: "en-US" }));
+        return HttpResponse.json(languagePreference({ language: "en-US" }));
       }),
     );
     renderChooser("en-US");
@@ -164,8 +164,8 @@ describe("useLanguageChoice", () => {
   test("shows a save in every React root on the page", async () => {
     const user = userEvent.setup();
     server.use(
-      http.get(LANGUAGE_PREFERENCE_URL, () => HttpResponse.json(preference())),
-      http.put(LANGUAGE_PREFERENCE_URL, () => HttpResponse.json(preference({ language: "en-US" }))),
+      http.get(LANGUAGE_PREFERENCE_URL, () => HttpResponse.json(languagePreference())),
+      http.put(LANGUAGE_PREFERENCE_URL, () => HttpResponse.json(languagePreference({ language: "en-US" }))),
     );
     const appBar = renderChooser("en-US");
     const profile = renderChooser("en-US");
@@ -186,9 +186,9 @@ describe("useLanguageChoice", () => {
     server.use(
       http.get(LANGUAGE_PREFERENCE_URL, async () => {
         if (holdReads) await heldReads;
-        return HttpResponse.json(preference());
+        return HttpResponse.json(languagePreference());
       }),
-      http.put(LANGUAGE_PREFERENCE_URL, () => HttpResponse.json(preference({ language: "en-US" }))),
+      http.put(LANGUAGE_PREFERENCE_URL, () => HttpResponse.json(languagePreference({ language: "en-US" }))),
     );
     const appBar = renderChooser("en-US");
     const profileClient = newQueryClient();
@@ -215,11 +215,11 @@ describe("useLanguageChoice", () => {
       releaseSave = resolve;
     });
     server.use(
-      http.get(LANGUAGE_PREFERENCE_URL, () => HttpResponse.json(preference())),
+      http.get(LANGUAGE_PREFERENCE_URL, () => HttpResponse.json(languagePreference())),
       http.put(LANGUAGE_PREFERENCE_URL, async () => {
         saves += 1;
         await heldSave;
-        return HttpResponse.json(preference({ language: "en-US" }));
+        return HttpResponse.json(languagePreference({ language: "en-US" }));
       }),
     );
     const appBar = renderChooser("en-US");
@@ -240,11 +240,11 @@ describe("useLanguageChoice", () => {
     let saved: unknown;
     server.use(
       http.get(LANGUAGE_PREFERENCE_URL, () =>
-        HttpResponse.json(preference({ language: "fr-CA", effectiveLanguage: "fr-CA" })),
+        HttpResponse.json(languagePreference({ language: "fr-CA", effectiveLanguage: "fr-CA" })),
       ),
       http.put(LANGUAGE_PREFERENCE_URL, async ({ request }) => {
         saved = await request.json();
-        return HttpResponse.json(preference());
+        return HttpResponse.json(languagePreference());
       }),
     );
     renderChooser("automatic");
@@ -260,7 +260,7 @@ describe("useLanguageChoice", () => {
     server.use(
       http.get(LANGUAGE_PREFERENCE_URL, () => {
         reads += 1;
-        return HttpResponse.json(preference());
+        return HttpResponse.json(languagePreference());
       }),
       http.put(LANGUAGE_PREFERENCE_URL, () =>
         HttpResponse.json(
