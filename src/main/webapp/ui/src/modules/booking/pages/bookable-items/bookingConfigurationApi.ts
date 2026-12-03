@@ -1,3 +1,4 @@
+import type { QueryClient } from "@tanstack/react-query";
 import { apiV2Fields, assertApiV2Selected } from "@/modules/common/api/v2/apiV2Selected";
 import {
   getSearchBookingConfigurationTargetsQueryOptions,
@@ -114,6 +115,16 @@ export function bookingConfigurationTargetQuery(globalId: string) {
       select: (result) => matchingConfiguration(globalId, result.docs.map(mapBookingConfiguration)),
     },
   });
+}
+
+/** The target's configuration through the page's query cache, as the page reads it; null when none matches. */
+export async function ensureBookingConfigurationByTarget(
+  queryClient: QueryClient,
+  globalId: string,
+): Promise<BookingConfiguration | null> {
+  const { queryKey, queryFn, retry } = bookingConfigurationTargetQuery(globalId);
+  const result = await queryClient.ensureQueryData({ queryKey, queryFn, retry });
+  return matchingConfiguration(globalId, result.docs.map(mapBookingConfiguration));
 }
 
 export function bookingRouteTargetQuery(globalId: string | undefined) {
