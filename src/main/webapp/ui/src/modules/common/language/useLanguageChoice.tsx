@@ -60,10 +60,13 @@ export function LanguageChoiceProvider({ children }: { children: ReactNode }) {
   const queryKey = getGetMyLanguagePreferenceQueryKey();
   // A page can have several roots, each with its own query client (My Profile's field and its app bar).
   useEffect(() => {
-    const show = (event: Event) => {
-      if (event instanceof CustomEvent) {
-        queryClient.setQueryData(getGetMyLanguagePreferenceQueryKey(), event.detail as LanguagePreference);
-      }
+    const show = async (event: Event) => {
+      if (!(event instanceof CustomEvent)) return;
+      const saved = event.detail as LanguagePreference;
+      const key = getGetMyLanguagePreferenceQueryKey();
+      // A read that started before the save would otherwise land after it and show the old choice.
+      await queryClient.cancelQueries({ queryKey: key });
+      queryClient.setQueryData(key, saved);
     };
     window.addEventListener(SAVED_EVENT, show);
     return () => window.removeEventListener(SAVED_EVENT, show);
