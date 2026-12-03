@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw/http";
 import { afterEach, beforeEach, describe, expect, type Mock, test, vi } from "vitest";
 import { server } from "@/__tests__/mswServer";
+import { getGetMyLanguagePreferenceQueryKey } from "@/modules/common/api/v2/generated/users/users";
 import { setPageReload } from "../reloadPage";
 import {
   LanguageChoiceProvider,
@@ -54,7 +55,7 @@ afterEach(() => {
 });
 
 describe("useLanguageChoice", () => {
-  test("reads the preference once when the menu mounts after the page's prefetch", async () => {
+  test("reads the preference once when the menu mounts within a minute of the page's prefetch", async () => {
     let reads = 0;
     server.use(
       http.get(LANGUAGE_PREFERENCE_URL, () => {
@@ -65,15 +66,57 @@ describe("useLanguageChoice", () => {
     const queryClient = newQueryClient();
     prefetchLanguagePreference(queryClient);
     await vi.waitFor(() => expect(queryClient.isFetching()).toBe(0));
-    // The person opens the menu a minute later; suspense queries treat data under a second old as fresh anyway.
     vi.useFakeTimers({ toFake: ["Date"] });
-    vi.setSystemTime(Date.now() + 60_000);
+    vi.setSystemTime(Date.now() + 30_000);
     try {
       renderChooser("en-US", queryClient);
 
       expect(await screen.findByText("chosen: automatic")).toBeInTheDocument();
       await vi.waitFor(() => expect(queryClient.isFetching()).toBe(0));
       expect(reads).toBe(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  test("shows the cached choice, then reads it again, when the menu opens more than a minute later", async () => {
+    let stored = preference();
+    let reads = 0;
+    server.use(
+      http.get(LANGUAGE_PREFERENCE_URL, () => {
+        reads += 1;
+        return HttpResponse.json(stored);
+      }),
+    );
+    const queryClient = newQueryClient();
+    prefetchLanguagePreference(queryClient);
+    await vi.waitFor(() => expect(queryClient.isFetching()).toBe(0));
+    // Another tab saves English meanwhile.
+    stored = preference({ language: "en-US" });
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(Date.now() + 61_000);
+    try {
+      renderChooser("en-US", queryClient);
+
+      expect(screen.getByText("chosen: automatic")).toBeInTheDocument();
+      expect(await screen.findByText("chosen: en-US")).toBeInTheDocument();
+      expect(reads).toBe(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  test("keeps the prefetched preference while no menu is open", async () => {
+    server.use(http.get(LANGUAGE_PREFERENCE_URL, () => HttpResponse.json(preference())));
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"], shouldAdvanceTime: true });
+    try {
+      const queryClient = newQueryClient();
+      prefetchLanguagePreference(queryClient);
+      await vi.waitFor(() => expect(queryClient.isFetching()).toBe(0));
+
+      await vi.advanceTimersByTimeAsync(10 * 60_000);
+
+      expect(queryClient.getQueryData(getGetMyLanguagePreferenceQueryKey())).toEqual(preference());
     } finally {
       vi.useRealTimers();
     }
