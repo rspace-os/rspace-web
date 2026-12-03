@@ -2,15 +2,13 @@ package com.researchspace.booking.api.v2;
 
 import static com.researchspace.testutils.BookingResourceTestFixtures.bookInstrument;
 import static com.researchspace.testutils.BookingResourceTestFixtures.configureBooking;
-import static org.hamcrest.Matchers.containsString;
-import static org.hamcrest.Matchers.not;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.fasterxml.jackson.databind.JsonNode;
@@ -88,8 +86,10 @@ class BookingCalendarDownloadControllerMVCIT {
             .andExpect(status().isOk())
             .andExpect(
                 content().contentType(MediaType.parseMediaType("text/calendar;charset=UTF-8")))
-            .andExpect(header().string(HttpHeaders.CACHE_CONTROL, containsString("private")))
-            .andExpect(header().string(HttpHeaders.CACHE_CONTROL, containsString("no-store")))
+            .andExpect(
+                response ->
+                    assertThat(response.getResponse().getHeader(HttpHeaders.CACHE_CONTROL))
+                        .contains("private", "no-store"))
             .andExpect(
                 result ->
                     assertEquals(
@@ -168,7 +168,10 @@ class BookingCalendarDownloadControllerMVCIT {
     mockMvc
         .perform(get(path(bookingId)).header("apiKey", fixture.userKey()))
         .andExpect(status().isNotFound())
-        .andExpect(content().string(not(containsString("BEGIN:VCALENDAR"))));
+        .andExpect(
+            response ->
+                assertThat(response.getResponse().getContentAsString())
+                    .doesNotContain("BEGIN:VCALENDAR"));
   }
 
   /** Leaves the owner in place and takes the all-users audience down to no access. */
