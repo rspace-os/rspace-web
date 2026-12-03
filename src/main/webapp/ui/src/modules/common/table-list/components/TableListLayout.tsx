@@ -1,12 +1,13 @@
 import { onlineManager } from "@tanstack/react-query";
 import type { Namespace } from "i18next";
-import { use, useId, useState, useSyncExternalStore } from "react";
+import { use, useId, useRef, useState, useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { collectionText } from "@/modules/common/collection/config";
 import {
+  createTableListAlertsStore,
+  type TableListAlertsStore,
   TableListAlertsStoreProvider,
-  useCreateTableListAlertsStore,
 } from "@/modules/common/stores/tableListAlertsStore";
 import { cn } from "@/modules/common/utils/cn";
 import { useRowActionColumn } from "../hooks/useRowActionColumn";
@@ -73,8 +74,13 @@ export function TableListLayout<TDocument extends Record<string, unknown>>({
   const [activePanel, setActivePanel] = useState<ControlPanel | null>(null);
   const instanceId = useId();
   const controlPanelId = `${instanceId}-panel`;
-  const ownStore = useCreateTableListAlertsStore();
-  const alerts = alertsStore ?? ownStore;
+  // Created only while no store is lent, and kept so the table's own alerts return when the lent store is withdrawn.
+  const ownStore = useRef<TableListAlertsStore | null>(null);
+  let alerts = alertsStore;
+  if (!alerts) {
+    ownStore.current ??= createTableListAlertsStore();
+    alerts = ownStore.current;
+  }
   const registry = use(TableListPageRegistryContext);
   const slug = config.slug;
   const parameterPrefix = persistenceIdentity?.parameterPrefix;
