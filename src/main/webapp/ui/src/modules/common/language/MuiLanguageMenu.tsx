@@ -8,7 +8,7 @@ import ListItemText from "@mui/material/ListItemText";
 import Menu from "@mui/material/Menu";
 import MenuItem from "@mui/material/MenuItem";
 import { useQueryClient } from "@tanstack/react-query";
-import { type ReactNode, useMemo, useState } from "react";
+import { type KeyboardEvent, type ReactNode, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import AccentMenuItem from "@/components/AccentMenuItem";
 import type { MuiLanguageMenuSlot } from "@/components/AppBar";
@@ -85,7 +85,17 @@ function LanguageMenuItem({ closeAccountMenu }: { closeAccountMenu: () => void }
         anchorOrigin={{ vertical: "top", horizontal: "left" }}
         transformOrigin={{ vertical: "top", horizontal: "right" }}
         slotProps={{
-          list: { "aria-label": t("language.menu.label") },
+          list: {
+            "aria-label": t("language.menu.label"),
+            // Back to the Language entry, with the account menu still open; the submenu restores focus as it closes.
+            onKeyDown: (event: KeyboardEvent<HTMLUListElement>) => {
+              if (event.key === "ArrowLeft") {
+                event.preventDefault();
+                event.stopPropagation();
+                setAnchor(null);
+              }
+            },
+          },
           // About eight languages tall, then it scrolls; typing a letter jumps to a language.
           paper: { sx: { maxHeight: "min(344px, calc(100vh - 96px))" } },
         }}
