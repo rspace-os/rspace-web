@@ -41,16 +41,14 @@ test("returns focus after an undo to the restored row's control in the presentat
       />
     </div>,
   );
-  const [hidden, shown] = [...document.querySelectorAll("button")].filter(
-    (button) => button.textContent === "Change Beta",
-  );
-  expect(hidden.compareDocumentPosition(shown) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  const shownChange = page.elementLocator(shown);
-  await expect.element(shownChange).toBeVisible();
-  await expect.element(page.elementLocator(hidden)).not.toBeVisible();
+  const change = page.getByRole("button", { includeHidden: true }).filter({ hasText: /^Change Beta$/ });
+  expect(change.elements()).toHaveLength(2);
+  const shown = change.nth(1).element();
+  await expect.element(change.nth(1)).toBeVisible();
+  await expect.element(change.nth(0)).not.toBeVisible();
 
-  await userEvent.click(shownChange);
+  await userEvent.click(change.nth(1));
   await userEvent.click(page.getByRole("button", { name: "Undo" }));
 
-  await expect.element(shownChange).toHaveFocus();
+  await expect.element(page.elementLocator(shown)).toHaveFocus();
 });
