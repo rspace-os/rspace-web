@@ -1,5 +1,6 @@
 package com.researchspace.model.collection;
 
+import com.researchspace.model.User;
 import java.util.Objects;
 import java.util.Set;
 
@@ -61,8 +62,22 @@ public sealed interface FilterSelector<T>
     }
   }
 
+  /**
+   * Builds the query predicate for a current-subject alias. The owning resource supplies it, so the
+   * shared query compiler needs no feature code; {@code P} is the query layer's predicate type.
+   */
+  @FunctionalInterface
+  interface AliasPredicate<P> {
+    P create(User subject, String targetPath, RelationshipReadAccess targets);
+  }
+
   /** Filter-only current-subject shorthand for a readable relationship target field. */
-  record Alias<T>(String name, String destination) implements FilterSelector<T> {
+  record Alias<T>(String name, String destination, AliasPredicate<?> predicate)
+      implements FilterSelector<T> {
+    public Alias {
+      Objects.requireNonNull(predicate, "Alias predicate");
+    }
+
     @Override
     public Set<Operator> operators() {
       return Set.of(Operator.EQUAL);

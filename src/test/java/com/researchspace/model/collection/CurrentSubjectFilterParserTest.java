@@ -26,7 +26,8 @@ class CurrentSubjectFilterParserTest {
             "id",
             List.of(new Sort("id", true)),
             AccessPolicy.readOnly(AccessFunction.authenticated()))
-        .withFilter(new FilterSelector.Alias<>("targetOwner", "target"));
+        .withFilter(
+            new FilterSelector.Alias<>("targetOwner", "target", (subject, path, targets) -> null));
   }
 
   private static User subject(long id) {

@@ -3,6 +3,7 @@ package com.researchspace.model.booking;
 import static com.researchspace.model.collection.ApiV2ResourceField.AccessPreset.INHERITED;
 import static com.researchspace.model.collection.ApiV2ResourceField.AccessPreset.NEVER;
 
+import com.researchspace.booking.dao.BookingItemQuery;
 import com.researchspace.inventory.model.ApiV2InstrumentResource;
 import com.researchspace.model.collection.AccessFunction;
 import com.researchspace.model.collection.AccessPolicy;
@@ -216,7 +217,7 @@ public record ApiV2BookingConfigurationResource(
             BookingConfiguration.class,
             List.of(new Sort("id", true)),
             access)
-        .withFilter(new FilterSelector.Alias<>("targetOwner", "target"));
+        .withFilter(new FilterSelector.Alias<>("targetOwner", "target", BookingItemQuery::ownedBy));
   }
 
   private static Field<BookingConfiguration, ?> openingHoursField() {
