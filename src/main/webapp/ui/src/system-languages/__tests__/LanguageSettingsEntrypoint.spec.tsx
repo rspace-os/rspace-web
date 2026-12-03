@@ -206,19 +206,53 @@ describe("Languages section", () => {
     await expect.element(sectionPage.enabledCount).toHaveTextContent("3 of 65 enabled");
   });
 
-  test("leaves the default alone when arrow keys are pressed on a checkbox", async () => {
-    await sectionPage.open();
-    await expect.element(sectionPage.enabled(GERMAN)).toBeVisible();
-    // The Default radio group listens for arrow keys on everything inside it; a key on a checkbox must not reach it.
-    // Without the guard, ArrowDown selects the first enabled radio (English) and makes it the default.
-    sectionPage
-      .enabled(GERMAN)
-      .element()
-      .dispatchEvent(
-        new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true, composed: true, cancelable: true }),
-      );
-    await expect.element(sectionPage.defaultRadio(FRENCH)).toBeChecked();
-    await expect.element(sectionPage.save).toHaveAttribute("aria-disabled", "true");
+  describe("from the keyboard", () => {
+    // English is locked in the first row; the next two rows are the first languages a keyboard user can enable.
+    const [, second, third] = shippedLanguages().map((language) => languageName(language.tag));
+    const hasFocus = (locator: typeof sectionPage.save) => locator.element().matches(":focus");
+
+    test("tabs through the Enabled checkboxes in row order and toggles one with Space", async () => {
+      await sectionPage.open();
+      await expect.element(sectionPage.enabled(second)).toBeVisible();
+      await sectionPage.tabTo(sectionPage.enabled(second));
+      expect(hasFocus(sectionPage.enabled(second))).toBe(true);
+      await sectionPage.press("Tab");
+      expect(hasFocus(sectionPage.enabled(third))).toBe(true);
+
+      await sectionPage.press("Space");
+      await expect.element(sectionPage.enabled(third)).toBeChecked();
+      await expect.element(sectionPage.enabledCount).toHaveTextContent("3 of 65 enabled");
+      await sectionPage.press("Space");
+      await expect.element(sectionPage.enabled(third)).not.toBeChecked();
+    });
+
+    test("leaves the default alone when arrow keys are pressed on a checkbox", async () => {
+      await sectionPage.open();
+      await expect.element(sectionPage.enabled(second)).toBeVisible();
+      await sectionPage.tabTo(sectionPage.enabled(second));
+      expect(hasFocus(sectionPage.enabled(second))).toBe(true);
+
+      await sectionPage.press("ArrowDown");
+      await sectionPage.press("ArrowUp");
+      await expect.element(sectionPage.defaultRadio(FRENCH)).toBeChecked();
+      await expect.element(sectionPage.save).toHaveAttribute("aria-disabled", "true");
+      expect(hasFocus(sectionPage.enabled(second))).toBe(true);
+    });
+
+    test("moves the default among enabled languages with arrow keys", async () => {
+      await sectionPage.open();
+      await expect.element(sectionPage.defaultRadio(FRENCH)).toBeVisible();
+      // The group is one tab stop, on the checked radio.
+      await sectionPage.tabTo(sectionPage.defaultRadio(FRENCH), 80);
+      expect(hasFocus(sectionPage.defaultRadio(FRENCH))).toBe(true);
+
+      // Only English and French are enabled, so the arrows skip every disabled radio between them.
+      await sectionPage.press("ArrowUp");
+      await expect.element(sectionPage.defaultRadio(ENGLISH)).toBeChecked();
+      await sectionPage.press("ArrowDown");
+      await expect.element(sectionPage.defaultRadio(FRENCH)).toBeChecked();
+      expect(hasFocus(sectionPage.defaultRadio(FRENCH))).toBe(true);
+    });
   });
 
   test.each([
