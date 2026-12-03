@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
-import { useEffect, useRef, useState } from "react";
+import { type RefObject, useRef, useState } from "react";
 import { ApiV2ProblemError } from "@/modules/common/api/v2/ApiV2ProblemError";
 import {
   invalidateListBookingConfigurations,
@@ -14,19 +14,24 @@ import type { BookingConfigurationLifecycleAction } from "./BookingConfiguration
 import type { BookingConfiguration } from "./bookingConfiguration";
 import { bookingConfigurationTargetQuery } from "./bookingConfigurationApi";
 
-export type BookableItemTab = "details" | "audit" | "access";
+const bookableItemTabs = ["details", "audit", "access"] as const;
+export type BookableItemTab = (typeof bookableItemTabs)[number];
+
+export function isBookableItemTab(value: unknown): value is BookableItemTab {
+  return bookableItemTabs.some((tab) => tab === value);
+}
+
+/** Focuses after the next paint, once the update that mounts or re-enables the element has rendered. */
+function focusAfterRender(ref: RefObject<HTMLElement | null>) {
+  requestAnimationFrame(() => ref.current?.focus());
+}
 
 type LoadedBookableItemPageActionsOptions = {
   configuration: BookingConfiguration;
   globalId: string;
-  tab: BookableItemTab;
 };
 
-export function useLoadedBookableItemPageActions({
-  configuration,
-  globalId,
-  tab,
-}: LoadedBookableItemPageActionsOptions) {
+export function useLoadedBookableItemPageActions({ configuration, globalId }: LoadedBookableItemPageActionsOptions) {
   const { edit = false } = useSearch({ from: "/booking/bookable-items/$globalId/{-$tab}/" });
   const navigate = useNavigate({ from: "/booking/bookable-items/$globalId/{-$tab}/" });
   const queryClient = useQueryClient();
@@ -36,24 +41,29 @@ export function useLoadedBookableItemPageActions({
   const [permanentDeleteOpen, setPermanentDeleteOpen] = useState(false);
   const [permanentDeleteConfirmation, setPermanentDeleteConfirmation] = useState("");
   const [leaveOpen, setLeaveOpen] = useState(false);
-  const editButtonRef = useRef<HTMLButtonElement>(null);
+  // Set by the handlers that leave edit, so the Edit button takes focus when it mounts again.
+  const focusEditOnMount = useRef(false);
+  const editButtonRef = (node: HTMLButtonElement | null) => {
+    if (!node || !focusEditOnMount.current) return;
+    focusEditOnMount.current = false;
+    node.focus();
+  };
   const saveButtonRef = useRef<HTMLButtonElement>(null);
   const actionsButtonRef = useRef<HTMLButtonElement>(null);
-  const wasEditing = useRef(false);
   const canEdit = configuration.capabilities.canEditConfiguration;
   const active = configuration.state === "ACTIVE";
   const editing = active && canEdit && edit;
-  const setEdit = (next: boolean) =>
-    void navigate({
-      search: next ? { edit: true } : {},
-      replace: true,
-    });
+  const setEdit = (next: boolean) => navigate({ search: next ? { edit: true } : {}, replace: true });
+  const leaveEdit = () => {
+    focusEditOnMount.current = true;
+    void setEdit(false);
+  };
 
   const setTab = (next: BookableItemTab) =>
     void navigate({
       to: "/booking/bookable-items/$globalId/{-$tab}",
       params: { globalId, tab: next },
-      search: edit ? { edit: true } : {},
+      search: editing ? { edit: true } : {},
       replace: true,
       resetScroll: false,
     });
@@ -69,7 +79,7 @@ export function useLoadedBookableItemPageActions({
       await invalidateListBookingConfigurations(queryClient, undefined, { cancelRefetch: false });
       setSaveAnnouncement("saved");
       setStaleEdit(false);
-      setEdit(false);
+      leaveEdit();
     },
     onError: async (error) => {
       if (error instanceof ApiV2ProblemError && error.status === 412) {
@@ -78,6 +88,8 @@ export function useLoadedBookableItemPageActions({
           queryKey: bookingConfigurationTargetQuery(globalId).queryKey,
         });
       }
+      // The mutation re-enables Save only after this callback settles.
+      focusAfterRender(saveButtonRef);
     },
   });
   const archiveMutation = useMutation({
@@ -93,6 +105,8 @@ export function useLoadedBookableItemPageActions({
       ]);
       setArchiveOpen(false);
       setSaveAnnouncement("archived");
+      // The mutation re-enables the actions button only after this callback settles.
+      focusAfterRender(actionsButtonRef);
     },
     onError: async (error) => {
       if (error instanceof ApiV2ProblemError && error.status === 412) {
@@ -115,6 +129,8 @@ export function useLoadedBookableItemPageActions({
         invalidateListBookings(queryClient, undefined, { cancelRefetch: false }),
       ]);
       setSaveAnnouncement("restored");
+      // The mutation re-enables the actions button only after this callback settles.
+      focusAfterRender(actionsButtonRef);
     },
     onError: async (error) => {
       if (error instanceof ApiV2ProblemError && error.status === 412) {
@@ -152,45 +168,10 @@ export function useLoadedBookableItemPageActions({
     },
   });
 
-  useEffect(() => {
-    if (wasEditing.current && !editing) editButtonRef.current?.focus();
-    wasEditing.current = editing;
-  }, [editing]);
-
-  useEffect(() => {
-    if (updateMutation.isError && !updateMutation.isPending) saveButtonRef.current?.focus();
-  }, [updateMutation.isError, updateMutation.isPending]);
-
-  useEffect(() => {
-    // onSuccess runs before the mutation clears pending and re-enables this button.
-    if (
-      archiveMutation.isPending ||
-      restoreMutation.isPending ||
-      (!archiveMutation.isSuccess && !restoreMutation.isSuccess)
-    ) {
-      return;
-    }
-    const frame = requestAnimationFrame(() => actionsButtonRef.current?.focus());
-    return () => cancelAnimationFrame(frame);
-  }, [archiveMutation.isPending, archiveMutation.isSuccess, restoreMutation.isPending, restoreMutation.isSuccess]);
-
-  useEffect(() => {
-    if (!active && edit) setEdit(false);
-  }, [active, edit]);
-
-  useEffect(() => {
-    if (
-      (tab === "audit" && !configuration.capabilities.canViewAudit) ||
-      (tab === "access" && !configuration.capabilities.canViewAccess)
-    ) {
-      setTab("details");
-    }
-  }, [configuration.capabilities.canViewAccess, configuration.capabilities.canViewAudit, tab]);
-
   const cancelEdit = () => {
     setSaveAnnouncement(null);
     setStaleEdit(false);
-    setEdit(false);
+    leaveEdit();
   };
 
   const handleLifecycleAction = (action: BookingConfigurationLifecycleAction) => {
