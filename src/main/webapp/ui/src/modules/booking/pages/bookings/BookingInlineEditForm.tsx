@@ -1,13 +1,18 @@
 import { Temporal } from "@js-temporal/polyfill";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useNavigate } from "@tanstack/react-router";
+import { type QueryClient, useMutation, useQueryClient } from "@tanstack/react-query";
+import { Navigate, useNavigate } from "@tanstack/react-router";
 import { SaveIcon, XIcon } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useBookableItemConfiguration } from "@/modules/booking/creation/BookableItemPicker";
 import { BookingForm, type BookingFormState, type BookingFormSubmission } from "@/modules/booking/creation/BookingForm";
 import { isBookingOutcomeUncertain } from "@/modules/booking/creation/useCreateBooking";
-import { type BookingDetails, isBookingOverlapError, updateBooking } from "@/modules/booking/domain/booking";
+import {
+  type BookingDetails,
+  ensureBookingDetails,
+  isBookingOverlapError,
+  updateBooking,
+} from "@/modules/booking/domain/booking";
 import { ApiV2ProblemError } from "@/modules/common/api/v2/ApiV2ProblemError";
 import { invalidateListBookingConfigurations } from "@/modules/common/api/v2/generated/booking-configurations/booking-configurations";
 import {
@@ -21,6 +26,19 @@ import { Panel, useBookingEvent } from "./BookingEventContext";
 
 function editable(booking: BookingDetails): booking is BookingDetails & { canEdit: true; state: "CONFIRMED" } {
   return booking.canEdit && booking.state === "CONFIRMED";
+}
+
+/** Whether the edit route may open: false only when the booking reads as not editable. */
+export async function canOpenBookingEdit(queryClient: QueryClient, id: string): Promise<boolean> {
+  const bookingId = Number(id);
+  if (!Number.isSafeInteger(bookingId)) return true;
+  // A failed read opens the route, so the page shows its own error state.
+  const booking = await ensureBookingDetails(queryClient, bookingId).catch(() => null);
+  return booking === null || editable(booking);
+}
+
+function focusOnMount(element: HTMLElement | null) {
+  element?.focus();
 }
 
 function errorKey(
@@ -58,12 +76,10 @@ export default function BookingInlineEditForm() {
   const [conflict, setConflict] = useState(false);
   const navigate = useNavigate({ from: "/booking/calendar/bookings/$id/edit/" });
   const queryClient = useQueryClient();
-  const headingRef = useRef<HTMLHeadingElement>(null);
-  const alertRef = useRef<HTMLParagraphElement>(null);
   const saveButtonRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const configuration = useBookableItemConfiguration(editable(base) ? base.target.globalId : undefined);
-  const toView = useCallback(async () => {
+  const toView = async () => {
     await navigate({
       to: "/booking/calendar/bookings/$id",
       params: { id: String(base.id) },
@@ -72,7 +88,7 @@ export default function BookingInlineEditForm() {
       ignoreBlocker: true,
     });
     requestAnimationFrame(() => editButtonRef.current?.focus());
-  }, [base.id, editButtonRef, navigate]);
+  };
   const updateOptions = getUpdateBookingMutationOptions(queryClient);
   const mutation = useMutation({
     mutationFn: async (submission: BookingFormSubmission) => {
@@ -107,6 +123,7 @@ export default function BookingInlineEditForm() {
     },
     onError: async (error) => {
       if (error instanceof ApiV2ProblemError && error.status === 412) {
+        // The conflict alert focuses itself when it mounts.
         setConflict(true);
         return;
       }
@@ -121,27 +138,21 @@ export default function BookingInlineEditForm() {
       if (error instanceof ApiV2ProblemError && error.code === "errors.booking.timeSlotBooking.target.unavailable") {
         await invalidateListBookingConfigurations(queryClient);
       }
-    },
-  });
-
-  useEffect(() => {
-    headingRef.current?.focus();
-  }, []);
-  useEffect(() => {
-    if (!editable(booking)) void toView();
-  }, [booking, toView]);
-  useEffect(() => () => setDirty(false), [setDirty]);
-  useEffect(() => {
-    if (conflict) {
-      alertRef.current?.focus();
-    } else if (mutation.isError && !mutation.isPending) {
-      if (isBookingOverlapError(mutation.error)) {
+      // The mutation renders its error and re-enables Save only after this callback settles.
+      requestAnimationFrame(() => {
+        if (!isBookingOverlapError(error)) {
+          saveButtonRef.current?.focus();
+          return;
+        }
         const alert = panelRef.current?.querySelector<HTMLElement>("[role='alert']");
         alert?.setAttribute("tabindex", "-1");
         alert?.focus();
-      } else saveButtonRef.current?.focus();
-    }
-  }, [conflict, mutation.error, mutation.isError, mutation.isPending]);
+      });
+    },
+  });
+
+  // Leaving the edit route clears the page's unsaved-changes guard.
+  useEffect(() => () => setDirty(false), [setDirty]);
 
   const resetMutation = mutation.reset;
   const handleStateChange = useCallback(
@@ -154,7 +165,19 @@ export default function BookingInlineEditForm() {
     [setDirty, resetMutation, mutation.isError, conflict],
   );
 
-  if (!editable(booking) || !editable(base)) return null;
+  // The route opens only for an editable booking; one that stops being editable returns to the readout.
+  if (!editable(booking)) {
+    return (
+      <Navigate
+        to="/booking/calendar/bookings/$id"
+        params={{ id: String(base.id) }}
+        replace
+        resetScroll={false}
+        ignoreBlocker
+      />
+    );
+  }
+  if (!editable(base)) return null;
 
   const blocked = conflict || isBookingOverlapError(mutation.error);
 
@@ -165,7 +188,7 @@ export default function BookingInlineEditForm() {
           base.kind === "MAINTENANCE" ? "bookings.details.edit.maintenanceTitle" : "bookings.details.edit.title",
         )}
         headingId="booking-details-heading"
-        headingRef={headingRef}
+        headingRef={focusOnMount}
         action={
           <span className="flex gap-3">
             <Button
@@ -235,7 +258,7 @@ export default function BookingInlineEditForm() {
           />
         ) : null}
         {conflict ? (
-          <p ref={alertRef} role="alert" tabIndex={-1} className="mt-4 text-sm text-destructive">
+          <p ref={focusOnMount} role="alert" tabIndex={-1} className="mt-4 text-sm text-destructive">
             {t("bookings.details.edit.conflict")}
           </p>
         ) : null}
