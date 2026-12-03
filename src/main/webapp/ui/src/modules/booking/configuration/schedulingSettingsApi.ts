@@ -1,6 +1,5 @@
 import {
-  getAdminBookingSettings,
-  getBookingSettings,
+  type getAdminBookingSettings,
   getGetAdminBookingSettingsSuspenseQueryOptions,
   getGetBookingSettingsSuspenseQueryOptions,
   patchAdminBookingSettings,
@@ -22,12 +21,6 @@ function withEtag(
   return { ...mapBookingAdminSettings(response.body), etag };
 }
 
-export async function loadBookingSettings(signal?: AbortSignal): Promise<BookingSettings> {
-  return mapBookingSettings(await getBookingSettings({ signal }));
-}
-export async function loadBookingAdminSettings(signal?: AbortSignal): Promise<BookingAdminSettings & { etag: string }> {
-  return withEtag(await getAdminBookingSettings({ signal }));
-}
 export function bookingSettingsQuery() {
   return getGetBookingSettingsSuspenseQueryOptions<BookingSettings>({
     query: { select: mapBookingSettings, retry: retryUnlessClientError },
