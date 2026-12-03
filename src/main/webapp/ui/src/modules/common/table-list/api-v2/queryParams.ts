@@ -9,17 +9,9 @@ import type { CollectionQueryState, FilterExpression } from "../types";
 import { RuntimeFieldProjectionLimitError } from "../utils/errors";
 import { allOf } from "../utils/expressions";
 import { serializeSorting } from "../utils/queryString";
+import { isGlobalIdSelector } from "./filterFields";
 import type { ApiV2CollectionMetadata } from "./metadata";
 import { serializeRsql } from "./serializeRsql";
-
-// Global-ID search values use the IN prefix.
-const GLOBAL_ID_PATTERN = /^IN(\d+)$/i;
-const MAX_GLOBAL_ID = 9223372036854775807n;
-
-function supportedGlobalId(value: string): string | null {
-  const match = GLOBAL_ID_PATTERN.exec(value);
-  return match && BigInt(match[1]) <= MAX_GLOBAL_ID ? value.toUpperCase() : null;
-}
 
 function compatiblePickerSource<TDocument>(
   config: ResolvedCollectionConfig<TDocument>,
@@ -82,8 +74,24 @@ function normalizePickerExpression<TDocument>(
   };
 }
 
+/**
+ * The canonical global ID a search term names, through the registered source of the relationship's picker. A
+ * relationship without a picker, or whose source has no canonical form, adds no identity clause.
+ */
+function searchGlobalId<TDocument>(
+  config: ResolvedCollectionConfig<TDocument>,
+  metadata: ApiV2CollectionMetadata<TDocument>,
+  relationship: string,
+  value: string,
+): string | null {
+  const picker = metadata.filtering.selectors[relationship]?.picker;
+  const source = picker ? compatiblePickerSource(config, picker) : undefined;
+  return source?.normalizeValue ? ownedPickerValue(value, source) : null;
+}
+
 function searchExpression<TDocument>(
   config: ResolvedCollectionConfig<TDocument>,
+  metadata: ApiV2CollectionMetadata<TDocument>,
   search: string,
 ): FilterExpression<TDocument> | null {
   const value = search.trim();
@@ -92,13 +100,13 @@ function searchExpression<TDocument>(
   const children: FilterExpression<TDocument>[] = [];
   for (const field of fields) {
     const selector = String(field);
-    if (!selector.endsWith(".globalId")) {
+    if (!isGlobalIdSelector(selector)) {
       children.push({ kind: "comparison", field, operator: "contains", value });
       continue;
     }
-    const globalId = supportedGlobalId(value);
-    if (globalId === null) continue;
     const relationship = selector.slice(0, selector.lastIndexOf(".")) as SearchSelector<TDocument>;
+    const globalId = searchGlobalId(config, metadata, String(relationship), value);
+    if (globalId === null) continue;
     children.push({ kind: "comparison", field: relationship, operator: "equals", value: globalId });
   }
   if (children.length === 0) return null;
@@ -166,7 +174,7 @@ export function collectionQueryParams<TDocument, R extends ApiV2FilterResource =
   const sort = serializeSorting(state.sorting);
   if (sort !== "") params.sort = sort;
 
-  const search = searchExpression(config, state.filters.search);
+  const search = searchExpression(config, metadata, state.filters.search);
   const filters = state.filters.expression
     ? normalizePickerExpression(state.filters.expression, config, metadata)
     : null;
