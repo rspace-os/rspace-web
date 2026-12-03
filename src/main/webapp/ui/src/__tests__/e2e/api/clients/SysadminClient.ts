@@ -65,6 +65,15 @@ export class SysadminClient extends BaseApiClient {
     });
   }
 
+  /** The server leaves fields sent as absent unchanged, so this only switches the provider off. */
+  async disablePidinstProvider(provider: ApiPidinstSettingsUpdate["provider"]): Promise<void> {
+    env.assertGlobalMutationsAllowed("disablePidinstProvider");
+    await this.requestVoid("put", "/api/inventory/v1/system/settings", {
+      data: { provider, enabled: "false" },
+      action: "disablePidinstProvider",
+    });
+  }
+
   async testPidinstConnection(): Promise<boolean> {
     return this.requestJson("get", "/api/inventory/v1/identifiers/testPidinstConnection", {
       action: "testPidinstConnection",

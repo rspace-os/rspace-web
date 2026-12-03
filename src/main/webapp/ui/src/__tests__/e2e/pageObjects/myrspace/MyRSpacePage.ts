@@ -1,4 +1,4 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 import { AppHeader } from "@/__tests__/e2e/components/shared/AppHeader";
 import { BasePage } from "../BasePage";
 import { AuditTrailPage } from "./AuditTrailPage";
@@ -18,6 +18,11 @@ export class MyRSpacePage extends BasePage {
   constructor(page: Page) {
     super(page);
     this.header = new AppHeader(page);
+  }
+
+  /** Shown only while the self_service_labgroups setting is ALLOWED. */
+  get createLabGroupLink(): Locator {
+    return this.page.getByRole("link", { name: "Create LabGroup", exact: true });
   }
 
   /** Clicking a link the carousel clips only scrolls it, so retry until the page navigates. */

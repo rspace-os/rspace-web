@@ -17,11 +17,14 @@ export async function expectDocumentUnavailable(client: DocumentsClient, id: num
   throw new Error(`Document ${id} is still readable.`);
 }
 
+/** The content `expectDocumentUpdateRefused` tries to save; it must never reach the document, not even as a draft. */
+export const REFUSED_EDIT_TEXT = "refused edit";
+
 /** Read-only users get their API edit refused. Bad keys are 401 too, so the message is what proves it. */
 export async function expectDocumentUpdateRefused(client: DocumentsClient, id: number): Promise<void> {
   const [field] = (await client.getById(id)).fields;
   try {
-    await client.update(id, { fields: [{ id: field.id, content: "<p>refused edit</p>" }] });
+    await client.update(id, { fields: [{ id: field.id, content: `<p>${REFUSED_EDIT_TEXT}</p>` }] });
   } catch (error) {
     expect(error, `Editing document ${id} must fail with an API response`).toBeInstanceOf(ApiError);
     if (!(error instanceof ApiError)) {

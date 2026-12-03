@@ -8,6 +8,7 @@ import type {
   ApiInventorySample,
   ApiInventorySampleCreateRequest,
   ApiInventorySampleRevisions,
+  ApiInventorySampleTemplateCreateRequest,
   ApiInventorySampleUpdateRequest,
   ApiInventorySearchResult,
   ApiInventorySubSample,
@@ -37,6 +38,13 @@ import { BaseApiClient } from "./BaseApiClient";
 export class InventoryClient extends BaseApiClient {
   async createSample(sample: ApiInventorySampleCreateRequest): Promise<ApiInventorySample> {
     return this.requestJson("post", "/api/inventory/v1/samples", { data: sample, action: "createInventorySample" });
+  }
+
+  async createSampleTemplate(template: ApiInventorySampleTemplateCreateRequest): Promise<ApiInventoryRecordInfo> {
+    return this.requestJson("post", "/api/inventory/v1/sampleTemplates", {
+      data: template,
+      action: "createInventorySampleTemplate",
+    });
   }
 
   async getSample(sampleId: number): Promise<ApiInventorySample> {

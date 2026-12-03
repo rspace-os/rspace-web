@@ -10,10 +10,18 @@ export class MessagesAndRequestsDialogComponent {
   }
 
   async acceptFirstRequest(): Promise<void> {
-    await this.statusSelect.first().selectOption("ACCEPTED");
+    await this.answerFirstRequest("COMPLETED");
+  }
+
+  async answerFirstRequest(status: "COMPLETED" | "REJECTED"): Promise<void> {
+    await this.statusSelect.first().selectOption({ value: status });
     const updateAndReply = this.root.getByRole("link", { name: "Update & Reply" });
     await updateAndReply.click();
     await updateAndReply.waitFor({ state: "hidden" });
+  }
+
+  answerConfirmation(text: "Request accepted" | "Request declined"): Locator {
+    return this.root.page().getByRole("alert").filter({ hasText: text });
   }
 
   async close(): Promise<void> {

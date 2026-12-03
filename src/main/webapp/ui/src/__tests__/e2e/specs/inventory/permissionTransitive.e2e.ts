@@ -46,7 +46,7 @@ test.describe(`Inventory permissions: access through related records`, { tag: [t
     await expectPublicAccess(await openRecordAs(bob, "container", alice.container.id, alice.container.name));
   });
 
-  test(`As a container owner, I can see restricted details of a stored subsample but not of its sibling stored elsewhere`, async ({
+  test(`As a container owner, I can see restricted details of a stored subsample and its parent Sample but not of its sibling stored elsewhere`, async ({
     openRecordAs,
     clientSysadmin,
     apiContext,
@@ -59,7 +59,11 @@ test.describe(`Inventory permissions: access through related records`, { tag: [t
     await test.step("And Bob stores one of the Sample's subsamples in Alice's Container", () =>
       storeSubSampleInContainer(alice, alice.container.id, bob, storedSubSample.id, group.id));
 
-    await expectRestrictedAccess(await openRecordAs(alice, "subsample", storedSubSample.id, storedSubSample.name));
+    const storedView = await openRecordAs(alice, "subsample", storedSubSample.id, storedSubSample.name);
+
+    await expect(storedView.overviewField("Parent Sample")).toContainText(bob.sample.name);
+    await expect(storedView.overviewField("Parent Sample")).toContainText("There is 1 other aliquot.");
+    await expectRestrictedAccess(storedView);
 
     await expectPublicAccess(await openRecordAs(alice, "subsample", otherSubSample.id, otherSubSample.name));
   });

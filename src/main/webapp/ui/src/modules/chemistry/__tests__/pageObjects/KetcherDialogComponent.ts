@@ -23,10 +23,36 @@ export class KetcherDialogComponent {
   }
 
   async uploadStructureFile(filePath: string): Promise<void> {
+    const openModal = await this.openStructureModal();
+    await openModal.locator('[data-testid="open-from-file-button"] input[type="file"]').setInputFiles(filePath);
+    await this.addToCanvas(openModal);
+  }
+
+  async dropStructureFile(filePath: string): Promise<void> {
+    const openModal = await this.openStructureModal();
+    const box = await openModal.locator('[data-testid="open-from-file-button"]').boundingBox();
+    if (!box) throw new Error("Ketcher's drop zone has no bounding box.");
+    const cdp = await this.page.context().newCDPSession(this.page);
+    try {
+      const data = { items: [], files: [filePath], dragOperationsMask: 1 };
+      const at = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+      for (const type of ["dragEnter", "dragOver", "drop"] as const) {
+        await cdp.send("Input.dispatchDragEvent", { type, ...at, data });
+      }
+    } finally {
+      await cdp.detach();
+    }
+    await this.addToCanvas(openModal);
+  }
+
+  private async openStructureModal(): Promise<Locator> {
     await this.root.locator('[data-testid="open-file-button"]:visible').click();
     const openModal = this.page.locator('[data-testid="openStructureModal"]');
     await openModal.waitFor({ state: "visible" });
-    await openModal.locator('[data-testid="open-from-file-button"] input[type="file"]').setInputFiles(filePath);
+    return openModal;
+  }
+
+  private async addToCanvas(openModal: Locator): Promise<void> {
     await this.page.getByRole("button", { name: "Add to Canvas" }).click();
     await openModal.waitFor({ state: "detached" });
     await this.waitForMoleculeLoaded();

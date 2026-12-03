@@ -1,10 +1,12 @@
 import { expect } from "@playwright/test";
 import type { SysadminClient } from "@/__tests__/e2e/api/clients/SysadminClient";
 import { createDynamicUser, type DynamicUser } from "@/__tests__/e2e/createDynamicUser";
+import { env } from "@/__tests__/e2e/env";
 import { test } from "@/__tests__/e2e/fixtures/flows";
 import type { GroupAdminPage } from "@/__tests__/e2e/pageObjects/system/groups/GroupAdminPage";
+import type { SystemPropertyValue } from "@/__tests__/e2e/pageObjects/system/SystemConfigPage";
 import { tags } from "@/__tests__/e2e/tags";
-import { uniqueName } from "@/__tests__/e2e/testData";
+import { DYNAMIC_USER_PASSWORD, uniqueName } from "@/__tests__/e2e/testData";
 
 async function createLabGroup(
   groupAdmin: GroupAdminPage,
@@ -119,5 +121,27 @@ test.describe("Lab Group creation", { tag: tags.SYSTEM }, () => {
 
     await expect(outsider.groupDetails.heading).toBeVisible();
     await expect(outsider.groupDetails.deleteGroupButton).toHaveCount(0);
+  });
+
+  test("As a PI, I am offered Create LabGroup only while self-service Lab Groups are allowed", async ({
+    clientSysadmin,
+    flowSysadminConfig,
+    flowUserSession,
+  }) => {
+    env.assertGlobalMutationsAllowed("self_service_labgroups toggle");
+    const original = (await flowSysadminConfig.getSetting("self_service_labgroups")).trim() as SystemPropertyValue;
+    const pi = await createDynamicUser(clientSysadmin, "ROLE_PI", "e2eSelfServiceDeniedPi");
+    try {
+      await flowSysadminConfig.ensureSetting("self_service_labgroups", "DENIED");
+      const { myRSpace } = await flowUserSession(pi.username, DYNAMIC_USER_PASSWORD);
+      await myRSpace.open();
+      await expect(myRSpace.createLabGroupLink).toBeHidden();
+
+      await flowSysadminConfig.ensureSetting("self_service_labgroups", "ALLOWED");
+      await myRSpace.open();
+      await expect(myRSpace.createLabGroupLink).toBeVisible();
+    } finally {
+      await flowSysadminConfig.ensureSetting("self_service_labgroups", original);
+    }
   });
 });
