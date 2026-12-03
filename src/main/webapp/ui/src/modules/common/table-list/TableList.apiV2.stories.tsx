@@ -2,6 +2,8 @@ import type { Meta, StoryObj } from "@storybook/tanstack-react";
 import { NuqsAdapter } from "nuqs/adapters/react";
 import { v2ListEnvelope } from "@/__tests__/helpers/v2ListEnvelope";
 import { apiV2SerializeQuery } from "@/modules/common/api/v2/apiV2SerializeQuery";
+import type { CollectionRow } from "@/modules/common/collection/config";
+import { resolveCollectionConfig } from "@/modules/common/collection/resolveConfig";
 import I18nRoot from "@/modules/common/i18n/I18nRoot";
 import type { ApiV2CollectionMetadata } from "./api-v2/metadata";
 import { usePersistedApiV2TableList } from "./hooks/useApiV2TableList";
@@ -81,6 +83,37 @@ function ApiV2Demo() {
   );
 }
 
+// A fixed projection always selects `owner`, so the title renderer may read it whichever columns are visible.
+const fixedProjectionConfig = resolveCollectionConfig<
+  ResearchRecord,
+  "id",
+  "title",
+  CollectionRow<ResearchRecord, "id" | "title" | "owner">
+>({
+  ...storyConfig,
+  fields: storyConfig.fields.map((field) =>
+    field.name === "title" ? { ...field, list: { renderCell: ({ row }) => `${row.title} (${row.owner})` } } : field,
+  ),
+});
+
+function FixedProjectionDemo() {
+  const table = usePersistedApiV2TableList({
+    persistence: apiV2Table,
+    resource,
+    config: fixedProjectionConfig,
+    documentSchema,
+    metadata,
+    request: { projection: { fixed: ["owner"] } },
+    query: { keepPreviousData: true },
+  });
+
+  return (
+    <div className="mx-auto max-w-7xl p-8">
+      <TableList {...table.tableProps} />
+    </div>
+  );
+}
+
 const meta = {
   title: "Components/Table List/API v2",
   component: ApiV2Demo,
@@ -101,3 +134,5 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const StandardFetcher: Story = {};
+
+export const FixedProjection: Story = { render: () => <FixedProjectionDemo /> };
