@@ -13,7 +13,6 @@ export class RenderFieldsPage {
   readonly subscriptionGroup: Locator = this.statusGroups.nth(0);
   readonly modifiedAt: Locator = page.getByLabelText("Modified");
   readonly status: Locator = page.getByRole("combobox", { name: "Status" });
-  readonly cardStatusGroup: Locator = this.statusGroups;
   readonly constantStatusOption: Locator = page.getByRole("option", { name: "draft" });
   readonly objectStatusOption: Locator = page.getByRole("option", { name: "In review" });
   readonly richStatusOption: Locator = page.getByText("Ready to publish");
@@ -25,10 +24,6 @@ export class RenderFieldsPage {
 
   async setTitle(value: string): Promise<void> {
     await userEvent.fill(this.title, value);
-  }
-
-  async setNotes(value: string): Promise<void> {
-    await userEvent.fill(this.notes, value);
   }
 
   async setScore(value: string): Promise<void> {
@@ -54,10 +49,6 @@ export class RenderFieldsPage {
 
   subscriptionOption(label: string): Locator {
     return this.subscriptionGroup.getByRole("radio", { name: label });
-  }
-
-  async toggleAllowOff(): Promise<void> {
-    await userEvent.click(this.enabled);
   }
 
   async chooseSubscription(label: string): Promise<void> {
