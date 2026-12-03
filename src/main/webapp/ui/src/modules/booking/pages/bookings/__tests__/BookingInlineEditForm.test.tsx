@@ -177,7 +177,8 @@ describe("BookingInlineEditForm", () => {
     );
     await user.tab();
     await user.click(screen.getByRole("button", { name: "booking:bookings.form.save" }));
-    await waitFor(() => expect(patches).toEqual([{ end: "2026-10-19T09:00:00Z" }]));
+    // A changed end sends the start with it.
+    await waitFor(() => expect(patches).toEqual([{ start: "2026-10-19T08:00:00Z", end: "2026-10-19T09:00:00Z" }]));
   });
 
   it("saves changed fields against the frozen version and returns to the mounted readout", async () => {
