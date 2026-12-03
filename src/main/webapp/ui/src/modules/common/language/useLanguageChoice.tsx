@@ -1,5 +1,6 @@
 import { type QueryClient, useQueryClient } from "@tanstack/react-query";
-import { createContext, type ReactNode, useContext, useMemo } from "react";
+import { createContext, type ReactNode, useContext, useEffect, useMemo } from "react";
+import type { LanguagePreference } from "@/modules/common/api/v2/generated/models/languagePreference";
 import {
   getGetMyLanguagePreferenceQueryKey,
   getGetMyLanguagePreferenceQueryOptions,
@@ -19,6 +20,9 @@ export type LanguageChoice = {
 };
 
 const LanguageChoiceContext = createContext<LanguageChoice | null>(null);
+
+/** Tells every provider on the page, in any React root, that the preference was saved. */
+const SAVED_EVENT = "rspace:language-preference-saved";
 
 /**
  * Starts loading the preference, once per page, so a language entry is ready before its menu opens. Call it only for
@@ -40,12 +44,22 @@ export function useLanguagePreference() {
 export function LanguageChoiceProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
   const queryKey = getGetMyLanguagePreferenceQueryKey();
+  // A page can have several roots, each with its own query client (My Profile's field and its app bar).
+  useEffect(() => {
+    const show = (event: Event) => {
+      if (event instanceof CustomEvent) {
+        queryClient.setQueryData(getGetMyLanguagePreferenceQueryKey(), event.detail as LanguagePreference);
+      }
+    };
+    window.addEventListener(SAVED_EVENT, show);
+    return () => window.removeEventListener(SAVED_EVENT, show);
+  }, [queryClient]);
   const { mutate, reset, isPending, error } = useReplaceMyLanguagePreference({
     skipInvalidation: true,
     mutation: {
       onSuccess: (saved) => {
-        // Also what the menus show if the person stays on the page at an unsaved-work prompt.
-        queryClient.setQueryData(queryKey, saved);
+        // Every root shows the saved choice, also if the person stays on the page at an unsaved-work prompt.
+        window.dispatchEvent(new CustomEvent<LanguagePreference>(SAVED_EVENT, { detail: saved }));
         if (needsReload(saved.effectiveLanguage, pageLanguage())) reloadPage();
       },
       // The sysadmin may have changed what is allowed since the page loaded.
