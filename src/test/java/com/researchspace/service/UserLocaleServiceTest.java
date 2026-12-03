@@ -93,6 +93,15 @@ class UserLocaleServiceTest {
   }
 
   @Test
+  void aLanguageTheBrowserRejectsIsNotARegionalFallback() {
+    UserLocaleService service = service(true, true);
+
+    assertEquals(DE_DE, service.resolve(null, browser("fr-CA, de-DE;q=0.8, fr-FR;q=0")));
+    assertEquals(DE_DE, service.resolve(null, browser("fr-CA, de-DE;q=0.8, fr;q=0")));
+    assertEquals(FR_FR, service.resolve(null, browser("fr-CA, de-DE;q=0.8")));
+  }
+
+  @Test
   void anonymousRequestsHaveNoPreference() {
     assertEquals(EN_US, service(true, false).resolve(null, browser("de-DE")));
     assertEquals(DE_DE, service(true, true).resolve(null, browser("de-DE")));
