@@ -69,7 +69,6 @@ function LanguageSearch({ preference, id }: { preference: LanguagePreference; id
       onChange={(_event, option) => {
         if (option.value !== current) save(option.value);
       }}
-      sx={{ maxWidth: 420 }}
       renderInput={(params) => <TextField {...params} label={t("language.menu.label")} size="small" />}
     />
   );
@@ -88,7 +87,6 @@ function LanguageSelect({ preference, id }: { preference: LanguagePreference; id
       <select
         id={id}
         className="form-control"
-        style={{ maxWidth: 360 }}
         value={current}
         disabled={isSaving}
         onChange={(event) => {
@@ -137,13 +135,13 @@ export default function LanguageField() {
   const id = useId();
   if (preference.available.length < 2) return null;
   return (
-    <div className="profileGreyBlocks form-group" style={{ marginBottom: 10 }}>
+    <Box className="profileGreyBlocks form-group" sx={{ maxWidth: "sm" }}>
       <LanguageControl preference={preference} id={id} />
       {error ? (
-        <div className="msgArea" role="alert" style={{ display: "block" }}>
+        <div className="alert alert-danger" role="alert">
           {t("language.notChanged.fromField", { reason: error.message })}
         </div>
       ) : null}
-    </div>
+    </Box>
   );
 }

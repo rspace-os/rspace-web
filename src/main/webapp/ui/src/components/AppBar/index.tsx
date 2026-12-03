@@ -1035,11 +1035,16 @@ function GalleryAppBar({
       {appBar}
     </>
   ) : (
-    <I18nRoot namespaces={["common", "about"]} fallback={<Skeleton variant="rectangular" height={48} />}>
+    <I18nRoot namespaces={["common", "about"]} fallback={<AppBarPlaceholder />}>
       {updateBanner}
       {appBar}
     </I18nRoot>
   );
+}
+
+/** Holds the app bar's place while its translations load. */
+export function AppBarPlaceholder(): React.ReactNode {
+  return <Skeleton variant="rectangular" height={48} />;
 }
 
 export default observer(GalleryAppBar);

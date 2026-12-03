@@ -40,7 +40,7 @@ function LanguageSubmenu() {
         align="start"
         sideOffset={4}
         aria-label={t("language.menu.label")}
-        className="max-h-[min(19rem,var(--available-height))] w-max min-w-60 overflow-y-auto overscroll-contain whitespace-nowrap"
+        className="max-h-[min(--spacing(76),var(--available-height))] w-max min-w-60 overflow-y-auto overscroll-contain whitespace-nowrap"
       >
         <MenuPrimitive.RadioGroup
           value={current}
