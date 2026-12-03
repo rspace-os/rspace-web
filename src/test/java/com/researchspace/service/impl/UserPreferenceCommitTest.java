@@ -79,6 +79,21 @@ class UserPreferenceCommitTest {
   }
 
   @Test
+  void alsoEvictsTheLowerCasedUsernameKey() {
+    User user = new User();
+    doReturn(user).when(manager).getUserByUsername("Alice", true);
+    when(dao.upsertPreference(user, preference, "false")).thenReturn(saved);
+    when(caches.getCache(CacheNames.USER_PREFERENCE)).thenReturn(preferences);
+    when(caches.getCache(CacheNames.INTEGRATION_INFO)).thenReturn(integrations);
+    manager.setPreference(preference, "false", "Alice");
+    TransactionSynchronizationManager.getSynchronizations()
+        .forEach(TransactionSynchronization::afterCommit);
+    verify(preferences).evict("Alice" + preference.name());
+    verify(preferences).evict("alice" + preference.name());
+    verify(integrations).evict("Alice" + preference.name());
+  }
+
+  @Test
   void rollbackLeavesCachesUntouched() {
     manager.setPreference(preference, "false", "alice");
     TransactionSynchronizationManager.getSynchronizations()
