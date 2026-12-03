@@ -287,7 +287,8 @@ public class DataverseRSpaceRepository implements IRepository {
       return new RepositoryOperationResult(
           false,
           messages.getMessage(
-              "repository.connection.failedWithReason", new Object[] {e.getMessage()}),
+              "repository.connection.failedWithReason",
+              new Object[] {DepositFailureReason.of(messages, e)}),
           null);
     }
   }

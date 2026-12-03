@@ -32,6 +32,7 @@ import com.researchspace.repository.spi.SubmissionMetadata;
 import com.researchspace.service.JsonMessageSource;
 import com.researchspace.service.MessageSourceUtils;
 import java.io.File;
+import java.io.IOException;
 import java.io.InputStream;
 import java.net.MalformedURLException;
 import java.net.URL;
@@ -51,6 +52,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClientException;
 
 @ExtendWith(MockitoExtension.class)
@@ -153,6 +155,24 @@ public class DataverseRSpaceRepositoryTest {
     Dataset ds = new Dataset();
     ds.setPersistentUrl(new URL("https://hdl.handle.net/21.T15999/DSDDEV/7ZYZT6"));
     when(dsOps.getDataset(Mockito.any(Identifier.class))).thenReturn(ds);
+  }
+
+  @Test
+  void connectionFailureReasonIsNotShownToTheUser() throws MalformedURLException {
+    adaptor.configure(createARepConfig());
+    when(api.getDataverseOperations()).thenReturn(dvOps);
+    when(dvOps.getDataverseById("repoName"))
+        .thenThrow(
+            new ResourceAccessException(
+                "I/O error on GET request for \"https://internal.example\"",
+                new IOException("refused")));
+
+    RepositoryOperationResult result = adaptor.testConnection();
+
+    assertFalse(result.isSucceeded());
+    assertThat(result.getMessage())
+        .contains("Ask your administrator")
+        .doesNotContain("internal.example");
   }
 
   @Test
