@@ -297,9 +297,10 @@ describe("declared array metadata", () => {
         labelKey: "tableListExamples:fields.notes",
         fields: [],
       };
-      expect(() => resolve({ ...array(), fields: [nested] })).toThrow("non-empty child fields");
+      const message = `${type} field details must declare non-empty child fields`;
+      expect(() => resolve({ ...array(), fields: [nested] })).toThrow(message);
       Reflect.deleteProperty(nested, "fields");
-      expect(() => resolve({ ...array(), fields: [nested] })).toThrow("non-empty child fields");
+      expect(() => resolve({ ...array(), fields: [nested] })).toThrow(message);
     }
     expect(() => resolve({ ...array(), fields: [{ ...fields[0], name: " " }] })).toThrow("empty child field");
   });
@@ -311,30 +312,36 @@ describe("declared array metadata", () => {
       labelKey: "tableListExamples:fields.title",
     });
 
-    it("reports an earlier malformed child before a later cycle", () => {
-      const cycle: FieldConfig<Record<string, unknown>>[] = [];
-      cycle.push({
-        name: "cycle",
-        type: "object",
-        labelKey: "tableListExamples:fields.status",
-        form: false,
-        fields: cycle,
-      });
+    it.each([
+      {
+        problem: "a malformed child before a later cycle",
+        children: () => {
+          const cycle: FieldConfig<Record<string, unknown>>[] = [];
+          cycle.push({
+            name: "cycle",
+            type: "object",
+            labelKey: "tableListExamples:fields.status",
+            form: false,
+            fields: cycle,
+          });
+          return [named("broken", "unknown"), cycle[0]];
+        },
+        message: "Invalid child field declaration: title",
+      },
+      {
+        problem: "a malformed child before a later duplicate",
+        children: () => [named("first"), named(5, "text"), named("first")],
+        message: "Duplicate or empty child field: title.5",
+      },
+      {
+        problem: "an invalid type before a blank name",
+        children: () => [named(" ", "unknown")],
+        message: "Invalid child field declaration: title",
+      },
+    ])("reports the first problem in declaration order: $problem", ({ children, message }) => {
       const invalid = array();
-      Reflect.set(invalid, "fields", [named("broken", "unknown"), cycle[0]]);
-      expect(() => resolve(invalid)).toThrow("Invalid child field declaration: title");
-    });
-
-    it("reports an earlier malformed child before a later duplicate", () => {
-      const invalid = array();
-      Reflect.set(invalid, "fields", [named("first"), named(5, "text"), named("first")]);
-      expect(() => resolve(invalid)).toThrow("Duplicate or empty child field: title.5");
-    });
-
-    it("reports an invalid type before a blank name", () => {
-      const invalid = array();
-      Reflect.set(invalid, "fields", [named(" ", "unknown")]);
-      expect(() => resolve(invalid)).toThrow("Invalid child field declaration: title");
+      Reflect.set(invalid, "fields", children());
+      expect(() => resolve(invalid)).toThrow(message);
     });
 
     it.each([
@@ -357,19 +364,24 @@ describe("declared array metadata", () => {
       const right = { ...left, name: "right" };
       expect(() => resolve({ ...array(), fields: [left, right] })).not.toThrow();
     });
+  });
 
-    it("names the nested parent when its child fields are empty", () => {
-      const nested = { name: "inner", type: "array", labelKey: "tableListExamples:fields.notes", fields: [] } as const;
-      const outer = {
-        name: "outer",
-        type: "object",
-        labelKey: "tableListExamples:fields.notes",
-        fields: [nested],
-      } as const;
-      expect(() => resolve({ ...array(), fields: [outer] })).toThrow(
-        "array field inner must declare non-empty child fields",
-      );
-    });
+  it.each([
+    {
+      capability: "a picker",
+      child: { ...fields[0], filterPicker: { resource: "instruments", identity: "globalId", globalIdPrefix: "IN" } },
+    },
+    { capability: "wildcards", child: { ...fields[0], capabilities: { supportsWildcards: true } } },
+  ])("rejects an embedded child with $capability", ({ child }) => {
+    expect(() => resolve({ ...array(), fields: [child as FieldConfig<Record<string, unknown>>] })).toThrow(
+      "Embedded field quantity cannot be filtered or sorted",
+    );
+  });
+
+  it("rejects a picker on an array field", () => {
+    expect(() =>
+      resolve({ ...array(), filterPicker: { resource: "instruments", identity: "globalId", globalIdPrefix: "IN" } }),
+    ).toThrow("array field title cannot be filtered or sorted");
   });
 
   it("requires a custom editor and rejects array sorting or filtering", () => {

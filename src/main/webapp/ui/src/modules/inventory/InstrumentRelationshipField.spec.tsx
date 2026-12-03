@@ -67,20 +67,12 @@ describe("instrument relationship field", () => {
     const requests: { url: URL; authorization: string | null }[] = [];
     const firstInstrument = { id: 1, name: "First instrument", globalId: "IN1" };
     const thirdInstrument = { id: 3, name: "Third instrument", globalId: "IN3" };
-    const instruments = [firstInstrument, { id: 2, name: "Second instrument", globalId: "IN2" }, thirdInstrument];
     const capture = (request: Request) => {
       requests.push({ url: new URL(request.url), authorization: request.headers.get("Authorization") });
     };
 
     worker.use(
       apiV2TokenHandler(),
-      http.get("/api/v2/instruments/:id", ({ params, request }) => {
-        capture(request);
-        const id = Number(params.id);
-        const instrument = instruments.find((candidate) => candidate.id === id);
-        if (id === 2 || instrument === undefined) return new HttpResponse(null, { status: 404 });
-        return HttpResponse.json(instrument);
-      }),
       http.get("/api/v2/instruments", ({ request }) => {
         capture(request);
         const url = new URL(request.url);

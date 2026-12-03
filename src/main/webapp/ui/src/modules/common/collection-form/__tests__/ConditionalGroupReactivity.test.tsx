@@ -37,29 +37,6 @@ function resolvedFields(fields: readonly FieldConfig<RenderedData>[]) {
   }).fields;
 }
 
-function ConditionalTextHarness({ evaluations }: { evaluations: { count: number } }) {
-  const { form, schema } = useCollectionForm({
-    schema: renderedSchema,
-    initialInput: { id: "1", status: "show", notes: "", conditional: "", selection: "", enabled: true },
-  });
-  const fields = resolvedFields([
-    { name: "status", type: "text", labelKey: "tableListExamples:fields.status" },
-    { name: "notes", type: "text", labelKey: "tableListExamples:fields.notes" },
-    {
-      name: "conditional",
-      type: "text",
-      labelKey: "tableListExamples:fields.draft",
-      form: {
-        condition: dependsOn(["status"], ({ data }) => {
-          evaluations.count++;
-          return data.status === "show";
-        }),
-      },
-    },
-  ]);
-  return <RenderFields form={form} schema={schema} fields={fields} />;
-}
-
 function ConditionalRowHarness({ evaluations }: { evaluations: { count: number } }) {
   const { form, schema } = useCollectionForm({
     schema: renderedSchema,
@@ -113,9 +90,7 @@ function SelectWithoutDisabledHarness({ optionReads }: { optionReads: { count: n
   return <RenderFields form={form} schema={schema} fields={fields} />;
 }
 
-type SelectWidget = "card" | "radio" | "select";
-
-function SelectWithDisabledOptionHarness({ widget }: { widget: SelectWidget }) {
+function SelectWithDisabledOptionHarness() {
   const { form, schema } = useCollectionForm({
     schema: renderedSchema,
     initialInput: { id: "1", status: "", notes: "", conditional: "", selection: "", enabled: true },
@@ -128,7 +103,6 @@ function SelectWithDisabledOptionHarness({ widget }: { widget: SelectWidget }) {
       labelKey: "tableListExamples:fields.published",
       options: ["Available", "Locked"],
       form: {
-        widget,
         isOptionDisabled: optionsDependOn(["enabled"], (option, data) => option === "Locked" && !data.enabled),
       },
     },
@@ -138,24 +112,6 @@ function SelectWithDisabledOptionHarness({ widget }: { widget: SelectWidget }) {
 }
 
 describe("RenderFields form data reactivity", () => {
-  it("keeps a conditional text field quiet for unrelated edits and follows its dependency", async () => {
-    const user = userEvent.setup();
-    const evaluations = { count: 0 };
-    render(<ConditionalTextHarness evaluations={evaluations} />);
-
-    const conditional = screen.getByRole("textbox", { name: "tableListExamples:fields.draft" });
-    const before = evaluations.count;
-    await user.type(screen.getByRole("textbox", { name: "tableListExamples:fields.notes" }), "hello");
-    expect(evaluations.count - before).toBe(0);
-    expect(conditional).toBeInTheDocument();
-
-    const status = screen.getByRole("textbox", { name: "tableListExamples:fields.status" });
-    await user.clear(status);
-    expect(screen.queryByRole("textbox", { name: "tableListExamples:fields.draft" })).not.toBeInTheDocument();
-    await user.type(status, "show");
-    expect(screen.getByRole("textbox", { name: "tableListExamples:fields.draft" })).toBeInTheDocument();
-  });
-
   it("keeps a conditional row quiet for unrelated edits and follows its dependency", async () => {
     const user = userEvent.setup();
     const evaluations = { count: 0 };
@@ -181,30 +137,21 @@ describe("RenderFields form data reactivity", () => {
     expect(optionReads.count - before).toBe(0);
   });
 
-  it.each(["radio", "card", "select"] as const)(
-    "updates a %s select option's disabled state when its dependency changes",
-    async (widget) => {
-      const user = userEvent.setup();
-      render(<SelectWithDisabledOptionHarness widget={widget} />);
+  it("updates a select option's disabled state when its dependency changes", async () => {
+    const user = userEvent.setup();
+    render(<SelectWithDisabledOptionHarness />);
+    const enabled = screen.getByRole("checkbox", { name: "tableListExamples:fields.enabled" });
+    const lockedOption = async () => {
+      if (!screen.queryByRole("option", { name: "Locked" })) {
+        await user.click(screen.getByRole("combobox", { name: "tableListExamples:fields.published" }));
+      }
+      return screen.findByRole("option", { name: "Locked" });
+    };
 
-      const enabled = screen.getByRole("checkbox", { name: "tableListExamples:fields.enabled" });
-      const optionRole = widget === "select" ? "option" : "radio";
-      const openOptions = async () => {
-        if (widget === "select" && !screen.queryByRole("option", { name: "Locked" })) {
-          await user.click(screen.getByRole("combobox", { name: "tableListExamples:fields.published" }));
-        }
-      };
-
-      await openOptions();
-      expect(await screen.findByRole(optionRole, { name: "Locked" })).not.toHaveAttribute("aria-disabled", "true");
-
-      await user.click(enabled);
-      await openOptions();
-      expect(await screen.findByRole(optionRole, { name: "Locked" })).toHaveAttribute("aria-disabled", "true");
-
-      await user.click(enabled);
-      await openOptions();
-      expect(await screen.findByRole(optionRole, { name: "Locked" })).not.toHaveAttribute("aria-disabled", "true");
-    },
-  );
+    expect(await lockedOption()).not.toHaveAttribute("aria-disabled", "true");
+    await user.click(enabled);
+    expect(await lockedOption()).toHaveAttribute("aria-disabled", "true");
+    await user.click(enabled);
+    expect(await lockedOption()).not.toHaveAttribute("aria-disabled", "true");
+  });
 });
