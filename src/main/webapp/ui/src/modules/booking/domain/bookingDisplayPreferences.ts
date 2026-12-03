@@ -115,18 +115,24 @@ export function browserTimeZone(): string | null {
   return value && isValidTimeZone(value) ? value : null;
 }
 
+function displayTimeZone(document: BookingDisplayPreferencesDocument, detectedBrowserTimeZone: string | null): string {
+  switch (document.timezoneMode) {
+    case "CUSTOM":
+      return document.customTimezone ?? document.institutionTimezone;
+    case "INSTITUTION":
+      return document.institutionTimezone;
+    case "BROWSER":
+      return detectedBrowserTimeZone && isValidTimeZone(detectedBrowserTimeZone)
+        ? detectedBrowserTimeZone
+        : document.institutionTimezone;
+  }
+}
+
 export function resolveBookingDisplayPreferences(
   document: BookingDisplayPreferencesDocument,
   detectedBrowserTimeZone: string | null = browserTimeZone(),
 ): ResolvedBookingDisplayPreferences {
-  const timeZone =
-    document.timezoneMode === "CUSTOM"
-      ? (document.customTimezone ?? document.institutionTimezone)
-      : document.timezoneMode === "INSTITUTION"
-        ? document.institutionTimezone
-        : detectedBrowserTimeZone && isValidTimeZone(detectedBrowserTimeZone)
-          ? detectedBrowserTimeZone
-          : document.institutionTimezone;
+  const timeZone = displayTimeZone(document, detectedBrowserTimeZone);
   return {
     availabilityWindow: {
       start: document.availabilityWindowStart,
