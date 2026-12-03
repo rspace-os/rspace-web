@@ -1,3 +1,4 @@
+import { type AnyRouter, useRouter } from "@tanstack/react-router";
 import { parseAsString, useQueryStates } from "nuqs";
 import { useState } from "react";
 import { parameterNames, type TableViewDescriptor, tableViewStorageKey } from "../persistence";
@@ -42,6 +43,19 @@ export function useLocalTableView(): TableViewStore {
   };
 }
 
+/**
+ * Whether the router's current location is still the page it has rendered. The router keeps the old page mounted
+ * while the next one loads, and nuqs writes into the current location, so a write then would land on the next page.
+ * Without a router (nuqs testing adapter) there is no other page.
+ */
+function useOnRenderedPage(): () => boolean {
+  const router: AnyRouter | undefined = useRouter({ warn: false });
+  return () => {
+    const rendered = router?.state.resolvedLocation;
+    return rendered === undefined || rendered.pathname === router?.latestLocation.pathname;
+  };
+}
+
 /** Reads and writes the table's URL parameters. Restoring and saving the stored view is the route's job. */
 export function useUrlTableView(descriptor: TableViewDescriptor): TableViewStore {
   const names = parameterNames(descriptor);
@@ -49,6 +63,7 @@ export function useUrlTableView(descriptor: TableViewDescriptor): TableViewStore
   // All readers of these nuqs keys use strings. Its shared state broadcasts parsed values,
   // so mixing a raw reader and typed parsers would pass arrays/ASTs into the raw reader.
   const [url, setUrl] = useQueryStates(rawViewParsers, { history: "replace", urlKeys: names });
+  const onRenderedPage = useOnRenderedPage();
   const identity = JSON.stringify([names, storageKey]);
   const hasUrl = Object.values(url).some((value) => value !== null);
   const readMalformed = () =>
@@ -67,9 +82,10 @@ export function useUrlTableView(descriptor: TableViewDescriptor): TableViewStore
     rawSignature: signatureOf(url),
     signatureOf,
     write: (next) => {
-      void setUrl(next);
+      if (onRenderedPage()) void setUrl(next);
     },
     remove: () => {
+      if (!onRenderedPage()) return;
       setMalformed({ identity, value: false });
       removeStoredTableView(storageKey);
       void setUrl(emptyRawTableView);
