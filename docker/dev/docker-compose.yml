@@ -270,7 +270,7 @@ services:
     restart: unless-stopped
 
   gotenberg:
-    image: gotenberg/gotenberg@sha256:f6b4b6f7c8ae0ca7805f9e105ef989bf13b02d548378fa784c3630a9c479c31b
+    image: gotenberg/gotenberg@sha256:656d0a5d892ae228756cbbcddb7d17065ced9d2de7d030c91f72bcb77bb73fcf
     container_name: ${COMPOSE_PROJECT_NAME:-rspace-dev}-gotenberg
     command:
       - gotenberg

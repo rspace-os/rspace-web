@@ -1,4 +1,4 @@
-# syntax=docker/dockerfile:1.7
+# syntax=docker/dockerfile:1.29
 FROM maven:3.9-eclipse-temurin-25@sha256:93b8a14ea2f412782e4e842651273b4d903e35cc496284f178fbbe2d67d00976 AS build
 WORKDIR /repo/docker/conversion-sidecar
 COPY docker/conversion-sidecar/pom.xml .
@@ -6,7 +6,7 @@ COPY docker/conversion-sidecar/src src
 COPY src/main/java/com/researchspace/documentconversion/validation /repo/src/main/java/com/researchspace/documentconversion/validation
 RUN --mount=type=cache,target=/root/.m2 mvn -B package -DskipTests
 
-FROM ubuntu:26.04@sha256:d66b366dac61b575bee2aef07e9c26e8070096fbe84a3d4d3eb0da069b5d76db
+FROM ubuntu:26.04@sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5047710edd
 ENV DEBIAN_FRONTEND=noninteractive \
     LANG=C.UTF-8 \
     LC_ALL=C.UTF-8 \
