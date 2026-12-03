@@ -111,6 +111,21 @@ function LanguageSelect({ preference, id }: { preference: Preference; id: string
   );
 }
 
+/** Plain text when the sysadmin sets one language for everyone, else a select, or a search for a long list. */
+function LanguageControl({ preference, id }: { preference: Preference; id: string }) {
+  const { t } = useTranslation("common");
+  if (!preference.userChoiceEnabled) {
+    return (
+      <p className="form-control-static">
+        <strong>{t("language.setForEveryoneLabel")}</strong>{" "}
+        <NativeName language={findLanguage(preference, preference.effectiveLanguage)} />
+      </p>
+    );
+  }
+  if (preference.available.length > SHORT_LIST_LIMIT) return <LanguageSearch preference={preference} id={id} />;
+  return <LanguageSelect preference={preference} id={id} />;
+}
+
 /**
  * The Language field on the person's own My Profile page. Hidden when only one language is enabled; plain text when
  * the sysadmin sets one language for everyone.
@@ -123,16 +138,7 @@ export default function LanguagePreference() {
   if (preference.available.length < 2) return null;
   return (
     <div className="profileGreyBlocks form-group" style={{ marginBottom: 10 }}>
-      {!preference.userChoiceEnabled ? (
-        <p className="form-control-static">
-          <strong>{t("language.setForEveryoneLabel")}</strong>{" "}
-          <NativeName language={findLanguage(preference, preference.effectiveLanguage)} />
-        </p>
-      ) : preference.available.length > SHORT_LIST_LIMIT ? (
-        <LanguageSearch preference={preference} id={id} />
-      ) : (
-        <LanguageSelect preference={preference} id={id} />
-      )}
+      <LanguageControl preference={preference} id={id} />
       {error ? (
         <div className="msgArea" role="alert" style={{ display: "block" }}>
           {t("language.notChanged.fromField", { reason: error.message })}
