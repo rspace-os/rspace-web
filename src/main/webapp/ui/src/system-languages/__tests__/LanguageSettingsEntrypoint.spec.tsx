@@ -206,13 +206,28 @@ describe("Languages section", () => {
     await expect.element(sectionPage.enabledCount).toHaveTextContent("3 of 65 enabled");
   });
 
+  test("leaves the default alone when arrow keys are pressed on a checkbox", async () => {
+    await sectionPage.open();
+    await expect.element(sectionPage.enabled(GERMAN)).toBeVisible();
+    // The Default radio group listens for arrow keys on everything inside it; a key on a checkbox must not reach it.
+    // Without the guard, ArrowDown selects the first enabled radio (English) and makes it the default.
+    sectionPage
+      .enabled(GERMAN)
+      .element()
+      .dispatchEvent(
+        new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true, composed: true, cancelable: true }),
+      );
+    await expect.element(sectionPage.defaultRadio(FRENCH)).toBeChecked();
+    await expect.element(sectionPage.save).toHaveAttribute("aria-disabled", "true");
+  });
+
   test.each([
     ["everyone", { userChoiceEnabled: false, browserLanguageDetection: false }],
     ["browser", { userChoiceEnabled: true, browserLanguageDetection: true }],
   ] as const)("saves %s as the two switches", async (audience, switches) => {
     await sectionPage.open();
     await expect.element(sectionPage.audience("choose")).toBeChecked();
-    await expect.element(sectionPage.save).toBeDisabled();
+    await expect.element(sectionPage.save).toHaveAttribute("aria-disabled", "true");
     await sectionPage.audience(audience).click();
     await sectionPage.saveChanges();
     await expect.element(sectionPage.status).toBeVisible();
@@ -238,7 +253,7 @@ describe("Languages section", () => {
       );
     // document.activeElement is the shadow host, so toHaveFocus cannot see into the island.
     await expect.poll(() => sectionPage.reload.element().matches(":focus")).toBe(true);
-    await expect.element(sectionPage.save).toBeDisabled();
+    await expect.element(sectionPage.save).toHaveAttribute("aria-disabled", "true");
 
     await sectionPage.reload.click();
     await expect.element(sectionPage.alert).not.toBeInTheDocument();

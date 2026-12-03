@@ -90,6 +90,7 @@ export function LanguageSettingsSection() {
   const [draft, setDraft] = useState(() => toDraft(query.data));
   // A 412 sticks until Reload fetches the current version; editing the stale draft must not clear it.
   const [stale, setStale] = useState(false);
+  const [reloadFailed, setReloadFailed] = useState(false);
   const reloadRef = useRef<HTMLButtonElement>(null);
   const mutation = useMutation({
     mutationFn: () => saveLanguageSettings(draft, baseline.etag),
@@ -125,6 +126,7 @@ export function LanguageSettingsSection() {
     });
   const reload = async () => {
     const latest = await query.refetch();
+    setReloadFailed(!latest.isSuccess);
     if (latest.isSuccess) {
       setBaseline(latest.data);
       setDraft(toDraft(latest.data));
@@ -138,6 +140,7 @@ export function LanguageSettingsSection() {
   const enabledColumnId = `${ids}-enabled-column`;
   const defaultColumnId = `${ids}-default-column`;
   const enabledWhileDefaultId = `${ids}-enabled-while-default`;
+  const enabledCountId = `${ids}-enabled-count`;
 
   return (
     <form
@@ -161,6 +164,8 @@ export function LanguageSettingsSection() {
             type="submit"
             variant={saved ? "saved" : "default"}
             disabled={pending || !dirty || stale}
+            // keeps keyboard focus on Save after a save; the form's submit guard blocks repeats
+            focusableWhenDisabled
             aria-busy={pending}
           >
             {pending ? <Spinner /> : saved ? <CheckIcon aria-hidden="true" /> : <SaveIcon aria-hidden="true" />}
@@ -170,7 +175,7 @@ export function LanguageSettingsSection() {
       </div>
 
       {stale ? (
-        <FieldError role="alert">{t("languages.conflict")}</FieldError>
+        <FieldError role="alert">{reloadFailed ? t("languages.loadFailed") : t("languages.conflict")}</FieldError>
       ) : mutation.isError ? (
         <FieldError role="alert">{mutation.error.message}</FieldError>
       ) : null}
@@ -205,16 +210,18 @@ export function LanguageSettingsSection() {
         <h3 id={tableHeadingId} className="mb-2 text-sm font-medium">
           {t("languages.table.heading")}
         </h3>
-        {/* The column labels name each row's controls through aria-labelledby. */}
-        <div aria-hidden="true" className="flex items-center gap-3 border-b px-3 pb-1 text-xs text-muted-foreground">
-          <span id={enabledColumnId} className="w-14 text-center">
+        {/* The hidden column labels name each row's controls through aria-labelledby; the count stays readable. */}
+        <div className="flex items-center gap-3 border-b px-3 pb-1 text-xs text-muted-foreground">
+          <span aria-hidden="true" id={enabledColumnId} className="w-14 text-center">
             {t("languages.table.enabledColumn")}
           </span>
-          <span id={defaultColumnId} className="w-14 text-center">
+          <span aria-hidden="true" id={defaultColumnId} className="w-14 text-center">
             {t("languages.table.defaultColumn")}
           </span>
-          <span className="flex-1">{t("languages.table.languageColumn")}</span>
-          <span>
+          <span aria-hidden="true" className="flex-1">
+            {t("languages.table.languageColumn")}
+          </span>
+          <span id={enabledCountId}>
             {t("languages.table.enabledCount", { enabled: draft.enabledLanguages.length, total: languages.length })}
           </span>
         </div>
@@ -224,7 +231,15 @@ export function LanguageSettingsSection() {
         {/* Every shipped language, in a box that scrolls past about nine rows. */}
         <section
           aria-labelledby={tableHeadingId}
+          aria-describedby={enabledCountId}
           className="max-h-[25rem] overflow-y-auto overscroll-contain rounded-b-sm border border-t-0"
+          // The Default radio group otherwise takes arrow keys pressed on a row's checkbox and selects the next
+          // radio; keep them for scrolling. Capture here runs before the group's own capture handler.
+          onKeyDownCapture={(event) => {
+            if (event.key.startsWith("Arrow") && !(event.target as Element).closest('[role="radio"]')) {
+              event.stopPropagation();
+            }
+          }}
         >
           <RadioGroup
             aria-label={t("languages.table.defaultLanguage")}
