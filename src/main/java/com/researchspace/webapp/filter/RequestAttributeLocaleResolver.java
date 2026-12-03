@@ -4,6 +4,7 @@ import com.researchspace.service.UserLocaleService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.util.Locale;
+import java.util.function.Supplier;
 import org.springframework.web.servlet.LocaleResolver;
 
 /**
@@ -21,10 +22,18 @@ public class RequestAttributeLocaleResolver implements LocaleResolver {
 
   @Override
   public Locale resolveLocale(HttpServletRequest request) {
-    Object tag = request.getAttribute(LocaleFilter.RESOLVED_LOCALE_TAG_REQUEST_ATTRIBUTE);
-    return tag instanceof String resolved
-        ? Locale.forLanguageTag(resolved)
-        : userLocaleService.getDefaultLocale();
+    return resolvedLocale(request, userLocaleService::getDefaultLocale);
+  }
+
+  /**
+   * The language {@link LocaleFilter} resolved for {@code request}, or {@code defaultLocale} when
+   * the filter did not run for it.
+   */
+  public static Locale resolvedLocale(HttpServletRequest request, Supplier<Locale> defaultLocale) {
+    return request.getAttribute(LocaleFilter.RESOLVED_LOCALE_TAG_REQUEST_ATTRIBUTE)
+            instanceof String tag
+        ? Locale.forLanguageTag(tag)
+        : defaultLocale.get();
   }
 
   @Override
