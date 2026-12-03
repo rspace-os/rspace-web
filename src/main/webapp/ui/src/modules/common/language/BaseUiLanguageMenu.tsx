@@ -4,6 +4,7 @@ import { CheckIcon, ChevronRightIcon, GlobeIcon } from "lucide-react";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import type { LanguageMenuSlot } from "@/modules/common/app/AppBar.types";
+import { QueryBoundary } from "@/modules/common/queries/QueryBoundary";
 import { Alert, AlertDescription, AlertTitle } from "@/modules/common/ui/alert";
 import { Button } from "@/modules/common/ui/button";
 import { cn } from "@/modules/common/utils/cn";
@@ -17,7 +18,6 @@ import {
   pageLanguage,
 } from "./languageOptions";
 import NativeName from "./NativeName";
-import QuietBoundary from "./QuietBoundary";
 import { prefetchLanguagePreference, useLanguageChoice, useLanguagePreference } from "./useLanguageChoice";
 
 // Matches modules/common/ui/menu.tsx's item styling; the kit has no submenu or radio item wrappers.
@@ -96,9 +96,10 @@ export function useBaseUiLanguageMenu(): LanguageMenuSlot {
     () => ({
       prefetch: () => prefetchLanguagePreference(queryClient),
       content: (
-        <QuietBoundary>
+        // Nothing while the preference loads or after it fails, so the account menu keeps its other entries.
+        <QueryBoundary fallback={null} error={() => null}>
           <LanguageSubmenu />
-        </QuietBoundary>
+        </QueryBoundary>
       ),
     }),
     [queryClient],
