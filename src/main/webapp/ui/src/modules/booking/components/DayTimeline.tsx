@@ -1,7 +1,7 @@
 import { Temporal } from "@js-temporal/polyfill";
+import type { TFunction } from "i18next";
 import { Minus, Plus } from "lucide-react";
 import * as React from "react";
-import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import { todayInTimeZone } from "@/modules/booking/domain/bookingDisplayPreferences";
 import {
@@ -188,12 +188,8 @@ export function DayTimeline({
   const { zoom, centerMinute } = activeViewState;
   const requestedCenter = React.useRef(centerMinute);
   const scrollCenter = React.useRef(centerMinute);
-  const hourLabels = React.useMemo(
-    () =>
-      Array.from({ length: Math.ceil(dayMinutes / 60) }, (_, hour) =>
-        formatMinuteWithDayOffset(date, timezone, hour * 60),
-      ),
-    [date, timezone, dayMinutes],
+  const hourLabels = Array.from({ length: Math.ceil(dayMinutes / 60) }, (_, hour) =>
+    formatMinuteWithDayOffset(date, timezone, hour * 60),
   );
   const positionedEvents = positionEvents(events, dayMinutes);
   const laneCount = Math.max(1, ...positionedEvents.map(({ lane }) => lane + 1));
@@ -240,6 +236,7 @@ export function DayTimeline({
   const nowLabel = nowTime === null || nowEdge === null ? null : dayTimelineNowLabel(t, nowEdge, nowTime);
   const tableRow = variant === "table-row";
   const eventAreaTop = tableRow ? 32 : 64;
+  // A stable ref callback: a new one each render would reset the collision boundary and render again.
   const setScrollerRef = React.useCallback((node: HTMLElement | null) => {
     scrollerRef.current = node;
     setCollisionBoundary(node);
