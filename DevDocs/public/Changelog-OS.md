@@ -6,6 +6,7 @@ You can find our official changelog at https://documentation.researchspace.com/a
 
 # Unreleased
 
+- RSDEV-1645 removes the `GET /api/v1/units` API endpoint. The set of units is fixed; the `UnitId` schema in the API documentation lists every unit id with its name, symbol and category.
 - RSDEV-1734 removes the ELN String field password option. Existing fields and older archive imports retain their values and defaults and display them as ordinary text.
 
 ## 2.28.1 2026-11-24
