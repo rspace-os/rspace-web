@@ -1,7 +1,7 @@
 import "@/__tests__/__mocks__/matchMedia";
 import { ThemeProvider } from "@mui/material/styles";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import { HttpResponse, http } from "msw";
 import { Suspense } from "react";
 import { describe, expect, test } from "vitest";
@@ -9,6 +9,7 @@ import { expectAccessible } from "@/__tests__/accessibility";
 import { server } from "@/__tests__/mswServer";
 import { FEATURE_FLAGS } from "@/featureFlags/generatedFeatureFlags";
 import { collectionPage } from "@/modules/booking/pages/bookable-items/mocks/bookableItemsMocks";
+import { invalidateListBookingConfigurations } from "@/modules/common/api/v2/generated/booking-configurations/booking-configurations";
 import materialTheme from "@/theme";
 import BookingAction from "../BookingAction";
 
@@ -31,7 +32,7 @@ function featureFlagPage(value: boolean) {
 
 function renderAction({ isOwner = true }: { isOwner?: boolean } = {}) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(
+  const result = render(
     <ThemeProvider theme={materialTheme}>
       <QueryClientProvider client={queryClient}>
         <Suspense fallback={null}>
@@ -40,6 +41,7 @@ function renderAction({ isOwner = true }: { isOwner?: boolean } = {}) {
       </QueryClientProvider>
     </ThemeProvider>,
   );
+  return { ...result, queryClient };
 }
 
 function configuration({
@@ -164,6 +166,26 @@ describe("Inventory instrument booking action", () => {
     expect(
       screen.queryByRole("link", { name: "inventory:instrument.booking.configured.book" }),
     ).not.toBeInTheDocument();
+  });
+
+  test("follows the generated booking-configuration invalidation", async () => {
+    let configured = false;
+    server.use(
+      http.get("/api/v2/feature-flags", () => HttpResponse.json(featureFlagPage(true))),
+      http.get("/api/v2/booking-configurations", () =>
+        HttpResponse.json(collectionPage(configured ? [configuration()] : [])),
+      ),
+    );
+    const { queryClient } = renderAction();
+    await screen.findByRole("link", { name: "inventory:instrument.booking.notConfigured.action" });
+
+    configured = true;
+    await act(() => invalidateListBookingConfigurations(queryClient));
+
+    expect(await screen.findByRole("link", { name: "inventory:instrument.booking.configured.open" })).toHaveAttribute(
+      "href",
+      "/booking/bookable-items/IN123",
+    );
   });
 
   test("does not request availability data", async () => {
