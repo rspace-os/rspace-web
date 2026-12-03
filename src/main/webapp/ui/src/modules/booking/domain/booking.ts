@@ -3,6 +3,7 @@ import { type QueryClient, queryOptions, skipToken } from "@tanstack/react-query
 import * as v from "valibot";
 import { ApiV2Error, ApiV2ProblemError, ApiV2SessionEndedError } from "@/modules/common/api/v2/ApiV2ProblemError";
 import { type ApiV2Selected, apiV2Fields, assertApiV2Selected } from "@/modules/common/api/v2/apiV2Selected";
+import { invalidateListBookingConfigurations } from "@/modules/common/api/v2/generated/booking-configurations/booking-configurations";
 import {
   createBooking as generatedCreateBooking,
   updateBooking as generatedUpdateBooking,
@@ -269,6 +270,45 @@ export async function createBooking(input: BookingsCreate): Promise<BookingMutat
 }
 export async function updateBooking(id: number, version: number, input: BookingsUpdate): Promise<BookingMutation> {
   return selectedMutation(await generatedUpdateBooking(id, input, { "If-Match": `"${version}"` }));
+}
+type BookingEditBase = {
+  id: number;
+  version: number;
+  start: Temporal.Instant;
+  end: Temporal.Instant;
+  purpose: string | null;
+};
+type BookingEditSubmission = { window: { start: string; end: string }; purpose: string | null };
+
+/**
+ * The PATCH body of an edit: `start` and `end` together whenever either changed or the edit is stale, and the
+ * purpose when it changed.
+ */
+export function bookingPatch(base: BookingEditBase, submission: BookingEditSubmission, stale = false): BookingsUpdate {
+  const start = Temporal.Instant.from(submission.window.start);
+  const end = Temporal.Instant.from(submission.window.end);
+  return {
+    ...(stale || !start.equals(base.start) || !end.equals(base.end) ? { start, end } : {}),
+    ...(submission.purpose !== base.purpose ? { purpose: submission.purpose } : {}),
+  };
+}
+
+/**
+ * What both booking editors share: the patch against the booking the draft started from (no request when nothing
+ * changed), and the bookable-item refresh after the server reports the target unavailable.
+ */
+export function bookingEditMutationOptions(queryClient: QueryClient, base: BookingEditBase, stale = false) {
+  return {
+    mutationFn: async (submission: BookingEditSubmission): Promise<BookingMutation | null> => {
+      const patch = bookingPatch(base, submission, stale);
+      return Object.keys(patch).length === 0 ? null : updateBooking(base.id, base.version, patch);
+    },
+    onError: async (error: unknown) => {
+      if (error instanceof ApiV2ProblemError && error.code === "errors.api.v2.booking.target.unavailable") {
+        await invalidateListBookingConfigurations(queryClient);
+      }
+    },
+  };
 }
 export function cancelBooking(id: number, version: number): Promise<BookingMutation> {
   return updateBooking(id, version, { state: "CANCELLED" });
