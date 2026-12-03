@@ -115,9 +115,9 @@ it("invalidates exactly each rule's queries from every generated mutation", asyn
   const spec = parseOpenApiDocument(
     readFileSync(resolve(root, "src/modules/common/api/v2/openapi.generated.json"), "utf8"),
   );
-  const { crossResourceInvalidation } = await import("../../src/modules/common/api/v2/crossResourceInvalidation");
+  const { invalidationRules } = await import("../../orval.config");
   const context = contextOf(spec);
-  const rules = buildInvalidationRules(crossResourceInvalidation)(context);
+  const rules = buildInvalidationRules(invalidationRules)(context);
   expect(rules.map((rule) => rule.onMutations[0])).toEqual(context.mutations.map((mutation) => mutation.operationName));
   const generated = sources(resolve(root, "src/modules/common/api/v2/generated")).join("\n");
   for (const rule of rules) {
