@@ -25,12 +25,10 @@ import lombok.extern.slf4j.Slf4j;
 public record LanguageSettings(
     List<String> enabled, String defaultLanguage, boolean userChoice, boolean browserDetection) {
 
-  /** The settings a new installation starts with, also used when the stored value is unusable. */
-  public static final String SEED_JSON =
-      "{\"enabled\":[\"en-US\"],\"default\":\"en-US\",\"userChoice\":true,"
-          + "\"browserDetection\":false}";
-
-  /** The seed settings: English only, people may choose, no browser detection. */
+  /**
+   * The settings a new installation starts with, also used when the stored value is unusable:
+   * English only, people may choose, no browser detection.
+   */
   public static final LanguageSettings SEED =
       new LanguageSettings(List.of(FALLBACK_TAG), FALLBACK_TAG, true, false);
 
