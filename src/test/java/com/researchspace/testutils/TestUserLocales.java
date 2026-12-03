@@ -2,7 +2,10 @@ package com.researchspace.testutils;
 
 import com.researchspace.i18n.LanguageSettings;
 import com.researchspace.i18n.LanguageSettingsHolder;
+import com.researchspace.i18n.LanguageSettingsPatch;
 import com.researchspace.i18n.StoredLanguageSettings;
+import com.researchspace.model.User;
+import com.researchspace.service.LanguageSettingsStore;
 import com.researchspace.service.UserLocaleService;
 import com.researchspace.service.UserManager;
 import java.util.LinkedHashSet;
@@ -34,6 +37,18 @@ public final class TestUserLocales {
 
   /** A holder that always serves {@code settings}. */
   public static LanguageSettingsHolder holder(LanguageSettings settings) {
-    return new LanguageSettingsHolder(() -> new StoredLanguageSettings(settings, "test"));
+    return new LanguageSettingsHolder(
+        new LanguageSettingsStore() {
+          @Override
+          public StoredLanguageSettings load() {
+            return new StoredLanguageSettings(settings, "test");
+          }
+
+          @Override
+          public StoredLanguageSettings saveIfUnchanged(
+              String expectedEtag, LanguageSettingsPatch patch, User subject) {
+            throw new UnsupportedOperationException("Fixed test language settings");
+          }
+        });
   }
 }
