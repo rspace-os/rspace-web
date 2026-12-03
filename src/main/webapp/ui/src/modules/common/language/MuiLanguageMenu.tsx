@@ -108,9 +108,14 @@ function LanguageMenuItem({ closeAccountMenu }: { closeAccountMenu: () => void }
             // About eight languages tall, then it scrolls; typing a letter jumps to a language.
             sx={{ maxHeight: "min(344px, calc(100vh - 96px))", overflowY: "auto" }}
             onKeyDown={(event: KeyboardEvent<HTMLDivElement>) => {
+              if (event.key === "Tab") {
+                // Left to reach the account menu, which closes on Tab, so one press leaves both menus.
+                setAnchor(null);
+                return;
+              }
               // The account menu would otherwise act on these keys too: they reach it through the React tree.
               event.stopPropagation();
-              if (["ArrowLeft", "Escape", "Tab"].includes(event.key)) {
+              if (["ArrowLeft", "Escape"].includes(event.key)) {
                 event.preventDefault();
                 backToEntry();
               }
