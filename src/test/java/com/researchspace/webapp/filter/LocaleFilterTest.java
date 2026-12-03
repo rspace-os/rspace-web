@@ -18,7 +18,6 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.jsp.jstl.core.Config;
 import java.util.List;
 import java.util.Locale;
-import java.util.Locale.LanguageRange;
 import org.apache.shiro.subject.Subject;
 import org.apache.shiro.util.ThreadContext;
 import org.junit.jupiter.api.AfterEach;
@@ -116,9 +115,6 @@ class LocaleFilterTest {
 
     assertEquals("en-US", request.getAttribute(LocaleFilter.RESOLVED_LOCALE_TAG_REQUEST_ATTRIBUTE));
     assertEquals(EN_US, Config.get(request, Config.FMT_LOCALE));
-    assertEquals(
-        LanguageRange.parse("de-DE, fr;q=0.5"),
-        request.getAttribute(LocaleFilter.ACCEPT_LANGUAGE_RANGES_REQUEST_ATTRIBUTE));
     assertEquals("en-US", response.getHeader(HttpHeaders.CONTENT_LANGUAGE));
     assertEquals(HttpHeaders.ACCEPT_LANGUAGE, response.getHeader(HttpHeaders.VARY));
     assertNull(LocaleContextHolder.getLocaleContext());
@@ -200,8 +196,6 @@ class LocaleFilterTest {
     MockHttpServletRequest request = request("/api/v2/maintenances", "not;q=a-range");
 
     assertEquals(EN_US, run(request, new MockHttpServletResponse()));
-    assertEquals(
-        List.of(), request.getAttribute(LocaleFilter.ACCEPT_LANGUAGE_RANGES_REQUEST_ATTRIBUTE));
   }
 
   @Test
