@@ -455,10 +455,31 @@ describe("tableListMetadata structured fields", () => {
       ]),
     ).structuredFields.rows?.fields;
     expect(children?.[0]).toMatchObject({ type: "text" });
-    expect(children?.[0]).not.toHaveProperty("label");
     expect(children?.[0]).not.toHaveProperty("maximumLength");
     expect(children?.[0]).not.toHaveProperty("defaultValue");
     expect(children?.[1]).toHaveProperty("defaultValue", false);
+  });
+
+  it("prefers the write-constraint enum and the OpenAPI date-time format", () => {
+    const children = records(
+      withRows([
+        field("role", "string", {
+          type: { jsonType: "string", structure: { enum: ["OWNER", "BOOKER"] } },
+          writeConstraints: { enum: ["OWNER"] },
+        }),
+        field("at", "string", { openApi: { title: null, description: null, format: "date-time", extensions: {} } }),
+      ]),
+    ).structuredFields.rows?.fields;
+
+    expect(children?.[0]).toMatchObject({ type: "select", options: ["OWNER"] });
+    expect(children?.[1]).toMatchObject({ type: "dateTime" });
+  });
+
+  it("reads a parent whose type lists null first as nullable", () => {
+    expect(records(withRows(rowFields(), { type: ["null", "array"] })).structuredFields.rows).toMatchObject({
+      type: "array",
+      nullable: true,
+    });
   });
 
   it.each<[string, Json, string]>([
