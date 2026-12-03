@@ -21,7 +21,6 @@ function TextFieldControl<TDocument>(props: ControlProps<TDocument, "text">) {
         id={props.id}
         aria-describedby={props.describedBy}
         aria-invalid={props.invalid || undefined}
-        className="rounded-sm"
         value={value}
         maxLength={fieldConfig.maximumLength}
         readOnly={fieldConfig.readOnly}
@@ -37,7 +36,6 @@ function TextFieldControl<TDocument>(props: ControlProps<TDocument, "text">) {
   return (
     <Input
       {...common}
-      className="rounded-sm"
       type={isTime ? "time" : "text"}
       value={value}
       maxLength={isTime ? undefined : fieldConfig.maximumLength}
