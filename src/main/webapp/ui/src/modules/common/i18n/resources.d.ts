@@ -806,8 +806,7 @@ export default interface Resources {
         },
         "trigger": "{itemName}, {state}, {period}, {count, plural, one {# event} other {# events}}"
       },
-      "summary": "Availability period: {period}. {states}",
-      "timezone": "Time zone: {timezone}"
+      "summary": "Availability period: {period}. {states}"
     },
     "bookableItemDetails": {
       "about": "About this item",
@@ -1264,7 +1263,6 @@ export default interface Resources {
         "purpose": "Purpose",
         "requester": "Requester",
         "start": "Starts",
-        "state": "State",
         "target": "Bookable item",
         "timezone": "Time zone",
         "updatedAt": "Updated"
