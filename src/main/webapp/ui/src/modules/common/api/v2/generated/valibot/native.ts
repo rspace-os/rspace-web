@@ -11,6 +11,41 @@ import * as v from "valibot";
 
 import type * as Models from "../models/index.ts";
 
+export const AdminLanguage = v.object({
+  enabled: v.pipe(v.boolean(), v.description("Whether people may use the language.")),
+  englishName: v.pipe(v.string(), v.description("The language's name in English.")),
+  nativeName: v.pipe(v.string(), v.description("The language's name in itself.")),
+  required: v.pipe(v.boolean(), v.description("Whether the language must stay enabled, as the fallback language.")),
+  tag: v.pipe(v.string(), v.description("BCP 47 tag.")),
+});
+
+export const AdminLanguageSettings = v.object({
+  browserLanguageDetection: v.pipe(
+    v.boolean(),
+    v.description("Whether Automatic follows the browser's language. Always false when people may not choose."),
+  ),
+  defaultLanguage: v.pipe(v.string(), v.description("The institution's default language.")),
+  languages: v.pipe(
+    v.array(AdminLanguage),
+    v.description("Every language whose catalog ships, English (United States) first, then by English name."),
+  ),
+  userChoiceEnabled: v.pipe(v.boolean(), v.description("Whether people may choose their own language.")),
+});
+
+export const AdminLanguageSettingsPatch = v.object({
+  browserLanguageDetection: v.nullish(
+    v.pipe(v.boolean(), v.description("Stored as false when people may not choose.")),
+  ),
+  defaultLanguage: v.nullish(v.pipe(v.string(), v.description("The institution's default language; must be enabled."))),
+  enabledLanguages: v.nullish(
+    v.pipe(
+      v.array(v.string()),
+      v.description("Every language people may use, as BCP 47 tags; must include en-US and the default language."),
+    ),
+  ),
+  userChoiceEnabled: v.nullish(v.boolean()),
+});
+
 export const AuditAction = v.picklist([
   "CREATE",
   "DELETE",
@@ -880,9 +915,6 @@ export const BookingSettingsPatch = v.object({
         (value) => value.length <= 255 || (value.length <= 510 && [...value].length <= 255),
         "Invalid length: Expected <=255",
       ),
-      v.description(
-        "When supplied, an IANA region ID that browsers support (not SystemV/* or EST5EDT-style IDs). Omit it to keep the stored zone.",
-      ),
     ),
   ),
   customTimezoneValid: v.optional(v.boolean()),
@@ -1008,6 +1040,42 @@ export const FeatureFlagsUpdate = v.object({
     ),
   ),
   overrideValue: v.nullish(v.pipe(v.boolean(), v.description("Caller override. Set null to clear the override."))),
+});
+
+export const LanguageOption = v.object({
+  englishName: v.pipe(v.string(), v.description("The language's name in English.")),
+  nativeName: v.pipe(v.string(), v.description("The language's name in itself.")),
+  tag: v.pipe(v.string(), v.description("BCP 47 tag.")),
+});
+
+export const LanguagePreference = v.object({
+  automaticLanguage: v.pipe(v.string(), v.description("The language Automatic resolves to for this request.")),
+  automaticSource: v.pipe(v.picklist(["browser", "default"]), v.description("Where Automatic's language comes from.")),
+  available: v.pipe(v.array(LanguageOption), v.description("The enabled languages, English (United States) first.")),
+  defaultLanguage: v.pipe(v.string(), v.description("The institution's default language.")),
+  effectiveLanguage: v.pipe(
+    v.string(),
+    v.description("The language the caller's next page load uses, from this request's Accept-Language."),
+  ),
+  language: v.nullable(
+    v.pipe(
+      v.string(),
+      v.description(
+        "The chosen language, or null for Automatic. A chosen language that is no longer enabled reads as null but stays stored.",
+      ),
+    ),
+  ),
+  suggested: v.pipe(
+    v.array(v.string()),
+    v.description("Up to four enabled languages to offer first: the browser's, then the default."),
+  ),
+  userChoiceEnabled: v.pipe(v.boolean(), v.description("Whether people may choose their own language.")),
+});
+
+export const LanguagePreferenceReplacement = v.object({
+  language: v.nullish(
+    v.pipe(v.string(), v.description("An enabled language as a BCP 47 tag, or null (or omitted) for Automatic.")),
+  ),
 });
 
 export const MaintenancesRead = v.object({
@@ -1230,6 +1298,18 @@ export const UserBookingCalendarItemLinksDocument = v.object({
 type Assert<T extends true> = T;
 type Extends<A, B> = [A] extends [B] ? true : false;
 type SchemaModelTypeChecks = {
+  AdminLanguage: [
+    Assert<Extends<v.InferOutput<typeof AdminLanguage>, Models.AdminLanguage>>,
+    Assert<Extends<Models.AdminLanguage, v.InferOutput<typeof AdminLanguage>>>,
+  ];
+  AdminLanguageSettings: [
+    Assert<Extends<v.InferOutput<typeof AdminLanguageSettings>, Models.AdminLanguageSettings>>,
+    Assert<Extends<Models.AdminLanguageSettings, v.InferOutput<typeof AdminLanguageSettings>>>,
+  ];
+  AdminLanguageSettingsPatch: [
+    Assert<Extends<v.InferOutput<typeof AdminLanguageSettingsPatch>, Models.AdminLanguageSettingsPatch>>,
+    Assert<Extends<Models.AdminLanguageSettingsPatch, v.InferOutput<typeof AdminLanguageSettingsPatch>>>,
+  ];
   AuditAction: [
     Assert<Extends<v.InferOutput<typeof AuditAction>, Models.AuditAction>>,
     Assert<Extends<Models.AuditAction, v.InferOutput<typeof AuditAction>>>,
@@ -1528,6 +1608,18 @@ type SchemaModelTypeChecks = {
     Assert<Extends<v.InferOutput<typeof FeatureFlagsUpdate>, Models.FeatureFlagsUpdate>>,
     Assert<Extends<Models.FeatureFlagsUpdate, v.InferOutput<typeof FeatureFlagsUpdate>>>,
   ];
+  LanguageOption: [
+    Assert<Extends<v.InferOutput<typeof LanguageOption>, Models.LanguageOption>>,
+    Assert<Extends<Models.LanguageOption, v.InferOutput<typeof LanguageOption>>>,
+  ];
+  LanguagePreference: [
+    Assert<Extends<v.InferOutput<typeof LanguagePreference>, Models.LanguagePreference>>,
+    Assert<Extends<Models.LanguagePreference, v.InferOutput<typeof LanguagePreference>>>,
+  ];
+  LanguagePreferenceReplacement: [
+    Assert<Extends<v.InferOutput<typeof LanguagePreferenceReplacement>, Models.LanguagePreferenceReplacement>>,
+    Assert<Extends<Models.LanguagePreferenceReplacement, v.InferOutput<typeof LanguagePreferenceReplacement>>>,
+  ];
   MaintenancesRead: [
     Assert<Extends<v.InferOutput<typeof MaintenancesRead>, Models.MaintenancesRead>>,
     Assert<Extends<Models.MaintenancesRead, v.InferOutput<typeof MaintenancesRead>>>,
@@ -1614,6 +1706,27 @@ type SchemaModelTypeChecks = {
   ];
 };
 declare const schemaModelTypeChecks: SchemaModelTypeChecks;
+
+/**
+ * @summary Get the UI language settings
+ */
+export const GetAdminLanguageSettingsResponse = AdminLanguageSettings;
+
+/**
+ * Changes the UI language settings without a restart. Omitted or null members keep their values. Pages already open keep their language until they reload.
+ * @summary Patch the UI language settings
+ */
+export const PatchAdminLanguageSettingsHeader = v.object({
+  "If-Match": v.pipe(
+    v.string(),
+    v.regex(/^"[!#-~]+"$/),
+    v.description("Strong entity tag containing the current resource version."),
+  ),
+});
+
+export const PatchAdminLanguageSettingsBody = AdminLanguageSettingsPatch;
+
+export const PatchAdminLanguageSettingsResponse = AdminLanguageSettings;
 
 /**
  * @summary Search visible calendar events
@@ -3754,6 +3867,20 @@ export const GetMyBookingPreferencesResponse = BookingDisplayPreferences;
 export const ReplaceMyBookingPreferencesBody = BookingDisplayPreferencesReplacement;
 
 export const ReplaceMyBookingPreferencesResponse = BookingDisplayPreferences;
+
+/**
+ * Returns the caller's language choice, the language their pages use and the languages they may choose from.
+ * @summary Get the UI language preference
+ */
+export const GetMyLanguagePreferenceResponse = LanguagePreference;
+
+/**
+ * Stores the caller's language choice; null or an omitted language chooses Automatic. Pages already open keep their language until they reload.
+ * @summary Replace the UI language preference
+ */
+export const ReplaceMyLanguagePreferenceBody = LanguagePreferenceReplacement;
+
+export const ReplaceMyLanguagePreferenceResponse = LanguagePreference;
 
 /**
  * Returns one visible users. A resource that is absent or not readable is reported as not found.

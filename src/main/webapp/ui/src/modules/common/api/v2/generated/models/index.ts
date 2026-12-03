@@ -7,6 +7,9 @@
  * OpenAPI spec version: 2.0.0
  */
 
+export * from "./adminLanguage.ts";
+export * from "./adminLanguageSettings.ts";
+export * from "./adminLanguageSettingsPatch.ts";
 export * from "./apiV2AuditEvent.ts";
 export * from "./apiV2AuditEventDomain.ts";
 export * from "./apiV2AuditEventPayload.ts";
@@ -140,6 +143,10 @@ export * from "./instrumentsReference.ts";
 export * from "./instrumentsRelationship.ts";
 export * from "./instrumentsRelationshipInput.ts";
 export * from "./instrumentsWhereParameter.ts";
+export * from "./languageOption.ts";
+export * from "./languagePreference.ts";
+export * from "./languagePreferenceAutomaticSource.ts";
+export * from "./languagePreferenceReplacement.ts";
 export * from "./limitParameter.ts";
 export * from "./listBookingAuditEventsParams.ts";
 export * from "./listBookingConfigurationAuditEventsParams.ts";
@@ -175,6 +182,7 @@ export * from "./notAcceptableResponse.ts";
 export * from "./notFoundResponse.ts";
 export * from "./pageParameter.ts";
 export * from "./patchAdminBookingSettingsHeaders.ts";
+export * from "./patchAdminLanguageSettingsHeaders.ts";
 export * from "./permanentlyRemovedResponse.ts";
 export * from "./permanentParameter.ts";
 export * from "./replaceBookingConfigurationAccessHeaders.ts";
