@@ -1,4 +1,4 @@
-import { downloadBookingCalendarFile as generatedDownloadBookingCalendarFile } from "@/modules/common/api/v2/generated/bookings/bookings";
+import { downloadBookingCalendarFile } from "@/modules/common/api/v2/generated/bookings/bookings";
 
 /**
  * A one-off calendar file for a single booking. Nothing is stored and no subscription is created:
@@ -9,7 +9,7 @@ async function fetchBookingCalendarFile(
 
   signal?: AbortSignal,
 ): Promise<{ blob: Blob; filename: string }> {
-  const response = await generatedDownloadBookingCalendarFile(bookingId, { signal });
+  const response = await downloadBookingCalendarFile(bookingId, { signal });
   return {
     blob: response.body,
     // The server owns the naming contract; the fallback only covers a stripped header.
@@ -35,7 +35,7 @@ function saveBlob(blob: Blob, filename: string, target: Document = document): vo
   URL.revokeObjectURL(url);
 }
 
-export async function downloadBookingCalendarFile(bookingId: number): Promise<string> {
+export async function saveBookingCalendarFile(bookingId: number): Promise<string> {
   const { blob, filename } = await fetchBookingCalendarFile(bookingId);
   saveBlob(blob, filename);
   return filename;
