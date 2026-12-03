@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.researchspace.dao.SystemPropertyDao;
 import com.researchspace.model.system.SystemPropertyValue;
 import com.researchspace.service.LanguageSettingsManager;
+import com.researchspace.service.SystemPropertyName;
 import com.researchspace.testutils.RealTransactionSpringTestBase;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -59,7 +60,8 @@ class LanguageSettingsHolderIT extends RealTransactionSpringTestBase {
         .execute(
             status -> {
               SystemPropertyValue row =
-                  systemPropertyDao.findByPropertyNameAndCommunity("ui.languages", null);
+                  systemPropertyDao.findByPropertyNameAndCommunity(
+                      SystemPropertyName.UI_LANGUAGES.getPropertyName(), null);
               String previous = row.getValue();
               row.setValue(value);
               systemPropertyDao.save(row);
