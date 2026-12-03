@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw/http";
 import { afterEach, beforeEach, describe, expect, type Mock, test, vi } from "vitest";
@@ -24,7 +24,7 @@ function Chooser({ choice }: { choice: string }) {
 
 function renderChooser(choice: string) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  render(
+  return render(
     <QueryClientProvider client={queryClient}>
       <LanguageChoiceProvider>
         <Chooser choice={choice} />
@@ -80,6 +80,21 @@ describe("useLanguageChoice", () => {
     expect(await screen.findByText("chosen: en-US")).toBeInTheDocument();
     expect(saved).toEqual({ language: "en-US" });
     expect(reload).not.toHaveBeenCalled();
+  });
+
+  test("shows a save in every React root on the page", async () => {
+    const user = userEvent.setup();
+    server.use(
+      http.get(LANGUAGE_PREFERENCE_URL, () => HttpResponse.json(preference())),
+      http.put(LANGUAGE_PREFERENCE_URL, () => HttpResponse.json(preference({ language: "en-US" }))),
+    );
+    const appBar = renderChooser("en-US");
+    const profile = renderChooser("en-US");
+    expect(await within(profile.container).findByText("chosen: automatic")).toBeInTheDocument();
+
+    await user.click(await within(appBar.container).findByRole("button", { name: "Save" }));
+
+    expect(await within(profile.container).findByText("chosen: en-US")).toBeInTheDocument();
   });
 
   test("saves Automatic as null", async () => {
