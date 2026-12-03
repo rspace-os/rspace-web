@@ -46,8 +46,8 @@ function AppBarRoute() {
   );
 }
 
-export function AppBarStory() {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+/** Seeds the queries the authenticated app bar reads, so it renders without a server. */
+export function seedAppBarQueries(queryClient: QueryClient): void {
   queryClient.setQueryDefaults(getListMaintenancesQueryKey(), {
     enabled: false,
     initialData: { docs: [], limit: 1, page: 1, hasNextPage: false } satisfies ListMaintenances200,
@@ -61,6 +61,11 @@ export function AppBarStory() {
     deploymentDescription: "",
     deploymentHelpEmail: null,
   });
+}
+
+export function AppBarStory() {
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  seedAppBarQueries(queryClient);
 
   const rootRoute = createRootRoute({ component: AppBarRoute });
   const router = createRouter({

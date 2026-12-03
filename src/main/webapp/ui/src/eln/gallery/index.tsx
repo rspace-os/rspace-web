@@ -9,6 +9,7 @@ import { useTranslation } from "react-i18next";
 import { Navigate, Route, Routes, useParams } from "react-router";
 import axios from "@/common/axios";
 import FeatureFlagDevtoolsMount from "@/featureFlags/FeatureFlagDevtoolsMount";
+import { MuiLanguageChoice } from "@/modules/common/language/MuiLanguageMenu";
 import createAccentedTheme from "../../accentedTheme";
 import { ACCENT_COLOR } from "../../assets/branding/rspace/gallery";
 import Alerts from "../../components/Alerts/Alerts";
@@ -232,20 +233,29 @@ const WholePage = ({
                   }}
                 >
                   <Stack sx={{ height: "100%" }}>
-                    <AppBar
-                      variant="page"
-                      currentPage="gallery"
-                      ambientI18n
-                      sidebarToggle={
-                        <SidebarToggle setSidebarOpen={setDrawerOpen} sidebarOpen={drawerOpen} sidebarId={sidebarId} />
-                      }
-                      accessibilityTips={{
-                        supportsHighContrastMode: true,
-                        supportsReducedMotion: true,
-                        supports2xZoom: true,
-                        supportsSkipToContent: true,
-                      }}
-                    />
+                    <MuiLanguageChoice>
+                      {(languageMenu) => (
+                        <AppBar
+                          variant="page"
+                          currentPage="gallery"
+                          ambientI18n
+                          sidebarToggle={
+                            <SidebarToggle
+                              setSidebarOpen={setDrawerOpen}
+                              sidebarOpen={drawerOpen}
+                              sidebarId={sidebarId}
+                            />
+                          }
+                          accessibilityTips={{
+                            supportsHighContrastMode: true,
+                            supportsReducedMotion: true,
+                            supports2xZoom: true,
+                            supportsSkipToContent: true,
+                          }}
+                          languageMenu={languageMenu}
+                        />
+                      )}
+                    </MuiLanguageChoice>
                     <Box sx={{ display: "flex", minHeight: "0", flexGrow: 1 }} component="main">
                       <Sidebar
                         selectedSection={FetchingData.getSuccessValue(selectedSection).orElse(null)}
