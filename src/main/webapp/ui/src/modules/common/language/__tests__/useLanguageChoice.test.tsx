@@ -5,7 +5,12 @@ import { HttpResponse, http } from "msw/http";
 import { afterEach, beforeEach, describe, expect, type Mock, test, vi } from "vitest";
 import { server } from "@/__tests__/mswServer";
 import { setPageReload } from "../reloadPage";
-import { LanguageChoiceProvider, useLanguageChoice, useLanguagePreference } from "../useLanguageChoice";
+import {
+  LanguageChoiceProvider,
+  prefetchLanguagePreference,
+  useLanguageChoice,
+  useLanguagePreference,
+} from "../useLanguageChoice";
 import { LANGUAGE_PREFERENCE_URL, languagePreference as preference } from "./languageMocks";
 
 function Chooser({ choice }: { choice: string }) {
@@ -22,8 +27,9 @@ function Chooser({ choice }: { choice: string }) {
   );
 }
 
-function renderChooser(choice: string) {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+const newQueryClient = () => new QueryClient({ defaultOptions: { queries: { retry: false } } });
+
+function renderChooser(choice: string, queryClient = newQueryClient()) {
   return render(
     <QueryClientProvider client={queryClient}>
       <LanguageChoiceProvider>
@@ -48,6 +54,31 @@ afterEach(() => {
 });
 
 describe("useLanguageChoice", () => {
+  test("reads the preference once when the menu mounts after the page's prefetch", async () => {
+    let reads = 0;
+    server.use(
+      http.get(LANGUAGE_PREFERENCE_URL, () => {
+        reads += 1;
+        return HttpResponse.json(preference());
+      }),
+    );
+    const queryClient = newQueryClient();
+    prefetchLanguagePreference(queryClient);
+    await vi.waitFor(() => expect(queryClient.isFetching()).toBe(0));
+    // The person opens the menu a minute later; suspense queries treat data under a second old as fresh anyway.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(Date.now() + 60_000);
+    try {
+      renderChooser("en-US", queryClient);
+
+      expect(await screen.findByText("chosen: automatic")).toBeInTheDocument();
+      await vi.waitFor(() => expect(queryClient.isFetching()).toBe(0));
+      expect(reads).toBe(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   test("reloads when the saved language differs from the page's", async () => {
     const user = userEvent.setup();
     server.use(
