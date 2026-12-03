@@ -847,35 +847,6 @@ public final class ApiV2AuditStrictSearch {
         String oid,
         Set<String> requestedUsernames,
         User actor,
-        int ceiling,
-        boolean bypassActorDirectory,
-        String search,
-        Set<String> searchableFields,
-        Set<String> relatedIdentifierFields) {
-      this(
-          fromInclusive,
-          toExclusive,
-          domains,
-          actions,
-          oid,
-          requestedUsernames,
-          actor,
-          ceiling,
-          bypassActorDirectory,
-          search,
-          searchableFields,
-          relatedIdentifierFields,
-          Map.of());
-    }
-
-    public Request(
-        Instant fromInclusive,
-        Instant toExclusive,
-        Set<AuditDomain> domains,
-        Set<AuditAction> actions,
-        String oid,
-        Set<String> requestedUsernames,
-        User actor,
         int ceiling) {
       this(
           fromInclusive,
@@ -889,7 +860,8 @@ public final class ApiV2AuditStrictSearch {
           false,
           null,
           Set.of(),
-          Set.of());
+          Set.of(),
+          Map.of());
     }
 
     public Request(
@@ -914,7 +886,8 @@ public final class ApiV2AuditStrictSearch {
           bypassActorDirectory,
           null,
           Set.of(),
-          Set.of());
+          Set.of(),
+          Map.of());
     }
 
     public Request(
@@ -940,7 +913,8 @@ public final class ApiV2AuditStrictSearch {
           bypassActorDirectory,
           search,
           Set.of(),
-          Set.of());
+          Set.of(),
+          Map.of());
     }
 
     public Request {
