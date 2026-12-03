@@ -44,9 +44,6 @@ public class LocaleFilter extends OncePerRequestFilter {
 
   public static final String RESOLVED_LOCALE_TAG_REQUEST_ATTRIBUTE = "rsResolvedLocaleTag";
 
-  /** The request's original Accept-Language ranges, highest priority first. */
-  public static final String ACCEPT_LANGUAGE_RANGES_REQUEST_ATTRIBUTE = "rsAcceptLanguageRanges";
-
   static final String API_KEY_HEADER = "apiKey";
 
   private UserLocaleService userLocaleService;
@@ -71,7 +68,6 @@ public class LocaleFilter extends OncePerRequestFilter {
       throws IOException, ServletException {
 
     List<LanguageRange> acceptLanguage = parseAcceptLanguage(request);
-    request.setAttribute(ACCEPT_LANGUAGE_RANGES_REQUEST_ATTRIBUTE, acceptLanguage);
     Locale locale = resolveLocale(request, contextRelativePath(request), acceptLanguage);
 
     LocaleContext previousLocaleContext = LocaleContextHolder.getLocaleContext();
