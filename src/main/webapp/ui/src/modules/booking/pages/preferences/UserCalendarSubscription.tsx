@@ -11,7 +11,7 @@ import {
   fetchUserCalendarSubscriptionStatus,
   revokeUserCalendarSubscription,
   rotateUserCalendarSubscription,
-} from "@/modules/booking/pages/bookable-items/bookableItemCalendarSubscription";
+} from "@/modules/booking/domain/bookableItemCalendarSubscription";
 import { ApiV2ProblemError } from "@/modules/common/api/v2/ApiV2ProblemError";
 import {
   getGetUserBookingCalendarSubscriptionQueryKey,
