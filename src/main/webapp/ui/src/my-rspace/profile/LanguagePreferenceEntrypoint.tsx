@@ -5,7 +5,7 @@ import { ensureApiV2TokenProvider } from "@/modules/common/api/v2/tokenProvider"
 import I18nRoot from "@/modules/common/i18n/I18nRoot";
 import { LanguageChoiceProvider } from "@/modules/common/language/useLanguageChoice";
 import { QueryBoundary } from "@/modules/common/queries/QueryBoundary";
-import LanguagePreference from "./LanguagePreference";
+import LanguageField from "./LanguageField";
 
 /**
  * Mounts the Language field in its own React root: the app bar's root does not reach this part of the page, so it
@@ -22,7 +22,7 @@ export function mountLanguagePreference(container: HTMLElement, reload?: () => v
           <LanguageChoiceProvider reload={reload}>
             {/* Nothing while the preference loads or after it fails, so the rest of My Profile stays usable. */}
             <QueryBoundary fallback={null} error={() => null}>
-              <LanguagePreference />
+              <LanguageField />
             </QueryBoundary>
           </LanguageChoiceProvider>
         </I18nRoot>

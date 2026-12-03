@@ -4,7 +4,7 @@ import TextField from "@mui/material/TextField";
 import { useId } from "react";
 import { useTranslation } from "react-i18next";
 import type { LanguageOption } from "@/modules/common/api/v2/generated/models/languageOption";
-import type { LanguagePreference as Preference } from "@/modules/common/api/v2/generated/models/languagePreference";
+import type { LanguagePreference } from "@/modules/common/api/v2/generated/models/languagePreference";
 import {
   AUTOMATIC,
   currentChoice,
@@ -20,7 +20,7 @@ import { useLanguageChoice, useLanguagePreference } from "@/modules/common/langu
 
 type SearchOption = { value: string; language: LanguageOption | null };
 
-function LanguageSearch({ preference, id }: { preference: Preference; id: string }) {
+function LanguageSearch({ preference, id }: { preference: LanguagePreference; id: string }) {
   const { t } = useTranslation("common");
   const { save, isSaving } = useLanguageChoice();
   const inLanguage = pageLanguage();
@@ -75,7 +75,7 @@ function LanguageSearch({ preference, id }: { preference: Preference; id: string
   );
 }
 
-function LanguageSelect({ preference, id }: { preference: Preference; id: string }) {
+function LanguageSelect({ preference, id }: { preference: LanguagePreference; id: string }) {
   const { t } = useTranslation("common");
   const { save, isSaving } = useLanguageChoice();
   const inLanguage = pageLanguage();
@@ -112,7 +112,7 @@ function LanguageSelect({ preference, id }: { preference: Preference; id: string
 }
 
 /** Plain text when the sysadmin sets one language for everyone, else a select, or a search for a long list. */
-function LanguageControl({ preference, id }: { preference: Preference; id: string }) {
+function LanguageControl({ preference, id }: { preference: LanguagePreference; id: string }) {
   const { t } = useTranslation("common");
   if (!preference.userChoiceEnabled) {
     return (
@@ -130,7 +130,7 @@ function LanguageControl({ preference, id }: { preference: Preference; id: strin
  * The Language field on the person's own My Profile page. Hidden when only one language is enabled; plain text when
  * the sysadmin sets one language for everyone.
  */
-export default function LanguagePreference() {
+export default function LanguageField() {
   const { t } = useTranslation("common");
   const preference = useLanguagePreference();
   const { error } = useLanguageChoice();
