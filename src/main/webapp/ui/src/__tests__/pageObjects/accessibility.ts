@@ -2,8 +2,50 @@ import axe from "axe-core";
 import { expect } from "vitest";
 import { cdp, server } from "vitest/browser";
 
+type AriaAttrStandards = ReturnType<typeof axe.utils.getStandards>["ariaAttrs"];
+
+/*
+ * axe 4.14 resolves IDREF and IDREFS attributes through the reflected element
+ * properties (`ariaLabelledByElements`, `ariaActiveDescendantElement` and the
+ * like) before the attributes. Playwright's Firefox crashes the page when one of
+ * those getters is read for an element that Playwright has just resolved by its
+ * accessible name, for example a checkbox clicked by role right before a scan.
+ * Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=2090055 (reading
+ * element-reflection properties from two JavaScript contexts crashes Firefox).
+ *
+ * So, in Firefox and only for the duration of a scan, axe reads those
+ * references from their attributes; every other ARIA property keeps its
+ * reflection. Components set references only through attributes, so the checks
+ * are unchanged. Remove this once that bug is fixed in the Firefox build
+ * Playwright ships and the browser specs pass in Firefox without it.
+ */
+function elementReflectionStandards(): AriaAttrStandards {
+  return Object.fromEntries(
+    Object.entries(axe.utils.getStandards().ariaAttrs).filter(
+      ([, standard]) => standard.type === "idref" || standard.type === "idrefs",
+    ),
+  );
+}
+
+async function withoutElementReflection<T>(scan: () => Promise<T>): Promise<T> {
+  if (server.browser !== "firefox") return scan();
+  const original = elementReflectionStandards();
+  axe.configure({
+    standards: {
+      ariaAttrs: Object.fromEntries(
+        Object.entries(original).map(([name, standard]) => [name, { ...standard, prop: undefined }]),
+      ),
+    },
+  });
+  try {
+    return await scan();
+  } finally {
+    axe.configure({ standards: { ariaAttrs: original } });
+  }
+}
+
 export async function expectNoAxeViolations(): Promise<void> {
-  const results = await axe.run(document);
+  const results = await withoutElementReflection(() => axe.run(document));
   expect(
     results.violations.filter((v) => {
       /*
