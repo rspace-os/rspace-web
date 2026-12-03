@@ -11,7 +11,6 @@ import com.researchspace.model.core.RecordType;
 import com.researchspace.model.record.Record;
 import com.researchspace.service.LocaleBoundMessages;
 import com.researchspace.service.MessageSourceUtils;
-import com.researchspace.service.UserLocaleService;
 import com.researchspace.service.archive.ArchiveExportServiceManager;
 import java.io.File;
 import java.io.IOException;
@@ -19,6 +18,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import org.apache.commons.io.FileUtils;
@@ -40,7 +40,6 @@ public class HTMLArchiveExporter extends AbstractArchiveExporter
   @Autowired private VelocityEngine velocity;
 
   @Autowired private MessageSourceUtils messages;
-  @Autowired private UserLocaleService userLocaleService;
 
   @Override
   protected void preZip(
@@ -68,42 +67,48 @@ public class HTMLArchiveExporter extends AbstractArchiveExporter
                 getLinkToDocFile(exported), exported.getExportedRecord().getName(), true));
       }
     }
-    generateAZIndex(context.getArchiveAssmblyFlder(), archived);
+    generateAZIndex(context.getArchiveAssmblyFlder(), archived, context.getLocale());
     Set<ArchivalNfsFile> allNfs =
-        generateSummaryNfsExports(context.getArchiveAssmblyFlder(), archived);
+        generateSummaryNfsExports(context.getArchiveAssmblyFlder(), archived, context.getLocale());
 
     // we want escaped description for index file
     String escapedDescription = StringEscapeUtils.escapeHtml4(aconfig.getDescription());
     manifest.addItem(ArchiveManifest.DESCRIPTION, escapedDescription);
-    String html = processIndexTemplate(links, "Export Root", manifest, allNfs.size() > 0);
+    String html =
+        processIndexTemplate(
+            links, "Export Root", manifest, allNfs.size() > 0, context.getLocale());
     FileUtils.write(indexFile, html, "UTF-8");
 
-    processArchiveFolder(exportList, context.getArchiveAssmblyFlder(), archived, topLevelFolders);
+    processArchiveFolder(
+        exportList,
+        context.getArchiveAssmblyFlder(),
+        archived,
+        topLevelFolders,
+        context.getLocale());
   }
 
   private Set<ArchivalNfsFile> generateSummaryNfsExports(
-      File archiveAssmblyFlder, List<ExportedRecord> archived) throws IOException {
+      File archiveAssmblyFlder, List<ExportedRecord> archived, Locale locale) throws IOException {
     File nfsFile = new File(archiveAssmblyFlder, NFS_LINKS_HTML);
     // filter duplicates
     Set<ArchivalNfsFile> allNfs = getAllNfsLinksInExport(archived);
-    String allNfsLinksString = processNfsExportsTemplate(allNfs);
+    String allNfsLinksString = processNfsExportsTemplate(allNfs, locale);
     FileUtils.write(nfsFile, allNfsLinksString, "UTF-8");
     return allNfs;
   }
 
-  private String processNfsExportsTemplate(Set<ArchivalNfsFile> allNfs) {
+  private String processNfsExportsTemplate(Set<ArchivalNfsFile> allNfs, Locale locale) {
     Map<String, Object> velocityModel = new HashMap<String, Object>();
     velocityModel.put("nfsList", allNfs);
-    velocityModel.put(
-        "msg", new LocaleBoundMessages(messages, userLocaleService.getDefaultLocale()));
+    velocityModel.put("msg", new LocaleBoundMessages(messages, locale));
     String msg =
         VelocityEngineUtils.mergeTemplateIntoString(
             velocity, "nfsExports.vm", "UTF-8", velocityModel);
     return msg;
   }
 
-  private void generateAZIndex(File archiveAssmblyFlder, List<ExportedRecord> archived)
-      throws IOException {
+  private void generateAZIndex(
+      File archiveAssmblyFlder, List<ExportedRecord> archived, Locale locale) throws IOException {
     File azIndexFile = new File(archiveAssmblyFlder, "a-zIndex.html");
     List<IndexItem> allLinks = new ArrayList<IndexItem>();
 
@@ -112,7 +117,7 @@ public class HTMLArchiveExporter extends AbstractArchiveExporter
           new IndexItem(getLinkToDocFile(exported), exported.getExportedRecord().getName(), true));
     }
     Collections.sort(allLinks);
-    String azIndexString = processAZIndexTemplate(allLinks);
+    String azIndexString = processAZIndexTemplate(allLinks, locale);
     FileUtils.write(azIndexFile, azIndexString, "UTF-8");
   }
 
@@ -218,7 +223,8 @@ public class HTMLArchiveExporter extends AbstractArchiveExporter
       ImmutableExportRecordList exportList,
       File archiveAssmblyFlder,
       List<ExportedRecord> archived,
-      List<ArchiveFolder> archiveFolders)
+      List<ArchiveFolder> archiveFolders,
+      Locale locale)
       throws IOException {
     for (ArchiveFolder folder : archiveFolders) {
       File indexFile = createIndexFileForFolder(archiveAssmblyFlder, folder);
@@ -235,9 +241,9 @@ public class HTMLArchiveExporter extends AbstractArchiveExporter
         }
       }
 
-      String html = processIndexTemplate(links, folder.getName(), null, false);
+      String html = processIndexTemplate(links, folder.getName(), null, false, locale);
       FileUtils.write(indexFile, html, "UTF-8");
-      processArchiveFolder(exportList, archiveAssmblyFlder, archived, children);
+      processArchiveFolder(exportList, archiveAssmblyFlder, archived, children, locale);
     }
   }
 
@@ -256,25 +262,24 @@ public class HTMLArchiveExporter extends AbstractArchiveExporter
       List<IndexItem> indexItems,
       String pageTitle,
       ArchiveManifest manifest,
-      boolean includeLinkToNfsEports) {
+      boolean includeLinkToNfsEports,
+      Locale locale) {
     Map<String, Object> velocityModel = new HashMap<String, Object>();
     velocityModel.put("indexItems", indexItems);
     velocityModel.put("folderName", pageTitle);
     velocityModel.put("manifest", manifest);
     velocityModel.put("includeLinkToNfsEports", includeLinkToNfsEports);
-    velocityModel.put(
-        "msg", new LocaleBoundMessages(messages, userLocaleService.getDefaultLocale()));
+    velocityModel.put("msg", new LocaleBoundMessages(messages, locale));
     String msg =
         VelocityEngineUtils.mergeTemplateIntoString(
             velocity, "htmlIndex.vm", "UTF-8", velocityModel);
     return msg;
   }
 
-  private String processAZIndexTemplate(List<IndexItem> indexItems) {
+  private String processAZIndexTemplate(List<IndexItem> indexItems, Locale locale) {
     Map<String, Object> velocityModel = new HashMap<String, Object>();
     velocityModel.put("indexItems", indexItems);
-    velocityModel.put(
-        "msg", new LocaleBoundMessages(messages, userLocaleService.getDefaultLocale()));
+    velocityModel.put("msg", new LocaleBoundMessages(messages, locale));
     String msg =
         VelocityEngineUtils.mergeTemplateIntoString(
             velocity, "a-zIndex.vm", "UTF-8", velocityModel);

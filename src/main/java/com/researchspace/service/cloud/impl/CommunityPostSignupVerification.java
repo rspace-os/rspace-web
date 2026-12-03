@@ -71,8 +71,12 @@ public class CommunityPostSignupVerification implements IPostUserSignup {
     model.put("verifyLink", createVerifyLink(upc.getToken()));
 
     EmailContent content =
-        emailContentGenerator.render(
-            "email.cloud.signupVerification.subject", SIGNUP_VERIFICATION_TEMPLATE, model);
+        emailContentGenerator.renderFor(
+            newUser,
+            "email.cloud.signupVerification.subject",
+            null,
+            SIGNUP_VERIFICATION_TEMPLATE,
+            model);
     log.info("Sending mail to " + newUser.getUsername() + " at " + newUser.getEmail());
     emailSender.sendEmail(content, List.of(newUser.getEmail()), null);
   }

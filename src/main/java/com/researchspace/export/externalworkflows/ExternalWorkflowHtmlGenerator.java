@@ -9,7 +9,6 @@ import com.researchspace.model.externalWorkflows.ExternalWorkFlowData;
 import com.researchspace.model.externalWorkflows.ExternalWorkFlowInvocation;
 import com.researchspace.service.LocaleBoundMessages;
 import com.researchspace.service.MessageSourceUtils;
-import com.researchspace.service.UserLocaleService;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
@@ -17,6 +16,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -37,32 +37,35 @@ public class ExternalWorkflowHtmlGenerator {
 
   @Autowired private VelocityEngine velocityEngine;
   @Autowired private MessageSourceUtils messages;
-  @Autowired private UserLocaleService userLocaleService;
 
-  public String getHtmlForExternalWorkflowData(Set<ExternalWorkFlowData> externalWorkFlowData) {
+  /** Renders the workflow table with its labels in {@code locale}, the exporter's language. */
+  public String getHtmlForExternalWorkflowData(
+      Set<ExternalWorkFlowData> externalWorkFlowData, Locale locale) {
     if (externalWorkFlowData == null || externalWorkFlowData.isEmpty()) {
       return "";
     }
-    return renderRows(createRowsForExternalWorkflowData(externalWorkFlowData));
+    return renderRows(createRowsForExternalWorkflowData(externalWorkFlowData), locale);
   }
 
   public String getHtmlForArchivedExternalWorkflowData(
       Set<ArchiveExternalWorkFlowData> externalWorkFlowData,
-      Set<ArchiveExternalWorkFlowInvocation> invocations) {
+      Set<ArchiveExternalWorkFlowInvocation> invocations,
+      Locale locale) {
     if (externalWorkFlowData == null || externalWorkFlowData.isEmpty()) {
       return "";
     }
-    return renderRows(createRowsForArchivedExternalWorkflowData(externalWorkFlowData, invocations));
+    return renderRows(
+        createRowsForArchivedExternalWorkflowData(externalWorkFlowData, invocations), locale);
   }
 
   void setUrlPrefix(String urlPrefix) {
     this.urlPrefix = urlPrefix;
   }
 
-  private String renderRows(List<ExternalWorkflowTableData> rows) {
+  private String renderRows(List<ExternalWorkflowTableData> rows, Locale locale) {
     Map<String, Object> context = new HashMap<>();
     context.put("rows", rows);
-    context.put("msg", new LocaleBoundMessages(messages, userLocaleService.getDefaultLocale()));
+    context.put("msg", new LocaleBoundMessages(messages, locale));
     return VelocityEngineUtils.mergeTemplateIntoString(
         velocityEngine, "pdf/external-workflow-table.vm", "UTF-8", context);
   }
