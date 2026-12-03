@@ -80,11 +80,12 @@ export function CalendarResourceSchedule({
     centerMinute: 13 * 60,
   });
   const timelineScrollSync = useDayTimelineScrollSync();
-  const dates = React.useMemo(() => periodDates(date, view), [date, view]);
+  const dates = periodDates(date, view);
+  // Indexes the events once per change of events or period, not on every render.
   const eventsByResourceAndDate = React.useMemo(() => {
     const index = new Map<string, BookingListDocument[]>();
     for (const event of events) {
-      for (const day of dates) {
+      for (const day of periodDates(date, view)) {
         if (!occursOn(event, day, timezone)) continue;
         const key = `${event.target.globalId}|${day}`;
         const rows = index.get(key) ?? [];
@@ -94,8 +95,9 @@ export function CalendarResourceSchedule({
     }
     for (const rows of index.values()) rows.sort((left, right) => Temporal.Instant.compare(left.start, right.start));
     return index;
-  }, [dates, events, timezone]);
+  }, [date, view, events, timezone]);
   const calendarRef = useScrollToToday(date, view, today);
+  // Deduplicates and sorts the rows only when the events or the resource list change.
   const resourceRows = React.useMemo(
     () =>
       [

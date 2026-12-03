@@ -70,10 +70,7 @@ export function useCalendarContentData() {
     initialState: { visibleFields: ["target"] },
     features: { sorting: false, columns: false },
   });
-  const resourceTargetIds = React.useMemo(
-    () => resourceTable.tableProps.rows.flatMap((row) => (row.target ? [row.target.globalId] : [])),
-    [resourceTable.tableProps.rows],
-  );
+  const resourceTargetIds = resourceTable.tableProps.rows.flatMap((row) => (row.target ? [row.target.globalId] : []));
   const events = useCalendarEvents(
     dates[0],
     dates.at(-1) ?? dates[0],
@@ -84,6 +81,7 @@ export function useCalendarContentData() {
       (layout !== "resources" ||
         (resourceTable.tableProps.status !== "loading" && resourceTable.tableProps.status !== "refreshing")),
   );
+  // Keeps the resource list's identity between renders, so the resource schedule's memoized rows hold.
   const resourceTargets = React.useMemo(
     () => resourceTable.tableProps.rows.flatMap((row) => (row.target ? [row.target] : [])),
     [resourceTable.tableProps.rows],
