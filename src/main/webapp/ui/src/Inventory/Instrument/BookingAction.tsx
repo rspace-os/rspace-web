@@ -8,7 +8,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { FEATURE_FLAGS } from "@/featureFlags/generatedFeatureFlags";
 import { useIsFeatureFlagEnabled } from "@/featureFlags/queries";
-import { findBookingConfigurationByTarget } from "@/modules/booking/pages/bookable-items/bookingConfiguration";
+import { optionalBookingConfigurationTargetQuery } from "@/modules/booking/pages/bookable-items/bookingConfigurationApi";
 
 type BookingActionProps = {
   globalId: string | null;
@@ -17,10 +17,8 @@ type BookingActionProps = {
 
 function EnabledBookingAction({ globalId, isOwner }: { globalId: string; isOwner: boolean }) {
   const { t } = useTranslation("inventory");
-  const configuration = useQuery({
-    queryKey: ["api-v2", "booking-configurations", "inventory-action", globalId],
-    queryFn: ({ signal }) => findBookingConfigurationByTarget(globalId, signal),
-  });
+  // Plain useQuery: an optional read, whose suspense fallback would hide the instrument form.
+  const configuration = useQuery(optionalBookingConfigurationTargetQuery(globalId));
 
   if (!configuration.isSuccess) return null;
 
