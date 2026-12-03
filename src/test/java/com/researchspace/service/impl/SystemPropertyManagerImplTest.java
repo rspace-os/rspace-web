@@ -12,7 +12,6 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.researchspace.dao.SystemPropertyDao;
-import com.researchspace.i18n.LanguageSettings;
 import com.researchspace.model.Community;
 import com.researchspace.model.Role;
 import com.researchspace.model.User;
@@ -120,10 +119,11 @@ class SystemPropertyManagerImplTest {
   void languageSettingsAreRefusedByEverySave() {
     User sysadmin = TestFactory.createAnyUser("sysadmin");
     sysadmin.addRole(Role.SYSTEM_ROLE);
+    String stored = "{\"enabled\":[\"en-US\"],\"default\":\"en-US\"}";
     SystemPropertyValue languages =
         new SystemPropertyValue(
             new SystemProperty(createAPropertyDescriptor("ui.languages", SettingsType.TEXT, "")),
-            LanguageSettings.SEED_JSON);
+            stored);
     when(dao.get(7L)).thenReturn(languages);
     when(dao.findByPropertyNameAndCommunity("ui.languages", null)).thenReturn(languages);
     String changed = "{}";
@@ -138,7 +138,7 @@ class SystemPropertyManagerImplTest {
         () -> manager.save("UI.LANGUAGES", changed, sysadmin));
     assertThrows(LocalizedIllegalArgumentException.class, () -> manager.save(languages, sysadmin));
 
-    assertEquals(LanguageSettings.SEED_JSON, languages.getValue());
+    assertEquals(stored, languages.getValue());
     verify(dao, never()).save(any());
   }
 

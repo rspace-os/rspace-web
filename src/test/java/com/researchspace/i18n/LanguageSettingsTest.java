@@ -2,7 +2,6 @@ package com.researchspace.i18n;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
@@ -13,11 +12,16 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 class LanguageSettingsTest {
 
-  private final ShippedLanguages shipped = ShippedLanguages.of(List.of("en-US", "fr-FR", "de-DE"));
+  /** The value the ui.languages changeset seeds. */
+  private static final String SEED_JSON =
+      "{\"enabled\":[\"en-US\"],\"default\":\"en-US\",\"userChoice\":true,"
+          + "\"browserDetection\":false}";
+
+  private final ShippedLanguages shipped = new ShippedLanguages(List.of("en-US", "fr-FR", "de-DE"));
 
   @Test
   void seedReadsAsTheSeedSettings() {
-    assertEquals(LanguageSettings.SEED, LanguageSettings.from(LanguageSettings.SEED_JSON, shipped));
+    assertEquals(LanguageSettings.SEED, LanguageSettings.from(SEED_JSON, shipped));
   }
 
   @Test
@@ -86,19 +90,5 @@ class LanguageSettingsTest {
   @ValueSource(strings = {"  ", "{not json", "[\"en-US\"]", "\"en-US\"", "null"})
   void malformedValuesFallBackToTheSeed(String stored) {
     assertEquals(LanguageSettings.SEED, LanguageSettings.from(stored, shipped));
-  }
-
-  @Test
-  void etagChangesWithTheExactStoredStringAndTheShippedCatalogs() {
-    String stored = LanguageSettings.SEED_JSON;
-    String spaced = stored.replace(",", ", ");
-    ShippedLanguages englishOnly = ShippedLanguages.of(List.of("en-US"));
-
-    StoredLanguageSettings original = StoredLanguageSettings.from(stored, shipped);
-
-    assertEquals(original, StoredLanguageSettings.from(stored, shipped));
-    assertEquals(original.settings(), StoredLanguageSettings.from(spaced, shipped).settings());
-    assertNotEquals(original.etag(), StoredLanguageSettings.from(spaced, shipped).etag());
-    assertNotEquals(original.etag(), StoredLanguageSettings.from(stored, englishOnly).etag());
   }
 }

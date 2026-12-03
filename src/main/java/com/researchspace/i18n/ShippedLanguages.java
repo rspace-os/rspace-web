@@ -34,7 +34,8 @@ public class ShippedLanguages {
     this(messageSource.getLocaleTags());
   }
 
-  ShippedLanguages(Collection<String> catalogTags) {
+  /** The shipped languages for the given catalog folder tags. */
+  public ShippedLanguages(Collection<String> catalogTags) {
     List<ShippedLanguage> languages = new ArrayList<>();
     for (String folder : catalogTags) {
       Locale locale = Locale.forLanguageTag(folder);
@@ -56,11 +57,6 @@ public class ShippedLanguages {
             .collect(
                 Collectors.toMap(
                     ShippedLanguage::tag, l -> l, (first, second) -> first, LinkedHashMap::new));
-  }
-
-  /** Creates the shipped languages for the given catalog tags; for tests. */
-  public static ShippedLanguages of(Collection<String> catalogTags) {
-    return new ShippedLanguages(catalogTags);
   }
 
   /** The shipped language whose tag is {@code tag} once canonicalised, if any. */
