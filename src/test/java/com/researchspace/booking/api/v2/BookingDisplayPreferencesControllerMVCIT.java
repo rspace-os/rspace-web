@@ -159,7 +159,9 @@ class BookingDisplayPreferencesControllerMVCIT {
                 .header("apiKey", fixture.userKey())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(validBodyWith(Map.of("unknown", true))))
-        .andExpect(status().isBadRequest());
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.invalidParams[0].name").value("unknown"))
+        .andExpect(jsonPath("$.invalidParams[0].reason").value("unknownField"));
   }
 
   @Test
