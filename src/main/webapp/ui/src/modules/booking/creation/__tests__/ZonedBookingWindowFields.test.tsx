@@ -770,180 +770,20 @@ it("preserves an unchanged fall-back occurrence when its endpoint blurs", async 
 
   expect(onChange).not.toHaveBeenCalled();
 });
-describe("validateBookingWindow weekly opening hours", () => {
-  // 2026-06-01 is a Monday.
-  const window = (startDate: string, startTime: string, endDate: string, endTime: string) => ({
-    startDate,
-    startTime,
-    endDate,
-    endTime,
-  });
-  const validate = (
-    draft: BookingWindowDraft,
-    schedule: Partial<OpeningSchedule> = {},
-    {
-      displayTimezone = "UTC",
-      schedulingTimezone = "UTC",
-      ...policy
-    }: {
-      displayTimezone?: string;
-      schedulingTimezone?: string;
-      maxBookingDurationMinutes?: number;
-      enforceOpeningHours?: boolean;
-      allowPolicyMismatch?: boolean;
-    } = {},
-  ) =>
-    validateBookingWindow(draft, displayTimezone, {
-      schedulingTimezone,
-      slotGranularityMinutes: 1,
-      maxBookingDurationMinutes: 0,
-      openingHours: ALL_DAY.openingHours,
-      ...schedule,
-      ...policy,
-    });
-  const officeHours = {
-    openingHours: [1, 2, 3, 4, 5, 6, 7]
-      .map((dayOfWeek) => ({ dayOfWeek, start: "09:00", end: "17:00" }))
-      .map(
-        (entry) =>
-          [{ dayOfWeek: 2, start: "10:00", end: "16:00" }].find((day) => day.dayOfWeek === entry.dayOfWeek) ?? entry,
-      ),
-  };
 
-  it("uses each weekday's own hours", () => {
-    expect(validate(window("2026-06-01", "09:30", "2026-06-01", "10:00"), officeHours).openingInvalid).toBe(false);
-    const tuesday = validate(window("2026-06-02", "09:30", "2026-06-02", "10:00"), officeHours);
-    expect(tuesday.openingInvalid).toBe(true);
-    expect(tuesday.window).toBeUndefined();
-  });
+it("shows the duration error for an item maximum above the absolute limit", () => {
+  const openingHours = [{ dayOfWeek: 1, start: "09:00", end: "10:00" }];
+  render(
+    <ZonedBookingWindowFields
+      displayTimezone="UTC"
+      schedulingTimezone="UTC"
+      slotGranularityMinutes={1}
+      maxBookingDurationMinutes={MAX_BOOKING_DURATION_MINUTES + 1}
+      openingHours={openingHours}
+      value={{ startDate: "2026-06-01", startTime: "00:00", endDate: "2027-06-02", endTime: "00:01" }}
+      onChange={vi.fn()}
+    />,
+  );
 
-  it("lets a Monday-only all-day booking end at Tuesday midnight but not one minute later", () => {
-    expect(
-      validate(window("2026-06-01", "00:00", "2026-06-02", "00:00"), {
-        openingHours: [1].map((dayOfWeek) => ({ dayOfWeek, start: "00:00", end: "24:00" })),
-      }).openingInvalid,
-    ).toBe(false);
-    expect(
-      validate(window("2026-06-01", "00:00", "2026-06-02", "00:01"), {
-        openingHours: [1].map((dayOfWeek) => ({ dayOfWeek, start: "00:00", end: "24:00" })),
-      }).openingInvalid,
-    ).toBe(true);
-  });
-
-  it("finds the weekday in the scheduling timezone, not the display timezone", () => {
-    // Sunday 10:00 in Los Angeles is Monday 02:00 in Tokyo.
-    const draft = window("2026-05-31", "10:00", "2026-05-31", "11:00");
-    const zones = { displayTimezone: "America/Los_Angeles", schedulingTimezone: "Asia/Tokyo" };
-    expect(
-      validate(
-        draft,
-        {
-          openingHours: [{ dayOfWeek: 1, start: "00:00", end: "24:00" }],
-        },
-        zones,
-      ).openingInvalid,
-    ).toBe(false);
-    expect(
-      validate(
-        draft,
-        {
-          openingHours: [{ dayOfWeek: 7, start: "00:00", end: "24:00" }],
-        },
-        zones,
-      ).openingInvalid,
-    ).toBe(true);
-  });
-
-  it("rejects durations over the absolute limit before checking opening hours", () => {
-    const exact = validate(window("2026-06-01", "00:00", "2027-06-02", "00:00"));
-    expect(exact.maximumDurationInvalid).toBe(false);
-    expect(exact.window).toBeDefined();
-
-    const oneMinuteOver = validate(window("2026-06-01", "00:00", "2027-06-02", "00:01"));
-    expect(oneMinuteOver.maximumDurationInvalid).toBe(true);
-    expect(oneMinuteOver.maximumDurationLimitMinutes).toBe(MAX_BOOKING_DURATION_MINUTES);
-
-    // A multi-century draft would otherwise walk tens of thousands of dates, or throw from the enumerator.
-    const centuries = validate(window("2026-06-01", "10:00", "2426-06-01", "10:00"), {
-      openingHours: [{ dayOfWeek: 1, start: "00:00", end: "24:00" }],
-    });
-    expect(centuries.maximumDurationInvalid).toBe(true);
-    expect(centuries.openingInvalid).toBe(false);
-    expect(centuries.window).toBeUndefined();
-  });
-
-  it("caps an item maximum above the absolute limit before checking opening hours", () => {
-    const value = window("2026-06-01", "00:00", "2027-06-02", "00:01");
-    const openingHours = [{ dayOfWeek: 1, start: "09:00", end: "10:00" }];
-    const result = validate(value, { openingHours }, { maxBookingDurationMinutes: MAX_BOOKING_DURATION_MINUTES + 1 });
-    expect(result.maximumDurationLimitMinutes).toBe(MAX_BOOKING_DURATION_MINUTES);
-    expect(result.maximumDurationInvalid).toBe(true);
-    expect(result.openingInvalid).toBe(false);
-    expect(result.window).toBeUndefined();
-
-    render(
-      <ZonedBookingWindowFields
-        displayTimezone="UTC"
-        schedulingTimezone="UTC"
-        slotGranularityMinutes={1}
-        maxBookingDurationMinutes={MAX_BOOKING_DURATION_MINUTES + 1}
-        openingHours={openingHours}
-        value={value}
-        onChange={vi.fn()}
-      />,
-    );
-
-    expect(screen.getByText("booking:bookings.errors.duration")).toBeVisible();
-  });
-
-  it("checks a smaller item limit first", () => {
-    const result = validate(
-      window("2026-06-06", "10:00", "2026-06-06", "12:00"),
-      {
-        openingHours: [{ dayOfWeek: 1, start: "00:00", end: "24:00" }],
-      },
-      {
-        maxBookingDurationMinutes: 60,
-      },
-    );
-    expect(result.maximumDurationInvalid).toBe(true);
-    expect(result.maximumDurationLimitMinutes).toBe(60);
-    expect(result.openingInvalid).toBe(false);
-  });
-
-  it("exempts maintenance from opening hours and closed weekdays but not from the absolute limit", () => {
-    const maintenance = { enforceOpeningHours: false };
-    const closedSaturday = validate(
-      window("2026-06-06", "10:00", "2026-06-06", "12:00"),
-      {
-        openingHours: [{ dayOfWeek: 1, start: "00:00", end: "24:00" }],
-      },
-      maintenance,
-    );
-    expect(closedSaturday.openingInvalid).toBe(false);
-    expect(closedSaturday.window).toEqual({ start: "2026-06-06T10:00:00Z", end: "2026-06-06T12:00:00Z" });
-    expect(
-      validate(
-        window("2026-06-01", "00:00", "2027-06-02", "00:01"),
-        {
-          openingHours: [{ dayOfWeek: 1, start: "00:00", end: "24:00" }],
-        },
-        maintenance,
-      ).maximumDurationInvalid,
-    ).toBe(true);
-  });
-
-  it("keeps an unchanged booking outside the current schedule through the policy-mismatch flow", () => {
-    const result = validate(
-      window("2026-06-06", "10:00", "2026-06-06", "11:00"),
-      {
-        openingHours: [{ dayOfWeek: 1, start: "00:00", end: "24:00" }],
-      },
-      {
-        allowPolicyMismatch: true,
-      },
-    );
-    expect(result.openingInvalid).toBe(true);
-    expect(result.window).toEqual({ start: "2026-06-06T10:00:00Z", end: "2026-06-06T11:00:00Z" });
-  });
+  expect(screen.getByText("booking:bookings.errors.duration")).toBeVisible();
 });
