@@ -68,6 +68,13 @@ export function useLoadedBookableItemPageActions({ configuration, globalId }: Lo
       resetScroll: false,
     });
 
+  /** Rereads the item after a conflict, so the page shows the version the server holds. */
+  const refetchOnConflict = (statuses: readonly number[]) => async (error: unknown) => {
+    if (error instanceof ApiV2ProblemError && statuses.includes(error.status)) {
+      await queryClient.refetchQueries({ queryKey: bookingConfigurationTargetQuery(globalId).queryKey });
+    }
+  };
+
   const updateOperation = useUpdateBookingConfiguration();
   const deleteOperation = useDeleteBookingConfiguration();
   const leaveOperation = useLeaveBookingConfigurationAccess();
@@ -82,12 +89,8 @@ export function useLoadedBookableItemPageActions({ configuration, globalId }: Lo
       leaveEdit();
     },
     onError: async (error) => {
-      if (error instanceof ApiV2ProblemError && error.status === 412) {
-        setStaleEdit(true);
-        await queryClient.refetchQueries({
-          queryKey: bookingConfigurationTargetQuery(globalId).queryKey,
-        });
-      }
+      if (error instanceof ApiV2ProblemError && error.status === 412) setStaleEdit(true);
+      await refetchOnConflict([412])(error);
       // The mutation re-enables Save only after this callback settles.
       focusAfterRender(saveButtonRef);
     },
@@ -108,13 +111,7 @@ export function useLoadedBookableItemPageActions({ configuration, globalId }: Lo
       // The mutation re-enables the actions button only after this callback settles.
       focusAfterRender(actionsButtonRef);
     },
-    onError: async (error) => {
-      if (error instanceof ApiV2ProblemError && error.status === 412) {
-        await queryClient.refetchQueries({
-          queryKey: bookingConfigurationTargetQuery(globalId).queryKey,
-        });
-      }
-    },
+    onError: refetchOnConflict([412]),
   });
   const restoreMutation = useMutation({
     mutationFn: () =>
@@ -132,13 +129,7 @@ export function useLoadedBookableItemPageActions({ configuration, globalId }: Lo
       // The mutation re-enables the actions button only after this callback settles.
       focusAfterRender(actionsButtonRef);
     },
-    onError: async (error) => {
-      if (error instanceof ApiV2ProblemError && error.status === 412) {
-        await queryClient.refetchQueries({
-          queryKey: bookingConfigurationTargetQuery(globalId).queryKey,
-        });
-      }
-    },
+    onError: refetchOnConflict([412]),
   });
   const permanentDeleteMutation = useMutation({
     mutationFn: () =>
@@ -152,13 +143,7 @@ export function useLoadedBookableItemPageActions({ configuration, globalId }: Lo
       setPermanentDeleteOpen(false);
       void navigate({ to: "/booking/config/bookable-items", ignoreBlocker: true });
     },
-    onError: async (error) => {
-      if (error instanceof ApiV2ProblemError && (error.status === 409 || error.status === 412)) {
-        await queryClient.refetchQueries({
-          queryKey: bookingConfigurationTargetQuery(globalId).queryKey,
-        });
-      }
-    },
+    onError: refetchOnConflict([409, 412]),
   });
   const leaveMutation = useMutation({
     mutationFn: () => leaveOperation.mutateAsync({ id: configuration.id }),
