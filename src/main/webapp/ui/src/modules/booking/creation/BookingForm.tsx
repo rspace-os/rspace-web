@@ -228,6 +228,7 @@ export function BookingForm(props: BookingFormProps) {
     () => convertDraft(draft, formTimezones, displayTimezone),
     [draft, formTimezones, displayTimezone],
   );
+  // The last timeline adjustment applied, so a re-render with the same adjustment leaves later edits alone.
   const appliedWindowAdjustment = useRef<BookingWindowDraft | undefined>(undefined);
   const [attemptedAt, setAttemptedAt] = useState<number>();
   const attempted = attemptedAt !== undefined;
@@ -238,6 +239,7 @@ export function BookingForm(props: BookingFormProps) {
   const purpose = useField(form, { path: ["purpose"] }).input;
   const purposeValue = typeof purpose === "string" ? purpose : "";
   const [submitting, setSubmitting] = useState(false);
+  // A synchronous single-request guard: a second submit in the same render cannot see `submitting` yet.
   const submittingRef = useRef(false);
   const generatedFormId = useId();
   const formId = props.formId ?? generatedFormId;
@@ -251,6 +253,7 @@ export function BookingForm(props: BookingFormProps) {
   });
   const busy = props.pending || submitting;
   const [previousInitialTarget, setPreviousInitialTarget] = useState(initialTarget);
+  // The adjustment arrives as a prop from the timeline; it replaces the window and nothing else.
   useEffect(() => {
     const adjustment = props.windowAdjustment;
     if (!adjustment || adjustment === appliedWindowAdjustment.current) return;
@@ -348,6 +351,7 @@ export function BookingForm(props: BookingFormProps) {
     purposeValue !== initialState.purpose;
   const bookingInPast = hasPastStart();
   const notifyStateChange = useEffectEvent((state: BookingFormState) => props.onStateChange?.(state));
+  // Parents mirror the form's state, including the initial state that no handler reports.
   useEffect(() => {
     notifyStateChange({ target, draft: displayDraft, window, enteredWindow, purpose: purposeValue, eventKind, dirty });
   }, [dirty, displayDraft, enteredWindow, eventKind, purposeValue, target, window]);
