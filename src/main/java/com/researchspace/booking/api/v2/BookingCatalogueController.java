@@ -12,6 +12,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.extensions.Extension;
 import io.swagger.v3.oas.annotations.extensions.ExtensionProperty;
+import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.constraints.Max;
@@ -76,7 +77,9 @@ public class BookingCatalogueController {
       @RequestParam(name = "type", required = false) List<String> targetTypes,
       @RequestParam(name = "location", required = false) List<String> locations,
       @RequestParam(required = false) BookingCatalogueManager.Capability capability,
-      @RequestParam(required = false) String availability,
+      @Parameter(schema = @Schema(allowableValues = {"available-now", "free-later-today"}))
+          @RequestParam(required = false)
+          String availability,
       @Parameter(description = "Inclusive interval start.") @RequestParam(required = false)
           Instant start,
       @Parameter(description = "Exclusive interval end.") @RequestParam(required = false)
