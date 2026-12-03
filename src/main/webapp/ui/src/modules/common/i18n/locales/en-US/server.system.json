@@ -126,6 +126,7 @@
     "config": {
       "button": {
         "label": "Configuration",
+        "languages": "Languages",
         "ldap": "LDAP Settings",
         "netFileSystem": "Institutional File Systems",
         "ror": "ROR Registry",

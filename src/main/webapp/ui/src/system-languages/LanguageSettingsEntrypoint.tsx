@@ -1,0 +1,92 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { StrictMode } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { ensureApiV2TokenProvider } from "@/modules/common/api/v2/tokenProvider";
+import I18nRoot from "@/modules/common/i18n/I18nRoot";
+import { baseUiRichTextComponents } from "@/modules/common/i18n/TransRichText";
+import { Spinner } from "@/modules/common/ui/spinner";
+import { adoptIslandStyles } from "./islandStyles";
+import { LanguageSettingsSection } from "./LanguageSettingsSection";
+import { SectionErrorBoundary } from "./SectionErrorBoundary";
+
+/*
+ * System > Configuration > Languages, the first Base UI island on a JSP page. config.jsp loads every other section
+ * into #mainArea; this one renders into its own #languagesArea, in a shadow root so Tailwind's preflight and the legacy
+ * Bootstrap styles never meet.
+ */
+
+let open: { root: Root; queryClient: QueryClient } | undefined;
+
+function areas() {
+  return {
+    mainArea: document.getElementById("mainArea"),
+    languagesArea: document.getElementById("languagesArea"),
+  };
+}
+
+/** Renders the section into #languagesArea and hides #mainArea; a pending legacy response then lands out of sight. */
+export function openLanguagesSection(): void {
+  const { mainArea, languagesArea } = areas();
+  if (!languagesArea) return;
+  closeLanguagesSection();
+  ensureApiV2TokenProvider();
+
+  const host = document.createElement("div");
+  languagesArea.replaceChildren(host);
+  const shadowRoot = host.attachShadow({ mode: "open" });
+  adoptIslandStyles(shadowRoot);
+  const container = document.createElement("div");
+  // html and body rules do not reach into the shadow root.
+  container.className = "bg-background font-sans text-base text-foreground antialiased";
+  shadowRoot.appendChild(container);
+
+  mainArea?.setAttribute("hidden", "");
+  languagesArea.removeAttribute("hidden");
+
+  const queryClient = new QueryClient();
+  const root = createRoot(container);
+  open = { root, queryClient };
+  root.render(
+    <StrictMode>
+      <QueryClientProvider client={queryClient}>
+        <I18nRoot
+          namespaces={["system"]}
+          componentMap={baseUiRichTextComponents}
+          fallback={<Spinner className="m-4" />}
+        >
+          <SectionErrorBoundary>
+            <LanguageSettingsSection />
+          </SectionErrorBoundary>
+        </I18nRoot>
+      </QueryClientProvider>
+    </StrictMode>,
+  );
+}
+
+/** Unmounts the section, discarding unsaved edits, and shows #mainArea again. */
+export function closeLanguagesSection(): void {
+  const { mainArea, languagesArea } = areas();
+  if (open) {
+    open.root.unmount();
+    open.queryClient.clear();
+    open = undefined;
+  }
+  languagesArea?.replaceChildren();
+  languagesArea?.setAttribute("hidden", "");
+  mainArea?.removeAttribute("hidden");
+}
+
+/** One delegated listener for the section buttons: Languages opens the section, any other button closes it. */
+function onSectionButtonClick(event: MouseEvent): void {
+  if (!(event.target instanceof Element)) return;
+  const button = event.target.closest(".buttonsBelowTopBar a");
+  if (!button) return;
+  if (button.id === "languagesLink") {
+    event.preventDefault();
+    openLanguagesSection();
+  } else if (open) {
+    closeLanguagesSection();
+  }
+}
+
+document.addEventListener("click", onSectionButtonClick);
