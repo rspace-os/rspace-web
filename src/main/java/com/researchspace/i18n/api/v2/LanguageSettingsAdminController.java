@@ -18,6 +18,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.util.List;
+import org.springframework.http.ETag;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -181,16 +182,16 @@ public final class LanguageSettingsAdminController {
           @RequestHeader(name = HttpHeaders.IF_MATCH, required = false)
           String ifMatch,
       @RequestAttribute(name = ApiV2Caller.REQUEST_ATTRIBUTE) ApiV2Caller caller) {
-    String etag = ApiV2ConditionalRequest.parseStrongEtag(ifMatch, IF_MATCH_REQUIRED);
+    ETag expected =
+        ETag.create(ApiV2ConditionalRequest.parseStrongEtag(ifMatch, IF_MATCH_REQUIRED));
     StoredLanguageSettings saved =
-        languageSettings.save(
-            etag.substring(1, etag.length() - 1), patch.toPatch(), caller.subject());
+        languageSettings.save(expected.tag(), patch.toPatch(), caller.subject());
     return versioned(saved);
   }
 
   private ResponseEntity<Document> versioned(StoredLanguageSettings stored) {
     return ResponseEntity.ok()
-        .eTag("\"" + stored.etag() + "\"")
+        .eTag(stored.etag())
         .header(HttpHeaders.CACHE_CONTROL, "no-transform")
         .body(Document.from(stored.settings(), shippedLanguages));
   }
