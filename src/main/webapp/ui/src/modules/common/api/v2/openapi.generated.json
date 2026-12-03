@@ -5826,6 +5826,7 @@
           "name" : "availability",
           "required" : false,
           "schema" : {
+            "enum" : [ "available-now", "free-later-today" ],
             "type" : "string"
           }
         }, {

@@ -1490,7 +1490,7 @@ export const SearchBookingCatalogueQueryParams = v.object({
   type: v.optional(v.array(v.string())),
   location: v.optional(v.array(v.string())),
   capability: v.optional(BookingCatalogueCapability),
-  availability: v.optional(v.string()),
+  availability: v.optional(v.picklist(["available-now", "free-later-today"])),
   start: v.optional(
     v.pipe(
       v.string(),
