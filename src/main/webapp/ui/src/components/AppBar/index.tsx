@@ -309,8 +309,8 @@ const isTabKey = (page: string): page is TabKey => TAB_KEYS.some((key) => key ==
 
 /** The account menu's Language entry on the MUI app bar. */
 export type MuiLanguageMenuSlot = {
-  /** Called once the signed-in person has loaded, so the entry is ready before the menu opens. */
-  prefetch: () => void;
+  /** Rendered in the bar once the signed-in person has loaded, so the entry is ready before the menu opens. */
+  prefetch: React.ReactNode;
   /** Rendered in the open account menu, before About RSpace; given a function that closes the account menu. */
   render: (closeAccountMenu: () => void) => React.ReactNode;
 };
@@ -397,10 +397,6 @@ function GalleryAppBar({
     }),
   );
   const isSignedIn = fetchedCurrentUser.tag === "success";
-  const prefetchLanguageMenu = languageMenu?.prefetch;
-  React.useEffect(() => {
-    if (isSignedIn) prefetchLanguageMenu?.();
-  }, [isSignedIn, prefetchLanguageMenu]);
   const [brandingHref, setBrandingHref] = useSessionStorage<string | null>("brandingHref", null);
   React.useEffect(() => {
     FetchingData.getSuccessValue(uiNavigationData).do(({ bannerImgSrc }) => {
@@ -739,6 +735,7 @@ function GalleryAppBar({
                     }
                   : {})}
               />
+              {isSignedIn && languageMenu?.prefetch}
               <Menu
                 id="account-menu"
                 anchorEl={accountMenuAnchorEl}

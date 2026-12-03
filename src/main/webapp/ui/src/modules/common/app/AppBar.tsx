@@ -7,7 +7,6 @@ import {
   SettingsIcon,
   UserIcon,
 } from "lucide-react";
-import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import RSpaceLogo from "@/assets/branding/rspace/logo.svg";
 import RSpaceLogoTight from "@/assets/branding/rspace/logo-tight.svg";
@@ -50,9 +49,6 @@ export default function AuthenticatedAppBar({ renderHamburger, currentPage, lang
   const { t } = useTranslation("common");
   useCurrentUserEventSync();
   const { data: currentUser } = useCurrentUserQuery();
-  const prefetchLanguageMenu = languageMenu?.prefetch;
-  // Renders only once the current user has loaded, so an anonymous visitor never requests the preference.
-  useEffect(() => prefetchLanguageMenu?.(), [prefetchLanguageMenu]);
   const { data: appConfig } = useAppConfigQuery();
   const { data: nextMaintenance } = useNextMaintenanceQuery();
   const config = appConfig ?? DEFAULT_APP_CONFIG;
@@ -144,6 +140,8 @@ export default function AuthenticatedAppBar({ renderHamburger, currentPage, lang
           <BellIcon />
         </a>
         <AccessibilityTips />
+        {/* Renders only once the current user has loaded, so an anonymous visitor never requests the preference. */}
+        {languageMenu?.prefetch}
         <AccountMenu
           currentUser={currentUser}
           bannerImageUrl={config.branding.bannerImageUrl}
