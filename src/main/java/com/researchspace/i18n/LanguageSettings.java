@@ -2,11 +2,10 @@ package com.researchspace.i18n;
 
 import static com.researchspace.i18n.ShippedLanguages.FALLBACK_TAG;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ArrayNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -25,7 +24,10 @@ import lombok.extern.slf4j.Slf4j;
  */
 @Slf4j
 public record LanguageSettings(
-    List<String> enabled, String defaultLanguage, boolean userChoice, boolean browserDetection) {
+    List<String> enabled,
+    @JsonProperty("default") String defaultLanguage,
+    boolean userChoice,
+    boolean browserDetection) {
 
   /**
    * The settings a new installation starts with, also used when the stored value is unusable:
@@ -112,13 +114,11 @@ public record LanguageSettings(
 
   /** The stored form of these settings, as {@link #from(String, ShippedLanguages)} reads it. */
   public String toJson() {
-    ObjectNode root = MAPPER.createObjectNode();
-    ArrayNode enabledNode = root.putArray("enabled");
-    enabled.forEach(enabledNode::add);
-    root.put("default", defaultLanguage);
-    root.put("userChoice", userChoice);
-    root.put("browserDetection", browserDetection);
-    return root.toString();
+    try {
+      return MAPPER.writeValueAsString(this);
+    } catch (JsonProcessingException e) {
+      throw new IllegalStateException("Could not write the UI language settings", e);
+    }
   }
 
   public boolean isEnabled(String canonicalTag) {
