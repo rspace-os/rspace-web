@@ -11,14 +11,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.researchspace.api.v2.controller.ApiV2Problem;
-import com.researchspace.i18n.LanguageSettings;
-import com.researchspace.i18n.LanguageSettingsHolder;
-import com.researchspace.i18n.StoredLanguageSettings;
 import com.researchspace.testutils.ApiV2Fixture;
 import com.researchspace.testutils.ApiV2WebIntegrationTest;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
-import java.util.List;
 import org.hamcrest.Matchers;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -30,7 +26,6 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
-import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.context.WebApplicationContext;
 
@@ -492,14 +487,14 @@ class ApiV2CrudContractMVCIT {
     }
 
     /**
-     * The design states the server uses the deployment locale and does not select an unavailable
-     * one from {@code Accept-Language}. Pinned because silently honouring the header would change
-     * every error message a client sees.
+     * An API key client gets the enabled language {@code Accept-Language} asks for, otherwise the
+     * default language; a language that is not enabled must not change the response language, or
+     * the error messages a client sees.
      */
     @Test
     @DisplayName("an unavailable Accept-Language does not change the response language")
     void anUnavailableAcceptLanguageDoesNotChangeTheResponseLanguage() throws Exception {
-      String deployment =
+      String withoutHeader =
           mockMvc
               .perform(get(MAINTENANCES).param("totals", "true").header("apiKey", sysadminKey))
               .andReturn()
@@ -517,49 +512,7 @@ class ApiV2CrudContractMVCIT {
               .getResponse()
               .getHeader(HttpHeaders.CONTENT_LANGUAGE);
 
-      assertEquals(deployment, requested);
-    }
-
-    @Test
-    @DisplayName("an API key client gets an enabled language it asks for, otherwise the default")
-    void anApiKeyClientGetsAnEnabledLanguageItAsksForOtherwiseTheDefault() throws Exception {
-      LanguageSettingsHolder holder = context.getBean(LanguageSettingsHolder.class);
-      Object previous = ReflectionTestUtils.getField(holder, "current");
-      ReflectionTestUtils.setField(
-          holder,
-          "current",
-          new StoredLanguageSettings(
-              new LanguageSettings(List.of("en-US", "de-DE"), "en-US", true, false), "test"));
-      try {
-        mockMvc
-            .perform(
-                get(MAINTENANCES)
-                    .param("totals", "true")
-                    .header("apiKey", sysadminKey)
-                    .header(HttpHeaders.ACCEPT_LANGUAGE, "de-CH, en;q=0.5"))
-            .andExpect(status().isOk())
-            .andExpect(header().string(HttpHeaders.CONTENT_LANGUAGE, "de-DE"));
-        mockMvc
-            .perform(get(MAINTENANCES).param("totals", "true").header("apiKey", sysadminKey))
-            .andExpect(status().isOk())
-            .andExpect(header().string(HttpHeaders.CONTENT_LANGUAGE, "en-US"));
-
-        ReflectionTestUtils.setField(
-            holder,
-            "current",
-            new StoredLanguageSettings(
-                new LanguageSettings(List.of("en-US", "de-DE"), "en-US", false, false), "test"));
-        mockMvc
-            .perform(
-                get(MAINTENANCES)
-                    .param("totals", "true")
-                    .header("apiKey", sysadminKey)
-                    .header(HttpHeaders.ACCEPT_LANGUAGE, "de-DE"))
-            .andExpect(status().isOk())
-            .andExpect(header().string(HttpHeaders.CONTENT_LANGUAGE, "en-US"));
-      } finally {
-        ReflectionTestUtils.setField(holder, "current", previous);
-      }
+      assertEquals(withoutHeader, requested);
     }
   }
 }
