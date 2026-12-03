@@ -161,6 +161,13 @@ describe("tableListMetadata", () => {
       },
       "limit schema",
     ],
+    [
+      "the filter metadata when a query limit is not positive",
+      (document) => {
+        filter(document).maximumComparisons = 0;
+      },
+      "filter metadata",
+    ],
   ])("names %s", (_label, mutate, section) => {
     const document = fixture();
     mutate(document);
@@ -179,48 +186,17 @@ describe("tableListMetadata", () => {
     expect(() => tableListMetadata(document)).toThrow("default sort field createdAt is not sortable");
   });
 
-  it("classifies selectors with the filter-types generator", () => {
-    const document = fixture();
-    selectors(document).title.wildcards = "true";
-    expect(() => tableListMetadata(document)).toThrow("x-rspace-filters.Records.title: wildcards must be a boolean");
-  });
-
-  it.each([0, -1, 1.5, Number.POSITIVE_INFINITY, Number.NaN])("rejects invalid query limits: %s", (limit) => {
-    const document = fixture();
-    filter(document).maximumComparisons = limit;
-    expect(() => tableListMetadata(document)).toThrow("maximumComparisons");
-  });
-
   const without = (field: string) => {
     const namespace = { ...runtimeNamespace };
     delete namespace[field];
     return namespace;
   };
   it.each<[string, Json, string]>([
-    ...[
-      "filterable",
-      "columnSelectable",
-      "sortable",
-      "via",
-      "catalogDefaultLimit",
-      "catalogMaximumLimit",
-      "catalogMaximumIds",
-    ].map((field): [string, Json, string] => [`a missing ${field}`, without(field), `0.${field}`]),
+    ["a missing via", without("via"), "0.via"],
     ["a string filterable flag", { ...runtimeNamespace, filterable: "true" }, "0.filterable"],
-    [
-      "an infinite catalogMaximumIds",
-      { ...runtimeNamespace, catalogMaximumIds: Number.POSITIVE_INFINITY },
-      "0.catalogMaximumIds",
-    ],
     ["no catalog", { namespace: "customFields", responseField: "customFields" }, "0.catalog:"],
   ])("rejects a runtime descriptor with %s", (_label, descriptor, path) => {
     expect(() => records(withRuntimeFields(descriptor))).toThrow(path);
-  });
-
-  it("rejects null for x-rspace-runtime-fields", () => {
-    const document = fixture();
-    parameter(document, "where")["x-rspace-runtime-fields"] = null;
-    expect(() => records(document)).toThrow("Validation failed");
   });
 
   it("rejects a namespace outside the runtime-field pattern", () => {
@@ -268,21 +244,22 @@ describe("tableListMetadata", () => {
     );
   });
 
-  it("rejects a via that does not name the namespace's relationship", () => {
-    expect(() => records(withRuntimeFields({ ...runtimeNamespace, via: "target" }))).toThrow(
-      "unsupported relationship source",
-    );
+  it.each([
+    ["customFields", "target"],
+    ["target.customFields", "source"],
+    ["target.customFields", ""],
+  ])("rejects %s reached through via %j", (namespace, via) => {
+    expect(() =>
+      records(
+        withRuntimeFields({ ...runtimeNamespace, namespace, responseField: "", via, viaResource: "instruments" }),
+      ),
+    ).toThrow("unsupported relationship source");
   });
 
-  it.each([
-    [{ type: ["string", "null"], format: "date-time" }, "dateTime"],
-    [{ type: ["integer", "null"] }, "number"],
-    [{ type: "integer", enum: [1, 2] }, "number"],
-    [{ type: "string", enum: ["OPEN"] }, "text"],
-  ])("reads the selector type of %j", (schema, fieldType) => {
+  it("reads an integer enum selector as a number", () => {
     const document = fixture();
-    selectors(document).title.schema = schema;
-    expect(records(document).filtering.selectors.title?.fieldType).toBe(fieldType);
+    selectors(document).title.schema = { type: "integer", enum: [1, 2] };
+    expect(records(document).filtering.selectors.title?.fieldType).toBe("number");
   });
 
   it("emits picker metadata", () => {

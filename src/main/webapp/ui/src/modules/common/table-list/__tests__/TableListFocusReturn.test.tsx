@@ -46,10 +46,11 @@ const filtersButton = () => screen.getByRole("button", { name: /^common:tableLis
 
 describe("TableList focus when a control unmounts", () => {
   it.each([
-    ["filters", /^common:tableList\.filters\.applied$/, "common:tableList.actions.closeFilters"],
-    ["sorting", /^common:tableList\.sorting\.applied$/, "common:tableList.actions.closeSorting"],
-    ["columns", /^common:tableList\.columns\.customised$/, "common:tableList.actions.closeColumns"],
-  ])("returns focus to the %s button when its panel's close button closes it", async (_panel, trigger, close) => {
+    ["filters", "its close button", /^common:tableList\.filters\.applied$/, "common:tableList.actions.closeFilters"],
+    ["sorting", "its close button", /^common:tableList\.sorting\.applied$/, "common:tableList.actions.closeSorting"],
+    ["columns", "its close button", /^common:tableList\.columns\.customised$/, "common:tableList.actions.closeColumns"],
+    ["filters", "Apply", /^common:tableList\.filters\.applied$/, "common:tableList.actions.applyFilters"],
+  ])("returns focus to the %s button when %s closes its panel", async (_panel, _closer, trigger, close) => {
     const user = userEvent.setup();
     render(<Harness />);
     const button = screen.getByRole("button", { name: trigger });
@@ -59,17 +60,6 @@ describe("TableList focus when a control unmounts", () => {
 
     expect(button).toHaveAttribute("aria-expanded", "false");
     expect(button).toHaveFocus();
-  });
-
-  it("returns focus to the Filters button when Apply closes the filter panel", async () => {
-    const user = userEvent.setup();
-    render(<Harness />);
-
-    await user.click(filtersButton());
-    await user.click(screen.getByRole("button", { name: "common:tableList.actions.applyFilters" }));
-
-    expect(screen.queryByRole("button", { name: "common:tableList.actions.closeFilters" })).not.toBeInTheDocument();
-    expect(filtersButton()).toHaveFocus();
   });
 
   it.each([
@@ -88,6 +78,18 @@ describe("TableList focus when a control unmounts", () => {
     await press(user);
 
     expect(screen.queryByRole("button", { name: "common:tableList.actions.resetToDefaults" })).not.toBeInTheDocument();
+    expect(filtersButton()).toHaveFocus();
+  });
+
+  it("closes an open panel on Reset and leaves focus on Filters", async () => {
+    const user = userEvent.setup();
+    render(<Harness />);
+    await user.click(filtersButton());
+    expect(filtersButton()).toHaveAttribute("aria-expanded", "true");
+
+    await user.click(reset());
+
+    expect(filtersButton()).toHaveAttribute("aria-expanded", "false");
     expect(filtersButton()).toHaveFocus();
   });
 

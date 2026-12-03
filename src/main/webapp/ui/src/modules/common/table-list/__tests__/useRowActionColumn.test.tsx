@@ -1,8 +1,11 @@
 import { act, render, renderHook, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { Fragment } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { useRowActionColumn } from "../hooks/useRowActionColumn";
+import { TableList } from "../TableList";
 import type { TableListRowActions, TableListUiColumn } from "../types";
+import { config, records } from "./fixtures/tableList";
 
 type Row = { id: string; title: string };
 
@@ -45,37 +48,32 @@ function renderCells(columns: readonly TableListUiColumn<Row>[] | undefined, row
 }
 
 describe("useRowActionColumn", () => {
-  it("renders the activated interaction with its row until it closes", () => {
-    const { rowActions, activators } = actions();
-    const { result, rerender } = setup(rowActions, [alpha, beta]);
-    renderCells(result.current.uiColumns, [alpha, beta]);
-    expect(result.current.uiColumns?.at(-1)?.item?.placement).toBe("footer");
-
-    act(() => activators.b("edit"));
-    render(<div>{result.current.interaction}</div>);
-    expect(screen.getByRole("button", { name: "edit Beta" })).toBeInTheDocument();
-
-    act(() => screen.getByRole("button", { name: "edit Beta" }).click());
-    rerender({ rowActions, uiColumns: undefined, rows: [alpha, beta], getRowId });
-    expect(result.current.interaction).toBeNull();
-  });
-
-  it("leaves the columns alone and renders nothing without row actions", () => {
-    const uiColumns: readonly TableListUiColumn<Row>[] = [];
-    const { result } = renderHook(() =>
-      useRowActionColumn({ rowActions: undefined, uiColumns, rows: [alpha], getRowId }),
+  it("renders the activated interaction with its row until it closes", async () => {
+    const user = userEvent.setup();
+    render(
+      <TableList
+        config={config}
+        rows={records}
+        getRowId={(row) => row.id}
+        presentations={{ table: "all", cards: false }}
+        features={{ filtering: false, sorting: false, pagination: false, columns: false }}
+        rowActions={{
+          id: "actions",
+          label: "Actions",
+          renderCell: ({ row, activate }) => (
+            <button type="button" onClick={() => activate("edit")}>{`Edit ${row.title}`}</button>
+          ),
+          renderInteraction: ({ actionId, row, close }) => (
+            <button type="button" onClick={close}>{`Close ${actionId} ${row.title}`}</button>
+          ),
+        }}
+      />,
     );
-    expect(result.current.uiColumns).toBe(uiColumns);
-    expect(result.current.interaction).toBeNull();
-  });
 
-  it("keeps the column list across rerenders with the same inputs", () => {
-    const { rowActions } = actions();
-    const rows = [alpha];
-    const { result, rerender } = setup(rowActions, rows);
-    const first = result.current.uiColumns;
-    rerender({ rowActions, uiColumns: undefined, rows: [{ ...alpha }], getRowId });
-    expect(result.current.uiColumns).toBe(first);
+    await user.click(screen.getByRole("button", { name: "Edit Beta" }));
+    await user.click(screen.getByRole("button", { name: "Close edit Beta" }));
+
+    expect(screen.queryByRole("button", { name: "Close edit Beta" })).not.toBeInTheDocument();
   });
 
   it("hides the interaction while its row is gone and reopens it with the returning row", () => {

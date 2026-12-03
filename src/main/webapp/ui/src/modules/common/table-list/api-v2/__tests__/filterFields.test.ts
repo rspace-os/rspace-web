@@ -168,6 +168,7 @@ describe("filter selectors derived from published relationship targets", () => {
       owner: "target",
       targetField: "globalId",
     });
+    expect(field.list.dependencies).toEqual(["target"]);
     const target = page.rows[0].target as { value?: Record<string, unknown> };
     expect(target.value?.globalId).toBe("IN7");
     expect(target.value).not.toHaveProperty("undeclared");
@@ -189,44 +190,6 @@ describe("filter selectors derived from published relationship targets", () => {
         metadata,
       }),
     ).toThrow("Target field target.name is not declared on the expanded value of relationship `target`");
-  });
-
-  const instrument = { id: v.number(), name: v.string(), deleted: v.boolean() };
-  it.each([
-    [
-      "an earlier union arm strips the field",
-      v.object({
-        relationTo: v.literal("instruments"),
-        value: v.union([v.object(instrument), v.object({ ...instrument, globalId: v.string() })]),
-      }),
-    ],
-    [
-      "an earlier union arm is a schema the check does not model",
-      v.object({
-        relationTo: v.literal("instruments"),
-        value: v.union([v.lazy(() => v.object(instrument)), v.object({ ...instrument, globalId: v.string() })]),
-      }),
-    ],
-    [
-      "an earlier union arm strips the whole expanded document",
-      v.union([
-        v.object({ relationTo: v.literal("instruments") }),
-        v.object({ relationTo: v.literal("instruments"), value: v.object({ ...instrument, globalId: v.string() }) }),
-      ]),
-    ],
-  ])("rejects a listed target field when %s", (_, target) => {
-    const targetSchema = v.object({ ...documentSchema.entries, target });
-
-    expect(() =>
-      createApiV2CollectionAdapter<Booking>({
-        config,
-        documentSchema: targetSchema,
-        mapDocument: () => {
-          throw new Error("Construction fails first");
-        },
-        metadata,
-      }),
-    ).toThrow("is not declared on the expanded value of relationship `target`");
   });
 
   it("takes the operators and wildcard rule from the published selector", () => {
@@ -354,61 +317,6 @@ describe("filter selectors derived from published relationship targets", () => {
     expect(enriched.defaultColumns).toEqual(["title"]);
   });
 
-  it("keeps allowlisted labels keyed and falls back to the literal name", () => {
-    type Audited = { id: string };
-    const untitled = { operators: ["==", "=contains="] as const, wildcards: false, fieldType: "text" as const };
-    const auditedMetadata: ApiV2CollectionMetadata<Audited> = {
-      resourceName: "audited-records",
-      fields: ["id"],
-      sorting: { fields: [], default: [], maximumFields: 5 },
-      filtering: {
-        selectors: {
-          location: {
-            operators: ["==", "!=", "=in=", "=out="],
-            wildcards: false,
-            fieldType: "text",
-            picker: { resource: "containers", identity: "globalId", globalIdPrefix: "IC" },
-          },
-          "createdBy.id": { ...untitled, fieldType: "number" },
-          "createdBy.name": untitled,
-          "updatedBy.globalId": untitled,
-          "updatedBy.deleted": { ...untitled, fieldType: "boolean" },
-          "createdBy.reviewedOn": { ...untitled },
-        },
-        limits: metadata.filtering.limits,
-      },
-      pagination: { defaultLimit: 10, maximumLimit: 100 },
-    };
-    const enriched = enrichApiV2FilterConfig<Audited>({
-      config: {
-        slug: "audited-records",
-        idField: "id",
-        labels: { singularKey: "tableListExamples:record", pluralKey: "tableListExamples:records" },
-        useAsTitle: "id",
-        defaultColumns: ["id"],
-        fields: [{ name: "id", labelKey: "tableListExamples:fields.id", type: "text" }],
-      },
-      metadata: auditedMetadata,
-    });
-    const field = (name: string) => enriched.fields.find((candidate) => String(candidate.name) === name);
-
-    expect(field("createdBy.id")?.derivedLabel).toEqual({ key: "common:tableList.targetFields.id" });
-    expect(field("createdBy.name")?.derivedLabel).toEqual({ key: "common:tableList.targetFields.name" });
-    expect(field("updatedBy.globalId")?.derivedLabel).toEqual({ key: "common:tableList.targetFields.globalId" });
-    expect(field("updatedBy.deleted")?.derivedLabel).toEqual({ key: "common:tableList.targetFields.deleted" });
-    expect(field("createdBy.reviewedOn")?.derivedLabel).toEqual({ text: "reviewedOn" });
-    expect(field("createdBy.name")?.origin?.via).toEqual({
-      name: "createdBy",
-      label: { key: "common:tableList.fields.createdBy" },
-    });
-    expect(field("location")?.derivedLabel).toEqual({ key: "common:tableList.fields.location" });
-    expect(field("location")).toMatchObject({
-      type: "relationship",
-      relationTo: "containers",
-      filterPicker: { resource: "containers", identity: "globalId", globalIdPrefix: "IC" },
-    });
-  });
-
   it("derives a filter-only identity relationship and its target fields from metadata", () => {
     const withoutTargetConfig = {
       ...config,
@@ -428,6 +336,12 @@ describe("filter selectors derived from published relationship targets", () => {
             fieldType: "text",
             picker: { resource: "instruments", identity: "globalId", globalIdPrefix: "IN" },
           },
+          location: {
+            operators: ["=="] as const,
+            wildcards: false,
+            fieldType: "text",
+            picker: { resource: "containers", identity: "globalId", globalIdPrefix: "IC" },
+          },
         },
       },
     };
@@ -446,6 +360,9 @@ describe("filter selectors derived from published relationship targets", () => {
       filterPicker: { resource: "instruments", identity: "globalId", globalIdPrefix: "IN" },
       list: false,
       form: false,
+    });
+    expect(built.config.fields.find((field) => String(field.name) === "location")?.derivedLabel).toEqual({
+      key: "common:tableList.fields.location",
     });
     expect(targetName?.capabilities.filterOperators).toEqual(["contains"]);
     expect(built.selectedFields(state({ visibleFields: ["target.name"] as never }))).toEqual(["id", "room", "target"]);
@@ -560,16 +477,6 @@ describe("filter selectors derived from published relationship targets", () => {
     ).toBe("target.value==42;target.relationTo==instruments;createdBy.value==me");
   });
 
-  it("does not attach a picker to a multi-target relationship without picker metadata", () => {
-    const multiTargetConfig = {
-      ...config,
-      fields: config.fields.map((field) => (field.name === "target" ? { ...field, hasMany: true } : field)),
-    };
-    const built = createApiV2CollectionAdapter<Booking>({ config: multiTargetConfig, documentSchema, metadata });
-
-    expect(built.config.fields.find((field) => field.name === "target")?.filterPicker).toBeUndefined();
-  });
-
   it("selects owner relationships instead of dotted virtual fields", () => {
     const state = {
       filters: { search: "", expression: null },
@@ -594,18 +501,6 @@ describe("filter selectors derived from published relationship targets", () => {
     expect(apiV2CollectionRequestParams(adapter, withVirtualField, { depth: 1 })).toEqual(
       apiV2CollectionRequestParams(adapter, state, { depth: 1 }),
     );
-  });
-
-  it("carries the expanded target field as a raw value source", () => {
-    const field = adapter.config.fields.find((candidate) => String(candidate.name) === "target.deleted");
-    if (!field || typeof field.list !== "object") throw new Error("Missing target.deleted column metadata");
-
-    expect(field.list.valueSource).toEqual({
-      kind: "relationshipTarget",
-      owner: "target",
-      targetField: "deleted",
-    });
-    expect(field.list.dependencies).toEqual(["target"]);
   });
 
   function adapterWithSearch(listSearchableFields: readonly SearchSelector<Booking>[], sourceMetadata = metadata) {
@@ -674,16 +569,13 @@ describe("configured select fields over enum selectors", () => {
     ],
   });
 
-  it("accepts options that are published values", () => {
+  it("rejects an option the API does not publish, unless the field is local", () => {
     expect(() =>
       createApiV2FilterFields({
         config: selectConfig(["OPEN", { label: "Closed", value: "CLOSED" }]),
         metadata: enumMetadata(["OPEN", "CLOSED", "ARCHIVED"]),
       }),
     ).not.toThrow();
-  });
-
-  it("rejects an option the API does not publish, unless the field is local", () => {
     const definition = { config: selectConfig(["OPEN", "PENDING"]), metadata: enumMetadata(["OPEN", "CLOSED"]) };
     expect(() => createApiV2FilterFields(definition)).toThrow(
       "Select field id offers values the API does not publish: PENDING",

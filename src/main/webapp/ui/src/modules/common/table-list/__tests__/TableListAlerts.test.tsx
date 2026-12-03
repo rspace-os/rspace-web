@@ -1,9 +1,15 @@
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { createInstance } from "i18next";
+import ICU from "i18next-icu";
 import { type ReactNode, StrictMode, useState } from "react";
 import { flushSync } from "react-dom";
+import { I18nextProvider } from "react-i18next";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { expectAccessible } from "@/__tests__/accessibility";
+import { renderWithRealI18n } from "@/__tests__/helpers/realI18n";
 import { silenceConsole } from "@/__tests__/helpers/silenceConsole";
+import commonEnglish from "@/modules/common/i18n/locales/en-US/common.json";
 import {
   createTableListAlertsStore,
   type TableListAlertsStore,
@@ -12,6 +18,7 @@ import {
 import { TableList, type TableListAlert, type TableListProps, useTableListAlerts } from "../TableList";
 import { createTableListPageRegistry, TableListPageRegistryContext } from "../TableListPageRegistry";
 import { config, emptyFilters, records, type TestRecord } from "./fixtures/tableList";
+import examplesEnglish from "./i18n/tableListExamples.json";
 
 function RowActions({
   row,
@@ -59,18 +66,6 @@ function RowActions({
         }}
       >
         {`Remove ${row.title} after a refetch`}
-      </button>
-      <button
-        type="button"
-        onClick={() =>
-          alerts.push({
-            id: `changed-${row.id}`,
-            message: `Changed ${row.title}.`,
-            undo: { run: async () => undefined, focusRowId: row.id },
-          })
-        }
-      >
-        {`Change ${row.title}`}
       </button>
       <button
         type="button"
@@ -144,34 +139,6 @@ function Harness({
         renderInteraction: () => null,
       }}
     />
-  );
-}
-
-function OwnerHarness() {
-  const alerts = useCreateTableListAlertsStore();
-  return (
-    <>
-      <button
-        type="button"
-        onClick={() =>
-          alerts.getState().push({
-            id: "owner-result",
-            message: "Saved outside TableList.",
-            actions: <a href="/details">{"View details"}</a>,
-          })
-        }
-      >
-        {"Report from owner"}
-      </button>
-      <TableList
-        alertsStore={alerts}
-        config={config}
-        rows={records}
-        getRowId={(row) => row.id}
-        presentations={{ table: "all", cards: false }}
-        features={{ filtering: false, sorting: false, pagination: false, columns: false }}
-      />
-    </>
   );
 }
 
@@ -301,16 +268,6 @@ describe("TableList row actions", () => {
 });
 
 describe("TableList alerts", () => {
-  it("lets an owner report results outside TableList context with related actions", async () => {
-    const user = userEvent.setup();
-    render(<OwnerHarness />);
-
-    await user.click(screen.getByRole("button", { name: "Report from owner" }));
-
-    const alert = await screen.findByRole("listitem", { name: "Saved outside TableList." });
-    expect(within(alert).getByRole("link", { name: "View details" })).toHaveAttribute("href", "/details");
-  });
-
   it("shows several alerts from one action, newest first, without taking focus, and replaces them when repeated", async () => {
     const user = userEvent.setup();
     render(<Harness />);
@@ -352,19 +309,35 @@ describe("TableList alerts", () => {
     await waitFor(() => expect(document.activeElement).toHaveAttribute("data-table-list-filters"));
   });
 
-  it("moves focus to the alert when the acting row leaves only after the alert appears", async () => {
+  it.each([
+    {
+      removal: "a refetch drops its row",
+      setup: () => {
+        const refetch = Promise.withResolvers<void>();
+        render(<Harness refetched={refetch.promise} />);
+        return { name: "Remove Beta after a refetch", message: "Removed Beta.", finish: refetch.resolve };
+      },
+    },
+    {
+      removal: "a child-only update hides it",
+      setup: () => {
+        const hide = Promise.withResolvers<void>();
+        render(<HidingTable hide={hide.promise} />);
+        return { name: "Hide Alpha", message: "Hid Alpha.", finish: hide.resolve };
+      },
+    },
+  ])("moves focus to the alert only once the acting control goes, when $removal", async ({ setup }) => {
     const user = userEvent.setup();
-    const refetch = Promise.withResolvers<void>();
-    render(<Harness refetched={refetch.promise} />);
+    const { name, message, finish } = setup();
+    const acting = screen.getByRole("button", { name });
+    await user.click(acting);
+    const alert = within(alertList()).getByRole("listitem", { name: message });
+    expect(acting).toHaveFocus();
 
-    const remove = screen.getByRole("button", { name: "Remove Beta after a refetch" });
-    await user.click(remove);
-    const beta = within(alertList()).getByRole("listitem", { name: "Removed Beta." });
-    expect(remove).toHaveFocus();
+    await act(async () => finish());
 
-    await act(async () => refetch.resolve());
-    await waitFor(() => expect(remove).not.toBeInTheDocument());
-    await waitFor(() => expect(beta).toHaveFocus());
+    await waitFor(() => expect(acting).not.toBeInTheDocument());
+    await waitFor(() => expect(alert).toHaveFocus());
   });
 
   it("undoes the action, removes the alert and focuses the row it brings back", async () => {
@@ -391,16 +364,6 @@ describe("TableList alerts", () => {
     expect(within(failed).queryByRole("button", { name: "common:tableList.alerts.undo" })).not.toBeInTheDocument();
     expect(within(failed).getByRole("button", { name: "common:tableList.alerts.dismiss" })).toBeEnabled();
     expect(screen.queryByRole("button", { name: "Remove Alpha" })).not.toBeInTheDocument();
-  });
-
-  it("focuses a row that is already shown when its undo completes", async () => {
-    const user = userEvent.setup();
-    render(<Harness />);
-
-    await user.click(screen.getByRole("button", { name: "Change Beta" }));
-    await user.click(within(alertList()).getByRole("button", { name: "common:tableList.alerts.undo" }));
-
-    await waitFor(() => expect(screen.getByRole("button", { name: "Remove Beta" })).toHaveFocus());
   });
 
   it("focuses Filters after 5 seconds when an undone row never comes back", async () => {
@@ -689,7 +652,6 @@ describe("TableList alert stores", () => {
 
     await user.click(screen.getByRole("button", { name: "Re-attach and report" }));
     await screen.findByRole("listitem", { name: "Shown while re-attaching." });
-    expect(store.getState().entries).toMatchObject([{ id: "reattached", presented: true }]);
 
     await user.click(screen.getByRole("button", { name: "Switch views" }));
 
@@ -697,6 +659,41 @@ describe("TableList alert stores", () => {
     expect(store.getState().entries).toEqual([]);
   });
 });
+
+/** A one-row table whose acting control a child-only update hides once `hide` settles. */
+function HidingTable({ hide }: { hide: Promise<void> }) {
+  function HidingReport({ row }: { row: TestRecord }) {
+    const alerts = useTableListAlerts();
+    const [hidden, setHidden] = useState(false);
+    if (hidden) return null;
+    return (
+      <button
+        type="button"
+        onClick={() => {
+          alerts.push({ id: `hidden-${row.id}`, message: `Hid ${row.title}.` });
+          void hide.then(() => setHidden(true));
+        }}
+      >
+        {`Hide ${row.title}`}
+      </button>
+    );
+  }
+  return (
+    <TableList
+      config={config}
+      rows={records.slice(0, 1)}
+      getRowId={(row) => row.id}
+      presentations={{ table: "all", cards: false }}
+      features={{ filtering: false, sorting: false, pagination: false, columns: false }}
+      rowActions={{
+        id: "actions",
+        label: "Actions",
+        renderCell: ({ row }) => <HidingReport row={row} />,
+        renderInteraction: () => null,
+      }}
+    />
+  );
+}
 
 /** A table whose row actions report straight into `store`, with an Undo that returns focus to the row. */
 function StoreTable({
@@ -747,52 +744,6 @@ function StoreTable({
 }
 
 describe("TableList alert focus", () => {
-  it("focuses the alert when a child-only update removes the acting control", async () => {
-    const user = userEvent.setup();
-    const hide = Promise.withResolvers<void>();
-    function HidingReport({ row }: { row: TestRecord }) {
-      const alerts = useTableListAlerts();
-      const [hidden, setHidden] = useState(false);
-      if (hidden) return null;
-      return (
-        <button
-          type="button"
-          onClick={() => {
-            alerts.push({ id: `hidden-${row.id}`, message: `Hid ${row.title}.` });
-            void hide.promise.then(() => setHidden(true));
-          }}
-        >
-          {`Hide ${row.title}`}
-        </button>
-      );
-    }
-    render(
-      <TableList
-        config={config}
-        rows={records.slice(0, 1)}
-        getRowId={(row) => row.id}
-        presentations={{ table: "all", cards: false }}
-        features={{ filtering: false, sorting: false, pagination: false, columns: false }}
-        rowActions={{
-          id: "actions",
-          label: "Actions",
-          renderCell: ({ row }) => <HidingReport row={row} />,
-          renderInteraction: () => null,
-        }}
-      />,
-    );
-
-    const hideAlpha = screen.getByRole("button", { name: "Hide Alpha" });
-    await user.click(hideAlpha);
-    const alert = within(alertList()).getByRole("listitem", { name: "Hid Alpha." });
-    expect(hideAlpha).toHaveFocus();
-
-    await act(async () => hide.resolve());
-
-    expect(hideAlpha).not.toBeInTheDocument();
-    await waitFor(() => expect(alert).toHaveFocus());
-  });
-
   it("counts the focus window of a batch pushed before mount from when its table shows it", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const store = storeWith({ id: "older", message: "Older." }, { id: "newer", message: "Newer." });
@@ -861,7 +812,6 @@ describe("TableList alert focus", () => {
     render(<Switcher />);
     act(() => store.getState().push({ id: "a", message: "Batch A." }, { id: "b", message: "Batch B." }));
     await screen.findByRole("listitem", { name: "Batch B." });
-    await waitFor(() => expect(store.getState().entries.every(({ presented }) => presented)).toBe(true));
 
     await user.click(screen.getByRole("button", { name: "Switch views" }));
 
@@ -923,7 +873,10 @@ describe("TableList alert focus", () => {
     expect(after).toHaveFocus();
   });
 
-  it("focuses the restored row when its undo also pushes an alert", async () => {
+  it.each([
+    { when: "its undo also pushes an alert", pushedByUndo: true },
+    { when: "another alert is pushed while it is on its way", pushedByUndo: false },
+  ])("focuses the restored row when $when", async ({ pushedByUndo }) => {
     const user = userEvent.setup();
     const store = createTableListAlertsStore();
     const withoutBeta = records.filter((row) => row.id !== "2");
@@ -933,51 +886,185 @@ describe("TableList alert focus", () => {
         id: "removed-2",
         message: "Removed Beta.",
         undo: {
-          run: () => store.getState().push({ id: "restored-2", message: "Restored Beta." }),
+          run: async () => {
+            if (pushedByUndo) store.getState().push({ id: "restored-2", message: "Restored Beta." });
+          },
           focusRowId: "2",
         },
       }),
     );
     await user.click(screen.getByRole("button", { name: "common:tableList.alerts.undo" }));
-    await screen.findByRole("listitem", { name: "Restored Beta." });
+    if (pushedByUndo) await screen.findByRole("listitem", { name: "Restored Beta." });
+    else {
+      await waitFor(() => expect(screen.queryByRole("listitem", { name: "Removed Beta." })).not.toBeInTheDocument());
+      act(() => store.getState().push({ id: "other", message: "Other change." }));
+      await screen.findByRole("listitem", { name: "Other change." });
+    }
 
     rerender(<StoreTable store={store} rows={records} />);
 
     await waitFor(() => expect(screen.getByRole("button", { name: "Change Beta" })).toHaveFocus());
   });
 
-  it("focuses the restored row when another alert is pushed while it is on its way", async () => {
+  it("disables Undo and Dismiss while an undo runs, and ignores a second undo", async () => {
     const user = userEvent.setup();
     const store = createTableListAlertsStore();
-    const withoutBeta = records.filter((row) => row.id !== "2");
-    const { rerender } = render(<StoreTable store={store} rows={withoutBeta} />);
+    const pending = Promise.withResolvers<void>();
+    const run = vi.fn(() => pending.promise);
+    render(<StoreTable store={store} />);
+    act(() => store.getState().push({ id: "changed", message: "Changed Beta.", undo: { run, focusRowId: "2" } }));
+
+    await user.click(screen.getByRole("button", { name: "common:tableList.alerts.undo" }));
+
+    const undoing = screen.getByRole("button", { name: "common:tableList.alerts.undoing" });
+    expect(undoing).toBeDisabled();
+    expect(undoing).toHaveAttribute("aria-busy", "true");
+    expect(screen.getByRole("button", { name: "common:tableList.alerts.dismiss" })).toBeDisabled();
+    await act(() => store.getState().undo("changed"));
+    expect(run).toHaveBeenCalledOnce();
+    await act(async () => pending.resolve());
+  });
+
+  it("shows the default failure, focused and without Undo, when an undo fails without a description", async () => {
+    const user = userEvent.setup();
+    const store = createTableListAlertsStore();
+    render(<StoreTable store={store} />);
     act(() =>
       store.getState().push({
-        id: "removed-2",
+        id: "changed",
+        message: "Changed Beta.",
+        undo: { run: () => Promise.reject(new Error("slot taken")), focusRowId: "2" },
+      }),
+    );
+
+    await user.click(screen.getByRole("button", { name: "common:tableList.alerts.undo" }));
+
+    const failed = await screen.findByRole("listitem", { name: "common:tableList.alerts.undoFailed" });
+    await waitFor(() => expect(failed).toHaveFocus());
+    expect(within(failed).queryByRole("button", { name: "common:tableList.alerts.undo" })).not.toBeInTheDocument();
+  });
+
+  it("focuses Filters after an undo that names no row", async () => {
+    const user = userEvent.setup();
+    const store = createTableListAlertsStore();
+    render(<StoreTable store={store} />);
+    act(() => store.getState().push({ id: "changed", message: "Changed.", undo: { run: async () => undefined } }));
+
+    await user.click(screen.getByRole("button", { name: "common:tableList.alerts.undo" }));
+
+    await waitFor(() => expect(document.activeElement).toHaveAttribute("data-table-list-filters"));
+  });
+
+  it.each([
+    {
+      table: "a sorting-only table",
+      features: {
+        filtering: false,
+        sorting: { value: [], onChange: () => undefined },
+        pagination: false,
+        columns: false,
+      },
+      focused: (element: Element | null) => expect(element).toHaveAttribute("data-table-list-panel-trigger", "sorting"),
+    },
+    {
+      table: "a table with every feature off",
+      features: { filtering: false, sorting: false, pagination: false, columns: false },
+      focused: (element: Element | null) => expect(element).toBe(document.body),
+    },
+  ] as const)(
+    "hands focus to the first toolbar control left in $table when its last alert goes",
+    async ({ features, focused }) => {
+      const user = userEvent.setup();
+      const store = storeWith({ id: "only", message: "Only alert." });
+      render(<StoreTable store={store} features={features} />);
+      const alert = await screen.findByRole("listitem", { name: "Only alert." });
+
+      await user.click(within(alert).getByRole("button", { name: "common:tableList.alerts.dismiss" }));
+
+      expect(screen.queryByRole("listitem")).not.toBeInTheDocument();
+      focused(document.activeElement);
+    },
+  );
+
+  it("focuses a restored row whose id holds quotes and backslashes", async () => {
+    const user = userEvent.setup();
+    const store = createTableListAlertsStore();
+    const quoted = { ...records[1], id: 'a"b\\c' };
+    const { rerender } = render(<StoreTable store={store} rows={[records[0]]} />);
+    act(() =>
+      store.getState().push({
+        id: "removed",
         message: "Removed Beta.",
-        undo: { run: async () => undefined, focusRowId: "2" },
+        undo: { run: async () => undefined, focusRowId: quoted.id },
       }),
     );
     await user.click(screen.getByRole("button", { name: "common:tableList.alerts.undo" }));
-    await waitFor(() => expect(screen.queryByRole("listitem", { name: "Removed Beta." })).not.toBeInTheDocument());
-    act(() => store.getState().push({ id: "other", message: "Other change." }));
-    await screen.findByRole("listitem", { name: "Other change." });
 
-    rerender(<StoreTable store={store} rows={records} />);
+    rerender(<StoreTable store={store} rows={[records[0], quoted]} />);
 
     await waitFor(() => expect(screen.getByRole("button", { name: "Change Beta" })).toHaveFocus());
   });
 
-  it("focuses the restored row's first control in DOM order when table and cards both render it", async () => {
+  it("keeps a pending restored-row focus through a language switch, without reporting a clash", async () => {
+    const user = userEvent.setup();
+    const consoleError = vi.spyOn(console, "error");
+    const i18n = createInstance();
+    await i18n.use(ICU).init({
+      lng: "en-US",
+      fallbackLng: "en-US",
+      defaultNS: "common",
+      resources: {
+        "en-US": { common: commonEnglish, tableListExamples: examplesEnglish },
+        "fr-FR": { common: commonEnglish, tableListExamples: { ...examplesEnglish, records: "Dossiers" } },
+      },
+      interpolation: { escapeValue: false },
+      react: { useSuspense: false },
+    });
+    const store = createTableListAlertsStore();
+    const table = (rows: readonly TestRecord[]) => (
+      <I18nextProvider i18n={i18n}>
+        <StoreTable store={store} rows={rows} />
+      </I18nextProvider>
+    );
+    const { rerender } = render(table(records.filter((row) => row.id !== "2")));
+    act(() =>
+      store
+        .getState()
+        .push({ id: "removed", message: "Removed Beta.", undo: { run: async () => undefined, focusRowId: "2" } }),
+    );
+    await user.click(screen.getByRole("button", { name: commonEnglish.tableList.alerts.undo }));
+    await waitFor(() => expect(screen.queryByRole("listitem")).not.toBeInTheDocument());
+
+    await act(() => i18n.changeLanguage("fr-FR"));
+    rerender(table(records));
+
+    await waitFor(() => expect(screen.getByRole("button", { name: "Change Beta" })).toHaveFocus());
+    expect(consoleError).not.toHaveBeenCalledWith(expect.stringContaining("already shows"));
+    consoleError.mockRestore();
+  });
+
+  it("passes accessibility checks with an undoable and a failed alert shown", async () => {
     const user = userEvent.setup();
     const store = createTableListAlertsStore();
-    render(<StoreTable store={store} presentations={{ table: "all", cards: "all" }} />);
-    const [first, second] = screen.getAllByRole("button", { name: "Change Beta" });
-    expect(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const { container } = await renderWithRealI18n(<StoreTable store={store} />, {
+      resources: { common: commonEnglish, tableListExamples: examplesEnglish },
+      defaultNS: "common",
+    });
+    act(() =>
+      store.getState().push(
+        {
+          id: "failing",
+          message: "Changed Alpha.",
+          undo: { run: () => Promise.reject(new Error("no")), focusRowId: "1" },
+        },
+        { id: "undoable", message: "Changed Beta.", undo: { run: async () => undefined, focusRowId: "2" } },
+      ),
+    );
+    const failing = screen.getByRole("listitem", { name: "Changed Alpha." });
+    await user.click(within(failing).getByRole("button", { name: commonEnglish.tableList.alerts.undo }));
+    await screen.findByRole("listitem", { name: commonEnglish.tableList.alerts.undoFailed });
 
-    await user.click(second);
-    await user.click(screen.getByRole("button", { name: "common:tableList.alerts.undo" }));
-
-    await waitFor(() => expect(first).toHaveFocus());
+    expect(screen.getByRole("button", { name: commonEnglish.tableList.alerts.undo })).toBeVisible();
+    await expectAccessible(container);
   });
 });

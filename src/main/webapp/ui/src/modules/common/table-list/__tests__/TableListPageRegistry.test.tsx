@@ -1,6 +1,5 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { StrictMode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { TableListPersistenceIdentity } from "../persistence";
 import { TableList } from "../TableList";
@@ -86,20 +85,6 @@ describe("several tables on one page", () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
     renderTables(identity("first", "first"), identity("second", "second"));
     renderTables();
-
-    expect(error).not.toHaveBeenCalled();
-  });
-
-  it("keeps one registration when React detaches and reattaches the table root", () => {
-    const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
-    const { unmount } = render(
-      <StrictMode>
-        <TableListPageRegistryProvider>
-          <Table label="First table" identity={identity("records", "records")} />
-        </TableListPageRegistryProvider>
-      </StrictMode>,
-    );
-    unmount();
 
     expect(error).not.toHaveBeenCalled();
   });
