@@ -2704,7 +2704,9 @@ export const getReplaceMyLanguagePreferenceMutationOptions = <
     if (!options?.skipInvalidation) {
       queryClient.invalidateQueries({
         predicate: (query) =>
-          [getListUsersQueryKey(), getCountUsersQueryKey()].some((queryKey) => matchQuery({ queryKey }, query)),
+          [getListUsersQueryKey(), getCountUsersQueryKey(), getGetMyLanguagePreferenceQueryKey()].some((queryKey) =>
+            matchQuery({ queryKey }, query),
+          ),
       });
     }
     mutationOptions?.onSuccess?.(data, variables, onMutateResult, context);
