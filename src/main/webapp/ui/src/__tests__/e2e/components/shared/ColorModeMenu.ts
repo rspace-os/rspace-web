@@ -1,19 +1,34 @@
 import type { Locator, Page } from "@playwright/test";
+import type { ColorMode } from "@/__tests__/e2e/assertions/colorMode";
 import { AppHeader } from "./AppHeader";
+
+const LABELS: Record<ColorMode, string> = {
+  system: "System",
+  light: "Light",
+  dark: "Dark",
+  amoled: "AMOLED black",
+};
 
 /** The colour mode items in the app bar's account menu. */
 export class ColorModeMenu {
   private readonly header: AppHeader;
+  /** The item shown instead of the modes where the browser cannot show the page dark. */
   readonly switchToDark: Locator;
-  readonly switchToLight: Locator;
-  readonly useSystem: Locator;
 
   constructor(private readonly page: Page) {
     this.header = new AppHeader(page);
     // The menu renders in a shadow root, which role locators pierce.
     this.switchToDark = page.getByRole("menuitem", { name: /Switch to dark mode/ });
-    this.switchToLight = page.getByRole("menuitem", { name: /Switch to light mode/ });
-    this.useSystem = page.getByRole("menuitem", { name: "Use system theme" });
+  }
+
+  /** The radio item for a mode. */
+  item(mode: ColorMode): Locator {
+    return this.page.getByRole("menuitemradio", { name: LABELS[mode], exact: true });
+  }
+
+  /** Every mode's radio item. */
+  get items(): Locator {
+    return this.page.getByRole("menuitemradio");
   }
 
   /** Resolves once the menu has finished opening, so its colours are final. */
@@ -36,10 +51,9 @@ export class ColorModeMenu {
   }
 
   /** Chooses a mode; resolves once the menu has closed, not once the page has switched. */
-  async choose(item: "dark" | "light" | "system"): Promise<void> {
+  async choose(mode: ColorMode): Promise<void> {
     await this.open();
-    const target = { dark: this.switchToDark, light: this.switchToLight, system: this.useSystem }[item];
-    await target.click();
+    await this.item(mode).click();
     await this.page.getByRole("menu").waitFor({ state: "hidden" });
   }
 }

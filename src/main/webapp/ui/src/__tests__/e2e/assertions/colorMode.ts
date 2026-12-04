@@ -3,10 +3,17 @@ import { createRequire } from "node:module";
 import { expect, type FrameLocator, type Locator, type Page } from "@playwright/test";
 import type { AxeResults } from "axe-core";
 
-export type ColorMode = "light" | "dark" | "system";
+export type ColorMode = "light" | "dark" | "amoled" | "system";
 
 /** Shared with ui/src/colorScheme.ts and scripts/darkMode.js. */
 export const MODE_STORAGE_KEY = "mui-mode";
+/** The scheme dark mode uses: dark, or amoled for AMOLED. */
+export const DARK_SCHEME_STORAGE_KEY = "mui-color-scheme-dark";
+
+/** What MUI's two keys hold for each mode (storageKeysFor in ui/src/colorScheme.ts). */
+export function storageKeysFor(mode: ColorMode): { mode: string; darkScheme: string } {
+  return mode === "amoled" ? { mode: "dark", darkScheme: "amoled" } : { mode, darkScheme: "dark" };
+}
 /** Mirrors the stored mode so the server can render the dark stylesheets. */
 export const MODE_COOKIE = "rs-color-mode";
 /** The stylesheets scripts/darkMode.js keeps after every other dark stylesheet, in order. */
@@ -134,6 +141,29 @@ export async function expectLightPageWithoutDarkSheets(page: Page): Promise<void
 
 export async function storedMode(page: Page): Promise<string | null> {
   return page.evaluate((key) => window.localStorage.getItem(key), MODE_STORAGE_KEY);
+}
+
+/** The scheme stored for dark mode: dark, amoled, or null if never set. */
+export async function storedDarkScheme(page: Page): Promise<string | null> {
+  return page.evaluate((key) => window.localStorage.getItem(key), DARK_SCHEME_STORAGE_KEY);
+}
+
+export async function expectAmoledMode(scope: Scope): Promise<void> {
+  await expectDarkMode(scope);
+  await expect(scope.locator("html")).toHaveClass(/(^|\s)amoled(\s|$)/);
+}
+
+/** A page shown dark but not AMOLED. */
+export async function expectPlainDarkMode(scope: Scope): Promise<void> {
+  await expectDarkMode(scope);
+  await expect(scope.locator("html")).not.toHaveClass(/(^|\s)amoled(\s|$)/);
+}
+
+/** A page shown AMOLED: dark, with the amoled class and a black page. */
+export async function expectAmoledPage(page: Page): Promise<void> {
+  await expectDarkPage(page);
+  await expectAmoledMode(page);
+  expect(await backgroundLuminance(page.locator("body")), "body background luminance").toBe(0);
 }
 
 export async function modeCookie(page: Page): Promise<string | undefined> {
