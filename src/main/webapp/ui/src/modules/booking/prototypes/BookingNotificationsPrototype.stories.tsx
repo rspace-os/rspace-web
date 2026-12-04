@@ -158,7 +158,7 @@ function BookingNotificationsPrototype({
         <div className="flex items-center gap-3">
           <CalendarDaysIcon className="size-6 text-primary" />
           <span className="text-lg font-semibold">RSpace · Booking</span>
-          <Badge variant="outline">Prototype · Codex</Badge>
+          <Badge variant="outline">Prototype</Badge>
         </div>
         <span className="text-sm text-muted-foreground">Alex Morgan</span>
       </header>
@@ -366,7 +366,7 @@ function BookingNotificationsPrototype({
 }
 
 const meta = {
-  title: "Booking/Prototypes/Notifications (Codex)",
+  title: "Booking/Prototypes/Notifications (Personal Choices)",
   component: BookingNotificationsPrototype,
   decorators: [
     (Story) => (

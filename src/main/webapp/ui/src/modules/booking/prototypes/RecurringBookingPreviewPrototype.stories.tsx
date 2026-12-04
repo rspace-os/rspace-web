@@ -6,15 +6,15 @@ import { useState } from "react";
 import I18nRoot from "@/modules/common/i18n/I18nRoot";
 import { Badge } from "@/modules/common/ui/badge";
 import { Button } from "@/modules/common/ui/button";
-import { InlineConcept, type Inspection, ReviewConcept } from "./RecurringBookingCodexEntryConcepts.story";
-import { prototypeHandlers } from "./RecurringBookingCodexPreview.story";
-import { WorkspaceConcept } from "./RecurringBookingCodexWorkspace.story";
-import { type CodexScenario, codexScenarios } from "./recurringBookingCodexFixtures";
+import { InlineConcept, type Inspection, ReviewConcept } from "./RecurringBookingPreviewEntryConcepts.story";
+import { prototypeHandlers } from "./RecurringBookingPreviewOccurrences.story";
+import { WorkspaceConcept } from "./RecurringBookingPreviewWorkspace.story";
+import { type PreviewScenario, previewScenarios } from "./recurringBookingPreviewFixtures";
 import { startPrototypeMocks } from "./recurringBookingPrototypeMocks.story";
 
 type Concept = "inline" | "review" | "workspace";
 
-const scenarioOptions: ReadonlyArray<{ key: CodexScenario; label: string }> = [
+const scenarioOptions: ReadonlyArray<{ key: PreviewScenario; label: string }> = [
   { key: "ready", label: "Available" },
   { key: "daily", label: "Daily" },
   { key: "conflict", label: "Conflict" },
@@ -29,13 +29,13 @@ function PrototypeLab({
   initialScenario = "ready",
 }: {
   initialConcept?: Concept;
-  initialScenario?: CodexScenario;
+  initialScenario?: PreviewScenario;
 }) {
   const [concept, setConcept] = useState<Concept>(initialConcept);
-  const [scenario, setScenario] = useState<CodexScenario>(initialScenario);
+  const [scenario, setScenario] = useState<PreviewScenario>(initialScenario);
   const [fixtureVersion, setFixtureVersion] = useState(0);
   const [inspection, setInspection] = useState<Inspection>({});
-  const selectedScenario = codexScenarios[scenario];
+  const selectedScenario = previewScenarios[scenario];
   const reloadFixture = () => setFixtureVersion((version) => version + 1);
   return (
     <I18nRoot namespaces={["booking", "common"]}>
@@ -44,7 +44,7 @@ function PrototypeLab({
           <div className="mx-auto max-w-7xl space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-3">
-                <Badge className="bg-violet-700 text-white hover:bg-violet-700">CODEX · PROTOTYPE</Badge>
+                <Badge className="bg-violet-700 text-white hover:bg-violet-700">PROTOTYPE</Badge>
                 <div>
                   <p className="font-semibold">Recurring booking concepts</p>
                   <p className="text-xs text-slate-300">Storybook only · local in-memory interactions</p>
@@ -151,7 +151,7 @@ function PrototypeLab({
 }
 
 const meta = {
-  title: "Booking/Prototypes/Recurring Bookings (Codex)",
+  title: "Booking/Prototypes/Recurring Bookings (Occurrence Preview)",
   component: PrototypeLab,
   parameters: { layout: "fullscreen" },
   beforeEach: async () => {

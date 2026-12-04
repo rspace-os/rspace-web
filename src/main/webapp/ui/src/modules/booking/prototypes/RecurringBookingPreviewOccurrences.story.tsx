@@ -24,15 +24,15 @@ import { Label } from "@/modules/common/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/modules/common/ui/radio-group";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/modules/common/ui/table";
 import {
-  type CodexOccurrence,
-  type CodexRule,
-  type CodexScenario,
-  type CodexWeekday,
-  codexScenarios,
-} from "./recurringBookingCodexFixtures";
+  type PreviewOccurrence,
+  type PreviewRule,
+  type PreviewScenario,
+  type PreviewWeekday,
+  previewScenarios,
+} from "./recurringBookingPreviewFixtures";
 
 type PreviewPhase = "ready" | "checking" | "error";
-export const emptyRows: readonly CodexOccurrence[] = [];
+export const emptyRows: readonly PreviewOccurrence[] = [];
 export const prototypeDisplayTimezone = "Europe/London";
 
 function bookingTarget(item: BookableItemOption): NonNullable<Booking["target"]> {
@@ -72,8 +72,8 @@ function scheduleBookingFixture(
 }
 
 const dayScheduleFixtures = [
-  scheduleBookingFixture(8901, codexScenarios.ready.target, "2026-10-05T13:00:00Z", "2026-10-05T14:00:00Z"),
-  scheduleBookingFixture(8902, codexScenarios.dst.target, "2027-03-07T11:00:00Z", "2027-03-07T11:30:00Z"),
+  scheduleBookingFixture(8901, previewScenarios.ready.target, "2026-10-05T13:00:00Z", "2026-10-05T14:00:00Z"),
+  scheduleBookingFixture(8902, previewScenarios.dst.target, "2027-03-07T11:00:00Z", "2027-03-07T11:30:00Z"),
 ];
 
 function dayScheduleForRequest(request: Request): Booking[] {
@@ -97,7 +97,7 @@ export const prototypeHandlers = [
   }),
 ];
 
-const weekdays: ReadonlyArray<{ value: CodexWeekday; label: string; short: string }> = [
+const weekdays: ReadonlyArray<{ value: PreviewWeekday; label: string; short: string }> = [
   { value: 1, label: "Monday", short: "Mon" },
   { value: 2, label: "Tuesday", short: "Tue" },
   { value: 3, label: "Wednesday", short: "Wed" },
@@ -125,10 +125,10 @@ function addOneYear(date: string): string {
   return value.toISOString().slice(0, 10);
 }
 
-function weekdayFromDate(date: string): CodexWeekday {
+function weekdayFromDate(date: string): PreviewWeekday {
   if (!date) return 1;
   const day = new Date(`${date}T12:00:00Z`).getUTCDay();
-  return (day === 0 ? 7 : day) as CodexWeekday;
+  return (day === 0 ? 7 : day) as PreviewWeekday;
 }
 
 function sameWindow(left: BookingFormState["draft"] | undefined, right: BookingFormState["draft"]): boolean {
@@ -143,15 +143,15 @@ function sameWindow(left: BookingFormState["draft"] | undefined, right: BookingF
   );
 }
 
-function sameWeekdays(left: readonly CodexWeekday[], right: readonly CodexWeekday[]): boolean {
+function sameWeekdays(left: readonly PreviewWeekday[], right: readonly PreviewWeekday[]): boolean {
   return left.length === right.length && [...left].sort().every((day, index) => day === [...right].sort()[index]);
 }
 
 function previewRows(
-  scenario: (typeof codexScenarios)[CodexScenario],
-  rule: CodexRule,
+  scenario: (typeof previewScenarios)[PreviewScenario],
+  rule: PreviewRule,
   draft: BookingFormState["draft"] | undefined,
-): { kind: "ready"; rows: readonly CodexOccurrence[] } | { kind: "unsupported"; reason: string } {
+): { kind: "ready"; rows: readonly PreviewOccurrence[] } | { kind: "unsupported"; reason: string } {
   if (!sameWindow(draft, scenario.window)) {
     return { kind: "unsupported", reason: "The booking window changed; this example has no matching server response." };
   }
@@ -196,9 +196,9 @@ export function RepeatControls({
   anchorDate,
   onChange,
 }: {
-  rule: CodexRule;
+  rule: PreviewRule;
   anchorDate: string;
-  onChange: (next: CodexRule) => void;
+  onChange: (next: PreviewRule) => void;
 }) {
   const id = `repeat-${rule.frequency}-${anchorDate}`;
   const anchorWeekday = weekdayFromDate(anchorDate);
@@ -216,7 +216,7 @@ export function RepeatControls({
       <RadioGroup
         aria-label="Repeat frequency"
         value={rule.frequency}
-        onValueChange={(value) => onChange({ ...rule, frequency: value as CodexRule["frequency"] })}
+        onValueChange={(value) => onChange({ ...rule, frequency: value as PreviewRule["frequency"] })}
         className="flex flex-wrap gap-x-5 gap-y-2"
       >
         {(["NONE", "DAILY", "WEEKLY"] as const).map((frequency) => {
@@ -263,7 +263,9 @@ export function RepeatControls({
                             ...rule,
                             weekdays:
                               checked === true
-                                ? ([...new Set([...rule.weekdays, day.value, anchorWeekday])].sort() as CodexWeekday[])
+                                ? ([
+                                    ...new Set([...rule.weekdays, day.value, anchorWeekday]),
+                                  ].sort() as PreviewWeekday[])
                                 : ([
                                     ...new Set([
                                       ...rule.weekdays.filter(
@@ -271,7 +273,7 @@ export function RepeatControls({
                                       ),
                                       anchorWeekday,
                                     ]),
-                                  ].sort() as CodexWeekday[]),
+                                  ].sort() as PreviewWeekday[]),
                           })
                         }
                       />
@@ -345,7 +347,7 @@ export function RepeatControls({
   );
 }
 
-function occurrenceStatus(row: CodexOccurrence) {
+function occurrenceStatus(row: PreviewOccurrence) {
   if (row.status === "overlap") {
     return (
       <>
@@ -373,7 +375,7 @@ function OccurrenceTable({
   displayTimezone,
   instrumentTimezone,
 }: {
-  rows: readonly CodexOccurrence[];
+  rows: readonly PreviewOccurrence[];
   displayTimezone: string;
   instrumentTimezone: string;
 }) {
@@ -439,7 +441,7 @@ export function PreviewPanel({
   onRetry,
   onLoadFixture,
 }: {
-  scenario: (typeof codexScenarios)[CodexScenario];
+  scenario: (typeof previewScenarios)[PreviewScenario];
   result: ReturnType<typeof previewRows>;
   phase: PreviewPhase;
   displayTimezone?: string;
@@ -538,11 +540,11 @@ export function PreviewPanel({
 }
 
 export function useFixturePreview(
-  scenarioKey: CodexScenario,
-  rule: CodexRule,
+  scenarioKey: PreviewScenario,
+  rule: PreviewRule,
   formState: BookingFormState | undefined,
 ) {
-  const scenario = codexScenarios[scenarioKey];
+  const scenario = previewScenarios[scenarioKey];
   const draft = formState?.draft ?? scenario.window;
   const result = useMemo(() => previewRows(scenario, rule, draft), [draft, rule, scenario]);
   const [phase, setPhase] = useState<PreviewPhase>(scenario.previewError ? "error" : "ready");

@@ -26,8 +26,8 @@ import {
   seriesOf,
   storedBookings,
   toListDocument,
-} from "./RecurringBookingFableModel";
-import { RepeatBadge, SeriesFacts } from "./RecurringBookingFableSeries.story";
+} from "./RecurringBookingSeriesModel";
+import { RepeatBadge, SeriesFacts } from "./RecurringBookingSeriesScope.story";
 
 // ---------------------------------------------------------------------------
 // Series representation in lists: the production TableList and booking summary card.

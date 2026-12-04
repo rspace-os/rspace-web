@@ -1,4 +1,4 @@
-// PROTOTYPE ONLY (Opus 5.5). Throwaway shared code for the vertical day timeline stories; do not import from production.
+// PROTOTYPE ONLY. Throwaway shared code for the vertical day timeline stories; do not import from production.
 import { Temporal } from "@js-temporal/polyfill";
 import type { EditableBooking } from "@/modules/booking/creation/BookingForm";
 import type { BookableItemOption } from "@/modules/booking/creation/bookableItemOption";

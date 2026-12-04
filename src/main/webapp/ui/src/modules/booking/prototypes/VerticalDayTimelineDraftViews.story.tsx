@@ -1,4 +1,4 @@
-// PROTOTYPE ONLY (Opus 5.5). Throwaway shared code for the vertical day timeline stories; do not import from production.
+// PROTOTYPE ONLY. Throwaway shared code for the vertical day timeline stories; do not import from production.
 /* biome-ignore-all lint/style/noJsxLiterals: throwaway prototype copy is intentionally not entering the translation catalog. */
 import { ChevronDownIcon, ChevronUpIcon } from "lucide-react";
 import type * as React from "react";
@@ -6,7 +6,7 @@ import { DayTimelineEventCard } from "@/modules/booking/components/DayTimeline";
 import type { BookableItemOption } from "@/modules/booking/creation/bookableItemOption";
 import { Skeleton } from "@/modules/common/ui/skeleton";
 import { cn } from "@/modules/common/utils/cn";
-import type { DayQueryFixture, FixtureEvent } from "./verticalDayTimelineOpusFixtures";
+import type { DayQueryFixture, FixtureEvent } from "./verticalDayTimelineDraftFixtures";
 import {
   type AdjustMode,
   type EpochRange,
@@ -15,7 +15,7 @@ import {
   type Placed,
   type SlotGrid,
   toDayEvent,
-} from "./verticalDayTimelineOpusModel";
+} from "./verticalDayTimelineDraftModel";
 
 export const GUTTER_PX = 56;
 export const MIN_LANE_PX = 96; // 6rem

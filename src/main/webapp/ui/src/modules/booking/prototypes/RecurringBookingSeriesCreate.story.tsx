@@ -38,7 +38,7 @@ import {
   type RecurrenceRule,
   ruleProblem,
   WEEKDAYS,
-} from "./RecurringBookingFableModel";
+} from "./RecurringBookingSeriesModel";
 
 export function useOccurrenceFormat() {
   const { i18n } = useTranslation("booking");
