@@ -10,7 +10,8 @@ import LanguageField from "./LanguageField";
 
 /**
  * Mounts the Language field in its own React root: the app bar's root does not reach this part of the page, so it
- * has its own save. Pass the app bar's query client, so the page reads the preference once.
+ * has its own save. Pass the app bar's query client, so the page reads the preference once and a save in either
+ * shows in both.
  */
 export function mountLanguagePreference(
   container: HTMLElement,
