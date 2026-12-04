@@ -301,11 +301,11 @@ function calculateNonLimitingReagentExcess(
 }
 
 function calculateActualYieldOrExcess(molecule: EditableMolecule, limitingReagentMoles: number): number | null {
-  if (molecule.coefficient === null || molecule.molecularWeight === null) {
-    throw new Error("Cannot calculate yield or excess for molecule with missing coefficient or molecular weight");
+  if (molecule.molecularWeight === null) {
+    throw new Error("Cannot calculate yield or excess for molecule with missing molecular weight");
   }
 
-  if (molecule.coefficient <= 0) {
+  if (molecule.coefficient === null || molecule.coefficient <= 0) {
     return null;
   }
 
@@ -370,13 +370,12 @@ function normaliseCoefficients(
     throw limitingEquivalentMustBePositiveError();
   }
 
-  if (molecules.find((m) => m.coefficient === null)) {
-    throw new Error("All molecules must have a valid coefficient");
-  }
-
+  // Legacy rows may have no Equivalent; they stay null until the user sets one.
   return produce(molecules, (draftMolecules) => {
     for (const molecule of draftMolecules) {
-      molecule.coefficient = (molecule.coefficient as number) / limitingCoefficient;
+      if (molecule.coefficient !== null) {
+        molecule.coefficient = molecule.coefficient / limitingCoefficient;
+      }
     }
   });
 }
@@ -386,15 +385,16 @@ function applyMassByRatio(molecules: ReadonlyArray<EditableMolecule>, ratio: num
     return molecules;
   }
 
-  if (molecules.find((m) => m.coefficient === null || m.molecularWeight === null)) {
-    throw new Error("All molecules must have valid coefficient and molecular weight to apply mass by ratio");
+  if (molecules.find((m) => m.molecularWeight === null)) {
+    throw new Error("All molecules must have a valid molecular weight to apply mass by ratio");
   }
 
   return produce(molecules, (draftMolecules) => {
     for (const molecule of draftMolecules) {
       const { coefficient, molecularWeight } = molecule;
-      // @ts-expect-error These are pre-checked above
-      molecule.mass = coefficient * ratio * molecularWeight;
+      if (coefficient !== null && molecularWeight !== null) {
+        molecule.mass = coefficient * ratio * molecularWeight;
+      }
     }
   });
 }
@@ -508,9 +508,8 @@ export function calculateUpdatedMolecules(
   }
 
   if (beforeMolecule.mass !== editedRow.mass) {
-    if (editedRow.limitingReagent) {
-      const limitingReagent = findLimitingReagent(allMolecules);
-      if (!limitingReagent) throw new Error("No limiting reagent defined");
+    const limitingReagent = editedRow.limitingReagent ? findLimitingReagent(allMolecules) : undefined;
+    if (limitingReagent) {
       if (!isPositiveNumber(limitingReagent.coefficient)) {
         throw limitingEquivalentMustBePositiveError();
       }
@@ -527,9 +526,8 @@ export function calculateUpdatedMolecules(
     }
     const mass = editedRow.moles * beforeMolecule.molecularWeight;
 
-    if (editedRow.limitingReagent) {
-      const limitingReagent = findLimitingReagent(allMolecules);
-      if (!limitingReagent) throw new Error("No limiting reagent defined");
+    const limitingReagent = editedRow.limitingReagent ? findLimitingReagent(allMolecules) : undefined;
+    if (limitingReagent) {
       if (!isPositiveNumber(limitingReagent.coefficient)) {
         throw limitingEquivalentMustBePositiveError();
       }
