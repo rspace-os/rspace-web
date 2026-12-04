@@ -29,10 +29,10 @@ public class RequestNotificationMessageGeneratorTest extends SpringTransactional
 
     assertNotNull(
         msGenerator.generateMsgOnRequestStatusUpdate(
-            u, CommunicationStatus.COMPLETED, CommunicationStatus.NEW, mor));
+            u, u, CommunicationStatus.COMPLETED, CommunicationStatus.NEW, mor));
     assertNotNull(
         msGenerator.generateMsgOnRequestStatusUpdate(
-            u, CommunicationStatus.REJECTED, CommunicationStatus.NEW, mor));
+            u, u, CommunicationStatus.REJECTED, CommunicationStatus.NEW, mor));
   }
 
   @Test
@@ -46,10 +46,10 @@ public class RequestNotificationMessageGeneratorTest extends SpringTransactional
 
     assertNotNull(
         msGenerator.generateMsgOnRequestStatusUpdate(
-            u, CommunicationStatus.COMPLETED, CommunicationStatus.NEW, mor));
+            u, u, CommunicationStatus.COMPLETED, CommunicationStatus.NEW, mor));
     assertNotNull(
         msGenerator.generateMsgOnRequestStatusUpdate(
-            u, CommunicationStatus.REJECTED, CommunicationStatus.NEW, mor));
+            u, u, CommunicationStatus.REJECTED, CommunicationStatus.NEW, mor));
   }
 
   @Test
@@ -61,9 +61,9 @@ public class RequestNotificationMessageGeneratorTest extends SpringTransactional
 
     assertNotNull(
         msGenerator.generateMsgOnRequestStatusUpdate(
-            u, CommunicationStatus.COMPLETED, CommunicationStatus.NEW, mor));
+            u, u, CommunicationStatus.COMPLETED, CommunicationStatus.NEW, mor));
     assertNotNull(
         msGenerator.generateMsgOnRequestStatusUpdate(
-            u, CommunicationStatus.REJECTED, CommunicationStatus.NEW, mor));
+            u, u, CommunicationStatus.REJECTED, CommunicationStatus.NEW, mor));
   }
 }
