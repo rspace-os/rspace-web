@@ -9,6 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.researchspace.booking.dao.BookingConfigurationDao;
+import com.researchspace.booking.service.BookingConfigurationManager;
 import com.researchspace.booking.service.BookingItemPermissions;
 import com.researchspace.model.RoleInGroup;
 import com.researchspace.model.User;
@@ -45,6 +46,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 class BookingFixturesProductionPermissionsIT extends RealTransactionSpringTestBase {
 
   private final GlobalInitManager globalInitManager;
+  private @Autowired BookingConfigurationManager bookingConfigurationManager;
   private final BookingItemPermissions permissions;
   private final BookingConfigurationDao configurations;
   private final IApplicationInitialisor fixtures;
