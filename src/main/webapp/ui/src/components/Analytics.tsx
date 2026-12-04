@@ -1,9 +1,10 @@
 import { runInAction } from "mobx";
 import posthog from "posthog-js";
 import { PostHogProvider, usePostHog } from "posthog-js/react";
-import React, { useContext, useEffect, useRef } from "react";
+import React, { useContext, useEffect } from "react";
 import axios from "@/common/axios";
 import AnalyticsContext from "../stores/contexts/Analytics";
+import { type AnalyticsMode, analyticsInitialisation } from "./analyticsInitialisation";
 
 declare global {
   interface Window {
@@ -139,6 +140,46 @@ function loadIntercom({
   });
 }
 
+function initialiseAnalyticsOnce(): Promise<AnalyticsMode> {
+  if (analyticsInitialisation.current) return analyticsInitialisation.current;
+  const api = axios.create({
+    baseURL: "/session/ajax",
+    timeout: ONE_MINUTE_IN_MS,
+  });
+  const initialisation = (async (): Promise<AnalyticsMode> => {
+    const {
+      data: { analyticsEnabled, analyticsServerType, analyticsServerHost, analyticsServerKey, analyticsUserId },
+    } = await api.get<{
+      analyticsEnabled: boolean;
+      analyticsServerType: "posthog" | "segment";
+      analyticsServerHost: string;
+      analyticsServerKey: string;
+      analyticsUserId: string;
+    }>("/analyticsProperties");
+    if (!analyticsEnabled) return "unavailable";
+    if (analyticsServerType === "posthog") {
+      posthog.init(analyticsServerKey, {
+        api_host: analyticsServerHost,
+      });
+      return "posthog";
+    }
+    try {
+      await loadIntercom({ analyticsServerKey, analyticsUserId });
+      return "segment";
+    } catch {
+      return "unavailable";
+    }
+  })();
+  analyticsInitialisation.current = initialisation;
+  // A failed request is not cached, so the next root to mount retries it.
+  initialisation.catch(() => {
+    if (analyticsInitialisation.current === initialisation) {
+      analyticsInitialisation.current = null;
+    }
+  });
+  return initialisation;
+}
+
 function PostHogAnalyticsContext() {
   const posthog = usePostHog();
   const analyticsContext = useContext(AnalyticsContext);
@@ -162,55 +203,23 @@ type AnalyticsArgs = {
 export default function Analytics({ children }: AnalyticsArgs): React.ReactNode {
   const [postHogEnabled, setPostHogEnable] = React.useState(false);
   const analyticsContext = useContext(AnalyticsContext);
-  const api = useRef(
-    axios.create({
-      baseURL: "/session/ajax",
-      timeout: ONE_MINUTE_IN_MS,
-    }),
-  );
 
   useEffect(() => {
-    void (async () => {
-      const {
-        data: { analyticsEnabled, analyticsServerType, analyticsServerHost, analyticsServerKey, analyticsUserId },
-      } = await api.current.get<{
-        analyticsEnabled: boolean;
-        analyticsServerType: "posthog" | "segment";
-        analyticsServerHost: string;
-        analyticsServerKey: string;
-        analyticsUserId: string;
-      }>("/analyticsProperties");
-      if (analyticsEnabled) {
-        if (analyticsServerType === "posthog") {
-          setPostHogEnable(true);
-          posthog.init(analyticsServerKey, {
-            api_host: analyticsServerHost,
-          });
-          runInAction(() => {
-            analyticsContext.isAvailable = true;
-          });
-        } else {
-          void loadIntercom({ analyticsServerKey, analyticsUserId })
-            .then(() => {
-              runInAction(() => {
-                analyticsContext.isAvailable = true;
-                analyticsContext.trackEvent = (name, properties) => {
-                  window.analytics.track(name, properties);
-                };
-              });
-            })
-            .catch(() => {
-              runInAction(() => {
-                analyticsContext.isAvailable = false;
-              });
-            });
-        }
-      } else {
+    initialiseAnalyticsOnce()
+      .then((mode) => {
+        if (mode === "posthog") setPostHogEnable(true);
         runInAction(() => {
-          analyticsContext.isAvailable = false;
+          analyticsContext.isAvailable = mode !== "unavailable";
+          if (mode === "segment") {
+            analyticsContext.trackEvent = (name, properties) => {
+              window.analytics.track(name, properties);
+            };
+          }
         });
-      }
-    })();
+      })
+      .catch((e: unknown) => {
+        console.warn("Could not load analytics settings", e);
+      });
   }, []);
 
   return (
