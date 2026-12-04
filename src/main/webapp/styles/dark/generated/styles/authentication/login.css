@@ -8,6 +8,10 @@
     background-color: #273134;
   }
 
+  :scope:where(.amoled) .rs-dropdown__divider {
+    background-color: #1f2629;
+  }
+
   :scope .rs-info__name {
     color: #c4c4c4;
   }
@@ -66,5 +70,9 @@
 
   :scope .rs-field input, :scope .rs-field input:hover, :scope .rs-field input:focus {
     background-color: #161b1d !important;
+  }
+
+  :scope:where(.amoled) .rs-field input, :scope:where(.amoled) .rs-field input:hover, :scope:where(.amoled) .rs-field input:focus {
+    background-color: #0d1011 !important;
   }
 }

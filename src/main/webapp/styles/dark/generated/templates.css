@@ -48,6 +48,10 @@
     text-shadow: none !important;
   }
 
+  :scope:where(.amoled) .exportLink {
+    background-color: #0d1011;
+  }
+
   /* WEB-INF/pages/recordInfoPanel.jsp */
 
   :scope div.linkedRecordsForAttachmentsDiv {
@@ -95,15 +99,27 @@
     background-color: #161b1d;
   }
 
+  :scope:where(.amoled) .pswp__img {
+    background-color: #0d1011;
+  }
+
   :scope .publicNextArrowText, :scope .publicPrevArrowText {
     color: #fff;
     background-color: #161b1d;
+  }
+
+  :scope:where(.amoled) .publicNextArrowText, :scope:where(.amoled) .publicPrevArrowText {
+    background-color: #0d1011;
   }
 
   /* WEB-INF/pages/workspace/editor/simpleStructuredDocument.jsp */
 
   :scope div#page {
     background-color: #161b1d;
+  }
+
+  :scope:where(.amoled) div#page {
+    background-color: #0d1011;
   }
 
   /* WEB-INF/tags/export.tag */
@@ -118,14 +134,26 @@
     background-color: #1f2629;
   }
 
+  :scope:where(.amoled) #tablecomments {
+    background-color: #161b1d;
+  }
+
   :scope .commentHeading, :scope .commentHeadingRow {
     color: #e3e3e3;
     background-color: #303c40;
   }
 
+  :scope:where(.amoled) .commentHeading, :scope:where(.amoled) .commentHeadingRow {
+    background-color: #273134;
+  }
+
   :scope .commentText {
     color: #e3e3e3;
     background-color: #161b1d;
+  }
+
+  :scope:where(.amoled) .commentText {
+    background-color: #0d1011;
   }
 
   /* scripts/externalTinymcePlugins/handsontable/dialog.html */
@@ -152,6 +180,10 @@
 
   :scope #protocols_ioListing:nth-child(2n) {
     background-color: #1b2124;
+  }
+
+  :scope:where(.amoled) #protocols_ioListing:nth-child(2n) {
+    background-color: #121718;
   }
 
   :scope #protocols_ioSearch {
@@ -182,10 +214,18 @@
     box-shadow: inset 0 0 10px #0000001a, 0 0 25px #0000ff13;
   }
 
+  :scope:where(.amoled) .ouro {
+    background-color: #1f2629;
+  }
+
   :scope .ouro:after {
     background-color: #1d2326;
     background-image: none;
     box-shadow: 0 0 10px #0000001a;
+  }
+
+  :scope:where(.amoled) .ouro:after {
+    background-color: #14191a;
   }
 
   :scope .anim {

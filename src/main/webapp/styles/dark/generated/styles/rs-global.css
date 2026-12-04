@@ -33,6 +33,10 @@
     background-color: #1f2629;
   }
 
+  :scope:where(.amoled) .rs-navbar__tab:focus {
+    background-color: #161b1d;
+  }
+
   :scope .tagit-choice:focus .tagit-close .text-icon {
     background-color: #7d0000;
     color: #fff !important;
@@ -55,6 +59,10 @@
     background-color: #273134;
   }
 
+  :scope:where(.amoled) .search_bar_cell {
+    background-color: #1f2629;
+  }
+
   :scope #menuScrollContainer #menuFixer {
     background-color: #074e86;
     border-color: #3e3e3e;
@@ -69,6 +77,10 @@
     background-color: #161b1d;
     background-image: none;
     border-color: #303030;
+  }
+
+  :scope:where(.amoled) #menuScrollContainer #menuFixer #menuMover .menuInnerPanel {
+    background-color: #0d1011;
   }
 
   :scope #menuScrollContainer #menuFixer #menuMover .menuInnerPanel:hover, :scope #menuScrollContainer #menuFixer #menuMover .menuInnerPanel:focus-within {
@@ -123,6 +135,10 @@
     text-shadow: none !important;
   }
 
+  :scope:where(.amoled) .groupsListLink {
+    background-color: #0d1011;
+  }
+
   :scope div .searchButton {
     color: #fff;
     background-color: #074e86;
@@ -160,6 +176,10 @@
     background-color: #1f2629;
   }
 
+  :scope:where(.amoled) #toolbar .toolbar-small li.dropdown .dropdown-menu li button:focus, :scope:where(.amoled) #toolbar .toolbar-small li.dropdown .dropdown-menu li button:hover {
+    background-color: #161b1d;
+  }
+
   :scope #toolbar .toolbar-small li.dropdown.open .dropdown-menu {
     background-color: #575c70;
     background-image: none;
@@ -174,6 +194,10 @@
     background-image: none;
     border-color: #5c3131;
     box-shadow: inset 1px 0 2px #00000080;
+  }
+
+  :scope:where(.amoled) #error #content pre.message {
+    background-color: #2a1010;
   }
 
   :scope #status * {
@@ -193,6 +217,10 @@
   :scope .pagination.new li a.blank_space {
     background-color: #161b1d !important;
     background-image: none !important;
+  }
+
+  :scope:where(.amoled) .pagination.new li a.blank_space {
+    background-color: #0d1011 !important;
   }
 
   :scope .pagination.new li a:focus {
@@ -267,6 +295,10 @@
     background-color: #161b1d;
   }
 
+  :scope:where(.amoled) #searchModePanel button, :scope:where(.amoled) #searchModePanel #resetSearch {
+    background-color: #0d1011;
+  }
+
   :scope #searchModePanel button, :scope #searchModePanel #resetSearch:hover {
     color: #fff;
     background-color: #33495b;
@@ -318,9 +350,17 @@
     background-color: #161b1d;
   }
 
+  :scope:where(.amoled) .newTabularView .mainTable {
+    background-color: #0d1011;
+  }
+
   :scope .newTabularView .mainTable th {
     color: #bfbfbf;
     background-color: #162c3b;
+  }
+
+  :scope:where(.amoled) .newTabularView .mainTable th {
+    background-color: #11212c;
   }
 
   :scope .linkedRecordInfoAction:hover, :scope .infoImg:hover {
@@ -330,6 +370,10 @@
   :scope .spinningWheelWrapper {
     background-color: #161b1de6;
     background-image: none;
+  }
+
+  :scope:where(.amoled) .spinningWheelWrapper {
+    background-color: #0d1011e6;
   }
 
   :scope .smallBtn, :scope .crudopsTopPanel li, :scope .crudopsTopPanel a.link {
@@ -464,6 +508,10 @@
     background-color: #1e252f;
   }
 
+  :scope:where(.amoled) .header-info.header-info--run-as {
+    background-color: #161b23;
+  }
+
   :scope a.createSDFromFormLink, :scope a.templateSharingForm_help_hide {
     color: #8282f5;
   }
@@ -477,8 +525,16 @@
     border-color: #595959;
   }
 
+  :scope:where(.amoled) #movefolder-tree {
+    background-color: #0d1011;
+  }
+
   :scope #calendar_file_tree {
     background-color: #161b1d;
+  }
+
+  :scope:where(.amoled) #calendar_file_tree {
+    background-color: #0d1011;
   }
 
   :scope .publishNotice {
@@ -495,6 +551,10 @@
 
   :scope th.batchRegistrationActionsHeader {
     background-color: #161b1d;
+  }
+
+  :scope:where(.amoled) th.batchRegistrationActionsHeader {
+    background-color: #0d1011;
   }
 
   :scope .messageStatusLabel {
@@ -519,6 +579,10 @@
     box-shadow: inset 0 0 #161b1d99;
   }
 
+  :scope:where(.amoled) #search_dateButton, :scope:where(.amoled) #clearSearch {
+    box-shadow: inset 0 0 #0d101199;
+  }
+
   :scope tr.revisionHistoryRow > td {
     border-bottom-color: #303030;
   }
@@ -531,14 +595,26 @@
     background-color: #1f2629;
   }
 
+  :scope:where(.amoled) #tablecomments {
+    background-color: #161b1d;
+  }
+
   :scope .commentHeading {
     color: #e3e3e3;
     background-color: #303c40;
   }
 
+  :scope:where(.amoled) .commentHeading {
+    background-color: #273134;
+  }
+
   :scope .commentText {
     color: #e3e3e3;
     background-color: #161b1d;
+  }
+
+  :scope:where(.amoled) .commentText {
+    background-color: #0d1011;
   }
 
   :scope .linkedRecordServer {
@@ -549,9 +625,17 @@
     background-color: #161b1d;
   }
 
+  :scope:where(.amoled) img.attachmentIcon.attachmentThumbnail {
+    background-color: #0d1011;
+  }
+
   :scope ul.tagit li.tagit-choice.tagit-choice--free-text, :scope ul.tagit li.tagit-choice.tagit-choice--free-text:hover, :scope ul.tagit li.tagit-choice.tagit-choice--free-text.remove {
     color: #7093af;
     background-color: #193042;
+  }
+
+  :scope:where(.amoled) ul.tagit li.tagit-choice.tagit-choice--free-text, :scope:where(.amoled) ul.tagit li.tagit-choice.tagit-choice--free-text:hover, :scope:where(.amoled) ul.tagit li.tagit-choice.tagit-choice--free-text.remove {
+    background-color: #132533;
   }
 
   :scope #rspace-video-url-feedback.videoUrlFeedback--valid {

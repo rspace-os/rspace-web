@@ -16,6 +16,10 @@
     border-color: #2b3850;
   }
 
+  :scope:where(.amoled) ul.tagit li.tagit-choice {
+    background-color: #0f1828;
+  }
+
   :scope ul.tagit li.tagit-choice .tagit-label:not(a) {
     color: #c5c5c5;
   }
@@ -27,6 +31,10 @@
   :scope ul.tagit li.tagit-choice:hover, :scope ul.tagit li.tagit-choice.remove {
     background-color: #1c2b49;
     border-color: #6d95e0;
+  }
+
+  :scope:where(.amoled) ul.tagit li.tagit-choice:hover, :scope:where(.amoled) ul.tagit li.tagit-choice.remove {
+    background-color: #16233a;
   }
 
   :scope ul.tagit li.tagit-choice a.tagLabel:hover, :scope ul.tagit li.tagit-choice a.tagit-close .text-icon:hover {
@@ -46,11 +54,19 @@
     border-color: #aaa;
   }
 
+  :scope:where(.amoled) .tagit-autocomplete.ui-widget-content {
+    background-color: #0d1011;
+  }
+
   :scope .tagit-autocomplete .ui-state-hover, :scope .tagit-autocomplete .ui-state-focus {
     color: #d7d7d7;
     background-color: #293336;
     background-image: none;
     border-color: #999;
+  }
+
+  :scope:where(.amoled) .tagit-autocomplete .ui-state-hover, :scope:where(.amoled) .tagit-autocomplete .ui-state-focus {
+    background-color: #20282b;
   }
 
   :scope .tagit-autocomplete .ui-state-active, :scope .tagit-autocomplete .ui-widget-content {

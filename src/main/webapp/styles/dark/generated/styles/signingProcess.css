@@ -15,6 +15,10 @@
     border-color: #373737;
   }
 
+  :scope:where(.amoled) #witnessesList {
+    background-color: #161b1d;
+  }
+
   :scope .confirmation label {
     color: #d3d3d3;
   }
@@ -26,6 +30,10 @@
   :scope #verifyContentHashBtn {
     background-color: #20272a;
     border-color: #504a4a;
+  }
+
+  :scope:where(.amoled) #verifyContentHashBtn {
+    background-color: #171c1e;
   }
 
   :scope #signatureHashesContainer {

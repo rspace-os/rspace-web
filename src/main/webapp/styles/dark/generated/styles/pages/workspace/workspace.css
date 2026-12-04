@@ -59,6 +59,10 @@
     border-color: #afafaf;
   }
 
+  :scope:where(.amoled) .searchInputHolder {
+    background-color: #0d1011;
+  }
+
   :scope #search_submit {
     color: #fff;
     background-color: #0000;
@@ -91,9 +95,17 @@
     background-color: #2a3437;
   }
 
+  :scope:where(.amoled) .styled-select:hover {
+    background-color: #21292c;
+  }
+
   :scope .adders, :scope .addCont {
     background: -moz-linear-gradient(top, #1f2729 0%, #344145 100%);
     border-color: #4e4e4e;
+  }
+
+  :scope:where(.amoled) .adders, :scope:where(.amoled) .addCont {
+    background: -moz-linear-gradient(top, #161c1e 0%, #2c363a 100%);
   }
 
   :scope .removeIt {
@@ -111,6 +123,10 @@
     color: #e6c0b1;
     background: -moz-linear-gradient(top, #1f2729 0%, #344145 100%);
     border-color: #4e4e4e;
+  }
+
+  :scope:where(.amoled) .removeCont {
+    background: -moz-linear-gradient(top, #161c1e 0%, #2c363a 100%);
   }
 
   :scope .orderButtonClass {
@@ -141,6 +157,10 @@
   :scope .rs-record-info-panel #inlineRenameRecordForm.info-panel input.editable:hover, :scope .rs-record-info-panel #inlineRenameRecordForm.info-panel input.editable:focus, :scope .rs-record-info-panel #inlineRenameRecordForm.info-panel input.editable:active {
     background-color: #161b1de6;
     background-image: none;
+  }
+
+  :scope:where(.amoled) .rs-record-info-panel #inlineRenameRecordForm.info-panel input.editable:hover, :scope:where(.amoled) .rs-record-info-panel #inlineRenameRecordForm.info-panel input.editable:focus, :scope:where(.amoled) .rs-record-info-panel #inlineRenameRecordForm.info-panel input.editable:active {
+    background-color: #0d1011e6;
   }
 
   :scope .rs-record-info-panel #inlineRenameRecordForm textarea, :scope .rs-record-info-panel #inlineRenameRecordForm input {
@@ -187,6 +207,10 @@
     background-image: none;
   }
 
+  :scope:where(.amoled) #notebookTags div.tagit-choice-inv {
+    background-color: #132533;
+  }
+
   :scope #notebookTags li.tagit-choice {
     color: #c0e2fc;
     background-color: #33495b;
@@ -219,6 +243,10 @@
   :scope #notebookTags .tagit-new input:focus, :scope #notebookTags .tagit-new input:hover, :scope #notebookTags .tagit-new input:active {
     background-color: #161b1d80;
     background-image: none;
+  }
+
+  :scope:where(.amoled) #notebookTags .tagit-new input:focus, :scope:where(.amoled) #notebookTags .tagit-new input:hover, :scope:where(.amoled) #notebookTags .tagit-new input:active {
+    background-color: #0d101180;
   }
 
   :scope #editTags, :scope #saveTags {

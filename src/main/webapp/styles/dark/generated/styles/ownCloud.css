@@ -14,6 +14,10 @@
     background-image: none;
   }
 
+  :scope:where(.amoled) #owncloudDialogTree .fancytree-node.fancytree-selected .fancytree-title {
+    background-color: #2d383c80;
+  }
+
   :scope #owncloudDialogTree .fancytree-active .fancytree-title {
     background-color: #00597a80;
     background-image: none;

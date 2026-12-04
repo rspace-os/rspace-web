@@ -8,4 +8,8 @@
     background-color: #122130;
     border-color: #595959;
   }
+
+  :scope:where(.amoled) div.document {
+    background-color: #0d1721;
+  }
 }

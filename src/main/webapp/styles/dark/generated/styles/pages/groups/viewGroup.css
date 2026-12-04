@@ -29,12 +29,24 @@
     background-color: #273134;
   }
 
+  :scope:where(.amoled) #grpDetails.table th, :scope:where(.amoled) #memberGroupsTable.table th, :scope:where(.amoled) #membersBlock .pending-invitations th, :scope:where(.amoled) #disabledAccounts.table th {
+    background-color: #1f2629;
+  }
+
   :scope #grpInvite.table th {
     background-color: #273134;
   }
 
+  :scope:where(.amoled) #grpInvite.table th {
+    background-color: #1f2629;
+  }
+
   :scope #grpInvited.table th {
     background-color: #273134;
+  }
+
+  :scope:where(.amoled) #grpInvited.table th {
+    background-color: #1f2629;
   }
 
   :scope .groupEditButton, :scope #groupDrop dt, :scope .changeRoleButton, :scope .removeLink {
@@ -43,6 +55,10 @@
     background-image: none;
     border-color: #afafaf;
     text-shadow: none !important;
+  }
+
+  :scope:where(.amoled) .groupEditButton, :scope:where(.amoled) #groupDrop dt, :scope:where(.amoled) .changeRoleButton, :scope:where(.amoled) .removeLink {
+    background-color: #0d1011;
   }
 
   :scope .groupEditButton:hover, :scope .changeRoleButton:hover, :scope .removeLink:hover {
@@ -60,6 +76,10 @@
     background-image: none !important;
   }
 
+  :scope:where(.amoled) #groupDrop dd ul {
+    background-color: #0d1011 !important;
+  }
+
   :scope #groupDrop dd ul li {
     box-shadow: none;
     background-image: none;
@@ -75,6 +95,10 @@
 
   :scope .groupGreyBlocks {
     background-color: #1b2123;
+  }
+
+  :scope:where(.amoled) .groupGreyBlocks {
+    background-color: #121618;
   }
 
   :scope #groupBlockRight {

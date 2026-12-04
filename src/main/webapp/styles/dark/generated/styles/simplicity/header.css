@@ -32,9 +32,17 @@
     border-right-color: #3e3e3e;
   }
 
+  :scope:where(.amoled) .rs-navbar__item--active .rs-navbar__tab {
+    background-color: #0d1011;
+  }
+
   :scope .rs-navbar__item:not(.rs-navbar__item--active) .rs-navbar__tab:hover {
     color: #a6d4f8;
     background-color: #1f2629;
+  }
+
+  :scope:where(.amoled) .rs-navbar__item:not(.rs-navbar__item--active) .rs-navbar__tab:hover {
+    background-color: #161b1d;
   }
 
   :scope .rs-dropdown__menu {
@@ -43,14 +51,26 @@
     border-color: #0960a5;
   }
 
+  :scope:where(.amoled) .rs-dropdown__menu {
+    background-color: #0d1011;
+  }
+
   :scope .rs-dropdown--open {
     color: #a6d4f8;
     background-color: #1f2629;
     border-color: #0960a5;
   }
 
+  :scope:where(.amoled) .rs-dropdown--open {
+    background-color: #161b1d;
+  }
+
   :scope .rs-dropdown__menu .rs-dropdown__divider {
     background-color: #273134;
+  }
+
+  :scope:where(.amoled) .rs-dropdown__menu .rs-dropdown__divider {
+    background-color: #1f2629;
   }
 
   :scope .rs-dropdown__item {
@@ -59,6 +79,10 @@
 
   :scope .rs-dropdown__option:hover {
     background-color: #1f2629;
+  }
+
+  :scope:where(.amoled) .rs-dropdown__option:hover {
+    background-color: #161b1d;
   }
 
   :scope .rs-info__name {

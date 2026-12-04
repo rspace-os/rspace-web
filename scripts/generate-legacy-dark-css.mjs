@@ -16,6 +16,16 @@
  * lightningcss parses the CSS and prints the result, merging duplicate rules
  * and overridden declarations.
  *
+ * AMOLED (dark with true-black surfaces, <html class="dark amoled">) has a
+ * darker panel. Only the surface mapping depends on it, so the rules are
+ * generated for both palettes, and where a rule's AMOLED declarations differ,
+ * a twin rule follows it with only those declarations and its selectors'
+ * `:scope` narrowed to `:scope:where(.amoled)`. :where() adds no specificity
+ * and the twin sits at the original's cascade position, so it wins in AMOLED
+ * only. The twins are spliced into the printed dark rules, because
+ * lightningcss would otherwise stop merging the rules around them: without
+ * the twins the output is exactly the plain dark one.
+ *
  * Each stylesheet's rules go to styles/dark/generated/<its path>, wrapped in
  *   @scope (html.dark) to (<user content>)
  * so they apply only in dark mode and never inside user-authored rich text,
@@ -86,6 +96,8 @@ function linkedStylesheets() {
 
 /* Dark palette, matching ui/src/theme.ts and styles/dark/legacy-dark.css. */
 const PANEL = { h: 197, s: 0.14, l: 0.1 };
+/* AMOLED's panel (AMOLED_PANEL in ui/src/theme.ts, #0d1011). */
+const AMOLED_PANEL = { h: 197, s: 0.14, l: 0.06 };
 /* Highest luminance at which #e3e3e3 text keeps 4.5:1 (with some margin). */
 const ACCENT_MAX_LUMINANCE = 0.1;
 /* The lightest dark surface text sits on (--rs-dark-band in legacy-dark.css). */
@@ -129,13 +141,13 @@ const hex = ({ r, g, b }) => `#${[r, g, b].map((v) => Math.round(v).toString(16)
  * brand blues) is darkened until light text on it reaches 4.5:1. Dark and
  * muted surfaces stay.
  */
-function darkSurface(c) {
+function darkSurface(c, panel = PANEL) {
   const y = luminance(c);
   const { h, s, l } = rgbToHsl(c);
   if (y >= 0.45) {
     const neutral = s < 0.15;
-    if (neutral) return { ...c, ...hslToRgb(PANEL.h, PANEL.s, PANEL.l + (1 - l) * 0.6) };
-    return { ...c, ...darkenTo(h, Math.min(s, 0.45), PANEL.l + (1 - l) * 0.6) };
+    if (neutral) return { ...c, ...hslToRgb(panel.h, panel.s, panel.l + (1 - l) * 0.6) };
+    return { ...c, ...darkenTo(h, Math.min(s, 0.45), panel.l + (1 - l) * 0.6) };
   }
   if (y > ACCENT_MAX_LUMINANCE && s > 0.25) {
     // Map 0.1..0.45 onto 0.04..0.1 rather than clamping, so a hover shade
@@ -158,16 +170,16 @@ function darkenTo(h, s, l, target = ACCENT_MAX_LUMINANCE) {
 }
 
 /** Light shadows (highlights) become dark; dark and coloured ones stay. */
-function darkShadow(c) {
-  return luminance(c) >= 0.45 ? darkSurface(c) : c;
+function darkShadow(c, panel = PANEL) {
+  return luminance(c) >= 0.45 ? darkSurface(c, panel) : c;
 }
 
 /**
  * The legacy pages show keyboard focus as a dark grey glow, which vanishes on
  * a dark surface, so in focus rules dark greys become light.
  */
-function focusShadow(c) {
-  return luminance(c) < 0.2 && rgbToHsl(c).s < 0.15 ? lightText(c) : darkShadow(c);
+function focusShadow(c, panel = PANEL) {
+  return luminance(c) < 0.2 && rgbToHsl(c).s < 0.15 ? lightText(c) : darkShadow(c, panel);
 }
 
 /**
@@ -203,9 +215,14 @@ function darkBorder(c) {
  * mapping and the source colour, for example
  *   ["darkSurface:#6389a8", { r: 0x3d, g: 0x5a, b: 0x73 }]
  * so a colour can be tuned everywhere it is used, without selector overrides
- * in legacy-dark.css.
+ * in legacy-dark.css. An entry prefixed "amoled:" (such as
+ * "amoled:darkSurface:#6389a8") applies to the AMOLED twin rules instead.
  */
 const COLOUR_OVERRIDES = new Map();
+
+/** The palettes the rules are generated for: dark, and AMOLED's twins. */
+const DARK = { name: "dark", panel: PANEL, overridePrefix: "" };
+const AMOLED = { name: "amoled", panel: AMOLED_PANEL, overridePrefix: "amoled:" };
 
 // ---------------------------------------------------------------- rules
 
@@ -221,16 +238,20 @@ function relocateUrl(url, file) {
   return posix.relative(posix.dirname(outputFor(file)), posix.join(posix.dirname(file), url));
 }
 
-/** A lightningcss value with every colour passed through `fn` and every url relocated. */
-function darkValue(value, fn, file) {
-  if (Array.isArray(value)) return value.map((v) => darkValue(v, fn, file));
+/**
+ * A lightningcss value with every colour passed through `fn` for `palette`
+ * and every url relocated.
+ */
+function darkValue(value, fn, file, palette) {
+  if (Array.isArray(value)) return value.map((v) => darkValue(v, fn, file, palette));
   if (!value || typeof value !== "object") return value;
   if (value.type === "rgb" && value.alpha > 0) {
-    const c = COLOUR_OVERRIDES.get(`${fn.name}:${hex(value)}`) ?? fn(value);
+    const key = `${fn.name}:${hex(value)}`;
+    const c = COLOUR_OVERRIDES.get(palette.overridePrefix + key) ?? (palette === DARK ? undefined : COLOUR_OVERRIDES.get(key)) ?? fn(value, palette.panel);
     return { ...value, ...Object.fromEntries(["r", "g", "b"].map((k) => [k, Math.round(Math.max(0, Math.min(255, c[k])))])) };
   }
   if (typeof value.url === "string" && value.loc) return { ...value, url: relocateUrl(value.url, file) };
-  return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, darkValue(v, fn, file)]));
+  return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, darkValue(v, fn, file, palette)]));
 }
 
 /** Whether any of the images is a gradient with one of the vendor prefixes. */
@@ -256,9 +277,9 @@ function colourProperties(property) {
  * it sets, remapped or unchanged, so the generated rules keep the originals'
  * cascade. `focus` marks a rule whose selectors all match focused elements.
  */
-function darkDeclarations(declaration, file, focus) {
+function darkDeclarations(declaration, file, focus, palette) {
   const { property, value } = declaration;
-  const dark = (fn, v = value) => darkValue(v, fn, file);
+  const dark = (fn, v = value) => darkValue(v, fn, file, palette);
   // The unprefixed declaration, which follows, sets the same colours.
   const prefix = declaration.vendorPrefix ?? value?.propertyId?.vendor_prefix ?? [];
   if (prefix.some((p) => p !== "none")) return [];
@@ -325,28 +346,31 @@ const vendorPseudo = (c) =>
 const elementOnly = (selector) =>
   selector.every((c) => !["class", "id", "attribute"].includes(c.type) && (c.selectors ?? []).every(elementOnly));
 
-const stats = { rules: 0, skipped: 0 };
+const stats = { rules: 0, twins: 0, skipped: 0 };
 
 /**
- * Converts CSS to its dark rules and returns them as text, with the paths of
- * the local stylesheets it @imports. With `skipElementOnly`, element-only
- * selectors are dropped.
+ * Converts CSS to its dark rules for `palette` and returns them as text, with
+ * the paths of the local stylesheets it @imports. With `skipElementOnly`,
+ * element-only selectors are dropped.
  */
-function convert(css, file, skipElementOnly) {
+function convert(css, file, skipElementOnly, palette) {
   const imports = [];
   const darkRule = (rule) => {
     const { selectors, declarations } = rule.value;
     const focus = selectors.every((s) => s.some((c) => c.type === "pseudo-class" && c.kind.startsWith("focus")));
-    const dark = (list) => (list ?? []).flatMap((d) => darkDeclarations(d, file, focus));
+    const dark = (list) => (list ?? []).flatMap((d) => darkDeclarations(d, file, focus, palette));
     const block = { declarations: dark(declarations.declarations), importantDeclarations: dark(declarations.importantDeclarations) };
     if (!(block.declarations.length + block.importantDeclarations.length)) return [];
     const kept = selectors.filter((s) => {
       if (s.some(vendorPseudo)) return false;
-      if (skipElementOnly && elementOnly(s)) return !++stats.skipped;
+      if (skipElementOnly && elementOnly(s)) {
+        if (palette === DARK) stats.skipped++;
+        return false;
+      }
       return true;
     });
     if (!kept.length) return [];
-    stats.rules++;
+    if (palette === DARK) stats.rules++;
     return { ...rule, value: { ...rule.value, selectors: kept.map(scopeSelector), declarations: block, rules: [] } };
   };
   const { code, warnings } = transform({
@@ -397,13 +421,13 @@ const limit = `to (${USER_CONTENT.join(", ")})`;
  * `ancestors` guards against import cycles; a sheet imported twice is emitted
  * twice, as the browser applies it twice.
  */
-function sheetRules(file, ancestors = []) {
+function sheetRules(file, ancestors, palette) {
   if (ancestors.includes(file)) throw new Error(`Import cycle: ${[...ancestors, file].join(" -> ")}`);
-  const { rules, imports } = convert(readFileSync(join(WEBAPP, file), "utf8"), file, false);
+  const { rules, imports } = convert(readFileSync(join(WEBAPP, file), "utf8"), file, false, palette);
   const imported = imports.flatMap((path) => {
     const target = path.startsWith("/") ? path.slice(1) : posix.join(posix.dirname(file), path);
     if (!existsSync(join(WEBAPP, target))) throw new Error(`${file} imports a missing stylesheet: ${path}`);
-    return sheetRules(target, [...ancestors, file]);
+    return sheetRules(target, [...ancestors, file], palette);
   });
   return [...imported, ...(rules ? [rules] : [])];
 }
@@ -414,33 +438,86 @@ const HEADER = `/*
  */
 `;
 
-/** The generated files, by webapp-relative path. */
-const outputs = new Map();
-
 /** Dark rules in an @scope block that stops at user-authored rich text. */
 function scoped(rules) {
   return `${HEADER}\n@scope (html.dark) ${limit} {\n${indent(rules.join("\n\n"))}\n}\n`;
 }
 
-const sheets = linkedStylesheets().filter((file) => {
-  const rules = sheetRules(file);
-  if (rules.length) outputs.set(outputFor(file), scoped(rules));
-  return rules.length > 0;
-});
-// <style> blocks cannot be tied to the pages that render them, so they apply
-// on every page; their element-only selectors (such as \`th\`) are skipped.
-const inline = TEMPLATES.flatMap((file) => {
-  const { rules } = convert(inlineStyles(file), file, true);
-  return rules ? [`/* ${file} */\n\n${rules}`] : [];
-});
-outputs.set(TEMPLATES_OUTPUT, scoped(inline));
-outputs.set(
-  MANIFEST,
-  `${HEADER}
+/** The generated files for `palette`, by webapp-relative path. */
+function generate(palette) {
+  const outputs = new Map();
+  const sheets = linkedStylesheets().filter((file) => {
+    const rules = sheetRules(file, [], palette);
+    if (rules.length) outputs.set(outputFor(file), scoped(rules));
+    return rules.length > 0;
+  });
+  // <style> blocks cannot be tied to the pages that render them, so they apply
+  // on every page; their element-only selectors (such as \`th\`) are skipped.
+  const inline = TEMPLATES.flatMap((file) => {
+    const { rules } = convert(inlineStyles(file), file, true, palette);
+    return rules ? [`/* ${file} */\n\n${rules}`] : [];
+  });
+  outputs.set(TEMPLATES_OUTPUT, scoped(inline));
+  outputs.set(
+    MANIFEST,
+    `${HEADER}
 // Stylesheets with dark rules in ${OUTPUT_DIR}/, read by scripts/darkMode.js.
 window.RS_DARK_SHEETS = ${JSON.stringify(sheets, null, 2)};
 `,
-);
+  );
+  return { outputs, sheets, inline };
+}
+
+/** A printed selector list narrowed to AMOLED. The generator puts :scope only at the start of each selector. */
+const amoledSelectors = (line) => line.replace(/:scope(?![\w-])/g, ":scope:where(.amoled)");
+
+/**
+ * The printed dark rules of `file` with each rule followed by its AMOLED twin
+ * where the AMOLED rules (printed for the AMOLED palette) differ. Both print
+ * line for line alike, differing only in colour values, so they are compared
+ * line by line.
+ */
+function withTwins(file, dark, amoled) {
+  const darkLines = dark.split("\n");
+  const amoledLines = amoled.split("\n");
+  if (darkLines.length !== amoledLines.length) {
+    throw new Error(`${file}: the AMOLED rules print differently from the dark ones; add an "amoled:" COLOUR_OVERRIDES entry.`);
+  }
+  const out = [];
+  let rule = null; // the open style rule: its selector line and AMOLED-only declarations
+  darkLines.forEach((line, i) => {
+    out.push(line);
+    const differs = line !== amoledLines[i];
+    const style = /^( *)(:scope[^{]*)\{$/.exec(line);
+    if (style) {
+      if (differs) throw new Error(`${file}:${i + 1}: selectors differ between the palettes.`);
+      rule = { indent: style[1], selectors: style[2], declarations: [] };
+      return;
+    }
+    if (rule && line === `${rule.indent}}`) {
+      if (rule.declarations.length) {
+        stats.twins++;
+        out.push("", `${rule.indent}${amoledSelectors(rule.selectors)}{`, ...rule.declarations, line);
+      }
+      rule = null;
+      return;
+    }
+    if (!differs) return;
+    if (!rule || !line.endsWith(";")) throw new Error(`${file}:${i + 1}: the palettes differ outside a declaration.`);
+    rule.declarations.push(amoledLines[i]);
+  });
+  return out.join("\n");
+}
+
+const dark = generate(DARK);
+const amoled = generate(AMOLED);
+const { sheets, inline } = dark;
+const outputs = new Map([...dark.outputs].map(([file, text]) => [file, withTwins(file, text, amoled.outputs.get(file) ?? "")]));
+
+// The twins only add rules: without them the output is the plain dark one.
+const TWIN = /\n\n *:scope:where\(\.amoled\)[^{}]*\{[^{}]*\}/g;
+const changed = [...outputs].filter(([file, text]) => text.replace(TWIN, "") !== dark.outputs.get(file)).map(([file]) => file);
+if (changed.length) throw new Error(`The AMOLED twin rules changed the dark rules of ${changed.join(", ")}.`);
 
 const existing = globSync(`${OUTPUT_DIR}/**/*.{css,js}`, { cwd: WEBAPP });
 if (process.argv.includes("--check")) {
@@ -459,5 +536,7 @@ if (process.argv.includes("--check")) {
     mkdirSync(dirname(join(WEBAPP, file)), { recursive: true });
     writeFileSync(join(WEBAPP, file), text);
   }
-  console.log(`Wrote ${OUTPUT_DIR}: ${stats.rules} rules from ${sheets.length} stylesheets, ${inline.length} templates' <style> blocks; skipped ${stats.skipped} element-only selectors in <style> blocks.`);
+  console.log(
+    `Wrote ${OUTPUT_DIR}: ${stats.rules} rules and ${stats.twins} AMOLED twins from ${sheets.length} stylesheets, ${inline.length} templates' <style> blocks; skipped ${stats.skipped} element-only selectors in <style> blocks.`,
+  );
 }

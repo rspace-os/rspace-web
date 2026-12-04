@@ -37,6 +37,10 @@
     background-color: #161b1d;
   }
 
+  :scope:where(.amoled) body {
+    background-color: #0d1011;
+  }
+
   :scope a {
     color: #9ac1e3;
   }
@@ -48,6 +52,10 @@
   :scope .img-thumbnail {
     background-color: #161b1d;
     border-color: #3e3e3e;
+  }
+
+  :scope:where(.amoled) .img-thumbnail {
+    background-color: #0d1011;
   }
 
   :scope hr {
@@ -65,6 +73,10 @@
 
   :scope .mark, :scope mark {
     background-color: #322d13;
+  }
+
+  :scope:where(.amoled) .mark, :scope:where(.amoled) mark {
+    background-color: #24200e;
   }
 
   :scope .text-muted {
@@ -124,32 +136,64 @@
     background-color: #223c17;
   }
 
+  :scope:where(.amoled) .bg-success {
+    background-color: #1a2e12;
+  }
+
   :scope a.bg-success:focus, :scope a.bg-success:hover {
     background-color: #2f531f;
+  }
+
+  :scope:where(.amoled) a.bg-success:focus, :scope:where(.amoled) a.bg-success:hover {
+    background-color: #26441a;
   }
 
   :scope .bg-info {
     background-color: #162d39;
   }
 
+  :scope:where(.amoled) .bg-info {
+    background-color: #10212a;
+  }
+
   :scope a.bg-info:focus, :scope a.bg-info:hover {
     background-color: #1e3f4f;
+  }
+
+  :scope:where(.amoled) a.bg-info:focus, :scope:where(.amoled) a.bg-info:hover {
+    background-color: #183340;
   }
 
   :scope .bg-warning {
     background-color: #322d13;
   }
 
+  :scope:where(.amoled) .bg-warning {
+    background-color: #24200e;
+  }
+
   :scope a.bg-warning:focus, :scope a.bg-warning:hover {
     background-color: #49411c;
+  }
+
+  :scope:where(.amoled) a.bg-warning:focus, :scope:where(.amoled) a.bg-warning:hover {
+    background-color: #3a3416;
   }
 
   :scope .bg-danger {
     background-color: #381616;
   }
 
+  :scope:where(.amoled) .bg-danger {
+    background-color: #2a1010;
+  }
+
   :scope a.bg-danger:focus, :scope a.bg-danger:hover {
     background-color: #4f1e1e;
+  }
+
+  :scope:where(.amoled) a.bg-danger:focus, :scope:where(.amoled) a.bg-danger:hover {
+    background-color: #401919;
   }
 
   :scope .page-header {
@@ -178,6 +222,10 @@
     background-color: #2b141a;
   }
 
+  :scope:where(.amoled) code {
+    background-color: #1d0d12;
+  }
+
   :scope kbd {
     color: #fff;
     background-color: #333;
@@ -192,6 +240,10 @@
     color: #d1d1d1;
     background-color: #1b2124;
     border-color: #454545;
+  }
+
+  :scope:where(.amoled) pre {
+    background-color: #121718;
   }
 
   :scope pre code {
@@ -229,6 +281,10 @@
     background-color: #161b1d;
   }
 
+  :scope:where(.amoled) .table .table {
+    background-color: #0d1011;
+  }
+
   :scope .table-bordered, :scope .table-bordered > tbody > tr > td, :scope .table-bordered > tbody > tr > th, :scope .table-bordered > tfoot > tr > td, :scope .table-bordered > tfoot > tr > th, :scope .table-bordered > thead > tr > td, :scope .table-bordered > thead > tr > th {
     border-color: #3e3e3e;
   }
@@ -237,48 +293,96 @@
     background-color: #191f21;
   }
 
+  :scope:where(.amoled) .table-striped > tbody > tr:nth-of-type(odd) {
+    background-color: #101416;
+  }
+
   :scope .table-hover > tbody > tr:hover {
     background-color: #1b2124;
+  }
+
+  :scope:where(.amoled) .table-hover > tbody > tr:hover {
+    background-color: #121718;
   }
 
   :scope .table > tbody > tr.active > td, :scope .table > tbody > tr.active > th, :scope .table > tbody > tr > td.active, :scope .table > tbody > tr > th.active, :scope .table > tfoot > tr.active > td, :scope .table > tfoot > tr.active > th, :scope .table > tfoot > tr > td.active, :scope .table > tfoot > tr > th.active, :scope .table > thead > tr.active > td, :scope .table > thead > tr.active > th, :scope .table > thead > tr > td.active, :scope .table > thead > tr > th.active {
     background-color: #1b2124;
   }
 
+  :scope:where(.amoled) .table > tbody > tr.active > td, :scope:where(.amoled) .table > tbody > tr.active > th, :scope:where(.amoled) .table > tbody > tr > td.active, :scope:where(.amoled) .table > tbody > tr > th.active, :scope:where(.amoled) .table > tfoot > tr.active > td, :scope:where(.amoled) .table > tfoot > tr.active > th, :scope:where(.amoled) .table > tfoot > tr > td.active, :scope:where(.amoled) .table > tfoot > tr > th.active, :scope:where(.amoled) .table > thead > tr.active > td, :scope:where(.amoled) .table > thead > tr.active > th, :scope:where(.amoled) .table > thead > tr > td.active, :scope:where(.amoled) .table > thead > tr > th.active {
+    background-color: #121718;
+  }
+
   :scope .table-hover > tbody > tr.active:hover > td, :scope .table-hover > tbody > tr.active:hover > th, :scope .table-hover > tbody > tr:hover > .active, :scope .table-hover > tbody > tr > td.active:hover, :scope .table-hover > tbody > tr > th.active:hover {
     background-color: #222a2d;
+  }
+
+  :scope:where(.amoled) .table-hover > tbody > tr.active:hover > td, :scope:where(.amoled) .table-hover > tbody > tr.active:hover > th, :scope:where(.amoled) .table-hover > tbody > tr:hover > .active, :scope:where(.amoled) .table-hover > tbody > tr > td.active:hover, :scope:where(.amoled) .table-hover > tbody > tr > th.active:hover {
+    background-color: #191f21;
   }
 
   :scope .table > tbody > tr.success > td, :scope .table > tbody > tr.success > th, :scope .table > tbody > tr > td.success, :scope .table > tbody > tr > th.success, :scope .table > tfoot > tr.success > td, :scope .table > tfoot > tr.success > th, :scope .table > tfoot > tr > td.success, :scope .table > tfoot > tr > th.success, :scope .table > thead > tr.success > td, :scope .table > thead > tr.success > th, :scope .table > thead > tr > td.success, :scope .table > thead > tr > th.success {
     background-color: #223c17;
   }
 
+  :scope:where(.amoled) .table > tbody > tr.success > td, :scope:where(.amoled) .table > tbody > tr.success > th, :scope:where(.amoled) .table > tbody > tr > td.success, :scope:where(.amoled) .table > tbody > tr > th.success, :scope:where(.amoled) .table > tfoot > tr.success > td, :scope:where(.amoled) .table > tfoot > tr.success > th, :scope:where(.amoled) .table > tfoot > tr > td.success, :scope:where(.amoled) .table > tfoot > tr > th.success, :scope:where(.amoled) .table > thead > tr.success > td, :scope:where(.amoled) .table > thead > tr.success > th, :scope:where(.amoled) .table > thead > tr > td.success, :scope:where(.amoled) .table > thead > tr > th.success {
+    background-color: #1a2e12;
+  }
+
   :scope .table-hover > tbody > tr.success:hover > td, :scope .table-hover > tbody > tr.success:hover > th, :scope .table-hover > tbody > tr:hover > .success, :scope .table-hover > tbody > tr > td.success:hover, :scope .table-hover > tbody > tr > th.success:hover {
     background-color: #28471b;
+  }
+
+  :scope:where(.amoled) .table-hover > tbody > tr.success:hover > td, :scope:where(.amoled) .table-hover > tbody > tr.success:hover > th, :scope:where(.amoled) .table-hover > tbody > tr:hover > .success, :scope:where(.amoled) .table-hover > tbody > tr > td.success:hover, :scope:where(.amoled) .table-hover > tbody > tr > th.success:hover {
+    background-color: #203816;
   }
 
   :scope .table > tbody > tr.info > td, :scope .table > tbody > tr.info > th, :scope .table > tbody > tr > td.info, :scope .table > tbody > tr > th.info, :scope .table > tfoot > tr.info > td, :scope .table > tfoot > tr.info > th, :scope .table > tfoot > tr > td.info, :scope .table > tfoot > tr > th.info, :scope .table > thead > tr.info > td, :scope .table > thead > tr.info > th, :scope .table > thead > tr > td.info, :scope .table > thead > tr > th.info {
     background-color: #162d39;
   }
 
+  :scope:where(.amoled) .table > tbody > tr.info > td, :scope:where(.amoled) .table > tbody > tr.info > th, :scope:where(.amoled) .table > tbody > tr > td.info, :scope:where(.amoled) .table > tbody > tr > th.info, :scope:where(.amoled) .table > tfoot > tr.info > td, :scope:where(.amoled) .table > tfoot > tr.info > th, :scope:where(.amoled) .table > tfoot > tr > td.info, :scope:where(.amoled) .table > tfoot > tr > th.info, :scope:where(.amoled) .table > thead > tr.info > td, :scope:where(.amoled) .table > thead > tr.info > th, :scope:where(.amoled) .table > thead > tr > td.info, :scope:where(.amoled) .table > thead > tr > th.info {
+    background-color: #10212a;
+  }
+
   :scope .table-hover > tbody > tr.info:hover > td, :scope .table-hover > tbody > tr.info:hover > th, :scope .table-hover > tbody > tr:hover > .info, :scope .table-hover > tbody > tr > td.info:hover, :scope .table-hover > tbody > tr > th.info:hover {
     background-color: #1a3644;
+  }
+
+  :scope:where(.amoled) .table-hover > tbody > tr.info:hover > td, :scope:where(.amoled) .table-hover > tbody > tr.info:hover > th, :scope:where(.amoled) .table-hover > tbody > tr:hover > .info, :scope:where(.amoled) .table-hover > tbody > tr > td.info:hover, :scope:where(.amoled) .table-hover > tbody > tr > th.info:hover {
+    background-color: #142a35;
   }
 
   :scope .table > tbody > tr.warning > td, :scope .table > tbody > tr.warning > th, :scope .table > tbody > tr > td.warning, :scope .table > tbody > tr > th.warning, :scope .table > tfoot > tr.warning > td, :scope .table > tfoot > tr.warning > th, :scope .table > tfoot > tr > td.warning, :scope .table > tfoot > tr > th.warning, :scope .table > thead > tr.warning > td, :scope .table > thead > tr.warning > th, :scope .table > thead > tr > td.warning, :scope .table > thead > tr > th.warning {
     background-color: #322d13;
   }
 
+  :scope:where(.amoled) .table > tbody > tr.warning > td, :scope:where(.amoled) .table > tbody > tr.warning > th, :scope:where(.amoled) .table > tbody > tr > td.warning, :scope:where(.amoled) .table > tbody > tr > th.warning, :scope:where(.amoled) .table > tfoot > tr.warning > td, :scope:where(.amoled) .table > tfoot > tr.warning > th, :scope:where(.amoled) .table > tfoot > tr > td.warning, :scope:where(.amoled) .table > tfoot > tr > th.warning, :scope:where(.amoled) .table > thead > tr.warning > td, :scope:where(.amoled) .table > thead > tr.warning > th, :scope:where(.amoled) .table > thead > tr > td.warning, :scope:where(.amoled) .table > thead > tr > th.warning {
+    background-color: #24200e;
+  }
+
   :scope .table-hover > tbody > tr.warning:hover > td, :scope .table-hover > tbody > tr.warning:hover > th, :scope .table-hover > tbody > tr:hover > .warning, :scope .table-hover > tbody > tr > td.warning:hover, :scope .table-hover > tbody > tr > th.warning:hover {
     background-color: #3d3717;
+  }
+
+  :scope:where(.amoled) .table-hover > tbody > tr.warning:hover > td, :scope:where(.amoled) .table-hover > tbody > tr.warning:hover > th, :scope:where(.amoled) .table-hover > tbody > tr:hover > .warning, :scope:where(.amoled) .table-hover > tbody > tr > td.warning:hover, :scope:where(.amoled) .table-hover > tbody > tr > th.warning:hover {
+    background-color: #2f2a12;
   }
 
   :scope .table > tbody > tr.danger > td, :scope .table > tbody > tr.danger > th, :scope .table > tbody > tr > td.danger, :scope .table > tbody > tr > th.danger, :scope .table > tfoot > tr.danger > td, :scope .table > tfoot > tr.danger > th, :scope .table > tfoot > tr > td.danger, :scope .table > tfoot > tr > th.danger, :scope .table > thead > tr.danger > td, :scope .table > thead > tr.danger > th, :scope .table > thead > tr > td.danger, :scope .table > thead > tr > th.danger {
     background-color: #381616;
   }
 
+  :scope:where(.amoled) .table > tbody > tr.danger > td, :scope:where(.amoled) .table > tbody > tr.danger > th, :scope:where(.amoled) .table > tbody > tr > td.danger, :scope:where(.amoled) .table > tbody > tr > th.danger, :scope:where(.amoled) .table > tfoot > tr.danger > td, :scope:where(.amoled) .table > tfoot > tr.danger > th, :scope:where(.amoled) .table > tfoot > tr > td.danger, :scope:where(.amoled) .table > tfoot > tr > th.danger, :scope:where(.amoled) .table > thead > tr.danger > td, :scope:where(.amoled) .table > thead > tr.danger > th, :scope:where(.amoled) .table > thead > tr > td.danger, :scope:where(.amoled) .table > thead > tr > th.danger {
+    background-color: #2a1010;
+  }
+
   :scope .table-hover > tbody > tr.danger:hover > td, :scope .table-hover > tbody > tr.danger:hover > th, :scope .table-hover > tbody > tr:hover > .danger, :scope .table-hover > tbody > tr > td.danger:hover, :scope .table-hover > tbody > tr > th.danger:hover {
     background-color: #431a1a;
+  }
+
+  :scope:where(.amoled) .table-hover > tbody > tr.danger:hover > td, :scope:where(.amoled) .table-hover > tbody > tr.danger:hover > th, :scope:where(.amoled) .table-hover > tbody > tr:hover > .danger, :scope:where(.amoled) .table-hover > tbody > tr > td.danger:hover, :scope:where(.amoled) .table-hover > tbody > tr > th.danger:hover {
+    background-color: #351515;
   }
 
   @media screen and (width <= 767px) {
@@ -304,6 +408,10 @@
     box-shadow: inset 0 1px 1px #00000013;
   }
 
+  :scope:where(.amoled) .form-control {
+    background-color: #0d1011;
+  }
+
   :scope .form-control:focus {
     border-color: #66afe9;
     box-shadow: inset 0 1px 1px #e3e3e313, 0 0 8px #66afe999;
@@ -311,6 +419,10 @@
 
   :scope .form-control[disabled], :scope .form-control[readonly], :scope fieldset[disabled] .form-control {
     background-color: #1f2629;
+  }
+
+  :scope:where(.amoled) .form-control[disabled], :scope:where(.amoled) .form-control[readonly], :scope:where(.amoled) fieldset[disabled] .form-control {
+    background-color: #161b1d;
   }
 
 
@@ -332,6 +444,10 @@
     color: #bedebf;
     background-color: #223c17;
     border-color: #3c763d;
+  }
+
+  :scope:where(.amoled) .has-success .input-group-addon {
+    background-color: #1a2e12;
   }
 
   :scope .has-success .form-control-feedback {
@@ -358,6 +474,10 @@
     border-color: #8a6d3b;
   }
 
+  :scope:where(.amoled) .has-warning .input-group-addon {
+    background-color: #24200e;
+  }
+
   :scope .has-warning .form-control-feedback {
     color: #dfcfb3;
   }
@@ -380,6 +500,10 @@
     color: #dba3a2;
     background-color: #381616;
     border-color: #a94442;
+  }
+
+  :scope:where(.amoled) .has-error .input-group-addon {
+    background-color: #2a1010;
   }
 
   :scope .has-error .form-control-feedback {
@@ -417,10 +541,18 @@
     border-color: #454545;
   }
 
+  :scope:where(.amoled) .btn-default {
+    background-color: #0d1011;
+  }
+
   :scope .btn-default.focus, :scope .btn-default:focus {
     color: #d1d1d1;
     background-color: #232b2e;
     border-color: #8c8c8c;
+  }
+
+  :scope:where(.amoled) .btn-default.focus, :scope:where(.amoled) .btn-default:focus {
+    background-color: #1a2023;
   }
 
   :scope .btn-default:hover, :scope .btn-default.active, :scope .btn-default:active, :scope .open > .dropdown-toggle.btn-default {
@@ -429,10 +561,18 @@
     border-color: #adadad;
   }
 
+  :scope:where(.amoled) .btn-default:hover, :scope:where(.amoled) .btn-default.active, :scope:where(.amoled) .btn-default:active, :scope:where(.amoled) .open > .dropdown-toggle.btn-default {
+    background-color: #1a2023;
+  }
+
   :scope .btn-default.active.focus, :scope .btn-default.active:focus, :scope .btn-default.active:hover, :scope .btn-default:active.focus, :scope .btn-default:active:focus, :scope .btn-default:active:hover, :scope .open > .dropdown-toggle.btn-default.focus, :scope .open > .dropdown-toggle.btn-default:focus, :scope .open > .dropdown-toggle.btn-default:hover {
     color: #d1d1d1;
     background-color: #2c363a;
     border-color: #8c8c8c;
+  }
+
+  :scope:where(.amoled) .btn-default.active.focus, :scope:where(.amoled) .btn-default.active:focus, :scope:where(.amoled) .btn-default.active:hover, :scope:where(.amoled) .btn-default:active.focus, :scope:where(.amoled) .btn-default:active:focus, :scope:where(.amoled) .btn-default:active:hover, :scope:where(.amoled) .open > .dropdown-toggle.btn-default.focus, :scope:where(.amoled) .open > .dropdown-toggle.btn-default:focus, :scope:where(.amoled) .open > .dropdown-toggle.btn-default:hover {
+    background-color: #232c2f;
   }
 
   :scope .btn-default.active, :scope .btn-default:active, :scope .open > .dropdown-toggle.btn-default {
@@ -442,6 +582,10 @@
   :scope .btn-default.disabled.focus, :scope .btn-default.disabled:focus, :scope .btn-default.disabled:hover, :scope .btn-default[disabled].focus, :scope .btn-default[disabled]:focus, :scope .btn-default[disabled]:hover, :scope fieldset[disabled] .btn-default.focus, :scope fieldset[disabled] .btn-default:focus, :scope fieldset[disabled] .btn-default:hover {
     background-color: #161b1d;
     border-color: #454545;
+  }
+
+  :scope:where(.amoled) .btn-default.disabled.focus, :scope:where(.amoled) .btn-default.disabled:focus, :scope:where(.amoled) .btn-default.disabled:hover, :scope:where(.amoled) .btn-default[disabled].focus, :scope:where(.amoled) .btn-default[disabled]:focus, :scope:where(.amoled) .btn-default[disabled]:hover, :scope:where(.amoled) fieldset[disabled] .btn-default.focus, :scope:where(.amoled) fieldset[disabled] .btn-default:focus, :scope:where(.amoled) fieldset[disabled] .btn-default:hover {
+    background-color: #0d1011;
   }
 
   :scope .btn-default .badge {
@@ -487,6 +631,10 @@
     background-color: #161b1d;
   }
 
+  :scope:where(.amoled) .btn-primary .badge {
+    background-color: #0d1011;
+  }
+
   :scope .btn-success {
     color: #fff;
     background-color: #285d28;
@@ -525,10 +673,18 @@
     background-color: #161b1d;
   }
 
+  :scope:where(.amoled) .btn-success .badge {
+    background-color: #0d1011;
+  }
+
   :scope .btn-info {
     color: #fff;
     background-color: #2a6070;
     border-color: #46b8da;
+  }
+
+  :scope:where(.amoled) .btn-info {
+    background-color: #295d6c;
   }
 
   :scope .btn-info.focus, :scope .btn-info:focus {
@@ -558,15 +714,27 @@
     border-color: #46b8da;
   }
 
+  :scope:where(.amoled) .btn-info.disabled.focus, :scope:where(.amoled) .btn-info.disabled:focus, :scope:where(.amoled) .btn-info.disabled:hover, :scope:where(.amoled) .btn-info[disabled].focus, :scope:where(.amoled) .btn-info[disabled]:focus, :scope:where(.amoled) .btn-info[disabled]:hover, :scope:where(.amoled) fieldset[disabled] .btn-info.focus, :scope:where(.amoled) fieldset[disabled] .btn-info:focus, :scope:where(.amoled) fieldset[disabled] .btn-info:hover {
+    background-color: #295d6c;
+  }
+
   :scope .btn-info .badge {
     color: #5bc0de;
     background-color: #161b1d;
+  }
+
+  :scope:where(.amoled) .btn-info .badge {
+    background-color: #0d1011;
   }
 
   :scope .btn-warning {
     color: #fff;
     background-color: #6f532a;
     border-color: #eea236;
+  }
+
+  :scope:where(.amoled) .btn-warning {
+    background-color: #6a4f28;
   }
 
   :scope .btn-warning.focus, :scope .btn-warning:focus {
@@ -596,9 +764,17 @@
     border-color: #eea236;
   }
 
+  :scope:where(.amoled) .btn-warning.disabled.focus, :scope:where(.amoled) .btn-warning.disabled:focus, :scope:where(.amoled) .btn-warning.disabled:hover, :scope:where(.amoled) .btn-warning[disabled].focus, :scope:where(.amoled) .btn-warning[disabled]:focus, :scope:where(.amoled) .btn-warning[disabled]:hover, :scope:where(.amoled) fieldset[disabled] .btn-warning.focus, :scope:where(.amoled) fieldset[disabled] .btn-warning:focus, :scope:where(.amoled) fieldset[disabled] .btn-warning:hover {
+    background-color: #6a4f28;
+  }
+
   :scope .btn-warning .badge {
     color: #f0ad4e;
     background-color: #161b1d;
+  }
+
+  :scope:where(.amoled) .btn-warning .badge {
+    background-color: #0d1011;
   }
 
   :scope .btn-danger {
@@ -639,6 +815,10 @@
     background-color: #161b1d;
   }
 
+  :scope:where(.amoled) .btn-danger .badge {
+    background-color: #0d1011;
+  }
+
   :scope .btn-link {
     color: #9ac1e3;
   }
@@ -673,8 +853,16 @@
     box-shadow: 0 6px 12px #0000002d;
   }
 
+  :scope:where(.amoled) .dropdown-menu {
+    background-color: #0d1011;
+  }
+
   :scope .dropdown-menu .divider {
     background-color: #232c2f;
+  }
+
+  :scope:where(.amoled) .dropdown-menu .divider {
+    background-color: #1b2123;
   }
 
   :scope .dropdown-menu > li > a {
@@ -684,6 +872,10 @@
   :scope .dropdown-menu > li > a:focus, :scope .dropdown-menu > li > a:hover {
     color: #d6d6d6;
     background-color: #1b2124;
+  }
+
+  :scope:where(.amoled) .dropdown-menu > li > a:focus, :scope:where(.amoled) .dropdown-menu > li > a:hover {
+    background-color: #121718;
   }
 
   :scope .dropdown-menu > .active > a, :scope .dropdown-menu > .active > a:focus, :scope .dropdown-menu > .active > a:hover {
@@ -723,8 +915,16 @@
     border-color: #454545;
   }
 
+  :scope:where(.amoled) .input-group-addon {
+    background-color: #161b1d;
+  }
+
   :scope .nav > li > a:focus, :scope .nav > li > a:hover {
     background-color: #1f2629;
+  }
+
+  :scope:where(.amoled) .nav > li > a:focus, :scope:where(.amoled) .nav > li > a:hover {
+    background-color: #161b1d;
   }
 
   :scope .nav > li.disabled > a {
@@ -741,8 +941,16 @@
     border-color: #337ab7;
   }
 
+  :scope:where(.amoled) .nav .open > a, :scope:where(.amoled) .nav .open > a:focus, :scope:where(.amoled) .nav .open > a:hover {
+    background-color: #161b1d;
+  }
+
   :scope .nav .nav-divider {
     background-color: #232c2f;
+  }
+
+  :scope:where(.amoled) .nav .nav-divider {
+    background-color: #1b2123;
   }
 
   :scope .nav-tabs {
@@ -761,6 +969,10 @@
     color: #c5c5c5;
     background-color: #161b1d;
     border-color: #3e3e3e #3e3e3e #0000;
+  }
+
+  :scope:where(.amoled) .nav-tabs > li.active > a, :scope:where(.amoled) .nav-tabs > li.active > a:focus, :scope:where(.amoled) .nav-tabs > li.active > a:hover {
+    background-color: #0d1011;
   }
 
 
@@ -808,6 +1020,10 @@
     box-shadow: inset 0 1px #161b1d1a;
   }
 
+  :scope:where(.amoled) .navbar-collapse {
+    box-shadow: inset 0 1px #0d10111a;
+  }
+
   @media (width >= 768px) {
     :scope .navbar-collapse {
       box-shadow: none;
@@ -844,6 +1060,10 @@
     box-shadow: inset 0 1px #161b1d1a, 0 1px #161b1d1a;
   }
 
+  :scope:where(.amoled) .navbar-form {
+    box-shadow: inset 0 1px #0d10111a, 0 1px #0d10111a;
+  }
+
 
 
   @media (width >= 768px) {
@@ -856,6 +1076,10 @@
   :scope .navbar-default {
     background-color: #1a2022;
     border-color: #3a3a3a;
+  }
+
+  :scope:where(.amoled) .navbar-default {
+    background-color: #111516;
   }
 
   :scope .navbar-default .navbar-brand {
@@ -881,6 +1105,10 @@
     background-color: #222a2d;
   }
 
+  :scope:where(.amoled) .navbar-default .navbar-nav > .active > a, :scope:where(.amoled) .navbar-default .navbar-nav > .active > a:focus, :scope:where(.amoled) .navbar-default .navbar-nav > .active > a:hover {
+    background-color: #1a2022;
+  }
+
   :scope .navbar-default .navbar-nav > .disabled > a, :scope .navbar-default .navbar-nav > .disabled > a:focus, :scope .navbar-default .navbar-nav > .disabled > a:hover {
     color: #ccc;
     background-color: #0000;
@@ -892,6 +1120,10 @@
 
   :scope .navbar-default .navbar-toggle:focus, :scope .navbar-default .navbar-toggle:hover {
     background-color: #273134;
+  }
+
+  :scope:where(.amoled) .navbar-default .navbar-toggle:focus, :scope:where(.amoled) .navbar-default .navbar-toggle:hover {
+    background-color: #1f2629;
   }
 
   :scope .navbar-default .navbar-toggle .icon-bar {
@@ -907,6 +1139,10 @@
     background-color: #222a2d;
   }
 
+  :scope:where(.amoled) .navbar-default .navbar-nav > .open > a, :scope:where(.amoled) .navbar-default .navbar-nav > .open > a:focus, :scope:where(.amoled) .navbar-default .navbar-nav > .open > a:hover {
+    background-color: #1a2022;
+  }
+
   @media (width <= 767px) {
     :scope .navbar-default .navbar-nav .open .dropdown-menu > li > a {
       color: #b9b9b9;
@@ -920,6 +1156,10 @@
     :scope .navbar-default .navbar-nav .open .dropdown-menu > .active > a, :scope .navbar-default .navbar-nav .open .dropdown-menu > .active > a:focus, :scope .navbar-default .navbar-nav .open .dropdown-menu > .active > a:hover {
       color: #c5c5c5;
       background-color: #222a2d;
+    }
+
+    :scope:where(.amoled) .navbar-default .navbar-nav .open .dropdown-menu > .active > a, :scope:where(.amoled) .navbar-default .navbar-nav .open .dropdown-menu > .active > a:focus, :scope:where(.amoled) .navbar-default .navbar-nav .open .dropdown-menu > .active > a:hover {
+      background-color: #1a2022;
     }
 
     :scope .navbar-default .navbar-nav .open .dropdown-menu > .disabled > a, :scope .navbar-default .navbar-nav .open .dropdown-menu > .disabled > a:focus, :scope .navbar-default .navbar-nav .open .dropdown-menu > .disabled > a:hover {
@@ -993,6 +1233,10 @@
     background-color: #161b1d;
   }
 
+  :scope:where(.amoled) .navbar-inverse .navbar-toggle .icon-bar {
+    background-color: #0d1011;
+  }
+
   :scope .navbar-inverse .navbar-collapse, :scope .navbar-inverse .navbar-form {
     border-color: #595959;
   }
@@ -1055,6 +1299,10 @@
     background-color: #1b2124;
   }
 
+  :scope:where(.amoled) .breadcrumb {
+    background-color: #121718;
+  }
+
   :scope .breadcrumb > li + li:before {
     color: #ccc;
   }
@@ -1069,10 +1317,18 @@
     border-color: #3e3e3e;
   }
 
+  :scope:where(.amoled) .pagination > li > a, :scope:where(.amoled) .pagination > li > span {
+    background-color: #0d1011;
+  }
+
   :scope .pagination > li > a:focus, :scope .pagination > li > a:hover, :scope .pagination > li > span:focus, :scope .pagination > li > span:hover {
     color: #bbd5ec;
     background-color: #1f2629;
     border-color: #3e3e3e;
+  }
+
+  :scope:where(.amoled) .pagination > li > a:focus, :scope:where(.amoled) .pagination > li > a:hover, :scope:where(.amoled) .pagination > li > span:focus, :scope:where(.amoled) .pagination > li > span:hover {
+    background-color: #161b1d;
   }
 
   :scope .pagination > .active > a, :scope .pagination > .active > a:focus, :scope .pagination > .active > a:hover, :scope .pagination > .active > span, :scope .pagination > .active > span:focus, :scope .pagination > .active > span:hover {
@@ -1087,18 +1343,34 @@
     border-color: #3e3e3e;
   }
 
+  :scope:where(.amoled) .pagination > .disabled > a, :scope:where(.amoled) .pagination > .disabled > a:focus, :scope:where(.amoled) .pagination > .disabled > a:hover, :scope:where(.amoled) .pagination > .disabled > span, :scope:where(.amoled) .pagination > .disabled > span:focus, :scope:where(.amoled) .pagination > .disabled > span:hover {
+    background-color: #0d1011;
+  }
+
   :scope .pager li > a, :scope .pager li > span {
     background-color: #161b1d;
     border-color: #3e3e3e;
+  }
+
+  :scope:where(.amoled) .pager li > a, :scope:where(.amoled) .pager li > span {
+    background-color: #0d1011;
   }
 
   :scope .pager li > a:focus, :scope .pager li > a:hover {
     background-color: #1f2629;
   }
 
+  :scope:where(.amoled) .pager li > a:focus, :scope:where(.amoled) .pager li > a:hover {
+    background-color: #161b1d;
+  }
+
   :scope .pager .disabled > a, :scope .pager .disabled > a:focus, :scope .pager .disabled > a:hover, :scope .pager .disabled > span {
     color: #b9b9b9;
     background-color: #161b1d;
+  }
+
+  :scope:where(.amoled) .pager .disabled > a, :scope:where(.amoled) .pager .disabled > a:focus, :scope:where(.amoled) .pager .disabled > a:hover, :scope:where(.amoled) .pager .disabled > span {
+    background-color: #0d1011;
   }
 
   :scope .label, :scope a.label:focus, :scope a.label:hover {
@@ -1133,12 +1405,20 @@
     background-color: #2a6070;
   }
 
+  :scope:where(.amoled) .label-info {
+    background-color: #295d6c;
+  }
+
   :scope .label-info[href]:focus, :scope .label-info[href]:hover {
     background-color: #16586b;
   }
 
   :scope .label-warning {
     background-color: #6f532a;
+  }
+
+  :scope:where(.amoled) .label-warning {
+    background-color: #6a4f28;
   }
 
   :scope .label-warning[href]:focus, :scope .label-warning[href]:hover {
@@ -1167,9 +1447,17 @@
     background-color: #161b1d;
   }
 
+  :scope:where(.amoled) .list-group-item.active > .badge, :scope:where(.amoled) .nav-pills > .active > a > .badge {
+    background-color: #0d1011;
+  }
+
   :scope .jumbotron {
     color: inherit;
     background-color: #1f2629;
+  }
+
+  :scope:where(.amoled) .jumbotron {
+    background-color: #161b1d;
   }
 
   :scope .jumbotron .h1, :scope .jumbotron h1 {
@@ -1184,6 +1472,10 @@
   :scope .thumbnail {
     background-color: #161b1d;
     border-color: #3e3e3e;
+  }
+
+  :scope:where(.amoled) .thumbnail {
+    background-color: #0d1011;
   }
 
   :scope a.thumbnail.active, :scope a.thumbnail:focus, :scope a.thumbnail:hover {
@@ -1212,6 +1504,10 @@
     border-color: #3f542d;
   }
 
+  :scope:where(.amoled) .alert-success {
+    background-color: #1a2e12;
+  }
+
   :scope .alert-success hr {
     border-top-color: #445a31;
   }
@@ -1224,6 +1520,10 @@
     color: #b0d3e4;
     background-color: #162d39;
     border-color: #2d4d54;
+  }
+
+  :scope:where(.amoled) .alert-info {
+    background-color: #10212a;
   }
 
   :scope .alert-info hr {
@@ -1240,6 +1540,10 @@
     border-color: #4e422a;
   }
 
+  :scope:where(.amoled) .alert-warning {
+    background-color: #24200e;
+  }
+
   :scope .alert-warning hr {
     border-top-color: #54472d;
   }
@@ -1252,6 +1556,10 @@
     color: #dba3a2;
     background-color: #381616;
     border-color: #512c32;
+  }
+
+  :scope:where(.amoled) .alert-danger {
+    background-color: #2a1010;
   }
 
   :scope .alert-danger hr {
@@ -1267,6 +1575,10 @@
     box-shadow: inset 0 1px 2px #0000001a;
   }
 
+  :scope:where(.amoled) .progress {
+    background-color: #121718;
+  }
+
   :scope .progress-bar {
     color: #fff;
     background-color: #1c4365;
@@ -1278,6 +1590,11 @@
     background-image: linear-gradient(45deg, #161b1d26 25%, #0000 25% 50%, #161b1d26 50% 75%, #0000 75%, #0000);
   }
 
+  :scope:where(.amoled) .progress-bar-striped, :scope:where(.amoled) .progress-striped .progress-bar {
+    background-image: -webkit-linear-gradient(45deg, #0d101126 25%, #0000 25% 50%, #0d101126 50% 75%, #0000 75%, #0000);
+    background-image: linear-gradient(45deg, #0d101126 25%, #0000 25% 50%, #0d101126 50% 75%, #0000 75%, #0000);
+  }
+
   :scope .progress-bar-success {
     background-color: #285d28;
   }
@@ -1287,8 +1604,17 @@
     background-image: linear-gradient(45deg, #161b1d26 25%, #0000 25% 50%, #161b1d26 50% 75%, #0000 75%, #0000);
   }
 
+  :scope:where(.amoled) .progress-striped .progress-bar-success {
+    background-image: -webkit-linear-gradient(45deg, #0d101126 25%, #0000 25% 50%, #0d101126 50% 75%, #0000 75%, #0000);
+    background-image: linear-gradient(45deg, #0d101126 25%, #0000 25% 50%, #0d101126 50% 75%, #0000 75%, #0000);
+  }
+
   :scope .progress-bar-info {
     background-color: #2a6070;
+  }
+
+  :scope:where(.amoled) .progress-bar-info {
+    background-color: #295d6c;
   }
 
   :scope .progress-striped .progress-bar-info {
@@ -1296,13 +1622,27 @@
     background-image: linear-gradient(45deg, #161b1d26 25%, #0000 25% 50%, #161b1d26 50% 75%, #0000 75%, #0000);
   }
 
+  :scope:where(.amoled) .progress-striped .progress-bar-info {
+    background-image: -webkit-linear-gradient(45deg, #0d101126 25%, #0000 25% 50%, #0d101126 50% 75%, #0000 75%, #0000);
+    background-image: linear-gradient(45deg, #0d101126 25%, #0000 25% 50%, #0d101126 50% 75%, #0000 75%, #0000);
+  }
+
   :scope .progress-bar-warning {
     background-color: #6f532a;
+  }
+
+  :scope:where(.amoled) .progress-bar-warning {
+    background-color: #6a4f28;
   }
 
   :scope .progress-striped .progress-bar-warning {
     background-image: -webkit-linear-gradient(45deg, #161b1d26 25%, #0000 25% 50%, #161b1d26 50% 75%, #0000 75%, #0000);
     background-image: linear-gradient(45deg, #161b1d26 25%, #0000 25% 50%, #161b1d26 50% 75%, #0000 75%, #0000);
+  }
+
+  :scope:where(.amoled) .progress-striped .progress-bar-warning {
+    background-image: -webkit-linear-gradient(45deg, #0d101126 25%, #0000 25% 50%, #0d101126 50% 75%, #0000 75%, #0000);
+    background-image: linear-gradient(45deg, #0d101126 25%, #0000 25% 50%, #0d101126 50% 75%, #0000 75%, #0000);
   }
 
   :scope .progress-bar-danger {
@@ -1314,9 +1654,18 @@
     background-image: linear-gradient(45deg, #161b1d26 25%, #0000 25% 50%, #161b1d26 50% 75%, #0000 75%, #0000);
   }
 
+  :scope:where(.amoled) .progress-striped .progress-bar-danger {
+    background-image: -webkit-linear-gradient(45deg, #0d101126 25%, #0000 25% 50%, #0d101126 50% 75%, #0000 75%, #0000);
+    background-image: linear-gradient(45deg, #0d101126 25%, #0000 25% 50%, #0d101126 50% 75%, #0000 75%, #0000);
+  }
+
   :scope .list-group-item {
     background-color: #161b1d;
     border-color: #3e3e3e;
+  }
+
+  :scope:where(.amoled) .list-group-item {
+    background-color: #0d1011;
   }
 
   :scope a.list-group-item, :scope button.list-group-item {
@@ -1332,9 +1681,17 @@
     background-color: #1b2124;
   }
 
+  :scope:where(.amoled) a.list-group-item:focus, :scope:where(.amoled) a.list-group-item:hover, :scope:where(.amoled) button.list-group-item:focus, :scope:where(.amoled) button.list-group-item:hover {
+    background-color: #121718;
+  }
+
   :scope .list-group-item.disabled, :scope .list-group-item.disabled:focus, :scope .list-group-item.disabled:hover {
     color: #b9b9b9;
     background-color: #1f2629;
+  }
+
+  :scope:where(.amoled) .list-group-item.disabled, :scope:where(.amoled) .list-group-item.disabled:focus, :scope:where(.amoled) .list-group-item.disabled:hover {
+    background-color: #161b1d;
   }
 
   :scope .list-group-item.disabled .list-group-item-heading, :scope .list-group-item.disabled:focus .list-group-item-heading, :scope .list-group-item.disabled:hover .list-group-item-heading {
@@ -1364,6 +1721,10 @@
     background-color: #223c17;
   }
 
+  :scope:where(.amoled) .list-group-item-success {
+    background-color: #1a2e12;
+  }
+
   :scope a.list-group-item-success, :scope button.list-group-item-success {
     color: #bedebf;
   }
@@ -1377,6 +1738,10 @@
     background-color: #28471b;
   }
 
+  :scope:where(.amoled) a.list-group-item-success:focus, :scope:where(.amoled) a.list-group-item-success:hover, :scope:where(.amoled) button.list-group-item-success:focus, :scope:where(.amoled) button.list-group-item-success:hover {
+    background-color: #203816;
+  }
+
   :scope a.list-group-item-success.active, :scope a.list-group-item-success.active:focus, :scope a.list-group-item-success.active:hover, :scope button.list-group-item-success.active, :scope button.list-group-item-success.active:focus, :scope button.list-group-item-success.active:hover {
     color: #fff;
     background-color: #224323;
@@ -1386,6 +1751,10 @@
   :scope .list-group-item-info {
     color: #b0d3e4;
     background-color: #162d39;
+  }
+
+  :scope:where(.amoled) .list-group-item-info {
+    background-color: #10212a;
   }
 
   :scope a.list-group-item-info, :scope button.list-group-item-info {
@@ -1401,6 +1770,10 @@
     background-color: #1a3644;
   }
 
+  :scope:where(.amoled) a.list-group-item-info:focus, :scope:where(.amoled) a.list-group-item-info:hover, :scope:where(.amoled) button.list-group-item-info:focus, :scope:where(.amoled) button.list-group-item-info:hover {
+    background-color: #142a35;
+  }
+
   :scope a.list-group-item-info.active, :scope a.list-group-item-info.active:focus, :scope a.list-group-item-info.active:hover, :scope button.list-group-item-info.active, :scope button.list-group-item-info.active:focus, :scope button.list-group-item-info.active:hover {
     color: #fff;
     background-color: #1c4052;
@@ -1410,6 +1783,10 @@
   :scope .list-group-item-warning {
     color: #dfcfb3;
     background-color: #322d13;
+  }
+
+  :scope:where(.amoled) .list-group-item-warning {
+    background-color: #24200e;
   }
 
   :scope a.list-group-item-warning, :scope button.list-group-item-warning {
@@ -1425,6 +1802,10 @@
     background-color: #3d3717;
   }
 
+  :scope:where(.amoled) a.list-group-item-warning:focus, :scope:where(.amoled) a.list-group-item-warning:hover, :scope:where(.amoled) button.list-group-item-warning:focus, :scope:where(.amoled) button.list-group-item-warning:hover {
+    background-color: #2f2a12;
+  }
+
   :scope a.list-group-item-warning.active, :scope a.list-group-item-warning.active:focus, :scope a.list-group-item-warning.active:hover, :scope button.list-group-item-warning.active, :scope button.list-group-item-warning.active:focus, :scope button.list-group-item-warning.active:hover {
     color: #fff;
     background-color: #4d3d21;
@@ -1434,6 +1815,10 @@
   :scope .list-group-item-danger {
     color: #dba3a2;
     background-color: #381616;
+  }
+
+  :scope:where(.amoled) .list-group-item-danger {
+    background-color: #2a1010;
   }
 
   :scope a.list-group-item-danger, :scope button.list-group-item-danger {
@@ -1449,6 +1834,10 @@
     background-color: #431a1a;
   }
 
+  :scope:where(.amoled) a.list-group-item-danger:focus, :scope:where(.amoled) a.list-group-item-danger:hover, :scope:where(.amoled) button.list-group-item-danger:focus, :scope:where(.amoled) button.list-group-item-danger:hover {
+    background-color: #351515;
+  }
+
   :scope a.list-group-item-danger.active, :scope a.list-group-item-danger.active:focus, :scope a.list-group-item-danger.active:hover, :scope button.list-group-item-danger.active, :scope button.list-group-item-danger.active:focus, :scope button.list-group-item-danger.active:hover {
     color: #fff;
     background-color: #652928;
@@ -1459,6 +1848,10 @@
     background-color: #161b1d;
     border-color: #0000;
     box-shadow: 0 1px 1px #0000000d;
+  }
+
+  :scope:where(.amoled) .panel {
+    background-color: #0d1011;
   }
 
   :scope .panel-heading {
@@ -1472,6 +1865,10 @@
   :scope .panel-footer {
     background-color: #1b2124;
     border-top-color: #3e3e3e;
+  }
+
+  :scope:where(.amoled) .panel-footer {
+    background-color: #121718;
   }
 
   :scope .panel > .panel-body + .table, :scope .panel > .panel-body + .table-responsive, :scope .panel > .table + .panel-body, :scope .panel > .table-responsive + .panel-body {
@@ -1494,6 +1891,10 @@
     color: #d1d1d1;
     background-color: #1b2124;
     border-color: #3e3e3e;
+  }
+
+  :scope:where(.amoled) .panel-default > .panel-heading {
+    background-color: #121718;
   }
 
   :scope .panel-default > .panel-heading + .panel-collapse > .panel-body {
@@ -1528,6 +1929,10 @@
     background-color: #161b1d;
   }
 
+  :scope:where(.amoled) .panel-primary > .panel-heading .badge {
+    background-color: #0d1011;
+  }
+
   :scope .panel-primary > .panel-footer + .panel-collapse > .panel-body {
     border-bottom-color: #337ab7;
   }
@@ -1540,6 +1945,10 @@
     color: #bedebf;
     background-color: #223c17;
     border-color: #3f542d;
+  }
+
+  :scope:where(.amoled) .panel-success > .panel-heading {
+    background-color: #1a2e12;
   }
 
   :scope .panel-success > .panel-heading + .panel-collapse > .panel-body {
@@ -1565,6 +1974,10 @@
     border-color: #2d4d54;
   }
 
+  :scope:where(.amoled) .panel-info > .panel-heading {
+    background-color: #10212a;
+  }
+
   :scope .panel-info > .panel-heading + .panel-collapse > .panel-body {
     border-top-color: #2d4d54;
   }
@@ -1586,6 +1999,10 @@
     color: #dfcfb3;
     background-color: #322d13;
     border-color: #4e422a;
+  }
+
+  :scope:where(.amoled) .panel-warning > .panel-heading {
+    background-color: #24200e;
   }
 
   :scope .panel-warning > .panel-heading + .panel-collapse > .panel-body {
@@ -1611,6 +2028,10 @@
     border-color: #512c32;
   }
 
+  :scope:where(.amoled) .panel-danger > .panel-heading {
+    background-color: #2a1010;
+  }
+
   :scope .panel-danger > .panel-heading + .panel-collapse > .panel-body {
     border-top-color: #512c32;
   }
@@ -1630,6 +2051,10 @@
     box-shadow: inset 0 1px 1px #0000000d;
   }
 
+  :scope:where(.amoled) .well {
+    background-color: #121718;
+  }
+
   :scope .well blockquote {
     border-color: #59595926;
   }
@@ -1637,6 +2062,10 @@
   :scope .close {
     color: #e3e3e3;
     text-shadow: 0 1px #161b1d;
+  }
+
+  :scope:where(.amoled) .close {
+    text-shadow: 0 1px #0d1011;
   }
 
   :scope .close:focus, :scope .close:hover {
@@ -1652,6 +2081,10 @@
     background-color: #161b1d;
     border-color: #59595933;
     box-shadow: 0 3px 9px #00000080;
+  }
+
+  :scope:where(.amoled) .modal-content {
+    background-color: #0d1011;
   }
 
   :scope .modal-backdrop {
@@ -1709,9 +2142,17 @@
     box-shadow: 0 5px 10px #0003;
   }
 
+  :scope:where(.amoled) .popover {
+    background-color: #0d1011;
+  }
+
   :scope .popover-title {
     background-color: #1a2023;
     border-bottom-color: #383838;
+  }
+
+  :scope:where(.amoled) .popover-title {
+    background-color: #111517;
   }
 
   :scope .popover > .arrow, :scope .popover > .arrow:after {
@@ -1780,6 +2221,10 @@
 
   :scope .carousel-indicators .active {
     background-color: #161b1d;
+  }
+
+  :scope:where(.amoled) .carousel-indicators .active {
+    background-color: #0d1011;
   }
 
   :scope .carousel-caption {

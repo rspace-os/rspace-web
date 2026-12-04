@@ -16,6 +16,10 @@
     box-shadow: 0 2px 15px #0003;
   }
 
+  :scope:where(.amoled) div.apprise {
+    background-color: #0d1011;
+  }
+
   :scope div.apprise .apprise-input input {
     border-color: #5959594d;
     box-shadow: inset 0 0 5px #0000001a;
@@ -32,12 +36,23 @@
     box-shadow: inset 0 1px #161b1d;
   }
 
+  :scope:where(.amoled) div.apprise .apprise-buttons {
+    background-color: #161b1d;
+    box-shadow: inset 0 1px #0d1011;
+  }
+
   :scope div.apprise .apprise-buttons button {
     text-shadow: 0 1px #161b1dcc;
     background-color: #1f2729;
     background-image: none;
     border-color: #59595980;
     box-shadow: inset 0 1px #161b1d80;
+  }
+
+  :scope:where(.amoled) div.apprise .apprise-buttons button {
+    text-shadow: 0 1px #0d1011cc;
+    background-color: #161c1e;
+    box-shadow: inset 0 1px #0d101180;
   }
 
   :scope div.apprise .apprise-buttons button.blue {
@@ -59,7 +74,15 @@
     box-shadow: inset 0 1px #161b1d80, 0 1px 3px #0006;
   }
 
+  :scope:where(.amoled) div.apprise .apprise-buttons button:hover {
+    box-shadow: inset 0 1px #0d101180, 0 1px 3px #0006;
+  }
+
   :scope div.apprise .apprise-buttons button:active {
     box-shadow: inset 0 1px 2px #00000080, 0 1px #161b1dcc;
+  }
+
+  :scope:where(.amoled) div.apprise .apprise-buttons button:active {
+    box-shadow: inset 0 1px 2px #00000080, 0 1px #0d1011cc;
   }
 }

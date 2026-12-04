@@ -13,6 +13,10 @@
     background-image: none;
   }
 
+  :scope:where(.amoled) UL.jqueryFileTree A:hover {
+    background-color: #142434;
+  }
+
   :scope .jqueryFileTree LI.directory {
     background-color: #0000;
     background-image: url("../../../../../scripts/jqueryFileTree/images/directory.png");

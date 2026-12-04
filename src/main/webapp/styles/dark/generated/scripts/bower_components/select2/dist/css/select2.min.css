@@ -9,13 +9,25 @@
     border-color: #aaa;
   }
 
+  :scope:where(.amoled) .select2-dropdown {
+    background-color: #0d1011;
+  }
+
   :scope .select2-close-mask {
     background-color: #161b1d;
+  }
+
+  :scope:where(.amoled) .select2-close-mask {
+    background-color: #0d1011;
   }
 
   :scope .select2-container--default .select2-selection--single {
     background-color: #161b1d;
     border-color: #aaa;
+  }
+
+  :scope:where(.amoled) .select2-container--default .select2-selection--single {
+    background-color: #0d1011;
   }
 
   :scope .select2-container--default .select2-selection--single .select2-selection__rendered {
@@ -34,6 +46,10 @@
     background-color: #1f2629;
   }
 
+  :scope:where(.amoled) .select2-container--default.select2-container--disabled .select2-selection--single {
+    background-color: #161b1d;
+  }
+
   :scope .select2-container--default.select2-container--open .select2-selection--single .select2-selection__arrow b {
     border-color: #0000 #0000 #888;
   }
@@ -43,9 +59,17 @@
     border-color: #aaa;
   }
 
+  :scope:where(.amoled) .select2-container--default .select2-selection--multiple {
+    background-color: #0d1011;
+  }
+
   :scope .select2-container--default .select2-selection--multiple .select2-selection__choice {
     background-color: #242c30;
     border-color: #aaa;
+  }
+
+  :scope:where(.amoled) .select2-container--default .select2-selection--multiple .select2-selection__choice {
+    background-color: #1b2124;
   }
 
   :scope .select2-container--default .select2-selection--multiple .select2-selection__choice__remove {
@@ -62,6 +86,10 @@
 
   :scope .select2-container--default.select2-container--disabled .select2-selection--multiple {
     background-color: #1f2629;
+  }
+
+  :scope:where(.amoled) .select2-container--default.select2-container--disabled .select2-selection--multiple {
+    background-color: #161b1d;
   }
 
   :scope .select2-container--default .select2-search--dropdown .select2-search__field {
@@ -82,6 +110,10 @@
     background-color: #273134;
   }
 
+  :scope:where(.amoled) .select2-container--default .select2-results__option[aria-selected="true"] {
+    background-color: #1f2629;
+  }
+
   :scope .select2-container--default .select2-results__option--highlighted[aria-selected] {
     color: #fff;
     background-color: #0446ae;
@@ -92,6 +124,12 @@
     background-color: #1a2023;
     background-image: linear-gradient(#161b1d 50%, #1f2629 100%);
     border-color: #aaa;
+  }
+
+  :scope:where(.amoled) .select2-container--classic .select2-selection--single {
+    background-image: -webkit-linear-gradient(top, #0d1011 50%, #161b1d 100%);
+    background-color: #111517;
+    background-image: linear-gradient(#0d1011 50%, #161b1d 100%);
   }
 
   :scope .select2-container--classic .select2-selection--single:focus {
@@ -111,6 +149,12 @@
     background-color: #273134;
     background-image: linear-gradient(#1f2629 50%, #303c40 100%);
     border-left-color: #aaa;
+  }
+
+  :scope:where(.amoled) .select2-container--classic .select2-selection--single .select2-selection__arrow {
+    background-image: -webkit-linear-gradient(top, #161b1d 50%, #273134 100%);
+    background-color: #1f2629;
+    background-image: linear-gradient(#161b1d 50%, #273134 100%);
   }
 
   :scope .select2-container--classic .select2-selection--single .select2-selection__arrow b {
@@ -139,14 +183,28 @@
     background-image: linear-gradient(#161b1d 0%, #1f2629 50%);
   }
 
+  :scope:where(.amoled) .select2-container--classic.select2-container--open.select2-container--above .select2-selection--single {
+    background-image: -webkit-linear-gradient(top, #0d1011 0%, #161b1d 50%);
+    background-image: linear-gradient(#0d1011 0%, #161b1d 50%);
+  }
+
   :scope .select2-container--classic.select2-container--open.select2-container--below .select2-selection--single {
     background-image: -webkit-linear-gradient(top, #1f2629 50%, #161b1d 100%);
     background-image: linear-gradient(#1f2629 50%, #161b1d 100%);
   }
 
+  :scope:where(.amoled) .select2-container--classic.select2-container--open.select2-container--below .select2-selection--single {
+    background-image: -webkit-linear-gradient(top, #161b1d 50%, #0d1011 100%);
+    background-image: linear-gradient(#161b1d 50%, #0d1011 100%);
+  }
+
   :scope .select2-container--classic .select2-selection--multiple {
     background-color: #161b1d;
     border-color: #aaa;
+  }
+
+  :scope:where(.amoled) .select2-container--classic .select2-selection--multiple {
+    background-color: #0d1011;
   }
 
   :scope .select2-container--classic .select2-selection--multiple:focus {
@@ -156,6 +214,10 @@
   :scope .select2-container--classic .select2-selection--multiple .select2-selection__choice {
     background-color: #242c30;
     border-color: #aaa;
+  }
+
+  :scope:where(.amoled) .select2-container--classic .select2-selection--multiple .select2-selection__choice {
+    background-color: #1b2124;
   }
 
   :scope .select2-container--classic .select2-selection--multiple .select2-selection__choice__remove {
@@ -181,6 +243,10 @@
   :scope .select2-container--classic .select2-dropdown {
     background-color: #161b1d;
     border-color: #0000;
+  }
+
+  :scope:where(.amoled) .select2-container--classic .select2-dropdown {
+    background-color: #0d1011;
   }
 
   :scope .select2-container--classic .select2-results__option[aria-disabled="true"] {
