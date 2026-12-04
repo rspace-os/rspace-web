@@ -3,16 +3,23 @@ package com.researchspace.service.impl;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.mockito.Mockito.mockStatic;
 
+import com.researchspace.booking.service.BookingNotificationContentCustomizer;
+import com.researchspace.booking.service.BookingNotificationMessageFormatter;
 import com.researchspace.model.comms.NotificationType;
-import com.researchspace.model.comms.data.OwnerBookingNotificationData;
+import com.researchspace.model.comms.data.BookingNotificationData;
 import com.researchspace.service.EmailContent;
 import com.researchspace.service.JsonMessageSource;
 import com.researchspace.service.MessageSourceUtils;
 import com.researchspace.service.UserLocaleService;
 import com.researchspace.testutils.TestFactory;
 import java.io.Writer;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.util.Date;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import org.apache.velocity.app.VelocityEngine;
@@ -21,6 +28,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.mockito.Mockito;
 import org.springframework.test.util.ReflectionTestUtils;
 
 class EmailContentGeneratorTest {
@@ -118,9 +126,7 @@ class EmailContentGeneratorTest {
     originator.setFirstName("Actor <script>");
     var notification = TestFactory.createANotification(originator);
 
-    EmailContent content =
-        new CommunicationEmailContentGenerator(generator, "https://rspace.example")
-            .generate(notification);
+    EmailContent content = communicationContent().generate(notification);
 
     assertThat(content.htmlContent())
         .contains("Actor &lt;script&gt;", "href=\"https://rspace.example/userform?userId=7\"")
@@ -128,29 +134,131 @@ class EmailContentGeneratorTest {
     assertThat(content.plainTextContent()).contains("Actor <script>");
   }
 
+  /**
+   * The customizer list must not change other notifications: this subject and body were captured
+   * from the generator before the list existed.
+   */
+  @Test
+  void rendersNotificationsNoCustomizerSupportsAsBefore() {
+    setDeploymentLocale("en-US");
+    var originator = TestFactory.createAnyUser("actor");
+    originator.setId(7L);
+    originator.setFirstName("Actor <script>");
+    var notification = TestFactory.createANotification(originator);
+    notification.setNotificationType(NotificationType.NOTIFICATION_DOCUMENT_SHARED);
+    var record = TestFactory.createAnySD();
+    record.setId(5L);
+    notification.setRecord(record);
+
+    Date before = new Date();
+    EmailContent content = communicationContent().generate(notification);
+    Date after = new Date();
+
+    assertEquals("RSpace notification", content.subject());
+    String html =
+        """
+        <html lang="en-US">
+        <body>
+        <h2>Notification from RSpace</h2>
+        <a href="https://rspace.example/userform?userId=7">Actor &lt;script&gt; last</a> \
+        generated a notification for you of type [Document Shared] on {fullDate} at {shortTime}.
+        <br>
+        This notification concerns the document \
+        <a href="https://rspace.example/workspace/editor/structuredDocument/5">oldName (SD5)</a>.
+        <br>
+        More details:<br>
+        a message
+        <br/>
+        <p/>
+         a notification message
+        <p style = 'font-size:75%'>
+        Too many notifications? Set your messaging preferences in MyRSpace -> My Profile
+        </p>
+        <br/>
+        <p>
+        Please don't reply to this email, it was generated automatically.
+        </p>
+        </body>
+        </html>\
+        """;
+    String plain =
+        """
+        Notification from RSpace
+
+        Actor <script> last (https://rspace.example/userform?userId=7) generated a notification \
+        for you of type [Document Shared] on {fullDate} at {shortTime}.
+        This notification concerns the document oldName (SD5) \
+        (https://rspace.example/workspace/editor/structuredDocument/5).
+        More details:
+        a message
+        a notification message
+
+        Too many notifications? Set your messaging preferences in MyRSpace -> My Profile
+
+        Please don't reply to this email, it was generated automatically.\
+        """;
+    assertThat(List.of(withSendTime(html, before), withSendTime(html, after)))
+        .contains(content.htmlContent());
+    assertThat(List.of(withSendTime(plain, before), withSendTime(plain, after)))
+        .contains(content.plainTextContent());
+  }
+
   @ParameterizedTest
   @CsvSource({
-    "NOTIFICATION_BOOKING_CREATED,Booking Created: Microscope",
-    "NOTIFICATION_BOOKING_CANCELLED,Booking Cancelled: Microscope",
-    "NOTIFICATION_BOOKING_CHANGED,Booking Changed: Microscope"
+    "NOTIFICATION_BOOKING_CREATED,Booking Created: Microscope <script>",
+    "NOTIFICATION_BOOKING_CANCELLED,Booking Cancelled: Microscope <script>",
+    "NOTIFICATION_BOOKING_CHANGED,Booking Changed: Microscope <script>"
   })
-  void usesOwnerEmailContextForBookingSubjectsAndHeaders(NotificationType type, String subject) {
+  void usesRecipientEmailContextForBookingSubjectsAndHeaders(
+      NotificationType type, String subject) {
     setDeploymentLocale("en-US");
     var originator = TestFactory.createAnyUser("actor");
     originator.setId(7L);
     originator.setFirstName("Actor <script>");
     var notification = TestFactory.createANotification(originator);
     notification.setNotificationType(type);
-    notification.setNotificationDataObject(
-        new OwnerBookingNotificationData("Microscope", "Pacific/Auckland"));
-    EmailContent content =
-        new CommunicationEmailContentGenerator(generator, "https://rspace.example")
-            .generate(notification);
+    var data = new BookingNotificationData();
+    data.setInstrumentName("Microscope <script>");
+    data.setEmailDisplayTimezone("Asia/Tokyo");
+    data.setBookingId("42");
+    data.setInstrumentGlobalIdentifier("IN12");
+    data.setStartTime("2026-01-02T03:04:05Z");
+    data.setEndTime("2026-01-02T04:04:05Z");
+    notification.setNotificationMessage(
+        new BookingNotificationMessageFormatter(new JsonMessageSource())
+            .format(type, data, ZoneId.of("Asia/Tokyo"), Locale.US));
+    notification.setNotificationDataObject(data);
+    var fixedNow = Instant.parse("2026-01-15T21:17:00Z");
+    EmailContent content;
+    try (var instants = mockStatic(Instant.class, Mockito.CALLS_REAL_METHODS)) {
+      instants.when(Instant::now).thenReturn(fixedNow);
+      content = communicationContent().generate(notification);
+    }
+    String header = content.htmlContent().split("Booking 42", 2)[0];
+    assertThat(header)
+        .contains(
+            "href=\"https://rspace.example/userform?userId=7\"",
+            "[" + subject.substring(0, subject.indexOf(':')) + "]",
+            "Jan 16, 2026",
+            "6:17 AM",
+            "Asia/Tokyo, UTC+09:00");
     assertEquals(subject, content.subject());
     assertThat(content.htmlContent())
-        .contains("Pacific/Auckland", "Actor &lt;script&gt;")
+        .contains("Asia/Tokyo", "Actor &lt;script&gt;", "Microscope &lt;script&gt;")
         .doesNotContain("Actor <script>");
-    assertThat(content.plainTextContent()).contains("Pacific/Auckland");
+    assertThat(content.plainTextContent()).contains("Asia/Tokyo", "Microscope <script>");
+  }
+
+  private CommunicationEmailContentGenerator communicationContent() {
+    return new CommunicationEmailContentGenerator(
+        generator, "https://rspace.example", List.of(new BookingNotificationContentCustomizer()));
+  }
+
+  private static String withSendTime(String expected, Date sent) {
+    LocaleAwareDateTool date = new LocaleAwareDateTool(Locale.forLanguageTag("en-US"));
+    return expected
+        .replace("{fullDate}", date.format("full_date", sent))
+        .replace("{shortTime}", date.format("short_time", sent));
   }
 
   private void setDeploymentLocale(String languageTag) {

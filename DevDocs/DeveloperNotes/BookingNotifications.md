@@ -13,9 +13,12 @@ do not generate owner notifications.
 
 Bookings and instruments are not `BaseRecord` objects, so these communications have no
 record link. Their localized message identifies the booking and instrument and includes
-the booked interval in UTC. Dashboard and email templates display that message.
-Booking email subjects name the event and instrument. The header uses the owner display time zone
-captured when the notification is created. Browser mode uses the institution time zone because
+the booked interval in the owner's display time zone, and `BookingNotificationData` keeps the
+booking details in the notification's JSON field. Dashboard and email templates display that
+message. `BookingNotificationContentCustomizer` implements the generic
+`NotificationContentCustomizer`: booking email subjects name the event and instrument, and the
+header uses the owner display time zone captured when the notification is created. Other
+notification types keep the default email. Browser mode uses the institution time zone because
 email has no browser context. The RESTORED enum slot is reserved before CHANGED for persisted
 ordinal compatibility; restore delivery is introduced separately.
 
