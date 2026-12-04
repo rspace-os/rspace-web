@@ -1445,7 +1445,7 @@ function initTagForm(selector) {
           tagValue = replaceCommaInTag(replaceForwardSlashInTag(tagValue));
           return tagValue + RSPACE_ONTOLOGY_URL_DELIMITER + tagSplit[1];
       } else {
-          return tagPlusMeta;//'user free text tags cannot have commas or forward slashes'
+          return replaceCommaInTag(replaceForwardSlashInTag(tagPlusMeta));
       }
     }
     const replaceForwardSlashInTag = (tag) => {

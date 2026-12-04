@@ -30,6 +30,7 @@ type TagValidation =
     }
   | { reason: "AlreadySelected" }
   | { reason: "InvalidChar"; char: string }
+  | { reason: "ReservedText" }
   | {
       reason: "InvalidWhitespace";
       detail: "Prefix" | "Suffix" | "Consecutive";
@@ -79,6 +80,21 @@ export const checkUserInputString = (tag: string): TagValidation => {
       char: tag[tag.indexOf(",")],
     };
   return checkTagString(tag);
+};
+
+/**
+ * The text the server uses to escape "/" and "," in stored tags. A typed tag
+ * containing it would be saved as-is but read back as a different tag.
+ */
+const RESERVED_TEXT = "__rspactags_";
+
+/**
+ * A tag typed into the document tags combobox, which is encoded on save, must
+ * also not contain the text used for that encoding.
+ */
+export const checkTypedTag = (tag: string): TagValidation => {
+  if (tag.includes(RESERVED_TEXT)) return { reason: "ReservedText" };
+  return checkUserInputString(tag);
 };
 
 type InternalTag = Tag & {
@@ -140,6 +156,7 @@ export const helpText = (tagValidation: TagValidation): string | null => {
   if (tagValidation.reason === "AlreadySelected") return i18n.t("tags.validation.alreadySelected");
   if (tagValidation.reason === "InvalidChar")
     return i18n.t("tags.validation.invalidChar", { char: tagValidation.char });
+  if (tagValidation.reason === "ReservedText") return i18n.t("tags.validation.reservedText", { text: RESERVED_TEXT });
   if (tagValidation.reason === "InvalidWhitespace") {
     if (tagValidation.detail === "Prefix") return i18n.t("tags.validation.whitespacePrefix");
     if (tagValidation.detail === "Suffix") return i18n.t("tags.validation.whitespaceSuffix");

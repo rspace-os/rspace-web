@@ -9,7 +9,7 @@ import Typography from "@mui/material/Typography";
 import type React from "react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { decodeTagString, parseEncodedTags } from "@/components/Tags/ParseEncodedTagStrings";
+import { parseEncodedTags } from "@/components/Tags/ParseEncodedTagStrings";
 import TagListing from "@/components/Tags/TagListing";
 import TransRichText from "@/modules/common/i18n/TransRichText";
 import { getLinkedByRecords } from "@/modules/workspace/linkedRecords";
@@ -39,10 +39,7 @@ function formatTags(tags: string | null | undefined): string {
 
 /** The tags as chips when any has ontology metadata, so that metadata can be opened. */
 function tagsWithMetadata(tagMetaData: string | null | undefined) {
-  const tags = parseEncodedTags((tagMetaData ?? "").split(",")).map((tag) => ({
-    ...tag,
-    value: decodeTagString(tag.value),
-  }));
+  const tags = parseEncodedTags((tagMetaData ?? "").split(","));
   return tags.some((tag) => tag.uri.isPresent()) ? tags : null;
 }
 
