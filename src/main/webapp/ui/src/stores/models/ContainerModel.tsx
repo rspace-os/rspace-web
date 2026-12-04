@@ -148,6 +148,18 @@ const FIELDS = new Set([
 const defaultVisibleFields = new Set([...FIELDS, ...defaultVisibleResultFields]);
 const defaultEditableFields = new Set([...defaultEditableResultFields, "organization", "canStore"]);
 
+const coordKey = (col: number, row: number): string => `${col},${row}`;
+
+/** Keeps the first location for a coordinate, matching Array.find. */
+const indexByCoord = (locations: ReadonlyArray<Location>): Map<string, Location> => {
+  const byCoord = new Map<string, Location>();
+  for (const location of locations) {
+    const key = coordKey(location.coordX, location.coordY);
+    if (!byCoord.has(key)) byCoord.set(key, location);
+  }
+  return byCoord;
+};
+
 export default class ContainerModel
   extends HasLocationMixin(InventoryBaseRecord)
   implements Container, HasEditableFields<ContainerEditableFields>, HasUneditableFields<ContainerUneditableFields>
@@ -198,9 +210,9 @@ export default class ContainerModel
       contentSearch: observable,
       parentContainers: observable,
       rootParentContainer: computed,
+      locationsByCoord: computed,
       updateLocationsCount: action,
       setOrganization: action,
-      findLocation: action,
       startSelection: action,
       moveSelection: action,
       stopSelection: action,
@@ -305,11 +317,12 @@ export default class ContainerModel
     this.initializedLocations = false;
     if (this.cType === "LIST") this.locations = locations;
     if (this.cType === "IMAGE") this.locations = locations;
-    if (this.cType === "GRID")
+    if (this.cType === "GRID") {
+      const byCoord = indexByCoord(locations);
       this.locations = this.rows.flatMap((row) =>
         this.columns.map(
           (column): Location =>
-            locations.find((l) => l.coordX === column.value && l.coordY === row.value) ??
+            byCoord.get(coordKey(column.value, row.value)) ??
             new LocationModel({
               id: null,
               coordX: column.value,
@@ -319,6 +332,7 @@ export default class ContainerModel
             }),
         ),
       );
+    }
     if (this.locations) {
       this.unchangedLocationsIds = Object.freeze(this.locations.map((l) => l.id).filter(isNotNil));
       this.initializedLocations = true;
@@ -615,8 +629,12 @@ export default class ContainerModel
     return;
   }
 
+  get locationsByCoord(): ReadonlyMap<string, Location> {
+    return indexByCoord(this.locations ?? []);
+  }
+
   findLocation(col: number, row: number): Location | undefined {
-    return this.locations?.find((loc) => loc.coordX === col && loc.coordY === row);
+    return this.locationsByCoord.get(coordKey(col, row));
   }
 
   toggleAllLocations(value: boolean) {
