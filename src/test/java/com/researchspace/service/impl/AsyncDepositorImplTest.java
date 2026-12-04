@@ -6,7 +6,6 @@ import static com.researchspace.testutils.TestFactory.createAnyUser;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.when;
@@ -45,7 +44,6 @@ import java.net.URL;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Future;
@@ -971,13 +969,12 @@ public class AsyncDepositorImplTest {
     assertEquals(
         List.of("https://doi.org/10.48321/D1X", "https://dmp-pgd.ca/plans/12"),
         metadata.getDmpIdentifiers());
-    assertTrue(metadata.getDmpDoi().isEmpty());
     Mockito.verify(dmpUpdateHandler)
         .report(Mockito.any(), Mockito.eq(anyUser), Mockito.eq(List.of(1L, 2L)));
   }
 
   @Test
-  void oneTickedPlanOnDataverseSetsTheListAndTheSinglePlanSlot() throws Exception {
+  void oneTickedPlanOnDataverseSetsTheList() throws Exception {
     givenDepositSucceeds();
     RepoDepositConfig cfg =
         withLinkedPlans(
@@ -986,75 +983,22 @@ public class AsyncDepositorImplTest {
     SubmissionMetadata metadata = depositedMetadata(APP_DATAVERSE, cfg);
 
     assertEquals(List.of("https://doi.org/10.48321/D1X"), metadata.getDmpIdentifiers());
-    assertEquals(Optional.of("https://doi.org/10.48321/D1X"), metadata.getDmpDoi());
   }
 
   @Test
-  void oneTickedPlanOnZenodoSetsTheSinglePlanSlotAndTheList() throws Exception {
+  void twoTickedPlansOnZenodoSendBothIdentifiers() throws Exception {
     givenDepositSucceeds();
-    RepoDepositConfig cfg =
-        withLinkedPlans(
-            depositConfigWithPlans(APP_ZENODO, 1L), plan("https://doi.org/10.48321/D1X"));
-
-    SubmissionMetadata metadata = depositedMetadata(APP_ZENODO, cfg);
-
-    assertEquals(Optional.of("https://doi.org/10.48321/D1X"), metadata.getDmpDoi());
-    assertEquals(List.of("https://doi.org/10.48321/D1X"), metadata.getDmpIdentifiers());
-  }
-
-  @Test
-  void zenodoPlanSlotDropsTheApiV1PartButTheListKeepsTheIdentifierAsPublished() throws Exception {
-    givenDepositSucceeds();
-    RepoDepositConfig cfg =
-        withLinkedPlans(
-            depositConfigWithPlans(APP_ZENODO, 1L),
-            plan("https://dmponline.dcc.ac.uk/api/v1/plans/12345"));
-
-    SubmissionMetadata metadata = depositedMetadata(APP_ZENODO, cfg);
-
-    assertEquals(Optional.of("https://dmponline.dcc.ac.uk/plans/12345"), metadata.getDmpDoi());
-    assertEquals(
-        List.of("https://dmponline.dcc.ac.uk/api/v1/plans/12345"), metadata.getDmpIdentifiers());
-  }
-
-  @Test
-  void planSlotOutsideZenodoKeepsTheIdentifierAsPublished() throws Exception {
-    givenDepositSucceeds();
-    RepoDepositConfig cfg =
-        withLinkedPlans(
-            depositConfigWithPlans(APP_DATAVERSE, 1L),
-            plan("https://dmponline.dcc.ac.uk/api/v1/plans/12345"));
-
-    SubmissionMetadata metadata = depositedMetadata(APP_DATAVERSE, cfg);
-
-    assertEquals(
-        Optional.of("https://dmponline.dcc.ac.uk/api/v1/plans/12345"), metadata.getDmpDoi());
-  }
-
-  @Test
-  void twoTickedPlansOnZenodoStillFailTheDeposit() throws Exception {
     RepoDepositConfig cfg =
         withLinkedPlans(
             depositConfigWithPlans(APP_ZENODO, 1L, 2L),
-            plan("https://a.org/1"),
-            plan("https://a.org/2"));
+            plan("https://doi.org/10.48321/D1X"),
+            plan("https://dmponline.dcc.ac.uk/api/v1/plans/12345"));
 
-    RepositoryOperationResult result =
-        depositor
-            .depositArchive(
-                new App(APP_ZENODO, "Zenodo", true),
-                anyUser,
-                repository,
-                cfg,
-                null,
-                CompletableFuture.completedFuture(new ArchiveResult()))
-            .get();
+    SubmissionMetadata metadata = depositedMetadata(APP_ZENODO, cfg);
 
-    assertFalse(result.isSucceeded());
-    assertTrue(
-        result.getMessage().endsWith("Only one DMP can be associated with an export to Zenodo."),
-        result.getMessage());
-    Mockito.verifyNoInteractions(repository);
+    assertEquals(
+        List.of("https://doi.org/10.48321/D1X", "https://dmponline.dcc.ac.uk/api/v1/plans/12345"),
+        metadata.getDmpIdentifiers());
   }
 
   @Test
@@ -1065,7 +1009,6 @@ public class AsyncDepositorImplTest {
     SubmissionMetadata metadata = depositedMetadata(APP_ZENODO, cfg);
 
     assertTrue(metadata.getDmpIdentifiers().isEmpty());
-    assertTrue(metadata.getDmpDoi().isEmpty());
   }
 
   @Test
@@ -1092,7 +1035,7 @@ public class AsyncDepositorImplTest {
 
     SubmissionMetadata metadata = depositedMetadata(APP_ZENODO, cfg);
 
-    assertTrue(metadata.getDmpDoi().isEmpty());
+    assertTrue(metadata.getDmpIdentifiers().isEmpty());
     Mockito.verifyNoInteractions(dmpUpdateHandler);
   }
 

@@ -613,36 +613,16 @@ public class AsyncDepositorImpl implements IAsyncArchiveDepositor {
   }
 
   /**
-   * Puts the ticked plans' links on the deposit metadata for every repository: all of them in the
-   * plan list, as each platform published them, and the only one in the single plan slot when
-   * exactly one plan is ticked. On Zenodo that slot drops {@code /api/v1}, as before RSDEV-1696.
-   * Several ticked plans are refused on Zenodo, which reads only the single slot.
+   * Puts the ticked plans' links on the deposit metadata for every repository, as each platform
+   * published them. Each repository connector decides how to send them.
    */
   private SubmissionMetadata setPlanIdentifierOnSubmissionMetadata(
       SubmissionMetadata metadata, RepoDepositConfig archiveConfig) {
-    List<PlanReference> plans = archiveConfig.getLinkedPlans();
-    if (plans.isEmpty()) {
-      return metadata;
-    }
-    if (plans.size() > 1 && APP_ZENODO.equals(archiveConfig.getAppName())) {
-      throw new DepositValidationException(
-          messages.getMessage("workspace:export.repositories.dmp.zenodoLimit"));
-    }
-    List<String> identifiers =
-        plans.stream().filter(PlanReference::hasIdentifier).map(PlanReference::identifier).toList();
-    if (identifiers.isEmpty()) {
-      return metadata;
-    }
-    metadata.setDmpIdentifiers(identifiers);
-    if (plans.size() == 1) {
-      String identifier = identifiers.get(0);
-      // Zenodo has always received the plan page rather than a DMPonline v1 API address
-      metadata.setDmpDoi(
-          Optional.of(
-              APP_ZENODO.equals(archiveConfig.getAppName())
-                  ? identifier.replace("/api/v1", "")
-                  : identifier));
-    }
+    metadata.setDmpIdentifiers(
+        archiveConfig.getLinkedPlans().stream()
+            .filter(PlanReference::hasIdentifier)
+            .map(PlanReference::identifier)
+            .toList());
     return metadata;
   }
 
