@@ -132,6 +132,7 @@ function BookingNotificationPreferencesForUser() {
     },
   });
 
+  // Copies a background refresh into a clean form only; a remount would destroy a dirty draft.
   useEffect(() => {
     if (!dirty) {
       reset(form, {
