@@ -1,6 +1,7 @@
 import * as React from "react";
 import { useTranslation } from "react-i18next";
 import { DayTimelineEventCard } from "@/modules/booking/components/DayTimeline";
+import { expandedEventIdAfterChange } from "@/modules/booking/components/expandedEvent";
 import type { BookingListDocument } from "@/modules/booking/domain/booking";
 import { formatWallClockTime } from "@/modules/booking/domain/bookingTime";
 import { pastWallClockMinutes, useBookingNow } from "@/modules/booking/domain/useBookingNow";
@@ -164,7 +165,7 @@ export function CalendarWeekTimeGrid({
                         variant="timeline"
                         expanded={expanded}
                         onExpandedChange={(open) =>
-                          setExpandedEventKey((current) => (open ? key : current === key ? null : current))
+                          setExpandedEventKey((current) => expandedEventIdAfterChange(current, key, open))
                         }
                         renderEventActions={renderActions}
                         renderBlockoutActions={renderActions}
