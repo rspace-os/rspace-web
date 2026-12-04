@@ -425,7 +425,7 @@ resolved during design. This file is a glossary only — no implementation detai
 - **Local Gallery item** — a Gallery item whose bytes RSpace itself stores. The
   only kind that has a version history, because only these are audited.
 - **Filestore item** — a Gallery item that lives on an external store (S3, iRODS,
-  Samba) and is only referenced by RSpace. Has no version history at all: RSpace
+  Samba, SFTP) and is only referenced by RSpace. Has no version history at all: RSpace
   never recorded its changes and cannot.
 - **Pinned version view** — a record displayed as it was at one past version,
   reached by a shareable link and never editable. The version history lists
