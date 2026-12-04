@@ -33,8 +33,7 @@ their existing edit behavior.
 
 The migration permits a null `BookingConfiguration.resourceAccess_id`. New
 configurations do not populate independent grants. Legacy rows remain for
-migration/audit purposes but must never authorize Booking operations. Deploy
-all application nodes together; an old node would still use the stale grants.
+migration/audit purposes but must never authorize Booking operations.
 Do not roll back to independent ACL authorization without reconciling Inventory
 permission changes. Destructive cleanup of legacy rows is a later migration.
 
