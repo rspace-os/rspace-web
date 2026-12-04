@@ -202,13 +202,13 @@ describe("the mode and MUI's two storage keys", () => {
 describe("AMOLED", () => {
   afterEach(resetPage);
 
-  it("resets a leftover amoled scheme when the page loads in system mode", async () => {
-    store(null, "amoled");
+  it.each([null, "system"])("resets a leftover amoled scheme when the page loads with mui-mode %s", async (muiMode) => {
+    store(muiMode, "amoled");
     const { initColorMode } = await loadOnDarkModePage();
 
     initColorMode();
 
-    expect(stored()).toEqual([null, "dark"]);
+    expect(stored()).toEqual([muiMode, "dark"]);
     expect(document.documentElement).not.toHaveClass("amoled");
     expect(cookie()).toBe("system");
   });
@@ -294,14 +294,20 @@ describe("AMOLED", () => {
     store("dark", "amoled");
     const { initColorMode } = await loadOnDarkModePage();
     initColorMode();
-    const before = { stored: stored(), cookie: cookie() };
+    const before = { stored: stored(), ds: window.localStorage.getItem("rspace-ds-theme"), cookie: cookie() };
     const { events, stop } = recordStorageEvents();
+    // MUI saves each mode and scheme it is told about.
+    const saveLikeMui = (event: StorageEvent) => {
+      if (event.key && event.newValue) window.localStorage.setItem(event.key, event.newValue);
+    };
+    window.addEventListener("storage", saveLikeMui);
 
     window.dispatchEvent(new Event("beforeprint"));
     expect(document.documentElement).toHaveClass("light");
     expect(document.documentElement).not.toHaveClass("amoled");
     window.dispatchEvent(new Event("afterprint"));
     stop();
+    window.removeEventListener("storage", saveLikeMui);
 
     expect(document.documentElement).toHaveClass("dark");
     expect(document.documentElement).toHaveClass("amoled");
@@ -309,6 +315,6 @@ describe("AMOLED", () => {
       [MUI_DARK_SCHEME_STORAGE_KEY, "amoled"],
       [MUI_MODE_STORAGE_KEY, "dark"],
     ]);
-    expect({ stored: stored(), cookie: cookie() }).toEqual(before);
+    expect({ stored: stored(), ds: window.localStorage.getItem("rspace-ds-theme"), cookie: cookie() }).toEqual(before);
   });
 });
