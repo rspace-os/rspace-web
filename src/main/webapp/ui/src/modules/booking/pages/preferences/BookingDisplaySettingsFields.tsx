@@ -2,13 +2,11 @@ import { useId, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import * as v from "valibot";
 import {
+  BookingDisplayPreferencesFormSchema,
   bookingTimeZoneOptions,
-  isValidTimeZone,
-  minuteOfDay,
 } from "@/modules/booking/domain/bookingDisplayPreferences";
 import type { BookingDisplayPreferencesReplacement } from "@/modules/common/api/v2/generated/models/bookingDisplayPreferencesReplacement";
 import type { BookingTimezoneMode } from "@/modules/common/api/v2/generated/models/bookingTimezoneMode";
-import { BookingDisplayPreferencesReplacementSchema } from "@/modules/common/api/v2/generated/valibot/schemas";
 import { Input } from "@/modules/common/ui/input";
 import { Label } from "@/modules/common/ui/label";
 
@@ -57,24 +55,7 @@ export function BookingDisplaySettingsFields({
   const timezoneListId = `${id}-timezones`;
   const endTimeDescriptionId = `${id}-end-description`;
   const errorId = `${id}-error`;
-  const validation = v.safeParse(
-    v.pipe(
-      BookingDisplayPreferencesReplacementSchema,
-      v.forward(
-        v.check((input) => minuteOfDay(input.availabilityWindowStart) < minuteOfDay(input.availabilityWindowEnd)),
-        ["availabilityWindowEnd"],
-      ),
-      v.forward(
-        v.check((input) =>
-          input.timezoneMode === "CUSTOM"
-            ? Boolean(input.customTimezone && isValidTimeZone(input.customTimezone))
-            : input.customTimezone == null,
-        ),
-        ["customTimezone"],
-      ),
-    ),
-    value,
-  );
+  const validation = v.safeParse(BookingDisplayPreferencesFormSchema, value);
   const errors = validation.success ? undefined : v.flatten(validation.issues).nested;
   const timezoneOptions = useMemo(
     () => bookingTimeZoneOptions(browserTimezone, institutionTimezone, value.customTimezone),
