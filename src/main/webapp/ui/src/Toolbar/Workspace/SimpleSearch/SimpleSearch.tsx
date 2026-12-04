@@ -14,18 +14,20 @@ import { inputLabelClasses } from "@mui/material/InputLabel";
 import Menu from "@mui/material/Menu";
 import MenuItem from "@mui/material/MenuItem";
 import Paper from "@mui/material/Paper";
+import Skeleton from "@mui/material/Skeleton";
 import { textFieldClasses } from "@mui/material/TextField";
 import Tooltip from "@mui/material/Tooltip";
 import React from "react";
 import axios from "@/common/axios";
-import DateField from "../../../components/Inputs/DateField";
 import i18n from "../../../modules/common/i18n";
 import AnalyticsContext from "../../../stores/contexts/Analytics";
 import { truncateIsoTimestamp } from "../../../stores/definitions/Units";
 import TagSelect from "../AdvancedSearch/TagSelect/TagSelect";
 import UserSelect from "../AdvancedSearch/UserSelect/UserSelect";
-import ChemicalSearcher from "./ChemicalSearcher";
 import ScopeDialog from "./SimpleSearchScopeDialog";
+
+const DateField = React.lazy(() => import("../../../components/Inputs/DateField"));
+const ChemicalSearcher = React.lazy(() => import("./ChemicalSearcher"));
 
 // biome-ignore lint/suspicious/noExplicitAny: initial biome migration
 declare const workspaceSettings: any;
@@ -69,6 +71,7 @@ const DEFAULT_STATE = {
   from: null,
   to: null,
   chemicalSearchDialogOpen: false,
+  chemicalSearchRequested: false,
   chemistryProvider: "",
   chemicalEnabled: false,
 };
@@ -160,7 +163,7 @@ class SimpleSearch extends React.Component<any, any> {
       this.props.hideIcons(false);
     } else if (key === "chemical") {
       if (this.state.chemistryProvider === "indigo") {
-        this.setState({ chemicalSearchDialogOpen: true }, () => {
+        this.setState({ chemicalSearchDialogOpen: true, chemicalSearchRequested: true }, () => {
           this.handleClose();
         });
       }
@@ -407,7 +410,14 @@ class SimpleSearch extends React.Component<any, any> {
                 />
               )}
               {["lastModified", "created"].includes(this.state.filter) && (
-                <>
+                <React.Suspense
+                  fallback={
+                    <>
+                      <Skeleton variant="rounded" width="10em" height={48} />
+                      <Skeleton variant="rounded" width="10em" height={48} />
+                    </>
+                  }
+                >
                   <Tooltip title={formatDateForTooltip(this.state.from)}>
                     <div>
                       <DateField
@@ -434,7 +444,7 @@ class SimpleSearch extends React.Component<any, any> {
                       />
                     </div>
                   </Tooltip>
-                </>
+                </React.Suspense>
               )}
               <IconButton
                 aria-label={i18n.t("workspace:toolbar.simpleSearch.searchPlaceholder")}
@@ -468,10 +478,14 @@ class SimpleSearch extends React.Component<any, any> {
             searchEverywhere={this.searchEverywhere}
           />
         </Paper>
-        <ChemicalSearcher
-          isOpen={this.state.chemicalSearchDialogOpen}
-          onClose={() => this.setState({ chemicalSearchDialogOpen: false })}
-        />
+        {this.state.chemicalSearchRequested && (
+          <React.Suspense fallback={null}>
+            <ChemicalSearcher
+              isOpen={this.state.chemicalSearchDialogOpen}
+              onClose={() => this.setState({ chemicalSearchDialogOpen: false })}
+            />
+          </React.Suspense>
+        )}
       </>
     );
   }

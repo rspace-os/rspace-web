@@ -29,7 +29,7 @@ import CreateMenu from "../ToolbarCreateMenu";
 import SocialActions from "../ToolbarSocial";
 import type { ToolbarConditionalRender, ToolbarEventHandlers } from "../types";
 import AdvancedSearch from "./AdvancedSearch/AdvancedSearch";
-import CompareDialog from "./CompareDialog";
+import LazyCompareDialog from "./LazyCompareDialog";
 import RenameDialog from "./RenameDialog";
 import SimpleSearch from "./SimpleSearch/SimpleSearch";
 import TagDialog from "./TagDialog";
@@ -524,7 +524,7 @@ class WorkspaceToolbar extends React.Component<WorkspaceToolbarProps> {
             <BaseToolbar content={this.content()} />
             {this.state.advancedOpen && <AdvancedSearch ref={this.advancedSearch} />}
             <TagDialog />
-            <CompareDialog />
+            <LazyCompareDialog />
             <RenameDialog />
             <ShareDialog />
           </Analytics>
