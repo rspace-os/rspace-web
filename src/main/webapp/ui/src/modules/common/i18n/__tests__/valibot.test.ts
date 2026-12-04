@@ -37,25 +37,20 @@ describe("localiseValibot", () => {
     v.deleteGlobalConfig();
   });
 
-  test("the en-US catalogue reproduces Valibot's built-in messages", async () => {
+  test.each(["en-US", "cimode"])("follows the i18next language, and %s restores the built-in messages", async (lng) => {
     const builtIn = messages();
-    await instanceIn("en-US");
-    await vi.waitFor(() => expect(v.getGlobalConfig().lang).toBe("en-US"));
-    expect(messages()).toEqual(builtIn);
-  });
-
-  test("follows the i18next language, and cimode restores the built-in messages", async () => {
     const instance = await instanceIn("de-DE");
     await vi.waitFor(() => expect(messages()[0]).toBe("Ungültiger Typ: string erwartet aber 1 erhalten"));
 
-    await instance.changeLanguage("cimode");
-    expect(messages()[0]).toBe("Invalid type: Expected string but received 1");
+    await instance.changeLanguage(lng);
+    expect(v.getGlobalConfig().lang).toBeUndefined();
+    expect(messages()).toEqual(builtIn);
   });
 
   test.each([
-    ["every catalogue", []],
-    ["the active language's catalogue, while the fallback's loads", ["en-US"]],
-  ])("keeps the built-in messages when %s fails to load", async (_case, loadingLanguages: string[]) => {
+    ["every catalogue fails", []],
+    ["only the active language's catalogue fails", ["en-US"]],
+  ])("keeps the built-in messages when %s to load", async (_case, loadingLanguages: string[]) => {
     const builtIn = messages();
     const restoreConsole = silenceConsole(["warn"], ["Could not load the Valibot messages"]);
     const { warn } = console;

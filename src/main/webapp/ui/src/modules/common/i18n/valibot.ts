@@ -130,12 +130,15 @@ function registerMessages(i18next: i18n, lng: string): void {
 /**
  * Makes Valibot's issue messages come from the `valibot` catalogue in the
  * language of the given i18next instance. Register it before `init`, so that
- * the initial language is applied too. Until the catalogue loads, if it fails
- * to load, and in `cimode`, Valibot uses its built-in English messages.
+ * the initial language is applied too. In `en-US` and `cimode`, and if the
+ * catalogue fails to load, Valibot uses its built-in English messages. Until a
+ * new language's catalogue loads, the previous language's messages stay.
  */
 export function localiseValibot(i18next: i18n): void {
   i18next.on("languageChanged", (lng: string) => {
-    if (lng === "cimode") {
+    // Valibot's own English keeps the label and expectation that object keys,
+    // rawCheck and rawTransform put in an issue; the en-US catalogue cannot.
+    if (lng === "cimode" || lng === "en-US") {
       v.setGlobalConfig({ lang: undefined });
       return;
     }
