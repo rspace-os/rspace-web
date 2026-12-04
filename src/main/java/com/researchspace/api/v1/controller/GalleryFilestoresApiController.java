@@ -55,6 +55,7 @@ import org.apache.commons.lang3.StringUtils;
 import org.apache.shiro.authz.AuthorizationException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.ContentDisposition;
 import org.springframework.orm.ObjectRetrievalFailureException;
 import org.springframework.validation.BindException;
 import org.springframework.validation.BindingResult;
@@ -257,7 +258,8 @@ public class GalleryFilestoresApiController extends GalleryFilestoresBaseApiCont
     ResponseHeaders.setContentTypeAndPreventSniffing(response, "application/octet-stream");
     response.setContentLength((int) downloadedFile.length());
     response.setHeader(
-        "Content-Disposition", "attachment; filename=\"" + downloadedFile.getName() + "\"");
+        "Content-Disposition",
+        ContentDisposition.attachment().filename(downloadedFile.getName()).build().toString());
     try (InputStream is = new FileInputStream(downloadedFile);
         ServletOutputStream out = response.getOutputStream()) {
       IOUtils.copy(is, out);

@@ -233,7 +233,7 @@ public class SftpClient extends NfsAbstractClient implements NfsClient {
     InputStream inputStream;
     try {
       synchronized (this) {
-        inputStream = getSftpChannel().get(target.getPath());
+        inputStream = getSftpChannel().get(jschPath(target.getPath()));
       }
     } catch (SftpException e) {
       throw new NfsException("couldn't download file: " + target, e);
@@ -250,7 +250,7 @@ public class SftpClient extends NfsAbstractClient implements NfsClient {
   public boolean isFolder(NfsTarget nfsTarget) throws NfsException {
     try {
       synchronized (this) {
-        return getSftpChannel().stat(nfsTarget.getPath()).isDir();
+        return getSftpChannel().stat(jschPath(nfsTarget.getPath())).isDir();
       }
     } catch (SftpException e) {
       throw new NfsException("couldn't read the type of: " + nfsTarget, e);
@@ -354,7 +354,7 @@ public class SftpClient extends NfsAbstractClient implements NfsClient {
     Vector<LsEntry> lsVector;
     try {
       synchronized (this) {
-        lsVector = getSftpChannel().ls(safePath);
+        lsVector = getSftpChannel().ls(jschPath(safePath));
       }
     } catch (SftpException e) {
       log.warn("error on sftp channel ls: {}", e.getMessage());
@@ -381,6 +381,24 @@ public class SftpClient extends NfsAbstractClient implements NfsClient {
       return CURRENT_DIR_PATH;
     }
     return target.replaceAll("//", "/");
+  }
+
+  /**
+   * JSch reads an unescaped * or ? in the last part of a path as a wildcard and drops every
+   * backslash, so each is escaped for the path to name exactly one item.
+   */
+  static String literalPath(String path) {
+    return path.replaceAll("[\\\\*?]", "\\\\$0");
+  }
+
+  /* JSch joins a relative path to the login's folder itself, but leaves that folder unescaped. */
+  private String jschPath(String path) throws NfsException {
+    if (path.isEmpty() || path.startsWith(SFTP_PATH_SEPARATOR)) {
+      return literalPath(path);
+    }
+    String loginFolder = getCurrentDirectory();
+    String separator = loginFolder.endsWith(SFTP_PATH_SEPARATOR) ? "" : SFTP_PATH_SEPARATOR;
+    return literalPath(loginFolder + separator + path);
   }
 
   private String getResourceNameFromLsPath(String lsPath) {
