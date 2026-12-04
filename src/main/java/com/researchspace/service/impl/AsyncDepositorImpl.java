@@ -651,7 +651,8 @@ public class AsyncDepositorImpl implements IAsyncArchiveDepositor {
       return metadata;
     }
     if (selected.size() > 1) {
-      throw new DepositValidationException(messages.getMessage("apps.dmp.errors.zenodoSinglePlanOnly"));
+      throw new DepositValidationException(
+          messages.getMessage("apps.dmp.errors.zenodoSinglePlanOnly"));
     }
     readPlanIdentifier(selected.get(0))
         .ifPresent(identifier -> metadata.setDmpDoi(Optional.of(identifier)));
