@@ -46,7 +46,7 @@ import org.springframework.web.context.WebApplicationContext;
 /** Database-backed contract for relationship identity and one-hop runtime filters. */
 @ApiV2WebIntegrationTest
 @DisplayName("REST API v2 TableList filter expansion contract")
-class ApiV2FilterExpansionMVCIT {
+public class ApiV2FilterExpansionMVCIT {
 
   private static final String CONFIGURATIONS = "/api/v2/booking-configurations";
   private static final String RUNTIME_FIELDS = "/api/v2/instruments/fields/extraFields";
@@ -247,7 +247,7 @@ class ApiV2FilterExpansionMVCIT {
     assertListAndCountForWhere(where, expected);
   }
 
-  static void assertListAndCountForWhere(
+  public static void assertListAndCountForWhere(
       MockMvc mockMvc, String ownerKey, String where, Set<Long> expected) throws Exception {
     MvcResult listed =
         mockMvc
@@ -344,7 +344,8 @@ class ApiV2FilterExpansionMVCIT {
     assertEquals(expected.size(), count, "direct count for " + filter);
   }
 
-  static void assertBadRequest(MockMvc mockMvc, String ownerKey, String where) throws Exception {
+  public static void assertBadRequest(MockMvc mockMvc, String ownerKey, String where)
+      throws Exception {
     MvcResult result =
         mockMvc
             .perform(get(CONFIGURATIONS).header("apiKey", ownerKey).param("where", where))
@@ -352,7 +353,8 @@ class ApiV2FilterExpansionMVCIT {
     assertEquals(400, result.getResponse().getStatus(), result.getResponse().getContentAsString());
   }
 
-  static String runtimeSelector(MockMvc mockMvc, String fieldName, String apiKey) throws Exception {
+  public static String runtimeSelector(MockMvc mockMvc, String fieldName, String apiKey)
+      throws Exception {
     MvcResult result =
         mockMvc
             .perform(
@@ -372,7 +374,7 @@ class ApiV2FilterExpansionMVCIT {
     throw new AssertionError("Runtime field catalog omitted fixture field " + fieldName);
   }
 
-  static void addExtraField(
+  public static void addExtraField(
       TransactionTemplate transactions,
       InstrumentDao instrumentDao,
       IRecordFactory recordFactory,
@@ -402,7 +404,7 @@ class ApiV2FilterExpansionMVCIT {
         });
   }
 
-  static long configuration(
+  public static long configuration(
       TransactionTemplate transactions,
       SessionFactory sessionFactory,
       long targetId,
@@ -411,7 +413,7 @@ class ApiV2FilterExpansionMVCIT {
         transactions, sessionFactory, targetId, configurationOwner, configurationOwner);
   }
 
-  static long configuration(
+  public static long configuration(
       TransactionTemplate transactions,
       SessionFactory sessionFactory,
       long targetId,
