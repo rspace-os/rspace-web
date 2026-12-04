@@ -13,6 +13,7 @@ import type {
   DefinedUseQueryResult,
   InvalidateOptions,
   MutationFunction,
+  MutationFunctionContext,
   QueryClient,
   QueryFunction,
   QueryKey,
@@ -24,9 +25,15 @@ import type {
   UseSuspenseQueryOptions,
   UseSuspenseQueryResult,
 } from "@tanstack/react-query";
-import { queryOptions as queryOptionsBuilder, useMutation, useQuery, useSuspenseQuery } from "@tanstack/react-query";
+import {
+  matchQuery,
+  queryOptions as queryOptionsBuilder,
+  useMutation,
+  useQuery,
+  useQueryClient,
+  useSuspenseQuery,
+} from "@tanstack/react-query";
 import type { BodyType, ErrorType } from "../../apiV2Fetch.ts";
-
 import { apiV2HeadersFetch } from "../../apiV2Fetch.ts";
 import type {
   AdminLanguageSettings,
@@ -37,6 +44,7 @@ import type {
   PatchAdminLanguageSettingsHeaders,
   UnauthenticatedResponse,
 } from "../models";
+import { getGetMyLanguagePreferenceQueryKey } from "../users/users.ts";
 
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
@@ -314,15 +322,19 @@ export const getPatchAdminLanguageSettingsMutationKey = () => ["patchAdminLangua
 export const getPatchAdminLanguageSettingsMutationOptions = <
   TError = ErrorType<BadRequestResponse | UnauthenticatedResponse | ForbiddenResponse | ApiV2Problem>,
   TContext = unknown,
->(options?: {
-  mutation?: UseMutationOptions<
-    Awaited<ReturnType<typeof patchAdminLanguageSettings>>,
-    TError,
-    PatchAdminLanguageSettingsMutationVariables,
-    TContext
-  >;
-  request?: SecondParameter<typeof apiV2HeadersFetch>;
-}): UseMutationOptions<
+>(
+  queryClient: QueryClient,
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof patchAdminLanguageSettings>>,
+      TError,
+      PatchAdminLanguageSettingsMutationVariables,
+      TContext
+    >;
+    skipInvalidation?: boolean;
+    request?: SecondParameter<typeof apiV2HeadersFetch>;
+  },
+): UseMutationOptions<
   Awaited<ReturnType<typeof patchAdminLanguageSettings>>,
   TError,
   PatchAdminLanguageSettingsMutationVariables,
@@ -344,7 +356,24 @@ export const getPatchAdminLanguageSettingsMutationOptions = <
     return patchAdminLanguageSettings(data, headers, requestOptions);
   };
 
-  return { mutationFn, ...mutationOptions };
+  const onSuccess = (
+    data: Awaited<ReturnType<typeof patchAdminLanguageSettings>>,
+    variables: PatchAdminLanguageSettingsMutationVariables,
+    onMutateResult: TContext,
+    context: MutationFunctionContext,
+  ) => {
+    if (!options?.skipInvalidation) {
+      queryClient.invalidateQueries({
+        predicate: (query) =>
+          [getGetAdminLanguageSettingsQueryKey(), getGetMyLanguagePreferenceQueryKey()].some((queryKey) =>
+            matchQuery({ queryKey }, query),
+          ),
+      });
+    }
+    mutationOptions?.onSuccess?.(data, variables, onMutateResult, context);
+  };
+
+  return { ...mutationOptions, mutationFn, onSuccess };
 };
 
 export type PatchAdminLanguageSettingsMutationResult = NonNullable<
@@ -374,6 +403,7 @@ export const usePatchAdminLanguageSettings = <
       PatchAdminLanguageSettingsMutationVariables,
       TContext
     >;
+    skipInvalidation?: boolean;
     request?: SecondParameter<typeof apiV2HeadersFetch>;
   },
   queryClient?: QueryClient,
@@ -383,5 +413,9 @@ export const usePatchAdminLanguageSettings = <
   PatchAdminLanguageSettingsMutationVariables,
   TContext
 > => {
-  return useMutation(getPatchAdminLanguageSettingsMutationOptions(options), queryClient);
+  const backupQueryClient = useQueryClient();
+  return useMutation(
+    getPatchAdminLanguageSettingsMutationOptions(queryClient ?? backupQueryClient, options),
+    queryClient,
+  );
 };
