@@ -64,6 +64,9 @@ import org.springframework.web.util.UriComponentsBuilder;
 })
 public class ApiSampleInfo extends ApiInventoryRecordInfo {
 
+  /** Path placeholder in icon links of records not based on a template. */
+  private static final long NO_TEMPLATE_ICON_OWNER_ID = 0L;
+
   @JsonProperty("templateId")
   private Long templateId;
 
@@ -208,7 +211,7 @@ public class ApiSampleInfo extends ApiInventoryRecordInfo {
       String iconPath =
           BaseApiInventoryController.SAMPLE_TEMPLATES_ENDPOINT
               + "/"
-              + getId()
+              + iconOwnerId()
               + "/icon/"
               + getIconId();
       String iconLink = buildLinkForForPath(baseUrlBuilder, iconPath);
@@ -226,6 +229,17 @@ public class ApiSampleInfo extends ApiInventoryRecordInfo {
         }
       }
     }
+  }
+
+  /**
+   * The icon endpoint serves by icon id alone, so records sharing a template and icon get the same
+   * URL and the browser fetches that icon once.
+   */
+  private Long iconOwnerId() {
+    if (isTemplate()) {
+      return getId();
+    }
+    return getTemplateId() != null ? getTemplateId() : NO_TEMPLATE_ICON_OWNER_ID;
   }
 
   protected String getSelfLinkEndpoint() {
