@@ -14,6 +14,7 @@ import com.researchspace.model.GroupType;
 import com.researchspace.model.PaginationCriteria;
 import com.researchspace.model.RoleInGroup;
 import com.researchspace.model.User;
+import com.researchspace.model.UserGroup;
 import com.researchspace.model.dtos.GroupSearchCriteria;
 import com.researchspace.model.record.IllegalAddChildOperation;
 import com.researchspace.model.views.UserView;
@@ -21,6 +22,7 @@ import com.researchspace.testutils.SpringTransactionalTest;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Random;
+import org.hibernate.Hibernate;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -193,6 +195,67 @@ public class GroupDaoHibernateTest extends SpringTransactionalTest {
 
     Group result = grpDao.getByCommunalGroupFolderId(communalFolderId);
     assertEquals(grp, result);
+  }
+
+  @Test
+  public void groupMembershipsLoadInFreshSession() {
+    User pi = createAndSaveUserIfNotExists(getRandomAlphabeticString("pi"), Constants.PI_ROLE);
+    User member = createAndSaveUserIfNotExists(getRandomAlphabeticString("member"));
+    Group grp = createGroup(getRandomAlphabeticString("grp"), pi);
+    grp.addMember(pi, RoleInGroup.PI);
+    grp.addMember(member, RoleInGroup.DEFAULT);
+    grpDao.save(grp);
+    flushDatabaseState();
+    clearSessionAndEvictAll();
+
+    Group reloaded = grpDao.get(grp.getId());
+
+    assertThat(reloaded.getMembers())
+        .extracting(User::getUsername)
+        .containsExactlyInAnyOrder(pi.getUsername(), member.getUsername());
+  }
+
+  @Test
+  public void membershipGroupIsLoadedWithTheMembership() {
+    User pi = createAndSaveUserIfNotExists(getRandomAlphabeticString("pi"), Constants.PI_ROLE);
+    Group grp = createGroup(getRandomAlphabeticString("grp"), pi);
+    grp.addMember(pi, RoleInGroup.PI);
+    grpDao.save(grp);
+    Long membershipId = grp.getUserGroups().iterator().next().getId();
+    flushDatabaseState();
+    clearSessionAndEvictAll();
+
+    UserGroup membership = ugDao.get(membershipId);
+
+    assertTrue(Hibernate.isInitialized(membership.getGroup()));
+  }
+
+  @Test
+  public void membershipsFoundByUserIdInFreshSession() {
+    User pi1 = createAndSaveUserIfNotExists(getRandomAlphabeticString("pi"), Constants.PI_ROLE);
+    User pi2 = createAndSaveUserIfNotExists(getRandomAlphabeticString("pi"), Constants.PI_ROLE);
+    User member = createAndSaveUserIfNotExists(getRandomAlphabeticString("member"));
+    User loner = createAndSaveUserIfNotExists(getRandomAlphabeticString("loner"));
+    Group g1 = createGroup(getRandomAlphabeticString("grp"), pi1);
+    g1.addMember(pi1, RoleInGroup.PI);
+    g1.addMember(member, RoleInGroup.DEFAULT);
+    g1.addMember(loner, RoleInGroup.DEFAULT);
+    grpDao.save(g1);
+    Group g2 = createGroup(getRandomAlphabeticString("grp"), pi2);
+    g2.addMember(pi2, RoleInGroup.PI);
+    g2.addMember(member, RoleInGroup.DEFAULT);
+    grpDao.save(g2);
+    flushDatabaseState();
+    clearSessionAndEvictAll();
+
+    List<UserGroup> twoGroups = ugDao.findByUserId(member.getId());
+    clearSessionAndEvictAll();
+    List<UserGroup> oneGroup = ugDao.findByUserId(loner.getId());
+
+    assertThat(twoGroups)
+        .extracting(ug -> ug.getGroup().getId())
+        .containsExactlyInAnyOrder(g1.getId(), g2.getId());
+    assertThat(oneGroup).extracting(ug -> ug.getGroup().getId()).containsExactly(g1.getId());
   }
 
   private boolean userViewHasUser(User user, List<UserView> users) {
