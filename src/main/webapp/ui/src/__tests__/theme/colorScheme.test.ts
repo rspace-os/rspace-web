@@ -17,10 +17,18 @@ async function loadOnDarkModePage(): Promise<ColorSchemeModule> {
   return import("@/colorScheme");
 }
 
+/** The setItem from before initColorMode guards MUI's keys, as another tab writes them. */
+const originalSetItem = Storage.prototype.setItem;
+
+// initColorMode guards setItem on every page it loads on.
+afterEach(() => {
+  Storage.prototype.setItem = originalSetItem;
+});
+
 function store(mode: string | null, darkScheme: string | null) {
   window.localStorage.clear();
-  if (mode !== null) window.localStorage.setItem(MUI_MODE_STORAGE_KEY, mode);
-  if (darkScheme !== null) window.localStorage.setItem(MUI_DARK_SCHEME_STORAGE_KEY, darkScheme);
+  if (mode !== null) originalSetItem.call(window.localStorage, MUI_MODE_STORAGE_KEY, mode);
+  if (darkScheme !== null) originalSetItem.call(window.localStorage, MUI_DARK_SCHEME_STORAGE_KEY, darkScheme);
 }
 
 function stored() {
@@ -270,6 +278,50 @@ describe("AMOLED", () => {
 
     expect(document.documentElement).toHaveClass("amoled");
     expect(cookie()).toBe("amoled");
+  });
+
+  it("drops MUI's echo of a value another tab has since replaced", async () => {
+    store("dark", "dark");
+    const { initColorMode } = await loadOnDarkModePage();
+    initColorMode();
+    // MUI saves each mode and scheme a storage event names.
+    const saveLikeMui = (event: StorageEvent) => {
+      if (event.key && event.newValue) window.localStorage.setItem(event.key, event.newValue);
+    };
+    window.addEventListener("storage", saveLikeMui);
+
+    // The other tab chose AMOLED and then dark before this tab caught up.
+    window.dispatchEvent(
+      new StorageEvent("storage", {
+        key: MUI_DARK_SCHEME_STORAGE_KEY,
+        newValue: "amoled",
+        storageArea: window.localStorage,
+      }),
+    );
+    window.removeEventListener("storage", saveLikeMui);
+
+    expect(stored()).toEqual(["dark", "dark"]);
+    expect(document.documentElement).not.toHaveClass("amoled");
+  });
+
+  it("waits for a legacy page's dark stylesheets when another tab switches", async () => {
+    store("light", "dark");
+    const { initColorMode } = await loadOnDarkModePage();
+    initColorMode();
+    const pending: Array<() => void> = [];
+    (window as Window & { rsDarkMode?: unknown }).rsDarkMode = {
+      whenReady: (_mode: string, callback: () => void) => pending.push(callback),
+    };
+
+    store("dark", "amoled");
+    window.dispatchEvent(
+      new StorageEvent("storage", { key: MUI_MODE_STORAGE_KEY, newValue: "dark", storageArea: window.localStorage }),
+    );
+    expect(document.documentElement).toHaveClass("light");
+    for (const callback of pending) callback();
+
+    expect(document.documentElement).toHaveClass("dark");
+    expect(document.documentElement).toHaveClass("amoled");
   });
 
   it("shows the latest choice even when an earlier one finishes loading later", async () => {
