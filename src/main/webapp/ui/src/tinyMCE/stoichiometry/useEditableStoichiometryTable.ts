@@ -23,6 +23,7 @@ import type { EditableMolecule } from "@/tinyMCE/stoichiometry/types";
 import {
   calculateMoles,
   calculateUpdatedMolecules,
+  findLimitingReagent,
   getInventoryUpdateEligibility,
   hasDuplicateInventoryLink,
   StoichiometryValidationError,
@@ -274,7 +275,7 @@ export function useEditableStoichiometryTable({
           smiles: smilesString,
         });
 
-        const limitingReagent = allMolecules.find((m) => m.limitingReagent);
+        const limitingReagent = findLimitingReagent(allMolecules);
         const limitingReagentMoles = limitingReagent
           ? calculateMoles(limitingReagent.mass, limitingReagent.molecularWeight)
           : null;

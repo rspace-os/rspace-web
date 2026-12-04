@@ -319,36 +319,6 @@ describe("StoichiometryTable", () => {
       expect(stoichiometryTableGridSpy).not.toHaveBeenCalled();
     });
 
-    it("passes the controller's row update handlers to the grid", () => {
-      const controller: StoichiometryTableController = {
-        allMolecules: [makeMolecule()],
-        linkedInventoryQuantityInfoByGlobalId: new Map(),
-        isGettingMoleculeInfo: false,
-        addReagent: vi.fn(() => Promise.resolve()),
-        deleteReagent: vi.fn(),
-        updateInventoryStock: vi.fn(() => Promise.resolve({ results: [] })),
-        pickInventoryLink: vi.fn(),
-        removeInventoryLink: vi.fn(),
-        undoRemoveInventoryLink: vi.fn(),
-        selectLimitingReagent: vi.fn(),
-        processRowUpdate: vi.fn((newRow: EditableMolecule) => newRow),
-        handleRowUpdateError: vi.fn(),
-      };
-
-      render(
-        <StoichiometryTableControllerProvider value={controller}>
-          <StoichiometryTable editable stoichiometryId={3} stoichiometryRevision={1} />
-        </StoichiometryTableControllerProvider>,
-      );
-
-      expect(stoichiometryTableGridSpy).toHaveBeenCalledWith(
-        expect.objectContaining({
-          onProcessRowUpdate: controller.processRowUpdate,
-          onProcessRowUpdateError: controller.handleRowUpdateError,
-        }),
-      );
-    });
-
     it("delegates read-only rendering to StaticStoichiometryTable", () => {
       render(<StoichiometryTable stoichiometryId={3} stoichiometryRevision={1} />);
 

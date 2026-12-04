@@ -24,9 +24,7 @@ function equivalentMustBePositiveError(): StoichiometryValidationError {
 
 function limitingEquivalentMustBePositiveError(): StoichiometryValidationError {
   return new StoichiometryValidationError(
-    i18n.t("common:stoichiometry.table.validation.limitingEquivalentMustBeGreaterThanZero", {
-      field: i18n.t("common:stoichiometry.table.columns.equivalent"),
-    }),
+    i18n.t("common:stoichiometry.table.validation.limitingEquivalentMustBeGreaterThanZero"),
   );
 }
 
@@ -34,7 +32,7 @@ function isPositiveNumber(value: number | null): value is number {
   return value !== null && Number.isFinite(value) && value > 0;
 }
 
-function findLimitingReagent(molecules: ReadonlyArray<EditableMolecule>): EditableMolecule | undefined {
+export function findLimitingReagent(molecules: ReadonlyArray<EditableMolecule>): EditableMolecule | undefined {
   return molecules.find((m) => m.limitingReagent && m.role === "REACTANT");
 }
 
@@ -305,7 +303,7 @@ function calculateActualYieldOrExcess(molecule: EditableMolecule, limitingReagen
     throw new Error("Cannot calculate yield or excess for molecule with missing molecular weight");
   }
 
-  if (molecule.coefficient === null || molecule.coefficient <= 0) {
+  if (!isPositiveNumber(molecule.coefficient)) {
     return null;
   }
 
@@ -508,8 +506,8 @@ export function calculateUpdatedMolecules(
   }
 
   if (beforeMolecule.mass !== editedRow.mass) {
-    const limitingReagent = editedRow.limitingReagent ? findLimitingReagent(allMolecules) : undefined;
-    if (limitingReagent) {
+    const limitingReagent = findLimitingReagent(allMolecules);
+    if (limitingReagent?.id === editedRow.id) {
       if (!isPositiveNumber(limitingReagent.coefficient)) {
         throw limitingEquivalentMustBePositiveError();
       }
@@ -526,8 +524,8 @@ export function calculateUpdatedMolecules(
     }
     const mass = editedRow.moles * beforeMolecule.molecularWeight;
 
-    const limitingReagent = editedRow.limitingReagent ? findLimitingReagent(allMolecules) : undefined;
-    if (limitingReagent) {
+    const limitingReagent = findLimitingReagent(allMolecules);
+    if (limitingReagent?.id === editedRow.id) {
       if (!isPositiveNumber(limitingReagent.coefficient)) {
         throw limitingEquivalentMustBePositiveError();
       }
