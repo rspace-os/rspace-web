@@ -212,6 +212,8 @@ Below are described full instructions, however you can copy pre-configured files
     sudo cp  rspace-update/setup/rspace.conf /etc/apache2/sites-available/
     sudo cp  rspace-update/setup/ssl.conf /etc/apache2/mods-available/
 
+The pre-configured `rspace-update/setup/rspace.conf` should carry the same HTTP/2 and compression directives described below; if your copy does not have them yet, add them by hand.
+
 
 SSL Enabled
 ----------------
@@ -223,6 +225,7 @@ SSL Enabled
     </VirtualHost>
 
     <VirtualHost *:443>
+	Protocols h2 http/1.1
 	ServerName _YOURDOMAIN_
 	ProxyRequests Off
 	
@@ -238,9 +241,18 @@ SSL Enabled
 	ProxyPassReverse / ajp://localhost:8009/
     </VirtualHost>""
 
+`Protocols h2 http/1.1` enables HTTP/2 for browsers, so the UI's parallel requests share one connection. Leave `H2Push` off. HTTP/2 ends at Apache: the `ProxyPass ... ajp://` connection to Tomcat is unchanged. Do not add `Protocols` to the port 80 vhost, which only redirects. HTTP/2 can raise the number of concurrent AJP requests per user; Tomcat's default AJP `maxThreads` of 200 is enough for a single server.
+
 We also have to ensure the proxy module is enabled
     
     sudo a2enmod proxy && sudo a2enmod headers &&  sudo a2enmod remoteip && sudo a2enmod ssl
+
+and the HTTP/2 and compression modules. If this server runs only RSpace, also switch Apache to the event MPM, because HTTP/2 under the prefork MPM handles one request per connection at a time:
+
+    sudo a2dismod mpm_prefork; sudo a2enmod mpm_event
+    sudo a2enmod http2 deflate brotli filter
+
+Check the active MPM with `apachectl -V | grep -i mpm`. Do not install `libapache2-mod-php` on the RSpace server: it forces the prefork MPM. If other sites on this server need prefork, check them before switching.
 
 then 
 
@@ -249,6 +261,25 @@ then
 or    
     
     sudo a2enmod proxy_http (if using http protocol)
+
+#### Compression
+
+Add these lines inside `<VirtualHost *:443>`:
+
+	SetEnvIfNoCase Request_URI "^/(ws/|oauth/token|userform/ajax/apiKeyValue)" no-gzip no-brotli
+	<If "%{HTTP:Accept-Encoding} =~ /\bbr\b/">
+	    AddOutputFilterByType BROTLI_COMPRESS text/html text/plain text/css text/javascript application/javascript application/json application/xml image/svg+xml
+	</If>
+	<Else>
+	    AddOutputFilterByType DEFLATE text/html text/plain text/css text/javascript application/javascript application/json application/xml image/svg+xml
+	</Else>
+	BrotliCompressionQuality 5
+
+Ubuntu's stock `deflate.conf` does not compress `application/json`, so without these lines API and UI JSON responses are sent uncompressed. Browsers that accept Brotli get Brotli and the rest get gzip; the `<If>` split is needed because a single `BROTLI_COMPRESS;DEFLATE` filter chain sends gzip even to Brotli clients on Ubuntu 22.04's Apache 2.4.52. `/ws/` is excluded because SockJS streams notifications over it and compression buffering would delay them. `/oauth/token` and `/userform/ajax/apiKeyValue` return secrets and are excluded to avoid BREACH-style attacks. File downloads keep their binary content types and are not compressed.
+
+Compression changes the ETag of a proxied response (mod_deflate and mod_brotli add a `-gzip` or `-br` suffix), so Tomcat no longer recognises it in `If-None-Match` and conditional requests for those responses get a full 200 instead of a 304.
+
+Do not set `Cache-Control` or `Expires` for `/ui/dist/` in Apache; RSpace sets the caching headers for its own static assets.
 
 #### ssl.conf changes
 
