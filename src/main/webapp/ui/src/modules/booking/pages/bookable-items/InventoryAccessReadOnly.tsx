@@ -123,6 +123,27 @@ function OwnerGroupsTable({ groups }: { groups: Array<InventoryGroup> }) {
   );
 }
 
+function AccessTable({
+  sharingMode,
+  sharedWith,
+}: {
+  sharingMode: InventoryAccess["sharingMode"];
+  sharedWith: Array<SharedWithGroup>;
+}) {
+  switch (sharingMode) {
+    case "OWNER_GROUPS":
+      return (
+        <OwnerGroupsTable
+          groups={sharedWith.filter(({ itemOwnerGroup }) => itemOwnerGroup).map(({ group }) => group)}
+        />
+      );
+    case "WHITELIST":
+      return <ExplicitAccessTable sharedWith={sharedWith} />;
+    case "OWNER_ONLY":
+      return null;
+  }
+}
+
 function InventoryAccessFields({ instrumentId }: { instrumentId: number }) {
   const { t } = useTranslation(["inventory", "booking"]);
   const { data: token } = useOauthTokenQuery();
@@ -131,7 +152,6 @@ function InventoryAccessFields({ instrumentId }: { instrumentId: number }) {
     queryFn: () => fetchInventoryAccess(instrumentId, token),
     retry: false,
   }).data;
-  const ownerGroups = sharedWith.filter(({ itemOwnerGroup }) => itemOwnerGroup).map(({ group }) => group);
   const ownerGroupsId = `inventory-access-owner-groups-${instrumentId}`;
   const whitelistId = `inventory-access-whitelist-${instrumentId}`;
   const ownerOnlyId = `inventory-access-owner-only-${instrumentId}`;
@@ -169,12 +189,7 @@ function InventoryAccessFields({ instrumentId }: { instrumentId: number }) {
       <RadioGroup value={sharingMode} disabled aria-label={t("fields.accessPermissions.label")}>
         {radioOptions.map(({ value, id, title, description }) => {
           const ownerOnly = value === "OWNER_ONLY";
-          const table =
-            value === "OWNER_GROUPS" && sharingMode === value ? (
-              <OwnerGroupsTable groups={ownerGroups} />
-            ) : value === "WHITELIST" && sharingMode === value ? (
-              <ExplicitAccessTable sharedWith={sharedWith} />
-            ) : null;
+          const table = sharingMode === value ? <AccessTable sharingMode={value} sharedWith={sharedWith} /> : null;
           return (
             <label key={value} htmlFor={id} className="flex items-start gap-3 rounded-md p-2">
               <RadioGroupItem id={id} value={value} disabled aria-label={title} />
