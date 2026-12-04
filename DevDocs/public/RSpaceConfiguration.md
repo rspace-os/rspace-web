@@ -244,6 +244,11 @@ You can edit these in `deployment.properties`
 
 * **mail.maxEmailsPerSecond** The max number of emails that can be sent per second, default is 5.
 * **mail.addressChunkSize** max number of addresses to include as recipients in a single email, default is 25.
+* **mail.connectTimeoutMillis** Timeout in milliseconds for connecting to the SMTP server, default is 10000.
+* **mail.readTimeoutMillis** Timeout in milliseconds for reading a reply from the SMTP server, default is 30000.
+* **mail.writeTimeoutMillis** Timeout in milliseconds for writing data to the SMTP server, default is 30000.
+  A send attempt that hits one of these timeouts fails, and each email is attempted up to 3 times. The JVM system properties
+  `mail.smtp.connectiontimeout`, `mail.smtp.timeout` and `mail.smtp.writetimeout` (for example in `CATALINA_OPTS`) override these settings.
 * **mail.ssl.enabled** Whether SSL encryption of emails is needed. Default=`false`
 
 ### User signup
