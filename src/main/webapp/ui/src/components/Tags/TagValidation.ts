@@ -89,8 +89,9 @@ export const checkUserInputString = (tag: string): TagValidation => {
 const RESERVED_TEXT = "__rspactags_";
 
 /**
- * A tag typed into the document tags combobox, which is encoded on save, must
- * also not contain the text used for that encoding.
+ * A tag typed into any TagsCombobox in components/Tags (the Workspace tag
+ * dialog, Inventory tag fields and Inventory search), which is encoded on save,
+ * must also not contain the text used for that encoding.
  */
 export const checkTypedTag = (tag: string): TagValidation => {
   if (tag.includes(RESERVED_TEXT)) return { reason: "ReservedText" };
