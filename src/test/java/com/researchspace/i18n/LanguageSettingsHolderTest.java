@@ -7,7 +7,7 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.researchspace.service.LanguageSettingsManager;
+import com.researchspace.service.LanguageSettingsStore;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -17,7 +17,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 @ExtendWith(MockitoExtension.class)
 class LanguageSettingsHolderTest {
 
-  @Mock private LanguageSettingsManager manager;
+  @Mock private LanguageSettingsStore manager;
 
   private final StoredLanguageSettings french =
       new StoredLanguageSettings(

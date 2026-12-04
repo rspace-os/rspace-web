@@ -1,6 +1,6 @@
 package com.researchspace.i18n;
 
-import com.researchspace.service.LanguageSettingsManager;
+import com.researchspace.service.LanguageSettingsStore;
 import java.util.concurrent.locks.ReentrantLock;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -10,7 +10,7 @@ import org.springframework.stereotype.Component;
  * Keeps the effective UI language settings in memory, so resolving a request's language costs no
  * query and no cache lookup. It is the only reader of {@code ui.languages}.
  *
- * <p>The first use loads the settings through {@link LanguageSettingsManager#load()}, which runs in
+ * <p>The first use loads the settings through {@link LanguageSettingsStore#load()}, which runs in
  * its own transaction; this bean never opens one, so it can be called from a servlet filter. A
  * failed load leaves the settings unset: that caller gets {@link LanguageSettings#SEED} (English
  * only) and the next call tries again.
@@ -19,13 +19,13 @@ import org.springframework.stereotype.Component;
 @Component
 public class LanguageSettingsHolder {
 
-  private final LanguageSettingsManager languageSettingsManager;
+  private final LanguageSettingsStore languageSettingsStore;
   private final ReentrantLock lock = new ReentrantLock();
   private volatile StoredLanguageSettings current;
 
   @Autowired
-  public LanguageSettingsHolder(LanguageSettingsManager languageSettingsManager) {
-    this.languageSettingsManager = languageSettingsManager;
+  public LanguageSettingsHolder(LanguageSettingsStore languageSettingsStore) {
+    this.languageSettingsStore = languageSettingsStore;
   }
 
   /** The effective settings, or the seed settings while they cannot be loaded. */
@@ -43,7 +43,7 @@ public class LanguageSettingsHolder {
     lock.lock();
     try {
       if (current == null) {
-        current = languageSettingsManager.load();
+        current = languageSettingsStore.load();
       }
       return current;
     } catch (RuntimeException e) {

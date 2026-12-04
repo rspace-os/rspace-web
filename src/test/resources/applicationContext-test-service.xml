@@ -60,6 +60,9 @@
         <tx:attributes>
             <tx:method name="save*" rollback-for="UserExistsException"/>
             <tx:method name="setPreference" isolation="READ_COMMITTED"/>
+            <!-- an optional read (UserLocaleService falls back without it): its own transaction, so a
+                 failure cannot mark the caller's transaction rollback-only -->
+            <tx:method name="getPreferenceForUsername" propagation="REQUIRES_NEW" read-only="true"/>
         </tx:attributes>
     </tx:advice>
 

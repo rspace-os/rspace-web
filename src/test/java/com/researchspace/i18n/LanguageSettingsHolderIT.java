@@ -6,7 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.researchspace.dao.SystemPropertyDao;
 import com.researchspace.model.system.SystemPropertyValue;
-import com.researchspace.service.LanguageSettingsManager;
+import com.researchspace.service.LanguageSettingsStore;
 import com.researchspace.service.SystemPropertyName;
 import com.researchspace.testutils.RealTransactionSpringTestBase;
 import java.util.concurrent.ExecutorService;
@@ -20,7 +20,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 class LanguageSettingsHolderIT extends RealTransactionSpringTestBase {
 
   @Autowired private SystemPropertyDao systemPropertyDao;
-  @Autowired private LanguageSettingsManager languageSettingsManager;
+  @Autowired private LanguageSettingsStore languageSettingsStore;
   @Autowired private ShippedLanguages shippedLanguages;
 
   @Test
@@ -35,7 +35,7 @@ class LanguageSettingsHolderIT extends RealTransactionSpringTestBase {
     String original = writeStoredValue(longValue);
     ExecutorService filterThread = Executors.newSingleThreadExecutor();
     try {
-      LanguageSettingsHolder coldHolder = new LanguageSettingsHolder(languageSettingsManager);
+      LanguageSettingsHolder coldHolder = new LanguageSettingsHolder(languageSettingsStore);
 
       StoredLanguageSettings loaded =
           filterThread
