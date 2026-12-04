@@ -27,6 +27,8 @@ import com.researchspace.repository.spi.RepositoryConfig;
 import com.researchspace.repository.spi.RepositoryConfigurer;
 import com.researchspace.repository.spi.RepositoryOperationResult;
 import com.researchspace.repository.spi.SubmissionMetadata;
+import com.researchspace.service.DepositFailureReason;
+import com.researchspace.service.MessageSourceUtils;
 import com.researchspace.zipprocessing.ArchiveIterator;
 import com.researchspace.zipprocessing.ArchiveIteratorImpl;
 import java.io.File;
@@ -43,6 +45,7 @@ import java.util.List;
 import java.util.Optional;
 import lombok.NoArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.client.RestClientException;
 
 /**
@@ -57,6 +60,8 @@ public class DataverseRSpaceRepository implements IRepository {
 
   private DataverseAPI dvAPI;
 
+  @Autowired private MessageSourceUtils messages;
+
   private RepositoryConfigurer configurer;
 
   public void setConfigurer(RepositoryConfigurer configurer) {
@@ -70,6 +75,10 @@ public class DataverseRSpaceRepository implements IRepository {
 
   public void setDvAPI(DataverseAPI dvAPI) {
     this.dvAPI = dvAPI;
+  }
+
+  public void setMessages(MessageSourceUtils messages) {
+    this.messages = messages;
   }
 
   private DataverseConfig cfg;
@@ -95,15 +104,26 @@ public class DataverseRSpaceRepository implements IRepository {
       draftUrl = createWebUrl(ds.getPersistentUrl(), repoCfg, ds.getProtocol());
       doUpload(toDeposit, ds);
       return new RepositoryOperationResult(
-          true, "Deposit succeeded.", draftUrl, ds.getPersistentUrl());
+          true,
+          messages.getMessage("repository.deposit.succeeded"),
+          draftUrl,
+          ds.getPersistentUrl());
     } catch (RestClientException e) {
       log.error("Couldn't perform action {}", e.getMessage());
-      return new RepositoryOperationResult(false, "Deposit failed: " + e.getMessage(), draftUrl);
+      return depositFailed(e, draftUrl);
     } catch (IOException e) {
       log.error("Couldn't perform file upload {}", e.getMessage());
-      return new RepositoryOperationResult(
-          false, "Deposit failed due to IO error" + e.getMessage(), draftUrl);
+      return depositFailed(e, draftUrl);
     }
+  }
+
+  private RepositoryOperationResult depositFailed(Exception e, URL draftUrl) {
+    return new RepositoryOperationResult(
+        false,
+        messages.getMessage(
+            "repository.deposit.failed",
+            new Object[] {"Dataverse", DepositFailureReason.of(messages, e)}),
+        draftUrl);
   }
 
   private URL createWebUrl(URL persistentUrl, RepositoryConfig config, String protocol)
@@ -255,16 +275,21 @@ public class DataverseRSpaceRepository implements IRepository {
       dvAPI.configure(cfg);
       DataverseGet dv = dvAPI.getDataverseOperations().getDataverseById(cfg.getRepositoryName());
       if (dv != null) {
-        return new RepositoryOperationResult(true, "Test connection OK!", null);
+        return new RepositoryOperationResult(
+            true, messages.getMessage("repository.connection.ok"), null);
       } else {
         return new RepositoryOperationResult(
-            false, "Test connection failed - please check settings.", null);
+            false, messages.getMessage("repository.connection.checkSettings"), null);
       }
 
     } catch (RestClientException e) {
       log.error("Couldn't perform test action {}", e.getMessage());
       return new RepositoryOperationResult(
-          false, "Test connection failed - " + e.getMessage(), null);
+          false,
+          messages.getMessage(
+              "repository.connection.failedWithReason",
+              new Object[] {DepositFailureReason.of(messages, e)}),
+          null);
     }
   }
 }

@@ -1,6 +1,8 @@
 package com.researchspace.figshare.rspaceadapter;
 
 import com.researchspace.figshare.impl.FigshareTemplate;
+import com.researchspace.service.JsonMessageSource;
+import com.researchspace.service.MessageSourceUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -20,6 +22,16 @@ public class SpringTestConfig {
   @Bean
   FigshareTemplate figshareTemplate() {
     return new FigshareTemplate(env.getProperty("figshare.realConnectionTest.token"));
+  }
+
+  @Bean
+  JsonMessageSource messageSource() {
+    return new JsonMessageSource();
+  }
+
+  @Bean
+  MessageSourceUtils messageSourceUtils() {
+    return new MessageSourceUtils(messageSource());
   }
 
   @Bean

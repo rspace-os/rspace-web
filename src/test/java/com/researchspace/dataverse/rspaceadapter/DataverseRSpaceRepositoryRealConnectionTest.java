@@ -18,6 +18,8 @@ import com.researchspace.repository.spi.LicenseDefs;
 import com.researchspace.repository.spi.RepositoryConfig;
 import com.researchspace.repository.spi.RepositoryOperationResult;
 import com.researchspace.repository.spi.SubmissionMetadata;
+import com.researchspace.service.JsonMessageSource;
+import com.researchspace.service.MessageSourceUtils;
 import java.io.File;
 import java.net.MalformedURLException;
 import java.net.URI;
@@ -64,6 +66,7 @@ public class DataverseRSpaceRepositoryRealConnectionTest {
     adapter = new DataverseRSpaceRepository();
     adapter.setDvAPI(dvAPI);
     adapter.setConfigurer(configurer);
+    adapter.setMessages(new MessageSourceUtils(new JsonMessageSource()));
   }
 
   @AfterEach

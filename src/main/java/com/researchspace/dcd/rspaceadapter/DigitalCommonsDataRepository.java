@@ -16,6 +16,8 @@ import com.researchspace.repository.spi.RepositoryOperationResult;
 import com.researchspace.repository.spi.Subject;
 import com.researchspace.repository.spi.SubmissionMetadata;
 import com.researchspace.repository.spi.properties.RepoProperty;
+import com.researchspace.service.DepositFailureReason;
+import com.researchspace.service.MessageSourceUtils;
 import java.io.File;
 import java.io.IOException;
 import java.net.MalformedURLException;
@@ -29,6 +31,7 @@ import lombok.Setter;
 import lombok.SneakyThrows;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.logging.log4j.util.Strings;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.client.RestClientException;
 
 @Getter
@@ -37,6 +40,7 @@ import org.springframework.web.client.RestClientException;
 public class DigitalCommonsDataRepository implements IRepository, RepositoryConfigurer {
 
   private DigitalCommonsDataClient digitalCommonsDataClient;
+  @Autowired private MessageSourceUtils messages;
 
   @Override
   public void configure(RepositoryConfig repositoryConfig) {
@@ -61,7 +65,7 @@ public class DigitalCommonsDataRepository implements IRepository, RepositoryConf
           digitalCommonsDataClient.depositFile(deposition, file.getName(), file);
       return new RepositoryOperationResult(
           true,
-          "Export uploaded to DigitalCommonsData successfully.",
+          messages.getMessage("repository.deposit.uploaded", new Object[] {"Digital Commons Data"}),
           new URL(repositoryConfig.getServerURL() + "/drafts/" + deposition.getId()),
           doiLink(deposition));
 
@@ -69,8 +73,9 @@ public class DigitalCommonsDataRepository implements IRepository, RepositoryConf
       log.error("Exception occurred while submitting to DigitalCommonsData", e);
       return new RepositoryOperationResult(
           false,
-          e.getClass().getSimpleName()
-              + "Exception occurred while submitting to DigitalCommonsData",
+          messages.getMessage(
+              "repository.deposit.failed",
+              new Object[] {"Digital Commons Data", DepositFailureReason.of(messages, e)}),
           null);
     }
   }
@@ -94,10 +99,10 @@ public class DigitalCommonsDataRepository implements IRepository, RepositoryConf
   public RepositoryOperationResult testConnection() {
     if (digitalCommonsDataClient.testConnection()) {
       return new RepositoryOperationResult(
-          true, "Test Digital Commons Data connection succeeded", null);
+          true, messages.getMessage("repository.connection.ok"), null);
     }
     return new RepositoryOperationResult(
-        false, "Test Digital Commons Data connection failed", null);
+        false, messages.getMessage("repository.connection.checkSettings"), null);
   }
 
   @Override
