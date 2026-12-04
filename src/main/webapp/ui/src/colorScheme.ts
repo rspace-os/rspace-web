@@ -192,17 +192,44 @@ export function setColorMode(mode: ColorMode): void {
     // storage unavailable; roots still update through the events below
   }
   saveModeCookie(mode);
-  const thisChoice = ++choice;
-  const show = () => {
-    if (thisChoice !== choice) return;
+  whenShowable(mode, () => {
     applyToDocument(mode);
     notifyRoots(mode);
+  });
+}
+
+/**
+ * Calls back once `mode` can be shown, unless a later choice comes first. A
+ * legacy page switches once its dark stylesheets have loaded, so its React
+ * roots and <html> wait for the same moment.
+ */
+function whenShowable(mode: ColorMode, callback: () => void) {
+  const thisChoice = ++choice;
+  const show = () => {
+    if (thisChoice === choice) callback();
   };
-  // A legacy page switches once its dark stylesheets have loaded, so its
-  // React roots wait for the same moment.
   const legacy = (window as Window & { rsDarkMode?: LegacyDarkMode }).rsDarkMode;
   if (legacy) legacy.whenReady(mode, show);
   else show();
+}
+
+/**
+ * MUI saves every mode and scheme a storage event names, even one that
+ * another tab has since replaced, and other tabs then follow that stale
+ * value. Only the stored choice may be written to MUI's two keys, so such
+ * echoes are dropped. RSpace's own writes (setColorMode, the page-load reset)
+ * update the choice first; scripts/darkMode.js writes with the setItem it
+ * kept before this guard.
+ */
+function guardMuiKeys() {
+  const setItem = Storage.prototype.setItem;
+  Storage.prototype.setItem = function (this: Storage, key: string, value: string) {
+    if (key === MUI_MODE_STORAGE_KEY || key === MUI_DARK_SCHEME_STORAGE_KEY) {
+      const keys = storageKeysFor(readMode());
+      if (value !== (key === MUI_MODE_STORAGE_KEY ? keys.mode : keys.darkScheme)) return;
+    }
+    setItem.call(this, key, value);
+  };
 }
 
 /**
@@ -242,6 +269,7 @@ export function initColorMode(): void {
   if (initialised || !darkModeAvailable) return;
   initialised = true;
   resetStrayDarkScheme(readMode());
+  guardMuiKeys();
   saveModeCookie(readMode());
   applyToDocument(readMode());
   if (typeof window.matchMedia === "function") {
@@ -254,10 +282,10 @@ export function initColorMode(): void {
   window.addEventListener("storage", (event) => {
     if (dispatching || printing) return;
     if (event.key !== MUI_MODE_STORAGE_KEY && event.key !== MUI_DARK_SCHEME_STORAGE_KEY) return;
-    choice++;
-    currentMode = readStoredMode();
-    saveModeCookie(currentMode);
-    applyToDocument(currentMode);
+    const mode = readStoredMode();
+    currentMode = mode;
+    saveModeCookie(mode);
+    whenShowable(mode, () => applyToDocument(mode));
   });
   window.addEventListener("beforeprint", () => {
     if (printing || resolveColorMode() === "light") return;
