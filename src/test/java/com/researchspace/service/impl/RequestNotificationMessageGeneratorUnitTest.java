@@ -3,6 +3,7 @@ package com.researchspace.service.impl;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -43,8 +44,36 @@ class RequestNotificationMessageGeneratorUnitTest {
     MessageOrRequest request = new MessageOrRequest(MessageType.REQUEST_RECORD_WITNESS);
     String result =
         generator.generateMsgOnRequestStatusUpdate(
-            new User("recipient"), CommunicationStatus.COMPLETED, CommunicationStatus.NEW, request);
+            new User("responder"),
+            new User("recipient"),
+            CommunicationStatus.COMPLETED,
+            CommunicationStatus.NEW,
+            request);
 
     assertEquals(messages.getMessage("email.requestStatus.generationFailed"), result);
+  }
+
+  @Test
+  void theTextIsInTheRecipientsLanguageNotTheResponders() {
+    User responder = new User("responder");
+    User recipient = new User("recipient");
+    UserLocaleService userLocaleService = mock(UserLocaleService.class);
+    when(userLocaleService.getLocaleFor(recipient)).thenReturn(Locale.FRANCE);
+    MessageSourceUtils messages = mock(MessageSourceUtils.class);
+    when(messages.getMessage(eq("email.requestStatus.updated"), any(), eq(Locale.FRANCE)))
+        .thenReturn("statut mis à jour");
+    RequestNotificationMessageGenerator generator = new RequestNotificationMessageGenerator();
+    ReflectionTestUtils.setField(generator, "messages", messages);
+    ReflectionTestUtils.setField(generator, "userLocaleService", userLocaleService);
+
+    String result =
+        generator.generateMsgOnRequestStatusUpdate(
+            responder,
+            recipient,
+            CommunicationStatus.COMPLETED,
+            CommunicationStatus.NEW,
+            new MessageOrRequest(MessageType.SIMPLE_MESSAGE));
+
+    assertEquals("statut mis à jour", result);
   }
 }
