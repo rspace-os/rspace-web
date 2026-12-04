@@ -141,11 +141,7 @@ function ItemNotificationEditor({
               size="sm"
               disabled={mutation.isPending || !dirty}
               aria-busy={mutation.isPending}
-              className={
-                saved
-                  ? "bg-emerald-600 text-white hover:bg-emerald-700 disabled:opacity-100 dark:bg-emerald-500 dark:hover:bg-emerald-400"
-                  : undefined
-              }
+              variant={saved ? "saved" : "default"}
             >
               {saved ? <CheckIcon aria-hidden="true" /> : null}
               {saved ? t("preferences.actions.saved") : t("preferences.actions.save")}
