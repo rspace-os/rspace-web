@@ -6,11 +6,10 @@ import { useTranslation } from "react-i18next";
 import * as v from "valibot";
 import {
   type BookingDisplayPreferencesDocument,
+  BookingDisplayPreferencesFormSchema,
   bookingDisplayPreferencesQueryOptions,
   browserTimeZone,
   displayPreferenceReplacementFieldNames,
-  isValidTimeZone,
-  minuteOfDay,
 } from "@/modules/booking/domain/bookingDisplayPreferences";
 import type { BookingDisplayPreferencesReplacement } from "@/modules/common/api/v2/generated/models/bookingDisplayPreferencesReplacement";
 import {
@@ -18,7 +17,6 @@ import {
   resetMyBookingPreferences,
   useReplaceMyBookingPreferences,
 } from "@/modules/common/api/v2/generated/users/users";
-import { BookingDisplayPreferencesReplacementSchema } from "@/modules/common/api/v2/generated/valibot/schemas";
 import { DirtyNavigationGuard } from "@/modules/common/navigation/DirtyNavigationGuard";
 import { SettingsLayout } from "@/modules/common/settings/SettingsLayout";
 import { SubmitOnEnter, useSettingsDraft } from "@/modules/common/settings/settingsDrafts";
@@ -109,12 +107,7 @@ function BookingDisplayPreferencesForm() {
   });
   const browserZone = browserTimeZone() ?? document.institutionTimezone;
 
-  const valid =
-    v.safeParse(BookingDisplayPreferencesReplacementSchema, input).success &&
-    minuteOfDay(input.availabilityWindowStart) < minuteOfDay(input.availabilityWindowEnd) &&
-    (input.timezoneMode === "CUSTOM"
-      ? Boolean(input.customTimezone && isValidTimeZone(input.customTimezone))
-      : input.customTimezone == null);
+  const valid = v.is(BookingDisplayPreferencesFormSchema, input);
   const dirty = draft !== undefined;
   const pending = replace.isPending || reset.isPending;
 
