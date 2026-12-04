@@ -102,8 +102,10 @@ the operations endpoints and `POST /samples` (`OperationQuantityRules.temperatur
 as the sample form's storage temperature since RSDEV-1551. It does not refuse keystrokes: that let
 the digit typed after a refused one join the number, so -18.5 became -185 and was stored. A typed
 value stays on screen exactly as typed; a fourth decimal or a value below absolute zero
-(-273.15 °C) makes the field say so and disables Next. What the user sees is always what would be
-stored. Absolute zero is compared exactly in every unit (`TemperatureValidator` on the server,
+(-273.15 °C) shows the one combined message "at or above -273.15°C, with at most 3 decimal
+places" and disables Next. The wizard and the sample form parse typed text the same way
+(`parseTypedNumber`): "-80." is -80, and text with no digit yet is no number. What the user sees
+is always what would be stored. Absolute zero is compared exactly in every unit (`TemperatureValidator` on the server,
 `temperatureFromTo` with decimal.js on the client), so 0 K and -459.67 °F are accepted.
 
 Pool's take-all is `takeAll: true` on the body, not a per-origin mode. The server reads

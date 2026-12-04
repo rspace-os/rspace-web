@@ -100,18 +100,43 @@ describe("SpecifiedStorageTemperature", () => {
     expect(minField()).toHaveValue(typed);
   });
 
-  test("Partial input stays on screen and reports an error.", async () => {
+  test("A lone minus sign stays on screen and reports an error.", async () => {
     const user = userEvent.setup();
     const onSave = vi.fn<(temperatures: Temperatures) => void>();
     const onErrorStateChange = vi.fn<(hasError: boolean) => void>();
     render(<Harness initial={range(-90, -70, CELSIUS)} onSave={onSave} onErrorStateChange={onErrorStateChange} />);
 
     await user.clear(minField());
+    await user.type(minField(), "-");
+
+    expect(minField()).toHaveValue("-");
+    expect(onSave.mock.lastCall?.[0].storageTempMin.numericValue).toBeNaN();
+    expect(onErrorStateChange).toHaveBeenLastCalledWith(true);
+  });
+
+  test("A trailing decimal point is read as the number before it, as in the operation wizard.", async () => {
+    const user = userEvent.setup();
+    const onSave = vi.fn<(temperatures: Temperatures) => void>();
+    render(<Harness initial={range(-90, -70, CELSIUS)} onSave={onSave} />);
+
+    await user.clear(minField());
     await user.type(minField(), "-80.");
 
     expect(minField()).toHaveValue("-80.");
-    expect(onSave.mock.lastCall?.[0].storageTempMin.numericValue).toBeNaN();
-    expect(onErrorStateChange).toHaveBeenLastCalledWith(true);
+    expect(onSave.mock.lastCall?.[0].storageTempMin.numericValue).toBe(-80);
+  });
+
+  test("Both inputs are described by the error message.", async () => {
+    const user = userEvent.setup();
+    render(<Harness initial={range(2, 8, CELSIUS)} />);
+
+    await user.clear(minField());
+    await user.type(minField(), "-300");
+
+    const message = "inventory:sample.fields.storageTemperature.belowAbsoluteZero";
+    expect(screen.getByRole("alert")).toHaveTextContent(message);
+    expect(minField()).toHaveAccessibleDescription(message);
+    expect(maxField()).toHaveAccessibleDescription(message);
   });
 
   test("Switching °F to °C and back restores the values entered.", async () => {
@@ -138,6 +163,26 @@ describe("SpecifiedStorageTemperature", () => {
 
     expect(minField()).toHaveValue("50");
     expect(maxField()).toHaveValue("68");
+  });
+
+  test("Replacing invalid values from outside clears the reported error.", async () => {
+    const user = userEvent.setup();
+    const onErrorStateChange = vi.fn<(hasError: boolean) => void>();
+    render(
+      <Harness
+        initial={range(2, 8, CELSIUS)}
+        replacement={range(10, 20, CELSIUS)}
+        onErrorStateChange={onErrorStateChange}
+      />,
+    );
+
+    await user.clear(minField());
+    await user.type(minField(), "-300");
+    expect(onErrorStateChange).toHaveBeenLastCalledWith(true);
+    await user.click(screen.getByRole("button", { name: "Switch record" }));
+
+    expect(onErrorStateChange).toHaveBeenLastCalledWith(false);
+    expect(minField()).not.toHaveAccessibleDescription();
   });
 
   test("0 K in °F is -459.67 with no error.", async () => {

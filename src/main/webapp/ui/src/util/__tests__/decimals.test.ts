@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { amountIsStorable } from "../decimals";
+import { amountIsStorable, parseTypedNumber } from "../decimals";
 
 describe("amountIsStorable", () => {
   // Quantities persist in a DECIMAL(19,3) column, so anything finer than 3 decimal places is rejected.
@@ -16,5 +16,19 @@ describe("amountIsStorable", () => {
     expect(amountIsStorable(0.0004)).toBe(false);
     expect(amountIsStorable(Number.NaN)).toBe(false);
     expect(amountIsStorable(Number.POSITIVE_INFINITY)).toBe(false);
+  });
+});
+
+describe("parseTypedNumber", () => {
+  it.each([
+    ["", Number.NaN],
+    ["-", Number.NaN],
+    [".", Number.NaN],
+    ["-80.", -80],
+    ["4.0", 4],
+    ["-0", -0],
+    [".5", 0.5],
+  ])("parses %j as %s", (raw, value) => {
+    expect(parseTypedNumber(raw)).toBe(value);
   });
 });

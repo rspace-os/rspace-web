@@ -1,6 +1,6 @@
 import Decimal from "decimal.js";
 import type { Quantity } from "@/stores/definitions/HasQuantity";
-import { CELSIUS, categoryOfUnit, toCommonUnit } from "@/stores/definitions/Units";
+import { ABSOLUTE_ZERO, CELSIUS, categoryOfUnit, toCommonUnit } from "@/stores/definitions/Units";
 import { getUnitId, getValue } from "@/stores/models/HasQuantity";
 import type { UnitCategory } from "@/stores/stores/UnitStore";
 import { amountIsStorable } from "@/util/decimals";
@@ -33,7 +33,7 @@ export type FieldProblem = { key: InventoryKey; args?: Record<string, unknown> }
 export function temperatureProblem(input: OperationInput, value: OperationQuantity | undefined): FieldProblem | null {
   if (!value || !Number.isFinite(value.numericValue)) return { key: "operations.fields.storageTempRequired" };
   const t = value.numericValue;
-  if (t < -273.15 || !amountIsStorable(t)) return { key: "operations.fields.storageTempInvalid" };
+  if (t < ABSOLUTE_ZERO || !amountIsStorable(t)) return { key: "operations.fields.storageTempInvalid" };
   if (input.maxCelsius !== undefined && t > input.maxCelsius)
     return { key: "operations.fields.storageTempMax", args: { max: input.maxCelsius } };
   if (input.minCelsius !== undefined && t < input.minCelsius)
