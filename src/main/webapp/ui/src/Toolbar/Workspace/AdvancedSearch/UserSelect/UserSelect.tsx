@@ -1,16 +1,20 @@
 import Autocomplete from "@mui/material/Autocomplete";
 import TextField from "@mui/material/TextField";
-import React, { useEffect } from "react";
+import { useQuery } from "@tanstack/react-query";
+import React, { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import axios from "@/common/axios";
+import { deploymentPropertyQueryClient } from "@/hooks/api/deploymentPropertyQueryClient";
+
+type ViewableUser = { username: string; firstName?: string; lastName?: string };
+
+const NO_USERS: ReadonlyArray<ViewableUser> = [];
 
 // biome-ignore lint/suspicious/noExplicitAny: initial biome migration
 export default function UserSelect(props: any) {
   const { t } = useTranslation("workspace");
   // biome-ignore lint/suspicious/noExplicitAny: initial biome migration
   const [multi, setMulti] = React.useState<any[]>([]);
-  // biome-ignore lint/suspicious/noExplicitAny: initial biome migration
-  const [suggestions, setSuggestions] = React.useState<any[]>([]);
 
   // biome-ignore lint/suspicious/noExplicitAny: initial biome migration
   function handleChangeMulti(value: any) {
@@ -18,28 +22,36 @@ export default function UserSelect(props: any) {
     props.updateSelected(value, "username");
   }
 
+  // A plain useQuery, not a suspense query: this toolbar island has no
+  // Suspense boundary, and the autocomplete just stays empty while loading.
+  const { data: suggestions = NO_USERS } = useQuery(
+    {
+      queryKey: ["rspace.viewableUsers"],
+      // The abort signal is deliberately not passed to axios: if the last
+      // consumer unmounts mid-flight, the request completes and fills the cache.
+      queryFn: async () => {
+        const { data } = await axios.get<{ data: ReadonlyArray<ViewableUser> }>(
+          "/workspace/ajax/getViewablePublicUserInfoList",
+        );
+        return data.data;
+      },
+      staleTime: 5 * 60_000,
+      retry: false,
+    },
+    deploymentPropertyQueryClient,
+  );
+
+  // Report the preselected users once, when the list first loads, not again
+  // when a background refetch replaces the cached list.
+  const reportedSelected = useRef(false);
   useEffect(() => {
-    const fetchData = async () => {
-      const result = await axios("/workspace/ajax/getViewablePublicUserInfoList");
-
-      setSuggestions(result.data.data);
-      if (props.selected) {
-        const selected = props.selected.split("<<>>");
-        // biome-ignore lint/suspicious/noExplicitAny: initial biome migration
-        const local_selected: any[] = [];
-        // biome-ignore lint/suspicious/noExplicitAny: initial biome migration
-        // biome-ignore lint/suspicious/useIterableCallbackReturn: initial biome migration
-        selected.map((s: any) => {
-          // biome-ignore lint/suspicious/noExplicitAny: initial biome migration
-          const idx = result.data.data.findIndex((r: any) => r.username === s);
-          local_selected.push(result.data.data[idx]);
-        });
-        handleChangeMulti(local_selected);
-      }
-    };
-
-    fetchData();
-  }, []);
+    if (suggestions === NO_USERS || reportedSelected.current) return;
+    reportedSelected.current = true;
+    if (props.selected) {
+      const local_selected = props.selected.split("<<>>").map((s: string) => suggestions.find((r) => r.username === s));
+      handleChangeMulti(local_selected);
+    }
+  }, [suggestions]);
 
   return (
     <Autocomplete
