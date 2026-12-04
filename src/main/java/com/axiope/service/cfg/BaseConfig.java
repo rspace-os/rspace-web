@@ -17,7 +17,14 @@ import com.researchspace.auth.PostOAuthLoginHelperImpl;
 import com.researchspace.auth.WhiteListIPChecker;
 import com.researchspace.auth.WhiteListIPCheckerImpl;
 import com.researchspace.auth.password.SentinelPasswordCheck;
+import com.researchspace.booking.dao.BookingConfigurationDao;
+import com.researchspace.booking.dao.TimeSlotBookingDao;
+import com.researchspace.booking.service.BookingConfigurationManager;
+import com.researchspace.booking.service.TimeSlotBookingManager;
 import com.researchspace.core.util.ResponseUtil;
+import com.researchspace.dao.ContainerDao;
+import com.researchspace.dao.InstrumentDao;
+import com.researchspace.dao.UserDao;
 import com.researchspace.dataverse.api.v1.DataverseAPI;
 import com.researchspace.dataverse.http.DataverseAPIImpl;
 import com.researchspace.dataverse.rspaceadapter.DataverseRSpaceRepository;
@@ -78,6 +85,7 @@ import com.researchspace.service.FolderDeletionOrderPolicy;
 import com.researchspace.service.IApplicationInitialisor;
 import com.researchspace.service.IAsyncArchiveDepositor;
 import com.researchspace.service.IContentInitialiserUtils;
+import com.researchspace.service.IContentInitializer;
 import com.researchspace.service.IMediaFactory;
 import com.researchspace.service.IMessageAndNotificationTracker;
 import com.researchspace.service.IReauthenticator;
@@ -87,6 +95,7 @@ import com.researchspace.service.ImageProcessor;
 import com.researchspace.service.IntegrationsHandler;
 import com.researchspace.service.JsonMessageSource;
 import com.researchspace.service.MessageOrRequestCreatorManager;
+import com.researchspace.service.MessageSourceUtils;
 import com.researchspace.service.NotificationContentCustomizer;
 import com.researchspace.service.PiChangeHandler;
 import com.researchspace.service.PostFirstLoginAction;
@@ -154,6 +163,7 @@ import com.researchspace.service.cloud.impl.CreateLabGroupRequestHandler;
 import com.researchspace.service.cloud.impl.ShareRecordRequestHandler;
 import com.researchspace.service.impl.ApiAvailabilityHandlerImpl;
 import com.researchspace.service.impl.AsyncDepositorImpl;
+import com.researchspace.service.impl.BookingFixturesAppInitialiser;
 import com.researchspace.service.impl.ChemistryImageUpdateInitialisor;
 import com.researchspace.service.impl.ChemistrySearchIndexInitialisor;
 import com.researchspace.service.impl.CollabGroupShareRequestCreateHandler;
@@ -206,6 +216,8 @@ import com.researchspace.service.impl.SysadminUserCreationHandlerImpl;
 import com.researchspace.service.impl.SystemConfigurationInitialisor;
 import com.researchspace.service.impl.SystemPropertyPermissionManagerImpl;
 import com.researchspace.service.impl.UserExternalIdResolverImpl;
+import com.researchspace.service.inventory.ContainerApiManager;
+import com.researchspace.service.inventory.InstrumentEntityApiManager;
 import com.researchspace.service.inventory.LinkTargetResolver;
 import com.researchspace.service.inventory.RspaceToExternalProviderAdapter;
 import com.researchspace.service.inventory.impl.RspaceToExternalProviderAdapterImpl;
@@ -255,6 +267,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.FactoryBean;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.beans.factory.config.ConfigurableBeanFactory;
 import org.springframework.beans.factory.config.ServiceLocatorFactoryBean;
@@ -266,6 +279,7 @@ import org.springframework.context.annotation.Scope;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.core.task.SimpleAsyncTaskExecutor;
 import org.springframework.core.task.TaskExecutor;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.validation.beanvalidation.LocalValidatorFactoryBean;
 import org.springframework.web.client.RestTemplate;
 import org.springframework.web.context.WebApplicationContext;
@@ -540,6 +554,39 @@ public abstract class BaseConfig {
   @Bean
   public IApplicationInitialisor systemConfigurationUpdater() {
     return new SystemConfigurationInitialisor();
+  }
+
+  @Bean
+  public IApplicationInitialisor bookingFixtures(
+      @Value("${default.user.password}") String devUserPassword,
+      UserDao userDao,
+      ContainerDao containerDao,
+      InstrumentDao instrumentDao,
+      ContainerApiManager containerManager,
+      InstrumentEntityApiManager instrumentManager,
+      MessageSourceUtils messages,
+      BookingConfigurationManager configurationManager,
+      TimeSlotBookingManager bookingManager,
+      @Qualifier("bookingConfigurationDao") BookingConfigurationDao configurationDao,
+      @Qualifier("timeSlotBookingDao") TimeSlotBookingDao bookingDao,
+      PlatformTransactionManager transactionManager,
+      @Value("${deployment.test.fb.instance:false}") boolean featureBranchInstance,
+      IContentInitializer contentInitializer) {
+    return new BookingFixturesAppInitialiser(
+        devUserPassword,
+        userDao,
+        containerDao,
+        instrumentDao,
+        containerManager,
+        instrumentManager,
+        messages,
+        configurationManager,
+        bookingManager,
+        configurationDao,
+        bookingDao,
+        transactionManager,
+        featureBranchInstance,
+        contentInitializer);
   }
 
   @Bean
