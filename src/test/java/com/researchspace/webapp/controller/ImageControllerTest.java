@@ -1,6 +1,8 @@
 package com.researchspace.webapp.controller;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -11,6 +13,7 @@ import com.researchspace.documentconversion.spi.ConversionResult;
 import com.researchspace.documentconversion.spi.DocumentConversionService;
 import com.researchspace.files.service.FileStore;
 import com.researchspace.model.EcatDocumentFile;
+import com.researchspace.model.FileProperty;
 import com.researchspace.model.User;
 import com.researchspace.service.BaseRecordManager;
 import com.researchspace.service.IMediaFactory;
@@ -21,11 +24,15 @@ import com.researchspace.service.UserManager;
 import com.researchspace.testutils.RSpaceTestUtils;
 import com.researchspace.testutils.TestFactory;
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.IOException;
+import java.io.InputStream;
+import java.util.Optional;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Mockito;
@@ -90,6 +97,27 @@ public class ImageControllerTest extends JakartaValidatorTest {
     final int ATTACH_FILE_LENGTH = 506;
     assertThat(resp.getBody()).hasSize(ATTACH_FILE_LENGTH);
     verify(recordMgr).save(doc, anyUser);
+
+    ArgumentCaptor<InputStream> savedStream = ArgumentCaptor.forClass(InputStream.class);
+    verify(fStore).createAndSaveFileProperty(any(), any(), any(), savedStream.capture());
+    assertFalse(((FileInputStream) savedStream.getValue()).getChannel().isOpen());
+    ArgumentCaptor<File> tempFile = ArgumentCaptor.forClass(File.class);
+    verify(docConverter).convert(Mockito.eq(doc), Mockito.eq("png"), tempFile.capture());
+    assertThat(tempFile.getValue()).doesNotExist();
+    assertThat(result.getConverted()).exists();
+  }
+
+  @Test
+  public void cachedThumbnailStreamIsClosed() throws IOException {
+    EcatDocumentFile doc = setUpThumbnailMocks();
+    doc.setDocThumbnailFP(new FileProperty());
+    FileInputStream fis = new FileInputStream(RSpaceTestUtils.getAnyAttachment());
+    when(fStore.retrieve(any())).thenReturn(Optional.of(fis));
+
+    ResponseEntity<byte[]> resp = imgController.getDocThumbnail(doc.getId(), null);
+
+    assertThat(resp.getBody()).hasSize(506);
+    assertFalse(fis.getChannel().isOpen());
   }
 
   @Test

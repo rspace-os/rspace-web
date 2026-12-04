@@ -26,7 +26,7 @@ import java.io.IOException;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Supplier;
-import org.apache.commons.compress.utils.IOUtils;
+import org.apache.commons.io.IOUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -137,8 +137,12 @@ public class BaseApiInventoryController extends BaseApiController {
   private byte[] getImageBytes(FileProperty imageFileProp) throws IOException {
 
     Optional<FileInputStream> fis = fileStore.retrieve(imageFileProp);
-    byte[] data = IOUtils.toByteArray(fis.get());
-    return data;
+    if (fis.isEmpty()) {
+      throw new NotFoundException("no image found");
+    }
+    try (FileInputStream in = fis.get()) {
+      return IOUtils.toByteArray(in);
+    }
   }
 
   protected void addInventoryFileLink(ApiInventoryFile file) {
