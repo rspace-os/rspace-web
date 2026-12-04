@@ -10,8 +10,9 @@ A researcher can tick data management plans in the export dialog's repository st
 RSDEV-1696 those plans reached only Zenodo's single plan slot, and only for DMPtool, DMPonline and
 Argos plans. Someone who downloaded the exported archive could not see which plans it belonged to.
 
-Repository connectors live outside rspace-web until PR 1600 moves them in, so this change avoids
-touching the connector interface.
+PR 1600 moved the repository connectors (the `*RSpaceRepository` classes) and the shared deposit
+metadata class into rspace-web, so this change also changes the connector interface. The Java
+clients that the connectors call are still separate libraries, and this change does not touch them.
 
 ## Decision
 
@@ -61,21 +62,41 @@ Local ids are used because two plans can share one link, for example after a DMP
 
 ### Deposit metadata
 
-Every repository receives the identifiers of all ticked plans as a JSON list of links in the
-`otherProperties` entry `dmpIdentifiers`. This entry is the contract for the later connector
-change. No connector reads it yet. When exactly one plan is ticked, the single `dmpDoi` slot is
-also filled. On a Zenodo deposit that slot has `/api/v1` removed, as it had before this change,
-so Zenodo behaves as before. The list is never changed.
+The deposit metadata carries a typed list, `dmpIdentifiers`, holding the identifier of every
+ticked plan as the platform published it, in the order of the user's plans. Plans without an
+identifier are left out, so the list can be empty but is never null. It replaces the earlier
+`dmpIdentifiers` text entry and the single `dmpDoi` slot. Both deposit routes, archive export and
+PDF or Word export, fill it in the same place.
 
-Zenodo still refuses more than one ticked plan, in the export dialog and on the server, until its
-connector reads `dmpIdentifiers`.
+Each connector decides how to send the list. Shared code holds no repository-specific rule.
+Repeats are sent as they are: two ticked plans with the same link send that link twice.
+
+| Repository | Field | One entry per plan link | Link sent |
+| --- | --- | --- | --- |
+| Zenodo | `related_identifiers` | relation `isDocumentedBy`, type `publication-datamanagementplan`, before the RAiD | `/api/v1` and `/api/v2` removed |
+| Dataverse and Borealis | Other References | plain text, after the RAiD | As published |
+| Dryad | `relatedWorks` | relationship `data_management_plan`; type `DOI` when the link's host is one of the `deposit.doi.hosts` setting (default `doi.org`, `dx.doi.org`), otherwise `URL` | As published |
+| Figshare | `references` | plain link | As published |
+| Digital Commons Data | None | | |
+
+Zenodo gets the plan page, not the API address, for a DMPonline or DMP Assistant plan without a
+DOI, so its connector removes `/api/v1` and `/api/v2` from each link. Every other connector sends
+the link exactly as published. With no plan links, each connector's request is the same as before
+this change. RSpace no longer limits Zenodo to one plan.
 
 ## Consequences
 
 - Plans appear only on exports that go to a repository. The export dialog sends ticked plans only
   with a deposit.
 - Zenodo now receives an Argos DOI as a link, and a plan link for DMP Assistant and DSW plans,
-  where it received nothing before. A DMP Assistant plan without a DOI reaches Zenodo as its
-  `/api/v2` address, because only `/api/v1` is removed for Zenodo.
+  where it received nothing before.
+- One Zenodo export carries two addresses for the same DMPonline or DMP Assistant plan without a
+  DOI: the export file (manifest and RO-Crate) holds the link as published, its API address, and
+  Zenodo receives the plan page.
+- Digital Commons Data receives no plan link until RSDEV-2003, because its Java client has no call
+  for related links. A plan ticked for it is still named in the export file.
+- Figshare receives the links in `references` until RSDEV-2004 moves them to related materials,
+  which needs a Java client release.
+- None of the repository mappings has yet been confirmed by a real deposit.
 - Ticking plans makes the export request read their small stored files before it answers.
 - A plan's stored links are not refreshed, so a plan registered after import keeps its old link.
