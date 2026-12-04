@@ -49,6 +49,8 @@ import org.springframework.beans.factory.annotation.Value;
  *   <li>If there are too many recipients on an email, some email providers reject the mail (e.g.
  *       AWS limit is 50 recipients per email). Address lists are partitioned into groups of 25 to
  *       avoid these errors and the message sent in separate messages.
+ *   <li>SMTP connect, read and write timeouts bound each attempt, so a stalled mail server cannot
+ *       hold an email thread indefinitely.
  */
 public class EmailBroadcastImpl implements EmailBroadcast {
 
@@ -145,6 +147,15 @@ public class EmailBroadcastImpl implements EmailBroadcast {
 
   @Value("${mail.debug}")
   private String mailDebug;
+
+  @Value("${mail.connectTimeoutMillis:10000}")
+  private int connectTimeoutMillis = 10_000;
+
+  @Value("${mail.readTimeoutMillis:30000}")
+  private int readTimeoutMillis = 30_000;
+
+  @Value("${mail.writeTimeoutMillis:30000}")
+  private int writeTimeoutMillis = 30_000;
 
   private Integer addressChunkSize;
 
@@ -276,7 +287,7 @@ public class EmailBroadcastImpl implements EmailBroadcast {
     return multiPart;
   }
 
-  private Properties readEmailProperties() {
+  Properties readEmailProperties() {
     Properties props = new Properties(System.getProperties());
     props.put("mail.smtp.user", emailAccount);
     props.put("mail.smtp.password", password);
@@ -289,7 +300,18 @@ public class EmailBroadcastImpl implements EmailBroadcast {
     if (Boolean.parseBoolean(sslEnabled)) {
       props.put("mail.smtp.starttls.enable", "true");
     }
+    setIfAbsent(props, "mail.smtp.connectiontimeout", connectTimeoutMillis);
+    setIfAbsent(props, "mail.smtp.timeout", readTimeoutMillis);
+    setIfAbsent(props, "mail.smtp.writetimeout", writeTimeoutMillis);
     return props;
+  }
+
+  // getProperty also checks the System.getProperties() defaults, so JVM -D settings still win.
+  // putIfAbsent would only check the top-level table and override them.
+  private static void setIfAbsent(Properties props, String key, int value) {
+    if (props.getProperty(key) == null) {
+      props.setProperty(key, String.valueOf(value));
+    }
   }
 
   void setDateHeader(MimeMessage message, Instant time) throws MessagingException {
