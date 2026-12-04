@@ -15,6 +15,10 @@
     border-color: gray;
   }
 
+  :scope:where(.amoled) ul.fancytree-container {
+    background-color: #0d1011;
+  }
+
   :scope ul.fancytree-container li {
     background-color: #0000;
     background-image: none;
@@ -26,6 +30,10 @@
 
   :scope .ui-fancytree-disabled ul.fancytree-container {
     background-color: #364348;
+  }
+
+  :scope:where(.amoled) .ui-fancytree-disabled ul.fancytree-container {
+    background-color: #2e383d;
   }
 
   :scope ul.fancytree-connectors.fancytree-container li {
@@ -86,6 +94,10 @@
     background-color: #183340;
   }
 
+  :scope:where(.amoled) table.fancytree-ext-columnview span.fancytree-node.fancytree-expanded {
+    background-color: #122731;
+  }
+
   :scope .fancytree-ext-filter-dimm span.fancytree-node span.fancytree-title {
     color: #d1d1d1;
   }
@@ -129,6 +141,10 @@
     background-color: #2a6070 !important;
   }
 
+  :scope:where(.amoled) span.fancytree-node.fancytree-drag-source {
+    background-color: #295d6c !important;
+  }
+
   :scope span.fancytree-node.fancytree-drop-target.fancytree-drop-reject span.fancytree.title {
     background-color: #821f1c !important;
   }
@@ -151,6 +167,10 @@
     border-color: #3c6f3c;
   }
 
+  :scope:where(.amoled) .fancytree-plain.fancytree-colorize-selected span.fancytree-node.fancytree-selected, :scope:where(.amoled) .fancytree-plain.fancytree-colorize-selected span.fancytree-node.fancytree-selected span.fancytree-title {
+    background-color: #2b612b;
+  }
+
   :scope .fancytree-plain.fancytree-colorize-selected span.fancytree-node.fancytree-selected:hover span.fancytree-title {
     background-color: #2a612a;
   }
@@ -161,6 +181,10 @@
 
   :scope .fancytree-plain.fancytree-colorize-selected.fancytree-treefocus span.fancytree-title:hover {
     background-color: #1b2124;
+  }
+
+  :scope:where(.amoled) .fancytree-plain.fancytree-colorize-selected.fancytree-treefocus span.fancytree-title:hover {
+    background-color: #121718;
   }
 
   :scope .fancytree-plain.fancytree-colorize-selected.fancytree-treefocus span.fancytree-node.fancytree-selected span.fancytree-title {
@@ -187,6 +211,10 @@
     background-color: #1b2124;
   }
 
+  :scope:where(.amoled) .fancytree-plain.fancytree-container span.fancytree-title:hover {
+    background-color: #121718;
+  }
+
   :scope .fancytree-plain.fancytree-container span.fancytree-node.fancytree-active span.fancytree-title {
     color: #fff;
     background-color: #204d74;
@@ -211,6 +239,10 @@
 
   :scope table.fancytree-ext-table.fancytree-colorize-selected > tbody > tr.fancytree-selected > td {
     background-color: #2c632c;
+  }
+
+  :scope:where(.amoled) table.fancytree-ext-table.fancytree-colorize-selected > tbody > tr.fancytree-selected > td {
+    background-color: #2b612b;
   }
 
   :scope table.fancytree-ext-table.fancytree-colorize-selected.fancytree-treefocus > tbody > tr.fancytree-selected > td {

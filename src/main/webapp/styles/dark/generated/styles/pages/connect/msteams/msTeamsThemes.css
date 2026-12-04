@@ -9,9 +9,17 @@
     background-color: #161b1d;
   }
 
+  :scope:where(.amoled) body.ms_theme_default, :scope:where(.amoled) body.ms_theme_default input {
+    background-color: #0d1011;
+  }
+
   @media only screen and (height >= 400px) {
     :scope body.ms_theme_default {
       background-color: #1d2326;
+    }
+
+    :scope:where(.amoled) body.ms_theme_default {
+      background-color: #14191a;
     }
   }
 
@@ -35,9 +43,17 @@
     background-color: #262e32;
   }
 
+  :scope:where(.amoled) body.ms_theme_default .searchResultDiv {
+    background-color: #1d2426;
+  }
+
   :scope body.ms_theme_default #loggedUserSimpleDocPanel, :scope body.ms_theme_default div#page, :scope body.ms_theme_default #page .breadcrumb, :scope body.ms_theme_default .rs-record-info-panel, :scope body.ms_theme_default .rs-record-info-panel .rs-record-header-line > div[class*="rs-"] {
     background-color: #1d2326;
     border-color: #3a3632;
+  }
+
+  :scope:where(.amoled) body.ms_theme_default #loggedUserSimpleDocPanel, :scope:where(.amoled) body.ms_theme_default div#page, :scope:where(.amoled) body.ms_theme_default #page .breadcrumb, :scope:where(.amoled) body.ms_theme_default .rs-record-info-panel, :scope:where(.amoled) body.ms_theme_default .rs-record-info-panel .rs-record-header-line > div[class*="rs-"] {
+    background-color: #14191a;
   }
 
   :scope body.ms_theme_dark, :scope body.ms_theme_dark input {
@@ -54,6 +70,10 @@
 
   :scope body.ms_theme_dark .fancytree-plain.fancytree-container .fancytree-node.fancytree-folder.fancytree-has-children span.fancytree-expander {
     background-color: #161b1d;
+  }
+
+  :scope:where(.amoled) body.ms_theme_dark .fancytree-plain.fancytree-container .fancytree-node.fancytree-folder.fancytree-has-children span.fancytree-expander {
+    background-color: #0d1011;
   }
 
   :scope body.ms_theme_dark .nav-pills > li.active > a, :scope body.ms_theme_dark .btn-primary, :scope body.ms_theme_dark .btn-primary:active, :scope body.ms_theme_dark .btn-primary:focus, :scope body.ms_theme_dark .btn-primary:hover, :scope body.ms_theme_dark .btn-primary:active:hover, :scope body.ms_theme_dark .rs-sign-in-form__head, :scope body.ms_theme_dark .searchResultDiv.selectedSearchResult, :scope body.ms_theme_dark .fancytree-plain.fancytree-container span.fancytree-node.fancytree-active span.fancytree-title {
@@ -93,6 +113,10 @@
 
   :scope body.ms_theme_contrast .fancytree-plain.fancytree-container .fancytree-node.fancytree-folder.fancytree-has-children span.fancytree-expander {
     background-color: #161b1d;
+  }
+
+  :scope:where(.amoled) body.ms_theme_contrast .fancytree-plain.fancytree-container .fancytree-node.fancytree-folder.fancytree-has-children span.fancytree-expander {
+    background-color: #0d1011;
   }
 
   :scope body.ms_theme_contrast #msTeamsDomainConfigDiv a, :scope body.ms_theme_contrast .resetPasswordDiv a, :scope body.ms_theme_contrast .rs-sign-in-form__head, :scope body.ms_theme_contrast #footer a, :scope body.ms_theme_contrast .footerVersionRow a, :scope body.ms_theme_contrast .rs-record-info-panel a {

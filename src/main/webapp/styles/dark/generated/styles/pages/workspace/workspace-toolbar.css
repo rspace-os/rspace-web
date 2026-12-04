@@ -20,6 +20,10 @@
     background-color: #232c2f;
   }
 
+  :scope:where(.amoled) .leftInfo {
+    background-color: #1b2123;
+  }
+
   :scope .mainMessage a, :scope .mainMessage a:visited {
     color: #9ac7f4;
   }

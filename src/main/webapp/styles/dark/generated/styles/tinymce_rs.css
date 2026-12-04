@@ -24,6 +24,10 @@
     background-color: #293236 !important;
   }
 
+  :scope:where(.amoled) .mce-btn.mce-active {
+    background-color: #20272a !important;
+  }
+
   :scope .mce-menu-item.mce-active.mce-menu-item-normal {
     background-color: #154f76;
   }

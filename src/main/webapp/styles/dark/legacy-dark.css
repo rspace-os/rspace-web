@@ -30,6 +30,19 @@ html.dark {
 }
 
 /*
+ * AMOLED: a black page and near-black surfaces (AMOLED_PAGE and AMOLED_PANEL
+ * in ui/src/theme.ts). Borders and text stay as in dark mode; they only gain
+ * contrast. The generated rules carry their own AMOLED twins.
+ */
+html.dark.amoled {
+  --rs-dark-page: #000;
+  --rs-dark-panel: #0d1011;
+  --rs-dark-panel-alt: #121618;
+  --rs-dark-band: #15202a;
+  --rs-dark-hover: #1a2124;
+}
+
+/*
  * User-authored rich text stays light, like paper, because its content
  * carries its own colours (text pasted from Word is often explicitly black).
  * Must match USER_CONTENT in scripts/generate-legacy-dark-css.mjs.

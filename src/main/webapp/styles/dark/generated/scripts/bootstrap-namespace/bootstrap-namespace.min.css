@@ -31,6 +31,10 @@
     background-color: #161b1d;
   }
 
+  :scope:where(.amoled) .bootstrap-namespace body {
+    background-color: #0d1011;
+  }
+
   :scope .bootstrap-namespace a {
     color: #9ac1e3;
   }
@@ -48,6 +52,10 @@
     border-color: #3e3e3e;
   }
 
+  :scope:where(.amoled) .bootstrap-namespace .img-thumbnail {
+    background-color: #0d1011;
+  }
+
   :scope .bootstrap-namespace hr {
     border-top-color: #373737;
   }
@@ -63,6 +71,10 @@
 
   :scope .bootstrap-namespace .mark, :scope .bootstrap-namespace mark {
     background-color: #322d13;
+  }
+
+  :scope:where(.amoled) .bootstrap-namespace .mark, :scope:where(.amoled) .bootstrap-namespace mark {
+    background-color: #24200e;
   }
 
   :scope .bootstrap-namespace .text-muted {
@@ -122,32 +134,64 @@
     background-color: #223c17;
   }
 
+  :scope:where(.amoled) .bootstrap-namespace .bg-success {
+    background-color: #1a2e12;
+  }
+
   :scope .bootstrap-namespace a.bg-success:hover {
     background-color: #2f531f;
+  }
+
+  :scope:where(.amoled) .bootstrap-namespace a.bg-success:hover {
+    background-color: #26441a;
   }
 
   :scope .bootstrap-namespace .bg-info {
     background-color: #162d39;
   }
 
+  :scope:where(.amoled) .bootstrap-namespace .bg-info {
+    background-color: #10212a;
+  }
+
   :scope .bootstrap-namespace a.bg-info:hover {
     background-color: #1e3f4f;
+  }
+
+  :scope:where(.amoled) .bootstrap-namespace a.bg-info:hover {
+    background-color: #183340;
   }
 
   :scope .bootstrap-namespace .bg-warning {
     background-color: #322d13;
   }
 
+  :scope:where(.amoled) .bootstrap-namespace .bg-warning {
+    background-color: #24200e;
+  }
+
   :scope .bootstrap-namespace a.bg-warning:hover {
     background-color: #49411c;
+  }
+
+  :scope:where(.amoled) .bootstrap-namespace a.bg-warning:hover {
+    background-color: #3a3416;
   }
 
   :scope .bootstrap-namespace .bg-danger {
     background-color: #381616;
   }
 
+  :scope:where(.amoled) .bootstrap-namespace .bg-danger {
+    background-color: #2a1010;
+  }
+
   :scope .bootstrap-namespace a.bg-danger:hover {
     background-color: #4f1e1e;
+  }
+
+  :scope:where(.amoled) .bootstrap-namespace a.bg-danger:hover {
+    background-color: #401919;
   }
 
   :scope .bootstrap-namespace .page-header {
@@ -176,6 +220,10 @@
     background-color: #2b141a;
   }
 
+  :scope:where(.amoled) .bootstrap-namespace code {
+    background-color: #1d0d12;
+  }
+
   :scope .bootstrap-namespace kbd {
     color: #fff;
     background-color: #333;
@@ -190,6 +238,10 @@
     color: #d1d1d1;
     background-color: #1b2124;
     border-color: #454545;
+  }
+
+  :scope:where(.amoled) .bootstrap-namespace pre {
+    background-color: #121718;
   }
 
   :scope .bootstrap-namespace pre code {
@@ -227,6 +279,10 @@
     background-color: #161b1d;
   }
 
+  :scope:where(.amoled) .bootstrap-namespace .table .table {
+    background-color: #0d1011;
+  }
+
   :scope .bootstrap-namespace .table-bordered, :scope .bootstrap-namespace .table-bordered > tbody > tr > td, :scope .bootstrap-namespace .table-bordered > tbody > tr > th, :scope .bootstrap-namespace .table-bordered > tfoot > tr > td, :scope .bootstrap-namespace .table-bordered > tfoot > tr > th, :scope .bootstrap-namespace .table-bordered > thead > tr > td, :scope .bootstrap-namespace .table-bordered > thead > tr > th {
     border-color: #3e3e3e;
   }
@@ -235,48 +291,96 @@
     background-color: #191f21;
   }
 
+  :scope:where(.amoled) .bootstrap-namespace .table-striped > tbody > tr:nth-of-type(odd) {
+    background-color: #101416;
+  }
+
   :scope .bootstrap-namespace .table-hover > tbody > tr:hover {
     background-color: #1b2124;
+  }
+
+  :scope:where(.amoled) .bootstrap-namespace .table-hover > tbody > tr:hover {
+    background-color: #121718;
   }
 
   :scope .bootstrap-namespace .table > tbody > tr.active > td, :scope .bootstrap-namespace .table > tbody > tr.active > th, :scope .bootstrap-namespace .table > tbody > tr > td.active, :scope .bootstrap-namespace .table > tbody > tr > th.active, :scope .bootstrap-namespace .table > tfoot > tr.active > td, :scope .bootstrap-namespace .table > tfoot > tr.active > th, :scope .bootstrap-namespace .table > tfoot > tr > td.active, :scope .bootstrap-namespace .table > tfoot > tr > th.active, :scope .bootstrap-namespace .table > thead > tr.active > td, :scope .bootstrap-namespace .table > thead > tr.active > th, :scope .bootstrap-namespace .table > thead > tr > td.active, :scope .bootstrap-namespace .table > thead > tr > th.active {
     background-color: #1b2124;
   }
 
+  :scope:where(.amoled) .bootstrap-namespace .table > tbody > tr.active > td, :scope:where(.amoled) .bootstrap-namespace .table > tbody > tr.active > th, :scope:where(.amoled) .bootstrap-namespace .table > tbody > tr > td.active, :scope:where(.amoled) .bootstrap-namespace .table > tbody > tr > th.active, :scope:where(.amoled) .bootstrap-namespace .table > tfoot > tr.active > td, :scope:where(.amoled) .bootstrap-namespace .table > tfoot > tr.active > th, :scope:where(.amoled) .bootstrap-namespace .table > tfoot > tr > td.active, :scope:where(.amoled) .bootstrap-namespace .table > tfoot > tr > th.active, :scope:where(.amoled) .bootstrap-namespace .table > thead > tr.active > td, :scope:where(.amoled) .bootstrap-namespace .table > thead > tr.active > th, :scope:where(.amoled) .bootstrap-namespace .table > thead > tr > td.active, :scope:where(.amoled) .bootstrap-namespace .table > thead > tr > th.active {
+    background-color: #121718;
+  }
+
   :scope .bootstrap-namespace .table-hover > tbody > tr.active:hover > td, :scope .bootstrap-namespace .table-hover > tbody > tr.active:hover > th, :scope .bootstrap-namespace .table-hover > tbody > tr:hover > .active, :scope .bootstrap-namespace .table-hover > tbody > tr > td.active:hover, :scope .bootstrap-namespace .table-hover > tbody > tr > th.active:hover {
     background-color: #222a2d;
+  }
+
+  :scope:where(.amoled) .bootstrap-namespace .table-hover > tbody > tr.active:hover > td, :scope:where(.amoled) .bootstrap-namespace .table-hover > tbody > tr.active:hover > th, :scope:where(.amoled) .bootstrap-namespace .table-hover > tbody > tr:hover > .active, :scope:where(.amoled) .bootstrap-namespace .table-hover > tbody > tr > td.active:hover, :scope:where(.amoled) .bootstrap-namespace .table-hover > tbody > tr > th.active:hover {
+    background-color: #191f21;
   }
 
   :scope .bootstrap-namespace .table > tbody > tr.success > td, :scope .bootstrap-namespace .table > tbody > tr.success > th, :scope .bootstrap-namespace .table > tbody > tr > td.success, :scope .bootstrap-namespace .table > tbody > tr > th.success, :scope .bootstrap-namespace .table > tfoot > tr.success > td, :scope .bootstrap-namespace .table > tfoot > tr.success > th, :scope .bootstrap-namespace .table > tfoot > tr > td.success, :scope .bootstrap-namespace .table > tfoot > tr > th.success, :scope .bootstrap-namespace .table > thead > tr.success > td, :scope .bootstrap-namespace .table > thead > tr.success > th, :scope .bootstrap-namespace .table > thead > tr > td.success, :scope .bootstrap-namespace .table > thead > tr > th.success {
     background-color: #223c17;
   }
 
+  :scope:where(.amoled) .bootstrap-namespace .table > tbody > tr.success > td, :scope:where(.amoled) .bootstrap-namespace .table > tbody > tr.success > th, :scope:where(.amoled) .bootstrap-namespace .table > tbody > tr > td.success, :scope:where(.amoled) .bootstrap-namespace .table > tbody > tr > th.success, :scope:where(.amoled) .bootstrap-namespace .table > tfoot > tr.success > td, :scope:where(.amoled) .bootstrap-namespace .table > tfoot > tr.success > th, :scope:where(.amoled) .bootstrap-namespace .table > tfoot > tr > td.success, :scope:where(.amoled) .bootstrap-namespace .table > tfoot > tr > th.success, :scope:where(.amoled) .bootstrap-namespace .table > thead > tr.success > td, :scope:where(.amoled) .bootstrap-namespace .table > thead > tr.success > th, :scope:where(.amoled) .bootstrap-namespace .table > thead > tr > td.success, :scope:where(.amoled) .bootstrap-namespace .table > thead > tr > th.success {
+    background-color: #1a2e12;
+  }
+
   :scope .bootstrap-namespace .table-hover > tbody > tr.success:hover > td, :scope .bootstrap-namespace .table-hover > tbody > tr.success:hover > th, :scope .bootstrap-namespace .table-hover > tbody > tr:hover > .success, :scope .bootstrap-namespace .table-hover > tbody > tr > td.success:hover, :scope .bootstrap-namespace .table-hover > tbody > tr > th.success:hover {
     background-color: #28471b;
+  }
+
+  :scope:where(.amoled) .bootstrap-namespace .table-hover > tbody > tr.success:hover > td, :scope:where(.amoled) .bootstrap-namespace .table-hover > tbody > tr.success:hover > th, :scope:where(.amoled) .bootstrap-namespace .table-hover > tbody > tr:hover > .success, :scope:where(.amoled) .bootstrap-namespace .table-hover > tbody > tr > td.success:hover, :scope:where(.amoled) .bootstrap-namespace .table-hover > tbody > tr > th.success:hover {
+    background-color: #203816;
   }
 
   :scope .bootstrap-namespace .table > tbody > tr.info > td, :scope .bootstrap-namespace .table > tbody > tr.info > th, :scope .bootstrap-namespace .table > tbody > tr > td.info, :scope .bootstrap-namespace .table > tbody > tr > th.info, :scope .bootstrap-namespace .table > tfoot > tr.info > td, :scope .bootstrap-namespace .table > tfoot > tr.info > th, :scope .bootstrap-namespace .table > tfoot > tr > td.info, :scope .bootstrap-namespace .table > tfoot > tr > th.info, :scope .bootstrap-namespace .table > thead > tr.info > td, :scope .bootstrap-namespace .table > thead > tr.info > th, :scope .bootstrap-namespace .table > thead > tr > td.info, :scope .bootstrap-namespace .table > thead > tr > th.info {
     background-color: #162d39;
   }
 
+  :scope:where(.amoled) .bootstrap-namespace .table > tbody > tr.info > td, :scope:where(.amoled) .bootstrap-namespace .table > tbody > tr.info > th, :scope:where(.amoled) .bootstrap-namespace .table > tbody > tr > td.info, :scope:where(.amoled) .bootstrap-namespace .table > tbody > tr > th.info, :scope:where(.amoled) .bootstrap-namespace .table > tfoot > tr.info > td, :scope:where(.amoled) .bootstrap-namespace .table > tfoot > tr.info > th, :scope:where(.amoled) .bootstrap-namespace .table > tfoot > tr > td.info, :scope:where(.amoled) .bootstrap-namespace .table > tfoot > tr > th.info, :scope:where(.amoled) .bootstrap-namespace .table > thead > tr.info > td, :scope:where(.amoled) .bootstrap-namespace .table > thead > tr.info > th, :scope:where(.amoled) .bootstrap-namespace .table > thead > tr > td.info, :scope:where(.amoled) .bootstrap-namespace .table > thead > tr > th.info {
+    background-color: #10212a;
+  }
+
   :scope .bootstrap-namespace .table-hover > tbody > tr.info:hover > td, :scope .bootstrap-namespace .table-hover > tbody > tr.info:hover > th, :scope .bootstrap-namespace .table-hover > tbody > tr:hover > .info, :scope .bootstrap-namespace .table-hover > tbody > tr > td.info:hover, :scope .bootstrap-namespace .table-hover > tbody > tr > th.info:hover {
     background-color: #1a3644;
+  }
+
+  :scope:where(.amoled) .bootstrap-namespace .table-hover > tbody > tr.info:hover > td, :scope:where(.amoled) .bootstrap-namespace .table-hover > tbody > tr.info:hover > th, :scope:where(.amoled) .bootstrap-namespace .table-hover > tbody > tr:hover > .info, :scope:where(.amoled) .bootstrap-namespace .table-hover > tbody > tr > td.info:hover, :scope:where(.amoled) .bootstrap-namespace .table-hover > tbody > tr > th.info:hover {
+    background-color: #142a35;
   }
 
   :scope .bootstrap-namespace .table > tbody > tr.warning > td, :scope .bootstrap-namespace .table > tbody > tr.warning > th, :scope .bootstrap-namespace .table > tbody > tr > td.warning, :scope .bootstrap-namespace .table > tbody > tr > th.warning, :scope .bootstrap-namespace .table > tfoot > tr.warning > td, :scope .bootstrap-namespace .table > tfoot > tr.warning > th, :scope .bootstrap-namespace .table > tfoot > tr > td.warning, :scope .bootstrap-namespace .table > tfoot > tr > th.warning, :scope .bootstrap-namespace .table > thead > tr.warning > td, :scope .bootstrap-namespace .table > thead > tr.warning > th, :scope .bootstrap-namespace .table > thead > tr > td.warning, :scope .bootstrap-namespace .table > thead > tr > th.warning {
     background-color: #322d13;
   }
 
+  :scope:where(.amoled) .bootstrap-namespace .table > tbody > tr.warning > td, :scope:where(.amoled) .bootstrap-namespace .table > tbody > tr.warning > th, :scope:where(.amoled) .bootstrap-namespace .table > tbody > tr > td.warning, :scope:where(.amoled) .bootstrap-namespace .table > tbody > tr > th.warning, :scope:where(.amoled) .bootstrap-namespace .table > tfoot > tr.warning > td, :scope:where(.amoled) .bootstrap-namespace .table > tfoot > tr.warning > th, :scope:where(.amoled) .bootstrap-namespace .table > tfoot > tr > td.warning, :scope:where(.amoled) .bootstrap-namespace .table > tfoot > tr > th.warning, :scope:where(.amoled) .bootstrap-namespace .table > thead > tr.warning > td, :scope:where(.amoled) .bootstrap-namespace .table > thead > tr.warning > th, :scope:where(.amoled) .bootstrap-namespace .table > thead > tr > td.warning, :scope:where(.amoled) .bootstrap-namespace .table > thead > tr > th.warning {
+    background-color: #24200e;
+  }
+
   :scope .bootstrap-namespace .table-hover > tbody > tr.warning:hover > td, :scope .bootstrap-namespace .table-hover > tbody > tr.warning:hover > th, :scope .bootstrap-namespace .table-hover > tbody > tr:hover > .warning, :scope .bootstrap-namespace .table-hover > tbody > tr > td.warning:hover, :scope .bootstrap-namespace .table-hover > tbody > tr > th.warning:hover {
     background-color: #3d3717;
+  }
+
+  :scope:where(.amoled) .bootstrap-namespace .table-hover > tbody > tr.warning:hover > td, :scope:where(.amoled) .bootstrap-namespace .table-hover > tbody > tr.warning:hover > th, :scope:where(.amoled) .bootstrap-namespace .table-hover > tbody > tr:hover > .warning, :scope:where(.amoled) .bootstrap-namespace .table-hover > tbody > tr > td.warning:hover, :scope:where(.amoled) .bootstrap-namespace .table-hover > tbody > tr > th.warning:hover {
+    background-color: #2f2a12;
   }
 
   :scope .bootstrap-namespace .table > tbody > tr.danger > td, :scope .bootstrap-namespace .table > tbody > tr.danger > th, :scope .bootstrap-namespace .table > tbody > tr > td.danger, :scope .bootstrap-namespace .table > tbody > tr > th.danger, :scope .bootstrap-namespace .table > tfoot > tr.danger > td, :scope .bootstrap-namespace .table > tfoot > tr.danger > th, :scope .bootstrap-namespace .table > tfoot > tr > td.danger, :scope .bootstrap-namespace .table > tfoot > tr > th.danger, :scope .bootstrap-namespace .table > thead > tr.danger > td, :scope .bootstrap-namespace .table > thead > tr.danger > th, :scope .bootstrap-namespace .table > thead > tr > td.danger, :scope .bootstrap-namespace .table > thead > tr > th.danger {
     background-color: #381616;
   }
 
+  :scope:where(.amoled) .bootstrap-namespace .table > tbody > tr.danger > td, :scope:where(.amoled) .bootstrap-namespace .table > tbody > tr.danger > th, :scope:where(.amoled) .bootstrap-namespace .table > tbody > tr > td.danger, :scope:where(.amoled) .bootstrap-namespace .table > tbody > tr > th.danger, :scope:where(.amoled) .bootstrap-namespace .table > tfoot > tr.danger > td, :scope:where(.amoled) .bootstrap-namespace .table > tfoot > tr.danger > th, :scope:where(.amoled) .bootstrap-namespace .table > tfoot > tr > td.danger, :scope:where(.amoled) .bootstrap-namespace .table > tfoot > tr > th.danger, :scope:where(.amoled) .bootstrap-namespace .table > thead > tr.danger > td, :scope:where(.amoled) .bootstrap-namespace .table > thead > tr.danger > th, :scope:where(.amoled) .bootstrap-namespace .table > thead > tr > td.danger, :scope:where(.amoled) .bootstrap-namespace .table > thead > tr > th.danger {
+    background-color: #2a1010;
+  }
+
   :scope .bootstrap-namespace .table-hover > tbody > tr.danger:hover > td, :scope .bootstrap-namespace .table-hover > tbody > tr.danger:hover > th, :scope .bootstrap-namespace .table-hover > tbody > tr:hover > .danger, :scope .bootstrap-namespace .table-hover > tbody > tr > td.danger:hover, :scope .bootstrap-namespace .table-hover > tbody > tr > th.danger:hover {
     background-color: #431a1a;
+  }
+
+  :scope:where(.amoled) .bootstrap-namespace .table-hover > tbody > tr.danger:hover > td, :scope:where(.amoled) .bootstrap-namespace .table-hover > tbody > tr.danger:hover > th, :scope:where(.amoled) .bootstrap-namespace .table-hover > tbody > tr:hover > .danger, :scope:where(.amoled) .bootstrap-namespace .table-hover > tbody > tr > td.danger:hover, :scope:where(.amoled) .bootstrap-namespace .table-hover > tbody > tr > th.danger:hover {
+    background-color: #351515;
   }
 
   @media screen and (width <= 767px) {
@@ -306,6 +410,10 @@
     box-shadow: inset 0 1px 1px #00000013;
   }
 
+  :scope:where(.amoled) .bootstrap-namespace .form-control {
+    background-color: #0d1011;
+  }
+
   :scope .bootstrap-namespace .form-control:focus {
     border-color: #66afe9;
     box-shadow: inset 0 1px 1px #e3e3e313, 0 0 8px #66afe999;
@@ -313,6 +421,10 @@
 
   :scope .bootstrap-namespace .form-control[disabled], :scope .bootstrap-namespace .form-control[readonly], :scope .bootstrap-namespace fieldset[disabled] .form-control {
     background-color: #1f2629;
+  }
+
+  :scope:where(.amoled) .bootstrap-namespace .form-control[disabled], :scope:where(.amoled) .bootstrap-namespace .form-control[readonly], :scope:where(.amoled) .bootstrap-namespace fieldset[disabled] .form-control {
+    background-color: #161b1d;
   }
 
 
@@ -334,6 +446,10 @@
     color: #bedebf;
     background-color: #223c17;
     border-color: #3c763d;
+  }
+
+  :scope:where(.amoled) .bootstrap-namespace .has-success .input-group-addon {
+    background-color: #1a2e12;
   }
 
   :scope .bootstrap-namespace .has-success .form-control-feedback {
@@ -360,6 +476,10 @@
     border-color: #8a6d3b;
   }
 
+  :scope:where(.amoled) .bootstrap-namespace .has-warning .input-group-addon {
+    background-color: #24200e;
+  }
+
   :scope .bootstrap-namespace .has-warning .form-control-feedback {
     color: #dfcfb3;
   }
@@ -382,6 +502,10 @@
     color: #dba3a2;
     background-color: #381616;
     border-color: #a94442;
+  }
+
+  :scope:where(.amoled) .bootstrap-namespace .has-error .input-group-addon {
+    background-color: #2a1010;
   }
 
   :scope .bootstrap-namespace .has-error .form-control-feedback {
@@ -423,10 +547,18 @@
     border-color: #454545;
   }
 
+  :scope:where(.amoled) .bootstrap-namespace .btn-default {
+    background-color: #0d1011;
+  }
+
   :scope .bootstrap-namespace .btn-default.active, :scope .bootstrap-namespace .btn-default.focus, :scope .bootstrap-namespace .btn-default:active, :scope .bootstrap-namespace .btn-default:focus, :scope .bootstrap-namespace .btn-default:hover, :scope .bootstrap-namespace .open > .dropdown-toggle.btn-default {
     color: #d1d1d1;
     background-color: #232b2e;
     border-color: #adadad;
+  }
+
+  :scope:where(.amoled) .bootstrap-namespace .btn-default.active, :scope:where(.amoled) .bootstrap-namespace .btn-default.focus, :scope:where(.amoled) .bootstrap-namespace .btn-default:active, :scope:where(.amoled) .bootstrap-namespace .btn-default:focus, :scope:where(.amoled) .bootstrap-namespace .btn-default:hover, :scope:where(.amoled) .bootstrap-namespace .open > .dropdown-toggle.btn-default {
+    background-color: #1a2023;
   }
 
   :scope .bootstrap-namespace .btn-default.active, :scope .bootstrap-namespace .btn-default:active, :scope .bootstrap-namespace .open > .dropdown-toggle.btn-default {
@@ -436,6 +568,10 @@
   :scope .bootstrap-namespace .btn-default.disabled, :scope .bootstrap-namespace .btn-default.disabled.active, :scope .bootstrap-namespace .btn-default.disabled.focus, :scope .bootstrap-namespace .btn-default.disabled:active, :scope .bootstrap-namespace .btn-default.disabled:focus, :scope .bootstrap-namespace .btn-default.disabled:hover, :scope .bootstrap-namespace .btn-default[disabled], :scope .bootstrap-namespace .btn-default[disabled].active, :scope .bootstrap-namespace .btn-default[disabled].focus, :scope .bootstrap-namespace .btn-default[disabled]:active, :scope .bootstrap-namespace .btn-default[disabled]:focus, :scope .bootstrap-namespace .btn-default[disabled]:hover, :scope .bootstrap-namespace fieldset[disabled] .btn-default, :scope .bootstrap-namespace fieldset[disabled] .btn-default.active, :scope .bootstrap-namespace fieldset[disabled] .btn-default.focus, :scope .bootstrap-namespace fieldset[disabled] .btn-default:active, :scope .bootstrap-namespace fieldset[disabled] .btn-default:focus, :scope .bootstrap-namespace fieldset[disabled] .btn-default:hover {
     background-color: #161b1d;
     border-color: #454545;
+  }
+
+  :scope:where(.amoled) .bootstrap-namespace .btn-default.disabled, :scope:where(.amoled) .bootstrap-namespace .btn-default.disabled.active, :scope:where(.amoled) .bootstrap-namespace .btn-default.disabled.focus, :scope:where(.amoled) .bootstrap-namespace .btn-default.disabled:active, :scope:where(.amoled) .bootstrap-namespace .btn-default.disabled:focus, :scope:where(.amoled) .bootstrap-namespace .btn-default.disabled:hover, :scope:where(.amoled) .bootstrap-namespace .btn-default[disabled], :scope:where(.amoled) .bootstrap-namespace .btn-default[disabled].active, :scope:where(.amoled) .bootstrap-namespace .btn-default[disabled].focus, :scope:where(.amoled) .bootstrap-namespace .btn-default[disabled]:active, :scope:where(.amoled) .bootstrap-namespace .btn-default[disabled]:focus, :scope:where(.amoled) .bootstrap-namespace .btn-default[disabled]:hover, :scope:where(.amoled) .bootstrap-namespace fieldset[disabled] .btn-default, :scope:where(.amoled) .bootstrap-namespace fieldset[disabled] .btn-default.active, :scope:where(.amoled) .bootstrap-namespace fieldset[disabled] .btn-default.focus, :scope:where(.amoled) .bootstrap-namespace fieldset[disabled] .btn-default:active, :scope:where(.amoled) .bootstrap-namespace fieldset[disabled] .btn-default:focus, :scope:where(.amoled) .bootstrap-namespace fieldset[disabled] .btn-default:hover {
+    background-color: #0d1011;
   }
 
   :scope .bootstrap-namespace .btn-default .badge {
@@ -469,6 +605,10 @@
     background-color: #161b1d;
   }
 
+  :scope:where(.amoled) .bootstrap-namespace .btn-primary .badge {
+    background-color: #0d1011;
+  }
+
   :scope .bootstrap-namespace .btn-success {
     color: #fff;
     background-color: #285d28;
@@ -495,10 +635,18 @@
     background-color: #161b1d;
   }
 
+  :scope:where(.amoled) .bootstrap-namespace .btn-success .badge {
+    background-color: #0d1011;
+  }
+
   :scope .bootstrap-namespace .btn-info {
     color: #fff;
     background-color: #2a6070;
     border-color: #46b8da;
+  }
+
+  :scope:where(.amoled) .bootstrap-namespace .btn-info {
+    background-color: #295d6c;
   }
 
   :scope .bootstrap-namespace .btn-info.active, :scope .bootstrap-namespace .btn-info.focus, :scope .bootstrap-namespace .btn-info:active, :scope .bootstrap-namespace .btn-info:focus, :scope .bootstrap-namespace .btn-info:hover, :scope .bootstrap-namespace .open > .dropdown-toggle.btn-info {
@@ -516,15 +664,27 @@
     border-color: #46b8da;
   }
 
+  :scope:where(.amoled) .bootstrap-namespace .btn-info.disabled, :scope:where(.amoled) .bootstrap-namespace .btn-info.disabled.active, :scope:where(.amoled) .bootstrap-namespace .btn-info.disabled.focus, :scope:where(.amoled) .bootstrap-namespace .btn-info.disabled:active, :scope:where(.amoled) .bootstrap-namespace .btn-info.disabled:focus, :scope:where(.amoled) .bootstrap-namespace .btn-info.disabled:hover, :scope:where(.amoled) .bootstrap-namespace .btn-info[disabled], :scope:where(.amoled) .bootstrap-namespace .btn-info[disabled].active, :scope:where(.amoled) .bootstrap-namespace .btn-info[disabled].focus, :scope:where(.amoled) .bootstrap-namespace .btn-info[disabled]:active, :scope:where(.amoled) .bootstrap-namespace .btn-info[disabled]:focus, :scope:where(.amoled) .bootstrap-namespace .btn-info[disabled]:hover, :scope:where(.amoled) .bootstrap-namespace fieldset[disabled] .btn-info, :scope:where(.amoled) .bootstrap-namespace fieldset[disabled] .btn-info.active, :scope:where(.amoled) .bootstrap-namespace fieldset[disabled] .btn-info.focus, :scope:where(.amoled) .bootstrap-namespace fieldset[disabled] .btn-info:active, :scope:where(.amoled) .bootstrap-namespace fieldset[disabled] .btn-info:focus, :scope:where(.amoled) .bootstrap-namespace fieldset[disabled] .btn-info:hover {
+    background-color: #295d6c;
+  }
+
   :scope .bootstrap-namespace .btn-info .badge {
     color: #5bc0de;
     background-color: #161b1d;
+  }
+
+  :scope:where(.amoled) .bootstrap-namespace .btn-info .badge {
+    background-color: #0d1011;
   }
 
   :scope .bootstrap-namespace .btn-warning {
     color: #fff;
     background-color: #6f532a;
     border-color: #eea236;
+  }
+
+  :scope:where(.amoled) .bootstrap-namespace .btn-warning {
+    background-color: #6a4f28;
   }
 
   :scope .bootstrap-namespace .btn-warning.active, :scope .bootstrap-namespace .btn-warning.focus, :scope .bootstrap-namespace .btn-warning:active, :scope .bootstrap-namespace .btn-warning:focus, :scope .bootstrap-namespace .btn-warning:hover, :scope .bootstrap-namespace .open > .dropdown-toggle.btn-warning {
@@ -542,9 +702,17 @@
     border-color: #eea236;
   }
 
+  :scope:where(.amoled) .bootstrap-namespace .btn-warning.disabled, :scope:where(.amoled) .bootstrap-namespace .btn-warning.disabled.active, :scope:where(.amoled) .bootstrap-namespace .btn-warning.disabled.focus, :scope:where(.amoled) .bootstrap-namespace .btn-warning.disabled:active, :scope:where(.amoled) .bootstrap-namespace .btn-warning.disabled:focus, :scope:where(.amoled) .bootstrap-namespace .btn-warning.disabled:hover, :scope:where(.amoled) .bootstrap-namespace .btn-warning[disabled], :scope:where(.amoled) .bootstrap-namespace .btn-warning[disabled].active, :scope:where(.amoled) .bootstrap-namespace .btn-warning[disabled].focus, :scope:where(.amoled) .bootstrap-namespace .btn-warning[disabled]:active, :scope:where(.amoled) .bootstrap-namespace .btn-warning[disabled]:focus, :scope:where(.amoled) .bootstrap-namespace .btn-warning[disabled]:hover, :scope:where(.amoled) .bootstrap-namespace fieldset[disabled] .btn-warning, :scope:where(.amoled) .bootstrap-namespace fieldset[disabled] .btn-warning.active, :scope:where(.amoled) .bootstrap-namespace fieldset[disabled] .btn-warning.focus, :scope:where(.amoled) .bootstrap-namespace fieldset[disabled] .btn-warning:active, :scope:where(.amoled) .bootstrap-namespace fieldset[disabled] .btn-warning:focus, :scope:where(.amoled) .bootstrap-namespace fieldset[disabled] .btn-warning:hover {
+    background-color: #6a4f28;
+  }
+
   :scope .bootstrap-namespace .btn-warning .badge {
     color: #f0ad4e;
     background-color: #161b1d;
+  }
+
+  :scope:where(.amoled) .bootstrap-namespace .btn-warning .badge {
+    background-color: #0d1011;
   }
 
   :scope .bootstrap-namespace .btn-danger {
@@ -571,6 +739,10 @@
   :scope .bootstrap-namespace .btn-danger .badge {
     color: #de6c68;
     background-color: #161b1d;
+  }
+
+  :scope:where(.amoled) .bootstrap-namespace .btn-danger .badge {
+    background-color: #0d1011;
   }
 
   :scope .bootstrap-namespace .btn-link {
@@ -607,8 +779,16 @@
     box-shadow: 0 6px 12px #0000002d;
   }
 
+  :scope:where(.amoled) .bootstrap-namespace .dropdown-menu {
+    background-color: #0d1011;
+  }
+
   :scope .bootstrap-namespace .dropdown-menu .divider {
     background-color: #232c2f;
+  }
+
+  :scope:where(.amoled) .bootstrap-namespace .dropdown-menu .divider {
+    background-color: #1b2123;
   }
 
   :scope .bootstrap-namespace .dropdown-menu > li > a {
@@ -618,6 +798,10 @@
   :scope .bootstrap-namespace .dropdown-menu > li > a:focus, :scope .bootstrap-namespace .dropdown-menu > li > a:hover {
     color: #d6d6d6;
     background-color: #1b2124;
+  }
+
+  :scope:where(.amoled) .bootstrap-namespace .dropdown-menu > li > a:focus, :scope:where(.amoled) .bootstrap-namespace .dropdown-menu > li > a:hover {
+    background-color: #121718;
   }
 
   :scope .bootstrap-namespace .dropdown-menu > .active > a, :scope .bootstrap-namespace .dropdown-menu > .active > a:focus, :scope .bootstrap-namespace .dropdown-menu > .active > a:hover {
@@ -657,8 +841,16 @@
     border-color: #454545;
   }
 
+  :scope:where(.amoled) .bootstrap-namespace .input-group-addon {
+    background-color: #161b1d;
+  }
+
   :scope .bootstrap-namespace .nav > li > a:focus, :scope .bootstrap-namespace .nav > li > a:hover {
     background-color: #1f2629;
+  }
+
+  :scope:where(.amoled) .bootstrap-namespace .nav > li > a:focus, :scope:where(.amoled) .bootstrap-namespace .nav > li > a:hover {
+    background-color: #161b1d;
   }
 
   :scope .bootstrap-namespace .nav > li.disabled > a {
@@ -675,8 +867,16 @@
     border-color: #337ab7;
   }
 
+  :scope:where(.amoled) .bootstrap-namespace .nav .open > a, :scope:where(.amoled) .bootstrap-namespace .nav .open > a:focus, :scope:where(.amoled) .bootstrap-namespace .nav .open > a:hover {
+    background-color: #161b1d;
+  }
+
   :scope .bootstrap-namespace .nav .nav-divider {
     background-color: #232c2f;
+  }
+
+  :scope:where(.amoled) .bootstrap-namespace .nav .nav-divider {
+    background-color: #1b2123;
   }
 
   :scope .bootstrap-namespace .nav-tabs {
@@ -695,6 +895,10 @@
     color: #c5c5c5;
     background-color: #161b1d;
     border-color: #3e3e3e #3e3e3e #0000;
+  }
+
+  :scope:where(.amoled) .bootstrap-namespace .nav-tabs > li.active > a, :scope:where(.amoled) .bootstrap-namespace .nav-tabs > li.active > a:focus, :scope:where(.amoled) .bootstrap-namespace .nav-tabs > li.active > a:hover {
+    background-color: #0d1011;
   }
 
 
@@ -742,6 +946,10 @@
     box-shadow: inset 0 1px #161b1d1a;
   }
 
+  :scope:where(.amoled) .bootstrap-namespace .navbar-collapse {
+    box-shadow: inset 0 1px #0d10111a;
+  }
+
   @media (width >= 768px) {
     :scope .bootstrap-namespace .navbar-collapse {
       box-shadow: none;
@@ -778,6 +986,10 @@
     box-shadow: inset 0 1px #161b1d1a, 0 1px #161b1d1a;
   }
 
+  :scope:where(.amoled) .bootstrap-namespace .navbar-form {
+    box-shadow: inset 0 1px #0d10111a, 0 1px #0d10111a;
+  }
+
 
 
   @media (width >= 768px) {
@@ -790,6 +1002,10 @@
   :scope .bootstrap-namespace .navbar-default {
     background-color: #1a2022;
     border-color: #3a3a3a;
+  }
+
+  :scope:where(.amoled) .bootstrap-namespace .navbar-default {
+    background-color: #111516;
   }
 
   :scope .bootstrap-namespace .navbar-default .navbar-brand {
@@ -815,6 +1031,10 @@
     background-color: #222a2d;
   }
 
+  :scope:where(.amoled) .bootstrap-namespace .navbar-default .navbar-nav > .active > a, :scope:where(.amoled) .bootstrap-namespace .navbar-default .navbar-nav > .active > a:focus, :scope:where(.amoled) .bootstrap-namespace .navbar-default .navbar-nav > .active > a:hover {
+    background-color: #1a2022;
+  }
+
   :scope .bootstrap-namespace .navbar-default .navbar-nav > .disabled > a, :scope .bootstrap-namespace .navbar-default .navbar-nav > .disabled > a:focus, :scope .bootstrap-namespace .navbar-default .navbar-nav > .disabled > a:hover {
     color: #ccc;
     background-color: #0000;
@@ -826,6 +1046,10 @@
 
   :scope .bootstrap-namespace .navbar-default .navbar-toggle:focus, :scope .bootstrap-namespace .navbar-default .navbar-toggle:hover {
     background-color: #273134;
+  }
+
+  :scope:where(.amoled) .bootstrap-namespace .navbar-default .navbar-toggle:focus, :scope:where(.amoled) .bootstrap-namespace .navbar-default .navbar-toggle:hover {
+    background-color: #1f2629;
   }
 
   :scope .bootstrap-namespace .navbar-default .navbar-toggle .icon-bar {
@@ -841,6 +1065,10 @@
     background-color: #222a2d;
   }
 
+  :scope:where(.amoled) .bootstrap-namespace .navbar-default .navbar-nav > .open > a, :scope:where(.amoled) .bootstrap-namespace .navbar-default .navbar-nav > .open > a:focus, :scope:where(.amoled) .bootstrap-namespace .navbar-default .navbar-nav > .open > a:hover {
+    background-color: #1a2022;
+  }
+
   @media (width <= 767px) {
     :scope .bootstrap-namespace .navbar-default .navbar-nav .open .dropdown-menu > li > a {
       color: #b9b9b9;
@@ -854,6 +1082,10 @@
     :scope .bootstrap-namespace .navbar-default .navbar-nav .open .dropdown-menu > .active > a, :scope .bootstrap-namespace .navbar-default .navbar-nav .open .dropdown-menu > .active > a:focus, :scope .bootstrap-namespace .navbar-default .navbar-nav .open .dropdown-menu > .active > a:hover {
       color: #c5c5c5;
       background-color: #222a2d;
+    }
+
+    :scope:where(.amoled) .bootstrap-namespace .navbar-default .navbar-nav .open .dropdown-menu > .active > a, :scope:where(.amoled) .bootstrap-namespace .navbar-default .navbar-nav .open .dropdown-menu > .active > a:focus, :scope:where(.amoled) .bootstrap-namespace .navbar-default .navbar-nav .open .dropdown-menu > .active > a:hover {
+      background-color: #1a2022;
     }
 
     :scope .bootstrap-namespace .navbar-default .navbar-nav .open .dropdown-menu > .disabled > a, :scope .bootstrap-namespace .navbar-default .navbar-nav .open .dropdown-menu > .disabled > a:focus, :scope .bootstrap-namespace .navbar-default .navbar-nav .open .dropdown-menu > .disabled > a:hover {
@@ -927,6 +1159,10 @@
     background-color: #161b1d;
   }
 
+  :scope:where(.amoled) .bootstrap-namespace .navbar-inverse .navbar-toggle .icon-bar {
+    background-color: #0d1011;
+  }
+
   :scope .bootstrap-namespace .navbar-inverse .navbar-collapse, :scope .bootstrap-namespace .navbar-inverse .navbar-form {
     border-color: #595959;
   }
@@ -989,6 +1225,10 @@
     background-color: #1b2124;
   }
 
+  :scope:where(.amoled) .bootstrap-namespace .breadcrumb {
+    background-color: #121718;
+  }
+
   :scope .bootstrap-namespace .breadcrumb > li + li:before {
     color: #ccc;
   }
@@ -1003,10 +1243,18 @@
     border-color: #3e3e3e;
   }
 
+  :scope:where(.amoled) .bootstrap-namespace .pagination > li > a, :scope:where(.amoled) .bootstrap-namespace .pagination > li > span {
+    background-color: #0d1011;
+  }
+
   :scope .bootstrap-namespace .pagination > li > a:focus, :scope .bootstrap-namespace .pagination > li > a:hover, :scope .bootstrap-namespace .pagination > li > span:focus, :scope .bootstrap-namespace .pagination > li > span:hover {
     color: #bbd5ec;
     background-color: #1f2629;
     border-color: #3e3e3e;
+  }
+
+  :scope:where(.amoled) .bootstrap-namespace .pagination > li > a:focus, :scope:where(.amoled) .bootstrap-namespace .pagination > li > a:hover, :scope:where(.amoled) .bootstrap-namespace .pagination > li > span:focus, :scope:where(.amoled) .bootstrap-namespace .pagination > li > span:hover {
+    background-color: #161b1d;
   }
 
   :scope .bootstrap-namespace .pagination > .active > a, :scope .bootstrap-namespace .pagination > .active > a:focus, :scope .bootstrap-namespace .pagination > .active > a:hover, :scope .bootstrap-namespace .pagination > .active > span, :scope .bootstrap-namespace .pagination > .active > span:focus, :scope .bootstrap-namespace .pagination > .active > span:hover {
@@ -1021,18 +1269,34 @@
     border-color: #3e3e3e;
   }
 
+  :scope:where(.amoled) .bootstrap-namespace .pagination > .disabled > a, :scope:where(.amoled) .bootstrap-namespace .pagination > .disabled > a:focus, :scope:where(.amoled) .bootstrap-namespace .pagination > .disabled > a:hover, :scope:where(.amoled) .bootstrap-namespace .pagination > .disabled > span, :scope:where(.amoled) .bootstrap-namespace .pagination > .disabled > span:focus, :scope:where(.amoled) .bootstrap-namespace .pagination > .disabled > span:hover {
+    background-color: #0d1011;
+  }
+
   :scope .bootstrap-namespace .pager li > a, :scope .bootstrap-namespace .pager li > span {
     background-color: #161b1d;
     border-color: #3e3e3e;
+  }
+
+  :scope:where(.amoled) .bootstrap-namespace .pager li > a, :scope:where(.amoled) .bootstrap-namespace .pager li > span {
+    background-color: #0d1011;
   }
 
   :scope .bootstrap-namespace .pager li > a:focus, :scope .bootstrap-namespace .pager li > a:hover {
     background-color: #1f2629;
   }
 
+  :scope:where(.amoled) .bootstrap-namespace .pager li > a:focus, :scope:where(.amoled) .bootstrap-namespace .pager li > a:hover {
+    background-color: #161b1d;
+  }
+
   :scope .bootstrap-namespace .pager .disabled > a, :scope .bootstrap-namespace .pager .disabled > a:focus, :scope .bootstrap-namespace .pager .disabled > a:hover, :scope .bootstrap-namespace .pager .disabled > span {
     color: #b9b9b9;
     background-color: #161b1d;
+  }
+
+  :scope:where(.amoled) .bootstrap-namespace .pager .disabled > a, :scope:where(.amoled) .bootstrap-namespace .pager .disabled > a:focus, :scope:where(.amoled) .bootstrap-namespace .pager .disabled > a:hover, :scope:where(.amoled) .bootstrap-namespace .pager .disabled > span {
+    background-color: #0d1011;
   }
 
   :scope .bootstrap-namespace .label, :scope .bootstrap-namespace a.label:focus, :scope .bootstrap-namespace a.label:hover {
@@ -1067,12 +1331,20 @@
     background-color: #2a6070;
   }
 
+  :scope:where(.amoled) .bootstrap-namespace .label-info {
+    background-color: #295d6c;
+  }
+
   :scope .bootstrap-namespace .label-info[href]:focus, :scope .bootstrap-namespace .label-info[href]:hover {
     background-color: #16586b;
   }
 
   :scope .bootstrap-namespace .label-warning {
     background-color: #6f532a;
+  }
+
+  :scope:where(.amoled) .bootstrap-namespace .label-warning {
+    background-color: #6a4f28;
   }
 
   :scope .bootstrap-namespace .label-warning[href]:focus, :scope .bootstrap-namespace .label-warning[href]:hover {
@@ -1101,9 +1373,17 @@
     background-color: #161b1d;
   }
 
+  :scope:where(.amoled) .bootstrap-namespace .list-group-item.active > .badge, :scope:where(.amoled) .bootstrap-namespace .nav-pills > .active > a > .badge {
+    background-color: #0d1011;
+  }
+
   :scope .bootstrap-namespace .jumbotron {
     color: inherit;
     background-color: #1f2629;
+  }
+
+  :scope:where(.amoled) .bootstrap-namespace .jumbotron {
+    background-color: #161b1d;
   }
 
   :scope .bootstrap-namespace .jumbotron .h1, :scope .bootstrap-namespace .jumbotron h1 {
@@ -1118,6 +1398,10 @@
   :scope .bootstrap-namespace .thumbnail {
     background-color: #161b1d;
     border-color: #3e3e3e;
+  }
+
+  :scope:where(.amoled) .bootstrap-namespace .thumbnail {
+    background-color: #0d1011;
   }
 
   :scope .bootstrap-namespace a.thumbnail.active, :scope .bootstrap-namespace a.thumbnail:focus, :scope .bootstrap-namespace a.thumbnail:hover {
@@ -1146,6 +1430,10 @@
     border-color: #3f542d;
   }
 
+  :scope:where(.amoled) .bootstrap-namespace .alert-success {
+    background-color: #1a2e12;
+  }
+
   :scope .bootstrap-namespace .alert-success hr {
     border-top-color: #445a31;
   }
@@ -1158,6 +1446,10 @@
     color: #b0d3e4;
     background-color: #162d39;
     border-color: #2d4d54;
+  }
+
+  :scope:where(.amoled) .bootstrap-namespace .alert-info {
+    background-color: #10212a;
   }
 
   :scope .bootstrap-namespace .alert-info hr {
@@ -1174,6 +1466,10 @@
     border-color: #4e422a;
   }
 
+  :scope:where(.amoled) .bootstrap-namespace .alert-warning {
+    background-color: #24200e;
+  }
+
   :scope .bootstrap-namespace .alert-warning hr {
     border-top-color: #54472d;
   }
@@ -1186,6 +1482,10 @@
     color: #dba3a2;
     background-color: #381616;
     border-color: #512c32;
+  }
+
+  :scope:where(.amoled) .bootstrap-namespace .alert-danger {
+    background-color: #2a1010;
   }
 
   :scope .bootstrap-namespace .alert-danger hr {
@@ -1201,6 +1501,10 @@
     box-shadow: inset 0 1px 2px #0000001a;
   }
 
+  :scope:where(.amoled) .bootstrap-namespace .progress {
+    background-color: #121718;
+  }
+
   :scope .bootstrap-namespace .progress-bar {
     color: #fff;
     background-color: #1c4365;
@@ -1212,6 +1516,11 @@
     background-image: linear-gradient(45deg, #161b1d26 25%, #0000 25% 50%, #161b1d26 50% 75%, #0000 75%, #0000);
   }
 
+  :scope:where(.amoled) .bootstrap-namespace .progress-bar-striped, :scope:where(.amoled) .bootstrap-namespace .progress-striped .progress-bar {
+    background-image: -webkit-linear-gradient(45deg, #0d101126 25%, #0000 25% 50%, #0d101126 50% 75%, #0000 75%, #0000);
+    background-image: linear-gradient(45deg, #0d101126 25%, #0000 25% 50%, #0d101126 50% 75%, #0000 75%, #0000);
+  }
+
   :scope .bootstrap-namespace .progress-bar-success {
     background-color: #285d28;
   }
@@ -1221,8 +1530,17 @@
     background-image: linear-gradient(45deg, #161b1d26 25%, #0000 25% 50%, #161b1d26 50% 75%, #0000 75%, #0000);
   }
 
+  :scope:where(.amoled) .bootstrap-namespace .progress-striped .progress-bar-success {
+    background-image: -webkit-linear-gradient(45deg, #0d101126 25%, #0000 25% 50%, #0d101126 50% 75%, #0000 75%, #0000);
+    background-image: linear-gradient(45deg, #0d101126 25%, #0000 25% 50%, #0d101126 50% 75%, #0000 75%, #0000);
+  }
+
   :scope .bootstrap-namespace .progress-bar-info {
     background-color: #2a6070;
+  }
+
+  :scope:where(.amoled) .bootstrap-namespace .progress-bar-info {
+    background-color: #295d6c;
   }
 
   :scope .bootstrap-namespace .progress-striped .progress-bar-info {
@@ -1230,13 +1548,27 @@
     background-image: linear-gradient(45deg, #161b1d26 25%, #0000 25% 50%, #161b1d26 50% 75%, #0000 75%, #0000);
   }
 
+  :scope:where(.amoled) .bootstrap-namespace .progress-striped .progress-bar-info {
+    background-image: -webkit-linear-gradient(45deg, #0d101126 25%, #0000 25% 50%, #0d101126 50% 75%, #0000 75%, #0000);
+    background-image: linear-gradient(45deg, #0d101126 25%, #0000 25% 50%, #0d101126 50% 75%, #0000 75%, #0000);
+  }
+
   :scope .bootstrap-namespace .progress-bar-warning {
     background-color: #6f532a;
+  }
+
+  :scope:where(.amoled) .bootstrap-namespace .progress-bar-warning {
+    background-color: #6a4f28;
   }
 
   :scope .bootstrap-namespace .progress-striped .progress-bar-warning {
     background-image: -webkit-linear-gradient(45deg, #161b1d26 25%, #0000 25% 50%, #161b1d26 50% 75%, #0000 75%, #0000);
     background-image: linear-gradient(45deg, #161b1d26 25%, #0000 25% 50%, #161b1d26 50% 75%, #0000 75%, #0000);
+  }
+
+  :scope:where(.amoled) .bootstrap-namespace .progress-striped .progress-bar-warning {
+    background-image: -webkit-linear-gradient(45deg, #0d101126 25%, #0000 25% 50%, #0d101126 50% 75%, #0000 75%, #0000);
+    background-image: linear-gradient(45deg, #0d101126 25%, #0000 25% 50%, #0d101126 50% 75%, #0000 75%, #0000);
   }
 
   :scope .bootstrap-namespace .progress-bar-danger {
@@ -1248,9 +1580,18 @@
     background-image: linear-gradient(45deg, #161b1d26 25%, #0000 25% 50%, #161b1d26 50% 75%, #0000 75%, #0000);
   }
 
+  :scope:where(.amoled) .bootstrap-namespace .progress-striped .progress-bar-danger {
+    background-image: -webkit-linear-gradient(45deg, #0d101126 25%, #0000 25% 50%, #0d101126 50% 75%, #0000 75%, #0000);
+    background-image: linear-gradient(45deg, #0d101126 25%, #0000 25% 50%, #0d101126 50% 75%, #0000 75%, #0000);
+  }
+
   :scope .bootstrap-namespace .list-group-item {
     background-color: #161b1d;
     border-color: #3e3e3e;
+  }
+
+  :scope:where(.amoled) .bootstrap-namespace .list-group-item {
+    background-color: #0d1011;
   }
 
   :scope .bootstrap-namespace a.list-group-item {
@@ -1266,9 +1607,17 @@
     background-color: #1b2124;
   }
 
+  :scope:where(.amoled) .bootstrap-namespace a.list-group-item:focus, :scope:where(.amoled) .bootstrap-namespace a.list-group-item:hover {
+    background-color: #121718;
+  }
+
   :scope .bootstrap-namespace .list-group-item.disabled, :scope .bootstrap-namespace .list-group-item.disabled:focus, :scope .bootstrap-namespace .list-group-item.disabled:hover {
     color: #b9b9b9;
     background-color: #1f2629;
+  }
+
+  :scope:where(.amoled) .bootstrap-namespace .list-group-item.disabled, :scope:where(.amoled) .bootstrap-namespace .list-group-item.disabled:focus, :scope:where(.amoled) .bootstrap-namespace .list-group-item.disabled:hover {
+    background-color: #161b1d;
   }
 
   :scope .bootstrap-namespace .list-group-item.disabled .list-group-item-heading, :scope .bootstrap-namespace .list-group-item.disabled:focus .list-group-item-heading, :scope .bootstrap-namespace .list-group-item.disabled:hover .list-group-item-heading {
@@ -1298,6 +1647,10 @@
     background-color: #223c17;
   }
 
+  :scope:where(.amoled) .bootstrap-namespace .list-group-item-success {
+    background-color: #1a2e12;
+  }
+
   :scope .bootstrap-namespace a.list-group-item-success {
     color: #bedebf;
   }
@@ -1311,6 +1664,10 @@
     background-color: #28471b;
   }
 
+  :scope:where(.amoled) .bootstrap-namespace a.list-group-item-success:focus, :scope:where(.amoled) .bootstrap-namespace a.list-group-item-success:hover {
+    background-color: #203816;
+  }
+
   :scope .bootstrap-namespace a.list-group-item-success.active, :scope .bootstrap-namespace a.list-group-item-success.active:focus, :scope .bootstrap-namespace a.list-group-item-success.active:hover {
     color: #fff;
     background-color: #224323;
@@ -1320,6 +1677,10 @@
   :scope .bootstrap-namespace .list-group-item-info {
     color: #b0d3e4;
     background-color: #162d39;
+  }
+
+  :scope:where(.amoled) .bootstrap-namespace .list-group-item-info {
+    background-color: #10212a;
   }
 
   :scope .bootstrap-namespace a.list-group-item-info {
@@ -1335,6 +1696,10 @@
     background-color: #1a3644;
   }
 
+  :scope:where(.amoled) .bootstrap-namespace a.list-group-item-info:focus, :scope:where(.amoled) .bootstrap-namespace a.list-group-item-info:hover {
+    background-color: #142a35;
+  }
+
   :scope .bootstrap-namespace a.list-group-item-info.active, :scope .bootstrap-namespace a.list-group-item-info.active:focus, :scope .bootstrap-namespace a.list-group-item-info.active:hover {
     color: #fff;
     background-color: #1c4052;
@@ -1344,6 +1709,10 @@
   :scope .bootstrap-namespace .list-group-item-warning {
     color: #dfcfb3;
     background-color: #322d13;
+  }
+
+  :scope:where(.amoled) .bootstrap-namespace .list-group-item-warning {
+    background-color: #24200e;
   }
 
   :scope .bootstrap-namespace a.list-group-item-warning {
@@ -1359,6 +1728,10 @@
     background-color: #3d3717;
   }
 
+  :scope:where(.amoled) .bootstrap-namespace a.list-group-item-warning:focus, :scope:where(.amoled) .bootstrap-namespace a.list-group-item-warning:hover {
+    background-color: #2f2a12;
+  }
+
   :scope .bootstrap-namespace a.list-group-item-warning.active, :scope .bootstrap-namespace a.list-group-item-warning.active:focus, :scope .bootstrap-namespace a.list-group-item-warning.active:hover {
     color: #fff;
     background-color: #4d3d21;
@@ -1368,6 +1741,10 @@
   :scope .bootstrap-namespace .list-group-item-danger {
     color: #dba3a2;
     background-color: #381616;
+  }
+
+  :scope:where(.amoled) .bootstrap-namespace .list-group-item-danger {
+    background-color: #2a1010;
   }
 
   :scope .bootstrap-namespace a.list-group-item-danger {
@@ -1383,6 +1760,10 @@
     background-color: #431a1a;
   }
 
+  :scope:where(.amoled) .bootstrap-namespace a.list-group-item-danger:focus, :scope:where(.amoled) .bootstrap-namespace a.list-group-item-danger:hover {
+    background-color: #351515;
+  }
+
   :scope .bootstrap-namespace a.list-group-item-danger.active, :scope .bootstrap-namespace a.list-group-item-danger.active:focus, :scope .bootstrap-namespace a.list-group-item-danger.active:hover {
     color: #fff;
     background-color: #652928;
@@ -1393,6 +1774,10 @@
     background-color: #161b1d;
     border-color: #0000;
     box-shadow: 0 1px 1px #0000000d;
+  }
+
+  :scope:where(.amoled) .bootstrap-namespace .panel {
+    background-color: #0d1011;
   }
 
   :scope .bootstrap-namespace .panel-heading {
@@ -1406,6 +1791,10 @@
   :scope .bootstrap-namespace .panel-footer {
     background-color: #1b2124;
     border-top-color: #3e3e3e;
+  }
+
+  :scope:where(.amoled) .bootstrap-namespace .panel-footer {
+    background-color: #121718;
   }
 
   :scope .bootstrap-namespace .panel > .panel-body + .table, :scope .bootstrap-namespace .panel > .panel-body + .table-responsive, :scope .bootstrap-namespace .panel > .table + .panel-body, :scope .bootstrap-namespace .panel > .table-responsive + .panel-body {
@@ -1428,6 +1817,10 @@
     color: #d1d1d1;
     background-color: #1b2124;
     border-color: #3e3e3e;
+  }
+
+  :scope:where(.amoled) .bootstrap-namespace .panel-default > .panel-heading {
+    background-color: #121718;
   }
 
   :scope .bootstrap-namespace .panel-default > .panel-heading + .panel-collapse > .panel-body {
@@ -1462,6 +1855,10 @@
     background-color: #161b1d;
   }
 
+  :scope:where(.amoled) .bootstrap-namespace .panel-primary > .panel-heading .badge {
+    background-color: #0d1011;
+  }
+
   :scope .bootstrap-namespace .panel-primary > .panel-footer + .panel-collapse > .panel-body {
     border-bottom-color: #337ab7;
   }
@@ -1474,6 +1871,10 @@
     color: #bedebf;
     background-color: #223c17;
     border-color: #3f542d;
+  }
+
+  :scope:where(.amoled) .bootstrap-namespace .panel-success > .panel-heading {
+    background-color: #1a2e12;
   }
 
   :scope .bootstrap-namespace .panel-success > .panel-heading + .panel-collapse > .panel-body {
@@ -1499,6 +1900,10 @@
     border-color: #2d4d54;
   }
 
+  :scope:where(.amoled) .bootstrap-namespace .panel-info > .panel-heading {
+    background-color: #10212a;
+  }
+
   :scope .bootstrap-namespace .panel-info > .panel-heading + .panel-collapse > .panel-body {
     border-top-color: #2d4d54;
   }
@@ -1520,6 +1925,10 @@
     color: #dfcfb3;
     background-color: #322d13;
     border-color: #4e422a;
+  }
+
+  :scope:where(.amoled) .bootstrap-namespace .panel-warning > .panel-heading {
+    background-color: #24200e;
   }
 
   :scope .bootstrap-namespace .panel-warning > .panel-heading + .panel-collapse > .panel-body {
@@ -1545,6 +1954,10 @@
     border-color: #512c32;
   }
 
+  :scope:where(.amoled) .bootstrap-namespace .panel-danger > .panel-heading {
+    background-color: #2a1010;
+  }
+
   :scope .bootstrap-namespace .panel-danger > .panel-heading + .panel-collapse > .panel-body {
     border-top-color: #512c32;
   }
@@ -1564,6 +1977,10 @@
     box-shadow: inset 0 1px 1px #0000000d;
   }
 
+  :scope:where(.amoled) .bootstrap-namespace .well {
+    background-color: #121718;
+  }
+
   :scope .bootstrap-namespace .well blockquote {
     border-color: #59595926;
   }
@@ -1571,6 +1988,10 @@
   :scope .bootstrap-namespace .close {
     color: #e3e3e3;
     text-shadow: 0 1px #161b1d;
+  }
+
+  :scope:where(.amoled) .bootstrap-namespace .close {
+    text-shadow: 0 1px #0d1011;
   }
 
   :scope .bootstrap-namespace .close:focus, :scope .bootstrap-namespace .close:hover {
@@ -1586,6 +2007,10 @@
     background-color: #161b1d;
     border-color: #59595933;
     box-shadow: 0 3px 9px #00000080;
+  }
+
+  :scope:where(.amoled) .bootstrap-namespace .modal-content {
+    background-color: #0d1011;
   }
 
   :scope .bootstrap-namespace .modal-backdrop {
@@ -1638,9 +2063,17 @@
     box-shadow: 0 5px 10px #0003;
   }
 
+  :scope:where(.amoled) .bootstrap-namespace .popover {
+    background-color: #0d1011;
+  }
+
   :scope .bootstrap-namespace .popover-title {
     background-color: #1a2023;
     border-bottom-color: #383838;
+  }
+
+  :scope:where(.amoled) .bootstrap-namespace .popover-title {
+    background-color: #111517;
   }
 
   :scope .bootstrap-namespace .popover > .arrow, :scope .bootstrap-namespace .popover > .arrow:after {
@@ -1708,6 +2141,10 @@
 
   :scope .bootstrap-namespace .carousel-indicators .active {
     background-color: #161b1d;
+  }
+
+  :scope:where(.amoled) .bootstrap-namespace .carousel-indicators .active {
+    background-color: #0d1011;
   }
 
   :scope .bootstrap-namespace .carousel-caption {
