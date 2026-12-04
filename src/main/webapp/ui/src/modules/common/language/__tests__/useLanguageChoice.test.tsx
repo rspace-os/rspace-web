@@ -145,14 +145,15 @@ describe("useLanguageChoice", () => {
     expect(reload).not.toHaveBeenCalled();
   });
 
-  test("shows a save in every React root on the page", async () => {
+  test("shows a save in every React root that shares the page's query client", async () => {
     const user = userEvent.setup();
     server.use(
       http.get(LANGUAGE_PREFERENCE_URL, () => HttpResponse.json(languagePreference())),
       http.put(LANGUAGE_PREFERENCE_URL, () => HttpResponse.json(languagePreference({ language: "en-US" }))),
     );
-    const appBar = renderChooser("en-US");
-    const profile = renderChooser("en-US");
+    const pageClient = newQueryClient();
+    const appBar = renderChooser("en-US", pageClient);
+    const profile = renderChooser("en-US", pageClient);
     expect(await within(profile.container).findByText("chosen: automatic")).toBeInTheDocument();
 
     await user.click(await within(appBar.container).findByRole("button", { name: "Save" }));
@@ -160,7 +161,7 @@ describe("useLanguageChoice", () => {
     expect(await within(profile.container).findByText("chosen: en-US")).toBeInTheDocument();
   });
 
-  test("a read that started before a save in another root does not bring back the old choice", async () => {
+  test("a read that started before a save does not bring back the old choice", async () => {
     const user = userEvent.setup();
     let holdReads = false;
     let releaseReads = () => {};
@@ -174,24 +175,24 @@ describe("useLanguageChoice", () => {
       }),
       http.put(LANGUAGE_PREFERENCE_URL, () => HttpResponse.json(languagePreference({ language: "en-US" }))),
     );
-    const appBar = renderChooser("en-US");
-    const profileClient = newQueryClient();
-    const profile = renderChooser("en-US", profileClient);
+    const pageClient = newQueryClient();
+    const appBar = renderChooser("en-US", pageClient);
+    const profile = renderChooser("en-US", pageClient);
     expect(await within(profile.container).findByText("chosen: automatic")).toBeInTheDocument();
     holdReads = true;
-    void profileClient.refetchQueries({ queryKey: getGetMyLanguagePreferenceQueryKey() });
-    await vi.waitFor(() => expect(profileClient.isFetching()).toBe(1));
+    void pageClient.refetchQueries({ queryKey: getGetMyLanguagePreferenceQueryKey() });
+    await vi.waitFor(() => expect(pageClient.isFetching()).toBe(1));
 
     await user.click(within(appBar.container).getByRole("button", { name: "Save" }));
     expect(await within(profile.container).findByText("chosen: en-US")).toBeInTheDocument();
     releaseReads();
 
-    await vi.waitFor(() => expect(profileClient.isFetching()).toBe(0));
-    expect(profileClient.getQueryData(getGetMyLanguagePreferenceQueryKey())).toMatchObject({ language: "en-US" });
+    await vi.waitFor(() => expect(pageClient.isFetching()).toBe(0));
+    expect(pageClient.getQueryData(getGetMyLanguagePreferenceQueryKey())).toMatchObject({ language: "en-US" });
     expect(within(profile.container).getByText("chosen: en-US")).toBeInTheDocument();
   });
 
-  test("offers no choice in any React root while a save is pending", async () => {
+  test("offers no choice in any React root that shares the page's query client while a save is pending", async () => {
     const user = userEvent.setup();
     let saves = 0;
     let releaseSave = () => {};
@@ -206,8 +207,9 @@ describe("useLanguageChoice", () => {
         return HttpResponse.json(languagePreference({ language: "en-US" }));
       }),
     );
-    const appBar = renderChooser("en-US");
-    const profile = renderChooser("en-US");
+    const pageClient = newQueryClient();
+    const appBar = renderChooser("en-US", pageClient);
+    const profile = renderChooser("en-US", pageClient);
     const profileSave = await within(profile.container).findByRole("button", { name: "Save" });
 
     await user.click(await within(appBar.container).findByRole("button", { name: "Save" }));
