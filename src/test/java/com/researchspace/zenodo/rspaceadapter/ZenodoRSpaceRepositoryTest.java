@@ -1,6 +1,6 @@
 package com.researchspace.zenodo.rspaceadapter;
 
-import static com.researchspace.zenodo.rspaceadapter.ZenodoRSpaceRepository.RAID_METADATA_PROPERTY;
+import static com.researchspace.repository.spi.SubmissionMetadata.RAID_METADATA_PROPERTY;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
@@ -29,10 +29,12 @@ import java.util.Optional;
 import org.apache.commons.io.IOUtils;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
-import org.mockito.MockitoAnnotations;
+import org.mockito.junit.jupiter.MockitoExtension;
 
+@ExtendWith(MockitoExtension.class)
 class ZenodoRSpaceRepositoryTest {
 
   @Mock private ZenodoClient zenodoClient;
@@ -42,7 +44,6 @@ class ZenodoRSpaceRepositoryTest {
 
   @BeforeEach
   public void setUp() throws MalformedURLException {
-    MockitoAnnotations.openMocks(this);
     RepositoryConfig config =
         new RepositoryConfig(
             new URL("https://sandbox.zenodo.org/api"), "<api-token>", null, "app.zenodo");
@@ -99,8 +100,6 @@ class ZenodoRSpaceRepositoryTest {
 
   private SubmissionMetadata getTestSubmissionMetadata() throws IOException {
     SubmissionMetadata md = new SubmissionMetadata();
-    when(author.getEmail()).thenReturn("email@somewhere.com");
-    when(author.getUniqueName()).thenReturn("anyone");
 
     md.setAuthors(List.of(author));
     md.setContacts(List.of(author));

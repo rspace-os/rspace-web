@@ -34,7 +34,7 @@ public class SnapgeneServerResilienceTest {
 
   @BeforeEach
   void before() throws URISyntaxException {
-    SimpleResilienceFacade facade = new SimpleResilienceFacade(10, 20);
+    SimpleResilienceFacade facade = new SimpleResilienceFacade("snapgene", 10, 20);
     wsClient =
         new SnapgeneWSClientImpl(
             new URI("http://somewhere.com"),
@@ -48,7 +48,7 @@ public class SnapgeneServerResilienceTest {
   @DisplayName("3 attempts at API Call before failure")
   void failAfter3Retries() {
     // set sliding window to high value to stop circuit breaker
-    wsClient.setFacade(new SimpleResilienceFacade(delayBetweenRetriesMillis, 200));
+    wsClient.setFacade(new SimpleResilienceFacade("snapgene", delayBetweenRetriesMillis, 200));
     mockApiThrowsRestServerError();
 
     Either<ApiError, String> resp = wsClient.status();
@@ -66,7 +66,7 @@ public class SnapgeneServerResilienceTest {
     // set sliding window to low value to trigger circuit breaker after 10 calls(all
     // calls fail, so we have
     // 100% failure rate after 10 calls which is minimum required to collect stats
-    wsClient.setFacade(new SimpleResilienceFacade(delayBetweenRetriesMillis, 10));
+    wsClient.setFacade(new SimpleResilienceFacade("snapgene", delayBetweenRetriesMillis, 10));
 
     // always throw an exception
     mockApiThrowsRestServerError();

@@ -8,13 +8,13 @@ import com.researchspace.dryad.model.DryadAuthor;
 import com.researchspace.dryad.model.DryadDataset;
 import com.researchspace.dryad.model.DryadFunder;
 import com.researchspace.dryad.model.DryadSubmission;
-import com.researchspace.dryad.utils.DryadRSpaceAdapterUtils;
 import com.researchspace.repository.spi.IDepositor;
 import com.researchspace.repository.spi.IRepository;
 import com.researchspace.repository.spi.LicenseConfigInfo;
 import com.researchspace.repository.spi.RepositoryConfig;
 import com.researchspace.repository.spi.RepositoryConfigurer;
 import com.researchspace.repository.spi.RepositoryOperationResult;
+import com.researchspace.repository.spi.ResearchDomainDefaults;
 import com.researchspace.repository.spi.Subject;
 import com.researchspace.repository.spi.SubmissionMetadata;
 import com.researchspace.repository.spi.properties.RepoProperty;
@@ -26,6 +26,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.SneakyThrows;
@@ -90,7 +91,8 @@ public class DryadRSpaceRepository implements IRepository, RepositoryConfigurer 
     dryadSubmission.setFieldOfScience(submissionMetadata.getSubjects().get(0));
     dryadSubmission.setAuthors(getDryadAuthors(submissionMetadata.getAuthors()));
     dryadSubmission.setFunders(getDryadFunders(submissionMetadata.getOtherProperties()));
-    dryadSubmission.setLicense(String.valueOf(submissionMetadata.getLicense()));
+    Optional<URL> license = submissionMetadata.getLicense();
+    dryadSubmission.setLicense(license == null ? null : license.map(URL::toString).orElse(null));
     return dryadSubmission;
   }
 
@@ -129,7 +131,7 @@ public class DryadRSpaceRepository implements IRepository, RepositoryConfigurer 
             false, "Test connection failed - please check settings.", null);
       }
     } catch (RestClientException e) {
-      log.error("Couldn't perform test action {}" + e.getMessage());
+      log.error("Couldn't perform test action {}", e.getMessage());
       return new RepositoryOperationResult(
           false, "Test connection failed - " + e.getMessage(), null);
     }
@@ -142,13 +144,13 @@ public class DryadRSpaceRepository implements IRepository, RepositoryConfigurer 
 
   @Override
   public List<Subject> getSubjects() {
-    return DryadRSpaceAdapterUtils.getDryadSubjects();
+    return ResearchDomainDefaults.getSubjects();
   }
 
   @SneakyThrows
   @Override
   public LicenseConfigInfo getLicenseConfigInfo() {
-    return new LicenseConfigInfo(true, false, DryadRSpaceAdapterUtils.getDryadLicenses());
+    return new LicenseConfigInfo(true, false, ResearchDomainDefaults.getLicenses());
   }
 
   @Override

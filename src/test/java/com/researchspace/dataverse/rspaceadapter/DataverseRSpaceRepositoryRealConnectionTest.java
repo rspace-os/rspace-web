@@ -1,11 +1,11 @@
 package com.researchspace.dataverse.rspaceadapter;
 
 import static com.researchspace.core.util.TransformerUtils.toList;
-import static com.researchspace.dataverse.rspaceadapter.DataverseRSpaceRepository.IGSN_INVENTORY_LINKED_ITEMS;
-import static com.researchspace.dataverse.rspaceadapter.DataverseRSpaceRepository.RAID_METADATA_PROPERTY;
 import static com.researchspace.dataverse.rspaceadapter.DataverseRSpaceRepositoryTest.IGSN_ITEM_1;
 import static com.researchspace.dataverse.rspaceadapter.DataverseRSpaceRepositoryTest.IGSN_ITEM_2;
 import static com.researchspace.dataverse.rspaceadapter.DataverseRSpaceRepositoryTest.RAID_REFERENCE;
+import static com.researchspace.repository.spi.SubmissionMetadata.IGSN_INVENTORY_LINKED_ITEMS;
+import static com.researchspace.repository.spi.SubmissionMetadata.RAID_METADATA_PROPERTY;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -39,7 +39,7 @@ import org.springframework.test.context.TestPropertySource;
 @DataverseSpringTest
 @EnabledIfSystemProperty(named = "dataverse.realConnectionTests", matches = "true")
 @TestPropertySource(locations = "classpath:/deployments/dev/deployment.properties")
-public class DataverseRSpaceRepositoryITTest {
+public class DataverseRSpaceRepositoryRealConnectionTest {
 
   final String validSubject = "Law";
 
@@ -95,7 +95,7 @@ public class DataverseRSpaceRepositoryITTest {
     IDepositor auth = new Depositor("a@b.com", "any", Collections.emptyList());
     md.setAuthors(toList(auth));
     md.setContacts(toList(auth));
-    md.setDescription("desc (from DataverseRSpaceRepositoryITTest)");
+    md.setDescription("desc (from DataverseRSpaceRepositoryRealConnectionTest)");
     md.setPublish(false);
     md.setTitle("Title");
     Map<String, String> otherPropertiesMap = new HashMap<>();

@@ -16,7 +16,7 @@ Applies repository-wide; nested `AGENTS.md` files take precedence.
 - `DevDocs/DeveloperNotes/` - developer documentation
 - `.agents/skills/` - repository-local playbooks
 
-Core models, utilities, audit-trail code, and test utilities live here. External consumers use `rspace-core-util` 2.0.0 from JitPack. Keep `JacksonUtil`, `TransformerUtils`, and `zipprocessing` frozen; vendor changed classes into consumers.
+Core models, utilities, audit-trail code, and test utilities live here. Keep `JacksonUtil` binary compatible: `snapgene-java-client` is compiled against the copy in `rspace-core-util` 2.0.0 and calls this repo's copy at runtime.
 
 <important if="building, testing, linting, generating code, or running the app">
 

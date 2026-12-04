@@ -13,10 +13,9 @@ import static org.mockito.Mockito.when;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.researchspace.figshare.api.Figshare;
 import com.researchspace.figshare.model.*;
-import com.researchspace.repository.spi.ExternalId;
 import com.researchspace.repository.spi.IDepositor;
-import com.researchspace.repository.spi.IdentifierScheme;
 import com.researchspace.repository.spi.RepositoryOperationResult;
+import com.researchspace.repository.spi.Subject;
 import com.researchspace.repository.spi.SubmissionMetadata;
 import java.io.File;
 import java.io.IOException;
@@ -24,17 +23,18 @@ import java.net.MalformedURLException;
 import java.net.URL;
 import java.nio.file.Files;
 import java.nio.file.Paths;
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
-import org.mockito.MockitoAnnotations;
+import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.web.client.RestClientException;
 
+@ExtendWith(MockitoExtension.class)
 public class FigshareRSpaceRepositoryTest {
 
   private static final long PARENT_CATEGORY_ID = 3L;
@@ -61,14 +61,13 @@ public class FigshareRSpaceRepositoryTest {
 
   @BeforeEach
   public void setUp() throws Exception {
-    MockitoAnnotations.initMocks(this);
     repoAdapter = new FigshareRSpaceRepositoryTSS();
     repoAdapter.setFigshare(figshare);
   }
 
   @Test
   void testSubmitDeposit() {
-    SubmissionMetadata meta = createAMetaDataWithOrcidId();
+    SubmissionMetadata meta = createMetadata();
     meta.setSubjects(toList(C2.getTitle()));
 
     when(figshare.getCategories(false)).thenReturn(categories);
@@ -80,7 +79,7 @@ public class FigshareRSpaceRepositoryTest {
   @Test
   @DisplayName("Unknown category handled gracefully")
   void testSubmitDepositUnknownCategory() {
-    SubmissionMetadata meta = createAMetaDataWithOrcidId();
+    SubmissionMetadata meta = createMetadata();
     meta.setSubjects(toList("UNKNOWN"));
 
     when(figshare.getCategories(false)).thenReturn(categories);
@@ -93,15 +92,14 @@ public class FigshareRSpaceRepositoryTest {
   @Test
   @DisplayName("Default license used if none specified.")
   void testSubmitDepositWithNoLicense() {
-    SubmissionMetadata meta = createAMetaDataWithOrcidId();
+    SubmissionMetadata meta = createMetadata();
     meta.setSubjects(toList("UNKNOWN"));
 
     when(figshare.getCategories(false)).thenReturn(categories);
     repoAdapter.submitDeposit(null, new File("any"), meta, null);
     assertTrue(repoAdapter.posted);
     final int EXPECTED_DEFAULT_LICENSE_VALUE = 1;
-    assertThat(repoAdapter.toPost.getLicense().intValue())
-        .isEqualTo(EXPECTED_DEFAULT_LICENSE_VALUE);
+    assertEquals(EXPECTED_DEFAULT_LICENSE_VALUE, repoAdapter.toPost.getLicense().intValue());
   }
 
   @Test
@@ -144,13 +142,9 @@ public class FigshareRSpaceRepositoryTest {
     assertNull(link);
   }
 
-  private SubmissionMetadata createAMetaDataWithOrcidId() {
-    List<ExternalId> ids = new ArrayList<>();
-    ids.add(new ExternalId(IdentifierScheme.ORCID, "1234"));
+  private SubmissionMetadata createMetadata() {
     SubmissionMetadata md = new SubmissionMetadata();
-    when(author.getEmail()).thenReturn("email@somewhere.com");
     when(author.getUniqueName()).thenReturn("anyone");
-    when(author.getExternalIds()).thenReturn(ids);
 
     md.setAuthors(Collections.singletonList(author));
     md.setContacts(Collections.singletonList(author));
@@ -176,6 +170,25 @@ public class FigshareRSpaceRepositoryTest {
 
     assertTrue(licenses.size() == 17);
     assertTrue(licenses.stream().anyMatch(l -> l.getName().equals("CC BY-SA 4.0")));
+  }
+
+  @Test
+  void cachedListsAreSortedWithoutChangingTheListsSet() throws MalformedURLException {
+    repoAdapter.setCategories(List.of(C2, C1));
+    repoAdapter.setFigshareLicenses(List.of(license("Zeta"), license("Alpha")));
+
+    assertThat(repoAdapter.getFigshareCategories()).containsExactly(C1, C2);
+    assertThat(repoAdapter.getSubjects()).extracting(Subject::getName).containsExactly("c1", "c2");
+    assertThat(repoAdapter.getFigshareLicenses())
+        .extracting(FigshareLicense::getName)
+        .containsExactly("Alpha", "Zeta");
+    assertThat(repoAdapter.getLicenseConfigInfo().getLicenses())
+        .extracting(l -> l.getLicenseDefinition().getName())
+        .containsExactly("Alpha", "Zeta");
+  }
+
+  private FigshareLicense license(String name) throws MalformedURLException {
+    return new FigshareLicense(new URL("https://licenses.example/" + name), name, 1, false);
   }
 
   @Test

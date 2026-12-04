@@ -27,9 +27,8 @@ import java.io.File;
 import java.io.IOException;
 import java.net.MalformedURLException;
 import java.net.URL;
-import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Collections;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import lombok.extern.slf4j.Slf4j;
@@ -46,13 +45,15 @@ public class FigshareRSpaceRepository implements IRepository, RepositoryConfigur
 
   private ArchiveIterator archiveIterator;
 
-  private List<Subject> subjects = new ArrayList<>();
+  // each list is replaced whole by a sorted, immutable copy, so concurrent readers never see one
+  // half filled or mid-sort
+  private volatile List<Subject> subjects = List.of();
 
-  private List<FigshareCategory> categories = new ArrayList<>();
+  private volatile List<FigshareCategory> categories = List.of();
 
-  private List<License> licenses = new ArrayList<>();
+  private volatile List<License> licenses = List.of();
 
-  private List<FigshareLicense> figshareLicenses = new ArrayList<>();
+  private volatile List<FigshareLicense> figshareLicenses = List.of();
 
   public FigshareRSpaceRepository() {
     this.archiveIterator = new ArchiveIteratorImpl();
@@ -130,6 +131,11 @@ public class FigshareRSpaceRepository implements IRepository, RepositoryConfigur
     try {
       log.info("Article to post: {}", toPost);
       Location articleId = figshare.createArticle(toPost);
+      if (articleId == null) {
+        log.warn("Figshare did not return a location for the new article");
+        return new RepositoryOperationResult(
+            false, "Submission failed - Figshare could not create the article", null);
+      }
       URL link = getLinkToArticle(articleId);
       uploadExport(toDeposit, articleId);
       String feedbackMsg = "Deposit succeeded.";
@@ -159,7 +165,7 @@ public class FigshareRSpaceRepository implements IRepository, RepositoryConfigur
     }
   }
 
-  // this attempts to fix rspac-2566.
+  // Some deposits came back with no usable link.
   // We're not sure why Figshare provides a private article link, as well as 2 other
   // additional URLs  to access the article.
   // Here we attempt to get links in order:
@@ -217,7 +223,7 @@ public class FigshareRSpaceRepository implements IRepository, RepositoryConfigur
             false, "Test connection failed - please check settings.", null);
       }
     } catch (RestClientException e) {
-      log.error("Couldn't perform test action {}" + e.getMessage());
+      log.error("Couldn't perform test action {}", e.getMessage());
       return new RepositoryOperationResult(
           false, "Test connection failed - " + e.getMessage(), null);
     }
@@ -231,42 +237,39 @@ public class FigshareRSpaceRepository implements IRepository, RepositoryConfigur
   @Override
   public List<Subject> getSubjects() {
     if (subjects.isEmpty()) {
-      List<FigshareCategory> categories = getFigshareCategories();
-      categories.forEach(c -> subjects.add(new Subject(c.getTitle())));
+      setSubjects(getFigshareCategories().stream().map(c -> new Subject(c.getTitle())).toList());
     }
-    subjects.sort(comparing(Subject::getName));
-    return Collections.unmodifiableList(subjects);
+    return subjects;
   }
 
   @Override
   public LicenseConfigInfo getLicenseConfigInfo() {
     if (licenses.isEmpty()) {
-      List<FigshareLicense> figshareLicenses = getFigshareLicenses();
-      figshareLicenses.forEach(
-          license ->
-              licenses.add(
-                  new License(
-                      new LicenseDef(license.getUrl(), license.getName()),
-                      license.isDefaultLicense())));
+      licenses =
+          sortedCopy(
+              getFigshareLicenses().stream()
+                  .map(
+                      license ->
+                          new License(
+                              new LicenseDef(license.getUrl(), license.getName()),
+                              license.isDefaultLicense()))
+                  .toList(),
+              this::compareLicense);
     }
-    licenses.sort(this::compareLicense);
-    return new LicenseConfigInfo(true, false, Collections.unmodifiableList(licenses));
+    return new LicenseConfigInfo(true, false, licenses);
   }
 
   public List<FigshareCategory> getFigshareCategories() {
     if (categories.isEmpty()) {
-      List<FigshareCategory> categories = figshare.getCategories(false);
-      setCategories(categories);
+      setCategories(figshare.getCategories(false));
     }
-    categories.sort(comparing(FigshareCategory::getTitle));
-    return Collections.unmodifiableList(categories);
+    return categories;
   }
 
   public List<FigshareLicense> getFigshareLicenses() {
     if (figshareLicenses.isEmpty()) {
       setFigshareLicenses(figshare.getLicenses(false));
     }
-    figshareLicenses.sort(this::compareFigshareLicense);
     return figshareLicenses;
   }
 
@@ -279,15 +282,19 @@ public class FigshareRSpaceRepository implements IRepository, RepositoryConfigur
   }
 
   public void setSubjects(List<Subject> subjects) {
-    this.subjects = subjects;
+    this.subjects = sortedCopy(subjects, comparing(Subject::getName));
   }
 
   public void setFigshareLicenses(List<FigshareLicense> licenses) {
-    this.figshareLicenses = licenses;
+    this.figshareLicenses = sortedCopy(licenses, this::compareFigshareLicense);
   }
 
   public void setCategories(List<FigshareCategory> categories) {
-    this.categories = categories;
+    this.categories = sortedCopy(categories, comparing(FigshareCategory::getTitle));
+  }
+
+  private static <T> List<T> sortedCopy(List<T> items, Comparator<? super T> order) {
+    return items.stream().sorted(order).toList();
   }
 
   public void setStaticFigshareConfig(String licensesJson, String categoriesJson)
