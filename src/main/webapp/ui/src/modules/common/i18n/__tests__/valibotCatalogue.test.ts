@@ -60,8 +60,9 @@ describe("the valibot catalogue", () => {
   });
 
   test("has the en-US keys in every other locale", () => {
-    for (const locale of readdirSync(localesDir)) {
-      if (locale === "en-US") continue;
+    for (const entry of readdirSync(localesDir, { withFileTypes: true })) {
+      const locale = entry.name;
+      if (!entry.isDirectory() || locale === "en-US") continue;
       const file = path.join(localesDir, locale, "valibot.json");
       expect(existsSync(file), `${locale} has no valibot.json; run pnpm run i18n:valibot ${locale}`).toBe(true);
       expect(Object.keys(JSON.parse(readFileSync(file, "utf8"))).sort(), locale).toEqual(Object.keys(enUS).sort());

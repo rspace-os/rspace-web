@@ -26,7 +26,13 @@ async function instanceIn(lng: string) {
     fallbackLng: "en-US",
     resources: {
       "en-US": { valibot: enUS },
-      "de-DE": { valibot: { ...enUS, schema: "Ungültiger Typ: {expected} erwartet aber {received} erhalten" } },
+      "de-DE": {
+        valibot: {
+          ...enUS,
+          schema: "Ungültiger Typ: {expected} erwartet aber {received} erhalten",
+          minLength: "Ungültige Länge: {expected} erwartet aber {received} erhalten",
+        },
+      },
     },
   });
   return instance;
@@ -40,11 +46,36 @@ describe("localiseValibot", () => {
   test.each(["en-US", "cimode"])("follows the i18next language, and %s restores the built-in messages", async (lng) => {
     const builtIn = messages();
     const instance = await instanceIn("de-DE");
-    await vi.waitFor(() => expect(messages()[0]).toBe("Ungültiger Typ: string erwartet aber 1 erhalten"));
+    await vi.waitFor(() =>
+      expect(messages().slice(0, 2)).toEqual([
+        "Ungültiger Typ: string erwartet aber 1 erhalten",
+        "Ungültige Länge: >=3 erwartet aber 2 erhalten",
+      ]),
+    );
 
     await instance.changeLanguage(lng);
     expect(v.getGlobalConfig().lang).toBeUndefined();
     expect(messages()).toEqual(builtIn);
+  });
+
+  test("ignores a catalogue that finishes loading after the language changed again", async () => {
+    let finishGermanLoad = () => {};
+    const instance = i18next.createInstance().use(ICU);
+    instance.use({
+      type: "backend",
+      init() {},
+      read(language: string, _namespace: string, callback: (error: null, data: typeof enUS) => void) {
+        if (language === "de-DE") finishGermanLoad = () => callback(null, enUS);
+        else callback(null, enUS);
+      },
+    });
+    localiseValibot(instance);
+    await instance.init({ lng: "de-DE", fallbackLng: "en-US", ns: [] });
+    await instance.changeLanguage("en-US");
+
+    finishGermanLoad();
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(v.getGlobalConfig().lang).toBeUndefined();
   });
 
   test.each([
