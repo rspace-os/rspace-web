@@ -2,7 +2,6 @@ package com.researchspace.service.impl;
 
 import static com.researchspace.model.apps.App.APP_DATAVERSE;
 import static com.researchspace.model.apps.App.APP_ZENODO;
-import static com.researchspace.service.impl.AsyncDepositorImpl.DMP_IDENTIFIERS_PROPERTY;
 import static com.researchspace.testutils.TestFactory.createAnyUser;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
@@ -13,8 +12,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.when;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.researchspace.archive.ArchiveResult;
 import com.researchspace.model.User;
 import com.researchspace.model.apps.App;
@@ -973,7 +970,7 @@ public class AsyncDepositorImplTest {
 
     assertEquals(
         List.of("https://doi.org/10.48321/D1X", "https://dmp-pgd.ca/plans/12"),
-        planIdentifiersIn(metadata));
+        metadata.getDmpIdentifiers());
     assertTrue(metadata.getDmpDoi().isEmpty());
     Mockito.verify(dmpUpdateHandler)
         .report(Mockito.any(), Mockito.eq(anyUser), Mockito.eq(List.of(1L, 2L)));
@@ -988,7 +985,7 @@ public class AsyncDepositorImplTest {
 
     SubmissionMetadata metadata = depositedMetadata(APP_DATAVERSE, cfg);
 
-    assertEquals(List.of("https://doi.org/10.48321/D1X"), planIdentifiersIn(metadata));
+    assertEquals(List.of("https://doi.org/10.48321/D1X"), metadata.getDmpIdentifiers());
     assertEquals(Optional.of("https://doi.org/10.48321/D1X"), metadata.getDmpDoi());
   }
 
@@ -1002,7 +999,7 @@ public class AsyncDepositorImplTest {
     SubmissionMetadata metadata = depositedMetadata(APP_ZENODO, cfg);
 
     assertEquals(Optional.of("https://doi.org/10.48321/D1X"), metadata.getDmpDoi());
-    assertEquals(List.of("https://doi.org/10.48321/D1X"), planIdentifiersIn(metadata));
+    assertEquals(List.of("https://doi.org/10.48321/D1X"), metadata.getDmpIdentifiers());
   }
 
   @Test
@@ -1017,7 +1014,7 @@ public class AsyncDepositorImplTest {
 
     assertEquals(Optional.of("https://dmponline.dcc.ac.uk/plans/12345"), metadata.getDmpDoi());
     assertEquals(
-        List.of("https://dmponline.dcc.ac.uk/api/v1/plans/12345"), planIdentifiersIn(metadata));
+        List.of("https://dmponline.dcc.ac.uk/api/v1/plans/12345"), metadata.getDmpIdentifiers());
   }
 
   @Test
@@ -1067,23 +1064,24 @@ public class AsyncDepositorImplTest {
 
     SubmissionMetadata metadata = depositedMetadata(APP_ZENODO, cfg);
 
-    assertFalse(metadata.getOtherProperties().containsKey(DMP_IDENTIFIERS_PROPERTY));
+    assertTrue(metadata.getDmpIdentifiers().isEmpty());
     assertTrue(metadata.getDmpDoi().isEmpty());
   }
 
   @Test
-  void planIdentifierListIsValidJsonWhenALinkHoldsAComma() throws Exception {
+  void twoTickedPlansWithTheSameLinkSendTheLinkTwice() throws Exception {
     givenDepositSucceeds();
     RepoDepositConfig cfg =
         withLinkedPlans(
             depositConfigWithPlans(APP_DATAVERSE, 1L, 2L),
-            plan("https://a.org/plans?ids=1,2"),
-            plan("https://a.org/3"));
+            plan("https://doi.org/10.48321/D1X"),
+            plan("https://doi.org/10.48321/D1X"));
 
     SubmissionMetadata metadata = depositedMetadata(APP_DATAVERSE, cfg);
 
     assertEquals(
-        List.of("https://a.org/plans?ids=1,2", "https://a.org/3"), planIdentifiersIn(metadata));
+        List.of("https://doi.org/10.48321/D1X", "https://doi.org/10.48321/D1X"),
+        metadata.getDmpIdentifiers());
   }
 
   @Test
@@ -1115,13 +1113,6 @@ public class AsyncDepositorImplTest {
     Mockito.verify(repository)
         .submitDeposit(Mockito.any(), Mockito.any(), metadata.capture(), Mockito.any());
     return metadata.getValue();
-  }
-
-  private List<String> planIdentifiersIn(SubmissionMetadata metadata) throws Exception {
-    return new ObjectMapper()
-        .readValue(
-            metadata.getOtherProperties().get(DMP_IDENTIFIERS_PROPERTY),
-            new TypeReference<List<String>>() {});
   }
 
   private RepoDepositConfig withLinkedPlans(RepoDepositConfig cfg, PlanReference... plans) {
