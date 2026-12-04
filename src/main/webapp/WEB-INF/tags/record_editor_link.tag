@@ -6,10 +6,6 @@
 	type="com.researchspace.model.record.BaseRecord"%>
 <%@ attribute name="parentType" required="true"
 	type="com.researchspace.model.core.RecordType"%>
-<%@ attribute name="editStatus" required="false"
-	type="com.researchspace.model.EditStatus"%>
-<%@ attribute name="wrapped" required="false"
-			  type="com.researchspace.core.util.SearchResultEntry"%>
 <%@ attribute name="user" required="true"
 			  type="com.researchspace.model.User"%>
 
@@ -17,12 +13,7 @@
 <%@ taglib uri="jakarta.tags.functions" prefix="fn"%>
 <%@ taglib uri="http://www.springframework.org/tags" prefix="spring"%>
 
-<c:catch var="highlightNotFoundException">
-    <c:set var="visibleRecordName" value="${wrapped.getHighlightedField(\"name\")}" />
-</c:catch>
-<c:if test="${not empty highlightNotFoundException or empty visibleRecordName}">
-    <c:set var="visibleRecordName" value="${f:unescapeXml(record.name)}"  />
-</c:if>
+<c:set var="visibleRecordName" value="${f:unescapeXml(record.name)}" />
 
 <c:choose>
 	<c:when test="${record.structuredDocument}">
@@ -34,7 +25,7 @@
 				<a id="structuredDocument_${record.id}" class="structuredDocument recordNameCell workspace-link"
 					href="${notebookentryLink}" title="${record.name}">${visibleRecordName}</a>
 			</c:when>
-			<c:when test="${empty editStatus or editStatus eq 'EDIT_MODE'}">
+			<c:otherwise>
 				<c:url value='/workspace/editor/structuredDocument/${record.id}?settingsKey=${settingsKey}' var="regularLink" />
 				<a id="structuredDocument_${record.id}" class="structuredDocument recordNameCell workspace-link" href="${regularLink}" title="${record.name}">
                    ${visibleRecordName}
@@ -42,10 +33,6 @@
                 <c:if test="${record.type eq 'NORMAL:TEMPLATE'}">
                     <span class="templateSpan" style="padding: 2px 6px" title="<spring:message code='dialogs.recordEditorLink.templateBadgeTitle'/>"><spring:message code="dialogs.recordEditorLink.templateBadgeLabel"/></span>
                 </c:if>
-			</c:when>
-			<c:otherwise>
-				<%--  Other records that are view-only. Probably never happens. --%>
-                ${record.name}
 			</c:otherwise>
 		</c:choose>
 	</c:when>
