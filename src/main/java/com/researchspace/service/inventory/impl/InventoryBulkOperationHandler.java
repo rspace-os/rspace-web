@@ -108,7 +108,8 @@ public class InventoryBulkOperationHandler {
         return runOperationForWholeBulkList(bulkOpConfig, this::moveAllRecordsFromList);
       case CHANGE_OWNER:
         return runOperationForEachRecordFromBulkList(
-            bulkOpConfig, this::changeInventoryRecordOwner);
+            bulkOpConfig,
+            (record, user) -> changeInventoryRecordOwner(record, user, bulkOpConfig.getActor()));
       default:
         throw new IllegalStateException("unhandled operation for type: " + operationType);
     }
@@ -328,7 +329,7 @@ public class InventoryBulkOperationHandler {
   }
 
   private ApiInventoryRecordInfo changeInventoryRecordOwner(
-      ApiInventoryRecordInfo recInfo, User user) {
+      ApiInventoryRecordInfo recInfo, User user, User actor) {
     ApiInventoryRecordType recInfoType = recInfo.getType();
     BindException errors = new BindException(recInfo, "record");
 
@@ -336,19 +337,19 @@ public class InventoryBulkOperationHandler {
       switch (recInfoType) {
         case SAMPLE:
           return samplesApiController.changeSampleOwner(
-              recInfo.getId(), (ApiSampleWithFullSubSamples) recInfo, errors, user);
+              recInfo.getId(), (ApiSampleWithFullSubSamples) recInfo, errors, user, actor);
         case SAMPLE_TEMPLATE:
           return templatesApiController.changeSampleTemplateOwner(
-              recInfo.getId(), (ApiSampleTemplate) recInfo, errors, user);
+              recInfo.getId(), (ApiSampleTemplate) recInfo, errors, user, actor);
         case CONTAINER:
           return containersApiController.changeContainerOwner(
-              recInfo.getId(), (ApiContainer) recInfo, errors, user);
+              recInfo.getId(), (ApiContainer) recInfo, errors, user, actor);
         case INSTRUMENT:
           return instrumentsApiController.changeInstrumentOwner(
-              recInfo.getId(), (ApiInstrument) recInfo, errors, user);
+              recInfo.getId(), (ApiInstrument) recInfo, errors, user, actor);
         case INSTRUMENT_TEMPLATE:
           return instrumentTemplatesApiController.changeInstrumentTemplateOwner(
-              recInfo.getId(), (ApiInstrumentTemplate) recInfo, errors, user);
+              recInfo.getId(), (ApiInstrumentTemplate) recInfo, errors, user, actor);
         default:
           throw new LocalizedIllegalArgumentException(
               "errors.inventory.bulk.ownerChangeUnsupportedType", recInfo.getType());
