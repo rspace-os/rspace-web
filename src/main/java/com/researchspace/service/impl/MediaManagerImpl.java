@@ -72,6 +72,7 @@ import java.io.InputStream;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.Date;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -411,22 +412,24 @@ public class MediaManagerImpl implements MediaManager {
     String extension = getExtension(originalFileName);
     EcatMediaFile media = null;
     if (mediaFolderType.equals(IMAGES_MEDIA_FLDER_NAME)) {
-      File secureTmpDir = IoUtils.createOrGetSecureTempDirectory().toFile();
-      File tempFile =
-          File.createTempFile("tmp_file_upload_" + originalFileName, "." + extension, secureTmpDir);
-      try (FileOutputStream fos = new FileOutputStream(tempFile); ) {
-        IOUtils.copy(inputStream, fos);
-        FileProperty fp;
-        try (FileInputStream tempFileStream = new FileInputStream(tempFile)) {
-          fp =
-              fileStore.createAndSaveFileProperty(
-                  mediaFolderType, user, originalFileName, tempFileStream);
-        }
-        media =
-            mediaFactory.generateEcatImage(
-                user, fp, tempFile, extension, originalFileName, override);
-        imageProcessor.transformImageBlobToFileProperty(originalFileName, user, (EcatImage) media);
-      }
+      media =
+          withStagedCopy(
+              inputStream,
+              "tmp_file_upload_" + originalFileName,
+              "." + extension,
+              tempFile -> {
+                FileProperty fp;
+                try (FileInputStream tempFileStream = new FileInputStream(tempFile)) {
+                  fp =
+                      fileStore.createAndSaveFileProperty(
+                          mediaFolderType, user, originalFileName, tempFileStream);
+                }
+                EcatImage image =
+                    mediaFactory.generateEcatImage(
+                        user, fp, tempFile, extension, originalFileName, override);
+                imageProcessor.transformImageBlobToFileProperty(originalFileName, user, image);
+                return image;
+              });
     } else {
       FileProperty fp =
           fileStore.createAndSaveFileProperty(mediaFolderType, user, originalFileName, inputStream);
@@ -542,22 +545,25 @@ public class MediaManagerImpl implements MediaManager {
     if (media.isImage()) {
       // delete pre-exitsting thumbnails before we start generating new ones
       thumbnailMgr.deleteImageThumbnails((EcatImage) media, user);
-      File secureTmpDir = IoUtils.createOrGetSecureTempDirectory().toFile();
-      File tempFile =
-          File.createTempFile("originalFileName", "." + media.getExtension(), secureTmpDir);
-      try (FileOutputStream fos = new FileOutputStream(tempFile); ) {
-        IOUtils.copy(inputStream, fos);
-
-        try (FileInputStream tempFileStream = new FileInputStream(tempFile)) {
-          newFileProperty =
-              fileStore.createAndSaveFileProperty(fileType, user, updatedFileName, tempFileStream);
-        }
-        EcatImage mediaAsImage = (EcatImage) media;
-        mediaFactory.updateEcatImageWithUploadedFileDetails(
-            mediaAsImage, tempFile, newFileProperty, media.getExtension());
-        imageProcessor.transformImageBlobToFileProperty(
-            mediaAsImage.getFileName(), user, mediaAsImage);
-      }
+      newFileProperty =
+          withStagedCopy(
+              inputStream,
+              "originalFileName",
+              "." + media.getExtension(),
+              tempFile -> {
+                FileProperty fp;
+                try (FileInputStream tempFileStream = new FileInputStream(tempFile)) {
+                  fp =
+                      fileStore.createAndSaveFileProperty(
+                          fileType, user, updatedFileName, tempFileStream);
+                }
+                EcatImage mediaAsImage = (EcatImage) media;
+                mediaFactory.updateEcatImageWithUploadedFileDetails(
+                    mediaAsImage, tempFile, fp, media.getExtension());
+                imageProcessor.transformImageBlobToFileProperty(
+                    mediaAsImage.getFileName(), user, mediaAsImage);
+                return fp;
+              });
     } else {
       newFileProperty =
           fileStore.createAndSaveFileProperty(fileType, user, updatedFileName, inputStream);
@@ -590,6 +596,32 @@ public class MediaManagerImpl implements MediaManager {
     updateRevisionOfLinkedDocuments(media, user);
 
     return media;
+  }
+
+  interface StagedFileAction<T> {
+    T apply(File staged) throws IOException;
+  }
+
+  /**
+   * Copies {@code in} into a new file in the secure temp directory, runs {@code action} on it and
+   * then deletes the file, also when the action fails.
+   */
+  <T> T withStagedCopy(InputStream in, String prefix, String suffix, StagedFileAction<T> action)
+      throws IOException {
+    File staged =
+        File.createTempFile(prefix, suffix, IoUtils.createOrGetSecureTempDirectory().toFile());
+    try {
+      try (FileOutputStream fos = new FileOutputStream(staged)) {
+        IOUtils.copy(in, fos);
+      }
+      return action.apply(staged);
+    } finally {
+      try {
+        Files.deleteIfExists(staged.toPath());
+      } catch (IOException e) {
+        log.warn("Could not delete staging file {}", staged, e);
+      }
+    }
   }
 
   private boolean isNewFileExtensionAllowed(String oldExtension, String newExtension) {
