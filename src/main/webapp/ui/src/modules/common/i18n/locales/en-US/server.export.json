@@ -82,6 +82,10 @@
     },
     "audit": {
       "booking": {
+        "actionArchived": "Archived",
+        "actionCancelled": "Cancelled",
+        "actionPermanentlyDeleted": "Permanently deleted",
+        "activityArea": "Bookings",
         "emptyValue": "—",
         "entry": "{0}: {1}",
         "onBehalfOf": "On behalf of {0}",

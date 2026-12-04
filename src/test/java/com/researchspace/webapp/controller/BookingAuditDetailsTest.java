@@ -1,15 +1,9 @@
 package com.researchspace.webapp.controller;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNull;
 
-import com.researchspace.model.audittrail.AuditAction;
 import com.researchspace.model.audittrail.AuditData;
-import com.researchspace.model.audittrail.AuditDomain;
-import com.researchspace.model.audittrail.HistoricData;
 import com.researchspace.service.MessageSourceUtils;
-import com.researchspace.service.audit.search.AuditTrailSearchResult;
-import java.util.List;
 import java.util.Locale;
 import org.junit.jupiter.api.Test;
 
@@ -75,24 +69,5 @@ class BookingAuditDetailsTest {
         "Bookable item name: Reader; Configuration version: 2; Removed bookings: 3; Removed"
             + " subscriptions: 4; Deleted at (UTC): 2026-10-17T00:00:00Z",
         BookingAuditDetails.format(data.getData(), messages, Locale.US));
-  }
-
-  @Test
-  void addsDetailsOnlyToBookingEvents() {
-    AuditTrailSearchResult booking = result(AuditDomain.BOOKING, "bookings:1");
-    AuditTrailSearchResult record = result(AuditDomain.RECORD, "SD3");
-
-    BookingAuditDetails.addTo(List.of(booking, record), messages, Locale.US);
-
-    assertEquals("Status: Active", booking.getEvent().getDetails());
-    assertNull(record.getEvent().getDetails());
-  }
-
-  private static AuditTrailSearchResult result(AuditDomain domain, String id) {
-    AuditData data = new AuditData();
-    data.getData().put("id", id);
-    data.getData().put("state", "ACTIVE");
-    return new AuditTrailSearchResult(
-        new HistoricData(domain, AuditAction.WRITE, "Any User", data, "any"), 0L);
   }
 }

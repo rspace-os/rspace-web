@@ -1,7 +1,5 @@
 package com.researchspace.model.audittrail;
 
-import java.util.regex.Pattern;
-
 /** The type of entity that has been accessed by the operation to be audited. */
 public enum AuditDomain {
   MESSAGING,
@@ -25,16 +23,5 @@ public enum AuditDomain {
   /** A general term for workspace/ all resources */
   WORKSPACE,
   /** Default fall-through domain */
-  UNKNOWN;
-
-  /** Exact identifier syntax used by booking resources in the audit trail. */
-  public static final String BOOKING_IDENTIFIER_PATTERN =
-      "(?:bookings|booking-configurations|booking-settings):[0-9]+";
-
-  private static final Pattern BOOKING_IDENTIFIER = Pattern.compile(BOOKING_IDENTIFIER_PATTERN);
-
-  /** Returns whether {@code identifier} is an exact booking audit resource ID. */
-  public static boolean isBookingIdentifier(String identifier) {
-    return identifier != null && BOOKING_IDENTIFIER.matcher(identifier).matches();
-  }
+  UNKNOWN
 }
