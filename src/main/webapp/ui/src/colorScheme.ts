@@ -297,9 +297,14 @@ export function initColorMode(): void {
       notifyRoots(mode);
     });
   });
+  // Printing lasts the whole preview, even one that starts light, so a
+  // choice another tab makes meanwhile waits for afterprint.
+  let modeBeforePrint: ColorMode | null = null;
   window.addEventListener("beforeprint", () => {
-    if (printing || resolveColorMode() === "light") return;
+    if (printing) return;
     printing = true;
+    modeBeforePrint = readMode();
+    if (resolveColorMode() === "light") return;
     noTransitions = document.createElement("style");
     noTransitions.textContent = "*, *::before, *::after { transition: none !important; }";
     document.head.appendChild(noTransitions);
@@ -308,8 +313,17 @@ export function initColorMode(): void {
   window.addEventListener("afterprint", () => {
     if (!printing) return;
     printing = false;
-    showModeWithoutSaving(readMode());
-    noTransitions?.remove();
-    noTransitions = null;
+    const mode = readMode();
+    if (noTransitions) {
+      showModeWithoutSaving(mode);
+      noTransitions.remove();
+      noTransitions = null;
+    } else if (mode !== modeBeforePrint) {
+      // The page stayed light; a dark choice may still need its stylesheets.
+      whenShowable(mode, () => {
+        applyToDocument(mode);
+        notifyRoots(mode);
+      });
+    }
   });
 }
