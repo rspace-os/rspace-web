@@ -120,6 +120,17 @@ class UserLocaleServiceTest {
   }
 
   @Test
+  void aRegionalFallbackDoesNotDependOnTheOrderTheLanguagesWereStoredIn() {
+    for (List<String> enabled :
+        List.of(List.of("en-GB", "en-US", "fr-FR"), List.of("fr-FR", "en-US", "en-GB"))) {
+      UserLocaleService service =
+          TestUserLocales.with(new LanguageSettings(enabled, "fr-FR", true, true), userManager);
+
+      assertEquals(EN_US, service.resolve(null, browser("en-AU")), enabled.toString());
+    }
+  }
+
+  @Test
   void aMoreSpecificAcceptedRangeOverridesABroaderRejection() {
     UserLocaleService service =
         TestUserLocales.with(

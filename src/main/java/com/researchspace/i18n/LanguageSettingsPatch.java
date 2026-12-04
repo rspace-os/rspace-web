@@ -41,11 +41,8 @@ public record LanguageSettingsPatch(
     }
     boolean newUserChoice = userChoice == null ? current.userChoice() : userChoice;
     boolean newDetection = browserDetection == null ? current.browserDetection() : browserDetection;
-    // stored in the shipped order, so the same choice always stores the same value
-    List<String> orderedEnabled =
-        shipped.all().stream().map(ShippedLanguage::tag).filter(requested::contains).toList();
     return new LanguageSettings(
-        orderedEnabled, newDefault, newUserChoice, newUserChoice && newDetection);
+        List.copyOf(requested), newDefault, newUserChoice, newUserChoice && newDetection);
   }
 
   private static String shippedTag(String tag, ShippedLanguages shipped) {
