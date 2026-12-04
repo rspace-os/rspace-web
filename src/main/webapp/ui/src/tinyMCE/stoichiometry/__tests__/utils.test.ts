@@ -647,14 +647,19 @@ describe("calculateUpdatedMolecules", () => {
     );
   });
 
-  it("throws when no limiting reagent exists and limiting mass update is attempted", () => {
+  it.each([
+    { label: "mass", edit: { mass: 60 } },
+    { label: "moles", edit: { moles: 2 } },
+  ])("applies a $label edit to that row only when the limiting flag is on a non-reactant", ({ edit }) => {
     const molecules = makeBaseMolecules().map((m) => ({
       ...m,
       limitingReagent: false,
     })) as [EditableMolecule, EditableMolecule, EditableMolecule];
-    const editedRow = { ...molecules[0], limitingReagent: true, mass: 20 };
+    molecules[2] = { ...molecules[2], limitingReagent: true };
 
-    expect(() => calculateUpdatedMolecules(molecules, editedRow)).toThrow("No limiting reagent defined");
+    const result = calculateUpdatedMolecules(molecules, { ...molecules[2], ...edit });
+
+    expect(result.map((m) => m.mass)).toEqual([10, 40, 60]);
   });
 
   it("throws when moles are edited for a molecule with null molecular weight", () => {
@@ -682,14 +687,26 @@ describe("calculateUpdatedMolecules", () => {
     expect(result[1].mass).toBe(80);
   });
 
-  it("throws when changing limiting reagent and any molecule coefficient is null", () => {
+  it("lets the user set legacy null Equivalents one row at a time", () => {
+    const molecules = makeBaseMolecules();
+    molecules[1] = { ...molecules[1], coefficient: null };
+    molecules[2] = { ...molecules[2], coefficient: null };
+
+    const afterFirst = calculateUpdatedMolecules(molecules, { ...molecules[1], coefficient: 2 });
+    expect(afterFirst.map((m) => m.coefficient)).toEqual([1, 2, null]);
+
+    const afterSecond = calculateUpdatedMolecules(afterFirst, { ...afterFirst[2], coefficient: 1 });
+    expect(afterSecond.map((m) => m.coefficient)).toEqual([1, 2, 1]);
+    expect(afterSecond.map((m) => m.mass)).toEqual([10, 40, 30]);
+  });
+
+  it("keeps a legacy null Equivalent when the limiting reagent changes", () => {
     const molecules = makeBaseMolecules();
     molecules[2] = { ...molecules[2], coefficient: null };
-    const editedRow = { ...molecules[1], limitingReagent: true };
 
-    expect(() => calculateUpdatedMolecules(molecules, editedRow)).toThrow(
-      "All molecules must have a valid coefficient",
-    );
+    const result = calculateUpdatedMolecules(molecules, { ...molecules[1], limitingReagent: true });
+
+    expect(result.map((m) => m.coefficient)).toEqual([0.5, 1, null]);
   });
 });
 
@@ -699,7 +716,7 @@ describe("calculateUpdatedMolecules properties", () => {
   const tableArbitrary = fc
     .array(
       fc.record({
-        coefficient: fc.oneof(positive, fc.constant(0)),
+        coefficient: fc.oneof(positive, fc.constant(0), fc.constant(null)),
         molecularWeight: positive,
         mass: positive,
         actualAmount: fc.option(positive, { nil: null }),
@@ -725,33 +742,44 @@ describe("calculateUpdatedMolecules properties", () => {
     });
 
   const editArbitrary = fc.record({
-    kind: fc.constantFrom("coefficient" as const, "mass" as const, "limitingReagent" as const),
+    kind: fc.constantFrom(
+      "coefficient" as const,
+      "mass" as const,
+      "moles" as const,
+      "role" as const,
+      "limitingReagent" as const,
+    ),
     index: fc.nat(),
     value: fc.oneof(positive, fc.constant(0)),
+    role: fc.constantFrom("REACTANT" as const, "AGENT" as const, "PRODUCT" as const),
   });
 
-  it("never produces a non-finite mass or yield; an edit applies or raises a validation error", () => {
+  const isFiniteOrNull = (value: number | null) => value === null || Number.isFinite(value);
+
+  it("never produces a non-finite value or negative Equivalent; an edit applies or raises a validation error", () => {
     fc.assert(
-      fc.property(tableArbitrary, fc.array(editArbitrary, { maxLength: 8 }), (initial, edits) => {
+      fc.property(tableArbitrary, fc.array(editArbitrary, { maxLength: 10 }), (initial, edits) => {
         let molecules: ReadonlyArray<EditableMolecule> = initial;
         for (const edit of edits) {
           const row = molecules[edit.index % molecules.length];
           if (edit.kind === "limitingReagent" && row.role !== "REACTANT") continue;
-          const editedRow =
-            edit.kind === "coefficient"
-              ? { ...row, coefficient: edit.value }
-              : edit.kind === "mass"
-                ? { ...row, mass: edit.value }
-                : { ...row, limitingReagent: true };
+          const editedRow: EditableMolecule = {
+            coefficient: { ...row, coefficient: edit.value },
+            mass: { ...row, mass: edit.value },
+            moles: { ...row, moles: edit.value },
+            role: { ...row, role: edit.role },
+            limitingReagent: { ...row, limitingReagent: true },
+          }[edit.kind];
           try {
-            molecules = calculateUpdatedMolecules(molecules, editedRow);
+            molecules = calculateUpdatedMolecules(molecules, editedRow, { allowRoleChange: true });
           } catch (error) {
             expect(error).toBeInstanceOf(StoichiometryValidationError);
             continue;
           }
           for (const m of molecules) {
-            expect(m.mass === null || Number.isFinite(m.mass)).toBe(true);
-            expect(m.actualYield === null || Number.isFinite(m.actualYield)).toBe(true);
+            expect(m.coefficient === null || (Number.isFinite(m.coefficient) && m.coefficient >= 0)).toBe(true);
+            expect(isFiniteOrNull(m.mass)).toBe(true);
+            expect(isFiniteOrNull(m.actualYield)).toBe(true);
           }
           if (edit.kind === "coefficient" && edit.value > 0) {
             expect(molecules.find((m) => m.id === row.id)?.coefficient).toBeGreaterThan(0);

@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, render, waitFor } from "@testing-library/react";
 import React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { setupRealAppI18n } from "@/__tests__/helpers/realI18n";
 import { silenceConsole } from "@/__tests__/helpers/silenceConsole";
 import { inventoryQueryKeys } from "@/modules/inventory/queries";
 import { stoichiometryQueryKeys } from "@/modules/stoichiometry/queries";
@@ -558,29 +559,44 @@ describe("useEditableStoichiometryTable", () => {
     expect(latestValue!.allMolecules.find(({ id }) => id === 6)?.role).toBe("PRODUCT");
   });
 
-  it("rejects a negative value with a validation error naming the column", async () => {
-    const queryClient = new QueryClient();
-    let latestValue: ReturnType<typeof useEditableStoichiometryTable> | null = null;
+  describe("in English", () => {
+    setupRealAppI18n();
 
-    renderWithProviders({
-      queryClient,
-      onValue: (value) => {
-        latestValue = value;
-      },
+    it.each([
+      { field: "coefficient", label: "Equivalent" },
+      { field: "mass", label: "Mass (g)" },
+      { field: "actualAmount", label: "Actual Mass (g)" },
+    ] as const)("rejects a negative $field with a validation error naming the column", async ({ field, label }) => {
+      const queryClient = new QueryClient();
+      let latestValue: ReturnType<typeof useEditableStoichiometryTable> | null = null;
+
+      renderWithProviders({
+        queryClient,
+        onValue: (value) => {
+          latestValue = value;
+        },
+      });
+
+      await waitFor(() => {
+        expect(latestValue?.allMolecules).toHaveLength(4);
+      });
+
+      // biome-ignore lint/style/noNonNullAssertion: latestValue is set asynchronously before this access
+      const originalRow = latestValue!.allMolecules.find(({ id }) => id === 5)!;
+      // biome-ignore lint/style/noNonNullAssertion: latestValue is set asynchronously before this access
+      const { tableController } = latestValue!;
+      let thrown: unknown;
+      try {
+        tableController.processRowUpdate({ ...originalRow, [field]: -1 }, originalRow);
+      } catch (error) {
+        thrown = error;
+      }
+
+      expect(thrown).toBeInstanceOf(StoichiometryValidationError);
+      expect((thrown as Error).message).toBe(`${label} cannot be negative`);
+      // biome-ignore lint/style/noNonNullAssertion: latestValue is set asynchronously before this access
+      expect(latestValue!.allMolecules.find(({ id }) => id === 5)).toEqual(originalRow);
     });
-
-    await waitFor(() => {
-      expect(latestValue?.allMolecules).toHaveLength(4);
-    });
-
-    // biome-ignore lint/style/noNonNullAssertion: latestValue is set asynchronously before this access
-    const originalRow = latestValue!.allMolecules.find(({ id }) => id === 5)!;
-
-    expect(() =>
-      latestValue?.tableController.processRowUpdate({ ...originalRow, coefficient: -1 }, originalRow),
-    ).toThrow(new StoichiometryValidationError("common:stoichiometry.inventoryUpdate.negativeFieldError"));
-    // biome-ignore lint/style/noNonNullAssertion: latestValue is set asynchronously before this access
-    expect(latestValue!.allMolecules.find(({ id }) => id === 5)?.coefficient).toBe(2);
   });
 
   it("shows a validation error's message in an error alert", async () => {
