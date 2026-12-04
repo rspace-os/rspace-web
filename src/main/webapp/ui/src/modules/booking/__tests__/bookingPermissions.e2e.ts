@@ -6,11 +6,12 @@ import { tags } from "@/__tests__/e2e/tags";
 import { uniqueName } from "@/__tests__/e2e/testData";
 import { BOOKING_READ_FIELDS } from "@/modules/booking/domain/booking";
 import { apiV2Fields } from "@/modules/common/api/v2/apiV2Selected";
+import type { BookingOpeningHoursEntry } from "@/modules/common/api/v2/generated/models/bookingOpeningHoursEntry";
 import type { BookingsRead } from "@/modules/common/api/v2/generated/models/bookingsRead";
 import type { ResourceAccessAssignmentDocument } from "@/modules/common/api/v2/generated/models/resourceAccessAssignmentDocument";
 import type { ResourceAccessDocument } from "@/modules/common/api/v2/generated/models/resourceAccessDocument";
 import type { ResourceAccessGranteeDocument } from "@/modules/common/api/v2/generated/models/resourceAccessGranteeDocument";
-import { type BookingConfiguration, createBookingConfiguration, type OpeningHoursEntry } from "./bookingE2eFixtures";
+import { type BookingConfiguration, createBookingConfiguration } from "./bookingE2eFixtures";
 import { bookingTest } from "./bookingTest";
 
 const test = mergeTests(dynamicUserTest, bookingTest);
@@ -186,7 +187,7 @@ test.describe("Independent booking hours release acceptance", { tag: tags.INVENT
     test.slow();
     const instrument = await clientInventory.createInstrument({ name: uniqueName("e2e-independent-hours") });
     const configuration = await createBookingConfiguration(apiContext, appUser.apiKey, instrument.id, initialHours);
-    const savedHours: OpeningHoursEntry[] = [
+    const savedHours: BookingOpeningHoursEntry[] = [
       { dayOfWeek: 1, start: "08:00", end: "16:00" },
       { dayOfWeek: 2, start: "08:15", end: "16:15" },
       { dayOfWeek: 3, start: "08:30", end: "16:30" },
