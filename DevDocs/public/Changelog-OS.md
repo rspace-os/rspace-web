@@ -6,7 +6,7 @@ You can find our official changelog at https://documentation.researchspace.com/a
 
 # Unreleased
 
-# 2.29.0 (in preparation)
+# 2.29.0 (not released yet)
 
 - RSDEV-1734 removes the ELN String field password option. Existing fields and older archive imports retain their values and defaults and display them as ordinary text.
 
