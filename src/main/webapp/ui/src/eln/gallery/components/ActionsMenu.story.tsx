@@ -247,6 +247,12 @@ export function ActionsMenuWithNonFolder() {
   return renderWithProviders([nonFolderFile]);
 }
 
+export function ActionsMenuWithEditableImage() {
+  return renderWithProviders([
+    { ...nonFolderFile, downloadHref: () => Promise.resolve("https://example.com/image.png") },
+  ]);
+}
+
 export function ActionsMenuWithFolder() {
   return renderWithProviders([folderFile]);
 }

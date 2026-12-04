@@ -11,6 +11,7 @@ import axios from "@/common/axios";
 import { emptyShareListingHandler, raidIntegrationInfoHandler } from "../__tests__/mocks/raidIntegrationMocks";
 import {
   ActionsMenuInWritableS3Filestore,
+  ActionsMenuWithEditableImage,
   ActionsMenuWithFolder,
   ActionsMenuWithMixedSelection,
   ActionsMenuWithMultipleSnippets,
@@ -34,6 +35,20 @@ import {
  */
 
 const mockAxios = new MockAdapter(axios);
+
+// a plain object, so clearing mocks cannot reset the count
+const imageEditorModule = vi.hoisted(() => ({ loads: 0 }));
+vi.mock("../../../components/ImageEditingDialog", () => {
+  imageEditorModule.loads++;
+  return {
+    default: ({ open, submitButtonLabel }: { open: boolean; submitButtonLabel?: string }) =>
+      open ? (
+        <div role="dialog" aria-label="image editor">
+          {submitButtonLabel}
+        </div>
+      ) : null,
+  };
+});
 
 const whoAmIResponse = {
   id: 1,
@@ -515,6 +530,24 @@ describe("ActionsMenu", () => {
       stubCommonEndpoints({ metadataSidecarFileEnabled: true });
       render(<ActionsMenuWithNoSelection />);
       expect(await screen.findByRole("button", { name: "gallery:actionsMenu.actions" })).toBeDisabled();
+    });
+  });
+
+  describe("Image editor", () => {
+    test("loads the image editor only when Edit is clicked, with the save-as-new label", async () => {
+      mockAxios.reset();
+      mockAxios.onGet(/image\.png/).reply(200, new Blob(["image"], { type: "image/png" }));
+      stubCommonEndpoints();
+      const user = userEvent.setup();
+      render(<ActionsMenuWithEditableImage />);
+      await openMenu(user);
+      const editItem = await screen.findByRole("menuitem", { name: /common:actions\.edit/ });
+      expect(imageEditorModule.loads).toBe(0);
+      await user.click(editItem);
+      expect(await screen.findByRole("dialog", { name: "image editor" })).toHaveTextContent(
+        "gallery:actionsMenu.saveAsNewImage",
+      );
+      expect(imageEditorModule.loads).toBe(1);
     });
   });
 });
