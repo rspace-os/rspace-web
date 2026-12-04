@@ -396,9 +396,7 @@ public class SftpClient extends NfsAbstractClient implements NfsClient {
     if (path.isEmpty() || path.startsWith(SFTP_PATH_SEPARATOR)) {
       return literalPath(path);
     }
-    String loginFolder = getCurrentDirectory();
-    String separator = loginFolder.endsWith(SFTP_PATH_SEPARATOR) ? "" : SFTP_PATH_SEPARATOR;
-    return literalPath(loginFolder + separator + path);
+    return literalPath(getCanonicalPathToTarget(path, getCurrentDirectory()));
   }
 
   private String getResourceNameFromLsPath(String lsPath) {
