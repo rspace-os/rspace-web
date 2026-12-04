@@ -707,8 +707,8 @@ resolved during design. This file is a glossary only — no implementation detai
 
 - **Spring profile**: the named wiring a running RSpace starts with. RSpace picks it at
   startup, not at build time, so the profile isn't built into the WAR. `prod` is the
-  default and the wiring customers run. `run` is a legacy override, kept for comparison
-  until removed. `dev` and the other test profiles exist only for the JUnit suite.
+  default and the wiring customers run. `dev` and the other test profiles exist only for the
+  JUnit suite.
   _Avoid_: compiled with a profile, run build, prod build
 
 - **Deployment property**: a per-server setting that switches a feature on or off, or
@@ -717,13 +717,13 @@ resolved during design. This file is a glossary only — no implementation detai
   _Avoid_: compile flag, profile switch
 
 - **Liquibase context**: a label selecting which database changesets apply (`run`,
-  `dev-test`, `cloud`). Unrelated to the Spring profile, although one context is also named
-  `run`.
+  `dev-test`, `cloud`). Unrelated to Spring profiles, although RSpace once had a Spring
+  profile also named `run`.
   _Avoid_: run profile (when the context is meant)
 
 - **Example content**: the example documents and notebook RSpace puts in each new user's
   Examples folder when their account is set up, on creation or first login, and the built-in
   forms it creates once per server. It is the same built-in set customers get. It is not the
-  test fixtures that the `run` and JUnit `dev` profiles create, such as "Full Notebook",
+  test fixtures that the JUnit `dev` profile creates, such as "Full Notebook",
   "Other Data" and example images.
   _Avoid_: seed data, default content, run content
