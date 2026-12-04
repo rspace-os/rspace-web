@@ -1,6 +1,10 @@
 package com.researchspace.api.v2.contract;
 
 import static com.researchspace.testutils.BookingResourceTestFixtures.configureBooking;
+import static com.researchspace.testutils.BookingResourceTestFixtures.enableBookings;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
@@ -10,7 +14,13 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.researchspace.booking.dao.BookingConfigurationDao;
+import com.researchspace.dao.InstrumentDao;
 import com.researchspace.model.User;
+import com.researchspace.model.booking.BookableTargetReference;
+import com.researchspace.model.booking.BookableTargetType;
+import com.researchspace.model.inventory.InventoryRecord.InventorySharingMode;
+import com.researchspace.service.inventory.InventoryPermissionUtils;
 import com.researchspace.testutils.ApiV2Fixture;
 import com.researchspace.testutils.ApiV2WebIntegrationTest;
 import java.time.Instant;
@@ -18,22 +28,45 @@ import java.time.temporal.ChronoUnit;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.context.WebApplicationContext;
 
-/** HTTP acceptance contract for the Active/Archived booking-configuration lifecycle. */
+/**
+ * HTTP acceptance contract for booking-configuration and booking creation authorization and the
+ * Active/Archived lifecycle.
+ */
 @ApiV2WebIntegrationTest
 class BookingConfigurationLifecycleMVCIT {
 
+  private static final long MISSING_INSTRUMENT_ID = Long.MAX_VALUE;
+
   private final WebApplicationContext context;
+  private final InstrumentDao instrumentDao;
+  private final BookingConfigurationDao configurationDao;
+  private final InventoryPermissionUtils inventoryPermissions;
+  private final TransactionTemplate transactions;
 
   @Autowired
-  BookingConfigurationLifecycleMVCIT(WebApplicationContext context) {
+  BookingConfigurationLifecycleMVCIT(
+      WebApplicationContext context,
+      InstrumentDao instrumentDao,
+      BookingConfigurationDao configurationDao,
+      InventoryPermissionUtils inventoryPermissions,
+      PlatformTransactionManager transactionManager) {
     this.context = context;
+    this.instrumentDao = instrumentDao;
+    this.configurationDao = configurationDao;
+    this.inventoryPermissions = inventoryPermissions;
+    this.transactions = new TransactionTemplate(transactionManager);
   }
 
   private final ObjectMapper objectMapper = new ObjectMapper();
@@ -49,6 +82,91 @@ class BookingConfigurationLifecycleMVCIT {
   @AfterEach
   void tearDown() {
     fixture.cleanUp();
+  }
+
+  @ParameterizedTest(name = "{0} non-owner is denied on {1}")
+  @CsvSource({
+    "OWNER_ONLY, /api/v2/booking-configurations",
+    "OWNER_ONLY, /api/v2/booking-configurations/bulk",
+    "OWNER_GROUPS, /api/v2/booking-configurations",
+    "OWNER_GROUPS, /api/v2/booking-configurations/bulk"
+  })
+  void readerOrEditorNonOwnerCannotCreateConfiguration(
+      InventorySharingMode sharingMode, String path) throws Exception {
+    long instrumentId = instrumentVisibleToNonOwner(sharingMode);
+    String document = configurationDocument(instrumentId);
+    String body = path.endsWith("/bulk") ? "{\"docs\":[" + document + "]}" : document;
+
+    mockMvc
+        .perform(
+            post(path)
+                .header("apiKey", fixture.otherUserKey())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body))
+        .andExpect(status().isForbidden())
+        .andExpect(jsonPath("$.code").value("errors.api.v2.forbidden"));
+    assertNoConfiguration(instrumentId);
+  }
+
+  @Test
+  void mixedOwnershipBulkCreationPersistsNothing() throws Exception {
+    long otherInstrumentId = instrumentVisibleToNonOwner(InventorySharingMode.OWNER_GROUPS);
+    long ownedInstrumentId = fixture.instrument(fixture.otherUser(), fixture.marker() + "-owned");
+
+    mockMvc
+        .perform(
+            post("/api/v2/booking-configurations/bulk")
+                .header("apiKey", fixture.otherUserKey())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    "{\"docs\":["
+                        + configurationDocument(ownedInstrumentId)
+                        + ","
+                        + configurationDocument(otherInstrumentId)
+                        + "]}"))
+        .andExpect(status().isForbidden())
+        .andExpect(jsonPath("$.code").value("errors.api.v2.forbidden"));
+    assertNoConfiguration(ownedInstrumentId);
+    assertNoConfiguration(otherInstrumentId);
+  }
+
+  @Test
+  void unreadableTargetIsAnsweredLikeAMissingOne() throws Exception {
+    long unreadableId = instrumentHiddenFromOtherUser();
+
+    String unreadable = createAsOtherUser(configurationDocument(unreadableId));
+    String missing = createAsOtherUser(configurationDocument(MISSING_INSTRUMENT_ID));
+
+    assertEquals(missing, unreadable);
+    assertNoConfiguration(unreadableId);
+  }
+
+  @Test
+  void bookingOnAnUnreadableTargetIsAnsweredLikeAMissingOne() throws Exception {
+    long unreadableId = instrumentHiddenFromOtherUser();
+    configureBooking(fixture, unreadableId, "UTC", fixture.userKey());
+
+    String unreadable = bookAsOtherUser(unreadableId);
+    String missing = bookAsOtherUser(MISSING_INSTRUMENT_ID);
+
+    assertEquals(missing, unreadable);
+  }
+
+  @Test
+  void sysadminCanCreateConfigurationForAnotherOwnersInstrument() throws Exception {
+    long instrumentId = fixture.instrument(fixture.user(), fixture.marker());
+    long configurationId = configureBooking(fixture, instrumentId, "UTC", fixture.sysadminKey());
+
+    transactions.executeWithoutResult(
+        ignored ->
+            assertEquals(
+                configurationId,
+                configurationDao
+                    .findByTarget(
+                        new BookableTargetReference(BookableTargetType.INSTRUMENT, instrumentId))
+                    .orElseThrow()
+                    .getId()
+                    .longValue()));
   }
 
   @Test
@@ -76,10 +194,8 @@ class BookingConfigurationLifecycleMVCIT {
         .andExpect(status().isNotFound());
     mockMvc
         .perform(
-            post(configurationPath + "/calendar-subscription")
-                .header("apiKey", fixture.userKey())
-                .header(HttpHeaders.IF_MATCH, "\"inactive\""))
-        .andExpect(status().isOk())
+            post(configurationPath + "/calendar-subscription").header("apiKey", fixture.userKey()))
+        .andExpect(status().isCreated())
         .andExpect(jsonPath("$.active").value(true));
 
     mockMvc
@@ -157,9 +273,7 @@ class BookingConfigurationLifecycleMVCIT {
         .andExpect(jsonPath("$.active").value(false));
     mockMvc
         .perform(
-            post(configurationPath + "/calendar-subscription")
-                .header("apiKey", fixture.userKey())
-                .header(HttpHeaders.IF_MATCH, "\"inactive\""))
+            post(configurationPath + "/calendar-subscription").header("apiKey", fixture.userKey()))
         .andExpect(status().isConflict());
     mockMvc
         .perform(
@@ -251,6 +365,89 @@ class BookingConfigurationLifecycleMVCIT {
     mockMvc
         .perform(get(configurationPath + "/audit").header("apiKey", fixture.otherUserKey()))
         .andExpect(status().isNotFound());
+  }
+
+  private long instrumentVisibleToNonOwner(InventorySharingMode sharingMode) throws Exception {
+    enableBookings(fixture);
+    User owner = fixture.user();
+    User nonOwner = fixture.makeOwnerRoleVisibleTo(fixture.otherUser(), owner);
+    long instrumentId = fixture.instrument(owner, fixture.marker());
+    transactions.executeWithoutResult(
+        ignored -> {
+          var instrument = instrumentDao.get(instrumentId);
+          instrument.setSharingMode(sharingMode);
+          // PI visibility gives read-only access; group sharing also permits Inventory edits.
+          assertTrue(inventoryPermissions.canUserReadInventoryRecord(instrument, nonOwner));
+          assertEquals(
+              sharingMode == InventorySharingMode.OWNER_GROUPS,
+              inventoryPermissions.canUserEditInventoryRecord(instrument, nonOwner));
+        });
+    mockMvc
+        .perform(
+            get("/api/v2/instruments/" + instrumentId).header("apiKey", fixture.otherUserKey()))
+        .andExpect(status().isOk());
+    return instrumentId;
+  }
+
+  private long instrumentHiddenFromOtherUser() {
+    enableBookings(fixture);
+    long instrumentId = fixture.instrument(fixture.user(), fixture.marker());
+    User nonOwner = fixture.otherUser();
+    transactions.executeWithoutResult(
+        ignored -> {
+          var instrument = instrumentDao.get(instrumentId);
+          instrument.setSharingMode(InventorySharingMode.OWNER_ONLY);
+          assertFalse(inventoryPermissions.canUserReadInventoryRecord(instrument, nonOwner));
+        });
+    return instrumentId;
+  }
+
+  /** The status line and problem body of a configuration create by the other user. */
+  private String createAsOtherUser(String document) throws Exception {
+    return response(
+        post("/api/v2/booking-configurations")
+            .header("apiKey", fixture.otherUserKey())
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(document));
+  }
+
+  /** The status line and problem body of a booking create by the other user. */
+  private String bookAsOtherUser(long instrumentId) throws Exception {
+    Instant start = Instant.now().plus(7, ChronoUnit.DAYS).truncatedTo(ChronoUnit.HOURS);
+    return response(
+        post("/api/v2/bookings")
+            .header("apiKey", fixture.otherUserKey())
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(
+                """
+                {"target":{"relationTo":"instruments","value":%d},"start":"%s","end":"%s"}
+                """
+                    .formatted(instrumentId, start, start.plus(1, ChronoUnit.HOURS))));
+  }
+
+  private String response(MockHttpServletRequestBuilder request) throws Exception {
+    MvcResult result = mockMvc.perform(request).andReturn();
+    assertTrue(result.getResponse().getStatus() >= 400, result.getResponse().getContentAsString());
+    return result.getResponse().getStatus()
+        + " "
+        + objectMapper.readTree(result.getResponse().getContentAsByteArray());
+  }
+
+  private void assertNoConfiguration(long instrumentId) {
+    transactions.executeWithoutResult(
+        ignored ->
+            assertTrue(
+                configurationDao
+                    .findByTarget(
+                        new BookableTargetReference(BookableTargetType.INSTRUMENT, instrumentId))
+                    .isEmpty()));
+  }
+
+  private String configurationDocument(long instrumentId) {
+    return """
+    {"enabled":true,"timezone":"UTC","target":{"relationTo":"instruments","value":%d}}
+    """
+        .formatted(instrumentId);
   }
 
   private long createBooking(long instrumentId) throws Exception {
