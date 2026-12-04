@@ -7,10 +7,11 @@ import { PHISHING_DESCRIPTION } from "@/__tests__/mocks/inventoryRichTextMocks";
 import axios from "@/common/axios";
 import publicEn from "@/modules/common/i18n/locales/en-US/public.json";
 import { mockIGSNAttrs, mockIGSNIdentifier } from "../../../Inventory/components/Fields/Identifiers/__tests__/mocking";
+import { newGeoLocation } from "../../../stores/definitions/GeoLocation";
 import IdentifierPublicPage, { IdentifierDataGrid } from "../IdentifierPublicPage";
 
 vi.mock("../../../Inventory/components/Fields/Identifiers/MapViewer", () => {
-  const MockMapViewer = () => <></>;
+  const MockMapViewer = () => <div data-testid="map-viewer" />;
   MockMapViewer.displayName = "MockMapViewer";
   return { default: MockMapViewer };
 });
@@ -38,6 +39,25 @@ describe("IdentifierPublicPage", () => {
       });
       expect(screen.getByRole("group", { name: "public:labels.dates" })).toMatchTextContent("2024-09-05");
     });
+  });
+
+  test("Should render a map for each geolocation", async () => {
+    const identifier = mockIGSNAttrs();
+    identifier.geoLocations = [
+      {
+        ...newGeoLocation,
+        geoLocationPoint: { pointLatitude: "51.5", pointLongitude: "-0.1" },
+      },
+    ];
+    mockAxios.onGet("/api/inventory/v1/public/view/1").reply(200, {
+      identifiers: [identifier],
+      description: null,
+      tags: [],
+    });
+
+    render(<IdentifierPublicPage publicId={"1"} />);
+
+    expect(await screen.findAllByTestId("map-viewer")).toHaveLength(1);
   });
 
   describe("Description", () => {
