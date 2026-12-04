@@ -194,12 +194,14 @@ function renderBookableItemsPage(
           getParentRoute: () => bookingRoute,
           path: "/all-items/",
           ...tableViewRouteOptions([allBookableItemsTable]),
+          staticData: { bookingNoticeHost: "bookable-items" },
           component: BookableItemsPage,
         }),
         createRoute({
           getParentRoute: () => bookingRoute,
           path: "/bookable-items/$globalId/{-$tab}/",
           validateSearch: bookableItemSearch,
+          staticData: { bookingNoticeHost: "item-detail" },
           component: BookableItemPage,
         }),
         createRoute({

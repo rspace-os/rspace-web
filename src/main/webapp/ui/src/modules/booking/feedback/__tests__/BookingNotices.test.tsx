@@ -50,25 +50,14 @@ function LocalNoticeDemo({ noticeCount = 2, deferDismiss = false }: { noticeCoun
   );
 }
 
-function Host({ deliver }: { deliver: (alert: TableListAlert) => boolean }) {
+function Host({ deliver }: { deliver: (alert: TableListAlert) => void }) {
   useBookingNoticeHost("calendar", deliver);
   return <p>{"Calendar host ready"}</p>;
 }
 
-function Producer({
-  onDeliver,
-  initiallyAccepting = true,
-}: {
-  onDeliver: (alert: TableListAlert) => boolean;
-  initiallyAccepting?: boolean;
-}) {
+function Producer({ onDeliver }: { onDeliver: (alert: TableListAlert) => void }) {
   const notices = useBookingNotices();
   const [hostMounted, setHostMounted] = useState(false);
-  const [accepting, setAccepting] = useState(initiallyAccepting);
-  const deliver = useCallback(
-    (alert: TableListAlert) => (accepting ? onDeliver(alert) : false),
-    [onDeliver, accepting],
-  );
   const alert = (id: string): TableListAlert => ({ id, message: `Notice ${id}` });
 
   return (
@@ -82,28 +71,78 @@ function Producer({
       <button type="button" onClick={() => setHostMounted((mounted) => !mounted)}>
         {hostMounted ? "Unmount host" : "Mount host"}
       </button>
-      {hostMounted ? (
-        <>
-          <button type="button" onClick={() => setAccepting(true)}>
-            {"Allow delivery"}
-          </button>
-          <Host deliver={deliver} />
-        </>
-      ) : null}
+      {hostMounted ? <Host deliver={onDeliver} /> : null}
     </>
   );
 }
 
-function renderWithProvider(onDeliver: (alert: TableListAlert) => boolean, initiallyAccepting = true) {
+function renderWithProvider(onDeliver: (alert: TableListAlert) => void) {
   const root = createRootRoute({
     component: () => (
       <BookingNoticesProvider>
-        <Producer onDeliver={onDeliver} initiallyAccepting={initiallyAccepting} />
+        <Producer onDeliver={onDeliver} />
       </BookingNoticesProvider>
     ),
   });
   const router = createRouter({ routeTree: root, history: createMemoryHistory({ initialEntries: ["/"] }) });
   return render(<RouterProvider router={router as never} />);
+}
+
+/** Routes named by notice host; the calendar page mounts its host only when asked, as a page still loading would. */
+function renderNoticeRoutes(initialEntry: string) {
+  function CalendarPage() {
+    const [delivered, setDelivered] = useState<readonly TableListAlert[]>([]);
+    const [hostMounted, setHostMounted] = useState(false);
+    const deliver = useCallback((alert: TableListAlert) => setDelivered((current) => [...current, alert]), []);
+    return (
+      <>
+        <button type="button" onClick={() => setHostMounted(true)}>
+          {"Mount host"}
+        </button>
+        {hostMounted ? <Host deliver={deliver} /> : null}
+        <ul aria-label="Delivered notices">
+          {delivered.map((alert) => (
+            <li key={alert.id}>{alert.message}</li>
+          ))}
+        </ul>
+      </>
+    );
+  }
+  function QueueNotice() {
+    const notices = useBookingNotices();
+    return (
+      <button type="button" onClick={() => notices.notify("calendar", { id: "saved", message: "Booking saved" })}>
+        {"Queue notice"}
+      </button>
+    );
+  }
+  const root = createRootRoute({
+    component: () => (
+      <BookingNoticesProvider>
+        <QueueNotice />
+        <Outlet />
+      </BookingNoticesProvider>
+    ),
+  });
+  const source = createRoute({ getParentRoute: () => root, path: "/source", component: () => null });
+  const calendar = createRoute({
+    getParentRoute: () => root,
+    path: "/calendar",
+    staticData: { bookingNoticeHost: "calendar" },
+    component: CalendarPage,
+  });
+  const items = createRoute({
+    getParentRoute: () => root,
+    path: "/items",
+    staticData: { bookingNoticeHost: "bookable-items" },
+    component: () => null,
+  });
+  const router = createRouter({
+    routeTree: root.addChildren([source, calendar, items]),
+    history: createMemoryHistory({ initialEntries: [initialEntry] }),
+  });
+  render(<RouterProvider router={router as never} />);
+  return router;
 }
 
 function renderEventNotice(initialEntry: string, sourceSearchStr: string, includeFocusOnCalendar = true) {
@@ -146,7 +185,7 @@ function renderEventNotice(initialEntry: string, sourceSearchStr: string, includ
 describe("BookingNotices", () => {
   it("delivers only the pending result once its addressed host mounts", async () => {
     const user = userEvent.setup();
-    const onDeliver = vi.fn(() => true);
+    const onDeliver = vi.fn();
     renderWithProvider(onDeliver);
 
     await user.click(await screen.findByRole("button", { name: "Queue first" }));
@@ -164,19 +203,50 @@ describe("BookingNotices", () => {
     expect(onDeliver).toHaveBeenCalledTimes(1);
   });
 
-  it("retains a notice the mounted host rejects, then redelivers it once the host accepts", async () => {
+  it("shows a notice queued before navigating once the destination's host mounts", async () => {
     const user = userEvent.setup();
-    const onDeliver = vi.fn(() => true);
-    renderWithProvider(onDeliver, false);
+    const router = renderNoticeRoutes("/source");
 
-    await user.click(await screen.findByRole("button", { name: "Queue first" }));
+    await user.click(await screen.findByRole("button", { name: "Queue notice" }));
+    await act(async () => {
+      router.history.push("/calendar");
+    });
+    await user.click(await screen.findByRole("button", { name: "Mount host" }));
+
+    expect(within(screen.getByRole("list", { name: "Delivered notices" })).getByText("Booking saved")).toBeVisible();
+  });
+
+  it("keeps a parked notice through a search-only navigation", async () => {
+    const user = userEvent.setup();
+    const router = renderNoticeRoutes("/calendar");
+
+    await user.click(await screen.findByRole("button", { name: "Queue notice" }));
+    await act(async () => {
+      router.history.push("/calendar?view=week");
+    });
+    await waitFor(() => expect(router.state.location.searchStr).toBe("?view=week"));
     await user.click(screen.getByRole("button", { name: "Mount host" }));
-    expect(await screen.findByText("Calendar host ready")).toBeVisible();
-    expect(onDeliver).not.toHaveBeenCalled();
 
-    await user.click(screen.getByRole("button", { name: "Allow delivery" }));
-    expect(onDeliver).toHaveBeenCalledOnce();
-    expect(onDeliver).toHaveBeenCalledWith({ id: "first", message: "Notice first" });
+    expect(within(screen.getByRole("list", { name: "Delivered notices" })).getByText("Booking saved")).toBeVisible();
+  });
+
+  it("drops a parked notice once a navigation resolves on another host's page", async () => {
+    const user = userEvent.setup();
+    const router = renderNoticeRoutes("/calendar");
+
+    await user.click(await screen.findByRole("button", { name: "Queue notice" }));
+    await act(async () => {
+      router.history.push("/items");
+    });
+    await waitFor(() => expect(router.state.location.pathname).toBe("/items"));
+    await act(async () => {
+      router.history.push("/calendar");
+    });
+    await user.click(await screen.findByRole("button", { name: "Mount host" }));
+
+    expect(
+      within(screen.getByRole("list", { name: "Delivered notices" })).queryByRole("listitem"),
+    ).not.toBeInTheDocument();
   });
 
   it("is a no-op outside the booking provider", async () => {

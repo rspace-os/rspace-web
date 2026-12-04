@@ -5,5 +5,6 @@ import { tableViewRouteOptions } from "@/modules/common/table-list/tableViewRout
 
 export const Route = createFileRoute("/booking/all-items/")({
   ...tableViewRouteOptions([allBookableItemsTable]),
+  staticData: { bookingNoticeHost: "bookable-items" },
   component: AllBookableItemsPage,
 });
