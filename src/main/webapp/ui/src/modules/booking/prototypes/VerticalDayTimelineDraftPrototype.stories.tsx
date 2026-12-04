@@ -1,4 +1,4 @@
-// PROTOTYPE ONLY (Opus 5.5). Standalone vertical day timeline with a controlled in-memory draft.
+// PROTOTYPE ONLY. Standalone vertical day timeline with a controlled in-memory draft.
 /* biome-ignore-all lint/style/noJsxLiterals: throwaway prototype copy is intentionally not entering the translation catalog. */
 import type { Meta, StoryObj } from "@storybook/tanstack-react";
 import * as React from "react";
@@ -13,7 +13,7 @@ import {
   SCENARIOS,
   type Scenario,
   type ScenarioId,
-} from "./verticalDayTimelineOpusFixtures";
+} from "./verticalDayTimelineDraftFixtures";
 import {
   DraftReadout,
   draftConflicts,
@@ -22,7 +22,7 @@ import {
   PrototypeControls,
   useSimulatedDayQuery,
   VerticalDayTimeline,
-} from "./verticalDayTimelineOpusPrototype.story";
+} from "./verticalDayTimelineDraftPrototype.story";
 
 type Args = { scenarioId: ScenarioId; query: DayQueryFixture; hourHeight: number };
 
@@ -85,7 +85,7 @@ function Body({
   );
 }
 
-function VerticalDayTimelineOpusPrototype(args: Args) {
+function VerticalDayTimelineDraftPrototype(args: Args) {
   const [scenarioId, setScenarioId] = React.useState(args.scenarioId);
   const [query, setQuery, retry] = useSimulatedDayQuery(args.query);
   const [hourHeight, setHourHeight] = React.useState(args.hourHeight);
@@ -110,8 +110,8 @@ function VerticalDayTimelineOpusPrototype(args: Args) {
 }
 
 const meta = {
-  title: "Booking/Prototypes/Vertical day timeline (Opus 5.5)",
-  component: VerticalDayTimelineOpusPrototype,
+  title: "Booking/Prototypes/Vertical day timeline draft",
+  component: VerticalDayTimelineDraftPrototype,
   parameters: { layout: "fullscreen" },
   args: { scenarioId: "standard", query: "ready", hourHeight: 72 },
   argTypes: {
@@ -120,7 +120,7 @@ const meta = {
     hourHeight: { control: "select", options: HOUR_HEIGHT_OPTIONS.map((option) => option.value) },
   },
   // Remount when Storybook args change so the in-page fixture state starts from them.
-  render: (args) => <VerticalDayTimelineOpusPrototype key={JSON.stringify(args)} {...args} />,
+  render: (args) => <VerticalDayTimelineDraftPrototype key={JSON.stringify(args)} {...args} />,
   decorators: [
     (Story) => (
       <I18nRoot namespaces={["booking", "common"]}>
@@ -128,7 +128,7 @@ const meta = {
       </I18nRoot>
     ),
   ],
-} satisfies Meta<typeof VerticalDayTimelineOpusPrototype>;
+} satisfies Meta<typeof VerticalDayTimelineDraftPrototype>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;

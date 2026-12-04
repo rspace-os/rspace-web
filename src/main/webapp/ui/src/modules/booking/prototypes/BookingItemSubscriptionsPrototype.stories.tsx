@@ -1,4 +1,4 @@
-// PROTOTYPE ONLY. Throwaway Opus 5.5 concept for Plan 008 booking notification subscriptions; not production code.
+// PROTOTYPE ONLY. Throwaway concept for Plan 008 booking notification subscriptions; not production code.
 // Prototype question: can every reader of an instrument (owner, booker, viewer) manage only their own
 // subscription from the production item page, starting OFF unless saved, while My Profile event and email
 // preferences stay separate gates rather than reading as "unsubscribed"?
@@ -468,7 +468,7 @@ function NotificationsPrototype(props: PrototypeProps) {
 }
 
 const meta = {
-  title: "Booking/Prototypes/Notifications (Opus 5.5)",
+  title: "Booking/Prototypes/Notifications (Item Subscriptions)",
   component: NotificationsPrototype,
   parameters: { layout: "fullscreen" },
   args: {
