@@ -10,6 +10,7 @@ import {
 export const Route = createFileRoute("/booking/bookable-items/$globalId/{-$tab}/")({
   params: bookableItemParams,
   validateSearch: bookableItemSearch,
+  staticData: { bookingNoticeHost: "item-detail" },
   beforeLoad: async ({ context, params, search }) => {
     if (await isBookableItemTabHidden(context.queryClient, params.globalId, params.tab)) {
       throw redirect({

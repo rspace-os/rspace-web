@@ -13,11 +13,12 @@ import {
 } from "@tanstack/react-router";
 import { render } from "@testing-library/react";
 import { HttpResponse, http } from "msw";
-import { Suspense } from "react";
+import { type ReactNode, Suspense } from "react";
 import type * as v from "valibot";
 import { vi } from "vitest";
 import { server } from "@/__tests__/mswServer";
 import { BookingCreationStoreProvider } from "@/modules/booking/creation/bookingCreationStore";
+import { BookingNoticesProvider } from "@/modules/booking/feedback/BookingNotices";
 import BookableItemPage from "@/modules/booking/pages/bookable-items/BookableItemPage";
 import {
   bookableItemParams,
@@ -89,10 +90,21 @@ export function setupPage() {
 export function renderPage(
   initialEntry = "/booking/bookable-items/IN123",
   queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+  /** Rendered beside the page inside the booking layout, as the creation dialog is. */
+  layoutExtra?: ReactNode,
 ) {
   queryClient.setQueryData(getGetMyBookingPreferencesQueryKey(), inheritedBrowserBookingPreferences);
   const root = createRootRouteWithContext<{ queryClient: QueryClient }>()({ component: Outlet });
-  const bookingRoute = createRoute({ getParentRoute: () => root, path: "/booking", component: Outlet });
+  const bookingRoute = createRoute({
+    getParentRoute: () => root,
+    path: "/booking",
+    component: () => (
+      <BookingNoticesProvider>
+        {layoutExtra}
+        <Outlet />
+      </BookingNoticesProvider>
+    ),
+  });
   const router = createRouter({
     routeTree: root.addChildren([
       bookingRoute.addChildren([
@@ -101,6 +113,7 @@ export function renderPage(
           path: "/bookable-items/$globalId/{-$tab}/",
           params: bookableItemParams,
           validateSearch: bookableItemSearch,
+          staticData: { bookingNoticeHost: "item-detail" },
           // Mirrors the app route's tab check.
           beforeLoad: async ({ context, params, search }) => {
             if (await isBookableItemTabHidden(context.queryClient, params.globalId, params.tab)) {

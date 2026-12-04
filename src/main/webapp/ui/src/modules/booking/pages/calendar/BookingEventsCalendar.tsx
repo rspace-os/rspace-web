@@ -1,19 +1,13 @@
 import { CalendarCheck2Icon, PackageCheckIcon } from "lucide-react";
 import type * as React from "react";
-import { useCallback, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { BookableItemOption } from "@/modules/booking/creation/bookableItemOption";
 import type { BookingListDocument } from "@/modules/booking/domain/booking";
 import { todayInTimeZone } from "@/modules/booking/domain/bookingDisplayPreferences";
-import { useBookingNoticeHost } from "@/modules/booking/feedback/BookingNotices";
+import { useBookingNoticeAlerts } from "@/modules/booking/feedback/BookingNotices";
 import type { ResolvedCollectionConfig } from "@/modules/common/collection/config";
-import { useCreateTableListAlertsStore } from "@/modules/common/stores/tableListAlertsStore";
-import {
-  TableList,
-  type TableListAlert,
-  type TableListProps,
-  type TableListRuntimeFields,
-} from "@/modules/common/table-list/TableList";
+import { TableList, type TableListProps, type TableListRuntimeFields } from "@/modules/common/table-list/TableList";
 import type { FilterExpression, FilterState } from "@/modules/common/table-list/types";
 import { Button } from "@/modules/common/ui/button";
 import type { BookingConfiguration } from "../bookable-items/bookingConfiguration";
@@ -158,15 +152,7 @@ export function BookingEventsCalendar({
       )
     : undefined;
   // The two outer tables are never shown together, so they share one store; nested tables keep their own.
-  const alerts = useCreateTableListAlertsStore();
-  const deliverNotice = useCallback(
-    (alert: TableListAlert) => {
-      alerts.getState().push(alert);
-      return true;
-    },
-    [alerts],
-  );
-  useBookingNoticeHost("calendar", deliverNotice);
+  const alerts = useBookingNoticeAlerts("calendar");
   const todayValue = todayInTimeZone(timezone);
   const [editors, setEditors] = useState(() => new Map<string, BookingListDocument>());
   // Pin open cards by booking id so reconciliation can show new times without unmounting their drafts.

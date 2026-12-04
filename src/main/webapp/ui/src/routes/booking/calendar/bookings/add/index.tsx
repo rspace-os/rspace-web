@@ -5,6 +5,7 @@ import AddBookingPage from "@/modules/booking/pages/bookings/AddBookingPage";
 
 export const Route = createFileRoute("/booking/calendar/bookings/add/")({
   validateSearch: bookingFormSearch,
+  staticData: { bookingNoticeHost: "calendar" },
   loaderDeps: ({ search }) => ({ target: search.target }),
   loader: ({ context, deps }) => {
     if (deps.target === undefined) return;
