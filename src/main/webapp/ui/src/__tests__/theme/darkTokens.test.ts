@@ -1,3 +1,4 @@
+import { createTheme, type ThemeOptions } from "@mui/material/styles";
 import { decomposeColor, getContrastRatio, hslToRgb, recomposeColor } from "@mui/system";
 import { describe, expect, it, vi } from "vitest";
 import "@/__tests__/__mocks__/matchMedia";
@@ -78,6 +79,13 @@ describe("AMOLED", () => {
     expect(amoled?.palette.text.primary).toBe(dark?.palette.text.primary);
     expect(amoled?.palette.primary.dark).toBe(dark?.palette.primary.dark);
     expect(amoled?.palette.divider).toBe(dark?.palette.divider);
+  });
+
+  it("keeps the AMOLED scheme in themes derived from the standard one", () => {
+    // As KetcherDialog, IntegrationCard and the stoichiometry table derive theirs.
+    const derived = createTheme(theme as unknown as ThemeOptions, { shape: { borderRadius: 2 } });
+    expect(colorSchemesOf(derived).amoled?.palette.background.paper).toBe(AMOLED_PANEL);
+    expect(colorSchemesOf(derived).amoled?.palette.text.primary).toBe(colorSchemesOf(theme).dark?.palette.text.primary);
   });
 
   it.each(ACCENTS)("builds the %s AMOLED scheme from the accented dark one", (_, accent) => {
