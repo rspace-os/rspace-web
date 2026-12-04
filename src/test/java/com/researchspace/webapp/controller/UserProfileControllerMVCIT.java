@@ -713,6 +713,24 @@ public class UserProfileControllerMVCIT extends MVCTestBase {
   }
 
   @Test
+  public void theLanguagePreferenceCannotBeSetThroughTheGenericWriter() throws Exception {
+    User user = createAndSaveUser(CoreTestUtils.getRandomName(8));
+    logoutAndLoginAs(user);
+
+    MvcResult result =
+        mockMvc
+            .perform(
+                post("/userform/ajax/preference")
+                    .param("preference", Preference.UI_LANGUAGE.toString())
+                    .param("value", "fr-FR")
+                    .principal(new MockPrincipal(user.getUsername())))
+            .andReturn();
+
+    assertInstanceOf(IllegalArgumentException.class, result.getResolvedException());
+    assertEquals("", userMgr.getPreferenceForUser(user, Preference.UI_LANGUAGE).getValue());
+  }
+
+  @Test
   public void miniProfile() throws Exception {
     TestGroup g1 = createTestGroup(1);
     // set lastLoginDate != null
