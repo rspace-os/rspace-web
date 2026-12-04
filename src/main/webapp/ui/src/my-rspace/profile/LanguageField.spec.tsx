@@ -1,3 +1,5 @@
+import { QueryClient } from "@tanstack/react-query";
+import { cleanup, render } from "@testing-library/react";
 import type { Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
@@ -11,6 +13,8 @@ import {
   languagePreferenceHandlers,
   MANY_LANGUAGES,
 } from "@/modules/common/language/__tests__/languageMocks";
+import { MuiLanguageMenuStory } from "@/modules/common/language/LanguageMenus.story";
+import { LanguageMenuPage } from "@/modules/common/language/pageObjects/LanguageMenuPage";
 import { mountLanguagePreference } from "./LanguagePreferenceEntrypoint";
 
 const field = () => page.getByRole("combobox", { name: "Language" });
@@ -20,12 +24,17 @@ let container: HTMLElement;
 let reloads = 0;
 let reads = 0;
 
-function mount() {
+const newQueryClient = () => new QueryClient({ defaultOptions: { queries: { retry: false } } });
+
+function mount(queryClient = newQueryClient()) {
   container = document.createElement("div");
   container.id = "languagePreference";
   document.body.append(container);
-  root = mountLanguagePreference(container, () => {
-    reloads += 1;
+  root = mountLanguagePreference(container, {
+    queryClient,
+    reload: () => {
+      reloads += 1;
+    },
   });
 }
 
@@ -36,12 +45,27 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  cleanup();
   root?.unmount();
   root = undefined;
   container.remove();
 });
 
 describe("My Profile Language field", () => {
+  test("shares one read of the preference with the app bar", async () => {
+    worker.use(...languagePreferenceHandlers({ onRead: () => reads++ }));
+    const queryClient = newQueryClient();
+    render(<MuiLanguageMenuStory queryClient={queryClient} />);
+    mount(queryClient);
+    await expect.element(field()).toHaveValue("automatic");
+
+    const menu = new LanguageMenuPage(/^Account Menu/);
+    await menu.accountMenuButton.click();
+
+    await expect.element(menu.languageEntry).toBeVisible();
+    expect(reads).toBe(1);
+  });
+
   test("is absent when only one language is enabled", async () => {
     worker.use(
       ...languagePreferenceHandlers({
