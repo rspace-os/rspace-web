@@ -192,6 +192,14 @@ class LocaleFilterTest {
   }
 
   @Test
+  void repeatedAcceptLanguageLinesAreReadAsOneList() throws Exception {
+    MockHttpServletRequest request = request("/api/v2/maintenances", "ja-JP");
+    request.addHeader(HttpHeaders.ACCEPT_LANGUAGE, "fr-FR;q=0.8");
+
+    assertEquals(FR_FR, run(request, new MockHttpServletResponse()));
+  }
+
+  @Test
   void aMalformedAcceptLanguageIsIgnored() throws Exception {
     MockHttpServletRequest request = request("/api/v2/maintenances", "not;q=a-range");
 
