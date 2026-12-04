@@ -16,6 +16,7 @@ import com.researchspace.api.v1.model.ApiInventoryBulkOperationResult.InventoryB
 import com.researchspace.api.v1.model.ApiInventoryRecordInfo;
 import com.researchspace.api.v1.model.ApiInventoryRecordRevisionList;
 import com.researchspace.api.v1.service.impl.SpringMultipartFileAdapter;
+import com.researchspace.core.util.ResponseUtil;
 import com.researchspace.model.PaginationCriteria;
 import com.researchspace.model.User;
 import com.researchspace.model.inventory.InstrumentTemplate;
@@ -239,6 +240,9 @@ public class InstrumentTemplatesApiController extends BaseApiInventoryController
       @RequestAttribute(name = "user") User user,
       HttpServletResponse response)
       throws IOException {
+    // set before streaming, which commits the response; one day because the default icon for an
+    // unknown id comes from the WAR and can change between releases
+    response.setHeader("Cache-Control", "private, max-age=" + ResponseUtil.DAY);
     iconImageManager.getIconEntity(
         iconId, response.getOutputStream(), this::getDefaultInstrumentTemplateIcon);
   }
