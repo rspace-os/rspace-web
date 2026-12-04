@@ -39,6 +39,7 @@ import org.springframework.cache.Cache;
 import org.springframework.cache.CacheManager;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
 
 class UserPreferenceUniqueIT extends RealTransactionSpringTestBase {
@@ -180,6 +181,27 @@ class UserPreferenceUniqueIT extends RealTransactionSpringTestBase {
     assertThrows(
         IllegalArgumentException.class,
         () -> userMgr.setPreference(preference, "not a tag", user.getUsername()));
+  }
+
+  @Test
+  void aReadThatOverlapsASaveDoesNotRestoreTheOldValue() {
+    User user = createAndSaveUser(getRandomAlphabeticString("overlap"));
+    Preference preference = Preference.UI_LANGUAGE;
+    TransactionTemplate save = new TransactionTemplate(transactionManager);
+    save.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+
+    new TransactionTemplate(transactionManager)
+        .executeWithoutResult(
+            status -> {
+              // read before the save commits; the cache fills when this transaction commits
+              assertEquals("", userMgr.getPreferenceForUser(user, preference).getValue());
+              save.executeWithoutResult(
+                  saving -> userMgr.setPreference(preference, "fr-FR", user.getUsername()));
+            });
+
+    assertEquals("fr-FR", userMgr.getPreferenceForUser(user, preference).getValue());
+    assertEquals(
+        "fr-FR", userMgr.getPreferenceForUsername(user.getUsername(), preference).getValue());
   }
 
   @Test
