@@ -21,6 +21,10 @@
     background-color: #1b2124;
   }
 
+  :scope:where(.amoled) .isResizable {
+    background-color: #121718;
+  }
+
   :scope .fieldHint {
     background-image: url("/images/notice.png");
   }
@@ -29,8 +33,16 @@
     background-color: #273134;
   }
 
+  :scope:where(.amoled) #tagFldDiv {
+    background-color: #1f2629;
+  }
+
   :scope .singleLineFieldInDocViewMode {
     background-color: #1b2124;
+  }
+
+  :scope:where(.amoled) .singleLineFieldInDocViewMode {
+    background-color: #121718;
   }
 
   :scope .field-name {
@@ -41,9 +53,17 @@
     background-color: #273134;
   }
 
+  :scope:where(.amoled) #tmp_tag {
+    background-color: #1f2629;
+  }
+
   :scope .fieldLabel {
     background-color: #1b2124;
     border-color: #595959;
+  }
+
+  :scope:where(.amoled) .fieldLabel {
+    background-color: #121718;
   }
 
   :scope #insertInternalLink-button:disabled, :scope #insertInternalLink-button[disabled] {

@@ -12,13 +12,25 @@
     background-color: #273134;
   }
 
+  :scope:where(.amoled) .table_headRow, :scope:where(.amoled) .table_headRow th {
+    background-color: #1f2629;
+  }
+
   :scope .table_listRow {
     background-color: #1b2123;
+  }
+
+  :scope:where(.amoled) .table_listRow {
+    background-color: #121618;
   }
 
   :scope .table_listCell {
     background-color: #1b2123;
     border-color: #3e3e3e;
+  }
+
+  :scope:where(.amoled) .table_listCell {
+    background-color: #121618;
   }
 
   :scope .publicListButton {
@@ -42,7 +54,15 @@
     background-color: #273134;
   }
 
+  :scope:where(.amoled) .breadcrumbForm {
+    background-color: #1f2629;
+  }
+
   :scope #multiUseBar {
     background-color: #273134;
+  }
+
+  :scope:where(.amoled) #multiUseBar {
+    background-color: #1f2629;
   }
 }

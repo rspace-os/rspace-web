@@ -28,13 +28,25 @@
     background-color: #273134;
   }
 
+  :scope:where(.amoled) .table_headRow, :scope:where(.amoled) .table_headRow th {
+    background-color: #1f2629;
+  }
+
   :scope .table_listRow {
     background-color: #1b2123;
+  }
+
+  :scope:where(.amoled) .table_listRow {
+    background-color: #121618;
   }
 
   :scope .table_listCell {
     background-color: #1b2123;
     border-color: #3e3e3e;
+  }
+
+  :scope:where(.amoled) .table_listCell {
+    background-color: #121618;
   }
 
   :scope .temporary, :scope .temporary a, :scope .temporary a:visited, :scope .temporary a:hover, :scope .temporary a:active {
@@ -56,6 +68,10 @@
     background-color: #273134;
   }
 
+  :scope:where(.amoled) .topGreyBar {
+    background-color: #1f2629;
+  }
+
   :scope #searchSystemListButton {
     color: #fff;
     background-color: #33495b;
@@ -67,8 +83,16 @@
     border-color: #343434;
   }
 
+  :scope:where(.amoled) #userStats {
+    background-color: #121618;
+  }
+
   :scope .statsData {
     background-color: #161b1d;
+  }
+
+  :scope:where(.amoled) .statsData {
+    background-color: #0d1011;
   }
 
   :scope .pageTopButton {
@@ -90,6 +114,10 @@
     color: #f8dbae;
     background-color: #463e1b;
     border-color: currentColor;
+  }
+
+  :scope:where(.amoled) .warning {
+    background-color: #383115;
   }
 
   :scope #topBar a {

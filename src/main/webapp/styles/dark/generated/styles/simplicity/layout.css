@@ -9,6 +9,10 @@
     background-image: url("/images/greyedbgz.jpg");
   }
 
+  :scope:where(.amoled) div#header.impersonating {
+    background-color: #0d1011;
+  }
+
   :scope div#sub p.line {
     border-top-color: #454545;
   }

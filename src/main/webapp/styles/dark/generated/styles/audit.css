@@ -19,6 +19,10 @@
     background-color: #1b2123;
   }
 
+  :scope:where(.amoled) #renderedTable tr {
+    background-color: #121618;
+  }
+
   :scope .getAudit.asc {
     background-image: url("/images/arrow_down.png");
   }
