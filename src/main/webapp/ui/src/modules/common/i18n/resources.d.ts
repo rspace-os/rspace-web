@@ -7759,7 +7759,6 @@ export default interface Resources {
         "auroraCalibration": "Aurora calibration session",
         "beaconCellImaging": "Beacon cell imaging study",
         "bookingAlertsOverlap": "Booking alerts overlap fixture",
-        "bookingAlertsPast": "Booking alerts past fixture",
         "busyCalendar": "Busy calendar fixture",
         "calibrationRun": "Calibration run",
         "cellImaging": "Cell imaging",
