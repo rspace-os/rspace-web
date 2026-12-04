@@ -24,12 +24,9 @@ class Folder extends React.Component<any, any> {
       subfiles: [],
       open: false,
       selectedFiles: [],
+      loaded: false,
     };
   }
-
-  componentDidMount = () => {
-    this.getSubfiles();
-  };
 
   // biome-ignore lint/suspicious/noExplicitAny: initial biome migration
   componentDidUpdate(oldProps: any) {
@@ -46,31 +43,56 @@ class Folder extends React.Component<any, any> {
     }
   }
 
-  getSubfiles = () => {
-    axios
+  // biome-ignore lint/suspicious/noExplicitAny: initial biome migration
+  fetchListing = (): Promise<Array<any>> => {
+    const { listingCache, folder } = this.props;
+    const cached = listingCache.get(folder.id);
+    if (cached) return cached;
+    const request = axios
       .get("/fileTree/ajax/files", {
-        params: { dir: this.props.folder.id },
+        params: { dir: folder.id },
       })
-      .then((response) => {
-        const selectedFiles = this.props.selected
-          ? // biome-ignore lint/suspicious/noExplicitAny: initial biome migration
-            response.data.ajaxReturnObject.data.map((f: any) => f.globalId)
-          : response.data.ajaxReturnObject.data
-              // biome-ignore lint/suspicious/noExplicitAny: initial biome migration
-              .map((f: any) => f.globalId)
-              // biome-ignore lint/suspicious/noExplicitAny: initial biome migration
-              .filter((id: any) => this.props.globalSelect.includes(id));
-        this.setState({
-          subfiles: response.data.ajaxReturnObject.data,
-          selectedFiles,
-        });
-      });
+      .then((response) => response.data.ajaxReturnObject.data);
+    listingCache.set(folder.id, request);
+    request.catch(() => listingCache.delete(folder.id));
+    return request;
   };
+
+  /*
+   * Resolves once the children are committed to state, so callers can read
+   * this.state.subfiles and this.state.selectedFiles.
+   */
+  getSubfiles = (): Promise<void> =>
+    this.fetchListing().then(
+      (subfiles) =>
+        new Promise<void>((resolve) => {
+          const selectedFiles = this.props.selected
+            ? // biome-ignore lint/suspicious/noExplicitAny: initial biome migration
+              subfiles.map((f: any) => f.globalId)
+            : subfiles
+                // biome-ignore lint/suspicious/noExplicitAny: initial biome migration
+                .map((f: any) => f.globalId)
+                // biome-ignore lint/suspicious/noExplicitAny: initial biome migration
+                .filter((id: any) => this.props.globalSelect.includes(id));
+          this.setState({ subfiles, selectedFiles, loaded: true }, () => resolve());
+        }),
+    );
 
   // biome-ignore lint/suspicious/noExplicitAny: initial biome migration
   openFolder = (event: any) => {
     if (event.target.tagName.toUpperCase() !== "INPUT") {
+      if (!this.state.open && !this.state.loaded) {
+        void this.getSubfiles();
+      }
       this.setState({ open: !this.state.open });
+    }
+  };
+
+  toggleSelect = () => {
+    if (this.state.loaded) {
+      this.updateSelfSelect();
+    } else {
+      void this.getSubfiles().then(() => this.updateSelfSelect());
     }
   };
 
@@ -170,6 +192,7 @@ class Folder extends React.Component<any, any> {
           parentSelected={this.props.selected}
           parentOpen={this.state.open}
           globalSelect={this.props.globalSelect}
+          listingCache={this.props.listingCache}
         />
       );
     }
@@ -197,8 +220,9 @@ class Folder extends React.Component<any, any> {
               color="primary"
               edge="start"
               checked={this.props.selected}
-              onChange={this.updateSelfSelect}
+              onChange={this.toggleSelect}
               sx={{ padding: 0 }}
+              slotProps={{ input: { "aria-label": this.props.folder.name } }}
               data-test-id={`select-folder-${this.props.folder.globalId}`}
             />
             {this.props.folder.notebook ? (
@@ -208,7 +232,7 @@ class Folder extends React.Component<any, any> {
             )}
           </ListItemIcon>
           <ListItemText primary={this.props.folder.name} />
-          {this.state.subfiles.length > 0 &&
+          {(!this.state.loaded || this.state.subfiles.length > 0) &&
             (this.state.open ? <FontAwesomeIcon icon={faChevronUp} /> : <FontAwesomeIcon icon={faChevronDown} />)}
         </ListItem>
         {this.state.subfiles.length > 0 && (
