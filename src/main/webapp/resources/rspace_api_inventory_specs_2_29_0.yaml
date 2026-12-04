@@ -6470,13 +6470,13 @@ components:
               minimum: 0
               maximum: 255.15
         - title: Fahrenheit
-          description: Fahrenheit, from -459.669 to -0.4.
+          description: Fahrenheit, from -459.67 to -0.4.
           properties:
             unitId:
               enum:
                 - 10
             numericValue:
-              minimum: -459.669
+              minimum: -459.67
               maximum: -0.4
       example:
         numericValue: -80
