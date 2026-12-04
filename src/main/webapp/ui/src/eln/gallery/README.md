@@ -69,8 +69,12 @@ to their type, while NetworkFiles are organised by their filestore.
 
 ### External Service Integration
 
-- **`useCollabora.ts`** - Collabora Online document editing integration
-- **`useOfficeOnline.ts`** - Microsoft Office Online editing capabilities
+- **`useCollabora.ts`** - Collabora Online document editing integration; the
+  supported extensions are one shared query, sent only when the deployment
+  property enables Collabora
+- **`useOfficeOnline.ts`** - Microsoft Office Online editing capabilities; the
+  supported extensions are one shared query, sent only when the deployment
+  property enables Office Online
 - **`CallableAsposePreview.tsx`** - Document preview using Aspose services
 - **`CallableSnapGenePreview.tsx`** - DNA sequence file preview integration
 

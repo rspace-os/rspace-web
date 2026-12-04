@@ -1,16 +1,9 @@
-import React from "react";
+import { useQuery } from "@tanstack/react-query";
 import axios from "@/common/axios";
+import { deploymentPropertyQueryClient, wopiSupportedExtsQueryKeys } from "@/hooks/api/deploymentPropertyQueryClient";
 import * as Parsers from "../../util/parsers";
 
-/**
- * This context is a performance optimisation. By storing the set of supported
- * file extensions in a context at the root of the application, the network
- * call to get this list need not be made by each and every component that uses
- * the information.
- */
-export const CollaboraContext: React.Context<{
-  supportedExts: Set<string> | null;
-}> = React.createContext({ supportedExts: null as Set<string> | null });
+const EMPTY = new Set<string>();
 
 /**
  * For fetching metadata about the integration with Collabora.
@@ -20,11 +13,13 @@ export const CollaboraContext: React.Context<{
  * in a new tab in the relevant LibreOffice product, and any saved changes are
  * propagated back to RSpace as a new version of that document.
  *
- * To check if Collabora is enabled, check the `collabora.wopi.enabled`
- * depeloyment property with
- *   const collaboraEnabled = useDeploymentProperty("collabora.wopi.enabled");
+ * Pass `enabled` from the `collabora.wopi.enabled` deployment property, so that
+ * no request is made while the integration is off. The set is fetched at most
+ * once per page load and shared, including any in-flight request, by every
+ * caller through `deploymentPropertyQueryClient`. A failed request is retried
+ * the next time a caller mounts, not on window focus or reconnect.
  */
-export default function useCollabora(): {
+export default function useCollabora({ enabled }: { enabled: boolean }): {
   /**
    * The set of file extensions supported by Collabora.
    */
@@ -34,29 +29,28 @@ export default function useCollabora(): {
    * Whilst loading the set, and in the event that the network request fails,
    * this set is empty so that when the UI code queries whether the selected
    * file's extension is in the set it will not find it and thus the "Edit"
-   * button will not be shown. As such, we don't need to expose the complexity
-   * of promises and FetchingData to the caller.
+   * button will not be shown. This is why this is useQuery and not a suspense
+   * query: it is gated by `enabled`, and callers rely on the empty set rather
+   * than suspending or throwing.
    */
-  const [supportedExts, setSupportedExts] = React.useState<Set<string>>(new Set());
-  const context = React.useContext(CollaboraContext);
-
-  React.useEffect(() => {
-    if (context.supportedExts !== null) {
-      setSupportedExts(context.supportedExts);
-      return;
-    }
-    void axios.get<unknown>("/collaboraOnline/supportedExts").then(({ data }) => {
-      Parsers.isObject(data)
-        .flatMap(Parsers.isNotNull)
-        .do((obj) => {
-          const newSupportedExts: Set<string> = new Set(Object.keys(obj));
-          setSupportedExts(newSupportedExts);
-          context.supportedExts = newSupportedExts;
-        });
-    });
-    // we should probably store the result in session storage
-    // as it doesn't need to be loaded everytime this component is mounted
-  }, []);
-
-  return { supportedExts };
+  const query = useQuery(
+    {
+      queryKey: wopiSupportedExtsQueryKeys.collabora,
+      queryFn: async () => {
+        const { data } = await axios.get<unknown>("/collaboraOnline/supportedExts");
+        return Parsers.isObject(data)
+          .flatMap(Parsers.isNotNull)
+          .map((obj) => new Set(Object.keys(obj)))
+          .elseThrow();
+      },
+      enabled,
+      staleTime: Infinity,
+      gcTime: Infinity,
+      retry: false,
+      refetchOnWindowFocus: false,
+      refetchOnReconnect: false,
+    },
+    deploymentPropertyQueryClient,
+  );
+  return { supportedExts: query.data ?? EMPTY };
 }
