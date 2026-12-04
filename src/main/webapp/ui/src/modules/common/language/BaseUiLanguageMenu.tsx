@@ -35,12 +35,16 @@ function LanguageSubmenu() {
         </span>
         <ChevronRightIcon aria-hidden="true" className="size-4 text-muted-foreground" />
       </MenuPrimitive.SubmenuTrigger>
-      {/* About eight languages tall, then it scrolls; typing a letter jumps to a language. */}
+      {/*
+       * About eight languages tall, then it scrolls; typing a letter jumps to a language. On a phone neither side of the
+       * account menu fits it: it opens below Language, shifted and narrowed to stay on screen, and long names wrap.
+       */}
       <MenuContent
         align="start"
         sideOffset={4}
+        collisionAvoidance={{ align: "shift" }}
         aria-label={t("language.menu.label")}
-        className="max-h-[min(--spacing(76),var(--available-height))] w-max min-w-60 overflow-y-auto overscroll-contain whitespace-nowrap"
+        className="max-h-[min(--spacing(76),var(--available-height))] w-max max-w-(--available-width) min-w-60 overflow-y-auto overscroll-contain"
       >
         <MenuPrimitive.RadioGroup
           value={current}
@@ -54,7 +58,7 @@ function LanguageSubmenu() {
               <CheckIcon aria-hidden="true" className="size-4" />
             </MenuPrimitive.RadioItemIndicator>
             {t("language.automatic")}
-            <span className="ml-auto pl-4 text-muted-foreground">
+            <span className="ml-auto pl-4 text-right text-muted-foreground">
               <NativeName language={findLanguage(preference, preference.automaticLanguage)} />
             </span>
           </MenuPrimitive.RadioItem>
@@ -72,7 +76,7 @@ function LanguageSubmenu() {
                   <CheckIcon aria-hidden="true" className="size-4" />
                 </MenuPrimitive.RadioItemIndicator>
                 <NativeName language={language} />
-                {otherName ? <span className="ml-auto pl-4 text-muted-foreground">{otherName}</span> : null}
+                {otherName ? <span className="ml-auto pl-4 text-right text-muted-foreground">{otherName}</span> : null}
               </MenuPrimitive.RadioItem>
             );
           })}
