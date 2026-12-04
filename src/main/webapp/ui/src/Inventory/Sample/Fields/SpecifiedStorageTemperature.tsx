@@ -22,7 +22,7 @@ import {
   temperatureFromTo,
   temperatureProblem,
 } from "../../../stores/definitions/Units";
-import { parseTypedNumber } from "../../../util/decimals";
+import { amountIsStorable, parseTypedNumber } from "../../../util/decimals";
 import BatchFormField from "../../components/Inputs/BatchFormField";
 
 const asText = (value: number): string => (Number.isNaN(value) ? "" : `${value}`);
@@ -140,7 +140,7 @@ function SpecifiedStorageTemperature({
     if (!sameRange(lastEmitted.current, incoming)) {
       // A cancel or another record replaced the values, so the form's error state must follow them.
       source.current = null;
-      reportErrorState(incoming);
+      if (!disabled) reportErrorState(incoming);
     }
     setMin(incoming.min);
     setMax(incoming.max);
@@ -210,11 +210,11 @@ function SpecifiedStorageTemperature({
   const hasError =
     !isValidTemperature({ numericValue: min, unitId }) || !isValidTemperature({ numericValue: max, unitId });
   // A conversion rounds to 3 decimal places, so switching unit would silently fix an over-precise
-  // value; below absolute zero stays switchable, since another unit is a legitimate way to correct it.
-  const unitSwitchBlocked = [min, max].some((value) => {
-    const problem = temperatureProblem({ numericValue: value, unitId });
-    return problem === "tooManyDecimals" || problem === "invalid";
-  });
+  // value, even one also below absolute zero; a 3-decimal value below absolute zero stays
+  // switchable, since another unit is a legitimate way to correct it.
+  const unitSwitchBlocked = [min, max].some(
+    (value) => temperatureProblem({ numericValue: value, unitId }) === "invalid" || !amountIsStorable(value),
+  );
 
   return (
     <BatchFormField
