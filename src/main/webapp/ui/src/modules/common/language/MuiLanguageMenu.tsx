@@ -10,7 +10,7 @@ import MenuItem from "@mui/material/MenuItem";
 import MenuList from "@mui/material/MenuList";
 import Paper, { paperClasses } from "@mui/material/Paper";
 import Popper from "@mui/material/Popper";
-import { type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from "react";
+import { type KeyboardEvent, type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import AccentMenuItem from "@/components/AccentMenuItem";
 import type { MuiLanguageMenuSlot } from "@/components/AppBar";
@@ -43,15 +43,7 @@ function LanguageMenuItem({ closeAccountMenu }: { closeAccountMenu: () => void }
   const preference = useLanguagePreference();
   const { save, isSaving } = useLanguageChoice();
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
-  // The Popper instance, to place the submenu again once the account menu has finished growing.
-  const popper = useRef<{ update: () => unknown } | null>(null);
   const accountMenu = anchor?.closest<HTMLElement>(`.${paperClasses.root}`) ?? null;
-  // Opened while the account menu still grows, the submenu was placed against its transform; place it again.
-  useEffect(() => {
-    const place = () => popper.current?.update();
-    accountMenu?.addEventListener("transitionend", place);
-    return () => accountMenu?.removeEventListener("transitionend", place);
-  }, [accountMenu]);
   if (!canChoose(preference)) return null;
   const inLanguage = pageLanguage();
   const current = currentChoice(preference);
@@ -100,9 +92,6 @@ function LanguageMenuItem({ closeAccountMenu }: { closeAccountMenu: () => void }
         open={Boolean(anchor)}
         anchorEl={anchor}
         container={accountMenu}
-        popperRef={(instance) => {
-          popper.current = instance;
-        }}
         placement="left-start"
         popperOptions={{ strategy: "fixed" }}
         // On a phone neither side of the account menu fits it: keep it on screen, over the account menu.
