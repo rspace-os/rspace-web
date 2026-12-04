@@ -54,7 +54,6 @@
       "auroraCalibration": "Aurora calibration session",
       "beaconCellImaging": "Beacon cell imaging study",
       "cometProteomics": "Comet proteomics analysis",
-      "bookingAlertsPast": "Booking alerts past fixture",
       "bookingAlertsOverlap": "Booking alerts overlap fixture",
       "overlappingProteomicsRun": "Overlapping proteomics run",
       "lateSpin": "Late spin until midnight",

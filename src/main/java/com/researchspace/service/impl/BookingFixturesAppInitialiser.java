@@ -25,7 +25,6 @@ import com.researchspace.service.inventory.ContainerApiManager;
 import com.researchspace.service.inventory.InstrumentEntityApiManager;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
-import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.ZoneId;
 import java.time.temporal.TemporalAdjusters;
@@ -56,10 +55,10 @@ public class BookingFixturesAppInitialiser extends AbstractAppInitializor {
   private static final int SEARCH_EVENT_FIXTURE_COUNT = SEARCH_EVENT_FIXTURE_MESSAGE_KEYS.size();
   private static final List<BookingOpeningHoursEntry> STANDARD_FIXTURE_OPENING_HOURS =
       schedule("08:00", "17:00", 1, 2, 3, 4, 5, 6, 7);
-  private static final BookingSchedulingSettings.Patch BLOCKOUT_FIXTURE_SETTINGS =
+  static final BookingSchedulingSettings.Patch BLOCKOUT_FIXTURE_SETTINGS =
       new BookingSchedulingSettings.Patch(
           null, STANDARD_FIXTURE_OPENING_HOURS, null, null, null, null);
-  private static final BookingSchedulingSettings.Patch ALERT_FIXTURE_SETTINGS =
+  static final BookingSchedulingSettings.Patch ALERT_FIXTURE_SETTINGS =
       new BookingSchedulingSettings.Patch(
           15L, STANDARD_FIXTURE_OPENING_HOURS, null, null, 60L, false);
 
@@ -248,104 +247,128 @@ public class BookingFixturesAppInitialiser extends AbstractAppInitializor {
                   owner, sysadmin, GroupType.LAB_GROUP, owner, restrictedInstrumentOwner));
     }
 
-    List<Instrument> instruments = new ArrayList<>();
-    List<Instrument> schedulingEdgeInstruments = new ArrayList<>();
     List<Instrument> bookingCardInstruments = new ArrayList<>();
-    List<Instrument> busyCalendarInstruments =
+    FixtureInstruments ownedInstruments =
         asUser(
             FIXTURE_USER,
             devUserPassword,
             () -> {
               Instrument confocal =
-                  ensureInstrument(message("bookingFixtures.instruments.confocal"), owner);
-              moveToParent(
+                  inventoryFixtures.ensureInstrument(
+                      inventoryFixtures.message("bookingFixtures.instruments.confocal"), owner);
+              inventoryFixtures.moveToParent(
                   confocal,
-                  ensureContainer(message("bookingFixtures.containers.imagingLab"), owner, false));
-              instruments.add(confocal);
-
-              Instrument electron =
-                  ensureInstrument(
-                      message("bookingFixtures.instruments.electronMicroscope"), owner);
-              moveToParent(
-                  electron,
-                  ensureContainer(message("bookingFixtures.containers.cryoEmSuite"), owner, false));
-              instruments.add(electron);
-
-              Instrument massSpectrometer =
-                  ensureInstrument(message("bookingFixtures.instruments.massSpectrometer"), owner);
-              moveToParent(massSpectrometer, containerDao.getWorkbenchForUser(owner));
-              instruments.add(massSpectrometer);
-
-              Instrument flowCytometer =
-                  ensureInstrument(message("bookingFixtures.instruments.flowCytometer"), owner);
-              moveToParent(
-                  flowCytometer,
-                  ensureContainer(
-                      message("bookingFixtures.containers.longCellAnalysisFacility"),
+                  inventoryFixtures.ensureContainer(
+                      inventoryFixtures.message("bookingFixtures.containers.imagingLab"),
                       owner,
                       false));
-              instruments.add(flowCytometer);
 
-              Instrument noParent =
-                  ensureInstrument(
-                      message("bookingFixtures.instruments.noParentCentrifuge"), owner);
-              removeFromParent(noParent);
-              instruments.add(noParent);
+              Instrument electronMicroscope =
+                  inventoryFixtures.ensureInstrument(
+                      inventoryFixtures.message("bookingFixtures.instruments.electronMicroscope"),
+                      owner);
+              inventoryFixtures.moveToParent(
+                  electronMicroscope,
+                  inventoryFixtures.ensureContainer(
+                      inventoryFixtures.message("bookingFixtures.containers.cryoEmSuite"),
+                      owner,
+                      false));
 
-              Instrument deletedLocation =
-                  ensureInstrument(
-                      message("bookingFixtures.instruments.deletedLocationSequencer"), owner);
+              Instrument massSpectrometer =
+                  inventoryFixtures.ensureInstrument(
+                      inventoryFixtures.message("bookingFixtures.instruments.massSpectrometer"),
+                      owner);
+              inventoryFixtures.moveToParent(
+                  massSpectrometer, containerDao.getWorkbenchForUser(owner));
+
+              Instrument flowCytometer =
+                  inventoryFixtures.ensureInstrument(
+                      inventoryFixtures.message("bookingFixtures.instruments.flowCytometer"),
+                      owner);
+              inventoryFixtures.moveToParent(
+                  flowCytometer,
+                  inventoryFixtures.ensureContainer(
+                      inventoryFixtures.message(
+                          "bookingFixtures.containers.longCellAnalysisFacility"),
+                      owner,
+                      false));
+
+              Instrument noParentCentrifuge =
+                  inventoryFixtures.ensureInstrument(
+                      inventoryFixtures.message("bookingFixtures.instruments.noParentCentrifuge"),
+                      owner);
+              inventoryFixtures.removeFromParent(noParentCentrifuge);
+
+              Instrument deletedLocationSequencer =
+                  inventoryFixtures.ensureInstrument(
+                      inventoryFixtures.message(
+                          "bookingFixtures.instruments.deletedLocationSequencer"),
+                      owner);
               Container deletedParent =
-                  ensureContainer(
-                      message("bookingFixtures.containers.deletedInstrumentRoom"), owner, true);
-              if (deletedParent.isDeleted() && !hasParent(deletedLocation, deletedParent)) {
+                  inventoryFixtures.ensureContainer(
+                      inventoryFixtures.message("bookingFixtures.containers.deletedInstrumentRoom"),
+                      owner,
+                      true);
+              if (deletedParent.isDeleted()
+                  && !inventoryFixtures.hasParent(deletedLocationSequencer, deletedParent)) {
                 deletedParent.setRecordDeleted(false);
                 containerDao.save(deletedParent);
               }
-              moveToParent(deletedLocation, deletedParent);
+              inventoryFixtures.moveToParent(deletedLocationSequencer, deletedParent);
               if (!deletedParent.isDeleted()) {
                 deletedParent.setRecordDeleted(true);
                 containerDao.save(deletedParent);
               }
-              instruments.add(deletedLocation);
 
-              bookingCardInstruments.add(
-                  ensureInstrument(message("bookingFixtures.instruments.bookingCardSetup"), owner));
-              bookingCardInstruments.add(
-                  ensureInstrument(message("bookingFixtures.instruments.bookingCardBook"), owner));
-              bookingCardInstruments.add(
-                  ensureInstrument(
-                      message("bookingFixtures.instruments.bookingCardDisabled"), owner));
-              bookingCardInstruments.add(
-                  ensureInstrument(
-                      message("bookingFixtures.instruments.bookingCardArchived"), owner));
+              for (String key :
+                  List.of(
+                      "bookingFixtures.instruments.bookingCardSetup",
+                      "bookingFixtures.instruments.bookingCardBook",
+                      "bookingFixtures.instruments.bookingCardDisabled",
+                      "bookingFixtures.instruments.bookingCardArchived")) {
+                bookingCardInstruments.add(
+                    inventoryFixtures.ensureInstrument(inventoryFixtures.message(key), owner));
+              }
 
-              List<Instrument> busyCalendar = ensureBusyCalendarInstruments(owner);
-              instruments.add(
-                  ensureInstrument(message("bookingFixtures.instruments.bookingAlerts"), owner));
-              schedulingEdgeInstruments.add(
-                  ensureInstrument(
-                      message("bookingFixtures.instruments.aucklandPcrCycler"), owner));
-              schedulingEdgeInstruments.add(
-                  ensureInstrument(
-                      message("bookingFixtures.instruments.honoluluDiffractometer"), owner));
-              schedulingEdgeInstruments.add(
-                  ensureInstrument(
-                      message("bookingFixtures.instruments.kolkataNmrSpectrometer"), owner));
-              schedulingEdgeInstruments.add(
-                  ensureInstrument(
-                      message("bookingFixtures.instruments.closedDayIncubator"), owner));
-              return busyCalendar;
+              List<Instrument> busyCalendar =
+                  inventoryFixtures.ensureBusyCalendarInstruments(
+                      owner, BUSY_CALENDAR_INSTRUMENT_COUNT);
+              return new FixtureInstruments(
+                  confocal,
+                  electronMicroscope,
+                  massSpectrometer,
+                  flowCytometer,
+                  noParentCentrifuge,
+                  deletedLocationSequencer,
+                  inventoryFixtures.ensureInstrument(
+                      inventoryFixtures.message("bookingFixtures.instruments.bookingAlerts"),
+                      owner),
+                  inventoryFixtures.ensureInstrument(
+                      inventoryFixtures.message("bookingFixtures.instruments.aucklandPcrCycler"),
+                      owner),
+                  inventoryFixtures.ensureInstrument(
+                      inventoryFixtures.message(
+                          "bookingFixtures.instruments.honoluluDiffractometer"),
+                      owner),
+                  inventoryFixtures.ensureInstrument(
+                      inventoryFixtures.message(
+                          "bookingFixtures.instruments.kolkataNmrSpectrometer"),
+                      owner),
+                  inventoryFixtures.ensureInstrument(
+                      inventoryFixtures.message("bookingFixtures.instruments.closedDayIncubator"),
+                      owner),
+                  busyCalendar);
             });
 
-    Instrument restrictedLocation =
+    Instrument restrictedLocationPlateReader =
         asUser(
             RESTRICTED_INSTRUMENT_OWNER,
             devUserPassword,
             () -> {
               Instrument instrument =
-                  ensureInstrument(
-                      message("bookingFixtures.instruments.restrictedLocationPlateReader"),
+                  inventoryFixtures.ensureInstrument(
+                      inventoryFixtures.message(
+                          "bookingFixtures.instruments.restrictedLocationPlateReader"),
                       restrictedInstrumentOwner);
               instrument.setSharingMode(InventorySharingMode.OWNER_ONLY);
               instrumentDao.save(instrument);
@@ -358,112 +381,128 @@ public class BookingFixturesAppInitialiser extends AbstractAppInitializor {
             devUserPassword,
             () -> {
               Container container =
-                  ensureContainer(
-                      message("bookingFixtures.containers.restrictedInstrumentRoom"),
+                  inventoryFixtures.ensureContainer(
+                      inventoryFixtures.message(
+                          "bookingFixtures.containers.restrictedInstrumentRoom"),
                       restrictedContainerOwner,
                       false);
               container.setSharingMode(InventorySharingMode.OWNER_ONLY);
               containerDao.save(container);
               return container;
             });
-    moveToParent(restrictedLocation, restrictedParent);
-    instruments.add(restrictedLocation);
-    // Indices 8 to 11 follow the plate reader so the earlier fixture indices stay stable.
-    instruments.addAll(schedulingEdgeInstruments);
+    inventoryFixtures.moveToParent(restrictedLocationPlateReader, restrictedParent);
 
     return new FixtureIds(
         owner.getId(),
         sysadmin.getId(),
-        instruments.stream().map(Instrument::getId).toList(),
+        new FixtureInstrumentIds(
+            ownedInstruments.confocal().getId(),
+            ownedInstruments.electronMicroscope().getId(),
+            ownedInstruments.massSpectrometer().getId(),
+            ownedInstruments.flowCytometer().getId(),
+            ownedInstruments.noParentCentrifuge().getId(),
+            ownedInstruments.deletedLocationSequencer().getId(),
+            ownedInstruments.bookingAlerts().getId(),
+            restrictedLocationPlateReader.getId(),
+            ownedInstruments.aucklandPcrCycler().getId(),
+            ownedInstruments.honoluluDiffractometer().getId(),
+            ownedInstruments.kolkataNmrSpectrometer().getId(),
+            ownedInstruments.closedDayIncubator().getId()),
         bookingCardInstruments.stream().map(Instrument::getId).toList(),
-        busyCalendarInstruments.stream().map(Instrument::getId).toList());
+        ownedInstruments.busyCalendar().stream().map(Instrument::getId).toList());
   }
 
   private void createBookingFixtures(FixtureIds fixtureIds) {
     User owner = userDao.get(fixtureIds.ownerId());
     User sysadmin = userDao.get(fixtureIds.sysadminId());
-    List<Instrument> instruments = reloadInstruments(fixtureIds.instrumentIds());
+    FixtureInstrumentIds ids = fixtureIds.instruments();
     List<Instrument> bookingCardInstruments =
         reloadInstruments(fixtureIds.bookingCardInstrumentIds());
     List<Instrument> busyCalendarInstruments =
         reloadInstruments(fixtureIds.busyCalendarInstrumentIds());
-    FixtureConfigurationSet fixtureConfigurationSet =
+    FixtureConfigurations fixtures =
         asUser(
             SYSADMIN_UNAME,
             SYSADMIN_PWD,
             () -> {
-              List<BookingConfiguration> configurations =
-                  List.of(
-                      ensureConfiguration(
-                          instruments.get(0), "Europe/Berlin", BLOCKOUT_FIXTURE_SETTINGS, sysadmin),
-                      ensureConfiguration(
-                          instruments.get(1),
+              FixtureConfigurations configured =
+                  new FixtureConfigurations(
+                      configured(
+                          ids.confocal(), "Europe/Berlin", BLOCKOUT_FIXTURE_SETTINGS, sysadmin),
+                      configured(
+                          ids.electronMicroscope(),
                           "America/New_York",
                           WEEKDAY_FIXTURE_SETTINGS,
                           sysadmin),
-                      ensureConfiguration(
-                          instruments.get(2), "UTC", DOUBLE_BOOKING_FIXTURE_SETTINGS, sysadmin),
-                      ensureConfiguration(instruments.get(3), "Asia/Singapore", sysadmin),
-                      ensureConfiguration(
-                          instruments.get(4),
+                      configured(
+                          ids.massSpectrometer(), "UTC", DOUBLE_BOOKING_FIXTURE_SETTINGS, sysadmin),
+                      configured(
+                          ids.flowCytometer(),
+                          "Asia/Singapore",
+                          BookingSchedulingSettings.Patch.empty(),
+                          sysadmin),
+                      configured(
+                          ids.noParentCentrifuge(),
                           "Europe/Berlin",
                           MIDNIGHT_CLOSE_FIXTURE_SETTINGS,
                           sysadmin),
-                      ensureConfiguration(
-                          instruments.get(5),
+                      configured(
+                          ids.deletedLocationSequencer(),
                           "Europe/Berlin",
                           WEEKDAY_ALL_DAY_FIXTURE_SETTINGS,
                           sysadmin),
-                      ensureConfiguration(
-                          instruments.get(6), "Europe/Berlin", ALERT_FIXTURE_SETTINGS, sysadmin),
-                      ensureConfiguration(
-                          instruments.get(7),
+                      configured(
+                          ids.bookingAlerts(), "Europe/Berlin", ALERT_FIXTURE_SETTINGS, sysadmin),
+                      configured(
+                          ids.restrictedLocationPlateReader(),
                           "Europe/Berlin",
                           VIEW_ONLY_FIXTURE_SETTINGS,
                           sysadmin),
-                      ensureConfiguration(
-                          instruments.get(8),
+                      configured(
+                          ids.aucklandPcrCycler(),
                           "Pacific/Auckland",
                           AUCKLAND_FIXTURE_SETTINGS,
                           sysadmin),
-                      ensureConfiguration(
-                          instruments.get(9),
+                      configured(
+                          ids.honoluluDiffractometer(),
                           "Pacific/Honolulu",
                           HONOLULU_FIXTURE_SETTINGS,
                           sysadmin),
-                      ensureConfiguration(
-                          instruments.get(10), "Asia/Kolkata", KOLKATA_FIXTURE_SETTINGS, sysadmin),
+                      configured(
+                          ids.kolkataNmrSpectrometer(),
+                          "Asia/Kolkata",
+                          KOLKATA_FIXTURE_SETTINGS,
+                          sysadmin),
                       // Opens every day until its events exist; the last sysadmin block closes two
                       // days.
-                      ensureConfiguration(instruments.get(11), "Europe/Berlin", sysadmin));
+                      configured(
+                          ids.closedDayIncubator(),
+                          "Europe/Berlin",
+                          BookingSchedulingSettings.Patch.empty(),
+                          sysadmin),
+                      busyCalendarInstruments.stream()
+                          .map(
+                              instrument ->
+                                  new ConfiguredInstrument(
+                                      instrument,
+                                      schedulingFixtures.ensureConfigurationState(
+                                          instrument,
+                                          true,
+                                          BookingConfigurationState.ACTIVE,
+                                          sysadmin)))
+                          .toList());
 
-              ensureConfigurationState(
+              schedulingFixtures.ensureConfigurationState(
                   bookingCardInstruments.get(1), true, BookingConfigurationState.ACTIVE, sysadmin);
-              ensureConfigurationState(
+              schedulingFixtures.ensureConfigurationState(
                   bookingCardInstruments.get(2), false, BookingConfigurationState.ACTIVE, sysadmin);
-              ensureConfigurationState(
+              schedulingFixtures.ensureConfigurationState(
                   bookingCardInstruments.get(3),
                   true,
                   BookingConfigurationState.ARCHIVED,
                   sysadmin);
-
-              List<BusyCalendarFixture> busyCalendarFixtures =
-                  busyCalendarInstruments.stream()
-                      .map(
-                          instrument ->
-                              new BusyCalendarFixture(
-                                  instrument,
-                                  ensureConfigurationState(
-                                      instrument,
-                                      true,
-                                      BookingConfigurationState.ACTIVE,
-                                      sysadmin)))
-                      .toList();
-              return new FixtureConfigurationSet(configurations, busyCalendarFixtures);
+              return configured;
             });
-
-    List<BookingConfiguration> configurations = fixtureConfigurationSet.configurations();
-    List<BusyCalendarFixture> busyCalendarFixtures = fixtureConfigurationSet.busyCalendarFixtures();
 
     LocalDate fixtureDate = LocalDate.now(FIXTURE_DATE_ZONE).plusDays(1);
     asUser(
@@ -471,149 +510,136 @@ public class BookingFixturesAppInitialiser extends AbstractAppInitializor {
         devUserPassword,
         () -> {
           ensureBooking(
-              instruments.get(0),
-              configurations.get(0),
+              fixtures.confocal(),
               fixtureDate,
               LocalTime.of(9, 0),
               LocalTime.of(10, 30),
-              message("bookingFixtures.purposes.cellImaging"),
+              "bookingFixtures.purposes.cellImaging",
               owner);
           ensureBooking(
-              instruments.get(0),
-              configurations.get(0),
+              fixtures.confocal(),
               fixtureDate,
               LocalTime.of(13, 0),
               LocalTime.of(14, 0),
-              message("bookingFixtures.purposes.calibrationRun"),
+              "bookingFixtures.purposes.calibrationRun",
               owner);
           ensureBooking(
-              instruments.get(1),
-              configurations.get(1),
+              fixtures.electronMicroscope(),
               firstOpenDayOnOrAfter(
-                  fixtureDate, BookingSchedulingSettings.from(configurations.get(1))),
+                  fixtureDate,
+                  BookingSchedulingSettings.from(fixtures.electronMicroscope().configuration())),
               LocalTime.of(10, 0),
               LocalTime.of(12, 0),
-              message("bookingFixtures.purposes.ultrastructureImaging"),
+              "bookingFixtures.purposes.ultrastructureImaging",
               owner);
           LocalDate massSpectrometerDate =
               firstOpenDayOnOrAfter(
-                  fixtureDate, BookingSchedulingSettings.from(configurations.get(2)));
+                  fixtureDate,
+                  BookingSchedulingSettings.from(fixtures.massSpectrometer().configuration()));
           ensureBooking(
-              instruments.get(2),
-              configurations.get(2),
+              fixtures.massSpectrometer(),
               massSpectrometerDate,
               LocalTime.of(8, 0),
               LocalTime.of(9, 30),
-              message("bookingFixtures.purposes.proteomicsRun"),
+              "bookingFixtures.purposes.proteomicsRun",
               owner);
           ensureBooking(
-              instruments.get(2),
-              configurations.get(2),
+              fixtures.massSpectrometer(),
               massSpectrometerDate,
               LocalTime.of(8, 30),
               LocalTime.of(9, 30),
-              message("bookingFixtures.purposes.overlappingProteomicsRun"),
+              "bookingFixtures.purposes.overlappingProteomicsRun",
               owner);
           ensureBooking(
-              instruments.get(3),
-              configurations.get(3),
+              fixtures.flowCytometer(),
               fixtureDate,
               LocalTime.of(14, 0),
               LocalTime.of(16, 0),
-              message("bookingFixtures.purposes.cellSorting"),
+              "bookingFixtures.purposes.cellSorting",
               owner);
           ensureBooking(
-              instruments.get(3),
-              configurations.get(3),
+              fixtures.flowCytometer(),
               fixtureDate,
               LocalTime.of(23, 30),
               LocalTime.of(0, 30),
-              message("bookingFixtures.purposes.overnightAnalysis"),
+              "bookingFixtures.purposes.overnightAnalysis",
               owner);
           ensureBooking(
-              instruments.get(4),
-              configurations.get(4),
+              fixtures.noParentCentrifuge(),
               fixtureDate.with(TemporalAdjusters.nextOrSame(DayOfWeek.SATURDAY)),
               LocalTime.of(22, 0),
               LocalTime.of(0, 0),
-              message("bookingFixtures.purposes.lateSpin"),
+              "bookingFixtures.purposes.lateSpin",
               owner);
           LocalDate sequencerMonday = fixtureDate.with(TemporalAdjusters.next(DayOfWeek.MONDAY));
-          ensureEvent(
-              instruments.get(5),
-              configurations.get(5),
+          schedulingFixtures.ensureEvent(
+              fixtures.deletedLocationSequencer().instrument(),
+              fixtures.deletedLocationSequencer().configuration(),
               sequencerMonday.atStartOfDay(),
               sequencerMonday.plusDays(2).atStartOfDay(),
               BookingEventKind.BOOKING,
-              message("bookingFixtures.purposes.twoDaySequencingRun"),
+              inventoryFixtures.message("bookingFixtures.purposes.twoDaySequencingRun"),
               owner);
           // Auckland's 09:00 is the previous European evening, so start a day later to stay future.
           ensureBooking(
-              instruments.get(8),
-              configurations.get(8),
+              fixtures.aucklandPcrCycler(),
               fixtureDate.plusDays(1),
               LocalTime.of(9, 0),
               LocalTime.of(10, 0),
-              message("bookingFixtures.purposes.pcrAmplification"),
+              "bookingFixtures.purposes.pcrAmplification",
               owner);
           ensureBooking(
-              instruments.get(9),
-              configurations.get(9),
+              fixtures.honoluluDiffractometer(),
               firstOpenDayOnOrAfter(
-                  fixtureDate, BookingSchedulingSettings.from(configurations.get(9))),
+                  fixtureDate,
+                  BookingSchedulingSettings.from(
+                      fixtures.honoluluDiffractometer().configuration())),
               LocalTime.of(18, 0),
               LocalTime.of(19, 0),
-              message("bookingFixtures.purposes.crystalScreening"),
+              "bookingFixtures.purposes.crystalScreening",
               owner);
           ensureBooking(
-              instruments.get(10),
-              configurations.get(10),
+              fixtures.kolkataNmrSpectrometer(),
               fixtureDate,
               LocalTime.of(10, 15),
               LocalTime.of(11, 30),
-              message("bookingFixtures.purposes.quarterHourNmr"),
+              "bookingFixtures.purposes.quarterHourNmr",
               owner);
           ensureBooking(
-              instruments.get(11),
-              configurations.get(11),
+              fixtures.closedDayIncubator(),
               fixtureDate.plusDays(2),
               LocalTime.of(10, 0),
               LocalTime.of(11, 0),
-              message("bookingFixtures.purposes.closedDayBooking"),
+              "bookingFixtures.purposes.closedDayBooking",
               owner);
 
           LocalDate busyCalendarWeekStart =
               fixtureDate.with(TemporalAdjusters.next(DayOfWeek.MONDAY));
-          String busyCalendarPurpose = message("bookingFixtures.purposes.busyCalendar");
-          for (int instrumentIndex = 0;
-              instrumentIndex < busyCalendarFixtures.size();
-              instrumentIndex++) {
+          List<ConfiguredInstrument> busyCalendar = fixtures.busyCalendar();
+          for (int instrumentIndex = 0; instrumentIndex < busyCalendar.size(); instrumentIndex++) {
             LocalDate bookingDate = busyCalendarWeekStart.plusDays(instrumentIndex % 7);
             for (int eventIndex = 0;
                 eventIndex < BUSY_CALENDAR_EVENTS_PER_INSTRUMENT;
                 eventIndex++) {
               int startHour = 8 + (instrumentIndex % 4) + (eventIndex * 5);
               ensureBooking(
-                  busyCalendarFixtures.get(instrumentIndex).instrument(),
-                  busyCalendarFixtures.get(instrumentIndex).configuration(),
+                  busyCalendar.get(instrumentIndex),
                   bookingDate,
                   LocalTime.of(startHour, 0),
                   LocalTime.of(startHour, 45),
-                  busyCalendarPurpose,
+                  "bookingFixtures.purposes.busyCalendar",
                   owner);
             }
           }
           for (int searchIndex = 0;
               searchIndex < SEARCH_EVENT_FIXTURE_MESSAGE_KEYS.size();
               searchIndex++) {
-            BusyCalendarFixture searchFixture = busyCalendarFixtures.get(searchIndex);
             ensureBooking(
-                searchFixture.instrument(),
-                searchFixture.configuration(),
+                busyCalendar.get(searchIndex),
                 busyCalendarWeekStart.plusDays(searchIndex),
                 LocalTime.of(18, 0),
                 LocalTime.of(18, 45),
-                message(SEARCH_EVENT_FIXTURE_MESSAGE_KEYS.get(searchIndex)),
+                SEARCH_EVENT_FIXTURE_MESSAGE_KEYS.get(searchIndex),
                 owner);
           }
           log.info(
@@ -630,34 +656,25 @@ public class BookingFixturesAppInitialiser extends AbstractAppInitializor {
         SYSADMIN_PWD,
         () -> {
           ensureBooking(
-              instruments.get(6),
-              configurations.get(6),
-              fixtureDate.minusDays(1),
-              LocalTime.of(10, 0),
-              LocalTime.of(11, 0),
-              message("bookingFixtures.purposes.bookingAlertsPast"),
-              sysadmin);
-          ensureBooking(
-              instruments.get(6),
-              configurations.get(6),
+              fixtures.bookingAlerts(),
               fixtureDate,
               LocalTime.of(10, 0),
               LocalTime.of(11, 0),
-              message("bookingFixtures.purposes.bookingAlertsOverlap"),
+              "bookingFixtures.purposes.bookingAlertsOverlap",
               sysadmin);
 
           LocalDate maintenanceDate = fixtureDate.plusDays(3);
-          ensureEvent(
-              instruments.get(11),
-              configurations.get(11),
+          schedulingFixtures.ensureEvent(
+              fixtures.closedDayIncubator().instrument(),
+              fixtures.closedDayIncubator().configuration(),
               maintenanceDate.atTime(10, 0),
               maintenanceDate.atTime(12, 0),
               BookingEventKind.MAINTENANCE,
-              message("bookingFixtures.purposes.closedDayMaintenance"),
+              inventoryFixtures.message("bookingFixtures.purposes.closedDayMaintenance"),
               sysadmin);
           // Reruns rely on findFirstOverlap skipping both events before createBooking rejects them.
-          ensureConfiguration(
-              instruments.get(11),
+          schedulingFixtures.ensureConfiguration(
+              fixtures.closedDayIncubator().instrument(),
               "Europe/Berlin",
               closedDayFixtureSettings(
                   fixtureDate.plusDays(2).getDayOfWeek(), maintenanceDate.getDayOfWeek()),
@@ -679,88 +696,85 @@ public class BookingFixturesAppInitialiser extends AbstractAppInitializor {
     return instrumentIds.stream().map(instrumentDao::get).toList();
   }
 
-  private record FixtureConfigurationSet(
-      List<BookingConfiguration> configurations, List<BusyCalendarFixture> busyCalendarFixtures) {}
+  private ConfiguredInstrument configured(
+      Long instrumentId,
+      String timeZone,
+      BookingSchedulingSettings.Patch schedulingSettings,
+      User sysadmin) {
+    Instrument instrument = instrumentDao.get(instrumentId);
+    return new ConfiguredInstrument(
+        instrument,
+        schedulingFixtures.ensureConfiguration(instrument, timeZone, schedulingSettings, sysadmin));
+  }
 
-  private record BusyCalendarFixture(Instrument instrument, BookingConfiguration configuration) {}
+  private void ensureBooking(
+      ConfiguredInstrument fixture,
+      LocalDate date,
+      LocalTime startTime,
+      LocalTime endTime,
+      String purposeKey,
+      User owner) {
+    schedulingFixtures.ensureBooking(
+        fixture.instrument(),
+        fixture.configuration(),
+        date,
+        startTime,
+        endTime,
+        inventoryFixtures.message(purposeKey),
+        owner);
+  }
+
+  private record FixtureInstruments(
+      Instrument confocal,
+      Instrument electronMicroscope,
+      Instrument massSpectrometer,
+      Instrument flowCytometer,
+      Instrument noParentCentrifuge,
+      Instrument deletedLocationSequencer,
+      Instrument bookingAlerts,
+      Instrument aucklandPcrCycler,
+      Instrument honoluluDiffractometer,
+      Instrument kolkataNmrSpectrometer,
+      Instrument closedDayIncubator,
+      List<Instrument> busyCalendar) {}
+
+  private record FixtureInstrumentIds(
+      Long confocal,
+      Long electronMicroscope,
+      Long massSpectrometer,
+      Long flowCytometer,
+      Long noParentCentrifuge,
+      Long deletedLocationSequencer,
+      Long bookingAlerts,
+      Long restrictedLocationPlateReader,
+      Long aucklandPcrCycler,
+      Long honoluluDiffractometer,
+      Long kolkataNmrSpectrometer,
+      Long closedDayIncubator) {}
 
   private record FixtureIds(
       Long ownerId,
       Long sysadminId,
-      List<Long> instrumentIds,
+      FixtureInstrumentIds instruments,
       List<Long> bookingCardInstrumentIds,
       List<Long> busyCalendarInstrumentIds) {}
 
-  private List<Instrument> ensureBusyCalendarInstruments(User owner) {
-    return inventoryFixtures.ensureBusyCalendarInstruments(owner, BUSY_CALENDAR_INSTRUMENT_COUNT);
-  }
+  private record ConfiguredInstrument(Instrument instrument, BookingConfiguration configuration) {}
 
-  private void ensureEvent(
-      Instrument instrument,
-      BookingConfiguration configuration,
-      LocalDateTime localStart,
-      LocalDateTime localEnd,
-      BookingEventKind kind,
-      String purpose,
-      User owner) {
-    schedulingFixtures.ensureEvent(
-        instrument, configuration, localStart, localEnd, kind, purpose, owner);
-  }
-
-  private Instrument ensureInstrument(String name, User owner) {
-    return inventoryFixtures.ensureInstrument(name, owner);
-  }
-
-  private Container ensureContainer(String name, User owner, boolean includeDeleted) {
-    return inventoryFixtures.ensureContainer(name, owner, includeDeleted);
-  }
-
-  private String message(String key) {
-    return inventoryFixtures.message(key);
-  }
-
-  private void moveToParent(Instrument instrument, Container parent) {
-    inventoryFixtures.moveToParent(instrument, parent);
-  }
-
-  private boolean hasParent(Instrument instrument, Container parent) {
-    return inventoryFixtures.hasParent(instrument, parent);
-  }
-
-  private void removeFromParent(Instrument instrument) {
-    inventoryFixtures.removeFromParent(instrument);
-  }
-
-  private BookingConfiguration ensureConfiguration(
-      Instrument instrument, String timeZone, User sysadmin) {
-    return schedulingFixtures.ensureConfiguration(instrument, timeZone, sysadmin);
-  }
-
-  private BookingConfiguration ensureConfiguration(
-      Instrument instrument,
-      String timeZone,
-      BookingSchedulingSettings.Patch schedulingSettings,
-      User sysadmin) {
-    return schedulingFixtures.ensureConfiguration(
-        instrument, timeZone, schedulingSettings, sysadmin);
-  }
-
-  private BookingConfiguration ensureConfigurationState(
-      Instrument instrument, boolean enabled, BookingConfigurationState state, User sysadmin) {
-    return schedulingFixtures.ensureConfigurationState(instrument, enabled, state, sysadmin);
-  }
-
-  private void ensureBooking(
-      Instrument instrument,
-      BookingConfiguration configuration,
-      LocalDate date,
-      LocalTime startTime,
-      LocalTime endTime,
-      String purpose,
-      User owner) {
-    schedulingFixtures.ensureBooking(
-        instrument, configuration, date, startTime, endTime, purpose, owner);
-  }
+  private record FixtureConfigurations(
+      ConfiguredInstrument confocal,
+      ConfiguredInstrument electronMicroscope,
+      ConfiguredInstrument massSpectrometer,
+      ConfiguredInstrument flowCytometer,
+      ConfiguredInstrument noParentCentrifuge,
+      ConfiguredInstrument deletedLocationSequencer,
+      ConfiguredInstrument bookingAlerts,
+      ConfiguredInstrument restrictedLocationPlateReader,
+      ConfiguredInstrument aucklandPcrCycler,
+      ConfiguredInstrument honoluluDiffractometer,
+      ConfiguredInstrument kolkataNmrSpectrometer,
+      ConfiguredInstrument closedDayIncubator,
+      List<ConfiguredInstrument> busyCalendar) {}
 
   /** Returns {@code date} when it is an open weekday, otherwise the next open date after it. */
   static LocalDate firstOpenDayOnOrAfter(LocalDate date, BookingSchedulingSettings settings) {

@@ -36,7 +36,8 @@ The legacy `ResourceAccess` and role rows in the static SQL seed do not grant cu
 ## Service-created development fixtures
 
 Booking development data comes from
-`BookingFixturesAppInitialiser`, registered in `TestAppConfig` and `ProductionConfig`.
+`BookingFixturesAppInitialiser`, defined once in `BaseConfig` and registered with the
+startup initialisers in `TestAppConfig` and `ProductionConfig`.
 It runs only when `deployment.test.fb.instance=true` and `GlobalInitManager`
 identifies the first deployment. The property defaults to `false` and supports
 `run`, `prod`, and `prod-test`, including AWS feature-branch deployments using
@@ -58,7 +59,8 @@ with `liquibase.context=run,dev-test` and `-Drspace.booking.fixture.integration=
 The test retains that database rather than running the shared cleanup that removes
 seed data.
 
-Sources: [`TestAppConfig`](../../src/main/java/com/axiope/service/cfg/TestAppConfig.java),
+Sources: [`BaseConfig`](../../src/main/java/com/axiope/service/cfg/BaseConfig.java),
+[`TestAppConfig`](../../src/main/java/com/axiope/service/cfg/TestAppConfig.java),
 [`ProductionConfig`](../../src/main/java/com/axiope/service/cfg/ProductionConfig.java),
 [`BookingFixturesAppInitialiser`](../../src/main/java/com/researchspace/service/impl/BookingFixturesAppInitialiser.java),
 [`BookingFixturesProductionPermissionsIT`](../../src/test/java/com/researchspace/service/impl/BookingFixturesProductionPermissionsIT.java).
