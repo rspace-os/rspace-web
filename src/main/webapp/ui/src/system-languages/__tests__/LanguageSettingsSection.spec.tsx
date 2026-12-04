@@ -154,6 +154,20 @@ describe("Languages section", () => {
       await expect.element(sectionPage.reload).not.toBeInTheDocument();
       expect(hasFocus(sectionPage.save)).toBe(true);
     });
+
+    test("locks the draft until the reload arrives", async () => {
+      await saveOverConcurrentChange();
+      const releaseReads = configPage.settings.holdReads();
+      await sectionPage.press("Space");
+      await expect.element(sectionPage.enabled(GERMAN)).toBeDisabled();
+      await expect.element(sectionPage.defaultRadio(FRENCH)).toBeDisabled();
+      await expect.element(sectionPage.audience("choose")).toBeDisabled();
+
+      releaseReads();
+      await expect.element(sectionPage.enabled(GERMAN)).toBeChecked();
+      await expect.element(sectionPage.enabled(GERMAN)).toBeEnabled();
+      await expect.element(sectionPage.audience("choose")).toBeEnabled();
+    });
   });
 
   test("has no accessibility violations", async () => {
