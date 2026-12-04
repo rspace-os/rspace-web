@@ -1,6 +1,5 @@
 // PROTOTYPE ONLY. Explore the recurring booking workflow (plan 004) on top of the production booking form,
 // day timeline, item card and lists. Network reads are served by story-local MSW handlers; nothing is written.
-/* biome-ignore-all lint/style/noJsxLiterals: throwaway prototype copy is intentionally not entering the translation catalog. */
 
 import { Temporal } from "@js-temporal/polyfill";
 import type { EditableBooking } from "@/modules/booking/creation/BookingForm";
