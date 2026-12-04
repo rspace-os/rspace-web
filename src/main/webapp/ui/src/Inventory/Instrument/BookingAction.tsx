@@ -27,6 +27,20 @@ function configuredState(configuration: BookingConfiguration): BookingCardState 
   return configuration.capabilities.canCreateBooking ? "bookable" : "configured";
 }
 
+function bookingHref(state: BookingCardState, globalId: string): string {
+  const target = encodeURIComponent(globalId);
+  switch (state) {
+    case "bookable":
+      return `/booking/calendar/bookings/add?target=${target}`;
+    case "setup":
+      return `/booking/bookable-items/add?target=${target}`;
+    case "configured":
+    case "disabled":
+    case "archived":
+      return `/booking/bookable-items/${target}`;
+  }
+}
+
 function EnabledBookingAction({ globalId, isOwner }: { globalId: string; isOwner: boolean }) {
   const { t } = useTranslation("inventory");
   // Plain useQuery: an optional read, whose suspense fallback would hide the instrument form.
@@ -57,30 +71,25 @@ function EnabledBookingAction({ globalId, isOwner }: { globalId: string; isOwner
     bookable: {
       ...configuredCardText,
       action: t("instrument.booking.configured.book"),
-      href: (globalId: string) => `/booking/calendar/bookings/add?target=${encodeURIComponent(globalId)}`,
     },
     configured: {
       ...configuredCardText,
       action: t("instrument.booking.configured.open"),
-      href: (globalId: string) => `/booking/bookable-items/${encodeURIComponent(globalId)}`,
     },
     disabled: {
       title: t("instrument.booking.disabled.title"),
       description: t("instrument.booking.disabled.description"),
       action: t("instrument.booking.configured.open"),
-      href: (globalId: string) => `/booking/bookable-items/${encodeURIComponent(globalId)}`,
     },
     archived: {
       title: t("instrument.booking.archived.title"),
       description: t("instrument.booking.archived.description"),
       action: t("instrument.booking.configured.open"),
-      href: (globalId: string) => `/booking/bookable-items/${encodeURIComponent(globalId)}`,
     },
     setup: {
       title: t("instrument.booking.notConfigured.title"),
       description: t("instrument.booking.notConfigured.description"),
       action: t("instrument.booking.notConfigured.action"),
-      href: (globalId: string) => `/booking/bookable-items/add?target=${encodeURIComponent(globalId)}`,
     },
   } as const;
 
@@ -112,7 +121,7 @@ function EnabledBookingAction({ globalId, isOwner }: { globalId: string; isOwner
         </Box>
         <Button
           component="a"
-          href={text.href(globalId)}
+          href={bookingHref(state, globalId)}
           variant="contained"
           color="callToAction"
           startIcon={<CalendarMonthIcon />}
