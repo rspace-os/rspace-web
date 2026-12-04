@@ -4,6 +4,7 @@ import { userEvent } from "vitest/browser";
 import { worker } from "@/__tests__/browserMocks";
 import { Optional } from "../../../util/optional";
 import AddTag from "../AddTag";
+import { encodeTags } from "../ParseEncodedTagStrings";
 import { makeTags, ontologyTagsHandler } from "./mocks/tagsComboboxMocks";
 import { TagsComboboxPage } from "./pageObjects/TagsComboboxPage";
 
@@ -119,6 +120,53 @@ describe("TagsCombobox (ontologies, paginated)", () => {
 
     await expect.poll(() => onSelection.mock.calls.length).toBeGreaterThan(0);
     expect(onSelection).toHaveBeenCalledWith(expect.objectContaining({ value: "tag-003" }));
+  });
+
+  describe('suggestions with an escaped "/" or ","', () => {
+    const plainTag = (value: string) => ({
+      value,
+      vocabulary: Optional.empty<string>(),
+      uri: Optional.empty<string>(),
+      version: Optional.empty<string>(),
+    });
+
+    beforeEach(() => {
+      // The server decodes "/" in suggestions but leaves "," encoded.
+      worker.use(ontologyTagsHandler({ allTags: ["x/y", "a__rspactags_comma__b"], requestedPositions }));
+    });
+
+    test("picking one selects the decoded value, which saves encoded", async () => {
+      const onSelection = vi.fn();
+      render(<AddTag onSelection={onSelection} value={[]} enforceOntologies={false} />);
+      await pageObj.open();
+
+      await pageObj.selectOption("x/y");
+
+      await expect.poll(() => onSelection.mock.calls.length).toBe(1);
+      expect(onSelection).toHaveBeenCalledWith(plainTag("x/y"));
+      expect(encodeTags([onSelection.mock.calls[0][0]]).orElse(null)).toBe("x__rspactags_forsl__y");
+    });
+
+    test("recognises them as already selected", async () => {
+      render(<AddTag onSelection={vi.fn()} value={[plainTag("x/y"), plainTag("a,b")]} enforceOntologies={false} />);
+      await pageObj.open();
+
+      for (const label of ["x/y", "a,b"]) {
+        await expect.element(pageObj.option(new RegExp(`^${label}`))).toHaveAttribute("aria-disabled", "true");
+      }
+    });
+
+    test("does not add typed text containing the escape text", async () => {
+      const onSelection = vi.fn();
+      render(<AddTag onSelection={onSelection} value={[]} enforceOntologies={false} />);
+      await pageObj.open();
+
+      pageObj.filter("x__rspactags_forsl__y");
+      await userEvent.keyboard("{Enter}");
+
+      await expect.element(pageObj.filterInput).toHaveAttribute("aria-invalid", "true");
+      expect(onSelection).not.toHaveBeenCalled();
+    });
   });
 
   describe("suggestions sharing a label", () => {

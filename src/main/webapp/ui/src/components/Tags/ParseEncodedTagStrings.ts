@@ -47,6 +47,7 @@ export const encodeTagString = (str: string): string =>
  * none of the three values are specified then it is treated as a simple tag
  * and just the value is included in the output.  If some of those three values
  * are specified then it causes the entire function to return Optional.empty.
+ * Every part, including a simple tag's value, has its "/" and "," encoded.
  */
 export function encodeTags(tags: Array<Tag>): Optional<string> {
   return ArrayUtils.all(
@@ -60,7 +61,8 @@ export function encodeTags(tags: Array<Tag>): Optional<string> {
         tag.vocabulary,
         tag.version,
       ).orElseTry(() => {
-        if (tag.vocabulary.isEmpty() && tag.uri.isEmpty() && tag.version.isEmpty()) return Optional.present(tag.value);
+        if (tag.vocabulary.isEmpty() && tag.uri.isEmpty() && tag.version.isEmpty())
+          return Optional.present(encodeTagString(tag.value));
         return Optional.empty<string>();
       }),
     ),
@@ -71,6 +73,7 @@ export function encodeTags(tags: Array<Tag>): Optional<string> {
  * Parse a list of encoded tags into a list of Tag objects.
  * The value of the tag can always be extracted from the encoded tag (although
  * it might be the empty string), and the other properties of Tag are optional.
+ * Every part, including a simple tag's value, is decoded.
  */
 export function parseEncodedTags(encodedTags: Array<string>): Array<Tag> {
   return encodedTags
@@ -83,7 +86,7 @@ export function parseEncodedTags(encodedTags: Array<string>): Array<Tag> {
       if (!groups) {
         // because the regex doesn't match, that means that tag isn't from an ontology
         return {
-          value: tag,
+          value: decodeTagString(tag),
           vocabulary: Optional.empty(),
           uri: Optional.empty(),
           version: Optional.empty(),
