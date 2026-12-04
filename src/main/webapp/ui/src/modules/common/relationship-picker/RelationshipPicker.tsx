@@ -1,4 +1,4 @@
-import { useDebouncer } from "@tanstack/react-pacer";
+import { useDebouncedValue } from "@tanstack/react-pacer";
 import type { TFunction } from "i18next";
 import { type FocusEventHandler, type Ref, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -137,9 +137,10 @@ export function RelationshipPicker({
   const { t } = useTranslation("common");
   const anchor = useComboboxAnchor();
   const [term, setTerm] = useState("");
-  const [searchTerm, setSearchTerm] = useState("");
-  const searchDebouncer = useDebouncer(setSearchTerm, { wait: searchDebounceMs });
-  const debouncing = searchDebounceMs > 0 && searchTerm !== term;
+  const [debouncedTerm] = useDebouncedValue(term, { wait: searchDebounceMs });
+  // Without a wait every keystroke searches at once; the debouncer would still defer it past the next render.
+  const searchTerm = searchDebounceMs > 0 ? debouncedTerm : term;
+  const debouncing = searchTerm !== term;
   const trimmedTerm = term.trim();
   const hasSearchTerm = trimmedTerm !== "";
   const searchTooShort = hasSearchTerm && minimumSearchLength !== undefined && trimmedTerm.length < minimumSearchLength;
@@ -158,7 +159,7 @@ export function RelationshipPicker({
   });
   const search = useRelationshipOptions({
     sources,
-    term: searchDebounceMs > 0 ? searchTerm : term,
+    term: searchTerm,
     authScope,
     labels,
     // The debounced term can lag below the minimum length the typed term already passes.
@@ -197,7 +198,6 @@ export function RelationshipPicker({
 
     const updatedTerm = isClearAction ? "" : nextTerm;
     setTerm(updatedTerm);
-    if (searchDebounceMs > 0) searchDebouncer.maybeExecute(updatedTerm);
   };
   const availabilityPresentation = availabilityView(availability, availabilitySource, t);
   const optionIsDisabled = availabilityPresentation.isDisabled;

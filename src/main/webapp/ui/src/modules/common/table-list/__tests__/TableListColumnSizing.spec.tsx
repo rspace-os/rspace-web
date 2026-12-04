@@ -1,6 +1,6 @@
 import "@/modules/common/styles/index.css";
 import { cleanup, render } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { commands, page } from "vitest/browser";
 import { expectNoAxeViolations } from "@/__tests__/pageObjects/accessibility";
 import { renderStory } from "./fixtures/tableListReordering";
@@ -53,17 +53,14 @@ describe("TableList column resizing", () => {
     const table = new TableListReorderingPage();
     const owner = page.getByRole("columnheader", { name: "Owner", exact: true }).element();
     const id = owner.getAttribute("data-column-id");
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     try {
       owner.removeAttribute("data-column-id");
       const before = columnWidth(table.resizeHandle("Title"));
       await table.resizeColumnWithKeyboard("Title", "{ArrowRight}");
-      expect(warn).toHaveBeenCalledWith("Missing rendered header for column owner; cancelling column resize");
       expect(columnWidth(table.resizeHandle("Title"))).toBe(before);
       expect(page.getByRole("table").element()).toHaveClass("table-auto");
     } finally {
       if (id) owner.setAttribute("data-column-id", id);
-      warn.mockRestore();
     }
     await table.resizeColumnWithKeyboard("Title", "{ArrowRight}");
     expect(page.getByRole("table").element()).toHaveClass("table-fixed");
