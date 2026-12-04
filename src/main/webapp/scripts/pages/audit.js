@@ -175,19 +175,12 @@ function _convertAuditTrailResults (xhr){
      	//update date format
      	var result = xhr.data.results[i];
      	result.timestamp = new Date(result.timestamp).toISOString();
-		result.event.displayAction = _getAuditDisplayAction(result.event);
-		result.event.resourceHref = _getAuditResourceHref(result.event);
-		result.event.displayDomain = result.event.domain === "BOOKING"
-			? RS.msg("legacyjs.audit.bookingActivityArea")
-			: result.event.domain;
-		if (result.event.domain === "BOOKING") {
-			result.event.description = _readableBookingDescription(result.event.description);
-		}
-		// Keep the raw description available for displayAction above.
-		if (result.event.details) {
-			result.event.description = result.event.description
-				? result.event.details + "; " + result.event.description
-				: result.event.details;
+		// A server-side audit decorator may word the action, type, link and description.
+		result.event.displayAction = result.event.displayAction || result.event.action;
+		result.event.displayDomain = result.event.displayDomain || result.event.domain;
+		result.event.resourceHref = result.event.resourceHref || _getAuditResourceHref(result.event);
+		if (result.event.details != null) {
+			result.event.description = result.event.details;
 		}
      	// show export description if possible:
      	if( result.data.action ==='EXPORT'
@@ -227,79 +220,16 @@ function _convertAuditTrailResults (xhr){
      }
 }
 
-// Delegated booking changes record "subject=<username>"; a permanent delete also records
-// "permanent=true", which the display action already states. Other text passes through.
-function _readableBookingDescription(description) {
-	if (!description) {
-		return description;
-	}
-	var subject = null;
-	var parts = description.split(";").map(function (part) {
-		return part.trim();
-	}).filter(function (part) {
-		if (part.indexOf("subject=") === 0) {
-			subject = part.slice("subject=".length);
-			return false;
-		}
-		return part !== "permanent=true" && part !== "";
-	});
-	if (subject) {
-		parts.push(RS.msg("legacyjs.audit.onBehalfOf", subject));
-	}
-	return parts.join("; ");
-}
-
-function _getAuditDisplayAction(event) {
-	var action = event.action;
-	if (event.domain !== "BOOKING") {
-		return action;
-	}
-	var payload = event.data && event.data.data;
-	var state = payload && payload.state;
-	var permanentDelete = action === "DELETE"
-		&& /(?:^|;)\s*permanent=true(?:;|$)/.test(event.description || "");
-	if (permanentDelete) {
-		return RS.msg("legacyjs.audit.permanentlyDeleted");
-	}
-	if (action === "DELETE" && state === "ARCHIVED") {
-		return RS.msg("legacyjs.audit.archived");
-	}
-	if (action === "WRITE" && state === "CANCELLED") {
-		return RS.msg("legacyjs.audit.cancelled");
-	}
-	return action;
-}
-
 function _getAuditResourceHref(event) {
 	var payload = event.data && event.data.data;
 	var id = payload && payload.id;
 	if (typeof id !== "string") {
 		return null;
 	}
-	var bookingId = /^bookings:([1-9][0-9]*)$/.exec(id);
-	if (bookingId && _isLongId(bookingId[1])) {
-		return "/booking/calendar/bookings/" + bookingId[1];
-	}
-	var configurationId = /^booking-configurations:([1-9][0-9]*)$/.exec(id);
-	if (configurationId && _isLongId(configurationId[1])) {
-		var target = payload.target;
-		var targetId = target && _positiveLongId(target.id);
-		if (target && target.type === "INSTRUMENT" && targetId) {
-			return "/booking/bookable-items/IN" + targetId + "/details";
-		}
-		return null;
-	}
 	if (_isValidGlobalId(id)) {
 		return "/globalId/" + encodeURIComponent(id);
 	}
 	return null;
-}
-
-function _positiveLongId(id) {
-	if (typeof id === "number") {
-		return Number.isSafeInteger(id) && id > 0 ? String(id) : null;
-	}
-	return typeof id === "string" && /^[1-9][0-9]*$/.test(id) && _isLongId(id) ? id : null;
 }
 
 function _isLongId(digits) {

@@ -8,6 +8,7 @@ import com.researchspace.core.util.ISearchResults;
 import com.researchspace.core.util.StringAbbreviationUtils;
 import com.researchspace.model.audittrail.AuditAction;
 import com.researchspace.service.MessageSourceUtils;
+import com.researchspace.service.audit.search.AuditResultDecorator;
 import com.researchspace.service.audit.search.AuditTrailSearchResult;
 import java.io.IOException;
 import java.io.StringWriter;
@@ -17,7 +18,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.TimeZone;
-import java.util.regex.Pattern;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
@@ -38,10 +38,11 @@ public class AuditTrailSearchResultCsvGenerator {
       "attachment; filename=\"rspace-audit-trail.csv\"";
   static final int MAX_RESULTS_PER_CSV = 10_000;
   private static final Locale CSV_LOCALE = Locale.US;
-  private static final Pattern PERMANENT_DELETE =
-      Pattern.compile("(?:^|;)\\s*permanent=true(?:;|$)");
 
   @Autowired private MessageSourceUtils messages;
+
+  @Autowired(required = false)
+  private List<AuditResultDecorator> auditResultDecorators = List.of();
 
   String getMaxResultsExceededMessage() {
     return messages.getMessage(
@@ -83,20 +84,18 @@ public class AuditTrailSearchResultCsvGenerator {
         String id = "n/a";
         String name = "n/a";
         String desc = "n/a";
-        Map<String, Object> data = Map.of();
+        AuditResultDecorator decorator = decoratorFor(auditEntry);
+        AuditResultDecorator.CsvColumns columns =
+            decorator == null ? null : decorator.csvColumns(auditEntry, CSV_LOCALE);
         if (auditEntry.getData() != null
             && auditEntry.getData().getData() != null
             && auditEntry.getData().getData().getData() != null) {
-          data = auditEntry.getData().getData().getData();
+          Map<String, Object> data = auditEntry.getData().getData().getData();
           id = data.getOrDefault("id", "n/a").toString();
           name = data.getOrDefault("name", "n/a").toString();
           String desc2 = auditEntry.getData().getDescription();
-          if (BookingAuditDetails.isBookingEvent(auditEntry.getEvent())) {
-            desc =
-                StringUtils.defaultIfBlank(
-                    BookingAuditDetails.combine(
-                        BookingAuditDetails.format(data, messages, CSV_LOCALE), desc2),
-                    desc);
+          if (columns != null) {
+            desc = StringUtils.defaultIfBlank(columns.description(), desc);
           } else if (!StringUtils.isBlank(desc2)) {
             desc = desc2;
           } else {
@@ -108,8 +107,8 @@ public class AuditTrailSearchResultCsvGenerator {
             new AuditTrailCSVConverterInput(
                 convertDateToISOFormat(auditEntry.getTimestamp(), TimeZone.getDefault()) + "",
                 auditEntry.getEvent().getSubject(),
-                getDisplayAction(auditEntry, data),
-                getDisplayType(auditEntry, data),
+                columns == null ? auditEntry.getEvent().getAction().toString() : columns.action(),
+                columns == null ? auditEntry.getEvent().getDomain().toString() : columns.type(),
                 id,
                 name,
                 desc);
@@ -121,39 +120,13 @@ public class AuditTrailSearchResultCsvGenerator {
     return createCsvEntityResponse(swStringWriter.toString());
   }
 
-  private String getDisplayType(AuditTrailSearchResult auditEntry, Map<String, Object> data) {
-    if (isBookingEvent(auditEntry, data)) {
-      return messages.getMessageForLocale("export.audit.csv.bookingType", CSV_LOCALE);
+  private AuditResultDecorator decoratorFor(AuditTrailSearchResult auditEntry) {
+    for (AuditResultDecorator decorator : auditResultDecorators) {
+      if (decorator.supports(auditEntry)) {
+        return decorator;
+      }
     }
-    return auditEntry.getEvent().getDomain().toString();
-  }
-
-  private String getDisplayAction(AuditTrailSearchResult auditEntry, Map<String, Object> data) {
-    AuditAction action = auditEntry.getEvent().getAction();
-    if (!isBookingEvent(auditEntry, data)) {
-      return action.toString();
-    }
-
-    String description = auditEntry.getEvent().getDescription();
-    if (AuditAction.DELETE.equals(action)
-        && description != null
-        && PERMANENT_DELETE.matcher(description).find()) {
-      return messages.getMessageForLocale(
-          "export.audit.csv.bookingActionPermanentlyDeleted", CSV_LOCALE);
-    }
-
-    Object state = data.get("state");
-    if (AuditAction.WRITE.equals(action) && state != null && "CANCELLED".equals(state.toString())) {
-      return messages.getMessageForLocale("export.audit.csv.bookingActionCancelled", CSV_LOCALE);
-    }
-    if (AuditAction.DELETE.equals(action) && state != null && "ARCHIVED".equals(state.toString())) {
-      return messages.getMessageForLocale("export.audit.csv.bookingActionArchived", CSV_LOCALE);
-    }
-    return action.toString();
-  }
-
-  private boolean isBookingEvent(AuditTrailSearchResult auditEntry, Map<String, Object> data) {
-    return BookingAuditDetails.isBookingEvent(auditEntry.getEvent());
+    return null;
   }
 
   private String generateDescription(AuditTrailSearchResult auditEntry, Map<String, Object> data) {
