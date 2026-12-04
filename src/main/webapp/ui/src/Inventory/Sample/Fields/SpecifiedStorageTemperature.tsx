@@ -46,7 +46,7 @@ const Label = ({ min, max, unitId, errorId }: LabelArgs): React.ReactNode => {
     temperatureProblem({ numericValue: max, unitId }),
   ];
   const error = (message: string) => (
-    <span id={errorId} role="alert">
+    <span id={errorId} role="status">
       {message}
     </span>
   );
@@ -149,6 +149,13 @@ function SpecifiedStorageTemperature({
     setMaxField((text) => (Object.is(parseTypedNumber(text), incoming.max) ? text : asText(incoming.max)));
   }, [storageTempMin, storageTempMax]);
 
+  // Unticking the field in a batch edit drops its value from the save, so it drops its error too;
+  // ticking it again brings both back.
+  useEffect(() => {
+    if (disabled) onErrorStateChange(false);
+    else reportErrorState({ min, max, unitId });
+  }, [disabled]);
+
   const emit = (range: TemperatureRange): void => {
     lastEmitted.current = range;
     setTemperatures({
@@ -202,6 +209,12 @@ function SpecifiedStorageTemperature({
 
   const hasError =
     !isValidTemperature({ numericValue: min, unitId }) || !isValidTemperature({ numericValue: max, unitId });
+  // A conversion rounds to 3 decimal places, so switching unit would silently fix an over-precise
+  // value; below absolute zero stays switchable, since another unit is a legitimate way to correct it.
+  const unitSwitchBlocked = [min, max].some((value) => {
+    const problem = temperatureProblem({ numericValue: value, unitId });
+    return problem === "tooManyDecimals" || problem === "invalid";
+  });
 
   return (
     <BatchFormField
@@ -227,7 +240,7 @@ function SpecifiedStorageTemperature({
                   <Select
                     variant="standard"
                     value={unitId}
-                    disabled={disabled}
+                    disabled={disabled || unitSwitchBlocked}
                     onChange={handleUnitIdChange}
                     inputProps={{
                       id: unitSelectId,

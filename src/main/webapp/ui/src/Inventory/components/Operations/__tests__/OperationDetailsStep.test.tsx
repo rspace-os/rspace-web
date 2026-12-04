@@ -172,6 +172,19 @@ describe("OperationDetailsStep", () => {
     expect(onChange).not.toHaveBeenCalled();
   });
 
+  it("offers the decimal keypad on an amount field", () => {
+    render(
+      <OperationDetailsStep
+        operation={operation}
+        origin={origin}
+        values={values}
+        onChange={() => undefined}
+        section="amounts"
+      />,
+    );
+    expect(screen.getByLabelText(/fields\.eachAmount/i)).toHaveAttribute("inputmode", "decimal");
+  });
+
   it("keeps an amount above the maximum as typed and flags it at the field", async () => {
     const Parent = () => {
       const [state, setState] = React.useState<OperationInputs>(values);
@@ -828,6 +841,11 @@ describe("OperationDetailsStep sub-zero temperature entry", () => {
     expect(tempField()).toHaveValue("-18.5005");
     expect(tempField()).toBeInvalid();
     expect(screen.getByText(/fields\.storageTempInvalid/)).toBeInTheDocument();
+  });
+
+  it("leaves the keypad default on a temperature, since the decimal keypad has no minus key", () => {
+    render(<Stateful onChange={() => undefined} />);
+    expect(tempField()).not.toHaveAttribute("inputmode");
   });
 
   it("keeps the minus sign when every digit is deleted", async () => {

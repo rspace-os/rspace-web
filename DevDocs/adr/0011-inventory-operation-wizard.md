@@ -105,8 +105,9 @@ value stays on screen exactly as typed; a fourth decimal or a value below absolu
 (-273.15 °C) shows the one combined message "at or above -273.15°C, with at most 3 decimal
 places" and disables Next. The wizard and the sample form parse typed text the same way
 (`parseTypedNumber`): "-80." is -80, and text with no digit yet is no number. What the user sees
-is always what would be stored. Absolute zero is compared exactly in every unit (`TemperatureValidator` on the server,
-`temperatureFromTo` with decimal.js on the client), so 0 K and -459.67 °F are accepted.
+is always what would be stored. Absolute zero is compared exactly in every unit
+(`TemperatureValidator` on the server, `temperatureFromTo` with decimal.js on the client), so 0 K
+and -459.67 °F are accepted.
 
 Pool's take-all is `takeAll: true` on the body, not a per-origin mode. The server reads
 each origin's live quantity at processing time, as Destroy does, so the client never states
