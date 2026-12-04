@@ -24,4 +24,5 @@ export type StoichiometryTableGridProps = {
   onUndoRemoveInventoryLink?: (moleculeId: number) => void;
   onSelectLimitingReagent?: (molecule: EditableMolecule) => void;
   onProcessRowUpdate?: (newRow: EditableMolecule, oldRow: EditableMolecule) => EditableMolecule;
+  onProcessRowUpdateError?: (error: unknown) => void;
 };

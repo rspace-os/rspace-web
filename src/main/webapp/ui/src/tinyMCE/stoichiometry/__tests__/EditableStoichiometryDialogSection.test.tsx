@@ -24,6 +24,7 @@ type MockEditableStoichiometryTableResult = {
     undoRemoveInventoryLink: ReturnType<typeof vi.fn>;
     selectLimitingReagent: ReturnType<typeof vi.fn>;
     processRowUpdate: ReturnType<typeof vi.fn>;
+    handleRowUpdateError: ReturnType<typeof vi.fn>;
   };
 };
 
@@ -125,6 +126,7 @@ describe("EditableStoichiometryDialogSection", () => {
             undoRemoveInventoryLink: vi.fn(),
             selectLimitingReagent: vi.fn(),
             processRowUpdate: vi.fn(),
+            handleRowUpdateError: vi.fn(),
           },
         };
       },
@@ -214,6 +216,7 @@ describe("EditableStoichiometryDialogSection", () => {
               undoRemoveInventoryLink: vi.fn(),
               selectLimitingReagent: vi.fn(),
               processRowUpdate: vi.fn(),
+              handleRowUpdateError: vi.fn(),
             },
           };
         },
@@ -277,6 +280,7 @@ describe("EditableStoichiometryDialogSection", () => {
               undoRemoveInventoryLink: vi.fn(),
               selectLimitingReagent: vi.fn(),
               processRowUpdate: vi.fn(),
+              handleRowUpdateError: vi.fn(),
             },
           };
         },

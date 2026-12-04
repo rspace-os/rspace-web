@@ -304,6 +304,7 @@ describe("StoichiometryTable", () => {
         undoRemoveInventoryLink: vi.fn(),
         selectLimitingReagent: vi.fn(),
         processRowUpdate: vi.fn((newRow: EditableMolecule) => newRow),
+        handleRowUpdateError: vi.fn(),
       };
 
       render(
