@@ -84,7 +84,11 @@
       "booking": {
         "actionArchived": "Archived",
         "actionCancelled": "Cancelled",
+        "actionChanged": "Changed",
+        "actionCreated": "Created",
+        "actionDeleted": "Deleted",
         "actionPermanentlyDeleted": "Permanently deleted",
+        "actionRestored": "Restored",
         "activityArea": "Bookings",
         "emptyValue": "—",
         "entry": "{0}: {1}",
@@ -102,7 +106,10 @@
       "csv": {
         "bookingActionArchived": "Archived",
         "bookingActionCancelled": "Cancelled",
+        "bookingActionChanged": "Changed",
+        "bookingActionCreated": "Created",
         "bookingActionPermanentlyDeleted": "Permanently deleted",
+        "bookingActionRestored": "Restored",
         "bookingType": "Booking",
         "commentGeneratedAt": "# audit trail download generated at {0}.",
         "exportedItemCount": "{0, plural, one {1 item} other {# items}} exported: {1}",
