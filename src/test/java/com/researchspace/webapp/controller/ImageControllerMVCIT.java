@@ -36,7 +36,6 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import javax.imageio.ImageIO;
 import org.apache.commons.io.IOUtils;
-import org.apache.commons.lang3.RandomStringUtils;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -499,8 +498,7 @@ public class ImageControllerMVCIT extends MVCTestBase {
   @Test
   public void testGetUnsupportedThumbnailReturnsDefault() throws Exception {
     logoutAndLoginAs(testUser);
-    final long id = new Long(RandomStringUtils.randomNumeric(8));
-    EcatDocumentFile doc = TestFactory.createEcatDocument(id, testUser);
+    EcatDocumentFile doc = TestFactory.createEcatDocument(null, testUser);
     // excel currently not supported, so should default icon not a 404
     doc.setName("document.xls");
     doc.setContentType("application/msexcel");
@@ -522,8 +520,7 @@ public class ImageControllerMVCIT extends MVCTestBase {
 
   private byte[] testThumbnail(boolean isGenerated) throws Exception {
     logoutAndLoginAs(testUser);
-    final long id = new Long(RandomStringUtils.randomNumeric(8));
-    EcatDocumentFile doc = TestFactory.createEcatDocument(id, testUser);
+    EcatDocumentFile doc = TestFactory.createEcatDocument(null, testUser);
     doc.setOwner(piUser);
     if (isGenerated) {
       InputStream is = RSpaceTestUtils.getInputStreamOnFromTestResourcesFolder("tester.png");

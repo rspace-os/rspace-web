@@ -40,7 +40,7 @@ public class EcatDocumentFileDaoTest extends SpringTransactionalTest {
     User any = createAndSaveRandomUser();
     FileStoreRoot root = fileStore.getCurrentFileStoreRoot();
 
-    EcatDocumentFile doc = TestFactory.createEcatDocument(1L, any);
+    EcatDocumentFile doc = TestFactory.createEcatDocument(null, any);
 
     File actualFile = RSpaceTestUtils.getResource(KNOWN_FILE);
     FileProperty fp = TestFactory.createAFileProperty(actualFile, any, root);
@@ -64,7 +64,7 @@ public class EcatDocumentFileDaoTest extends SpringTransactionalTest {
     assertEquals(0, isr.getTotalHits().intValue());
     assertThat(isr.getResults()).isEmpty();
 
-    EcatDocumentFile doc2 = TestFactory.createEcatDocument(2L, any);
+    EcatDocumentFile doc2 = TestFactory.createEcatDocument(null, any);
     File actualFile2 = RSpaceTestUtils.getResource(KNOWN_FILE2);
     FileProperty fp2 = TestFactory.createAFileProperty(actualFile2, any, root);
     URI savedLocation2 =

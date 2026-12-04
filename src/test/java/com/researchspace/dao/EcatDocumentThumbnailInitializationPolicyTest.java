@@ -40,7 +40,7 @@ public class EcatDocumentThumbnailInitializationPolicyTest extends SpringTransac
 
   @Test
   public void testLazyLoadingofEcatDocumentThumbnail() throws Exception {
-    EcatDocumentFile doc = TestFactory.createEcatDocument(0, anyuser);
+    EcatDocumentFile doc = TestFactory.createEcatDocument(null, anyuser);
     byte[] thumbdata = ImageUtils.toBytes(thumbImage, "gif");
     ImageBlob thumbBlob = new ImageBlob(thumbdata);
     doc.setThumbNail(thumbBlob);

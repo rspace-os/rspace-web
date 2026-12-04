@@ -9,7 +9,7 @@ import static com.researchspace.webapp.controller.ExportControllerTest.createExp
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.springframework.http.MediaType.APPLICATION_JSON_UTF8;
+import static org.springframework.http.MediaType.APPLICATION_JSON;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -464,7 +464,7 @@ public class ExportControllerMVCIT extends MVCTestBase {
             post("/export/ajax/exportArchive")
                 .principal(u::getUsername)
                 .content(requestContent)
-                .contentType(APPLICATION_JSON_UTF8))
+                .contentType(APPLICATION_JSON))
         .andExpect(status().isOk())
         .andExpect(
             content().string(messages.getMessage("importExport.pdfArchiving.submission.success")));
@@ -478,7 +478,7 @@ public class ExportControllerMVCIT extends MVCTestBase {
             post("/export/ajax/exportArchive")
                 .principal(u::getUsername)
                 .content(requestContent)
-                .contentType(APPLICATION_JSON_UTF8))
+                .contentType(APPLICATION_JSON))
         .andExpect(status().isBadRequest())
         .andExpect(
             content()
@@ -513,7 +513,7 @@ public class ExportControllerMVCIT extends MVCTestBase {
                 post(url)
                     .principal(u::getUsername)
                     .content(requestContent)
-                    .contentType(APPLICATION_JSON_UTF8))
+                    .contentType(APPLICATION_JSON))
             .andExpect(status().isOk())
             .andReturn();
     String[] results = getFromJsonAjaxReturnObject(result, String[].class);
