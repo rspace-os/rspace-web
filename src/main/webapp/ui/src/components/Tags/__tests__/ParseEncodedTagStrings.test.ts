@@ -96,7 +96,12 @@ describe("ParseEncodedTagStrings", () => {
       ]);
     });
 
-    test("Parsing reverses encoding for any tags without the escape text.", () => {
+    test("A value containing the escape text does not survive encoding and parsing.", () => {
+      const parsed = parseEncodedTags((encodeTags([plainTag("x__rspactags_forsl__y")]).orElse(null) ?? "").split(","));
+      expect(parsed.map((tag) => tag.value)).toEqual(["x/y"]);
+    });
+
+    test('Parsing reverses encoding for tags made of letters, spaces, "-", "_", "/" and ",".', () => {
       const text = (minLength: number) =>
         fc.string({ unit: fc.constantFrom("a", "b", " ", "-", "_", "/", ","), minLength });
       const tag = fc.oneof(

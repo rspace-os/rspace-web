@@ -8567,6 +8567,7 @@ export default interface Resources {
           "ontologiesEnforcedMessage": "Ontologies are enforced, tag values must come from ontology files shared with a group",
           "pleaseEnterName": "Please enter a name",
           "requestFailed": "Request failed",
+          "reservedTextInTag": "Sorry, ''{0}'' is reserved text that you can''t use in tags",
           "saveButton": "Save",
           "saveCurrentDocumentTitle": "Save current document",
           "sharedWithGroup": "<b>This document has been automatically shared with all members of {0}</b><br />To amend the permissions, visit the <a href=\"/record/share/manage\">Shared Documents</a> page.",

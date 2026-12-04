@@ -4,7 +4,6 @@ import { userEvent } from "vitest/browser";
 import { worker } from "@/__tests__/browserMocks";
 import { Optional } from "../../../util/optional";
 import AddTag from "../AddTag";
-import { encodeTags } from "../ParseEncodedTagStrings";
 import { makeTags, ontologyTagsHandler } from "./mocks/tagsComboboxMocks";
 import { TagsComboboxPage } from "./pageObjects/TagsComboboxPage";
 
@@ -135,7 +134,7 @@ describe("TagsCombobox (ontologies, paginated)", () => {
       worker.use(ontologyTagsHandler({ allTags: ["x/y", "a__rspactags_comma__b"], requestedPositions }));
     });
 
-    test("picking one selects the decoded value, which saves encoded", async () => {
+    test("picking one selects the decoded value", async () => {
       const onSelection = vi.fn();
       render(<AddTag onSelection={onSelection} value={[]} enforceOntologies={false} />);
       await pageObj.open();
@@ -144,7 +143,6 @@ describe("TagsCombobox (ontologies, paginated)", () => {
 
       await expect.poll(() => onSelection.mock.calls.length).toBe(1);
       expect(onSelection).toHaveBeenCalledWith(plainTag("x/y"));
-      expect(encodeTags([onSelection.mock.calls[0][0]]).orElse(null)).toBe("x__rspactags_forsl__y");
     });
 
     test("recognises them as already selected", async () => {
