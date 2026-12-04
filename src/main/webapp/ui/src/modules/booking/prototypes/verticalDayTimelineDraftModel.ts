@@ -1,10 +1,10 @@
-// PROTOTYPE ONLY (Opus 5.5). Throwaway shared code for the vertical day timeline stories; do not import from production.
+// PROTOTYPE ONLY. Throwaway shared code for the vertical day timeline stories; do not import from production.
 import { Temporal } from "@js-temporal/polyfill";
 import type { DayTimelineEvent } from "@/modules/booking/components/DayTimeline";
 import type { BookableItemOption } from "@/modules/booking/creation/bookableItemOption";
 import { openingIntervals } from "@/modules/booking/domain/bookingOpeningHours";
 import { type BookingWindowDraft, zonedDayBounds } from "@/modules/booking/domain/bookingTime";
-import type { FixtureEvent } from "./verticalDayTimelineOpusFixtures";
+import type { FixtureEvent } from "./verticalDayTimelineDraftFixtures";
 
 const MINUTE_MS = 60_000;
 /** Epoch minutes. Absolute, so repeated wall-clock hours never collide. */

@@ -23,9 +23,9 @@ import { RadioGroup, RadioGroupItem } from "@/modules/common/ui/radio-group";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/modules/common/ui/table";
 import { Textarea } from "@/modules/common/ui/textarea";
 import { Heading } from "@/modules/common/ui/typography";
-import type { Inspection } from "./RecurringBookingCodexEntryConcepts.story";
-import { formatDate } from "./RecurringBookingCodexPreview.story";
-import { workspaceOccurrences } from "./recurringBookingCodexFixtures";
+import type { Inspection } from "./RecurringBookingPreviewEntryConcepts.story";
+import { formatDate } from "./RecurringBookingPreviewOccurrences.story";
+import { workspaceOccurrences } from "./recurringBookingPreviewFixtures";
 
 const cancellationReasonMaxLength = 500;
 
