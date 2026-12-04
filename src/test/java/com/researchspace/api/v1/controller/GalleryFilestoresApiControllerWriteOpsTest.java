@@ -69,7 +69,10 @@ import com.researchspace.service.metadata.S3SidecarFileService;
 import com.researchspace.testutils.GalleryFilestoreTestUtils;
 import jakarta.ws.rs.NotFoundException;
 import java.io.ByteArrayInputStream;
+import java.io.File;
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
@@ -80,10 +83,12 @@ import org.apache.shiro.authz.AuthorizationException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.orm.ObjectRetrievalFailureException;
 import org.springframework.validation.BeanPropertyBindingResult;
 import org.springframework.validation.BindException;
@@ -1151,5 +1156,21 @@ class GalleryFilestoresApiControllerWriteOpsTest {
         () -> controller.getFilestoreItemLinkedDocuments(1L, "/a", user));
     verifyNoInteractions(nfsFieldLinkManager);
     verifyNoInteractions(inventoryLinkManager);
+  }
+
+  @Test
+  void downloadEscapesQuotesAndBackslashesInTheFileName(@TempDir Path dir) throws IOException {
+    WritableNfsClient client = setupS3FilestoreWithClient(1L);
+    File downloaded = Files.writeString(dir.resolve("a\\b\"c.txt"), "x").toFile();
+    NfsFileDetails details = new NfsFileDetails(downloaded.getName());
+    details.setLocalFile(downloaded);
+    when(nfsFileHandler.downloadNfsFileToRSpace(any(NfsTarget.class), eq(client)))
+        .thenReturn(details);
+    MockHttpServletResponse response = new MockHttpServletResponse();
+
+    controller.downloadFromFilestore(1L, "/a\\b\"c.txt", null, user, response);
+
+    assertEquals(
+        "attachment; filename=\"a\\\\b\\\"c.txt\"", response.getHeader("Content-Disposition"));
   }
 }

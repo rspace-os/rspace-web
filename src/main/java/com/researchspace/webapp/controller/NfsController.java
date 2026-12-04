@@ -35,6 +35,7 @@ import org.apache.commons.io.FileUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.text.StringEscapeUtils;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.ContentDisposition;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -321,7 +322,8 @@ public class NfsController extends BaseController {
       ResponseHeaders.setContentTypeAndPreventSniffing(response, "application/octet-stream");
       response.setContentLength((int) file.length());
       response.setHeader(
-          "Content-Disposition", String.format("attachment; filename=\"%s\"", file.getName()));
+          "Content-Disposition",
+          ContentDisposition.attachment().filename(file.getName()).build().toString());
 
       OutputStream outStream = response.getOutputStream();
       byte[] buffer = new byte[DOWNLOAD_BUFFER_SIZE];
