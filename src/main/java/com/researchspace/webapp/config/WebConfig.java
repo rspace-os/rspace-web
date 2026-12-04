@@ -219,10 +219,8 @@ public class WebConfig extends WebMvcConfigurationSupport {
 
   @Override
   protected void extendMessageConverters(List<HttpMessageConverter<?>> converters) {
-    // now let's reconfigure Jackson to use PrettyPrinted object mapper.
     for (HttpMessageConverter<?> converter : converters) {
       if (converter instanceof MappingJackson2HttpMessageConverter jacksonConverter) {
-        jacksonConverter.setPrettyPrint(true);
         jacksonConverter
             .getObjectMapper()
             .configure(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS, true);
