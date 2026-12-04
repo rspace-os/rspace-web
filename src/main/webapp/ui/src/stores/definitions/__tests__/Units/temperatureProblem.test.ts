@@ -31,6 +31,11 @@ describe("temperatureProblem", () => {
     expect(temperatureProblem(at(value, CELSIUS))).toBe("invalid");
   });
 
+  test("accepts the largest whole number DECIMAL(19,3) holds and rejects 1e16", () => {
+    expect(temperatureProblem(at(9_999_999_999_999_998, CELSIUS))).toBeNull();
+    expect(temperatureProblem(at(1e16, CELSIUS))).toBe("invalid");
+  });
+
   test("treats no temperature as valid", () => {
     expect(isValidTemperature(null)).toBe(true);
   });

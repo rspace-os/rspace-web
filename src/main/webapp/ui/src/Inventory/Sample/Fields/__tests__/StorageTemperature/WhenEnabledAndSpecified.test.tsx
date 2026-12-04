@@ -21,13 +21,16 @@ function Harness({
   onSave = () => {},
   onErrorStateChange = () => {},
   replacement,
+  canUntick = false,
 }: {
   initial: Temperatures;
   onSave?: (temperatures: Temperatures) => void;
   onErrorStateChange?: (hasError: boolean) => void;
   replacement?: Temperatures;
+  canUntick?: boolean;
 }) {
   const [temperatures, setTemperatures] = useState(initial);
+  const [disabled, setDisabled] = useState(false);
   return (
     <ThemeProvider theme={materialTheme}>
       <SpecifiedStorageTemperature
@@ -37,9 +40,9 @@ function Harness({
           setTemperatures(next);
           onSave(next);
         }}
-        disabled={false}
-        canChooseWhichToEdit={false}
-        setFieldEditable={() => {}}
+        disabled={disabled}
+        canChooseWhichToEdit={canUntick}
+        setFieldEditable={(editable) => setDisabled(!editable)}
         onErrorStateChange={onErrorStateChange}
       />
       {replacement && <Button onClick={() => setTemperatures(replacement)}>{"Switch record"}</Button>}
@@ -134,7 +137,7 @@ describe("SpecifiedStorageTemperature", () => {
     await user.type(minField(), "-300");
 
     const message = "inventory:sample.fields.storageTemperature.belowAbsoluteZero";
-    expect(screen.getByRole("alert")).toHaveTextContent(message);
+    expect(screen.getByRole("status")).toHaveTextContent(message);
     expect(minField()).toHaveAccessibleDescription(message);
     expect(maxField()).toHaveAccessibleDescription(message);
   });
@@ -216,6 +219,40 @@ describe("SpecifiedStorageTemperature", () => {
     expect(onErrorStateChange).toHaveBeenLastCalledWith(true);
 
     await user.click(screen.getByRole("button", { name: "inventory:sample.fields.storageTemperature.presets.frozen" }));
+    expect(onErrorStateChange).toHaveBeenLastCalledWith(false);
+  });
+
+  test("A value with too many decimal places blocks the unit switch, so it cannot be rounded away.", async () => {
+    const user = userEvent.setup();
+    render(<Harness initial={range(2, 8, CELSIUS)} />);
+
+    await user.clear(maxField());
+    await user.type(maxField(), "4.1234");
+
+    expect(screen.getByRole("combobox")).toHaveAttribute("aria-disabled", "true");
+  });
+
+  test("A value below absolute zero can still be corrected by switching unit.", async () => {
+    const user = userEvent.setup();
+    render(<Harness initial={range(2, 8, CELSIUS)} />);
+
+    await user.clear(minField());
+    await user.type(minField(), "-300");
+    await switchUnit(user, "K");
+
+    expect(minField()).toHaveValue("-26.85");
+  });
+
+  test("Unticking the field in a batch edit clears its reported error.", async () => {
+    const user = userEvent.setup();
+    const onErrorStateChange = vi.fn<(hasError: boolean) => void>();
+    render(<Harness initial={range(2, 8, CELSIUS)} canUntick onErrorStateChange={onErrorStateChange} />);
+
+    await user.clear(minField());
+    await user.type(minField(), "-300");
+    expect(onErrorStateChange).toHaveBeenLastCalledWith(true);
+    await user.click(screen.getByRole("checkbox"));
+
     expect(onErrorStateChange).toHaveBeenLastCalledWith(false);
   });
 });
