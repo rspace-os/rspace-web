@@ -3,7 +3,8 @@ import { useTranslation } from "react-i18next";
 import { DayTimelineEventCard } from "@/modules/booking/components/DayTimeline";
 import { expandedEventIdAfterChange } from "@/modules/booking/components/expandedEvent";
 import type { BookingListDocument } from "@/modules/booking/domain/booking";
-import { formatWallClockTime } from "@/modules/booking/domain/bookingTime";
+import { useBookingTimeFormat } from "@/modules/booking/domain/bookingDisplayPreferences";
+import { bookingDateTimeLocale, formatWallClockTime } from "@/modules/booking/domain/bookingTime";
 import { pastWallClockMinutes, useBookingNow } from "@/modules/booking/domain/useBookingNow";
 import { Button } from "@/modules/common/ui/button";
 import { Skeleton } from "@/modules/common/ui/skeleton";
@@ -50,6 +51,7 @@ export function CalendarWeekTimeGrid({
   isLoading?: boolean;
 }) {
   const { t } = useTranslation("booking");
+  const timeFormat = useBookingTimeFormat();
   const scrollerRef = React.useRef<HTMLElement>(null);
   const [expandedEventKey, setExpandedEventKey] = React.useState<string | null>(null);
   const now = useBookingNow();
@@ -114,7 +116,7 @@ export function CalendarWeekTimeGrid({
                 className="absolute right-1.5 -translate-y-1/2 text-[11px] leading-none whitespace-nowrap text-muted-foreground tabular-nums"
                 style={{ top: hour * WEEK_GRID_PIXELS_PER_HOUR }}
               >
-                {formatWallClockTime(`${String(hour).padStart(2, "0")}:00`)}
+                {formatWallClockTime(`${String(hour).padStart(2, "0")}:00`, bookingDateTimeLocale(timeFormat))}
               </span>
             ))}
           </div>
