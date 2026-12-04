@@ -13,6 +13,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 
+import com.researchspace.api.v2.controller.ApiV2Problem;
 import com.researchspace.api.v2.openapi.ApiV2OpenApiGenerator;
 import com.researchspace.api.v2.openapi.ApiV2OpenApiTestText;
 import com.researchspace.api.v2.resource.ApiV2ResourceCatalog;
@@ -20,6 +21,7 @@ import com.researchspace.api.v2.resource.ApiV2ResourceSpec;
 import com.researchspace.api.v2.resource.DeletePolicy;
 import com.researchspace.api.v2.resource.IdempotencyPolicy;
 import com.researchspace.api.v2.resource.MutationPolicy;
+import com.researchspace.api.v2.resource.OpenApiOperationDocumentation;
 import com.researchspace.api.v2.resource.ResourceAccessSpec;
 import com.researchspace.api.v2.resource.ResourceOperation;
 import com.researchspace.api.v2.resource.ResourceOperations;
@@ -69,6 +71,22 @@ class BookingOpenApiSchemaTest {
     assertEquals(
         "#/components/schemas/DeclaredResourceRoleSource",
         objectMap(objectMap(readProperties.get("roleSources")).get("items")).get("$ref"));
+    Map<String, Object> openingHours = objectMap(readProperties.get("openingHours"));
+    assertEquals("array", openingHours.get("type"));
+    Map<String, Object> updateProperties =
+        objectMap(objectMap(schemas.get("BookingConfigurationsUpdate")).get("properties"));
+    Map<String, Object> hours = objectMap(updateProperties.get("openingHours"));
+    assertEquals(1, hours.get("minItems"));
+    assertEquals(7, hours.get("maxItems"));
+    assertEquals(
+        "#/components/schemas/BookingOpeningHoursEntry", objectMap(hours.get("items")).get("$ref"));
+    Map<String, Object> item = objectMap(schemas.get("BookingOpeningHoursEntry"));
+    assertEquals(Set.of("dayOfWeek", "start", "end"), Set.copyOf((List<?>) item.get("required")));
+    assertTrue(objectMap(item.get("properties")).containsKey("dayOfWeek"));
+    for (String legacy : List.of("openingStart", "openingEnd", "openDays", "openingExceptions")) {
+      assertFalse(readProperties.containsKey(legacy));
+      assertFalse(updateProperties.containsKey(legacy));
+    }
   }
 
   @Test
@@ -339,6 +357,28 @@ class BookingOpenApiSchemaTest {
             .containsKey("target.name"));
   }
 
+  @Test
+  void problemResponsesUseTheExtensibleSharedProblemSchema() {
+    Map<String, Object> document = document();
+    Map<String, Object> components = schemas(document);
+    Map<String, Object> responses =
+        objectMap(
+            objectMap(
+                    objectMap(objectMap(document.get("paths")).get("/api/v2/bookings")).get("post"))
+                .get("responses"));
+    for (String status : List.of("400", "409")) {
+      assertEquals(
+          Map.of("$ref", "#/components/schemas/ApiV2Problem"),
+          objectMap(
+                  objectMap(objectMap(responses.get(status)).get("content"))
+                      .get("application/problem+json"))
+              .get("schema"));
+    }
+    assertTrue(
+        Boolean.TRUE.equals(objectMap(components.get("ApiV2Problem")).get("additionalProperties")));
+    assertFalse(components.containsKey("BookingProblem"));
+  }
+
   private static Map<String, Object> document() {
     ResourceOperations<BookingConfiguration, Long> bookingOperations = operationsMock();
     ResourceOperations<TimeSlotBooking, Long> timeSlotBookingOperations = operationsMock();
@@ -363,6 +403,13 @@ class BookingOpenApiSchemaTest {
                 ApiV2TimeSlotBookingResource.DESCRIPTION, timeSlotBookingOperations, Long::valueOf)
             .mutationErrors("create-error", "update-error")
             .expose(EnumSet.range(ResourceOperation.LIST, ResourceOperation.BULK_DELETE))
+            .documentation(
+                ResourceOperation.CREATE,
+                OpenApiOperationDocumentation.builder()
+                    .problemSchema(400, ApiV2Problem.class)
+                    .problemSchema(409, ApiV2Problem.class)
+                    .errorResponse(409, "errors.api.v2.booking.overlap", "Conflict.")
+                    .build())
             .build();
     return documentMap(
         new ApiV2OpenApiGenerator(
