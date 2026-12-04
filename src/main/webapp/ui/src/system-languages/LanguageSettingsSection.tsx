@@ -127,7 +127,7 @@ export function LanguageSettingsSection() {
   const { t } = useTranslation(["system", "common"]);
   const ids = useId();
   const queryClient = useQueryClient();
-  const { data: settings, refetch } = useSuspenseQuery(languageSettingsQuery());
+  const { data: settings, refetch, isRefetching: reloading } = useSuspenseQuery(languageSettingsQuery());
   const form = useForm({ defaultValues: formValues(settings) });
   const values = useSelector(form.store, (state) => state.values);
   const dirty = !useSelector(form.store, (state) => state.isDefaultValue);
@@ -164,6 +164,8 @@ export function LanguageSettingsSection() {
 
   const saved = mutation.isSuccess && !dirty;
   const pending = mutation.isPending;
+  // A reload replaces the draft when it arrives, so nothing may be edited until then.
+  const locked = pending || reloading;
   const languages = settings.languages;
   const setAudience = (audience: Audience) => {
     mutation.reset();
@@ -211,7 +213,7 @@ export function LanguageSettingsSection() {
       className="max-w-2xl space-y-5 p-4"
       onSubmit={(event) => {
         event.preventDefault();
-        if (!pending && dirty && !stale) mutation.mutate(form.state.values);
+        if (!locked && dirty && !stale) mutation.mutate(form.state.values);
       }}
     >
       <div className="flex items-center justify-between gap-4">
@@ -225,6 +227,10 @@ export function LanguageSettingsSection() {
               type="button"
               variant="outline"
               autoFocus
+              disabled={reloading}
+              // keeps keyboard focus on Reload while it fetches, so focus can follow it to the heading
+              focusableWhenDisabled
+              aria-busy={reloading}
               onClick={(event) => void reload(event.currentTarget)}
             >
               {t("languages.reload")}
@@ -233,7 +239,7 @@ export function LanguageSettingsSection() {
           <Button
             type="submit"
             variant={saved ? "saved" : "default"}
-            disabled={pending || !dirty || stale}
+            disabled={locked || !dirty || stale}
             // keeps keyboard focus on Save after a save; the form's submit guard blocks repeats
             focusableWhenDisabled
             aria-busy={pending}
@@ -258,7 +264,7 @@ export function LanguageSettingsSection() {
           aria-labelledby={audienceId}
           value={values.audience}
           onValueChange={setAudience}
-          disabled={pending}
+          disabled={locked}
           className="gap-2"
         >
           {AUDIENCES.map((audience) => (
@@ -304,7 +310,7 @@ export function LanguageSettingsSection() {
             aria-label={t("languages.table.defaultLanguage")}
             value={values.defaultLanguage}
             onValueChange={setDefaultLanguage}
-            disabled={pending}
+            disabled={locked}
             className="gap-0 divide-y"
           >
             {languages.map((language) => {
@@ -343,7 +349,7 @@ export function LanguageSettingsSection() {
                 aria-label={t("languages.table.enabledFor", { language: spokenName(language) })}
                 aria-describedby={lockReasonId(language, isDefault)}
                 checked={values.enabledLanguages.includes(language.tag)}
-                disabled={pending || language.required || isDefault}
+                disabled={locked || language.required || isDefault}
                 onCheckedChange={(checked) => setEnabled(language.tag, checked)}
               />,
               cell,
