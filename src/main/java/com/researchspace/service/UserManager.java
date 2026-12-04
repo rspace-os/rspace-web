@@ -158,7 +158,8 @@ public interface UserManager extends GenericManager<User, Long> {
   /**
    * Gets a preference by username without loading the user first. It shares {@link
    * #getPreferenceForUser(User, Preference)}'s cache entry, which {@link #setPreference} evicts
-   * after commit.
+   * after commit. It reads in its own transaction, so a failure does not mark the caller's
+   * transaction rollback-only.
    *
    * @return the stored preference; when the user has none, a {@link UserPreference} with no user
    *     that holds the preference's default value
