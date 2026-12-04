@@ -156,6 +156,11 @@ public class NfsManagerImpl implements NfsManager {
 
   @Override
   public void saveNfsFileSystem(NfsFileSystem fileSystem) {
+    Long id = fileSystem.getId();
+    if (id != null && nfsDao.getNfsFileSystem(id) == null) {
+      throw new IllegalArgumentException(
+          messages.getMessage("netFileStores.errors.fileSystemNotFound", new Object[] {id}));
+    }
     nfsDao.saveNfsFileSystem(fileSystem);
   }
 

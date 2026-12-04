@@ -399,6 +399,26 @@ public class SampleApiManagerTest extends SpringTransactionalTest {
     assertNotNull(createdSampleWithMultipleSubSamples.getSubSamples().get(1).getQuantity());
   }
 
+  // The second subsample's location lookup is a query that runs after the first subsample has
+  // joined the container while the sample is unsaved. ORM 7 rejects that auto-flush.
+  @Test
+  public void createSampleWithSubSamplesPlacedByLocation() {
+    ApiContainer imageContainer = createBasicImageContainerForUser(testUser);
+    ApiSubSample first = new ApiSubSample();
+    first.setParentLocation(imageContainer.getLocations().get(0));
+    ApiSubSample second = new ApiSubSample();
+    second.setParentLocation(imageContainer.getLocations().get(1));
+    ApiSampleWithFullSubSamples newSample = new ApiSampleWithFullSubSamples();
+    newSample.setName("placedByLocation");
+    newSample.setSubSamples(List.of(first, second));
+
+    ApiSampleWithFullSubSamples created = sampleApiMgr.createNewApiSample(newSample, testUser);
+
+    assertThat(created.getSubSamples())
+        .extracting(subSample -> subSample.getParentContainer().getId())
+        .containsExactly(imageContainer.getId(), imageContainer.getId());
+  }
+
   @Test
   public void saveUpdateDeleteSampleIdentifier() {
     ApiSampleWithFullSubSamples newSample = createBasicSampleForUser(testUser);
