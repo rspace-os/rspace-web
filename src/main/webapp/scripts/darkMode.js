@@ -5,9 +5,14 @@
  * parser-blocking <script> at the end of <head>, after the page's stylesheets
  * and after styles/dark/generated/sheets.js.
  *
- * - Applies the stored mode (`mui-mode`, shared with ui/src/colorScheme.ts)
- *   before first paint, and copies it to the `rs-color-mode` cookie, from
- *   which the server renders the dark stylesheets (<axt:stylesheet>).
+ * - Applies the stored mode before first paint, and copies it to the
+ *   `rs-color-mode` cookie, from which the server renders the dark
+ *   stylesheets (<axt:stylesheet>). The mode is stored in MUI's two keys,
+ *   shared with ui/src/colorScheme.ts: `mui-mode` (light, dark or system)
+ *   and `mui-color-scheme-dark` (dark or amoled). AMOLED is `mui-mode` dark
+ *   with the amoled scheme; it shows the dark stylesheets plus the `amoled`
+ *   class on <html>, which their AMOLED rules key on. The mapping must match
+ *   storageKeysFor and colorModeFrom in colorScheme.ts.
  * - Adds any dark stylesheet the server could not know about: for stylesheets
  *   linked by scripts, on pages without a server (frames), or when the mode
  *   differs from the cookie. Each goes straight after its source stylesheet;
@@ -16,9 +21,12 @@
  * - Switches to dark only once those stylesheets have loaded, so the page
  *   never shows light panels under dark text. React roots on the page wait
  *   for the same moment through window.rsDarkMode.whenReady.
- * - Follows changes made in other documents (storage events), by this page's
- *   React roots, and to the system setting, and marks <html> with
- *   data-dark-mode so the page's React roots follow too.
+ * - Follows changes made in other documents (storage events) and to the
+ *   system setting, and marks <html> with data-dark-mode so the page's React
+ *   roots follow too. Changes made on this page go through
+ *   window.rsDarkMode.setMode (common/colorModeSwitch.jsp) or colorScheme.ts,
+ *   which apply them themselves. The latest choice always wins: a slow
+ *   stylesheet load for an earlier one never repaints it.
  *
  * The dark rules are @scope rules. A browser without @scope keeps the page
  * light and marks it data-dark-mode-unsupported instead.
@@ -39,20 +47,38 @@
   var sheets = window.RS_DARK_SHEETS || [];
   var LAST = ["generated/templates.css", "legacy-dark.css"];
 
+  var MODE_KEY = "mui-mode";
+  var SCHEME_KEY = "mui-color-scheme-dark";
+
+  /* The values of the two keys for a mode (storageKeysFor in colorScheme.ts). */
+  function keysFor(mode) {
+    if (mode === "amoled") return { mode: "dark", scheme: "amoled" };
+    return { mode: mode === "light" || mode === "dark" ? mode : "system", scheme: "dark" };
+  }
+
+  /*
+   * The mode the two keys stand for (colorModeFrom in colorScheme.ts). The
+   * amoled scheme counts only with dark mode, never in system mode.
+   */
+  function modeFrom(muiMode, scheme) {
+    if (muiMode === "dark") return scheme === "amoled" ? "amoled" : "dark";
+    return muiMode === "light" ? "light" : "system";
+  }
+
   function storedMode() {
     try {
-      return window.localStorage.getItem("mui-mode");
+      return modeFrom(window.localStorage.getItem(MODE_KEY), window.localStorage.getItem(SCHEME_KEY));
     } catch (e) {
-      return null; // storage unavailable; follow the system preference
+      return "system"; // storage unavailable; follow the system preference
     }
   }
 
   function isDark(mode) {
-    return mode === "dark" || (mode !== "light" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+    return mode === "dark" || mode === "amoled" || (mode !== "light" && window.matchMedia("(prefers-color-scheme: dark)").matches);
   }
 
   function saveCookie(mode) {
-    var value = mode === "light" || mode === "dark" ? mode : "system";
+    var value = mode === "light" || mode === "dark" || mode === "amoled" ? mode : "system";
     document.cookie = "rs-color-mode=" + value + "; path=/; max-age=31536000; SameSite=Lax";
   }
 
@@ -131,38 +157,82 @@
     setTimeout(finish, 3000);
   }
 
-  function setDark(dark) {
+  function setDark(dark, amoled) {
     root.classList.toggle("dark", dark);
     root.classList.toggle("light", !dark);
+    root.classList.toggle("amoled", dark && amoled);
+  }
+
+  /* Counts mode choices; only the latest one's stylesheet load may show it. */
+  var choice = 0;
+
+  /*
+   * Calls back once `mode` can be shown without light panels flashing, unless
+   * another choice comes first.
+   */
+  function whenReady(mode, callback) {
+    var thisChoice = ++choice;
+    function latest() {
+      if (thisChoice === choice) callback();
+    }
+    if (isDark(mode)) whenLoaded(ensureDarkSheets(), latest);
+    else latest();
   }
 
   /* Applies a mode. In dark mode, the class changes once the styles are ready. */
   function apply(mode, callback) {
-    if (!isDark(mode)) {
-      setDark(false);
-      if (callback) callback();
-      return;
-    }
-    whenLoaded(ensureDarkSheets(), function () {
-      setDark(true);
+    whenReady(mode, function () {
+      setDark(isDark(mode), mode === "amoled");
       if (callback) callback();
     });
   }
 
+  /* Whether this script is dispatching storage events, which its own listener skips. */
+  var dispatching = false;
+
   window.rsDarkMode = {
-    /** Calls back once `mode` can be shown without light panels flashing. */
-    whenReady: function (mode, callback) {
-      if (isDark(mode)) whenLoaded(ensureDarkSheets(), callback);
-      else callback();
+    whenReady: whenReady,
+    /**
+     * Stores and shows a mode chosen on this page, and tells the page's React
+     * roots (scheme first, as colorScheme.ts does).
+     */
+    setMode: function (mode) {
+      var keys = keysFor(mode);
+      try {
+        window.localStorage.setItem(SCHEME_KEY, keys.scheme);
+        window.localStorage.setItem(MODE_KEY, keys.mode);
+      } catch (e) {
+        // storage unavailable; the choice lasts for this page only
+      }
+      saveCookie(mode);
+      apply(mode, function () {
+        dispatching = true;
+        try {
+          window.dispatchEvent(new StorageEvent("storage", { key: SCHEME_KEY, newValue: keys.scheme }));
+          window.dispatchEvent(new StorageEvent("storage", { key: MODE_KEY, newValue: keys.mode }));
+        } finally {
+          dispatching = false;
+        }
+      });
     },
+    /** The stored mode: system, light, dark or amoled. */
+    storedMode: storedMode,
   };
 
   var mode = storedMode();
+  // A leftover amoled scheme without dark mode would show in the React roots'
+  // system mode; reset it before they read it.
+  try {
+    var scheme = window.localStorage.getItem(SCHEME_KEY);
+    if (scheme !== null && scheme !== keysFor(mode).scheme) window.localStorage.setItem(SCHEME_KEY, keysFor(mode).scheme);
+  } catch (e) {
+    // storage unavailable; nothing stored to reset
+  }
   saveCookie(mode);
   if (isDark(mode)) {
     // Stylesheets the server rendered block rendering by themselves; any the
     // page has to add do not, so it stays hidden until all have loaded.
-    setDark(true);
+    setDark(true, mode === "amoled");
     var pending = ensureDarkSheets();
     if (pending.length) {
       root.style.visibility = "hidden";
@@ -171,17 +241,23 @@
       });
     }
   } else {
-    setDark(false);
+    setDark(false, false);
   }
 
+  // Changes from other documents. Same-page events (no storageArea) come from
+  // colorScheme.ts or setMode, which apply the change themselves, or from
+  // colorScheme.ts while printing, which must not reach the page. The two
+  // keys change one after the other, so each event re-reads both.
   window.addEventListener("storage", function (event) {
-    if (event.key !== "mui-mode") return;
-    saveCookie(event.newValue);
-    apply(event.newValue);
+    if (dispatching || !event.storageArea) return;
+    if (event.key !== MODE_KEY && event.key !== SCHEME_KEY) return;
+    var current = storedMode();
+    saveCookie(current);
+    apply(current);
   });
   window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", function () {
     var current = storedMode();
-    if (current !== "light" && current !== "dark") apply(current);
+    if (current === "system") apply(current);
   });
   // Stylesheets the parser links later come with the server's dark links,
   // which follow them; once parsing ends, the <style>-block and hand-written

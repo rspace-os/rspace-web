@@ -5,9 +5,11 @@
   its place in the cascade, so a dark page never paints light first.
 
   The mode comes from the `rs-color-mode` cookie, which scripts/darkMode.js
-  and ui/src/colorScheme.ts keep in step with the stored mode. Without the
-  cookie (system mode) the overrides apply when the system is dark. They only
-  take effect under <html class="dark">, which darkMode.js sets.
+  and ui/src/colorScheme.ts keep in step with the stored mode. Dark and
+  AMOLED both apply the overrides, which carry AMOLED's surfaces as extra
+  rules under <html class="amoled">. Without the cookie (system mode) the
+  overrides apply when the system is dark. They only take effect under
+  <html class="dark">, which darkMode.js sets.
 --%>
 <%@ tag body-content="empty" trimDirectiveWhitespaces="true" %>
 <%@ attribute name="href" required="true" description="Webapp-relative path, starting with /" %>
@@ -23,7 +25,7 @@
   %>
   <c:if test="${hasDark}">
     <link rel="stylesheet" data-dark-mode-sheet
-      media="${colorMode eq 'dark' ? 'screen' : 'screen and (prefers-color-scheme: dark)'}"
+      media="${colorMode eq 'dark' or colorMode eq 'amoled' ? 'screen' : 'screen and (prefers-color-scheme: dark)'}"
       href="<rst:assetUrl value='${darkHref}'/>" />
   </c:if>
 </c:if>
