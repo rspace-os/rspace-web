@@ -3,6 +3,7 @@ import { queryOptions, useQuery } from "@tanstack/react-query";
 import { type BookingListDocument, mapBookingListDocument } from "@/modules/booking/domain/booking";
 import { zonedDayBounds } from "@/modules/booking/domain/bookingTime";
 import { apiV2Fields, assertApiV2Selected } from "@/modules/common/api/v2/apiV2Selected";
+import { type ApiV2WhereObject, apiV2WhereToRsql } from "@/modules/common/api/v2/apiV2Where";
 import {
   getSearchCalendarEventsQueryKey,
   searchCalendarEvents,
@@ -10,7 +11,6 @@ import {
 import type { BookingsRead } from "@/modules/common/api/v2/generated/models/bookingsRead";
 import type { SearchCalendarEventsParams } from "@/modules/common/api/v2/generated/models/searchCalendarEventsParams";
 import { navigationProgressQueryMeta } from "@/modules/common/queries/navigationProgress";
-import { instantToWire } from "@/modules/common/time/instant";
 
 export const CALENDAR_BOOKING_FIELDS = [
   "id",
@@ -39,12 +39,20 @@ type CalendarEventRequest = Pick<SearchCalendarEventsParams, "start" | "end"> & 
   scope?: CalendarEventFilterScope;
 };
 
+/** The server limits events to the start and end window itself, so the filter carries only targets and scope. */
+function eventWhere({ targetGlobalIds = [], scope }: Omit<CalendarEventRequest, "signal">): string | undefined {
+  const [firstTarget, ...otherTargets] = targetGlobalIds;
+  const targets: ApiV2WhereObject<"Bookings"> =
+    firstTarget === undefined ? {} : { target: { in: [firstTarget, ...otherTargets] } };
+  const clauses = [apiV2WhereToRsql(targets), scope?.where ? `(${scope.where})` : ""].filter(Boolean);
+  return clauses.length === 0 ? undefined : clauses.join(";");
+}
+
 function parameters(input: Omit<CalendarEventRequest, "signal">, page = 1) {
-  const targetFilter = input.targetGlobalIds?.length ? `;target=in=(${input.targetGlobalIds.join(",")})` : "";
   return {
     start: input.start,
     end: input.end,
-    where: `start=lt=${instantToWire(input.end)};end=gt=${instantToWire(input.start)}${targetFilter}${input.scope?.where ? `;(${input.scope.where})` : ""}`,
+    where: eventWhere(input),
     q: input.scope?.q?.trim() || undefined,
     mine: false,
     page,

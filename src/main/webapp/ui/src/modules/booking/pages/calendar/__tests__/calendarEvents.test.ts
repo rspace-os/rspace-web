@@ -27,7 +27,7 @@ describe("calendar events", () => {
         const url = new URL(request.url);
         requests.push(url);
         return HttpResponse.json(
-          url.searchParams.get("where")?.endsWith(`;(${where})`)
+          url.searchParams.get("where") === `(${where})`
             ? collectionResponse([ownBooking])
             : collectionResponse([], { totalDocs: 1001 }),
         );
@@ -82,9 +82,9 @@ describe("calendar events", () => {
     ).resolves.toEqual([ownBooking, otherBooking]);
 
     expect(requests).toHaveLength(2);
-    expect(requests[0].searchParams.get("where")).toBe(
-      "start=lt=2026-08-23T22:00:00.000Z;end=gt=2026-08-16T22:00:00.000Z",
-    );
+    expect(requests[0].searchParams.get("start")).toBe("2026-08-16T22:00:00.000Z");
+    expect(requests[0].searchParams.get("end")).toBe("2026-08-23T22:00:00.000Z");
+    expect(requests[0].searchParams.has("where")).toBe(false);
     const selectedFields = requests[0].searchParams.get("fields[bookings]");
     expect(selectedFields).toBe(apiV2Fields(CALENDAR_BOOKING_FIELDS));
     expect(selectedFields?.split(",")).toContain("canViewConfiguration");
@@ -168,9 +168,7 @@ describe("calendar events", () => {
     ).resolves.toEqual([ownBooking]);
 
     expect(requests).toHaveLength(1);
-    expect(requests[0].searchParams.get("where")).toBe(
-      "start=lt=2026-08-23T22:00:00.000Z;end=gt=2026-08-16T22:00:00.000Z;target=in=(IN123)",
-    );
+    expect(requests[0].searchParams.get("where")).toBe("target=in=(IN123)");
   });
 
   it.each(["empty", "unrestricted"])(
@@ -206,7 +204,7 @@ describe("calendar events", () => {
           }
         }
         expect(requests).toHaveLength(1);
-        expect(requests[0].searchParams.get("where")).not.toContain("target=in=");
+        expect(requests[0].searchParams.has("where")).toBe(false);
         const prefix = getSearchCalendarEventsQueryKey();
         await client.invalidateQueries({ queryKey: prefix });
         const queries = client.getQueryCache().findAll({ queryKey: prefix });
