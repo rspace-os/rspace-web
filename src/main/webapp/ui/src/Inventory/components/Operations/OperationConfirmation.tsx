@@ -14,6 +14,7 @@ import React from "react";
 import { useTranslation } from "react-i18next";
 import DescriptionList from "@/components/DescriptionList";
 import { formatList } from "@/modules/common/i18n/listFormat";
+import { formatTemperature } from "@/stores/definitions/Units";
 import { gridLocationLabel } from "@/stores/models/HasLocation";
 import useStores from "@/stores/use-stores";
 import { withUniqueFieldNames } from "./buildOperationRequest";
@@ -134,7 +135,7 @@ function OperationConfirmation({
       storageTemp
         ? {
             label: t("operations.confirm.labels.storageTemp"),
-            value: t("operations.confirm.values.storageTemp", { temp: storageTemp.numericValue }),
+            value: t("operations.confirm.values.storageTemp", { temp: formatTemperature(storageTemp.numericValue) }),
           }
         : null,
     cryomedium: () => {
