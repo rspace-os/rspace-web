@@ -12,6 +12,10 @@
     background-color: #273134;
   }
 
+  :scope:where(.amoled) #portraitHolder {
+    background-color: #1f2629;
+  }
+
   :scope #profileBlockRight {
     color: #aec2d3;
   }
@@ -33,6 +37,10 @@
     background-image: none;
     border-color: #afafaf;
     text-shadow: none !important;
+  }
+
+  :scope:where(.amoled) .profileEditButton, :scope:where(.amoled) .myProfileButton {
+    background-color: #0d1011;
   }
 
   :scope .profileEditButton.disabled, :scope .profileEditButton.disabled:hover, :scope .profileEditButton.disabled:focus {

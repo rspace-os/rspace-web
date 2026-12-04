@@ -12,4 +12,8 @@
   :scope .bootstrap-namespace .templatesTable.table tr.active td {
     background-color: #293236;
   }
+
+  :scope:where(.amoled) .bootstrap-namespace .templatesTable.table tr.active td {
+    background-color: #20272a;
+  }
 }

@@ -28,8 +28,16 @@
     background-color: #1b2123;
   }
 
+  :scope:where(.amoled) th {
+    background-color: #121618;
+  }
+
   :scope .table_cell {
     background-color: #1b2123;
+  }
+
+  :scope:where(.amoled) .table_cell {
+    background-color: #121618;
   }
 
   :scope .table {
@@ -39,9 +47,17 @@
     border-color: #303030;
   }
 
+  :scope:where(.amoled) .table {
+    background-color: #0d1011;
+  }
+
   :scope .table caption {
     color: #e3e3e3;
     background-color: #1b2123;
+  }
+
+  :scope:where(.amoled) .table caption {
+    background-color: #121618;
   }
 
   :scope .contribTable th {
@@ -49,9 +65,17 @@
     background-image: none;
   }
 
+  :scope:where(.amoled) .contribTable th {
+    background-color: #11212c;
+  }
+
   :scope .table tfoot th, :scope tfoot td {
     background-color: #3f3f1e;
     background-image: none;
+  }
+
+  :scope:where(.amoled) .table tfoot th, :scope:where(.amoled) tfoot td {
+    background-color: #313118;
   }
 
   :scope .table tfoot td {
@@ -63,9 +87,17 @@
     background-image: none !important;
   }
 
+  :scope:where(.amoled) .contribTable tr.even {
+    background-color: #0d1011 !important;
+  }
+
   :scope .contribTable tr.odd {
     background-color: #1f2629 !important;
     background-image: none !important;
+  }
+
+  :scope:where(.amoled) .contribTable tr.odd {
+    background-color: #161b1d !important;
   }
 
   :scope div.hr {
@@ -87,6 +119,10 @@
   :scope span.boxVersion {
     color: #9dd2f0;
     background-color: #193242;
+  }
+
+  :scope:where(.amoled) span.boxVersion {
+    background-color: #132633;
   }
 
   :scope button.boxFileDownloadBtn {
@@ -171,6 +207,10 @@
     background-image: none;
   }
 
+  :scope:where(.amoled) .recordInfoPanel .infoPanelButtons .infoPanelBtn.ui-button.ui-state-focus {
+    background-color: #0d1011;
+  }
+
   :scope .recordInfoPanel .infoPanelRevisionInfoDiv {
     border-color: #979797;
   }
@@ -196,6 +236,10 @@
   :scope .rsCalcTable th {
     background-color: #1f2629;
     border-color: #424242;
+  }
+
+  :scope:where(.amoled) .rsCalcTable th {
+    background-color: #161b1d;
   }
 
   :scope span.drag-drop-gallery {
@@ -245,9 +289,17 @@
     border-right-color: #3e3e3e;
   }
 
+  :scope:where(.amoled) .rs-navbar__item--active .rs-navbar__tab {
+    background-color: #0d1011;
+  }
+
   :scope .rs-navbar__item:not(.rs-navbar__item--active) .rs-navbar__tab:hover {
     color: #a6d4f8;
     background-color: #1f2629;
+  }
+
+  :scope:where(.amoled) .rs-navbar__item:not(.rs-navbar__item--active) .rs-navbar__tab:hover {
+    background-color: #161b1d;
   }
 
   :scope .rs-dropdown__menu {
@@ -256,14 +308,26 @@
     border-color: #0960a5;
   }
 
+  :scope:where(.amoled) .rs-dropdown__menu {
+    background-color: #0d1011;
+  }
+
   :scope .rs-dropdown--open {
     color: #a6d4f8;
     background-color: #1f2629;
     border-color: #0960a5;
   }
 
+  :scope:where(.amoled) .rs-dropdown--open {
+    background-color: #161b1d;
+  }
+
   :scope .rs-dropdown__menu .rs-dropdown__divider {
     background-color: #273134;
+  }
+
+  :scope:where(.amoled) .rs-dropdown__menu .rs-dropdown__divider {
+    background-color: #1f2629;
   }
 
   :scope .rs-dropdown__item {
@@ -272,6 +336,10 @@
 
   :scope .rs-dropdown__option:hover {
     background-color: #1f2629;
+  }
+
+  :scope:where(.amoled) .rs-dropdown__option:hover {
+    background-color: #161b1d;
   }
 
   :scope .rs-info__name {
@@ -291,6 +359,10 @@
   :scope div#header.impersonating {
     background-color: #161b1d;
     background-image: url("/images/greyedbgz.jpg");
+  }
+
+  :scope:where(.amoled) div#header.impersonating {
+    background-color: #0d1011;
   }
 
   :scope div#sub p.line {
@@ -327,10 +399,19 @@
     box-shadow: inset 0 0 1px #11242d;
   }
 
+  :scope:where(.amoled) #menu {
+    box-shadow: inset 0 0 1px #0b181e;
+  }
+
   :scope #menu li:hover {
     background: -moz-linear-gradient(top, #1c2225, #1f2629);
     background: -webkit-gradient(linear, 0 0, 0 100%, from(#1c2225), to(#1f2629));
     border-color: #777;
+  }
+
+  :scope:where(.amoled) #menu li:hover {
+    background: -moz-linear-gradient(top, #131719, #161b1d);
+    background: -webkit-gradient(linear, 0 0, 0 100%, from(#131719), to(#161b1d));
   }
 
   :scope #menu li a {
@@ -341,6 +422,10 @@
   :scope #menu li:hover a {
     color: #dbdbdb;
     text-shadow: 1px 1px 1px #161b1d;
+  }
+
+  :scope:where(.amoled) #menu li:hover a {
+    text-shadow: 1px 1px 1px #0d1011;
   }
 
   :scope #menu li .drop, :scope #menu li:hover .drop {
@@ -354,8 +439,17 @@
     border-color: #777;
   }
 
+  :scope:where(.amoled) .dropdown_1column, :scope:where(.amoled) .dropdown_2columns, :scope:where(.amoled) .dropdown_3columns, :scope:where(.amoled) .dropdown_4columns, :scope:where(.amoled) .dropdown_5columns {
+    background: -moz-linear-gradient(top, #161b1d, #303c40);
+    background: -webkit-gradient(linear, 0 0, 0 100%, from(#161b1d), to(#303c40));
+  }
+
   :scope #menu p, :scope #menu h2, :scope #menu h3, :scope #menu ul li {
     text-shadow: 1px 1px 1px #161b1d;
+  }
+
+  :scope:where(.amoled) #menu p, :scope:where(.amoled) #menu h2, :scope:where(.amoled) #menu h3, :scope:where(.amoled) #menu ul li {
+    text-shadow: 1px 1px 1px #0d1011;
   }
 
   :scope #menu h2 {
@@ -381,6 +475,10 @@
     box-shadow: 0 0 5px #666;
   }
 
+  :scope:where(.amoled) .imgshadow {
+    background-color: #0d1011;
+  }
+
   :scope #menu li .black_box {
     color: #eee;
     text-shadow: 1px 1px 1px #000;
@@ -390,6 +488,10 @@
 
   :scope #menu li ul li {
     text-shadow: 1px 1px 1px #161b1d;
+  }
+
+  :scope:where(.amoled) #menu li ul li {
+    text-shadow: 1px 1px 1px #0d1011;
   }
 
   :scope #menu li ul li:hover {
@@ -403,10 +505,18 @@
     border-color: #4c4c4c;
   }
 
+  :scope:where(.amoled) #menu li .greybox li {
+    background-color: #131719;
+  }
+
   :scope #menu li .greybox li:hover {
     background-color: #161b1d;
     background-image: none;
     border-color: #aaa;
+  }
+
+  :scope:where(.amoled) #menu li .greybox li:hover {
+    background-color: #0d1011;
   }
 
   :scope .breadcrumbTag .breadcrumbLink {
@@ -425,6 +535,10 @@
     border-color: #96969680;
   }
 
+  :scope:where(.amoled) .breadcrumbElems #inlineRenameRecordForm input:hover, :scope:where(.amoled) .breadcrumbElems #inlineRenameRecordForm input:focus, :scope:where(.amoled) .breadcrumbElems #inlineRenameRecordForm input:active {
+    background-color: #151a1c80;
+  }
+
   :scope .breadcrumbElems #inlineRenameRecordForm button[type="submit"] {
     background-color: #0000;
     background-image: none;
@@ -433,6 +547,10 @@
   :scope .breadcrumbElems #inlineRenameRecordForm button[type="submit"]:hover {
     background-color: #161b1d99;
     background-image: none;
+  }
+
+  :scope:where(.amoled) .breadcrumbElems #inlineRenameRecordForm button[type="submit"]:hover {
+    background-color: #0d101199;
   }
 
   :scope span.csv {
@@ -461,6 +579,10 @@
     background-color: #343414;
   }
 
+  :scope:where(.amoled) .table th.sorted {
+    background-color: #25250e;
+  }
+
   :scope .table tr.even {
     color: #e3e3e3;
     background-color: #1f2629;
@@ -468,11 +590,19 @@
     border-top-color: #4a4a4a;
   }
 
+  :scope:where(.amoled) .table tr.even {
+    background-color: #161b1d;
+  }
+
   :scope .table tr.odd {
     color: #e3e3e3;
     background-color: #161b1d;
     background-image: none;
     border-top-color: #4a4a4a;
+  }
+
+  :scope:where(.amoled) .table tr.odd {
+    background-color: #0d1011;
   }
 
   :scope .table tr.over {
@@ -485,12 +615,20 @@
     background-color: #403b18 !important;
   }
 
+  :scope:where(.amoled) form li.focused {
+    background-color: #322e13 !important;
+  }
+
   :scope form li p {
     color: #cbcbcb;
   }
 
   :scope form li div.group {
     background-color: #1a2023;
+  }
+
+  :scope:where(.amoled) form li div.group {
+    background-color: #111517;
   }
 
   :scope form .info {
@@ -512,10 +650,18 @@
     border-color: #7c7c7c #484848 #3e3e3e;
   }
 
+  :scope:where(.amoled) input.text, :scope:where(.amoled) input.number, :scope:where(.amoled) input.url, :scope:where(.amoled) input.email, :scope:where(.amoled) input.password, :scope:where(.amoled) input.file, :scope:where(.amoled) textarea.textarea, :scope:where(.amoled) select.select {
+    background-color: #0d1011;
+  }
+
   :scope input.focus, :scope textarea.focus {
     color: #e3e3e3;
     background-color: #343414;
     background-image: none;
+  }
+
+  :scope:where(.amoled) input.focus, :scope:where(.amoled) textarea.focus {
+    background-color: #25250e;
   }
 
   :scope label.choice {
@@ -526,9 +672,17 @@
     background-color: #331313;
   }
 
+  :scope:where(.amoled) form li.error {
+    background-color: #240e0e;
+  }
+
   :scope input.error, :scope textarea.error {
     background-color: #5f4724;
     background-image: none;
+  }
+
+  :scope:where(.amoled) input.error, :scope:where(.amoled) textarea.error {
+    background-color: #503c1e;
   }
 
   :scope p.error, :scope li.error label.desc {
@@ -547,6 +701,10 @@
     background-color: #3a1616;
   }
 
+  :scope:where(.amoled) .optionalMessageTooLong {
+    background-color: #2c1010;
+  }
+
   :scope .messageButtonClass {
     background-color: #0000;
   }
@@ -557,6 +715,10 @@
 
   :scope .leftInfo {
     background-color: #232c2f;
+  }
+
+  :scope:where(.amoled) .leftInfo {
+    background-color: #1b2123;
   }
 
   :scope .mainMessage a, :scope .mainMessage a:visited {

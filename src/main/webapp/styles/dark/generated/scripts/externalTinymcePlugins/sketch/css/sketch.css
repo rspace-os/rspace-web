@@ -9,14 +9,26 @@
     background-image: none;
   }
 
+  :scope:where(.amoled) #template-nav {
+    background-color: #131719;
+  }
+
   :scope #template-editorSketch {
     background-color: #1c2225;
     background-image: none;
   }
 
+  :scope:where(.amoled) #template-editorSketch {
+    background-color: #131719;
+  }
+
   :scope #gallery-editorSketch {
     background-color: #1c2225;
     background-image: none;
+  }
+
+  :scope:where(.amoled) #gallery-editorSketch {
+    background-color: #131719;
   }
 
   :scope .sketchDialog {

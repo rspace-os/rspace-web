@@ -11,15 +11,27 @@
     background-image: none;
   }
 
+  :scope:where(.amoled) code[class*="language-"], :scope:where(.amoled) pre[class*="language-"] {
+    text-shadow: 0 1px #0d1011;
+  }
+
   :scope pre[class*="language-"]::selection, :scope pre[class*="language-"] ::selection, :scope code[class*="language-"]::selection, :scope code[class*="language-"] ::selection {
     text-shadow: none;
     background-color: #1b2f47;
     background-image: none;
   }
 
+  :scope:where(.amoled) pre[class*="language-"]::selection, :scope:where(.amoled) pre[class*="language-"] ::selection, :scope:where(.amoled) code[class*="language-"]::selection, :scope:where(.amoled) code[class*="language-"] ::selection {
+    background-color: #152539;
+  }
+
   :scope :not(pre) > code[class*="language-"], :scope pre[class*="language-"] {
     background-color: #28201a;
     background-image: none;
+  }
+
+  :scope:where(.amoled) :not(pre) > code[class*="language-"], :scope:where(.amoled) pre[class*="language-"] {
+    background-color: #1b1612;
   }
 
   :scope .token.comment, :scope .token.prolog, :scope .token.doctype, :scope .token.cdata {
@@ -42,6 +54,10 @@
     color: #dfc7aa;
     background-color: #161b1d80;
     background-image: none;
+  }
+
+  :scope:where(.amoled) .token.operator, :scope:where(.amoled) .token.entity, :scope:where(.amoled) .token.url, :scope:where(.amoled) .language-css .token.string, :scope:where(.amoled) .style .token.string {
+    background-color: #0d101180;
   }
 
   :scope .token.atrule, :scope .token.attr-value, :scope .token.keyword {

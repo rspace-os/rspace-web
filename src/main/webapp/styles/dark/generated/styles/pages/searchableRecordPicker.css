@@ -15,6 +15,10 @@
     background-color: #161b1d;
   }
 
+  :scope:where(.amoled) input {
+    background-color: #0d1011;
+  }
+
   :scope .nav-pills > li.active > a, :scope .btn-primary, :scope .btn-primary:active, :scope .btn-primary:focus, :scope .btn-primary:hover, :scope .btn-primary:active:hover, :scope .rs-sign-in-form__head, :scope .searchResultDiv.selectedSearchResult, :scope .fancytree-plain.fancytree-container span.fancytree-node.fancytree-active span.fancytree-title {
     color: #fff;
     background-color: #00597a;

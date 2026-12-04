@@ -17,6 +17,10 @@
     background-image: none;
   }
 
+  :scope:where(.amoled) .isResizable, :scope:where(.amoled) .singleLineFieldInDocViewMode {
+    background-color: #0d1011;
+  }
+
   :scope .rs-record-info-panel {
     box-shadow: none;
   }
