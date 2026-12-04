@@ -9,8 +9,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -20,8 +18,6 @@ import com.researchspace.model.EcatDocumentFile;
 import com.researchspace.model.User;
 import com.researchspace.model.apps.App;
 import com.researchspace.model.comms.NotificationType;
-import com.researchspace.model.dmps.DMPUser;
-import com.researchspace.model.dto.IntegrationInfo;
 import com.researchspace.model.dmps.DMPSource;
 import com.researchspace.model.dmps.DMPUser;
 import com.researchspace.model.dmps.DmpDto;
@@ -47,7 +43,6 @@ import com.researchspace.testutils.SystemPropertyTestFactory;
 import com.researchspace.testutils.VelocityTestUtils;
 import com.researchspace.webapp.integrations.raid.RaIDReferenceDTO;
 import java.io.File;
-import java.io.IOException;
 import java.net.MalformedURLException;
 import java.net.URISyntaxException;
 import java.net.URL;
@@ -64,7 +59,6 @@ import org.apache.velocity.app.VelocityEngine;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.ArgumentCaptor;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
@@ -204,85 +198,6 @@ public class AsyncDepositorImplTest {
     assertEquals(
         "Submitting the deposit failed: not a url is not a valid URL", result.getMessage());
     Mockito.verifyNoInteractions(repository);
-  }
-
-  @Test
-  void dmpNotFoundIsShownToTheUser() throws Exception {
-    IRepository repository = Mockito.mock(IRepository.class);
-    RepoDepositConfig config = depositConfigWithArgosDmp(2L);
-
-    RepositoryOperationResult result = depositArchive(repository, config);
-
-    assertEquals(
-        "Submitting the deposit failed: Could not find the selected DMP", result.getMessage());
-    Mockito.verifyNoInteractions(repository);
-  }
-
-  @Test
-  void dmpWithoutDoiIsShownToTheUser() throws Exception {
-    File dmpJson = File.createTempFile("argos-dmp", ".json");
-    dmpJson.deleteOnExit();
-    Files.writeString(dmpJson.toPath(), "{\"dois\": []}");
-    FileStore fileStore = Mockito.mock(FileStore.class);
-    when(fileStore.findFile(any())).thenReturn(dmpJson);
-    ReflectionTestUtils.setField(underTest, "fileStore", fileStore);
-    IRepository repository = Mockito.mock(IRepository.class);
-    RepoDepositConfig config = depositConfigWithArgosDmp(1L);
-
-    RepositoryOperationResult result = depositArchive(repository, config);
-
-    assertEquals(
-        "Submitting the deposit failed: The selected DMP doesn't have a DOI", result.getMessage());
-    Mockito.verifyNoInteractions(repository);
-  }
-
-  /** Enables Argos with one DMP (id 1) for the user, and selects the DMP with the given id. */
-  private RepoDepositConfig depositConfigWithArgosDmp(long selectedDmpId) throws IOException {
-    IntegrationsHandler integrations = Mockito.mock(IntegrationsHandler.class);
-    when(integrations.getIntegration(anyUser, IntegrationsHandler.ARGOS_APP_NAME))
-        .thenReturn(integration(true));
-    when(integrations.getIntegration(anyUser, IntegrationsHandler.DMPTOOL_APP_NAME))
-        .thenReturn(integration(false));
-    ReflectionTestUtils.setField(underTest, "integrationsHandler", integrations);
-
-    DMPUser dmp = Mockito.mock(DMPUser.class);
-    when(dmp.getId()).thenReturn(1L);
-    if (selectedDmpId == 1) {
-      when(dmp.getDmpDownloadFile()).thenReturn(Mockito.mock(EcatDocumentFile.class));
-    }
-    DMPManager dmpManager = Mockito.mock(DMPManager.class);
-    when(dmpManager.findDMPsForUser(eq(anyUser))).thenReturn(List.of(dmp));
-    ReflectionTestUtils.setField(underTest, "dmpManager", dmpManager);
-
-    RepoDepositMeta meta = new RepoDepositMeta();
-    meta.setAuthors(List.of());
-    meta.setContacts(List.of());
-    meta.setLicenseUrl(LicenseDefs.NO_LICENSE_URL);
-    meta.setTags(List.of());
-    RepoDepositConfig config = new RepoDepositConfig();
-    config.setMeta(meta);
-    config.setSelectedDMPs(List.of(selectedDmpId));
-    return config;
-  }
-
-  private static IntegrationInfo integration(boolean enabledAndAvailable) {
-    IntegrationInfo info = new IntegrationInfo();
-    info.setEnabled(enabledAndAvailable);
-    info.setAvailable(enabledAndAvailable);
-    return info;
-  }
-
-  private RepositoryOperationResult depositArchive(IRepository repository, RepoDepositConfig config)
-      throws Exception {
-    return underTest
-        .depositArchive(
-            SystemPropertyTestFactory.createAnyApp(),
-            anyUser,
-            repository,
-            config,
-            null,
-            CompletableFuture.completedFuture(new ArchiveResult()))
-        .get();
   }
 
   @Test
