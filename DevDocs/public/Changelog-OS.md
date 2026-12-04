@@ -9,6 +9,7 @@ You can find our official changelog at https://documentation.researchspace.com/a
 # 2.29.0 (in preparation)
 
 - RSDEV-1734 removes the ELN String field password option. Existing fields and older archive imports retain their values and defaults and display them as ordinary text.
+- Chemistry editor updated to Ketcher 3.21.0, which uses Indigo 1.49.0. Upgrade the chemistry service to 1.6.0 (`rspaceops/oss-chemistry:1.6.0`) so server-side conversion, rendering and search use the same Indigo version.
 
 ## 2.28.1 2026-11-24
 
