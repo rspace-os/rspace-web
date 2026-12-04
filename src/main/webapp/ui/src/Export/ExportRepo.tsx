@@ -16,16 +16,11 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import axios from "@/common/axios";
 import type { DEFAULT_STATE } from "@/Export/constants";
+import type { DMPUserInternalId, Plan } from "@/eln-dmp-integration/linkedPlan";
 import DMPTableSmall from "../eln-dmp-integration/DMPTool/DMPTableSmall";
 import { mapNullable } from "../util/Util";
 import type { Validator } from "../util/Validator";
-import {
-  type DMPUserInternalId,
-  type Person,
-  REPOS_WITHOUT_PEOPLE_OR_SUBJECT,
-  type Repo,
-  type RepoDetails,
-} from "./repositories/common";
+import { type Person, REPOS_WITHOUT_PEOPLE_OR_SUBJECT, type Repo, type RepoDetails } from "./repositories/common";
 import DataverseRepo from "./repositories/DataverseRepo";
 import DigitalCommonsDataRepo from "./repositories/DigitalCommonsDataRepo";
 import DryadRepo from "./repositories/DryadRepo";
@@ -55,15 +50,24 @@ type ExportRepoArgs = {
   fetchTags: () => Promise<Array<Tag>>;
 };
 
+// a remembered tick can name a plan that is no longer listed
+const listedPlans = (
+  selectedPlans: Array<DMPUserInternalId>,
+  linkedDMPs: Array<Plan> | null,
+): Array<DMPUserInternalId> =>
+  selectedPlans.filter((id) => (linkedDMPs ?? []).some((plan) => plan.dmpUserInternalId === id));
+
 const DmpSelector = observer(
   ({
     state,
     handleSwitch,
     repo,
+    onSelectionChange,
   }: {
     state: { selectedPlans: Array<DMPUserInternalId>; linkDMP: boolean };
     handleSwitch: (foo: "linkDMP") => (event: { target: { checked: boolean } }) => void;
     repo: Repo;
+    onSelectionChange: () => void;
   }) => {
     const { t } = useTranslation("workspace");
     const addSelectedPlan = (id: DMPUserInternalId) => {
@@ -71,6 +75,7 @@ const DmpSelector = observer(
         runInAction(() => {
           state.selectedPlans = [...state.selectedPlans, id];
         });
+        onSelectionChange();
       }
     };
 
@@ -78,6 +83,7 @@ const DmpSelector = observer(
       runInAction(() => {
         state.selectedPlans = state.selectedPlans.filter((planId) => planId !== id);
       });
+      onSelectionChange();
     };
 
     return mapNullable(
@@ -88,7 +94,10 @@ const DmpSelector = observer(
               control={
                 <Switch
                   checked={state.linkDMP}
-                  onChange={handleSwitch("linkDMP")}
+                  onChange={(event) => {
+                    handleSwitch("linkDMP")(event);
+                    onSelectionChange();
+                  }}
                   value="link DMP"
                   color="primary"
                   data-test-id="link DMP"
@@ -106,7 +115,7 @@ const DmpSelector = observer(
                 addSelectedPlan={addSelectedPlan}
                 removeSelectedPlan={removeSelectedPlan}
               />
-              {repo.repoName === "app.zenodo" && state.selectedPlans.length > 1 && (
+              {repo.repoName === "app.zenodo" && listedPlans(state.selectedPlans, dmps).length > 1 && (
                 <Alert severity="error">{t("export.repositories.dmp.zenodoLimit")}</Alert>
               )}
             </Collapse>
@@ -140,8 +149,8 @@ function ExportRepo({
       authors: repoDetails.meta.authors,
       contacts: repoDetails.meta.contacts,
       otherProperties: {},
-      linkDMP: false,
-      selectedPlans: [] as Array<DMPUserInternalId>,
+      linkDMP: repoDetails.selectedDMPs.length > 0,
+      selectedPlans: repoDetails.selectedDMPs,
       crossrefFunders: [] as Array<{ name: string }>,
       selectedFunder: {},
       tags: [] as Array<Tag>,
@@ -150,6 +159,8 @@ function ExportRepo({
     }),
   );
   const [fetchingTags, setFetchingTags] = useState(false);
+  const plansToSend = (): Array<DMPUserInternalId> =>
+    state.linkDMP ? listedPlans(state.selectedPlans, repoList[state.repoChoice].linkedDMPs) : [];
 
   useEffect(() => {
     void (async () => {
@@ -190,9 +201,7 @@ function ExportRepo({
       });
 
       return Promise.resolve(
-        [...Object.values(validations), !(repo.repoName === "app.zenodo" && state.selectedPlans.length > 1)].every(
-          (b) => b,
-        ),
+        [...Object.values(validations), !(repo.repoName === "app.zenodo" && plansToSend().length > 1)].every((b) => b),
       );
     });
   }, []);
@@ -205,7 +214,7 @@ function ExportRepo({
       appName: repo.repoName,
       depositToRepository: true,
       repoCfg: repo.repoCfg,
-      selectedDMPs: state.selectedPlans,
+      selectedDMPs: plansToSend(),
       meta: {
         title: state.title,
         description: state.description,
@@ -342,7 +351,7 @@ function ExportRepo({
       <Grid>
         {repo.repoName === "app.dryad" && (
           <>
-            <DmpSelector state={state} handleSwitch={handleSwitch} repo={repo} />
+            <DmpSelector state={state} handleSwitch={handleSwitch} repo={repo} onSelectionChange={updateRemoteConfig} />
             <DryadRepo
               repo={repo}
               handleChange={handleChange}
@@ -359,7 +368,7 @@ function ExportRepo({
         )}
         {repo.repoName === "app.dataverse" && (
           <>
-            <DmpSelector state={state} handleSwitch={handleSwitch} repo={repo} />
+            <DmpSelector state={state} handleSwitch={handleSwitch} repo={repo} onSelectionChange={updateRemoteConfig} />
             <DataverseRepo
               repo={repo}
               handleChange={handleChange}
@@ -387,7 +396,7 @@ function ExportRepo({
         )}
         {repo.repoName === "app.figshare" && (
           <>
-            <DmpSelector state={state} handleSwitch={handleSwitch} repo={repo} />
+            <DmpSelector state={state} handleSwitch={handleSwitch} repo={repo} onSelectionChange={updateRemoteConfig} />
             <FigshareRepo
               repo={repo}
               handleChange={handleChange}
@@ -406,7 +415,7 @@ function ExportRepo({
         )}
         {repo.repoName === "app.zenodo" && (
           <>
-            <DmpSelector state={state} handleSwitch={handleSwitch} repo={repo} />
+            <DmpSelector state={state} handleSwitch={handleSwitch} repo={repo} onSelectionChange={updateRemoteConfig} />
             <ZenodoRepo
               handleChange={handleChange}
               inputValidations={state.inputValidations}
@@ -425,16 +434,19 @@ function ExportRepo({
           </>
         )}
         {repo.repoName === "app.digitalCommonsData" && (
-          <DigitalCommonsDataRepo
-            handleChange={handleChange}
-            inputValidations={state.inputValidations}
-            submitAttempt={state.submitAttempt}
-            title={state.title}
-            description={state.description}
-            tags={state.tags}
-            fetchingTags={fetchingTags}
-            onTagsChange={() => {}}
-          />
+          <>
+            <DmpSelector state={state} handleSwitch={handleSwitch} repo={repo} onSelectionChange={updateRemoteConfig} />
+            <DigitalCommonsDataRepo
+              handleChange={handleChange}
+              inputValidations={state.inputValidations}
+              submitAttempt={state.submitAttempt}
+              title={state.title}
+              description={state.description}
+              tags={state.tags}
+              fetchingTags={fetchingTags}
+              onTagsChange={() => {}}
+            />
+          </>
         )}
       </Grid>
     </Grid>
