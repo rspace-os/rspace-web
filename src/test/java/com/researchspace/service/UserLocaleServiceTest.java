@@ -97,6 +97,24 @@ class UserLocaleServiceTest {
   }
 
   @Test
+  void anExtendedRangeDoesNotOverrideAnExactRejection() {
+    UserLocaleService service = service(true, true);
+
+    assertEquals(
+        DE_DE, service.resolve(null, browser("fr-CA, de-DE;q=0.8, fr-*-FR;q=0.7, fr-FR;q=0")));
+  }
+
+  @Test
+  void aRejectingWildcardExcludesALanguageOnlyItCovers() {
+    UserLocaleService service =
+        TestUserLocales.with(
+            new LanguageSettings(List.of("en-US", "fr-FR"), "en-US", true, true), userManager);
+
+    assertEquals(EN_US, service.resolve(null, browser("fr-CA, en-US;q=0.5, *;q=0")));
+    assertEquals(FR_FR, service.resolve(null, browser("fr-CA, fr;q=0.5, *;q=0")));
+  }
+
+  @Test
   void aMoreSpecificAcceptedRangeOverridesABroaderRejection() {
     UserLocaleService service =
         TestUserLocales.with(
