@@ -13,7 +13,7 @@
 		<!--  {{#results}}-->
 		<tr>
 			<td>{{timestamp}}</td>
-			<td>{{event.fullName}}</td>
+			<td>{{event.fullName}} ({{event.subject}})</td>
 			<td>{{event.action}}</td>
 			<td>{{event.domain}}</td>
 			<td><a href="/globalId/{{event.data.data.id}}">{{event.data.data.id}}</a></td>
@@ -28,7 +28,7 @@
 	{{#results}}
 		<tr>
 			<td>{{timestamp}}</td>
-			<td>{{event.fullName}}</td>
+			<td>{{event.fullName}} ({{event.subject}})</td>
 			<td>{{event.action}}</td>
 			<td>{{event.domain}}</td>
 			<td><a href="/globalId/{{event.data.data.id}}">{{event.data.data.id}}</a></td>
