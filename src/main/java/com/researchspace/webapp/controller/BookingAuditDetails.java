@@ -4,16 +4,23 @@ import static java.util.Map.entry;
 import static java.util.stream.Collectors.joining;
 
 import com.researchspace.core.util.JacksonUtil;
+import com.researchspace.model.audittrail.AuditAction;
 import com.researchspace.model.audittrail.AuditDomain;
 import com.researchspace.model.audittrail.HistoricData;
+import com.researchspace.model.booking.BookingConfigurationState;
+import com.researchspace.model.booking.BookingState;
+import com.researchspace.model.core.GlobalIdPrefix;
 import com.researchspace.service.MessageSourceUtils;
-import com.researchspace.service.audit.search.AuditTrailSearchResult;
 import java.time.DayOfWeek;
 import java.time.Instant;
 import java.time.format.TextStyle;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.function.Function;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
 import org.apache.commons.lang3.StringUtils;
 
@@ -24,6 +31,14 @@ import org.apache.commons.lang3.StringUtils;
 final class BookingAuditDetails {
 
   private static final String LABEL_PREFIX = "booking:bookableItemDetails.audit.values.";
+
+  private static final Pattern PERMANENT_DELETE =
+      Pattern.compile("(?:^|;)\\s*permanent=true(?:;|$)");
+  private static final String PERMANENT_DELETE_MARKER = "permanent=true";
+  private static final String SUBJECT_PREFIX = "subject=";
+  private static final Pattern BOOKING_ID = Pattern.compile("bookings:([1-9][0-9]*)");
+  private static final Pattern CONFIGURATION_ID =
+      Pattern.compile("booking-configurations:([1-9][0-9]*)");
 
   // Snapshot key to label key, in display order; other keys follow alphabetically, unlabelled.
   private static final List<Map.Entry<String, String>> LABELS =
@@ -69,15 +84,104 @@ final class BookingAuditDetails {
     return AuditDomain.BOOKING.equals(event.getDomain());
   }
 
-  /** Sets {@link HistoricData#getDetails()} on every booking event in the results. */
-  static void addTo(
-      List<AuditTrailSearchResult> results, MessageSourceUtils messages, Locale locale) {
-    for (AuditTrailSearchResult result : results) {
-      Map<String, Object> data = payload(result.getEvent());
-      if (isBookingEvent(result.getEvent())) {
-        result.getEvent().setDetails(format(data, messages, locale, true));
+  /**
+   * The action of a booking event: a permanent delete, an archived configuration or a cancelled
+   * booking gets the label {@code label} returns for "PermanentlyDeleted", "Archived" or
+   * "Cancelled"; any other action stays the raw action, as in other domains.
+   */
+  static String displayAction(
+      HistoricData event, Map<String, Object> data, Function<String, String> label) {
+    AuditAction action = event.getAction();
+    if (isPermanentDelete(event)) {
+      return label.apply("PermanentlyDeleted");
+    }
+    Object state = data.get("state");
+    if (AuditAction.WRITE.equals(action)
+        && state != null
+        && BookingState.CANCELLED.name().equals(state.toString())) {
+      return label.apply("Cancelled");
+    }
+    if (AuditAction.DELETE.equals(action)
+        && state != null
+        && BookingConfigurationState.ARCHIVED.name().equals(state.toString())) {
+      return label.apply("Archived");
+    }
+    return action.toString();
+  }
+
+  private static boolean isPermanentDelete(HistoricData event) {
+    return AuditAction.DELETE.equals(event.getAction())
+        && event.getDescription() != null
+        && PERMANENT_DELETE.matcher(event.getDescription()).find();
+  }
+
+  /**
+   * The recorded description for display: a delegated change's {@code subject=<username>} reads "On
+   * behalf of", and the permanent-delete marker, which the action already states, is dropped.
+   */
+  static String readableDescription(
+      String description, MessageSourceUtils messages, Locale locale) {
+    if (StringUtils.isEmpty(description)) {
+      return description;
+    }
+    String subject = null;
+    List<String> parts = new ArrayList<>();
+    for (String raw : description.split(";")) {
+      String part = raw.trim();
+      if (part.startsWith(SUBJECT_PREFIX)) {
+        subject = part.substring(SUBJECT_PREFIX.length());
+      } else if (!part.isEmpty() && !PERMANENT_DELETE_MARKER.equals(part)) {
+        parts.add(part);
       }
     }
+    if (subject != null) {
+      parts.add(
+          messages.getMessage("export.audit.booking.onBehalfOf", new Object[] {subject}, locale));
+    }
+    return String.join("; ", parts);
+  }
+
+  /**
+   * The page link of a booking or of a configuration whose target is an instrument, or null for any
+   * other recorded resource.
+   */
+  static String resourceHref(Map<String, Object> data) {
+    if (!(data.get("id") instanceof String id)) {
+      return null;
+    }
+    Matcher booking = BOOKING_ID.matcher(id);
+    if (booking.matches() && isLongId(booking.group(1))) {
+      return "/booking/calendar/bookings/" + booking.group(1);
+    }
+    Matcher configuration = CONFIGURATION_ID.matcher(id);
+    if (configuration.matches()
+        && isLongId(configuration.group(1))
+        && data.get("target") instanceof Map<?, ?> target
+        && "INSTRUMENT".equals(target.get("type"))) {
+      String targetId = positiveLongId(target.get("id"));
+      return targetId == null
+          ? null
+          : "/booking/bookable-items/" + GlobalIdPrefix.IN.name() + targetId + "/details";
+    }
+    return null;
+  }
+
+  private static String positiveLongId(Object id) {
+    if (id instanceof Integer || id instanceof Long) {
+      long value = ((Number) id).longValue();
+      return value > 0 && value <= MAX_SAFE_INTEGER ? Long.toString(value) : null;
+    }
+    return id instanceof String digits && digits.matches("[1-9][0-9]*") && isLongId(digits)
+        ? digits
+        : null;
+  }
+
+  // JavaScript's Number.MAX_SAFE_INTEGER: larger recorded numbers were never exact.
+  private static final long MAX_SAFE_INTEGER = 9_007_199_254_740_991L;
+
+  private static boolean isLongId(String digits) {
+    return digits.length() < 19
+        || (digits.length() == 19 && digits.compareTo(Long.toString(Long.MAX_VALUE)) <= 0);
   }
 
   static Map<String, Object> payload(HistoricData event) {
