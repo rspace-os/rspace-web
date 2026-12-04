@@ -1,9 +1,9 @@
-import { usePrefetchQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
-import { createContext, type ReactNode, useContext, useEffect, useState } from "react";
-import type { LanguagePreference } from "@/modules/common/api/v2/generated/models/languagePreference";
+import { useIsMutating, usePrefetchQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
+import { createContext, type ReactNode, useContext } from "react";
 import {
   getGetMyLanguagePreferenceQueryKey,
   getGetMyLanguagePreferenceSuspenseQueryOptions,
+  getReplaceMyLanguagePreferenceMutationKey,
   useReplaceMyLanguagePreference,
 } from "@/modules/common/api/v2/generated/users/users";
 import { AUTOMATIC, needsReload, pageLanguage } from "./languageOptions";
@@ -14,7 +14,7 @@ export type LanguageChoice = {
    * a save is pending anywhere on the page.
    */
   save: (choice: string) => void;
-  /** Whether a save is pending in any React root on the page; offer no choice until it settles. */
+  /** Whether a save is pending anywhere that shares this query client; offer no choice until it settles. */
   isSaving: boolean;
   /** The last save's failure; the page stays as it was. */
   error: Error | null;
@@ -23,17 +23,8 @@ export type LanguageChoice = {
 
 const LanguageChoiceContext = createContext<LanguageChoice | null>(null);
 
-/** Tells every provider on the page, in any React root, that the preference was saved. */
-const SAVED_EVENT = "rspace:language-preference-saved";
-
-/** Tells every provider on the page whether a save is pending, so two saves never overlap. */
-const SAVING_EVENT = "rspace:language-preference-saving";
-
-const announceSaving = (saving: boolean) =>
-  window.dispatchEvent(new CustomEvent<boolean>(SAVING_EVENT, { detail: saving }));
-
 /**
- * A save, in any React root, writes the saved preference into the cache, and a failed save reads it again. Opening a
+ * A save writes the saved preference into the cache, and a failed save reads it again. Opening a
  * menu reuses the page's prefetch within this window; after it, the menu shows the cached choice and reads it again,
  * so a tab left open picks up a choice saved in another tab.
  */
@@ -61,7 +52,8 @@ export function useLanguagePreference() {
 
 /**
  * Holds the save for everything under it (a menu and the alert under its app bar), so a failure outlives the menu
- * that caused it. Each React root that offers the choice has its own provider.
+ * that caused it. Each React root that offers the choice has its own provider; roots on one page share the page's
+ * query client, so a save in one shows in the others and blocks their choices while it is pending.
  */
 export function LanguageChoiceProvider({
   children,
@@ -76,36 +68,16 @@ export function LanguageChoiceProvider({
 }) {
   const queryClient = useQueryClient();
   const queryKey = getGetMyLanguagePreferenceQueryKey();
-  // Listens for saves in other React roots on the page, which need not share this query client.
-  useEffect(() => {
-    const show = async (event: Event) => {
-      if (!(event instanceof CustomEvent)) return;
-      const saved = event.detail as LanguagePreference;
-      const key = getGetMyLanguagePreferenceQueryKey();
-      // A read that started before the save would otherwise land after it and show the old choice.
-      await queryClient.cancelQueries({ queryKey: key });
-      queryClient.setQueryData(key, saved);
-    };
-    window.addEventListener(SAVED_EVENT, show);
-    return () => window.removeEventListener(SAVED_EVENT, show);
-  }, [queryClient]);
-  const [savingOnPage, setSavingOnPage] = useState(false);
-  // Listens for a save pending in any React root on the page.
-  useEffect(() => {
-    const track = (event: Event) => {
-      if (event instanceof CustomEvent) setSavingOnPage(event.detail === true);
-    };
-    window.addEventListener(SAVING_EVENT, track);
-    return () => window.removeEventListener(SAVING_EVENT, track);
-  }, []);
-  const { mutate, reset, isPending, error } = useReplaceMyLanguagePreference({
+  const mutationKey = getReplaceMyLanguagePreferenceMutationKey();
+  const isSaving = useIsMutating({ mutationKey }) > 0;
+  const { mutate, reset, error } = useReplaceMyLanguagePreference({
     skipInvalidation: true,
     mutation: {
-      onMutate: () => announceSaving(true),
-      onSettled: () => announceSaving(false),
-      onSuccess: (saved) => {
-        // Every root shows the saved choice, also if the person stays on the page at an unsaved-work prompt.
-        window.dispatchEvent(new CustomEvent<LanguagePreference>(SAVED_EVENT, { detail: saved }));
+      onSuccess: async (saved) => {
+        // A read that started before the save would otherwise land after it and show the old choice.
+        await queryClient.cancelQueries({ queryKey });
+        // Shown also if the person stays on the page at an unsaved-work prompt.
+        queryClient.setQueryData(queryKey, saved);
         if (needsReload(saved.effectiveLanguage, pageLanguage())) reload();
       },
       // The sysadmin may have changed what is allowed since the page loaded.
@@ -114,11 +86,12 @@ export function LanguageChoiceProvider({
   });
   const choice: LanguageChoice = {
     save: (value) => {
-      if (isPending || savingOnPage) return;
+      // Read at call time: a second click can land before the pending state renders.
+      if (queryClient.isMutating({ mutationKey }) > 0) return;
       reset();
       mutate({ data: { language: value === AUTOMATIC ? null : value } });
     },
-    isSaving: isPending || savingOnPage,
+    isSaving,
     error: error instanceof Error ? error : null,
     dismissError: reset,
   };
