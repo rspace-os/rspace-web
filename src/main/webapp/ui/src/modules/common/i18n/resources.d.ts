@@ -2167,6 +2167,19 @@ export default interface Resources {
       "insertChemicalTitle": "Ketcher Insert Chemical",
       "viewerTitle": "Ketcher Chemical Viewer (Read-Only)"
     },
+    "language": {
+      "automatic": "Automatic",
+      "automaticWithLanguage": "Automatic: {language}",
+      "menu": {
+        "label": "Language"
+      },
+      "notChanged": {
+        "fromField": "Your language was not changed. {reason} Try again.",
+        "fromMenu": "{reason} Try again from the account menu.",
+        "title": "Your language was not changed"
+      },
+      "setForEveryoneLabel": "Language:"
+    },
     "loading": "Loading",
     "maintenanceMode": {
       "description": "Scheduled maintenance is in progress now. Please try again later.",

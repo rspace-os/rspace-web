@@ -55,8 +55,20 @@ function isDataGridOnly(violation: axe.Result): boolean {
   return violation.nodes.every((node) => node.html.includes("MuiDataGrid-main"));
 }
 
-export async function expectNoAxeViolations(): Promise<void> {
-  const results = await withoutElementReflection(() => axe.run(document));
+/**
+ * Scans the whole document, or only `root` when a part of it (such as an open menu) is under test. Pass `rules` to run
+ * only those axe rules, without the component-test exceptions below.
+ */
+export async function expectNoAxeViolations(
+  root: Element | Document = document,
+  { rules }: { rules?: string[] } = {},
+): Promise<void> {
+  if (rules) {
+    const only = await withoutElementReflection(() => axe.run(root, { runOnly: { type: "rule", values: rules } }));
+    expect(only.violations).toEqual([]);
+    return;
+  }
+  const results = await withoutElementReflection(() => axe.run(root));
   expect(
     results.violations.filter((v) => {
       /*

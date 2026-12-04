@@ -45,7 +45,7 @@ export function PublicAppBar({ renderHamburger }: AppBarConfig) {
   );
 }
 
-export default function AuthenticatedAppBar({ renderHamburger, currentPage }: AppBarConfig) {
+export default function AuthenticatedAppBar({ renderHamburger, currentPage, languageMenu }: AppBarConfig) {
   const { t } = useTranslation("common");
   useCurrentUserEventSync();
   const { data: currentUser } = useCurrentUserQuery();
@@ -140,7 +140,13 @@ export default function AuthenticatedAppBar({ renderHamburger, currentPage }: Ap
           <BellIcon />
         </a>
         <AccessibilityTips />
-        <AccountMenu currentUser={currentUser} bannerImageUrl={config.branding.bannerImageUrl} />
+        {/* Renders only once the current user has loaded, so an anonymous visitor never requests the preference. */}
+        {languageMenu?.prefetch}
+        <AccountMenu
+          currentUser={currentUser}
+          bannerImageUrl={config.branding.bannerImageUrl}
+          languageMenu={languageMenu?.content}
+        />
         <HelpMenu
           helpLinks={config.helpLinks}
           livechatProperties={{
