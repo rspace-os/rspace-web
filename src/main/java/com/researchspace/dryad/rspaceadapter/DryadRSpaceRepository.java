@@ -9,6 +9,7 @@ import com.researchspace.dryad.model.DryadDataset;
 import com.researchspace.dryad.model.DryadFunder;
 import com.researchspace.dryad.model.DryadRelatedWork;
 import com.researchspace.dryad.model.DryadSubmission;
+import com.researchspace.repository.spi.DoiHosts;
 import com.researchspace.repository.spi.IDepositor;
 import com.researchspace.repository.spi.IRepository;
 import com.researchspace.repository.spi.LicenseConfigInfo;
@@ -27,10 +28,8 @@ import java.net.URI;
 import java.net.URISyntaxException;
 import java.net.URL;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import lombok.Getter;
@@ -121,17 +120,12 @@ public class DryadRSpaceRepository implements IRepository, RepositoryConfigurer 
   }
 
   private boolean isOnDoiHost(String link) {
-    String host;
     try {
-      host = new URI(link).getHost();
+      return DoiHosts.contains(doiHosts, new URI(link).getHost());
     } catch (URISyntaxException e) {
       log.warn("Plan link {} is not a valid address, so it is sent to Dryad as a URL", link);
       return false;
     }
-    return host != null
-        && Arrays.stream(doiHosts.split(","))
-            .map(configured -> configured.trim().toLowerCase(Locale.ROOT))
-            .anyMatch(host.toLowerCase(Locale.ROOT)::equals);
   }
 
   private List<DryadFunder> getDryadFunders(Map<String, String> otherProperties) {

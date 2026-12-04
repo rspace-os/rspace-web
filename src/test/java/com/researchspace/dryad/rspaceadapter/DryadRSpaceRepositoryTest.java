@@ -111,6 +111,20 @@ class DryadRSpaceRepositoryTest {
   }
 
   @Test
+  void configuredDoiHostsDecideWhichPlanLinksAreDois() throws IOException {
+    repoAdapter.setDoiHosts("localhost");
+    SubmissionMetadata metadata = getTestSubmissionMetaData();
+    metadata.setDmpIdentifiers(
+        List.of("http://localhost:9099/doi/10.1/x", "https://doi.org/10.48321/D1X"));
+
+    assertEquals(
+        List.of(
+            relatedWork("http://localhost:9099/doi/10.1/x", "DOI"),
+            relatedWork("https://doi.org/10.48321/D1X", "URL")),
+        submissionSent(metadata).getRelatedWorks());
+  }
+
+  @Test
   void noPlanLinksSendsNoRelatedWorks() throws IOException {
     assertNull(submissionSent(getTestSubmissionMetaData()).getRelatedWorks());
   }
