@@ -10,11 +10,14 @@ import jakarta.servlet.http.HttpSession;
 import jakarta.servlet.jsp.jstl.core.Config;
 import java.io.IOException;
 import java.util.Arrays;
+import java.util.Collections;
+import java.util.Enumeration;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Locale.LanguageRange;
 import java.util.Map;
+import java.util.stream.Collectors;
 import org.apache.shiro.subject.Subject;
 import org.apache.shiro.util.ThreadContext;
 import org.springframework.context.i18n.LocaleContext;
@@ -149,9 +152,20 @@ public class LocaleFilter extends OncePerRequestFilter {
     return principal instanceof String username ? username : null;
   }
 
+  /**
+   * The Accept-Language ranges from every field line, joined in order as one comma-separated list
+   * (RFC 9110 section 5.3).
+   */
   private List<LanguageRange> parseAcceptLanguage(HttpServletRequest request) {
-    String header = request.getHeader(HttpHeaders.ACCEPT_LANGUAGE);
-    if (header == null || header.isBlank()) {
+    Enumeration<String> lines = request.getHeaders(HttpHeaders.ACCEPT_LANGUAGE);
+    if (lines == null) {
+      return List.of();
+    }
+    String header =
+        Collections.list(lines).stream()
+            .filter(line -> !line.isBlank())
+            .collect(Collectors.joining(","));
+    if (header.isEmpty()) {
       return List.of();
     }
     try {
