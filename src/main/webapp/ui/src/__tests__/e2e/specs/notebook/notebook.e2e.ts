@@ -48,6 +48,13 @@ test.describe("Notebook CRUD", () => {
       await expect(pageNotebook.entryThumbnail("Entry 2")).toBeVisible();
     });
 
+    await test.step("When I select the first entry in the ribbon, its header shows its name and edit controls", async () => {
+      await pageNotebook.selectEntry("Entry 1");
+      await expect(pageNotebook.header.name).toHaveText("Entry 1");
+      await expect(pageNotebook.header.editTagsButton).toBeVisible();
+      await expect(pageNotebook.toolbar.editButton).toBeVisible();
+    });
+
     await test.step("When I delete the second entry", async () => {
       await pageNotebook.selectEntry("Entry 2");
       await pageNotebook.deleteEntry();
