@@ -201,6 +201,12 @@ function wordValue(key: string, value: unknown, words: RecordedValueWords): stri
 }
 
 /** Recorded values for one event. Nested values are JSON-encoded, never dropped. */
+function auditValueText(value: unknown): string {
+  if (isNil(value)) return "—";
+  if (typeof value === "object") return JSON.stringify(value);
+  return String(value);
+}
+
 export function recordedValues(
   payload: ApiV2AuditEvent["payload"],
   locale: string,
@@ -228,6 +234,6 @@ export function recordedValues(
         return [key, formatNumber(Number(value), locale)];
       const word = words && wordValue(key, value, words);
       if (word !== undefined) return [key, word];
-      return [key, isNil(value) ? "—" : typeof value === "object" ? JSON.stringify(value) : String(value)];
+      return [key, auditValueText(value)];
     });
 }
