@@ -13,6 +13,7 @@ import com.researchspace.service.archive.ExportImport;
 import com.researchspace.service.archive.PostArchiveCompletion;
 import java.net.URI;
 import java.net.URISyntaxException;
+import java.util.Locale;
 import java.util.function.Supplier;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.batch.core.JobParameters;
@@ -43,6 +44,9 @@ public class ExportTasklet implements Tasklet {
    */
   static final String EXPORT_USER = "export.user";
 
+  /** The language negotiated when the client started the export, as a BCP 47 tag. */
+  static final String EXPORT_LOCALE = "export.locale";
+
   private @Autowired ExportImport exportService;
   private @Autowired IPropertyHolder properties;
   private @Autowired UserManager mgr;
@@ -72,6 +76,10 @@ public class ExportTasklet implements Tasklet {
     config.setArchiveType(jobParams.getString("export.format"));
     config.setHasAllVersion(
         Boolean.parseBoolean(jobParams.getString("export.includeRevisionHistory")));
+    String localeTag = jobParams.getString(EXPORT_LOCALE);
+    if (localeTag != null) {
+      config.setLocale(Locale.forLanguageTag(localeTag));
+    }
     String externalExportId = jobParams.getString("export.id");
     Supplier<ExportRecordList> exportIdSupplier = exportListSupplier(externalExportId);
     ProgressMonitor pm = createProgressMonitor(exportIdSupplier);
