@@ -1,5 +1,4 @@
 import { Temporal } from "@js-temporal/polyfill";
-import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { isNil } from "es-toolkit";
 import { parseAsString, useQueryState } from "nuqs";
@@ -7,7 +6,11 @@ import * as React from "react";
 import { bookableItemOption } from "@/modules/booking/creation/bookableItemOption";
 import { useBookingCreationStore } from "@/modules/booking/creation/bookingCreationStore";
 import type { BookingListDocument } from "@/modules/booking/domain/booking";
-import { calendarBookingCatalogueQuery, catalogueItemAsConfiguration } from "@/modules/booking/domain/bookingCatalogue";
+import {
+  calendarBookingCatalogueQuery,
+  catalogueItemAsConfiguration,
+  fetchBookingCatalogue,
+} from "@/modules/booking/domain/bookingCatalogue";
 import { todayInTimeZone, useBookingDisplayPreferences } from "@/modules/booking/domain/bookingDisplayPreferences";
 import { zonedDayBounds } from "@/modules/booking/domain/bookingTime";
 import { apiV2Resources } from "@/modules/common/api/v2/generated/apiV2Resources";
@@ -98,7 +101,6 @@ function filterIssue<TDocument>({
 }
 
 export function useCalendarContentData() {
-  const queryClient = useQueryClient();
   const { date } = useSearch({ from: "/booking/calendar/" });
   const navigate = useNavigate({ from: "/booking/calendar/" });
   const [calendarSearch, setCalendarSearch] = useQueryState("calendar-resources.q", calendarSearchParser);
@@ -227,13 +229,12 @@ export function useCalendarContentData() {
   });
   const filtersBlocked =
     itemIssue !== undefined || eventIssue !== undefined || itemRuntimeFields.pending || eventRuntimeFields.pending;
-  const scopedEventExpression = eventExpression;
   const calendarEventExpression = andFilters<BookingListDocument>([
-    scopedEventExpression,
+    eventExpression,
     itemExpression === null ? null : retypeFilter<BookingConfiguration, BookingListDocument>(itemExpression),
   ]);
   const itemWhereParameter = itemExpression ? serializeRsqlExpression(itemExpression) : undefined;
-  const eventWhereParameter = scopedEventExpression ? serializeRsqlExpression(scopedEventExpression) : undefined;
+  const eventWhereParameter = eventExpression ? serializeRsqlExpression(eventExpression) : undefined;
   const calendarEventWhereParameter = calendarEventExpression
     ? serializeRsqlExpression(calendarEventExpression)
     : undefined;
@@ -248,35 +249,28 @@ export function useCalendarContentData() {
   const previousFilterScope = React.useRef(filterScopeSignature);
   const resourceScopeReady = previousFilterScope.current === filterScopeSignature;
   const calendarQueryReady = !resettingControls && !filtersBlocked && resourceScopeReady;
-  const calendarCatalogueOptions = (state: CollectionQueryState<BookingConfiguration>) =>
-    calendarBookingCatalogueQuery({
-      q: calendarSearch,
-      where: itemWhereParameter,
-      start: Temporal.Instant.from(start),
-      end: Temporal.Instant.from(end),
-      eventWhere: eventWhereParameter,
-      page: state.page.pageIndex + 1,
-      pageSize: state.page.pageSize,
-    });
+  const calendarCatalogueSearch = (state: CollectionQueryState<BookingConfiguration>) => ({
+    q: calendarSearch,
+    where: itemWhereParameter,
+    start: Temporal.Instant.from(start),
+    end: Temporal.Instant.from(end),
+    eventWhere: eventWhereParameter,
+    page: state.page.pageIndex + 1,
+    pageSize: state.page.pageSize,
+  });
   const resourceTable = useTableList<BookingConfiguration>({
     config: itemConfig,
     dataSource: {
       type: "remote",
-      queryKey: (state) => [...calendarCatalogueOptions(state).queryKey, "calendarResources"],
+      queryKey: (state) => [
+        ...calendarBookingCatalogueQuery(calendarCatalogueSearch(state)).queryKey,
+        "calendarResources",
+      ],
       keepPreviousData: true,
       dataScope: currentUser.id,
       enabled: calendarQueryReady,
       fetch: async (state, { signal }) => {
-        const options = calendarCatalogueOptions(state);
-        if (typeof options.queryFn !== "function" || !options.select)
-          throw new Error("Calendar catalogue options require a query and mapper");
-        const page = await options.queryFn({
-          signal,
-          client: queryClient,
-          queryKey: options.queryKey,
-          meta: options.meta,
-        });
-        const result = options.select(page);
+        const result = await fetchBookingCatalogue(calendarCatalogueSearch(state), signal);
         return { rows: result.items.map(catalogueItemAsConfiguration), rowCount: result.total };
       },
     },
