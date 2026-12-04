@@ -7832,6 +7832,15 @@ export default interface Resources {
         "content": "XML content for field {0} was invalid: {1}",
         "namespace": "XML content for property {0} has invalid namespace - it should be {1} but was {2}."
       },
+      "languages": {
+        "defaultNotEnabled": "The default language must be enabled.",
+        "fallbackRequired": "English (United States) must stay enabled.",
+        "ifMatchRequired": "The current language settings version is required.",
+        "notEnabled": "That language is not available.",
+        "notShipped": "That language is not available in this version of RSpace.",
+        "stale": "Another system administrator changed these settings.",
+        "userChoiceDisabled": "Your institution sets the language for everyone."
+      },
       "login": {
         "adminLogin": {
           "wrongSignupSource": "The account you try to log into can be only accessed directly through SSO, not with Admin Login."
