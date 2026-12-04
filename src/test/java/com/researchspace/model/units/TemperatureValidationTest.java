@@ -69,6 +69,22 @@ class TemperatureValidationTest extends JakartaValidatorTestJU5 {
   }
 
   @Test
+  void absoluteZeroIsValidInEveryUnitAndAThousandthBelowIsNot() {
+    assertBoundary(RSUnitDef.CELSIUS, "-273.15", "-273.151");
+    assertBoundary(RSUnitDef.KELVIN, "0", "-0.001");
+    assertBoundary(RSUnitDef.FAHRENHEIT, "-459.67", "-459.671");
+  }
+
+  private void assertBoundary(RSUnitDef unit, String atZero, String belowZero) {
+    QuantityInfo q = new QuantityInfo();
+    q.setUnitId(unit.getId());
+    q.setNumericValue(new BigDecimal(atZero));
+    assertValid(new Measurable(q));
+    q.setNumericValue(new BigDecimal(belowZero));
+    assertNErrors(new Measurable(q), 1, true);
+  }
+
+  @Test
   void aTemperatureWithAUnitButNoNumberIsInvalidNotAServerError() {
     QuantityInfo q = new QuantityInfo();
     q.setUnitId(RSUnitDef.CELSIUS.getId());

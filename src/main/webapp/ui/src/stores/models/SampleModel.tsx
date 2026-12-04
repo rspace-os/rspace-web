@@ -30,7 +30,7 @@ import type { Alias, Sample, SampleSource } from "../definitions/Sample";
 import type { CoreFetcherArgs } from "../definitions/Search";
 import type { AdjustableTableRowOptions } from "../definitions/Tables";
 import type { Template } from "../definitions/Template";
-import { CELSIUS, type Temperature, validateTemperature } from "../definitions/Units";
+import { CELSIUS, type Temperature, temperatureProblem } from "../definitions/Units";
 import { HasQuantityMixin } from "../models/HasQuantity";
 import getRootStore from "../stores/getRootStore";
 import type { AttachmentJson } from "./AttachmentModel";
@@ -167,6 +167,17 @@ export { defaultVisibleFields as defaultVisibleSampleFields };
 const defaultEditableFields: Set<string> = new Set([...defaultEditableResultFields]);
 
 export { defaultEditableFields as defaultEditableSampleFields };
+
+const validateStorageTemperature = (bound: "min" | "max", temp: Temperature | null): ValidationResult => {
+  const problem = temp ? temperatureProblem(temp) : null;
+  if (problem === "belowAbsoluteZero")
+    return IsInvalid(i18n.t("inventory:sample.fields.storageTemperature.errors.belowAbsoluteZero", { bound }));
+  if (problem === "tooManyDecimals")
+    return IsInvalid(i18n.t("inventory:sample.fields.storageTemperature.errors.tooManyDecimals", { bound }));
+  if (problem === "invalid")
+    return IsInvalid(i18n.t("inventory:sample.fields.storageTemperature.errors.invalid", { bound }));
+  return IsValid();
+};
 
 export default class SampleModel
   extends HasQuantityMixin(InventoryBaseRecord)
@@ -673,8 +684,8 @@ export default class SampleModel
       validateNewSubSamplesCount(),
       validateFields(),
       this.validateQuantity(),
-      validateTemperature(this.storageTempMin).mapError(() => new Error("Minimum temperature is invalid.")),
-      validateTemperature(this.storageTempMax).mapError(() => new Error("Maximum temperature is invalid.")),
+      validateStorageTemperature("min", this.storageTempMin),
+      validateStorageTemperature("max", this.storageTempMax),
       validateExpiryDate(),
     ]);
   }
