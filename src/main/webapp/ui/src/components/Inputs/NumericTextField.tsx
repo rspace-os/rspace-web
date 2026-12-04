@@ -9,6 +9,9 @@ import type React from "react";
 const PARTIAL_AMOUNT = /^\d*(\.\d{0,3})?$/;
 const PARTIAL_TEMPERATURE = /^-?\d*(\.\d*)?$/;
 
+// inputMode is left to callers: iOS's decimal keypad has no minus key, so it suits amounts but
+// would make a negative temperature impossible to type there.
+
 /**
  * A numeric entry field, deliberately a text input and not type="number".
  *

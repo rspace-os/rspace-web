@@ -317,31 +317,30 @@ export function temperatureFromTo(from: TemperatureScale, to: TemperatureScale, 
 }
 
 /**
- * The first rule a temperature breaks: not a finite number, below absolute zero, or more decimal
- * places than the server stores.
+ * The first rule a temperature breaks: not a finite number that fits the DECIMAL(19,3) column, below
+ * absolute zero, or more decimal places than the server stores.
  */
 export type TemperatureProblem = "invalid" | "belowAbsoluteZero" | "tooManyDecimals";
 
 export function temperatureProblem(temp: Temperature): TemperatureProblem | null {
-  if (!Number.isFinite(temp.numericValue)) return "invalid";
+  if (!Number.isFinite(temp.numericValue) || Math.abs(temp.numericValue) >= 1e16) return "invalid";
   if (temp.numericValue < temperatureFromTo(CELSIUS, temp.unitId, ABSOLUTE_ZERO)) return "belowAbsoluteZero";
   if (!amountIsStorable(temp.numericValue)) return "tooManyDecimals";
   return null;
 }
 
 /**
- * A null temperature is valid; otherwise the error's message is the TemperatureProblem it breaks.
+ * Whether a temperature, if there is one, breaks none of the rules of temperatureProblem.
  */
-export const validateTemperature = (temp: Temperature | null): Result<null> => {
-  const problem = temp ? temperatureProblem(temp) : null;
-  return problem ? Result.Error([new Error(problem)]) : Result.Ok(null);
-};
+export function isValidTemperature(temp: Temperature | null): boolean {
+  return !temp || temperatureProblem(temp) === null;
+}
 
 /**
- * A temperature for display: at most 3 decimal places, without trailing zeros.
+ * A temperature for display: at most 3 decimal places, without trailing zeros or exponent notation.
  */
 export function formatTemperature(value: number): string {
-  return Number.isFinite(value)
-    ? `${new Decimal(value).toDecimalPlaces(3, Decimal.ROUND_HALF_UP).toNumber()}`
-    : `${value}`;
+  if (!Number.isFinite(value)) return `${value}`;
+  const rounded = new Decimal(value).toDecimalPlaces(3, Decimal.ROUND_HALF_UP);
+  return rounded.isZero() ? "0" : rounded.toFixed();
 }
