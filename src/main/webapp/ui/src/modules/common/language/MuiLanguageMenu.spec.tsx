@@ -59,6 +59,8 @@ describe("MUI app bar Language submenu", () => {
     await expect.element(menu.languageEntry).toHaveAttribute("aria-expanded", "true");
     await expect.element(menu.aboutRSpace).toBeInTheDocument();
     await expect.poll(() => menu.submenuLevelWithEntry()).toBe(true);
+    // Contrast is checked once the account menu has faded in.
+    await expect.poll(() => menu.accountMenuSettled()).toBe(true);
     await expectNoAxeViolations();
     // The open submenu must leave the account menu holding only menu items, which the default scan lets pass.
     const accountMenu = menu.languageEntry.element().closest('[role="menu"]');
@@ -137,6 +139,21 @@ describe("MUI app bar Language submenu", () => {
 
     await expect.element(menu.language(/^Automatic/)).toHaveFocus();
     await expect.poll(() => menu.languagesFitViewport()).toBe(true);
+  });
+
+  test("stays where it opened while the account menu finishes opening", async () => {
+    worker.use(...languagePreferenceHandlers());
+    render(<MuiLanguageMenuStory reload={countReload} />);
+    await menu.accountMenuButton.click();
+    await menu.press("la");
+    await menu.press("{ArrowRight}");
+    await expect.element(menu.language(/^Automatic/)).toHaveFocus();
+    const opened = menu.submenuPosition();
+
+    // A transform on the account menu while it opens would hold the submenu, which would move when it ends.
+    await expect.poll(() => menu.accountMenuSettled()).toBe(true);
+
+    expect(menu.submenuPosition()).toEqual(opened);
   });
 
   test("a save that keeps the page's language closes both menus and returns focus to the account menu button", async () => {

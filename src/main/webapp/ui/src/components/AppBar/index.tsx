@@ -18,6 +18,7 @@ import Avatar from "@mui/material/Avatar";
 import Badge, { badgeClasses } from "@mui/material/Badge";
 import Box from "@mui/material/Box";
 import CircularProgress from "@mui/material/CircularProgress";
+import Fade from "@mui/material/Fade";
 import IconButton from "@mui/material/IconButton";
 import Link from "@mui/material/Link";
 import List from "@mui/material/List";
@@ -715,6 +716,8 @@ function GalleryAppBar({
                   vertical: "top",
                   horizontal: "right",
                 }}
+                // Not Grow: its transform holds the fixed Language submenu inside this menu, which then jumps when it ends.
+                slots={{ transition: Fade }}
                 sx={{
                   [`.${menuClasses.paper}`]: {
                     boxShadow:
