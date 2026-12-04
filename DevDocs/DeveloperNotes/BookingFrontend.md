@@ -225,7 +225,7 @@ an incomplete schedule is an error, never evidence that an instrument is free.
 
 Existing events use deterministic overlap lanes. The draft spans the event
 area, with an opaque theme-derived tint that stays unchanged during gestures.
-The presentation follows the Codex Vertical Day Timeline: a compact card with
+The presentation follows the Vertical Day Timeline prototype: a compact card with
 a centered date between previous/next buttons, timezone and instrument context,
 continuous hour lines and thin
 draft resize edges. The full zoned day remains scrollable at 56 pixels per hour;
