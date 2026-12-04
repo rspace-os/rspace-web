@@ -6,8 +6,6 @@ import { currentWallClock } from "@/modules/booking/domain/bookingTime";
 import type { useCalendarEvents } from "./calendarEvents";
 import type { CalendarLayout, CalendarView } from "./calendarLayoutUtils";
 
-let focusRequestSequence = 0;
-
 export const CALENDAR_EVENT_FOCUS_HIGHLIGHT_CLASS =
   "data-[calendar-event-focus-highlight=true]:ring-4 data-[calendar-event-focus-highlight=true]:ring-ring data-[calendar-event-focus-highlight=true]:ring-offset-2";
 
@@ -315,7 +313,7 @@ export function calendarEventFocusHref({
   search.set("date", currentWallClock(start, timeZone).date);
   search.set("target", targetGlobalId);
   search.set("focus", String(id));
-  search.set("focusRequest", `${Date.now().toString(36)}-${(++focusRequestSequence).toString(36)}`);
+  search.set("focusRequest", crypto.randomUUID());
 
   for (const key of ["calendar-resources.where", "calendar-resources.q", "calendar-events.where"]) {
     search.delete(key);
