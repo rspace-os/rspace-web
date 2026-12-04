@@ -1,3 +1,4 @@
+import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import type { InventoryQuantityQueryResult } from "@/modules/inventory/queries";
 import type { EditableMolecule } from "@/tinyMCE/stoichiometry/types";
@@ -6,6 +7,7 @@ import {
   calculateUpdatedMolecules,
   getInventoryUpdateEligibility,
   hasDuplicateInventoryLink,
+  StoichiometryValidationError,
 } from "@/tinyMCE/stoichiometry/utils";
 
 const createRsChemElement = (id: number, smiles: string): NonNullable<EditableMolecule["rsChemElement"]> => ({
@@ -582,14 +584,67 @@ describe("calculateUpdatedMolecules", () => {
     );
   });
 
-  it("throws when no limiting reagent exists and coefficient is edited", () => {
+  it("applies a coefficient edit without normalising when there is no limiting reagent", () => {
     const molecules = makeBaseMolecules().map((m) => ({
       ...m,
       limitingReagent: false,
     })) as [EditableMolecule, EditableMolecule, EditableMolecule];
     const editedRow = { ...molecules[1], coefficient: 4 };
 
-    expect(() => calculateUpdatedMolecules(molecules, editedRow)).toThrow("No limiting reagent found after update");
+    const result = calculateUpdatedMolecules(molecules, editedRow);
+
+    expect(result.map((m) => m.coefficient)).toEqual([1, 4, 1]);
+    expect(result[1].mass).toBe(80);
+    expect(result.map((m) => m.actualYield)).toEqual([null, null, null]);
+  });
+
+  it.each([
+    { label: "0", coefficient: 0 },
+    { label: "null", coefficient: null },
+    { label: "NaN", coefficient: Number.NaN },
+  ])("rejects an Equivalent of $label with a validation error", ({ coefficient }) => {
+    const molecules = makeBaseMolecules();
+
+    expect(() => calculateUpdatedMolecules(molecules, { ...molecules[1], coefficient })).toThrow(
+      StoichiometryValidationError,
+    );
+  });
+
+  it("derives the mass from the limiting reagent when a legacy Equivalent of 0 is edited", () => {
+    const molecules = makeBaseMolecules();
+    molecules[1] = { ...molecules[1], coefficient: 0, mass: 0 };
+
+    const result = calculateUpdatedMolecules(molecules, { ...molecules[1], coefficient: 2 });
+
+    expect(result[1].coefficient).toBe(2);
+    expect(result[1].mass).toBe(40);
+  });
+
+  it("gives no excess for a legacy Equivalent of 0", () => {
+    const molecules = makeBaseMolecules();
+    molecules[1] = { ...molecules[1], coefficient: 0 };
+
+    const result = calculateUpdatedMolecules(molecules, { ...molecules[1], notes: "legacy" });
+
+    expect(result[1].actualYield).toBeNull();
+  });
+
+  it("rejects selecting a limiting reagent whose Equivalent is 0", () => {
+    const molecules = makeBaseMolecules();
+    molecules[1] = { ...molecules[1], coefficient: 0 };
+
+    expect(() => calculateUpdatedMolecules(molecules, { ...molecules[1], limitingReagent: true })).toThrow(
+      StoichiometryValidationError,
+    );
+  });
+
+  it("rejects a limiting mass edit when the limiting Equivalent is 0", () => {
+    const molecules = makeBaseMolecules();
+    molecules[0] = { ...molecules[0], coefficient: 0 };
+
+    expect(() => calculateUpdatedMolecules(molecules, { ...molecules[0], mass: 20 })).toThrow(
+      StoichiometryValidationError,
+    );
   });
 
   it("throws when no limiting reagent exists and limiting mass update is attempted", () => {
@@ -618,12 +673,13 @@ describe("calculateUpdatedMolecules", () => {
     expect(() => calculateUpdatedMolecules(molecules, editedRow)).toThrow("Molecular weight is undefined");
   });
 
-  it("throws when the edited coefficient was previously null", () => {
+  it("derives the mass from the limiting reagent when the edited coefficient was previously null", () => {
     const molecules = makeBaseMolecules();
     molecules[1] = { ...molecules[1], coefficient: null };
-    const editedRow = { ...molecules[1], coefficient: 4 };
 
-    expect(() => calculateUpdatedMolecules(molecules, editedRow)).toThrow("Molecule coefficient is undefined");
+    const result = calculateUpdatedMolecules(molecules, { ...molecules[1], coefficient: 4 });
+
+    expect(result[1].mass).toBe(80);
   });
 
   it("throws when changing limiting reagent and any molecule coefficient is null", () => {
@@ -633,6 +689,75 @@ describe("calculateUpdatedMolecules", () => {
 
     expect(() => calculateUpdatedMolecules(molecules, editedRow)).toThrow(
       "All molecules must have a valid coefficient",
+    );
+  });
+});
+
+describe("calculateUpdatedMolecules properties", () => {
+  const positive = fc.double({ min: 0.001, max: 1000, noNaN: true });
+
+  const tableArbitrary = fc
+    .array(
+      fc.record({
+        coefficient: fc.oneof(positive, fc.constant(0)),
+        molecularWeight: positive,
+        mass: positive,
+        actualAmount: fc.option(positive, { nil: null }),
+        role: fc.constantFrom("REACTANT" as const, "AGENT" as const, "PRODUCT" as const),
+      }),
+      { minLength: 1, maxLength: 5 },
+    )
+    .chain((rows) =>
+      fc.record({
+        rows: fc.constant(rows),
+        limitingIndex: fc.option(fc.nat({ max: rows.length - 1 }), { nil: null }),
+      }),
+    )
+    .map(({ rows, limitingIndex }): Array<EditableMolecule> => {
+      const [base] = makeBaseMolecules();
+      return rows.map((row, index) => ({
+        ...base,
+        ...row,
+        id: index + 1,
+        role: index === limitingIndex ? "REACTANT" : row.role,
+        limitingReagent: index === limitingIndex,
+      }));
+    });
+
+  const editArbitrary = fc.record({
+    kind: fc.constantFrom("coefficient" as const, "mass" as const, "limitingReagent" as const),
+    index: fc.nat(),
+    value: fc.oneof(positive, fc.constant(0)),
+  });
+
+  it("never produces a non-finite mass or yield; an edit applies or raises a validation error", () => {
+    fc.assert(
+      fc.property(tableArbitrary, fc.array(editArbitrary, { maxLength: 8 }), (initial, edits) => {
+        let molecules: ReadonlyArray<EditableMolecule> = initial;
+        for (const edit of edits) {
+          const row = molecules[edit.index % molecules.length];
+          if (edit.kind === "limitingReagent" && row.role !== "REACTANT") continue;
+          const editedRow =
+            edit.kind === "coefficient"
+              ? { ...row, coefficient: edit.value }
+              : edit.kind === "mass"
+                ? { ...row, mass: edit.value }
+                : { ...row, limitingReagent: true };
+          try {
+            molecules = calculateUpdatedMolecules(molecules, editedRow);
+          } catch (error) {
+            expect(error).toBeInstanceOf(StoichiometryValidationError);
+            continue;
+          }
+          for (const m of molecules) {
+            expect(m.mass === null || Number.isFinite(m.mass)).toBe(true);
+            expect(m.actualYield === null || Number.isFinite(m.actualYield)).toBe(true);
+          }
+          if (edit.kind === "coefficient" && edit.value > 0) {
+            expect(molecules.find((m) => m.id === row.id)?.coefficient).toBeGreaterThan(0);
+          }
+        }
+      }),
     );
   });
 });

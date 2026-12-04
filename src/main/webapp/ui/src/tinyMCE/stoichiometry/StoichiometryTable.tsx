@@ -33,6 +33,7 @@ const StoichiometryTable = ({
         onUndoRemoveInventoryLink={tableController.undoRemoveInventoryLink}
         onSelectLimitingReagent={tableController.selectLimitingReagent}
         onProcessRowUpdate={tableController.processRowUpdate}
+        onProcessRowUpdateError={tableController.handleRowUpdateError}
       />
     );
   }

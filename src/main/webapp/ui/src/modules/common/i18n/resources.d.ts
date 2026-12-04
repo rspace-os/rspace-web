@@ -1574,6 +1574,12 @@ export default interface Resources {
           "product": "Product",
           "reactant": "Reactant",
           "reagent": "Reagent"
+        },
+        "rowUpdateErrorTitle": "Change not applied",
+        "rowUpdateUnexpectedError": "Something went wrong while updating the table. Please try again.",
+        "validation": {
+          "limitingEquivalentMustBeGreaterThanZero": "The {field} of the limiting reagent must be greater than 0.",
+          "mustBeGreaterThanZero": "{field} must be greater than 0."
         }
       },
       "tableToolbar": {

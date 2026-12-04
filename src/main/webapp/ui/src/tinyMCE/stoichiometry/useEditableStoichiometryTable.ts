@@ -16,6 +16,7 @@ import {
 } from "@/modules/stoichiometry/mutations";
 import { getStoichiometry, stoichiometryQueryKeys, useGetStoichiometryQuery } from "@/modules/stoichiometry/queries";
 import type { RsChemElement, StoichiometryRequest } from "@/modules/stoichiometry/schema";
+import AlertContext, { mkAlert } from "@/stores/contexts/Alert";
 import { toEditableMolecules } from "@/tinyMCE/stoichiometry/editableMolecules";
 import type { StoichiometryTableController } from "@/tinyMCE/stoichiometry/StoichiometryTableControllerContext";
 import type { EditableMolecule } from "@/tinyMCE/stoichiometry/types";
@@ -24,8 +25,17 @@ import {
   calculateUpdatedMolecules,
   getInventoryUpdateEligibility,
   hasDuplicateInventoryLink,
+  StoichiometryValidationError,
 } from "@/tinyMCE/stoichiometry/utils";
 import AnalyticsContext from "../../stores/contexts/Analytics";
+
+const NON_NEGATIVE_FIELD_LABEL_KEYS = {
+  coefficient: "stoichiometry.table.columns.equivalent",
+  mass: "stoichiometry.table.columns.mass",
+  moles: "stoichiometry.table.columns.moles",
+  actualAmount: "stoichiometry.table.columns.actualMass",
+  actualMoles: "stoichiometry.table.columns.actualMoles",
+} as const satisfies Partial<Record<keyof EditableMolecule, string>>;
 
 type StoichiometryFormValues = {
   allMolecules: Array<EditableMolecule>;
@@ -120,6 +130,7 @@ export function useEditableStoichiometryTable({
   const { getToken } = useOauthToken();
   const { data: inventoryToken } = useOauthTokenQuery();
   const { trackEvent } = React.useContext(AnalyticsContext);
+  const { addAlert } = React.useContext(AlertContext);
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const updateStoichiometryMutation = useUpdateStoichiometryMutation({
@@ -626,47 +637,62 @@ export function useEditableStoichiometryTable({
     [activeChemId, allMolecules, updateAllMolecules],
   );
 
-  const selectLimitingReagent = useCallback(
-    (molecule: EditableMolecule) => {
-      const updatedMolecules = calculateUpdatedMolecules(allMolecules, {
-        ...molecule,
-        limitingReagent: true,
-      });
-      form.setFieldValue("allMolecules", Array.from(updatedMolecules), {
-        dontValidate: true,
-      });
+  const handleRowUpdateError = useCallback(
+    (error: unknown) => {
+      const isValidationError = error instanceof StoichiometryValidationError;
+      if (!isValidationError) {
+        console.error("Error updating row:", error);
+      }
+      addAlert(
+        mkAlert({
+          variant: "error",
+          title: t("stoichiometry.table.rowUpdateErrorTitle"),
+          message: isValidationError ? error.message : t("stoichiometry.table.rowUpdateUnexpectedError"),
+        }),
+      );
     },
-    [allMolecules, form],
+    [addAlert, t],
   );
 
-  const processRowUpdate = useCallback(
-    (newRow: EditableMolecule, oldRow: EditableMolecule) => {
+  const selectLimitingReagent = useCallback(
+    (molecule: EditableMolecule) => {
       try {
-        const numericalFields: Array<keyof EditableMolecule> = [
-          "coefficient",
-          "mass",
-          "moles",
-          "actualAmount",
-          "actualMoles",
-        ];
-        for (const field of numericalFields) {
-          const value = newRow[field];
-          if (value !== null && value !== undefined && Number(value) < 0) {
-            throw new Error(t("stoichiometry.inventoryUpdate.negativeFieldError", { field }));
-          }
-        }
-
-        const newMolecules = calculateUpdatedMolecules(allMolecules, newRow, {
-          allowRoleChange: activeChemId === null,
+        const updatedMolecules = calculateUpdatedMolecules(allMolecules, {
+          ...molecule,
+          limitingReagent: true,
         });
-        form.setFieldValue("allMolecules", Array.from(newMolecules), {
+        form.setFieldValue("allMolecules", Array.from(updatedMolecules), {
           dontValidate: true,
         });
-        return newMolecules.find((m) => m.id === newRow.id) || oldRow;
       } catch (error) {
-        console.error("Error updating row:", (error as Error).message);
-        return oldRow;
+        handleRowUpdateError(error);
       }
+    },
+    [allMolecules, form, handleRowUpdateError],
+  );
+
+  /*
+   * Throws on a rejected edit, as the DataGrid expects: it then keeps the cell
+   * in edit mode and reports the error through onProcessRowUpdateError.
+   */
+  const processRowUpdate = useCallback(
+    (newRow: EditableMolecule, oldRow: EditableMolecule) => {
+      for (const [field, labelKey] of Object.entries(NON_NEGATIVE_FIELD_LABEL_KEYS)) {
+        const value = newRow[field as keyof typeof NON_NEGATIVE_FIELD_LABEL_KEYS];
+        if (value !== null && value !== undefined && Number(value) < 0) {
+          throw new StoichiometryValidationError(
+            t("stoichiometry.inventoryUpdate.negativeFieldError", { field: t(labelKey) }),
+          );
+        }
+      }
+
+      const newMolecules = calculateUpdatedMolecules(allMolecules, newRow, {
+        allowRoleChange: activeChemId === null,
+      });
+      form.setFieldValue("allMolecules", Array.from(newMolecules), {
+        dontValidate: true,
+      });
+      return newMolecules.find((m) => m.id === newRow.id) || oldRow;
     },
     [activeChemId, allMolecules, form, t],
   );
@@ -684,8 +710,10 @@ export function useEditableStoichiometryTable({
       undoRemoveInventoryLink,
       selectLimitingReagent,
       processRowUpdate,
+      handleRowUpdateError,
     }),
     [
+      handleRowUpdateError,
       addReagent,
       allMolecules,
       deleteReagent,
