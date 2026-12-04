@@ -31,7 +31,7 @@ public class SimpleResilienceFacadeTest {
   @Test
   public void retriesAreTriggeredFor5xxExceptions() {
     // make a call every 10ms that will fail
-    SimpleResilienceFacade facade = new SimpleResilienceFacade(10, 10);
+    SimpleResilienceFacade facade = new SimpleResilienceFacade("test", 10, 10);
     Supplier<ResponseEntity<String>> exceptionThrowingCall = this::createFailed500ApiCall;
     Either<ApiError, String> resp = facade.makeApiCall(exceptionThrowingCall);
     assertTrue(resp.isLeft());
@@ -41,7 +41,7 @@ public class SimpleResilienceFacadeTest {
   @Test
   public void retriesAreNotTriggeredFor4xxExceptions() {
     // make a call every 10ms that will fail
-    SimpleResilienceFacade facade = new SimpleResilienceFacade(10, 10);
+    SimpleResilienceFacade facade = new SimpleResilienceFacade("test", 10, 10);
     Supplier<ResponseEntity<String>> exceptionThrowingCall = this::createFailed400ApiCall;
     Either<ApiError, String> resp = facade.makeApiCall(exceptionThrowingCall);
     assertTrue(resp.isLeft());
@@ -50,7 +50,7 @@ public class SimpleResilienceFacadeTest {
 
   @Test
   public void resourceAccessExceptionReturnsCorrectApiError() {
-    SimpleResilienceFacade facade = new SimpleResilienceFacade(10, 10);
+    SimpleResilienceFacade facade = new SimpleResilienceFacade("test", 10, 10);
     Supplier<ResponseEntity<String>> exceptionThrowingCall = this::createResourceAccessException;
     Either<ApiError, String> resp = facade.makeApiCall(exceptionThrowingCall);
     assertTrue(resp.isLeft());
@@ -60,7 +60,7 @@ public class SimpleResilienceFacadeTest {
 
   @Test
   public void unknownHttpStatusCodeExceptionReturnsCorrectApiError() {
-    SimpleResilienceFacade facade = new SimpleResilienceFacade(10, 10);
+    SimpleResilienceFacade facade = new SimpleResilienceFacade("test", 10, 10);
     Supplier<ResponseEntity<String>> exceptionThrowingCall = this::createUnknownHttpException;
     Either<ApiError, String> resp = facade.makeApiCall(exceptionThrowingCall);
     assertTrue(resp.isLeft());

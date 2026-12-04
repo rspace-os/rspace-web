@@ -15,10 +15,10 @@ public class RepositoryConfig {
   private @Getter URL serverURL;
 
   /** Can be a username/ email/ api key */
-  private @Getter String identifier;
+  @ToString.Exclude private @Getter String identifier;
 
   /** An optional password, can be <code>null</code> */
-  private @Getter String password;
+  @ToString.Exclude private @Getter String password;
 
   private @Getter String repositoryName;
 }

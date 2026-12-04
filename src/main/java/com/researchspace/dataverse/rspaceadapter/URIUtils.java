@@ -1,7 +1,6 @@
 package com.researchspace.dataverse.rspaceadapter;
 
 import java.net.MalformedURLException;
-import java.net.URISyntaxException;
 import java.net.URL;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -17,16 +16,17 @@ public class URIUtils {
    * @param serverUrl
    * @param persistentURL
    * @param protocol
-   * @return
+   * @return the dataset web URL, or {@code persistentURL} if its path is not /prefix/suffix
    * @throws MalformedURLException
-   * @throws URISyntaxException
    */
   static URL persistentIDToWebUrl(URL serverUrl, URL persistentURL, String protocol)
       throws MalformedURLException {
 
     String path = persistentURL.getPath();
     Matcher m = DOI.matcher(path);
-    m.find();
+    if (!m.find()) {
+      return persistentURL;
+    }
     String prefix = m.group(1);
     String suffix = m.group(2);
     String doi = protocol + ":" + prefix + suffix;

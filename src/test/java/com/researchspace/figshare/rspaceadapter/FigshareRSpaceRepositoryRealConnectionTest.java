@@ -31,7 +31,7 @@ import org.springframework.test.context.TestPropertySource;
 @TestPropertySource(locations = "classpath:/deployments/dev/deployment.properties")
 @EnabledIfSystemProperty(named = "figshare.realConnectionTests", matches = "true")
 @Slf4j
-public class FigshareRSpaceRepositoryAcceptanceTest {
+public class FigshareRSpaceRepositoryRealConnectionTest {
 
   @Autowired FigshareRSpaceRepository repo;
   @Autowired private Figshare figshare;

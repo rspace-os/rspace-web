@@ -1,6 +1,7 @@
 package com.researchspace.figshare.rspaceadapter;
 
-import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.content;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
@@ -23,7 +24,6 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
-import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -38,10 +38,9 @@ import org.springframework.web.client.RestTemplate;
 /**
  * Integration tests for FigshareRSpaceRepository using MockRestServiceServer.
  *
- * <p>These tests reproduce the RSDEV-1081 bug: the adapter's submitDeposit flow calls
- * figshare-client-java POST endpoints that were missing Content-Type: application/json, causing the
- * Figshare API to reject requests and close the connection with "java.io.IOException: stream is
- * closed".
+ * <p>These tests reproduce a past bug: the adapter's submitDeposit flow calls figshare-client-java
+ * POST endpoints that were missing Content-Type: application/json, causing the Figshare API to
+ * reject requests and close the connection with "java.io.IOException: stream is closed".
  */
 public class FigshareRSpaceRepositoryMockServerTest {
 
@@ -90,10 +89,9 @@ public class FigshareRSpaceRepositoryMockServerTest {
   }
 
   /**
-   * Reproduces RSDEV-1081: the POST to /account/articles must include Content-Type:
-   * application/json. Before the fix in figshare-client-java 0.7.1 this header was absent and
-   * Figshare rejected the request, closing the connection and causing IOException: stream is closed
-   * on the client.
+   * The POST to /account/articles must include Content-Type: application/json. Before the fix in
+   * figshare-client-java 0.7.1 this header was absent and Figshare rejected the request, closing
+   * the connection and causing IOException: stream is closed on the client.
    */
   @Test
   @DisplayName(
@@ -110,26 +108,18 @@ public class FigshareRSpaceRepositoryMockServerTest {
     RepositoryOperationResult result =
         repo.submitDeposit(mockDepositor(), tempFile, testMetadata(), null);
 
-    assertThat(result.isSucceeded()).isTrue();
+    assertTrue(result.isSucceeded());
     mockServer.verify();
   }
 
   /**
-   * Verifies that a 500 response from the article creation endpoint does NOT cause IOException:
-   * stream is closed (the RSDEV-1081 regression).
-   *
-   * <p>Before figshare-client-java 0.7.1, the error handler consumed and closed the response
-   * stream, then RestTemplate tried to read the closed stream, producing RestClientException
-   * wrapping IOException: stream is closed.
-   *
-   * <p>After the fix, the error handler no longer closes the stream prematurely. createArticle()
-   * returns null (error is logged; error handler does not throw for 500), which causes a
-   * NullPointerException downstream — but crucially, NOT stream is closed.
+   * Before figshare-client-java 0.7.1 the client's error handler closed the response stream, so a
+   * 500 surfaced as "IOException: stream is closed". The client now logs the 500 and returns no
+   * article location; the deposit must then fail rather than throw.
    */
   @Test
-  @DisplayName(
-      "500 response on article creation does not cause IOException: stream is closed (RSDEV-1081)")
-  void testSubmitDeposit_500ResponseDoesNotCauseStreamClosedException() {
+  @DisplayName("500 response on article creation fails the deposit")
+  void serverErrorOnArticleCreationFailsTheDeposit() {
     mockServer
         .expect(requestTo(BASE_URL + "/account/articles"))
         .andExpect(method(HttpMethod.POST))
@@ -138,17 +128,10 @@ public class FigshareRSpaceRepositoryMockServerTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .body("{\"message\": \"Internal Server Error\", \"code\": 500}"));
 
-    Exception thrown =
-        Assertions.assertThrows(
-            Exception.class,
-            () -> repo.submitDeposit(mockDepositor(), tempFile, testMetadata(), null));
+    RepositoryOperationResult result =
+        repo.submitDeposit(mockDepositor(), tempFile, testMetadata(), null);
 
-    // Walk the exception chain: none of the messages should contain "stream is closed"
-    Throwable t = thrown;
-    while (t != null) {
-      assertThat(t.getMessage()).doesNotContain("stream is closed");
-      t = t.getCause();
-    }
+    assertFalse(result.isSucceeded());
     mockServer.verify();
   }
 

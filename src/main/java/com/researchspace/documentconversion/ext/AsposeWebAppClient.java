@@ -57,7 +57,7 @@ public class AsposeWebAppClient extends AbstractDocumentConversionService
         conversionChecker,
         customerIDSupplier,
         new RestTemplate(),
-        new SimpleResilienceFacade(1000, 50));
+        new SimpleResilienceFacade("aspose", 1000, 50));
   }
 
   AsposeWebAppClient(

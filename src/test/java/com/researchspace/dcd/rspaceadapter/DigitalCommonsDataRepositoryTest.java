@@ -5,6 +5,8 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.fasterxml.jackson.databind.DeserializationFeature;
@@ -27,11 +29,13 @@ import java.util.Optional;
 import org.apache.commons.io.IOUtils;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
-import org.mockito.MockitoAnnotations;
+import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.web.client.HttpClientErrorException;
 
+@ExtendWith(MockitoExtension.class)
 class DigitalCommonsDataRepositoryTest {
 
   @Mock private DigitalCommonsDataClient digitalCommonsDataClient;
@@ -42,7 +46,6 @@ class DigitalCommonsDataRepositoryTest {
 
   @BeforeEach
   public void setUp() throws MalformedURLException {
-    MockitoAnnotations.openMocks(this);
     this.repositoryConfig =
         new RepositoryConfig(
             new URL("https://data.mendeley.com"),
@@ -141,14 +144,12 @@ class DigitalCommonsDataRepositoryTest {
   void testSubmitDepositFailCreatingDataset() throws IOException {
     when(digitalCommonsDataClient.createDataset(any(DigitalCommonDataSubmission.class)))
         .thenThrow(HttpClientErrorException.class);
-    when(digitalCommonsDataClient.depositFile(
-            any(DigitalCommonsDataDataset.class), any(String.class), any(File.class)))
-        .thenReturn(getDigitalCommonsDataFile());
     SubmissionMetadata metadata = getTestSubmissionMetaData();
     File file = new File("src/test/resources/files/test.txt");
     RepositoryOperationResult dataset =
         repoAdapter.submitDeposit(null, file, metadata, repositoryConfig);
     assertFalse(dataset.isSucceeded());
+    verify(digitalCommonsDataClient, never()).depositFile(any(), any(), any());
   }
 
   @Test
@@ -181,8 +182,6 @@ class DigitalCommonsDataRepositoryTest {
 
   private SubmissionMetadata getTestSubmissionMetaData() throws IOException {
     SubmissionMetadata md = new SubmissionMetadata();
-    when(author.getEmail()).thenReturn("email@somewhere.com");
-    when(author.getUniqueName()).thenReturn("anyone");
 
     md.setAuthors(List.of(author));
     md.setContacts(List.of(author));

@@ -32,4 +32,12 @@ public class URIUtilsTest {
         "https://demo.dataverse.org/dataset.xhtml?persistentId=hdl:21.T15999/DSDDEV/7ZYZT6",
         converted.toString());
   }
+
+  @Test
+  public void unrecognisedPersistentUrlIsReturnedUnchanged() throws MalformedURLException {
+    URL unrecognised = new URL("https://hdl.handle.net/");
+    URL server = new URL("https://demo.dataverse.org");
+    URL converted = URIUtils.persistentIDToWebUrl(server, unrecognised, "hdl");
+    assertEquals(unrecognised, converted);
+  }
 }

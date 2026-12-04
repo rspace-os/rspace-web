@@ -1,12 +1,10 @@
 package com.researchspace.dataverse.rspaceadapter;
 
 import static com.researchspace.core.util.ZipUtils.createZip;
-import static java.io.File.createTempFile;
 import static org.apache.commons.io.FileUtils.copyFileToDirectory;
-import static org.apache.commons.io.FileUtils.getTempDirectory;
+import static org.apache.commons.io.FileUtils.deleteQuietly;
 import static org.apache.commons.io.FilenameUtils.getBaseName;
 import static org.apache.commons.io.FilenameUtils.getExtension;
-import static org.apache.commons.lang3.RandomStringUtils.randomAlphabetic;
 
 import com.researchspace.dataverse.api.v1.DataverseAPI;
 import com.researchspace.dataverse.api.v1.DataverseConfig;
@@ -34,17 +32,17 @@ import com.researchspace.zipprocessing.ArchiveIteratorImpl;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.net.MalformedURLException;
 import java.net.URISyntaxException;
 import java.net.URL;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import lombok.NoArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.client.RestClientException;
 
 /**
@@ -56,10 +54,8 @@ import org.springframework.web.client.RestClientException;
 public class DataverseRSpaceRepository implements IRepository {
 
   static final String ARCHIVE_RESOURCE_FOLDER = "/resources/";
-  public static final String RAID_METADATA_PROPERTY = "raid";
-  public static final String IGSN_INVENTORY_LINKED_ITEMS = "igsnInventoryLinkedItems";
 
-  @Autowired private DataverseAPI dvAPI;
+  private DataverseAPI dvAPI;
 
   private RepositoryConfigurer configurer;
 
@@ -91,32 +87,27 @@ public class DataverseRSpaceRepository implements IRepository {
     dvAPI.configure(cfg);
     DatasetFacade facade = buildDatasetToSubmit(metadata, depositor.getUniqueName());
 
+    URL draftUrl = null;
     try {
       Identifier createdDs =
           dvAPI.getDataverseOperations().createDataset(facade, cfg.getRepositoryName());
       Dataset ds = dvAPI.getDatasetOperations().getDataset(createdDs);
+      draftUrl = createWebUrl(ds.getPersistentUrl(), repoCfg, ds.getProtocol());
       doUpload(toDeposit, ds);
       return new RepositoryOperationResult(
-          true,
-          "Deposit succeeded.",
-          createWebUrl(ds.getPersistentUrl(), repoCfg, ds.getProtocol()),
-          ds.getPersistentUrl());
+          true, "Deposit succeeded.", draftUrl, ds.getPersistentUrl());
     } catch (RestClientException e) {
       log.error("Couldn't perform action {}", e.getMessage());
-      return new RepositoryOperationResult(false, "Deposit failed: " + e.getMessage(), null);
+      return new RepositoryOperationResult(false, "Deposit failed: " + e.getMessage(), draftUrl);
     } catch (IOException e) {
       log.error("Couldn't perform file upload {}", e.getMessage());
       return new RepositoryOperationResult(
-          false, "Deposit failed due to IO error" + e.getMessage(), null);
-    } catch (URISyntaxException e) {
-      log.warn("Couldn't generate URI for deposit file upload {}", e.getMessage());
-      return new RepositoryOperationResult(
-          true, "Deposit failed due to IO error" + e.getMessage(), null);
+          false, "Deposit failed due to IO error" + e.getMessage(), draftUrl);
     }
   }
 
   private URL createWebUrl(URL persistentUrl, RepositoryConfig config, String protocol)
-      throws MalformedURLException, URISyntaxException {
+      throws MalformedURLException {
     return URIUtils.persistentIDToWebUrl(config.getServerURL(), persistentUrl, protocol);
   }
 
@@ -127,43 +118,47 @@ public class DataverseRSpaceRepository implements IRepository {
     String fullPersistentId = ds.getProtocol() + ":" + ds.getDoiId().get();
     Identifier dsIdentifier = new Identifier(ds.getId(), fullPersistentId);
 
-    File upload;
-    if ("zip".equals(getExtension(toDeposit.getName()))) {
-      upload = generateDoubleZip(toDeposit);
-    } else {
-      upload = toDeposit;
-    }
-
+    boolean isZip = "zip".equals(getExtension(toDeposit.getName()));
+    File upload = isZip ? generateDoubleZip(toDeposit) : toDeposit;
     try (FileInputStream fis = new FileInputStream(upload)) {
       dvAPI
           .getDatasetOperations()
           .uploadNativeFile(fis, upload.length(), metadata, dsIdentifier, upload.getName());
-    } catch (Throwable t) {
-      System.err.println(t.getMessage());
-      t.printStackTrace();
+    } finally {
+      if (isZip) {
+        deleteQuietly(upload);
+      }
     }
   }
 
   File generateDoubleZip(File toDeposit) throws IOException {
     ArchiveIterator it = new ArchiveIteratorImpl();
-    File tempFolder = new File(getTempDirectory(), randomAlphabetic(10));
-    tempFolder.mkdir();
-    it.processZip(
-        toDeposit,
-        file -> {
-          try {
-            copyFileToDirectory(file, tempFolder);
-          } catch (IOException e) {
-            e.printStackTrace();
-            throw new IllegalStateException(
-                "IO exception while pre-processing export for upload to Dataverse.");
-          }
-        },
-        entry -> !entry.getName().contains(ARCHIVE_RESOURCE_FOLDER));
-    copyFileToDirectory(toDeposit, tempFolder);
-    File tempDoubleZip = createTempFile(getBaseName(toDeposit.getName()), ".zip");
-    createZip(tempDoubleZip, tempFolder.listFiles());
-    return tempDoubleZip;
+    File tempFolder = Files.createTempDirectory("dataverse-deposit").toFile();
+    try {
+      it.processZip(
+          toDeposit,
+          file -> {
+            try {
+              copyFileToDirectory(file, tempFolder);
+            } catch (IOException e) {
+              throw new UncheckedIOException(e);
+            }
+          },
+          entry -> !entry.getName().contains(ARCHIVE_RESOURCE_FOLDER));
+      copyFileToDirectory(toDeposit, tempFolder);
+      File tempDoubleZip = Files.createTempFile(getBaseName(toDeposit.getName()), ".zip").toFile();
+      try {
+        createZip(tempDoubleZip, tempFolder.listFiles());
+      } catch (IOException | RuntimeException e) {
+        deleteQuietly(tempDoubleZip);
+        throw e;
+      }
+      return tempDoubleZip;
+    } catch (UncheckedIOException e) {
+      throw e.getCause();
+    } finally {
+      deleteQuietly(tempFolder);
+    }
   }
 
   DatasetFacade buildDatasetToSubmit(SubmissionMetadata metadata, String depositorName) {
@@ -208,12 +203,17 @@ public class DataverseRSpaceRepository implements IRepository {
       facade.setMetadataLanguage(metadata.getOtherProperties().get("metadataLanguage"));
     }
     facade.setDepositor(depositorName);
-    if (metadata.hasOtherProperty(RAID_METADATA_PROPERTY)) {
-      facade.setOtherReferences(List.of(metadata.getOtherProperties().get(RAID_METADATA_PROPERTY)));
+    if (metadata.hasOtherProperty(SubmissionMetadata.RAID_METADATA_PROPERTY)) {
+      facade.setOtherReferences(
+          List.of(metadata.getOtherProperties().get(SubmissionMetadata.RAID_METADATA_PROPERTY)));
     }
-    if (metadata.hasOtherProperty(IGSN_INVENTORY_LINKED_ITEMS)) {
+    if (metadata.hasOtherProperty(SubmissionMetadata.IGSN_INVENTORY_LINKED_ITEMS)) {
       facade.setRelatedMaterial(
-          Arrays.asList(metadata.getOtherProperties().get(IGSN_INVENTORY_LINKED_ITEMS).split(",")));
+          Arrays.asList(
+              metadata
+                  .getOtherProperties()
+                  .get(SubmissionMetadata.IGSN_INVENTORY_LINKED_ITEMS)
+                  .split(",")));
     }
 
     return facade;
@@ -262,17 +262,9 @@ public class DataverseRSpaceRepository implements IRepository {
       }
 
     } catch (RestClientException e) {
-      log.error("Couldn't perform test action {}" + e.getMessage());
+      log.error("Couldn't perform test action {}", e.getMessage());
       return new RepositoryOperationResult(
           false, "Test connection failed - " + e.getMessage(), null);
     }
-  }
-
-  public List<Map<String, String>> getMetadataLanguage() {
-    dvAPI.configure(cfg);
-    return dvAPI
-        .getDataverseOperations()
-        .getDataverseMetadataLanguage(cfg.getRepositoryName())
-        .getData();
   }
 }

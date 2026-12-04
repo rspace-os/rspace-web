@@ -10,9 +10,10 @@ import com.researchspace.repository.spi.RepositoryConfigurer;
 import com.researchspace.repository.spi.Subject;
 import jakarta.annotation.PostConstruct;
 import java.io.IOException;
+import java.io.InputStream;
 import java.net.MalformedURLException;
 import java.net.URL;
-import java.nio.charset.Charset;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -33,12 +34,9 @@ public class DataverseRepoConfigurer implements RepositoryConfigurer {
 
   @PostConstruct
   void init() {
-    try {
-      var lines = IOUtils.readLines(resource.getInputStream(), Charset.defaultCharset());
-      lines.forEach(
-          line -> {
-            subjects.add(new Subject(line));
-          });
+    try (InputStream in = resource.getInputStream()) {
+      IOUtils.readLines(in, StandardCharsets.UTF_8)
+          .forEach(line -> subjects.add(new Subject(line)));
     } catch (IOException e) {
       log.warn("Couldn't load subjects, returning empty list");
     }

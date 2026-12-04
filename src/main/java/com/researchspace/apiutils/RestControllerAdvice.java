@@ -5,11 +5,13 @@ import jakarta.validation.ConstraintViolationException;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Collectors;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.TypeMismatchException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.validation.BindException;
@@ -272,17 +274,18 @@ public abstract class RestControllerAdvice extends ResponseEntityExceptionHandle
       final HttpStatusCode status,
       final WebRequest request) {
     logException(ex);
-    final StringBuilder builder = new StringBuilder();
-    builder.append(ex.getContentType());
-    builder.append(" media type is not supported. Supported media types are ");
-    ex.getSupportedMediaTypes().forEach(t -> builder.append(t).append(" "));
-
+    String supportedTypes =
+        ex.getSupportedMediaTypes().stream()
+            .map(MediaType::toString)
+            .collect(Collectors.joining(", "));
     final ApiError apiError =
         new ApiError(
             HttpStatus.UNSUPPORTED_MEDIA_TYPE,
             ApiErrorCodes.MEDIATYPE.getCode(),
             ex.getLocalizedMessage(),
-            builder.substring(0, builder.length() - 2));
+            ex.getContentType()
+                + " media type is not supported. Supported media types are "
+                + supportedTypes);
     return new ResponseEntity<>(apiError, new HttpHeaders(), apiError.getStatus());
   }
 

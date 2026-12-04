@@ -13,7 +13,6 @@ import io.vavr.control.Either;
 import io.vavr.control.Try;
 import java.time.Duration;
 import java.util.function.Supplier;
-import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.client.HttpClientErrorException;
@@ -25,7 +24,6 @@ import org.springframework.web.client.HttpServerErrorException;
  * Resilience failure events are logged.
  */
 @Slf4j
-@AllArgsConstructor
 public class SimpleResilienceFacade {
 
   Retry retry = null;
@@ -40,10 +38,12 @@ public class SimpleResilienceFacade {
    *       excluded from the decision on whether to break the circuit or not
    * </ul>
    *
+   * @param name names the retry and circuit breaker in logs and errors, e.g. the remote service
    * @param delayBetweenRetriesMillis millis between retries following failed attempts
    * @param circuitBreakerWindowSize Window size of circuit-breaker
    */
-  public SimpleResilienceFacade(long delayBetweenRetriesMillis, int circuitBreakerWindowSize) {
+  public SimpleResilienceFacade(
+      String name, long delayBetweenRetriesMillis, int circuitBreakerWindowSize) {
     RetryConfig retryCfg =
         RetryConfig.custom()
             .retryExceptions(HttpServerErrorException.class)
@@ -58,13 +58,14 @@ public class SimpleResilienceFacade {
             .slidingWindowSize(circuitBreakerWindowSize)
             .ignoreExceptions(HttpClientErrorException.class)
             .build();
-    createResilience(retryCfg, circuitBreakerConfig);
+    createResilience(name, retryCfg, circuitBreakerConfig);
   }
 
-  private void createResilience(RetryConfig retryCfg, CircuitBreakerConfig circuitBreakerConfig) {
-    this.retry = Retry.of("snapgene", retryCfg);
+  private void createResilience(
+      String name, RetryConfig retryCfg, CircuitBreakerConfig circuitBreakerConfig) {
+    this.retry = Retry.of(name, retryCfg);
     retry.getEventPublisher().onError(this::logRetryEvent);
-    this.circuitBreaker = CircuitBreaker.of("snapgene", circuitBreakerConfig);
+    this.circuitBreaker = CircuitBreaker.of(name, circuitBreakerConfig);
     circuitBreaker.getEventPublisher().onCallNotPermitted(this::logCallNotPermitted);
   }
 

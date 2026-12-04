@@ -57,6 +57,12 @@ public class SubmissionMetadata {
    */
   private Map<String, String> otherProperties = new TreeMap<>();
 
+  /** {@link #getOtherProperties()} key for the identifier of an associated RAiD. */
+  public static final String RAID_METADATA_PROPERTY = "raid";
+
+  /** {@link #getOtherProperties()} key for comma-separated IGSN links of linked inventory items. */
+  public static final String IGSN_INVENTORY_LINKED_ITEMS = "igsnInventoryLinkedItems";
+
   /**
    * Adds a property name-value pair
    *

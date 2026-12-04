@@ -7,7 +7,6 @@ import com.researchspace.apiutils.ApiError;
 import com.researchspace.apiutils.ApiErrorCodes;
 import com.researchspace.core.util.JacksonUtil;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.HttpStatusCode;
 import org.springframework.web.client.HttpStatusCodeException;
 import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.UnknownHttpStatusCodeException;
@@ -35,20 +34,19 @@ import org.springframework.web.client.UnknownHttpStatusCodeException;
  */
 public class RestUtil {
 
-  public static boolean isError(HttpStatusCode status) {
-    return status.isError();
-  }
-
   /**
    * Generates an ApiError from a Throwable. If the throwable is an HttpStatusCodeException (
    * superclass of Spring Rest exception), then the exception response is converted to an ApiERror
    * <em>Note</em> This method should only be called by clients calling a webservice that will
-   * return serialized APiError objects.
+   * return serialized APiError objects. An error response whose body is not an ApiError, such as an
+   * HTML page from a proxy, gives a general error naming only the HTTP status, because the
+   * exception message carries the service's URL and response body.
    */
   public static ApiError fromException(Throwable e) {
     if (e instanceof HttpStatusCodeException) {
       HttpStatusCodeException ce = (HttpStatusCodeException) e;
-      return JacksonUtil.fromJson(ce.getResponseBodyAsString(), ApiError.class);
+      return JacksonUtil.fromJsonOpt(ce.getResponseBodyAsString(), ApiError.class)
+          .orElseGet(() -> unreadableErrorResponse(ce));
     } else if (e instanceof ResourceAccessException) {
       return resourceAccessApiError(e);
     } else if (e instanceof UnknownHttpStatusCodeException) {
@@ -56,6 +54,14 @@ public class RestUtil {
     } else {
       return defaultApiError(e);
     }
+  }
+
+  private static ApiError unreadableErrorResponse(HttpStatusCodeException e) {
+    return new ApiError(
+        HttpStatus.INTERNAL_SERVER_ERROR,
+        ApiErrorCodes.GENERAL_ERROR.getCode(),
+        "An exception was thrown from the service that could not be interpreted",
+        "The service replied with HTTP " + e.getStatusCode().value());
   }
 
   public static ApiError resourceAccessApiError(Throwable e) {
