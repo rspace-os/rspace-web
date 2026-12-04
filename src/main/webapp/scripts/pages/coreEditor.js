@@ -1370,6 +1370,9 @@ function initTagForm(selector) {
     tagsEditMode = true;
     let saveIsPossible = true;
     const forbidden = ['<', '>', '\\'];
+    const reservedTagText = "__rspactags_";
+    // true while a suggestion picked from the drop down is being added
+    let addingSuggestion = false;
     $(selector).html("");
     var tagsHtml = "";
     $.each(tags, function (k, tag) {
@@ -1445,7 +1448,7 @@ function initTagForm(selector) {
           tagValue = replaceCommaInTag(replaceForwardSlashInTag(tagValue));
           return tagValue + RSPACE_ONTOLOGY_URL_DELIMITER + tagSplit[1];
       } else {
-          return tagPlusMeta;//'user free text tags cannot have commas or forward slashes'
+          return replaceCommaInTag(replaceForwardSlashInTag(tagPlusMeta));
       }
     }
     const replaceForwardSlashInTag = (tag) => {
@@ -1486,7 +1489,12 @@ function initTagForm(selector) {
                   tagDataValuesToMetaData.set(ui.item.value,ui.item.value);
               }
 
-              $(selector).tagit("createTag", ui.item.value);
+              addingSuggestion = true;
+              try {
+                  $(selector).tagit("createTag", ui.item.value);
+              } finally {
+                  addingSuggestion = false;
+              }
               // Preventing the tag input to be updated with the chosen value.
               return false;
           },
@@ -1556,8 +1564,8 @@ function initTagForm(selector) {
             openDialog("#tag-info-dialog");
         }
        const tagPlusMeta =  tagDataValuesToMetaData.get(ui.tagLabel);
-        // Ontologies are allowed to contain "/" but user free input is not
-        if(!tagPlusMeta || tagPlusMeta.indexOf(RSPACE_ONTOLOGY_URL_DELIMITER)==-1){
+        // Suggestions are allowed to contain "/" but user free input is not
+        if(!addingSuggestion && (!tagPlusMeta || tagPlusMeta.indexOf(RSPACE_ONTOLOGY_URL_DELIMITER)==-1)){
             if (ui.tagLabel.indexOf("/") >= 0) {
                 event.preventDefault();
                 errorForbiddenChar("/");
@@ -1571,6 +1579,13 @@ function initTagForm(selector) {
             errorForbiddenChar(forbidden[i]);
             return false;
         }
+      }
+
+      if (!addingSuggestion && ui.tagLabel.indexOf(reservedTagText) >= 0) {
+          event.preventDefault();
+          $('#tag-info-dialog-content').html(RS.msg("legacyjs.workspace.coreEditor.reservedTextInTag", reservedTagText));
+          openDialog("#tag-info-dialog");
+          return false;
       }
 
       if (ui.tagLabel.length < 2) {
