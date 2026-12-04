@@ -67,14 +67,14 @@ class UserPreferenceCommitTest {
   }
 
   @Test
-  void evictsBothCachesOnlyAfterCommit() {
+  void replacesThePreferenceAndEvictsTheIntegrationOnlyAfterCommit() {
     when(caches.getCache(CacheNames.USER_PREFERENCE)).thenReturn(preferences);
     when(caches.getCache(CacheNames.INTEGRATION_INFO)).thenReturn(integrations);
     assertSame(saved, manager.setPreference(preference, "false", "alice"));
     verifyNoInteractions(caches);
     TransactionSynchronizationManager.getSynchronizations()
         .forEach(TransactionSynchronization::afterCommit);
-    verify(preferences).evict("alice" + preference.name());
+    verify(preferences).put("alice" + preference.name(), saved);
     verify(integrations).evict("alice" + preference.name());
   }
 
