@@ -89,6 +89,7 @@ import com.researchspace.service.IntegrationsHandler;
 import com.researchspace.service.JsonMessageSource;
 import com.researchspace.service.MessageOrRequestCreatorManager;
 import com.researchspace.service.MessageSourceUtils;
+import com.researchspace.service.NotificationContentCustomizer;
 import com.researchspace.service.PiChangeHandler;
 import com.researchspace.service.PostFirstLoginAction;
 import com.researchspace.service.PostLoginHandler;
@@ -259,6 +260,7 @@ import org.apache.velocity.spring.VelocityEngineFactoryBean;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.FactoryBean;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
@@ -294,6 +296,7 @@ public abstract class BaseConfig {
   protected @Autowired DocConverterBaseConfig baseDocConverterConfig;
   protected @Autowired DeploymentPropertyConfig deploymentPropertyConfig;
   protected @Autowired DataSource dataSource;
+  private @Autowired ObjectProvider<NotificationContentCustomizer> notificationContentCustomizers;
 
   @Value("${authorised.signup}")
   private String authorizedSignup;
@@ -1053,7 +1056,10 @@ public abstract class BaseConfig {
   public Broadcaster broadcaster() {
     if (Boolean.parseBoolean(emailEnabled)) {
       return new CommunicationEmailBroadcaster(
-          emailBroadcast(), emailContentGenerator(), htmlDomainPrefix);
+          emailBroadcast(),
+          emailContentGenerator(),
+          htmlDomainPrefix,
+          notificationContentCustomizers.orderedStream().toList());
     }
     return new DevBroadCaster();
   }

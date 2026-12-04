@@ -19,7 +19,7 @@ import com.researchspace.model.booking.BookingEventKind;
 import com.researchspace.model.booking.BookingTimezoneMode;
 import com.researchspace.model.booking.TimeSlotBooking;
 import com.researchspace.model.comms.NotificationType;
-import com.researchspace.model.comms.data.OwnerBookingNotificationData;
+import com.researchspace.model.comms.data.BookingNotificationData;
 import com.researchspace.model.inventory.Instrument;
 import com.researchspace.model.preference.Preference;
 import com.researchspace.service.CommunicationManager;
@@ -29,12 +29,16 @@ import com.researchspace.service.NotificationConfig;
 import com.researchspace.testutils.TestFactory;
 import java.time.Instant;
 import java.util.Date;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.ArgumentCaptor;
+import org.springframework.context.i18n.LocaleContextHolder;
 
 class BookingNotificationServiceTest {
 
@@ -47,7 +51,20 @@ class BookingNotificationServiceTest {
       mock(BookingDisplayPreferencesManager.class);
   private final BookingNotificationService service =
       new BookingNotificationService(
-          instrumentDao, communicationManager, new JsonMessageSource(), displayPreferences);
+          instrumentDao,
+          communicationManager,
+          displayPreferences,
+          new BookingNotificationMessageFormatter(new JsonMessageSource()));
+
+  @BeforeEach
+  void setUp() {
+    LocaleContextHolder.setLocale(Locale.US);
+  }
+
+  @AfterEach
+  void resetLocale() {
+    LocaleContextHolder.resetLocaleContext();
+  }
 
   @ParameterizedTest
   @EnumSource(
@@ -72,9 +89,14 @@ class BookingNotificationServiceTest {
     verify(communicationManager).notify(eq(actor), isNull(), config.capture(), message.capture());
 
     assertEquals(notificationType, config.getValue().getNotificationType());
-    assertEquals(
-        new OwnerBookingNotificationData("<Mic & scope>", "Pacific/Auckland"),
-        config.getValue().getNotificationData());
+    BookingNotificationData data =
+        (BookingNotificationData) config.getValue().getNotificationData();
+    assertEquals("42", data.getBookingId());
+    assertEquals("<Mic & scope>", data.getInstrumentName());
+    assertEquals("IN12", data.getInstrumentGlobalIdentifier());
+    assertEquals("Pacific/Auckland", data.getEmailDisplayTimezone());
+    assertEquals("2026-01-02T03:04:05Z", data.getStartTime());
+    assertEquals("2026-01-02T04:04:05Z", data.getEndTime());
     assertEquals(true, config.getValue().isBroadcast());
     assertEquals(CommunicationNotifyPolicy.ALWAYS_NOTIFY, config.getValue().getPolicyOverride());
     assertEquals(false, config.getValue().isRecordAuthorisationRequired());
@@ -82,13 +104,16 @@ class BookingNotificationServiceTest {
     String expectedMessage =
         notificationType == NotificationType.NOTIFICATION_BOOKING_CREATED
             ? "Booking 42 was created for instrument &lt;Mic &amp; scope&gt; (IN12) from "
-                + "2026-01-02T03:04:05Z to 2026-01-02T04:04:05Z."
+                + "Jan 2, 2026, 4:04 PM (Pacific/Auckland, UTC+13:00) to "
+                + "5:04 PM (Pacific/Auckland, UTC+13:00)."
             : "Booking 42 for instrument &lt;Mic &amp; scope&gt; (IN12) was cancelled. It was "
-                + "scheduled from 2026-01-02T03:04:05Z to 2026-01-02T04:04:05Z.";
+                + "scheduled from Jan 2, 2026, 4:04 PM (Pacific/Auckland, UTC+13:00) to "
+                + "5:04 PM (Pacific/Auckland, UTC+13:00).";
     if (notificationType == NotificationType.NOTIFICATION_BOOKING_CHANGED) {
       expectedMessage =
-          "Booking 42 for instrument &lt;Mic &amp; scope&gt; (IN12) was changed to"
-              + " 2026-01-02T03:04:05Z to 2026-01-02T04:04:05Z.";
+          "Booking 42 for instrument &lt;Mic &amp; scope&gt; (IN12) was changed to Jan 2, 2026,"
+              + " 4:04 PM (Pacific/Auckland, UTC+13:00) to 5:04 PM (Pacific/Auckland,"
+              + " UTC+13:00).";
     }
     assertEquals(expectedMessage, message.getValue());
   }
