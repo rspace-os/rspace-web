@@ -179,6 +179,9 @@ declare module "@mui/material/styles" {
   interface TypeBackground {
     alt?: string;
   }
+  interface ColorSchemeOverrides {
+    amoled: true;
+  }
   interface TypographyVariants {
     letterSpacing: {
       spaced: string;
@@ -433,6 +436,15 @@ const darkPalette = {
   deletedGrey: "#9a9a9a",
 } satisfies MuiThemeOptions["palette"];
 
+/**
+ * AMOLED's surfaces: a black page and near-black panels, which keep 4.5:1
+ * for dark mode's secondary text and 3:1 for its interactive colours. Must
+ * match the AMOLED panel in scripts/generate-legacy-dark-css.mjs and the
+ * `html.dark.amoled` variables in styles/dark/legacy-dark.css.
+ */
+export const AMOLED_PAGE = "#000000";
+export const AMOLED_PANEL = "#0d1011";
+
 const lightBorders = {
   table: "1px solid rgba(224, 224, 224, 1)",
   descriptionList: "1px solid rgba(224, 224, 224, 1)",
@@ -465,6 +477,47 @@ export const colorSchemes = {
   dark: { palette: darkPalette, borders: darkBorders },
 } as unknown as NonNullable<MuiThemeOptions["colorSchemes"]>;
 
+/** A built theme's colour scheme, with its complete palette. */
+export type BuiltColorScheme = { palette: Theme["palette"] } & Record<string, unknown>;
+
+/**
+ * A built theme's colour schemes. MUI types them only on themes with CSS
+ * variables, but createTheme keeps them on every theme given colorSchemes.
+ */
+export function colorSchemesOf(theme: Theme): Partial<Record<"light" | "dark" | "amoled", BuiltColorScheme>> {
+  return (
+    (theme as Theme & { colorSchemes?: Partial<Record<"light" | "dark" | "amoled", BuiltColorScheme>> }).colorSchemes ??
+    {}
+  );
+}
+
+/**
+ * Adds the AMOLED scheme to a built theme with light and dark schemes: the
+ * dark scheme with AMOLED's surfaces, plus `palette`'s keys. Without CSS
+ * variables MUI only builds the light and dark palettes, and ThemeProvider
+ * merges the active scheme's palette over the theme's (light) one, so the
+ * AMOLED scheme must start from the complete, built dark palette.
+ */
+export function withAmoledScheme(theme: Theme, palette: Partial<Theme["palette"]> = {}): Theme {
+  const schemes = colorSchemesOf(theme);
+  const dark = schemes.dark;
+  if (!dark) return theme;
+  schemes.amoled = {
+    ...dark,
+    palette: {
+      ...dark.palette,
+      background: { ...dark.palette.background, default: AMOLED_PAGE, paper: AMOLED_PANEL, alt: AMOLED_PANEL },
+      sampleRequestActions: {
+        ...dark.palette.sampleRequestActions,
+        reject: { ...dark.palette.sampleRequestActions.reject, backgroundColor: AMOLED_PANEL },
+        markAsFulfilled: { ...dark.palette.sampleRequestActions.markAsFulfilled, backgroundColor: AMOLED_PANEL },
+      },
+      ...palette,
+    },
+  };
+  return theme;
+}
+
 const baseTheme = createTheme({
   ...(darkModeAvailable ? { colorSchemes } : { palette: lightPalette }),
   breakpoints: {
@@ -492,6 +545,7 @@ const baseTheme = createTheme({
     },
   },
 });
+withAmoledScheme(baseTheme);
 
 /**
  * Disabled menu and list items keep legible text, secondary text at full
@@ -511,7 +565,7 @@ export const legibleDisabledItem = (theme: Theme) => ({
 /**
  * The standard theme used across the application.
  */
-export default createTheme({
+const theme = createTheme({
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   // biome-ignore lint/suspicious/noExplicitAny: initial biome migration
   ...(baseTheme as any as MuiThemeOptions),
@@ -641,3 +695,6 @@ export default createTheme({
     },
   },
 });
+withAmoledScheme(theme);
+
+export default theme;
