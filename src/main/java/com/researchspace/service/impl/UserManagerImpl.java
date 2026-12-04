@@ -53,8 +53,6 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.orm.ObjectRetrievalFailureException;
 import org.springframework.orm.jpa.JpaSystemException;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.support.TransactionSynchronization;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /** Implementation of UserManager interface. */
 @Service("userManager")
@@ -371,15 +369,10 @@ public class UserManagerImpl extends GenericManagerImpl<User, Long> implements U
       throw validationException;
     }
     UserPreference stored = userDao.upsertPreference(subject, preference, value);
+    // both caches hold their evictions until this transaction commits (CommitOrderedCache)
     String key = username + preference.name();
-    TransactionSynchronizationManager.registerSynchronization(
-        new TransactionSynchronization() {
-          @Override
-          public void afterCommit() {
-            cacheManager.getCache(CacheNames.USER_PREFERENCE).evict(key);
-            cacheManager.getCache(CacheNames.INTEGRATION_INFO).evict(key);
-          }
-        });
+    cacheManager.getCache(CacheNames.USER_PREFERENCE).evict(key);
+    cacheManager.getCache(CacheNames.INTEGRATION_INFO).evict(key);
     return stored;
   }
 
@@ -387,7 +380,7 @@ public class UserManagerImpl extends GenericManagerImpl<User, Long> implements U
   @Cacheable(
       value = CacheNames.USER_PREFERENCE,
       key = "#user.username + #preference.name()",
-      cacheResolver = "userPreferenceCacheResolver")
+      sync = true)
   public UserPreference getPreferenceForUser(User user, Preference preference) {
     user = get(user.getId());
     return user.getValueForPreference(preference);

@@ -1,20 +1,20 @@
 package com.axiope.service.cfg;
 
+import com.researchspace.CacheNames;
 import java.io.IOException;
 import java.net.URI;
+import java.util.Set;
 import javax.cache.Caching;
 import javax.cache.spi.CachingProvider;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.cache.Cache;
 import org.springframework.cache.CacheManager;
 import org.springframework.cache.annotation.EnableCaching;
-import org.springframework.cache.interceptor.CacheResolver;
-import org.springframework.cache.interceptor.SimpleCacheResolver;
 import org.springframework.cache.jcache.JCacheCacheManager;
 import org.springframework.cache.support.NoOpCacheManager;
-import org.springframework.cache.transaction.TransactionAwareCacheManagerProxy;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.io.ClassPathResource;
@@ -38,6 +38,10 @@ import org.springframework.core.io.ClassPathResource;
 public class CacheConfig {
   private static final Logger log = LoggerFactory.getLogger(CacheConfig.class);
 
+  /** Caches whose reads use {@code @Cacheable(sync = true)} and whose writers only evict. */
+  private static final Set<String> COMMIT_ORDERED =
+      Set.of(CacheNames.USER_PREFERENCE, CacheNames.INTEGRATION_INFO);
+
   @Value("${cache.apply:true}")
   private String useCacheStr = "true";
 
@@ -48,20 +52,29 @@ public class CacheConfig {
    * @return
    */
   @Bean
-  public CacheManager cacheManager(@Autowired EhCacheConfigurer configurer) {
+  public CacheManager cacheManager(
+      @Autowired EhCacheConfigurer configurer, @Autowired CacheWriteSequence writes) {
     Boolean useCache = Boolean.parseBoolean(useCacheStr);
     if (useCache) {
       javax.cache.CacheManager jCacheManager = jCacheManager();
       configurer.configure(jCacheManager);
-      return new JCacheCacheManager(jCacheManager);
+      return new JCacheCacheManager(jCacheManager) {
+        @Override
+        protected Cache decorateCache(Cache cache) {
+          return COMMIT_ORDERED.contains(cache.getName())
+              ? new CommitOrderedCache(cache, writes)
+              : cache;
+        }
+      };
     } else {
       return new NoOpCacheManager();
     }
   }
 
+  /** Registered on the transaction manager in applicationContext-service.xml. */
   @Bean
-  public CacheResolver userPreferenceCacheResolver(CacheManager cacheManager) {
-    return new SimpleCacheResolver(new TransactionAwareCacheManagerProxy(cacheManager));
+  public CacheWriteSequence cacheWriteSequence() {
+    return new CacheWriteSequence();
   }
 
   @Bean
