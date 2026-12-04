@@ -90,7 +90,7 @@ describe("CalendarPage", () => {
 
     await waitFor(() => {
       expect(catalogueRequests.at(-1)?.searchParams.get("where")).toContain("targetOwner==me");
-      expect(catalogueRequests.at(-1)?.searchParams.get("mine")).toBe("false");
+      expect(catalogueRequests.at(-1)?.searchParams.has("mine")).toBe(false);
       expect(eventRequests.some((request) => request.searchParams.get("where")?.includes("targetOwner==me"))).toBe(
         true,
       );
