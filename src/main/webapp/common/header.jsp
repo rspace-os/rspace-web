@@ -69,11 +69,6 @@
 
 <div class="header-wrapper">
   <%@ include file="/common/browserWarning.jspf" %>
-  <c:if test="${pageContext.request.locale.language != 'en'}">
-    <spring:message code="webapp.name" var="localizedWebappName"/>
-    <div id="switchLocale"><a href="<c:url value='/?locale=en'/>">
-        <spring:message code="header.switchToEnglish" arguments="${localizedWebappName}"/></a></div>
-  </c:if>
 
   <rst:hasDeploymentProperty name="standalone" value="false">
     <jsp:include page="/WEB-INF/pages/sso/ssoHeader.jsp" />

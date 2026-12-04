@@ -27,9 +27,9 @@ import com.researchspace.service.FormManager;
 import com.researchspace.service.JsonMessageSource;
 import com.researchspace.service.MessageSourceUtils;
 import com.researchspace.service.RecordManager;
-import com.researchspace.service.UserLocaleService;
 import com.researchspace.testutils.RSpaceTestUtils;
 import com.researchspace.testutils.TestFactory;
+import com.researchspace.testutils.TestUserLocales;
 import com.researchspace.testutils.VelocityTestUtils;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
@@ -41,6 +41,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -132,7 +133,7 @@ public class ProtocolsIOConverterTest {
     impl.setVelocity(vel);
     impl.setRecordFactory(new RecordFactory());
     ReflectionTestUtils.setField(impl, "messages", new MessageSourceUtils(new JsonMessageSource()));
-    ReflectionTestUtils.setField(impl, "userLocaleService", new UserLocaleService());
+    ReflectionTestUtils.setField(impl, "userLocaleService", TestUserLocales.englishOnly());
     importFolder = TestFactory.createAnImportsFolder(any);
     importFolder.setId(-2L);
     doc = TestFactory.createAnySD();
@@ -366,7 +367,7 @@ public class ProtocolsIOConverterTest {
             .map(s -> s.getId() + "type:" + s.getTypeId())
             .collect(Collectors.toList())
             .toString());
-    String html = impl.generateHtml(protocol);
+    String html = impl.generateHtml(protocol, Locale.forLanguageTag("en-US"));
     log.info(html);
     assertThat(html).doesNotContain("$");
     FileUtils.write(new File(tempFolder, "pio.html"), html, UTF_8);
@@ -384,7 +385,7 @@ public class ProtocolsIOConverterTest {
             .map(s -> s.getId() + "type:" + s.getTypeId())
             .collect(Collectors.toList())
             .toString());
-    String html = impl.generateHtml(protocol);
+    String html = impl.generateHtml(protocol, Locale.forLanguageTag("en-US"));
     log.info(html);
     assertThat(html).doesNotContain("$");
     FileUtils.write(new File(tempFolder, "pio2.html"), html, UTF_8);
@@ -402,7 +403,7 @@ public class ProtocolsIOConverterTest {
             .map(s -> s.getId() + "type:" + s.getTypeId())
             .collect(Collectors.toList())
             .toString());
-    String html = impl.generateHtml(protocol);
+    String html = impl.generateHtml(protocol, Locale.forLanguageTag("en-US"));
     log.info(html);
     assertThat(html).doesNotContain("$");
     FileUtils.write(new File(tempFolder, "shakerStepComponentProtocol.html"), html, UTF_8);

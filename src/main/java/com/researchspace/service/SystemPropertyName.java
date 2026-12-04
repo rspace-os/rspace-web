@@ -64,7 +64,9 @@ public enum SystemPropertyName {
   PROTOCOLS_IO_AVAILABLE("protocols_io.available"),
   PYRAT_AVAILABLE("pyrat.available"),
   ZENODO_AVAILABLE("zenodo.available"),
-  DSW_AVAILABLE("dsw.available");
+  DSW_AVAILABLE("dsw.available"),
+  /** UI language settings as one JSON object; read and written only by the language settings. */
+  UI_LANGUAGES("ui.languages");
 
   private String propertyName;
 

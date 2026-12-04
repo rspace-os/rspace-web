@@ -10,6 +10,7 @@ import com.researchspace.core.util.XMLReadWriteUtils;
 import com.researchspace.model.record.RSForm;
 import com.researchspace.model.record.StructuredDocument;
 import java.io.File;
+import java.util.Locale;
 import java.util.Set;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -19,7 +20,7 @@ class XMLWriter implements ExportObjectWriter {
   private Logger logger = LoggerFactory.getLogger(XMLWriter.class);
 
   @Override
-  public void writeExportObject(File outputFile, ExportedRecord exported) {
+  public void writeExportObject(File outputFile, ExportedRecord exported, Locale locale) {
     try {
       if (exported.getExportedRecord().isStructuredDocument()) {
         marshalDocument(outputFile, exported.getArchivedRecord());

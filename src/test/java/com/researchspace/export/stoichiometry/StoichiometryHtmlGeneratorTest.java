@@ -3,6 +3,8 @@ package com.researchspace.export.stoichiometry;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.researchspace.model.User;
@@ -14,7 +16,9 @@ import com.researchspace.service.MessageSourceUtils;
 import com.researchspace.service.StoichiometryService;
 import com.researchspace.service.UserLocaleService;
 import com.researchspace.testutils.RSpaceTestUtils;
+import com.researchspace.testutils.TestUserLocales;
 import java.util.List;
+import java.util.Locale;
 import org.apache.velocity.app.VelocityEngine;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -47,7 +51,7 @@ public class StoichiometryHtmlGeneratorTest {
     ReflectionTestUtils.setField(generator, "urlPrefix", "https://test.researchspace.com");
     ReflectionTestUtils.setField(
         generator, "messages", new MessageSourceUtils(new JsonMessageSource()));
-    ReflectionTestUtils.setField(generator, "userLocaleService", new UserLocaleService());
+    ReflectionTestUtils.setField(generator, "userLocaleService", TestUserLocales.englishOnly());
 
     exporter = new User();
     exporter.setUsername("exporter");
@@ -112,6 +116,28 @@ public class StoichiometryHtmlGeneratorTest {
     assertThat(result)
         .as("reaction-less header must not appear when data-stoichiometry-table-only is absent")
         .doesNotContain(REACTIONLESS_HEADER);
+  }
+
+  @Test
+  public void addStoichiometryLinks_givenLocale_rendersInItAndReadsAsTheGivenUser() {
+    MessageSourceUtils messages = Mockito.spy(new MessageSourceUtils(new JsonMessageSource()));
+    ReflectionTestUtils.setField(generator, "messages", messages);
+    UserLocaleService userLocaleService = Mockito.mock(UserLocaleService.class);
+    ReflectionTestUtils.setField(generator, "userLocaleService", userLocaleService);
+    User owner = new User();
+    owner.setUsername("owner");
+    String html =
+        "<html><body>"
+            + "<div data-stoichiometry-table-only=\"true\" "
+            + "data-stoichiometry-table=\"{&quot;id&quot;:1,&quot;revision&quot;:null}\"></div>"
+            + "</body></html>";
+
+    generator.addStoichiometryLinks(html, owner, Locale.GERMANY);
+
+    verify(messages)
+        .getMessageForLocale("export.pdf.stoichiometry.reactionlessTitle", Locale.GERMANY);
+    verify(stoichiometryService).getById(1L, null, owner);
+    verifyNoInteractions(userLocaleService);
   }
 
   private StoichiometryDTO stoichiometryDtoWithMolecule() {

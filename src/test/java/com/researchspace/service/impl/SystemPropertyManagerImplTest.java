@@ -1,5 +1,6 @@
 package com.researchspace.service.impl;
 
+import static com.researchspace.testutils.SystemPropertyTestFactory.createAPropertyDescriptor;
 import static com.researchspace.testutils.SystemPropertyTestFactory.createPermissionEnumSystemProperty;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -14,12 +15,16 @@ import com.researchspace.dao.SystemPropertyDao;
 import com.researchspace.model.Community;
 import com.researchspace.model.Role;
 import com.researchspace.model.User;
+import com.researchspace.model.field.LocalizedIllegalArgumentException;
 import com.researchspace.model.permissions.IPermissionUtils;
 import com.researchspace.model.permissions.PermissionType;
 import com.researchspace.model.preference.HierarchicalPermission;
+import com.researchspace.model.preference.SettingsType;
+import com.researchspace.model.system.SystemProperty;
 import com.researchspace.model.system.SystemPropertyValue;
 import com.researchspace.service.JsonMessageSource;
 import com.researchspace.service.MessageSourceUtils;
+import com.researchspace.service.SystemPropertyName;
 import com.researchspace.testutils.TestFactory;
 import org.apache.shiro.authz.AuthorizationException;
 import org.junit.jupiter.api.BeforeEach;
@@ -108,6 +113,33 @@ class SystemPropertyManagerImplTest {
     assertSame(value, manager.save(value, subject));
     assertSame(value, manager.save(value, null));
     verifyNoInteractions(permissionUtils);
+  }
+
+  @Test
+  void languageSettingsAreRefusedByEverySave() {
+    User sysadmin = TestFactory.createAnyUser("sysadmin");
+    sysadmin.addRole(Role.SYSTEM_ROLE);
+    String name = SystemPropertyName.UI_LANGUAGES.getPropertyName();
+    String stored = "{\"enabled\":[\"en-US\"],\"default\":\"en-US\"}";
+    SystemPropertyValue languages =
+        new SystemPropertyValue(
+            new SystemProperty(createAPropertyDescriptor(name, SettingsType.TEXT, "")), stored);
+    when(dao.get(7L)).thenReturn(languages);
+    when(dao.findByPropertyNameAndCommunity(name, null)).thenReturn(languages);
+    String changed = "{}";
+
+    assertThrows(
+        LocalizedIllegalArgumentException.class, () -> manager.save(7L, changed, sysadmin));
+    assertThrows(
+        LocalizedIllegalArgumentException.class,
+        () -> manager.save(SystemPropertyName.UI_LANGUAGES, changed, sysadmin));
+    assertThrows(
+        LocalizedIllegalArgumentException.class,
+        () -> manager.save("UI.LANGUAGES", changed, sysadmin));
+    assertThrows(LocalizedIllegalArgumentException.class, () -> manager.save(languages, sysadmin));
+
+    assertEquals(stored, languages.getValue());
+    verify(dao, never()).save(any());
   }
 
   private SystemPropertyValue save(boolean byId, User subject) {

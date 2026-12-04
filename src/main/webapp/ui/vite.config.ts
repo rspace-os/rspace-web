@@ -13,7 +13,7 @@ import type { Alias, Plugin, PluginOption, UserConfig } from "vite";
 import { normalizePath } from "vite";
 import { configDefaults, defineConfig } from "vitest/config";
 import bundleEntries from "./bundleEntries.json";
-import { flattenMessages } from "./src/modules/common/i18n/flattenMessages";
+import { mergeLegacyCatalogues } from "./src/modules/common/i18n/legacyCatalogues";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -33,32 +33,31 @@ const intlMessageFormatBundlePath = path.join(
 const legacyCatalogueFileName = (locale: string) => `legacyMessages.${locale}.js`;
 
 function readLegacyCatalogues() {
-  return fs
-    .readdirSync(localesPath, { withFileTypes: true })
-    .filter((entry) => entry.isDirectory() && fs.existsSync(path.join(localesPath, entry.name, "server.legacyJs.json")))
-    .map((entry) => {
-      const messages = flattenMessages(
-        JSON.parse(fs.readFileSync(path.join(localesPath, entry.name, "server.legacyJs.json"), "utf8")),
-      );
-      return {
-        locale: entry.name,
-        fileName: legacyCatalogueFileName(entry.name),
-        source: `window.RS = window.RS || {};\nwindow.RS.i18n = ${JSON.stringify(messages)};\n`,
-      };
-    });
+  const phrasesByLocale = Object.fromEntries(
+    fs
+      .readdirSync(localesPath, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory())
+      .map((entry) => {
+        const file = path.join(localesPath, entry.name, "server.legacyJs.json");
+        return [entry.name, fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : undefined];
+      }),
+  );
+  return Object.entries(mergeLegacyCatalogues(phrasesByLocale)).map(([locale, messages]) => ({
+    locale,
+    fileName: legacyCatalogueFileName(locale),
+    source: `window.RS = window.RS || {};\nwindow.RS.i18n = ${JSON.stringify(messages)};\n`,
+  }));
 }
 
 /*
- * Emits the legacy message catalogue as one static file per locale, assigning `window.RS.i18n`.
+ * Emits the legacy message catalogue as one static file per locale folder, assigning
+ * `window.RS.i18n`, so every language a sysadmin can enable has one.
  * Kept out of the `legacyI18n` chunk so the messages, which change on any copy edit, cache
  * separately from the formatting code, which does not. They land under `/ui/dist/`, already served
  * anonymously with a JavaScript MIME type, so nothing serves them at runtime.
  */
 function legacyMessages(): Plugin {
   const catalogues = readLegacyCatalogues();
-  if (catalogues.length === 0) {
-    throw new Error(`No server.legacyJs.json found under ${localesPath}; RS.msg would resolve nothing.`);
-  }
 
   return {
     name: "rspace:legacy-messages",
