@@ -24,6 +24,7 @@ import {
   formatBookingDateTime,
   formatBookingPeriod,
   formatDurationMinutes,
+  formatInstantRange,
   formatPlainDate,
   formatWallClockTime,
   instantToWallClockMinute,
@@ -319,5 +320,58 @@ describe("sameTimeZone", () => {
     expect(sameTimeZone("Etc/UTC", "UTC")).toBe(true);
     expect(sameTimeZone("Asia/Kolkata", "Asia/Calcutta")).toBe(true);
     expect(sameTimeZone("Europe/Berlin", "Europe/Paris")).toBe(false);
+  });
+});
+
+describe("formatInstantRange", () => {
+  const at = (instant: string) => Date.parse(instant);
+  const timeOnly = (locale: string, timeZone: string) =>
+    new Intl.DateTimeFormat(locale, { timeZone, hour: "numeric", minute: "2-digit" });
+  const normalised = (text: string) => text.replace(/[\s  ]+/g, " ");
+
+  test("shares the day period of a same-day range", () => {
+    const range = normalised(
+      formatInstantRange(timeOnly("en-US", "UTC"), at("2026-08-18T09:00:00Z"), at("2026-08-18T10:30:00Z")),
+    );
+
+    expect(range).toContain("9:00");
+    expect(range).toContain("10:30");
+    expect(range.match(/AM/g)).toHaveLength(1);
+  });
+
+  test("keeps both endpoints of the repeated clock-change hour", () => {
+    const formatter = new Intl.DateTimeFormat("en-GB", {
+      timeZone: "Europe/London",
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+    const range = formatInstantRange(formatter, at("2026-10-25T00:30:00Z"), at("2026-10-25T01:30:00Z"));
+
+    expect(range.match(/01:30/g)).toHaveLength(2);
+  });
+
+  test("shows both offsets of the repeated hour in an agenda period", () => {
+    const period = formatAgendaPeriod("2026-10-25T00:30:00Z", "2026-10-25T01:30:00Z", "Europe/London", "en-GB");
+
+    expect(period.match(/01:30/g)).toHaveLength(2);
+    expect(period).toContain("GMT+1");
+    expect(period).toMatch(/GMT\+0$/);
+  });
+
+  test("adds no date to an overnight range", () => {
+    const range = normalised(
+      formatInstantRange(timeOnly("en-US", "UTC"), at("2026-08-18T22:00:00Z"), at("2026-08-19T02:00:00Z")),
+    );
+
+    expect(range).toContain("10:00 PM");
+    expect(range).toContain("2:00 AM");
+    expect(range).not.toMatch(/Aug|8\/1[89]|2026/);
+  });
+
+  test("keeps both endpoints when the formatter shows dates", () => {
+    const formatter = new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", dateStyle: "short", timeStyle: "short" });
+    const range = formatInstantRange(formatter, at("2026-08-18T09:00:00Z"), at("2026-08-18T10:30:00Z"));
+
+    expect(range.match(/18\/08\/2026/g)).toHaveLength(2);
   });
 });
