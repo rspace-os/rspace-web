@@ -5617,8 +5617,7 @@ export default interface Resources {
         "errors": {
           "import": "Couldn't import DMP",
           "invalidLicenseUrl": "{0} is not a valid URL",
-          "list": "Couldn't list DMPs",
-          "zenodoSinglePlanOnly": "Only one DMP can be associated with an export to Zenodo."
+          "list": "Couldn't list DMPs"
         },
         "platformName": {
           "argos": "Argos",
@@ -11268,8 +11267,7 @@ export default interface Resources {
             "notSupported": "RSpace cannot yet update plans on {platform}, so this plan will not be updated.",
             "platformOff": "{platform} is switched off, so this plan will not be updated.",
             "unknownSource": "RSpace does not know which service this plan came from, so it will not be updated."
-          },
-          "zenodoLimit": "Only one DMP can be associated with an export to Zenodo."
+          }
         },
         "dryad": {
           "abstract": "Add an abstract",

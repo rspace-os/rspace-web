@@ -1,6 +1,5 @@
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import fc, { type Arbitrary } from "fast-check";
 import { observable, runInAction } from "mobx";
 import { HttpResponse, http } from "msw/http";
 import type React from "react";
@@ -106,78 +105,6 @@ describe("ExportRepo", () => {
     const repo1RadioButton = screen.getByTestId<HTMLInputElement>("radio-button-app.repo1");
     expect(repo1RadioButton).toBeChecked();
   });
-  const arbListOfDMPs = (n: number): Arbitrary<Array<Plan>> =>
-    fc.array(
-      fc.record<Plan>({
-        dmpUserInternalId: fc.nat(),
-        dmpTitle: fc.string(),
-        dmpId: fc.string(),
-        platformName: fc.string(),
-        writeBackStatus: fc.constantFrom("OK", "NOT_CONNECTED"),
-      }),
-      { maxLength: n, minLength: n },
-    );
-  const arbSetOfIndexes = (min: number, max: number): Arbitrary<Set<number>> =>
-    fc
-      .uniqueArray(fc.nat(max - 1), { minLength: min, maxLength: max })
-
-      .map((arr) => new Set(arr));
-  test(
-    "If chosen repository is Zenodo and more than 1 DMP is selected then a warning should be shown.",
-    async () => {
-      await fc.assert(
-        fc
-          .asyncProperty(
-            // limit of 10 DMPs is set to cap memory usage
-            fc
-              .integer({ min: 2, max: 10 })
-              .chain((n) => fc.tuple<[Set<number>, Array<Plan>]>(arbSetOfIndexes(2, n), arbListOfDMPs(n)))
-              .filter(([, linkedDMPs]) => {
-                const ids = new Set(linkedDMPs.map((dmp) => dmp.dmpUserInternalId));
-                return ids.size === linkedDMPs.length;
-              }),
-            async ([indexes, linkedDMPs]) => {
-              const user = userEvent.setup();
-              const generatedRepoList = [{ ...zenodoRepoList[0], linkedDMPs, repoCfg: -1 }];
-              renderStep(generatedRepoList);
-              await waitFor(() => {
-                expect(props.loadTags).toHaveBeenCalled();
-              });
-              const repoChoice = await screen.findByRole("radiogroup", {
-                name: "workspace:export.repositories.labels.choice",
-              });
-              expect(
-                await within(repoChoice).findByRole("radio", {
-                  name: "Zenodo",
-                }),
-              ).toBeChecked();
-              await user.click(
-                await screen.findByRole("checkbox", {
-                  name: "workspace:export.repositories.dmp.associateLabel",
-                }),
-              );
-
-              const dmpTable = await screen.findByRole("table");
-              const checkboxes = await within(dmpTable).findAllByRole("checkbox", {
-                name: "apps:dmpIntegrations.dialog.selectPlanLabel",
-              });
-              for (const [index, checkbox] of checkboxes.entries()) {
-                if (indexes.has(index)) await user.click(checkbox);
-              }
-              expect(await screen.findByRole("alert")).toHaveTextContent(
-                "workspace:export.repositories.dmp.zenodoLimit",
-              );
-            },
-          )
-          .beforeEach(() => {
-            cleanup();
-            props.loadTags.mockClear();
-          }),
-        { numRuns: 1 },
-      );
-    },
-    30 * 1000,
-  );
   test("Zenodo's placeholder people and subject do not leak into Dataverse, also after Back and Next.", async () => {
     const user = userEvent.setup();
     server.use(
@@ -324,22 +251,13 @@ describe("ExportRepo", () => {
       expect(sentPlans(request)).toEqual([2]);
     });
 
-    test("blocks a Zenodo export with two plans ticked", async () => {
-      const { user, associateSwitch, validator } = await renderWithPlans();
-      await user.click(associateSwitch);
-      await tick(user, "Soil survey plan");
-      await tick(user, "River survey plan");
-      expect(await validator.isValid()).toBe(false);
-    });
-
-    test("lets a Zenodo export continue with two plans ticked once the association switch is off", async () => {
+    test("lets a Zenodo export with two plans ticked continue and sends both plans", async () => {
       const { user, request, associateSwitch, validator } = await renderWithPlans();
       await user.click(associateSwitch);
       await tick(user, "Soil survey plan");
       await tick(user, "River survey plan");
-      await user.click(associateSwitch);
       expect(await validator.isValid()).toBe(true);
-      expect(sentPlans(request)).toEqual([]);
+      expect(sentPlans(request)).toEqual([1, 2]);
     });
 
     test("shows the switch and ticked plans held by the dialog when the step is opened", async () => {
@@ -396,27 +314,10 @@ describe("ExportRepo", () => {
       expect(sentPlans(request)).toEqual([1, 2]);
     });
 
-    test("blocks the export and explains the limit after switching to Zenodo with two plans ticked", async () => {
-      const { user, validator } = await renderThreeRepos();
-      await user.click(screen.getByRole("radio", { name: "Dataverse" }));
-      await user.click(screen.getByRole("checkbox", { name: "Associate export with a Data Management Plans (DMPs)" }));
-      await tick(user, "Soil survey plan");
-      await tick(user, "River survey plan");
-      await user.click(screen.getByRole("radio", { name: "Zenodo" }));
-      expect(await validator.isValid()).toBe(false);
-      expect(screen.getByText("Only one DMP can be associated with an export to Zenodo.")).toBeVisible();
-    });
-
     test("does not send a remembered plan that is no longer listed", async () => {
       const { user, request } = await renderWithPlans([2, 99]);
       await tick(user, "Soil survey plan");
       expect(sentPlans(request)).toEqual([2, 1]);
-    });
-
-    test("does not block a Zenodo export with one listed plan and one remembered plan no longer listed", async () => {
-      const { validator } = await renderWithPlans([2, 99]);
-      expect(await validator.isValid()).toBe(true);
-      expect(screen.queryByText("Only one DMP can be associated with an export to Zenodo.")).not.toBeInTheDocument();
     });
   });
 

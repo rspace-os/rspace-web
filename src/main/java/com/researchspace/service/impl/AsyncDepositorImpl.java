@@ -8,23 +8,19 @@ import static com.researchspace.repository.spi.SubmissionMetadata.RAID_METADATA_
 import static com.researchspace.service.dmp.DmpPlatformStatusResolver.platformNameKey;
 import static org.apache.commons.text.StringEscapeUtils.escapeHtml4;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.MissingNode;
 import com.researchspace.archive.ArchiveResult;
-import com.researchspace.argos.model.ArgosDMP;
-import com.researchspace.files.service.FileStore;
 import com.researchspace.model.EcatDocumentFile;
 import com.researchspace.model.User;
 import com.researchspace.model.apps.App;
 import com.researchspace.model.comms.NotificationType;
 import com.researchspace.model.dmps.DMPSource;
-import com.researchspace.model.dmps.DMPUser;
 import com.researchspace.model.dtos.RaidUpdateResult;
+import com.researchspace.model.repository.PlanReference;
 import com.researchspace.model.repository.RepoDepositConfig;
 import com.researchspace.model.repository.RepoDepositTag;
 import com.researchspace.model.repository.UserDepositorAdapter;
 import com.researchspace.repository.spi.ControlledVocabularyTerm;
+import com.researchspace.repository.spi.DoiHosts;
 import com.researchspace.repository.spi.IDepositor;
 import com.researchspace.repository.spi.IRepository;
 import com.researchspace.repository.spi.IdentifierScheme;
@@ -33,7 +29,6 @@ import com.researchspace.repository.spi.RepositoryConfig;
 import com.researchspace.repository.spi.RepositoryOperationResult;
 import com.researchspace.repository.spi.SubmissionMetadata;
 import com.researchspace.service.CommunicationManager;
-import com.researchspace.service.DMPManager;
 import com.researchspace.service.DepositFailureReason;
 import com.researchspace.service.DepositValidationException;
 import com.researchspace.service.IAsyncArchiveDepositor;
@@ -57,7 +52,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -72,13 +66,11 @@ import java.util.stream.Collectors;
 import lombok.AccessLevel;
 import lombok.Setter;
 import org.apache.commons.lang3.StringUtils;
-import org.apache.commons.validator.routines.UrlValidator;
 import org.apache.velocity.app.VelocityEngine;
 import org.apache.velocity.spring.VelocityEngineUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 
 public class AsyncDepositorImpl implements IAsyncArchiveDepositor {
@@ -96,8 +88,6 @@ public class AsyncDepositorImpl implements IAsyncArchiveDepositor {
 
   private @Autowired UserExternalIdResolver extIdResolver;
   private @Autowired UserManager userManager;
-
-  private @Autowired DMPManager dmpManager;
 
   @Setter(value = AccessLevel.PROTECTED) /* test purposes */
   private @Autowired RaIDServiceClientAdapter raIDServiceClientAdapter;
@@ -303,17 +293,10 @@ public class AsyncDepositorImpl implements IAsyncArchiveDepositor {
       RepositoryOperationResult result, String repositoryName, String appName) {
     URL doiSlot = result.getDoiUrl();
     if (doiSlot != null) {
-      return new DepositReport(repositoryName, doiSlot, null, isOnDoiHost(doiSlot));
+      return new DepositReport(
+          repositoryName, doiSlot, null, DoiHosts.contains(doiHosts, doiSlot.getHost()));
     }
     return new DepositReport(repositoryName, null, repositoryLink(result, appName), false);
-  }
-
-  private boolean isOnDoiHost(URL link) {
-    String host = link.getHost();
-    return host != null
-        && Arrays.stream(doiHosts.split(","))
-            .map(configured -> configured.trim().toLowerCase(Locale.ROOT))
-            .anyMatch(host.toLowerCase(Locale.ROOT)::equals);
   }
 
   /** The deposit's repository link, with Dryad's edit link made public. */
@@ -622,111 +605,34 @@ public class AsyncDepositorImpl implements IAsyncArchiveDepositor {
     return null;
   }
 
-  @Autowired
-  @Qualifier("compositeFileStore")
-  private FileStore fileStore;
-
   /**
-   * Sets the ticked plan's identifier on a Zenodo deposit's metadata, read from the plan's stored
-   * file by the plan's own platform, whatever is switched on. Only Zenodo reads it, so other
-   * repositories skip the lookup and several ticked plans are refused on Zenodo. A plan without a
-   * readable identifier sets nothing.
+   * Puts the ticked plans' links on the deposit metadata for every repository, as each platform
+   * published them. Each repository connector decides how to send them.
    */
   private SubmissionMetadata setPlanIdentifierOnSubmissionMetadata(
-      User subject, SubmissionMetadata metadata, RepoDepositConfig archiveConfig) {
-    if (!archiveConfig.hasDMPs() || !APP_ZENODO.equals(archiveConfig.getAppName())) {
-      return metadata;
-    }
-    List<Long> dmpUserIds = archiveConfig.getSelectedDMPs();
-    List<DMPUser> selected =
-        dmpManager.findDMPsForUser(subject).stream()
-            .filter(dmpUser -> dmpUserIds.contains(dmpUser.getId()))
-            .collect(Collectors.toList());
-    if (selected.isEmpty()) {
-      log.warn(
-          "None of the {} plans ticked by {} was found among their plans, so no plan identifier"
-              + " is set",
-          dmpUserIds.size(),
-          subject.getUsername());
-      return metadata;
-    }
-    if (selected.size() > 1) {
-      throw new DepositValidationException(
-          messages.getMessage("apps.dmp.errors.zenodoSinglePlanOnly"));
-    }
-    readPlanIdentifier(selected.get(0))
-        .ifPresent(identifier -> metadata.setDmpDoi(Optional.of(identifier)));
+      SubmissionMetadata metadata, RepoDepositConfig archiveConfig) {
+    metadata.setDmpIdentifiers(
+        archiveConfig.getLinkedPlans().stream()
+            .filter(PlanReference::hasIdentifier)
+            .map(PlanReference::identifier)
+            .toList());
     return metadata;
   }
 
-  private Optional<String> readPlanIdentifier(DMPUser plan) {
-    DMPSource source = plan.getSource();
-    if (source != DMPSource.DMP_TOOL
-        && source != DMPSource.DMP_ONLINE
-        && source != DMPSource.ARGOS) {
-      return Optional.empty();
-    }
-    Optional<String> identifier;
-    try {
-      File file = fileStore.findFile(plan.getDmpDownloadFile().getFileProperty());
-      ObjectMapper objectMapper = new ObjectMapper();
-      identifier =
-          source == DMPSource.ARGOS
-              ? objectMapper.readValue(file, ArgosDMP.class).getDoi()
-              : extractUrlFromDmpFile(objectMapper.readValue(file, JsonNode.class));
-    } catch (IOException | RuntimeException e) {
-      // parser messages can quote the file, so only the exception type is logged
-      log.warn(
-          "Couldn't read the identifier of plan {}: {}",
-          plan.getId(),
-          e.getClass().getSimpleName());
-      return Optional.empty();
-    }
-    if (identifier.isEmpty()) {
-      log.warn("Plan {} has no identifier to attach to the deposit", plan.getId());
-    }
-    return identifier;
-  }
-
-  // DMPonline saves the plan's dmp object, DMPTool its API response holding the plan
-  private static Optional<String> extractUrlFromDmpFile(JsonNode dmpFile) {
-    JsonNode dmp = dmpFile.has("dmp_id") ? dmpFile : firstPlanItem(dmpFile.path("items"));
-    // DMPonline stores its API address; the browser-facing plan page drops the API segment
-    String url =
-        dmp.path("dmp_id")
-            .path("identifier")
-            .asText()
-            .replace("/api/v1", "")
-            .replace("/api/v2", "");
-    return new UrlValidator().isValid(url) ? Optional.of(url) : Optional.empty();
-  }
-
-  private static JsonNode firstPlanItem(JsonNode items) {
-    for (JsonNode item : items) {
-      if (item.has("dmp")) {
-        return item.path("dmp");
-      }
-    }
-    return MissingNode.getInstance();
-  }
-
   private SubmissionMetadata generateSubmissionMetaData(
-      User subject, ExportFileResult exportFileResult, RepoDepositConfig archiveConfig)
-      throws IOException {
+      User subject, ExportFileResult exportFileResult, RepoDepositConfig archiveConfig) {
     return generateArchiveSubmissionMetaData(
         subject, exportFileResult.getIgsnInventoryLinkedItems(), archiveConfig);
   }
 
   private SubmissionMetadata generateArchiveSubmissionMetaData(
-      User subject, ArchiveResult archiveResult, RepoDepositConfig archiveConfig)
-      throws IOException {
+      User subject, ArchiveResult archiveResult, RepoDepositConfig archiveConfig) {
     return generateArchiveSubmissionMetaData(
         subject, archiveResult.getIgsnInventoryLinkedItems(), archiveConfig);
   }
 
   private SubmissionMetadata generateArchiveSubmissionMetaData(
-      User subject, Set<String> igsnInventoryLinkedItems, RepoDepositConfig archiveConfig)
-      throws IOException {
+      User subject, Set<String> igsnInventoryLinkedItems, RepoDepositConfig archiveConfig) {
     SubmissionMetadata metadata = new SubmissionMetadata();
     addOrcidIdsForAuthorsIfAvailable(archiveConfig);
     List<IDepositor> authors = new ArrayList<>(archiveConfig.getMeta().getAuthors());
@@ -778,7 +684,7 @@ public class AsyncDepositorImpl implements IAsyncArchiveDepositor {
           .put(IGSN_INVENTORY_LINKED_ITEMS, String.join(",", igsnInventoryLinkedItems));
     }
 
-    return setPlanIdentifierOnSubmissionMetadata(subject, metadata, archiveConfig);
+    return setPlanIdentifierOnSubmissionMetadata(metadata, archiveConfig);
   }
 
   private List<String> getSubjects(RepoDepositConfig archiveConfig) {
