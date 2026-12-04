@@ -128,11 +128,15 @@ describe("MUI app bar Language submenu", () => {
     await expect.element(menu.languageEntry).not.toBeInTheDocument();
   });
 
-  test("keeps every language on screen at phone width", async () => {
+  test.each([
+    ["an English", "en-US"],
+    ["a German", "de-DE"],
+  ])("keeps every language name on screen at phone width on %s page", async (_page, lang) => {
+    document.documentElement.lang = lang;
     const { innerWidth: width, innerHeight: height } = window;
     await page.viewport(320, 640);
     onTestFinished(() => page.viewport(width, height));
-    worker.use(...languagePreferenceHandlers());
+    worker.use(...languagePreferenceHandlers({ preference: languagePreference({ available: MANY_LANGUAGES }) }));
     render(<MuiLanguageMenuStory reload={countReload} />);
 
     await menu.openSubmenu();
