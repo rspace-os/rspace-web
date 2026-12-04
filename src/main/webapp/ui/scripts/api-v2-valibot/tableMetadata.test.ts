@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { readApiV2OpenApi } from "./openapi.ts";
 import { tableListMetadata } from "./tableMetadata.ts";
 
 type Json = Record<string, unknown>;
@@ -126,6 +127,19 @@ describe("tableListMetadata", () => {
         pagination: { defaultLimit: 20, maximumLimit: 100 },
       },
     });
+  });
+
+  it("reads every generated list contract", () => {
+    const committed = readApiV2OpenApi();
+    const resources = Object.entries(committed.paths ?? {}).flatMap(([path, item]) =>
+      /^\/api\/v2\/[^/]+$/.test(path) && item.get?.["x-rspace-operation"] === "LIST"
+        ? [path.slice("/api/v2/".length)]
+        : [],
+    );
+    const metadata = tableListMetadata(committed);
+    expect(resources.length).toBeGreaterThan(0);
+    expect(new Set(Object.keys(metadata))).toEqual(new Set(resources));
+    for (const resource of resources) expect(metadata[resource]?.fields.length).toBeGreaterThan(0);
   });
 
   it.each<[string, (document: Fixture) => void, string]>([
