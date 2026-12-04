@@ -32,7 +32,7 @@ export const CALENDAR_BOOKING_FIELDS = [
   "createdAt",
   "updatedAt",
 ] as const;
-export type CalendarEventFilterScope = Partial<Pick<SearchCalendarEventsParams, "where" | "q" | "mine">>;
+export type CalendarEventFilterScope = Pick<SearchCalendarEventsParams, "where" | "q">;
 type CalendarEventRequest = Pick<SearchCalendarEventsParams, "start" | "end"> & {
   signal: AbortSignal;
   targetGlobalIds?: readonly string[];
@@ -54,7 +54,6 @@ function parameters(input: Omit<CalendarEventRequest, "signal">, page = 1) {
     end: input.end,
     where: eventWhere(input),
     q: input.scope?.q?.trim() || undefined,
-    mine: input.scope?.mine ?? false,
     page,
     limit: 100,
     fields: {

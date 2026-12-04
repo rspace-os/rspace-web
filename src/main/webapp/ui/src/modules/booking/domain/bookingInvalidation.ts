@@ -10,12 +10,11 @@ import {
 const window = {
   start: Temporal.Instant.from("1970-01-01T00:00:00Z"),
   end: Temporal.Instant.from("1970-01-02T00:00:00Z"),
-  mine: false,
   page: 1,
   limit: 1,
 };
 const operationPaths = {
-  catalogue: getSearchBookingCatalogueQueryKey({ mine: false, page: 1, limit: 1 })[0],
+  catalogue: getSearchBookingCatalogueQueryKey({ page: 1, limit: 1 })[0],
   locations: getSearchBookingCatalogueLocationsQueryKey({ page: 1, limit: 1 })[0],
   calendarCatalogue: getSearchCalendarCatalogueQueryKey(window)[0],
   calendarEvents: getSearchCalendarEventsQueryKey(window)[0],
