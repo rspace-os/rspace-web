@@ -27,24 +27,21 @@ export function BookingFormAlerts({
 
   if (!warning && !error && !conflicts?.length) return null;
 
+  const conflictLabel = (booking: BookingConflict) => {
+    if (booking.purpose !== null) return booking.purpose;
+    if (booking.kind === "MAINTENANCE") return t("bookings.errors.overlapMaintenance", { id: booking.id });
+    if (booking.privacy === "busy") return t("bookings.errors.overlapReserved", { id: booking.id });
+    return t("bookings.errors.overlapBooking", { id: booking.id });
+  };
+
   const conflictMessage = conflicts?.length ? (
     <>
       <p>{t("bookings.errors.overlapSummary")}</p>
       <ul className="mt-1 list-inside list-disc">
         {conflicts.map((booking) => {
-          const label =
-            booking.purpose ??
-            t(
-              booking.kind === "MAINTENANCE"
-                ? "bookings.errors.overlapMaintenance"
-                : booking.privacy === "busy"
-                  ? "bookings.errors.overlapReserved"
-                  : "bookings.errors.overlapBooking",
-              { id: booking.id },
-            );
           return (
             <li key={booking.id}>
-              <span className="font-medium">{label}</span>
+              <span className="font-medium">{conflictLabel(booking)}</span>
               {` · ${formatAgendaPeriod(booking.start, booking.end, displayTimezone, i18n.language)}`}
             </li>
           );
