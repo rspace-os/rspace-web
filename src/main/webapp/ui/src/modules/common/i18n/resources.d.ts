@@ -8823,6 +8823,10 @@ export default interface Resources {
       },
       "audit": {
         "booking": {
+          "actionArchived": "Archived",
+          "actionCancelled": "Cancelled",
+          "actionPermanentlyDeleted": "Permanently deleted",
+          "activityArea": "Bookings",
           "emptyValue": "—",
           "entry": "{0}: {1}",
           "onBehalfOf": "On behalf of {0}",
@@ -9818,16 +9822,11 @@ export default interface Resources {
         "importingOntologyFile": "Importing ontology file"
       },
       "audit": {
-        "archived": "Archived",
         "bookingActivityArea": "Bookings",
-        "cancelled": "Cancelled",
-        "deleted": "Deleted",
         "itemsExported": "{0, plural, one {# item exported} other {# items exported}}",
         "itemsExportedAs": "Items exported as {0} to {1}",
         "itemsExportedWithConfiguration": "{0, plural, one {# item exported as {1} to {2}} other {# items exported as {1} to {2}}}",
         "movedFromTo": "from {0} ({1}) to {2} ({3})",
-        "onBehalfOf": "On behalf of {0}",
-        "permanentlyDeleted": "Permanently deleted",
         "queryingAuditTable": "Querying audit table..",
         "queryingAuditTrail": "Querying audit trail"
       },
