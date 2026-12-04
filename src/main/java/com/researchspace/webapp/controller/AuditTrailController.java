@@ -17,6 +17,7 @@ import com.researchspace.model.views.CommunityListResult;
 import com.researchspace.model.views.GroupListResult;
 import com.researchspace.service.CommunityServiceManager;
 import com.researchspace.service.SystemPropertyPermissionManager;
+import com.researchspace.service.audit.search.AuditResultDecorator;
 import com.researchspace.service.audit.search.AuditTrailHandler;
 import com.researchspace.service.audit.search.AuditTrailSearchResult;
 import jakarta.validation.Valid;
@@ -46,6 +47,7 @@ import org.springframework.web.servlet.ModelAndView;
 public class AuditTrailController extends BaseController {
 
   private @Autowired AuditTrailHandler auditTrailHandler;
+  private @Autowired(required = false) List<AuditResultDecorator> auditResultDecorators = List.of();
   private @Autowired CommunityServiceManager communityMgr;
   private @Autowired AuditTrailSearchResultCsvGenerator auditTrailSearchResultCsvGenerator;
   @Autowired private SystemPropertyPermissionManager systemPropertyPermissionManager;
@@ -185,7 +187,14 @@ public class AuditTrailController extends BaseController {
     }
     ISearchResults<AuditTrailSearchResult> res =
         auditTrailHandler.searchAuditTrail(inputSearchConfig, pgCrit, subject);
-    BookingAuditDetails.addTo(res.getResults(), messages, LocaleContextHolder.getLocale());
+    for (AuditTrailSearchResult result : res.getResults()) {
+      for (AuditResultDecorator decorator : auditResultDecorators) {
+        if (decorator.supports(result)) {
+          decorator.decorate(result, LocaleContextHolder.getLocale());
+          break;
+        }
+      }
+    }
     return new AjaxReturnObject<>(res, null);
   }
 
