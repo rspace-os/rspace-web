@@ -2,7 +2,9 @@ package com.researchspace.booking.api.v2;
 
 import static com.researchspace.testutils.BookingResourceTestFixtures.translate;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -23,10 +25,16 @@ import com.researchspace.service.FeatureFlagManager;
 import com.researchspace.service.JsonMessageSource;
 import com.researchspace.service.MessageSourceUtils;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import java.time.format.FormatStyle;
 import java.util.Locale;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -52,7 +60,9 @@ class TimeSlotBookingProblemContractTest {
     LocaleContextHolder.setLocale(Locale.US);
     MessageSourceUtils messages = new MessageSourceUtils();
     messages.setMessageSource(new JsonMessageSource());
-    advice = new BookingApiV2ControllerAdvice(messages, new ApiV2ProblemFactory(messages));
+    advice =
+        new BookingApiV2ControllerAdvice(
+            messages, new ApiV2ProblemFactory(messages), mock(BookingViewerClock.class));
     operations =
         new TimeSlotBookingResourceOperations(
             mock(TimeSlotBookingManager.class),
@@ -60,7 +70,8 @@ class TimeSlotBookingProblemContractTest {
             ApiV2TimeSlotBookingResource.DESCRIPTION,
             messages,
             mock(BookingLocationFilterManager.class),
-            mock(BookingCreateExecutor.class));
+            mock(BookingCreateExecutor.class),
+            mock(BookingViewerClock.class));
   }
 
   @AfterEach
@@ -138,14 +149,86 @@ class TimeSlotBookingProblemContractTest {
             new BookingPolicyException(BookingPolicyException.Reason.GRANULARITY),
             true,
             """
-            {"title":"Start and end must align with this bookable item's slot granularity.",
-             "status":400,"code":"errors.api.v2.booking.granularity",
-             "detail":"Start and end must align with this bookable item's slot granularity."}
+            {"title":"The booking must start and end on whole minutes and last a whole number of this bookable item's time increments. Day increments must end at the same local time as they start.",
+             "status":400,"code":"errors.api.v2.booking.granularity"}
             """));
+  }
+
+  @Test
+  void aMissingDayEndNamesTheLocalTimeDateAndZoneInTheDetail() throws Exception {
+    JsonNode body =
+        body(
+            advice.handleBookingPolicy(
+                BookingPolicyException.dayEndMissing(
+                    LocalTime.of(2, 30), LocalDate.of(2026, 3, 29), ZoneId.of("Europe/Berlin"))));
+
+    // The time follows the request locale's clock; JDK 20+ puts a narrow no-break space before AM.
+    String time =
+        LocalTime.of(2, 30)
+            .format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(Locale.US));
+    assertEquals(
+        json.readTree(
+            """
+            {"title":"The booking end time does not exist in the local time zone.",
+             "status":400,"code":"errors.api.v2.booking.dayEndMissing",
+             "detail":"This booking would end at %s on March 29, 2026, but that local time does not exist in Central European Time. Change the start time or choose another duration."}
+            """
+                .formatted(time)),
+        body);
+    assertEquals("2:30 AM", time.replace('\u202f', ' '));
+  }
+
+  @Test
+  void missingDayEndHasTheSameBodyThroughCollectionOperations() throws Exception {
+    BookingPolicyException failure =
+        BookingPolicyException.dayEndMissing(
+            LocalTime.of(2, 30), LocalDate.of(2026, 3, 29), ZoneId.of("Europe/Berlin"));
+    assertEquals(
+        body(advice.handleBookingPolicy(failure)),
+        body(
+            advice.handleResourceException(
+                translate(
+                    operations.timeSlotBookingApiV2Resource(),
+                    ResourceOperation.CREATE,
+                    failure))));
   }
 
   /** Round-trips through text so numbers compare by value, as a client would parse them. */
   private JsonNode body(ResponseEntity<ApiV2Problem> response) throws Exception {
     return json.readTree(json.writeValueAsString(response.getBody()));
+  }
+
+  @Test
+  void aMissingDayEndUsesTheViewersClockThroughBothPaths() throws Exception {
+    MessageSourceUtils messages = messageSource();
+    BookingViewerClock h24Viewer = mock(BookingViewerClock.class);
+    when(h24Viewer.hourCycle()).thenReturn("h23");
+    BookingApiV2ControllerAdvice viewerAdvice =
+        new BookingApiV2ControllerAdvice(messages, new ApiV2ProblemFactory(messages), h24Viewer);
+    TimeSlotBookingResourceOperations viewerOperations =
+        new TimeSlotBookingResourceOperations(
+            mock(TimeSlotBookingManager.class),
+            mock(FeatureFlagManager.class),
+            ApiV2TimeSlotBookingResource.DESCRIPTION,
+            messages,
+            mock(BookingLocationFilterManager.class),
+            mock(BookingCreateExecutor.class),
+            h24Viewer);
+    BookingPolicyException failure =
+        BookingPolicyException.dayEndMissing(
+            LocalTime.of(14, 30), LocalDate.of(2026, 3, 29), ZoneId.of("Europe/Berlin"));
+
+    JsonNode body = body(viewerAdvice.handleBookingPolicy(failure));
+
+    assertTrue(
+        body.path("detail").asText().contains("end at 14:30 on March 29, 2026"), body.toString());
+    assertEquals(
+        body,
+        body(
+            viewerAdvice.handleResourceException(
+                translate(
+                    viewerOperations.timeSlotBookingApiV2Resource(),
+                    ResourceOperation.CREATE,
+                    failure))));
   }
 }

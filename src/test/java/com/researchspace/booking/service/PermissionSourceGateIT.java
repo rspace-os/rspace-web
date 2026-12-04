@@ -23,8 +23,10 @@ import com.researchspace.service.CommunityServiceManager;
 import com.researchspace.service.RoleManager;
 import com.researchspace.service.UserDeletionManager;
 import com.researchspace.service.UserDeletionPolicy;
+import com.researchspace.testutils.ConcurrencyTestSupport;
 import com.researchspace.testutils.RealTransactionSpringTestBase;
 import jakarta.ws.rs.NotFoundException;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.Date;
@@ -627,11 +629,6 @@ class PermissionSourceGateIT extends RealTransactionSpringTestBase {
   }
 
   private static void await(CountDownLatch latch) {
-    try {
-      assertTrue(latch.await(15, TimeUnit.SECONDS));
-    } catch (InterruptedException e) {
-      Thread.currentThread().interrupt();
-      throw new AssertionError(e);
-    }
+    ConcurrencyTestSupport.await(latch, Duration.ofSeconds(15));
   }
 }

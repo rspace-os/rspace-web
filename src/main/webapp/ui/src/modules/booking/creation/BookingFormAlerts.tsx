@@ -6,6 +6,7 @@ import { BookingInstrumentTimeTooltip } from "@/modules/booking/components/Booki
 import type { BookingConflict } from "@/modules/booking/domain/availability";
 import { useBookingTimeFormat } from "@/modules/booking/domain/bookingDisplayPreferences";
 import { formatAgendaPeriod } from "@/modules/booking/domain/bookingTime";
+import TransRichText from "@/modules/common/i18n/TransRichText";
 import { Alert, AlertDescription } from "@/modules/common/ui/alert";
 
 type BookingFormAlertsProps = {
@@ -38,20 +39,33 @@ export function BookingFormAlerts({
   };
   const conflictList = (items: readonly BookingConflict[]) => (
     <ul className="mt-1 list-inside list-disc">
-      {items.map((booking) => (
-        <li key={booking.id}>
-          <span className="font-medium">{conflictLabel(booking)}</span>
-          {" · "}
-          <BookingInstrumentTimeTooltip
-            start={booking.start}
-            end={booking.end}
-            displayTimeZone={displayTimezone}
-            instrumentTimeZone={booking.instrumentTimeZone}
-          >
-            {formatAgendaPeriod(booking.start, booking.end, displayTimezone, undefined, timeFormat)}
-          </BookingInstrumentTimeTooltip>
-        </li>
-      ))}
+      {items.map((booking) => {
+        const label = conflictLabel(booking);
+        return (
+          <li key={booking.id}>
+            <TransRichText
+              i18nKey="booking:time.labelWithPeriod"
+              components={{
+                event: (
+                  <span className="font-medium">
+                    {booking.kind === "MAINTENANCE" ? t("bookings.errors.maintenanceConflict", { label }) : label}
+                  </span>
+                ),
+                period: (
+                  <BookingInstrumentTimeTooltip
+                    start={booking.start}
+                    end={booking.end}
+                    displayTimeZone={displayTimezone}
+                    instrumentTimeZone={booking.instrumentTimeZone}
+                  >
+                    {formatAgendaPeriod(booking.start, booking.end, displayTimezone, undefined, timeFormat)}
+                  </BookingInstrumentTimeTooltip>
+                ),
+              }}
+            />
+          </li>
+        );
+      })}
     </ul>
   );
   const overlaps = conflicts?.filter(({ bufferOnly }) => !bufferOnly) ?? [];
@@ -92,14 +106,18 @@ export function BookingFormAlerts({
             {conflictMessage}
             {outcomeUncertain ? (
               <p className="mt-2">
-                {t("bookings.errors.outcomeUncertainGuidance")}{" "}
-                <Link
-                  className="font-medium underline underline-offset-4"
-                  to="/booking/my-bookings"
-                  search={{ period: "upcoming" }}
-                >
-                  {t("bookings.errors.checkExistingBookings")}
-                </Link>
+                <TransRichText
+                  i18nKey="booking:bookings.errors.outcomeUncertainGuidance"
+                  components={{
+                    myBookingsLink: (
+                      <Link
+                        className="font-medium underline underline-offset-4"
+                        to="/booking/my-bookings"
+                        search={{ period: "upcoming" }}
+                      />
+                    ),
+                  }}
+                />
               </p>
             ) : null}
           </AlertDescription>

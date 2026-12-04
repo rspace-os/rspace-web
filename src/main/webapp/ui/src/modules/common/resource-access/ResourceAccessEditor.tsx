@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { SaveIcon, TriangleAlertIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ApiV2ProblemError } from "@/modules/common/api/v2/ApiV2ProblemError";
+import { isApiV2Problem } from "@/modules/common/api/v2/ApiV2ProblemError";
 import type { ResourceGranteeDirectoryEntry } from "@/modules/common/api/v2/generated/models/resourceGranteeDirectoryEntry";
 import type { ResourceGranteeKind } from "@/modules/common/api/v2/generated/models/resourceGranteeKind";
 import { DirtyNavigationGuard } from "@/modules/common/navigation/DirtyNavigationGuard";
@@ -121,7 +121,7 @@ function ResourceAccessEditorSession({
     queryFn: ({ signal }) => resource.access.request(resourceId, { signal }),
     select: accessDocument,
   });
-  const accessDenied = access.error instanceof ApiV2ProblemError && [401, 403, 404].includes(access.error.status);
+  const accessDenied = isApiV2Problem(access.error, { status: [401, 403, 404] });
   const [accessWasDenied, setAccessWasDenied] = useState(false);
   const [editing, setEditing] = useState<Editing>({ draft: [], conflicts: [], recovery: "none" });
   // A dirty draft, or one in conflict recovery, stays pinned to the version it started from; a clean draft follows
@@ -179,12 +179,9 @@ function ResourceAccessEditorSession({
         requestAnimationFrame(() => statusRef.current?.focus());
       },
       onError: async (error) => {
-        if (error instanceof ApiV2ProblemError && error.status === 412) {
+        if (isApiV2Problem(error, { status: 412 })) {
           await refreshAfterConflict();
-        } else if (
-          error instanceof ApiV2ProblemError &&
-          error.problem?.code === "errors.api.v2.resourceAccess.assignmentLimit"
-        ) {
+        } else if (isApiV2Problem(error, { code: "errors.api.v2.resourceAccess.assignmentLimit" })) {
           setAnnouncement(t("resourceAccess.assignmentLimitError", { limit: NAMED_ASSIGNMENT_LIMIT }));
         } else {
           setAnnouncement(t("resourceAccess.saveError"));

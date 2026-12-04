@@ -4,24 +4,19 @@ import type { ResolvedFieldConfig, SelectOption } from "@/modules/common/collect
 import type { FilterOperator } from "@/modules/common/collection/filterOperators";
 import { selectOptionText } from "@/modules/common/collection/utils";
 import { RelationshipPicker } from "@/modules/common/relationship-picker/RelationshipPicker";
-import { type RelationshipSource, relationshipSourceForPicker } from "@/modules/common/relationship-picker/sources";
+import {
+  formatRelationshipValues,
+  parseRelationshipValues,
+} from "@/modules/common/relationship-picker/relationshipValues";
+import type { RelationshipSource } from "@/modules/common/relationship-picker/sources";
 import { Input } from "@/modules/common/ui/input";
 import { MultiSelect } from "@/modules/common/ui/multi-select";
 import { Skeleton } from "@/modules/common/ui/skeleton";
 import { valueBehaviourOf } from "../fieldValueBehaviour";
 import { tableListRelationshipSources } from "../relationshipSources";
 import { type DraftValue, listValue, scalarValue } from "../utils/filterDrafts";
+import { identitySourceFor } from "../utils/relationshipFilterValues";
 import { FilterSelect } from "./FilterSelect";
-
-function identitySourceFor<TDocument>(
-  field: ResolvedFieldConfig<TDocument>,
-  sources: Readonly<Record<string, RelationshipSource>>,
-): RelationshipSource | undefined {
-  if (field.filterPicker) {
-    return relationshipSourceForPicker(field.filterPicker, sources);
-  }
-  return field.type === "relationship" ? sources[field.relationTo] : undefined;
-}
 
 type ValueControl =
   | { kind: "presence" }
@@ -99,8 +94,8 @@ export function FilterValueInput<TDocument>({
             compact
             browseWhenEmpty={control.source.browsable === true}
             multiple={multiple}
-            value={multiple ? listValue(value).join(",") : scalarValue(value)}
-            onChange={(next) => onChange(multiple ? next.split(",").filter(Boolean) : next)}
+            value={multiple ? formatRelationshipValues(listValue(value)) : scalarValue(value)}
+            onChange={(next) => onChange(multiple ? [...parseRelationshipValues(next, [control.source])] : next)}
           />
         </Suspense>
       );

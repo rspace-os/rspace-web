@@ -95,12 +95,14 @@ public final class BookingConfigurationResourceOperations
                     "errors.api.v2.bookingConfiguration.granularity.invalid",
                     "The scheduling settings are invalid.")
                 .code(exception -> exception.reason().errorCode())
+                .arguments(exception -> exception.reason().messageArguments())
                 .build(),
             ApiV2ErrorMapping.forException(InvalidBookableTargetException.class)
                 .status(HttpStatus.BAD_REQUEST)
                 .documentedError(
                     "errors.api.v2.bookingConfiguration.target.invalid",
-                    "The target is not an eligible instrument.")
+                    "The target is missing, not an eligible instrument, or not readable by the"
+                        + " caller.")
                 .build(),
             ApiV2ErrorMapping.forException(BookingConfigurationTargetConflictException.class)
                 .status(HttpStatus.CONFLICT)

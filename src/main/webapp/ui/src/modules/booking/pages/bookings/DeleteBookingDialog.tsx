@@ -3,12 +3,8 @@ import { CalendarX2Icon } from "lucide-react";
 import { type ComponentProps, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { type BookingMutation, cancelBooking } from "@/modules/booking/domain/booking";
+import { invalidateBookingRecord } from "@/modules/booking/domain/bookingInvalidation";
 import { ApiV2ProblemError } from "@/modules/common/api/v2/ApiV2ProblemError";
-import {
-  invalidateCountBookings,
-  invalidateGetBooking,
-  invalidateListBookings,
-} from "@/modules/common/api/v2/generated/bookings/bookings";
 import type { BookingEventKind } from "@/modules/common/api/v2/generated/models/bookingEventKind";
 import {
   AlertDialog,
@@ -100,7 +96,6 @@ export function DeleteBookingDialog({
     onOpenChange?.(nextOpen);
   };
   const [isDeleting, setIsDeleting] = useState(false);
-  const [announcement, setAnnouncement] = useState("");
   // Counts closed-to-open transitions, controlled ones included; each opening mounts a fresh body without the last
   // reason or error.
   const [opening, setOpening] = useState({ open, count: 0 });
@@ -109,11 +104,7 @@ export function DeleteBookingDialog({
   const cancelLabel = maintenance ? t("bookings.details.cancelMaintenance") : t("bookings.actions.cancel");
 
   const invalidateBookingQueries = async () => {
-    await Promise.all([
-      invalidateListBookings(queryClient),
-      invalidateCountBookings(queryClient),
-      invalidateGetBooking(queryClient, bookingId),
-    ]);
+    await invalidateBookingRecord(queryClient, bookingId);
   };
 
   function cancelDescription(): string {
@@ -129,11 +120,8 @@ export function DeleteBookingDialog({
     setErrorKey(null);
     try {
       const cancelled = await cancelBooking(bookingId, bookingVersion, reason);
-      await invalidateBookingQueries();
       await onDeleted(cancelled);
-      setAnnouncement(
-        maintenance ? t("bookings.details.maintenanceCancelled") : t("bookings.details.bookingCancelled"),
-      );
+      await invalidateBookingQueries();
       setOpen(false);
     } catch (error) {
       const nextErrorKey = deleteErrorKey(error);
@@ -182,9 +170,6 @@ export function DeleteBookingDialog({
           onConfirm={handleDelete}
         />
       </AlertDialogContent>
-      <p role="status" aria-live="polite" className="sr-only">
-        {announcement}
-      </p>
     </AlertDialog>
   );
 }

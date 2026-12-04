@@ -6,6 +6,18 @@ import { createTestI18n } from "@/__tests__/helpers/createTestI18n";
 import { server } from "@/__tests__/mswServer";
 import { upcomingBooking } from "@/modules/booking/pages/my-bookings/mocks/bookingMocks";
 import { ApiV2ProblemError, ApiV2SessionEndedError } from "@/modules/common/api/v2/ApiV2ProblemError";
+import {
+  getCountBookingCatalogueAvailabilityQueryKey,
+  getSearchBookingCatalogueLocationsQueryKey,
+  getSearchBookingCatalogueQueryKey,
+  getSearchCalendarCatalogueQueryKey,
+} from "@/modules/common/api/v2/generated/booking-catalogue/booking-catalogue";
+import {
+  getCountBookingConfigurationsQueryKey,
+  getGetBookingConfigurationQueryKey,
+  getListBookingConfigurationAuditEventsQueryKey,
+  getListBookingConfigurationsQueryKey,
+} from "@/modules/common/api/v2/generated/booking-configurations/booking-configurations";
 import { getCountBookingsQueryKey, getListBookingsQueryKey } from "@/modules/common/api/v2/generated/bookings/bookings";
 import bookingEnglish from "@/modules/common/i18n/locales/en-US/booking.json";
 import type { BookingFormSubmission } from "../BookingForm";
@@ -45,8 +57,8 @@ function problem(status: number, code: string, body: Record<string, unknown> = {
 
 async function englishT() {
   // Only the messages under test come from the English catalog, with real ICU interpolation; others stay as keys.
-  const { buffer, bufferAfter, bufferBefore, bufferUnknown, maximumDurationLimit } = bookingEnglish.bookings.errors;
-  const errors = { buffer, bufferAfter, bufferBefore, bufferUnknown, maximumDurationLimit };
+  const { buffer, bufferUnknown, duration, maximumDurationLimit } = bookingEnglish.bookings.errors;
+  const errors = { buffer, bufferUnknown, duration, maximumDurationLimit };
   return (await createTestI18n({ booking: { bookings: { errors } } }, "booking")).getFixedT("en-US", "booking");
 }
 
@@ -61,7 +73,7 @@ it("maps a past start rejection separately from a reversed interval", () => {
 
 it("invalidates every booking view after creation, including the item list and availability index", async () => {
   server.use(http.post("/api/v2/bookings", () => HttpResponse.json(upcomingBooking)));
-  const queryClient = new QueryClient();
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const keys = [
     [...getListBookingsQueryKey({ page: 1 }), "calendarAvailability"],
     getListBookingsQueryKey({ page: 2 }),
@@ -79,7 +91,7 @@ it("invalidates every booking view after creation, including the item list and a
 
 it("treats a lost create response as uncertain and refreshes booking queries", async () => {
   server.use(http.post("/api/v2/bookings", () => HttpResponse.error()));
-  const queryClient = new QueryClient();
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const key = getListBookingsQueryKey();
   queryClient.setQueryData(key, []);
   const { result } = renderHook(() => useCreateBooking(), {
@@ -167,15 +179,17 @@ it("names the buffer instead of reporting an overlap", async () => {
     bookingProblemMessage(problem(409, "errors.api.v2.booking.buffer", body), t);
 
   expect(buffer({ bufferBeforeMinutes: 15, bufferAfterMinutes: 90 })).toBe(
-    "Too close to another booking. This item needs 15 minutes before and 1 hour, 30 minutes after each booking.",
+    "Too close to another event. This item needs 15 minutes before and 1 hour, 30 minutes after each booking. Gaps between bookings add up.",
   );
   expect(buffer({ bufferBeforeMinutes: 15, bufferAfterMinutes: 0 })).toBe(
-    "Too close to another booking. This item needs 15 minutes before each booking.",
+    "Too close to another event. This item needs 15 minutes before and 0 minutes after each booking. Gaps between bookings add up.",
   );
   expect(buffer({ bufferBeforeMinutes: 0, bufferAfterMinutes: 1 })).toBe(
-    "Too close to another booking. This item needs 1 minute after each booking.",
+    "Too close to another event. This item needs 0 minutes before and 1 minute after each booking. Gaps between bookings add up.",
   );
   expect(buffer({})).toBe("Too close to another booking.");
+  expect(buffer({ bufferBeforeMinutes: 15 })).toBe("Too close to another booking.");
+  expect(buffer({ bufferAfterMinutes: 15 })).toBe("Too close to another booking.");
 });
 
 it("spells out the maximum duration from the problem, then from the item", async () => {
@@ -192,6 +206,14 @@ it("spells out the maximum duration from the problem, then from the item", async
   expect(bookingProblemMessage(withoutLimit, t)).toBe("bookings.errors.maximumDuration");
 });
 
+it("states the system duration limit in hours", async () => {
+  const t = await englishT();
+
+  expect(bookingProblemMessage(problem(400, "errors.api.v2.booking.duration"), t)).toBe(
+    "Bookings may not last longer than 8,784 hours.",
+  );
+});
+
 it("lets a listed overlap speak for itself but keeps the buffer sentence", async () => {
   const t = await englishT();
   const context = { displayTimezone: "UTC", creation: true };
@@ -202,19 +224,59 @@ it("lets a listed overlap speak for itself but keeps the buffer sentence", async
   });
   expect(
     bookingProblemFeedback(
-      problem(409, "errors.api.v2.booking.buffer", { conflict, bufferAfterMinutes: 15 }),
+      problem(409, "errors.api.v2.booking.buffer", { conflict, bufferBeforeMinutes: 0, bufferAfterMinutes: 15 }),
       t,
       context,
     ),
   ).toEqual({
     conflict: expect.objectContaining({ id: 59, bufferOnly: true }),
-    message: "Too close to another booking. This item needs 15 minutes after each booking.",
+    message:
+      "Too close to another event. This item needs 0 minutes before and 15 minutes after each booking. Gaps between bookings add up.",
   });
   expect(bookingProblemFeedback(problem(409, "errors.api.v2.booking.overlap"), t, context)).toEqual({
     conflict: undefined,
     message: "bookings.errors.overlap",
   });
   expect(bookingProblemFeedback(null, t, context)).toEqual({});
+});
+
+it("refreshes the item and every catalogue read when the target became unavailable", async () => {
+  server.use(
+    http.post("/api/v2/bookings", () =>
+      HttpResponse.json(
+        { status: 409, title: "Unavailable", code: "errors.api.v2.booking.target.unavailable" },
+        { status: 409 },
+      ),
+    ),
+  );
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const id = bookingSubmission.target.configurationId;
+  const refreshed = [
+    getListBookingConfigurationsQueryKey(),
+    getCountBookingConfigurationsQueryKey(),
+    getGetBookingConfigurationQueryKey(id),
+    getListBookingConfigurationAuditEventsQueryKey(id),
+    getSearchBookingCatalogueQueryKey(),
+    getSearchBookingCatalogueLocationsQueryKey(),
+    getSearchCalendarCatalogueQueryKey(),
+    getCountBookingCatalogueAvailabilityQueryKey(),
+  ];
+  const kept = [getListBookingsQueryKey(), getGetBookingConfigurationQueryKey(id + 1)];
+  for (const key of [...refreshed, ...kept]) queryClient.setQueryData(key, {});
+  const { result } = renderHook(() => useCreateBooking(), {
+    wrapper: ({ children }) => <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>,
+  });
+
+  await act(async () => {
+    await result.current.mutateAsync(bookingSubmission).catch(() => undefined);
+  });
+
+  expect(
+    queryClient
+      .getQueryCache()
+      .findAll({ predicate: (query) => query.state.isInvalidated })
+      .map((query) => query.queryKey),
+  ).toEqual(refreshed);
 });
 
 it("refreshes bookings after a buffer rejection", async () => {
@@ -226,7 +288,7 @@ it("refreshes bookings after a buffer rejection", async () => {
       ),
     ),
   );
-  const queryClient = new QueryClient();
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const key = [...getListBookingsQueryKey(), "calendarAvailability"];
   queryClient.setQueryData(key, []);
   const { result } = renderHook(() => useCreateBooking(), {
@@ -253,7 +315,7 @@ it("reuses the create key after a lost response and starts a new intent after su
       return keys.length === 1 ? HttpResponse.error() : HttpResponse.json(upcomingBooking);
     }),
   );
-  const queryClient = new QueryClient();
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const { result } = renderHook(() => useCreateBooking(), {
     wrapper: ({ children }) => <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>,
   });

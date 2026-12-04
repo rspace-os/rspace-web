@@ -2,17 +2,16 @@ package com.researchspace.booking.service;
 
 import com.researchspace.booking.dao.BookingCalendarPermissionGateDao;
 import com.researchspace.booking.dao.BookingConfigurationDefaultsDao;
-import com.researchspace.model.Role;
 import com.researchspace.model.User;
 import com.researchspace.model.audittrail.AuditAction;
 import com.researchspace.model.booking.BookingConfigurationDefaults;
 import com.researchspace.model.booking.BookingDisplaySettings;
 import com.researchspace.model.booking.BookingSchedulingSettings;
+import com.researchspace.model.booking.BookingTimeZones;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.ConstraintViolationException;
 import jakarta.validation.Validator;
 import java.util.Set;
-import org.apache.shiro.authz.AuthorizationException;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
@@ -21,7 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Service("bookingConfigurationDefaultsManager")
 @Transactional
 public class BookingConfigurationDefaultsManagerImpl
-    implements BookingConfigurationDefaultsManager {
+    implements BookingConfigurationDefaultsManager, BookingGlobalDefaultsReader {
 
   private final BookingConfigurationDefaultsDao defaultsDao;
   private final Validator validator;
@@ -41,13 +40,18 @@ public class BookingConfigurationDefaultsManagerImpl
 
   @Override
   public BookingConfigurationDefaults getDefaults(User actor) {
-    requireAuthenticated(actor);
+    BookingAccessGuards.requireActive(actor);
+    return requiredDefaults();
+  }
+
+  @Override
+  public BookingConfigurationDefaults getGlobalDefaults() {
     return requiredDefaults();
   }
 
   @Override
   public BookingConfigurationDefaults getAdminDefaults(User actor) {
-    requireSysadmin(actor);
+    BookingAccessGuards.requireSysadmin(actor);
     return requiredDefaults();
   }
 
@@ -58,7 +62,8 @@ public class BookingConfigurationDefaultsManagerImpl
       long expectedVersion,
       User subject,
       User actor) {
-    requireSysadmin(subject);
+    BookingAccessGuards.requireActive(subject, actor);
+    BookingAccessGuards.requireSysadmin(subject);
     permissionGate.lockShared();
     BookingConfigurationDefaults defaults = lockedDefaults();
     if (defaults.getConfigurationVersion() != expectedVersion) {
@@ -120,15 +125,16 @@ public class BookingConfigurationDefaultsManagerImpl
     }
   }
 
-  private static void requireAuthenticated(User actor) {
-    if (actor == null) {
-      throw new AuthorizationException("errors.api.v2.authenticationRequired");
-    }
-  }
-
-  private static void requireSysadmin(User actor) {
-    if (actor == null || !actor.hasRole(Role.SYSTEM_ROLE)) {
-      throw new AuthorizationException("errors.api.v2.forbidden");
+  /**
+   * Validates settings an incoming write supplies: the stored-data rules plus a supported custom
+   * zone. Stored values are checked with {@link #requireValid} only.
+   */
+  static void requireValidForWrite(BookingDisplaySettings settings) {
+    requireValid(settings);
+    if (settings.customTimezone() != null
+        && !BookingTimeZones.isSupported(settings.customTimezone())) {
+      throw new InvalidBookingDisplaySettingsException(
+          InvalidBookingDisplaySettingsException.Reason.TIMEZONE);
     }
   }
 }

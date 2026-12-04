@@ -1,6 +1,10 @@
 import { Suspense } from "react";
 import { useTranslation } from "react-i18next";
 import { RelationshipPicker } from "@/modules/common/relationship-picker/RelationshipPicker";
+import {
+  formatRelationshipValues,
+  parseRelationshipValues,
+} from "@/modules/common/relationship-picker/relationshipValues";
 import { databaseId } from "@/modules/common/relationship-picker/sources";
 import type { RelationshipOption } from "@/modules/common/relationship-picker/types";
 import {
@@ -40,10 +44,11 @@ function relationshipGlobalId(value: unknown, prefix: string): string {
 function pickerValue(input: unknown, globalIdPrefix: string | undefined, hasMany: boolean): string {
   if (!globalIdPrefix) return "";
   if (!hasMany) return relationshipGlobalId(input, globalIdPrefix);
-  return (Array.isArray(input) ? input : [])
-    .map((item: unknown) => relationshipGlobalId(item, globalIdPrefix))
-    .filter((globalId) => globalId !== "")
-    .join(",");
+  return formatRelationshipValues(
+    (Array.isArray(input) ? input : [])
+      .map((item: unknown) => relationshipGlobalId(item, globalIdPrefix))
+      .filter((globalId) => globalId !== ""),
+  );
 }
 
 function RelationshipOptionsContent({
@@ -104,8 +109,7 @@ function RelationshipFieldControl<TDocument extends Record<string, unknown>>({
           onChange={(globalId) => {
             if (fieldConfig.hasMany) {
               fieldApi.onChange(
-                globalId
-                  .split(",")
+                parseRelationshipValues(globalId, [source])
                   .map((selectedGlobalId) => databaseId(source, selectedGlobalId))
                   .filter((id) => id !== null),
               );

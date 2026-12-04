@@ -1,5 +1,8 @@
 import type { InvalidateOptions, QueryClient } from "@tanstack/react-query";
-import { invalidateBookingListOperation } from "@/modules/booking/domain/bookingInvalidation";
+import {
+  invalidateBookingCatalogueQueries,
+  invalidateBookingListOperation,
+} from "@/modules/booking/domain/bookingInvalidation";
 import { requireBookingValue } from "@/modules/booking/domain/bookingMapping";
 import { ApiV2UnexpectedResponseError } from "@/modules/common/api/v2/ApiV2ProblemError";
 import {
@@ -59,10 +62,7 @@ export async function invalidateBookableItemRecords(
     invalidateListBookingConfigurations(queryClient, undefined, options),
     invalidateCountBookingConfigurations(queryClient, undefined, options),
     invalidateBookingListOperation(queryClient, "targets", options),
-    invalidateBookingListOperation(queryClient, "catalogue", options),
-    invalidateBookingListOperation(queryClient, "locations", options),
-    invalidateBookingListOperation(queryClient, "calendarCatalogue", options),
-    invalidateBookingListOperation(queryClient, "availabilityCounts", options),
+    invalidateBookingCatalogueQueries(queryClient, options),
     ...docs.flatMap(({ id }) => [
       invalidateGetBookingConfiguration(queryClient, id, undefined, options),
       invalidateListBookingConfigurationAuditEvents(queryClient, id, undefined, options),

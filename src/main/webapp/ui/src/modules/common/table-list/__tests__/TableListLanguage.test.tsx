@@ -138,7 +138,7 @@ it("updates derived labels, values and separate owner groups without rebuilding 
               customFields: { SF104: 9876.5 },
             },
           ],
-          new URL(request.url).searchParams.get("totals") === "true",
+          { totals: new URL(request.url).searchParams.get("totals") === "true" },
         ),
       );
     }),

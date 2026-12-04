@@ -1,9 +1,11 @@
 import { CalendarCheck2Icon, PackageCheckIcon } from "lucide-react";
-import * as React from "react";
+import type * as React from "react";
+import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { BookableItemOption } from "@/modules/booking/creation/bookableItemOption";
 import type { BookingListDocument } from "@/modules/booking/domain/booking";
 import { todayInTimeZone } from "@/modules/booking/domain/bookingDisplayPreferences";
+import { useBookingNoticeAlerts } from "@/modules/booking/feedback/BookingNotices";
 import type { ResolvedCollectionConfig } from "@/modules/common/collection/config";
 import { TableList, type TableListProps, type TableListRuntimeFields } from "@/modules/common/table-list/TableList";
 import type { FilterExpression, FilterState } from "@/modules/common/table-list/types";
@@ -48,6 +50,8 @@ export function BookingEventsCalendar({
   view,
   layout,
   timezone,
+  focusUnavailable = false,
+  focusFallback = null,
   availabilityStartMinute = 7 * 60,
   availabilityEndMinute = 19 * 60,
   events,
@@ -89,6 +93,8 @@ export function BookingEventsCalendar({
   view: CalendarView;
   layout: CalendarLayout;
   timezone: string;
+  focusUnavailable?: boolean;
+  focusFallback?: "resources" | "overflow" | null;
   availabilityStartMinute?: number;
   availabilityEndMinute?: number;
   events: readonly BookingListDocument[];
@@ -145,14 +151,16 @@ export function BookingEventsCalendar({
         },
       )
     : undefined;
+  // The two outer tables are never shown together, so they share one store; nested tables keep their own.
+  const alerts = useBookingNoticeAlerts("calendar");
   const todayValue = todayInTimeZone(timezone);
-  const [editors, setEditors] = React.useState(() => new Map<string, BookingListDocument>());
+  const [editors, setEditors] = useState(() => new Map<string, BookingListDocument>());
   // Pin open cards by booking id so reconciliation can show new times without unmounting their drafts.
-  const editorContext = React.useMemo(
+  const editorContext = useMemo(
     () => ({ setEditors, positions: new Map([...editors.values()].map((event) => [event.id, event])) }),
     [editors],
   );
-  const displayedEvents = React.useMemo(() => {
+  const displayedEvents = useMemo(() => {
     const byId = new Map(events.map((event) => [event.id, event]));
     for (const event of editors.values()) {
       if (!byId.has(event.id)) byId.set(event.id, event);
@@ -231,7 +239,10 @@ export function BookingEventsCalendar({
           </div>
         ) : null}
         <TableList
+          // Distinct keys: switching views mounts the other table, which drops the alerts this one showed.
+          key="availability"
           config={{ ...itemFilterConfig, labels: eventFilterConfig.labels }}
+          alertsStore={alerts}
           rows={[]}
           getRowId={(row) => String(row.id)}
           clientSide={false}
@@ -258,7 +269,20 @@ export function BookingEventsCalendar({
           renderRowsWhenEmpty
           renderRows={() => (
             <>
-              {targetFilter ? <CalendarAppliedFilters targetFilter={targetFilter} quickFilters={[]} /> : null}
+              <CalendarAppliedFilters
+                targetFilter={targetFilter}
+                quickFilters={
+                  myItemsOnly
+                    ? [
+                        {
+                          id: "my-items",
+                          label: t("calendar.quickFilters.myItems"),
+                          onRemove: () => onMyItemsChange?.(false),
+                        },
+                      ]
+                    : []
+                }
+              />
               {itemFilterIssue ? <CalendarFilterIssue {...itemFilterIssue} /> : null}
               <CalendarAvailabilityRows data={availabilityLayout} />
             </>
@@ -285,12 +309,31 @@ export function BookingEventsCalendar({
       {isError && (
         <div role="alert" className="flex items-center gap-3">
           <span>{t("calendar.unavailable")}</span>
-          <Button type="button" variant="outline" onClick={onRetry}>
+          <Button type="button" variant="outline" onClick={onRetry} data-calendar-focus-keep-pending>
             {t("calendar.retry")}
           </Button>
         </div>
       )}
+      <div role="status" className={focusUnavailable && !isError ? "flex items-center gap-3" : "sr-only"}>
+        {focusUnavailable && !isError ? (
+          <>
+            <span>{t("calendar.eventFocusUnavailable")}</span>
+            <Button type="button" variant="outline" onClick={onRetry} data-calendar-focus-keep-pending>
+              {t("calendar.retry")}
+            </Button>
+          </>
+        ) : null}
+      </div>
+      <div role="status" className="sr-only">
+        {focusFallback === "resources"
+          ? t("calendar.focusFallback.resources", {})
+          : focusFallback === "overflow"
+            ? t("calendar.focusFallback.overflow", {})
+            : null}
+      </div>
       <TableList
+        key="events"
+        alertsStore={alerts}
         config={eventFilterConfig}
         rows={displayedEvents}
         getRowId={(event) => String(event.id)}
@@ -364,7 +407,7 @@ export function BookingEventsCalendar({
               <CalendarAppliedFilters
                 targetFilter={targetFilter}
                 quickFilters={[
-                  ...(mineOnly
+                  ...(mineOnly && layout !== "availability"
                     ? [
                         {
                           id: "mine",
