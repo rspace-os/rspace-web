@@ -3,7 +3,7 @@ import { faGoogle } from "@fortawesome/free-brands-svg-icons/faGoogle";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CalendarIcon, CalendarPlusIcon, CheckIcon, CopyIcon, LoaderCircleIcon, XIcon } from "lucide-react";
-import { useEffect, useEffectEvent, useId, useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   bookableItemCalendarSubscriptionQuery,
@@ -45,8 +45,8 @@ export function CalendarSubscriptionPopover({
   const { t } = useTranslation(["booking", "common"]);
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
-  const openRef = useRef(open);
-  openRef.current = open;
+  // Counts openings and closings; a request compares it when it settles, so only the opening that sent it reacts.
+  const openingRef = useRef(0);
   const [clipboardError, setClipboardError] = useState(false);
   const [linkFeedback, setLinkFeedback] = useState<"replaced" | "disconnected" | "copied" | null>(null);
   const linkFeedbackMessages = {
@@ -54,7 +54,7 @@ export function CalendarSubscriptionPopover({
     disconnected: t("bookableItemDetails.calendarSubscription.disconnected"),
     copied: t("bookableItemDetails.calendarSubscription.copied"),
   };
-  const [focusGoogle, setFocusGoogle] = useState(false);
+  const [focusTarget, setFocusTarget] = useState<"google" | "create" | "retry" | null>(null);
   // Both break calendars that use the current link, so each is confirmed first.
   const [confirming, setConfirming] = useState<"replace" | "disconnect" | null>(null);
   const popupId = `calendar-subscription-${useId()}`;
@@ -62,13 +62,11 @@ export function CalendarSubscriptionPopover({
   const descriptionId = `${popupId}-description`;
   const fieldId = `${popupId}-url`;
   const copyLabelId = `${fieldId}-label`;
+  // Read by the popup's initial focus and by restoreFocusIfUnmoved, outside rendering.
   const headingRef = useRef<HTMLHeadingElement>(null);
-  const googleLinkRef = useRef<HTMLAnchorElement>(null);
-  const focusCreateRef = useRef(false);
-  const focusRetryRef = useRef(false);
+  const googleLinkRef = useRef<HTMLAnchorElement | null>(null);
+  // The control focused when a change started; focus moves after it only if the user has not moved it since.
   const focusOriginRef = useRef<Element | null>(null);
-  const createButtonRef = useRef<HTMLButtonElement>(null);
-  const retryButtonRef = useRef<HTMLButtonElement>(null);
 
   const queryKey = getGetBookingCalendarSubscriptionQueryKey(configurationId);
   // Plain useQuery: read only while open; focus follows its inline Retry and refetch results.
@@ -77,11 +75,13 @@ export function CalendarSubscriptionPopover({
   const beginChange = () => {
     setClipboardError(false);
     setLinkFeedback(null);
-    focusCreateRef.current = false;
-    focusRetryRef.current = false;
+    setFocusTarget(null);
     focusOriginRef.current = document.activeElement;
+    return { opening: openingRef.current };
   };
-  const restoreFocusIfUnmoved = useEffectEvent((target: HTMLElement, headingMayRetainFocus = false) => {
+  /** Whether the request that returned this context was sent from the popup that is open now. */
+  const sameOpening = (context: { opening: number } | undefined) => context?.opening === openingRef.current;
+  const restoreFocusIfUnmoved = (target: HTMLElement, headingMayRetainFocus = false) => {
     const active = document.activeElement;
     if (
       !focusOriginRef.current ||
@@ -92,7 +92,7 @@ export function CalendarSubscriptionPopover({
     )
       target.focus();
     focusOriginRef.current = null;
-  });
+  };
 
   const createOperation = useCreateBookingCalendarSubscription();
   const rotateOperation = useRotateBookingCalendarSubscription();
@@ -101,14 +101,14 @@ export function CalendarSubscriptionPopover({
     mutationFn: async () => requireCalendarSubscriptionEtag(await createOperation.mutateAsync({ configurationId })),
     retry: false,
     onMutate: () => {
-      beginChange();
       // A fresh link supersedes any earlier replace conflict.
       rotateMutation.reset();
+      return beginChange();
     },
-    onSuccess: async (created) => {
+    onSuccess: async (created, _variables, context) => {
       await queryClient.cancelQueries({ queryKey, exact: true });
       queryClient.setQueryData(queryKey, created);
-      if (openRef.current) setFocusGoogle(true);
+      if (sameOpening(context)) setFocusTarget("google");
     },
   });
   const rotateMutation = useMutation({
@@ -118,107 +118,98 @@ export function CalendarSubscriptionPopover({
       ),
     retry: false,
     onMutate: beginChange,
-    onSuccess: async (rotated) => {
+    onSuccess: async (rotated, _etag, context) => {
       await queryClient.cancelQueries({ queryKey, exact: true });
       queryClient.setQueryData(queryKey, rotated);
-      if (!openRef.current) return;
+      if (!sameOpening(context)) return;
       setConfirming(null);
       setLinkFeedback("replaced");
-      setFocusGoogle(true);
+      setFocusTarget("google");
     },
-    onError: async (error) => {
+    onError: async (error, _etag, context) => {
       if (isApiV2Problem(error, { status: 412 })) {
         const refreshed = await status.refetch();
-        if (!openRef.current) return;
+        if (!sameOpening(context)) return;
         setConfirming(null);
         if (refreshed.isSuccess && refreshed.data.subscriptionUrl === null) {
           setLinkFeedback("disconnected");
-          focusCreateRef.current = true;
+          setFocusTarget("create");
         } else if (
           refreshed.isSuccess
             ? refreshed.data.subscriptionUrl !== null
             : status.data !== undefined && status.data.subscriptionUrl !== null
         ) {
-          setFocusGoogle(true);
+          setFocusTarget("google");
         } else {
-          focusRetryRef.current = true;
+          setFocusTarget("retry");
         }
         return;
       }
-      if (!openRef.current) return;
+      if (!sameOpening(context)) return;
       setConfirming(null);
-      setFocusGoogle(true);
+      setFocusTarget("google");
     },
   });
   const revokeMutation = useMutation({
     mutationFn: () => revokeOperation.mutateAsync({ configurationId }),
     retry: false,
     onMutate: beginChange,
-    onSuccess: async () => {
+    onSuccess: async (_result, _variables, context) => {
       await queryClient.cancelQueries({ queryKey, exact: true });
       const refreshed = await status.refetch();
-      if (!openRef.current) return;
+      if (!sameOpening(context)) return;
+      setConfirming(null);
       if (refreshed.isSuccess && refreshed.data.subscriptionUrl === null) {
-        setConfirming(null);
         setLinkFeedback("disconnected");
-        focusCreateRef.current = true;
+        setFocusTarget("create");
       } else if (
         refreshed.isSuccess
           ? refreshed.data.subscriptionUrl !== null
           : status.data !== undefined && status.data.subscriptionUrl !== null
       ) {
-        setConfirming(null);
-        setFocusGoogle(true);
+        setFocusTarget("google");
       } else {
-        setConfirming(null);
-        focusRetryRef.current = true;
+        setFocusTarget("retry");
       }
     },
-    onError: () => {
-      if (!openRef.current) return;
+    onError: (_error, _variables, context) => {
+      if (!sameOpening(context)) return;
       setConfirming(null);
-      setFocusGoogle(true);
+      setFocusTarget("google");
     },
   });
   const changing = createMutation.isPending || rotateMutation.isPending || revokeMutation.isPending;
 
   const subscriptionUrl = status.data?.subscriptionUrl ?? null;
 
-  useEffect(() => {
-    if (!open || changing) return;
-    const target =
-      focusCreateRef.current && subscriptionUrl === null && status.isSuccess
-        ? createButtonRef.current
-        : focusRetryRef.current && (status.isError || createMutation.isError)
-          ? retryButtonRef.current
-          : null;
-    if (!target) return;
-    restoreFocusIfUnmoved(target, true);
-    focusCreateRef.current = false;
-    focusRetryRef.current = false;
-  }, [changing, createMutation.isError, open, status.data, status.isError, status.isSuccess, subscriptionUrl]);
-
   const create = createMutation.mutate;
   const createSubscription = () => {
     if (status.data?.subscriptionUrl === null) create();
   };
 
-  useEffect(() => {
-    if (!open || changing || !focusGoogle) return;
+  /**
+   * A ref callback for a focus target. It runs again on every render, so a target that mounts disabled takes focus
+   * once its change settles.
+   */
+  const focusWhenTarget = (target: "google" | "create" | "retry") => (node: HTMLElement | null) => {
+    if (!node || !open || changing || focusTarget !== target) return;
+    const focus = () => {
+      restoreFocusIfUnmoved(node, true);
+      setFocusTarget(null);
+    };
+    if (target !== "google") {
+      focus();
+      return;
+    }
     // Wait for the removed action's focus fallback before choosing the calendar link.
-    const frame = requestAnimationFrame(() => {
-      if (googleLinkRef.current) restoreFocusIfUnmoved(googleLinkRef.current, true);
-      setFocusGoogle(false);
-    });
+    const frame = requestAnimationFrame(focus);
     return () => cancelAnimationFrame(frame);
-  }, [open, changing, focusGoogle]);
+  };
 
   const close = () => {
-    openRef.current = false;
+    openingRef.current += 1;
     setOpen(false);
-    setFocusGoogle(false);
-    focusCreateRef.current = false;
-    focusRetryRef.current = false;
+    setFocusTarget(null);
     focusOriginRef.current = null;
     setLinkFeedback(null);
     setConfirming(null);
@@ -253,7 +244,14 @@ export function CalendarSubscriptionPopover({
               {t("bookableItemDetails.calendarSubscription.apple")}
             </a>
             <a
-              ref={googleLinkRef}
+              ref={(node) => {
+                googleLinkRef.current = node;
+                const cancelFocus = focusWhenTarget("google")(node);
+                return () => {
+                  googleLinkRef.current = null;
+                  cancelFocus?.();
+                };
+              }}
               className={buttonVariants({ variant: "outline", className: "min-w-0 px-2" })}
               href={apps.google}
               target="_blank"
@@ -383,7 +381,7 @@ export function CalendarSubscriptionPopover({
         <div className="space-y-3">
           <p role="alert">{t("bookableItemDetails.calendarSubscription.statusError")}</p>
           <Button
-            ref={retryButtonRef}
+            ref={focusWhenTarget("retry")}
             type="button"
             variant="outline"
             disabled={status.isFetching}
@@ -405,7 +403,13 @@ export function CalendarSubscriptionPopover({
       return (
         <div className="space-y-3">
           <p role="alert">{t("bookableItemDetails.calendarSubscription.generateError")}</p>
-          <Button ref={retryButtonRef} type="button" variant="outline" disabled={changing} onClick={createSubscription}>
+          <Button
+            ref={focusWhenTarget("retry")}
+            type="button"
+            variant="outline"
+            disabled={changing}
+            onClick={createSubscription}
+          >
             {t("bookableItemDetails.calendarSubscription.retry")}
           </Button>
         </div>
@@ -415,7 +419,7 @@ export function CalendarSubscriptionPopover({
       return (
         <div className="space-y-3">
           <Button
-            ref={createButtonRef}
+            ref={focusWhenTarget("create")}
             type="button"
             variant="outline"
             disabled={changing}
@@ -439,7 +443,7 @@ export function CalendarSubscriptionPopover({
       open={open}
       onOpenChange={(nextOpen) => {
         if (nextOpen) {
-          openRef.current = true;
+          openingRef.current += 1;
           setOpen(true);
         } else close();
       }}
