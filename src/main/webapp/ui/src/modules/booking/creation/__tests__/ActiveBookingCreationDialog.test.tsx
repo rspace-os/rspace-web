@@ -105,7 +105,6 @@ function CalendarNoticeHost() {
   const [alerts, setAlerts] = useState<readonly TableListAlert[]>([]);
   const deliver = useCallback((alert: TableListAlert) => {
     setAlerts((current) => [alert, ...current]);
-    return true;
   }, []);
   useBookingNoticeHost("calendar", deliver);
   return (
