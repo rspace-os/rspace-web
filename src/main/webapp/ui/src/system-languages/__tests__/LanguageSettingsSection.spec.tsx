@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import type { Locator } from "vitest/browser";
 import { expectNoAxeViolations } from "@/__tests__/pageObjects/accessibility";
 import { setUpConfigPage } from "./fixtures/configPage";
 import { LanguagesSectionPage } from "./pageObjects/LanguagesSectionPage";
@@ -9,6 +10,8 @@ const configPage = setUpConfigPage();
 const ENGLISH = "English (United States)";
 const FRENCH = "Français (France) French (France)";
 const GERMAN = "Deutsch (Deutschland) German (Germany)";
+// document.activeElement is the shadow host, so toHaveFocus cannot see into the island.
+const hasFocus = (locator: Locator) => locator.element().matches(":focus");
 
 describe("Languages section", () => {
   test("scrolls every shipped language within the table", async () => {
@@ -44,8 +47,6 @@ describe("Languages section", () => {
     // English is locked in the first row; the next two rows are the first languages a keyboard user can enable.
     const second = "Afrikaans";
     const third = "Shqip Albanian";
-    const hasFocus = (locator: typeof sectionPage.save) => locator.element().matches(":focus");
-
     test("tabs through the Enabled checkboxes in row order and toggles one with Space", async () => {
       await sectionPage.open();
       await expect.element(sectionPage.enabled(second)).toBeVisible();
@@ -112,27 +113,47 @@ describe("Languages section", () => {
     await expect.element(sectionPage.alert).not.toBeInTheDocument();
   });
 
-  test("reports a concurrent change, moves focus to Reload, then to the heading after reloading", async () => {
-    await sectionPage.open();
-    await sectionPage.audience("everyone").click();
-    configPage.settings.changeElsewhere({ enabled: ["en-US", "fr-FR", "de-DE"] });
-    await sectionPage.saveChanges();
-    await expect
-      .element(sectionPage.alert)
-      .toHaveTextContent(
-        "Another system administrator changed these settings. Reload to see their changes, then make yours again.",
-      );
-    // document.activeElement is the shadow host, so toHaveFocus cannot see into the island.
-    await expect.poll(() => sectionPage.reload.element().matches(":focus")).toBe(true);
-    await expect.element(sectionPage.save).toHaveAttribute("aria-disabled", "true");
+  describe("after a concurrent change", () => {
+    /** Saves over another administrator's change, which leaves focus on Reload. */
+    async function saveOverConcurrentChange(): Promise<void> {
+      await sectionPage.open();
+      await sectionPage.audience("everyone").click();
+      configPage.settings.changeElsewhere({ enabled: ["en-US", "fr-FR", "de-DE"] });
+      await sectionPage.saveChanges();
+      await expect.poll(() => hasFocus(sectionPage.reload)).toBe(true);
+    }
 
-    await sectionPage.reload.click();
-    await expect.element(sectionPage.alert).not.toBeInTheDocument();
-    await expect.element(sectionPage.enabled(GERMAN)).toBeChecked();
-    await expect.element(sectionPage.audience("choose")).toBeChecked();
-    // Reload is gone; focus stays in the section, on its heading.
-    await expect.element(sectionPage.reload).not.toBeInTheDocument();
-    await expect.poll(() => sectionPage.heading.element().matches(":focus")).toBe(true);
+    test("reports it, moves focus to Reload, then to the heading after reloading", async () => {
+      await saveOverConcurrentChange();
+      await expect
+        .element(sectionPage.alert)
+        .toHaveTextContent(
+          "Another system administrator changed these settings. Reload to see their changes, then make yours again.",
+        );
+      await expect.element(sectionPage.save).toHaveAttribute("aria-disabled", "true");
+
+      await sectionPage.reload.click();
+      await expect.element(sectionPage.alert).not.toBeInTheDocument();
+      await expect.element(sectionPage.enabled(GERMAN)).toBeChecked();
+      await expect.element(sectionPage.audience("choose")).toBeChecked();
+      // Reload is gone; focus stays in the section, on its heading.
+      await expect.element(sectionPage.reload).not.toBeInTheDocument();
+      await expect.poll(() => hasFocus(sectionPage.heading)).toBe(true);
+    });
+
+    test("leaves focus where the administrator moved it while reloading", async () => {
+      await saveOverConcurrentChange();
+      const releaseReads = configPage.settings.holdReads();
+      await sectionPage.press("Space");
+      await sectionPage.press("Tab");
+      expect(hasFocus(sectionPage.save)).toBe(true);
+
+      releaseReads();
+      // Focus is decided before the reloaded draft renders.
+      await expect.element(sectionPage.enabled(GERMAN)).toBeChecked();
+      await expect.element(sectionPage.reload).not.toBeInTheDocument();
+      expect(hasFocus(sectionPage.save)).toBe(true);
+    });
   });
 
   test("has no accessibility violations", async () => {
