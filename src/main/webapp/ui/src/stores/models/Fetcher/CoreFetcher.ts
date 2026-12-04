@@ -37,6 +37,7 @@ export const DEFAULT_SEARCH = {
   ownedBy: null,
   owner: null,
   deletedItems: "EXCLUDE" as const,
+  bookable: null,
   permalink: null,
   benchOwner: null,
   requestable: null,
@@ -57,6 +58,17 @@ const omitDefault = <T extends object>(obj: T): object => {
     .forEach((k: keyof T) => delete obj[k]);
   return obj;
 };
+
+function parseBookable(value: string | null): boolean | null {
+  switch (value) {
+    case "true":
+      return true;
+    case "false":
+      return false;
+    default:
+      return null;
+  }
+}
 
 export const parseCoreFetcherArgsFromUrl = (searchParams: URLSearchParams): CoreFetcherArgs => {
   const query = searchParams.get("query");
@@ -84,6 +96,7 @@ export const parseCoreFetcherArgsFromUrl = (searchParams: URLSearchParams): Core
     new Error(`Search parameter "deletedItems" is missing`),
   ).flatMap(parseDeletedItems);
   const requestable = searchParams.get("requestable");
+  const bookable = parseBookable(searchParams.get("bookable"));
   return {
     ...(query ? { query } : {}),
     ...(orderBy ? { orderBy } : {}),
@@ -91,6 +104,9 @@ export const parseCoreFetcherArgsFromUrl = (searchParams: URLSearchParams): Core
     ...(parentGlobalId ? { parentGlobalId } : {}),
     ...(requestable === "true" ? { requestable: true } : {}),
     ...deletedItems.map((dItems) => ({ deletedItems: dItems })).orElse({}),
+    // Requestable and bookable are mutually exclusive (see Search.setBookable). A URL carrying both keeps
+    // requestable: it is the narrower, Sample-only scope, and no sample is bookable.
+    ...(bookable === null || requestable === "true" ? {} : { bookable }),
     ...order.map((o) => ({ order: o })).orElse({}),
     ...pageNumber.map((pNumber) => ({ pageNumber: pNumber })).orElse({}),
     ...pageSize.map((pSize) => ({ pageSize: pSize })).orElse({}),
@@ -157,6 +173,8 @@ export default class CoreFetcher {
   // @ts-expect-error set by passing DEFAULT_SEARCH to setAttributes
   deletedItems: DeletedItems;
   // @ts-expect-error set by passing DEFAULT_SEARCH to setAttributes
+  bookable: boolean | null;
+  // @ts-expect-error set by passing DEFAULT_SEARCH to setAttributes
   benchOwner: Person | null;
   // @ts-expect-error set by passing DEFAULT_SEARCH to setAttributes
   requestable: boolean | null;
@@ -192,6 +210,7 @@ export default class CoreFetcher {
       ownedBy: observable,
       owner: observable,
       deletedItems: observable,
+      bookable: observable,
       benchOwner: observable,
       requestable: observable,
       permalinkNotFound: observable,
@@ -211,6 +230,7 @@ export default class CoreFetcher {
       replaceResult: action,
       resetSearch: action,
       setDeletedItems: action,
+      setBookable: action,
       setParentGlobalId: action,
       setOwner: action,
       setBenchOwner: action,
@@ -272,7 +292,9 @@ export default class CoreFetcher {
       return;
     }
     this.endpoint = "search";
-    if (!this.parentGlobalId) {
+    // Both true and false bookable filters require /search.
+    // Type-specific listing endpoints do not apply this filter.
+    if (!this.parentGlobalId && this.bookable === null) {
       // The samples endpoint also accepts a free-text query alongside `requestable`, unlike the
       // other type-specific endpoints below, so a query doesn't rule it out once requestable is set.
       if ((!this.query || this.requestable !== null) && this.resultType === "SAMPLE") {
@@ -324,6 +346,7 @@ export default class CoreFetcher {
     if (
       (!params.resultType || params.resultType === "ALL") &&
       !params.parentGlobalId &&
+      params.bookable == null &&
       !params.query &&
       !params.permalink
     ) {
@@ -620,6 +643,10 @@ export default class CoreFetcher {
 
   setDeletedItems(value: DeletedItems) {
     this.deletedItems = value;
+  }
+
+  setBookable(value: boolean | null) {
+    this.bookable = value;
   }
 
   setResultType(resultType: ResultType) {
