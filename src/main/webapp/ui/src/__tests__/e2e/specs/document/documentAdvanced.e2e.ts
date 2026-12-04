@@ -261,6 +261,45 @@ dynamicUserTest.describe("Choice fields", () => {
       }
     },
   );
+
+  dynamicUserTest(
+    "As a user, a single-selection Choice field holding several values gets radio buttons once I leave it at one",
+    async ({ clientForms, clientDocuments, pageWorkspace, pageDocument, componentDocumentFields }) => {
+      dynamicUserTest.setTimeout(90_000);
+      const quoted = 'say "hi"';
+      const options = ["a", quoted, "c"];
+      const form = await clientForms.create({
+        name: uniqueName("LegacyChoiceForm"),
+        fields: [
+          { name: "Legacy", type: "Choice", options, defaultOptions: ["a", quoted], multipleChoice: false },
+          { name: "Other", type: "Choice", options, defaultOptions: [], multipleChoice: false },
+        ],
+      });
+      const document = await clientDocuments.create({
+        name: uniqueName("LegacyChoiceDocument"),
+        form: { id: form.id },
+      });
+      await pageWorkspace.openDocument(document.id);
+      await expect(await componentDocumentFields.choiceOptions("Legacy", "checkbox")).toHaveCount(3);
+
+      await componentDocumentFields.setOptions("Legacy", [quoted]);
+      await expect(await componentDocumentFields.choiceOptions("Legacy", "radio")).toHaveCount(3);
+      // Moving to another field and back keeps the edit lock, so no server refresh resets the input type.
+      await componentDocumentFields.setOptions("Other", ["a"]);
+      await componentDocumentFields.setOptions("Legacy", ["c"]);
+      await expect(await componentDocumentFields.choiceOptions("Legacy", "checkbox")).toHaveCount(0);
+      await expect(await componentDocumentFields.choiceOptions("Legacy", "radio", quoted)).not.toBeChecked();
+      await componentDocumentFields.setOptions("Other", ["c"]);
+      await componentDocumentFields.setOptions("Legacy", [quoted]);
+
+      await pageDocument.leaveWithoutSaving();
+      await pageWorkspace.openDocument(document.id);
+      await expect(await componentDocumentFields.value("Legacy")).toHaveText(quoted);
+      const quotedRadio = await componentDocumentFields.choiceOptions("Legacy", "radio", quoted);
+      await expect(quotedRadio).toHaveValue(quoted);
+      await expect(quotedRadio).toBeChecked();
+    },
+  );
 });
 
 dynamicUserTest.describe("Document recovery and downloadable exports", () => {

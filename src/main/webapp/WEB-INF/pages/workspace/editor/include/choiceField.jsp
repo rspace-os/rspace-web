@@ -1,5 +1,5 @@
 <%@ include file="/common/taglibs.jsp"%>
-<tr id="field_${field.id}" name="choice" class="field">
+<tr id="field_${field.id}" name="choice" class="field" data-multiple-choice="${field.multipleChoice}">
   <td class="field-value">
     <div id="theChoice" style="position: relative;">
       <table>
@@ -37,12 +37,12 @@
                   <label for="choice_${field.id}_${choiceStatus.index}" style="font-weight: normal;">
                   <input type="${choiceInputType}" class="${field.id}" id="choice_${field.id}_${choiceStatus.index}"
                     name="fieldSelectedChoicesFinal_${field.id}"
-                    value="${fieldChoice}" onchange="checkAndMarkField(this, ${field.id})"
+                    value="${fn:escapeXml(fieldChoice)}" onchange="checkAndMarkField(this, ${field.id}); syncChoiceInputTypeToSelection(${field.id})"
                     <c:if test="${isSelected eq 'true'}">checked</c:if>>
                   <input
                     type="hidden" name="fieldChoicesFinal_${field.id}"
-                    value="${fieldChoice}">
-                  ${fieldChoice}
+                    value="${fn:escapeXml(fieldChoice)}">
+                  <c:out value="${fieldChoice}"/>
                   </label>
                 </li>
               </c:forEach>
@@ -56,7 +56,7 @@
               <input type="hidden" name="wasChanged" value="false" />
               <input type="hidden" name="fieldId" value="${field.id}" />
               <p class="checkboxText singleLineFieldInDocViewMode" id="choiceText_${field.id}">
-                ${field.choiceOptionSelectedAsString}
+                <c:out value="${field.choiceOptionSelectedAsString}"/>
               </p>
             </ul>
             <p class="lastModified"><spring:message code="form.field.lastModifiedLabel"/> <span>${field.modificationDateAsDate}</span></p>

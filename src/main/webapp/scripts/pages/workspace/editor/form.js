@@ -839,6 +839,8 @@ function fieldFormValidation(field) {
     $("#clearChoiceDefault").click(function () {
       $("input[name=fieldSelectedChoices]").prop("checked", false);
     });
+    var openedDefaults = tickedChoiceDefaults();
+    legacyChoiceDefaults = isSingleChoiceSelected() && openedDefaults.length > 1 ? openedDefaults : [];
     syncChoiceDefaultInputType();
     $('#addChoice').click(function () {
       var choiceName = $("#addChoiceName").val();
@@ -880,6 +882,26 @@ function fieldFormValidation(field) {
       validateNumberField($("#field_defaultvalue"));
     });
   }
+}
+
+/*
+ * Defaults of a single-selection field that already held several when the field
+ * editor opened. Saving may keep them (or some of them), so an unrelated edit
+ * such as a rename still saves; only a newly ticked default is a new conflict.
+ */
+var legacyChoiceDefaults = [];
+
+function tickedChoiceDefaults() {
+  return $("input[name=fieldSelectedChoices]:checked").map(function () {
+    return $(this).val();
+  }).get();
+}
+
+function hasNewSingleChoiceDefaultConflict() {
+  var ticked = tickedChoiceDefaults();
+  return isSingleChoiceSelected() && ticked.length > 1 && ticked.some(function (value) {
+    return legacyChoiceDefaults.indexOf(value) === -1;
+  });
 }
 
 function isSingleChoiceSelected() {
@@ -1685,7 +1707,7 @@ function fieldFormValid(field) {
         isValid = addError("#addChoiceName",
           RS.msg("legacyjs.workspace.form.noChoicesAdded"));
       }
-      if (isSingleChoiceSelected() && $("input[name=fieldSelectedChoices]:checked").length > 1) {
+      if (hasNewSingleChoiceDefaultConflict()) {
         isValid = addError("#choiceFields",
           RS.msg("legacyjs.workspace.form.singleChoiceMultipleDefaults"));
       }

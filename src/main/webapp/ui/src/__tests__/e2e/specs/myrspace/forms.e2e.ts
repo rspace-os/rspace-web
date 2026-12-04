@@ -189,4 +189,49 @@ test.describe("My RSpace Choice fields", () => {
     await editor.save();
     await expectPreview("BecomesMulti", ["a"]);
   });
+
+  test("As a form author, an unrelated edit keeps a single-selection field's existing defaults and option text", async ({
+    clientForms,
+    pageCreateForm,
+  }) => {
+    const quoted = 'say "hi"';
+    const form = await clientForms.create({
+      name: uniqueName("LegacyChoiceEditorForm"),
+      fields: [
+        {
+          name: "Legacy",
+          type: "Choice",
+          options: ["a", quoted, "c"],
+          defaultOptions: ["a", quoted],
+          multipleChoice: false,
+        },
+      ],
+    });
+    await pageCreateForm.openExisting(form.id);
+    const expectLegacyDefaults = async () => {
+      const preview = pageCreateForm.fieldPreview("Legacy");
+      await expect(preview.getByRole("checkbox", { name: "a", exact: true })).toBeChecked();
+      await expect(preview.getByRole("checkbox", { name: quoted, exact: true })).toBeChecked();
+      await expect(preview.getByRole("checkbox", { name: quoted, exact: true })).toHaveValue(quoted);
+      await expect(preview.getByRole("checkbox", { name: "c", exact: true })).not.toBeChecked();
+    };
+    await expectLegacyDefaults();
+
+    let editor = await pageCreateForm.openFieldForEditing("Legacy");
+    await expect(editor.choiceDefaultOption("checkbox", quoted)).toHaveValue(quoted);
+    // A third default is a new conflict, so it still blocks saving.
+    await editor.choiceDefaultOption("checkbox", "c").check();
+    await editor.saveExpectingValidationError();
+    await expect(editor.root).toContainText("A single-selection field can have only one default option.");
+    await editor.choiceDefaultOption("checkbox", "c").uncheck();
+    await editor.setRequired(true);
+    await editor.save();
+    await expectLegacyDefaults();
+
+    // Reopening renders the quoted option from the server, and saving again must not truncate it.
+    editor = await pageCreateForm.openFieldForEditing("Legacy");
+    await expect(editor.choiceDefaultOption("checkbox", quoted)).toBeChecked();
+    await editor.save();
+    await expectLegacyDefaults();
+  });
 });
