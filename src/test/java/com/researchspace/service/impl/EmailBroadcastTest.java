@@ -82,7 +82,8 @@ public class EmailBroadcastTest extends SpringTransactionalTest {
   public void setUp() {
     // we need to explicitly create this, as it is only created by Spring in 'prod' profile
     // and these tests run in dev profile.
-    contentGenerator = new CommunicationEmailContentGenerator(emailContentGenerator, BASEURL);
+    contentGenerator =
+        new CommunicationEmailContentGenerator(emailContentGenerator, BASEURL, List.of());
   }
 
   @Test
@@ -228,6 +229,7 @@ public class EmailBroadcastTest extends SpringTransactionalTest {
   }
 
   private CommunicationEmailBroadcaster broadcasterFor(EmailBroadcast emailSender) {
-    return new CommunicationEmailBroadcaster(emailSender, emailContentGenerator, BASEURL);
+    return new CommunicationEmailBroadcaster(
+        emailSender, emailContentGenerator, BASEURL, List.of());
   }
 }
