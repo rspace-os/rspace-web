@@ -19,7 +19,6 @@ import org.springframework.validation.BindException;
 import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.RequestAttribute;
 
-/** Only active in 'run' mode while dev */
 @ApiController
 public class ActivityApiController extends BaseApiController implements ActivityApi {
 

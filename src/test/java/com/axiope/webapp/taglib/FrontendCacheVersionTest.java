@@ -60,7 +60,7 @@ public class FrontendCacheVersionTest {
   }
 
   @Test
-  public void devModeFollowsPropertiesNotJustRunProfile() {
+  public void devModeFollowsProperties() {
     MockEnvironment prod = new MockEnvironment();
     prod.setActiveProfiles("prod");
     assertFalse(FrontendCacheVersion.isDevMode(prod));
@@ -72,9 +72,5 @@ public class FrontendCacheVersionTest {
     prodWithHmr.setActiveProfiles("prod");
     prodWithHmr.setProperty(FrontendCacheVersion.REACT_DEV_MODE_PROPERTY, "true");
     assertTrue(FrontendCacheVersion.isDevMode(prodWithHmr));
-
-    MockEnvironment run = new MockEnvironment();
-    run.setActiveProfiles("run");
-    assertTrue(FrontendCacheVersion.isDevMode(run));
   }
 }
