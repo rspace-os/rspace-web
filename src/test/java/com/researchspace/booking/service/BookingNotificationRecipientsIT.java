@@ -66,7 +66,6 @@ import java.sql.SQLException;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Date;
 import java.util.List;
 import java.util.Optional;
@@ -759,8 +758,8 @@ class BookingNotificationRecipientsIT extends RealTransactionSpringTestBase {
 
   @Test
   void saturatedPoolDoesNotBorrowAnotherStackConnectionDuringMutation() throws Exception {
-    int capacity = 3;
-    int activeBookings = capacity - 1;
+    int capacity = 2;
+    int activeBookings = capacity;
     int requestCount = capacity + 2;
     List<User> owners = new ArrayList<>();
     List<ResolvedBookableTarget> targets = new ArrayList<>();
@@ -791,23 +790,10 @@ class BookingNotificationRecipientsIT extends RealTransactionSpringTestBase {
     var originalSource = configurable.getDataSource();
     Set<Thread> mutating = ConcurrentHashMap.newKeySet();
     var stackBorrows = new AtomicInteger();
-    var generatorBorrows = new AtomicInteger();
     var observedSource =
         new DelegatingDataSource(originalSource) {
           private void recordBorrow() {
-            if (!mutating.contains(Thread.currentThread())) return;
-            boolean generator =
-                Arrays.stream(Thread.currentThread().getStackTrace())
-                    .anyMatch(
-                        frame ->
-                            frame
-                                    .getClassName()
-                                    .startsWith("org.hibernate.id.enhanced.TableGenerator")
-                                || frame
-                                    .getClassName()
-                                    .startsWith("org.hibernate.id.enhanced.TableStructure"));
-            if (generator) generatorBorrows.incrementAndGet();
-            else stackBorrows.incrementAndGet();
+            if (mutating.contains(Thread.currentThread())) stackBorrows.incrementAndGet();
           }
 
           @Override
@@ -837,8 +823,6 @@ class BookingNotificationRecipientsIT extends RealTransactionSpringTestBase {
       for (int i = 0; i < idleCount; i++) idle.add(pool.getConnection());
       pool.setMaxIdle(capacity);
       for (var connection : idle) connection.close();
-      // Communication's pre-existing TABLE ID generator borrows an isolated connection for
-      // each notification. Reserve one slot for identifier allocation and count it separately.
       pool.setMaxTotal(capacity);
       pool.setMaxWaitMillis(3000);
       configurable.setDataSource(observedSource);
@@ -878,7 +862,7 @@ class BookingNotificationRecipientsIT extends RealTransactionSpringTestBase {
                                 permissionGate.lockShared();
                                 // Both writers own their independent instrument rows before either
                                 // enters configuration creation. Exercise the real target locks;
-                                // recipient and generator borrow assertions still cover creation.
+                                // the borrow assertion still covers creation.
                                 sessionFactory
                                     .getCurrentSession()
                                     .createNativeQuery(
@@ -920,9 +904,6 @@ class BookingNotificationRecipientsIT extends RealTransactionSpringTestBase {
           0,
           stackBorrows.get(),
           "recipient selection, subscription reads and default insertion must join the caller");
-      assertTrue(
-          generatorBorrows.get() >= requestCount,
-          "identifier-generator borrows are explicitly accounted for");
     } finally {
       startBookings.countDown();
       admission.forEach(CountDownLatch::countDown);
