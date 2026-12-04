@@ -304,6 +304,29 @@ describe("AMOLED", () => {
     expect(document.documentElement).not.toHaveClass("amoled");
   });
 
+  it("tells the page's MUI roots the stored choice, not an event's replaced value", async () => {
+    store("dark", "dark");
+    const { initColorMode } = await loadOnDarkModePage();
+    initColorMode();
+    // Registered after initColorMode, as the MUI roots are.
+    const { events, stop } = recordStorageEvents();
+
+    // The other tab chose AMOLED and then dark before this tab caught up.
+    window.dispatchEvent(
+      new StorageEvent("storage", {
+        key: MUI_DARK_SCHEME_STORAGE_KEY,
+        newValue: "amoled",
+        storageArea: window.localStorage,
+      }),
+    );
+    stop();
+
+    expect(events).toEqual([
+      [MUI_DARK_SCHEME_STORAGE_KEY, "dark"],
+      [MUI_MODE_STORAGE_KEY, "dark"],
+    ]);
+  });
+
   it("waits for a legacy page's dark stylesheets when another tab switches", async () => {
     store("light", "dark");
     const { initColorMode } = await loadOnDarkModePage();
