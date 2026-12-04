@@ -69,7 +69,7 @@ public class PermissionUtilsTest {
     write.setIdConstraint(new IdConstraint(EXPECTED_ID));
     read.setIdConstraint(new IdConstraint(EXPECTED_ID));
 
-    Set<Permission> perms = new HashSet<Permission>();
+    Set<Permission> perms = new LinkedHashSet<>();
     perms.add(read);
     perms.add(write);
     // read was 1st, so is first found
