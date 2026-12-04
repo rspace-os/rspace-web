@@ -232,6 +232,16 @@ describe("SpecifiedStorageTemperature", () => {
     expect(screen.getByRole("combobox")).toHaveAttribute("aria-disabled", "true");
   });
 
+  test("A value below absolute zero with too many decimal places also blocks the unit switch.", async () => {
+    const user = userEvent.setup();
+    render(<Harness initial={range(2, 8, CELSIUS)} />);
+
+    await user.clear(minField());
+    await user.type(minField(), "-300.1234");
+
+    expect(screen.getByRole("combobox")).toHaveAttribute("aria-disabled", "true");
+  });
+
   test("A value below absolute zero can still be corrected by switching unit.", async () => {
     const user = userEvent.setup();
     render(<Harness initial={range(2, 8, CELSIUS)} />);
@@ -243,7 +253,7 @@ describe("SpecifiedStorageTemperature", () => {
     expect(minField()).toHaveValue("-26.85");
   });
 
-  test("Unticking the field in a batch edit clears its reported error.", async () => {
+  test("Unticking the field in a batch edit clears its reported error, and ticking it restores it.", async () => {
     const user = userEvent.setup();
     const onErrorStateChange = vi.fn<(hasError: boolean) => void>();
     render(<Harness initial={range(2, 8, CELSIUS)} canUntick onErrorStateChange={onErrorStateChange} />);
@@ -252,7 +262,9 @@ describe("SpecifiedStorageTemperature", () => {
     await user.type(minField(), "-300");
     expect(onErrorStateChange).toHaveBeenLastCalledWith(true);
     await user.click(screen.getByRole("checkbox"));
-
     expect(onErrorStateChange).toHaveBeenLastCalledWith(false);
+    await user.click(screen.getByRole("checkbox"));
+
+    expect(onErrorStateChange).toHaveBeenLastCalledWith(true);
   });
 });
