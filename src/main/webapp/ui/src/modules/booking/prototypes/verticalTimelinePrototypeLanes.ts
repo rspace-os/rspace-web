@@ -1,4 +1,4 @@
-// PROTOTYPE ONLY. Shared lane placement for the Codex vertical timeline stories.
+// PROTOTYPE ONLY. Shared lane placement for the vertical day timeline and calendar aside stories.
 import type { DayTimelineEvent } from "@/modules/booking/components/DayTimeline";
 
 export function positionPrototypeEvents(events: readonly DayTimelineEvent[]) {

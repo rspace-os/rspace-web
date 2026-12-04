@@ -21,8 +21,8 @@ import {
   prototypeDisplayTimezone,
   RepeatControls,
   useFixturePreview,
-} from "./RecurringBookingCodexPreview.story";
-import { type CodexRule, type CodexScenario, codexScenarios } from "./recurringBookingCodexFixtures";
+} from "./RecurringBookingPreviewOccurrences.story";
+import { type PreviewRule, type PreviewScenario, previewScenarios } from "./recurringBookingPreviewFixtures";
 
 export type Inspection = Record<string, unknown>;
 
@@ -41,11 +41,11 @@ function BookingFormExample({
   pending = false,
   showPreview = true,
 }: {
-  scenarioKey: CodexScenario;
+  scenarioKey: PreviewScenario;
   fixtureVersion: number;
   preview: ReturnType<typeof useFixturePreview>;
-  rule: CodexRule;
-  onRuleChange: (rule: CodexRule) => void;
+  rule: PreviewRule;
+  onRuleChange: (rule: PreviewRule) => void;
   onFormStateChange: (state: BookingFormState) => void;
   onLoadFixture: () => void;
   allowReviewOnConflict?: boolean;
@@ -55,7 +55,7 @@ function BookingFormExample({
   pending?: boolean;
   showPreview?: boolean;
 }) {
-  const scenario = codexScenarios[scenarioKey];
+  const scenario = previewScenarios[scenarioKey];
   const formId = `review-booking-${scenarioKey}-${fixtureVersion}`;
   const formContainerRef = useRef<HTMLDivElement>(null);
   const draftBridge = useBookingTimelineDraft();
@@ -175,12 +175,12 @@ export function InlineConcept({
   reportState,
   onLoadFixture,
 }: {
-  scenarioKey: CodexScenario;
+  scenarioKey: PreviewScenario;
   fixtureVersion: number;
   reportState: (state: Inspection) => void;
   onLoadFixture: () => void;
 }) {
-  const scenario = codexScenarios[scenarioKey];
+  const scenario = previewScenarios[scenarioKey];
   const [formState, setFormState] = useState<BookingFormState>();
   const [rule, setRule] = useState(scenario.rule);
   const preview = useFixturePreview(scenarioKey, rule, formState);
@@ -256,12 +256,12 @@ export function ReviewConcept({
   reportState,
   onLoadFixture,
 }: {
-  scenarioKey: CodexScenario;
+  scenarioKey: PreviewScenario;
   fixtureVersion: number;
   reportState: (state: Inspection) => void;
   onLoadFixture: () => void;
 }) {
-  const scenario = codexScenarios[scenarioKey];
+  const scenario = previewScenarios[scenarioKey];
   const [formState, setFormState] = useState<BookingFormState>();
   const [rule, setRule] = useState(scenario.rule);
   const preview = useFixturePreview(scenarioKey, rule, formState);

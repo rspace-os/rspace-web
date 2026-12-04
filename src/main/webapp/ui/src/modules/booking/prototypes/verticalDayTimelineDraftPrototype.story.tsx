@@ -1,4 +1,4 @@
-// PROTOTYPE ONLY (Opus 5.5). Throwaway shared code for the vertical day timeline stories; do not import from production.
+// PROTOTYPE ONLY. Throwaway shared code for the vertical day timeline stories; do not import from production.
 /* biome-ignore-all lint/style/noJsxLiterals: throwaway prototype copy is intentionally not entering the translation catalog. */
 import { Temporal } from "@js-temporal/polyfill";
 import {
@@ -35,8 +35,8 @@ import {
   GUTTER_PX,
   MIN_LANE_PX,
   MIN_TARGET_PX,
-} from "./VerticalDayTimelineOpusViews.story";
-import type { DayQueryFixture, FixtureEvent } from "./verticalDayTimelineOpusFixtures";
+} from "./VerticalDayTimelineDraftViews.story";
+import type { DayQueryFixture, FixtureEvent } from "./verticalDayTimelineDraftFixtures";
 import {
   type AdjustMode,
   adjustRange,
@@ -48,7 +48,7 @@ import {
   placeInLanes,
   sameRange,
   slotGrid,
-} from "./verticalDayTimelineOpusModel";
+} from "./verticalDayTimelineDraftModel";
 
 // ---------------------------------------------------------------------------
 // Simulated availability policy (prototype stand-in for the shared draft-availability hook)

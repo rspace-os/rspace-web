@@ -1,4 +1,4 @@
-// PROTOTYPE ONLY (Opus 5.5). Production BookingForm with a vertical day-schedule aside; all data stays in memory.
+// PROTOTYPE ONLY. Production BookingForm with a vertical day-schedule aside; all data stays in memory.
 /* biome-ignore-all lint/style/noJsxLiterals: throwaway prototype copy is intentionally not entering the translation catalog. */
 import type { Meta, StoryObj } from "@storybook/tanstack-react";
 import { ChevronDownIcon, SaveIcon, XIcon } from "lucide-react";
@@ -23,8 +23,8 @@ import {
   SCENARIOS,
   type Scenario,
   type ScenarioId,
-} from "./verticalDayTimelineOpusFixtures";
-import { formatInterval, sameDraft } from "./verticalDayTimelineOpusModel";
+} from "./verticalDayTimelineDraftFixtures";
+import { formatInterval, sameDraft } from "./verticalDayTimelineDraftModel";
 import {
   type AvailabilityFixture,
   DraftReadout,
@@ -34,7 +34,7 @@ import {
   PrototypeControls,
   useSimulatedDayQuery,
   VerticalDayTimeline,
-} from "./verticalDayTimelineOpusPrototype.story";
+} from "./verticalDayTimelineDraftPrototype.story";
 
 type Mode = "add" | "edit";
 type Args = {
@@ -296,7 +296,7 @@ function BookingPage({
   );
 }
 
-function BookingFormCalendarAsideOpusPrototype(args: Args) {
+function BookingFormDayScheduleAsidePrototype(args: Args) {
   const [scenarioId, setScenarioId] = React.useState(args.scenarioId);
   const [query, setQuery, retry] = useSimulatedDayQuery(args.query);
   const [availability, setAvailability] = React.useState(args.availability);
@@ -368,8 +368,8 @@ function BookingFormCalendarAsideOpusPrototype(args: Args) {
 }
 
 const meta = {
-  title: "Booking/Prototypes/Booking form calendar aside (Opus 5.5)",
-  component: BookingFormCalendarAsideOpusPrototype,
+  title: "Booking/Prototypes/Booking form day-schedule aside",
+  component: BookingFormDayScheduleAsidePrototype,
   parameters: { layout: "fullscreen" },
   args: { mode: "add", scenarioId: "standard", query: "ready", availability: "ok", hourHeight: 72 },
   argTypes: {
@@ -380,7 +380,7 @@ const meta = {
     hourHeight: { control: "select", options: HOUR_HEIGHT_OPTIONS.map((option) => option.value) },
     frameWidth: { control: "number" },
   },
-  render: (args) => <BookingFormCalendarAsideOpusPrototype key={JSON.stringify(args)} {...args} />,
+  render: (args) => <BookingFormDayScheduleAsidePrototype key={JSON.stringify(args)} {...args} />,
   decorators: [
     (Story) => (
       <I18nRoot namespaces={["booking", "common"]}>
@@ -388,7 +388,7 @@ const meta = {
       </I18nRoot>
     ),
   ],
-} satisfies Meta<typeof BookingFormCalendarAsideOpusPrototype>;
+} satisfies Meta<typeof BookingFormDayScheduleAsidePrototype>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;

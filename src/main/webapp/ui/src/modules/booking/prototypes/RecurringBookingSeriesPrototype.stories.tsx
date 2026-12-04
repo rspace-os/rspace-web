@@ -7,10 +7,10 @@ import type { Meta, StoryObj } from "@storybook/tanstack-react";
 import { HttpResponse, http } from "msw";
 import { apiV2TokenHandler } from "@/__tests__/mocks/oauthTokenMocks";
 import I18nRoot from "@/modules/common/i18n/I18nRoot";
-import { CreateRecurringPrototype } from "./RecurringBookingFableCreate.story";
-import { SeriesInListsPrototype } from "./RecurringBookingFableLists.story";
-import { CONFLICTING_RULE, DEFAULT_RULE, listEnvelope, storedBookings } from "./RecurringBookingFableModel";
-import { ScopePrototype } from "./RecurringBookingFableSeries.story";
+import { CreateRecurringPrototype } from "./RecurringBookingSeriesCreate.story";
+import { SeriesInListsPrototype } from "./RecurringBookingSeriesLists.story";
+import { CONFLICTING_RULE, DEFAULT_RULE, listEnvelope, storedBookings } from "./RecurringBookingSeriesModel";
+import { ScopePrototype } from "./RecurringBookingSeriesScope.story";
 import { startPrototypeMocks } from "./recurringBookingPrototypeMocks.story";
 
 const refused = () =>
@@ -46,7 +46,7 @@ function RecurringBookingPrototype({ story }: { story: "create" | "createConflic
 }
 
 const meta = {
-  title: "Booking/Prototypes/Recurring Bookings (Fable 5.1)",
+  title: "Booking/Prototypes/Recurring Bookings (Series and Edit Scope)",
   component: RecurringBookingPrototype,
   parameters: { layout: "fullscreen" },
   beforeEach: async () => {
