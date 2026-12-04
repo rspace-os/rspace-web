@@ -27,6 +27,19 @@ describe("Languages entry point", () => {
     expect(languagesArea().childElementCount).toBe(1);
   });
 
+  test("loads again after Retry when the first load failed", async () => {
+    const restoreReads = configPage.settings.failReads();
+    await sectionPage.open();
+    await expect
+      .element(sectionPage.alert.getByText("The language settings could not be loaded.", { exact: true }))
+      .toBeVisible();
+
+    restoreReads();
+    await sectionPage.retry.click();
+    await expect.element(sectionPage.heading).toBeVisible();
+    await expect.element(sectionPage.alert).not.toBeInTheDocument();
+  });
+
   test("survives a legacy section that answers after Languages opened", async () => {
     await sectionPage.systemSettingsButton.click();
     await expect.poll(() => configPage.legacyResponsePending()).toBe(true);

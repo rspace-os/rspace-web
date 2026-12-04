@@ -80,6 +80,13 @@ function shippedLanguages(): Omit<AdminLanguage, "enabled">[] {
   return SHIPPED.map(([tag, englishName, nativeName]) => ({ tag, englishName, nativeName, required: tag === "en-US" }));
 }
 
+function problem(status: number, title: string, code: string) {
+  return HttpResponse.json<ApiV2Problem>(
+    { type: "about:blank", title, status, code, detail: title },
+    { status, headers: { "Content-Type": "application/problem+json" } },
+  );
+}
+
 type StoredSettings = {
   enabled: string[];
   defaultLanguage: string;
@@ -94,6 +101,7 @@ export function languageSettingsServer(initial: Omit<StoredSettings, "version">)
   const patches: AdminLanguageSettingsPatch[] = [];
   // While set, every read waits for it.
   let heldReads: Promise<void> | undefined;
+  let failingReads = false;
   const etag = () => `"v${state.version}"`;
   const body = (): AdminLanguageSettings => ({
     languages: shippedLanguages().map((language) => ({ ...language, enabled: state.enabled.includes(language.tag) })),
@@ -104,20 +112,12 @@ export function languageSettingsServer(initial: Omit<StoredSettings, "version">)
   const handlers: RequestHandler[] = [
     http.get("/api/v2/admin/language-settings", async () => {
       await heldReads;
+      if (failingReads) return problem(403, "Forbidden", "errors.api.v2.forbidden");
       return HttpResponse.json(body(), { headers: { ETag: etag() } });
     }),
     http.patch("/api/v2/admin/language-settings", async ({ request }) => {
       if (request.headers.get("If-Match") !== etag()) {
-        return HttpResponse.json<ApiV2Problem>(
-          {
-            type: "about:blank",
-            title: "Precondition Failed",
-            status: 412,
-            code: "errors.api.v2.preconditionFailed",
-            detail: "The settings changed since they were read.",
-          },
-          { status: 412, headers: { "Content-Type": "application/problem+json" } },
-        );
+        return problem(412, "Precondition Failed", "errors.api.v2.preconditionFailed");
       }
       const patch = (await request.json()) as AdminLanguageSettingsPatch;
       patches.push(patch);
@@ -138,6 +138,13 @@ export function languageSettingsServer(initial: Omit<StoredSettings, "version">)
     changeElsewhere(change: Partial<Omit<StoredSettings, "version">>) {
       Object.assign(state, change);
       state.version++;
+    },
+    /** Fails every read with a 403, which is not retried, until the returned function restores them. */
+    failReads(): () => void {
+      failingReads = true;
+      return () => {
+        failingReads = false;
+      };
     },
     /** Holds every read until the returned function releases them. */
     holdReads(): () => void {
