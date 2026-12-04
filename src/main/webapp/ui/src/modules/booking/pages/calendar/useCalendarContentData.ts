@@ -36,7 +36,13 @@ import { useCalendarAvailabilityLayout } from "./availability/useCalendarAvailab
 import type { CalendarFilterPanelKind } from "./CalendarFilterPanels";
 import { calendarEventSourceConfig } from "./calendarEventSourceConfig";
 import { useCalendarEvents } from "./calendarEvents";
-import { type CalendarView, calendarDates, calendarLayouts, calendarViews } from "./calendarLayoutUtils";
+import {
+  type CalendarLayout,
+  type CalendarView,
+  calendarDates,
+  calendarLayouts,
+  calendarViews,
+} from "./calendarLayoutUtils";
 
 const eventOwnerPreset = { ...ownerPreset, field: "targetOwner" as SearchSelector<BookingListDocument> };
 const eventOwnerField = { ...ownerPresetField, name: "targetOwner" as FieldName<BookingListDocument> };
@@ -56,6 +62,13 @@ const calendarViewParser = parseAsStringLiteral(calendarViews).withDefault("day"
 const calendarLayoutParser = parseAsStringLiteral(calendarLayouts)
   .withDefault("resources")
   .withOptions(calendarSearchOptions);
+
+/** Availability shows one day. Resources has no month, so a link asking for it opens the week, as switching does. */
+function effectiveView(layout: CalendarLayout, requestedView: CalendarView): CalendarView {
+  if (layout === "availability") return "day";
+  if (layout === "resources" && requestedView === "month") return "week";
+  return requestedView;
+}
 
 function andFilters<TDocument>(
   filters: readonly (FilterExpression<TDocument> | null | undefined)[],
@@ -142,9 +155,7 @@ export function useCalendarContentData() {
   const { data: currentUser } = useCurrentUserQuery();
   const [requestedView, setView] = useQueryState("view", calendarViewParser);
   const [layout] = useQueryState("layout", calendarLayoutParser);
-  // Month is not offered in Resources, so a link asking for it opens the week, as switching layouts does.
-  const view: CalendarView =
-    layout === "availability" ? "day" : layout === "resources" && requestedView === "month" ? "week" : requestedView;
+  const view = effectiveView(layout, requestedView);
   const [resettingControls, setResettingControls] = React.useState(false);
   const preferences = useBookingDisplayPreferences();
   const beginCreation = useBookingCreationStore((state) => state.beginCreation);
