@@ -13,6 +13,17 @@ export type BookingInstrumentTimeTooltipProps = {
   children?: ReactNode;
 };
 
+function formatInterval(
+  formatter: Intl.DateTimeFormat,
+  start: Temporal.Instant | string | undefined,
+  end: Temporal.Instant | string | undefined,
+): string {
+  if (!start) return "";
+  const from = formatter.format(Temporal.Instant.from(start).epochMilliseconds);
+  if (!end) return from;
+  return `${from} – ${formatter.format(Temporal.Instant.from(end).epochMilliseconds)}`;
+}
+
 export function BookingInstrumentTimeTooltip({
   start,
   end,
@@ -40,12 +51,7 @@ export function BookingInstrumentTimeTooltip({
     timeZoneName: "shortOffset",
     timeZone: instrumentTimeZone ?? "UTC",
   });
-  const dateTime =
-    start && end
-      ? `${formatter.format(Temporal.Instant.from(start).epochMilliseconds)} – ${formatter.format(Temporal.Instant.from(end).epochMilliseconds)}`
-      : start
-        ? formatter.format(Temporal.Instant.from(start).epochMilliseconds)
-        : "";
+  const dateTime = formatInterval(formatter, start, end);
   const tooltipTrigger = trigger ?? (
     <button
       type="button"
