@@ -258,6 +258,8 @@ function journal($, extensions = default_extensions) {
               displayStatus(data.editStatus);
             }
             signatureRecalculateStatus();
+
+            methods._showLoadedEntry(data);
           }
         });
     },
@@ -279,31 +281,31 @@ function journal($, extensions = default_extensions) {
 
       journalPrivateVars.selectedRecordId = data.id;
       journalPrivateVars.recordPosition = data.position;
+    },
 
-      // delay by 1 seconds for HTML to be set in div
-      setTimeout(function() {
-        journalPrivateVars.journalEmpty = false;
-        journalPrivateVars.pageName = data.name;
+    // Called after loadEntry has set editable/isEditable for this entry, which the header update reads.
+    _showLoadedEntry: function(data) {
+      journalPrivateVars.journalEmpty = false;
+      journalPrivateVars.pageName = data.name;
 
-        if (data.name == "NO_RESULT") {
-          // call reverse action
-          methods._statusMessage(RS.msg("legacyjs.workspace.journal.noMoreRecordsInDirection"));
-          if (journalPrivateVars.recordPosition < 0) {
-            methods._nextPage();
-          } else {
-            methods._previousPage();
-          }
+      if (data.name == "NO_RESULT") {
+        // call reverse action
+        methods._statusMessage(RS.msg("legacyjs.workspace.journal.noMoreRecordsInDirection"));
+        if (journalPrivateVars.recordPosition < 0) {
+          methods._nextPage();
         } else {
-          methods._loadPage();
+          methods._previousPage();
         }
-        $("#prevEntryButton, #prevEntryButton_mobile").toggle(canSeeNotebook && journalPrivateVars.recordPosition > 0);
-        $("#nextEntryButton, #nextEntryButton_mobile").toggle(canSeeNotebook && journalPrivateVars.recordPosition < journalPrivateVars.entryCount - 1);
-        repositionEntryNavButtons();
+      } else {
+        methods._loadPage();
+      }
+      $("#prevEntryButton, #prevEntryButton_mobile").toggle(canSeeNotebook && journalPrivateVars.recordPosition > 0);
+      $("#nextEntryButton, #nextEntryButton_mobile").toggle(canSeeNotebook && journalPrivateVars.recordPosition < journalPrivateVars.entryCount - 1);
+      repositionEntryNavButtons();
 
-        window.dispatchEvent(new CustomEvent("listOfMaterialInit"));
-        window.dispatchEvent(new CustomEvent("extWorkFlows-init"));
-        window.dispatchEvent(new CustomEvent("jupyterNotebooks-init"));
-      }, 800);
+      window.dispatchEvent(new CustomEvent("listOfMaterialInit"));
+      window.dispatchEvent(new CustomEvent("extWorkFlows-init"));
+      window.dispatchEvent(new CustomEvent("jupyterNotebooks-init"));
     },
 
     _updateTopHeaderWithEntryData: function() {
