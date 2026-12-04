@@ -83,9 +83,18 @@ export function BaseUiLanguageMenuStory({
   );
 }
 
-/** The MUI page app bar with its Language entry, as the JSP, Inventory, Gallery and Apps pages render it. */
-export function MuiLanguageMenuStory({ reload }: { reload?: () => void }) {
-  const [queryClient] = useState(storyQueryClient);
+/**
+ * The MUI page app bar with its Language entry, as the JSP, Inventory, Gallery and Apps pages render it. Pass a query
+ * client to share it with another React root on the page.
+ */
+export function MuiLanguageMenuStory({
+  queryClient: shared,
+  reload,
+}: {
+  queryClient?: QueryClient;
+  reload?: () => void;
+}) {
+  const [queryClient] = useState(() => shared ?? storyQueryClient());
   return (
     <StyledEngineProvider injectFirst>
       <ThemeProvider theme={createAccentedTheme(testAccentColor)}>
