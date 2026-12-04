@@ -32,6 +32,15 @@ import org.springframework.stereotype.Repository;
 @Repository("groupDao")
 public class GroupDaoHibernateImpl extends GenericDaoHibernate<Group, Long> implements GroupDao {
 
+  @Override
+  public void setPublicationAllowed(Long groupId, boolean allowed) {
+    getSession()
+        .createMutationQuery("update Group set publicationAllowed = :allowed where id = :id")
+        .setParameter("allowed", allowed)
+        .setParameter("id", groupId)
+        .executeUpdate();
+  }
+
   public GroupDaoHibernateImpl() {
     super(Group.class);
   }
