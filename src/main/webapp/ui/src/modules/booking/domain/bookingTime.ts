@@ -418,7 +418,12 @@ export function formatBookingPeriod(
   });
 }
 
-/** Format both endpoints without Intl range elision or added date fields. */
+/**
+ * Formats two instants as a range. A time-only formatter (no date field, `dateStyle` included, and no time zone name)
+ * uses Intl's range format, which shares the day period, when both instants fall on the same local date and format
+ * differently. Every other range keeps both endpoints whole: Intl would add dates to an overnight range and merge the
+ * repeated clock-change hour, and a shown offset or date already tells the endpoints apart.
+ */
 export function formatInstantRange(
   formatter: Intl.DateTimeFormat,
   start: Date | number,
@@ -426,7 +431,29 @@ export function formatInstantRange(
   separator: "–" | " – " = "–",
 ): string {
   const values = { start: formatter.format(start), end: formatter.format(end), lng: bookingLocale() };
+  if (separator === "–" && values.start !== values.end && isTimeOnly(formatter) && sameLocalDate(formatter, start, end))
+    return formatter.formatRange(start, end);
   return separator === " – " ? i18n.t("booking:time.dateTimeRange", values) : i18n.t("booking:time.range", values);
+}
+
+function isTimeOnly(formatter: Intl.DateTimeFormat): boolean {
+  const options = formatter.resolvedOptions();
+  return [
+    options.era,
+    options.year,
+    options.month,
+    options.day,
+    options.weekday,
+    options.dateStyle,
+    options.timeZoneName,
+  ].every((option) => option === undefined);
+}
+
+function sameLocalDate(formatter: Intl.DateTimeFormat, start: Date | number, end: Date | number): boolean {
+  const { timeZone } = formatter.resolvedOptions();
+  const localDate = (value: Date | number) =>
+    Temporal.Instant.fromEpochMilliseconds(Number(value)).toZonedDateTimeISO(timeZone).toPlainDate();
+  return localDate(start).equals(localDate(end));
 }
 
 export function formatAgendaPeriod(
