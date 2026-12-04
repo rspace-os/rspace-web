@@ -1522,7 +1522,7 @@ export default interface Resources {
         "missingActualMass": "Define actual mass before updating linked inventory stock.",
         "molecule": "Molecule",
         "moleculeCannotBeUpdated": "This molecule cannot be updated.",
-        "negativeFieldError": "{field} cannot be negative",
+        "negativeFieldError": "{field} cannot be negative.",
         "noDataToSave": "No stoichiometry data to save",
         "noDataToUpdateStock": "No stoichiometry data available to update stock",
         "nonMassInventoryQuantity": "Inventory stock updates are currently only supported for item quantities expressed in mass (e.g. grams). Volumetric quantities (e.g. mL) are not yet supported.",
@@ -1574,6 +1574,12 @@ export default interface Resources {
           "product": "Product",
           "reactant": "Reactant",
           "reagent": "Reagent"
+        },
+        "rowUpdateErrorTitle": "Change not applied",
+        "rowUpdateUnexpectedError": "Something went wrong while updating the table. Please try again.",
+        "validation": {
+          "limitingEquivalentMustBeGreaterThanZero": "The limiting reagent must have an Equivalent greater than 0.",
+          "mustBeGreaterThanZero": "{field} must be greater than 0."
         }
       },
       "tableToolbar": {

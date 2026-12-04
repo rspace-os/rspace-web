@@ -4,6 +4,38 @@ import type { InventoryQuantityQueryResult } from "@/modules/inventory/queries";
 import { convertFromGrams, getQuantityUnitSymbol, isMassUnit } from "@/modules/inventory/utils";
 import type { EditableMolecule } from "./types";
 
+/**
+ * An edit the user can correct. The message is translated and safe to show.
+ */
+export class StoichiometryValidationError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "StoichiometryValidationError";
+  }
+}
+
+function equivalentMustBePositiveError(): StoichiometryValidationError {
+  return new StoichiometryValidationError(
+    i18n.t("common:stoichiometry.table.validation.mustBeGreaterThanZero", {
+      field: i18n.t("common:stoichiometry.table.columns.equivalent"),
+    }),
+  );
+}
+
+function limitingEquivalentMustBePositiveError(): StoichiometryValidationError {
+  return new StoichiometryValidationError(
+    i18n.t("common:stoichiometry.table.validation.limitingEquivalentMustBeGreaterThanZero"),
+  );
+}
+
+function isPositiveNumber(value: number | null): value is number {
+  return value !== null && Number.isFinite(value) && value > 0;
+}
+
+export function findLimitingReagent(molecules: ReadonlyArray<EditableMolecule>): EditableMolecule | undefined {
+  return molecules.find((m) => m.limitingReagent && m.role === "REACTANT");
+}
+
 export type InventoryUpdateSelectionDisabledReason =
   | "missingInventoryLink"
   | "linkedStockUnavailable"
@@ -267,8 +299,12 @@ function calculateNonLimitingReagentExcess(
 }
 
 function calculateActualYieldOrExcess(molecule: EditableMolecule, limitingReagentMoles: number): number | null {
-  if (molecule.coefficient === null || molecule.molecularWeight === null) {
-    throw new Error("Cannot calculate yield or excess for molecule with missing coefficient or molecular weight");
+  if (molecule.molecularWeight === null) {
+    throw new Error("Cannot calculate yield or excess for molecule with missing molecular weight");
+  }
+
+  if (!isPositiveNumber(molecule.coefficient)) {
+    return null;
   }
 
   if (molecule.role === "PRODUCT") {
@@ -305,13 +341,9 @@ function clearActualYieldAndExcess(molecules: ReadonlyArray<EditableMolecule>): 
 }
 
 function updateYieldAndExcess(molecules: ReadonlyArray<EditableMolecule>): ReadonlyArray<EditableMolecule> {
-  const limitingReagent = molecules.find((m) => m.limitingReagent && m.role === "REACTANT");
-  if (!limitingReagent || limitingReagent.actualAmount === null) {
+  const limitingReagent = findLimitingReagent(molecules);
+  if (!limitingReagent || limitingReagent.actualAmount === null || !isPositiveNumber(limitingReagent.coefficient)) {
     return clearActualYieldAndExcess(molecules);
-  }
-
-  if (limitingReagent.coefficient === null) {
-    throw new Error("Limiting reagent must have a valid coefficient");
   }
 
   const limitingReagentMoles =
@@ -332,17 +364,16 @@ function normaliseCoefficients(
   limitingReagent: EditableMolecule,
 ): ReadonlyArray<EditableMolecule> {
   const limitingCoefficient = limitingReagent.coefficient;
-  if (!limitingCoefficient) {
-    throw new Error("Limiting reagent must have a valid coefficient");
+  if (!isPositiveNumber(limitingCoefficient)) {
+    throw limitingEquivalentMustBePositiveError();
   }
 
-  if (molecules.find((m) => m.coefficient === null)) {
-    throw new Error("All molecules must have a valid coefficient");
-  }
-
+  // Legacy rows may have no Equivalent; they stay null until the user sets one.
   return produce(molecules, (draftMolecules) => {
     for (const molecule of draftMolecules) {
-      molecule.coefficient = (molecule.coefficient as number) / limitingCoefficient;
+      if (molecule.coefficient !== null) {
+        molecule.coefficient = molecule.coefficient / limitingCoefficient;
+      }
     }
   });
 }
@@ -352,17 +383,40 @@ function applyMassByRatio(molecules: ReadonlyArray<EditableMolecule>, ratio: num
     return molecules;
   }
 
-  if (molecules.find((m) => m.coefficient === null || m.molecularWeight === null)) {
-    throw new Error("All molecules must have valid coefficient and molecular weight to apply mass by ratio");
+  if (molecules.find((m) => m.molecularWeight === null)) {
+    throw new Error("All molecules must have a valid molecular weight to apply mass by ratio");
   }
 
   return produce(molecules, (draftMolecules) => {
     for (const molecule of draftMolecules) {
       const { coefficient, molecularWeight } = molecule;
-      // @ts-expect-error These are pre-checked above
-      molecule.mass = coefficient * ratio * molecularWeight;
+      if (coefficient !== null && molecularWeight !== null) {
+        molecule.mass = coefficient * ratio * molecularWeight;
+      }
     }
   });
+}
+
+/*
+ * A previous Equivalent of 0 or null (legacy data) cannot be scaled from, so
+ * the mass is derived from the limiting reagent instead, when there is one.
+ */
+function massForNewCoefficient(
+  molecule: EditableMolecule,
+  newCoefficient: number,
+  limitingReagent: EditableMolecule | undefined,
+): EditableMolecule["mass"] {
+  if (isPositiveNumber(molecule.coefficient)) {
+    return molecule.mass === null ? null : molecule.mass * (newCoefficient / molecule.coefficient);
+  }
+  if (!limitingReagent || limitingReagent.id === molecule.id || molecule.molecularWeight === null) {
+    return molecule.mass;
+  }
+  const limitingMoles = calculateMoles(limitingReagent.mass, limitingReagent.molecularWeight);
+  if (limitingMoles === null || !isPositiveNumber(limitingReagent.coefficient)) {
+    return molecule.mass;
+  }
+  return ((newCoefficient * limitingMoles) / limitingReagent.coefficient) * molecule.molecularWeight;
 }
 
 type CalculateUpdatedMoleculesOptions = {
@@ -452,11 +506,10 @@ export function calculateUpdatedMolecules(
   }
 
   if (beforeMolecule.mass !== editedRow.mass) {
-    if (editedRow.limitingReagent) {
-      const limitingReagent = allMolecules.find((m) => m.limitingReagent);
-      if (!limitingReagent) throw new Error("No limiting reagent defined");
-      if (limitingReagent.coefficient === null) {
-        throw new Error("Limiting reagent coefficient is undefined");
+    const limitingReagent = findLimitingReagent(allMolecules);
+    if (limitingReagent?.id === editedRow.id) {
+      if (!isPositiveNumber(limitingReagent.coefficient)) {
+        throw limitingEquivalentMustBePositiveError();
       }
       const limitingReagentMoles = calculateMoles(editedRow.mass, limitingReagent.molecularWeight);
       const ratio = limitingReagentMoles === null ? null : limitingReagentMoles / limitingReagent.coefficient;
@@ -471,11 +524,10 @@ export function calculateUpdatedMolecules(
     }
     const mass = editedRow.moles * beforeMolecule.molecularWeight;
 
-    if (editedRow.limitingReagent) {
-      const limitingReagent = allMolecules.find((m) => m.limitingReagent);
-      if (!limitingReagent) throw new Error("No limiting reagent defined");
-      if (limitingReagent.coefficient === null) {
-        throw new Error("Limiting reagent coefficient weight is undefined");
+    const limitingReagent = findLimitingReagent(allMolecules);
+    if (limitingReagent?.id === editedRow.id) {
+      if (!isPositiveNumber(limitingReagent.coefficient)) {
+        throw limitingEquivalentMustBePositiveError();
       }
       const ratio = editedRow.moles / limitingReagent.coefficient;
 
@@ -509,7 +561,7 @@ export function calculateUpdatedMolecules(
         });
       }),
     );
-    const newLimitingReagent = updatedMolecules.find((m) => m.limitingReagent);
+    const newLimitingReagent = findLimitingReagent(updatedMolecules);
     if (!newLimitingReagent) {
       throw new Error("No limiting reagent found after update");
     }
@@ -517,17 +569,18 @@ export function calculateUpdatedMolecules(
   }
 
   if (beforeMolecule.coefficient !== editedRow.coefficient) {
-    if (beforeMolecule.coefficient === null || editedRow.coefficient === null) {
-      throw new Error("Molecule coefficient is undefined");
+    const newCoefficient = editedRow.coefficient;
+    if (!isPositiveNumber(newCoefficient)) {
+      throw equivalentMustBePositiveError();
     }
-    const changeInCoefficient = editedRow.coefficient / beforeMolecule.coefficient;
+    const limitingReagent = findLimitingReagent(allMolecules);
     const updatedMolecules = applyChanges({
-      coefficient: editedRow.coefficient,
-      mass: beforeMolecule.mass === null ? null : beforeMolecule.mass * changeInCoefficient,
+      coefficient: newCoefficient,
+      mass: massForNewCoefficient(beforeMolecule, newCoefficient, limitingReagent),
     });
-    const newLimitingReagent = updatedMolecules.find((m) => m.limitingReagent);
+    const newLimitingReagent = findLimitingReagent(updatedMolecules);
     if (!newLimitingReagent) {
-      throw new Error("No limiting reagent found after update");
+      return updateYieldAndExcess(updatedMolecules);
     }
     return updateYieldAndExcess(normaliseCoefficients(updatedMolecules, newLimitingReagent));
   }
