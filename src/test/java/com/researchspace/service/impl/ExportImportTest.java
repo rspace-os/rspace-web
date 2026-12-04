@@ -22,6 +22,7 @@ import com.researchspace.properties.IPropertyHolder;
 import com.researchspace.service.CommunicationManager;
 import com.researchspace.service.JsonMessageSource;
 import com.researchspace.service.MessageSourceUtils;
+import com.researchspace.service.archive.ArchiveExportServiceManager;
 import com.researchspace.service.archive.PdfWordExportManager;
 import com.researchspace.service.archive.export.ExportFailureException;
 import jakarta.servlet.ServletOutputStream;
@@ -30,6 +31,8 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.Optional;
 import org.apache.commons.io.FileUtils;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -40,7 +43,9 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.http.HttpHeaders;
 import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.test.util.ReflectionTestUtils;
 
 @ExtendWith(MockitoExtension.class)
 public class ExportImportTest {
@@ -50,6 +55,7 @@ public class ExportImportTest {
   @Mock private IPropertyHolder properties;
   @Mock private CommunicationManager commMgr;
   @Mock private PdfWordExportManager pdfWordExportManager;
+  @Mock private ArchiveExportServiceManager archiveManager;
 
   @InjectMocks private ExportImportImpl exportImpl;
 
@@ -60,6 +66,7 @@ public class ExportImportTest {
     response = new MockHttpServletResponse();
     exportImpl.setResponseUtil(new ResponseUtil());
     exportImpl.setMessageSource(new MessageSourceUtils(new JsonMessageSource()));
+    ReflectionTestUtils.setField(exportImpl, "archiverServiceManagers", List.of(archiveManager));
   }
 
   @AfterEach
@@ -191,6 +198,19 @@ public class ExportImportTest {
     assertEquals(EXPECTED_RESPONSE + EXPECTED_RESPONSE, response.getContentAsString());
     // once for each case - with or without zip suffix
     verify(properties, times(2)).getExportFolderLocation();
+  }
+
+  @Test
+  public void aDownloadIsLabelledWithTheArchivesLanguageNotTheRequests() throws IOException {
+    FileUtils.write(newFile(folder, "file.zip"), "some data", StandardCharsets.UTF_8);
+    when(properties.getExportFolderLocation()).thenReturn(folder.getAbsolutePath());
+    when(archiveManager.getArchiveLanguage("file.zip")).thenReturn(Optional.of("fr-FR"));
+    // as the locale filter labels the download request
+    response.setHeader(HttpHeaders.CONTENT_LANGUAGE, "de-DE");
+
+    exportImpl.streamArchiveDownload("file.zip", response);
+
+    assertEquals("fr-FR", response.getHeader(HttpHeaders.CONTENT_LANGUAGE));
   }
 
   private static File newFile(File parent, String child) throws IOException {

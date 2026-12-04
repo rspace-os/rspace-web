@@ -32,4 +32,13 @@
         </insert>
     </changeSet>
 
+    <changeSet id="2026-12-04-archive-language" context="run" author="tchoi">
+        <comment>RSDEV-1215: record the language an archive's generated text is in, so its download
+            is labelled with that language rather than the one negotiated for the download request.
+            Null for archives made before this change.</comment>
+        <addColumn tableName="ArchivalCheckSum">
+            <column name="language" type="VARCHAR(35)"/>
+        </addColumn>
+    </changeSet>
+
 </databaseChangeLog>
