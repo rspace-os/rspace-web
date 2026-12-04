@@ -1,12 +1,14 @@
 import { Temporal } from "@js-temporal/polyfill";
-import { describe, expect, test } from "vitest";
+import { beforeAll, describe, expect, test } from "vitest";
 import { incrementFitsSchedule } from "@/modules/booking/domain/bookingIncrement";
+import appI18n from "@/modules/common/i18n";
 import {
   ALL_ISO_WEEKDAYS,
   coversInterval,
   customOpeningHours,
   effectiveHours,
   formatIsoWeekday,
+  formatOpeningRange,
   isOpenAllDay,
   longestOpeningMinutes,
   MAX_BOOKING_DURATION_MINUTES,
@@ -403,5 +405,21 @@ describe("Open all day", () => {
     [{ start: "16:00", end: "10:00" }, undefined],
   ])("remembers %o as %o", (hours, remembered) => {
     expect(customOpeningHours(hours)).toEqual(remembered);
+  });
+});
+
+describe("formatOpeningRange", () => {
+  beforeAll(async () => {
+    appI18n.addResourceBundle(
+      "en-US",
+      "booking",
+      (await import("@/modules/common/i18n/locales/en-US/booking.json")).default,
+    );
+  });
+
+  test("prints a 24:00 close as the following midnight", () => {
+    const range = formatOpeningRange({ start: "22:00", end: "24:00" }, "en-GB");
+
+    expect(range).toMatch(/^22:00\s*–\s*00:00$/);
   });
 });
