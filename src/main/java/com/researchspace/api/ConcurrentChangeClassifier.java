@@ -4,9 +4,11 @@ import jakarta.persistence.LockTimeoutException;
 import jakarta.persistence.OptimisticLockException;
 import jakarta.persistence.PessimisticLockException;
 import java.sql.SQLException;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.Set;
+import org.apache.commons.lang3.exception.ExceptionUtils;
 import org.hibernate.StaleStateException;
 import org.springframework.dao.ConcurrencyFailureException;
 import org.springframework.dao.DuplicateKeyException;
@@ -59,32 +61,23 @@ public final class ConcurrentChangeClassifier {
 
   /**
    * True when any cause in the chain is an {@link SQLException} carrying one of the vendor error
-   * codes. Stops at a cause already visited, so self-referencing and cyclic chains terminate.
+   * codes. {@link ExceptionUtils#getThrowableList} lists each cause once, so cyclic chains end.
    */
   public static boolean hasSqlErrorCode(Throwable failure, int... errorCodes) {
-    Set<Throwable> seen = Collections.newSetFromMap(new IdentityHashMap<>());
-    for (Throwable cause = failure; cause != null && seen.add(cause); cause = cause.getCause()) {
-      if (cause instanceof SQLException sql) {
-        for (int code : errorCodes) {
-          if (sql.getErrorCode() == code) {
-            return true;
-          }
-        }
-      }
-    }
-    return false;
+    return ExceptionUtils.getThrowableList(failure).stream()
+        .anyMatch(
+            cause ->
+                cause instanceof SQLException sql
+                    && Arrays.stream(errorCodes).anyMatch(code -> code == sql.getErrorCode()));
   }
 
   /** True when any cause is an {@link SQLException} with SQLSTATE 40001 (serialization failure). */
   public static boolean isSerializationFailure(Throwable failure) {
-    Set<Throwable> seen = Collections.newSetFromMap(new IdentityHashMap<>());
-    for (Throwable cause = failure; cause != null && seen.add(cause); cause = cause.getCause()) {
-      if (cause instanceof SQLException sql
-          && SQLSTATE_SERIALIZATION_FAILURE.equals(sql.getSQLState())) {
-        return true;
-      }
-    }
-    return false;
+    return ExceptionUtils.getThrowableList(failure).stream()
+        .anyMatch(
+            cause ->
+                cause instanceof SQLException sql
+                    && SQLSTATE_SERIALIZATION_FAILURE.equals(sql.getSQLState()));
   }
 
   public static boolean isStale(Throwable failure) {
