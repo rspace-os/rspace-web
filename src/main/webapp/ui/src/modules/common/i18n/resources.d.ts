@@ -11062,6 +11062,7 @@ export default interface Resources {
       "config": {
         "button": {
           "label": "Configuration",
+          "languages": "Languages",
           "ldap": "LDAP Settings",
           "netFileSystem": "Institutional File Systems",
           "ror": "ROR Registry",
@@ -12665,6 +12666,33 @@ export default interface Resources {
   "system": {
     "errors": {
       "networkProblem": "There is a problem, please try again later"
+    },
+    "languages": {
+      "audience": {
+        "browser": "People choose, starting from their browser language",
+        "choose": "People choose, starting from the default",
+        "everyone": "Everyone uses the default language",
+        "label": "Language people see"
+      },
+      "conflict": "Another system administrator changed these settings. Reload to see their changes, then make yours again.",
+      "loadFailed": "The language settings could not be loaded.",
+      "reload": "Reload",
+      "saveFailed": "The language settings could not be saved.",
+      "saved": "Saved",
+      "savedNotice": "Saved. Pages people already have open keep their language until they reload.",
+      "table": {
+        "alwaysEnabled": "Always enabled",
+        "defaultColumn": "Default",
+        "defaultFor": "Default, {language}",
+        "defaultLanguage": "Default language",
+        "enabledColumn": "Enabled",
+        "enabledCount": "{enabled} of {total} enabled",
+        "enabledFor": "Enabled, {language}",
+        "enabledWhileDefault": "Enabled while it is the default",
+        "heading": "Enabled Languages",
+        "languageColumn": "Language"
+      },
+      "title": "Languages"
     },
     "ror": {
       "heading": "Research Organization Registry (ROR) Integration",
