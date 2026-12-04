@@ -76,7 +76,7 @@ export function LanguageChoiceProvider({
 }) {
   const queryClient = useQueryClient();
   const queryKey = getGetMyLanguagePreferenceQueryKey();
-  // Listens for saves in other React roots, each with its own query client (My Profile's field and its app bar).
+  // Listens for saves in other React roots on the page, which need not share this query client.
   useEffect(() => {
     const show = async (event: Event) => {
       if (!(event instanceof CustomEvent)) return;
