@@ -95,7 +95,7 @@ function BookingNotificationPreferencesForUser() {
           if (!dirty || pending) return;
           replace.reset();
           replace.mutate(
-            { autoSubscribeOwnedItems: input.choice === "ON", notifyOwnActions },
+            { data: { autoSubscribeOwnedItems: input.choice === "ON", notifyOwnActions } },
             {
               onSuccess: (saved) => {
                 if (saved.autoSubscribeOwnedItems === undefined)
