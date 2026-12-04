@@ -78,7 +78,7 @@ export function catalogueItemAsConfiguration(item: BookingCatalogueItem) {
 }
 
 export type BookingCatalogueSearch = Partial<
-  Pick<SearchBookingCatalogueParams, "q" | "where" | "target" | "capability" | "page" | "mine">
+  Pick<SearchBookingCatalogueParams, "q" | "where" | "target" | "capability" | "page">
 > & {
   start?: Temporal.Instant;
   end?: Temporal.Instant;
@@ -99,7 +99,6 @@ function parameters(search: BookingCatalogueSearch) {
     capability: search.capability,
     type: search.types ? [...search.types] : undefined,
     location: search.locations ? [...search.locations] : undefined,
-    mine: search.mine ?? false,
     page: search.page ?? 1,
     limit: search.pageSize ?? 20,
   };
@@ -111,7 +110,6 @@ function calendarParameters(search: BookingCatalogueSearch) {
     eventWhere: search.eventWhere,
     where: search.where,
     q: search.q?.trim() || undefined,
-    mine: search.mine ?? false,
     page: search.page ?? 1,
     limit: search.pageSize ?? 20,
   };
@@ -281,7 +279,6 @@ export function bookingCatalogueAvailabilityCountsQuery(
     {
       q: search.q?.trim() || undefined,
       where: search.where,
-      mine: false,
       start: today.start,
       end: today.end,
       now: today.now,
