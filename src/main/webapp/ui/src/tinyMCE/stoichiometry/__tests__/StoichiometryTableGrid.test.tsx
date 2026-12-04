@@ -143,6 +143,35 @@ describe("StoichiometryTableGrid", () => {
     });
   });
 
+  it("reports a rejected type change through onProcessRowUpdateError", async () => {
+    const user = userEvent.setup();
+    const error = new Error("rejected");
+    const onProcessRowUpdate = vi.fn((): EditableMolecule => {
+      throw error;
+    });
+    const onProcessRowUpdateError = vi.fn();
+
+    render(
+      <StoichiometryTableGrid
+        editable
+        allMolecules={[makeMolecule()]}
+        onProcessRowUpdate={onProcessRowUpdate}
+        onProcessRowUpdateError={onProcessRowUpdateError}
+      />,
+    );
+
+    await user.click(
+      screen.getByRole("combobox", {
+        name: "common:stoichiometry.table.label.typeSelect",
+      }),
+    );
+    await user.click(await screen.findByRole("option", { name: "common:stoichiometry.table.roles.product" }));
+
+    await waitFor(() => {
+      expect(onProcessRowUpdateError).toHaveBeenCalledWith(error);
+    });
+  });
+
   it.each([
     {
       label: "reactant",

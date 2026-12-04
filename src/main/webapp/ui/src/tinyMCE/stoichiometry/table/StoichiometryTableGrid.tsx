@@ -45,6 +45,7 @@ export default function StoichiometryTableGrid({
   onUndoRemoveInventoryLink,
   onSelectLimitingReagent,
   onProcessRowUpdate,
+  onProcessRowUpdateError,
 }: StoichiometryTableGridProps): React.ReactNode {
   const { t } = useTranslation("common");
   const roleColumnEditable = editable && activeChemId === null;
@@ -144,13 +145,17 @@ export default function StoichiometryTableGrid({
               rowName={row.name}
               value={row.role}
               onChangeValue={(nextValue) => {
-                onProcessRowUpdate?.(
-                  {
-                    ...row,
-                    role: nextValue,
-                  },
-                  row,
-                );
+                try {
+                  onProcessRowUpdate?.(
+                    {
+                      ...row,
+                      role: nextValue,
+                    },
+                    row,
+                  );
+                } catch (error) {
+                  onProcessRowUpdateError?.(error);
+                }
               }}
             />
           );
@@ -305,6 +310,7 @@ export default function StoichiometryTableGrid({
       linkedInventoryItemGlobalIdsByMoleculeId,
       onDeleteReagent,
       onProcessRowUpdate,
+      onProcessRowUpdateError,
       onPickInventoryItem,
       onRemoveInventoryLink,
       onUndoRemoveInventoryLink,
@@ -351,6 +357,7 @@ export default function StoichiometryTableGrid({
         disableColumnFilter
         getRowId={getMoleculeRowId}
         processRowUpdate={onProcessRowUpdate}
+        onProcessRowUpdateError={onProcessRowUpdateError}
         slots={STOICHIOMETRY_TABLE_SLOTS}
         showToolbar={true}
         slotProps={toolbarSlotProps}
