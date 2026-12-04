@@ -351,6 +351,7 @@ public class SampleTemplatesApiControllerMVCIT extends API_MVC_InventoryTestBase
                     sampleTemplate.getId(),
                     sampleTemplate.getIconId()))
             .andExpect(status().isOk())
+            .andExpect(headerContains("Cache-Control", "max-age="))
             .andReturn();
     int thumbnailSize = iconImageResp.getResponse().getContentAsByteArray().length;
     assertThat(thumbnailSize).isIn(1377, 1410); // java 8 and 11 values
