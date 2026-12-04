@@ -20,6 +20,7 @@ import com.researchspace.model.repository.RepoDepositConfig;
 import com.researchspace.model.repository.RepoDepositTag;
 import com.researchspace.model.repository.UserDepositorAdapter;
 import com.researchspace.repository.spi.ControlledVocabularyTerm;
+import com.researchspace.repository.spi.DoiHosts;
 import com.researchspace.repository.spi.IDepositor;
 import com.researchspace.repository.spi.IRepository;
 import com.researchspace.repository.spi.IdentifierScheme;
@@ -51,7 +52,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -293,17 +293,10 @@ public class AsyncDepositorImpl implements IAsyncArchiveDepositor {
       RepositoryOperationResult result, String repositoryName, String appName) {
     URL doiSlot = result.getDoiUrl();
     if (doiSlot != null) {
-      return new DepositReport(repositoryName, doiSlot, null, isOnDoiHost(doiSlot));
+      return new DepositReport(
+          repositoryName, doiSlot, null, DoiHosts.contains(doiHosts, doiSlot.getHost()));
     }
     return new DepositReport(repositoryName, null, repositoryLink(result, appName), false);
-  }
-
-  private boolean isOnDoiHost(URL link) {
-    String host = link.getHost();
-    return host != null
-        && Arrays.stream(doiHosts.split(","))
-            .map(configured -> configured.trim().toLowerCase(Locale.ROOT))
-            .anyMatch(host.toLowerCase(Locale.ROOT)::equals);
   }
 
   /** The deposit's repository link, with Dryad's edit link made public. */
