@@ -4,9 +4,15 @@ import { HttpResponse, http } from "msw";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { worker } from "@/__tests__/browserMocks";
-import { tableViewStorageKey } from "../../persistence";
+import {
+  apiV2Page,
+  bookingCataloguePage,
+  runtimeCatalog,
+  runtimeField,
+  runtimeSearch,
+} from "@/modules/common/table-list/api-v2/__tests__/mock";
+import { tableViewStorageKey } from "@/modules/common/table-list/persistence";
 import { ApiV2FilterExpansionStory, filterExpansionTable } from "./ApiV2FilterExpansion.story";
-import { apiV2Page, bookingCataloguePage, runtimeCatalog, runtimeField, runtimeSearch } from "./mock";
 import { ApiV2FilterExpansionPage } from "./pageObjects/ApiV2FilterExpansionPage";
 
 const view = new ApiV2FilterExpansionPage();

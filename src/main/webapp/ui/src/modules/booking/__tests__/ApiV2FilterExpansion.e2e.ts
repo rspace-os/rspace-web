@@ -1,13 +1,14 @@
-import { type APIRequestContext, expect, request } from "@playwright/test";
+import { type APIRequestContext, expect, mergeTests, request } from "@playwright/test";
 import { parse } from "@rsql/parser";
 import { env } from "@/__tests__/e2e/env";
-import { test as base } from "@/__tests__/e2e/fixtures/flows";
+import { test as flowsTest } from "@/__tests__/e2e/fixtures/flows";
 import { tags } from "@/__tests__/e2e/tags";
 import { uniqueName } from "@/__tests__/e2e/testData";
 import { SYSADMIN, USERS } from "@/__tests__/e2e/users";
 import type { ApiV2RuntimeFieldCatalogEntry } from "@/modules/common/api/v2/generated/models/apiV2RuntimeFieldCatalogEntry";
 import type { BookingConfigurationsRead } from "@/modules/common/api/v2/generated/models/bookingConfigurationsRead";
 import type { ListBookingConfigurations200 } from "@/modules/common/api/v2/generated/models/listBookingConfigurations200";
+import { bookingTest } from "./bookingTest";
 
 type CreatedInstrument = { id: number; globalId: string; name: string; sharingMode?: string };
 type BookingConfiguration = { id: number };
@@ -127,7 +128,7 @@ async function cleanupFilterExpansionRecords({ configurations, instruments }: Fi
   expect.soft(cleanupErrors, "all test-created records should be cleaned up").toEqual([]);
 }
 
-const test = base.extend<FilterExpansionFixtures>({
+const test = mergeTests(flowsTest, bookingTest).extend<FilterExpansionFixtures>({
   filterExpansionRecords: [
     // biome-ignore lint/correctness/noEmptyPattern: Playwright requires destructuring pattern for fixture args
     async ({}, use) => {
