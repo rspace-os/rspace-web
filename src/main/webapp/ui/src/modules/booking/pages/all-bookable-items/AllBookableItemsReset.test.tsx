@@ -51,6 +51,7 @@ function renderAllBookableItems(initialEntry: string) {
         getParentRoute: () => rootRoute,
         path: "/booking/all-items/",
         ...tableViewRouteOptions([allBookableItemsTable]),
+        staticData: { bookingNoticeHost: "bookable-items" },
         component: BookableItemsPage,
       }),
     ]),
