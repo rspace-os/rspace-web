@@ -5,7 +5,10 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -13,6 +16,7 @@ import static org.mockito.Mockito.when;
 
 import com.researchspace.api.v1.model.ApiContainer;
 import com.researchspace.api.v1.model.ApiInstrument;
+import com.researchspace.api.v1.model.ApiInstrumentTemplate;
 import com.researchspace.api.v1.model.ApiInventoryRecordRevisionList;
 import com.researchspace.api.v1.model.ApiSample;
 import com.researchspace.api.v1.model.ApiSubSample;
@@ -20,6 +24,7 @@ import com.researchspace.model.User;
 import com.researchspace.model.audit.AuditedEntity;
 import com.researchspace.model.inventory.Container;
 import com.researchspace.model.inventory.Instrument;
+import com.researchspace.model.inventory.InstrumentTemplate;
 import com.researchspace.model.inventory.InventoryRecord;
 import com.researchspace.model.inventory.Sample;
 import com.researchspace.model.inventory.SampleEntity;
@@ -27,6 +32,7 @@ import com.researchspace.model.inventory.SubSample;
 import com.researchspace.service.AuditManager;
 import com.researchspace.service.UserManager;
 import com.researchspace.testutils.TestFactory;
+import jakarta.ws.rs.NotFoundException;
 import java.io.IOException;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
@@ -254,6 +260,37 @@ public class InventoryAuditApiManagerVersionTest {
     assertEquals("IN7v1", result.getGlobalId());
   }
 
+  @Test
+  public void instrumentTemplateVersionLookupResolvesOneRevision() {
+    InstrumentTemplate current = instrumentTemplateWithVersion(7L, 3L);
+    InstrumentTemplate v2 = instrumentTemplateWithVersion(7L, 2L);
+    when(auditManager.getRevisionNumberForInventoryRecordVersion(current.getClass(), 7L, 2L))
+        .thenReturn(380L);
+    when(auditManager.getObjectForRevision(InstrumentTemplate.class, 7L, 380L))
+        .thenReturn(new AuditedEntity<>(v2, 380L));
+
+    ApiInstrumentTemplate result = mgr.getApiInstrumentTemplateVersion(current, 2L);
+
+    assertNotNull(result);
+    assertTrue(result.isHistoricalVersion());
+    assertEquals(2L, result.getVersion());
+    assertEquals(380L, result.getRevisionId());
+    // the full revision history must not be built to find one version
+    verify(auditManager, never()).getRevisionsForEntity(any(), any());
+  }
+
+  @Test
+  public void instrumentTemplateUnknownVersionStillThrowsNotFound() {
+    InstrumentTemplate current = instrumentTemplateWithVersion(7L, 3L);
+    when(auditManager.getRevisionNumberForInventoryRecordVersion(current.getClass(), 7L, 99L))
+        .thenReturn(null);
+
+    NotFoundException ex =
+        assertThrows(
+            NotFoundException.class, () -> mgr.getApiInstrumentTemplateVersion(current, 99L));
+    assertEquals("No Instrument Template with id=7 and version=99 has been found", ex.getMessage());
+  }
+
   private Sample sampleWithVersion(Long id, Long version) {
     Sample sample = TestFactory.createBasicSampleOutsideContainer(user);
     sample.setId(id);
@@ -287,6 +324,15 @@ public class InventoryAuditApiManagerVersionTest {
     instrument.setOwner(user);
     bumpToVersion(instrument, version);
     return instrument;
+  }
+
+  private InstrumentTemplate instrumentTemplateWithVersion(Long id, Long version) {
+    InstrumentTemplate template = new InstrumentTemplate();
+    template.setId(id);
+    template.setName("test instrument template");
+    template.setOwner(user);
+    bumpToVersion(template, version);
+    return template;
   }
 
   private void bumpToVersion(InventoryRecord record, Long version) {
