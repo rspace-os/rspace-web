@@ -22,6 +22,10 @@ export class LanguagesSectionPage {
     return page.getByRole("button", { name: "Reload", exact: true });
   }
 
+  get retry(): Locator {
+    return page.getByRole("button", { name: "Retry", exact: true });
+  }
+
   get alert(): Locator {
     return page.getByRole("alert");
   }

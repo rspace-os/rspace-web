@@ -1,13 +1,16 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { StrictMode } from "react";
 import { createRoot, type Root } from "react-dom/client";
+import { useTranslation } from "react-i18next";
 import { ensureApiV2TokenProvider } from "@/modules/common/api/v2/tokenProvider";
 import I18nRoot from "@/modules/common/i18n/I18nRoot";
 import { baseUiRichTextComponents } from "@/modules/common/i18n/TransRichText";
+import { QueryBoundary } from "@/modules/common/queries/QueryBoundary";
+import { Alert, AlertAction, AlertDescription } from "@/modules/common/ui/alert";
+import { Button } from "@/modules/common/ui/button";
 import { Spinner } from "@/modules/common/ui/spinner";
 import { adoptIslandStyles } from "./islandStyles";
 import { LanguageSettingsSection } from "./LanguageSettingsSection";
-import { SectionErrorBoundary } from "./SectionErrorBoundary";
 
 /*
  * System > Configuration > Languages, the first Base UI island on a JSP page. config.jsp loads every other section
@@ -27,6 +30,21 @@ function areas() {
 
 function isOpen(): boolean {
   return areas().languagesArea?.languagesSection !== undefined;
+}
+
+/** The settings could not be read; Retry reads them again without leaving the section. */
+function LoadFailed({ onRetry }: { onRetry: () => void }) {
+  const { t } = useTranslation(["system", "common"]);
+  return (
+    <Alert variant="destructive" className="m-4 max-w-2xl">
+      <AlertDescription>{t("languages.loadFailed")}</AlertDescription>
+      <AlertAction>
+        <Button type="button" variant="outline" size="sm" onClick={onRetry}>
+          {t("common:actions.retry")}
+        </Button>
+      </AlertAction>
+    </Alert>
+  );
 }
 
 /** Renders the section into #languagesArea and hides #mainArea; a pending legacy response then lands out of sight. */
@@ -59,9 +77,9 @@ function openLanguagesSection(): void {
           componentMap={baseUiRichTextComponents}
           fallback={<Spinner className="m-4" />}
         >
-          <SectionErrorBoundary>
+          <QueryBoundary fallback={<Spinner className="m-4" />} error={({ retry }) => <LoadFailed onRetry={retry} />}>
             <LanguageSettingsSection />
-          </SectionErrorBoundary>
+          </QueryBoundary>
         </I18nRoot>
       </QueryClientProvider>
     </StrictMode>,
