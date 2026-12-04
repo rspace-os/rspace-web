@@ -166,6 +166,9 @@ describe("MUI app bar Language submenu", () => {
     await expect.poll(() => saved).toEqual([{ language: "en-US" }]);
     await expect.element(menu.languageEntry).not.toBeInTheDocument();
     await expect.element(menu.accountMenuButton).toHaveFocus();
+    // Shown once the save has settled; one still in flight would reach the next test's menu when it lands.
+    await menu.openSubmenu();
+    await expect.element(menu.language(/^English/)).toHaveAttribute("aria-checked", "true");
     expect(reloads).toBe(0);
   });
 
