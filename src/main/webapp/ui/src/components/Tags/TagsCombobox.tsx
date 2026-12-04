@@ -22,7 +22,7 @@ import type { Tag } from "../../stores/definitions/Tag";
 import { lift3, Optional } from "../../util/optional";
 import type RsSet from "../../util/set";
 import { FINAL_DATA_SIGNAL, parseEncodedTags, SMALL_DATASET_SIGNAL } from "./ParseEncodedTagStrings";
-import { checkInternalTag, checkUserInputString, helpText, isAllowed, suggestionHelpText } from "./TagValidation";
+import { checkInternalTag, checkTypedTag, helpText, isAllowed, suggestionHelpText } from "./TagValidation";
 
 /*
  * This component is a general purpose combobox for selecting a tag. The list
@@ -675,7 +675,7 @@ function TagsComboboxContent<
                * enter any tag they like when ontologies are not being
                * enforced.
                */
-              if (isAllowed(checkUserInputString(filter))) {
+              if (isAllowed(checkTypedTag(filter))) {
                 if (!enforceOntologies) {
                   onSelection({
                     value: filter,
@@ -755,8 +755,8 @@ function TagsComboboxContent<
             // any other key resets keyboard focus as filter has changed
             setKeyboardFocusIndex(null);
           }}
-          error={!isAllowed(checkUserInputString(filter))}
-          helperText={helpText(checkUserInputString(filter))}
+          error={!isAllowed(checkTypedTag(filter))}
+          helperText={helpText(checkTypedTag(filter))}
           tabIndex={0}
           fullWidth
           value={filter}

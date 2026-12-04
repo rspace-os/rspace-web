@@ -1623,6 +1623,7 @@ export default interface Resources {
         "fromSource": "From version {version} of {filename}",
         "invalidChar": "Tag contains invalid character \"{char}\".",
         "notFromOntology": "Not from an ontology",
+        "reservedText": "Tags cannot contain \"{text}\".",
         "tooLong": "Tag cannot exceed {maxLength} characters.",
         "tooShort": "Tag must be at least {minLength} characters long.",
         "whitespaceConsecutive": "Tags cannot contain consecutive whitespace characters.",
