@@ -106,8 +106,8 @@ export function useTableListColumnSizing<TDocument extends Record<string, unknow
     const captured: [string, number][] = [];
     for (const column of visibleColumns) {
       const header = headers.get(column.id);
+      // A column without a rendered header cannot be measured, so the resize is cancelled.
       if (!header) {
-        console.warn(`Missing rendered header for column ${column.id}; cancelling column resize`);
         pendingFillResize.current = null;
         return false;
       }
