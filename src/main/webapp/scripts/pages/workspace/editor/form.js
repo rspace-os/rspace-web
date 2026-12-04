@@ -899,8 +899,18 @@ function tickedChoiceDefaults() {
 
 function hasNewSingleChoiceDefaultConflict() {
   var ticked = tickedChoiceDefaults();
-  return isSingleChoiceSelected() && ticked.length > 1 && ticked.some(function (value) {
-    return legacyChoiceDefaults.indexOf(value) === -1;
+  if (!isSingleChoiceSelected() || ticked.length <= 1) {
+    return false;
+  }
+  // Each legacy default covers one tick, so a duplicate option can't add another.
+  var unmatched = legacyChoiceDefaults.slice();
+  return ticked.some(function (value) {
+    var index = unmatched.indexOf(value);
+    if (index === -1) {
+      return true;
+    }
+    unmatched.splice(index, 1);
+    return false;
   });
 }
 
