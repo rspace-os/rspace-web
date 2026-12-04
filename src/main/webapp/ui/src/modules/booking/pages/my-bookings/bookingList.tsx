@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { BookableItemName } from "@/modules/booking/components/BookableItemName";
+import { bookingRelationshipSources } from "@/modules/booking/domain/bookingRelationshipSource";
 import { assertApiV2Selected } from "@/modules/common/api/v2/apiV2Selected";
 import type { BookingsRead } from "@/modules/common/api/v2/generated/models/bookingsRead";
 import type { CollectionConfig } from "@/modules/common/collection/config";
@@ -8,7 +9,6 @@ import type { ApiV2Row } from "@/modules/common/table-list/api-v2/requestParams"
 import { tableViewDescriptor } from "@/modules/common/table-list/persistence";
 import { InventoryItem } from "@/modules/common/ui/inventory-item";
 import { UnknownItem } from "@/modules/common/ui/unknown-item";
-import { instrumentRelationshipSources } from "@/modules/inventory/instrumentRelationshipSource";
 import { type BookingListDocument, mapBookingListDocument } from "../../domain/booking";
 
 function dateTime(value: BookingListDocument["start"], timeZone: string): ReactNode {
@@ -63,7 +63,7 @@ export const myBookingsTable = tableViewDescriptor({ slug, defaultColumns }, "is
 export function bookingListConfig(timeZone: string): CollectionConfig<BookingListDocument, "id", "target", BookingRow> {
   return {
     slug,
-    relationshipSources: instrumentRelationshipSources,
+    relationshipSources: bookingRelationshipSources,
     idField: "id",
     useAsTitle: "target",
     labels: {
