@@ -158,13 +158,17 @@ public final class BookingSettingsController {
               uniqueItems = false)
           JsonNode openingHours,
       @Min(value = 0, message = "{errors.api.v2.bookingConfiguration.buffer.invalid}")
-          @Max(value = MAX_BUFFER_MINUTES, message = "{errors.api.v2.bookingConfiguration.buffer.invalid}")
+          @Max(
+              value = MAX_BUFFER_MINUTES,
+              message = "{errors.api.v2.bookingConfiguration.buffer.invalid}")
           @Schema(
               types = {"integer", "null"},
               nullable = true)
           Long bufferBeforeMinutes,
       @Min(value = 0, message = "{errors.api.v2.bookingConfiguration.buffer.invalid}")
-          @Max(value = MAX_BUFFER_MINUTES, message = "{errors.api.v2.bookingConfiguration.buffer.invalid}")
+          @Max(
+              value = MAX_BUFFER_MINUTES,
+              message = "{errors.api.v2.bookingConfiguration.buffer.invalid}")
           @Schema(
               types = {"integer", "null"},
               nullable = true)
