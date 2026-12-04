@@ -11,6 +11,7 @@ import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import org.apache.shiro.authz.Permission;
 import org.slf4j.Logger;
@@ -150,8 +151,9 @@ public class ConstraintBasedPermission
   @Override
   public boolean implies(Permission permission) {
 
-    log.trace("Comparing this: {} with argument {}", permission.toString(), getString());
-    //
+    if (log.isTraceEnabled()) {
+      log.trace("Comparing this: {} with argument {}", permission.toString(), getString());
+    }
     if (!isEnabled()) {
       return exitFalse();
     }
@@ -397,18 +399,21 @@ public class ConstraintBasedPermission
     return rc;
   }
 
+  private Set<Long> idsOrEmpty() {
+    return idConstraint == null ? Set.of() : idConstraint.getId();
+  }
+
+  /**
+   * Hashes the domain, actions and ids, which equal permissions always share. Do not mutate a
+   * permission while it is held in a hash-based collection; it would no longer be found.
+   */
   @Override
   public int hashCode() {
-    //	hashcodeCount++;
-    final int prime = 31;
-    int result = 1;
-    result = prime * result + ((permissionString == null) ? 0 : permissionString.hashCode());
-    return result;
+    return Objects.hash(domain, actions, idsOrEmpty());
   }
 
   @Override
   public boolean equals(Object obj) {
-    //	equalsCount++;
     if (this == obj) {
       return true;
     }
@@ -419,6 +424,11 @@ public class ConstraintBasedPermission
       return false;
     }
     ConstraintBasedPermission other = (ConstraintBasedPermission) obj;
+    if (domain != other.domain
+        || !Objects.equals(actions, other.actions)
+        || !idsOrEmpty().equals(other.idsOrEmpty())) {
+      return false;
+    }
     return getString().equals(other.getString());
   }
 }
