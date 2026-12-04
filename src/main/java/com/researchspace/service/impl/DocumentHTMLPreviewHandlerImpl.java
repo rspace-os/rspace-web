@@ -8,22 +8,43 @@ import com.researchspace.model.record.StructuredDocument;
 import com.researchspace.service.DocHtmlPreview;
 import com.researchspace.service.DocumentHTMLPreviewHandler;
 import com.researchspace.service.RecordManager;
+import java.util.Objects;
 import org.jsoup.Jsoup;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.cache.annotation.Cacheable;
+import org.springframework.cache.Cache;
+import org.springframework.cache.CacheManager;
 
 public class DocumentHTMLPreviewHandlerImpl implements DocumentHTMLPreviewHandler {
 
+  static final String PREVIEW_CACHE_NAME = "com.researchspace.documentPreview";
+
   private @Autowired HTMLStringGenerator htmlGenerator;
   private @Autowired RecordManager recordManager;
+  private @Autowired CacheManager cacheManager;
 
-  // Cache is deleted for a document when recordManager#save called which changes content.
-  // Cache policy is to cache on demand when requested.
+  // Entries are keyed by document only, so READ is checked on every request before the cache
+  // lookup; a cache hit must never be what grants access. RecordManager#saveStructuredDocument
+  // evicts a document's entry when its content changes.
   @Override
-  @Cacheable(cacheNames = "com.researchspace.documentPreview", key = "#docId")
   public DocHtmlPreview generateHtmlPreview(Long docId, User subject) {
     StructuredDocument structuredDocument =
         recordManager.getRecordWithFields(docId, subject).asStrucDoc();
+    Cache cache = previewCache();
+    DocHtmlPreview cached = cache.get(docId, DocHtmlPreview.class);
+    if (cached != null) {
+      return cached;
+    }
+    DocHtmlPreview preview = renderPreview(structuredDocument);
+    cache.put(docId, preview);
+    return preview;
+  }
+
+  private Cache previewCache() {
+    return Objects.requireNonNull(
+        cacheManager.getCache(PREVIEW_CACHE_NAME), "Missing cache " + PREVIEW_CACHE_NAME);
+  }
+
+  private DocHtmlPreview renderPreview(StructuredDocument structuredDocument) {
     ExportProcessorInput htmlConcat =
         htmlGenerator.extractHtmlStr(structuredDocument, new StructuredDocumentHTMLViewConfig() {});
     String html = htmlConcat.getDocumentAsHtml();
