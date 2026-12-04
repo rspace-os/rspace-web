@@ -25,12 +25,12 @@
   <script src="<rst:assetUrl value='/scripts/pages/rspace/sharedRecordsList.js'/>"></script>
   <script src="<rst:assetUrl value='/scripts/pages/utils/columnSortToggle.js'/>"></script>
 
-  <script>
+  <script nonce="${requestScope.cspNonce}">
     var workspaceSettings = {};
-    workspaceSettings.currentUser = "${sessionScope.userInfo.username}";
-    const sharedFolderID = "${sharedFolderID}";
-    const sharingUser = "${sharingUser}";
-    const documentName = "${documentName}"
+    workspaceSettings.currentUser = window.currentUser || "";
+    const sharedFolderID = "${f:escapeJavaScript(sharedFolderID)}";
+    const sharingUser = "${f:escapeJavaScript(sharingUser)}";
+    const documentName = "${f:escapeJavaScript(documentName)}"
   </script>
 
   <title><spring:message code="groups.sharing.publishedDocumentsTitle"/></title>

@@ -33,7 +33,8 @@ public class ViteClientTag extends TagSupport {
 
     try {
       if (getRenderedAssetKeys().add(BundleTag.REACT_PREAMBLE_DEDUPE_KEY)) {
-        pageContext.getOut().write(BundleTag.reactRefreshPreambleHtml());
+        HttpServletRequest request = (HttpServletRequest) pageContext.getRequest();
+        pageContext.getOut().write(BundleTag.reactRefreshPreambleHtml(request));
       }
       if (getRenderedAssetKeys().add(DEDUPE_KEY)) {
         pageContext

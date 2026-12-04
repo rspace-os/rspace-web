@@ -2,6 +2,7 @@
 <%@ include file="/common/taglibs.jsp" %>
 <html lang="${fn:escapeXml(empty requestScope.rsResolvedLocaleTag ? 'en-US' : requestScope.rsResolvedLocaleTag)}">
 	<head>
+		<meta property="csp-nonce" nonce="${requestScope.cspNonce}">
 		<rst:viteClient />
 		<title>
 			<sitemesh:write property='title'/> |
@@ -21,7 +22,7 @@
 
 		<link rel="icon" type="image/png" href="<c:url value="/images/favicon.png"/>"/>
 
-		<script>
+		<script nonce="${requestScope.cspNonce}">
 			$(document).ready(function () {
 				var tz = jstz.determine(); //Determines the time zone of the browser client
 				$('#timezone_field').val(tz.name());

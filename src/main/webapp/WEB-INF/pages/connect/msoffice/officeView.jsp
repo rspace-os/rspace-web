@@ -43,9 +43,9 @@
   </div>
 </div>
 
-<script type="text/javascript">
+<script nonce="${requestScope.cspNonce}" type="text/javascript">
     var editActionAvailable = ${editActionAvailable};
-	var editActionUrl = '${editActionUrl}';
+	var editActionUrl = '${f:escapeJavaScript(editActionUrl)}';
 	var convertActionAvailable = ${convertActionAvailable};
-	var convertActionUrl = '${convertActionUrl}';
+	var convertActionUrl = '${f:escapeJavaScript(convertActionUrl)}';
 </script>

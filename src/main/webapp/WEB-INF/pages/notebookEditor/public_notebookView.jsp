@@ -2,12 +2,12 @@
 
 <head>
   <script src="<rst:assetUrl value='/scripts/global.js'/>"></script>
-  <script>
+  <script nonce="${requestScope.cspNonce}">
     //if we dont delete id_tokens (Oauth tokens that identify the user) then using the public link can result in actual logged in users being switched
     //for previously logged in users. See JwtService and login.jsp and logout.jsp. The tokens are read in authenticate() method in AbstractApiAuthenticator
     //which is called by the ApiAuthenticationInterceptor preHandle().
     window.sessionStorage.removeItem("id_token");
-    const AppContext_Glbal = new String("${pageContext.request.contextPath}");
+    const AppContext_Glbal = new String("${f:escapeJavaScript(pageContext.request.contextPath)}");
     window.onload = function () {
       var loadTime = window.performance.timing.domContentLoadedEventEnd-window.performance.timing.navigationStart;
       console.log('Page load time is '+ loadTime);
@@ -37,7 +37,7 @@
 
   <script src="<rst:assetUrl value='/scripts/pages/public_journal.js'/>"></script>
   <script src="<rst:assetUrl value='/scripts/pages/journal.js'/>"></script>
-  <script>
+  <script nonce="${requestScope.cspNonce}">
     journal(jQuery, publicJournalExtensions);
   </script>
 </head>
@@ -65,7 +65,7 @@
   <rst:bundle bundle="snapGeneDialog" />
   <!--End React Scripts -->
 
-  <script>
+  <script nonce="${requestScope.cspNonce}">
     $(window).on('load',function () {
       makeImageLinksPublic();
       disableLinkedDocumentsAndLinkedFiles();

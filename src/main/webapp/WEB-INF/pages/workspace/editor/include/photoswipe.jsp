@@ -13,7 +13,7 @@
     <script src="<rst:assetUrl value='/scripts/bower_components/photoswipe/dist/photoswipe-ui-default.min.js'/>"></script>
     <script src="<rst:assetUrl value='/scripts/pages/photoswipe.js'/>"></script>
 
-    <style>
+    <style nonce="${requestScope.cspNonce}">
         .pswp {
             z-index: 10000200 !important;
             /* so it's on top of gallery dialog */
@@ -106,7 +106,7 @@
         </div>
 
     </div>
-<script>
+<script nonce="${requestScope.cspNonce}">
     $(document).ready(function () {
         <%-- The public view is for a document made accessible to non RSpace users
         The public view will (normally) not load the correct CSS from the photoswipe library

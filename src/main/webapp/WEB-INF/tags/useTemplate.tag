@@ -5,7 +5,7 @@
 
 <script src="<rst:assetUrl value='/scripts/tags/useTemplate.js'/>"></script>
 
-<style>
+<style nonce="${requestScope.cspNonce}">
     #useTemplateDlgDesc, #useTemplateDlgName {
         margin: 10px 0px;
     }

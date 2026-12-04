@@ -10,7 +10,7 @@
 
 </head>
 
-<style>
+<style nonce="${requestScope.cspNonce}">
   body {
     margin: 20px auto;
     width: 1000px;

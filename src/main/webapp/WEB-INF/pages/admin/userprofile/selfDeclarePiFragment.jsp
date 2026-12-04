@@ -8,7 +8,7 @@
   <spring:message code="userProfile.selfDeclarePi.heading"/>
 </div>
 
-<style>
+<style nonce="${requestScope.cspNonce}">
   .piRoleDescription {
     flex-grow: 1;
   }
@@ -16,7 +16,7 @@
 </style>
 
 <div class="profileGreyBlocks" style="display:flex; flex-wrap: wrap">
-  <script>
+  <script nonce="${requestScope.cspNonce}">
     var isUserAllowedPiRole = ${user.allowedPiRole};
     var isUserAPi = ${user.PI};
     var isUserAPiOfSomeGroup = ${user.primaryLabGroupWithPIRole != null};

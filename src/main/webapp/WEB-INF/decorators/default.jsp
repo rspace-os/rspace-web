@@ -3,9 +3,7 @@
 <%@ include file="/common/taglibs.jsp"%>
 <html lang="${fn:escapeXml(empty requestScope.rsResolvedLocaleTag ? 'en-US' : requestScope.rsResolvedLocaleTag)}">
 <head>
-    <script>
-      let currentUser = "${sessionScope.userInfo.username}";
-
+    <script nonce="${requestScope.cspNonce}">
       window.onload = function () {
         var loadTime = window.performance.timing.domContentLoadedEventEnd-window.performance.timing.navigationStart;
         console.log('Page load time is '+ loadTime);
@@ -30,7 +28,7 @@
     <script src="<rst:assetUrl value='/scripts/bower_components/mustache/v420/mustache.min.js'/>"></script>
     <script src="<rst:assetUrl value='/scripts/jquery.toastmessage.js'/>"></script>
     <script src="<rst:assetUrl value='/scripts/global.js'/>"></script>
-    <script>RS.cacheVersion = '<rst:cacheVersion/>';</script>
+    <script nonce="${requestScope.cspNonce}">RS.cacheVersion = '<rst:cacheVersion/>';</script>
     <rst:i18nMessages />
     <script src="<rst:assetUrl value='/scripts/global.settingsStorage.js'/>"></script>
     <jsp:include page="/scripts/templates/blockUI.html"/>
@@ -41,7 +39,7 @@
     <script defer src="<rst:assetUrl value='/scripts/segment.js'/>"></script>
 
     <script src="<rst:assetUrl value='/scripts/bower_components/bootstrap/dist/js/bootstrap.js'/>"></script>
-    <script>
+    <script nonce="${requestScope.cspNonce}">
         $(document).ready(function() {
             $("#page").fadeIn();
             $.fn.bootstrapButton = $.fn.button.noConflict();
@@ -53,7 +51,7 @@
             });
         });
     </script>
-    <script>
+    <script nonce="${requestScope.cspNonce}">
 
         </script>
 

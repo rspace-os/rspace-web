@@ -15,7 +15,7 @@
 
     <script src="<rst:assetUrl value='/scripts/pages/system/maintenance_mod.js'/>"></script>
 
-    <style>
+    <style nonce="${requestScope.cspNonce}">
         .ui-timepicker-div .ui-widget-header { margin-bottom: 8px; }
         .ui-timepicker-div dl { text-align: left; }
         .ui-timepicker-div dl dt { height: 25px; margin-bottom: -25px; }

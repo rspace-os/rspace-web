@@ -3,7 +3,7 @@
 <!-- Styles for the ownCloud / NextCloud import picker dialog (#owncloudDialog) -->
 <link rel="stylesheet" href="<rst:assetUrl value='/styles/ownCloud.css'/>" />
 
-<script>
+<script nonce="${requestScope.cspNonce}">
   const RS_MAX_FILE_SIZE = ${applicationScope['RS_DEPLOY_PROPS']['maxUploadSize']};
 </script>
 
@@ -14,7 +14,7 @@
 <script src="<rst:assetUrl value='/scripts/tinymce/tinymce5109/jquery.tinymce.min.js'/>"></script>
 <script src="<rst:assetUrl value='/scripts/tinymce/tinymce5109/tinymce.min.js'/>"></script>
 <rst:bundle bundle="tinymceGalleryUtils" />
-<script>
+<script nonce="${requestScope.cspNonce}">
   window.RSTinyMCEPluginBundleLoaderUrl = "<rst:assetUrl value='/scripts/viteBundleLoader.mjs'/>";
   window.RSTinyMCEPluginBundles = Object.assign(
     {},
@@ -40,7 +40,7 @@
 
 <script src="<rst:assetUrl value='/scripts/pages/messaging/notifications.js'/>"></script>
 <script src="<rst:assetUrl value='/scripts/pages/messaging/messages.js'/>"></script>
-<script>
+<script nonce="${requestScope.cspNonce}">
   const enforceOntologies = "${enforce_ontologies}" === "true";
   const allowBioOntologies = "${allow_bioOntologies}"  === "true";
 </script>

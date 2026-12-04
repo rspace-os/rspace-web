@@ -9,10 +9,10 @@
   <link href="<rst:assetUrl value='/scripts/bower_components/jquery-tagit/css/jquery.tagit.css'/>" rel="stylesheet" />
   <link href="<rst:assetUrl value='/scripts/bower_components/jquery-tagit/css/tagit.ui-zendesk.css'/>" rel="stylesheet" />
   <script src="<rst:assetUrl value='/scripts/bower_components/jquery-tagit/js/tag-it.min.js'/>"></script>
-  <script type="text/javascript">
+  <script nonce="${requestScope.cspNonce}" type="text/javascript">
     $(document).ready(function() {
     <c:if test="${not empty error}">
-      RS.confirm("${error}", "warning", 5000, {sticky:true});
+      RS.confirm("${f:escapeJavaScript(error)}", "warning", 5000, {sticky:true});
     </c:if>
     });
   </script>
@@ -237,9 +237,9 @@
 
 <br><br>
 
-<script type="text/javascript">
-  var groupId = "${group.id}";
-  var displayName = "${group.displayName}";
+<script nonce="${requestScope.cspNonce}" type="text/javascript">
+  var groupId = "${f:escapeJavaScript(group.id)}";
+  var displayName = "${f:escapeJavaScript(group.displayName)}";
 </script>
 
   <!-- MJJA React Scripts -->

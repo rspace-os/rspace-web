@@ -3,12 +3,12 @@
 
 <head> 
 <!-- Import React and Toast messages on any page that has a  header -->
-  <script>
+  <script nonce="${requestScope.cspNonce}">
     //if we dont delete id_tokens (Oauth tokens that identify the user) then using the public link can result in actual logged in users being switched
     //for previously logged in users. See JwtService and login.jsp and logout.jsp. The tokens are read in authenticate() method in AbstractApiAuthenticator
     //which is called by the ApiAuthenticationInterceptor preHandle().
     window.sessionStorage.removeItem("id_token");
-    const AppContext_Glbal = new String("${pageContext.request.contextPath}");
+    const AppContext_Glbal = new String("${f:escapeJavaScript(pageContext.request.contextPath)}");
   
   </script>
   <link rel="stylesheet" href="<rst:assetUrl value='/styles/bootstrap-custom-flat.css'/>" />
@@ -35,14 +35,14 @@
 
 <body>
 
-  <script>
+  <script nonce="${requestScope.cspNonce}">
     var workspaceSettings = {};
-    workspaceSettings.currentUser = "${sessionScope.userInfo.username}";
-    const sharedFolderID = "${sharedFolderID}";
-    const sharingUser = "${sharingUser}";
-    const documentName = "${documentName}"
-    const contactDetails = "${contactDetails}"
-    const publicationSummary = "${publicationSummary}"
+    workspaceSettings.currentUser = window.currentUser || "";
+    const sharedFolderID = "${f:escapeJavaScript(sharedFolderID)}";
+    const sharingUser = "${f:escapeJavaScript(sharingUser)}";
+    const documentName = "${f:escapeJavaScript(documentName)}"
+    const contactDetails = "${f:escapeJavaScript(contactDetails)}"
+    const publicationSummary = "${f:escapeJavaScript(publicationSummary)}"
   </script>
   <script src="<rst:assetUrl value='/scripts/pages/workspace/editor/public_documentView.js'/>"></script>
 
@@ -64,10 +64,10 @@
     </jsp:include>
     </div>
   <div id="tempData" style="display: none"></div>
-  <script>
+  <script nonce="${requestScope.cspNonce}">
     $(window).on('load',function() {
-      const publicationSummary = "${publicationSummary}";
-      const publishOnInternet = "${publishOnInternet}";
+      const publicationSummary = "${f:escapeJavaScript(publicationSummary)}";
+      const publishOnInternet = "${f:escapeJavaScript(publishOnInternet)}";
         makeImageLinksPublic();
         disableLinkedDocumentsAndLinkedFiles();
         makeSVGPublic();

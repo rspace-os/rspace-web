@@ -25,12 +25,12 @@
 
 </script>
 
-<script>
+<script nonce="${requestScope.cspNonce}">
   var msOfficePreviewAvailable = "${applicationScope['RS_DEPLOY_PROPS']['msOfficeEnabled']}" === "true";
   var collaboraPreviewAvailable = "${applicationScope['RS_DEPLOY_PROPS']['collaboraEnabled']}" === "true";
 </script>
 
-<style>
+<style nonce="${requestScope.cspNonce}">
   .recordInfoPanel {
     display: flex
   }

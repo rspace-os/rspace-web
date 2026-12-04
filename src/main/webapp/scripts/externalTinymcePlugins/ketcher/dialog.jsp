@@ -3,6 +3,7 @@
 <html lang="${fn:escapeXml(empty requestScope.rsResolvedLocaleTag ? 'en-US' : requestScope.rsResolvedLocaleTag)}">
 <head>
   <title><spring:message code="apps.dialogTitles.ketcher"/></title>
+  <meta property="csp-nonce" nonce="${requestScope.cspNonce}">
   <rst:viteClient />
   <rst:bundle bundle="tinymceKetcher" />
   <rst:bundle bundle="ketcherViewer" />
