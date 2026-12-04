@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+         http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-3.0.xsd">
+
+  <changeSet id="2026-12-04-rsdev1958-index-container-owner-type" context="run" author="tchoi">
+    <preConditions onFail="MARK_RAN">
+      <not>
+        <indexExists tableName="Container" indexName="idx_Container_owner_type"/>
+      </not>
+    </preConditions>
+
+    <comment>RSDEV-1958: index Container on (owner_id, containerType). Inventory creates lock the
+      user's workbench row with SELECT ... FOR UPDATE; through the owner_id index alone that would
+      lock every container the user owns. This index narrows the lock to the workbench record and
+      the gaps next to it.
+
+      Raw SQL because containerType needs a prefix length, which createIndex cannot express: 20
+      characters covers every container type and stays under the 767-byte per-column prefix limit
+      of older row formats. ALGORITHM=INPLACE, LOCK=NONE makes MariaDB fail loudly rather than copy
+      the table if it cannot add the index online.</comment>
+
+    <sql>
+      ALTER TABLE Container
+      ADD INDEX idx_Container_owner_type (owner_id, containerType(20)),
+      ALGORITHM=INPLACE, LOCK=NONE;
+    </sql>
+
+    <rollback>
+      <sql>ALTER TABLE Container DROP INDEX idx_Container_owner_type;</sql>
+    </rollback>
+  </changeSet>
+
+</databaseChangeLog>
