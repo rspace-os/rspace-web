@@ -85,22 +85,18 @@ class CalendarAvailabilityRequestTooLargeError extends Error {
   }
 }
 
-function throwIfAborted(signal: AbortSignal): void {
-  if (signal.aborted) throw signal.reason ?? new DOMException("The operation was aborted", "AbortError");
-}
-
 async function fetchPage(
   globalIds: readonly string[],
   envelope: { start: string; end: string },
   cursor: Cursor,
   signal: AbortSignal,
 ) {
-  throwIfAborted(signal);
+  signal.throwIfAborted();
   const request = availabilityRequest(globalIds, envelope, cursor);
   if (!request.fits) throw new CalendarAvailabilityRequestTooLargeError();
   try {
     const result = await listBookings(request.parameters, { signal });
-    throwIfAborted(signal);
+    signal.throwIfAborted();
     return { ...result, docs: mapSelectedBookings(result.docs) };
   } catch (error) {
     if (error instanceof ApiV2ProblemError && (error.status === 414 || error.status === 431))
@@ -117,7 +113,7 @@ async function loadAvailabilityBatch(
   const bookings: Booking[] = [];
   let cursor: Cursor = null;
   for (let pages = 0; ; pages += 1) {
-    throwIfAborted(signal);
+    signal.throwIfAborted();
     const result = await fetchPage(globalIds, envelope, cursor, signal);
     assertAvailabilityPage(result, 1);
     bookings.push(...result.docs);
@@ -153,7 +149,7 @@ async function loadAvailabilityBatchWithRetry(
     return await loadAvailabilityBatch(globalIds, envelope, signal);
   } catch (error) {
     if (!(error instanceof CalendarAvailabilityRequestTooLargeError)) throw error;
-    throwIfAborted(signal);
+    signal.throwIfAborted();
     if (globalIds.length === 1) throw error;
     const midpoint = Math.floor(globalIds.length / 2);
     const parts = [globalIds.slice(0, midpoint), globalIds.slice(midpoint)];
@@ -202,10 +198,10 @@ export async function fetchDayBookings(
   if (currentBatch.length > 0) batches.push(currentBatch);
   const results: Booking[][] = [];
   for (const batch of batches) {
-    throwIfAborted(signal);
+    signal.throwIfAborted();
     results.push(await loadAvailabilityBatchWithRetry(batch, envelope, signal));
   }
-  throwIfAborted(signal);
+  signal.throwIfAborted();
   const bookings = results.flat();
   if (new Set(bookings.map(({ id }) => id)).size !== bookings.length) {
     throw new Error("Booking schedule changed during pagination");
