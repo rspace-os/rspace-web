@@ -39,12 +39,6 @@ public class SubmissionMetadata {
   private Optional<String> licenseName;
 
   /**
-   * An optional DIO for a Data Management Plan that is associated with the document being
-   * submitted.
-   */
-  private Optional<String> dmpDoi = Optional.empty();
-
-  /**
    * The link of every plan ticked for the deposit, as each platform published it, in the order of
    * the user's plans. Plans without a link are left out. Never null.
    */
