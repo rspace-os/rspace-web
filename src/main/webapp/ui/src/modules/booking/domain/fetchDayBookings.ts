@@ -1,6 +1,6 @@
 import { Temporal } from "@js-temporal/polyfill";
 import { queryOptions, skipToken } from "@tanstack/react-query";
-import { uniq } from "es-toolkit";
+import { isPlainObject, uniq } from "es-toolkit";
 import { ApiV2ProblemError } from "@/modules/common/api/v2/ApiV2ProblemError";
 import { apiV2Fields } from "@/modules/common/api/v2/apiV2Selected";
 import { type ApiV2WhereObject, apiV2WhereToRsql } from "@/modules/common/api/v2/apiV2Where";
@@ -15,6 +15,7 @@ import { BOOKING_READ_FIELDS, type Booking, mapSelectedBookings } from "./bookin
 const MAX_TARGETS_PER_BATCH = 500;
 const MAX_REQUEST_BYTES = 6000; // Leaves headroom for browser/proxy headers outside application control.
 const MAX_REQUEST_HEADER_BYTES = 8192;
+// The server's CollectionQueryLimits MAX_ARGUMENTS, MAX_COMPARISONS and MAX_WHERE_LENGTH.
 const MAX_FILTER_ARGUMENTS = 1000;
 const MAX_FILTER_COMPARISONS = 50;
 const MAX_ENCODED_WHERE_BYTES = 32768;
@@ -46,6 +47,29 @@ function bookingWhere(
   };
 }
 
+/** Counts a filter's comparisons and arguments as CollectionQueryLimits does: one per value, one per list item. */
+function whereSize(where: Record<string, unknown>): { comparisons: number; arguments: number } {
+  const size = { comparisons: 0, arguments: 0 };
+  for (const [key, condition] of Object.entries(where)) {
+    if (condition === undefined) continue;
+    if (key === "and" || key === "or") {
+      for (const child of condition as Record<string, unknown>[]) {
+        const childSize = whereSize(child);
+        size.comparisons += childSize.comparisons;
+        size.arguments += childSize.arguments;
+      }
+      continue;
+    }
+    const operands = isPlainObject(condition) ? Object.values(condition) : [condition];
+    for (const operand of operands) {
+      if (operand === undefined) continue;
+      size.comparisons += 1;
+      size.arguments += Array.isArray(operand) ? operand.length : 1;
+    }
+  }
+  return size;
+}
+
 export function dayBookingsWhere(globalIds: readonly string[], envelope: { start: string; end: string }) {
   return bookingWhere(globalIds, envelope, null);
 }
@@ -63,8 +87,7 @@ function availabilityRequest(globalIds: readonly string[], envelope: { start: st
   const url = getListBookingsUrl(parameters);
   const bytes = new TextEncoder().encode(`GET ${url} HTTP/1.1\r\n\r\n`).length;
   const encodedWhere = new URLSearchParams({ where: apiV2WhereToRsql(where) }).toString().slice("where=".length);
-  const argumentCount = globalIds.length + 6;
-  const comparisonCount = 7;
+  const { comparisons: comparisonCount, arguments: argumentCount } = whereSize(where);
   return {
     url,
     parameters,
