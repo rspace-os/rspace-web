@@ -205,8 +205,9 @@ export function setColorMode(mode: ColorMode): void {
  */
 function whenShowable(mode: ColorMode, callback: () => void) {
   const thisChoice = ++choice;
+  // While printing the roots stay light; afterprint shows the stored choice.
   const show = () => {
-    if (thisChoice === choice) callback();
+    if (thisChoice === choice && !printing) callback();
   };
   const legacy = (window as Window & { rsDarkMode?: LegacyDarkMode }).rsDarkMode;
   if (legacy) legacy.whenReady(mode, show);
@@ -318,8 +319,9 @@ export function initColorMode(): void {
       showModeWithoutSaving(mode);
       noTransitions.remove();
       noTransitions = null;
-    } else if (mode !== modeBeforePrint) {
-      // The page stayed light; a dark choice may still need its stylesheets.
+    } else if (mode !== modeBeforePrint || mode === "system") {
+      // The page stayed light; a dark choice, or a system setting that
+      // turned dark meanwhile, may still need its stylesheets.
       whenShowable(mode, () => {
         applyToDocument(mode);
         notifyRoots(mode);
