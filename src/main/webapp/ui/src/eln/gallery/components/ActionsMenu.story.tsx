@@ -262,6 +262,12 @@ export function ActionsMenuWithImageThatCannotBeOpened({ reason }: { reason: str
   ]);
 }
 
+export function ActionsMenuWithEditableImage() {
+  return renderWithProviders([
+    { ...nonFolderFile, downloadHref: () => Promise.resolve("https://example.com/image.png") },
+  ]);
+}
+
 export function ActionsMenuWithFolder() {
   return renderWithProviders([folderFile]);
 }
