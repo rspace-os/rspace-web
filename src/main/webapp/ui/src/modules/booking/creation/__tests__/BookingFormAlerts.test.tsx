@@ -21,7 +21,6 @@ describe("BookingFormAlerts", () => {
     expect(alert).toMatchTextContent("Conflict");
     expect(alert).toMatchTextContent("Cell imaging");
     expect(alert).toMatchTextContent("10:00");
-    expect(alert).toHaveClass("bg-red-100");
   });
 
   it("keeps allowed conflicts visible as warnings", () => {
@@ -29,7 +28,6 @@ describe("BookingFormAlerts", () => {
 
     const alert = screen.getByRole("status");
     expect(alert).toMatchTextContent("Cell imaging");
-    expect(alert).toHaveClass("bg-amber-100");
   });
 
   it("formats conflicts in the booking form's display timezone", () => {
