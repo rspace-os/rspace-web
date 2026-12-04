@@ -65,6 +65,16 @@
     return muiMode === "light" ? "light" : "system";
   }
 
+  /*
+   * colorScheme.ts guards Storage.prototype.setItem so only the stored choice
+   * reaches MUI's keys; this script writes the choice itself, so it keeps the
+   * setItem from before that guard.
+   */
+  var setItem = Storage.prototype.setItem;
+  function store(key, value) {
+    setItem.call(window.localStorage, key, value);
+  }
+
   function storedMode() {
     try {
       return modeFrom(window.localStorage.getItem(MODE_KEY), window.localStorage.getItem(SCHEME_KEY));
@@ -199,8 +209,8 @@
     setMode: function (mode) {
       var keys = keysFor(mode);
       try {
-        window.localStorage.setItem(SCHEME_KEY, keys.scheme);
-        window.localStorage.setItem(MODE_KEY, keys.mode);
+        store(SCHEME_KEY, keys.scheme);
+        store(MODE_KEY, keys.mode);
       } catch (e) {
         // storage unavailable; the choice lasts for this page only
       }
@@ -224,7 +234,7 @@
   // system mode; reset it before they read it.
   try {
     var scheme = window.localStorage.getItem(SCHEME_KEY);
-    if (scheme !== null && scheme !== keysFor(mode).scheme) window.localStorage.setItem(SCHEME_KEY, keysFor(mode).scheme);
+    if (scheme !== null && scheme !== keysFor(mode).scheme) store(SCHEME_KEY, keysFor(mode).scheme);
   } catch (e) {
     // storage unavailable; nothing stored to reset
   }

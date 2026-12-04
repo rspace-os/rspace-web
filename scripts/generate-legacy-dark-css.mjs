@@ -496,7 +496,7 @@ function withTwins(file, dark, amoled) {
   const darkLines = dark.split("\n");
   const amoledLines = amoled.split("\n");
   if (darkLines.length !== amoledLines.length) {
-    throw new Error(`${file}: the AMOLED rules print differently from the dark ones; add an "amoled:" COLOUR_OVERRIDES entry.`);
+    throw new Error(`${file}: the AMOLED rules print with a different shape from the dark ones, usually because lightningcss merged rules or declarations in one palette only (two colours that map to the same value in it). Add an "amoled:" COLOUR_OVERRIDES entry that keeps them apart.`);
   }
   const out = [];
   let rule = null; // the open style rule: its selector line and AMOLED-only declarations
