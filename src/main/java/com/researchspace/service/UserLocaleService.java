@@ -1,7 +1,5 @@
 package com.researchspace.service;
 
-import static java.util.Locale.FilteringMode.EXTENDED_FILTERING;
-
 import com.researchspace.i18n.LanguageSettings;
 import com.researchspace.i18n.LanguageSettingsHolder;
 import com.researchspace.i18n.ShippedLanguages;
@@ -155,22 +153,29 @@ public class UserLocaleService {
   }
 
   /**
-   * Whether the request rejects {@code tag}: the most specific range covering it, by RFC 4647
-   * extended filtering, has {@code q=0} (RFC 9110 section 12.5.4). The wildcard rejects nothing.
+   * Whether the request rejects {@code tag}: the most specific basic range covering it has {@code
+   * q=0} (RFC 9110 section 12.5.4). The wildcard covers every tag and is the least specific;
+   * extended ranges such as {@code fr-*-FR} are not HTTP ranges and are ignored.
    */
   private static boolean isRejected(String tag, List<LanguageRange> acceptLanguage) {
     return acceptLanguage.stream()
-        .filter(range -> !range.getRange().equals("*"))
-        .filter(range -> covers(range, tag))
-        .max(Comparator.comparingInt(range -> range.getRange().split("-").length))
+        .filter(range -> isBasicRange(range.getRange()) && covers(range.getRange(), tag))
+        .max(Comparator.comparingInt(range -> specificity(range.getRange())))
         .map(range -> range.getWeight() <= 0)
         .orElse(false);
   }
 
-  /** Whether {@code range}, whatever its weight, matches {@code tag}. */
-  private static boolean covers(LanguageRange range, String tag) {
-    return !Locale.filterTags(
-            List.of(new LanguageRange(range.getRange())), List.of(tag), EXTENDED_FILTERING)
-        .isEmpty();
+  private static boolean isBasicRange(String range) {
+    return range.equals("*") || !range.contains("*");
+  }
+
+  /** RFC 4647 basic filtering: the range is the wildcard, the tag, or a prefix of it. */
+  private static boolean covers(String range, String tag) {
+    String lowerTag = tag.toLowerCase(Locale.ROOT);
+    return range.equals("*") || lowerTag.equals(range) || lowerTag.startsWith(range + "-");
+  }
+
+  private static int specificity(String range) {
+    return range.equals("*") ? 0 : range.split("-").length;
   }
 }
