@@ -55,6 +55,7 @@ import org.apache.shiro.session.Session;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.cache.Cache;
 import org.springframework.cache.CacheManager;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -408,11 +409,14 @@ public class UserManagerImpl extends GenericManagerImpl<User, Long> implements U
     String usernameKey = preferenceKeyForUsername(username, preference);
     TransactionSynchronizationManager.registerSynchronization(
         new TransactionSynchronization() {
+          // put rather than evict: reads only fill empty entries, so a read that overlapped this
+          // save cannot replace the saved value with the one it read before the commit
           @Override
           public void afterCommit() {
-            cacheManager.getCache(CacheNames.USER_PREFERENCE).evict(key);
+            Cache preferences = cacheManager.getCache(CacheNames.USER_PREFERENCE);
+            preferences.put(key, stored);
             if (!usernameKey.equals(key)) {
-              cacheManager.getCache(CacheNames.USER_PREFERENCE).evict(usernameKey);
+              preferences.put(usernameKey, stored);
             }
             cacheManager.getCache(CacheNames.INTEGRATION_INFO).evict(key);
           }
@@ -446,7 +450,7 @@ public class UserManagerImpl extends GenericManagerImpl<User, Long> implements U
   /**
    * The {@code USER_PREFERENCE} key for a lookup by username. Usernames match case-insensitively,
    * and a principal (SSO header, API realm) can differ in case from the stored username, so the key
-   * is lower-cased; {@link #setPreference} evicts it as well as the stored-username key.
+   * is lower-cased; {@link #setPreference} replaces it as well as the stored-username key.
    */
   public static String preferenceKeyForUsername(String username, Preference preference) {
     return username.toLowerCase(Locale.ROOT) + preference.name();
