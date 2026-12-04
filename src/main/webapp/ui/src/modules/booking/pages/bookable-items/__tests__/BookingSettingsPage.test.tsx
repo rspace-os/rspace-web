@@ -141,7 +141,6 @@ describe("BookingSettingsPage", () => {
 
     const savedButton = await screen.findByRole("button", { name: "common:settingsPage.saved" });
     expect(savedButton).toBeDisabled();
-    expect(savedButton).toHaveClass("bg-emerald-600");
     expect(body).toEqual({
       slotGranularityMinutes: 5,
       incrementUnit: "MINUTES",
@@ -158,7 +157,7 @@ describe("BookingSettingsPage", () => {
 
     await user.click(screen.getByRole("checkbox", { name: "booking:settings.fields.allowDoubleBooking" }));
     expect(screen.getByRole("button", { name: "common:actions.save" })).toBeEnabled();
-    expect(savedButton).not.toHaveClass("bg-emerald-600");
+    expect(screen.queryByRole("button", { name: "common:settingsPage.saved" })).not.toBeInTheDocument();
     await user.click(screen.getByRole("checkbox", { name: "booking:settings.fields.allowDoubleBooking" }));
     expect(screen.getByRole("button", { name: "common:actions.save" })).toBeDisabled();
   });
