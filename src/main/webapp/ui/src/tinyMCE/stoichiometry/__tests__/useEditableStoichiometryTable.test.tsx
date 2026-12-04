@@ -593,7 +593,7 @@ describe("useEditableStoichiometryTable", () => {
       }
 
       expect(thrown).toBeInstanceOf(StoichiometryValidationError);
-      expect((thrown as Error).message).toBe(`${label} cannot be negative`);
+      expect((thrown as Error).message).toBe(`${label} cannot be negative.`);
       // biome-ignore lint/style/noNonNullAssertion: latestValue is set asynchronously before this access
       expect(latestValue!.allMolecules.find(({ id }) => id === 5)).toEqual(originalRow);
     });
