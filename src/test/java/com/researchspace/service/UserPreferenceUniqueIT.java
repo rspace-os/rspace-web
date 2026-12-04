@@ -38,6 +38,7 @@ import org.springframework.cache.Cache;
 import org.springframework.cache.CacheManager;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
 
 class UserPreferenceUniqueIT extends RealTransactionSpringTestBase {
@@ -155,6 +156,28 @@ class UserPreferenceUniqueIT extends RealTransactionSpringTestBase {
         otherPreference, integrationsHandler.getIntegration(user, Preference.GOOGLEDRIVE.name()));
     assertSame(
         otherUserInfo, integrationsHandler.getIntegration(otherUser, Preference.DROPBOX.name()));
+  }
+
+  @Test
+  void aReadThatOverlapsASaveDoesNotRestoreTheOldValue() {
+    User user = createAndSaveUser(getRandomAlphabeticString("overlap"));
+    Preference preference = Preference.DROPBOX;
+    userMgr.setPreference(preference, "false", user.getUsername());
+    TransactionTemplate save = new TransactionTemplate(transactionManager);
+    save.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+
+    new TransactionTemplate(transactionManager)
+        .executeWithoutResult(
+            status -> {
+              // both reads load before the save commits, and would fill when this one commits
+              assertFalse(userMgr.getPreferenceForUser(user, preference).getValueAsBoolean());
+              assertFalse(integrationsHandler.getIntegration(user, preference.name()).isEnabled());
+              save.executeWithoutResult(
+                  saving -> userMgr.setPreference(preference, "true", user.getUsername()));
+            });
+
+    assertTrue(userMgr.getPreferenceForUser(user, preference).getValueAsBoolean());
+    assertTrue(integrationsHandler.getIntegration(user, preference.name()).isEnabled());
   }
 
   @Test
