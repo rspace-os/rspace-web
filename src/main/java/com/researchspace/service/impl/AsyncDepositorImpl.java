@@ -9,7 +9,6 @@ import static com.researchspace.service.dmp.DmpPlatformStatusResolver.platformNa
 import static org.apache.commons.text.StringEscapeUtils.escapeHtml4;
 
 import com.researchspace.archive.ArchiveResult;
-import com.researchspace.core.util.JacksonUtil;
 import com.researchspace.model.EcatDocumentFile;
 import com.researchspace.model.User;
 import com.researchspace.model.apps.App;
@@ -614,14 +613,8 @@ public class AsyncDepositorImpl implements IAsyncArchiveDepositor {
   }
 
   /**
-   * Deposit metadata entry holding a JSON list of the ticked plans' links. No repository connector
-   * reads it yet.
-   */
-  public static final String DMP_IDENTIFIERS_PROPERTY = "dmpIdentifiers";
-
-  /**
-   * Puts the ticked plans' links on the deposit metadata for every repository: all of them as a
-   * JSON list, as each platform published them, and the only one in the single plan slot when
+   * Puts the ticked plans' links on the deposit metadata for every repository: all of them in the
+   * plan list, as each platform published them, and the only one in the single plan slot when
    * exactly one plan is ticked. On Zenodo that slot drops {@code /api/v1}, as before RSDEV-1696.
    * Several ticked plans are refused on Zenodo, which reads only the single slot.
    */
@@ -640,7 +633,7 @@ public class AsyncDepositorImpl implements IAsyncArchiveDepositor {
     if (identifiers.isEmpty()) {
       return metadata;
     }
-    metadata.getOtherProperties().put(DMP_IDENTIFIERS_PROPERTY, JacksonUtil.toJson(identifiers));
+    metadata.setDmpIdentifiers(identifiers);
     if (plans.size() == 1) {
       String identifier = identifiers.get(0);
       // Zenodo has always received the plan page rather than a DMPonline v1 API address
