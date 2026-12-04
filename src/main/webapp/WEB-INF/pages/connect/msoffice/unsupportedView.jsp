@@ -6,6 +6,7 @@
     <script src="<rst:assetUrl value='/scripts/bower_components/jquery/dist/jquery.min.js'/>"></script>
     <script src="<rst:assetUrl value='/scripts/global.js'/>"></script>
     
+    <link rel="stylesheet" href="<rst:assetUrl value='/styles/google-roboto-font/Roboto_300_400_500_700.css'/>" />
     <link rel="stylesheet" type="text/css" href="<rst:assetUrl value='/styles/bootstrap-custom-flat.css'/>" />
 
 </head>

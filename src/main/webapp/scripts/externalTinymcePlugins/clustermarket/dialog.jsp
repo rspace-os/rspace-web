@@ -11,6 +11,7 @@
   <script src="<rst:assetUrl value='/scripts/global.js'/>"></script>
   <script defer src="<rst:assetUrl value='/scripts/segment.js'/>"></script>
   <rst:bundle bundle="tinymceClustermarket" />
+  <link rel="stylesheet" href="<rst:assetUrl value='/styles/google-roboto-font/Roboto_300_400_500_700.css'/>" />
   <link rel="stylesheet" type="text/css" href="<rst:assetUrl value='/styles/bootstrap-custom-flat.css'/>" />
 </head>
 
