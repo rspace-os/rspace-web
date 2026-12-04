@@ -300,6 +300,96 @@ describe("CalendarSubscriptionPopover", () => {
     expect(rotations).toEqual(['"current"']);
   });
 
+  it("keeps a link created after the popup closed, without moving focus", async () => {
+    const user = userEvent.setup();
+    let respond: () => void = () => undefined;
+    const responded = new Promise<void>((resolve) => {
+      respond = resolve;
+    });
+    server.use(
+      http.get(path, () =>
+        HttpResponse.json<BookingCalendarSubscriptionStatus>(
+          { active: false, updatedAt: null, subscriptionUrl: null },
+          { headers: { ETag: '"inactive"' } },
+        ),
+      ),
+      http.post(path, async () => {
+        await responded;
+        return HttpResponse.json<BookingCalendarSubscriptionCreated>(
+          { active: true, updatedAt, subscriptionUrl: urlFor("a") },
+          { headers: { ETag: '"current"' } },
+        );
+      }),
+    );
+    const { queryClient } = renderPopover();
+    const trigger = screen.getByRole("button", { name: "booking:bookableItemDetails.calendarSubscription.trigger" });
+    await user.click(trigger);
+    await user.click(
+      await screen.findByRole("button", { name: "booking:bookableItemDetails.calendarSubscription.create" }),
+    );
+    await user.click(screen.getByRole("button", { name: "booking:bookableItemDetails.calendarSubscription.close" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    const focused = document.activeElement;
+
+    respond();
+
+    await waitFor(() =>
+      expect(queryClient.getQueryData(getGetBookingCalendarSubscriptionQueryKey(7))).toMatchObject({
+        body: { subscriptionUrl: urlFor("a") },
+      }),
+    );
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    expect(document.activeElement).toBe(focused);
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("shows a reopened popup only its own result when an earlier replace settles", async () => {
+    const user = userEvent.setup();
+    let respond: () => void = () => undefined;
+    const responded = new Promise<void>((resolve) => {
+      respond = resolve;
+    });
+    let current = urlFor("b");
+    server.use(
+      http.get(path, () =>
+        HttpResponse.json({ active: true, updatedAt, subscriptionUrl: current }, { headers: { ETag: '"current"' } }),
+      ),
+      http.post(`${path}/rotate`, async () => {
+        await responded;
+        current = urlFor("r");
+        return HttpResponse.json(
+          { active: true, updatedAt, subscriptionUrl: current },
+          { headers: { ETag: '"rotated"' } },
+        );
+      }),
+    );
+    renderPopover();
+    const trigger = screen.getByRole("button", { name: "booking:bookableItemDetails.calendarSubscription.trigger" });
+    await user.click(trigger);
+    await user.click(
+      await screen.findByRole("button", { name: "booking:bookableItemDetails.calendarSubscription.replace" }),
+    );
+    await user.click(
+      screen.getByRole("button", { name: "booking:bookableItemDetails.calendarSubscription.replaceConfirm" }),
+    );
+    await user.click(screen.getByRole("button", { name: "booking:bookableItemDetails.calendarSubscription.close" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    await user.click(trigger);
+    const copy = await screen.findByRole("button", { name: "booking:bookableItemDetails.calendarSubscription.copy" });
+    copy.focus();
+
+    respond();
+
+    await waitFor(() =>
+      expect(
+        screen.getByRole("textbox", { name: "booking:bookableItemDetails.calendarSubscription.copyPrompt" }),
+      ).toHaveValue(urlFor("r")),
+    );
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    expect(copy).toHaveFocus();
+    expect(screen.queryByText("booking:bookableItemDetails.calendarSubscription.replaced")).not.toBeInTheDocument();
+  });
+
   it("keeps a rotated link when an older status request returns afterward", async () => {
     const user = userEvent.setup();
     const staleResponse = Promise.withResolvers<Response>();
