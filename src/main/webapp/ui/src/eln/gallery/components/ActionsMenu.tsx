@@ -36,7 +36,7 @@ import { ACCENT_COLOR } from "../../../assets/branding/rspace/gallery";
 import AccentMenuItem from "../../../components/AccentMenuItem";
 import { ConfirmationDialog } from "../../../components/ConfirmationDialog";
 import EventBoundary from "../../../components/EventBoundary";
-import ImageEditingDialog from "../../../components/ImageEditingDialog";
+import DynamicallyLoadedImageEditor from "../../../components/Inputs/DynamicallyLoadedImageEditor";
 import ValidatingSubmitButton from "../../../components/ValidatingSubmitButton";
 import ExportDialog from "../../../Export/ExportDialog";
 import { useDeploymentProperty } from "../../../hooks/api/useDeploymentProperty";
@@ -353,6 +353,8 @@ function ActionsMenu({ refreshListing, section, folderId, path }: ActionsMenuArg
   const [sidecarFileOpen, setSidecarFileOpen] = React.useState(false);
   const [versionHistoryOpen, setVersionHistoryOpen] = React.useState(false);
   const [imageEditorBlob, setImageEditorBlob] = React.useState<null | Blob>(null);
+  // stays true after the first edit so the lazily loaded editor keeps its close transition
+  const [imageEditorRequested, setImageEditorRequested] = React.useState(false);
   const openAllowed = computed(() => {
     return selection
       .asSet()
@@ -763,6 +765,7 @@ function ActionsMenu({ refreshListing, section, folderId, path }: ActionsMenuArg
                         responseType: "blob",
                       });
                       setImageEditorBlob(data);
+                      setImageEditorRequested(true);
                     } catch (e) {
                       if (e instanceof Error) {
                         addAlert(
@@ -1203,68 +1206,70 @@ function ActionsMenu({ refreshListing, section, folderId, path }: ActionsMenuArg
           refreshListing={refreshListing}
         />
       )}
-      <ImageEditingDialog
-        imageFile={imageEditorBlob}
-        open={imageEditorBlob !== null}
-        close={() => {
-          setImageEditorBlob(null);
-        }}
-        submitButtonLabel={t("actionsMenu.saveAsNewImage")}
-        submitHandler={(newBlob) => {
-          void (async () => {
-            try {
-              const file = selection
-                .asSet()
-                .only.toResult(() => new Error(t("actionsMenu.validation.nothingSelected")))
-                .elseThrow();
-              const newFile = new File(
-                [newBlob],
-                file.transformFilename((name) => `${name}_edited`),
-                {
-                  type: newBlob.type,
-                },
-              );
-              const idOfFolderThatFileIsIn = Result.fromNullable(
-                file.path.at(-1),
-                new Error(t("actionsMenu.validation.currentFolderUnknown")),
-              )
-                .map(({ id }) => id)
-                .orElseTry(() => FetchingData.getSuccessValue(folderId))
-                .mapError(() => new Error(t("actionsMenu.validation.currentFolderUnknown")))
-                .elseThrow();
-              await uploadFiles(idOfFolderThatFileIsIn, [newFile], {
-                originalImageId: file.id,
-              });
-              void refreshListing();
-              trackEvent("user:edit:image:gallery");
-            } catch (e) {
-              if (e instanceof Error) {
-                addAlert(
-                  mkAlert({
-                    variant: "error",
-                    title: t("actionsMenu.processEditedImageFailed"),
-                    message: e.message,
-                  }),
+      {imageEditorRequested && (
+        <DynamicallyLoadedImageEditor
+          editorFile={imageEditorBlob}
+          editorOpen={imageEditorBlob !== null}
+          close={() => {
+            setImageEditorBlob(null);
+          }}
+          submitButtonLabel={t("actionsMenu.saveAsNewImage")}
+          submitHandler={(newBlob) => {
+            void (async () => {
+              try {
+                const file = selection
+                  .asSet()
+                  .only.toResult(() => new Error(t("actionsMenu.validation.nothingSelected")))
+                  .elseThrow();
+                const newFile = new File(
+                  [newBlob],
+                  file.transformFilename((name) => `${name}_edited`),
+                  {
+                    type: newBlob.type,
+                  },
                 );
+                const idOfFolderThatFileIsIn = Result.fromNullable(
+                  file.path.at(-1),
+                  new Error(t("actionsMenu.validation.currentFolderUnknown")),
+                )
+                  .map(({ id }) => id)
+                  .orElseTry(() => FetchingData.getSuccessValue(folderId))
+                  .mapError(() => new Error(t("actionsMenu.validation.currentFolderUnknown")))
+                  .elseThrow();
+                await uploadFiles(idOfFolderThatFileIsIn, [newFile], {
+                  originalImageId: file.id,
+                });
+                void refreshListing();
+                trackEvent("user:edit:image:gallery");
+              } catch (e) {
+                if (e instanceof Error) {
+                  addAlert(
+                    mkAlert({
+                      variant: "error",
+                      title: t("actionsMenu.processEditedImageFailed"),
+                      message: e.message,
+                    }),
+                  );
+                }
+              } finally {
+                setActionsMenuAnchorEl(null);
               }
-            } finally {
-              setActionsMenuAnchorEl(null);
-            }
-          })();
-        }}
-        alt={selection
-          .asSet()
-          .only.map(
-            (file) =>
-              file.name +
-              file.description.match({
-                missing: () => "",
-                empty: () => "",
-                present: (d) => d,
-              }),
-          )
-          .orElse("")}
-      />
+            })();
+          }}
+          alt={selection
+            .asSet()
+            .only.map(
+              (file) =>
+                file.name +
+                file.description.match({
+                  missing: () => "",
+                  empty: () => "",
+                  present: (d) => d,
+                }),
+            )
+            .orElse("")}
+        />
+      )}
       <Typography
         variant="body2"
         role="status"
