@@ -8,7 +8,7 @@ export class ColorModeSelect {
     this.select = page.getByLabel("Theme");
   }
 
-  async choose(mode: "System" | "Light" | "Dark"): Promise<void> {
+  async choose(mode: "System" | "Light" | "Dark" | "AMOLED black"): Promise<void> {
     await this.select.selectOption({ label: mode });
   }
 }

@@ -5,13 +5,17 @@ import {
   backgroundLuminance,
   colourContrastViolations,
   darkSwitches,
+  expectAmoledMode,
+  expectAmoledPage,
   expectDarkMode,
   expectDarkPage,
   expectLightMode,
   expectLightPageWithoutDarkSheets,
+  expectPlainDarkMode,
   MODE_COOKIE,
   modeCookie,
   recordDarkSwitches,
+  storedDarkScheme,
   storedMode,
   textContrast,
 } from "@/__tests__/e2e/assertions/colorMode";
@@ -175,11 +179,13 @@ test.describe("Dark mode", { tag: tags.DARK_MODE }, () => {
       expect(await storedMode(page)).toBe("system");
       expect(await modeCookie(page)).toBe("system");
 
+      // On a dark system, system mode shows dark and stays the checked choice.
       await page.emulateMedia({ colorScheme: "dark" });
       await expectDarkPage(page);
       await componentColorModeMenu.open();
-      await expect(componentColorModeMenu.switchToLight).toBeVisible();
-      await expect(componentColorModeMenu.useSystem).toHaveCount(0);
+      await expect(componentColorModeMenu.items).toHaveCount(4);
+      await expect(componentColorModeMenu.item("system")).toHaveAttribute("aria-checked", "true");
+      await expect(componentColorModeMenu.item("dark")).toHaveAttribute("aria-checked", "false");
       await componentColorModeMenu.close();
 
       expect(await page.evaluate(() => (window as unknown as { e2eNotReloaded?: boolean }).e2eNotReloaded)).toBe(true);
@@ -359,7 +365,7 @@ test.describe("Dark mode", { tag: tags.DARK_MODE }, () => {
       const item = componentColorModeMenu.switchToDark;
       await expect(item).toBeDisabled();
       await expect(item).toContainText("This page needs a newer browser");
-      await expect(componentColorModeMenu.useSystem).toHaveCount(0);
+      await expect(componentColorModeMenu.items).toHaveCount(0);
       expect(await textContrast(item.getByText("Switch to dark mode", { exact: true }))).toBeGreaterThanOrEqual(4.5);
       expect(await textContrast(item.getByText("This page needs a newer browser"))).toBeGreaterThanOrEqual(4.5);
     });
@@ -408,6 +414,180 @@ test.describe("Dark mode", { tag: tags.DARK_MODE }, () => {
       await page.reload();
       await expectLightPageWithoutDarkSheets(page);
       await expect(componentColorModeSelect.select).toHaveValue("light");
+    });
+  });
+
+  test.describe("AMOLED", () => {
+    const AMOLED_PAGES: PageUnderTest[] = [
+      path("Gallery", "/gallery"),
+      path("Workspace", "/workspace"),
+      USER_PAGES[1], // the document editor
+    ];
+
+    test.describe("pages", () => {
+      test.use({ colorMode: "amoled" });
+      for (const entry of AMOLED_PAGES) {
+        test(`As a user, I see ${entry.name} black with legible text`, async ({
+          page,
+          pageErrors,
+          pageWorkspace,
+          pageNotebook,
+          clientDocuments,
+          clientFolders,
+        }) => {
+          await entry.open({ page, pageWorkspace, pageNotebook, clientDocuments, clientFolders });
+          await expectAmoledPage(page);
+          expect(await colourContrastViolations(page)).toEqual([]);
+          expect(pageErrors).toEqual([]);
+        });
+      }
+
+      test.describe("as a sysadmin", () => {
+        test.use({ storageState: storageStatePath(SYSADMIN.username) });
+
+        test("As a sysadmin, I see the System users page black with legible text", async ({ page, pageErrors }) => {
+          await path("the System users page", "/system").open({ page } as Setup);
+          await expectAmoledPage(page);
+          expect(await colourContrastViolations(page)).toEqual([]);
+          expect(pageErrors).toEqual([]);
+        });
+      });
+
+      test.describe("when logged out", () => {
+        test.use({ storageState: { cookies: [], origins: [] } });
+
+        test("As a visitor, I see the login page black with legible text, and the Theme select says AMOLED", async ({
+          page,
+          pageErrors,
+          componentColorModeSelect,
+        }) => {
+          await path("the login page", "/login").open({ page } as Setup);
+          await expectAmoledPage(page);
+          await expect(componentColorModeSelect.select).toHaveValue("amoled");
+          expect(await colourContrastViolations(page)).toEqual([]);
+          expect(pageErrors).toEqual([]);
+        });
+      });
+    });
+
+    test.describe("switching", () => {
+      test.use({ colorMode: "dark" });
+
+      test("As a user, I can switch from dark to AMOLED and back without a reload, and my other tabs follow", async ({
+        page,
+        pageWorkspace,
+        componentColorModeMenu,
+        secondTab,
+      }) => {
+        await pageWorkspace.open();
+        await secondTab.page.goto("/gallery");
+        await secondTab.page.waitForLoadState("networkidle");
+        await expectPlainDarkMode(secondTab.page);
+        await page.evaluate(() => {
+          (window as unknown as { e2eNotReloaded: boolean }).e2eNotReloaded = true;
+        });
+
+        await componentColorModeMenu.choose("amoled");
+        await expectAmoledPage(page);
+        await expectAmoledPage(secondTab.page);
+        expect(await storedMode(page)).toBe("dark");
+        expect(await storedDarkScheme(page)).toBe("amoled");
+        expect(await modeCookie(page)).toBe("amoled");
+        await componentColorModeMenu.open();
+        await expect(componentColorModeMenu.item("amoled")).toHaveAttribute("aria-checked", "true");
+        await expect(componentColorModeMenu.item("dark")).toHaveAttribute("aria-checked", "false");
+        await componentColorModeMenu.close();
+
+        await componentColorModeMenu.choose("dark");
+        await expectPlainDarkMode(page);
+        await expectPlainDarkMode(secondTab.page);
+        expect(await backgroundLuminance(page.locator("body"))).toBeGreaterThan(0);
+        expect(await storedDarkScheme(page)).toBe("dark");
+        expect(await modeCookie(page)).toBe("dark");
+
+        // From AMOLED, system mode on a light system shows light, never AMOLED.
+        await componentColorModeMenu.choose("amoled");
+        await expectAmoledMode(page);
+        await componentColorModeMenu.choose("system");
+        await expectLightMode(page);
+        await expectLightMode(secondTab.page);
+        await page.emulateMedia({ colorScheme: "dark" });
+        await expectPlainDarkMode(page);
+        expect(await storedDarkScheme(page)).toBe("dark");
+
+        expect(await page.evaluate(() => (window as unknown as { e2eNotReloaded?: boolean }).e2eNotReloaded)).toBe(
+          true,
+        );
+      });
+    });
+
+    test.describe("with a leftover AMOLED scheme in system mode", () => {
+      test.use({ colorMode: "system" });
+
+      test("As a user on a dark system, I see plain dark, not AMOLED", async ({ page, context, pageWorkspace }) => {
+        await context.addInitScript(() => window.localStorage.setItem("mui-color-scheme-dark", "amoled"));
+        await page.emulateMedia({ colorScheme: "dark" });
+        await page.goto("/gallery");
+        await page.waitForLoadState("networkidle");
+        await expectPlainDarkMode(page);
+        await pageWorkspace.open();
+        await expectPlainDarkMode(page);
+        expect(await storedDarkScheme(page)).toBe("dark");
+      });
+    });
+
+    test.describe("with an out-of-date mode cookie", () => {
+      test.use({ colorMode: "amoled" });
+
+      test("As a user, the page stays hidden until the dark stylesheets it adds have loaded, then shows AMOLED", async ({
+        page,
+        context,
+        pageWorkspace,
+      }) => {
+        await context.addCookies([{ name: MODE_COOKIE, value: "light", url: env.baseURL }]);
+        await recordDarkSwitches(page);
+        await pageWorkspace.open();
+        await expectAmoledPage(page);
+        for (const change of await darkSwitches(page)) {
+          expect(change.pendingSheets.length === 0 || change.hidden, JSON.stringify(change)).toBe(true);
+        }
+        expect(await modeCookie(page)).toBe("amoled");
+      });
+    });
+
+    test.describe("printing", () => {
+      test.use({ colorMode: "amoled" });
+
+      for (const url of ["/workspace", "/gallery"]) {
+        test(`As a user, printing ${url} in AMOLED is light and leaves my mode alone`, async ({ page, secondTab }) => {
+          await page.goto(url);
+          await page.waitForLoadState("networkidle");
+          await secondTab.page.goto("/workspace");
+          await expectAmoledPage(page);
+          const before = {
+            mode: await storedMode(page),
+            scheme: await storedDarkScheme(page),
+            cookie: await modeCookie(page),
+          };
+
+          const duringPrint = await page.evaluate(() => {
+            window.dispatchEvent(new Event("beforeprint"));
+            return document.documentElement.className;
+          });
+          expect(duringPrint.split(/\s+/)).toContain("light");
+          expect(duringPrint.split(/\s+/)).not.toContain("amoled");
+          expect(await backgroundLuminance(page.locator("body"))).toBeGreaterThan(0.8);
+          await expectAmoledMode(secondTab.page);
+
+          await page.evaluate(() => window.dispatchEvent(new Event("afterprint")));
+          await expectAmoledPage(page);
+          expect({
+            mode: await storedMode(page),
+            scheme: await storedDarkScheme(page),
+            cookie: await modeCookie(page),
+          }).toEqual(before);
+        });
+      }
     });
   });
 });

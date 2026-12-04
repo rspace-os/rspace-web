@@ -1,5 +1,11 @@
 import type { BrowserContext, Page } from "@playwright/test";
-import { type ColorMode, MODE_COOKIE, MODE_STORAGE_KEY } from "@/__tests__/e2e/assertions/colorMode";
+import {
+  type ColorMode,
+  DARK_SCHEME_STORAGE_KEY,
+  MODE_COOKIE,
+  MODE_STORAGE_KEY,
+  storageKeysFor,
+} from "@/__tests__/e2e/assertions/colorMode";
 import { TinyMcePluginDialog } from "@/__tests__/e2e/components/document/TinyMcePluginDialog";
 import { ColorModeSelect } from "@/__tests__/e2e/components/navigation/ColorModeSelect";
 import { ColorModeMenu } from "@/__tests__/e2e/components/shared/ColorModeMenu";
@@ -30,16 +36,22 @@ const SEEDED_KEY = "e2e-color-mode-seeded";
 async function seedColorMode(context: BrowserContext, mode: ColorMode): Promise<void> {
   await context.addCookies([{ name: MODE_COOKIE, value: mode, url: env.baseURL }]);
   await context.addInitScript(
-    ({ key, seededKey, mode }) => {
+    ({ modeKey, schemeKey, seededKey, keys }) => {
       try {
         if (window.localStorage.getItem(seededKey) !== null) return;
-        window.localStorage.setItem(key, mode);
+        window.localStorage.setItem(schemeKey, keys.darkScheme);
+        window.localStorage.setItem(modeKey, keys.mode);
         window.localStorage.setItem(seededKey, "true");
       } catch {
         // documents without storage, such as about:blank
       }
     },
-    { key: MODE_STORAGE_KEY, seededKey: SEEDED_KEY, mode },
+    {
+      modeKey: MODE_STORAGE_KEY,
+      schemeKey: DARK_SCHEME_STORAGE_KEY,
+      seededKey: SEEDED_KEY,
+      keys: storageKeysFor(mode),
+    },
   );
 }
 
