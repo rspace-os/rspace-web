@@ -2,6 +2,7 @@ package com.researchspace.dao;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.researchspace.core.util.ISearchResults;
@@ -182,6 +183,7 @@ public class AuditDaoIT extends RealTransactionSpringTestBase {
     assertEquals(
         maxRevision,
         dao.getNewestRevisionForEntity(StructuredDocument.class, sd1.getId()).getRevision());
+    assertNull(dao.getNewestRevisionForEntity(StructuredDocument.class, -1L));
     commitTransaction();
   }
 
