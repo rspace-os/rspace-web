@@ -70,6 +70,7 @@ public final class ApiV2Fixture {
   private final ObjectMapper objectMapper = new ObjectMapper();
   private final List<Runnable> teardown = new ArrayList<>();
 
+  private WebApplicationContext context;
   private MockMvc mockMvc;
   private String sysadminKey;
   private User user;
@@ -118,6 +119,7 @@ public final class ApiV2Fixture {
             context.getBean(ContainerApiManager.class),
             context.getBean(InstrumentEntityApiManager.class),
             context.getBean(IPermissionUtils.class));
+    fixture.context = context;
     fixture.mockMvc =
         MockMvcBuilders.webAppContextSetup(context)
             .addFilters(localeFilter(context), new ApiV2StatelessRequestFilter())
@@ -143,6 +145,21 @@ public final class ApiV2Fixture {
 
   public MockMvc mockMvc() {
     return mockMvc;
+  }
+
+  /** The test's Spring context, for feature fixtures that need their own beans. */
+  public WebApplicationContext context() {
+    return context;
+  }
+
+  /** Runs {@code action} during {@link #cleanUp()}, before the actions registered earlier. */
+  public void addCleanUp(Runnable action) {
+    teardown.add(action);
+  }
+
+  /** POSTs {@code body} as the caller identified by {@code apiKey} and returns the created ID. */
+  public long createdId(String path, String body, String apiKey) {
+    return idOf(postJson(path, body, apiKey));
   }
 
   /** A token unique to this test method, usable as a maintenance message and as a filter value. */
