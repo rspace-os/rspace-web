@@ -36,6 +36,7 @@ import com.researchspace.service.MessageSourceUtils;
 import com.researchspace.testutils.TestFactory;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import org.apache.shiro.authz.AuthorizationException;
 import org.apache.shiro.authz.Permission;
 import org.apache.shiro.subject.Subject;
@@ -46,6 +47,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.test.util.ReflectionTestUtils;
 
 @ExtendWith(MockitoExtension.class)
 public class RecordSharingManagerImplTest { // } extends SpringTransactionalTest {
@@ -276,6 +278,23 @@ public class RecordSharingManagerImplTest { // } extends SpringTransactionalTest
     assertEquals(
         "Test user=RECORD:READ:",
         rgs.getShared().getSharingACL().getAclElements().get(0).getAsString());
+  }
+
+  @Test
+  public void threeIdsInOnePermChangeOneKeepsOtherTwo() {
+    stubPermissionUpdate();
+    u.addPermission("RECORD:READ:id=" + docId01 + "," + docId02 + "," + docId03);
+    ErrorList el = recordSharingManager.updatePermissionForRecord(1L, "WRITE", "unused");
+
+    assertEquals(null, el);
+    Set<String> expected =
+        Set.of(
+            "RECORD:READ:id=" + docId02, "RECORD:READ:id=" + docId03, "RECORD:WRITE:id=" + docId01);
+    assertThat(u.getPermissions())
+        .extracting(p -> ((ConstraintBasedPermission) p).getString())
+        .containsExactlyInAnyOrderElementsOf(expected);
+    Set<String> persisted = ReflectionTestUtils.invokeMethod(u, "getPermissionStrings");
+    assertEquals(expected, persisted);
   }
 
   // The following four tests ("test...TwoIDsInOnePerm") test for the issue
