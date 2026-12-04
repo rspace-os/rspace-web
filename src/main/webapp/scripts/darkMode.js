@@ -257,7 +257,10 @@
   // Changes from other documents. Same-page events (no storageArea) come from
   // colorScheme.ts or setMode, which apply the change themselves, or from
   // colorScheme.ts while printing, which must not reach the page. The two
-  // keys change one after the other, so each event re-reads both.
+  // keys change one after the other, so each event re-reads both. On pages
+  // with React roots, colorScheme.ts's listener runs after this one and calls
+  // whenReady for the same change, which supersedes this apply by design: it
+  // sets the same classes and also color-scheme and the rspace-ds-theme key.
   window.addEventListener("storage", function (event) {
     if (dispatching || !event.storageArea) return;
     if (event.key !== MODE_KEY && event.key !== SCHEME_KEY) return;

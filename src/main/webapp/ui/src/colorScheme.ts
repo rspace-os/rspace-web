@@ -278,14 +278,22 @@ export function initColorMode(): void {
     });
   }
   // Changes from other tabs and from scripts/darkMode.js. The two keys change
-  // one after the other, so each event re-reads both.
+  // one after the other, so each event re-reads both. This listener comes
+  // before any MUI root's, so it keeps the event from them: an event can name
+  // a value that has since been replaced (another tab's choice, delivered
+  // after a later one made here). The roots are told the stored choice
+  // instead, once a legacy page's dark stylesheets have loaded.
   window.addEventListener("storage", (event) => {
     if (dispatching || printing) return;
     if (event.key !== MUI_MODE_STORAGE_KEY && event.key !== MUI_DARK_SCHEME_STORAGE_KEY) return;
+    event.stopImmediatePropagation();
     const mode = readStoredMode();
     currentMode = mode;
     saveModeCookie(mode);
-    whenShowable(mode, () => applyToDocument(mode));
+    whenShowable(mode, () => {
+      applyToDocument(mode);
+      notifyRoots(mode);
+    });
   });
   window.addEventListener("beforeprint", () => {
     if (printing || resolveColorMode() === "light") return;
