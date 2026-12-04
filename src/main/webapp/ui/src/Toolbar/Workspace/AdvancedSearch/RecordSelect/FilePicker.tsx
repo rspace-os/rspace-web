@@ -122,7 +122,7 @@ class FilePicker extends React.Component<any, any> {
           </Typography>
         )}
         <Dialog open={this.state.dialogOpen} onClose={this.closeDialog} maxWidth="sm" fullWidth={true}>
-          <DialogTitle id="form-dialog-title">
+          <DialogTitle>
             {i18n.t("workspace:toolbar.filePicker.dialogTitle", { count: this.state.globalSelect.length })}
           </DialogTitle>
           <DialogContent>

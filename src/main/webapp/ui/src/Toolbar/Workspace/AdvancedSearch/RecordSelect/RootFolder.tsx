@@ -8,6 +8,9 @@ import Folder from "./Folder";
 // biome-ignore lint/suspicious/noExplicitAny: initial biome migration
 class RootFolder extends React.Component<any, any> {
   // biome-ignore lint/suspicious/noExplicitAny: initial biome migration
+  listingCache: Map<number, Promise<Array<any>>> = new Map();
+
+  // biome-ignore lint/suspicious/noExplicitAny: initial biome migration
   constructor(props: any) {
     super(props);
     this.state = {
@@ -86,6 +89,7 @@ class RootFolder extends React.Component<any, any> {
           selected={this.state.selectedFiles.includes(file.globalId)}
           parentOpen={this.state.open}
           globalSelect={this.state.globalSelect}
+          listingCache={this.listingCache}
         />
       );
     }
