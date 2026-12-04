@@ -4,7 +4,7 @@ import type { Meta, StoryObj } from "@storybook/tanstack-react";
 import { useState } from "react";
 import { timelineAdjuster, timelinePolicy } from "@/modules/booking/creation/timelineRange";
 import { dayMinuteToZonedTime, instantToDayMinute } from "@/modules/booking/domain/bookingTime";
-import { SCENARIO_IDS, SCENARIOS } from "./verticalDayTimelineOpusFixtures";
+import { SCENARIO_IDS, SCENARIOS } from "./verticalDayTimelineDraftFixtures";
 
 function Example({
   vertical,
