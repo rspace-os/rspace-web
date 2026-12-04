@@ -32,10 +32,10 @@ public class RequestNotificationMessageGeneratorTest extends SpringTransactional
 
     assertNotNull(
         msGenerator.generateMsgOnRequestStatusUpdate(
-            u, CommunicationStatus.COMPLETED, CommunicationStatus.NEW, mor));
+            u, u, CommunicationStatus.COMPLETED, CommunicationStatus.NEW, mor));
     assertNotNull(
         msGenerator.generateMsgOnRequestStatusUpdate(
-            u, CommunicationStatus.REJECTED, CommunicationStatus.NEW, mor));
+            u, u, CommunicationStatus.REJECTED, CommunicationStatus.NEW, mor));
   }
 
   @Test
@@ -49,10 +49,10 @@ public class RequestNotificationMessageGeneratorTest extends SpringTransactional
 
     assertNotNull(
         msGenerator.generateMsgOnRequestStatusUpdate(
-            u, CommunicationStatus.COMPLETED, CommunicationStatus.NEW, mor));
+            u, u, CommunicationStatus.COMPLETED, CommunicationStatus.NEW, mor));
     assertNotNull(
         msGenerator.generateMsgOnRequestStatusUpdate(
-            u, CommunicationStatus.REJECTED, CommunicationStatus.NEW, mor));
+            u, u, CommunicationStatus.REJECTED, CommunicationStatus.NEW, mor));
   }
 
   @Test
@@ -67,7 +67,7 @@ public class RequestNotificationMessageGeneratorTest extends SpringTransactional
 
     String msg =
         msGenerator.generateMsgOnRequestStatusUpdate(
-            u, CommunicationStatus.COMPLETED, CommunicationStatus.NEW, mor);
+            u, u, CommunicationStatus.COMPLETED, CommunicationStatus.NEW, mor);
 
     assertThat(msg).doesNotContain("<img", "<b>").contains("&lt;img", "&lt;b&gt;doc");
   }
@@ -83,7 +83,7 @@ public class RequestNotificationMessageGeneratorTest extends SpringTransactional
 
     String msg =
         msGenerator.generateMsgOnRequestStatusUpdate(
-            u, CommunicationStatus.COMPLETED, CommunicationStatus.NEW, mor);
+            u, u, CommunicationStatus.COMPLETED, CommunicationStatus.NEW, mor);
 
     assertThat(msg).doesNotContain("<img", "<b>").contains("&lt;img", "&lt;b&gt;lab");
   }
@@ -96,7 +96,7 @@ public class RequestNotificationMessageGeneratorTest extends SpringTransactional
 
     String msg =
         msGenerator.generateMsgOnRequestStatusUpdate(
-            u, CommunicationStatus.COMPLETED, CommunicationStatus.NEW, mor);
+            u, u, CommunicationStatus.COMPLETED, CommunicationStatus.NEW, mor);
 
     assertThat(msg).doesNotContain("<img").contains("&lt;img");
   }
@@ -109,7 +109,7 @@ public class RequestNotificationMessageGeneratorTest extends SpringTransactional
 
     String msg =
         msGenerator.generateMsgOnRequestStatusUpdate(
-            u, CommunicationStatus.COMPLETED, CommunicationStatus.NEW, mor);
+            u, u, CommunicationStatus.COMPLETED, CommunicationStatus.NEW, mor);
 
     assertThat(msg).doesNotContain("<img").contains("&lt;img");
   }
@@ -123,9 +123,9 @@ public class RequestNotificationMessageGeneratorTest extends SpringTransactional
 
     assertNotNull(
         msGenerator.generateMsgOnRequestStatusUpdate(
-            u, CommunicationStatus.COMPLETED, CommunicationStatus.NEW, mor));
+            u, u, CommunicationStatus.COMPLETED, CommunicationStatus.NEW, mor));
     assertNotNull(
         msGenerator.generateMsgOnRequestStatusUpdate(
-            u, CommunicationStatus.REJECTED, CommunicationStatus.NEW, mor));
+            u, u, CommunicationStatus.REJECTED, CommunicationStatus.NEW, mor));
   }
 }
