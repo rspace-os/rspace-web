@@ -19,6 +19,7 @@ export const ApiV2RuntimeFieldSearchSchema = native.ApiV2RuntimeFieldSearch;
 export const ApiV2UiTokenSchema = native.ApiV2UiToken;
 export const AuditActionSchema = native.AuditAction;
 export const BookingAdminSettingsDocumentSchema = native.BookingAdminSettingsDocument;
+export const BookingCalendarEventsPageSchema = native.BookingCalendarEventsPage;
 export const BookingCatalogueCapabilitySchema = native.BookingCatalogueCapability;
 export const BookingCatalogueFacetsSchema = native.BookingCatalogueFacets;
 export const BookingCatalogueItemDocumentSchema = native.BookingCatalogueItemDocument;
