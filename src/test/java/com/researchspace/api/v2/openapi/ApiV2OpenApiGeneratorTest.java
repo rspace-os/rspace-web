@@ -1,24 +1,25 @@
 package com.researchspace.api.v2.openapi;
 
+import static com.researchspace.api.v2.openapi.ApiV2OpenApiTestDocuments.documentMap;
+import static com.researchspace.api.v2.openapi.ApiV2OpenApiTestDocuments.objectMap;
+import static com.researchspace.api.v2.openapi.ApiV2OpenApiTestDocuments.objectMapList;
+import static com.researchspace.api.v2.openapi.ApiV2OpenApiTestDocuments.operationsMock;
+import static com.researchspace.api.v2.openapi.ApiV2OpenApiTestDocuments.property;
+import static com.researchspace.api.v2.openapi.ApiV2OpenApiTestDocuments.schemas;
+import static com.researchspace.api.v2.openapi.ApiV2OpenApiTestDocuments.whereSelector;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 
-import com.fasterxml.jackson.core.type.TypeReference;
 import com.researchspace.api.v2.resource.ApiV2ErrorMapping;
 import com.researchspace.api.v2.resource.ApiV2ResourceCatalog;
 import com.researchspace.api.v2.resource.ApiV2ResourceSpec;
-import com.researchspace.api.v2.resource.DeletePolicy;
-import com.researchspace.api.v2.resource.IdempotencyPolicy;
-import com.researchspace.api.v2.resource.MutationPolicy;
 import com.researchspace.api.v2.resource.OpenApiOperationDocumentation;
-import com.researchspace.api.v2.resource.ResourceAccessSpec;
 import com.researchspace.api.v2.resource.ResourceAuditPolicy;
 import com.researchspace.api.v2.resource.ResourceOperation;
 import com.researchspace.api.v2.resource.ResourceOperations;
-import com.researchspace.api.v2.resource.VersionPolicy;
 import com.researchspace.featureflags.ApiV2FeatureFlagResource;
 import com.researchspace.featureflags.FeatureFlagResource;
 import com.researchspace.inventory.model.ApiV2ContainerResource;
@@ -26,11 +27,6 @@ import com.researchspace.inventory.model.ApiV2InstrumentResource;
 import com.researchspace.maintenance.model.ApiV2MaintenanceResource;
 import com.researchspace.maintenance.model.ScheduledMaintenance;
 import com.researchspace.model.User;
-import com.researchspace.model.booking.ApiV2BookingConfigurationResource;
-import com.researchspace.model.booking.ApiV2TimeSlotBookingResource;
-import com.researchspace.model.booking.BookingConfiguration;
-import com.researchspace.model.booking.BookingOpeningHoursCodec;
-import com.researchspace.model.booking.TimeSlotBooking;
 import com.researchspace.model.collection.ApiV2UserResource;
 import com.researchspace.model.collection.CollectionDescription;
 import com.researchspace.model.collection.CollectionFieldType;
@@ -43,13 +39,9 @@ import com.researchspace.model.collection.ResourceReference;
 import com.researchspace.model.collection.Sort;
 import com.researchspace.model.collection.SplitReferenceBinding;
 import com.researchspace.model.inventory.Instrument;
-import com.researchspace.service.resourceaccess.ProtectedResourceAccess;
-import io.swagger.v3.core.util.Json31;
-import io.swagger.v3.oas.models.OpenAPI;
 import java.math.BigDecimal;
 import java.util.Arrays;
 import java.util.EnumSet;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -67,8 +59,6 @@ class ApiV2OpenApiGeneratorTest {
   void setUp() {
     ResourceOperations<ScheduledMaintenance, Long> maintenanceOperations = operationsMock();
     ResourceOperations<User, Long> userOperations = operationsMock();
-    ResourceOperations<BookingConfiguration, Long> bookingOperations = operationsMock();
-    ResourceOperations<TimeSlotBooking, Long> timeSlotBookingOperations = operationsMock();
     @SuppressWarnings("unchecked")
     ResourceOperations<FeatureFlagResource, String> featureFlagOperations =
         mock(ResourceOperations.class);
@@ -104,28 +94,6 @@ class ApiV2OpenApiGeneratorTest {
             .mutationErrors("create-error", "update-error")
             .audit(ResourceAuditPolicy.standard(userOperations))
             .build();
-    ApiV2ResourceSpec<BookingConfiguration, Long> bookingConfigurations =
-        ApiV2ResourceSpec.builder(
-                ApiV2BookingConfigurationResource.DESCRIPTION, bookingOperations, Long::valueOf)
-            .mutationPolicy(
-                new MutationPolicy(
-                    VersionPolicy.required(
-                        "configurationVersion",
-                        "errors.booking.configuration.ifMatchRequired",
-                        ResourceOperation.UPDATE,
-                        ResourceOperation.DELETE),
-                    DeletePolicy.SOFT.withPermanentOption(),
-                    IdempotencyPolicy.NONE))
-            .mutationErrors("create-error", "update-error")
-            .expose(EnumSet.range(ResourceOperation.LIST, ResourceOperation.BULK_DELETE))
-            .resourceAccess(new ResourceAccessSpec<>(protectedAccess()))
-            .build();
-    ApiV2ResourceSpec<TimeSlotBooking, Long> timeSlotBookings =
-        ApiV2ResourceSpec.builder(
-                ApiV2TimeSlotBookingResource.DESCRIPTION, timeSlotBookingOperations, Long::valueOf)
-            .mutationErrors("create-error", "update-error")
-            .expose(EnumSet.range(ResourceOperation.LIST, ResourceOperation.BULK_DELETE))
-            .build();
     ApiV2ResourceSpec<FeatureFlagResource, String> featureFlags =
         ApiV2ResourceSpec.builder(
                 ApiV2FeatureFlagResource.DESCRIPTION, featureFlagOperations, Function.identity())
@@ -144,8 +112,6 @@ class ApiV2OpenApiGeneratorTest {
                 List.of(
                     maintenance,
                     users,
-                    bookingConfigurations,
-                    timeSlotBookings,
                     featureFlags,
                     instruments,
                     ApiV2ResourceSpec.builder(
@@ -161,11 +127,6 @@ class ApiV2OpenApiGeneratorTest {
   private static final class ExampleConflictException extends RuntimeException {}
 
   private static final class SecondConflictException extends RuntimeException {}
-
-  @SuppressWarnings("unchecked")
-  private static ProtectedResourceAccess<BookingConfiguration, Long> protectedAccess() {
-    return mock(ProtectedResourceAccess.class);
-  }
 
   @Test
   void generatesConcretePathsForExposedOperations() {
@@ -196,114 +157,6 @@ class ApiV2OpenApiGeneratorTest {
     assertTrue(schemas.containsKey("InstrumentsReference"));
     // Instruments expose no write operation, so no write schema is published for them.
     assertFalse(schemas.containsKey("InstrumentsCreate"));
-  }
-
-  @Test
-  void documentsAccessOnlyForRegisteredProtectedResources() {
-    Map<String, Object> document = document();
-    Map<String, Object> paths = objectMap(document.get("paths"));
-    String accessPath = "/api/v2/booking-configurations/{id}/access";
-
-    assertEquals(Set.of("get", "put"), objectMap(paths.get(accessPath)).keySet());
-    assertTrue(paths.containsKey(accessPath + "/me"));
-    assertTrue(paths.containsKey(accessPath + "/grantees"));
-    assertFalse(paths.containsKey("/api/v2/maintenances/{id}/access"));
-
-    Map<String, Object> schemas = schemas(document);
-    assertTrue(schemas.containsKey("ResourceAccessDocument"));
-    assertTrue(schemas.containsKey("ResourceAccessReplacement"));
-    Map<String, Object> readProperties =
-        objectMap(objectMap(schemas.get("BookingConfigurationsRead")).get("properties"));
-    assertEquals(
-        "#/components/schemas/BookingConfigurationCapabilities",
-        objectMap(readProperties.get("capabilities")).get("$ref"));
-    assertEquals(
-        "#/components/schemas/DeclaredResourceRoleSource",
-        objectMap(objectMap(readProperties.get("roleSources")).get("items")).get("$ref"));
-  }
-
-  @Test
-  void publishesIndependentBookingHoursAndDeclaredRoleSourceChildren() {
-    Map<String, Object> schemas = schemas(document());
-    for (String variant : List.of("Read", "Create", "Update")) {
-      Map<String, Object> properties =
-          objectMap(objectMap(schemas.get("BookingConfigurations" + variant)).get("properties"));
-      assertFalse(properties.containsKey("openingStart"));
-      assertFalse(properties.containsKey("openingEnd"));
-      Map<String, Object> hours = objectMap(properties.get("openingHours"));
-      assertEquals("array", hours.get("type"), variant);
-      assertEquals(1, hours.get("minItems"), variant);
-      assertEquals(7, hours.get("maxItems"), variant);
-      Map<String, Object> row = objectMap(hours.get("items"));
-      String rowComponent =
-          variant.equals("Read") ? "DeclaredBookingOpeningHoursEntry" : "BookingOpeningHoursEntry";
-      assertEquals("#/components/schemas/" + rowComponent, row.get("$ref"), variant);
-      row = objectMap(schemas.get(rowComponent));
-      if (variant.equals("Read")) {
-        assertEquals(false, row.get("additionalProperties"), variant);
-      }
-      Map<String, Object> children = objectMap(row.get("properties"));
-      assertEquals(Set.of("dayOfWeek", "start", "end"), children.keySet(), variant);
-      assertEquals("integer", objectMap(children.get("dayOfWeek")).get("type"), variant);
-      assertEquals(BigDecimal.ONE, objectMap(children.get("dayOfWeek")).get("minimum"), variant);
-      assertEquals(
-          BigDecimal.valueOf(7), objectMap(children.get("dayOfWeek")).get("maximum"), variant);
-      assertEquals(
-          BookingOpeningHoursCodec.WALL_TIME_PATTERN,
-          objectMap(children.get("start")).get("pattern"),
-          variant);
-      assertEquals(
-          BookingOpeningHoursCodec.CLOSING_TIME_PATTERN,
-          objectMap(children.get("end")).get("pattern"),
-          variant);
-      if (!variant.equals("Read")) {
-        assertEquals(
-            Set.of("dayOfWeek", "start", "end"),
-            Set.copyOf((List<?>) row.get("required")),
-            variant);
-      }
-    }
-
-    Map<String, Object> roleSource = objectMap(schemas.get("DeclaredResourceRoleSource"));
-    assertEquals(false, roleSource.get("additionalProperties"));
-    Map<String, Object> children = objectMap(roleSource.get("properties"));
-    assertEquals(Set.of("kind", "role", "grantee"), children.keySet());
-    Map<String, Object> grantee = objectMap(children.get("grantee"));
-    assertEquals(false, grantee.get("additionalProperties"));
-    Map<String, Object> granteeChildren = objectMap(grantee.get("properties"));
-    assertEquals(Set.of("kind", "key", "id", "name"), granteeChildren.keySet());
-    assertEquals(List.of("integer", "string"), objectMap(granteeChildren.get("id")).get("type"));
-  }
-
-  @Test
-  void documentsVersionedArchiveAndExplicitPermanentDelete() {
-    Map<String, Object> paths = objectMap(document().get("paths"));
-    Map<String, Object> delete =
-        objectMap(objectMap(paths.get("/api/v2/booking-configurations/{id}")).get("delete"));
-    List<Map<String, Object>> parameters = objectMapList(delete.get("parameters"));
-
-    assertEquals("Archive one booking-configurations", delete.get("summary"));
-    assertTrue(
-        parameters.stream()
-            .anyMatch(
-                parameter ->
-                    parameter.get("name").equals("If-Match")
-                        && parameter.get("in").equals("header")
-                        && parameter.get("required").equals(true)));
-    Map<String, Object> permanent =
-        parameters.stream()
-            .filter(parameter -> parameter.get("name").equals("permanent"))
-            .findFirst()
-            .orElseThrow();
-    assertEquals(false, objectMap(permanent.get("schema")).get("default"));
-    assertTrue(objectMap(delete.get("responses")).containsKey("204"));
-
-    Map<String, Object> bulkDelete =
-        objectMap(objectMap(paths.get("/api/v2/booking-configurations")).get("delete"));
-    assertEquals("Archive matching booking-configurations", bulkDelete.get("summary"));
-    assertFalse(
-        objectMapList(bulkDelete.get("parameters")).stream()
-            .anyMatch(parameter -> parameter.get("name").equals("permanent")));
   }
 
   @Test
@@ -388,61 +241,6 @@ class ApiV2OpenApiGeneratorTest {
     assertEquals(
         1, parameters.stream().filter(parameter -> parameter.get("name").equals("fields")).count());
 
-    Map<String, Object> bookingList =
-        objectMap(objectMap(paths.get("/api/v2/booking-configurations")).get("get"));
-    Map<String, Object> bookingWhere =
-        objectMapList(bookingList.get("parameters")).stream()
-            .filter(parameter -> parameter.get("name").equals("where"))
-            .findFirst()
-            .orElseThrow();
-    Map<String, Object> bookingSelectors =
-        objectMap(objectMap(bookingWhere.get("x-rspace-filter")).get("selectors"));
-    String bookingWhereDescription = (String) bookingWhere.get("description");
-    assertTrue(bookingWhereDescription.contains("createdBy.value==me"));
-    assertTrue(bookingWhereDescription.contains("authenticated effective subject"));
-    assertTrue(bookingSelectors.containsKey("target.name"));
-    assertTrue(bookingSelectors.containsKey("target.deleted"));
-    assertEquals(List.of("=="), objectMap(bookingSelectors.get("target.deleted")).get("operators"));
-    assertTrue(bookingSelectors.containsKey("createdBy.username"));
-    assertTrue(bookingSelectors.containsKey("updatedBy.username"));
-
-    assertTrue(
-        bookingSelectors
-            .keySet()
-            .containsAll(List.of("target.id", "target.name", "target.globalId", "target.deleted")));
-    Map<String, Object> name = objectMap(bookingSelectors.get("target.name"));
-    assertEquals("Name", name.get("title"));
-    assertTrue(((List<?>) name.get("operators")).contains("=contains="));
-    Map<String, Object> globalId = objectMap(bookingSelectors.get("target.globalId"));
-    assertEquals("Global ID", globalId.get("title"));
-    assertEquals(List.of(), globalId.get("operators"));
-    assertEquals(false, globalId.get("wildcards"));
-    assertFalse(objectMap(bookingSelectors.get("target.value")).containsKey("viaTitle"));
-    assertFalse(objectMap(bookingSelectors.get("target.relationTo")).containsKey("viaTitle"));
-
-    Map<String, Object> timeSlotBookingList =
-        objectMap(objectMap(paths.get("/api/v2/bookings")).get("get"));
-    List<Map<String, Object>> timeSlotBookingParameters =
-        objectMapList(timeSlotBookingList.get("parameters"));
-    Map<String, Object> timeSlotBookingWhere =
-        timeSlotBookingParameters.stream()
-            .filter(parameter -> parameter.get("name").equals("where"))
-            .findFirst()
-            .orElseThrow();
-    Map<String, Object> timeSlotBookingSelectors =
-        objectMap(objectMap(timeSlotBookingWhere.get("x-rspace-filter")).get("selectors"));
-    Map<String, Object> requesterValue = objectMap(timeSlotBookingSelectors.get("requester.value"));
-    assertEquals("integer", objectMap(requesterValue.get("schema")).get("type"));
-    assertTrue(((List<?>) requesterValue.get("operators")).contains("=="));
-    Map<String, Object> timeSlotBookingSort =
-        timeSlotBookingParameters.stream()
-            .filter(parameter -> parameter.get("name").equals("sort"))
-            .findFirst()
-            .orElseThrow();
-    assertFalse(
-        ((List<?>) objectMap(timeSlotBookingSort.get("x-rspace-sort")).get("fields"))
-            .contains("requester.value"));
-
     Map<String, Object> schemas = schemas(document);
     Map<String, Object> readProperties =
         objectMap(objectMap(schemas.get("MaintenancesRead")).get("properties"));
@@ -470,58 +268,6 @@ class ApiV2OpenApiGeneratorTest {
     assertFalse(userProperties.containsKey("updatedBy"));
     assertTrue((Boolean) objectMap(userProperties.get("createdAt")).get("readOnly"));
     assertFalse(readProperties.containsKey("createdAt"));
-
-    Map<String, Object> bookingProperties =
-        objectMap(objectMap(schemas.get("BookingConfigurationsCreate")).get("properties"));
-    assertFalse(bookingProperties.containsKey("timezone"));
-    assertFalse(bookingProperties.containsKey("timeZone"));
-    Map<String, Object> target = objectMap(bookingProperties.get("target"));
-    assertEquals("Booking target", target.get("title"));
-    assertEquals("#/components/schemas/InstrumentsRelationshipInput", target.get("$ref"));
-    List<?> createTargetParts =
-        (List<?>) objectMap(schemas.get("InstrumentsRelationshipInput")).get("allOf");
-    assertTrue(
-        objectMap(objectMap(createTargetParts.get(1)).get("properties")).containsKey("globalId"));
-    assertFalse(bookingProperties.containsKey("createdAt"));
-
-    Map<String, Object> bookingReadProperties =
-        objectMap(objectMap(schemas.get("BookingConfigurationsRead")).get("properties"));
-    assertTrue(bookingReadProperties.containsKey("createdAt"));
-    assertTrue(bookingReadProperties.containsKey("updatedAt"));
-    assertTrue(bookingReadProperties.containsKey("createdBy"));
-    assertTrue(bookingReadProperties.containsKey("updatedBy"));
-    assertTrue((Boolean) objectMap(bookingReadProperties.get("updatedBy")).get("readOnly"));
-    assertTrue(bookingReadProperties.containsKey("timezone"));
-    assertFalse(bookingReadProperties.containsKey("timeZone"));
-    List<?> nullableTargetOutput =
-        (List<?>) objectMap(bookingReadProperties.get("target")).get("anyOf");
-    assertEquals("null", objectMap(nullableTargetOutput.get(1)).get("type"));
-    assertEquals(
-        "#/components/schemas/InstrumentsRelationship",
-        objectMap(nullableTargetOutput.get(0)).get("$ref"));
-    List<?> targetOutputVariants =
-        (List<?>) objectMap(schemas.get("InstrumentsRelationship")).get("oneOf");
-    Map<String, Object> targetReference = objectMap(targetOutputVariants.get(0));
-    List<?> targetReferenceParts = (List<?>) targetReference.get("allOf");
-    assertEquals(
-        "#/components/schemas/InstrumentsReference",
-        objectMap(targetReferenceParts.get(0)).get("$ref"));
-    Map<String, Object> targetReferenceProperties =
-        objectMap(objectMap(targetReferenceParts.get(1)).get("properties"));
-    assertEquals("string", objectMap(targetReferenceProperties.get("globalId")).get("type"));
-    assertEquals("^IN\\d+$", objectMap(targetReferenceProperties.get("globalId")).get("pattern"));
-    Map<String, Object> instrumentReferenceProperties =
-        objectMap(objectMap(schemas.get("InstrumentsReference")).get("properties"));
-    assertEquals("integer", objectMap(instrumentReferenceProperties.get("value")).get("type"));
-
-    Map<String, Object> timeSlotBookingReadProperties =
-        objectMap(objectMap(schemas.get("BookingsRead")).get("properties"));
-    assertTrue(timeSlotBookingReadProperties.containsKey("requester"));
-    assertFalse(timeSlotBookingReadProperties.containsKey("requesterId"));
-
-    Map<String, Object> bookingUpdateProperties =
-        objectMap(objectMap(schemas.get("BookingConfigurationsUpdate")).get("properties"));
-    assertFalse(bookingUpdateProperties.containsKey("target"));
 
     Map<String, Object> components = objectMap(document.get("components"));
     Map<String, Object> badRequest =
@@ -565,17 +311,6 @@ class ApiV2OpenApiGeneratorTest {
   void publishesEnumsFromTheirEnforcingSource() {
     Map<String, Object> document = document();
     Map<String, Object> schemas = schemas(document);
-    List<String> states = List.of("ACTIVE", "ARCHIVED");
-    for (String variant : List.of("Read", "Update")) {
-      assertEquals(
-          "#/components/schemas/BookingConfigurationState",
-          property(schemas, "BookingConfigurations" + variant, "state").get("$ref"),
-          variant);
-    }
-    assertEquals(states, objectMap(schemas.get("BookingConfigurationState")).get("enum"));
-    assertEquals(
-        states, whereSelector(document, "/api/v2/booking-configurations", "state").get("enum"));
-
     assertEquals(
         List.of("DEFAULT", "DATABASE", "USER_OVERRIDE", "PROPERTIES_FILE"),
         property(schemas, "FeatureFlagsRead", "source").get("enum"));
@@ -702,67 +437,7 @@ class ApiV2OpenApiGeneratorTest {
 
   private record Gadget(Long id) {}
 
-  private static Map<String, Object> property(
-      Map<String, Object> schemas, String component, String name) {
-    return objectMap(objectMap(objectMap(schemas.get(component)).get("properties")).get(name));
-  }
-
-  private static Map<String, Object> where(Map<String, Object> document, String path) {
-    return objectMapList(
-            objectMap(objectMap(objectMap(document.get("paths")).get(path)).get("get"))
-                .get("parameters"))
-        .stream()
-        .filter(parameter -> parameter.get("name").equals("where"))
-        .findFirst()
-        .orElseThrow();
-  }
-
-  private static Map<String, Object> whereSelector(
-      Map<String, Object> document, String path, String selector) {
-    return objectMap(
-        objectMap(
-                objectMap(objectMap(where(document, path).get("x-rspace-filter")).get("selectors"))
-                    .get(selector))
-            .get("schema"));
-  }
-
-  private static Map<String, Object> schemas(Map<String, Object> document) {
-    return objectMap(objectMap(document.get("components")).get("schemas"));
-  }
-
   private Map<String, Object> document() {
     return documentMap(generator.generate());
-  }
-
-  private static Map<String, Object> objectMap(Object value) {
-    if (!(value instanceof Map<?, ?> map)
-        || map.keySet().stream().anyMatch(key -> !(key instanceof String))) {
-      throw new AssertionError("Expected an object with string keys");
-    }
-    Map<String, Object> result = new LinkedHashMap<>();
-    map.forEach((key, item) -> result.put((String) key, item));
-    return result;
-  }
-
-  private static List<Map<String, Object>> objectMapList(Object value) {
-    if (!(value instanceof List<?> list)) {
-      throw new AssertionError("Expected an array");
-    }
-    return list.stream().map(ApiV2OpenApiGeneratorTest::objectMap).toList();
-  }
-
-  @SuppressWarnings("unchecked") // Mockito creates an erased interface mock; ID use is test-owned.
-  private static <T> ResourceOperations<T, Long> operationsMock() {
-    return (ResourceOperations<T, Long>) mock(ResourceOperations.class);
-  }
-
-  /**
-   * The generated document as a map, with its component references (other than schemas) resolved.
-   */
-  private static Map<String, Object> documentMap(OpenAPI openApi) {
-    return Json31.mapper()
-        .convertValue(
-            ApiV2OpenApiTestRefs.dereferenced(Json31.mapper().valueToTree(openApi)),
-            new TypeReference<LinkedHashMap<String, Object>>() {});
   }
 }
