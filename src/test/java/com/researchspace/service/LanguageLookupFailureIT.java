@@ -2,7 +2,9 @@ package com.researchspace.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.reset;
 import static org.mockito.Mockito.verify;
 
 import com.researchspace.dao.SystemPropertyDao;
@@ -38,6 +40,8 @@ class LanguageLookupFailureIT extends RealTransactionSpringTestBase {
 
   @AfterEach
   void restoreLanguages() {
+    // the fixture writes the stored row back through the spied DAO
+    reset(spiedSystemPropertyDao);
     if (languages != null) {
       languages.restore();
     }
@@ -68,12 +72,14 @@ class LanguageLookupFailureIT extends RealTransactionSpringTestBase {
   @Test
   void aFailedSettingsLoadLetsTheCallersTransactionCommit() {
     User user = createAndSaveUser(getRandomAlphabeticString("settingsfail"));
+    languages = LanguageSettingsFixture.in(applicationContext);
+    clearInvocations(spiedSystemPropertyDao);
     String property = SystemPropertyName.UI_LANGUAGES.getPropertyName();
     doThrow(new DataAccessResourceFailureException("simulated"))
         .when(spiedSystemPropertyDao)
         .findByPropertyNameAndCommunity(property, null);
-    languages = LanguageSettingsFixture.in(applicationContext);
-    languages.restore();
+    // empties the holder, so the next lookup loads the settings
+    languages.ship("en-US");
 
     new TransactionTemplate(getTxMger())
         .executeWithoutResult(
