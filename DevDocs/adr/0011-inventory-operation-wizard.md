@@ -97,15 +97,14 @@ On the UI side the wizard's amount and temperature fields hold the raw text the 
 (a controlled number input re-rendered from its parsed value drops every "0" typed after the
 point, so 1.05 became 1.5). An amount field refuses a fourth decimal at the keystroke, so the
 3dp rule cannot be tripped from the wizard and Next is never disabled for a reason the field
-does not show. A temperature field stores whole degrees only, the kind of temperature the sample
-form's storage temperature takes, but it does not refuse the point at the keystroke: that let the
-digit typed after a refused point join the integer, so -18.5 became -185 and was stored. A typed
-decimal stays on screen exactly as typed, the field says "Enter whole degrees only." and Next is
-disabled until the fraction is removed. What the user sees is always what would be stored. The
-operations endpoints accept storage temperatures to 3 decimal places, the same as
-`POST /samples` (`OperationQuantityRules.temperature`): the API follows the API's rule and the
-wizard, as UI, keeps whole degrees. The sample form truncating a decimal temperature on edit is
-pre-existing Inventory UI behaviour, tracked as RSDEV-1551.
+does not show. A temperature field takes degrees Celsius to 3 decimal places, the same rule as
+the operations endpoints and `POST /samples` (`OperationQuantityRules.temperature`), and the same
+as the sample form's storage temperature since RSDEV-1551. It does not refuse keystrokes: that let
+the digit typed after a refused one join the number, so -18.5 became -185 and was stored. A typed
+value stays on screen exactly as typed; a fourth decimal or a value below absolute zero
+(-273.15 °C) makes the field say so and disables Next. What the user sees is always what would be
+stored. Absolute zero is compared exactly in every unit (`TemperatureValidator` on the server,
+`temperatureFromTo` with decimal.js on the client), so 0 K and -459.67 °F are accepted.
 
 Pool's take-all is `takeAll: true` on the body, not a per-origin mode. The server reads
 each origin's live quantity at processing time, as Destroy does, so the client never states

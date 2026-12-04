@@ -815,7 +815,7 @@ describe("OperationDetailsStep sub-zero temperature entry", () => {
 
   const tempField = () => screen.getByRole("textbox", { name: /fields\.storageTemp/i });
 
-  it("keeps a typed decimal on screen and refuses it as not whole degrees", async () => {
+  it("accepts a decimal to 3 places and refuses a fourth", async () => {
     const user = userEvent.setup();
     const seen: Array<number> = [];
     render(<Stateful onChange={(v) => seen.push((v.storageTemp as { numericValue: number }).numericValue)} />);
@@ -823,11 +823,11 @@ describe("OperationDetailsStep sub-zero temperature entry", () => {
     await user.type(tempField(), "-18.5");
     expect(tempField()).toHaveValue("-18.5");
     expect(seen.at(-1)).toBe(-18.5);
+    expect(tempField()).toBeValid();
+    await user.type(tempField(), "005");
+    expect(tempField()).toHaveValue("-18.5005");
     expect(tempField()).toBeInvalid();
-    expect(screen.getByText(/fields\.storageTempWhole/)).toBeInTheDocument();
-    await user.type(tempField(), "{Backspace}{Backspace}");
-    expect(tempField()).toHaveValue("-18");
-    expect(screen.queryByText(/fields\.storageTempWhole/)).not.toBeInTheDocument();
+    expect(screen.getByText(/fields\.storageTempInvalid/)).toBeInTheDocument();
   });
 
   it("keeps the minus sign when every digit is deleted", async () => {

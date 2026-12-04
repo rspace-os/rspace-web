@@ -7,23 +7,30 @@ import MenuItem from "@mui/material/MenuItem";
 import Select, { type SelectChangeEvent } from "@mui/material/Select";
 import Stack from "@mui/material/Stack";
 import { observer } from "mobx-react-lite";
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import NumberField from "../../../components/Inputs/NumberField";
+import NumericTextField from "../../../components/Inputs/NumericTextField";
 import {
-  ABSOLUTE_ZERO,
   CELSIUS,
   FAHRENHEIT,
+  formatTemperature,
   KELVIN,
   LIQUID_NITROGEN,
   type Temperature,
   type TemperatureScale,
   temperatureFromTo,
+  temperatureProblem,
   validateTemperature,
 } from "../../../stores/definitions/Units";
 import BatchFormField from "../../components/Inputs/BatchFormField";
 
-const DECIMAL = 10; // for parseInt/parseFloat
+/**
+ * A complete decimal number, or NaN for anything else, including partial input such as "-" or
+ * "-80." that the field keeps on screen while the user is still typing.
+ */
+const parseTemperature = (text: string): number => (/^-?(\d+(\.\d+)?|\.\d+)$/.test(text) ? Number(text) : NaN);
+
+const asText = (value: number): string => (Number.isNaN(value) ? "" : `${value}`);
 
 type LabelArgs = {
   min: number;
@@ -33,16 +40,26 @@ type LabelArgs = {
 
 const Label = ({ min, max, unitId }: LabelArgs): React.ReactNode => {
   const { t } = useTranslation("inventory");
-  const render = (x: number) =>
-    unitId === CELSIUS ? `${x}°C` : unitId === KELVIN ? `${x}K` : /* else FAHRENHEIT */ `${x}°F`;
+  const render = (x: number) => {
+    const value = formatTemperature(x);
+    return unitId === CELSIUS ? `${value}°C` : unitId === KELVIN ? `${value}K` : /* else FAHRENHEIT */ `${value}°F`;
+  };
 
-  if (Number.isNaN(min) || Number.isNaN(max)) return <>{t("sample.fields.storageTemperature.invalidValues")}</>;
-  const absoluteZeroInUnitId = temperatureFromTo(CELSIUS, unitId, ABSOLUTE_ZERO);
-  if (min < absoluteZeroInUnitId || max < absoluteZeroInUnitId)
-    return <>{t("sample.fields.storageTemperature.belowAbsoluteZero")}</>;
+  const problems = [
+    temperatureProblem({ numericValue: min, unitId }),
+    temperatureProblem({ numericValue: max, unitId }),
+  ];
+  if (problems.includes("invalid")) return <>{t("sample.fields.storageTemperature.invalidValues")}</>;
+  if (problems.includes("belowAbsoluteZero")) return <>{t("sample.fields.storageTemperature.belowAbsoluteZero")}</>;
+  if (problems.includes("tooManyDecimals")) return <>{t("sample.fields.storageTemperature.tooManyDecimals")}</>;
   if (min === max) return render(min);
   return <>{t("sample.fields.storageTemperature.between", { max: render(max), min: render(min) })}</>;
 };
+
+type TemperatureRange = { min: number; max: number; unitId: TemperatureScale };
+
+const sameRange = (a: TemperatureRange | null, b: TemperatureRange): boolean =>
+  a !== null && Object.is(a.min, b.min) && Object.is(a.max, b.max) && a.unitId === b.unitId;
 
 type TemperatureButtonArgs = {
   onClick: () => void;
@@ -94,63 +111,79 @@ function SpecifiedStorageTemperature({
 
   const [min, setMin] = useState(minValue);
   const [max, setMax] = useState(maxValue);
-  const [minField, setMinField] = useState<string>(`${minValue}`);
-  const [maxField, setMaxField] = useState<string>(`${maxValue}`);
+  const [minField, setMinField] = useState<string>(asText(minValue));
+  const [maxField, setMaxField] = useState<string>(asText(maxValue));
+
+  /*
+   * Unit switches convert from the range the user last entered rather than from the previous
+   * conversion, so switching back restores the entered values exactly instead of accumulating
+   * 3-decimal rounding. It applies only while the props are still what this component last emitted.
+   */
+  const source = useRef<TemperatureRange | null>(null);
+  const lastEmitted = useRef<TemperatureRange | null>(null);
 
   useEffect(() => {
-    setMin(storageTempMin.numericValue);
-    setMax(storageTempMax.numericValue);
-    if (!Number.isNaN(storageTempMin.numericValue)) setMinField(`${storageTempMin.numericValue}`);
-    if (!Number.isNaN(storageTempMax.numericValue)) setMaxField(`${storageTempMax.numericValue}`);
+    const incoming = {
+      min: storageTempMin.numericValue,
+      max: storageTempMax.numericValue,
+      unitId: storageTempMin.unitId,
+    };
+    if (!sameRange(lastEmitted.current, incoming)) source.current = null;
+    setMin(incoming.min);
+    setMax(incoming.max);
+    // Keep text that already denotes the value, so "4.0" can become "4.05" and "-0" can become "-0.5".
+    setMinField((text) => (Object.is(parseTemperature(text), incoming.min) ? text : asText(incoming.min)));
+    setMaxField((text) => (Object.is(parseTemperature(text), incoming.max) ? text : asText(incoming.max)));
   }, [storageTempMin, storageTempMax]);
 
+  const emit = (range: TemperatureRange): void => {
+    lastEmitted.current = range;
+    const newMinTemp: Temperature = { numericValue: range.min, unitId: range.unitId };
+    const newMaxTemp: Temperature = { numericValue: range.max, unitId: range.unitId };
+    setTemperatures({ storageTempMin: newMinTemp, storageTempMax: newMaxTemp });
+    onErrorStateChange(validateTemperature(newMinTemp).isError || validateTemperature(newMaxTemp).isError);
+  };
+
   const handleButtonPressed = (newMin: number, newMax: number): void => {
+    source.current = null;
     setMin(newMin);
     setMax(newMax);
-    setMinField(`${newMin}`);
-    setMaxField(`${newMax}`);
-    setTemperatures({
-      storageTempMin: { numericValue: newMin, unitId },
-      storageTempMax: { numericValue: newMax, unitId },
-    });
+    setMinField(asText(newMin));
+    setMaxField(asText(newMax));
+    emit({ min: newMin, max: newMax, unitId });
   };
 
   const handleUnitIdChange = (event: SelectChangeEvent<number>) => {
     const newUnitId = event.target.value as TemperatureScale;
-    const minValueInNewUnit = temperatureFromTo(unitId, newUnitId, min);
-    const maxValueInNewUnit = temperatureFromTo(unitId, newUnitId, max);
+    const from = source.current ?? { min, max, unitId };
+    source.current = from;
+    const minValueInNewUnit = temperatureFromTo(from.unitId, newUnitId, from.min);
+    const maxValueInNewUnit = temperatureFromTo(from.unitId, newUnitId, from.max);
     setMin(minValueInNewUnit);
     setMax(maxValueInNewUnit);
-    setMinField(`${minValueInNewUnit}`);
-    setMaxField(`${maxValueInNewUnit}`);
-    setTemperatures({
-      storageTempMin: { numericValue: minValueInNewUnit, unitId: newUnitId },
-      storageTempMax: { numericValue: maxValueInNewUnit, unitId: newUnitId },
-    });
+    setMinField(asText(minValueInNewUnit));
+    setMaxField(asText(maxValueInNewUnit));
+    emit({ min: minValueInNewUnit, max: maxValueInNewUnit, unitId: newUnitId });
   };
 
   const handleMinFieldChange = (value: string) => {
+    source.current = null;
     setMinField(value);
-    const newMin = parseInt(value, DECIMAL);
+    const newMin = parseTemperature(value);
     const newMax = !Number.isNaN(newMin) && newMin > max ? newMin : max;
     setMin(newMin);
     setMax(newMax);
-    const newMinTemp: Temperature = { numericValue: newMin, unitId };
-    const newMaxTemp: Temperature = { numericValue: newMax, unitId };
-    setTemperatures({ storageTempMin: newMinTemp, storageTempMax: newMaxTemp });
-    onErrorStateChange(!validateTemperature(newMinTemp).isError || !validateTemperature(newMaxTemp).isError);
+    emit({ min: newMin, max: newMax, unitId });
   };
 
   const handleMaxFieldChange = (value: string) => {
+    source.current = null;
     setMaxField(value);
-    const newMax = parseInt(value, DECIMAL);
+    const newMax = parseTemperature(value);
     const newMin = !Number.isNaN(newMax) && newMax < min ? newMax : min;
     setMax(newMax);
     setMin(newMin);
-    const newMinTemp: Temperature = { numericValue: newMin, unitId };
-    const newMaxTemp: Temperature = { numericValue: newMax, unitId };
-    setTemperatures({ storageTempMin: newMinTemp, storageTempMax: newMaxTemp });
-    onErrorStateChange(!validateTemperature(newMinTemp).isError || !validateTemperature(newMaxTemp).isError);
+    emit({ min: newMin, max: newMax, unitId });
   };
 
   return (
@@ -192,16 +225,15 @@ function SpecifiedStorageTemperature({
                   <>
                     <Grid container direction="row" spacing={1}>
                       <Grid size={6}>
-                        <NumberField
+                        <NumericTextField
                           value={minField}
-                          onChange={(e) => {
-                            handleMinFieldChange(e.target.value);
-                          }}
+                          onChange={handleMinFieldChange}
                           variant="outlined"
                           size="small"
                           error={validateTemperature({ numericValue: min, unitId }).isError}
                           fullWidth
                           slotProps={{
+                            htmlInput: { "aria-label": t("sample.fields.storageTemperature.min") },
                             input: {
                               startAdornment: (
                                 <InputAdornment position="start">
@@ -213,16 +245,15 @@ function SpecifiedStorageTemperature({
                         />
                       </Grid>
                       <Grid size={6}>
-                        <NumberField
+                        <NumericTextField
                           value={maxField}
-                          onChange={(e) => {
-                            handleMaxFieldChange(e.target.value);
-                          }}
+                          onChange={handleMaxFieldChange}
                           variant="outlined"
                           size="small"
                           error={validateTemperature({ numericValue: max, unitId }).isError}
                           fullWidth
                           slotProps={{
+                            htmlInput: { "aria-label": t("sample.fields.storageTemperature.max") },
                             input: {
                               startAdornment: (
                                 <InputAdornment position="start">

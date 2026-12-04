@@ -3,18 +3,10 @@ import type { Quantity } from "@/stores/definitions/HasQuantity";
 import { CELSIUS, categoryOfUnit, toCommonUnit } from "@/stores/definitions/Units";
 import { getUnitId, getValue } from "@/stores/models/HasQuantity";
 import type { UnitCategory } from "@/stores/stores/UnitStore";
+import { amountIsStorable } from "@/util/decimals";
 import type { InventoryKey, InventoryOperation, OperationInput } from "./operations";
 import type { OperationInputs, OperationQuantity, PerSubsampleAmounts } from "./types";
 import { UNSET_UNIT } from "./types";
-
-/**
- * Whether an amount is one the server can store exactly. Quantities persist in a DECIMAL(19,3)
- * column, so the endpoint rejects anything finer than three decimal places rather than round it to
- * a different amount.
- */
-export function amountIsStorable(value: number): boolean {
-  return Number.isFinite(value) && new Decimal(value).decimalPlaces() <= 3;
-}
 
 /**
  * An amount in the atomic unit of its category (picolitres, picograms, items), exactly; null for a
@@ -35,14 +27,13 @@ export function validSubSampleCount(count: unknown, min = 1, max?: number): bool
 export type FieldProblem = { key: InventoryKey; args?: Record<string, unknown> };
 
 /**
- * Storage temperatures are whole degrees Celsius, as the sample form's storage temperature takes
- * them, within the input's bounds and above absolute zero.
+ * Storage temperatures are degrees Celsius to at most three decimal places, as the sample form's
+ * storage temperature takes them, within the input's bounds and at or above absolute zero.
  */
 export function temperatureProblem(input: OperationInput, value: OperationQuantity | undefined): FieldProblem | null {
   if (!value || !Number.isFinite(value.numericValue)) return { key: "operations.fields.storageTempRequired" };
   const t = value.numericValue;
   if (t < -273.15 || !amountIsStorable(t)) return { key: "operations.fields.storageTempInvalid" };
-  if (!Number.isInteger(t)) return { key: "operations.fields.storageTempWhole" };
   if (input.maxCelsius !== undefined && t > input.maxCelsius)
     return { key: "operations.fields.storageTempMax", args: { max: input.maxCelsius } };
   if (input.minCelsius !== undefined && t < input.minCelsius)

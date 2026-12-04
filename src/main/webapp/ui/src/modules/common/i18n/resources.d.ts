@@ -4058,7 +4058,6 @@ export default interface Resources {
         "storageTempMax": "Storage temperature must be at most {max}°C.",
         "storageTempMin": "Storage temperature must be at least {min}°C.",
         "storageTempRequired": "Enter a storage temperature.",
-        "storageTempWhole": "Enter whole degrees only.",
         "temperatureUnit": "°C",
         "tooLong": "At most {max} characters.",
         "unitFor": "Unit for {field}",
@@ -4646,6 +4645,11 @@ export default interface Resources {
         "storageTemperature": {
           "belowAbsoluteZero": "One or more values are below absolute zero.",
           "between": "Between {min} and {max}.",
+          "errors": {
+            "belowAbsoluteZero": "{bound, select, min {Minimum temperature is below absolute zero.} other {Maximum temperature is below absolute zero.}}",
+            "invalid": "{bound, select, min {Minimum temperature is invalid.} other {Maximum temperature is invalid.}}",
+            "tooManyDecimals": "{bound, select, min {Minimum temperature has more than 3 decimal places.} other {Maximum temperature has more than 3 decimal places.}}"
+          },
           "invalidValues": "Invalid values.",
           "label": "Storage Temperature",
           "max": "Max",
@@ -4660,6 +4664,7 @@ export default interface Resources {
             "ultFrozen": "ULT Frozen"
           },
           "specify": "Specify",
+          "tooManyDecimals": "Enter values with at most 3 decimal places.",
           "unit": "Unit",
           "unspecified": "Unspecified"
         },
