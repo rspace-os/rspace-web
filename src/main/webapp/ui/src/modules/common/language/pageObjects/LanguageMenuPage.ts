@@ -59,12 +59,15 @@ export class LanguageMenuPage {
     return Boolean(popup && Math.abs(popup.top - entry.top) <= 1);
   }
 
-  /** Whether every submenu entry lies within the viewport's width. */
+  /** Whether every submenu entry, and each name in it, lies within the viewport's width. */
   languagesFitViewport(): boolean {
-    return this.languages.elements().every((element) => {
-      const { left, right } = element.getBoundingClientRect();
-      return left >= 0 && right <= window.innerWidth;
-    });
+    return this.languages
+      .elements()
+      .flatMap((entry) => [entry, ...entry.querySelectorAll("*")])
+      .every((element) => {
+        const { left, right } = element.getBoundingClientRect();
+        return left >= 0 && right <= window.innerWidth;
+      });
   }
 
   /** Where the open submenu sits on screen. */

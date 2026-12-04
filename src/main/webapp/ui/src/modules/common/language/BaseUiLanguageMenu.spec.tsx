@@ -2,7 +2,7 @@ import "@/modules/common/styles/index.css";
 import { QueryClient } from "@tanstack/react-query";
 import { cleanup, render } from "@testing-library/react";
 import { http } from "msw/http";
-import { afterEach, beforeEach, describe, expect, test } from "vitest";
+import { afterEach, beforeEach, describe, expect, onTestFinished, test } from "vitest";
 import { page } from "vitest/browser";
 import { worker } from "@/__tests__/browserMocks";
 import { expectNoAxeViolations } from "@/__tests__/pageObjects/accessibility";
@@ -107,6 +107,23 @@ describe("Base UI app bar Language submenu", () => {
 
     await expect.element(menu.language(/^Svenska/)).toBeInTheDocument();
     await expect.poll(() => menu.submenuScrolls()).toBe(true);
+  });
+
+  test.each([
+    ["an English", "en-US"],
+    ["a German", "de-DE"],
+  ])("keeps every language name on screen at phone width on %s page", async (_page, lang) => {
+    document.documentElement.lang = lang;
+    const { innerWidth: width, innerHeight: height } = window;
+    await page.viewport(320, 640);
+    onTestFinished(() => page.viewport(width, height));
+    worker.use(...languagePreferenceHandlers({ preference: languagePreference({ available: MANY_LANGUAGES }) }));
+    render(<BaseUiLanguageMenuStory reload={countReload} />);
+
+    await menu.openSubmenu();
+
+    await expect.element(menu.language(/^Svenska/)).toBeInTheDocument();
+    await expect.poll(() => menu.languagesFitViewport()).toBe(true);
   });
 
   test("staying at an unsaved-work prompt keeps the page's language until the next full page load", async () => {
