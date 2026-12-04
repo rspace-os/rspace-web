@@ -216,7 +216,9 @@ function darkBorder(c) {
  *   ["darkSurface:#6389a8", { r: 0x3d, g: 0x5a, b: 0x73 }]
  * so a colour can be tuned everywhere it is used, without selector overrides
  * in legacy-dark.css. An entry prefixed "amoled:" (such as
- * "amoled:darkSurface:#6389a8") applies to the AMOLED twin rules instead.
+ * "amoled:darkSurface:#6389a8") applies to the AMOLED twin rules instead;
+ * text and border overrides apply to both, and a surface or shadow override
+ * needs its "amoled:" entry.
  */
 const COLOUR_OVERRIDES = new Map();
 
@@ -238,6 +240,19 @@ function relocateUrl(url, file) {
   return posix.relative(posix.dirname(outputFor(file)), posix.join(posix.dirname(file), url));
 }
 
+/** The mappings whose result depends on the palette's panel. */
+const PANEL_MAPPINGS = new Set(["darkSurface", "darkShadow", "focusShadow"]);
+
+/**
+ * For AMOLED, the dark override of a colour when it has no "amoled:" entry.
+ * A surface override would hide AMOLED's darker panel, so it needs its own.
+ */
+function amoledFallback(key, fn, palette) {
+  if (palette === DARK || !COLOUR_OVERRIDES.has(key)) return undefined;
+  if (PANEL_MAPPINGS.has(fn.name)) throw new Error(`COLOUR_OVERRIDES has "${key}" but no "amoled:${key}".`);
+  return COLOUR_OVERRIDES.get(key);
+}
+
 /**
  * A lightningcss value with every colour passed through `fn` for `palette`
  * and every url relocated.
@@ -247,7 +262,7 @@ function darkValue(value, fn, file, palette) {
   if (!value || typeof value !== "object") return value;
   if (value.type === "rgb" && value.alpha > 0) {
     const key = `${fn.name}:${hex(value)}`;
-    const c = COLOUR_OVERRIDES.get(palette.overridePrefix + key) ?? (palette === DARK ? undefined : COLOUR_OVERRIDES.get(key)) ?? fn(value, palette.panel);
+    const c = COLOUR_OVERRIDES.get(palette.overridePrefix + key) ?? amoledFallback(key, fn, palette) ?? fn(value, palette.panel);
     return { ...value, ...Object.fromEntries(["r", "g", "b"].map((k) => [k, Math.round(Math.max(0, Math.min(255, c[k])))])) };
   }
   if (typeof value.url === "string" && value.loc) return { ...value, url: relocateUrl(value.url, file) };
