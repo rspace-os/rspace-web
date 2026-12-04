@@ -724,6 +724,11 @@ public class UserProfileController extends BaseController {
       HttpServletRequest req) {
 
     Preference pref = Preference.valueOf(preferenceName);
+    // the language preference has its own rules (choice allowed, language enabled), enforced only
+    // by its own endpoint
+    if (pref == Preference.UI_LANGUAGE) {
+      throw new IllegalArgumentException("UI_LANGUAGE cannot be set through this endpoint");
+    }
     User user = userManager.getUserByUsername(principal.getName());
     UserPreference updatedPreference =
         userManager.setPreference(pref, "" + value, user.getUsername());
