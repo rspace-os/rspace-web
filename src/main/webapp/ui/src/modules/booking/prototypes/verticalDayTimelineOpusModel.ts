@@ -1,5 +1,4 @@
 // PROTOTYPE ONLY (Opus 5.5). Throwaway shared code for the vertical day timeline stories; do not import from production.
-/* biome-ignore-all lint/style/noJsxLiterals: throwaway prototype copy is intentionally not entering the translation catalog. */
 import { Temporal } from "@js-temporal/polyfill";
 import type { DayTimelineEvent } from "@/modules/booking/components/DayTimeline";
 import type { BookableItemOption } from "@/modules/booking/creation/bookableItemOption";
