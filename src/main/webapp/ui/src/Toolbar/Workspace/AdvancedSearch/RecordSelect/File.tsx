@@ -31,6 +31,7 @@ class Folder extends React.Component<any, any> {
             checked={this.props.selected}
             onChange={this.updateSelfSelect}
             sx={{ padding: 0 }}
+            slotProps={{ input: { "aria-label": this.props.file.name } }}
           />
           <FontAwesomeIcon icon={faFile} size="2x" />
         </ListItemIcon>
