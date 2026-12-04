@@ -525,7 +525,11 @@ test.describe("Dark mode", { tag: tags.DARK_MODE }, () => {
       test.use({ colorMode: "system" });
 
       test("As a user on a dark system, I see plain dark, not AMOLED", async ({ page, context, pageWorkspace }) => {
-        await context.addInitScript(() => window.localStorage.setItem("mui-color-scheme-dark", "amoled"));
+        // Only in top-level documents: Workspace's iframes load after the page
+        // has reset the key, and would otherwise write it back.
+        await context.addInitScript(() => {
+          if (window === window.top) window.localStorage.setItem("mui-color-scheme-dark", "amoled");
+        });
         await page.emulateMedia({ colorScheme: "dark" });
         await page.goto("/gallery");
         await page.waitForLoadState("networkidle");
