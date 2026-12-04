@@ -1,5 +1,52 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { isDarkModePath, MUI_MODE_STORAGE_KEY } from "@/colorScheme";
+import {
+  type ColorMode,
+  colorModeFrom,
+  isDarkModePath,
+  MUI_DARK_SCHEME_STORAGE_KEY,
+  MUI_MODE_STORAGE_KEY,
+  storageKeysFor,
+} from "@/colorScheme";
+
+type ColorSchemeModule = typeof import("@/colorScheme");
+
+/** Loads colorScheme.ts afresh on a page that can show dark mode. */
+async function loadOnDarkModePage(): Promise<ColorSchemeModule> {
+  window.history.pushState({}, "", "/gallery");
+  vi.resetModules();
+  return import("@/colorScheme");
+}
+
+function store(mode: string | null, darkScheme: string | null) {
+  window.localStorage.clear();
+  if (mode !== null) window.localStorage.setItem(MUI_MODE_STORAGE_KEY, mode);
+  if (darkScheme !== null) window.localStorage.setItem(MUI_DARK_SCHEME_STORAGE_KEY, darkScheme);
+}
+
+function stored() {
+  return [window.localStorage.getItem(MUI_MODE_STORAGE_KEY), window.localStorage.getItem(MUI_DARK_SCHEME_STORAGE_KEY)];
+}
+
+function cookie(): string | undefined {
+  return /(?:^|; )rs-color-mode=([^;]*)/.exec(document.cookie)?.[1];
+}
+
+/** Records the storage events this page's MUI roots receive. */
+function recordStorageEvents(): { events: Array<[string | null, string | null]>; stop: () => void } {
+  const events: Array<[string | null, string | null]> = [];
+  const record = (event: StorageEvent) => events.push([event.key, event.newValue]);
+  window.addEventListener("storage", record);
+  return { events, stop: () => window.removeEventListener("storage", record) };
+}
+
+function resetPage() {
+  window.history.pushState({}, "", "/");
+  window.localStorage.clear();
+  delete (window as Window & { rsDarkMode?: unknown }).rsDarkMode;
+  vi.restoreAllMocks();
+  vi.resetModules();
+  document.documentElement.className = "";
+}
 
 describe("isDarkModePath", () => {
   it.each(["/gallery", "/inventory/search", "/apps", "/about"])("allows %s", (path) => {
@@ -126,5 +173,142 @@ describe("printing", () => {
     expect(document.documentElement).toHaveClass("dark");
     expect(window.localStorage.getItem(MUI_MODE_STORAGE_KEY)).toBe("dark");
     window.removeEventListener("storage", record);
+  });
+});
+
+describe("the mode and MUI's two storage keys", () => {
+  it.each([
+    ["system", "system", "dark"],
+    ["light", "light", "dark"],
+    ["dark", "dark", "dark"],
+    ["amoled", "dark", "amoled"],
+  ] as Array<[ColorMode, string, string]>)(
+    "stores %s as mui-mode %s with the %s scheme, and reads it back",
+    (mode, muiMode, darkScheme) => {
+      expect(storageKeysFor(mode)).toEqual({ mode: muiMode, darkScheme });
+      expect(colorModeFrom(muiMode, darkScheme)).toBe(mode);
+    },
+  );
+
+  it.each([
+    ["system", "amoled"],
+    [null, "amoled"],
+    ["light", "amoled"],
+  ])("reads mui-mode %s with the amoled scheme as the mode it names, never AMOLED", (muiMode, darkScheme) => {
+    expect(colorModeFrom(muiMode, darkScheme)).toBe(muiMode ?? "system");
+  });
+});
+
+describe("AMOLED", () => {
+  afterEach(resetPage);
+
+  it("resets a leftover amoled scheme when the page loads in system mode", async () => {
+    store(null, "amoled");
+    const { initColorMode } = await loadOnDarkModePage();
+
+    initColorMode();
+
+    expect(stored()).toEqual([null, "dark"]);
+    expect(document.documentElement).not.toHaveClass("amoled");
+    expect(cookie()).toBe("system");
+  });
+
+  it("stores the scheme before the mode, and tells the page's roots in the same order", async () => {
+    store("light", "dark");
+    const { initColorMode, setColorMode } = await loadOnDarkModePage();
+    initColorMode();
+    const writes: string[] = [];
+    const setItem = Storage.prototype.setItem;
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(function (this: Storage, key: string, value: string) {
+      writes.push(key);
+      setItem.call(this, key, value);
+    });
+    const { events, stop } = recordStorageEvents();
+
+    setColorMode("amoled");
+    stop();
+
+    expect(writes.indexOf(MUI_DARK_SCHEME_STORAGE_KEY)).toBeLessThan(writes.indexOf(MUI_MODE_STORAGE_KEY));
+    expect(events).toEqual([
+      [MUI_DARK_SCHEME_STORAGE_KEY, "amoled"],
+      [MUI_MODE_STORAGE_KEY, "dark"],
+    ]);
+    expect(stored()).toEqual(["dark", "amoled"]);
+    expect(cookie()).toBe("amoled");
+    expect(document.documentElement).toHaveClass("dark");
+    expect(document.documentElement).toHaveClass("amoled");
+  });
+
+  it("drops the amoled class and scheme when switching to dark", async () => {
+    store("dark", "amoled");
+    const { initColorMode, setColorMode } = await loadOnDarkModePage();
+    initColorMode();
+    expect(document.documentElement).toHaveClass("amoled");
+
+    setColorMode("dark");
+
+    expect(stored()).toEqual(["dark", "dark"]);
+    expect(cookie()).toBe("dark");
+    expect(document.documentElement).toHaveClass("dark");
+    expect(document.documentElement).not.toHaveClass("amoled");
+  });
+
+  it("follows another tab by reading both keys", async () => {
+    store("dark", "dark");
+    const { initColorMode } = await loadOnDarkModePage();
+    initColorMode();
+
+    // The other tab has written both keys; the first event names only one.
+    store("dark", "amoled");
+    window.dispatchEvent(
+      new StorageEvent("storage", {
+        key: MUI_DARK_SCHEME_STORAGE_KEY,
+        newValue: "amoled",
+        storageArea: window.localStorage,
+      }),
+    );
+
+    expect(document.documentElement).toHaveClass("amoled");
+    expect(cookie()).toBe("amoled");
+  });
+
+  it("shows the latest choice even when an earlier one finishes loading later", async () => {
+    const { setColorMode } = await loadOnDarkModePage();
+    const pending: Array<() => void> = [];
+    (window as Window & { rsDarkMode?: unknown }).rsDarkMode = {
+      whenReady: (mode: string, callback: () => void) => {
+        if (mode === "light") callback();
+        else pending.push(callback);
+      },
+    };
+
+    setColorMode("amoled");
+    setColorMode("light");
+    for (const callback of pending) callback();
+
+    expect(document.documentElement).toHaveClass("light");
+    expect(document.documentElement).not.toHaveClass("amoled");
+  });
+
+  it("prints light and restores AMOLED afterwards without touching storage or the cookie", async () => {
+    store("dark", "amoled");
+    const { initColorMode } = await loadOnDarkModePage();
+    initColorMode();
+    const before = { stored: stored(), cookie: cookie() };
+    const { events, stop } = recordStorageEvents();
+
+    window.dispatchEvent(new Event("beforeprint"));
+    expect(document.documentElement).toHaveClass("light");
+    expect(document.documentElement).not.toHaveClass("amoled");
+    window.dispatchEvent(new Event("afterprint"));
+    stop();
+
+    expect(document.documentElement).toHaveClass("dark");
+    expect(document.documentElement).toHaveClass("amoled");
+    expect(events.slice(-2)).toEqual([
+      [MUI_DARK_SCHEME_STORAGE_KEY, "amoled"],
+      [MUI_MODE_STORAGE_KEY, "dark"],
+    ]);
+    expect({ stored: stored(), cookie: cookie() }).toEqual(before);
   });
 });
