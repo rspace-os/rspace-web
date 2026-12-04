@@ -45,7 +45,7 @@ import org.springframework.stereotype.Service;
 
 /** Default initializer for example content */
 @Service("contentInitializer")
-@Profile({"run", "dev"})
+@Profile("dev")
 public class ContentInitializerForDevRunManager extends AbstractContentInitializer {
 
   // default form/template names

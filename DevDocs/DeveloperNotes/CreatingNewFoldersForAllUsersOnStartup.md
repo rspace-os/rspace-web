@@ -25,8 +25,7 @@ This is then made a bean in BaseConfig under the name of
 sharedSnippetsFolderCreator()
 ```
 
-ProductionConfig (prod profile) and TestAppConfig (legacy run profile, NOT IN TESTS!) now add this to a
-list of inits - see
+ProductionConfig adds this to its list of initialisers. See:
 
 ```
 GlobalInitManager.setApplicationInitialisors() 
@@ -36,13 +35,11 @@ For tests that startup a Spring container, RSDevConfig (dev profile) sets up
 GlobalInitManager.setApplicationInitialisors() AND IT DOES NOT populate with the same list of beans that the real config
 classes do. (It does not add GroupSharedSnippetsFolderAppInitialiser)
 
-There are two automated tests for app startup, ProdConfigWiringTest and RunConfigWiringTestIT. Each boots a Spring
-context for its own profile, so each needs its own surefire execution. Otherwise several Spring containers run at once
-and their beans clash. Booting the prod context also seeds built-in forms and other content that nothing removes, so
-ProdConfigWiringTest must not run in default-test: it would break tests such as FormDaoTest that count forms. The pom
-excludes it from default-test and runs it in the unit-tests-production execution, a separate JVM that starts after
-default-test. It excludes RunConfigWiringTestIT from the standard integration run, because the other tests there use the
-dev profile, and runs it in integration-tests-run. The executions look like this:
+ProdConfigWiringTest is the automated test for app startup. It boots a Spring context for the prod profile, so it needs
+its own surefire execution. Otherwise several Spring containers run at once and their beans clash. Booting the prod
+context also seeds built-in forms and other content that nothing removes, so ProdConfigWiringTest must not run in
+default-test: it would break tests such as FormDaoTest that count forms. The pom excludes it from default-test and runs
+it in the unit-tests-production execution, a separate JVM that starts after default-test. The executions look like this:
 
 ```
 <execution> <!-- separate execution for 'prod' profile tests -->
@@ -69,39 +66,20 @@ dev profile, and runs it in integration-tests-run. The executions look like this
 								<include>**/*IT.java</include>
 							</includes>
 							<excludes>
-								<!-- run/prod tests  -->
-								<exclude>**/RunConfigWiringTestIT.java</exclude>
-								<exclude>**/SysAdminConfigControllerMVCIT.java</exclude>
-								<exclude>**/SysAdminSupportControllerMVCIT.java</exclude>
-								<!-- other problematic tests -->
+								<!-- problematic tests -->
 								<exclude>**/ExportApiControllerMVCIT.java</exclude>
 							</excludes>
 						</configuration>
 					</execution>
-					<execution> <!-- for 'run' profile IT tests -->
-						<id>integration-tests-run</id>
-						<phase>integration-test</phase>
-						<goals>
-							<goal>test</goal>
-						</goals>
-						<configuration>
-							<includes>
-								<include>**/RunConfigWiringTestIT.java</include>
-								<include>**/SysAdminConfigControllerMVCIT.java</include>
-								<include>**/SysAdminSupportControllerMVCIT.java</include>
-							</includes>
-						</configuration>
-					</execution>
 ```
 
-ProdConfigWiringTest and RunConfigWiringTestIT use the 'prod' and 'run' profiles, so they can test the real set of
-initialiser beans that run on a real app start, such as GroupSharedSnippetsFolderAppInitialiser. `-Dfast=true` skips
-ProdConfigWiringTest.
+ProdConfigWiringTest uses the 'prod' profile, so it can test the real set of initialiser beans that run on a real app
+start, such as GroupSharedSnippetsFolderAppInitialiser. `-Dfast=true` skips ProdConfigWiringTest.
 
-Both classes need a disposable database. Booting a context runs the startup initialisers and leaves their data behind,
-and RunConfigWiringTestIT also empties every group's shared snippet ACL. A separate execution does not provide that
-database. When -Djdbc.url is set, as in CI and Jenkins, it is used as is and nothing is started for you. Never point it
-at a database you want to keep. Without -Djdbc.url, the tests start a throwaway MariaDB in Docker.
+It needs a disposable database. Booting a context runs the startup initialisers and leaves their data behind. A separate
+execution does not provide that database. When -Djdbc.url is set, as in CI and Jenkins, it is used as is and nothing is
+started for you. Never point it at a database you want to keep. Without -Djdbc.url, the tests start a throwaway MariaDB
+in Docker.
 
 Keep data-changing checks out of ProdConfigWiringTest, because its job is to check the wiring and not to change data.
 GroupManagerTest tests the shared snippet folder migration and rolls back.
