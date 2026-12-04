@@ -156,6 +156,10 @@ function BookingInlineEditSession({ onDiscard }: { onDiscard: () => void }) {
 
   const dirty = Boolean(draftBridge.formState?.dirty || draftBridge.adjustmentPending || draftBridge.interactionActive);
 
+  const { release } = useDirtyNavigationGuard({
+    dirty: !saved && editable(booking) && dirty,
+    pending: mutation.isPending && !saved,
+  });
   const resetMutation = mutation.reset;
   const handleStateChange = useCallback(
     (state: BookingFormState) => {
