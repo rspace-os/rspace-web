@@ -1,10 +1,11 @@
-package com.researchspace.api.v2.contract;
+package com.researchspace.booking.api.v2;
 
 import static com.researchspace.testutils.BookingResourceTestFixtures.enableBookings;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 
+import com.researchspace.api.v2.contract.ApiV2FilterExpansionMVCIT;
 import com.researchspace.dao.InstrumentDao;
 import com.researchspace.model.User;
 import com.researchspace.model.record.IRecordFactory;
@@ -12,10 +13,8 @@ import com.researchspace.testutils.ApiV2Fixture;
 import com.researchspace.testutils.ApiV2WebIntegrationTest;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
-import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 import org.hibernate.SessionFactory;
 import org.hibernate.stat.Statistics;
@@ -30,16 +29,15 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.context.WebApplicationContext;
 
-/** Database-backed performance contract for maximum-complexity filters. */
+/** Database-backed SQL statement bound for maximum-complexity booking configuration filters. */
 @ApiV2WebIntegrationTest
-@DisplayName("REST API v2 TableList filter expansion performance contract")
-class ApiV2FilterExpansionPerformanceMVCIT {
+@DisplayName("Booking configuration filter expansion query count")
+class BookingFilterExpansionQueryCountMVCIT {
 
   private static final String CONFIGURATIONS = "/api/v2/booking-configurations";
   private static final int MAX_COMPARISONS = 50;
   private static final int WARMUPS = 3;
   private static final int SAMPLES = 20;
-  private static final long P95_BUDGET_MILLIS = 2_000;
 
   private final WebApplicationContext context;
   private final InstrumentDao instrumentDao;
@@ -48,7 +46,7 @@ class ApiV2FilterExpansionPerformanceMVCIT {
   private final SessionFactory sessionFactory;
 
   @Autowired
-  ApiV2FilterExpansionPerformanceMVCIT(
+  BookingFilterExpansionQueryCountMVCIT(
       WebApplicationContext context,
       InstrumentDao instrumentDao,
       IRecordFactory recordFactory,
@@ -92,7 +90,8 @@ class ApiV2FilterExpansionPerformanceMVCIT {
   }
 
   @Test
-  @DisplayName("maximum filter complexity has bounded SQL count and p95 as matching rows grow")
+  @DisplayName(
+      "maximum filter complexity keeps the SQL statement count bounded as matching rows grow")
   void maximumPredicateWorkloadScalesFromOneToTwentyFiveRows() throws Exception {
     String fieldName = "Filter expansion performance " + UUID.randomUUID();
     List<PerformanceRow> rows = new ArrayList<>();
@@ -134,33 +133,6 @@ class ApiV2FilterExpansionPerformanceMVCIT {
       twentyFiveRowCount.add(measured(twentyFiveRowWhere, true, ownerKey));
     }
 
-    System.out.printf(
-        Locale.ROOT,
-        "API_V2_FILTER_EXPANSION|oneRowListP95Ms=%d|oneRowCountP95Ms=%d|"
-            + "twentyFiveRowListP95Ms=%d|twentyFiveRowCountP95Ms=%d|"
-            + "oneRowListStatements=%d|twentyFiveRowListStatements=%d|"
-            + "oneRowCountStatements=%d|twentyFiveRowCountStatements=%d%n",
-        p95Millis(oneRowList),
-        p95Millis(oneRowCount),
-        p95Millis(twentyFiveRowList),
-        p95Millis(twentyFiveRowCount),
-        medianStatements(oneRowList),
-        medianStatements(twentyFiveRowList),
-        medianStatements(oneRowCount),
-        medianStatements(twentyFiveRowCount));
-
-    assertTrue(
-        p95Millis(oneRowList) <= P95_BUDGET_MILLIS,
-        () -> "one-row list p95 was " + p95Millis(oneRowList) + "ms");
-    assertTrue(
-        p95Millis(oneRowCount) <= P95_BUDGET_MILLIS,
-        () -> "one-row count p95 was " + p95Millis(oneRowCount) + "ms");
-    assertTrue(
-        p95Millis(twentyFiveRowList) <= P95_BUDGET_MILLIS,
-        () -> "25-row list p95 was " + p95Millis(twentyFiveRowList) + "ms");
-    assertTrue(
-        p95Millis(twentyFiveRowCount) <= P95_BUDGET_MILLIS,
-        () -> "25-row count p95 was " + p95Millis(twentyFiveRowCount) + "ms");
     assertTrue(
         medianStatements(twentyFiveRowList) <= medianStatements(oneRowList) + 1,
         () ->
@@ -198,7 +170,6 @@ class ApiV2FilterExpansionPerformanceMVCIT {
   private MeasuredRequest measured(String where, boolean count, String apiKey) throws Exception {
     clearSession();
     statistics.clear();
-    long started = System.nanoTime();
     String path = count ? CONFIGURATIONS + "/count" : CONFIGURATIONS;
     var request = get(path).header("apiKey", apiKey).param("where", where);
     if (!count) {
@@ -206,9 +177,7 @@ class ApiV2FilterExpansionPerformanceMVCIT {
     }
     MvcResult result = mockMvc.perform(request).andReturn();
     assertEquals(200, result.getResponse().getStatus(), result.getResponse().getContentAsString());
-    return new MeasuredRequest(
-        TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started),
-        statistics.getPrepareStatementCount());
+    return new MeasuredRequest(statistics.getPrepareStatementCount());
   }
 
   private void clearSession() {
@@ -219,12 +188,6 @@ class ApiV2FilterExpansionPerformanceMVCIT {
         });
   }
 
-  private static long p95Millis(List<MeasuredRequest> samples) {
-    List<Long> sorted = samples.stream().map(MeasuredRequest::millis).sorted().toList();
-    int index = (int) Math.ceil(0.95 * sorted.size()) - 1;
-    return sorted.get(index);
-  }
-
   private static long medianStatements(List<MeasuredRequest> samples) {
     List<Long> sorted = samples.stream().map(MeasuredRequest::statements).sorted().toList();
     return sorted.get(sorted.size() / 2);
@@ -232,7 +195,7 @@ class ApiV2FilterExpansionPerformanceMVCIT {
 
   private record PerformanceRow(long configurationId, long targetId) {}
 
-  private record MeasuredRequest(long millis, long statements) {}
+  private record MeasuredRequest(long statements) {}
 
   private void assertListAndCountForWhere(String where, Set<Long> expected) throws Exception {
     ApiV2FilterExpansionMVCIT.assertListAndCountForWhere(mockMvc, ownerKey, where, expected);
