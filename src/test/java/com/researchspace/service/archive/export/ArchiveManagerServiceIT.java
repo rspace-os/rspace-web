@@ -69,6 +69,8 @@ import java.nio.charset.StandardCharsets;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 import org.apache.commons.io.FileUtils;
@@ -237,6 +239,42 @@ public class ArchiveManagerServiceIT extends RealTransactionSpringTestBase {
             .as(html.getName())
             .contains("<html lang=\"de-DE\">");
       }
+    } finally {
+      languages.restore();
+    }
+  }
+
+  @Test
+  public void anExportStartedInALanguageIsRenderedAndRecordedInIt() throws Exception {
+    User user = createInitAndLoginAnyUser();
+    StructuredDocument doc = createBasicDocumentInRootFolderWithText(user, "text");
+    userMgr.setPreference(Preference.UI_LANGUAGE, "de-DE", user.getUsername());
+    LanguageSettingsFixture languages =
+        LanguageSettingsFixture.in(applicationContext)
+            .serve(new LanguageSettings(List.of("en-US", "de-DE", "fr-FR"), "en-US", true, false));
+    try {
+      ArchiveExportConfig expCfg = createDefaultArchiveConfig(user, tempExportFolder);
+      expCfg.setLocale(Locale.forLanguageTag("fr-FR"));
+      ImmutableExportRecordList list = createExportList(doc.getOid(), expCfg);
+      expCfg.setArchiveType(ArchiveExportConfig.HTML);
+      archiveService =
+          applicationContext.getBean("htmlexportWriter", ArchiveExportServiceManager.class);
+      String zipFileName =
+          archiveService
+              .exportArchive(new ArchiveManifest(), list, expCfg)
+              .getExportFile()
+              .getName();
+      ZipUtils.extractZip(new File(tempExportFolder, zipFileName), tempImportFolder);
+
+      Collection<File> htmlFiles =
+          FileUtils.listFiles(tempImportFolder, new String[] {"html"}, true);
+      assertThat(htmlFiles).isNotEmpty();
+      for (File html : htmlFiles) {
+        assertThat(FileUtils.readFileToString(html, StandardCharsets.UTF_8))
+            .as(html.getName())
+            .contains("<html lang=\"fr-FR\">");
+      }
+      assertEquals(Optional.of("fr-FR"), archiveService.getArchiveLanguage(zipFileName));
     } finally {
       languages.restore();
     }

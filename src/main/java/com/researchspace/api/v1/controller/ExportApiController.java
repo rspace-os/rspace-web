@@ -20,6 +20,7 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.validation.BindException;
 import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.RequestAttribute;
@@ -74,7 +75,7 @@ public class ExportApiController extends BaseApiController implements ExportApi 
     throwBindExceptionIfErrors(errors);
     ApiJob job =
         handler
-            .export(cfg, user)
+            .export(cfg, user, LocaleContextHolder.getLocale())
             .orElseThrow(
                 () -> new ExportFailureException(getMessage("export.errors.launchFailed")));
     addJobProgressLink(job);
