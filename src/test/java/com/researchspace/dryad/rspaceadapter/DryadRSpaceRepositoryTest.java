@@ -20,6 +20,8 @@ import com.researchspace.repository.spi.RepositoryConfig;
 import com.researchspace.repository.spi.RepositoryOperationResult;
 import com.researchspace.repository.spi.Subject;
 import com.researchspace.repository.spi.SubmissionMetadata;
+import com.researchspace.service.JsonMessageSource;
+import com.researchspace.service.MessageSourceUtils;
 import java.io.File;
 import java.io.IOException;
 import java.net.MalformedURLException;
@@ -36,6 +38,8 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.client.HttpClientErrorException;
 
 @ExtendWith(MockitoExtension.class)
 class DryadRSpaceRepositoryTest {
@@ -53,6 +57,7 @@ class DryadRSpaceRepositoryTest {
     repoAdapter = new DryadRSpaceRepository();
     repoAdapter.configure(config);
     repoAdapter.setDryadClient(dryadClient);
+    repoAdapter.setMessages(new MessageSourceUtils(new JsonMessageSource()));
   }
 
   @Test
@@ -70,6 +75,7 @@ class DryadRSpaceRepositoryTest {
     File file = new File("src/test/resources/test.txt");
     RepositoryOperationResult dataset = repoAdapter.submitDeposit(null, file, metadata, null);
     assertTrue(dataset.isSucceeded());
+    assertEquals("Export uploaded to Dryad successfully.", dataset.getMessage());
     assertEquals(
         "https://dryad-stg.cdlib.org/stash/edit/doi%3A10.7959%2Fdryad.5dv41ns2h/9pnE2U9VVe3mMQ",
         dataset.getUrl().toString());
@@ -86,6 +92,28 @@ class DryadRSpaceRepositoryTest {
     verify(dryadClient).createSubmission(submission.capture());
     assertEquals(
         "https://creativecommons.org/publicdomain/zero/1.0/", submission.getValue().getLicense());
+  }
+
+  @Test
+  void dryadErrorReplyIsShown() throws IOException {
+    when(dryadClient.createSubmission(any(DryadSubmission.class)))
+        .thenThrow(
+            HttpClientErrorException.create(
+                "422 Unprocessable Entity: Title is required",
+                HttpStatus.UNPROCESSABLE_ENTITY,
+                "Unprocessable Entity",
+                null,
+                null,
+                null));
+    File file = new File("src/test/resources/test.txt");
+
+    RepositoryOperationResult result =
+        repoAdapter.submitDeposit(null, file, getTestSubmissionMetaData(), null);
+
+    assertFalse(result.isSucceeded());
+    assertEquals(
+        "Deposit to Dryad failed: 422 Unprocessable Entity: Title is required",
+        result.getMessage());
   }
 
   @Test

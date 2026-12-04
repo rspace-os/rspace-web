@@ -1,5 +1,6 @@
 package com.researchspace.figshare.rspaceadapter;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.content;
@@ -15,6 +16,8 @@ import com.researchspace.figshare.model.FigshareLicense;
 import com.researchspace.repository.spi.IDepositor;
 import com.researchspace.repository.spi.RepositoryOperationResult;
 import com.researchspace.repository.spi.SubmissionMetadata;
+import com.researchspace.service.JsonMessageSource;
+import com.researchspace.service.MessageSourceUtils;
 import java.io.File;
 import java.io.IOException;
 import java.net.MalformedURLException;
@@ -67,6 +70,7 @@ public class FigshareRSpaceRepositoryMockServerTest {
 
     repo = new FigshareRSpaceRepository();
     repo.setFigshare(figshareTemplate);
+    repo.setMessages(new MessageSourceUtils(new JsonMessageSource()));
 
     // Pre-populate categories and licenses to avoid additional GET requests
     repo.setCategories(new ArrayList<>(List.of(new FigshareCategory(25219L, 300L, "Algebra"))));
@@ -132,6 +136,8 @@ public class FigshareRSpaceRepositoryMockServerTest {
         repo.submitDeposit(mockDepositor(), tempFile, testMetadata(), null);
 
     assertFalse(result.isSucceeded());
+    assertEquals(
+        "Deposit to Figshare failed: Figshare could not create the article.", result.getMessage());
     mockServer.verify();
   }
 

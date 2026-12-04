@@ -17,6 +17,8 @@ import com.researchspace.repository.spi.IDepositor;
 import com.researchspace.repository.spi.RepositoryOperationResult;
 import com.researchspace.repository.spi.Subject;
 import com.researchspace.repository.spi.SubmissionMetadata;
+import com.researchspace.service.JsonMessageSource;
+import com.researchspace.service.MessageSourceUtils;
 import java.io.File;
 import java.io.IOException;
 import java.net.MalformedURLException;
@@ -63,6 +65,7 @@ public class FigshareRSpaceRepositoryTest {
   public void setUp() throws Exception {
     repoAdapter = new FigshareRSpaceRepositoryTSS();
     repoAdapter.setFigshare(figshare);
+    repoAdapter.setMessages(new MessageSourceUtils(new JsonMessageSource()));
   }
 
   @Test
@@ -140,6 +143,33 @@ public class FigshareRSpaceRepositoryTest {
     URL link = repoAdapter.getLinkToArticle(loc);
     verify(figshare).getArticle(loc.getId());
     assertNull(link);
+  }
+
+  @Test
+  void publishErrorIsShownAfterASuccessfulDeposit() throws MalformedURLException {
+    FigshareRSpaceRepository repo = new FigshareRSpaceRepository();
+    repo.setFigshare(figshare);
+    repo.setMessages(new MessageSourceUtils(new JsonMessageSource()));
+    ArticlePost toPost = ArticlePost.builder().title("title").build();
+    Location loc =
+        new Location(
+            new URL("https://api.figshare.com/v2/account/articles/1234"), emptyList(), "1234");
+    when(figshare.createArticle(toPost)).thenReturn(loc);
+    when(figshare.createPrivateArticleLink(loc.getId()))
+        .thenReturn(new PrivateArticleLink(new URL("https://api.figshare.com/v2/s/abc123")));
+    FigshareError error = new FigshareError();
+    error.setMessage("Item is missing a category");
+    when(figshare.publishArticle(loc.getId())).thenReturn(new FigshareResponse<>(null, error));
+    SubmissionMetadata meta = new SubmissionMetadata();
+    meta.setPublish(true);
+
+    RepositoryOperationResult result =
+        repo.doPost(new File("src/test/resources/test.txt"), toPost, meta);
+
+    assertTrue(result.isSucceeded());
+    assertEquals(
+        "Deposit succeeded, but publishing failed: Item is missing a category",
+        result.getMessage());
   }
 
   private SubmissionMetadata createMetadata() {

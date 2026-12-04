@@ -19,11 +19,14 @@ import com.researchspace.repository.spi.IDepositor;
 import com.researchspace.repository.spi.RepositoryConfig;
 import com.researchspace.repository.spi.RepositoryOperationResult;
 import com.researchspace.repository.spi.SubmissionMetadata;
+import com.researchspace.service.JsonMessageSource;
+import com.researchspace.service.MessageSourceUtils;
 import java.io.File;
 import java.io.IOException;
 import java.net.MalformedURLException;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.NoSuchFileException;
 import java.util.List;
 import java.util.Optional;
 import org.apache.commons.io.IOUtils;
@@ -33,6 +36,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.http.HttpStatus;
 import org.springframework.web.client.HttpClientErrorException;
 
 @ExtendWith(MockitoExtension.class)
@@ -55,6 +59,7 @@ class DigitalCommonsDataRepositoryTest {
     this.repoAdapter = new DigitalCommonsDataRepository();
     this.repoAdapter.configure(repositoryConfig);
     this.repoAdapter.setDigitalCommonsDataClient(digitalCommonsDataClient);
+    this.repoAdapter.setMessages(new MessageSourceUtils(new JsonMessageSource()));
   }
 
   @Test
@@ -66,7 +71,9 @@ class DigitalCommonsDataRepositoryTest {
   @Test
   void testTestConnectionFails() {
     when(digitalCommonsDataClient.testConnection()).thenReturn(false);
-    assertFalse(repoAdapter.testConnection().isSucceeded());
+    RepositoryOperationResult result = repoAdapter.testConnection();
+    assertFalse(result.isSucceeded());
+    assertEquals("Test connection failed - please check settings.", result.getMessage());
   }
 
   @Test
@@ -158,12 +165,31 @@ class DigitalCommonsDataRepositoryTest {
         .thenReturn(getDigitalCommonsDataDatasetResponse());
     when(digitalCommonsDataClient.depositFile(
             any(DigitalCommonsDataDataset.class), any(String.class), any(File.class)))
-        .thenThrow(HttpClientErrorException.class);
+        .thenThrow(
+            HttpClientErrorException.create(
+                "upload refused", HttpStatus.BAD_REQUEST, "Bad Request", null, null, null));
     SubmissionMetadata metadata = getTestSubmissionMetaData();
     File file = new File("src/test/resources/files/test.txt");
     RepositoryOperationResult dataset =
         repoAdapter.submitDeposit(null, file, metadata, repositoryConfig);
     assertFalse(dataset.isSucceeded());
+    assertEquals("Deposit to Digital Commons Data failed: upload refused", dataset.getMessage());
+  }
+
+  @Test
+  void localFileErrorIsNotShownToTheUser() throws IOException {
+    when(digitalCommonsDataClient.createDataset(any(DigitalCommonDataSubmission.class)))
+        .thenReturn(getDigitalCommonsDataDatasetResponse());
+    when(digitalCommonsDataClient.depositFile(
+            any(DigitalCommonsDataDataset.class), any(String.class), any(File.class)))
+        .thenThrow(new NoSuchFileException("/srv/rspace/archives/export.zip"));
+    File file = new File("src/test/resources/files/test.txt");
+    RepositoryOperationResult dataset =
+        repoAdapter.submitDeposit(null, file, getTestSubmissionMetaData(), repositoryConfig);
+    assertEquals(
+        "Deposit to Digital Commons Data failed: an unexpected error occurred. Ask your"
+            + " administrator to check the server log.",
+        dataset.getMessage());
   }
 
   private DigitalCommonsDataFile getDigitalCommonsDataFile() throws IOException {

@@ -18,9 +18,10 @@ import com.researchspace.repository.spi.ResearchDomainDefaults;
 import com.researchspace.repository.spi.Subject;
 import com.researchspace.repository.spi.SubmissionMetadata;
 import com.researchspace.repository.spi.properties.RepoProperty;
+import com.researchspace.service.DepositFailureReason;
+import com.researchspace.service.MessageSourceUtils;
 import java.io.File;
 import java.io.IOException;
-import java.net.MalformedURLException;
 import java.net.URL;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -31,6 +32,7 @@ import lombok.Getter;
 import lombok.Setter;
 import lombok.SneakyThrows;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.client.RestClientException;
 
 @Getter
@@ -39,6 +41,7 @@ import org.springframework.web.client.RestClientException;
 public class DryadRSpaceRepository implements IRepository, RepositoryConfigurer {
 
   private DryadClient dryadClient;
+  @Autowired private MessageSourceUtils messages;
   private String dryadBaseUrl;
   private final ObjectMapper objectMapper = new ObjectMapper();
 
@@ -67,20 +70,19 @@ public class DryadRSpaceRepository implements IRepository, RepositoryConfigurer 
       log.debug("editUrl: {}", editUrl);
       URL editURL = new URL(editUrl);
 
-      return new RepositoryOperationResult(true, "Export uploaded to dryad successfully.", editURL);
+      return new RepositoryOperationResult(
+          true,
+          messages.getMessage("repository.deposit.uploaded", new Object[] {"Dryad"}),
+          editURL);
 
-    } catch (RestClientException e) {
-      log.error("RestClientException occurred while submitting to dryad", e);
+    } catch (RestClientException | IOException e) {
+      log.error("Exception occurred while submitting to Dryad", e);
       return new RepositoryOperationResult(
-          false, "RestClientException occurred while submitting to dryad", null);
-    } catch (MalformedURLException e) {
-      log.error("MalformedURLException occurred while submitting to dryad", e);
-      return new RepositoryOperationResult(
-          false, "MalformedURLException occurred while submitting to dryad", null);
-    } catch (IOException e) {
-      log.error("IOException occurred while submitting to dryad", e);
-      return new RepositoryOperationResult(
-          false, "IOException occurred while submitting to dryad", null);
+          false,
+          messages.getMessage(
+              "repository.deposit.failed",
+              new Object[] {"Dryad", DepositFailureReason.of(messages, e)}),
+          null);
     }
   }
 
@@ -125,15 +127,20 @@ public class DryadRSpaceRepository implements IRepository, RepositoryConfigurer 
   public RepositoryOperationResult testConnection() {
     try {
       if (dryadClient.testConnection()) {
-        return new RepositoryOperationResult(true, "Test connection OK!", null);
+        return new RepositoryOperationResult(
+            true, messages.getMessage("repository.connection.ok"), null);
       } else {
         return new RepositoryOperationResult(
-            false, "Test connection failed - please check settings.", null);
+            false, messages.getMessage("repository.connection.checkSettings"), null);
       }
     } catch (RestClientException e) {
       log.error("Couldn't perform test action {}", e.getMessage());
       return new RepositoryOperationResult(
-          false, "Test connection failed - " + e.getMessage(), null);
+          false,
+          messages.getMessage(
+              "repository.connection.failedWithReason",
+              new Object[] {DepositFailureReason.of(messages, e)}),
+          null);
     }
   }
 

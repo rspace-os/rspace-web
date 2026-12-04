@@ -1,6 +1,5 @@
 package com.researchspace.figshare.rspaceadapter;
 
-import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -20,6 +19,8 @@ import com.researchspace.figshare.model.FigshareLicense;
 import com.researchspace.repository.spi.IDepositor;
 import com.researchspace.repository.spi.RepositoryOperationResult;
 import com.researchspace.repository.spi.SubmissionMetadata;
+import com.researchspace.service.JsonMessageSource;
+import com.researchspace.service.MessageSourceUtils;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
@@ -106,6 +107,7 @@ class FigshareRSpaceRepositoryExportDepositTest {
 
     repo = new FigshareRSpaceRepository();
     repo.setFigshare(figshare);
+    repo.setMessages(new MessageSourceUtils(new JsonMessageSource()));
     repo.setCategories(new ArrayList<>(List.of(new FigshareCategory(25219L, 300L, "Algebra"))));
     repo.setFigshareLicenses(
         new ArrayList<>(
@@ -142,7 +144,7 @@ class FigshareRSpaceRepositoryExportDepositTest {
     RepositoryOperationResult result = repo.submitDeposit(depositor(), EXPORT, metadata(), null);
 
     assertTrue(result.isSucceeded(), result.getMessage());
-    assertThat(result.getMessage()).contains("Publishing succeeded");
+    assertEquals("Deposit succeeded and the item was published.", result.getMessage());
     assertEquals(PUBLISHED, result.getUrl().toString());
     assertEquals(EXPECTED_UPLOADS, uploads.keySet());
     assertEquals("HTMLExportWithAttachments.zip", uploads.keySet().iterator().next());
