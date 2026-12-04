@@ -156,6 +156,11 @@
         <filter-class>com.researchspace.webapp.filter.TrailingSlashCompatibilityFilter</filter-class>
         <async-supported>true</async-supported>
     </filter>
+    <filter>
+        <filter-name>staticAssetCacheControlFilter</filter-name>
+        <filter-class>com.researchspace.webapp.filter.StaticAssetCacheControlFilter</filter-class>
+        <async-supported>true</async-supported>
+    </filter>
 
     <!--  this has to go first to secure subsequent URLs in filters -->
     <filter-mapping>
@@ -211,6 +216,13 @@
     <filter-mapping>
         <filter-name>trailingSlashCompatibilityFilter</filter-name>
         <url-pattern>/*</url-pattern>
+    </filter-mapping>
+    <!-- FORWARD covers /public/ui/dist/*, which urlrewrite.xml forwards to /ui/dist/* -->
+    <filter-mapping>
+        <filter-name>staticAssetCacheControlFilter</filter-name>
+        <url-pattern>/ui/dist/*</url-pattern>
+        <dispatcher>REQUEST</dispatcher>
+        <dispatcher>FORWARD</dispatcher>
     </filter-mapping>
     <filter-mapping>
         <filter-name>rewriteFilter</filter-name>
