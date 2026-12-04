@@ -449,10 +449,11 @@ it("keeps a notification draft version and resets to the conflicting server valu
   currentNotificationSubscription = { ...currentNotificationSubscription, version: 2 };
   await act(() => client.refetchQueries());
   await user.click(screen.getByRole("button", { name: "booking:preferences.actions.save" }));
-  await screen.findByText("booking:notificationSubscriptions.item.conflict");
+  expect(await screen.findByRole("alert")).toHaveTextContent("booking:notificationSubscriptions.item.conflict");
   await waitFor(() =>
     expect(screen.getByRole("radio", { name: "booking:notificationSubscriptions.options.off" })).toBeChecked(),
   );
+  expect(screen.getByRole("button", { name: "booking:preferences.actions.save" })).toBeDisabled();
   expect(versions).toEqual(['"v0-110"']);
   await user.click(screen.getByRole("radio", { name: "booking:notificationSubscriptions.options.on" }));
   await user.click(screen.getByRole("button", { name: "booking:preferences.actions.save" }));
