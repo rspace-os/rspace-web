@@ -7,6 +7,7 @@ import com.researchspace.dryad.client.DryadClientImpl;
 import com.researchspace.dryad.model.DryadAuthor;
 import com.researchspace.dryad.model.DryadDataset;
 import com.researchspace.dryad.model.DryadFunder;
+import com.researchspace.dryad.model.DryadRelatedWork;
 import com.researchspace.dryad.model.DryadSubmission;
 import com.researchspace.repository.spi.IDepositor;
 import com.researchspace.repository.spi.IRepository;
@@ -22,10 +23,14 @@ import com.researchspace.service.DepositFailureReason;
 import com.researchspace.service.MessageSourceUtils;
 import java.io.File;
 import java.io.IOException;
+import java.net.URI;
+import java.net.URISyntaxException;
 import java.net.URL;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import lombok.Getter;
@@ -33,6 +38,7 @@ import lombok.Setter;
 import lombok.SneakyThrows;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.web.client.RestClientException;
 
 @Getter
@@ -44,6 +50,10 @@ public class DryadRSpaceRepository implements IRepository, RepositoryConfigurer 
   @Autowired private MessageSourceUtils messages;
   private String dryadBaseUrl;
   private final ObjectMapper objectMapper = new ObjectMapper();
+
+  /** Comma-separated hosts whose links are DOI links, such as {@code doi.org}. */
+  @Value("${deposit.doi.hosts}")
+  private String doiHosts;
 
   @Override
   public void configure(RepositoryConfig repositoryConfig) {
@@ -95,7 +105,33 @@ public class DryadRSpaceRepository implements IRepository, RepositoryConfigurer 
     dryadSubmission.setFunders(getDryadFunders(submissionMetadata.getOtherProperties()));
     Optional<URL> license = submissionMetadata.getLicense();
     dryadSubmission.setLicense(license == null ? null : license.map(URL::toString).orElse(null));
+    if (!submissionMetadata.getDmpIdentifiers().isEmpty()) {
+      dryadSubmission.setRelatedWorks(
+          submissionMetadata.getDmpIdentifiers().stream().map(this::planRelatedWork).toList());
+    }
     return dryadSubmission;
+  }
+
+  private DryadRelatedWork planRelatedWork(String planLink) {
+    DryadRelatedWork work = new DryadRelatedWork();
+    work.setRelationship("data_management_plan");
+    work.setIdentifier(planLink);
+    work.setIdentifierType(isOnDoiHost(planLink) ? "DOI" : "URL");
+    return work;
+  }
+
+  private boolean isOnDoiHost(String link) {
+    String host;
+    try {
+      host = new URI(link).getHost();
+    } catch (URISyntaxException e) {
+      log.warn("Plan link {} is not a valid address, so it is sent to Dryad as a URL", link);
+      return false;
+    }
+    return host != null
+        && Arrays.stream(doiHosts.split(","))
+            .map(configured -> configured.trim().toLowerCase(Locale.ROOT))
+            .anyMatch(host.toLowerCase(Locale.ROOT)::equals);
   }
 
   private List<DryadFunder> getDryadFunders(Map<String, String> otherProperties) {
