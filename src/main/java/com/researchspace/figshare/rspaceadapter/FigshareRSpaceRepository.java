@@ -121,6 +121,9 @@ public class FigshareRSpaceRepository implements IRepository, RepositoryConfigur
             .findFirst();
     FigshareLicense toSet = matchingLicense.orElse(getDefaultLicense());
     articleBuilder.license(toSet.getValue());
+    if (!metadata.getDmpIdentifiers().isEmpty()) {
+      articleBuilder.references(metadata.getDmpIdentifiers());
+    }
     ArticlePost toPost = articleBuilder.build();
 
     return doPost(toDeposit, toPost, metadata);

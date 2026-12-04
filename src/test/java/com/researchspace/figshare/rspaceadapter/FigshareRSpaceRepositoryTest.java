@@ -80,6 +80,29 @@ public class FigshareRSpaceRepositoryTest {
   }
 
   @Test
+  void planLinksAreSentAsReferences() {
+    SubmissionMetadata meta = createMetadata();
+    meta.setDmpIdentifiers(
+        List.of("https://doi.org/10.48321/D1X", "https://dmponline.dcc.ac.uk/api/v1/plans/12"));
+    when(figshare.getCategories(false)).thenReturn(categories);
+
+    repoAdapter.submitDeposit(null, new File("any"), meta, null);
+
+    assertEquals(
+        List.of("https://doi.org/10.48321/D1X", "https://dmponline.dcc.ac.uk/api/v1/plans/12"),
+        repoAdapter.toPost.getReferences());
+  }
+
+  @Test
+  void noPlanLinksSendsNoReferences() {
+    when(figshare.getCategories(false)).thenReturn(categories);
+
+    repoAdapter.submitDeposit(null, new File("any"), createMetadata(), null);
+
+    assertThat(repoAdapter.toPost.getReferences()).isEmpty();
+  }
+
+  @Test
   @DisplayName("Unknown category handled gracefully")
   void testSubmitDepositUnknownCategory() {
     SubmissionMetadata meta = createMetadata();
