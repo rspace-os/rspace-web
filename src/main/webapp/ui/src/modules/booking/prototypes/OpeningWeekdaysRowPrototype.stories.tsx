@@ -77,7 +77,7 @@ function ConfigurationPrototype({ initialInput = INITIAL }: { initialInput?: Sch
 }
 
 const meta = {
-  title: "Booking/Prototypes/Opening weekdays/Codex",
+  title: "Booking/Prototypes/Opening weekdays row",
   component: ConfigurationPrototype,
   parameters: { layout: "fullscreen" },
   decorators: [

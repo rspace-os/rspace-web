@@ -3,15 +3,15 @@
 import type { BookableItemOption } from "@/modules/booking/creation/bookableItemOption";
 import type { BookingWindowDraft } from "@/modules/booking/domain/bookingTime";
 
-export type CodexWeekday = 1 | 2 | 3 | 4 | 5 | 6 | 7;
-export type CodexRule = {
+export type PreviewWeekday = 1 | 2 | 3 | 4 | 5 | 6 | 7;
+export type PreviewRule = {
   frequency: "NONE" | "DAILY" | "WEEKLY";
   interval: number;
-  weekdays: CodexWeekday[];
+  weekdays: PreviewWeekday[];
   ends: { kind: "count"; count: number } | { kind: "until"; until: string };
 };
 
-export type CodexOccurrence = {
+export type PreviewOccurrence = {
   id: number;
   position: number;
   date: string;
@@ -24,7 +24,7 @@ export type CodexOccurrence = {
   conflictWith?: string;
 };
 
-export type CodexScenario = "ready" | "daily" | "conflict" | "dst" | "maintenance" | "uncertain" | "previewError";
+export type PreviewScenario = "ready" | "daily" | "conflict" | "dst" | "maintenance" | "uncertain" | "previewError";
 
 const londonMicroscope: BookableItemOption = {
   configurationId: 9001,
@@ -53,14 +53,14 @@ const berlinMicroscope: BookableItemOption = {
   openingHours: [1, 2, 3, 4, 5, 6, 7].map((dayOfWeek) => ({ dayOfWeek, start: "00:00", end: "24:00" })),
 };
 
-const mondayWednesdayRule: CodexRule = {
+const mondayWednesdayRule: PreviewRule = {
   frequency: "WEEKLY",
   interval: 1,
   weekdays: [1, 3],
   ends: { kind: "count", count: 12 },
 };
 
-const mondayWednesdayRows: CodexOccurrence[] = [
+const mondayWednesdayRows: PreviewOccurrence[] = [
   {
     id: 8101,
     position: 1,
@@ -183,7 +183,7 @@ const mondayWednesdayRows: CodexOccurrence[] = [
   },
 ];
 
-const sundayRows: CodexOccurrence[] = [
+const sundayRows: PreviewOccurrence[] = [
   {
     id: 8201,
     position: 1,
@@ -267,7 +267,7 @@ const sundayRows: CodexOccurrence[] = [
   },
 ];
 
-const dailyRows: CodexOccurrence[] = [
+const dailyRows: PreviewOccurrence[] = [
   {
     id: 8251,
     position: 1,
@@ -320,7 +320,7 @@ const dailyRows: CodexOccurrence[] = [
   },
 ];
 
-const maintenanceRows: CodexOccurrence[] = [
+const maintenanceRows: PreviewOccurrence[] = [
   {
     id: 8301,
     position: 1,
@@ -363,16 +363,16 @@ const maintenanceRows: CodexOccurrence[] = [
   },
 ];
 
-export const codexScenarios: Record<
-  CodexScenario,
+export const previewScenarios: Record<
+  PreviewScenario,
   {
     label: string;
     description: string;
     target: BookableItemOption;
     eventKind: "BOOKING" | "MAINTENANCE";
     window: BookingWindowDraft;
-    rule: CodexRule;
-    occurrences: readonly CodexOccurrence[];
+    rule: PreviewRule;
+    occurrences: readonly PreviewOccurrence[];
     previewError?: boolean;
     saveUncertain?: boolean;
   }

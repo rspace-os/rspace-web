@@ -34,7 +34,7 @@ import { RadioGroup, RadioGroupItem } from "@/modules/common/ui/radio-group";
 import { Textarea } from "@/modules/common/ui/textarea";
 import { Heading } from "@/modules/common/ui/typography";
 import { UserBadge } from "@/modules/common/ui/user-badge";
-import { OccurrencePreview, RepeatPanel, useOccurrenceFormat } from "./RecurringBookingFableCreate.story";
+import { OccurrencePreview, RepeatPanel, useOccurrenceFormat } from "./RecurringBookingSeriesCreate.story";
 import {
   affectedCount,
   CANCELLATION_REASON_MAX_LENGTH,
@@ -53,7 +53,7 @@ import {
   STORED_RULE,
   sameRule,
   seriesOf,
-} from "./RecurringBookingFableModel";
+} from "./RecurringBookingSeriesModel";
 
 export function RepeatBadge({ rule = STORED_RULE }: { rule?: RecurrenceRule }) {
   return (
