@@ -41,7 +41,9 @@ export class ColorModeMenu {
       const opening = (list.parentElement ?? list)
         .getAnimations({ subtree: true })
         .filter((animation) => animation.effect?.getTiming().iterations !== Number.POSITIVE_INFINITY);
-      await Promise.all(opening.map((animation) => animation.finished));
+      // A cancelled animation (the menu re-rendering while it opens) rejects
+      // `finished` with an AbortError; it has stopped either way.
+      await Promise.all(opening.map((animation) => animation.finished.catch(() => undefined)));
     });
   }
 
