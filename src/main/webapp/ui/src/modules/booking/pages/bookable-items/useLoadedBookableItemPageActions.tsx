@@ -3,7 +3,11 @@ import { Link, type ShouldBlockFn, useNavigate, useSearch } from "@tanstack/reac
 import { type RefObject, useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { invalidateBookingCatalogueQueries } from "@/modules/booking/domain/bookingInvalidation";
-import { useBookingLocalNotices, useBookingNotices } from "@/modules/booking/feedback/BookingNotices";
+import {
+  useBookingLocalNotices,
+  useBookingNoticeHost,
+  useBookingNotices,
+} from "@/modules/booking/feedback/BookingNotices";
 import { isApiV2Problem } from "@/modules/common/api/v2/ApiV2ProblemError";
 import { getSearchBookingConfigurationTargetsQueryKey } from "@/modules/common/api/v2/generated/booking-configuration-targets/booking-configuration-targets";
 import {
@@ -49,6 +53,7 @@ export function useLoadedBookableItemPageActions({ configuration, globalId }: Lo
   const queryClient = useQueryClient();
   const notices = useBookingNotices();
   const localNotices = useBookingLocalNotices();
+  useBookingNoticeHost("item-detail", localNotices.notify);
   const [saveAnnouncement, setSaveAnnouncement] = useState<"archived" | "restored" | null>(null);
   const [staleEdit, setStaleEdit] = useState(false);
   // The server version loaded after a conflict; the next Save of the kept draft targets it.

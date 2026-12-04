@@ -108,11 +108,13 @@ function renderPage(initialEntry = "/booking/bookable-items/add", defaults: obje
   const destinationRoute = createRoute({
     getParentRoute: () => bookingRoute,
     path: "/all-items",
+    staticData: { bookingNoticeHost: "bookable-items" },
     component: DestinationPage,
   });
   const existingConfigurationRoute = createRoute({
     getParentRoute: () => bookingRoute,
     path: "/bookable-items/$globalId",
+    staticData: { bookingNoticeHost: "item-detail" },
     component: ExistingConfigurationPage,
   });
   const router = createRouter({

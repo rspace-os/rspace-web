@@ -5,7 +5,7 @@ import {
   fetchBookingNotificationSubscription,
   replaceBookingNotificationSubscription,
 } from "@/modules/booking/domain/bookingNotificationSubscriptions";
-import { useBookingNoticeHost } from "@/modules/booking/feedback/BookingNotices";
+import { useBookingNoticeAlerts } from "@/modules/booking/feedback/BookingNotices";
 import {
   invalidateCountBookingConfigurations,
   invalidateGetBookingCalendarSubscription,
@@ -16,9 +16,7 @@ import {
 } from "@/modules/common/api/v2/generated/booking-configurations/booking-configurations";
 import { invalidateListBookings } from "@/modules/common/api/v2/generated/bookings/bookings";
 import { useCurrentUserQuery } from "@/modules/common/queries/currentUser";
-import { useCreateTableListAlertsStore } from "@/modules/common/stores/tableListAlertsStore";
 import { rsqlSelectors } from "@/modules/common/table-list/rsql";
-import type { TableListAlert } from "@/modules/common/table-list/TableList";
 import { Button } from "@/modules/common/ui/button";
 import { BookableItemsBulkActions } from "../bookable-items/BookableItemsBulkActions";
 import {
@@ -51,15 +49,7 @@ function AllBookableItemsContentForUser() {
   const { t } = useTranslation(["booking", "common"]);
   const { data: currentUser } = useCurrentUserQuery();
   const queryClient = useQueryClient();
-  const alerts = useCreateTableListAlertsStore();
-  const deliverNotice = useCallback(
-    (alert: TableListAlert) => {
-      alerts.getState().push(alert);
-      return true;
-    },
-    [alerts],
-  );
-  useBookingNoticeHost("bookable-items", deliverNotice);
+  const alerts = useBookingNoticeAlerts("bookable-items");
   const [selectedRowIds, setSelectedRowIds] = useState<ReadonlySet<string>>(new Set());
   // Recorded on selection: a row selected on another page is no longer in the table's rows.
   const [notificationEligible, setNotificationEligible] = useState<ReadonlyMap<string, boolean>>(new Map());
