@@ -16,7 +16,10 @@ import lombok.extern.slf4j.Slf4j;
 /**
  * The effective UI language settings, normalised against the shipped catalogs.
  *
- * @param enabled the languages people may use, as canonical tags; always includes en-US
+ * @param enabled the languages people may use, as canonical tags, held in {@link
+ *     ShippedLanguages#LIST_ORDER} whatever order they are given in, so neither the stored order
+ *     nor how the settings were last written changes which language a request resolves to; always
+ *     includes en-US
  * @param defaultLanguage the institution's default language; always one of {@code enabled}
  * @param userChoice whether people may choose their own language
  * @param browserDetection whether Automatic follows the browser's language; never on without {@code
@@ -39,7 +42,7 @@ public record LanguageSettings(
   private static final ObjectMapper MAPPER = new ObjectMapper();
 
   public LanguageSettings {
-    enabled = List.copyOf(enabled);
+    enabled = List.copyOf(enabled).stream().sorted(ShippedLanguages.LIST_ORDER).toList();
   }
 
   /**
