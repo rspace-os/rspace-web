@@ -67,6 +67,20 @@ export class LanguageMenuPage {
     });
   }
 
+  /** Where the open submenu sits on screen. */
+  submenuPosition(): { x: number; y: number } {
+    const { x, y } = this.submenu().getBoundingClientRect();
+    return { x, y };
+  }
+
+  /** Whether the MUI account menu has finished opening: no transition runs on it and nothing transforms it. */
+  accountMenuSettled(): boolean {
+    const accountMenu = this.languageEntry.element().closest(".MuiPaper-root");
+    return Boolean(
+      accountMenu && accountMenu.getAnimations().length === 0 && getComputedStyle(accountMenu).transform === "none",
+    );
+  }
+
   /** Whether the submenu's list is taller than its popup, so it scrolls. */
   submenuScrolls(): boolean {
     const list = this.languages.elements()[0]?.closest<HTMLElement>('[role="menu"]');
