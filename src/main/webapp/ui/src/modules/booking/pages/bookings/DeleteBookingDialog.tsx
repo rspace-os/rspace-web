@@ -101,6 +101,12 @@ export function DeleteBookingDialog({
     ]);
   };
 
+  function cancelDescription(): string {
+    if (maintenance) return t("bookings.details.cancelMaintenanceDescription");
+    if (itemName && period) return t("bookings.cancelDialog.description", { itemName, period });
+    return t("bookings.details.cancelDescription");
+  }
+
   const handleDelete = async () => {
     if (activeRequest.current) return;
     activeRequest.current = true;
@@ -130,35 +136,33 @@ export function DeleteBookingDialog({
 
   return (
     <AlertDialog open={open} onOpenChange={(nextOpen) => !activeRequest.current && setOpen(nextOpen)}>
-      {controlled ? null : iconOnly ? (
-        <Tooltip>
-          <TooltipTrigger render={<span className="inline-flex" tabIndex={-1} />}>
-            <AlertDialogTrigger
-              disabled={isDeleting}
-              render={<Button type="button" size="icon-lg" variant={triggerVariant} aria-label={cancelLabel} />}
-            >
-              <CalendarX2Icon aria-hidden="true" />
-            </AlertDialogTrigger>
-          </TooltipTrigger>
-          <TooltipContent role="tooltip">{cancelLabel}</TooltipContent>
-        </Tooltip>
-      ) : (
-        <AlertDialogTrigger disabled={isDeleting} render={<Button type="button" size="sm" variant={triggerVariant} />}>
-          {cancelLabel}
-        </AlertDialogTrigger>
-      )}
+      {!controlled &&
+        (iconOnly ? (
+          <Tooltip>
+            <TooltipTrigger render={<span className="inline-flex" tabIndex={-1} />}>
+              <AlertDialogTrigger
+                disabled={isDeleting}
+                render={<Button type="button" size="icon-lg" variant={triggerVariant} aria-label={cancelLabel} />}
+              >
+                <CalendarX2Icon aria-hidden="true" />
+              </AlertDialogTrigger>
+            </TooltipTrigger>
+            <TooltipContent role="tooltip">{cancelLabel}</TooltipContent>
+          </Tooltip>
+        ) : (
+          <AlertDialogTrigger
+            disabled={isDeleting}
+            render={<Button type="button" size="sm" variant={triggerVariant} />}
+          >
+            {cancelLabel}
+          </AlertDialogTrigger>
+        ))}
       <AlertDialogContent finalFocus={finalFocus}>
         <AlertDialogHeader>
           <AlertDialogTitle>
             {maintenance ? t("bookings.details.cancelMaintenanceTitle") : t("bookings.cancelDialog.title")}
           </AlertDialogTitle>
-          <AlertDialogDescription>
-            {maintenance
-              ? t("bookings.details.cancelMaintenanceDescription")
-              : itemName && period
-                ? t("bookings.cancelDialog.description", { itemName, period })
-                : t("bookings.details.cancelDescription")}
-          </AlertDialogDescription>
+          <AlertDialogDescription>{cancelDescription()}</AlertDialogDescription>
         </AlertDialogHeader>
         {errorKey && (
           <p role="alert" className="text-sm text-destructive">
