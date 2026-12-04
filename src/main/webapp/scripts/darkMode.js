@@ -255,9 +255,15 @@
     saveCookie(current);
     apply(current);
   });
+  // Not a new choice, so it must not cancel one still loading; it applies
+  // only while the mode is still system.
   window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", function () {
-    var current = storedMode();
-    if (current === "system") apply(current);
+    if (storedMode() !== "system") return;
+    function show() {
+      if (storedMode() === "system") setDark(isDark("system"), false);
+    }
+    if (isDark("system")) whenLoaded(ensureDarkSheets(), show);
+    else show();
   });
   // Stylesheets the parser links later come with the server's dark links,
   // which follow them; once parsing ends, the <style>-block and hand-written
