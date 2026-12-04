@@ -283,13 +283,15 @@ export function initColorMode(): void {
   // a value that has since been replaced (another tab's choice, delivered
   // after a later one made here). The roots are told the stored choice
   // instead, once a legacy page's dark stylesheets have loaded.
+  // While printing, the change is only recorded; afterprint shows it.
   window.addEventListener("storage", (event) => {
-    if (dispatching || printing) return;
+    if (dispatching) return;
     if (event.key !== MUI_MODE_STORAGE_KEY && event.key !== MUI_DARK_SCHEME_STORAGE_KEY) return;
     event.stopImmediatePropagation();
     const mode = readStoredMode();
     currentMode = mode;
     saveModeCookie(mode);
+    if (printing) return;
     whenShowable(mode, () => {
       applyToDocument(mode);
       notifyRoots(mode);

@@ -365,6 +365,34 @@ describe("AMOLED", () => {
     expect(document.documentElement).not.toHaveClass("amoled");
   });
 
+  it("shows a choice another tab makes while this page prints once printing ends", async () => {
+    store("dark", "dark");
+    const { initColorMode } = await loadOnDarkModePage();
+    initColorMode();
+    const { events, stop } = recordStorageEvents();
+
+    window.dispatchEvent(new Event("beforeprint"));
+    store("dark", "amoled");
+    window.dispatchEvent(
+      new StorageEvent("storage", {
+        key: MUI_DARK_SCHEME_STORAGE_KEY,
+        newValue: "amoled",
+        storageArea: window.localStorage,
+      }),
+    );
+    expect(document.documentElement).toHaveClass("light");
+    window.dispatchEvent(new Event("afterprint"));
+    stop();
+
+    expect(document.documentElement).toHaveClass("dark");
+    expect(document.documentElement).toHaveClass("amoled");
+    expect(cookie()).toBe("amoled");
+    expect(events.slice(-2)).toEqual([
+      [MUI_DARK_SCHEME_STORAGE_KEY, "amoled"],
+      [MUI_MODE_STORAGE_KEY, "dark"],
+    ]);
+  });
+
   it("prints light and restores AMOLED afterwards without touching storage or the cookie", async () => {
     store("dark", "amoled");
     const { initColorMode } = await loadOnDarkModePage();
