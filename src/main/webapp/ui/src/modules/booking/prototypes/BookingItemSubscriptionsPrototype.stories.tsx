@@ -306,17 +306,7 @@ function NotificationsPrototype(props: PrototypeProps) {
           >
             Unsubscribe from all instruments
           </Button>
-          <p className="text-sm text-muted-foreground">
-            Manage multiple subscriptions in{" "}
-            <a
-              className="underline"
-              href="/?path=/story/booking-prototypes-notifications-bulk-opus-5-5--mixed-ownership-selection"
-              target="_top"
-            >
-              All bookable items
-            </a>
-            .
-          </p>
+          <p className="text-sm text-muted-foreground">Manage multiple subscriptions in All bookable items.</p>
         </div>
       </section>
     </main>
