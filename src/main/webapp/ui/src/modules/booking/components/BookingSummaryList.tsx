@@ -1,5 +1,5 @@
 import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
-import { useEffect, useId, useState } from "react";
+import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { BookingInstrumentTimeTooltip } from "@/modules/booking/components/BookingInstrumentTimeTooltip";
 import { BookingSourceRow } from "@/modules/booking/components/BookingSourceRow";
@@ -28,7 +28,7 @@ function PlaceholderRow() {
 
 /**
  * Bookings as expandable summaries, five to a page, as the dashboard's At a glance day lists them.
- * A busy booking shows only its item and time.
+ * A busy booking shows only its item and time. A changed set of bookings starts again on the first page.
  */
 export function BookingSummaryList({
   bookings,
@@ -44,10 +44,12 @@ export function BookingSummaryList({
   const accordionName = useId();
   const bookingSignature = bookings.map((booking) => `${booking.id}:${booking.start}:${booking.end}`).join("|");
   const [requestedPage, setRequestedPage] = useState(0);
-
-  useEffect(() => {
+  const [pagedSignature, setPagedSignature] = useState(bookingSignature);
+  // Reset the page while rendering rather than by remounting, so open summaries stay open.
+  if (pagedSignature !== bookingSignature) {
+    setPagedSignature(bookingSignature);
     setRequestedPage(0);
-  }, [bookingSignature]);
+  }
 
   const pageCount = Math.ceil(bookings.length / PAGE_SIZE);
   const page = Math.min(requestedPage, Math.max(pageCount - 1, 0));
