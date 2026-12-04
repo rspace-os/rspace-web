@@ -14,6 +14,7 @@ import java.io.FileInputStream;
 import java.io.FileNotFoundException;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.OutputStream;
 import java.io.StringReader;
 import java.io.StringWriter;
@@ -36,6 +37,7 @@ import javax.xml.transform.stream.StreamResult;
 import javax.xml.transform.stream.StreamSource;
 import javax.xml.validation.Schema;
 import javax.xml.validation.SchemaFactory;
+import org.apache.commons.io.IOUtils;
 import org.apache.commons.lang3.ArrayUtils;
 import org.apache.commons.lang3.Validate;
 import org.slf4j.Logger;
@@ -133,16 +135,17 @@ public class XMLReadWriteUtils {
 
     SAXParserFactory spf = SAXParserFactory.newInstance();
     spf.setNamespaceAware(true);
+    InputStream in = new BufferedInputStream(new FileInputStream(xmlFile));
     try {
       spf.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
       spf.setXIncludeAware(false);
       XMLReader xmlReader = spf.newSAXParser().getXMLReader();
-      Source source =
-          new SAXSource(
-              xmlReader, new InputSource(new BufferedInputStream(new FileInputStream(xmlFile))));
+      Source source = new SAXSource(xmlReader, new InputSource(in));
       return (T) unmarshaller.unmarshal(source);
     } catch (ParserConfigurationException e) {
       throw new SAXException("Error configuring SAX parser", e);
+    } finally {
+      IOUtils.closeQuietly(in, e -> logger.warn("Could not close XML file {}", xmlFile, e));
     }
   }
 
