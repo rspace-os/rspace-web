@@ -44,6 +44,8 @@ function AllBookableItemsContentForUser() {
   const { data: currentUser } = useCurrentUserQuery();
   const queryClient = useQueryClient();
   const [selectedRowIds, setSelectedRowIds] = useState<ReadonlySet<string>>(new Set());
+  // Recorded on selection: a row selected on another page is no longer in the table's rows.
+  const [notificationEligible, setNotificationEligible] = useState<ReadonlyMap<string, boolean>>(new Map());
   const [failedBulkAction, setFailedBulkAction] = useState<BookableItemsBulkAction | null>(null);
   const table = useAllBookableItemsData({ subjectId: currentUser.id });
   const [droppedStatusFields, setDroppedStatusFields] = useState<readonly string[]>([]);
@@ -63,12 +65,7 @@ function AllBookableItemsContentForUser() {
     setDroppedStatusFields(statusFields);
     restoredIssue.remove();
   }, [restoredIssue, table.state.filters.expression]);
-  const notificationEligible = useRef(new Set<string>());
-  for (const row of table.tableProps.rows) {
-    if (row.capabilities?.canManageNotificationSubscription) notificationEligible.current.add(String(row.id));
-    else notificationEligible.current.delete(String(row.id));
-  }
-  const notificationIds = [...selectedRowIds].filter((id) => notificationEligible.current.has(id));
+  const notificationIds = [...selectedRowIds].filter((id) => notificationEligible.get(id));
   const notificationMutation = useMutation({
     mutationFn: async (enabled: boolean) => {
       for (const id of notificationIds) {
@@ -105,6 +102,19 @@ function AllBookableItemsContentForUser() {
     onError: (_error, variables) => setFailedBulkAction(variables.action),
   });
   const onSelectionChange = (value: ReadonlySet<string>) => {
+    const rows = new Map(table.tableProps.rows.map((row) => [String(row.id), row]));
+    setNotificationEligible(
+      (current) =>
+        new Map(
+          [...value].map((id) => {
+            const row = rows.get(id);
+            return [
+              id,
+              row ? Boolean(row.capabilities?.canManageNotificationSubscription) : (current.get(id) ?? false),
+            ];
+          }),
+        ),
+    );
     setSelectedRowIds(value);
     setFailedBulkAction(null);
   };
