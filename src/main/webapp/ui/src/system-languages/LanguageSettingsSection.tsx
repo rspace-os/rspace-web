@@ -106,6 +106,12 @@ function SectionAlert({ stale, reloadFailed, error }: { stale: boolean; reloadFa
   return null;
 }
 
+/** Whether `element` has focus in its own tree; in a shadow root, `document.activeElement` is the host. */
+function hasFocus(element: Element): boolean {
+  const root = element.getRootNode();
+  return (root instanceof Document || root instanceof ShadowRoot) && root.activeElement === element;
+}
+
 function SaveButtonIcon({ pending, saved }: { pending: boolean; saved: boolean }) {
   if (pending) return <Spinner />;
   if (saved) return <CheckIcon aria-hidden="true" />;
@@ -176,14 +182,15 @@ export function LanguageSettingsSection() {
         .map((language) => language.tag),
     );
   };
-  const reload = async (reloadHadFocus: boolean) => {
+  const reload = async (reloadButton: HTMLButtonElement) => {
     const latest = await refetch();
     setReloadFailed(!latest.isSuccess);
     if (latest.isSuccess) {
+      // Checked now, not on activation: the administrator may have moved on while the settings were fetched.
+      if (hasFocus(reloadButton)) headingRef.current?.focus();
       form.reset(formValues(latest.data));
       setStale(false);
       mutation.reset();
-      if (reloadHadFocus) headingRef.current?.focus();
     }
   };
 
@@ -218,7 +225,7 @@ export function LanguageSettingsSection() {
               type="button"
               variant="outline"
               autoFocus
-              onClick={(event) => void reload(event.currentTarget.matches(":focus"))}
+              onClick={(event) => void reload(event.currentTarget)}
             >
               {t("languages.reload")}
             </Button>
