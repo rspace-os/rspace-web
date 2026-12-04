@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   type ColorMode,
   colorModeFrom,
@@ -20,8 +20,29 @@ async function loadOnDarkModePage(): Promise<ColorSchemeModule> {
 /** The setItem from before initColorMode guards MUI's keys, as another tab writes them. */
 const originalSetItem = Storage.prototype.setItem;
 
-// initColorMode guards setItem on every page it loads on.
+/**
+ * Each test loads colorScheme.ts afresh, as a new page would, so the window
+ * listeners of earlier copies are removed after each test, as unloading the
+ * page would; otherwise an earlier copy's storage listener handles the next
+ * test's events first.
+ */
+const listeners: Array<[string, EventListenerOrEventListenerObject]> = [];
+const addEventListener = window.addEventListener.bind(window);
+beforeEach(() => {
+  vi.spyOn(window, "addEventListener").mockImplementation(((
+    type: string,
+    listener: EventListenerOrEventListenerObject | null,
+    options?: boolean | AddEventListenerOptions,
+  ) => {
+    if (!listener) return;
+    listeners.push([type, listener]);
+    addEventListener(type, listener, options);
+  }) as typeof window.addEventListener);
+});
+
+// initColorMode also guards setItem on every page it loads on.
 afterEach(() => {
+  for (const [type, listener] of listeners.splice(0)) window.removeEventListener(type, listener);
   Storage.prototype.setItem = originalSetItem;
 });
 
