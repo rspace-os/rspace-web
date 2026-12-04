@@ -16,11 +16,17 @@ function MenuContent({
   className,
   align = "end",
   sideOffset = 8,
+  collisionAvoidance,
   ...props
-}: MenuPrimitive.Popup.Props & Pick<MenuPrimitive.Positioner.Props, "align" | "sideOffset">) {
+}: MenuPrimitive.Popup.Props & Pick<MenuPrimitive.Positioner.Props, "align" | "sideOffset" | "collisionAvoidance">) {
   return (
     <MenuPrimitive.Portal>
-      <MenuPrimitive.Positioner align={align} sideOffset={sideOffset} className="isolate z-50">
+      <MenuPrimitive.Positioner
+        align={align}
+        sideOffset={sideOffset}
+        collisionAvoidance={collisionAvoidance}
+        className="isolate z-50"
+      >
         <MenuPrimitive.Popup
           data-slot="menu-content"
           className={cn(
