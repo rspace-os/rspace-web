@@ -314,7 +314,6 @@ export function LoadedBookableItemPage({
               <BookableItemFactsAside configuration={configuration} displayTimeZone={preferences.timeZone} />
               <BookableItemNotificationSubscription
                 configurationId={configuration.id}
-                globalId={globalId}
                 canManageNotificationSubscription={configuration.capabilities.canManageNotificationSubscription}
               />
             </div>

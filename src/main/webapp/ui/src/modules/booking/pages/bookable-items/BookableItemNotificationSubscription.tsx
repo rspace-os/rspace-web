@@ -1,5 +1,5 @@
 import { Form, isDirty, reset, useForm } from "@formisch/react";
-import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
+import { useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { BellIcon, CheckIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -24,10 +24,8 @@ import {
 } from "../preferences/BookingNotificationChoiceFields";
 
 type SubscriptionResponse = { body: BookingNotificationSubscriptionStatus; headers: Headers };
-function hasNotificationState(status: SubscriptionResponse | undefined): status is SubscriptionResponse & {
-  body: BookingNotificationSubscriptionStatus & { enabled: boolean };
-} {
-  return typeof status?.body.enabled === "boolean" && status.headers.has("ETag");
+function hasValidator(status: SubscriptionResponse): boolean {
+  return status.headers.has("ETag");
 }
 function etag(status: SubscriptionResponse): string {
   const value = status.headers.get("ETag");
@@ -42,10 +40,7 @@ function ItemNotificationEditor({
   setFeedback,
 }: {
   configurationId: number;
-  globalId: string;
-  subscription: SubscriptionResponse & {
-    body: BookingNotificationSubscriptionStatus & { enabled: boolean };
-  };
+  subscription: SubscriptionResponse;
   feedback: "saved" | "conflict" | "saveError" | null;
   setFeedback: (value: "saved" | "conflict" | "saveError" | null) => void;
 }) {
@@ -66,46 +61,39 @@ function ItemNotificationEditor({
       setBaselineEtag(subscriptionEtag);
     }
   }, [dirty, form, subscription.body.enabled, subscriptionEtag]);
-  const replaceOperation = useReplaceMyBookingNotificationSubscription();
-  const mutation = useMutation({
-    mutationFn: async ({ enabled, validator }: { enabled: boolean; validator: string }) => {
-      const saved = await replaceOperation.mutateAsync({
-        id: configurationId,
-        data: { enabled },
-        headers: { "If-Match": validator },
-      });
-      if (!hasNotificationState(saved)) throw new Error("Notification subscription state is missing");
-      return saved;
-    },
-    onSuccess: async (saved) => {
-      queryClient.setQueryData(queryKey, saved);
-      await invalidateGetMyBookingNotificationSubscription(queryClient, configurationId);
-      reset(form, { initialInput: bookingNotificationChoice(saved.body.enabled) });
-      setBaselineEtag(etag(saved));
-      setFeedback("saved");
-    },
-    onError: async (error) => {
-      if (error instanceof ApiV2ProblemError && error.status === 412) {
-        setFeedback("conflict");
-        const latest = await queryClient.fetchQuery({
-          ...bookingNotificationSubscriptionQuery(configurationId),
-          staleTime: 0,
-        });
-        if (!hasNotificationState(latest)) {
-          setFeedback("saveError");
+  const mutation = useReplaceMyBookingNotificationSubscription({
+    mutation: {
+      onSuccess: (saved) => {
+        const savedEtag = etag(saved);
+        queryClient.setQueryData(queryKey, saved);
+        void invalidateGetMyBookingNotificationSubscription(queryClient, configurationId);
+        reset(form, { initialInput: bookingNotificationChoice(saved.body.enabled) });
+        setBaselineEtag(savedEtag);
+        setFeedback("saved");
+      },
+      onError: async (error) => {
+        if (error instanceof ApiV2ProblemError && error.status === 412) {
+          setFeedback("conflict");
+          const latest = await queryClient.fetchQuery({
+            ...bookingNotificationSubscriptionQuery(configurationId),
+            staleTime: 0,
+          });
+          if (!hasValidator(latest)) {
+            setFeedback("saveError");
+            return;
+          }
+          reset(form, { initialInput: bookingNotificationChoice(latest.body.enabled) });
+          setBaselineEtag(etag(latest));
           return;
         }
-        reset(form, { initialInput: bookingNotificationChoice(latest.body.enabled) });
-        setBaselineEtag(etag(latest));
-        return;
-      }
-      if (error instanceof ApiV2ProblemError && (error.status === 403 || error.status === 404)) {
-        await Promise.all([
-          invalidateGetMyBookingNotificationSubscription(queryClient, configurationId),
-          invalidateListBookingConfigurations(queryClient),
-        ]);
-      }
-      setFeedback("saveError");
+        if (error instanceof ApiV2ProblemError && (error.status === 403 || error.status === 404)) {
+          await Promise.all([
+            invalidateGetMyBookingNotificationSubscription(queryClient, configurationId),
+            invalidateListBookingConfigurations(queryClient),
+          ]);
+        }
+        setFeedback("saveError");
+      },
     },
   });
   const saved = feedback === "saved" && !dirty;
@@ -126,7 +114,11 @@ function ItemNotificationEditor({
           }}
           onSubmit={(input) => {
             setFeedback(null);
-            mutation.mutate({ enabled: input.choice === "ON", validator: baselineEtag });
+            mutation.mutate({
+              id: configurationId,
+              data: { enabled: input.choice === "ON" },
+              headers: { "If-Match": baselineEtag },
+            });
           }}
         >
           <BookingNotificationChoiceFields
@@ -180,11 +172,9 @@ function ItemNotificationEditor({
 
 export function BookableItemNotificationSubscription({
   configurationId,
-  globalId,
   canManageNotificationSubscription,
 }: {
   configurationId: number;
-  globalId: string;
   canManageNotificationSubscription: boolean;
 }) {
   const { data: currentUser } = useCurrentUserQuery();
@@ -192,7 +182,6 @@ export function BookableItemNotificationSubscription({
     <BookableItemNotificationSubscriptionForUser
       key={`${currentUser.id}-${configurationId}-${canManageNotificationSubscription}`}
       configurationId={configurationId}
-      globalId={globalId}
       canManageNotificationSubscription={canManageNotificationSubscription}
     />
   );
@@ -224,18 +213,17 @@ function ItemNotificationLoadError({ onRetry }: { onRetry: () => void }) {
   );
 }
 
-function ItemNotificationSubscription({ configurationId, globalId }: { configurationId: number; globalId: string }) {
+function ItemNotificationSubscription({ configurationId }: { configurationId: number }) {
   const [feedback, setFeedback] = useState<"saved" | "conflict" | "saveError" | null>(null);
   const subscription = useSuspenseQuery(bookingNotificationSubscriptionQuery(configurationId));
 
-  if (!hasNotificationState(subscription.data)) {
+  if (!hasValidator(subscription.data)) {
     return <ItemNotificationLoadError onRetry={() => void subscription.refetch()} />;
   }
 
   return (
     <ItemNotificationEditor
       configurationId={configurationId}
-      globalId={globalId}
       subscription={subscription.data}
       feedback={feedback}
       setFeedback={setFeedback}
@@ -245,11 +233,9 @@ function ItemNotificationSubscription({ configurationId, globalId }: { configura
 
 function BookableItemNotificationSubscriptionForUser({
   configurationId,
-  globalId,
   canManageNotificationSubscription,
 }: {
   configurationId: number;
-  globalId: string;
   canManageNotificationSubscription: boolean;
 }) {
   if (!canManageNotificationSubscription) return null;
@@ -265,7 +251,7 @@ function BookableItemNotificationSubscriptionForUser({
       }
       error={({ retry }) => <ItemNotificationLoadError onRetry={retry} />}
     >
-      <ItemNotificationSubscription configurationId={configurationId} globalId={globalId} />
+      <ItemNotificationSubscription configurationId={configurationId} />
     </QueryBoundary>
   );
 }
