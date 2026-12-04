@@ -1,0 +1,67 @@
+package com.researchspace.booking.service;
+
+import com.researchspace.model.comms.Notification;
+import com.researchspace.model.comms.NotificationType;
+import com.researchspace.model.comms.data.BookingNotificationData;
+import com.researchspace.service.MessageSourceUtils;
+import com.researchspace.service.NotificationContentCustomizer;
+import com.researchspace.service.NotificationTypeMessages;
+import java.time.Instant;
+import java.util.Locale;
+import java.util.Map;
+import org.apache.commons.text.StringEscapeUtils;
+import org.springframework.context.MessageSourceResolvable;
+import org.springframework.context.support.DefaultMessageSourceResolvable;
+import org.springframework.stereotype.Service;
+
+/**
+ * Renders booking notification emails with the instrument in the subject and the send time in the
+ * recipient zone saved with the notification. Booking notifications without saved booking data use
+ * the default email content.
+ */
+@Service
+public class BookingNotificationContentCustomizer implements NotificationContentCustomizer {
+
+  private static final String DEFAULT_SUBJECT_KEY = "email.notification.subject";
+  private static final String HEADER_KEY =
+      "email.notification.notification.generatedBookingNotificationWithType";
+
+  @Override
+  public boolean supports(NotificationType type) {
+    return BookingNotificationMessageFormatter.isBookingNotification(type);
+  }
+
+  @Override
+  public MessageSourceResolvable emailSubject(Notification notification) {
+    if (!(notification.getNotificationDataObject() instanceof BookingNotificationData data)) {
+      return new DefaultMessageSourceResolvable(DEFAULT_SUBJECT_KEY);
+    }
+    return new DefaultMessageSourceResolvable(
+        new String[] {
+          NotificationTypeMessages.keyFor(notification.getNotificationType()) + "Subject"
+        },
+        new Object[] {data.getInstrumentName()});
+  }
+
+  @Override
+  public Map<String, Object> emailModel(
+      Notification notification, String baseUrl, MessageSourceUtils messages, Locale locale) {
+    if (!(notification.getNotificationDataObject() instanceof BookingNotificationData data)) {
+      return Map.of();
+    }
+    String timestamp =
+        BookingNotificationMessageFormatter.formatEmailTimestamp(Instant.now(), data, locale);
+    String header =
+        messages.getMessage(
+            HEADER_KEY,
+            new Object[] {
+              baseUrl + "/userform?userId=" + notification.getOriginator().getId(),
+              StringEscapeUtils.escapeHtml4(notification.getOriginator().getFullName()),
+              messages.getMessageForLocale(
+                  NotificationTypeMessages.keyFor(notification.getNotificationType()), locale),
+              StringEscapeUtils.escapeHtml4(timestamp)
+            },
+            locale);
+    return Map.of("notificationHeader", header);
+  }
+}

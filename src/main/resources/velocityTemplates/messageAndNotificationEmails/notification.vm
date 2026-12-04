@@ -1,6 +1,6 @@
 <h2>$msg.getMessage("email.notification.notification.notificationFromRSpace")</h2>
-#if ($bookingTimestamp)
-$msg.format("email.notification.notification.generatedBookingNotificationWithType", ["$baseURL/userform?userId=$cmm.originator.id", $esc.html($cmm.originator.fullName), $msg.getMessage($notificationTypeKey), $esc.html($bookingTimestamp)])
+#if ($notificationHeader)
+$notificationHeader
 #elseif ($cmm.notification)
 $msg.format("email.notification.notification.generatedNotificationWithType", ["$baseURL/userform?userId=$cmm.originator.id", $esc.html($cmm.originator.fullName), $msg.getMessage($notificationTypeKey), $date.format('full_date', $dateOb), $date.format('short_time', $dateOb)])
 #else
