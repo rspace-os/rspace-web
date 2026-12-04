@@ -2,12 +2,10 @@ package com.researchspace.service.archive.export;
 
 import com.researchspace.archive.ArchivalField;
 import com.researchspace.archive.ArchiveExternalWorkFlowData;
-import com.researchspace.linkedelements.FieldContents;
 import com.researchspace.linkedelements.FieldElementLinkPair;
 import com.researchspace.linkedelements.FieldElementLinkPairs;
 import com.researchspace.model.EcatMediaFile;
 import com.researchspace.model.externalWorkflows.ExternalWorkFlowData;
-import com.researchspace.model.externalWorkflows.ExternalWorkFlowData.ExternalService;
 import com.researchspace.service.archive.export.externalWorkFlow.LinkableExternalWorkFlowData;
 import java.io.File;
 import java.io.IOException;
@@ -27,22 +25,16 @@ public class ExternalWorkFlowExporter extends AbstractFieldExporter<LinkableExte
    *
    * <p>Any associated data will also be included in the export (if it exists - data can be deleted
    * independently of the External Workflow records of its use)
+   *
+   * @param externalWorkFlowData the workflow data linked to this field, for all external services
    */
   public void addExternalWorkflowDataToExport(
-      FieldExportContext fieldExportContext, FieldContents fieldContents) {
+      FieldExportContext fieldExportContext, Set<ExternalWorkFlowData> externalWorkFlowData) {
     FieldElementLinkPairs<LinkableExternalWorkFlowData> externalWorkFlowDataLinks =
         new FieldElementLinkPairs<>(LinkableExternalWorkFlowData.class);
-    for (ExternalService externalService :
-        ExternalService.values()) { // On 19/11/2025, the only external service is GALAXY
-      Set<ExternalWorkFlowData> externalWorkFlowData =
-          support
-              .getExternalWorkFlowDataManager()
-              .findWorkFlowDataByRSpaceContainerIdAndServiceType(
-                  fieldExportContext.getArchiveField().getFieldId(), externalService);
-      for (ExternalWorkFlowData data : externalWorkFlowData) {
-        externalWorkFlowDataLinks.add(
-            new FieldElementLinkPair<>(new LinkableExternalWorkFlowData(data), ""));
-      }
+    for (ExternalWorkFlowData data : externalWorkFlowData) {
+      externalWorkFlowDataLinks.add(
+          new FieldElementLinkPair<>(new LinkableExternalWorkFlowData(data), ""));
     }
     for (FieldElementLinkPair<LinkableExternalWorkFlowData> linkableExternalWorkFlowDataPair :
         externalWorkFlowDataLinks.getPairs()) {
