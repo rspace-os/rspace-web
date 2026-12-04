@@ -97,6 +97,10 @@ function ItemNotificationEditor({
     },
   });
   const saved = feedback === "saved" && !dirty;
+  const failureMessages = {
+    conflict: t("notificationSubscriptions.item.conflict"),
+    saveError: t("notificationSubscriptions.item.saveError"),
+  };
   return (
     <Card size="sm" aria-labelledby="item-notification-subscription-heading">
       <CardHeader>
@@ -126,13 +130,9 @@ function ItemNotificationEditor({
             labelKey="notificationSubscriptions.item.label"
             disabled={mutation.isPending}
           />
-          {feedback === "conflict" ? (
+          {feedback === "conflict" || feedback === "saveError" ? (
             <p role="alert" className="text-sm text-destructive">
-              {t("notificationSubscriptions.item.conflict")}
-            </p>
-          ) : feedback === "saveError" ? (
-            <p role="alert" className="text-sm text-destructive">
-              {t("notificationSubscriptions.item.saveError")}
+              {failureMessages[feedback]}
             </p>
           ) : null}
           <div className="flex flex-wrap gap-3">
