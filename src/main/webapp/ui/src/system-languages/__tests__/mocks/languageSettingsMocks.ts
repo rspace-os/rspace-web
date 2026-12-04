@@ -92,6 +92,8 @@ type StoredSettings = {
 export function languageSettingsServer(initial: Omit<StoredSettings, "version">) {
   const state: StoredSettings = { ...initial, version: 1 };
   const patches: AdminLanguageSettingsPatch[] = [];
+  // While set, every read waits for it.
+  let heldReads: Promise<void> | undefined;
   const etag = () => `"v${state.version}"`;
   const body = (): AdminLanguageSettings => ({
     languages: shippedLanguages().map((language) => ({ ...language, enabled: state.enabled.includes(language.tag) })),
@@ -100,7 +102,10 @@ export function languageSettingsServer(initial: Omit<StoredSettings, "version">)
     browserLanguageDetection: state.browserLanguageDetection,
   });
   const handlers: RequestHandler[] = [
-    http.get("/api/v2/admin/language-settings", () => HttpResponse.json(body(), { headers: { ETag: etag() } })),
+    http.get("/api/v2/admin/language-settings", async () => {
+      await heldReads;
+      return HttpResponse.json(body(), { headers: { ETag: etag() } });
+    }),
     http.patch("/api/v2/admin/language-settings", async ({ request }) => {
       if (request.headers.get("If-Match") !== etag()) {
         return HttpResponse.json<ApiV2Problem>(
@@ -133,6 +138,15 @@ export function languageSettingsServer(initial: Omit<StoredSettings, "version">)
     changeElsewhere(change: Partial<Omit<StoredSettings, "version">>) {
       Object.assign(state, change);
       state.version++;
+    },
+    /** Holds every read until the returned function releases them. */
+    holdReads(): () => void {
+      const { promise, resolve } = Promise.withResolvers<void>();
+      heldReads = promise;
+      return () => {
+        heldReads = undefined;
+        resolve();
+      };
     },
   };
 }
