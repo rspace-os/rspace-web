@@ -47,6 +47,7 @@ import java.util.LinkedHashSet;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.Set;
 import org.apache.commons.io.FileUtils;
 import org.apache.commons.lang3.StringUtils;
@@ -384,7 +385,10 @@ public abstract class AbstractArchiveExporter implements ArchiveExportServiceMan
     File archiveAssmblyFlder = context.getArchiveAssmblyFlder();
     exportObjectGenerator.setExportFolder(archiveAssmblyFlder);
     exportObjectGenerator.setExportConfig(aconfig);
-    Locale locale = userLocaleService.getLocaleFor(aconfig.getExporter());
+    Locale locale =
+        aconfig.getLocale() != null
+            ? aconfig.getLocale()
+            : userLocaleService.getLocaleFor(aconfig.getExporter());
     context.setLocale(locale);
     exportObjectGenerator.setLocale(locale);
     if (aconfig.isIncludeNfsLinks()) {
@@ -415,6 +419,7 @@ public abstract class AbstractArchiveExporter implements ArchiveExportServiceMan
     csum.setCheckSum(sum);
     csum.setExporter(aconfig.getExporter());
     csum.setZipContentCheckSum(contentsChecksum);
+    csum.setLanguage(exportContext.getLocale().toLanguageTag());
     // ArchivalCheckSum has an assigned id (uid), so save() goes through merge() and the
     // managed instance is the returned copy, not the local one
     return save(csum);
@@ -443,6 +448,11 @@ public abstract class AbstractArchiveExporter implements ArchiveExportServiceMan
 
   public ArchivalCheckSum save(ArchivalCheckSum csum) {
     return archiveDao.save(csum);
+  }
+
+  @Override
+  public Optional<String> getArchiveLanguage(String zipName) {
+    return archiveDao.getLanguageOfArchive(zipName);
   }
 
   protected Set<ArchivalNfsFile> getAllNfsLinksInExport(List<ExportedRecord> archived) {

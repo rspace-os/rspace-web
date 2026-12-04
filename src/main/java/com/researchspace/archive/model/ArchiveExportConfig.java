@@ -13,6 +13,7 @@ import com.researchspace.repository.spi.IRepository;
 import java.io.File;
 import java.io.IOException;
 import java.util.HashSet;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import lombok.Data;
@@ -103,6 +104,7 @@ public class ArchiveExportConfig implements IArchiveExportConfig {
   private ArchivalMeta archivalMeta;
   private ArchivalLinkResolver resolver;
   private User exporter;
+  private Locale locale;
 
   public void setHasAllVersion(boolean hasAllVersion) {
     this.hasAllVersion = hasAllVersion;

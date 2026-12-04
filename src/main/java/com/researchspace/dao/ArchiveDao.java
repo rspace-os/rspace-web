@@ -2,6 +2,7 @@ package com.researchspace.dao;
 
 import com.researchspace.model.ArchivalCheckSum;
 import java.util.List;
+import java.util.Optional;
 
 public interface ArchiveDao extends GenericDao<ArchivalCheckSum, String> {
 
@@ -13,4 +14,7 @@ public interface ArchiveDao extends GenericDao<ArchivalCheckSum, String> {
    * @return A {@link List} of {@link ArchivalCheckSum} objects.
    */
   List<ArchivalCheckSum> getUnexpiredArchives();
+
+  /** The recorded language of the archive with this file name, if it has one. */
+  Optional<String> getLanguageOfArchive(String zipName);
 }

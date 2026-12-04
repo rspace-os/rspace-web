@@ -9,6 +9,7 @@ import com.researchspace.model.dtos.RaidGroupAssociationDTO;
 import com.researchspace.netfiles.NfsClient;
 import com.researchspace.repository.spi.IRepository;
 import java.io.File;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
@@ -61,6 +62,12 @@ public interface IArchiveExportConfig extends IExportConfig {
    * @return
    */
   User getExporter();
+
+  /**
+   * The language to render the archive's text in, or null for the exporter's own language. Set when
+   * the export started from a request whose language was negotiated (an API client).
+   */
+  Locale getLocale();
 
   ArchivalLinkResolver getResolver();
 

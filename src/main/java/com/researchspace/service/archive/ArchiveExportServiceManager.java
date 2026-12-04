@@ -7,6 +7,7 @@ import com.researchspace.archive.model.ArchiveExportConfig;
 import com.researchspace.archive.model.IArchiveExportConfig;
 import com.researchspace.model.ArchivalCheckSum;
 import java.util.List;
+import java.util.Optional;
 
 /** Performs the mechanics of an export */
 public interface ArchiveExportServiceManager {
@@ -37,4 +38,12 @@ public interface ArchiveExportServiceManager {
   List<ArchivalCheckSum> getCurrentArchiveMetadatas();
 
   ArchivalCheckSum save(ArchivalCheckSum csum);
+
+  /**
+   * The language an archive's generated text is in, as recorded when it was made.
+   *
+   * @param zipName the archive's file name
+   * @return its BCP 47 tag; empty for an unknown archive or one made before languages were recorded
+   */
+  Optional<String> getArchiveLanguage(String zipName);
 }

@@ -22,6 +22,7 @@ import jakarta.ws.rs.NotFoundException;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import org.apache.shiro.authz.AuthorizationException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -51,7 +52,8 @@ public class JobsApiSpringBatchHandlerTest {
   void setUp() {
     user = TestFactory.createAnyUser("any");
     params =
-        ExportJobParamFactory.createJobParams(new ExportApiConfig("html", "user"), user, "abcde");
+        ExportJobParamFactory.createJobParams(
+            new ExportApiConfig("html", "user"), user, "abcde", Locale.US);
     handler = new JobsApiHandlerImpl();
     handler.setMessages(new MessageSourceUtils(new JsonMessageSource()));
     handler.setExplorer(explorer);
