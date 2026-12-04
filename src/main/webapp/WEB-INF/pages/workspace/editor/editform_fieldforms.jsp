@@ -184,7 +184,7 @@
 								<c:set var="isSelected" value="true" scope="page" />
 							</c:if>
 						</c:forEach>
-					<li><label style="font-weight: normal;"><input type="${choiceDefaultInputType}" name="fieldSelectedChoices" value="${fn:escapeXml(fieldChoice)}" <c:if test="${isSelected eq 'true'}">checked</c:if>> <input type="hidden" name="fieldChoices" value="${fn:escapeXml(fieldChoice)}"> <c:out value="${fieldChoice}"/></label> <a href="#" style="font-weight:bold;" class="deleteChoice"><spring:message code="form.fieldEditor.deleteOption"/></a></li>
+					<li><label style="font-weight: normal;"><input type="${choiceDefaultInputType}" name="fieldSelectedChoices" value="${fieldChoice}" <c:if test="${isSelected eq 'true'}">checked</c:if>> <input type="hidden" name="fieldChoices" value="${fieldChoice}"> ${fieldChoice}</label> <a href="#" style="font-weight:bold;" class="deleteChoice"><spring:message code="form.fieldEditor.deleteOption"/></a></li>
 				</c:forEach>
 				</ul>
 				<span class="bootstrap-custom-flat">
