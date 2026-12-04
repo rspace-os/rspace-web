@@ -1,6 +1,6 @@
 import { Temporal } from "@js-temporal/polyfill";
 import { ChevronDownIcon } from "lucide-react";
-import { useEffect, useId, useState } from "react";
+import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { BookingListDocument } from "@/modules/booking/domain/booking";
 import {
@@ -33,19 +33,23 @@ export function BookingAgenda(props: BookingAgendaProps) {
   const { t: commonT } = useTranslation("common");
   const agendaId = useId();
   const [localExpandedIds, setLocalExpandedIds] = useState<ReadonlySet<number>>(() => new Set());
-  const expandedIds = props.expandedIds ?? localExpandedIds;
+  const bookingIds = new Set(props.bookings.map(({ id }) => id));
+  const expandedIds = props.expandedIds ?? new Set([...localExpandedIds].filter((id) => bookingIds.has(id)));
   const locale = i18n.resolvedLanguage ?? i18n.language;
   const groups = groupBookingsByStartDate(props.bookings, props.timeZone);
   const todayDate = currentWallClock(Temporal.Instant.fromEpochMilliseconds(props.now), props.timeZone).date;
   const currentYear = Temporal.PlainDate.from(todayDate).year;
 
-  useEffect(() => {
-    const bookingIds = new Set(props.bookings.map(({ id }) => id));
-    setLocalExpandedIds((current) => {
-      const next = new Set([...current].filter((id) => bookingIds.has(id)));
-      return next.size === current.size ? current : next;
-    });
-  }, [props.bookings]);
+  function dayLabel(date: string): string {
+    switch (getBookingAgendaRelativeDay(date, todayDate)) {
+      case "today":
+        return t("dashboard.agenda.today");
+      case "tomorrow":
+        return t("dashboard.agenda.tomorrow");
+      default:
+        return formatBookingAgendaDate(date, locale, currentYear);
+    }
+  }
 
   function changeExpanded(bookingId: number, wasExpanded: boolean, isExpanded: boolean) {
     if (wasExpanded === isExpanded) return;
@@ -59,21 +63,13 @@ export function BookingAgenda(props: BookingAgendaProps) {
   return (
     <div data-slot="booking-agenda" className="min-w-0">
       {groups.map(({ date, bookings }) => {
-        const relativeDay = getBookingAgendaRelativeDay(date, todayDate);
-        const dayLabel =
-          relativeDay === "today"
-            ? t("dashboard.agenda.today")
-            : relativeDay === "tomorrow"
-              ? t("dashboard.agenda.tomorrow")
-              : formatBookingAgendaDate(date, locale, currentYear);
-
         return (
           <section key={date} aria-labelledby={`${agendaId}-day-${date}`} className="min-w-0">
             <h3
               id={`${agendaId}-day-${date}`}
               className="sticky top-0 z-10 scroll-mt-8 border-b bg-background/95 px-3 py-1.5 text-xs font-semibold backdrop-blur"
             >
-              {dayLabel}
+              {dayLabel(date)}
             </h3>
             <ul className="m-0 list-none divide-y p-0">
               {bookings.map((booking) => {
