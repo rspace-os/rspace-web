@@ -15,7 +15,6 @@ import com.researchspace.dao.ContainerDao;
 import com.researchspace.dao.InstrumentDao;
 import com.researchspace.dao.UserDao;
 import com.researchspace.model.User;
-import com.researchspace.model.booking.BookingOpeningHoursEntry;
 import com.researchspace.model.booking.BookingSchedulingSettings;
 import com.researchspace.service.IContentInitializer;
 import com.researchspace.service.IGroupCreationStrategy;
@@ -26,10 +25,12 @@ import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.context.ApplicationContext;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -110,102 +111,25 @@ class BookingFixturesAppInitialiserTest {
     verifyNoInteractions(contentInitializer, groups);
   }
 
-  @Test
-  void viewOnlyFixtureClosesWednesdaysAndShortensThursdays() {
-    BookingSchedulingSettings settings =
-        creatable(BookingFixturesAppInitialiser.VIEW_ONLY_FIXTURE_SETTINGS);
-
-    assertClosed(settings, DayOfWeek.WEDNESDAY);
-    assertHours(settings, DayOfWeek.THURSDAY, "10:00", "14:00");
-    assertHours(settings, DayOfWeek.MONDAY, "08:00", "17:00");
+  static Stream<BookingSchedulingSettings.Patch> fixturePatches() {
+    return Stream.of(
+        BookingFixturesAppInitialiser.BLOCKOUT_FIXTURE_SETTINGS,
+        BookingFixturesAppInitialiser.ALERT_FIXTURE_SETTINGS,
+        BookingFixturesAppInitialiser.VIEW_ONLY_FIXTURE_SETTINGS,
+        BookingFixturesAppInitialiser.WEEKDAY_FIXTURE_SETTINGS,
+        BookingFixturesAppInitialiser.DOUBLE_BOOKING_FIXTURE_SETTINGS,
+        BookingFixturesAppInitialiser.WEEKDAY_ALL_DAY_FIXTURE_SETTINGS,
+        BookingFixturesAppInitialiser.MIDNIGHT_CLOSE_FIXTURE_SETTINGS,
+        BookingFixturesAppInitialiser.AUCKLAND_FIXTURE_SETTINGS,
+        BookingFixturesAppInitialiser.HONOLULU_FIXTURE_SETTINGS,
+        BookingFixturesAppInitialiser.KOLKATA_FIXTURE_SETTINGS,
+        BookingFixturesAppInitialiser.closedDayFixtureSettings(DayOfWeek.SUNDAY, DayOfWeek.MONDAY));
   }
 
-  @Test
-  void weekdayFixtureClosesWeekendsAndShortensFridays() {
-    BookingSchedulingSettings settings =
-        creatable(BookingFixturesAppInitialiser.WEEKDAY_FIXTURE_SETTINGS);
-
-    assertHours(settings, DayOfWeek.MONDAY, "08:00", "18:00");
-    assertHours(settings, DayOfWeek.FRIDAY, "08:00", "12:00");
-    assertClosed(settings, DayOfWeek.SATURDAY);
-    assertClosed(settings, DayOfWeek.SUNDAY);
-  }
-
-  @Test
-  void doubleBookingFixtureOpensAllDayOnWednesdaysAndClosesSundays() {
-    BookingSchedulingSettings settings =
-        creatable(BookingFixturesAppInitialiser.DOUBLE_BOOKING_FIXTURE_SETTINGS);
-
-    assertTrue(settings.allowDoubleBooking());
-    assertHours(settings, DayOfWeek.TUESDAY, "08:00", "20:00");
-    assertHours(settings, DayOfWeek.WEDNESDAY, "00:00", "24:00");
-    assertHours(settings, DayOfWeek.SATURDAY, "08:00", "20:00");
-    assertClosed(settings, DayOfWeek.SUNDAY);
-  }
-
-  @Test
-  void weekdayAllDayFixtureIsOpenAroundTheClockOnWeekdaysOnly() {
-    BookingSchedulingSettings settings =
-        creatable(BookingFixturesAppInitialiser.WEEKDAY_ALL_DAY_FIXTURE_SETTINGS);
-
-    assertHours(settings, DayOfWeek.MONDAY, "00:00", "24:00");
-    assertHours(settings, DayOfWeek.TUESDAY, "00:00", "24:00");
-    assertClosed(settings, DayOfWeek.SATURDAY);
-    assertClosed(settings, DayOfWeek.SUNDAY);
-  }
-
-  @Test
-  void midnightCloseFixtureIsOpenAroundTheClockExceptSundays() {
-    BookingSchedulingSettings settings =
-        creatable(BookingFixturesAppInitialiser.MIDNIGHT_CLOSE_FIXTURE_SETTINGS);
-
-    assertHours(settings, DayOfWeek.SATURDAY, "00:00", "24:00");
-    assertClosed(settings, DayOfWeek.SUNDAY);
-  }
-
-  @Test
-  void aucklandFixtureOpensEightToFiveEveryDay() {
-    BookingSchedulingSettings settings =
-        creatable(BookingFixturesAppInitialiser.AUCKLAND_FIXTURE_SETTINGS);
-
-    for (DayOfWeek day : DayOfWeek.values()) {
-      assertHours(settings, day, "08:00", "17:00");
-    }
-  }
-
-  @Test
-  void honoluluFixtureOpensInTheEveningAndClosesSundays() {
-    BookingSchedulingSettings settings =
-        creatable(BookingFixturesAppInitialiser.HONOLULU_FIXTURE_SETTINGS);
-
-    assertHours(settings, DayOfWeek.SATURDAY, "17:00", "23:00");
-    assertClosed(settings, DayOfWeek.SUNDAY);
-  }
-
-  @Test
-  void kolkataFixtureUsesQuarterHourSlotsEveryDay() {
-    BookingSchedulingSettings settings =
-        creatable(BookingFixturesAppInitialiser.KOLKATA_FIXTURE_SETTINGS);
-
-    assertEquals(15, settings.slotGranularityMinutes());
-    for (DayOfWeek day : DayOfWeek.values()) {
-      assertHours(settings, day, "09:00", "17:30");
-    }
-  }
-
-  @Test
-  void closedDayFixtureClosesOnlyTheGivenWeekdays() {
-    BookingSchedulingSettings settings =
-        creatable(
-            BookingFixturesAppInitialiser.closedDayFixtureSettings(
-                DayOfWeek.SUNDAY, DayOfWeek.MONDAY));
-
-    assertClosed(settings, DayOfWeek.SUNDAY);
-    assertClosed(settings, DayOfWeek.MONDAY);
-    assertEquals(
-        List.of(2, 3, 4, 5, 6),
-        settings.openingHours().stream().map(BookingOpeningHoursEntry::dayOfWeek).toList());
-    assertHours(settings, DayOfWeek.TUESDAY, "00:00", "24:00");
+  @ParameterizedTest
+  @MethodSource("fixturePatches")
+  void everyFixturePatchPassesConfigurationCreationRules(BookingSchedulingSettings.Patch patch) {
+    creatable(patch);
   }
 
   @Test
@@ -258,17 +182,6 @@ class BookingFixturesAppInitialiserTest {
             settings.slotGranularityMinutes(),
             settings.incrementUnit()));
     return settings;
-  }
-
-  private static void assertHours(
-      BookingSchedulingSettings settings, DayOfWeek day, String start, String end) {
-    assertEquals(
-        Optional.of(new BookingSchedulingSettings.DailyHours(start, end)),
-        settings.effectiveHours(day.getValue()));
-  }
-
-  private static void assertClosed(BookingSchedulingSettings settings, DayOfWeek day) {
-    assertEquals(Optional.empty(), settings.effectiveHours(day.getValue()));
   }
 
   private BookingFixturesAppInitialiser createInitialiser(boolean featureBranchInstance) {

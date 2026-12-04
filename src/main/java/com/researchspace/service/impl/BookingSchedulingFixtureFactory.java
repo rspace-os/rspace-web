@@ -149,8 +149,8 @@ class BookingSchedulingFixtureFactory {
     Date start = Date.from(localStart.atZone(zone).toInstant());
     Date end = Date.from(localEnd.atZone(zone).toInstant());
     if (start.before(new Date())) {
-      // The alert fixture intentionally represents a past window. Booking services reject new
-      // past events, so keep startup resilient and let the dev-only SQL seed provide past rows.
+      // Booking services reject events that start in the past, so a fixture whose window has
+      // already begun is skipped instead of failing startup.
       log.info("Skipping past booking fixture {}", purpose);
       return;
     }
