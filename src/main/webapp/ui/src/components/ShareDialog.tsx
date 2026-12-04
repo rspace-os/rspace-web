@@ -205,47 +205,8 @@ export function ShareDialog({ open, onClose, globalIds, names, isSnippet = false
     if (open && globalIds.length > 0) {
       setLoading(true);
       getShareInfoForMultiple(globalIds)
-        .then(async (data) => {
+        .then((data) => {
           setShareData(data);
-
-          // Collect all unique group IDs that need folder names
-          const groupIds = new Set<number>();
-          for (const shares of data.values()) {
-            for (const share of shares.directShares) {
-              if (share.recipientType === "GROUP") {
-                groupIds.add(share.recipientId);
-              }
-            }
-            for (const share of shares.notebookShares) {
-              if (share.recipientType === "GROUP") {
-                groupIds.add(share.recipientId);
-              }
-            }
-          }
-
-          // Fetch folder names for all groups
-          if (groupIds.size > 0) {
-            const folderNameMap = new Map<number, string>();
-            const groups = await getGroups();
-
-            await Promise.allSettled(
-              Array.from(groupIds).map(async (groupId) => {
-                const group = groups.find((g) => g.id === groupId);
-                const sharedFolderId = group ? getGroupFolderId(group, isSnippet) : null;
-                if (sharedFolderId) {
-                  try {
-                    const folder = await getFolder(sharedFolderId);
-                    folderNameMap.set(groupId, folder.name);
-                  } catch (error) {
-                    console.error(`Failed to fetch folder for group ${groupId}:`, error);
-                    folderNameMap.set(groupId, t("shareDialog.unknownFolder"));
-                  }
-                }
-              }),
-            );
-
-            setGroupFolderNames(folderNameMap);
-          }
         })
         .catch((error) => {
           console.error("Failed to fetch sharing information:", error);
@@ -254,7 +215,7 @@ export function ShareDialog({ open, onClose, globalIds, names, isSnippet = false
           setLoading(false);
         });
     }
-  }, [open, globalIds, isSnippet]);
+  }, [open, globalIds]);
 
   // Fetch and combine groups and group members when dialog opens
   React.useEffect(() => {
@@ -270,15 +231,10 @@ export function ShareDialog({ open, onClose, globalIds, names, isSnippet = false
             optionType: "GROUP" as const,
           }));
 
-          const userOptions: ShareOption[] = groupMembers
-            .filter((user) => {
-              if (currentUser.tag !== "success") return true;
-              return user.id !== currentUser.value.id;
-            })
-            .map((user) => ({
-              ...user,
-              optionType: "USER" as const,
-            }));
+          const userOptions: ShareOption[] = groupMembers.map((user) => ({
+            ...user,
+            optionType: "USER" as const,
+          }));
 
           setShareOptions([...groupOptions, ...userOptions]);
 
@@ -346,7 +302,13 @@ export function ShareDialog({ open, onClose, globalIds, names, isSnippet = false
           setOptionsLoading(false);
         });
     }
-  }, [open, currentUser, isSnippet]);
+  }, [open, isSnippet]);
+
+  // Filtered here rather than in the fetch so a late whoami does not refetch the options.
+  const visibleShareOptions = React.useMemo(() => {
+    if (currentUser.tag !== "success") return shareOptions;
+    return shareOptions.filter((option) => option.optionType !== "USER" || option.id !== currentUser.value.id);
+  }, [shareOptions, currentUser]);
 
   // Compute share options with disabled state based on current shares and new shares
   const shareOptionsWithState: ShareOptionWithState[] = React.useMemo(() => {
@@ -366,11 +328,11 @@ export function ShareDialog({ open, onClose, globalIds, names, isSnippet = false
       ),
       eqFunc,
     );
-    return shareOptions.map((option) => ({
+    return visibleShareOptions.map((option) => ({
       ...option,
       isDisabled: commonShares.hasWithEq({ recipientType: option.optionType, recipientId: option.id }, eqFunc),
     }));
-  }, [shareOptions, shareData, newShares, globalIds]);
+  }, [visibleShareOptions, shareData, newShares, globalIds]);
 
   // Check if there are any permission changes, new shares, or folder changes
   const hasChanges = permissionChanges.size > 0 || newShares.size > 0 || shareFolderChanges.size > 0;
@@ -508,39 +470,6 @@ export function ShareDialog({ open, onClose, globalIds, names, isSnippet = false
       setLoading(true);
       const data = await getShareInfoForMultiple(globalIds);
       setShareData(data);
-
-      // Refresh folder names for any new group shares
-      const groupIds = new Set<number>();
-      for (const shares of data.values()) {
-        for (const share of shares.directShares) {
-          if (share.recipientType === "GROUP") {
-            groupIds.add(share.recipientId);
-          }
-        }
-      }
-
-      if (groupIds.size > 0) {
-        const folderNameMap = new Map<number, string>();
-        const groups = await getGroups();
-
-        await Promise.allSettled(
-          Array.from(groupIds).map(async (groupId) => {
-            const group = groups.find((g) => g.id === groupId);
-            const sharedFolderId = group ? getGroupFolderId(group, isSnippet) : null;
-            if (sharedFolderId) {
-              try {
-                const folder = await getFolder(sharedFolderId);
-                folderNameMap.set(groupId, folder.name);
-              } catch (error) {
-                console.error(`Failed to fetch folder for group ${groupId}:`, error);
-                folderNameMap.set(groupId, t("shareDialog.unknownFolder"));
-              }
-            }
-          }),
-        );
-
-        setGroupFolderNames(folderNameMap);
-      }
 
       handleClose();
       try {
