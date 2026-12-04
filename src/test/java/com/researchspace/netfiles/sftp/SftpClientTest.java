@@ -203,6 +203,17 @@ public class SftpClientTest {
   }
 
   @Test
+  public void anEmptyPathIsNotJoinedToTheLoginFolder() throws Exception {
+    ChannelSftp channel = mock(ChannelSftp.class);
+    when(channel.stat(""))
+        .thenThrow(new SftpException(ChannelSftp.SSH_FX_NO_SUCH_FILE, "No such file"));
+    SftpClient client = clientOn(channel);
+
+    assertThrows(NfsException.class, () -> client.isFolder(new NfsTarget("")));
+    verify(channel, never()).pwd();
+  }
+
+  @Test
   public void aRelativePathUnderARootLoginFolderGetsOneSlash() throws Exception {
     ChannelSftp channel = mock(ChannelSftp.class);
     SftpATTRS file = attributesOf(false);
