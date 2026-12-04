@@ -320,7 +320,8 @@ function _selectFileTreeBrowserNode(node) {
 }
 
 function _selectRecordInFileTreeBrowserBranch(node) {
-  if (node.isFolder() && fileTreeBrowserCurrentBreadcrumbIds.includes(node.key)) {
+  // A load already in flight continues the selection in loadChildren; expanding again would start a second load.
+  if (node.isFolder() && fileTreeBrowserCurrentBreadcrumbIds.includes(node.key) && !node.isLoading()) {
     node.setExpanded();
     if (node.isLoaded()) {
       // if node was loaded earlier iterate child nodes 
@@ -336,7 +337,10 @@ function _selectRecordInFileTreeBrowserBranch(node) {
     if (_isNodeAncestorMatchingBreadcrumbs(node)) {
       // in timeout, as maybe the tree is just being expanded
       setTimeout(function () {
-        _selectFileTreeBrowserNode(node);
+        // skip if another record was selected meanwhile
+        if (node.key === String(fileTreeBrowserRecordId)) {
+          _selectFileTreeBrowserNode(node);
+        }
       }, 0);
     }
   }
