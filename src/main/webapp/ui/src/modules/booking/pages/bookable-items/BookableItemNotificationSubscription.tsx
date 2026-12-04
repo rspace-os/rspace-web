@@ -59,6 +59,7 @@ function ItemNotificationEditor({
   const subscriptionEtag = etag(subscription);
   const [baselineEtag, setBaselineEtag] = useState(subscriptionEtag);
   const dirty = isDirty(form);
+  // Copies a background refetch into a clean form only; a remount would destroy a dirty draft and its validator.
   useEffect(() => {
     if (!dirty) {
       reset(form, { initialInput: bookingNotificationChoice(subscription.body.enabled) });
