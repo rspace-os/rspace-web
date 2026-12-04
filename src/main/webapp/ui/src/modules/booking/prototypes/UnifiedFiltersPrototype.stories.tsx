@@ -8,12 +8,12 @@ import { resolveCollectionConfig } from "@/modules/common/collection/resolveConf
 import i18n from "@/modules/common/i18n";
 import I18nRoot from "@/modules/common/i18n/I18nRoot";
 import commonMessages from "@/modules/common/i18n/locales/en-US/common.json";
-import { createApiV2FilterFields } from "./api-v2/filterFields";
-import type { RuntimeFieldDefinition } from "./api-v2/runtimeFieldCatalog";
-import { RuntimeFieldResourcesProvider } from "./api-v2/runtimeFieldResources";
-import { TableList } from "./TableList";
-import type { FilterState } from "./types";
-import "./__tests__/i18n/tableListExamples";
+import { createApiV2FilterFields } from "@/modules/common/table-list/api-v2/filterFields";
+import type { RuntimeFieldDefinition } from "@/modules/common/table-list/api-v2/runtimeFieldCatalog";
+import { RuntimeFieldResourcesProvider } from "@/modules/common/table-list/api-v2/runtimeFieldResources";
+import { TableList } from "@/modules/common/table-list/TableList";
+import type { FilterState } from "@/modules/common/table-list/types";
+import "@/modules/common/table-list/__tests__/i18n/tableListExamples";
 
 // Storybook fixtures exercise the production filter panel and runtime catalog picker.
 type Booking = {
