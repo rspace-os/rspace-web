@@ -52,7 +52,10 @@ describe("localiseValibot", () => {
     expect(messages()[0]).toBe("Invalid type: Expected string but received 1");
   });
 
-  test("keeps the built-in messages when the catalogue fails to load", async () => {
+  test.each([
+    ["every catalogue", []],
+    ["the active language's catalogue, while the fallback's loads", ["en-US"]],
+  ])("keeps the built-in messages when %s fails to load", async (_case, loadingLanguages: string[]) => {
     const builtIn = messages();
     const restoreConsole = silenceConsole(["warn"], ["Could not load the Valibot messages"]);
     const { warn } = console;
@@ -61,15 +64,16 @@ describe("localiseValibot", () => {
       instance.use({
         type: "backend",
         init() {},
-        read(_language: string, _namespace: string, callback: (error: Error, data: false) => void) {
-          callback(new Error("chunk failed to load"), false);
+        read(language: string, _namespace: string, callback: (error: Error | null, data: typeof enUS | false) => void) {
+          if (loadingLanguages.includes(language)) callback(null, enUS);
+          else callback(new Error("chunk failed to load"), false);
         },
       });
       localiseValibot(instance);
-      await instance.init({ lng: "en-US", fallbackLng: "en-US", ns: [] });
+      await instance.init({ lng: "de-DE", fallbackLng: "en-US", ns: [] });
 
       await vi.waitFor(() =>
-        expect(vi.mocked(warn)).toHaveBeenCalledWith("Could not load the Valibot messages for en-US"),
+        expect(vi.mocked(warn)).toHaveBeenCalledWith("Could not load the Valibot messages for de-DE"),
       );
       expect(v.getGlobalConfig().lang).toBeUndefined();
       expect(messages()).toEqual(builtIn);

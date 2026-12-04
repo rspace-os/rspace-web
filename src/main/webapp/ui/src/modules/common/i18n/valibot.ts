@@ -142,7 +142,8 @@ export function localiseValibot(i18next: i18n): void {
     // loadNamespaces resolves even when the catalogue fails to load.
     void i18next.loadNamespaces(NAMESPACE).then(() => {
       if (i18next.language !== lng) return;
-      if (!i18next.exists("schema", { lng, ns: NAMESPACE })) {
+      // Read the store directly: exists() would find the fallback language's message.
+      if (i18next.getResource(lng, NAMESPACE, "schema") === undefined) {
         console.warn(`Could not load the Valibot messages for ${lng}`);
         v.setGlobalConfig({ lang: undefined });
         return;
