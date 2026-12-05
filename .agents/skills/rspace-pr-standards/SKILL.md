@@ -81,6 +81,10 @@ write, not after review. AGENTS.md still applies; this skill adds to it. Read
   split, not a limit.
 - Keep shared setup (`setup.ts`, browser setup, MSW defaults) feature-neutral.
 - Do not change what an existing test exercises without saying why.
+- Match names and text with exact strings, such as
+  `{ name: "common:actions.save" }`, not a RegExp like `/save/i`. Use a RegExp
+  only when the string would be less readable, such as part of a long message
+  or text with a changing value.
 
 ## PR text
 
