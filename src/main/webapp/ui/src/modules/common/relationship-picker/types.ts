@@ -21,9 +21,11 @@ export type RelationshipOptionAvailabilitySource = {
   renderAction?: (option: RelationshipOption, status: UnavailableRelationshipOption) => ReactNode;
 };
 
-export type ToOneRelationshipValue<
-  TValue extends string | number | { id: string | number } = string | number | { id: string | number },
-> = {
+/**
+ * The API v2 write reference to one related record. On a source-backed field `value` is the database
+ * ID; string values are for static options only.
+ */
+export type ToOneRelationshipValue<TValue extends string | number = string | number> = {
   relationTo: string;
   value: TValue;
   globalId?: string;

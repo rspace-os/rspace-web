@@ -309,7 +309,7 @@ describe("collection form field frame", () => {
       modifiedAt: "2026-08-17T10:00:00.000Z",
       status: "draft",
       size: "small",
-      ownerId: "u1",
+      ownerId: { relationTo: "users", value: "u1" },
     } as const;
     render(<FrameForm readOnly seeded={seeded} />);
     await expect.element(controls.Title()).toBeVisible();
@@ -317,6 +317,12 @@ describe("collection form field frame", () => {
     await edit();
 
     expect(getInput(currentForm as FormStore, { path: [path] })).toEqual(seeded[path]);
+  });
+
+  test("a read-only relationship control shows the option its write reference names", async () => {
+    render(<FrameForm readOnly seeded={{ ownerId: { relationTo: "users", value: "u1" } }} />);
+
+    await expect.element(controls.Owner()).toHaveValue("Grace");
   });
 
   test("passes accessibility checks with every control invalid, including a custom array editor", async () => {
