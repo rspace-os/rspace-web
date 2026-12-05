@@ -37,7 +37,7 @@ test('submits form with valid data', async () => {
   // Act
   await user.type(screen.getByLabelText('Name'), 'John')
   await user.type(screen.getByLabelText('Email'), 'john@example.com')
-  await user.click(screen.getByRole('button', { name: /submit/i }))
+  await user.click(screen.getByRole('button', { name: 'Submit' }))
 
   // Assert
   expect(mockSubmit).toHaveBeenCalledWith({
