@@ -1,7 +1,6 @@
 import { Form, isDirty, useField, useForm } from "@formisch/react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { isNil } from "es-toolkit";
 import { useTranslation } from "react-i18next";
 import * as v from "valibot";
 import { SchedulingSettingsFields } from "@/modules/booking/configuration/SchedulingSettingsFields";
@@ -23,32 +22,44 @@ import {
 } from "@/modules/common/api/v2/generated/valibot/schemas";
 import { withoutDecoding } from "@/modules/common/api/v2/withDecoded";
 import { RenderFields } from "@/modules/common/collection-form/RenderFields";
+import { lazyT } from "@/modules/common/i18n/lazyT";
 import { DirtyNavigationGuard } from "@/modules/common/navigation/DirtyNavigationGuard";
 import { parseOrThrow } from "@/modules/common/queries/parseOrThrow";
-import { RelationshipPicker } from "@/modules/common/relationship-picker/RelationshipPicker";
 import type { RelationshipSource } from "@/modules/common/relationship-picker/sources";
-import { databaseId } from "@/modules/common/relationship-picker/sources";
 import { Button } from "@/modules/common/ui/button";
 import { InventoryItem } from "@/modules/common/ui/inventory-item";
 import { Separator } from "@/modules/common/ui/separator";
 import { Heading } from "@/modules/common/ui/typography";
 import { bookingConfigurationFields } from "./bookingConfiguration";
-import { searchBookingTargets } from "./bookingConfigurationTargets";
+import { MINIMUM_TARGET_QUERY_LENGTH, searchBookingTargets } from "./bookingConfigurationTargets";
 
 const createBookableItemFormSchema = v.intersect([
-  v.object({ ...BookingConfigurationsCreateSchema.entries, enabled: v.boolean(), ...schedulingSettingsEntries }),
+  v.object({
+    ...BookingConfigurationsCreateSchema.entries,
+    // Clearing the target writes undefined; this reports it with a translated message.
+    target: v.nonOptional(
+      v.optional(BookingConfigurationsCreateSchema.entries.target),
+      lazyT("booking:bookableItems.targetSearch.required"),
+    ),
+    enabled: v.boolean(),
+    ...schedulingSettingsEntries,
+  }),
   SchedulingSettingsSchema,
 ]);
 
 const TARGET_CONFLICT = "errors.booking.configuration.target.conflict";
+const targetFields = bookingConfigurationFields.flatMap((field) =>
+  field.name === "target" && field.type === "relationship"
+    ? [{ ...field, required: true, labelKey: "booking:bookableItems.targetSearch.label" as const }]
+    : [],
+);
 const detailFields = bookingConfigurationFields.filter((field) => field.name !== "target");
-
-type TargetSelection = { type: "empty" } | { type: "instrument"; id: number } | { type: "unsupported" };
 
 const bookingConfigurationTargetSource: RelationshipSource = {
   id: "booking-configuration-targets",
   globalIdPrefix: "IN",
-  search: (term, signal) => (term.trim().length < 2 ? Promise.resolve([]) : searchBookingTargets(term.trim(), signal)),
+  minimumSearchLength: MINIMUM_TARGET_QUERY_LENGTH,
+  search: (term, signal) => searchBookingTargets(term.trim(), signal),
   batchSize: 1,
   resolveMany: async (values, signal) =>
     Object.fromEntries(
@@ -86,38 +97,17 @@ const bookingConfigurationTargetSource: RelationshipSource = {
   },
 };
 
-function targetSelection(input: unknown): TargetSelection {
-  if (
-    input === undefined ||
-    input === null ||
-    input === "" ||
-    (typeof input === "object" &&
-      (Object.keys(input).length === 0 || ("value" in input && (isNil(input.value) || input.value === ""))))
-  ) {
-    return { type: "empty" };
-  }
-  if (typeof input !== "object" || !("relationTo" in input) || !("value" in input)) return { type: "unsupported" };
-  return input.relationTo === "instruments" && typeof input.value === "number"
-    ? { type: "instrument", id: input.value }
-    : { type: "unsupported" };
-}
+const targetSources = { instruments: bookingConfigurationTargetSource };
 
-function TargetUnavailableAlert({ target, conflicted }: { target: TargetSelection; conflicted: boolean }) {
+function TargetUnavailableAlert({ targetId, conflicted }: { targetId: number | undefined; conflicted: boolean }) {
   const { t } = useTranslation("booking");
-  if (target.type === "unsupported") {
-    return (
-      <p role="alert" className="text-sm text-destructive">
-        {t("bookableItems.availability.instrumentRequired")}
-      </p>
-    );
-  }
-  if (target.type !== "instrument" || !conflicted) return null;
+  if (targetId === undefined || !conflicted) return null;
   return (
     <p role="alert" className="text-sm text-destructive">
       {t("bookableItems.availability.alreadyConfigured")}{" "}
       <Link
         to="/booking/bookable-items/$globalId/{-$tab}"
-        params={{ globalId: `IN${target.id}`, tab: undefined }}
+        params={{ globalId: `IN${targetId}`, tab: undefined }}
         className="underline"
       >
         {t("bookableItems.availability.viewExisting")}
@@ -153,8 +143,7 @@ export function AddBookableItemForm({
     },
   });
   const targetField = useField(form, { path: ["target"] });
-  const target = targetSelection(targetField.input);
-  const selectedTargetId = target.type === "instrument" ? target.id : undefined;
+  const selectedTargetId = targetField.input?.value;
   const createOperation = useCreateBookingConfiguration();
   const createMutation = useMutation({
     mutationFn: (input: BookingConfigurationsCreate) => createOperation.mutateAsync({ data: input }),
@@ -175,7 +164,7 @@ export function AddBookableItemForm({
     failedForSelectedTarget
       ? createMutation.error
       : null;
-  const canComplete = target.type === "instrument" && conflict === null;
+  const canComplete = selectedTargetId !== undefined && conflict === null;
   const createFailed = createMutation.isError && failedForSelectedTarget && conflict === null;
 
   return (
@@ -186,28 +175,13 @@ export function AddBookableItemForm({
       </Heading>
       <Separator className="mb-8 h-px bg-gray-300" />
       <Form of={form} className="max-w-2xl space-y-8" onSubmit={(input) => createMutation.mutateAsync(input)}>
-        <div className="space-y-3">
-          <label htmlFor="booking-configuration-target-search" className="font-medium">
-            {t("bookableItems.targetSearch.label")}
-          </label>
-          <RelationshipPicker
-            sources={[bookingConfigurationTargetSource]}
-            value={selectedTargetId === undefined ? "" : `IN${selectedTargetId}`}
-            onChange={(globalId) => {
-              const id = databaseId(bookingConfigurationTargetSource, globalId);
-              targetField.onChange(
-                id === null ? { relationTo: undefined, value: undefined } : { relationTo: "instruments", value: id },
-              );
-            }}
-            disabled={createMutation.isPending}
-            id="booking-configuration-target-search"
-            name="target"
-            required
-            ariaLabel={t("bookableItems.targetSearch.label")}
-            className="w-full rounded-sm"
-          />
-        </div>
-        <TargetUnavailableAlert target={target} conflicted={conflict !== null} />
+        <RenderFields
+          fields={targetFields}
+          form={form}
+          relationshipSources={targetSources}
+          disabled={createMutation.isPending}
+        />
+        <TargetUnavailableAlert targetId={selectedTargetId} conflicted={conflict !== null} />
         {canComplete ? (
           <>
             <RenderFields fields={detailFields} form={form} disabled={createMutation.isPending} />
