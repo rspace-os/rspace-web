@@ -877,6 +877,14 @@ export default interface Resources {
       "apps": "Apps",
       "brandingAlt": "branding",
       "closeSidebar": "close sidebar",
+      "colorMode": {
+        "amoled": "AMOLED black",
+        "dark": "Dark",
+        "heading": "Appearance",
+        "light": "Light",
+        "system": "System"
+      },
+      "darkModeNeedsNewerBrowser": "This page needs a newer browser",
       "dialogHeader": "dialog header",
       "errorLoadingDetails": "Error loading your details",
       "goTo": "Go to...",
@@ -915,9 +923,7 @@ export default interface Resources {
           "title": "Workspace"
         }
       },
-      "switchToDarkMode": "Switch to dark mode",
-      "switchToLightMode": "Switch to light mode",
-      "useSystemColorMode": "Use system theme"
+      "switchToDarkMode": "Switch to dark mode"
     },
     "confirmationDialog": {
       "inputMismatch": "Input does not match confirmation text"
@@ -8874,6 +8880,13 @@ export default interface Resources {
           "google": "Or sign up with Google"
         }
       }
+    },
+    "colorMode": {
+      "amoled": "AMOLED black",
+      "dark": "Dark",
+      "label": "Theme",
+      "light": "Light",
+      "system": "System"
     },
     "company": {
       "name": "ResearchSpace",
