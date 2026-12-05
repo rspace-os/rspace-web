@@ -110,11 +110,13 @@ describe("relationship picker search", () => {
     expect(requests).toHaveLength(0);
   });
 
-  it("neither searches nor lists options for a term under the minimum length, and still browses an empty term", async () => {
+  it("neither searches nor lists options for a term under the source's minimum length, and still browses an empty term", async () => {
     const user = userEvent.setup();
     const terms: string[] = [];
     const source: RelationshipSource = {
       ...fixtureSource,
+      browsable: true,
+      minimumSearchLength: 3,
       search: async (term) => {
         terms.push(term);
         return [{ globalId: "FX1", name: "Fixture one" }];
@@ -122,14 +124,7 @@ describe("relationship picker search", () => {
     };
     render(
       <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-        <RelationshipPicker
-          sources={[source]}
-          value=""
-          onChange={vi.fn()}
-          ariaLabel="Relationship"
-          browseWhenEmpty
-          minimumSearchLength={3}
-        />
+        <RelationshipPicker sources={[source]} value="" onChange={vi.fn()} ariaLabel="Relationship" />
       </QueryClientProvider>,
     );
 
@@ -143,6 +138,33 @@ describe("relationship picker search", () => {
     await user.type(screen.getByRole("combobox", { name: "Relationship" }), "ix");
     expect(await screen.findByRole("option", { name: "Fixture one" })).toBeVisible();
     expect(terms).toEqual(["", "Fix"]);
+  });
+
+  it("sends a short term only to the sources whose minimum length it meets", async () => {
+    const user = userEvent.setup();
+    const calls: string[] = [];
+    const source = (id: string, label: string, minimumSearchLength: number): RelationshipSource => ({
+      id,
+      minimumSearchLength,
+      search: async (term) => {
+        calls.push(`${id}:${term}`);
+        return [{ name: label }];
+      },
+      ownsValue: (value) => value === `${id}:1`,
+      toOption: (document) => ({ value: `${id}:1`, label: (document as { name: string }).name }),
+    });
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <MultiSourcePicker sources={[source("users", "Alice", 1), source("groups", "Editors", 3)]} />
+      </QueryClientProvider>,
+    );
+
+    await user.type(screen.getByRole("combobox", { name: "Relationships" }), "al");
+
+    expect(await screen.findByRole("option", { name: "Alice" })).toBeInTheDocument();
+    expect(screen.queryByRole("option", { name: "Editors" })).not.toBeInTheDocument();
+    expect(calls).toContain("users:al");
+    expect(calls.filter((call) => call.startsWith("groups:"))).toEqual([]);
   });
 
   it("reports when a filtered search is still loading", async () => {

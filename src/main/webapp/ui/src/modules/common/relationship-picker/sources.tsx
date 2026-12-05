@@ -29,6 +29,10 @@ export type RelationshipSource = {
    * omitted keys and null values both mean the value is unavailable. Keep batchSize at or below 100.
    */
   resolveMany?: (values: readonly string[], signal: AbortSignal) => Promise<Readonly<Record<string, unknown | null>>>;
+  /** Searches an empty term too, so its options can be browsed before typing; `search` then receives `""`. */
+  browsable?: boolean;
+  /** The shortest non-empty term this source searches; the picker does not send it a shorter one. */
+  minimumSearchLength?: number;
   /** Maximum values passed to resolveMany, capped at 100 by the picker. */
   batchSize?: number;
   ownsValue: (value: string) => boolean;
