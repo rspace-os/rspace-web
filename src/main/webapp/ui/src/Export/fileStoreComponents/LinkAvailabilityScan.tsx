@@ -16,12 +16,12 @@ import { useTranslation } from "react-i18next";
 import LoadingFade from "../../components/LoadingFade";
 import { formatFileSize } from "../../util/files";
 import type { FileSystem } from "../common";
+import ScanSummary from "./ScanSummary";
+import type { ScanResultsSummary } from "./summariseScan";
 
 type FoundLinksListingArgs = {
-  scanResultsPresent: boolean;
-  scanResultsAvailableCount: number;
-  scanResultsTotalFileSize: number;
-  scanResultsOmittedCount: number;
+  // null until a scan has completed
+  scanSummary: ScanResultsSummary | null;
   fileStoreScan: () => void;
   loadingScanResults: boolean;
   checkedFileSystems: Array<FileSystem>;
@@ -32,10 +32,7 @@ type FoundLinksListingArgs = {
  * plan that will check that all of the included links are accessible.
  */
 export default function LinkAvailabilityScan({
-  scanResultsPresent,
-  scanResultsAvailableCount,
-  scanResultsTotalFileSize,
-  scanResultsOmittedCount,
+  scanSummary,
   fileStoreScan,
   loadingScanResults,
   checkedFileSystems,
@@ -46,22 +43,7 @@ export default function LinkAvailabilityScan({
   return (
     <Card sx={{ p: 1 }}>
       <h2>{t("export.fileStore.scan.heading")}</h2>
-      {scanResultsPresent === false ? (
-        <p>{t("export.fileStore.scan.runHint")}</p>
-      ) : (
-        <p>
-          {scanResultsAvailableCount === 0
-            ? t("export.fileStore.scan.noFilesIncluded")
-            : t("export.fileStore.scan.filesIncluded", {
-                count: scanResultsAvailableCount,
-                size: formatFileSize(scanResultsTotalFileSize),
-              })}
-          {scanResultsAvailableCount > 0 &&
-            scanResultsOmittedCount > 0 &&
-            t("export.fileStore.scan.filesSkipped", { count: scanResultsOmittedCount })}
-          {scanResultsOmittedCount > 0 && t("export.fileStore.scan.checkResults")}
-        </p>
-      )}
+      {scanSummary === null ? <p>{t("export.fileStore.scan.runHint")}</p> : <ScanSummary summary={scanSummary} />}
       <Button
         variant="contained"
         color="primary"
@@ -74,7 +56,7 @@ export default function LinkAvailabilityScan({
       >
         {t("export.fileStore.scan.scanButton")}
       </Button>
-      {scanResultsPresent && (
+      {scanSummary !== null && (
         <Button variant="outlined" onClick={() => setOpen(true)} data-test-id="show-last-scan" fullWidth>
           {t("export.fileStore.scan.showLastButton")}
         </Button>
