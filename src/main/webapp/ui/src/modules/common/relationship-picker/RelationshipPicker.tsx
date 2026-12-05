@@ -32,6 +32,13 @@ function splitValue(value: string, sources: readonly RelationshipSource[]): read
   });
 }
 
+/** The sources that search a term: an empty term only browsable ones, any other term those whose minimum it meets. */
+function searchableSources(sources: readonly RelationshipSource[], trimmedTerm: string): readonly RelationshipSource[] {
+  return sources.filter((source) =>
+    trimmedTerm === "" ? source.browsable === true : trimmedTerm.length >= (source.minimumSearchLength ?? 1),
+  );
+}
+
 function sameOption(option: RelationshipOptionWithSource, other: RelationshipOptionWithSource) {
   return option.sourceId === other.sourceId && option.value === other.value;
 }
@@ -103,9 +110,7 @@ export function RelationshipPicker({
   onFocus,
   onBlur,
   showClear = true,
-  browseWhenEmpty = false,
   browseEmptyMessage,
-  minimumSearchLength,
 }: {
   /** Sources searched in parallel and merged in declaration order. */
   sources: readonly RelationshipSource[];
@@ -132,23 +137,17 @@ export function RelationshipPicker({
   onFocus?: FocusEventHandler<HTMLInputElement>;
   onBlur?: FocusEventHandler<HTMLInputElement>;
   showClear?: boolean;
-  /**
-   * Loads options for an empty term too, so the list can be browsed before typing. Each source's
-   * `search` then receives `""` and decides what an unfiltered page contains.
-   */
-  browseWhenEmpty?: boolean;
   /** Replaces the generic empty text when browsing with an empty term finds no options. */
   browseEmptyMessage?: string;
-  /** The shortest term the sources search; a shorter one asks for more characters instead of reporting no matches. */
-  minimumSearchLength?: number;
 }) {
   const { t } = useTranslation("common");
   const anchor = useComboboxAnchor();
   const [term, setTerm] = useState("");
   const trimmedTerm = term.trim();
   const hasSearchTerm = trimmedTerm !== "";
-  const searchTooShort = hasSearchTerm && minimumSearchLength !== undefined && trimmedTerm.length < minimumSearchLength;
-  const showsOptions = hasSearchTerm ? !searchTooShort : browseWhenEmpty;
+  const searchSources = searchableSources(sources, trimmedTerm);
+  const showsOptions = searchSources.length > 0;
+  const searchTooShort = hasSearchTerm && !showsOptions;
   const labels = {
     idLinkLabel: (globalId: string) => t("relationshipPicker.openRecord", { globalId }),
     unavailableLabel: (value: string) => t("relationshipPicker.unavailable", { value }),
@@ -163,7 +162,7 @@ export function RelationshipPicker({
     labels,
   });
   const search = useRelationshipOptions({
-    sources,
+    sources: searchSources,
     term,
     authScope,
     labels,
@@ -186,7 +185,8 @@ export function RelationshipPicker({
   }
   let emptyMessage: string;
   if (searchTooShort) {
-    emptyMessage = t("relationshipPicker.searchTooShort", { count: minimumSearchLength });
+    const shortestMinimum = Math.min(...sources.map((source) => source.minimumSearchLength ?? 1));
+    emptyMessage = t("relationshipPicker.searchTooShort", { count: shortestMinimum });
   } else if (!showsOptions) {
     emptyMessage = t("relationshipPicker.enterSearchTerm");
   } else if (failed) {
