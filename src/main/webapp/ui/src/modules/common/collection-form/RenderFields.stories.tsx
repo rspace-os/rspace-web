@@ -23,8 +23,8 @@ type ExampleDocument = {
   enabled: boolean;
   modifiedAt: string | null;
   status: string | null;
-  ownerId: ToOneRelationshipValue<{ id: string; name: string }> | null;
-  collaboratorIds: string[];
+  ownerId: ToOneRelationshipValue<string> | null;
+  collaboratorIds: ToOneRelationshipValue<string>[];
 };
 
 function OptionWithDetail({ detail, label }: { detail: string; label: string }) {
@@ -242,12 +242,8 @@ const defaultValues: ExampleDocument = {
   enabled: true,
   modifiedAt: "2026-08-04T10:00:00Z",
   status: "draft",
-  ownerId: {
-    relationTo: "users",
-    value: { id: "user-1", name: "Ada Lovelace" },
-    globalId: "USER-1",
-  },
-  collaboratorIds: ["user-2"],
+  ownerId: { relationTo: "users", value: "user-1" },
+  collaboratorIds: [{ relationTo: "users", value: "user-2" }],
 };
 
 function RenderFieldsExample({
@@ -277,14 +273,8 @@ function RenderFieldsExample({
     enabled: v.boolean(),
     modifiedAt: v.nullable(v.string()),
     status: v.nullable(v.string()),
-    ownerId: v.nullable(
-      v.object({
-        relationTo: v.string(),
-        value: v.unknown(),
-        globalId: v.optional(v.string()),
-      }),
-    ),
-    collaboratorIds: v.array(v.string()),
+    ownerId: v.nullable(v.object({ relationTo: v.string(), value: v.string() })),
+    collaboratorIds: v.array(v.object({ relationTo: v.string(), value: v.string() })),
   });
   const { form, schema: boundSchema } = useCollectionForm({
     schema,

@@ -1,8 +1,11 @@
+import type { Namespace } from "i18next";
 import { Suspense } from "react";
 import { useTranslation } from "react-i18next";
+import * as v from "valibot";
+import { collectionText } from "@/modules/common/collection/config";
 import { RelationshipPicker } from "@/modules/common/relationship-picker/RelationshipPicker";
 import { databaseId } from "@/modules/common/relationship-picker/sources";
-import type { RelationshipOption } from "@/modules/common/relationship-picker/types";
+import type { RelationshipOption, ToOneRelationshipValue } from "@/modules/common/relationship-picker/types";
 import {
   Combobox,
   ComboboxChip,
@@ -17,32 +20,32 @@ import {
   useComboboxAnchor,
 } from "@/modules/common/ui/combobox";
 import { Skeleton } from "@/modules/common/ui/skeleton";
+import { controlAttributes } from "../controlAttributes";
 import { FormField } from "../FormField";
 import { emptyNullableValue } from "../fieldValues";
 import type { ControlProps, FieldRendererProps } from "../RenderFields.types";
-import { relationshipIdentifiers } from "./relationshipIdentifiers";
 
-function relationshipGlobalId(value: unknown, prefix: string): string {
-  const identifiers = relationshipIdentifiers(value);
-  const globalId = identifiers.find(
-    (identifier): identifier is string =>
-      typeof identifier === "string" && identifier.toUpperCase().startsWith(prefix.toUpperCase()),
-  );
-  if (globalId) return globalId;
+const relationshipReferenceSchema = v.object({ relationTo: v.string(), value: v.union([v.string(), v.number()]) });
 
-  const id = identifiers.find(
-    (identifier) => typeof identifier === "number" || (typeof identifier === "string" && /^\d+$/.test(identifier)),
-  );
-  return id === undefined ? "" : `${prefix}${id}`;
+/** The `value` of a relationship write reference, or undefined when the input is empty. */
+function referencedValue(input: unknown): string | number | undefined {
+  const reference = v.safeParse(relationshipReferenceSchema, input);
+  return reference.success ? reference.output.value : undefined;
+}
+
+function referencedValues(input: unknown): readonly (string | number)[] {
+  return (Array.isArray(input) ? input : []).map(referencedValue).filter((value) => value !== undefined);
 }
 
 /** The picker's value: one global ID, or a comma-separated list for a to-many field. */
 function pickerValue(input: unknown, globalIdPrefix: string | undefined, hasMany: boolean): string {
   if (!globalIdPrefix) return "";
-  if (!hasMany) return relationshipGlobalId(input, globalIdPrefix);
-  return (Array.isArray(input) ? input : [])
-    .map((item: unknown) => relationshipGlobalId(item, globalIdPrefix))
-    .filter((globalId) => globalId !== "")
+  if (!hasMany) {
+    const value = referencedValue(input);
+    return value === undefined ? "" : `${globalIdPrefix}${value}`;
+  }
+  return referencedValues(input)
+    .map((value) => `${globalIdPrefix}${value}`)
     .join(",");
 }
 
@@ -69,26 +72,27 @@ function RelationshipOptionsContent({
   );
 }
 
-function RelationshipFieldControl<TDocument extends Record<string, unknown>>({
-  disabled,
-  fieldApi,
-  fieldConfig,
-  label,
-  relationshipOptionAvailability,
-  relationshipOptions,
-  relationshipSources,
-}: ControlProps<TDocument, "relationship">) {
-  const { t } = useTranslation("common");
+function RelationshipFieldControl<TDocument extends Record<string, unknown>>(
+  props: ControlProps<TDocument, "relationship">,
+) {
+  const {
+    disabled,
+    fieldApi,
+    fieldConfig,
+    label,
+    relationshipOptionAvailability,
+    relationshipOptions,
+    relationshipSources,
+  } = props;
+  const { t } = useTranslation<Namespace>("common");
   const anchor = useComboboxAnchor();
   const options = relationshipOptions[fieldConfig.relationTo] ?? [];
+  const formConfig = fieldConfig.form || undefined;
   const isDisabled = disabled || fieldConfig.readOnly;
-  const common = {
-    name: fieldConfig.name,
-    disabled: isDisabled,
-    required: fieldConfig.required,
-    onFocus: fieldApi.props.onFocus,
-    onBlur: fieldApi.props.onBlur,
-  };
+  const attributes = controlAttributes(props);
+  // A search combobox shows the selected label in its input, so clearing is how a user starts a new search.
+  const showClear = !isDisabled;
+  const reference = (value: string | number): ToOneRelationshipValue => ({ relationTo: fieldConfig.relationTo, value });
 
   const source = relationshipSources[fieldConfig.relationTo];
   if (source) {
@@ -107,31 +111,32 @@ function RelationshipFieldControl<TDocument extends Record<string, unknown>>({
                 globalId
                   .split(",")
                   .map((selectedGlobalId) => databaseId(source, selectedGlobalId))
-                  .filter((id) => id !== null),
+                  .filter((id) => id !== null)
+                  .map(reference),
               );
               return;
             }
 
             const id = databaseId(source, globalId);
-            fieldApi.onChange(
-              id === null
-                ? emptyNullableValue(fieldConfig.nullable)
-                : { relationTo: fieldConfig.relationTo, value: id },
-            );
+            fieldApi.onChange(id === null ? emptyNullableValue(fieldConfig.nullable) : reference(id));
           }}
-          {...common}
-          autoFocus={fieldApi.props.autoFocus}
+          onOptionChange={formConfig?.onOptionChange}
+          {...attributes}
+          disabled={isDisabled}
           ariaLabel={label}
           inputRef={fieldApi.props.ref}
-          showClear={!fieldConfig.required}
+          showClear={showClear}
+          browseEmptyMessage={
+            formConfig?.browseEmptyMessageKey ? collectionText(t)(formConfig.browseEmptyMessageKey) : undefined
+          }
         />
       </Suspense>
     );
   }
 
   if (!fieldConfig.hasMany) {
-    const identifiers = relationshipIdentifiers(fieldApi.input);
-    const selected = options.find((option) => identifiers.includes(option.value)) ?? null;
+    const value = referencedValue(fieldApi.input);
+    const selected = options.find((option) => option.value === value) ?? null;
     return (
       <Combobox
         items={options}
@@ -139,19 +144,17 @@ function RelationshipFieldControl<TDocument extends Record<string, unknown>>({
         disabled={isDisabled}
         isItemEqualToValue={(option, value) => option.value === value.value}
         itemToStringLabel={(option) => option.label}
-        onValueChange={(option) =>
-          fieldApi.onChange(
-            option
-              ? { relationTo: fieldConfig.relationTo, value: option.value }
-              : emptyNullableValue(fieldConfig.nullable),
-          )
-        }
+        onValueChange={(option) => {
+          fieldApi.onChange(option ? reference(option.value) : emptyNullableValue(fieldConfig.nullable));
+          formConfig?.onOptionChange?.(option);
+        }}
       >
         <ComboboxInput
-          {...common}
+          {...attributes}
+          disabled={isDisabled}
           clearLabel={t("collectionForm.actions.clear", { field: label })}
           placeholder={t("collectionForm.relationship.search", { field: label })}
-          showClear={!fieldConfig.required}
+          showClear={showClear}
           triggerLabel={t("collectionForm.actions.openOptions", { field: label })}
           ref={fieldApi.props.ref}
         />
@@ -160,7 +163,7 @@ function RelationshipFieldControl<TDocument extends Record<string, unknown>>({
     );
   }
 
-  const values: readonly unknown[] = Array.isArray(fieldApi.input) ? fieldApi.input : [];
+  const values = referencedValues(fieldApi.input);
   const selected = options.filter((option) => values.includes(option.value));
   return (
     <Combobox
@@ -170,7 +173,7 @@ function RelationshipFieldControl<TDocument extends Record<string, unknown>>({
       disabled={isDisabled}
       isItemEqualToValue={(option, value) => option.value === value.value}
       itemToStringLabel={(option) => option.label}
-      onValueChange={(nextOptions) => fieldApi.onChange(nextOptions.map((option) => option.value))}
+      onValueChange={(nextOptions) => fieldApi.onChange(nextOptions.map((option) => reference(option.value)))}
     >
       <ComboboxChips ref={anchor}>
         <ComboboxValue>
@@ -189,7 +192,8 @@ function RelationshipFieldControl<TDocument extends Record<string, unknown>>({
           }
         </ComboboxValue>
         <ComboboxChipsInput
-          {...common}
+          {...attributes}
+          disabled={isDisabled}
           placeholder={t("collectionForm.relationship.search", { field: label })}
           ref={fieldApi.props.ref}
         />
