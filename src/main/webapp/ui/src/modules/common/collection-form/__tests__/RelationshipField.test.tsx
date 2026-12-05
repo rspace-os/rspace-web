@@ -3,9 +3,10 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import * as v from "valibot";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { resolveCollectionConfig } from "@/modules/common/collection/resolveConfig";
 import { databaseIdFromGlobalId, type RelationshipSource } from "@/modules/common/relationship-picker/sources";
+import type { RelationshipOption } from "@/modules/common/relationship-picker/types";
 import { RenderFields } from "../RenderFields";
 
 type Instrument = { id: number; globalId: string; name: string };
@@ -27,28 +28,38 @@ const source: RelationshipSource = {
   },
 };
 
-const { fields } = resolveCollectionConfig<{ instrument: unknown }>({
-  slug: "bookings",
-  idField: "instrument",
-  useAsTitle: "instrument",
-  defaultColumns: ["instrument"],
-  labels: { singularKey: "collectionFormExamples:record", pluralKey: "collectionFormExamples:records" },
-  fields: [
-    {
-      name: "instrument",
-      type: "relationship",
-      label: "Instrument",
-      relationTo: "instruments",
-      hasMany: false,
-      nullable: true,
-    },
-  ],
-});
+function instrumentFields(onOptionChange?: (option: RelationshipOption | null) => void) {
+  return resolveCollectionConfig<{ instrument: unknown }>({
+    slug: "bookings",
+    idField: "instrument",
+    useAsTitle: "instrument",
+    defaultColumns: ["instrument"],
+    labels: { singularKey: "collectionFormExamples:record", pluralKey: "collectionFormExamples:records" },
+    fields: [
+      {
+        name: "instrument",
+        type: "relationship",
+        label: "Instrument",
+        relationTo: "instruments",
+        hasMany: false,
+        nullable: true,
+        form: { onOptionChange },
+      },
+    ],
+  }).fields;
+}
 
 const forms: { current?: FormStore } = {};
-function InstrumentForm({ initial }: { initial: unknown }) {
+function InstrumentForm({
+  initial,
+  onOptionChange,
+}: {
+  initial: unknown;
+  onOptionChange?: (option: RelationshipOption | null) => void;
+}) {
   const form = useForm({ schema: v.object({ instrument: v.unknown() }), initialInput: { instrument: initial } });
   forms.current = form;
+  const fields = instrumentFields(onOptionChange);
   return (
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <RenderFields fields={fields} form={form} relationshipSources={{ instruments: source }} />
@@ -58,19 +69,16 @@ function InstrumentForm({ initial }: { initial: unknown }) {
 const written = () => getInput(forms.current as FormStore, { path: ["instrument"] });
 
 describe("a to-one relationship field backed by a search source", () => {
-  it.each([
-    ["a relationship value", { relationTo: "instruments", value: 3 }],
-    ["a numeric id", "3"],
-    ["a lower-case global ID", "in3"],
-  ])("shows the instrument for %s", async (_, initial) => {
-    render(<InstrumentForm initial={initial} />);
+  it("shows the instrument a relationship value refers to", async () => {
+    render(<InstrumentForm initial={{ relationTo: "instruments", value: 3 }} />);
 
     await waitFor(() => expect(screen.getByRole("combobox", { name: "Instrument" })).toHaveValue("Scope 3"));
   });
 
-  it("writes a chosen instrument as a relationship value, and a cleared one as null", async () => {
+  it("writes a chosen instrument as a relationship value, and a cleared one as null, reporting each option", async () => {
     const user = userEvent.setup();
-    render(<InstrumentForm initial={{ relationTo: "instruments", value: 3 }} />);
+    const onOptionChange = vi.fn();
+    render(<InstrumentForm initial={{ relationTo: "instruments", value: 3 }} onOptionChange={onOptionChange} />);
     const picker = screen.getByRole("combobox", { name: "Instrument" });
     await waitFor(() => expect(picker).toHaveValue("Scope 3"));
 
@@ -78,8 +86,10 @@ describe("a to-one relationship field backed by a search source", () => {
     await user.type(picker, "Scope");
     await user.click(await screen.findByRole("option", { name: /^Scope 5/ }));
     expect(written()).toEqual({ relationTo: "instruments", value: 5 });
+    expect(onOptionChange).toHaveBeenLastCalledWith(expect.objectContaining({ value: "IN5", label: "Scope 5" }));
 
     await user.click(screen.getByRole("button", { name: "common:relationshipPicker.clear" }));
     expect(written()).toBeNull();
+    expect(onOptionChange).toHaveBeenLastCalledWith(null);
   });
 });

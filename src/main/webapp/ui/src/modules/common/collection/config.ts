@@ -3,6 +3,7 @@ import type { Namespace, ParseKeys, TFunction } from "i18next";
 import type { ComponentType, CSSProperties, ReactElement, ReactNode } from "react";
 import type Resources from "@/modules/common/i18n/resources";
 import type { RelationshipSource } from "@/modules/common/relationship-picker/sources";
+import type { RelationshipOption } from "@/modules/common/relationship-picker/types";
 import type { ApiV2WriteConstraints } from "@/modules/common/table-list/api-v2/metadataSchemas";
 import type { FilterOperator } from "./filterOperators";
 import type { RelationshipFilterPicker } from "./relationshipFilterPicker";
@@ -119,6 +120,13 @@ export type SelectFieldFormConfig<TDocument> = FieldFormConfig<TDocument, "selec
   isOptionDisabled?: OptionsDependency<TDocument>;
 };
 
+export type RelationshipFieldFormConfig<TDocument> = FieldFormConfig<TDocument, never> & {
+  /** Replaces the picker's generic text when browsing with an empty term finds no options. */
+  browseEmptyMessageKey?: CollectionTranslationKey;
+  /** To-one fields only: receives the picked option on select, and null on clear. */
+  onOptionChange?: (option: RelationshipOption | null) => void;
+};
+
 export type LabelText = { text: string } | { key: CollectionTranslationKey };
 
 export type RelationshipLabel = { name: string; label: LabelText };
@@ -179,7 +187,7 @@ export type FieldConfig<TDocument, TRow = TDocument> =
       type: "select";
       options: readonly SelectOption[];
     })
-  | (BaseFieldConfig<TDocument, FieldFormConfig<TDocument, never>, TRow> & {
+  | (BaseFieldConfig<TDocument, RelationshipFieldFormConfig<TDocument>, TRow> & {
       type: "relationship";
       relationTo: string;
       hasMany: boolean;

@@ -22,7 +22,7 @@ describe("RelationshipField", () => {
     await form.removeCollaborator("Grace Hopper");
 
     await expect.element(form.values).toMatchTextContent('"ownerId":{"relationTo":"users","value":"user-2"}');
-    await expect.element(form.values).toMatchTextContent('"collaboratorIds":["user-3"]');
+    await expect.element(form.values).toMatchTextContent('"collaboratorIds":[{"relationTo":"users","value":"user-3"}]');
   });
 
   test("renders React content supplied for a relationship option", async () => {

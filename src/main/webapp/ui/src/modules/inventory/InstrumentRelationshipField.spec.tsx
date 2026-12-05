@@ -11,12 +11,13 @@ import { apiV2TokenHandler, OAUTH_TOKEN } from "@/__tests__/mocks/oauthTokenMock
 import type { ListInstruments200 } from "@/modules/common/api/v2/generated/models/listInstruments200";
 import { resolveCollectionConfig } from "@/modules/common/collection/resolveConfig";
 import { RenderFields } from "@/modules/common/collection-form/RenderFields";
+import type { ToOneRelationshipValue } from "@/modules/common/relationship-picker/types";
 import { instrumentRelationshipSources } from "./instrumentRelationshipSource";
 import "@/modules/common/collection-form/__tests__/i18n/collectionFormExamples";
 
 type RemoteRelationshipDocument = {
   id: string;
-  instrumentIds: number[];
+  instrumentIds: ToOneRelationshipValue<number>[];
 };
 
 const remoteRelationshipConfig = resolveCollectionConfig<RemoteRelationshipDocument>({
@@ -40,10 +41,22 @@ const remoteRelationshipConfig = resolveCollectionConfig<RemoteRelationshipDocum
   ],
 });
 
+function instrumentReference(value: number): ToOneRelationshipValue<number> {
+  return { relationTo: "instruments", value };
+}
+
+/** The JSON the form writes for these instrument IDs. */
+function writtenInstruments(...ids: number[]) {
+  return `"instrumentIds":${JSON.stringify(ids.map(instrumentReference))}`;
+}
+
 function RemoteRelationshipForm() {
   const remoteForm = useForm({
-    schema: v.object({ id: v.string(), instrumentIds: v.array(v.number()) }),
-    initialInput: { id: "record-1", instrumentIds: [1, 2] },
+    schema: v.object({
+      id: v.string(),
+      instrumentIds: v.array(v.object({ relationTo: v.string(), value: v.number() })),
+    }),
+    initialInput: { id: "record-1", instrumentIds: [instrumentReference(1), instrumentReference(2)] },
   });
 
   return (
@@ -95,14 +108,14 @@ describe("instrument relationship field", () => {
     const values = page.getByRole("status", { name: "Form values" });
     await expect.element(page.getByText("First instrument")).toBeVisible();
     await expect.element(page.getByText("IN2 (unavailable)")).toBeVisible();
-    await expect.element(values).toMatchTextContent('"instrumentIds":[1,2]');
+    await expect.element(values).toMatchTextContent(writtenInstruments(1, 2));
 
     await userEvent.type(page.getByRole("combobox", { name: "Collaborators" }), "Third");
     const thirdInstrumentOption = page.getByRole("option").filter({ hasText: "Third instrument" });
     const thirdInstrumentName = thirdInstrumentOption.getByText("Third instrument", { exact: true });
     await expect.element(thirdInstrumentName).toBeVisible();
     await userEvent.click(thirdInstrumentName);
-    await expect.element(values).toMatchTextContent('"instrumentIds":[1,2,3]');
+    await expect.element(values).toMatchTextContent(writtenInstruments(1, 2, 3));
 
     const search = requests.find(({ url }) => url.searchParams.get("where") === "name=contains=Third");
     expect(search?.url.searchParams.get("where")).toBe("name=contains=Third");
@@ -111,10 +124,10 @@ describe("instrument relationship field", () => {
     expect(search?.authorization).toBe(`Bearer ${OAUTH_TOKEN}`);
 
     await userEvent.click(page.getByRole("button", { name: "Remove IN2 (unavailable)" }));
-    await expect.element(values).toMatchTextContent('"instrumentIds":[1,3]');
+    await expect.element(values).toMatchTextContent(writtenInstruments(1, 3));
     await userEvent.click(page.getByRole("button", { name: "Remove First instrument" }));
-    await expect.element(values).toMatchTextContent('"instrumentIds":[3]');
+    await expect.element(values).toMatchTextContent(writtenInstruments(3));
     await userEvent.click(page.getByRole("button", { name: "Remove Third instrument" }));
-    await expect.element(values).toMatchTextContent('"instrumentIds":[]');
+    await expect.element(values).toMatchTextContent(writtenInstruments());
   });
 });
