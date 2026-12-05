@@ -24,7 +24,7 @@ test('user profile', async () => {
 
   // Behavior 3: Edit mode
   const user = userEvent.setup()
-  await user.click(screen.getByRole('button', { name: /edit/i }))
+  await user.click(screen.getByRole('button', { name: 'Edit' }))
   expect(screen.getByLabelText('Name')).toHaveValue('John Doe')
 })
 // If test fails, which behavior broke?
@@ -50,7 +50,7 @@ test('enters edit mode when edit button clicked', async () => {
   render(<UserProfile userId="123" />)
   await screen.findByText('John Doe')
 
-  await user.click(screen.getByRole('button', { name: /edit/i }))
+  await user.click(screen.getByRole('button', { name: 'Edit' }))
 
   expect(screen.getByLabelText('Name')).toHaveValue('John Doe')
 })

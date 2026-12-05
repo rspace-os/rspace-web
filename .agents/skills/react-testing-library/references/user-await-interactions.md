@@ -16,7 +16,7 @@ const user = userEvent.setup()
 render(<Form />)
 
 user.type(screen.getByLabelText('Name'), 'John')
-user.click(screen.getByRole('button', { name: /submit/i }))
+user.click(screen.getByRole('button', { name: 'Submit' }))
 
 expect(screen.getByText('Submitted!')).toBeInTheDocument()
 // Assertion runs before typing/clicking completes!
@@ -29,7 +29,7 @@ const user = userEvent.setup()
 render(<Form />)
 
 await user.type(screen.getByLabelText('Name'), 'John')
-await user.click(screen.getByRole('button', { name: /submit/i }))
+await user.click(screen.getByRole('button', { name: 'Submit' }))
 
 expect(await screen.findByText('Submitted!')).toBeInTheDocument()
 // Interactions complete before assertion
@@ -38,7 +38,7 @@ expect(await screen.findByText('Submitted!')).toBeInTheDocument()
 **For sequential interactions, await each:**
 
 ```tsx
-await user.click(screen.getByRole('button', { name: /add item/i }))
+await user.click(screen.getByRole('button', { name: 'Add item' }))
 await user.type(screen.getByLabelText('Item name'), 'New item')
 await user.keyboard('{Enter}')
 ```

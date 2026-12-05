@@ -53,7 +53,7 @@ export class ComponentPage {
   readonly table: Locator = page.getByRole("grid");
 
   get submit(): Locator {
-    return page.getByRole("button", { name: /submit/i });
+    return page.getByRole("button", { name: "Submit" });
   }
 
   async submitForm(): Promise<void> {

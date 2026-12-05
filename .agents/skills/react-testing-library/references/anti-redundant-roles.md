@@ -21,7 +21,7 @@ render(
   </nav>
 )
 
-screen.getByRole('button', { name: /submit/i })
+screen.getByRole('button', { name: 'Submit' })
 // Works, but role="button" is redundant
 ```
 
@@ -35,7 +35,7 @@ render(
   </nav>
 )
 
-screen.getByRole('button', { name: /submit/i })
+screen.getByRole('button', { name: 'Submit' })
 // Works with implicit role from semantic HTML
 ```
 
