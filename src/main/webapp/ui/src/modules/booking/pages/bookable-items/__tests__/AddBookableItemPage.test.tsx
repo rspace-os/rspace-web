@@ -233,6 +233,8 @@ describe("AddBookableItemPage", () => {
     await completeForm(user);
     await user.click(await screen.findByRole("button", { name: "common:relationshipPicker.clear" }));
 
+    expect(screen.getByRole("combobox", { name: "booking:bookableItems.targetSearch.label" })).toHaveValue("");
+    expect(screen.queryByRole("group", { name: "Monday" })).not.toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "booking:bookableItems.actions.submit" })).not.toBeInTheDocument();
   });
@@ -259,7 +261,9 @@ describe("AddBookableItemPage", () => {
     );
     const { container } = renderPage(undefined, true);
 
-    expect(await screen.findByRole("combobox", { name: "booking:bookableItems.targetSearch.label" })).toBeVisible();
+    const targetSearch = await screen.findByRole("combobox", { name: "booking:bookableItems.targetSearch.label" });
+    expect(targetSearch).toBeVisible();
+    expect(targetSearch).toBeRequired();
     expect(screen.queryByRole("combobox", { name: "booking:bookableItems.fields.timezone" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "booking:bookableItems.actions.submit" })).not.toBeInTheDocument();
     await completeForm(user);
@@ -319,6 +323,7 @@ describe("AddBookableItemPage", () => {
     expect(settings.openingHours[0].start).toBe("08:00");
 
     await user.click(screen.getByRole("button", { name: "common:relationshipPicker.clear" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("booking:bookableItems.targetSearch.required");
     await user.type(screen.getByRole("combobox", { name: "booking:bookableItems.targetSearch.label" }), "Spare");
     await user.click(
       await screen.findByRole("option", { name: "Spare confocal microscope common:relationshipPicker.openRecord" }),

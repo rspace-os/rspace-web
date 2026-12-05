@@ -968,7 +968,6 @@ export default interface Resources {
       },
       "availability": {
         "alreadyConfigured": "This inventory item already has a bookable item configuration.",
-        "instrumentRequired": "The selected inventory item is not an instrument and cannot be added as a bookable item.",
         "viewExisting": "View existing"
       },
       "bulk": {
@@ -1033,7 +1032,8 @@ export default interface Resources {
         "active": "Active"
       },
       "targetSearch": {
-        "label": "Instrument"
+        "label": "Instrument",
+        "required": "Choose an instrument."
       }
     },
     "myBookings": {
