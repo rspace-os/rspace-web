@@ -27,7 +27,6 @@ The codebase has evolved over time, and as such contains a mix of architectural
 patterns. Many of the older pages are still based on JSPs with jQuery, with much
 of their JavaScript code in [../scripts](../scripts), with the exception of the
 React islands which can be found in [src/CreateGroup](./src/CreateGroup),
-[src/Gallery](./src/Gallery) (this is the old Gallery),
 [src/my-rspace](./src/my-rspace), [src/system-groups](./src/system-groups),
 [src/system-ror](./src/system-ror), and [src/Toolbar](./src/Toolbar).
 [src/tinyMCE](./src/tinyMCE) contains TinyMCE plugins, written in React, that
@@ -40,8 +39,8 @@ fully React and TypeScript and also live in this directory. They can be found in
 [src/eln-inventory-integration](./src/eln-inventory-integration).
 
 Other important directories include:
-- [dist](./dist): The output directory for built files.
-- [\_\_tests\_\_](./__tests__): Helper and setup functions for Jest.
+- `dist`: The output directory for built files.
+- [src/\_\_tests\_\_](./src/__tests__): Shared test setup, mocks and helpers.
 - [src/assets](./src/assets): Static assets such as images and branding.
 - [src/components](./src/components): Reusable React components used across the
   application.
@@ -121,88 +120,22 @@ on deployed production instances because the route is unauthenticated.
 
 ## Testing Strategy
 
-### Testing Frameworks
+Three runners, chosen by file suffix (a file with the wrong suffix never runs):
 
-#### Component Tests (Playwright)
-Most new React tests (since mid-2025) have been written using Playwright's
-component testing capabilities. This allows for more realistic testing of React
-components than jest as the tests are run in an actual browser. Whilst slower to
-run than Jest unit tests, they provide better confidence that components work as
-expected, in particular when it comes to accessibility. The config for Playwright
-can be found in the [playwright-ct.config.ts](./playwright-ct.config.ts) file.
+| Suffix | Runner | Config |
+| --- | --- | --- |
+| `*.test.ts(x)` | Vitest in jsdom (plus a Node project for pure utilities) | [vite.config.ts](./vite.config.ts) |
+| `*.spec.ts(x)` outside `src/__tests__/e2e` | Vitest Browser Mode in Chromium, Firefox and WebKit, usually rendering a `*.story.tsx` | [vitest.browser.config.ts](./vitest.browser.config.ts) |
+| `*.e2e.ts`, `*.api.spec.ts` | Playwright end-to-end tests against a running RSpace | [playwright-e2e.config.ts](./playwright-e2e.config.ts) |
 
-Many of the tests have been written using a BDD-style approach, allowing for
-the test code to closely align with the feature specification and user stories.
-The test code can be found alongside the component code in files with a
-`.spec.tsx` suffix. Many of the tests also use a `.story.tsx` file to define
-different setups for the componenent as Playwright has restrictions on what
-can be done in the test file itself. These story files can also act as a form of
-documentation for the component, showing different ways it can be used.
+Unit and Browser Mode tests live in `__tests__` directories beside the code they
+test; shared setup, MSW handlers and helpers are in [src/\_\_tests\_\_](./src/__tests__).
+End-to-end tests are described in
+[src/\_\_tests\_\_/e2e/README.md](./src/__tests__/e2e/README.md).
 
-#### Unit Tests (Vitest)
-Much of the rest of the React codebase is tested using Vitest unit tests. These
-tests are generally faster to run than Playwright component tests, but can be
-less realistic as they often require more mocking and stubbing of dependencies.
-The most compelling reason to avoid relying only on unit tests, however, is simply how
-frustrating it is to assert properties about a UI that you cannot see. The
-config for Vitest can be found in the [Vite config](./vite.config.ts).
-
-The test files can be found in `__tests__` directories alongside the code under test.
-This directory usually contains either a file for each file under test in the
-parent directory, or else a directory for each file inside of which there will
-be a file for each class, module, function, or other construct that can be
-tested in isolation.
-
-#### End-to-End Tests (Cypress)
-End-to-end tests for the entire RSpace application, including both frontend and
-backend, are written using a mixture of Cypress, Selenium, and Playwright and
-live in separate repositories.
-
-### Testing Libraries
-
-There are also a few testing libraries that we use.
-
-#### Testing Library
-Testing library provides a uniform API for querying the DOM in both Jest and
-Playwright tests. It encourages testing the application in a way that is closer
-to how a user would interact with it, rather than testing implementation details.
-
-#### Axios Mock Adapter
-This library is used to mock Axios requests in Jest tests. It allows us to
-define expected requests and responses, making it easier to test components that
-make HTTP requests. In playwright, this is handled by the built-in
-`router.route` API.
-
-#### Fast Check
-Fast Check is a property-based testing library that allows us to define
-properties that should hold true for our code, and then generates test cases to
-verify those properties. This can help to catch edge cases that may not be
-covered by traditional unit tests. It is very handy when testing business logic
-in utility functions and model classes, where there are lots of edge cases to
-consider. It can be made to work with React components in both Jest and
-Playwright, but this is quite difficult to set up and due to performance
-constraints usually means that only a few generated values can be asserted for
-each property, limiting the usefulness of the approach. It is definitely worth
-considering when a component is particularly complex, but if the logic can be
-extracted out and tested separately then that is probably wiser than spending
-the time to set it up for components.
-
-#### jest-axe
-Unlike Playwright which has AxeBuilder built-in for asserting accessiblity, Jest
-requires that we import jest-axe separately. They both perform much the same
-job, but Playwright is a slightly better tool as it can catch more issues given
-that it actually runs in the browser.
-
-### Jenkins
-We have four steps in the Jenkins pipeline for running frontend tests:
-- Jest Tests (feature branch)
-- Jest Tests (main branch)
-- Playwright Component Tests (feature branch)
-- Playwright Component Tests (main branch)
-
-The main branch steps run all the tests when the build is running against the
-`main` branch. The feature branch steps run only the tests that have been
-changed since `main`, substantially speeding up the development feedback loop.
+Testing Library queries, MSW request mocking and fast-check property tests are
+used across the unit and Browser Mode suites. CI runs every suite in
+`.github/workflows/lint-and-test.yml`; the commands are in the root `package.json`.
 
 ## Further Documentation
 

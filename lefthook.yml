@@ -82,3 +82,7 @@ pre-commit:
     i18n:
       glob: "src/main/webapp/ui/src/**/*.{ts,tsx,json}"
       run: pnpm run i18n:check && pnpm run i18n:types:check && pnpm run i18n:lint
+    # Relative links in Markdown docs must resolve, and new ADRs need an unused number.
+    docs:
+      glob: "**/*.md"
+      run: pnpm run docs:check
