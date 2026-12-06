@@ -18,7 +18,7 @@ import userEvent from "@testing-library/user-event";
 import { delay, HttpResponse, http } from "msw";
 import { Suspense } from "react";
 import { useTranslation } from "react-i18next";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { expectAccessible } from "@/__tests__/accessibility";
 import { server } from "@/__tests__/mswServer";
 import {
@@ -29,6 +29,7 @@ import {
 } from "@/modules/booking/feedback/BookingNotices";
 import AddBookableItemPage from "@/modules/booking/pages/bookable-items/AddBookableItemPage";
 import { addBookableItemSearch } from "@/modules/booking/pages/bookable-items/search";
+import i18n from "@/modules/common/i18n";
 import { collectionPage } from "../mocks/bookableItemsMocks";
 
 const confocal = { id: 123, name: "Confocal microscope", globalId: "IN123", deleted: false };
@@ -319,6 +320,9 @@ describe("AddBookableItemPage", () => {
           return HttpResponse.json({ id: 7 }, { status: 201 });
         }),
       );
+      // cimode renders only the key, so the notice's item name is read from the translation call.
+      const translate = vi.spyOn(i18n, "t");
+      onTestFinished(() => translate.mockRestore());
       const catalogueQueryKey = getSearchBookingCatalogueQueryKey();
       const { container, queryClient } = renderPage(undefined, undefined, true);
       queryClient.setQueryData(catalogueQueryKey, []);
@@ -347,6 +351,10 @@ describe("AddBookableItemPage", () => {
       expect(postSaveListGets).toBe(1);
       expect(queryClient.getQueryState(catalogueQueryKey)?.isInvalidated).toBe(true);
       expect(await screen.findByText("booking:bookableItems.feedback.added")).toBeVisible();
+      expect(translate).toHaveBeenCalledWith(
+        "bookableItems.feedback.added",
+        expect.objectContaining({ item: "Confocal microscope" }),
+      );
       expect(screen.getByRole("link", { name: "booking:bookableItems.feedback.viewDetails" })).toHaveAttribute(
         "href",
         "/booking/bookable-items/IN123",
