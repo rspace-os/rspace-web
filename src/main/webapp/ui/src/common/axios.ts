@@ -57,4 +57,5 @@ axios.create = (config) => installUiTokenRecovery(create(config));
 
 export default axios;
 
+// biome-ignore lint/performance/noBarrelFile lint/performance/noReExportAll: this module is the single import point for axios, wrapping its default instance.
 export * from "axios";
