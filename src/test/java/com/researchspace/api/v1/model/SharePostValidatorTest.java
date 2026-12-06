@@ -1,7 +1,6 @@
 package com.researchspace.api.v1.model;
 
 import static com.researchspace.core.util.TransformerUtils.toList;
-import static org.junit.jupiter.api.Assertions.*;
 
 import com.researchspace.core.testutil.JakartaValidatorTest;
 import java.util.Collections;

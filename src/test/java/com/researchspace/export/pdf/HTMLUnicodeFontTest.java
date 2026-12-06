@@ -1,7 +1,7 @@
 package com.researchspace.export.pdf;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import org.jsoup.nodes.Element;
 import org.jsoup.parser.Tag;
