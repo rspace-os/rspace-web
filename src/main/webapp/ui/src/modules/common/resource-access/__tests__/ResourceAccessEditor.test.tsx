@@ -6,6 +6,8 @@ import type { ReactNode } from "react";
 import { describe, expect, it } from "vitest";
 import { expectAccessible } from "@/__tests__/accessibility";
 import { server } from "@/__tests__/mswServer";
+import type { ResourceAccessAssignmentDocument } from "@/modules/common/api/v2/generated/models/resourceAccessAssignmentDocument";
+import type { ResourceAccessDocument } from "@/modules/common/api/v2/generated/models/resourceAccessDocument";
 import { type ResourceAccessAdapter, ResourceAccessEditor } from "../ResourceAccessEditor";
 import { accessMutationOptions, accessResource } from "./fixtures/accessResource";
 
@@ -28,7 +30,7 @@ const adapter: ResourceAccessAdapter = {
 
 const owner = {
   grantee: {
-    kind: "USER",
+    kind: "USER" as const,
     id: 11,
     key: "user:11",
     name: "Ada Owner",
@@ -42,7 +44,7 @@ const owner = {
 
 const second = {
   grantee: {
-    kind: "USER",
+    kind: "USER" as const,
     id: 12,
     key: "user:12",
     name: "Bob Steward",
@@ -56,10 +58,10 @@ const second = {
 
 function document(
   version = 3,
-  assignments: unknown[] = [owner],
-  callerKey: string | null = "user:11",
+  assignments: ResourceAccessAssignmentDocument[] = [owner],
+  callerKey = "user:11",
   inherited = false,
-) {
+): ResourceAccessDocument {
   return {
     scheme: "test-collection",
     version,
@@ -138,6 +140,57 @@ describe("ResourceAccessEditor", () => {
     }
     expect(await screen.findByRole("alert")).toHaveTextContent("common:resourceAccess.loadError");
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
+  });
+
+  it.each([401, 403, 404])("hides cached assignments after a same-token %i denial", async (status) => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+    const queryKey = accessResource.access.queryKey(9);
+    let accessRequests = 0;
+    server.use(
+      http.get("/api/v2/test-resources/9/access", () => {
+        accessRequests += 1;
+        if (accessRequests === 1 || accessRequests === 4) return HttpResponse.json(document(3, [owner, second]));
+        return new HttpResponse(null, { status: accessRequests === 2 ? status : 503 });
+      }),
+    );
+
+    render(
+      <QueryClientProvider client={client}>
+        <ResourceAccessEditor
+          resource={accessResource}
+          mutationOptions={accessMutationOptions}
+          resourceId={9}
+          adapter={adapter}
+        />
+      </QueryClientProvider>,
+    );
+
+    await screen.findByRole("table");
+    expect(table().getByText("Ada Owner")).toBeVisible();
+    await act(async () => {
+      await client.refetchQueries({ queryKey, type: "active" });
+    });
+
+    expect(accessRequests).toBe(2);
+    expect(await screen.findByRole("alert")).toHaveTextContent("common:resourceAccess.loadError");
+    expect(screen.queryByRole("table")).not.toBeInTheDocument();
+    expect(screen.queryByText("Ada Owner")).not.toBeInTheDocument();
+
+    await act(async () => {
+      await client.refetchQueries({ queryKey, type: "active" });
+    });
+    expect(accessRequests).toBe(3);
+    expect(screen.getByRole("alert")).toHaveTextContent("common:resourceAccess.loadError");
+    expect(screen.queryByRole("table")).not.toBeInTheDocument();
+    expect(screen.queryByText("Ada Owner")).not.toBeInTheDocument();
+
+    await act(async () => {
+      await client.refetchQueries({ queryKey, type: "active" });
+    });
+    expect(accessRequests).toBe(4);
+    expect(await screen.findByRole("table")).toBeInTheDocument();
+    expect(table().getByText("Ada Owner")).toBeVisible();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
   it("renders assignments without any mutation controls in read-only mode", async () => {
@@ -231,8 +284,8 @@ describe("ResourceAccessEditor", () => {
       http.get("/api/v2/test-resources/9/access/grantees", () =>
         HttpResponse.json({
           docs: [
-            { kind: "USER", id: 11, key: "user:11", name: "Ada Owner", detail: "ada" },
-            { kind: "GROUP", id: 41, key: "group:41", name: "Imaging group", detail: "imaging" },
+            { kind: "USER" as const, id: 11, key: "user:11", name: "Ada Owner", detail: "ada" },
+            { kind: "GROUP" as const, id: 41, key: "group:41", name: "Imaging group", detail: "imaging" },
           ],
         }),
       ),
@@ -313,7 +366,7 @@ describe("ResourceAccessEditor", () => {
     // A different person owns it; the caller only holds a contributor row of their own.
     const otherOwner = {
       grantee: {
-        kind: "USER",
+        kind: "USER" as const,
         id: 99,
         key: "user:99",
         name: "Cleo Owner",
@@ -326,7 +379,7 @@ describe("ResourceAccessEditor", () => {
     };
     const contributorSelf = {
       grantee: {
-        kind: "USER",
+        kind: "USER" as const,
         id: 11,
         key: "user:11",
         name: "Ada Contributor",
@@ -460,7 +513,7 @@ describe("ResourceAccessEditor", () => {
                 owner,
                 {
                   grantee: {
-                    kind: "GROUP",
+                    kind: "GROUP" as const,
                     id: 41,
                     key: "group:41",
                     name: "Imaging group",
@@ -476,7 +529,7 @@ describe("ResourceAccessEditor", () => {
       }),
       http.get("/api/v2/test-resources/9/access/grantees", () =>
         HttpResponse.json({
-          docs: [{ kind: "GROUP", id: 41, key: "group:41", name: "Imaging group", detail: "imaging" }],
+          docs: [{ kind: "GROUP" as const, id: 41, key: "group:41", name: "Imaging group", detail: "imaging" }],
         }),
       ),
       http.put("/api/v2/test-resources/9/access", ({ request }) => {
