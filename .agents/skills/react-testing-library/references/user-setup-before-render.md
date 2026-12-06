@@ -29,7 +29,7 @@ await userEvent.click(screen.getByRole('button'))
 const user = userEvent.setup()
 render(<Modal />)
 
-await user.click(screen.getByRole('button', { name: /open/i }))
+await user.click(screen.getByRole('button', { name: 'Open' }))
 expect(screen.getByRole('dialog')).toBeInTheDocument()
 // Properly configured event simulation
 ```

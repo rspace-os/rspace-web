@@ -16,7 +16,7 @@ test('toggles checkbox state', async () => {
   const user = userEvent.setup()
   render(<Checkbox label="Remember me" />)
 
-  const checkbox = screen.getByRole('checkbox', { name: /remember me/i })
+  const checkbox = screen.getByRole('checkbox', { name: 'Remember me' })
   expect(checkbox).not.toBeChecked()
 
   await user.click(checkbox)
@@ -32,7 +32,7 @@ test('toggles accordion panel', async () => {
   const user = userEvent.setup()
   render(<Accordion title="Details" />)
 
-  const button = screen.getByRole('button', { name: /details/i })
+  const button = screen.getByRole('button', { name: 'Details' })
   expect(button).toHaveAttribute('aria-expanded', 'false')
 
   await user.click(button)
@@ -49,16 +49,16 @@ test('switches selected tab', async () => {
   const user = userEvent.setup()
   render(<Tabs tabs={['Profile', 'Settings']} />)
 
-  expect(screen.getByRole('tab', { name: /profile/i })).toHaveAttribute(
+  expect(screen.getByRole('tab', { name: 'Profile' })).toHaveAttribute(
     'aria-selected', 'true'
   )
 
-  await user.click(screen.getByRole('tab', { name: /settings/i }))
+  await user.click(screen.getByRole('tab', { name: 'Settings' }))
 
-  expect(screen.getByRole('tab', { name: /settings/i })).toHaveAttribute(
+  expect(screen.getByRole('tab', { name: 'Settings' })).toHaveAttribute(
     'aria-selected', 'true'
   )
-  expect(screen.getByRole('tab', { name: /profile/i })).toHaveAttribute(
+  expect(screen.getByRole('tab', { name: 'Profile' })).toHaveAttribute(
     'aria-selected', 'false'
   )
 })
