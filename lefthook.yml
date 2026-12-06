@@ -86,3 +86,7 @@ pre-commit:
     docs:
       glob: "**/*.md"
       run: pnpm run docs:check
+    # Fail when the lockfile could be deduplicated; fix with `pnpm dedupe`.
+    dedupe:
+      glob: "pnpm-lock.yaml"
+      run: pnpm dedupe --check
