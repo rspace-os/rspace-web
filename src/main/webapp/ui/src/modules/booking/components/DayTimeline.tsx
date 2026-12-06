@@ -3,7 +3,7 @@ import type { TFunction } from "i18next";
 import { Minus, Plus } from "lucide-react";
 import * as React from "react";
 import { useTranslation } from "react-i18next";
-import { todayInTimeZone } from "@/modules/booking/domain/bookingDisplayPreferences";
+import { todayInTimeZone, useBookingTimeFormat } from "@/modules/booking/domain/bookingDisplayPreferences";
 import {
   dayMinuteToZonedTime,
   type NowPosition,
@@ -195,6 +195,7 @@ export function DayTimeline({
   const now = useBookingNow();
   const pastMinute = elapsedNowMinute(now, date, timezone);
   const nowMinute = suppliedNowMinute ?? (date === todayInTimeZone(timezone, now) ? pastMinute : undefined);
+  const timeFormat = useBookingTimeFormat();
   const scrollerRef = React.useRef<HTMLElement>(null);
   const [collisionBoundary, setCollisionBoundary] = React.useState<HTMLElement | null>(null);
   const [dragRange, setDragRange] = React.useState<{ from: number; to: number } | null>(null);
@@ -210,7 +211,7 @@ export function DayTimeline({
   const requestedCenter = React.useRef(centerMinute);
   const scrollCenter = React.useRef(centerMinute);
   const hourLabels = Array.from({ length: Math.ceil(dayMinutes / 60) }, (_, hour) =>
-    formatMinuteWithDayOffset(date, timezone, hour * 60),
+    formatMinuteWithDayOffset(date, timezone, hour * 60, timeFormat),
   );
   const positionedEvents = positionEvents(events, dayMinutes, eventPositions);
   const laneCount = Math.max(1, ...positionedEvents.map(({ lane }) => lane + 1));
@@ -253,7 +254,9 @@ export function DayTimeline({
 
   const formattedDate = Temporal.PlainDate.from(date).toLocaleString(i18n.language, { dateStyle: "full" });
   const nowTime =
-    nowMinute === undefined || nowEdge === null ? null : formatMinuteWithDayOffset(date, timezone, nowMinute);
+    nowMinute === undefined || nowEdge === null
+      ? null
+      : formatMinuteWithDayOffset(date, timezone, nowMinute, timeFormat);
   const nowLabel = nowTime === null || nowEdge === null ? null : dayTimelineNowLabel(t, nowEdge, nowTime);
   const tableRow = variant === "table-row";
   const eventAreaTop = tableRow ? 32 : 64;
@@ -458,6 +461,8 @@ export function DayTimeline({
                     },
                     date,
                     timezone,
+                    "–",
+                    timeFormat,
                   )}
                 </span>
               </div>
