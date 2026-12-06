@@ -450,6 +450,12 @@
                     <exclude>com.github.rspace-os:rspace-rest-api-utils</exclude>
                   </excludes>
                 </bannedDependencies>
+                <!-- No Scala runtime: port a small library to Java instead, keeping its attribution. -->
+                <bannedDependencies>
+                  <excludes>
+                    <exclude>org.scala-lang</exclude>
+                  </excludes>
+                </bannedDependencies>
               </rules>
             </configuration>
           </execution>
