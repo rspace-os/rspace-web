@@ -1,6 +1,6 @@
 package com.researchspace.dao.query;
 
-import static com.researchspace.dao.query.LikeEscaper.escape;
+import static com.researchspace.dao.query.LikeEscaper.containsPattern;
 import static com.researchspace.dao.query.RsqlSqlFragments.like;
 import static com.researchspace.dao.query.RsqlSqlFragments.symbol;
 import static com.researchspace.dao.query.RsqlSqlFragments.wildcardPattern;
@@ -21,7 +21,7 @@ final class RsqlScalarPredicateCompiler implements RsqlFieldPredicateCompiler {
     Object value = comparison.values().get(0);
     if (operator == Operator.CONTAINS) {
       state.recordLikePredicate();
-      return like(path, state.add("%" + escape(String.valueOf(value)) + "%"), false);
+      return like(path, state.add(containsPattern(String.valueOf(value))), false);
     }
     if (operator == Operator.LIKE) {
       return wordsLike(path, String.valueOf(value), state);

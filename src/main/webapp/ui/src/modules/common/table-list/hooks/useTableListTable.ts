@@ -13,6 +13,7 @@ import type { FilterState, TableListFeatures, TableListProps, TableListUiColumn 
 import { matchesFilters } from "../utils/clientFilters";
 import { selectionColumnId, tableListFeatures, toFirstPage } from "../utils/features";
 import { useTableListColumnDefs } from "./useTableListColumnDefs";
+import { useTableListColumnSizing } from "./useTableListColumnSizing";
 
 function featureValue<TValue>(feature: false | { value: TValue }): false | TValue {
   return feature === false ? false : feature.value;
@@ -78,6 +79,7 @@ export function useTableListTable<TDocument extends Record<string, unknown>>({
     [paginationState, rows.length],
   );
   const globalFilter = filteringState === false ? undefined : filteringState;
+  const sizing = useTableListColumnSizing({ columns, columnOrder, columnVisibility });
 
   const table = useTable(
     {
@@ -91,6 +93,7 @@ export function useTableListTable<TDocument extends Record<string, unknown>>({
         columnVisibility,
         pagination,
         globalFilter,
+        columnSizing: sizing.columnSizing,
       },
       globalFilterFn: (row, _columnId, value: FilterState<TDocument>) =>
         matchesFilters(row.original, config, value, i18n.resolvedLanguage ?? i18n.language),
@@ -101,6 +104,7 @@ export function useTableListTable<TDocument extends Record<string, unknown>>({
       rowCount: features.pagination === false ? rows.length : features.pagination.rowCount,
       enableMultiSort: true,
       columnResizeMode: "onEnd",
+      onColumnSizingChange: sizing.onColumnSizingChange,
       onSortingChange:
         sortingFeature === false
           ? undefined
@@ -126,5 +130,5 @@ export function useTableListTable<TDocument extends Record<string, unknown>>({
     [rowModel],
   );
 
-  return { table, rowModel, visibleRows, visibleRowIds };
+  return { table, rowModel, visibleRows, visibleRowIds, sizing };
 }

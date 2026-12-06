@@ -9,6 +9,7 @@ import com.researchspace.model.User;
 import com.researchspace.model.booking.BookableTargetReference;
 import com.researchspace.model.booking.BookableTargetType;
 import com.researchspace.model.booking.BookingConfiguration;
+import com.researchspace.model.booking.BookingSubjects;
 import com.researchspace.model.inventory.Instrument;
 import com.researchspace.model.resourceaccess.ResourceRoleSource;
 import com.researchspace.service.inventory.InventoryPermissionUtils;
@@ -21,7 +22,9 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
+import org.apache.shiro.authz.AuthorizationException;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -85,6 +88,24 @@ public class BookingItemPermissions {
         BookingCurrentReads.read(() -> currentAccess.resolve(subject.getId(), target.id())));
   }
 
+  /**
+   * Requires the capability on access resolved by {@link #resolveForMutation}. A subject who cannot
+   * read the target gets the operation's own {@code unreadable} failure; a reader without the
+   * capability gets 403.
+   */
+  public static ResolvedResourceAccess requireForMutation(
+      ResolvedResourceAccess access,
+      String capability,
+      Supplier<? extends RuntimeException> unreadable) {
+    if (!access.hasCapability(BookingResourceRoleScheme.READ_RESOURCE)) {
+      throw unreadable.get();
+    }
+    if (!access.hasCapability(capability)) {
+      throw new AuthorizationException("errors.api.v2.forbidden");
+    }
+    return access;
+  }
+
   /** Resolves one configuration against the target item's current permission state. */
   @Transactional(readOnly = true)
   public ResolvedResourceAccess resolve(BookingConfiguration configuration, User subject) {
@@ -94,7 +115,7 @@ public class BookingItemPermissions {
   /** Resolves a target reference against the item's current permission state. */
   @Transactional(readOnly = true)
   public ResolvedResourceAccess resolve(BookableTargetReference target, User subject) {
-    if (!eligibleSubject(subject) || target == null) {
+    if (!BookingSubjects.isActive(subject) || target == null) {
       return ResolvedResourceAccess.none();
     }
     if (target.type() != BookableTargetType.INSTRUMENT || target.id() == null) {
@@ -113,7 +134,7 @@ public class BookingItemPermissions {
     if (configurations.isEmpty()) {
       return Map.of();
     }
-    boolean eligible = eligibleSubject(subject);
+    boolean eligible = BookingSubjects.isActive(subject);
     Set<Long> targetIds =
         configurations.stream()
             .map(BookingConfiguration::getTarget)
@@ -216,9 +237,5 @@ public class BookingItemPermissions {
                 !capability.equals(BookingResourceRoleScheme.MANAGE_ASSIGNMENTS)
                     && !capability.equals(BookingResourceRoleScheme.MANAGE_OWNERS))
         .collect(Collectors.toUnmodifiableSet());
-  }
-
-  private static boolean eligibleSubject(User subject) {
-    return subject != null && subject.isEnabled() && !subject.isAccountLocked();
   }
 }

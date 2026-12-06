@@ -5,6 +5,7 @@ import {
   fetchBookingNotificationSubscription,
   replaceBookingNotificationSubscription,
 } from "@/modules/booking/domain/bookingNotificationSubscriptions";
+import { useBookingNoticeAlerts } from "@/modules/booking/feedback/BookingNotices";
 import {
   invalidateCountBookingConfigurations,
   invalidateGetBookingCalendarSubscription,
@@ -18,6 +19,11 @@ import { useCurrentUserQuery } from "@/modules/common/queries/currentUser";
 import { rsqlSelectors } from "@/modules/common/table-list/rsql";
 import { Button } from "@/modules/common/ui/button";
 import { BookableItemsBulkActions } from "../bookable-items/BookableItemsBulkActions";
+import {
+  bookableItemBulkNotice,
+  bookableItemLifecycleNotice,
+  useBookableItemNoticeIds,
+} from "../bookable-items/bookableItemFeedback";
 import {
   type BookableItemsBulkAction,
   lifecycleErrorKey,
@@ -43,6 +49,7 @@ function AllBookableItemsContentForUser() {
   const { t } = useTranslation(["booking", "common"]);
   const { data: currentUser } = useCurrentUserQuery();
   const queryClient = useQueryClient();
+  const alerts = useBookingNoticeAlerts("bookable-items");
   const [selectedRowIds, setSelectedRowIds] = useState<ReadonlySet<string>>(new Set());
   // Recorded on selection: a row selected on another page is no longer in the table's rows.
   const [notificationEligible, setNotificationEligible] = useState<ReadonlyMap<string, boolean>>(new Map());
@@ -78,6 +85,7 @@ function AllBookableItemsContentForUser() {
     },
     onSuccess: () => setSelectedRowIds(new Set()),
   });
+  const itemNoticeIds = useBookableItemNoticeIds(table.tableProps.rows);
   const restoreMutation = useMutation({
     mutationFn: (configuration: BookingConfigurationRow) =>
       restoreBookingConfiguration(configuration.id, requiredVersion(configuration)),
@@ -85,6 +93,7 @@ function AllBookableItemsContentForUser() {
       await invalidateChangedConfigurations(queryClient, [configuration.id]);
       await invalidateListBookings(queryClient);
       await invalidateBookingCatalogueQueries(queryClient);
+      alerts.getState().push(bookableItemLifecycleNotice("restored", configuration, t));
       await invalidateGetBookingCalendarSubscription(queryClient, configuration.id);
     },
   });
@@ -96,6 +105,12 @@ function AllBookableItemsContentForUser() {
       mutateBookableItems(action, mutationRowIds),
     onSuccess: async (docs, variables) => {
       await invalidateBookableItemRecords(queryClient, variables.action, docs ?? []);
+      if (variables.action !== "enable") {
+        for (const id of docs?.map((doc) => doc.id) ?? variables.selectedRowIds.map(Number)) {
+          alerts.getState().dismiss(itemNoticeIds.get(id) ?? `bookable-item-${id}`);
+        }
+      }
+      alerts.getState().push(bookableItemBulkNotice(variables.action, docs?.length ?? null, t));
       setSelectedRowIds(new Set());
       setFailedBulkAction(null);
     },
@@ -119,12 +134,21 @@ function AllBookableItemsContentForUser() {
     setFailedBulkAction(null);
   };
   const mutateBulk = bulkMutation.mutateAsync;
-  const onBulkAction = useCallback(
-    async (action: BookableItemsBulkAction, actionRowIds: ReadonlySet<string>) => {
-      setFailedBulkAction(null);
-      await mutateBulk({ action, selectedRowIds: Array.from(actionRowIds) });
+  const onBulkAction = async (action: BookableItemsBulkAction, actionRowIds: ReadonlySet<string>) => {
+    setFailedBulkAction(null);
+    await mutateBulk({ action, selectedRowIds: Array.from(actionRowIds) });
+  };
+  const onLifecycleChanged = useCallback(
+    async (ids: readonly number[]) => {
+      await invalidateBookableItemRecords(
+        queryClient,
+        "archive",
+        ids.map((id) => ({ id })),
+        { cancelRefetch: false },
+      );
+      setSelectedRowIds(new Set());
     },
-    [mutateBulk],
+    [queryClient],
   );
 
   return (
@@ -159,16 +183,9 @@ function AllBookableItemsContentForUser() {
           setSelectedRowIds(new Set());
           table.setFilters(filters);
         }}
-        onLifecycleChanged={async (ids, _permanent = false, options) => {
-          await invalidateBookableItemRecords(
-            queryClient,
-            "archive",
-            ids.map((id) => ({ id })),
-            options,
-          );
-          setSelectedRowIds(new Set());
-        }}
+        onLifecycleChanged={onLifecycleChanged}
         onRestore={onRestore}
+        alertsStore={alerts}
         tableProps={{
           ...table.tableProps,
           selection: {
@@ -185,7 +202,7 @@ function AllBookableItemsContentForUser() {
                       disabled={bulkMutation.isPending || notificationMutation.isPending}
                       onClick={() => notificationMutation.mutate(true)}
                     >
-                      {t("allBookableItems.notifications.subscribe", {})}
+                      {t("allBookableItems.notifications.subscribe")}
                     </Button>
                     <Button
                       disabled={bulkMutation.isPending || notificationMutation.isPending}

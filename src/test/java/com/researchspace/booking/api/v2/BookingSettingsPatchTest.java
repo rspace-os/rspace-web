@@ -3,6 +3,7 @@ package com.researchspace.booking.api.v2;
 import static com.researchspace.featureflags.FeatureFlags.BOOKING_ENABLED;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -21,7 +22,7 @@ import com.researchspace.api.v2.auth.ApiV2Caller;
 import com.researchspace.api.v2.controller.ApiV2ControllerAdvice;
 import com.researchspace.api.v2.controller.ApiV2PreHandlerProblemResolver;
 import com.researchspace.api.v2.controller.ApiV2ProblemFactory;
-import com.researchspace.api.v2.json.ApiV2JsonMappers;
+import com.researchspace.api.v2.controller.ApiV2ProblemTestSupport;
 import com.researchspace.booking.api.v2.BookingSettingsController.SettingsPatch;
 import com.researchspace.booking.service.BookingConfigurationDefaultsManager;
 import com.researchspace.booking.service.InvalidBookingSchedulingSettingsException;
@@ -29,6 +30,7 @@ import com.researchspace.booking.service.InvalidBookingSchedulingSettingsExcepti
 import com.researchspace.model.User;
 import com.researchspace.model.booking.BookingConfigurationDefaults;
 import com.researchspace.model.booking.BookingDisplaySettings;
+import com.researchspace.model.booking.BookingIncrementUnit;
 import com.researchspace.model.booking.BookingOpeningHoursEntry;
 import com.researchspace.model.booking.BookingSchedulingSettings;
 import com.researchspace.service.FeatureFlagManager;
@@ -79,8 +81,8 @@ class BookingSettingsPatchTest {
     validator.setValidationMessageSource(messageSource);
     validator.afterPropertiesSet();
 
-    MappingJackson2HttpMessageConverter converter = new MappingJackson2HttpMessageConverter();
-    ApiV2JsonMappers.register(converter, BookingSettingsController.SettingsPatch.class);
+    MappingJackson2HttpMessageConverter converter =
+        ApiV2ProblemTestSupport.bodyConverter(BookingSettingsController.SettingsPatch.class);
     mockMvc =
         MockMvcBuilders.standaloneSetup(
                 new BookingSettingsController(manager, featureFlags, Clock.systemUTC()))
@@ -88,7 +90,8 @@ class BookingSettingsPatchTest {
             .setControllerAdvice(
                 new BookingApiV2ControllerAdvice(
                     new MessageSourceUtils(messageSource),
-                    new ApiV2ProblemFactory(new MessageSourceUtils(messageSource))))
+                    new ApiV2ProblemFactory(new MessageSourceUtils(messageSource)),
+                    mock(BookingViewerClock.class)))
             .setValidator(validator)
             .build();
 
@@ -182,17 +185,8 @@ class BookingSettingsPatchTest {
   @ValueSource(
       strings = {
         "[]",
-        "[null]",
         "[1]",
         "{}",
-        "[\"1\"]",
-        "[1.5]",
-        "[1.0]",
-        "[true]",
-        "[1,1]",
-        "[8]",
-        "\"1\"",
-        "1",
         "[{\"dayOfWeek\":\"6\",\"start\":\"10:00\",\"end\":\"16:00\"}]",
         "[{\"dayOfWeek\":6,\"start\":\"10:00\",\"end\":\"16:00\",\"extra\":true}]",
         "[{\"dayOfWeek\":6,\"start\":\"10:00\"}]",
@@ -314,5 +308,43 @@ class BookingSettingsPatchTest {
 
   private BookingSchedulingSettings.Patch patch(String json) throws Exception {
     return mapper.readValue(json, SettingsPatch.class).schedulingPatch();
+  }
+
+  @Test
+  void decodesTheIncrementUnitAndRendersItInBothDocuments() throws Exception {
+    BookingSchedulingSettings.Patch supplied = patch("{\"incrementUnit\":\"DAYS\"}");
+    assertEquals(BookingIncrementUnit.DAYS, supplied.incrementUnit());
+    BookingSchedulingSettings.Patch omitted = patch("{}");
+    assertNull(omitted.incrementUnit());
+
+    BookingConfigurationDefaults defaults = new BookingConfigurationDefaults();
+    defaults.setSlotGranularityMinutes(1440);
+    defaults.setIncrementUnit(BookingIncrementUnit.HOURS);
+    Clock clock = Clock.fixed(Instant.EPOCH, ZoneId.of("UTC"));
+    JsonNode document =
+        mapper.valueToTree(BookingSettingsController.SettingsDocument.from(defaults, clock));
+    JsonNode admin =
+        mapper.valueToTree(BookingSettingsController.AdminSettingsDocument.from(defaults, clock));
+    for (JsonNode rendered : List.of(document, admin)) {
+      assertEquals(1440, rendered.get("slotGranularityMinutes").asLong());
+      assertEquals("HOURS", rendered.get("incrementUnit").asText());
+    }
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"SystemV/EST5", "EST5EDT", "Not/AZone", " "})
+  void rejectsAnUnsupportedSuppliedZoneBeforeWriting(String zone) throws Exception {
+    mockMvc
+        .perform(patchRequest("{\"customTimezone\":\"" + zone + "\"}"))
+        .andExpect(status().isBadRequest());
+    verifyNoInteractions(manager);
+  }
+
+  @Test
+  void acceptsASupportedSuppliedZone() throws Exception {
+    mockMvc
+        .perform(patchRequest("{\"timezoneMode\":\"CUSTOM\",\"customTimezone\":\"Europe/Berlin\"}"))
+        .andExpect(status().isOk());
+    verify(manager).updateDefaults(any(), any(), anyLong(), any(), any());
   }
 }

@@ -10,6 +10,7 @@ import com.researchspace.model.User;
 import com.researchspace.model.UserPreference;
 import com.researchspace.model.booking.BookingConfigurationDefaults;
 import com.researchspace.model.booking.BookingDisplaySettings;
+import com.researchspace.model.booking.BookingSubjects;
 import com.researchspace.model.booking.BookingTimeFormat;
 import com.researchspace.model.booking.BookingTimezoneMode;
 import com.researchspace.model.preference.Preference;
@@ -21,7 +22,6 @@ import java.util.Collection;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
-import org.apache.shiro.authz.AuthorizationException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -63,19 +63,19 @@ public class BookingDisplayPreferencesManagerImpl implements BookingDisplayPrefe
 
   private final UserManager userManager;
   private final ObjectMapper objectMapper;
-  private final BookingConfigurationDefaultsManager defaultsManager;
+  private final BookingGlobalDefaultsReader defaultsReader;
   private final FeatureFlagManager featureFlags;
   private final Clock institutionClock;
 
   public BookingDisplayPreferencesManagerImpl(
       UserManager userManager,
       ObjectMapper objectMapper,
-      BookingConfigurationDefaultsManager defaultsManager,
+      BookingGlobalDefaultsReader defaultsReader,
       FeatureFlagManager featureFlags,
       @Qualifier(BookingTimeConfig.INSTITUTION_CLOCK) Clock institutionClock) {
     this.userManager = userManager;
     this.objectMapper = objectMapper;
-    this.defaultsManager = defaultsManager;
+    this.defaultsReader = defaultsReader;
     this.featureFlags = featureFlags;
     this.institutionClock = institutionClock;
   }
@@ -87,11 +87,12 @@ public class BookingDisplayPreferencesManagerImpl implements BookingDisplayPrefe
   }
 
   @Override
-  public Optional<ResolvedBookingDisplayPreferences> getForNotificationRecipient(User recipient) {
-    if (!active(recipient) || !featureFlags.isFeatureFlagEnabled(BOOKING_ENABLED, recipient)) {
+  public Optional<ResolvedBookingDisplayPreferences> findWhereAvailable(User user) {
+    if (!BookingSubjects.isActive(user)
+        || !featureFlags.isFeatureFlagEnabled(BOOKING_ENABLED, user)) {
       return Optional.empty();
     }
-    return Optional.of(getForAuthorizedSubject(recipient));
+    return Optional.of(getForAuthorizedSubject(user));
   }
 
   @Override
@@ -105,7 +106,7 @@ public class BookingDisplayPreferencesManagerImpl implements BookingDisplayPrefe
   public Map<Long, ResolvedBookingDisplayPreferences> resolveForNotificationSnapshots(
       Collection<User> recipients) {
     if (recipients.isEmpty()) return Map.of();
-    BookingDisplaySettings defaults = globalDefaults(recipients.iterator().next());
+    BookingDisplaySettings defaults = globalDefaults();
     Map<Long, ResolvedBookingDisplayPreferences> result = new HashMap<>();
     for (User recipient : recipients) {
       String value =
@@ -125,17 +126,17 @@ public class BookingDisplayPreferencesManagerImpl implements BookingDisplayPrefe
 
   private ResolvedBookingDisplayPreferences resolve(String value, User subject) {
     if (value == null || value.isBlank()) {
-      return resolved(globalDefaults(subject), false);
+      return resolved(globalDefaults(), false);
     }
     BookingDisplaySettings stored = readStored(value, subject);
-    return stored == null ? resolved(globalDefaults(subject), false) : resolved(stored, true);
+    return stored == null ? resolved(globalDefaults(), false) : resolved(stored, true);
   }
 
   @Override
   public ResolvedBookingDisplayPreferences replace(
       BookingDisplaySettings settings, User subject, User actor) {
     requireAccess(subject, actor);
-    BookingConfigurationDefaultsManagerImpl.requireValid(settings);
+    BookingConfigurationDefaultsManagerImpl.requireValidForWrite(settings);
     try {
       userManager.setPreference(
           Preference.BOOKING_DISPLAY_PREFERENCES,
@@ -156,8 +157,8 @@ public class BookingDisplayPreferencesManagerImpl implements BookingDisplayPrefe
         subject.getUsername());
   }
 
-  private BookingDisplaySettings globalDefaults(User subject) {
-    BookingConfigurationDefaults defaults = defaultsManager.getDefaults(subject);
+  private BookingDisplaySettings globalDefaults() {
+    BookingConfigurationDefaults defaults = defaultsReader.getGlobalDefaults();
     BookingDisplaySettings settings = BookingDisplaySettings.from(defaults);
     BookingConfigurationDefaultsManagerImpl.requireValid(settings);
     return settings;
@@ -206,15 +207,7 @@ public class BookingDisplayPreferencesManagerImpl implements BookingDisplayPrefe
   }
 
   private void requireAccess(User subject, User actor) {
-    if (!active(subject) || !active(actor)) {
-      throw new AuthorizationException("errors.api.v2.forbidden");
-    }
-    if (!featureFlags.isFeatureFlagEnabled(BOOKING_ENABLED, subject)) {
-      throw new NotFoundException();
-    }
-  }
-
-  static boolean active(User user) {
-    return user != null && user.isEnabled() && !user.isAccountLocked();
+    BookingAccessGuards.requireActive(subject, actor);
+    BookingAccessGuards.requireEnabled(featureFlags, subject, NotFoundException::new);
   }
 }

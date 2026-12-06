@@ -2,7 +2,7 @@ import { Link } from "@tanstack/react-router";
 import * as React from "react";
 import { useTranslation } from "react-i18next";
 import { BookingCalendarFileButton } from "@/modules/booking/components/BookingCalendarFileButton";
-import type { EditableBooking } from "@/modules/booking/creation/BookingForm";
+import { isEditableBooking } from "@/modules/booking/creation/editableBooking";
 import type { BookingListDocument } from "@/modules/booking/domain/booking";
 import { useBookingTimeFormat } from "@/modules/booking/domain/bookingDisplayPreferences";
 import { formatAgendaPeriod } from "@/modules/booking/domain/bookingTime";
@@ -11,16 +11,6 @@ import { cn } from "@/modules/common/utils/cn";
 import { InlineBookingEditor } from "./InlineBookingEditor";
 
 const ACTION_COLUMNS = ["grid-cols-1", "grid-cols-1", "grid-cols-2", "grid-cols-3"];
-
-function isEditableBooking(event: BookingListDocument): event is BookingListDocument & EditableBooking {
-  return (
-    event.privacy === "full" &&
-    event.canEdit &&
-    event.state === "CONFIRMED" &&
-    event.target !== null &&
-    event.timezone !== null
-  );
-}
 
 export function BookingActions({
   event,

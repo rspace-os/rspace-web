@@ -305,17 +305,12 @@ public class BookingConfigurationDaoHibernate
             false);
     FilterExpression filter =
         request.filter() == null ? ids : new FilterExpression.And(List.of(request.filter(), ids));
-    var currentRequest =
-        new ResourceRequest(
-            filter,
-            request.serverConstraint(),
-            request.sort(),
-            request.page(),
-            request.fieldSelections(),
-            request.includes(),
-            request.runtime());
     return collectionQuery.listByIdForUpdate(
-        criteriaBuilderFactory, getSession(), currentRequest, limit, relationshipAccess);
+        criteriaBuilderFactory,
+        getSession(),
+        request.withFilter(filter),
+        limit,
+        relationshipAccess);
   }
 
   @Override

@@ -1,4 +1,4 @@
-import { uniqBy } from "es-toolkit";
+import { useDebouncedValue } from "@tanstack/react-pacer";
 import type { TFunction } from "i18next";
 import { type FocusEventHandler, type Ref, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -19,18 +19,8 @@ import {
 import { Spinner } from "@/modules/common/ui/spinner";
 import { cn } from "@/modules/common/utils/cn";
 import { useRelationshipOptionAvailability, useRelationshipOptions, useSelectedRelationshipOptions } from "./queries";
+import { formatRelationshipValues, parseRelationshipValues } from "./relationshipValues";
 import type { RelationshipOptionWithSource, RelationshipSource } from "./sources";
-
-function splitValue(value: string, sources: readonly RelationshipSource[]): readonly string[] {
-  const items = value
-    .split(",")
-    .map((item) => item.trim())
-    .filter(Boolean);
-  return uniqBy(items, (item) => {
-    const owner = sources.find((candidate) => candidate.ownsValue(item));
-    return JSON.stringify([owner?.id ?? "unknown", owner?.normalizeValue?.(item) ?? item]);
-  });
-}
 
 /** The sources that search a term: an empty term only browsable ones, any other term those whose minimum it meets. */
 function searchableSources(sources: readonly RelationshipSource[], trimmedTerm: string): readonly RelationshipSource[] {
@@ -143,6 +133,12 @@ export function RelationshipPicker({
   const { t } = useTranslation("common");
   const anchor = useComboboxAnchor();
   const [term, setTerm] = useState("");
+  // One wait for every source, so the term searched stays stable while typing.
+  const searchDebounceMs = Math.max(0, ...sources.map((source) => source.searchDebounceMs ?? 0));
+  const [debouncedTerm] = useDebouncedValue(term, { wait: searchDebounceMs });
+  // Without a wait every keystroke searches at once; the debouncer would still defer it past the next render.
+  const searchTerm = searchDebounceMs > 0 ? debouncedTerm : term;
+  const debouncing = searchTerm !== term;
   const trimmedTerm = term.trim();
   const hasSearchTerm = trimmedTerm !== "";
   const searchSources = searchableSources(sources, trimmedTerm);
@@ -156,16 +152,17 @@ export function RelationshipPicker({
 
   const selected = useSelectedRelationshipOptions({
     sources,
-    values: splitValue(value, sources),
+    values: parseRelationshipValues(value, sources),
     authScope,
     labels,
   });
   const search = useRelationshipOptions({
     sources: searchSources,
-    term,
+    term: searchTerm,
     authScope,
     labels,
-    enabled: showsOptions,
+    // The debounced term can lag below the minimum length the typed term already passes.
+    enabled: showsOptions && !debouncing,
   });
   // A disabled search still returns options cached for its term.
   const options = showsOptions ? search.options : [];
@@ -178,7 +175,7 @@ export function RelationshipPicker({
   });
   // Keeps the selected options selectable while a fresh search is in flight, so a chip never
   // disappears from the list mid-typing.
-  const items = [...options];
+  const items = debouncing ? [] : [...options];
   for (const option of selected) {
     if (!items.some((candidate) => sameOption(candidate, option))) items.push(option);
   }
@@ -199,7 +196,8 @@ export function RelationshipPicker({
     const isClearAction = reason === "input-clear" || reason === "clear-press" || reason === "item-press";
     if (reason !== "input-change" && !isClearAction) return;
 
-    setTerm(isClearAction ? "" : nextTerm);
+    const updatedTerm = isClearAction ? "" : nextTerm;
+    setTerm(updatedTerm);
   };
   const availabilityPresentation = availabilityView(availability, availabilitySource, t);
   const optionIsDisabled = availabilityPresentation.isDisabled;
@@ -301,7 +299,7 @@ export function RelationshipPicker({
         value={selected}
         onValueChange={(next: RelationshipOptionWithSource[]) => {
           if (!next.some(optionIsDisabled)) {
-            onChange(next.map((option) => String(option.value)).join(","));
+            onChange(formatRelationshipValues(next.map((option) => String(option.value))));
           }
         }}
       >
