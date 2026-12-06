@@ -1,0 +1,207 @@
+import { Form, isDirty, useField, useForm } from "@formisch/react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { Link, useNavigate } from "@tanstack/react-router";
+import { useTranslation } from "react-i18next";
+import * as v from "valibot";
+import { SchedulingSettingsFields } from "@/modules/booking/configuration/SchedulingSettingsFields";
+import {
+  type BookingSettings,
+  SchedulingSettingsSchema,
+  schedulingSettingsEntries,
+} from "@/modules/booking/configuration/schedulingSettingsSchema";
+import { ApiV2ProblemError } from "@/modules/common/api/v2/ApiV2ProblemError";
+import { getSearchBookingConfigurationTargetsQueryKey } from "@/modules/common/api/v2/generated/booking-configuration-targets/booking-configuration-targets";
+import {
+  invalidateListBookingConfigurations,
+  useCreateBookingConfiguration,
+} from "@/modules/common/api/v2/generated/booking-configurations/booking-configurations";
+import type { BookingConfigurationsCreate } from "@/modules/common/api/v2/generated/models/bookingConfigurationsCreate";
+import {
+  BookingConfigurationsCreateSchema,
+  BookingConfigurationTargetSchema,
+} from "@/modules/common/api/v2/generated/valibot/schemas";
+import { withoutDecoding } from "@/modules/common/api/v2/withDecoded";
+import { RenderFields } from "@/modules/common/collection-form/RenderFields";
+import { lazyT } from "@/modules/common/i18n/lazyT";
+import { DirtyNavigationGuard } from "@/modules/common/navigation/DirtyNavigationGuard";
+import { parseOrThrow } from "@/modules/common/queries/parseOrThrow";
+import type { RelationshipSource } from "@/modules/common/relationship-picker/sources";
+import { Button } from "@/modules/common/ui/button";
+import { InventoryItem } from "@/modules/common/ui/inventory-item";
+import { Separator } from "@/modules/common/ui/separator";
+import { Heading } from "@/modules/common/ui/typography";
+import { bookingConfigurationFields } from "./bookingConfiguration";
+import { MINIMUM_TARGET_QUERY_LENGTH, searchBookingTargets } from "./bookingConfigurationTargets";
+
+const createBookableItemFormSchema = v.intersect([
+  v.object({
+    ...BookingConfigurationsCreateSchema.entries,
+    // Clearing the target writes undefined; this reports it with a translated message.
+    target: v.nonOptional(
+      v.optional(BookingConfigurationsCreateSchema.entries.target),
+      lazyT("booking:bookableItems.targetSearch.required"),
+    ),
+    enabled: v.boolean(),
+    ...schedulingSettingsEntries,
+  }),
+  SchedulingSettingsSchema,
+]);
+
+const TARGET_CONFLICT = "errors.api.v2.bookingConfiguration.target.conflict";
+const targetFields = bookingConfigurationFields.flatMap((field) =>
+  field.name === "target" && field.type === "relationship"
+    ? [{ ...field, required: true, labelKey: "booking:bookableItems.targetSearch.label" as const }]
+    : [],
+);
+const detailFields = bookingConfigurationFields.filter((field) => field.name !== "target");
+
+const bookingConfigurationTargetSource: RelationshipSource = {
+  id: "booking-configuration-targets",
+  globalIdPrefix: "IN",
+  minimumSearchLength: MINIMUM_TARGET_QUERY_LENGTH,
+  search: (term, signal) => searchBookingTargets(term.trim(), signal),
+  batchSize: 1,
+  resolveMany: async (values, signal) =>
+    Object.fromEntries(
+      await Promise.all(
+        values.map(async (value) => {
+          const targets = await searchBookingTargets(value, signal);
+          return [value, targets.find((target) => target.globalId?.toUpperCase() === value.toUpperCase()) ?? null];
+        }),
+      ),
+    ),
+  ownsValue: (value) => /^IN\d+$/i.test(value.trim()),
+  toOption: (document, context) => {
+    const instrument = parseOrThrow(withoutDecoding(BookingConfigurationTargetSchema), document);
+    if (
+      instrument.globalId === undefined ||
+      instrument.name === undefined ||
+      instrument.id === undefined ||
+      instrument.deleted !== false
+    )
+      throw new Error("Booking target identity is missing");
+    return {
+      value: instrument.globalId,
+      label: instrument.name,
+      content: (
+        <InventoryItem
+          name={instrument.name}
+          globalId={instrument.globalId}
+          href={`/globalId/${instrument.globalId}`}
+          idLinkLabel={context.idLinkLabel(instrument.globalId)}
+          compact={context.compact}
+          size="xs"
+        />
+      ),
+    };
+  },
+};
+
+const targetSources = { instruments: bookingConfigurationTargetSource };
+
+function TargetUnavailableAlert({ targetId, conflicted }: { targetId: number | undefined; conflicted: boolean }) {
+  const { t } = useTranslation("booking");
+  if (targetId === undefined || !conflicted) return null;
+  return (
+    <p role="alert" className="text-sm text-destructive">
+      {t("bookableItems.availability.alreadyConfigured")}{" "}
+      <Link
+        to="/booking/bookable-items/$globalId/{-$tab}"
+        params={{ globalId: `IN${targetId}`, tab: undefined }}
+        className="underline"
+      >
+        {t("bookableItems.availability.viewExisting")}
+      </Link>
+    </p>
+  );
+}
+
+export function AddBookableItemForm({
+  defaults,
+
+  initialTargetId,
+}: {
+  defaults: BookingSettings;
+
+  initialTargetId?: number;
+}) {
+  const { t } = useTranslation("booking");
+  const queryClient = useQueryClient();
+  const navigate = useNavigate({ from: "/booking/bookable-items/add/" });
+  const form = useForm({
+    schema: createBookableItemFormSchema,
+    initialInput: {
+      ...(initialTargetId === undefined ? {} : { target: { relationTo: "instruments", value: initialTargetId } }),
+      enabled: true,
+      slotGranularityMinutes: defaults.slotGranularityMinutes,
+      incrementUnit: defaults.incrementUnit,
+      openingHours: defaults.openingHours.map((entry) => ({ ...entry })),
+      bufferBeforeMinutes: defaults.bufferBeforeMinutes,
+      bufferAfterMinutes: defaults.bufferAfterMinutes,
+      maxBookingDurationMinutes: defaults.maxBookingDurationMinutes,
+      allowDoubleBooking: defaults.allowDoubleBooking,
+    },
+  });
+  const targetField = useField(form, { path: ["target"] });
+  const selectedTargetId = targetField.input?.value;
+  const createOperation = useCreateBookingConfiguration();
+  const createMutation = useMutation({
+    mutationFn: (input: BookingConfigurationsCreate) => createOperation.mutateAsync({ data: input }),
+    onSuccess: async () => {
+      await invalidateListBookingConfigurations(queryClient, undefined, { cancelRefetch: false });
+      await navigate({ to: "/booking/config/bookable-items", ignoreBlocker: true });
+    },
+    onError: async (error) => {
+      if (error instanceof ApiV2ProblemError && error.code === TARGET_CONFLICT) {
+        await queryClient.invalidateQueries({ queryKey: getSearchBookingConfigurationTargetsQueryKey() });
+      }
+    },
+  });
+  const failedForSelectedTarget = createMutation.variables?.target.value === selectedTargetId;
+  const conflict =
+    createMutation.error instanceof ApiV2ProblemError &&
+    createMutation.error.code === TARGET_CONFLICT &&
+    failedForSelectedTarget
+      ? createMutation.error
+      : null;
+  const canComplete = selectedTargetId !== undefined && conflict === null;
+  const createFailed = createMutation.isError && failedForSelectedTarget && conflict === null;
+
+  return (
+    <main className="p-4 sm:p-8">
+      <DirtyNavigationGuard dirty={isDirty(form) && !createMutation.isSuccess} />
+      <Heading level={3} as="h1" className="mb-5">
+        {t("bookableItems.addTitle")}
+      </Heading>
+      <Separator className="mb-8 h-px bg-gray-300" />
+      <Form of={form} className="max-w-2xl space-y-8" onSubmit={(input) => createMutation.mutateAsync(input)}>
+        <RenderFields
+          fields={targetFields}
+          form={form}
+          relationshipSources={targetSources}
+          disabled={createMutation.isPending}
+        />
+        <TargetUnavailableAlert targetId={selectedTargetId} conflicted={conflict !== null} />
+        {canComplete ? (
+          <>
+            <RenderFields fields={detailFields} form={form} disabled={createMutation.isPending} />
+            <SchedulingSettingsFields form={form} disabled={createMutation.isPending} />
+            {createFailed ? (
+              <p role="alert" className="text-sm text-destructive">
+                {t("bookableItems.addError")}
+              </p>
+            ) : null}
+            <Button
+              type="submit"
+              className="rounded-sm"
+              disabled={createMutation.isPending}
+              aria-busy={createMutation.isPending}
+            >
+              {t("bookableItems.actions.submit")}
+            </Button>
+          </>
+        ) : null}
+      </Form>
+    </main>
+  );
+}

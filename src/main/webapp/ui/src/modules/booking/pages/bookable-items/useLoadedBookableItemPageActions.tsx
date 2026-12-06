@@ -1,0 +1,199 @@
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useNavigate, useSearch } from "@tanstack/react-router";
+import { type RefObject, useRef, useState } from "react";
+import { ApiV2ProblemError } from "@/modules/common/api/v2/ApiV2ProblemError";
+import {
+  invalidateListBookingConfigurations,
+  useDeleteBookingConfiguration,
+  useLeaveBookingConfigurationAccess,
+  useUpdateBookingConfiguration,
+} from "@/modules/common/api/v2/generated/booking-configurations/booking-configurations";
+import { invalidateListBookings } from "@/modules/common/api/v2/generated/bookings/bookings";
+import type { BookingConfigurationsUpdate } from "@/modules/common/api/v2/generated/models/bookingConfigurationsUpdate";
+import type { BookingConfigurationLifecycleAction } from "./BookingConfigurationActionsMenu";
+import type { BookingConfiguration } from "./bookingConfiguration";
+import { bookingConfigurationTargetQuery } from "./bookingConfigurationApi";
+
+const bookableItemTabs = ["details", "audit", "access"] as const;
+export type BookableItemTab = (typeof bookableItemTabs)[number];
+
+export function isBookableItemTab(value: unknown): value is BookableItemTab {
+  return bookableItemTabs.some((tab) => tab === value);
+}
+
+/** Focuses after the next paint, once the update that mounts or re-enables the element has rendered. */
+function focusAfterRender(ref: RefObject<HTMLElement | null>) {
+  requestAnimationFrame(() => ref.current?.focus());
+}
+
+type LoadedBookableItemPageActionsOptions = {
+  configuration: BookingConfiguration;
+  globalId: string;
+};
+
+export function useLoadedBookableItemPageActions({ configuration, globalId }: LoadedBookableItemPageActionsOptions) {
+  const { edit = false } = useSearch({ from: "/booking/bookable-items/$globalId/{-$tab}/" });
+  const navigate = useNavigate({ from: "/booking/bookable-items/$globalId/{-$tab}/" });
+  const queryClient = useQueryClient();
+  const [saveAnnouncement, setSaveAnnouncement] = useState<"saved" | "archived" | "restored" | null>(null);
+  const [staleEdit, setStaleEdit] = useState(false);
+  const [archiveOpen, setArchiveOpen] = useState(false);
+  const [permanentDeleteOpen, setPermanentDeleteOpen] = useState(false);
+  const [permanentDeleteConfirmation, setPermanentDeleteConfirmation] = useState("");
+  const [leaveOpen, setLeaveOpen] = useState(false);
+  // Set by the handlers that leave edit, so the Edit button takes focus when it mounts again.
+  const focusEditOnMount = useRef(false);
+  const editButtonRef = (node: HTMLButtonElement | null) => {
+    if (!node || !focusEditOnMount.current) return;
+    focusEditOnMount.current = false;
+    node.focus();
+  };
+  const saveButtonRef = useRef<HTMLButtonElement>(null);
+  const actionsButtonRef = useRef<HTMLButtonElement>(null);
+  const canEdit = configuration.capabilities.canEditConfiguration;
+  const active = configuration.state === "ACTIVE";
+  const editing = active && canEdit && edit;
+  const setEdit = (next: boolean) => navigate({ search: next ? { edit: true } : {}, replace: true });
+  const leaveEdit = () => {
+    focusEditOnMount.current = true;
+    void setEdit(false);
+  };
+
+  const setTab = (next: BookableItemTab) =>
+    void navigate({
+      to: "/booking/bookable-items/$globalId/{-$tab}",
+      params: { globalId, tab: next },
+      search: editing ? { edit: true } : {},
+      replace: true,
+      resetScroll: false,
+    });
+
+  /** Rereads the item after a conflict, so the page shows the version the server holds. */
+  const refetchOnConflict = (statuses: readonly number[]) => async (error: unknown) => {
+    if (error instanceof ApiV2ProblemError && statuses.includes(error.status)) {
+      await queryClient.refetchQueries({ queryKey: bookingConfigurationTargetQuery(globalId).queryKey });
+    }
+  };
+
+  const updateOperation = useUpdateBookingConfiguration();
+  const deleteOperation = useDeleteBookingConfiguration();
+  const leaveOperation = useLeaveBookingConfigurationAccess();
+  const updateMutation = useMutation({
+    mutationFn: ({ input, version }: { input: BookingConfigurationsUpdate; version: number }) =>
+      updateOperation.mutateAsync({ id: configuration.id, data: input, headers: { "If-Match": `"${version}"` } }),
+    onMutate: () => setSaveAnnouncement(null),
+    onSuccess: async () => {
+      await invalidateListBookingConfigurations(queryClient, undefined, { cancelRefetch: false });
+      setSaveAnnouncement("saved");
+      setStaleEdit(false);
+      leaveEdit();
+    },
+    onError: async (error) => {
+      if (error instanceof ApiV2ProblemError && error.status === 412) setStaleEdit(true);
+      await refetchOnConflict([412])(error);
+      // The mutation re-enables Save only after this callback settles.
+      focusAfterRender(saveButtonRef);
+    },
+  });
+  const archiveMutation = useMutation({
+    mutationFn: () =>
+      deleteOperation.mutateAsync({
+        id: configuration.id,
+        headers: { "If-Match": `"${configuration.configurationVersion}"` },
+      }),
+    onSuccess: async () => {
+      await Promise.all([
+        invalidateListBookingConfigurations(queryClient, undefined, { cancelRefetch: false }),
+        invalidateListBookings(queryClient, undefined, { cancelRefetch: false }),
+      ]);
+      setArchiveOpen(false);
+      setSaveAnnouncement("archived");
+      // The mutation re-enables the actions button only after this callback settles.
+      focusAfterRender(actionsButtonRef);
+    },
+    onError: refetchOnConflict([412]),
+  });
+  const restoreMutation = useMutation({
+    mutationFn: () =>
+      updateOperation.mutateAsync({
+        id: configuration.id,
+        data: { state: "ACTIVE" },
+        headers: { "If-Match": `"${configuration.configurationVersion}"` },
+      }),
+    onSuccess: async () => {
+      await Promise.all([
+        invalidateListBookingConfigurations(queryClient, undefined, { cancelRefetch: false }),
+        invalidateListBookings(queryClient, undefined, { cancelRefetch: false }),
+      ]);
+      setSaveAnnouncement("restored");
+      // The mutation re-enables the actions button only after this callback settles.
+      focusAfterRender(actionsButtonRef);
+    },
+    onError: refetchOnConflict([412]),
+  });
+  const permanentDeleteMutation = useMutation({
+    mutationFn: () =>
+      deleteOperation.mutateAsync({
+        id: configuration.id,
+        headers: { "If-Match": `"${configuration.configurationVersion}"` },
+        params: { permanent: true },
+      }),
+    onSuccess: async () => {
+      await invalidateListBookingConfigurations(queryClient, undefined, { cancelRefetch: false });
+      setPermanentDeleteOpen(false);
+      void navigate({ to: "/booking/config/bookable-items", ignoreBlocker: true });
+    },
+    onError: refetchOnConflict([409, 412]),
+  });
+  const leaveMutation = useMutation({
+    mutationFn: () => leaveOperation.mutateAsync({ id: configuration.id }),
+    onSuccess: async () => {
+      await invalidateListBookingConfigurations(queryClient, undefined, { cancelRefetch: false });
+      void navigate({ to: "/booking", ignoreBlocker: true });
+    },
+  });
+
+  const cancelEdit = () => {
+    setSaveAnnouncement(null);
+    setStaleEdit(false);
+    leaveEdit();
+  };
+
+  const handleLifecycleAction = (action: BookingConfigurationLifecycleAction) => {
+    if (action === "archive") setArchiveOpen(true);
+    if (action === "restore") restoreMutation.mutate();
+    if (action === "permanent-delete") {
+      setPermanentDeleteConfirmation("");
+      setPermanentDeleteOpen(true);
+    }
+  };
+
+  return {
+    navigate,
+    saveAnnouncement,
+    staleEdit,
+    archiveOpen,
+    setArchiveOpen,
+    permanentDeleteOpen,
+    setPermanentDeleteOpen,
+    permanentDeleteConfirmation,
+    setPermanentDeleteConfirmation,
+    leaveOpen,
+    setLeaveOpen,
+    editButtonRef,
+    saveButtonRef,
+    actionsButtonRef,
+    canEdit,
+    active,
+    editing,
+    setEdit,
+    setTab,
+    updateMutation,
+    archiveMutation,
+    restoreMutation,
+    permanentDeleteMutation,
+    leaveMutation,
+    cancelEdit,
+    handleLifecycleAction,
+  };
+}
