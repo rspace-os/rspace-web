@@ -1,0 +1,11 @@
+engine biome(1.0)
+language js(typescript)
+
+// Registered for every .ts file except *.e2e.ts and *.api.spec.ts, the suffixes
+// playwright-e2e.config.ts runs. A Playwright suite anywhere else is never run.
+`test.describe($...)` as $call where {
+  register_diagnostic(
+    span = $call,
+    message = "Playwright only runs *.e2e.ts (browser) and *.api.spec.ts (API) files: rename this file or it never runs."
+  )
+}
