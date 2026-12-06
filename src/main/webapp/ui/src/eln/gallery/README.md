@@ -89,7 +89,7 @@ users as each users has their open separate Gallery.
 ```
 
 Every route also needs a matching rule in
-[urlrewrite.xml](../../../WEB-INF/urlrewrite.xml), which forwards it to the SPA
+[urlrewrite.xml](../../../../WEB-INF/urlrewrite.xml), which forwards it to the SPA
 shell before Spring MVC sees it. The rules are anchored regexes, so a new URL
 shape will 404 until one is added for it.
 
@@ -115,7 +115,7 @@ Gallery item's versions newest first. The list comes from
 the item and a logged-in user who is not the anonymous guest. The guest is
 refused explicitly rather than left to the permission check, because that check
 would pass for it; see
-[ADR 0003](../../../../../../DevDocs/adr/0003-gallery-version-history-endpoint.md).
+[ADR 0003](../../../../../../../DevDocs/adr/0003-gallery-version-history-endpoint.md).
 
 Four things about it are easy to get wrong:
 
@@ -141,7 +141,7 @@ Four things about it are easy to get wrong:
 
 The history is read-only; "Upload new version" is the forward-only equivalent of
 restoring. See
-[ADR 0003](../../../../../../DevDocs/adr/0003-gallery-version-history-endpoint.md)
+[ADR 0003](../../../../../../../DevDocs/adr/0003-gallery-version-history-endpoint.md)
 for why this has its own endpoint rather than extending the ELN document one.
 
 ## Pinned version view
@@ -224,5 +224,5 @@ Seven things about it are easy to get wrong:
 `/gallery/item/{id}/{version}` needs its own `urlrewrite.xml` rule; the existing
 one is anchored to a single numeric segment, so without it a pasted link never
 reaches the SPA shell. See
-[ADR 0004](../../../../../../DevDocs/adr/0004-gallery-pinned-version-links.md) for
+[ADR 0004](../../../../../../../DevDocs/adr/0004-gallery-pinned-version-links.md) for
 why this is a route rather than a versioned Global ID.

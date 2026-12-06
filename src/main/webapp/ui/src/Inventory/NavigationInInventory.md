@@ -34,7 +34,7 @@ Navigate Context, both of which employ the [nesting pattern](../stores/contexts/
 
 ## Search Context
 
-The [Search Context](../stores/contexts/Search.js) is a react context that
+The [Search Context](../stores/contexts/Search.ts) is a react context that
 includes all of the state of a search of the Inventory database. This includes
 the results of the last search, the search parameters, and other data like
 loading states and any errors. All of the components that display a search are
@@ -53,7 +53,7 @@ state of another instance further up the component tree.
 
 ## Navigate Context
 
-The [Navigate Context](../stores/contexts/Navigate.js) is a little more
+The [Navigate Context](../stores/contexts/Navigate.ts) is a little more
 complex. It does not contain any state -- the typical use for a React context --
 but instead exposes functions for navigating the user around the UI.
 React-router updates the URL upon a navigation, but the UI should also be
@@ -75,7 +75,7 @@ specific behaviour within sections of the component tree, see the docs on the
 
 ### AlwaysNewWindowNavigationContext component
 
-The [AlwaysNewWindowNavigationContext](../components/AlwaysNewWindowNavigationContext.js)
+The [AlwaysNewWindowNavigationContext](../components/AlwaysNewWindowNavigationContext.tsx)
 component opens any navigation calls passed to in a new window/new tab
 depending on the user's browser settings. This is useful for pages where we
 want to treat the current page as a traditional web page rather than as a part
@@ -85,7 +85,7 @@ login.
 
 ### RouterNavigationContext component
 
-The [RouterNavigationContext](../components/RouterNavigationContext.js)
+The [RouterNavigationContext](./components/RouterNavigationContext.tsx)
 component encapsulates the entire web app. It actually calls react-router to
 update the URL and it opens any non-RSpace links in a new window so that the
 user can always easily get back to Inventory. Beneath it in the hierarchy is the
@@ -93,7 +93,7 @@ MainSearchNavigationContext and the ImportNavigationContext.
 
 ### MainSearchNavigationContext component
 
-The [MainSearchNavigationContext](./Search/MainSearchNavigationContext.js)
+The [MainSearchNavigationContext](./Search/MainSearchNavigationContext.tsx)
 component wraps the main search component of the Inventory UI; this is the
 `/inventory/search` page but also all of the permalink pages
 (`/inventory/container/<id>`, `/inventory/sample/<id>`, etc.). Whenever it
@@ -105,7 +105,7 @@ propagated up to RouterNavigationContext to update the URL.
 ### InnerSearchNavigationContext component
 
 The
-[InnerSearchNavigationContext](./components/InnerSearchNavigationContext.js)
+[InnerSearchNavigationContext](./components/InnerSearchNavigationContext.tsx)
 component wraps the inner search components that are located inside of the
 forms of each of the different records types: container's content, sample's
 subsample, and template's samples. When a navigation event occurs inside of
@@ -116,7 +116,7 @@ links in a new window.
 
 ### ImportNavigationContext component
 
-The [ImportNavigationContext](./Import/NavigationContext.js) component wraps the
+The [ImportNavigationContext](./Import/NavigationContext.tsx) component wraps the
 import part of the Inventory UI; this is `/inventory/import`. All it does is
 check if the user is navigating away from the Import UI and if they are whether
 they would really like to discard any data they have entered before they do.
