@@ -1,6 +1,7 @@
 import { Form, isDirty, useField, useForm } from "@formisch/react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
+import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import * as v from "valibot";
 import { SchedulingSettingsFields } from "@/modules/booking/configuration/SchedulingSettingsFields";
@@ -9,6 +10,7 @@ import {
   SchedulingSettingsSchema,
   schedulingSettingsEntries,
 } from "@/modules/booking/configuration/schedulingSettingsSchema";
+import { bookingTimeZoneOptions } from "@/modules/booking/domain/bookingDisplayPreferences";
 import { ApiV2ProblemError } from "@/modules/common/api/v2/ApiV2ProblemError";
 import { getSearchBookingCatalogueQueryKey } from "@/modules/common/api/v2/generated/booking-catalogue/booking-catalogue";
 import { getSearchBookingConfigurationTargetsQueryKey } from "@/modules/common/api/v2/generated/booking-configuration-targets/booking-configuration-targets";
@@ -55,6 +57,15 @@ const targetFields = bookingConfigurationFields.flatMap((field) =>
     : [],
 );
 const detailFields = bookingConfigurationFields.filter((field) => field.name !== "target");
+
+// The JVM institution zone may be an alias (e.g. Etc/UTC) missing from Intl's canonical list.
+function withInstitutionTimeZone(institutionTimezone: string) {
+  return detailFields.map((field) =>
+    field.name === "timezone" && field.type === "select"
+      ? { ...field, options: bookingTimeZoneOptions(institutionTimezone) }
+      : field,
+  );
+}
 
 const bookingConfigurationTargetSource: RelationshipSource = {
   id: "booking-configuration-targets",
@@ -134,6 +145,7 @@ export function AddBookableItemForm({
     initialInput: {
       ...(initialTargetId === undefined ? {} : { target: { relationTo: "instruments", value: initialTargetId } }),
       enabled: true,
+      timezone: defaults.institutionTimezone,
       slotGranularityMinutes: defaults.slotGranularityMinutes,
       incrementUnit: defaults.incrementUnit,
       openingHours: defaults.openingHours.map((entry) => ({ ...entry })),
@@ -143,6 +155,7 @@ export function AddBookableItemForm({
       allowDoubleBooking: defaults.allowDoubleBooking,
     },
   });
+  const fields = useMemo(() => withInstitutionTimeZone(defaults.institutionTimezone), [defaults.institutionTimezone]);
   const targetField = useField(form, { path: ["target"] });
   const selectedTargetId = targetField.input?.value;
   const createOperation = useCreateBookingConfiguration();
@@ -188,7 +201,7 @@ export function AddBookableItemForm({
         <TargetUnavailableAlert targetId={selectedTargetId} conflicted={conflict !== null} />
         {canComplete ? (
           <>
-            <RenderFields fields={detailFields} form={form} disabled={createMutation.isPending} />
+            <RenderFields fields={fields} form={form} disabled={createMutation.isPending} />
             <SchedulingSettingsFields form={form} disabled={createMutation.isPending} />
             {createFailed ? (
               <p role="alert" className="text-sm text-destructive">
