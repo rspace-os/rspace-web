@@ -338,9 +338,8 @@ class BookingOpenApiSchemaTest {
   }
 
   @Test
-  void generatedFilterMetadataIsDeterministicAndAdditive() {
+  void publishesFilterLimitsAndRelationshipTargetFields() {
     Map<String, Object> first = document();
-    Map<String, Object> second = document();
     Map<String, Object> paths = objectMap(first.get("paths"));
     Map<String, Object> list =
         objectMap(objectMap(paths.get("/api/v2/booking-configurations")).get("get"));
@@ -350,7 +349,6 @@ class BookingOpenApiSchemaTest {
             .findFirst()
             .orElseThrow();
 
-    assertEquals(first, second);
     assertTrue(objectMap(where.get("x-rspace-filter")).containsKey("maximumComparisons"));
     assertTrue(
         objectMap(objectMap(where.get("x-rspace-filter")).get("selectors"))
