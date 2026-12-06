@@ -181,7 +181,6 @@ export function useLoadedBookableItemPageActions({ configuration, globalId }: Lo
   };
 
   return {
-    navigate,
     saveAnnouncement,
     staleEdit,
     archiveOpen,
