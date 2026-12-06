@@ -1,6 +1,10 @@
 package com.researchspace.model.dtos;
 
-import static com.axiope.search.SearchConstants.*;
+import static com.axiope.search.SearchConstants.ATTACHMENT_SEARCH_OPTION;
+import static com.axiope.search.SearchConstants.CREATION_DATE_SEARCH_OPTION;
+import static com.axiope.search.SearchConstants.FORM_SEARCH_OPTION;
+import static com.axiope.search.SearchConstants.MODIFICATION_DATE_SEARCH_OPTION;
+import static com.axiope.search.SearchConstants.NAME_SEARCH_OPTION;
 
 import com.axiope.search.SearchConstants;
 import com.researchspace.model.PaginationCriteria;

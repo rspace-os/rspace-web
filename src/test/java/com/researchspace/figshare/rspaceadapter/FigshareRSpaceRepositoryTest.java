@@ -13,7 +13,16 @@ import static org.mockito.Mockito.when;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.researchspace.figshare.api.Figshare;
-import com.researchspace.figshare.model.*;
+import com.researchspace.figshare.model.ArticlePost;
+import com.researchspace.figshare.model.ArticlePresenter;
+import com.researchspace.figshare.model.Author;
+import com.researchspace.figshare.model.FigshareCategory;
+import com.researchspace.figshare.model.FigshareError;
+import com.researchspace.figshare.model.FigshareLicense;
+import com.researchspace.figshare.model.FigshareResponse;
+import com.researchspace.figshare.model.Location;
+import com.researchspace.figshare.model.PrivateArticleLink;
+import com.researchspace.figshare.model.RelatedMaterial;
 import com.researchspace.repository.spi.IDepositor;
 import com.researchspace.repository.spi.RepositoryOperationResult;
 import com.researchspace.repository.spi.Subject;

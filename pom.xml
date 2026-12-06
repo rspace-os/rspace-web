@@ -2561,6 +2561,7 @@
             <configuration>
               <java>
                 <cleanthat/>
+                <forbidWildcardImports/>
               </java>
               <!-- The index is discarded whenever the Spotless config changes, so sharing it
                    with the base config made every strict run (e.g. the pre-commit hook) force

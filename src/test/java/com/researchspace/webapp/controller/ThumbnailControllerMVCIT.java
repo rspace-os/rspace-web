@@ -9,7 +9,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.researchspace.model.*;
+import com.researchspace.model.ChemElementsFormat;
+import com.researchspace.model.ImageBlob;
+import com.researchspace.model.RSChemElement;
+import com.researchspace.model.Thumbnail;
+import com.researchspace.model.User;
 import com.researchspace.model.dtos.chemistry.ChemicalDataDTO;
 import com.researchspace.model.field.Field;
 import com.researchspace.model.record.StructuredDocument;
