@@ -45,44 +45,52 @@ export function ActiveBookingCreationDialog({ creation }: { creation: BookingCre
   const closingRef = React.useRef(false);
   // Cleared when the dialog hands focus to the page it opens instead of returning it to its trigger.
   const returnFocusRef = React.useRef(true);
-  const shouldBlock = React.useCallback(() => dirty && !closingRef.current, [dirty]);
+  const shouldBlock = React.useCallback(
+    () => (dirty || mutation.isPending) && !closingRef.current,
+    [dirty, mutation.isPending],
+  );
   const blocker = useBlocker({
     shouldBlockFn: shouldBlock,
     withResolver: true,
     enableBeforeUnload: shouldBlock,
   });
 
-  // Stable, so the navigation subscription below is not renewed on every render.
-  const closeCreation = React.useCallback(() => {
+  const closeCreation = () => {
     closingRef.current = true;
-    endCreation(creation.ownerId);
-  }, [creation.ownerId, endCreation]);
+    return endCreation(creation);
+  };
+
+  const closeFromEffect = React.useEffectEvent(() => closeCreation());
+  const closeIfClean = React.useEffectEvent(() => {
+    if (!dirty) closeCreation();
+  });
 
   // A navigation that leaves the page closes a clean dialog; a search-only change keeps it open.
   React.useEffect(
     () =>
       router.subscribe("onResolved", ({ pathChanged }) => {
-        if (pathChanged && !dirty) closeCreation();
+        if (pathChanged) closeIfClean();
       }),
-    [closeCreation, dirty, router],
+    [router],
   );
 
   // A blocked navigation whose form has since become clean goes ahead without asking.
   React.useEffect(() => {
     if (blocker.status !== "blocked") return;
-    if (!dirty) {
-      closeCreation();
+    if (!dirty && !mutation.isPending) {
+      closeFromEffect();
       blocker.proceed();
     }
-  }, [blocker, closeCreation, dirty]);
+  }, [blocker, dirty, mutation.isPending]);
 
   const requestClose = () => {
+    if (mutation.isPending) return;
     if (dirty) setConfirmClose(true);
     else closeCreation();
   };
 
   const openMoreOptions = () => {
-    if (maintenance) return;
+    if (maintenance || mutation.isPending) return;
     const draft: BookingCreationDraft | undefined = formState
       ? {
           targetGlobalId: formState.target?.globalId,
@@ -108,6 +116,7 @@ export function ActiveBookingCreationDialog({ creation }: { creation: BookingCre
   };
 
   const discard = () => {
+    if (mutation.isPending) return;
     setConfirmClose(false);
     closeCreation();
     if (blocker.status === "blocked") blocker.proceed();
@@ -154,6 +163,7 @@ export function ActiveBookingCreationDialog({ creation }: { creation: BookingCre
     },
     creation: true,
   });
+
   // Keeps the policy's identity, so the timeline editor's adjuster is rebuilt only when the item or kind changes.
   const policy = React.useMemo(
     () =>
@@ -216,6 +226,7 @@ export function ActiveBookingCreationDialog({ creation }: { creation: BookingCre
             size="icon-sm"
             className="absolute top-3 right-3"
             aria-label={commonT("actions.close")}
+            disabled={mutation.isPending}
             onClick={requestClose}
           >
             <XIcon aria-hidden="true" />
@@ -264,7 +275,7 @@ export function ActiveBookingCreationDialog({ creation }: { creation: BookingCre
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel onClick={keepEditing}>{t("bookings.compact.keepEditing")}</AlertDialogCancel>
-            <AlertDialogAction variant="destructive" onClick={discard}>
+            <AlertDialogAction variant="destructive" disabled={mutation.isPending} onClick={discard}>
               {t("bookings.compact.discard")}
             </AlertDialogAction>
           </AlertDialogFooter>
