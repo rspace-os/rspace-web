@@ -5,6 +5,7 @@ import com.axiope.search.InventorySearchConfig;
 import com.axiope.search.InventorySearchConfig.InventorySearchType;
 import com.axiope.search.SearchConfig;
 import com.axiope.search.SearchConstants;
+import com.axiope.search.TypedIdRestriction;
 import com.researchspace.model.PaginationCriteria;
 import com.researchspace.model.SearchDepth;
 import com.researchspace.model.User;
@@ -62,6 +63,13 @@ public class LuceneSrchCfg {
     if (searchConfig instanceof InventorySearchConfig) {
       searchType = ((InventorySearchConfig) searchConfig).getSearchType();
     }
+  }
+
+  /** The typed ID restriction of an Inventory search configuration, or {@code null}. */
+  public TypedIdRestriction getIdRestriction() {
+    return delegate instanceof InventorySearchConfig inventory
+        ? inventory.getIdRestriction()
+        : null;
   }
 
   public int getMaxResults() {

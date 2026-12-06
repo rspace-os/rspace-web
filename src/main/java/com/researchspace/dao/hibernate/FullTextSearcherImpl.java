@@ -9,6 +9,7 @@ import com.axiope.search.SearchConfig;
 import com.axiope.search.SearchConstants;
 import com.axiope.search.SearchQueryParseException;
 import com.axiope.search.SearchUtils;
+import com.axiope.search.TypedIdRestriction;
 import com.researchspace.core.util.ISearchResults;
 import com.researchspace.core.util.SearchResultsImpl;
 import com.researchspace.dao.DAOUtils;
@@ -59,6 +60,7 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.apache.commons.collections.CollectionUtils;
 import org.apache.commons.lang3.ArrayUtils;
+import org.apache.commons.lang3.StringUtils;
 import org.hibernate.SessionFactory;
 import org.hibernate.search.engine.search.predicate.SearchPredicate;
 import org.hibernate.search.mapper.orm.Search;
@@ -417,6 +419,8 @@ public class FullTextSearcherImpl implements IFullTextSearcher {
             .filter(this::isNotSubSampleOfTemplate)
             .filter(this::isNotWorkbench)
             .filter(rec -> isMatchingTemplateOption(rec, srchConfigInput.getSearchType()))
+            // The one typed ID check: direct global-id/barcode hits skip the Lucene query.
+            .filter(rec -> isAdmittedByIdRestriction(rec, srchConfigInput.getIdRestriction()))
             .collect(Collectors.toList());
     finalHits = limitToRecordsWithGlobalId(finalHits, srchConfigInput.getLimitResultsToGlobalIds());
 
@@ -426,6 +430,11 @@ public class FullTextSearcherImpl implements IFullTextSearcher {
             srchConfig.getPaginationCriteria().getPageNumber().intValue(),
             finalHits.size());
     return repaginateResults(srchConfig, searchResults);
+  }
+
+  private boolean isAdmittedByIdRestriction(
+      InventoryRecord record, TypedIdRestriction restriction) {
+    return restriction == null || restriction.admits(record);
   }
 
   @Autowired private InventoryRecordRetriever invRecRetriever;
@@ -439,6 +448,9 @@ public class FullTextSearcherImpl implements IFullTextSearcher {
       return null;
     }
     String query = srchConfigInput.getOriginalSearchQuery();
+    if (StringUtils.isBlank(query)) {
+      return List.of();
+    }
 
     List<InventoryRecord> hits = new ArrayList<>();
     // add global id match

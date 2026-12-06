@@ -20,6 +20,7 @@ import com.axiope.search.WorkspaceSearchConfig;
 import com.axiope.search.WorkspaceSearchInputValidator;
 import com.researchspace.Constants;
 import com.researchspace.api.v1.model.ApiInventorySearchResult;
+import com.researchspace.booking.service.BookableInstruments;
 import com.researchspace.core.util.ISearchResults;
 import com.researchspace.dao.InstrumentTemplateDao;
 import com.researchspace.dao.SampleTemplateDao;
@@ -32,6 +33,7 @@ import com.researchspace.model.core.GlobalIdPrefix;
 import com.researchspace.model.core.GlobalIdentifier;
 import com.researchspace.model.dtos.WorkspaceListingConfig;
 import com.researchspace.model.inventory.InventoryRecord;
+import com.researchspace.model.inventory.InventoryRecord.InventoryRecordType;
 import com.researchspace.model.record.BaseRecord;
 import com.researchspace.properties.IPropertyHolder;
 import com.researchspace.service.FolderManager;
@@ -74,6 +76,7 @@ public class SearchManagerImpl implements SearchManager {
   private @Autowired InventoryPermissionUtils invPermissionUtils;
   private @Autowired MessageSourceUtils messages;
   private @Autowired IPropertyHolder properties;
+  private @Autowired BookableInstruments bookableInstruments;
 
   private ISearchResults<BaseRecord> getAttachments(WorkspaceListingConfig input, User user)
       throws IOException {
@@ -222,6 +225,7 @@ public class SearchManagerImpl implements SearchManager {
       GlobalIdentifier parentOid,
       String ownedBy,
       InventorySearchDeletedOption deletedOption,
+      Boolean bookable,
       PaginationCriteria<InventoryRecord> pgCrit,
       User user) {
 
@@ -238,11 +242,16 @@ public class SearchManagerImpl implements SearchManager {
     if (deletedOption != null) {
       searchConfig.setDeletedOption(deletedOption);
     }
+    if (bookable != null) {
+      searchConfig.restrictIdsOfType(
+          InventoryRecordType.INSTRUMENT, bookableInstruments.idsFor(user), bookable);
+    }
 
+    boolean filterOnly = bookable != null && StringUtils.isBlank(searchQuery);
     List<String> options = new ArrayList<>();
     List<String> terms = new ArrayList<>();
     options.add(SearchConstants.INVENTORY_SEARCH_OPTION);
-    terms.add(adjustUserSearchQueryForBestResults(searchQuery));
+    terms.add(filterOnly ? "" : adjustUserSearchQueryForBestResults(searchQuery));
     if (parentOid != null) {
       if (GlobalIdPrefix.BA.equals(parentOid.getPrefix())) {
         List<String> basketContentIds =
@@ -270,15 +279,18 @@ public class SearchManagerImpl implements SearchManager {
     searchConfig.setOptions(options.toArray(new String[0]));
     searchConfig.setTerms(terms.toArray(new String[0]));
 
-    InventorySearchInputValidator validator =
-        new InventorySearchInputValidator(
-            user,
-            properties.getUserMinSearchTermLength(),
-            properties.getSysadminMinSearchTermLength());
-    Errors errors = new BeanPropertyBindingResult(searchConfig, "MyObject");
-    validator.validate(searchConfig, errors);
-    if (errors.hasErrors()) {
-      throwIAEWithResolvedErrors(errors);
+    // A Booking filter needs no text; real search terms retain all existing validation.
+    if (!filterOnly) {
+      InventorySearchInputValidator validator =
+          new InventorySearchInputValidator(
+              user,
+              properties.getUserMinSearchTermLength(),
+              properties.getSysadminMinSearchTermLength());
+      Errors errors = new BeanPropertyBindingResult(searchConfig, "MyObject");
+      validator.validate(searchConfig, errors);
+      if (errors.hasErrors()) {
+        throwIAEWithResolvedErrors(errors);
+      }
     }
 
     ISearchResults<? extends InventoryRecord> foundResults =
