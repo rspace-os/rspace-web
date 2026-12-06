@@ -45,6 +45,10 @@
     "enabled": true,
     "rules": {
       "preset": "recommended",
+      "performance": {
+        "noBarrelFile": "error",
+        "noReExportAll": "error"
+      },
       "style": {
         "noJsxLiterals": "error",
         "noRestrictedImports": {
