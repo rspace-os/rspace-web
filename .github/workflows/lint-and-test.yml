@@ -156,6 +156,10 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      # Fail when the lockfile could be deduplicated; fix with `pnpm dedupe`.
+      - name: Lockfile dedupe check
+        run: pnpm dedupe --check
+
       # Biome lint + format check over the changed JS/TS/CSS frontend, run
       # before tsc. lint:ci uses --error-on-warnings --diagnostic-level=info, so
       # any Biome info/warning/error fails the run.
@@ -183,6 +187,11 @@ jobs:
           pnpm run i18n:check
           pnpm run i18n:types:check
           pnpm run i18n:lint
+
+      # Relative links in tracked Markdown resolve; no new duplicate ADR numbers.
+      - name: Docs check
+        if: ${{ !cancelled() }}
+        run: pnpm run docs:check
 
   backend-checks:
     runs-on: ubuntu-latest

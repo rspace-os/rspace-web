@@ -1,6 +1,7 @@
 import TextField from "@mui/material/TextField";
 import type React from "react";
-import SecretField, { type Secret } from "../../../components/Inputs/SecretField";
+import type { Secret } from "@/util/secret";
+import SecretField from "../../../components/Inputs/SecretField";
 
 type IdentifierSettingFieldArgs = {
   secret: boolean;
