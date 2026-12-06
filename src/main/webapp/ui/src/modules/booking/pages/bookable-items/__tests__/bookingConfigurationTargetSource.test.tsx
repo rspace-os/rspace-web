@@ -12,9 +12,11 @@ describe("bookingConfigurationTargetSource", () => {
     const queries: (string | null)[] = [];
     server.use(
       http.get("/api/v2/booking-configuration-targets", ({ request }) => {
-        queries.push(new URL(request.url).searchParams.get("q"));
+        const query = new URL(request.url).searchParams.get("q");
+        queries.push(query);
+        // The source is browsable, so mounting also lists with an empty term; only the lookup may restore.
         return HttpResponse.json({
-          docs: [{ id: 12, name: "Confocal microscope", globalId: "IN12", deleted: false }],
+          docs: query === "IN12" ? [{ id: 12, name: "Confocal microscope", globalId: "IN12", deleted: false }] : [],
         });
       }),
     );
@@ -32,6 +34,6 @@ describe("bookingConfigurationTargetSource", () => {
     await waitFor(() =>
       expect(screen.getByRole("combobox", { name: "Booking target" })).toHaveValue("Confocal microscope"),
     );
-    expect(queries).toEqual(["IN12"]);
+    expect(queries.filter((query) => query !== "" && query !== null)).toEqual(["IN12"]);
   });
 });
