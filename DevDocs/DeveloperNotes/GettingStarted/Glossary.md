@@ -616,7 +616,7 @@ slowed down by the volume of the existing code.
 ### Posthog
 
 A third-party tool for collecting and analysing analytics data from across a
-fleet of deployed servers. Their website is [posthog.com](posthog.com).
+fleet of deployed servers. Their website is [posthog.com](https://posthog.com).
 
 ### Predicate
 

@@ -63,7 +63,7 @@ different set of APIs for saving and deleting those configurations.
 #### 1.1 TypeScript type
 
 In each case, the first step is to declare the type of the credentials. The file
-[./useIntegrationsEndpoint.js](useIntegrationsEndpoint.js) exports a custom
+[./useIntegrationsEndpoint.js](useIntegrationsEndpoint.ts) exports a custom
 react hook that performs all of the network calls. As part of this, it
 deserialises and serialises the JSON into a shape that can be type checked by
 TypeScript. By converting the data into a new shape, we're able to leverage the
@@ -233,7 +233,7 @@ the dialog, but for other text use `<Typograph variant="body2">` from MUI.
 For OAuth-based integrations, this is when a "Connect" button needs to be added
 that triggers the opening of a new window for the user to authenticate. For
 examples, take a look at [Clustermarket](integrations/Clustermarket.tsx) or
-[protocols.io](integrations/ProtocolsIO.js). Those files provide an explanation
+[protocols.io](integrations/ProtocolsIO.tsx). Those files provide an explanation
 of how the authentication flow works and respective changes that need to be made
 to the pages that RSpace renders after the user has authenticated.
 
@@ -243,8 +243,8 @@ they typically abstract out this code into a separate component, partially for
 code clarity and partially so that the Optional wrapper around each
 configuration option can be handled separately with `OptionalArray.all`. For
 examples of how these dialogs are implemented, take a look at
-[GitHub](integrations/GitHub.js), [Slack](integrations/Slack.js), or
-[Dataverse](integrations/Dataverse.js). One thing to be aware of about these
+[GitHub](integrations/GitHub.tsx), [Slack](integrations/Slack.tsx), or
+[Dataverse](integrations/Dataverse.tsx). One thing to be aware of about these
 dialogs is that they bring in the `useIntegrationsEndpoint` custom hook, as
 opposed to the other integration dialogs which just use the passed in `update`
 prop to make API calls. This is because whilst `update` needs to be passed down
@@ -254,7 +254,7 @@ the state themselves.
 
 #### A note on mobx
 
-When [./App.js](App.js) calls `useIntegrationsEndpoint`, it wraps the resulting
+When [./App.js](App.tsx) calls `useIntegrationsEndpoint`, it wraps the resulting
 data in both a `FetchingData.Fetched` wrapper and a `mobx` observable one. The
 former isn't significant when adding new integrations -- only something to pay
 attention to when making changes to the whole page -- but the use of mobx is
