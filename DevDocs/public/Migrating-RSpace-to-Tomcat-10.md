@@ -5,4 +5,4 @@ Ubuntu 24, which installs Tomcat 10 by default. You may also consider running RS
 check our [rspace-docker](https://github.com/rspace-os/rspace-docker) project.
 
 We plan to update this doc with more details, but for now if you need help with upgrading Ubuntu or migrating Tomcat,
-please contact [support@researchspace.com](support@researchspace.com).
+please contact [support@researchspace.com](mailto:support@researchspace.com).
