@@ -5,7 +5,12 @@ import static java.util.stream.Collectors.joining;
 import static java.util.stream.Collectors.toList;
 import static java.util.stream.Collectors.toMap;
 
-import com.researchspace.model.*;
+import com.researchspace.model.Community;
+import com.researchspace.model.Group;
+import com.researchspace.model.GroupType;
+import com.researchspace.model.Role;
+import com.researchspace.model.RoleInGroup;
+import com.researchspace.model.User;
 import com.researchspace.model.audittrail.AuditAction;
 import com.researchspace.model.audittrail.AuditTrailService;
 import com.researchspace.model.audittrail.GenericEvent;

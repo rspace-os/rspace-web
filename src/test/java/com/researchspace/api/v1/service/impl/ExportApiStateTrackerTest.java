@@ -1,7 +1,7 @@
 package com.researchspace.api.v1.service.impl;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import com.researchspace.archive.ExportRecordList;
 import com.researchspace.core.util.progress.ProgressMonitor;
