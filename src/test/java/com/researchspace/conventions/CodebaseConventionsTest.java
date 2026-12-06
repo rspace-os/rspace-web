@@ -41,6 +41,8 @@ class CodebaseConventionsTest {
   private static final String ASSERTJ_THROWN_BY = "assertThat" + "ThrownBy(";
   private static final String MOCKITO_LENIENT = "lenient" + "()";
   private static final String MOCKITO_LENIENT_STRICTNESS = "Strictness." + "LENIENT";
+  private static final Pattern LOMBOK_EXPERIMENTAL_ON_X =
+      Pattern.compile("\\b(onMethod|onParam|onConstructor)_\\s*=");
 
   private static final Pattern CHANGESET_TAG = Pattern.compile("<changeSet\\b([^>]*)>");
   private static final Pattern ID_ATTRIBUTE = Pattern.compile("\\bid\\s*=\\s*\"([^\"]*)\"");
@@ -113,6 +115,23 @@ class CodebaseConventionsTest {
       }
     }
     assertEquals(Set.of(), violations);
+  }
+
+  @Test
+  void codeDoesNotUseExperimentalLombokOnX() {
+    Set<String> violations = new TreeSet<>();
+    for (Path root : List.of(MAIN_JAVA, TEST_JAVA)) {
+      for (Path file : javaFiles(root)) {
+        if (LOMBOK_EXPERIMENTAL_ON_X.matcher(read(file)).find()) {
+          violations.add(file.toString());
+        }
+      }
+    }
+    assertEquals(
+        Set.of(),
+        violations,
+        "Lombok's onMethod_/onParam_/onConstructor_ are experimental; write the annotated member by"
+            + " hand.");
   }
 
   @Test
