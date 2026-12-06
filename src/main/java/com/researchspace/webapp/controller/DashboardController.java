@@ -20,15 +20,24 @@ import com.researchspace.model.field.ErrorList;
 import com.researchspace.model.views.ServiceOperationResult;
 import com.researchspace.service.CommunicationManager;
 import com.researchspace.service.IMessageAndNotificationTracker;
+import com.researchspace.service.NotificationContentCustomizer;
 import com.researchspace.service.RSpaceRequestManager;
 import com.researchspace.service.SystemPropertyPermissionManager;
+import com.researchspace.session.SessionAttributeUtils;
+import jakarta.servlet.http.HttpSession;
 import java.security.Principal;
+import java.time.DateTimeException;
+import java.time.ZoneId;
 import java.util.Collection;
 import java.util.Date;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.TimeZone;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -46,13 +55,14 @@ public class DashboardController extends BaseController {
   private @Autowired RSpaceRequestManager reqStatusUpdateMgr;
   private @Autowired CommunicationManager commService;
   private @Autowired IMessageAndNotificationTracker tracker;
+  private @Autowired List<NotificationContentCustomizer> notificationContentCustomizers;
 
   @GetMapping
-  public String dashboard(Model model, Principal principal) {
+  public String dashboard(Model model, Principal principal, HttpSession session) {
     PaginationCriteria<CommunicationTarget> pgCrit =
         PaginationCriteria.createDefaultForClass(CommunicationTarget.class);
     doMessageListingAndPrepareView(model, principal, pgCrit);
-    doNotificationListingAndPrepareView(model, principal, pgCrit);
+    doNotificationListingAndPrepareView(model, principal, pgCrit, session);
     User user = getUserByUsername(principal.getName());
     setPublicationAllowed(model, user);
     return "dashboard/dashboard";
@@ -254,13 +264,19 @@ public class DashboardController extends BaseController {
    */
   @GetMapping("/ajax/listNotifications")
   public String listNotifications(
-      Model model, Principal principal, PaginationCriteria<CommunicationTarget> pgCrit) {
-    doNotificationListingAndPrepareView(model, principal, pgCrit);
+      Model model,
+      Principal principal,
+      PaginationCriteria<CommunicationTarget> pgCrit,
+      HttpSession session) {
+    doNotificationListingAndPrepareView(model, principal, pgCrit, session);
     return "dashboard/notifications_ajax";
   }
 
   private void doNotificationListingAndPrepareView(
-      Model model, Principal principal, PaginationCriteria<CommunicationTarget> pgCrit) {
+      Model model,
+      Principal principal,
+      PaginationCriteria<CommunicationTarget> pgCrit,
+      HttpSession session) {
     configurePagination(pgCrit);
     Date timeOfListing = new Date();
     ISearchResults<Notification> notificns =
@@ -274,10 +290,51 @@ public class DashboardController extends BaseController {
 
     model.addAttribute("paginationList", paginationList);
     model.addAttribute("notificationList", notificns.getResults());
+    model.addAttribute(
+        "customNotificationMessages",
+        customNotificationMessages(notificns.getResults(), principal.getName(), session));
     // this is a timestamp on the search; any subsequent request from the
     // client to delete all notifications will only delete those earlier
     // than this date,
     model.addAttribute("timeOfListing", timeOfListing.getTime());
+  }
+
+  /**
+   * Dashboard messages from the customizers of the listed notification types, keyed by notification
+   * ID; other notifications show their stored message.
+   */
+  Map<Long, String> customNotificationMessages(
+      List<Notification> notifications, String username, HttpSession session) {
+    Map<Long, String> messages = new HashMap<>();
+    User viewer = null;
+    for (NotificationContentCustomizer customizer : notificationContentCustomizers) {
+      List<Notification> supported =
+          notifications.stream()
+              .filter(notification -> customizer.supports(notification.getNotificationType()))
+              .toList();
+      if (supported.isEmpty()) {
+        continue;
+      }
+      if (viewer == null) {
+        viewer = getUserByUsername(username);
+      }
+      messages.putAll(
+          customizer.dashboardMessages(
+              supported, viewer, LocaleContextHolder.getLocale(), browserZone(session)));
+    }
+    return messages;
+  }
+
+  private ZoneId browserZone(HttpSession session) {
+    Object sessionTimezone = session.getAttribute(SessionAttributeUtils.TIMEZONE);
+    if (!(sessionTimezone instanceof TimeZone timeZone)) {
+      return null;
+    }
+    try {
+      return ZoneId.of(timeZone.getID());
+    } catch (DateTimeException ex) {
+      return null;
+    }
   }
 
   /**
