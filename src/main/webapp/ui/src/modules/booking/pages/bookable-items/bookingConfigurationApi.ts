@@ -7,6 +7,7 @@ import {
 import {
   deleteBookingConfiguration as generatedDeleteBookingConfiguration,
   updateBookingConfiguration as generatedUpdateBookingConfiguration,
+  getListBookingConfigurationsQueryOptions,
   getListBookingConfigurationsSuspenseQueryOptions,
   listBookingConfigurations,
 } from "@/modules/common/api/v2/generated/booking-configurations/booking-configurations";
@@ -94,14 +95,6 @@ export function fetchBookingConfigurationDetailsByTarget(
 ): Promise<BookingConfiguration> {
   return fetchBookingConfigurationByTarget(globalId, signal);
 }
-export async function findBookingConfigurationByTarget(
-  globalId: string,
-  signal?: AbortSignal,
-): Promise<BookingConfiguration | null> {
-  const documents = (await listByTarget(globalId, signal)).docs.map(mapBookingConfiguration);
-  if (documents.length > 1) throw new Error(`Expected at most one booking configuration for ${globalId}`);
-  return documents[0] ?? null;
-}
 function matchingConfiguration(globalId: string, documents: BookingConfiguration[]): BookingConfiguration | null {
   if (documents.length > 1) throw new Error(`Expected exactly one booking configuration for ${globalId}`);
   return documents[0]?.target?.globalId === globalId ? documents[0] : null;
@@ -112,6 +105,16 @@ export function bookingConfigurationTargetQuery(globalId: string) {
       queryFn: ({ signal }) => listByTarget(globalId, signal),
       retry: retryUnlessClientError,
       // No single match reads as null, so the page shows "not found" itself instead of the error boundary.
+      select: (result) => matchingConfiguration(globalId, result.docs.map(mapBookingConfiguration)),
+    },
+  });
+}
+
+/** The same read as `bookingConfigurationTargetQuery`, for a caller that must not suspend; null when none matches. */
+export function optionalBookingConfigurationTargetQuery(globalId: string) {
+  return getListBookingConfigurationsQueryOptions<BookingConfiguration | null>(parameters(globalId), {
+    query: {
+      queryFn: ({ signal }) => listByTarget(globalId, signal),
       select: (result) => matchingConfiguration(globalId, result.docs.map(mapBookingConfiguration)),
     },
   });

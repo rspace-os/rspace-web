@@ -18,6 +18,7 @@ import {
   formatAgendaPeriod,
   instantToWallClockMinute,
   isPlainDate,
+  nowPosition,
   resolveWallClock,
   sliceAcrossZonedDay,
   wallClockDraftFromInstants,
@@ -145,5 +146,15 @@ describe("bookingTime", () => {
     const period = formatAgendaPeriod("2026-08-18T08:00:00Z", "2026-08-18T09:00:00Z", "Europe/Berlin", "en-GB");
 
     expect(period.split("GMT+2")).toHaveLength(2);
+  });
+});
+
+describe("nowPosition", () => {
+  test("places the window's own end inside only when asked", () => {
+    expect(nowPosition(9, 10, 20, true)).toBe("before");
+    expect(nowPosition(10, 10, 20, false)).toBe("inside");
+    expect(nowPosition(20, 10, 20, true)).toBe("inside");
+    expect(nowPosition(20, 10, 20, false)).toBe("after");
+    expect(nowPosition(21, 10, 20, true)).toBe("after");
   });
 });

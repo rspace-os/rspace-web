@@ -14,7 +14,7 @@ import type { BookingConfigurationLifecycleAction } from "./BookingConfiguration
 import type { BookingConfiguration } from "./bookingConfiguration";
 import { bookingConfigurationTargetQuery } from "./bookingConfigurationApi";
 
-const bookableItemTabs = ["details", "audit", "access"] as const;
+const bookableItemTabs = ["bookings", "details", "audit", "access"] as const;
 export type BookableItemTab = (typeof bookableItemTabs)[number];
 
 export function isBookableItemTab(value: unknown): value is BookableItemTab {
@@ -62,7 +62,7 @@ export function useLoadedBookableItemPageActions({ configuration, globalId }: Lo
   const setTab = (next: BookableItemTab) =>
     void navigate({
       to: "/booking/bookable-items/$globalId/{-$tab}",
-      params: { globalId, tab: next },
+      params: { globalId, tab: next === "bookings" ? undefined : next },
       search: editing ? { edit: true } : {},
       replace: true,
       resetScroll: false,
