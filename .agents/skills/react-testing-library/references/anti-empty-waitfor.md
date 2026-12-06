@@ -14,7 +14,7 @@ Passing an empty callback or no callback to `waitFor` is meaningless. The test p
 ```tsx
 render(<AsyncForm />)
 
-await userEvent.click(screen.getByRole('button', { name: /submit/i }))
+await userEvent.click(screen.getByRole('button', { name: 'Submit' }))
 await waitFor(() => {})
 // Waits for nothing, passes immediately
 
@@ -28,7 +28,7 @@ expect(screen.getByText('Submitted!')).toBeInTheDocument()
 render(<AsyncForm />)
 
 const user = userEvent.setup()
-await user.click(screen.getByRole('button', { name: /submit/i }))
+await user.click(screen.getByRole('button', { name: 'Submit' }))
 
 expect(await screen.findByText('Submitted!')).toBeInTheDocument()
 // Properly waits for text to appear
@@ -38,7 +38,7 @@ expect(await screen.findByText('Submitted!')).toBeInTheDocument()
 
 ```tsx
 const user = userEvent.setup()
-await user.click(screen.getByRole('button', { name: /submit/i }))
+await user.click(screen.getByRole('button', { name: 'Submit' }))
 
 await waitFor(() => {
   expect(mockSubmit).toHaveBeenCalled()

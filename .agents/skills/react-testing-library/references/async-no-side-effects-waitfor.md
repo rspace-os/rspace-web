@@ -15,7 +15,7 @@ Never perform user interactions or other side effects inside `waitFor`. The call
 render(<Counter />)
 
 await waitFor(() => {
-  userEvent.click(screen.getByRole('button', { name: /increment/i }))
+  userEvent.click(screen.getByRole('button', { name: 'Increment' }))
   expect(screen.getByText('Count: 1')).toBeInTheDocument()
 })
 // Button clicked on every retry - count keeps incrementing!
@@ -27,7 +27,7 @@ await waitFor(() => {
 render(<Counter />)
 
 const user = userEvent.setup()
-await user.click(screen.getByRole('button', { name: /increment/i }))
+await user.click(screen.getByRole('button', { name: 'Increment' }))
 
 expect(await screen.findByText('Count: 1')).toBeInTheDocument()
 // Click once, wait for result
@@ -39,7 +39,7 @@ expect(await screen.findByText('Count: 1')).toBeInTheDocument()
 const user = userEvent.setup()
 
 await user.type(screen.getByLabelText('Name'), 'John')
-await user.click(screen.getByRole('button', { name: /submit/i }))
+await user.click(screen.getByRole('button', { name: 'Submit' }))
 
 expect(await screen.findByText('Saved!')).toBeInTheDocument()
 ```

@@ -33,7 +33,7 @@ test('counter increments', async () => {
   const user = userEvent.setup()
 
   expect(screen.getByText('Count: 0')).toBeInTheDocument()
-  await user.click(screen.getByRole('button', { name: /increment/i }))
+  await user.click(screen.getByRole('button', { name: 'Increment' }))
   expect(screen.getByText('Count: 1')).toBeInTheDocument()
 })
 // Tests what user sees and does
