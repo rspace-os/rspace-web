@@ -1,7 +1,6 @@
 package com.researchspace.service.inventory.impl;
 
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.containsString;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.when;
 
@@ -48,11 +47,10 @@ class SampleApiManagerImplDeletedTemplateTest {
     when(messages.getMessage("errors.inventory.template.deleted", new Object[] {7L}))
         .thenReturn("Sample template 7 is in the trash and cannot be used.");
 
-    assertThat(
+    IllegalArgumentException thrown =
         assertThrows(
-                IllegalArgumentException.class,
-                () -> sampleApiMgr.createNewApiSample(sampleFromTemplate(7L), user))
-            .getMessage(),
-        containsString("is in the trash"));
+            IllegalArgumentException.class,
+            () -> sampleApiMgr.createNewApiSample(sampleFromTemplate(7L), user));
+    assertThat(thrown.getMessage()).contains("is in the trash");
   }
 }
