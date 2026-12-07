@@ -180,6 +180,25 @@ public class FigshareRSpaceRepositoryMockServerTest {
     mockServer.verify();
   }
 
+  @Test
+  @DisplayName("A refused article creation shows Figshare's own message")
+  void refusedArticleCreationShowsFigsharesMessage() {
+    mockServer
+        .expect(requestTo(BASE_URL + "/account/items"))
+        .andExpect(method(HttpMethod.POST))
+        .andRespond(
+            withStatus(HttpStatus.UNPROCESSABLE_ENTITY)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body("{\"message\": \"Item type not available\", \"code\": \"InvalidItemType\"}"));
+
+    RepositoryOperationResult result =
+        repo.submitDeposit(mockDepositor(), tempFile, testMetadata(), null);
+
+    assertFalse(result.isSucceeded());
+    assertEquals("Deposit to Figshare failed: Item type not available", result.getMessage());
+    mockServer.verify();
+  }
+
   // --- mock server expectation helpers ---
 
   private void expectCreateArticle() {

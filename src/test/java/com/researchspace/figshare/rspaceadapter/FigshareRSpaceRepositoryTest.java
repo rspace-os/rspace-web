@@ -36,6 +36,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClientException;
 
 @ExtendWith(MockitoExtension.class)
@@ -217,6 +219,32 @@ public class FigshareRSpaceRepositoryTest {
     assertEquals(
         "Deposit succeeded, but publishing failed: Item is missing a category",
         result.getMessage());
+  }
+
+  @Test
+  void publishRefusedByAnExceptionStillReportsTheDepositWithItsLink() throws MalformedURLException {
+    FigshareRSpaceRepository repo = new FigshareRSpaceRepository();
+    repo.setFigshare(figshare);
+    repo.setMessages(new MessageSourceUtils(new JsonMessageSource()));
+    ArticlePost toPost = ArticlePost.builder().title("title").build();
+    Location loc =
+        new Location(
+            new URL("https://api.figshare.com/v3/account/items/1234"), emptyList(), "1234");
+    when(figshare.createArticle(toPost)).thenReturn(loc);
+    when(figshare.createPrivateArticleLink(loc.getId()))
+        .thenReturn(new PrivateArticleLink(new URL("https://figshare.com/s/abc123"), null));
+    when(figshare.publishArticle(loc.getId()))
+        .thenThrow(new HttpClientErrorException(HttpStatus.FORBIDDEN, "Not your item"));
+    SubmissionMetadata meta = new SubmissionMetadata();
+    meta.setPublish(true);
+
+    RepositoryOperationResult result =
+        repo.doPost(new File("src/test/resources/test.txt"), toPost, meta);
+
+    assertTrue(result.isSucceeded());
+    assertEquals("https://figshare.com/s/abc123", result.getUrl().toString());
+    assertEquals(
+        "Deposit succeeded, but publishing failed: 403 Not your item", result.getMessage());
   }
 
   private List<Author> postedAuthors(String... names) {

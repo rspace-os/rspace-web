@@ -172,7 +172,7 @@ public class FigshareRSpaceRepository implements IRepository, RepositoryConfigur
   }
 
   /** Figshare needs a last name: the last word is the last name, anything before it the first. */
-  static Author toFigshareAuthor(String name) {
+  private static Author toFigshareAuthor(String name) {
     String trimmed = name.trim();
     int lastSpace = trimmed.lastIndexOf(' ');
     if (lastSpace < 0) {
@@ -206,7 +206,19 @@ public class FigshareRSpaceRepository implements IRepository, RepositoryConfigur
       log.info("New article will be at URL {}", link);
 
       if (metadata.isPublish()) {
-        FigshareResponse<Location> published = figshare.publishArticle(articleId.getId());
+        FigshareResponse<Location> published;
+        try {
+          published = figshare.publishArticle(articleId.getId());
+        } catch (RestClientException e) {
+          // the item and its files are already on Figshare, so report the deposit with its link
+          log.warn("Figshare deposit succeeded but publishing failed: {}", e.getMessage());
+          return new RepositoryOperationResult(
+              true,
+              messages.getMessage(
+                  "repository.deposit.publishFailed",
+                  new Object[] {DepositFailureReason.of(messages, e)}),
+              link);
+        }
         if (published.hasError()) {
           feedbackMsg =
               messages.getMessage(
