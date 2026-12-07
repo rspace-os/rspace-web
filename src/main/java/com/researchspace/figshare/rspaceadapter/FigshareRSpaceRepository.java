@@ -36,6 +36,8 @@ import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -366,7 +368,16 @@ public class FigshareRSpaceRepository implements IRepository, RepositoryConfigur
   }
 
   public void setCategories(List<FigshareCategory> categories) {
-    this.categories = sortedCopy(categories, comparing(FigshareCategory::getTitle));
+    // Figshare refuses a parent category on an item (it flags them is_selectable: false, which
+    // the client's model does not carry), so a category is treated as a parent when another
+    // category names it as parent. A custom file listing a selectable parent with its children
+    // would lose that parent.
+    Set<Long> parentIds =
+        categories.stream().map(FigshareCategory::getParentId).collect(Collectors.toSet());
+    this.categories =
+        sortedCopy(
+            categories.stream().filter(c -> !parentIds.contains(c.getId())).toList(),
+            comparing(FigshareCategory::getTitle));
   }
 
   private static <T> List<T> sortedCopy(List<T> items, Comparator<? super T> order) {

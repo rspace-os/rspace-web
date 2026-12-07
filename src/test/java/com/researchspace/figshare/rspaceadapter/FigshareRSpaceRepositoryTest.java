@@ -275,7 +275,8 @@ public class FigshareRSpaceRepositoryTest {
     List<FigshareCategory> categories = repoAdapter.getFigshareCategories();
     List<FigshareLicense> licenses = repoAdapter.getFigshareLicenses();
 
-    assertTrue(categories.size() == 5);
+    assertEquals(4, categories.size());
+    assertThat(categories).extracting(FigshareCategory::getTitle).doesNotContain("Defence");
     assertTrue(categories.stream().anyMatch(s -> s.getTitle().equals("Science")));
 
     assertTrue(licenses.size() == 17);
@@ -295,6 +296,32 @@ public class FigshareRSpaceRepositoryTest {
     assertThat(repoAdapter.getLicenseConfigInfo().getLicenses())
         .extracting(l -> l.getLicenseDefinition().getName())
         .containsExactly("Alpha", "Zeta");
+  }
+
+  @Test
+  void parentCategoriesAreNotOfferedAsSubjects() {
+    FigshareCategory parent = new FigshareCategory(PARENT_CATEGORY_ID, 0L, "parent");
+    FigshareCategory noParentId = new FigshareCategory(4L, null, "c4");
+
+    repoAdapter.setCategories(List.of(parent, C2, noParentId, C1));
+
+    assertThat(repoAdapter.getFigshareCategories()).containsExactly(C1, C2, noParentId);
+    assertThat(repoAdapter.getSubjects())
+        .extracting(Subject::getName)
+        .containsExactly("c1", "c2", "c4");
+  }
+
+  @Test
+  void aSubjectNamedLikeItsParentIsSentAsTheChild() {
+    FigshareCategory parent = new FigshareCategory(10L, 0L, "Theology");
+    FigshareCategory child = new FigshareCategory(11L, 10L, "Theology");
+    repoAdapter.setCategories(List.of(parent, child));
+    SubmissionMetadata meta = createMetadata();
+    meta.setSubjects(toList("Theology"));
+
+    repoAdapter.submitDeposit(null, new File("any"), meta, null);
+
+    assertThat(repoAdapter.toPost.getCategories()).containsExactly(11L);
   }
 
   @Test

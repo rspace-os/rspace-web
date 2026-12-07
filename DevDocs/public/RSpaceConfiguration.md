@@ -333,7 +333,7 @@ The following optional properties enable RSpace to connect to Github API (if thi
 The following optional properties enable RSpace to connect to Figshare API (if this integration is enabled):
 * **figshare.id** Client id of Figshare App registered for given RSpace instance
 * **figshare.secret** Client secret of Figshare App registered for given RSpace instance
-* **figshare.categories.path** An optional file path of a static json file representing custom figshare categories selectable when making an export to figshare
+* **figshare.categories.path** An optional file path of a static json file representing custom figshare categories selectable when making an export to figshare. A category that is the parent of another category in the file is not offered, because Figshare does not accept a parent category on an item
 * **figshare.licenses.path** The optional file path of a static json file representing custom figshare licenses selectable when making an export to figshare
 
 The following optional properties allow configuring RSpace integration with Dataverse:
