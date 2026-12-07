@@ -192,6 +192,15 @@ public class IRODSClient extends NfsAbstractClient implements WritableNfsClient 
   }
 
   @Override
+  public boolean isFolder(NfsTarget nfsTarget) throws NfsException {
+    try {
+      return jargonFacade.isCollection(nfsTarget.getPath(), irodsAccount);
+    } catch (JargonException e) {
+      throw new NfsException("Error reading the type of: " + nfsTarget, e);
+    }
+  }
+
+  @Override
   public String uploadFile(File source, String destDirectoryPath) {
     throw new UnsupportedOperationException(
         "IRODSClient.uploadFile primitive not yet wired up; use uploadFilesToNfs for now");

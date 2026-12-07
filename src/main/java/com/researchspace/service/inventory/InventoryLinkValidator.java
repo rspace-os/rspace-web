@@ -44,6 +44,7 @@ public class InventoryLinkValidator {
   /**
    * True when both name the same Filestore item, comparing the stored path with the canonical form
    * of the incoming one, so an untouched link is not sent back through the write path. A payload
+   * without the file's own filestore id keeps the stored one; a different id is a change. A payload
    * that also names a Global ID or a version pin is never the same, so the write path refuses it.
    */
   public static boolean isSameFilestoreTarget(ApiInventoryLink incoming, InventoryLink existing) {
@@ -53,7 +54,9 @@ public class InventoryLinkValidator {
         && existing.isFilestoreTarget()
         && existing.getFilestoreId().equals(incoming.getFilestoreTarget().getFilestoreId())
         && InventoryLink.canonicalRemotePath(incoming.getFilestoreTarget().getRemotePath())
-            .equals(existing.getTargetRemotePath());
+            .equals(existing.getTargetRemotePath())
+        && (incoming.getFilestoreTarget().getNfsId() == null
+            || incoming.getFilestoreTarget().getNfsId().equals(existing.getTargetNfsId()));
   }
 
   private static final Set<GlobalIdPrefix> ALLOWED_TARGET_PREFIXES =

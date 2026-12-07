@@ -6,6 +6,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.researchspace.api.v1.model.ApiInventoryLink;
 import com.researchspace.api.v1.model.ApiInventoryLinkFilestoreTarget;
+import com.researchspace.model.User;
+import com.researchspace.model.inventory.field.InventoryLink;
+import com.researchspace.testutils.GalleryFilestoreTestUtils;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.validation.BeanPropertyBindingResult;
@@ -249,5 +252,23 @@ class InventoryLinkValidatorTest {
 
       assertFalse(errors.hasErrors(), path);
     }
+  }
+
+  @Test
+  void aPayloadWithoutTheFilesOwnIdKeepsTheStoredOneButAnotherIdIsAChange() {
+    InventoryLink stored = new InventoryLink();
+    stored.setFilestoreTarget(
+        GalleryFilestoreTestUtils.createS3FileSystemAndFileStore(12L, "My S3", new User("o")),
+        "/XRD/run.dat",
+        42L);
+    ApiInventoryLink incoming = filestoreLink(12L, "/XRD/run.dat");
+
+    assertTrue(InventoryLinkValidator.isSameFilestoreTarget(incoming, stored));
+
+    incoming.getFilestoreTarget().setNfsId(42L);
+    assertTrue(InventoryLinkValidator.isSameFilestoreTarget(incoming, stored));
+
+    incoming.getFilestoreTarget().setNfsId(43L);
+    assertFalse(InventoryLinkValidator.isSameFilestoreTarget(incoming, stored));
   }
 }

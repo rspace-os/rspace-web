@@ -185,7 +185,6 @@ import com.researchspace.service.impl.JoinExistingCollGroupRequestUpdateHandler;
 import com.researchspace.service.impl.JoinGroupRequestUpdateHandler;
 import com.researchspace.service.impl.LoadUsersFromCSVOnStartUpInitialisor;
 import com.researchspace.service.impl.LoggingInitializer;
-import com.researchspace.service.impl.LuceneSearchIndexInitialisor;
 import com.researchspace.service.impl.MessageAndNotificationTracker;
 import com.researchspace.service.impl.MessageOrRequestCreatorManagerImpl;
 import com.researchspace.service.impl.MovePermissionChecker;
@@ -496,11 +495,6 @@ public abstract class BaseConfig {
   @Bean
   public IApplicationInitialisor loadfromCSV() {
     return new LoadUsersFromCSVOnStartUpInitialisor();
-  }
-
-  @Bean
-  public IApplicationInitialisor indexer() {
-    return new LuceneSearchIndexInitialisor();
   }
 
   @Bean

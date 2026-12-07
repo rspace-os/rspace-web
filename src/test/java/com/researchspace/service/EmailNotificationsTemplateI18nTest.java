@@ -140,17 +140,14 @@ class EmailNotificationsTemplateI18nTest {
   @Test
   void repoDepositSuccessRendersI18nText() {
     Map<String, Object> model = new HashMap<>();
-    model.put(
-        "result",
-        Map.of(
-            "succeeded", true,
-            "message", "Deposited successfully.",
-            "url", "https://zenodo.org/r/1"));
+    model.put("result", Map.of("succeeded", true, "message", "Deposited successfully."));
+    model.put("url", "https://zenodo.org/r/1");
     model.put("app", Map.of("label", "Zenodo"));
 
     String out = templates.render("repoDepositCompleteNotification.vm", model);
     assertThat(out).as("rendered: " + out).contains("is complete");
     assertThat(out).as("rendered: " + out).contains("Zenodo");
+    assertThat(out).as("rendered: " + out).contains("href=\"https://zenodo.org/r/1\"");
   }
 
   @Test
