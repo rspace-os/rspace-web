@@ -78,7 +78,7 @@ Every spec file runs in every engine.
 - Give MUI `SvgIcon` a `titleAccess`, then query role `img` by name.
   Bare `aria-label` leaves it `aria-hidden`.
 - Give MUI `Select` inside `FormField` an accessible name through
-  `SelectDisplayProps`; query by role and name as required by `AGENTS.md`.
+  `SelectDisplayProps`; query by role and name.
 - Modifier clicks need `userEvent.click(el, { modifiers: ["Shift"] })`;
   keyboard-hold syntax loses the modifier flag.
 - Use `expect.poll` for post-action network assertions to avoid PUT/DELETE races.

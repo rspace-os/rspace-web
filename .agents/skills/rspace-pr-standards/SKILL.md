@@ -74,7 +74,8 @@ write, not after review. AGENTS.md still applies; this skill adds to it. Read
   for `*.spec.tsx`.
 - Add the fewest tests that cover the change's behaviour, and no tests that
   restate the code. Do not add regression tests for unreleased code that
-  nothing calls yet; keep the checks AGENTS.md requires.
+  nothing calls yet; keep checks needed for security, accessibility or data
+  safety.
 - In tests you add or rewrite, mock HTTP with MSW handlers, not `fetch` or
   Axios mocks; leave untouched tests alone.
 - Split test files that cover several units. Around 200 lines is a signal to
