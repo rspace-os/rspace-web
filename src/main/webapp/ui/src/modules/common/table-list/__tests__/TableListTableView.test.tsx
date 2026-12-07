@@ -137,9 +137,9 @@ describe("TableList table view", () => {
     expect(bookerCells).toEqual(["Ada", "Grace", "Linus"]);
   });
 
-  it("sorts a client-side date-time column of instants through its header control", async () => {
+  it("sorts a client-side date-time column of instants through its header control, with blank values together", async () => {
     const user = userEvent.setup();
-    type TimedRecord = { id: string; title: string; modifiedAt: Temporal.Instant };
+    type TimedRecord = { id: string; title: string; modifiedAt?: Temporal.Instant | null };
     const timedConfig = resolveCollectionConfig<TimedRecord>({
       slug: "timedRecords",
       idField: "id",
@@ -154,8 +154,10 @@ describe("TableList table view", () => {
     } satisfies CollectionConfig<TimedRecord>);
     const timedRows: readonly TimedRecord[] = [
       { id: "1", title: "Middle", modifiedAt: Temporal.Instant.from("2026-08-02T10:00:00Z") },
-      { id: "2", title: "Earlier", modifiedAt: Temporal.Instant.from("2026-08-01T10:00:00Z") },
-      { id: "3", title: "Later", modifiedAt: Temporal.Instant.from("2026-08-03T10:00:00Z") },
+      { id: "2", title: "Null", modifiedAt: null },
+      { id: "3", title: "Earlier", modifiedAt: Temporal.Instant.from("2026-08-01T10:00:00Z") },
+      { id: "4", title: "Omitted" },
+      { id: "5", title: "Later", modifiedAt: Temporal.Instant.from("2026-08-03T10:00:00Z") },
     ];
 
     function Harness() {
@@ -185,6 +187,6 @@ describe("TableList table view", () => {
       .getAllByRole("row")
       .slice(1)
       .map((row) => within(row).getAllByRole("cell")[0].textContent);
-    expect(titles).toEqual(["Later", "Middle", "Earlier"]);
+    expect(titles).toEqual(["Later", "Middle", "Earlier", "Null", "Omitted"]);
   });
 });

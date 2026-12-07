@@ -148,6 +148,12 @@ export function RelationshipPicker({
   const searchSources = searchableSources(sources, trimmedTerm);
   const showsOptions = searchSources.length > 0;
   const searchTooShort = hasSearchTerm && !showsOptions;
+  // The shortest term a source not searched yet still needs; infinite when every source searches the term.
+  const nextMinimumSearchLength = hasSearchTerm
+    ? Math.min(
+        ...sources.map((source) => source.minimumSearchLength ?? 1).filter((minimum) => minimum > trimmedTerm.length),
+      )
+    : Number.POSITIVE_INFINITY;
   const labels = {
     idLinkLabel: (globalId: string) => t("relationshipPicker.openRecord", { globalId }),
     unavailableLabel: (value: string) => t("relationshipPicker.unavailable", { value }),
@@ -185,14 +191,15 @@ export function RelationshipPicker({
   }
   let emptyMessage: string;
   if (searchTooShort) {
-    const shortestMinimum = Math.min(...sources.map((source) => source.minimumSearchLength ?? 1));
-    emptyMessage = t("relationshipPicker.searchTooShort", { count: shortestMinimum });
+    emptyMessage = t("relationshipPicker.searchTooShort", { count: nextMinimumSearchLength });
   } else if (!showsOptions) {
     emptyMessage = t("relationshipPicker.enterSearchTerm");
   } else if (failed) {
     emptyMessage = t("relationshipPicker.failed");
   } else if (!hasSearchTerm && browseEmptyMessage !== undefined) {
     emptyMessage = browseEmptyMessage;
+  } else if (Number.isFinite(nextMinimumSearchLength)) {
+    emptyMessage = t("relationshipPicker.emptySearchMore", { count: nextMinimumSearchLength });
   } else {
     emptyMessage = t("relationshipPicker.empty");
   }
