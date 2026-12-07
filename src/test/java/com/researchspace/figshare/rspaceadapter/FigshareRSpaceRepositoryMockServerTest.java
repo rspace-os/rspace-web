@@ -41,11 +41,8 @@ import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestTemplate;
 
 /**
- * Integration tests for FigshareRSpaceRepository using MockRestServiceServer.
- *
- * <p>These tests reproduce a past bug: the adapter's submitDeposit flow calls figshare-client-java
- * POST endpoints that were missing Content-Type: application/json, causing the Figshare API to
- * reject requests and close the connection with "java.io.IOException: stream is closed".
+ * Runs FigshareRSpaceRepository with the real figshare-client-java against a MockRestServiceServer:
+ * the requests a deposit sends and how the adapter handles Figshare's replies.
  */
 public class FigshareRSpaceRepositoryMockServerTest {
 
@@ -96,9 +93,8 @@ public class FigshareRSpaceRepositoryMockServerTest {
   }
 
   /**
-   * The POST to /account/items must include Content-Type: application/json. Before the fix in
-   * figshare-client-java 0.7.1 this header was absent and Figshare rejected the request, closing
-   * the connection and causing IOException: stream is closed on the client.
+   * The create POSTs must send Content-Type: application/json: without it Figshare rejects the
+   * request and closes the connection.
    */
   @Test
   @DisplayName(
