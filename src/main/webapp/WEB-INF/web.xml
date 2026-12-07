@@ -10,8 +10,7 @@
 
     <context-param>
         <!-- Fail safe: a server started without -Dspring.profiles.active gets the
-            production wiring. Pass -Dspring.profiles.active=run only to compare against
-            the legacy wiring. -->
+            production wiring. -->
         <param-name>spring.profiles.default</param-name>
         <param-value>prod</param-value>
     </context-param>

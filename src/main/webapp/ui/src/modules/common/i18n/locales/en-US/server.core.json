@@ -110,7 +110,6 @@
       "sysadminApiOnly": "Only sysadmin can use this API",
       "sysadminCreateSysadminOnly": "Only a sysadmin can create another sysadmin!",
       "sysadminIpRequired": "Sysadmin role with valid IP required for admin operations",
-      "userCreationSysadminOnly": "Creating user accounts requires a sysadmin role",
       "versionHistory": {
         "loginRequired": "Sorry, a Gallery item's version history is only available when you are logged in."
       }

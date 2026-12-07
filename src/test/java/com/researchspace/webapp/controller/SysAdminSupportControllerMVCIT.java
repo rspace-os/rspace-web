@@ -8,7 +8,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 
 import com.researchspace.model.User;
-import com.researchspace.testutils.RunProfileTestConfiguration;
 import java.util.Map;
 import org.apache.shiro.authz.AuthorizationException;
 import org.junit.jupiter.api.BeforeEach;
@@ -17,7 +16,6 @@ import org.springframework.test.context.web.WebAppConfiguration;
 import org.springframework.test.web.servlet.MvcResult;
 
 @WebAppConfiguration()
-@RunProfileTestConfiguration
 public class SysAdminSupportControllerMVCIT extends MVCTestBase {
 
   @BeforeEach

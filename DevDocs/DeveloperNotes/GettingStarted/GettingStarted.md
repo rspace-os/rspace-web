@@ -326,9 +326,8 @@ pnpm run serve
 ```
 
 Frontend dev mode (a fresh cache-busting token per request and, without HMR, the Vite manifest
-reread on every page load) is on when `-DreactDevMode=true` or `-DfrontendDevMode=true` is set, or
-the legacy `run` profile is active. Use `-DfrontendDevMode=true` to get it with a built frontend and
-no Vite dev server.
+reread on every page load) is on when `-DreactDevMode=true` or `-DfrontendDevMode=true` is set. Use
+`-DfrontendDevMode=true` to get it with a built frontend and no Vite dev server.
 
 Legacy `rst:assetUrl` references under `/scripts/**` and `/styles/**` do not add the `?v=`
 cache-busting token in dev mode by default. To opt back in while debugging legacy frontend asset
@@ -441,25 +440,20 @@ address`) on `MAIL FROM`. Read captured mail at
 bare `mvn jetty:run`, use `rspace-dev up --mailpit` instead (see
 `docker/dev/README.md`) — it wires the same properties automatically.
 
-#### Choosing the Spring profile
+#### The Spring profile
 
 The commands above use `prod`, the wiring customers run. It is also the default
 when you pass no profile. Properties in `deployments/dev/deployment.properties`
 set the development differences, for example `email.enabled`,
-`license.server.active`, `aspose.enabled` and `rs.dev.groupcreation`. To compare
-against the legacy `run` wiring, pass `-Dspring.profiles.active=run` instead.
+`license.server.active`, `aspose.enabled` and `rs.dev.groupcreation`.
 
-If your local database was created while the app ran with `run` (the old
-default), you can keep it after switching to `prod` by starting the app with
-`-Denvironment=keepdbintact`. Accounts and logins work, but each new user gets
-one example document (Experiment) instead of four. That's because `run` never
-created the Lab Protocol, RT-PCR and ELISA forms. Going the other way doesn't
-work: if `prod` created your database, starting the app with `run` makes account
-creation fail.
+If your local database was created under the old `run` profile, start the app
+with `-Denvironment=keepdbintact` to keep it. Accounts and logins work, but each
+new user gets one example document (Experiment) instead of four. That's because
+`run` never created the Lab Protocol, RT-PCR and ELISA forms.
 
 `-Denvironment=drop-recreate-db` deletes the database and creates a new one. Use
-it only on a database you can lose, for example to get every example or to
-switch from `prod` to `run`.
+it only on a database you can lose, for example to get every example.
 
 Note that when running through jetty, the `defaultDeployment.properties` file is not used for some reason.
 That means deployment properties that are not explicitly set in your `deployment.properties` file may have unexpected values. 

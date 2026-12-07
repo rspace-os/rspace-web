@@ -83,13 +83,10 @@ configurations. Currently, we have duplicated config files in
 `src/test/resources` and `src/main/resources` so that both the application
 and the tests run properly.
 
-There are three main profiles:
+There are two main profiles:
 1. `dev` configuration for running tests. This is set automatically when
    you call `mvn test` or `mvn verify`, or run tests through eclipse.
-2. `run` legacy configuration for running the application on localhost. We
-   are replacing it with `prod` plus dev properties. To use it, pass
-   `-Dspring.profiles.active=run`.
-3. `prod` configuration for production, local runs and e2e runs. It is the
+2. `prod` configuration for production, local runs and e2e runs. It is the
    default, set by `spring.profiles.default` in `web.xml`, so a server started
    without `-Dspring.profiles.active` gets the production wiring. The Docker dev
    stack and e2e CI use it.
@@ -101,8 +98,7 @@ creates the dev lab groups when the Liquibase `dev-test` seed users exist. It
 logs in as `sysadmin1` with the built-in password, so never set it on a
 customer server.
 Frontend dev mode turns on per-request cache busting and manifest reloads. It is
-on when `reactDevMode=true` or `frontendDevMode=true`, or the legacy `run`
-profile is active.
+on when `reactDevMode=true` or `frontendDevMode=true`.
 
 RSpace picks the profile when the app starts, not when it is built. Passing
 `-Dspring.profiles.active` to `mvn package` does not change the WAR.
@@ -182,15 +178,16 @@ in separate jobs.
 
 We can review this periodically to see how it works in practice.
 
-#### Testing classes that are only loaded in prod or run profiles
+#### Testing classes that are only loaded in the prod profile
 
 Some classes are only wired in by Spring if a certain profile is active.
 For running tests, the profile is `dev`, therefore, the classes aren't loaded.
 So, how to test in this case?
 
-The answer is to annotate your test class with one of the annotations
-`@ProdProfileTestConfiguration` or `@RunProfileTestConfiguration` which
-will configure your environment for that specific test.
+Annotate the test class with `@ProductionProfileTestConfiguration`, which
+activates `prod`. Booting the prod context seeds data that nothing removes, so
+run the test in its own Maven execution, as `ProdConfigWiringTest` does in
+`unit-tests-production`.
 
 There is a special profile 'prod-test' that is used for testing
 production classes in a development environment, e.g., to test the

@@ -17,7 +17,7 @@ public class SampleTemplateAppInitialiser extends AbstractAppInitializor {
 
   /* This property is only be set to 'true' by prod-profile unit test configuration.
    * That's so production-profile sample templates are never created in standard test run,
-   * as that would break most run-profile unit tests that expect run-profile templates. */
+   * as that would break most dev-profile unit tests that expect dev-profile templates. */
   @Value("${startup.skip.inventory.template.creation:false}")
   private boolean skipTemplateCreation;
 

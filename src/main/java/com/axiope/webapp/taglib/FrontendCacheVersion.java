@@ -5,7 +5,6 @@ import jakarta.servlet.http.HttpServletRequest;
 import java.util.UUID;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.core.env.Environment;
-import org.springframework.core.env.Profiles;
 import org.springframework.web.context.WebApplicationContext;
 import org.springframework.web.context.support.WebApplicationContextUtils;
 
@@ -114,14 +113,9 @@ public final class FrontendCacheVersion {
     return devMode;
   }
 
-  /**
-   * Returns {@code true} when {@code frontendDevMode} or {@code reactDevMode} is set, or the legacy
-   * {@code run} profile is active.
-   */
+  /** Returns {@code true} when {@code frontendDevMode} or {@code reactDevMode} is set. */
   public static boolean isDevMode(Environment environment) {
-    return isTrue(environment, FRONTEND_DEV_MODE_PROPERTY)
-        || isReactDevMode(environment)
-        || environment.acceptsProfiles(Profiles.of("run"));
+    return isTrue(environment, FRONTEND_DEV_MODE_PROPERTY) || isReactDevMode(environment);
   }
 
   /** Reads {@code reactDevMode} (Vite HMR) straight from the Spring environment, uncached. */

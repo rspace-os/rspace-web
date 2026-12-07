@@ -13,7 +13,6 @@ import com.researchspace.Constants;
 import com.researchspace.maintenance.model.WhiteListedSysAdminIPAddress;
 import com.researchspace.maintenance.service.WhiteListedIPAddressManager;
 import com.researchspace.model.User;
-import com.researchspace.testutils.RunProfileTestConfiguration;
 import java.io.IOException;
 import java.util.List;
 import java.util.Map;
@@ -24,7 +23,6 @@ import org.springframework.test.context.web.WebAppConfiguration;
 import org.springframework.test.web.servlet.MvcResult;
 
 @WebAppConfiguration()
-@RunProfileTestConfiguration
 public class SysAdminConfigControllerMVCIT extends MVCTestBase {
 
   @Autowired private WhiteListedIPAddressManager ipMgr;
