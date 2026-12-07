@@ -1649,7 +1649,7 @@
     <dependency>
       <groupId>com.github.rspace-os</groupId>
       <artifactId>figshare-client-java</artifactId>
-      <version>9d9fa12</version>
+      <version>cfb50dca8a</version>
     </dependency>
     <dependency>
       <groupId>com.github.rspace-os</groupId>
