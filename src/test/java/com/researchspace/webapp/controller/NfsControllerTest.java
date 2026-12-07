@@ -6,11 +6,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyMap;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.researchspace.model.User;
@@ -41,6 +43,8 @@ import org.apache.shiro.authz.AuthorizationException;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
@@ -210,6 +214,61 @@ public class NfsControllerTest extends SpringTransactionalTest {
 
     assertFalse(tempFile.exists(), "after download file should be deleted");
     assertFalse(tempParentFolder.exists(), "temp parent folder should be deleted");
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"/runs/run:01.dat", "/a:b/c:d.txt"})
+  public void prepareNfsFileForDownload_pathWithColons_downloadsFullPath(String path)
+      throws IOException {
+    loginTestUserToTestFileSystem();
+    NfsFileDetails details = new NfsFileDetails("downloaded.dat");
+    details.setRemoteInputStream(new ByteArrayInputStream("content".getBytes()));
+    when(nfsClientMock.queryNfsFileForDownload(any(NfsTarget.class))).thenReturn(details);
+
+    String result =
+        controller.prepareNfsFileForDownload(
+            TEST_FILE_STORE_ID + ":" + path, null, request, principalStub);
+
+    assertEquals(NfsController.SUCCESS_MSG, result);
+    verify(nfsClientMock).queryNfsFileForDownload(new NfsTarget(TEST_FILE_STORE_PATH + path, null));
+    controller.downloadNfsFile(request, response); // streams and deletes the temp file
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"/runs/run:01.dat", "/a:b/c:d.txt"})
+  public void getCurrentPath_pathWithColons_queriesFullPath(String path) {
+    loginTestUserToTestFileSystem();
+    when(nfsClientMock.queryForNfsFile(any(NfsTarget.class)))
+        .thenReturn(new NfsFileDetails("resolved.dat"));
+
+    controller.getCurrentPath(TEST_FILE_STORE_ID + ":" + path, null, request, principalStub);
+
+    // getCurrentPath passes the relative path, unlike download
+    verify(nfsClientMock).queryForNfsFile(new NfsTarget(path, null));
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"10", "10:", "abc:/x"})
+  public void prepareNfsFileForDownload_malformedNamePath_throwsInvalidFormat(String namePath) {
+    IllegalArgumentException ex =
+        assertThrows(
+            IllegalArgumentException.class,
+            () -> controller.prepareNfsFileForDownload(namePath, null, request, principalStub));
+    assertEquals(
+        getMsgFromResourceBundler("netFileStores.errors.invalidNamePathFormat", namePath),
+        ex.getMessage());
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"10", "10:", "abc:/x"})
+  public void getCurrentPath_malformedNamePath_throwsInvalidFormat(String namePath) {
+    IllegalArgumentException ex =
+        assertThrows(
+            IllegalArgumentException.class,
+            () -> controller.getCurrentPath(namePath, null, request, principalStub));
+    assertEquals(
+        getMsgFromResourceBundler("netFileStores.errors.invalidNamePathFormat", namePath),
+        ex.getMessage());
   }
 
   @Test
