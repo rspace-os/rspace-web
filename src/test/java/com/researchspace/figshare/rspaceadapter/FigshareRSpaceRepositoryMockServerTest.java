@@ -158,9 +158,8 @@ public class FigshareRSpaceRepositoryMockServerTest {
   }
 
   /**
-   * Before figshare-client-java 0.7.1 the client's error handler closed the response stream, so a
-   * 500 surfaced as "IOException: stream is closed". The client now logs the 500 and returns no
-   * article location; the deposit must then fail rather than throw.
+   * The client throws on a 500 with Figshare's own error message; the deposit fails and shows that
+   * message instead of throwing.
    */
   @Test
   @DisplayName("500 response on article creation fails the deposit")
@@ -177,8 +176,7 @@ public class FigshareRSpaceRepositoryMockServerTest {
         repo.submitDeposit(mockDepositor(), tempFile, testMetadata(), null);
 
     assertFalse(result.isSucceeded());
-    assertEquals(
-        "Deposit to Figshare failed: Figshare could not create the article.", result.getMessage());
+    assertEquals("Deposit to Figshare failed: Internal Server Error", result.getMessage());
     mockServer.verify();
   }
 

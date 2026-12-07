@@ -4,6 +4,7 @@ import static com.researchspace.core.util.TransformerUtils.toList;
 import static java.util.Collections.emptyList;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -294,6 +295,22 @@ public class FigshareRSpaceRepositoryTest {
     assertThat(repoAdapter.getLicenseConfigInfo().getLicenses())
         .extracting(l -> l.getLicenseDefinition().getName())
         .containsExactly("Alpha", "Zeta");
+  }
+
+  @Test
+  void depositFailsWhenFigshareReturnsNoLocation() {
+    FigshareRSpaceRepository repo = new FigshareRSpaceRepository();
+    repo.setFigshare(figshare);
+    repo.setMessages(new MessageSourceUtils(new JsonMessageSource()));
+    ArticlePost toPost = ArticlePost.builder().title("title").build();
+    when(figshare.createArticle(toPost)).thenReturn(null);
+
+    RepositoryOperationResult result =
+        repo.doPost(new File("src/test/resources/test.txt"), toPost, new SubmissionMetadata());
+
+    assertFalse(result.isSucceeded());
+    assertEquals(
+        "Deposit to Figshare failed: Figshare could not create the article.", result.getMessage());
   }
 
   private FigshareLicense license(String name) throws MalformedURLException {
