@@ -709,6 +709,7 @@
     "availabilityFailed": "RSpace could not check this item. Search again.",
     "clear": "Clear the selection",
     "empty": "No matching records found",
+    "emptySearchMore": "No matching records found yet. Type at least {count, plural, one {# character} other {# characters}} to search more records.",
     "enterSearchTerm": "Enter a search term",
     "failed": "Search is unavailable. Try again.",
     "openOptions": "Show matching records",

@@ -126,7 +126,8 @@ export function useTableListColumnDefs<TDocument extends Record<string, unknown>
           size: list?.width,
           minSize: list?.minWidth,
           enableSorting: sortingEnabled && field.capabilities.sortable,
-          ...(behaviour.comparesAsInstant ? { sortFn: sortInstants } : {}),
+          // `sortUndefined: false` hands omitted values to sortInstants too, so they sort with null ones.
+          ...(behaviour.comparesAsInstant ? { sortFn: sortInstants, sortUndefined: false } : {}),
         },
       );
     };
