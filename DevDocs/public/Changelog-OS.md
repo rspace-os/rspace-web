@@ -4,10 +4,67 @@ The intended audience is on-prem RSpace technical administrators who maintain RS
 
 You can find our official changelog at https://documentation.researchspace.com/article/mx11qvqg0i-changelog
 
-# Unreleased
+# 2.29.0 2026-12-08
 
-- RSDEV-1734 removes the ELN String field password option. Existing fields and older archive imports retain their values and defaults and display them as ordinary text.
-- RSDEV-1513 JavaMelody monitoring (`/monitoring`) is now off by default, and RSpace no longer ships a login for it. After upgrading, monitoring stops on every server until an admin sets `javamelody.disabled=false` and a login in `javamelody.authorized-users` (see Monitoring in `RSpaceConfiguration.md`). If monitoring is on with no login, `/monitoring` is still not found (404). JavaMelody system actions (GC, heap dump, invalidate sessions) and the sessions list are also off unless `javamelody.system-actions-enabled=true` is set. Docker installs should delete the placeholder `javamelody.authorized-users` line from `configs/rspace.env`, whether or not they use monitoring.
+### Server
+
+Some changes in this release affect existing deployments:
+
+- RSDEV-1513 JavaMelody monitoring (`/monitoring`) is now off by default. To keep using it, set `javamelody.disabled=false` and a login in `javamelody.authorized-users` (see Monitoring in `RSpaceConfiguration.md`). Docker installs should delete the placeholder `javamelody.authorized-users` line from `configs/rspace.env`, whether or not they use monitoring
+- RSDEV-1659 on servers with Institutional Filestores configured, the first startup scans the database for existing filestore links, which can take several minutes on large databases
+- RSDEV-1735 the Egnyte integration is removed; the `rs.filestore`, `rs.ext.filestore.*` and `egnyte.*` properties can be deleted
+
+### ELN Features
+
+- RSDEV-1659, RSDEV-1661, RSDEV-1662, RSDEV-1663, RSDEV-1664 RSpace now tracks which documents link a filestore file, shown in the Gallery Info panel
+- RSDEV-446 lower memory use and faster sharing, moving and deleting in large folders (e.g. Api Inbox, autoshare folders); this should also fix out-of-memory errors seen after many file uploads
+- RSDEV-1398 document owners are notified when someone they shared the document with edits it
+- RSDEV-1412 sysadmins can batch-create users when a signup code is configured
+- RSDEV-1407 users are notified when a PDF export contains no documents
+- RSDEV-1657 DSW integration supports DSW 5.0 and later
+- RSDEV-543 chemistry files can be dropped onto the Ketcher 'Open' dialog
+- RSDEV-1405 FLV videos are offered as a download instead of a broken Flash player
+- RSDEV-1433 current Microsoft Edge is now a supported browser
+- RSDEV-1864 search indexes rebuilt at startup can be chosen separately, and rebuild progress is logged
+- RSDEV-1300, RSDEV-1523 faster Workspace and group pages for large groups
+- RSDEV-1734 the String field 'password' option is removed, existing values are shown as plain text
+
+### ELN Bugfix
+
+- RSDEV-1803, RSDEV-1804, RSDEV-1805, RSDEV-1808, RSDEV-1688 tighter permission checks on share settings, stoichiometry tables, equations, sketches and image annotations, and document drafts
+- RSDEV-1871, RSDEV-1806, RSDEV-1816, RSDEV-1872 stricter handling of user-entered text, embedded iframes and page scripts
+- RSDEV-1877, RSDEV-1834 publishing setting is respected on every public page, and links on public pages open published documents
+- RSDEV-1809 user profile information requires login
+- RSDEV-1828 global ID lookup of a published document returns links only for documents published on the internet, unless the user is logged in
+- RSDEV-1823, RSDEV-1824 PI signup option is ignored when the SSO identity provider disallows it, and group creation only accepts the form's own fields
+- RSDEV-1002, RSDEV-1003, RSDEV-1415, RSDEV-1468 fixes around group invitations and their notifications
+- RSDEV-1419, RSDEV-1802, PRT-1174 Gallery links are kept when annotating images or cancelling an edit
+- RSDEV-1056, RSDEV-1438, RSDEV-1650 fixes for renaming snippets, deleting repaired Gallery files and image captions
+- RSDEV-1711, RSDEV-1715, RSDEV-1702, ISSUE-1114 fixes around archive export and import, and user and group import
+- RSDEV-1856 repository exports run at the same time by different users no longer swap their credentials
+- RSDEV-1391 Zenodo and Digital Commons Data placeholders no longer leak into other repositories' export metadata
+- RSDEV-1821, RSDEV-1842 fixes for filestore links to SFTP and SMB files
+- RSDEV-1014, RSDEV-1379, RSDEV-1417, RSDEV-1463 fixes around chemistry in PDF export, sketches and chemical uploads
+- RSDEV-1026 rejected API document creation no longer leaves an empty document behind
+- RSDEV-1670 `/public/version` and `/public/status` return plain text again
+- RSDEV-1409 invalid remember-me cookies no longer fill the application log
+- RSDEV-1699 long system notifications are stored in full
+- RSDEV-1040, RSDEV-1395, RSDEV-1402, RSDEV-1461, RSDEV-1472, RSDEV-1481 smaller fixes in the document editor, notebooks, templates and calendar
+
+### Inventory Features
+
+- RSDEV-1658, RSDEV-1665, RSDEV-1667, RSDEV-1863, RSDEV-1868 Link fields can point to a filestore file
+- RSDEV-1320 opening Inventory from a Global ID link shows a clearable Global ID filter
+- RSDEV-939 CSV sample import can map a Source column
+- RSDEV-1736 faster search on servers with many barcodes
+- the 'requestable' property of samples can be batch edited
+
+### Inventory Bugfix
+
+- RSDEV-1611, RSDEV-1612, RSDEV-1779, RSDEV-1771 tighter permission checks on duplicating items, limited-view subsamples, bulk container removal and baskets
+- RSDEV-1716, RSDEV-1717 CSV import matches columns by header and reads multi-select cells
+- RSDEV-1489, RSDEV-1655, RSDEV-1660 fixes for search actions, bulk delete alerts and Sample Requests on mobile
+- RSDEV-1491 text looks the same on every machine, as the Roboto font is now bundled
 
 ## 2.28.1 2026-11-24
 
