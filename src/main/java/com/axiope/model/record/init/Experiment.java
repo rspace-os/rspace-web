@@ -3,6 +3,7 @@ package com.axiope.model.record.init;
 import com.researchspace.model.User;
 import com.researchspace.model.core.RecordType;
 import com.researchspace.model.field.DateFieldForm;
+import com.researchspace.model.field.Field;
 import com.researchspace.model.field.FieldForm;
 import com.researchspace.model.field.TextField;
 import com.researchspace.model.field.TextFieldForm;
@@ -73,6 +74,19 @@ public class Experiment extends BuiltinContent implements IBuiltinContent {
     return form;
   }
 
+  /**
+   * Sets field data, skipping fields the form lacks. Databases first initialised under the legacy
+   * run profile have an Experiment form without a Date field.
+   */
+  private void setFieldData(StructuredDocument doc, String fieldName, String data) {
+    Field field = doc.getField(fieldName);
+    if (field == null) {
+      log.info("Form [{}] has no field [{}]; skipping", getFormName(), fieldName);
+      return;
+    }
+    field.setFieldData(data);
+  }
+
   @Override
   public String getFormIconName() {
     return "Experiment32.png";
@@ -86,22 +100,26 @@ public class Experiment extends BuiltinContent implements IBuiltinContent {
         recordFactory.createStructuredDocument(
             resources.getString("form.experimentT1.name"), createdBy, m_form);
 
-    template
-        .getField(resources.getString("form.experiment.dateFieldName"))
-        .setFieldData(resources.getString("form.experimentT1.dateFieldValue"));
-    template
-        .getField(resources.getString("form.experiment.methodFieldName"))
-        .setFieldData(
-            getStartupHTMLData(resources.getString("form.experimentT1.methodFieldValue")));
-    template
-        .getField(resources.getString("form.experiment.objectiveFieldName"))
-        .setFieldData(resources.getString("form.experimentT1.objectiveFieldValue"));
-    template
-        .getField(resources.getString("form.experiment.resultsFieldName"))
-        .setFieldData(resources.getString("form.experimentT1.resultsFieldValue"));
-    template
-        .getField(resources.getString("form.experiment.conclusionFieldName"))
-        .setFieldData(resources.getString("form.experimentT1.conclusionFieldValue"));
+    setFieldData(
+        template,
+        resources.getString("form.experiment.dateFieldName"),
+        resources.getString("form.experimentT1.dateFieldValue"));
+    setFieldData(
+        template,
+        resources.getString("form.experiment.methodFieldName"),
+        getStartupHTMLData(resources.getString("form.experimentT1.methodFieldValue")));
+    setFieldData(
+        template,
+        resources.getString("form.experiment.objectiveFieldName"),
+        resources.getString("form.experimentT1.objectiveFieldValue"));
+    setFieldData(
+        template,
+        resources.getString("form.experiment.resultsFieldName"),
+        resources.getString("form.experimentT1.resultsFieldValue"));
+    setFieldData(
+        template,
+        resources.getString("form.experiment.conclusionFieldName"),
+        resources.getString("form.experimentT1.conclusionFieldValue"));
     m_initializer.saveRecord(template);
     markAsTemplate(template);
     templates.add(template);
@@ -124,9 +142,10 @@ public class Experiment extends BuiltinContent implements IBuiltinContent {
     example.setDocTag(EXAMPLE_TAG);
 
     m_initializer.saveRecord(example);
-    example
-        .getField(resources.getString("form.experiment.dateFieldName"))
-        .setFieldData(resources.getString("form.experimentE2.dateFieldValue"));
+    setFieldData(
+        example,
+        resources.getString("form.experiment.dateFieldName"),
+        resources.getString("form.experimentE2.dateFieldValue"));
     TextField method =
         (TextField) example.getField(resources.getString("form.experiment.methodFieldName"));
     String first = getStartupHTMLData(resources.getString("form.experimentE2.methodFieldValueA"));
@@ -141,9 +160,10 @@ public class Experiment extends BuiltinContent implements IBuiltinContent {
             324);
     String third = getStartupHTMLData(resources.getString("form.experimentE2.methodFieldValueC"));
     method.setFieldData(first + second + third);
-    example
-        .getField(resources.getString("form.experiment.objectiveFieldName"))
-        .setFieldData(resources.getString("form.experimentE2.objectiveFieldValue"));
+    setFieldData(
+        example,
+        resources.getString("form.experiment.objectiveFieldName"),
+        resources.getString("form.experimentE2.objectiveFieldValue"));
     TextField results =
         (TextField) example.getField(resources.getString("form.experiment.resultsFieldName"));
     first = getStartupHTMLData(resources.getString("form.experimentE2.resultsFieldValueA"));
@@ -158,9 +178,10 @@ public class Experiment extends BuiltinContent implements IBuiltinContent {
             322);
     third = getStartupHTMLData(resources.getString("form.experimentE2.resultsFieldValueC"));
     results.setFieldData(first + second + third);
-    example
-        .getField(resources.getString("form.experiment.conclusionFieldName"))
-        .setFieldData(resources.getString("form.experimentE2.conclusionFieldValue"));
+    setFieldData(
+        example,
+        resources.getString("form.experiment.conclusionFieldName"),
+        resources.getString("form.experimentE2.conclusionFieldValue"));
     m_initializer.saveRecord(example);
     examples.add(example);
 

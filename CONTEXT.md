@@ -448,9 +448,14 @@ resolved during design. This file is a glossary only — no implementation detai
   item differently: through a Link field whose Link target is that item.
   _Avoid_: nfs link, remote file link, netfiles link
 - **Linked document** — an ELN document whose current, non-deleted content holds
-  a Filestore link to a given item. The Gallery already lists "Linked Documents"
-  for local Gallery items; for a Filestore item the metadata sidecar and the
-  filestores API report the same thing.
+  a Filestore link to a given item. The Gallery Info panel lists "Linked
+  Documents" for local Gallery items and Filestore items alike; for a Filestore
+  item the metadata sidecar and the filestores API report the same thing. On a
+  file system where each user signs in with their own login, only links made
+  through the user's own filestores count, since two logins can see different
+  files at one path, and only links whose path the file system opens as the same
+  file as the item's, leading slashes included; the same holds for the Inventory
+  items linking the item.
   _Avoid_: linking document, referencing document
 - **Filestore link index** — RSpace's own record of every Filestore link in
   current document content, kept in step with the documents so that the Linked
@@ -697,3 +702,28 @@ resolved during design. This file is a glossary only — no implementation detai
   term length, refuses wildcard terms and returns at most 500 results.
   _Avoid_: sysadmin search, admin search, global search (that is the simple "All" search
   anyone runs)
+
+## Runtime configuration
+
+- **Spring profile**: the named wiring a running RSpace starts with. RSpace picks it at
+  startup, not at build time, so the profile isn't built into the WAR. `prod` is the
+  default and the wiring customers run. `run` is a legacy override, kept for comparison
+  until removed. `dev` and the other test profiles exist only for the JUnit suite.
+  _Avoid_: compiled with a profile, run build, prod build
+
+- **Deployment property**: a per-server setting that switches a feature on or off, or
+  points it at a fake, for example licence checks, email sending or document conversion. It
+  is the one way an environment may differ from production.
+  _Avoid_: compile flag, profile switch
+
+- **Liquibase context**: a label selecting which database changesets apply (`run`,
+  `dev-test`, `cloud`). Unrelated to the Spring profile, although one context is also named
+  `run`.
+  _Avoid_: run profile (when the context is meant)
+
+- **Example content**: the example documents and notebook RSpace puts in each new user's
+  Examples folder when their account is set up, on creation or first login, and the built-in
+  forms it creates once per server. It is the same built-in set customers get. It is not the
+  test fixtures that the `run` and JUnit `dev` profiles create, such as "Full Notebook",
+  "Other Data" and example images.
+  _Avoid_: seed data, default content, run content
