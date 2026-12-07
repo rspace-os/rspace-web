@@ -1969,6 +1969,7 @@ export default interface Resources {
       },
       "empty": {
         "addFilestore": "Add a filestore in the Create menu.",
+        "addFilestoreInGallery": "To add a filestore, open the Gallery and choose Create > Add a Filestore.",
         "errorLoadingFiles": "Error loading files.",
         "folder": "The folder \"{folderName}\" is empty.",
         "folderSearch": "Nothing in the folder \"{folderName}\" matches the search term \"{searchTerm}\".",
@@ -2107,7 +2108,8 @@ export default interface Resources {
     },
     "referencingInventoryItems": {
       "loadFailed": "Error loading related inventory items.",
-      "noRows": "No related inventory items"
+      "noRows": "No related inventory items",
+      "privateItems": "{count, plural, one {# private item belonging to {ownerFullName}} other {# private items belonging to {ownerFullName}}}"
     },
     "s3": {
       "errors": {
@@ -2950,7 +2952,7 @@ export default interface Resources {
           "fieldBeingEdited": "The field \"{name}\" is being edited. Update or cancel the edit before saving.",
           "invalidFieldType": "Invalid field type.",
           "linkRelationAndTargetRequired": "Link fields require a relation type and target.",
-          "linkTargetRequired": "The link field \"{name}\" needs its Target Global ID set. Set a target or cancel the edit.",
+          "linkTargetRequired": "The link field \"{name}\" needs a target. Set one or cancel the edit.",
           "nameTooLong": "Name must be no longer than 255 characters.",
           "newFieldBeingAdded": "A new field is being added. Apply or discard it before saving.",
           "textContentMustBeString": "The content of textual extra fields must be a string."
@@ -3214,8 +3216,10 @@ export default interface Resources {
         "download": "Download",
         "editor": {
           "browseEln": "Browse ELN",
+          "browseFilestores": "Browse filestores",
           "browseInventory": "Browse Inventory",
           "latest": "Latest",
+          "onlyFilestoreItems": "Choose a file or folder inside a filestore.",
           "pinVersion": "Pin version",
           "pinVersionFor": "Pin version for {globalId}",
           "pinnedVersion": "Pinned to v{version}",
@@ -3241,6 +3245,8 @@ export default interface Resources {
           "workspaceTreeLabel": "Workspace tree"
         },
         "field": {
+          "filestoreItemLabel": "{filestore}: {path}",
+          "filestoreTarget": "Filestore item {target}",
           "label": "Link field",
           "namedLabel": "Link field {name}"
         },
@@ -5610,9 +5616,11 @@ export default interface Resources {
       "dmp": {
         "errors": {
           "bothArgosAndDmpToolEnabled": "DMPTool and Argos cannot both be enabled",
+          "dmpHasNoDoi": "The selected DMP doesn't have a DOI",
           "import": "Couldn't import DMP",
           "invalidLicenseUrl": "{0} is not a valid URL",
-          "list": "Couldn't list DMPs"
+          "list": "Couldn't list DMPs",
+          "selectedDmpNotFound": "Could not find the selected DMP"
         }
       },
       "dmpAssistant": {
@@ -5851,8 +5859,21 @@ export default interface Resources {
     },
     "repository": {
       "connection": {
+        "checkSettings": "Test connection failed - please check settings.",
         "failed": "Failed! {0}",
+        "failedWithReason": "Test connection failed - {0}",
+        "ok": "Test connection OK!",
         "success": "Success! {0}"
+      },
+      "deposit": {
+        "failed": "Deposit to {0} failed: {1}",
+        "figshareArticleNotCreated": "Deposit to Figshare failed: Figshare could not create the article.",
+        "publishFailed": "Deposit succeeded, but publishing failed: {0}",
+        "published": "Deposit succeeded and the item was published.",
+        "submitFailed": "Submitting the deposit failed: {0}",
+        "succeeded": "Deposit succeeded.",
+        "unexplainedError": "an unexpected error occurred. Ask your administrator to check the server log.",
+        "uploaded": "Export uploaded to {0} successfully."
       },
       "errors": {
         "appConfigElementSetNotFound": "No app config element set found for app {0}",
@@ -8648,6 +8669,7 @@ export default interface Resources {
           "savingFormAction": "Saving form",
           "savingFormBlock": "Saving form...",
           "savingFormTagsAction": "Saving form tags",
+          "singleChoiceMultipleDefaults": "A single-selection field can have only one default option. Untick the options you do not want as defaults.",
           "submitButton": "Submit",
           "unpublishingFormAction": "Unpublishing form",
           "updatingFormAction": "Updating form",
@@ -10208,6 +10230,7 @@ export default interface Resources {
         "resultsFieldValue": ""
       },
       "field": {
+        "clearSelection": "Clear selection",
         "lastModifiedLabel": "Last modified:",
         "picklistSuffix": "(Picklist)",
         "saveAndViewTitle": "Save and View"
@@ -10216,6 +10239,7 @@ export default interface Resources {
         "addNew": "Add New",
         "checked": "Checked",
         "checkedValue": "checked",
+        "clearDefault": "Clear default",
         "dateFormat": "Date Format",
         "decimalPlaces": "Decimal Places",
         "defaultDate": "Default Date",

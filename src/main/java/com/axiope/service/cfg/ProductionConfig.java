@@ -153,12 +153,13 @@ public class ProductionConfig extends BaseConfig {
   @Bean
   @Profile("!prod-test")
   public GlobalInitManager globalInitManager(
-      @Qualifier("dBDataIntegrityChecker") IApplicationInitialisor dBDataIntegrityChecker) {
+      @Qualifier("dBDataIntegrityChecker") IApplicationInitialisor dBDataIntegrityChecker,
+      @Qualifier("indexer") IApplicationInitialisor indexer) {
     GlobalInitManagerImpl mgr = new GlobalInitManagerImpl();
     List<IApplicationInitialisor> inits = new ArrayList<>();
     inits.add(licenseServerChecker());
     inits.add(fileStoreRootDetector());
-    inits.add(indexer());
+    inits.add(indexer);
     inits.add(chemistryIndexer());
     inits.add(chemistryImageUpdater());
     inits.add(integrationsHandlerInitialisor());
@@ -183,11 +184,12 @@ public class ProductionConfig extends BaseConfig {
   /** Removes sanity checker from test setup */
   @Bean
   @Profile("!prod")
-  public GlobalInitManager globalInitManagerTest() {
+  public GlobalInitManager globalInitManagerTest(
+      @Qualifier("indexer") IApplicationInitialisor indexer) {
     GlobalInitManagerImpl mgr = new GlobalInitManagerImpl();
     List<IApplicationInitialisor> inits = new ArrayList<>();
     inits.add(loadfromCSV());
-    inits.add(indexer());
+    inits.add(indexer);
     inits.add(chemistryIndexer());
 
     inits.add(chemistryImageUpdater());

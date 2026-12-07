@@ -32,6 +32,8 @@ import java.time.LocalDate;
 import java.util.*;
 import java.util.stream.Collectors;
 import org.apache.commons.io.IOUtils;
+import org.hibernate.Hibernate;
+import org.hibernate.proxy.HibernateProxy;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -152,6 +154,111 @@ public class UserDaoTest extends BaseDaoTestCase {
     clearSession();
 
     assertThat(roleNamesInDatabase(user.getId())).containsExactly(Constants.USER_ROLE);
+  }
+
+  @Test
+  public void saveUserOfDetachedUserWhoseMembershipWasDeleted() {
+    StaleMember stale = detachedMemberOfTwoGroupsWithOneMembershipDeleted();
+    User staleMember = stale.user();
+
+    staleMember.setFirstName("changed");
+    userDao.saveUser(staleMember);
+    clearSession();
+
+    assertEquals("changed", userDao.get(staleMember.getId()).getFirstName());
+    assertThat(staleMember.getUserGroups())
+        .extracting(ug -> ug.getGroup().getId())
+        .containsExactly(stale.keptGroupId());
+    clearSession();
+
+    staleMember.setFirstName("changed again");
+    userDao.saveUser(staleMember);
+    clearSession();
+
+    assertEquals("changed again", userDao.get(staleMember.getId()).getFirstName());
+  }
+
+  @Test
+  public void saveUserOfDetachedUserWhoseDeletedMembershipIsOnlyInTheSnapshot() {
+    StaleMember stale = detachedMemberOfTwoGroupsWithOneMembershipDeleted();
+    User staleMember = stale.user();
+    staleMember
+        .getUserGroups()
+        .removeIf(ug -> ug.getGroup().getId().equals(stale.removedGroupId()));
+
+    staleMember.setFirstName("changed");
+    userDao.saveUser(staleMember);
+    clearSession();
+
+    assertEquals("changed", userDao.get(staleMember.getId()).getFirstName());
+  }
+
+  @Test
+  public void saveUserOfDetachedUserKeepsMembershipAddedButNotYetSaved() {
+    StaleMember stale = detachedMemberOfTwoGroupsWithOneMembershipDeleted();
+    User staleMember = stale.user();
+    User otherPi = createAndSaveUserIfNotExists(getRandomAlphabeticString("pi"), Constants.PI_ROLE);
+    Group joined = createGroup(getRandomAlphabeticString("g"), otherPi);
+    joined.addMember(staleMember, RoleInGroup.DEFAULT);
+
+    userDao.saveUser(staleMember);
+
+    assertThat(staleMember.getUserGroups())
+        .extracting(ug -> ug.getGroup().getId())
+        .containsExactlyInAnyOrder(stale.keptGroupId(), joined.getId());
+  }
+
+  private record StaleMember(User user, Long removedGroupId, Long keptGroupId) {}
+
+  private StaleMember detachedMemberOfTwoGroupsWithOneMembershipDeleted() {
+    User pi = createAndSaveUserIfNotExists(getRandomAlphabeticString("pi"), Constants.PI_ROLE);
+    User member = createAndSaveUserIfNotExists(getRandomAlphabeticString("m"));
+    Long removedGroupId = groupWithMember(pi, member).getId();
+    Long keptGroupId = groupWithMember(pi, member).getId();
+    clearSession();
+    User staleMember = userDao.get(member.getId());
+    sessionFactory.getCurrentSession().evict(staleMember);
+    sessionFactory
+        .getCurrentSession()
+        .createMutationQuery(
+            "delete from UserGroup ug where ug.user.id = :userId and ug.group.id = :groupId")
+        .setParameter("userId", member.getId())
+        .setParameter("groupId", removedGroupId)
+        .executeUpdate();
+    clearSession();
+    return new StaleMember(staleMember, removedGroupId, keptGroupId);
+  }
+
+  private Group groupWithMember(User pi, User member) {
+    Group group = createGroup(getRandomAlphabeticString("g"), pi);
+    group.addMember(pi, RoleInGroup.PI);
+    group.addMember(member, RoleInGroup.DEFAULT);
+    return grpdao.save(group);
+  }
+
+  @Test
+  public void saveUserOfDetachedProxy() {
+    Long id = detachedUserWithUserRole().getId();
+    User proxy = sessionFactory.getCurrentSession().getReference(User.class, id);
+    assertInstanceOf(HibernateProxy.class, proxy);
+    Hibernate.initialize(proxy);
+    sessionFactory.getCurrentSession().evict(proxy);
+
+    proxy.setFirstName("changed");
+    userDao.saveUser(proxy);
+    clearSession();
+
+    assertEquals("changed", userDao.get(id).getFirstName());
+  }
+
+  @Test
+  public void saveUserOfDetachedProxyThatWasNeverLoaded() {
+    Long id = detachedUserWithUserRole().getId();
+    User proxy = sessionFactory.getCurrentSession().getReference(User.class, id);
+    sessionFactory.getCurrentSession().evict(proxy);
+    assertFalse(Hibernate.isInitialized(proxy));
+
+    assertEquals(id, userDao.saveUser(proxy).getId());
   }
 
   private User detachedUserWithUserRole() {

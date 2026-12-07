@@ -85,14 +85,14 @@ public class FileIndexer extends AttachmentSearchBase implements IFileIndexer {
   // An index written by an incompatible Lucene version cannot be opened at all, even
   // just to delete it (IndexWriter reads the existing segments file in every OpenMode),
   // so recover by wiping the folder and starting an empty index. The index is derived
-  // data: a full reindex (rs.indexOnstartup=true) rebuilds it from the file store.
+  // data: a reindex at startup (rs.attachment.indexOnstartup=true) rebuilds it from the file store.
   private IndexWriter openWriter(File folder, OpenMode openMode) throws IOException {
     try {
       return new IndexWriter(dir, newWriterConfig(openMode));
     } catch (IndexFormatTooOldException | IndexFormatTooNewException e) {
       log.warn(
           "Deleting attachment search index at {}, which was written by an incompatible"
-              + " Lucene version; set rs.indexOnstartup=true to rebuild it. Cause: {}",
+              + " Lucene version; set rs.attachment.indexOnstartup=true to rebuild it. Cause: {}",
           folder.getAbsolutePath(),
           e.getMessage());
       dir.close();
@@ -160,12 +160,17 @@ public class FileIndexer extends AttachmentSearchBase implements IFileIndexer {
   public int indexFolder(File folder, boolean failFast) throws IOException {
     List<File> fileList = new ArrayList<File>();
     extractFiles(folder, fileList);
-    int indexed = 0;
-    for (File fx : fileList) {
-      if (accept(fx)) {
+    fileList.removeIf(file -> !accept(file));
+    IndexRebuildProgress progress =
+        new IndexRebuildProgress("Attachment search index", "indexed", fileList.size());
+    int failed = 0;
+    try {
+      for (File fx : fileList) {
         try {
           indexFile(fx);
+          progress.documentsAdded(1);
         } catch (Exception e) {
+          failed++;
           log.warn("Could not index file {} - {}", fx.getAbsolutePath(), e.getMessage());
           if (e instanceof IOException) {
             if (!failFast || "Error: End-of-File, expected line".equals(e.getMessage())) {
@@ -176,10 +181,8 @@ public class FileIndexer extends AttachmentSearchBase implements IFileIndexer {
           }
         }
       }
-      indexed++;
-      if ((indexed % 100) == 0) {
-        log.info("{} files indexed, {} to go.", indexed, (fileList.size() - indexed));
-      }
+    } finally {
+      progress.indexingCompleted(failed);
     }
     return writer.getDocStats().numDocs;
   }
