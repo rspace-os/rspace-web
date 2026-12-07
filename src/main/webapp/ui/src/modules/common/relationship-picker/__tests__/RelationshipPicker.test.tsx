@@ -167,6 +167,28 @@ describe("relationship picker search", () => {
     expect(calls.filter((call) => call.startsWith("groups:"))).toEqual([]);
   });
 
+  it("says how long a term the sources not searched yet need when the searched ones find nothing", async () => {
+    const user = userEvent.setup();
+    const source = (id: string, label: string, minimumSearchLength: number): RelationshipSource => ({
+      id,
+      minimumSearchLength,
+      search: async (term) => (label.toLowerCase().includes(term.toLowerCase()) ? [{ name: label }] : []),
+      ownsValue: (value) => value === `${id}:1`,
+      toOption: (document) => ({ value: `${id}:1`, label: (document as { name: string }).name }),
+    });
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <MultiSourcePicker sources={[source("users", "Alice", 1), source("groups", "Editors", 3)]} />
+      </QueryClientProvider>,
+    );
+
+    await user.type(screen.getByRole("combobox", { name: "Relationships" }), "ed");
+    expect(await screen.findByText("common:relationshipPicker.emptySearchMore")).toBeVisible();
+
+    await user.type(screen.getByRole("combobox", { name: "Relationships" }), "i");
+    expect(await screen.findByRole("option", { name: "Editors" })).toBeVisible();
+  });
+
   it("reports when a filtered search is still loading", async () => {
     const user = userEvent.setup();
     const response = Promise.withResolvers<void>();
