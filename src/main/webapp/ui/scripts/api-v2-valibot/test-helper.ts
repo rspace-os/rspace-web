@@ -48,12 +48,10 @@ export function generate(document: OpenApiDocument, { modelTypeChecks = false } 
         : 'import * as v from "valibot";\n',
       { modelTypeChecks },
     );
-    // Inline only in the test fixture, so behavioural tests and type tests can load it.
+    // Inlines native.ts into the schemas, so schema tests can evaluate them as one module.
     return {
       ...result,
-      schemas:
-        result.native +
-        result.schemas.replace(/^import (?:type \* as v|\* as native).*$/gm, "").replaceAll("native.", ""),
+      schemas: result.native + result.schemas.replace(/^import \* as native.*$/gm, "").replaceAll("native.", ""),
     };
   } finally {
     rmSync(directory, { recursive: true, force: true });
