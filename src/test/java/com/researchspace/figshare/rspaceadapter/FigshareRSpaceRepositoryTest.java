@@ -25,6 +25,7 @@ import java.net.MalformedURLException;
 import java.net.URL;
 import java.nio.file.Files;
 import java.nio.file.Paths;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
@@ -198,10 +199,10 @@ public class FigshareRSpaceRepositoryTest {
     ArticlePost toPost = ArticlePost.builder().title("title").build();
     Location loc =
         new Location(
-            new URL("https://api.figshare.com/v2/account/articles/1234"), emptyList(), "1234");
+            new URL("https://api.figshare.com/v3/account/items/1234"), emptyList(), "1234");
     when(figshare.createArticle(toPost)).thenReturn(loc);
     when(figshare.createPrivateArticleLink(loc.getId()))
-        .thenReturn(new PrivateArticleLink(new URL("https://api.figshare.com/v2/s/abc123")));
+        .thenReturn(new PrivateArticleLink(new URL("https://figshare.com/s/abc123"), null));
     FigshareError error = new FigshareError();
     error.setMessage("Item is missing a category");
     when(figshare.publishArticle(loc.getId())).thenReturn(new FigshareResponse<>(null, error));
@@ -215,6 +216,39 @@ public class FigshareRSpaceRepositoryTest {
     assertEquals(
         "Deposit succeeded, but publishing failed: Item is missing a category",
         result.getMessage());
+  }
+
+  private List<Author> postedAuthors(String... names) {
+    List<IDepositor> authors = new ArrayList<>();
+    for (String name : names) {
+      authors.add(new Depositor("a@b.com", name, emptyList()));
+    }
+    SubmissionMetadata meta = new SubmissionMetadata();
+    meta.setAuthors(authors);
+    meta.setTitle("title");
+    meta.setDescription("desc");
+    meta.setSubjects(toList("subject"));
+    when(figshare.getCategories(false)).thenReturn(categories);
+    repoAdapter.submitDeposit(null, new File("any"), meta, null);
+    return repoAdapter.toPost.getAuthors();
+  }
+
+  @Test
+  @DisplayName("Author names are split on the last space")
+  void authorNamesAreSplitOnTheLastSpace() {
+    assertThat(postedAuthors("Ada Lovelace", "Mary Ann Evans", "Plato", "  Ada   Lovelace "))
+        .containsExactly(
+            new Author("Ada", "Lovelace"),
+            new Author("Mary Ann", "Evans"),
+            new Author(null, "Plato"),
+            new Author("Ada", "Lovelace"));
+  }
+
+  @Test
+  @DisplayName("Authors without a name are not sent")
+  void authorsWithoutANameAreNotSent() {
+    assertThat(postedAuthors(" ", null, "Ada Lovelace"))
+        .containsExactly(new Author("Ada", "Lovelace"));
   }
 
   private SubmissionMetadata createMetadata() {

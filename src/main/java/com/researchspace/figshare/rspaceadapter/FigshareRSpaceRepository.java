@@ -108,7 +108,11 @@ public class FigshareRSpaceRepository implements IRepository, RepositoryConfigur
     ArticlePostBuilder articleBuilder = ArticlePost.builder();
     articleBuilder.title(metadata.getTitle()).description(metadata.getDescription());
     for (IDepositor author : metadata.getAuthors()) {
-      Author figAuthor = new Author(author.getUniqueName(), null);
+      String name = author.getUniqueName();
+      if (name == null || name.isBlank()) {
+        continue;
+      }
+      Author figAuthor = toFigshareAuthor(name);
       log.info("Submitting author details: {}", figAuthor);
       articleBuilder.author(figAuthor);
     }
@@ -163,6 +167,16 @@ public class FigshareRSpaceRepository implements IRepository, RepositoryConfigur
       log.warn("Plan link {} is not a valid address, so it is sent to Figshare as a URL", link);
       return Optional.empty();
     }
+  }
+
+  /** Figshare needs a last name: the last word is the last name, anything before it the first. */
+  static Author toFigshareAuthor(String name) {
+    String trimmed = name.trim();
+    int lastSpace = trimmed.lastIndexOf(' ');
+    if (lastSpace < 0) {
+      return new Author(null, trimmed);
+    }
+    return new Author(trimmed.substring(0, lastSpace).trim(), trimmed.substring(lastSpace + 1));
   }
 
   private FigshareLicense getDefaultLicense() {
