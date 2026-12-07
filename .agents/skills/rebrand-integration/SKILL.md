@@ -84,7 +84,7 @@ Preserve:
 Use `rg` to search the old PascalCase name in touched files and integration
 directories. Every remaining match must fit an exclusion above. Check
 `git status` and `git diff --stat` for unintended edits; follow `AGENTS.md`
-for code checks and runtime verification.
+for code checks and `rspace-dev-stack` for runtime verification.
 
 Report files changed with brief edit descriptions and old/new HSL values.
 List manual decisions for website, docs slug, Java OAuth token display name,
