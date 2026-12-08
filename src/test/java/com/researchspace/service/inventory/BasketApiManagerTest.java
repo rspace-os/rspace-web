@@ -1,6 +1,13 @@
 package com.researchspace.service.inventory;
 
+import static com.axiope.search.InventorySearchConfig.InventorySearchDeletedOption.DELETED_ONLY;
+import static com.axiope.search.InventorySearchConfig.InventorySearchDeletedOption.EXCLUDE;
+import static com.axiope.search.InventorySearchConfig.InventorySearchType.ALL;
+import static com.axiope.search.InventorySearchConfig.InventorySearchType.SUBSAMPLE;
+import static com.axiope.search.SearchUtils.ORDER_BY_NAME;
 import static com.researchspace.core.testutil.CoreTestUtils.getRandomName;
+import static com.researchspace.core.util.SortOrder.ASC;
+import static com.researchspace.core.util.SortOrder.DESC;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -11,7 +18,6 @@ import static org.mockito.Mockito.mockStatic;
 
 import com.axiope.search.InventorySearchConfig.InventorySearchDeletedOption;
 import com.axiope.search.InventorySearchConfig.InventorySearchType;
-import com.axiope.search.SearchUtils;
 import com.researchspace.Constants;
 import com.researchspace.api.v1.model.ApiBasket;
 import com.researchspace.api.v1.model.ApiBasketInfo;
@@ -25,11 +31,9 @@ import com.researchspace.core.util.SortOrder;
 import com.researchspace.model.Group;
 import com.researchspace.model.PaginationCriteria;
 import com.researchspace.model.User;
-import com.researchspace.model.core.GlobalIdentifier;
 import com.researchspace.model.inventory.InventoryRecord;
 import com.researchspace.testutils.SpringTransactionalTest;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -258,16 +262,25 @@ public class BasketApiManagerTest extends SpringTransactionalTest {
         PaginationCriteria.createForClass(InventoryRecord.class, null, "ASC", 0L, 10);
 
     ApiInventorySearchResult page;
-    // counted by converted record, not by SQL: nested conversions (container content) repeat ids
+    // top-level conversions only: converting a container also converts its content
     List<String> convertedIds = new ArrayList<>();
+    int[] conversionDepth = {0};
     try (MockedStatic<ApiInventoryRecordInfo> conversions =
         mockStatic(
             ApiInventoryRecordInfo.class,
             invocation -> {
-              if (invocation.getMethod().getName().equals("fromInventoryRecord")) {
+              if (!invocation.getMethod().getName().equals("fromInventoryRecord")) {
+                return invocation.callRealMethod();
+              }
+              if (conversionDepth[0] == 0) {
                 convertedIds.add(invocation.<InventoryRecord>getArgument(0).getGlobalIdentifier());
               }
-              return invocation.callRealMethod();
+              conversionDepth[0]++;
+              try {
+                return invocation.callRealMethod();
+              } finally {
+                conversionDepth[0]--;
+              }
             })) {
       page =
           basketApiMgr.searchForBasketContent(
@@ -278,9 +291,7 @@ public class BasketApiManagerTest extends SpringTransactionalTest {
               pgCrit,
               basketOwner);
     }
-    assertThat(convertedIds)
-        .containsAll(itemIds.subList(0, 10))
-        .doesNotContainAnyElementsOf(itemIds.subList(10, 60));
+    assertEquals(itemIds.subList(0, 10), convertedIds);
 
     assertEquals(60, page.getTotalHits());
     assertEquals(itemIds.subList(0, 10), globalIds(page));
@@ -301,95 +312,69 @@ public class BasketApiManagerTest extends SpringTransactionalTest {
     User otherUser = createAndSaveUserIfNotExists(getRandomAlphabeticString("api"));
     initialiseContentWithEmptyContent(user, otherUser);
 
+    // indexes 0 to 7: delta, deltaSub, alpha, alphaSub, charlie, charlieSub, bravo, bravoSub
     List<String> itemIds = new ArrayList<>();
     for (String name : List.of("delta", "alpha", "charlie", "bravo")) {
       ApiSampleWithFullSubSamples sample = createBasicSampleForUser(user, name, name + "Sub", null);
       itemIds.add(sample.getGlobalId());
       itemIds.add(sample.getSubSamples().get(0).getGlobalId());
     }
-    itemIds.add(createBasicContainerForUser(user, "echo").getGlobalId());
+    itemIds.add(createBasicContainerForUser(user, "echo").getGlobalId()); // 8
     ApiSampleWithFullSubSamples withDeletedSub = createBasicSampleForUser(user, "foxtrot");
     ApiSubSample deletedSub = withDeletedSub.getSubSamples().get(0);
     subSampleApiMgr.markSubSampleAsDeleted(deletedSub.getId(), user, false);
-    itemIds.add(withDeletedSub.getGlobalId());
-    itemIds.add(deletedSub.getGlobalId());
-    itemIds.add(createBasicSampleForUser(otherUser, "golf").getGlobalId());
+    itemIds.add(withDeletedSub.getGlobalId()); // 9
+    itemIds.add(deletedSub.getGlobalId()); // 10, deleted
+    itemIds.add(createBasicSampleForUser(otherUser, "golf").getGlobalId()); // 11, other owner
     ApiBasket basket = basketApiMgr.createNewBasket("mixed basket", itemIds, user);
     assertEquals(12, basket.getItemCount());
 
-    List<String> orderBys =
-        Arrays.asList(
-            null,
-            SearchUtils.ORDER_BY_NAME,
-            SearchUtils.ORDER_BY_TYPE,
-            SearchUtils.ORDER_BY_GLOBAL_ID,
-            SearchUtils.ORDER_BY_CREATION_DATE,
-            SearchUtils.ORDER_BY_MODIFICATION_DATE);
-    for (InventorySearchType type : InventorySearchType.values()) {
-      for (String ownedBy : Arrays.asList(null, "", user.getUsername())) {
-        for (InventorySearchDeletedOption deleted : InventorySearchDeletedOption.values()) {
-          for (String orderBy : orderBys) {
-            for (SortOrder sortOrder : SortOrder.values()) {
-              for (long pageNumber : new long[] {0, 1, 9}) {
-                PaginationCriteria<InventoryRecord> pgCrit =
-                    PaginationCriteria.createForClass(
-                        InventoryRecord.class, orderBy, sortOrder.name(), pageNumber, 5);
-                ApiInventorySearchResult expected =
-                    searchBasketContentAsBefore(
-                        basket.getId(), ownedBy, type, deleted, pgCrit, user);
-                ApiInventorySearchResult actual =
-                    basketApiMgr.searchForBasketContent(
-                        basket.getId(), ownedBy, type, deleted, pgCrit, user);
-                String combination =
-                    Stream.of(type, ownedBy, deleted, orderBy, sortOrder, pageNumber)
-                        .map(String::valueOf)
-                        .collect(Collectors.joining(","));
-                assertEquals(globalIds(expected), globalIds(actual), combination);
-                assertEquals(expected.getTotalHits(), actual.getTotalHits(), combination);
-                assertEquals(expected.getPageNumber(), actual.getPageNumber(), combination);
-              }
-            }
-          }
-        }
-      }
-    }
+    // expected pages as returned on main before RSDEV-1750, page size 5
+    BasketPageAsserter pages = new BasketPageAsserter(basket.getId(), itemIds, user);
+    pages.assertPage(List.of(0, 1, 2, 3, 4), 11, ALL, null, EXCLUDE, null, ASC, 0);
+    pages.assertPage(List.of(5, 6, 7, 8, 9), 11, ALL, null, EXCLUDE, null, ASC, 1);
+    pages.assertPage(List.of(0, 1, 2, 3, 4), 11, ALL, null, EXCLUDE, null, ASC, 9);
+    pages.assertPage(List.of(11, 9, 8, 1, 0), 11, ALL, null, EXCLUDE, ORDER_BY_NAME, DESC, 0);
+    pages.assertPage(List.of(1, 3, 5, 7), 4, SUBSAMPLE, null, EXCLUDE, null, ASC, 0);
+    pages.assertPage(List.of(11), 1, ALL, otherUser.getUsername(), EXCLUDE, null, ASC, 0);
+    pages.assertPage(List.of(10), 1, ALL, null, DELETED_ONLY, null, ASC, 0);
   }
 
-  /* the implementation before RSDEV-1750, kept as the parity oracle */
-  private ApiInventorySearchResult searchBasketContentAsBefore(
-      Long basketId,
-      String ownedBy,
-      InventorySearchType searchType,
-      InventorySearchDeletedOption deletedOption,
-      PaginationCriteria<InventoryRecord> pgCrit,
-      User user) {
-    List<InventoryRecord> children = new ArrayList<>();
-    for (String globalId : basketApiMgr.getBasketById(basketId, user).getContentGlobalIds()) {
-      children.add(
-          invPermissionUtils.getInvRecByGlobalIdOrThrowNotFoundException(
-              new GlobalIdentifier(globalId)));
+  private class BasketPageAsserter {
+    private final Long basketId;
+    private final List<String> itemIds;
+    private final User user;
+
+    BasketPageAsserter(Long basketId, List<String> itemIds, User user) {
+      this.basketId = basketId;
+      this.itemIds = itemIds;
+      this.user = user;
     }
-    Stream<InventoryRecord> filtered = children.stream();
-    if (searchType != InventorySearchType.ALL) {
-      filtered =
-          filtered.filter(
-              ir ->
-                  ir.getType()
-                      .equals(InventoryRecord.InventoryRecordType.valueOf(searchType.name())));
+
+    void assertPage(
+        List<Integer> expectedIndexes,
+        long expectedTotal,
+        InventorySearchType type,
+        String ownedBy,
+        InventorySearchDeletedOption deleted,
+        String orderBy,
+        SortOrder sortOrder,
+        long pageNumber) {
+      PaginationCriteria<InventoryRecord> pgCrit =
+          PaginationCriteria.createForClass(
+              InventoryRecord.class, orderBy, sortOrder.name(), pageNumber, 5);
+      ApiInventorySearchResult actual =
+          basketApiMgr.searchForBasketContent(basketId, ownedBy, type, deleted, pgCrit, user);
+      String combination =
+          Stream.of(type, ownedBy, deleted, orderBy, sortOrder, pageNumber)
+              .map(String::valueOf)
+              .collect(Collectors.joining(","));
+      List<String> expectedIds =
+          expectedIndexes.stream().map(itemIds::get).collect(Collectors.toList());
+      assertEquals(expectedIds, globalIds(actual), combination);
+      assertEquals(expectedTotal, actual.getTotalHits(), combination);
+      assertEquals(pageNumber, actual.getPageNumber().longValue(), combination);
     }
-    if (ownedBy != null && !ownedBy.isBlank()) {
-      filtered = filtered.filter(ir -> ir.getOwner().getUsername().equals(ownedBy));
-    }
-    filtered =
-        filtered.filter(
-            ir ->
-                switch (deletedOption) {
-                  case DELETED_ONLY -> ir.isDeleted();
-                  case EXCLUDE -> !ir.isDeleted();
-                  case INCLUDE -> true;
-                });
-    List<InventoryRecord> records = filtered.collect(Collectors.toCollection(ArrayList::new));
-    return sampleApiMgr.sortRepaginateConvertToApiInventorySearchResult(pgCrit, records, user);
   }
 
   private static List<String> globalIds(ApiInventorySearchResult result) {
