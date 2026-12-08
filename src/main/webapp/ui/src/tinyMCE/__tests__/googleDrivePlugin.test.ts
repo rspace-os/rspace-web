@@ -28,8 +28,8 @@ type TinyMceSetup = {
 type ConfigureGoogleDrive = (setup: TinyMceSetup, properties: Record<string, string>, enabled: boolean) => boolean;
 
 function loadGoogleDriveConfigurator() {
-  const scriptRequest = { fail: vi.fn() };
-  scriptRequest.fail.mockReturnValue(scriptRequest);
+  const scriptRequest = { always: vi.fn() };
+  scriptRequest.always.mockReturnValue(scriptRequest);
   const getScript = vi.fn(() => scriptRequest);
   const sandbox: Record<string, unknown> = {
     $: {
@@ -109,6 +109,7 @@ function loadGoogleDriveInserter() {
     },
     tinymce: { PluginManager: { add: () => {} } },
     loadGoogleDriveScripts: vi.fn(),
+    isGoogleDriveReady: () => true,
     whenCloudSdkReady: (isReady: () => boolean) => isReady(),
     window: {
       location: { host: "rspace.example.com", protocol: "https:" },
