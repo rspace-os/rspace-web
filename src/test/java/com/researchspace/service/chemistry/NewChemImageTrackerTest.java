@@ -42,6 +42,7 @@ class NewChemImageTrackerTest {
 
   @AfterEach
   void clearSynchronization() {
+    TransactionSynchronizationManager.unbindResourceIfPossible(NewChemImageTracker.class);
     TransactionSynchronizationManager.clearSynchronization();
     logger.removeAppender(capture);
     capture.stop();
@@ -51,6 +52,15 @@ class NewChemImageTrackerTest {
   void bindingRegistersTheTrackerWithTheTransaction() {
     assertSame(tracker, NewChemImageTracker.current().orElseThrow());
     assertThat(TransactionSynchronizationManager.getSynchronizations()).containsExactly(tracker);
+  }
+
+  @Test
+  void aSuspendedTransactionUnbindsUntilResumed() {
+    tracker.suspend();
+    assertTrue(NewChemImageTracker.current().isEmpty());
+
+    tracker.resume();
+    assertSame(tracker, NewChemImageTracker.current().orElseThrow());
   }
 
   @Test

@@ -38,8 +38,8 @@ public class DeferredChemistryIndexWrites implements TransactionSynchronization 
       return bound.get();
     }
     DeferredChemistryIndexWrites writes = new DeferredChemistryIndexWrites();
-    TransactionSynchronizationManager.bindResource(DeferredChemistryIndexWrites.class, writes);
     TransactionSynchronizationManager.registerSynchronization(writes);
+    TransactionSynchronizationManager.bindResource(DeferredChemistryIndexWrites.class, writes);
     return writes;
   }
 
@@ -53,6 +53,17 @@ public class DeferredChemistryIndexWrites implements TransactionSynchronization 
   /** Indexes {@code element}, which must already have an id, with {@code provider} after commit. */
   public void add(RSChemElement element, ChemistryProvider provider) {
     pending.put(element.getId(), new Pending(element, provider));
+  }
+
+  /** Unbinds while a nested {@code REQUIRES_NEW} transaction runs, so it binds its own. */
+  @Override
+  public void suspend() {
+    TransactionSynchronizationManager.unbindResourceIfPossible(DeferredChemistryIndexWrites.class);
+  }
+
+  @Override
+  public void resume() {
+    TransactionSynchronizationManager.bindResource(DeferredChemistryIndexWrites.class, this);
   }
 
   @Override

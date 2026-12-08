@@ -42,8 +42,8 @@ public class NewChemImageTracker implements TransactionSynchronization {
       return bound.get();
     }
     NewChemImageTracker tracker = new NewChemImageTracker();
-    TransactionSynchronizationManager.bindResource(NewChemImageTracker.class, tracker);
     TransactionSynchronizationManager.registerSynchronization(tracker);
+    TransactionSynchronizationManager.bindResource(NewChemImageTracker.class, tracker);
     return tracker;
   }
 
@@ -68,6 +68,17 @@ public class NewChemImageTracker implements TransactionSynchronization {
 
   public boolean hasPersistedChemistryFile(long chemistryFileId) {
     return persistedChemistryFileIds.contains(chemistryFileId);
+  }
+
+  /** Unbinds while a nested {@code REQUIRES_NEW} transaction runs, so it binds its own. */
+  @Override
+  public void suspend() {
+    TransactionSynchronizationManager.unbindResourceIfPossible(NewChemImageTracker.class);
+  }
+
+  @Override
+  public void resume() {
+    TransactionSynchronizationManager.bindResource(NewChemImageTracker.class, this);
   }
 
   @Override
