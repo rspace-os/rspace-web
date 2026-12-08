@@ -46,7 +46,6 @@ public class BuiltInsCreatedProperlyTest {
 
     Set<Class<? extends BuiltinContent>> subTypes = reflections.getSubTypesOf(BuiltinContent.class);
     for (Class<? extends BuiltinContent> clazz : subTypes) {
-
       BuiltinContent content = clazz.newInstance();
       rc.add(content);
     }
