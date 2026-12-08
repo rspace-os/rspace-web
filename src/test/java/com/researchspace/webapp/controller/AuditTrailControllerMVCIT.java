@@ -1,9 +1,12 @@
 package com.researchspace.webapp.controller;
 
 import static com.researchspace.webapp.controller.AuditTrailSearchResultCsvGenerator.ATTACHMENT_FILENAME_RSPACE_AUDIT_TRAIL_CSV;
+import static java.util.stream.Collectors.joining;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -13,11 +16,17 @@ import com.jayway.jsonpath.JsonPath;
 import com.researchspace.Constants;
 import com.researchspace.model.Community;
 import com.researchspace.model.Group;
+import com.researchspace.model.PaginationCriteria;
 import com.researchspace.model.User;
+import com.researchspace.model.dtos.UserSearchCriteria;
 import com.researchspace.service.audit.search.IAuditFileSearch;
 import java.io.File;
 import java.security.Principal;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -61,6 +70,100 @@ public class AuditTrailControllerMVCIT extends MVCTestBase {
             .andReturn();
     Map data = parseJSONObjectFromResponseStream(result);
     assertThat(data).containsKey("data");
+  }
+
+  @Test
+  public void queryableUsersWithTermReturnsTheOldAlgorithmsUsers() throws Exception {
+    String key = getRandomAlphabeticString("q").toLowerCase();
+    for (int i = 0; i < 13; i++) {
+      createAndSaveUser(key + i);
+    }
+    User sysadmin = logoutAndLoginAsSysAdmin();
+    MvcResult result =
+        this.mockMvc
+            .perform(get("/audit/queryableUsers").param("term", key))
+            .andExpect(status().isOk())
+            .andReturn();
+    List<Map<String, Object>> data =
+        JsonPath.read(result.getResponse().getContentAsString(), "$.data");
+
+    assertThat(data)
+        .hasSize(11)
+        .allSatisfy(user -> assertThat((String) user.get("username")).contains(key));
+    assertEquals(oldAlgorithmRows(sysadmin, key), data.stream().map(this::row).toList());
+  }
+
+  /** The autocomplete algorithm before RSDEV-1989, as the rows the client received. */
+  private List<String> oldAlgorithmRows(User subject, String term) {
+    PaginationCriteria<User> pgCrit = PaginationCriteria.createDefaultForClass(User.class);
+    pgCrit.setGetAllResults();
+    UserSearchCriteria searchCriteria = new UserSearchCriteria();
+    searchCriteria.setOnlyEnabled(true);
+    pgCrit.setSearchCriteria(searchCriteria);
+    List<User> users = new ArrayList<>(userMgr.getViewableUsers(subject, pgCrit).getResults());
+    users.retainAll(userMgr.searchUsers(term));
+    return users.stream()
+        .limit(11)
+        .map(User::toBasicInfo)
+        .map(
+            info ->
+                row(
+                    info.getId(),
+                    info.getUsername(),
+                    info.getFirstName(),
+                    info.getLastName(),
+                    info.getEmail(),
+                    info.getRole(),
+                    info.getAffiliation()))
+        .toList();
+  }
+
+  private String row(Map<String, Object> user) {
+    return row(
+        ((Number) user.get("id")).longValue(),
+        user.get("username"),
+        user.get("firstName"),
+        user.get("lastName"),
+        user.get("email"),
+        user.get("role"),
+        user.get("affiliation"));
+  }
+
+  private String row(
+      Long id,
+      Object username,
+      Object firstName,
+      Object lastName,
+      Object email,
+      Object role,
+      Object affiliation) {
+    String sortedRoles =
+        role == null
+            ? ""
+            : Arrays.stream(role.toString().split(",")).sorted().collect(joining(","));
+    return Stream.of(id, username, firstName, lastName, email, sortedRoles, affiliation)
+        .map(String::valueOf)
+        .collect(joining("|"));
+  }
+
+  @Test
+  public void queryableUsersForCommunityAdminWhoseRoleWasRevokedFailsAsBefore() throws Exception {
+    User admin = createAndSaveUser(getRandomAlphabeticString("admin"), Constants.ADMIN_ROLE);
+    createAndSaveCommunity(admin, getRandomAlphabeticString("c1"));
+    logoutAndLoginAs(admin);
+    // the session user keeps the admin role that is removed from the database
+    User dbAdmin = userMgr.get(admin.getId());
+    dbAdmin.addRole(roleMgr.getRole(Constants.USER_ROLE));
+    assertTrue(dbAdmin.removeRole(roleMgr.getRole(Constants.ADMIN_ROLE)));
+    userMgr.save(dbAdmin);
+
+    for (String term : List.of("", "abc")) {
+      MvcResult result =
+          this.mockMvc.perform(get("/audit/queryableUsers").param("term", term)).andReturn();
+      IllegalArgumentException resolved =
+          assertInstanceOf(IllegalArgumentException.class, result.getResolvedException());
+      assertEquals("User must be an admin", resolved.getMessage());
+    }
   }
 
   @Test

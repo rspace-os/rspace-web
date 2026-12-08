@@ -13,6 +13,7 @@ import com.researchspace.core.util.SearchResultsImpl;
 import com.researchspace.core.util.SortOrder;
 import com.researchspace.dao.GenericDaoHibernate;
 import com.researchspace.dao.UserDao;
+import com.researchspace.dao.UserSearchScope;
 import com.researchspace.model.Community;
 import com.researchspace.model.GroupType;
 import com.researchspace.model.PaginationCriteria;
@@ -25,6 +26,7 @@ import com.researchspace.model.User;
 import com.researchspace.model.UserGroup;
 import com.researchspace.model.UserPreference;
 import com.researchspace.model.UserProfile;
+import com.researchspace.model.dto.UserBasicInfo;
 import com.researchspace.model.dtos.UserRoleView;
 import com.researchspace.model.dtos.UserSearchCriteria;
 import com.researchspace.model.preference.Preference;
@@ -41,6 +43,7 @@ import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Calendar;
 import java.util.Collection;
 import java.util.Collections;
@@ -84,6 +87,15 @@ public class UserDaoHibernate extends GenericDaoHibernate<User, Long> implements
   private static final String SEARCH_ALL_FIELDS_CLAUSE =
       " and (u.email like :allFieldsTerm or u.firstName like :allFieldsTerm"
           + " or u.lastName like :allFieldsTerm or u.username like :allFieldsTerm)";
+  private static final String TERM = "term";
+
+  /** Matches {@link #likeTerm(String)} against names, email, username and tags. */
+  private static final String TERM_MATCH_CLAUSE =
+      "(lower(u.firstName) like :term or lower(u.lastName) like :term"
+          + " or lower(u.email) like :term or lower(u.username) like :term"
+          + " or lower(u.tagsJsonString) like :term)";
+
+  private static final String SCOPE_ID = "scopeId";
   private static final String ORDER_BY_QUERY_FORMAT = " order by u.%s %s";
   private static final String ENABLED = "enabled";
   private static final String EMAIL = "email";
@@ -312,19 +324,17 @@ public class UserDaoHibernate extends GenericDaoHibernate<User, Long> implements
   }
 
   public List<User> searchUsers(String term) {
-    String likeTerm = "%" + term.toLowerCase() + "%";
     return getSession()
         .createQuery(
-            "select distinct u from User u "
-                + "where lower(u.firstName) like :term "
-                + "or lower(u.lastName) like :term "
-                + "or lower(u.email) like :term "
-                + "or lower(u.username) like :term "
-                + "or lower(u.tagsJsonString) like :term "
-                + "order by u.lastName asc",
+            "select distinct u from User u where " + TERM_MATCH_CLAUSE + " order by u.lastName asc",
             User.class)
-        .setParameter("term", likeTerm)
+        .setParameter(TERM, likeTerm(term))
         .list();
+  }
+
+  /** Not escaped, so {@code %} and {@code _} in the term act as wildcards. */
+  private static String likeTerm(String term) {
+    return "%" + term.toLowerCase() + "%";
   }
 
   @Override
@@ -990,5 +1000,110 @@ public class UserDaoHibernate extends GenericDaoHibernate<User, Long> implements
       }
     }
     return new ArrayList<>(result);
+  }
+
+  @Override
+  public List<UserBasicInfo> searchUserInfoInScope(
+      UserSearchScope scope, String term, int maxResults) {
+    Map<String, Object> params = new HashMap<>();
+    if (scope.getId() != null) {
+      params.put(SCOPE_ID, scope.getId());
+    }
+    boolean distinct = false;
+    String from;
+    String orderBy;
+    switch (scope.getKind()) {
+      case ALL_ENABLED:
+        from = " from User u where u.username <> :anonymous and u.enabled = true";
+        params.put("anonymous", RecordGroupSharing.ANONYMOUS_USER);
+        // the order searchUsers(PaginationCriteria) uses for the default criteria
+        orderBy = " order by u.lastName desc, u.firstName desc, u.username desc, u.id";
+        break;
+      case COMMUNITY:
+        // the join can repeat a user; every order by column must also be selected
+        distinct = true;
+        from =
+            " from User u join u.userGroups ug join ug.group g join g.communities c"
+                + " where c.id = :scopeId and u.enabled = true";
+        orderBy = " order by u.lastName desc, u.id desc";
+        break;
+      case PI_OF:
+        from =
+            " from User u where u.id in (select ug2.user.id from UserGroup ug2"
+                + " where ug2.group.id in (select ug.group.id from UserGroup ug"
+                + " where ug.user.id = :scopeId and ug.roleInGroup = :piRole"
+                + " and ug.group.groupType = :labGroup))";
+        params.put("piRole", RoleInGroup.PI);
+        params.put("labGroup", GroupType.LAB_GROUP);
+        // Group.getMembers sorts each lab's members by username; usernames are unique
+        orderBy = " order by u.username";
+        break;
+      case SELF:
+        from = " from User u where u.id = :scopeId";
+        orderBy = "";
+        break;
+      default:
+        throw new IllegalArgumentException("Unknown scope " + scope.getKind());
+    }
+    String select =
+        "select "
+            + (distinct ? "distinct " : "")
+            + "u.id, u.username, u.firstName, u.lastName, u.email, u.affiliation";
+    String termClause = "";
+    if (StringUtils.isNotEmpty(term)) {
+      termClause = " and " + TERM_MATCH_CLAUSE;
+      params.put(TERM, likeTerm(term));
+    }
+    Query<Object[]> pageQuery =
+        getSession()
+            .createQuery(select + from + termClause + orderBy, Object[].class)
+            .setMaxResults(maxResults);
+    params.forEach(pageQuery::setParameter);
+    List<Object[]> page = pageQuery.list();
+    if (page.isEmpty()) {
+      return new ArrayList<>();
+    }
+
+    List<Long> ids = page.stream().map(row -> (Long) row[0]).collect(toList());
+    Map<Long, Set<String>> roleNames = new HashMap<>();
+    getSession()
+        .createQuery(
+            "select u.id, r.name from User u join u.roles r where u.id in (:ids)", Object[].class)
+        .setParameterList("ids", ids)
+        .list()
+        .forEach(
+            row ->
+                roleNames
+                    .computeIfAbsent((Long) row[0], id -> new TreeSet<>())
+                    .add((String) row[1]));
+    return page.stream()
+        .map(
+            row ->
+                new UserBasicInfo(
+                    (Long) row[0],
+                    (String) row[1],
+                    (String) row[2],
+                    (String) row[3],
+                    (String) row[4],
+                    String.join(",", roleNames.getOrDefault((Long) row[0], Collections.emptySet())),
+                    (String) row[5]))
+        .collect(toList());
+  }
+
+  @Override
+  public Optional<Long> findIdIfHasAnyRole(String username, Role... roles) {
+    if (roles.length == 0) {
+      throw new IllegalArgumentException("At least one role is required");
+    }
+    List<String> roleNames = Arrays.stream(roles).map(Role::getName).collect(toList());
+    return getSession()
+        .createQuery(
+            "select u.id from User u join u.roles r"
+                + " where u.username = :username and r.name in (:roleNames)",
+            Long.class)
+        .setParameter(USERNAME, username)
+        .setParameterList("roleNames", roleNames)
+        .setMaxResults(1)
+        .uniqueResultOptional();
   }
 }
