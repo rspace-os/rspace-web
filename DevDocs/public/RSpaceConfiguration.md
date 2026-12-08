@@ -585,6 +585,16 @@ All of these options have sensible defaults.
 * **liquibase.context** Controls which database changesets are applied. Enterprise/on-prem installations use `run` (the default). You normally do not need to change this unless ResearchSpace advises pre-loading installation-specific data.
 * **licenseserver.poll.cron** Crontab value defining how often to poll license server for updates. Default is every 30 minutes.
 
+### Outbound HTTP timeouts
+
+These optional settings bound how long RSpace waits on some external services, so a stalled server cannot hold a request thread forever. Values are in milliseconds. A read timeout is an inactivity limit for each wait for data, not a cap on the total time of a request.
+
+* **http.client.connectTimeoutMs** Maximum time to open a connection to PyRAT, PubChem or the chemistry service. Default is 5000.
+* **http.client.readTimeoutMs** Maximum wait for data from PyRAT or PubChem. Default is 60000. When it expires, the request fails with an error instead of waiting.
+* **chemistry.service.readTimeoutMs** Maximum wait for data from the chemistry service. Default is 300000, because search indexing at startup can take minutes on large installations.
+
+Slack and Microsoft Teams messages use fixed limits of 5 seconds to connect and 10 seconds to wait for a reply.
+
 ### Cache configuration
 This is an advanced topic and on initial set up will not require configuration. Regular monitoring
 can detect if and when the caches become full.

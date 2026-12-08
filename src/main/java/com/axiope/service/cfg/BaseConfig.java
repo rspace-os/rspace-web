@@ -19,6 +19,7 @@ import com.researchspace.auth.WhiteListIPChecker;
 import com.researchspace.auth.WhiteListIPCheckerImpl;
 import com.researchspace.auth.password.SentinelPasswordCheck;
 import com.researchspace.core.util.ResponseUtil;
+import com.researchspace.core.util.http.TimeoutRestTemplates;
 import com.researchspace.dataverse.api.v1.DataverseAPI;
 import com.researchspace.dataverse.http.DataverseAPIImpl;
 import com.researchspace.dataverse.rspaceadapter.DataverseRSpaceRepository;
@@ -312,6 +313,17 @@ public abstract class BaseConfig {
 
   @Value("${mail.addressChunkSize:25}")
   private Integer addressChunkSize = 25;
+
+  /** Pyrat and PubChem; see {@link TimeoutRestTemplates} for what the read timeout bounds. */
+  @Value("${http.client.connectTimeoutMs:5000}")
+  private long httpClientConnectTimeoutMs;
+
+  @Value("${http.client.readTimeoutMs:60000}")
+  private long httpClientReadTimeoutMs;
+
+  /** Longer than the default: the startup indexing call grows with the number of chemicals. */
+  @Value("${chemistry.service.readTimeoutMs:300000}")
+  private long chemistryServiceReadTimeoutMs;
 
   @Value("${max.tiff.conversionSize:8192000}")
   Long maxTiffConversionSize;
@@ -1252,7 +1264,10 @@ public abstract class BaseConfig {
 
   @Bean(name = "pyrat")
   public PyratClient pyratClient() {
-    return new PyratClient();
+    return new PyratClient(
+        TimeoutRestTemplates.create(
+            Duration.ofMillis(httpClientConnectTimeoutMs),
+            Duration.ofMillis(httpClientReadTimeoutMs)));
   }
 
   @Bean(name = "dsw", destroyMethod = "shutdown")
@@ -1275,11 +1290,15 @@ public abstract class BaseConfig {
 
   @Bean
   public ChemistryClient chemistryServiceClient() {
-    return new ChemistryClient(restTemplate());
+    return new ChemistryClient(
+        TimeoutRestTemplates.create(
+            Duration.ofMillis(httpClientConnectTimeoutMs),
+            Duration.ofMillis(chemistryServiceReadTimeoutMs)));
   }
 
   @Bean
   public RestTemplate restTemplate() {
-    return new RestTemplate();
+    return TimeoutRestTemplates.create(
+        Duration.ofMillis(httpClientConnectTimeoutMs), Duration.ofMillis(httpClientReadTimeoutMs));
   }
 }
