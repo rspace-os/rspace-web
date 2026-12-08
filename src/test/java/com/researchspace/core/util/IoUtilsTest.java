@@ -1,6 +1,7 @@
 package com.researchspace.core.util;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
@@ -8,6 +9,7 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 import java.io.IOException;
 import java.nio.file.FileSystems;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermissions;
 import org.junit.jupiter.api.BeforeEach;
@@ -53,9 +55,59 @@ class IoUtilsTest {
 
   @Test
   void directoryIsOwnerOnly() throws IOException {
-    assumeTrue(FileSystems.getDefault().supportedFileAttributeViews().contains("posix"));
+    assumeTrue(isPosix());
     Path dir = IoUtils.createOrGetSecureTempDirectory();
+    assertPrivateDirectory(dir);
+  }
+
+  @Test
+  void replacesCachedPathRecreatedWithWrongPermissions() throws IOException {
+    assumeTrue(isPosix());
+    Path first = IoUtils.createOrGetSecureTempDirectory();
+    Files.delete(first);
+    Files.createDirectory(first);
+    Files.setPosixFilePermissions(first, PosixFilePermissions.fromString("rwxrwxrwx"));
+    try {
+      Path second = IoUtils.createOrGetSecureTempDirectory();
+
+      assertNotEquals(first, second);
+      assertPrivateDirectory(second);
+    } finally {
+      Files.delete(first);
+    }
+  }
+
+  @Test
+  void replacesCachedPathRecreatedAsSymlink() throws IOException {
+    assumeTrue(isPosix());
+    Path first = IoUtils.createOrGetSecureTempDirectory();
+    Files.delete(first);
+    Path target =
+        Files.createTempDirectory(
+            Path.of(System.getProperty("java.io.tmpdir")),
+            "symlinkTarget",
+            PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rwx------")));
+    Files.createSymbolicLink(first, target);
+    try {
+      Path second = IoUtils.createOrGetSecureTempDirectory();
+
+      assertNotEquals(first, second);
+      assertPrivateDirectory(second);
+    } finally {
+      Files.delete(first);
+      Files.delete(target);
+    }
+  }
+
+  private static boolean isPosix() {
+    return FileSystems.getDefault().supportedFileAttributeViews().contains("posix");
+  }
+
+  private static void assertPrivateDirectory(Path dir) throws IOException {
+    assertTrue(Files.isDirectory(dir, LinkOption.NOFOLLOW_LINKS));
+    assertFalse(Files.isSymbolicLink(dir));
     assertEquals(
-        PosixFilePermissions.fromString("rwx------"), Files.getPosixFilePermissions(dir));
+        PosixFilePermissions.fromString("rwx------"),
+        Files.getPosixFilePermissions(dir, LinkOption.NOFOLLOW_LINKS));
   }
 }
