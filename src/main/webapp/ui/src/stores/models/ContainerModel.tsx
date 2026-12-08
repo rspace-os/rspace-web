@@ -614,10 +614,7 @@ export default class ContainerModel
       await super.fetchAdditionalInfo(silent, queryParameters);
     }
     if (this.cType === "IMAGE") {
-      runInAction(() => {
-        this.locationsImageLoading = Boolean(this._links.locationsImage);
-      });
-      this.loadImageInBackground("locationsImage");
+      this.loadImageInBackground("locationsImage", { showLoading: true });
     }
   }
 

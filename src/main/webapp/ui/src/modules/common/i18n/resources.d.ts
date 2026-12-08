@@ -2308,6 +2308,9 @@ export default interface Resources {
         "body": "This session will expire in one minute. Please confirm if you want to continue editing. If you cancel, your unsaved changes will be lost.",
         "title": "Your editing session is about to expire"
       },
+      "errors": {
+        "imageChangedWhileCopying": "The image changed while it was being copied. Please try again."
+      },
       "unsavedChanges": {
         "message": "It appears that you already started editing this record in another browser tab or on another device. We advise you cancel or save those changes first otherwise editing here could result in an error.",
         "title": "Unsaved changes?"
@@ -3152,6 +3155,7 @@ export default interface Resources {
       "image": {
         "explanation": "Tap to view at full resolution, scroll to exit (or pinch on mobile)",
         "label": "Preview Image",
+        "loading": "Loading image",
         "tooManyToEdit": "The image can only be edited when no more than {max} items are selected."
       },
       "link": {

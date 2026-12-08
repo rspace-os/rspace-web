@@ -16,6 +16,11 @@ import FileField from "./FileField";
 export type ImageData = {
   dataURL: string;
   file: Blob;
+  /*
+   * Set when the field was given an uploadGuard: captured when the file was
+   * chosen or the crop submitted, and true while that editing session lasts.
+   */
+  stillCurrent?: () => boolean;
 };
 type ImageFieldArgs = {
   // required
@@ -32,6 +37,11 @@ type ImageFieldArgs = {
   warningAlert?: string;
   endAdornment?: React.ReactNode;
   noValueLabel?: string | null;
+  /*
+   * Captures the current editing session. A file chosen, or a crop submitted,
+   * in one session never reaches storeImage in another.
+   */
+  uploadGuard?: () => () => boolean;
 };
 function ImageField({
   storeImage,
@@ -45,6 +55,7 @@ function ImageField({
   warningAlert = "",
   noValueLabel,
   alt,
+  uploadGuard,
 }: ImageFieldArgs): React.ReactNode {
   const { t } = useTranslation("common");
   const [editorFile, setEditorFile] = useState<Blob | null>(null);
@@ -70,7 +81,8 @@ function ImageField({
     if (!/^image/.test(file.type)) {
       throw new Error("Not an image");
     }
-    storeNewImage({ dataURL, file });
+    // FileField has already dropped a read from a stale session, so this capture is the same session.
+    storeNewImage({ dataURL, file, stillCurrent: uploadGuard?.() });
   };
   const readAsDataUrl = (file: Blob): Promise<string> =>
     new Promise((resolve, reject) => {
@@ -84,10 +96,10 @@ function ImageField({
       reader.readAsDataURL(file);
     });
   const submit = async (editedImage: Blob) => {
-    storeNewImage({
-      dataURL: await readAsDataUrl(editedImage),
-      file: editedImage,
-    });
+    const stillCurrent = uploadGuard?.();
+    const dataURL = await readAsDataUrl(editedImage);
+    if (stillCurrent && !stillCurrent()) return;
+    storeNewImage({ dataURL, file: editedImage, stillCurrent });
   };
   useEffect(() => {
     let mountedCheck = true;
@@ -131,6 +143,7 @@ function ImageField({
             data-test-id={imageAsObjectURL ? "ReplaceImageButton" : "AddImageButton"}
             id={id}
             onChange={imageSelection}
+            selectionGuard={uploadGuard}
             icon={isMobile ? <CameraAltIcon /> : <ImageIcon />}
             slotProps={{
               input: {
