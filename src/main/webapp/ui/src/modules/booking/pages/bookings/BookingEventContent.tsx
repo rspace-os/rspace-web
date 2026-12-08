@@ -15,7 +15,6 @@ import {
   invalidateListBookings,
 } from "@/modules/common/api/v2/generated/bookings/bookings";
 import { detailColumnsClassName, detailPageClassName } from "@/modules/common/app/detailPageLayout";
-import { DirtyNavigationGuard } from "@/modules/common/navigation/DirtyNavigationGuard";
 import { Badge } from "@/modules/common/ui/badge";
 import { Button, buttonVariants } from "@/modules/common/ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/modules/common/ui/empty";
@@ -34,7 +33,6 @@ export function BookingEventContent() {
   const preferences = useBookingDisplayPreferences();
   const queryClient = useQueryClient();
   const [announcement, announce] = useState("");
-  const [dirty, setDirty] = useState(false);
   const editButtonRef = useRef<HTMLAnchorElement>(null);
   const stateBadgeRef = useRef<HTMLSpanElement>(null);
   const formId = `booking-event-${useId()}`;
@@ -113,7 +111,6 @@ export function BookingEventContent() {
 
   return (
     <main className={detailPageClassName}>
-      <DirtyNavigationGuard dirty={dirty} />
       {document.canViewConfiguration ? (
         <Link
           className={buttonVariants({ variant: "ghost", size: "sm" })}
@@ -184,7 +181,6 @@ export function BookingEventContent() {
           formId,
           editButtonRef,
           announce,
-          setDirty,
           refreshBooking,
         }}
       >
