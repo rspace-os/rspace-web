@@ -70,9 +70,9 @@ public class AuditDaoHibernateEnversImpl implements AuditDao {
    * top-level deleted items are listed. The audit table is the source of truth for deleted folders
    * because {@link #updateDeletedFolderAsRestored(Long)} clears the flag on restore.
    *
-   * <p>STRAIGHT_JOIN keeps the subquery driven by the owner key, as the Envers query it replaced
-   * was. Without it, MariaDB with stale statistics scanned every edge and probed all revisions of
-   * each parent folder, which costs far more for folders with long revision histories.
+   * <p>The subquery must stay driven by the owner key ({@code BaseRecord_AUD} first), so that a
+   * folder with a long revision history is not probed once per trashed row. STRAIGHT_JOIN fixes
+   * that join order.
    */
   private static final String DELETED_RECORDS_FROM_WHERE =
       " FROM RecordToFolder rtf JOIN BaseRecord br ON br.id = rtf.record_id"
@@ -91,30 +91,31 @@ public class AuditDaoHibernateEnversImpl implements AuditDao {
     // escape backslashes as the HQL this replaced did, so they match literally in MariaDB LIKE
     String likeTerm = "%" + term.replace("\\", "\\\\") + "%";
     Session session = sessionFactory.getCurrentSession();
-    int firstResult = pgCrit.getPageNumber().intValue() * pgCrit.getResultsPerPage();
+    int pageSize = pgCrit.getResultsPerPage();
+    int firstResult = pgCrit.getPageNumber().intValue() * pageSize;
 
-    // the window count totals the filtered rows before LIMIT, so the exclusion subquery runs once
-    NativeQuery<?> recordsQuery =
-        session
-            .createNativeQuery(
-                "SELECT rtf.*, COUNT(*) OVER () AS totalCount"
-                    + DELETED_RECORDS_FROM_WHERE
-                    + makeOrderBy(pgCrit))
-            .addEntity("rtf", RecordToFolder.class)
-            .addScalar("totalCount", StandardBasicTypes.LONG);
-    bindDeletedRecordsQuery(recordsQuery, user, likeTerm);
-    recordsQuery.setFirstResult(firstResult).setMaxResults(pgCrit.getResultsPerPage());
-    List<?> rows = recordsQuery.list();
-
-    List<RecordToFolder> page = new ArrayList<>(rows.size());
+    List<RecordToFolder> page = new ArrayList<>();
     long count = 0;
-    for (Object row : rows) {
-      Object[] columns = (Object[]) row;
-      page.add((RecordToFolder) columns[0]);
-      count = (Long) columns[1];
+    if (pageSize > 0) {
+      // the window count totals the filtered rows before LIMIT, so the exclusion subquery runs once
+      NativeQuery<?> recordsQuery =
+          session
+              .createNativeQuery(
+                  "SELECT rtf.*, COUNT(*) OVER () AS totalCount"
+                      + DELETED_RECORDS_FROM_WHERE
+                      + makeOrderBy(pgCrit))
+              .addEntity("rtf", RecordToFolder.class)
+              .addScalar("totalCount", StandardBasicTypes.LONG);
+      bindDeletedRecordsQuery(recordsQuery, user, likeTerm);
+      recordsQuery.setFirstResult(firstResult).setMaxResults(pageSize);
+      for (Object row : recordsQuery.list()) {
+        Object[] columns = (Object[]) row;
+        page.add((RecordToFolder) columns[0]);
+        count = (Long) columns[1];
+      }
     }
-    if (rows.isEmpty() && firstResult > 0) {
-      // a page past the end carries no window total
+    if (page.isEmpty() && (firstResult > 0 || pageSize == 0)) {
+      // a page past the end, or a zero-sized page, carries no window total
       NativeQuery<?> countQuery =
           session.createNativeQuery("SELECT COUNT(rtf.id)" + DELETED_RECORDS_FROM_WHERE);
       bindDeletedRecordsQuery(countQuery, user, likeTerm);
