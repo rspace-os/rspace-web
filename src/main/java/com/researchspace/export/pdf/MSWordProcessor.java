@@ -2,6 +2,7 @@ package com.researchspace.export.pdf;
 
 import static org.apache.commons.io.FilenameUtils.getBaseName;
 
+import com.researchspace.documentconversion.ext.AsyncDocumentConverterService;
 import com.researchspace.documentconversion.spi.ConversionResult;
 import com.researchspace.documentconversion.spi.Convertible;
 import com.researchspace.documentconversion.spi.ConvertibleFile;
@@ -10,6 +11,8 @@ import com.researchspace.export.stoichiometry.StoichiometryHtmlGenerator;
 import com.researchspace.files.service.FileStore;
 import com.researchspace.model.FileProperty;
 import com.researchspace.model.core.IRSpaceDoc;
+import com.researchspace.service.MessageSourceUtils;
+import com.researchspace.service.UserLocaleService;
 import java.io.File;
 import java.io.FileNotFoundException;
 import java.io.FileOutputStream;
@@ -43,6 +46,8 @@ public class MSWordProcessor extends AbstractExportProcessor implements ExportPr
   private @Autowired ImageRetrieverHelper imageHelper;
   @Autowired private StoichiometryHtmlGenerator stoichiometryHtmlGenerator;
   @Autowired private VelocityEngine velocityEngine;
+  @Autowired private UserLocaleService userLocaleService;
+  @Autowired private MessageSourceUtils messages;
 
   public void setDocConverter(DocumentConversionService docConverter) {
     this.docConverter = docConverter;
@@ -103,8 +108,15 @@ public class MSWordProcessor extends AbstractExportProcessor implements ExportPr
     Convertible toconvert = new ConvertibleFile(htmlInput);
     ConversionResult result = docConverter.convert(toconvert, "doc", tempExportFile);
     if (!result.isSuccessful()) {
-      log.error("Couldn't convert {} to doc format", toconvert);
-      throw new IOException("Word conversion failed: " + result.getErrorMsg());
+      log.error("Couldn't convert {} to doc format: {}", toconvert, result.getErrorMsg());
+      // the message reaches the user's export notification, so converter diagnostics stay in the log
+      String userMessage =
+          result.isTransientFailure()
+              ? result.getErrorMsg()
+              : messages.getMessageForLocale(
+                  AsyncDocumentConverterService.FAILED_MESSAGE_KEY,
+                  userLocaleService.getLocaleFor(exportConfig.getExporter()));
+      throw new IOException(userMessage);
     }
   }
 

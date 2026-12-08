@@ -19,7 +19,9 @@ public class ConversionResult {
   }
 
   /**
-   * The converter was busy, or the wait expired before the job started. Retry later; do not count
+   * The converter queue was full, the caller was interrupted, or the caller's wait expired. An
+   * expired wait cancels the job whether it was still queued or already running, so it says the
+   * converter was congested, not that the document cannot be converted. Retry later; do not count
    * this as a failed conversion attempt.
    *
    * @return <code>true</code> for a failed result caused by converter congestion
@@ -70,7 +72,7 @@ public class ConversionResult {
   }
 
   /**
-   * Failed result for a converter that was busy or whose wait expired before the job started.
+   * Failed result for a converter that was busy, or whose caller stopped waiting.
    *
    * @param errMessage the user-facing error message
    * @return a failed result marked as transient
