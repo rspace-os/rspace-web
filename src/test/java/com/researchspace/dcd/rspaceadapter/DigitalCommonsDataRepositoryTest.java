@@ -174,11 +174,13 @@ class DigitalCommonsDataRepositoryTest {
             HttpClientErrorException.create(
                 "upload refused", HttpStatus.BAD_REQUEST, "Bad Request", null, null, null));
     SubmissionMetadata metadata = getTestSubmissionMetaData();
+    metadata.setDmpIdentifiers(List.of(PLAN_LINK_1));
     File file = new File("src/test/resources/files/test.txt");
     RepositoryOperationResult dataset =
         repoAdapter.submitDeposit(null, file, metadata, repositoryConfig);
     assertFalse(dataset.isSucceeded());
     assertEquals("Deposit to Digital Commons Data failed: upload refused", dataset.getMessage());
+    verify(digitalCommonsDataClient, never()).addRelatedLink(any(), any(), any(), any());
   }
 
   @Test
@@ -233,26 +235,6 @@ class DigitalCommonsDataRepositoryTest {
 
     assertTrue(result.isSucceeded());
     assertEquals("Export uploaded to Digital Commons Data successfully.", result.getMessage());
-    verify(digitalCommonsDataClient, never()).addRelatedLink(any(), any(), any(), any());
-  }
-
-  @Test
-  void planLinksAreNotAttachedWhenTheFileUploadFails() throws IOException {
-    when(digitalCommonsDataClient.createDataset(any(DigitalCommonDataSubmission.class)))
-        .thenReturn(getDigitalCommonsDataDatasetResponse());
-    when(digitalCommonsDataClient.depositFile(
-            any(DigitalCommonsDataDataset.class), any(String.class), any(File.class)))
-        .thenThrow(
-            HttpClientErrorException.create(
-                "upload refused", HttpStatus.BAD_REQUEST, "Bad Request", null, null, null));
-    SubmissionMetadata metadata = getTestSubmissionMetaData();
-    metadata.setDmpIdentifiers(List.of(PLAN_LINK_1));
-    File file = new File("src/test/resources/files/test.txt");
-
-    RepositoryOperationResult result =
-        repoAdapter.submitDeposit(null, file, metadata, repositoryConfig);
-
-    assertFalse(result.isSucceeded());
     verify(digitalCommonsDataClient, never()).addRelatedLink(any(), any(), any(), any());
   }
 
