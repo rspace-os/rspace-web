@@ -6,8 +6,9 @@ import { afterEach, describe, expect, test } from "vitest";
 import { server } from "@/__tests__/mswServer";
 import type { Person } from "@/stores/definitions/Person";
 import type { Fetched } from "@/util/fetchingData";
+import { deploymentPropertyQueryClient } from "../deploymentPropertyQueryClient";
 import useWhoAmI from "../useWhoAmI";
-import { resetWhoAmIInvalidationForTests } from "../whoAmIQuery";
+import { resetWhoAmIInvalidationForTests, whoAmIQueryKey } from "../whoAmIQuery";
 
 afterEach(() => {
   resetWhoAmIInvalidationForTests();
@@ -16,9 +17,12 @@ afterEach(() => {
 function Consumer({ label = "user" }: { label?: string }) {
   const user = useWhoAmI();
   return (
-    <output aria-label={label}>
-      {user.tag === "success" ? user.value.label : user.tag === "error" ? user.error : ""}
-    </output>
+    <>
+      <output aria-label={label}>
+        {user.tag === "success" ? user.value.label : user.tag === "error" ? user.error : ""}
+      </output>
+      <output aria-label={`${label} email`}>{user.tag === "success" ? user.value.email : ""}</output>
+    </>
   );
 }
 
@@ -145,6 +149,58 @@ describe("useWhoAmI", () => {
       window.dispatchEvent(new CustomEvent("USER_SET_EMAIL", { detail: { email: "new@example.com" } }));
     });
     await waitFor(() => expect(requests.count).toBe(2));
-    expect(screen.getByRole("status")).toHaveTextContent("Test User (user1a)");
+    await waitFor(() => expect(deploymentPropertyQueryClient.isFetching({ queryKey: whoAmIQueryKey })).toBe(0));
+    expect(screen.getByRole("status", { name: "user" })).toHaveTextContent("Test User (user1a)");
+    expect(screen.getByRole("status", { name: "user email" })).toHaveTextContent("user1a@example.com");
+  });
+
+  test("a rename during the first request rereads the user for current and later mounts", async () => {
+    let firstName = "Test";
+    let releaseFirst: () => void = () => {};
+    const firstHeld = new Promise<void>((resolve) => {
+      releaseFirst = resolve;
+    });
+    const requests = { count: 0 };
+    server.use(
+      http.get("/api/v1/userDetails/whoami", async () => {
+        requests.count++;
+        const body = attrs({ firstName });
+        if (requests.count === 1) await firstHeld;
+        return HttpResponse.json(body);
+      }),
+    );
+
+    const { unmount } = render(<Consumer />);
+    await waitFor(() => expect(requests.count).toBe(1));
+
+    firstName = "Renamed";
+    act(() => {
+      window.dispatchEvent(new CustomEvent("USER_RENAME", { detail: { fullName: "Renamed User" } }));
+    });
+    releaseFirst();
+
+    expect(await screen.findByText("Renamed User (user1a)")).toBeInTheDocument();
+    expect(requests.count).toBe(2);
+    unmount();
+
+    render(<Consumer />);
+    expect(await screen.findByText("Renamed User (user1a)")).toBeInTheDocument();
+    expect(requests.count).toBe(2);
+  });
+
+  test("a failed reread after a rename keeps the last loaded user", async () => {
+    let fail = false;
+    const requests = countRequests(() => (fail ? new HttpResponse(null, { status: 500 }) : HttpResponse.json(attrs())));
+
+    render(<Consumer />);
+    expect(await screen.findByText("Test User (user1a)")).toBeInTheDocument();
+
+    fail = true;
+    act(() => {
+      window.dispatchEvent(new CustomEvent("USER_RENAME", { detail: { fullName: "Renamed User" } }));
+    });
+    await waitFor(() => expect(requests.count).toBe(2));
+    await waitFor(() => expect(deploymentPropertyQueryClient.isFetching({ queryKey: whoAmIQueryKey })).toBe(0));
+    expect(screen.getByRole("status", { name: "user" })).toHaveTextContent("Test User (user1a)");
   });
 });
