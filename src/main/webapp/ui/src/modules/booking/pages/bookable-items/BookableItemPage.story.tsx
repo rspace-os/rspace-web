@@ -10,12 +10,13 @@ import {
 } from "@tanstack/react-router";
 import { Suspense } from "react";
 import { MemoryHistoryNuqsAdapter as NuqsAdapter } from "@/__tests__/MemoryHistoryNuqsAdapter";
-import { BookingCreationStoreProvider } from "@/modules/booking/creation/bookingCreationStore";
-import { BookingNoticesProvider } from "@/modules/booking/feedback/BookingNotices";
 import BookableItemsPage from "@/modules/booking/pages/all-bookable-items/AllBookableItemsPage";
 import { allBookableItemsTable } from "@/modules/booking/pages/all-bookable-items/allBookableItemsTableConfig";
+import BookingPage from "@/modules/booking/pages/BookingPage";
 import BookableItemPage from "@/modules/booking/pages/bookable-items/BookableItemPage";
 import { bookableItemSearch } from "@/modules/booking/pages/bookable-items/search";
+import { bookingFormSearch } from "@/modules/booking/pages/bookingFormSearch";
+import AddBookingPage from "@/modules/booking/pages/bookings/AddBookingPage";
 import type { ApiV2CurrentUser } from "@/modules/common/api/v2/generated/models/apiV2CurrentUser";
 import {
   getGetCurrentUserQueryKey,
@@ -63,22 +64,14 @@ export function BookableItemPageStory({
   queryClient.setQueryData(getGetCurrentUserQueryKey(), { ...storyUser, hasSysAdminRole });
   const rootRoute = createRootRoute({
     component: () => (
-      <NuqsAdapter>
-        <DirtyNavigationProvider>
+      <DirtyNavigationProvider>
+        <NuqsAdapter>
           <Outlet />
-        </DirtyNavigationProvider>
-      </NuqsAdapter>
+        </NuqsAdapter>
+      </DirtyNavigationProvider>
     ),
   });
-  const bookingRoute = createRoute({
-    getParentRoute: () => rootRoute,
-    path: "/booking",
-    component: () => (
-      <BookingNoticesProvider>
-        <Outlet />
-      </BookingNoticesProvider>
-    ),
-  });
+  const bookingRoute = createRoute({ getParentRoute: () => rootRoute, path: "/booking", component: BookingPage });
   const router = createRouter({
     routeTree: rootRoute.addChildren([
       bookingRoute.addChildren([
@@ -94,6 +87,12 @@ export function BookableItemPageStory({
           ...tableViewRouteOptions([allBookableItemsTable]),
           component: BookableItemsPage,
         }),
+        createRoute({
+          getParentRoute: () => bookingRoute,
+          path: "/calendar/bookings/add/",
+          validateSearch: bookingFormSearch,
+          component: AddBookingPage,
+        }),
       ]),
     ]),
     history: history ?? createMemoryHistory({ initialEntries: [initialPath] }),
@@ -101,11 +100,9 @@ export function BookableItemPageStory({
 
   return (
     <QueryClientProvider client={queryClient}>
-      <BookingCreationStoreProvider>
-        <Suspense fallback={null}>
-          <RouterProvider router={router as never} />
-        </Suspense>
-      </BookingCreationStoreProvider>
+      <Suspense fallback={null}>
+        <RouterProvider router={router as never} />
+      </Suspense>
     </QueryClientProvider>
   );
 }

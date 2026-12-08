@@ -1,7 +1,7 @@
 import { formatDurationMinutes } from "@/modules/booking/domain/bookingTime";
 import type { ApiV2Problem } from "@/modules/common/api/v2/generated/models/apiV2Problem";
 import "@/modules/common/styles/index.css";
-import { createMemoryHistory, type RouterHistory } from "@tanstack/react-router";
+import { createBrowserHistory, createMemoryHistory, type RouterHistory } from "@tanstack/react-router";
 import { cleanup, render } from "@testing-library/react";
 import { HttpResponse, http } from "msw";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
@@ -48,8 +48,17 @@ registerHandlers();
 
 let history: RouterHistory;
 let browserUrl: string;
+let browserHistory: ReturnType<typeof createBrowserHistory> | undefined;
+
+function useBrowserBackedHistory() {
+  window.history.replaceState({}, "", "/booking/bookable-items/IN123");
+  browserHistory = createBrowserHistory();
+  history = browserHistory;
+  worker.use(...bookingPagesHandlers());
+}
 
 beforeEach(() => {
+  browserHistory = undefined;
   history = createMemoryHistory({ initialEntries: ["/booking/bookable-items/IN123"] });
   browserUrl = window.location.href;
   registerHandlers();
@@ -57,9 +66,15 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
-  const actualUrl = window.location.href;
-  window.history.replaceState({}, "", "/");
-  expect(actualUrl).toBe(browserUrl);
+  if (browserHistory) {
+    browserHistory.destroy();
+    browserHistory = undefined;
+    window.history.replaceState({}, "", browserUrl);
+  } else {
+    const actualUrl = window.location.href;
+    window.history.replaceState({}, "", "/");
+    expect(actualUrl).toBe(browserUrl);
+  }
 });
 
 describe("BookableItemPage", () => {
@@ -721,24 +736,6 @@ describe("BookableItemPage", () => {
     expect(new URLSearchParams(history.location.search).get("edit")).toBe("true");
   });
 
-  test("protects a same-path search change that closes the configuration editor", async () => {
-    render(<BookableItemPageStory history={history} />);
-    await expect.element(pageObj.heading).toBeVisible();
-    await pageObj.openEditor();
-    await userEvent.fill(pageObj.maximumDuration, "60");
-
-    history.replace("/booking/bookable-items/IN123/details?edit=1");
-    const dialog = page.getByRole("alertdialog", { name: "Leave the editor?" });
-    await expect.element(dialog).toBeVisible();
-    await dialog.getByRole("button", { name: "Cancel" }).click();
-    await expect.element(pageObj.maximumDuration).toHaveValue(60);
-
-    history.replace("/booking/bookable-items/IN123/details");
-    await expect.element(dialog).toBeVisible();
-    await dialog.getByRole("button", { name: "Leave" }).click();
-    await expect.element(pageObj.edit).toBeVisible();
-  });
-
   test("keeps one accessible active panel and supports arrow-key tab navigation", async () => {
     render(<BookableItemPageStory history={history} />);
     await expect.element(pageObj.heading).toBeVisible();
@@ -821,6 +818,169 @@ describe("BookableItemPage", () => {
     await expect
       .element(page.getByRole("list", { name: "Recent changes" }))
       .toMatchTextContent("Booking configuration saved.");
+  });
+
+  test("retains configuration across tabs and protects a search change that closes the editor", async () => {
+    useBrowserBackedHistory();
+    render(<BookableItemPageStory history={history} />);
+    await expect.element(pageObj.heading).toBeVisible();
+    await pageObj.openEditor();
+    await userEvent.fill(pageObj.maximumDuration, "60");
+
+    await page.getByRole("tab", { name: "Bookings" }).click();
+    await pageObj.detailsTab.click();
+    await expect.element(pageObj.maximumDuration).toHaveValue(60);
+
+    history.replace("/booking/bookable-items/IN123/details?edit=1");
+    await expect.element(pageObj.leaveEditorDialog).toBeVisible();
+    await pageObj.leaveEditorDialog.getByRole("button", { name: "Cancel" }).click();
+    await expect.element(pageObj.maximumDuration).toHaveValue(60);
+
+    history.replace("/booking/bookable-items/IN123/details");
+    await expect.element(pageObj.leaveEditorDialog).toBeVisible();
+    await pageObj.leaveEditorDialog.getByRole("button", { name: "Leave" }).click();
+    await expect.element(pageObj.edit).toBeVisible();
+  });
+
+  test("uses one confirmation for dirty configuration and compact booking drafts", async () => {
+    useBrowserBackedHistory();
+    render(<BookableItemPageStory history={history} />);
+    await expect.element(pageObj.heading).toBeVisible();
+    await pageObj.openEditor();
+    await userEvent.fill(pageObj.maximumDuration, "60");
+    await page.getByRole("button", { name: "New Booking" }).click();
+    await expect.element(pageObj.compactDialog).toBeVisible();
+    await userEvent.fill(pageObj.compactPurpose, "Compact booking draft");
+    const historyLengthBeforeDeparture = window.history.length;
+
+    await pageObj.allItemsBreadcrumb.click();
+    await expect.element(pageObj.leaveEditorDialog).toBeVisible();
+    await expect.poll(() => page.getByRole("alertdialog").all().length).toBe(1);
+    await pageObj.leaveEditorDialog.getByRole("button", { name: "Cancel" }).click();
+
+    await expect.element(pageObj.leaveEditorDialog).not.toBeInTheDocument();
+    expect(history.location.pathname).toBe("/booking/bookable-items/IN123/details");
+    expect(window.history.length).toBe(historyLengthBeforeDeparture);
+    await expect.element(pageObj.maximumDuration).toHaveValue(60);
+    await expect.element(pageObj.compactPurpose).toHaveValue("Compact booking draft");
+
+    await pageObj.allItemsBreadcrumb.click();
+    await expect.element(pageObj.leaveEditorDialog).toBeVisible();
+    await pageObj.leaveEditorDialog.getByRole("button", { name: "Leave" }).click();
+
+    await expect.poll(() => history.location.pathname).toBe("/booking/all-items");
+    expect(window.history.length).toBe(historyLengthBeforeDeparture + 1);
+    await expect.element(page.getByRole("heading", { name: "All items", exact: true })).toBeVisible();
+    await expect.element(pageObj.compactDialog).not.toBeInTheDocument();
+    await expect.element(pageObj.leaveEditorDialog).not.toBeInTheDocument();
+  });
+
+  test("discarding only the compact draft leaves the configuration draft guarded", async () => {
+    useBrowserBackedHistory();
+    render(<BookableItemPageStory history={history} />);
+    await expect.element(pageObj.heading).toBeVisible();
+    await pageObj.openEditor();
+    await userEvent.fill(pageObj.maximumDuration, "60");
+    await page.getByRole("button", { name: "New Booking" }).click();
+    await expect.element(pageObj.compactDialog).toBeVisible();
+    await userEvent.fill(pageObj.compactPurpose, "Discard only this draft");
+
+    await pageObj.compactDialog.getByRole("button", { name: "Close" }).click();
+    await expect.element(pageObj.compactDiscardDialog).toBeVisible();
+    await pageObj.compactDiscardDialog.getByRole("button", { name: "Discard changes" }).click();
+
+    await expect.element(pageObj.compactDialog).not.toBeInTheDocument();
+    await expect.element(pageObj.maximumDuration).toHaveValue(60);
+    await pageObj.allItemsBreadcrumb.click();
+    await expect.element(pageObj.leaveEditorDialog).toBeVisible();
+    await pageObj.leaveEditorDialog.getByRole("button", { name: "Cancel" }).click();
+    await expect.element(pageObj.maximumDuration).toHaveValue(60);
+    await expect.element(pageObj.compactDialog).not.toBeInTheDocument();
+    expect(history.location.pathname).toBe("/booking/bookable-items/IN123/details");
+  });
+
+  test("replaces a compact discard prompt on Back and preserves both drafts on Cancel", async () => {
+    useBrowserBackedHistory();
+    history.replace("/booking/all-items");
+    history.flush();
+    history.push("/booking/bookable-items/IN123");
+    history.flush();
+    render(<BookableItemPageStory history={history} />);
+    await expect.element(pageObj.heading).toBeVisible();
+    await pageObj.openEditor();
+    await userEvent.fill(pageObj.maximumDuration, "60");
+    await page.getByRole("button", { name: "New Booking" }).click();
+    await userEvent.fill(pageObj.compactPurpose, "Keep this draft");
+    await pageObj.compactDialog.getByRole("button", { name: "Close" }).click();
+    await expect.element(pageObj.compactDiscardDialog).toBeVisible();
+
+    history.back();
+    await expect.element(pageObj.leaveEditorDialog).toBeVisible();
+    await expect.element(pageObj.compactDiscardDialog).not.toBeInTheDocument();
+    await pageObj.leaveEditorDialog.getByRole("button", { name: "Cancel" }).click();
+
+    await expect.element(page.getByRole("alertdialog")).not.toBeInTheDocument();
+    await expect.element(pageObj.maximumDuration).toHaveValue(60);
+    await expect.element(pageObj.compactPurpose).toHaveValue("Keep this draft");
+    await expect.poll(() => window.location.pathname).toBe("/booking/bookable-items/IN123/details");
+  });
+
+  test("finishes a held departure after a configuration save", async () => {
+    let releasePatch: (() => void) | undefined;
+    worker.use(
+      http.patch(
+        "/api/v2/booking-configurations/7",
+        () =>
+          new Promise<HttpResponse<null>>((resolve) => {
+            releasePatch = () => resolve(new HttpResponse(null, { status: 204 }));
+          }),
+      ),
+    );
+    useBrowserBackedHistory();
+    render(<BookableItemPageStory history={history} />);
+    await expect.element(pageObj.heading).toBeVisible();
+    await pageObj.openEditor();
+    await userEvent.fill(pageObj.maximumDuration, "60");
+    await pageObj.save.click();
+    await expect.poll(() => releasePatch !== undefined).toBe(true);
+
+    await pageObj.allItemsBreadcrumb.click();
+    await expect.element(pageObj.leaveEditorDialog).toBeVisible();
+    await expect.element(pageObj.leaveEditorDialog.getByRole("button", { name: "Leave" })).toBeDisabled();
+    releasePatch?.();
+
+    await expect.element(page.getByRole("heading", { name: "All items", exact: true })).toBeVisible();
+    await expect.element(pageObj.leaveEditorDialog).not.toBeInTheDocument();
+    expect(window.location.pathname).toBe("/booking/all-items");
+  });
+
+  test("keeps both drafts when More options is cancelled and transfers compact edits on leave", async () => {
+    useBrowserBackedHistory();
+    render(<BookableItemPageStory history={history} />);
+    await expect.element(pageObj.heading).toBeVisible();
+    await pageObj.openEditor();
+    await userEvent.fill(pageObj.maximumDuration, "60");
+    await page.getByRole("button", { name: "New Booking" }).click();
+    await expect.element(pageObj.compactDialog).toBeVisible();
+    await userEvent.fill(pageObj.compactPurpose, "Transferred booking draft");
+    const historyLengthBeforeTransfer = window.history.length;
+
+    await pageObj.moreOptions.click();
+    await expect.element(pageObj.leaveEditorDialog).toBeVisible();
+    await pageObj.leaveEditorDialog.getByRole("button", { name: "Cancel" }).click();
+    await expect.element(pageObj.maximumDuration).toHaveValue(60);
+    await expect.element(pageObj.compactPurpose).toHaveValue("Transferred booking draft");
+    expect(history.location.pathname).toBe("/booking/bookable-items/IN123/details");
+    expect(window.history.length).toBe(historyLengthBeforeTransfer);
+
+    await pageObj.moreOptions.click();
+    await expect.element(pageObj.leaveEditorDialog).toBeVisible();
+    await pageObj.leaveEditorDialog.getByRole("button", { name: "Leave" }).click();
+    await expect.poll(() => history.location.pathname).toBe("/booking/calendar/bookings/add");
+    expect(window.history.length).toBe(historyLengthBeforeTransfer + 1);
+    await expect.element(page.getByRole("heading", { name: "Add Booking", exact: true })).toBeVisible();
+    await expect.element(pageObj.bookingPurpose).toHaveValue("Transferred booking draft");
+    await expect.element(pageObj.compactDialog).not.toBeInTheDocument();
   });
 
   test("focuses an invalid field and associates correction guidance", async () => {

@@ -1079,15 +1079,15 @@ describe("Calendar page", () => {
     await dirtyDialog.getByRole("textbox", { name: "Purpose" }).fill("Keep this draft");
     // TanStack memory history runs blockers for push/replace, not back/forward.
     history.push("/booking/calendar?date=2026-08-16");
-    const confirmation = page.getByRole("alertdialog", { name: "Discard this event?" });
+    const confirmation = page.getByRole("alertdialog", { name: "Leave the editor?" });
     await expect.element(confirmation).toBeVisible();
-    await confirmation.getByRole("button", { name: "Keep editing" }).click();
+    await confirmation.getByRole("button", { name: "Cancel" }).click();
     await expect.element(dirtyDialog.getByRole("textbox", { name: "Purpose" })).toHaveValue("Keep this draft");
     await expect.poll(() => history.location.search).toContain("date=2026-08-17");
 
     history.push("/booking/calendar?date=2026-08-16");
     await expect.element(confirmation).toBeVisible();
-    await confirmation.getByRole("button", { name: "Discard changes" }).click();
+    await confirmation.getByRole("button", { name: "Leave" }).click();
     await expect.element(dirtyDialog).not.toBeInTheDocument();
     await expect.poll(() => history.location.search).toContain("date=2026-08-16");
   });
@@ -1173,6 +1173,50 @@ describe("Calendar page", () => {
         serviceWorker: { url: "/mockServiceWorker.js" },
       });
     }
+  });
+
+  test("keeps a failed prefilled booking protected after a held navigation", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-08-01T00:00:00Z"));
+    let failBooking: (() => void) | undefined;
+    worker.use(
+      http.post(
+        "/api/v2/bookings",
+        () =>
+          new Promise<HttpResponse<ApiV2Problem>>((resolve) => {
+            failBooking = () =>
+              resolve(
+                HttpResponse.json<ApiV2Problem>(
+                  { status: 409, title: "Conflict", code: "errors.booking.timeSlotBooking.overlap" },
+                  { status: 409 },
+                ),
+              );
+          }),
+      ),
+    );
+    history.replace("/booking/calendar?date=2026-08-17&target=IN123&layout=time-grid");
+    render(
+      <CalendarPageStory history={history} preferences={mapBookingDisplayPreferences(institutionBookingPreferences)} />,
+    );
+    await expect.element(calendar.timeGrid).toHaveAttribute("aria-busy", "false");
+    await calendar.dragTimeGridRange(8 * 60 + 30, 9 * 60 + 30);
+    const dialog = calendar.bookingDialog;
+    await expect.element(dialog.getByLabelText("Start time")).toHaveValue("08:30");
+    await dialog.getByRole("button", { name: "Book", exact: true }).click();
+    await expect.poll(() => failBooking !== undefined).toBe(true);
+
+    history.push("/booking/calendar?date=2026-08-18");
+    const confirmation = page.getByRole("alertdialog", { name: "Leave the editor?" });
+    await expect.element(confirmation.getByRole("button", { name: "Leave" })).toBeDisabled();
+    failBooking?.();
+
+    await expect.element(confirmation.getByRole("button", { name: "Leave" })).toBeEnabled();
+    await confirmation.getByRole("button", { name: "Cancel" }).click();
+    await expect
+      .element(dialog.getByText("This period overlaps another booking or a maintenance event."))
+      .toBeVisible();
+    await expect.element(dialog.getByLabelText("Start time")).toHaveValue("08:30");
+    expect(history.location.search).toContain("date=2026-08-17");
   });
 
   test("preserves a compact draft across recoverable server conflicts", async () => {
