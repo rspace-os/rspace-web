@@ -146,9 +146,10 @@ export const mockRootStore = {
     getUnit: () => ({ label: "ml" }),
   },
   searchStore: {
-    search: { replaceResult: vi.fn() },
+    search: { replaceResult: vi.fn(), setActiveResult: vi.fn(() => Promise.resolve()) },
     getTemplate: vi.fn(),
   },
+  peopleStore: { currentUser: null },
 };
 
 /** The base64 data URL fullImageAsBase64 makes from the blob of `link`. */
@@ -179,4 +180,5 @@ export function resetImageMocks(): void {
   api.update.mockReset();
   for (const fn of Object.values(mockRootStore.uiStore)) fn.mockClear();
   mockRootStore.searchStore.search.replaceResult.mockClear();
+  mockRootStore.searchStore.search.setActiveResult.mockClear();
 }
