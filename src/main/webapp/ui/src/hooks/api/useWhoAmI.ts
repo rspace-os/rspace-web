@@ -50,16 +50,20 @@ export default function useWhoAmI(): Fetched<Person> {
     deploymentPropertyQueryClient,
   );
 
+  // A failed background reread (after a profile event) keeps the last good
+  // user rather than replacing it with an error.
+  const errorMessage =
+    query.data === undefined && query.status === "error"
+      ? query.error instanceof Error
+        ? query.error.message
+        : t("apiErrors.unknown")
+      : null;
+
   // Callers list the result in effect dependencies (ShareDialog refetches its
   // share options when it changes), so it must keep its identity across renders.
   return React.useMemo((): Fetched<Person> => {
-    if (query.status === "pending") return { tag: "loading" };
-    if (query.status === "error") {
-      return {
-        tag: "error",
-        error: query.error instanceof Error ? query.error.message : t("apiErrors.unknown"),
-      };
-    }
-    return { tag: "success", value: toCurrentUser(query.data) };
-  }, [query.status, query.data, query.error, t]);
+    if (query.data !== undefined) return { tag: "success", value: toCurrentUser(query.data) };
+    if (errorMessage !== null) return { tag: "error", error: errorMessage };
+    return { tag: "loading" };
+  }, [query.data, errorMessage]);
 }
