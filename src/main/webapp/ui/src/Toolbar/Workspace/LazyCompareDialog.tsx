@@ -1,4 +1,6 @@
 import React from "react";
+import ErrorBoundary from "../../components/ErrorBoundary";
+import i18n from "../../modules/common/i18n";
 
 const CompareDialog = React.lazy(() => import("./CompareDialog"));
 
@@ -25,8 +27,11 @@ export default function LazyCompareDialog(): React.ReactNode {
 
   if (!initialIds) return null;
   return (
-    <React.Suspense fallback={null}>
-      <CompareDialog initialIds={initialIds} />
-    </React.Suspense>
+    // CompareDialog has its own error boundary, but it cannot catch a failure to load its own module.
+    <ErrorBoundary message={i18n.t("workspace:toolbar.workspaceToolbar.featureLoadFailed")}>
+      <React.Suspense fallback={null}>
+        <CompareDialog initialIds={initialIds} />
+      </React.Suspense>
+    </ErrorBoundary>
   );
 }

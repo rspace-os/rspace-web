@@ -22,6 +22,7 @@ import Skeleton from "@mui/material/Skeleton";
 import Tooltip from "@mui/material/Tooltip";
 import { produce } from "immer";
 import React from "react";
+import ErrorBoundary from "../../../components/ErrorBoundary";
 import i18n from "../../../modules/common/i18n";
 import AnalyticsContext from "../../../stores/contexts/Analytics";
 import { CardWrapper } from "../../../styles/CommonStyles";
@@ -363,41 +364,47 @@ class AdvancedSearch extends React.Component<any, any> {
           )}
           {DATE_FILTERS.includes(query.filter) && (
             <Grid container spacing={1}>
-              <React.Suspense
-                fallback={
-                  <>
-                    <Skeleton variant="rounded" width="10em" height={48} />
-                    <Skeleton variant="rounded" width="10em" height={48} />
-                  </>
-                }
-              >
-                <Grid>
-                  <DateField
-                    data-test-id={`a-search-input-${idx}-from`}
-                    label={i18n.t("workspace:toolbar.advancedSearch.dateFrom")}
-                    value={query.from}
-                    disableFuture
-                    placeholder={i18n.t("workspace:toolbar.advancedSearch.datePlaceholderFrom")}
-                    onChange={({ target: { value } }) => this.handleDateChange(idx, "from", value)}
-                    maxDate={query.to}
-                    // @ts-expect-error pragmatic jsx->tsx conversion: outputFormat is not a typed DateField prop
-                    outputFormat="date"
-                  />
-                </Grid>
-                <Grid>
-                  <DateField
-                    data-test-id={`a-search-input-${idx}-to`}
-                    label={i18n.t("workspace:toolbar.advancedSearch.dateTo")}
-                    value={query.to}
-                    disableFuture
-                    placeholder={i18n.t("workspace:toolbar.advancedSearch.datePlaceholderTo")}
-                    onChange={({ target: { value } }) => this.handleDateChange(idx, "to", value)}
-                    minDate={query.from}
-                    // @ts-expect-error pragmatic jsx->tsx conversion: outputFormat is not a typed DateField prop
-                    outputFormat="date"
-                  />
-                </Grid>
-              </React.Suspense>
+              <ErrorBoundary message={i18n.t("workspace:toolbar.workspaceToolbar.featureLoadFailed")}>
+                <React.Suspense
+                  fallback={
+                    <>
+                      <Grid>
+                        <Skeleton variant="rounded" width="10em" height={48} />
+                      </Grid>
+                      <Grid>
+                        <Skeleton variant="rounded" width="10em" height={48} />
+                      </Grid>
+                    </>
+                  }
+                >
+                  <Grid>
+                    <DateField
+                      data-test-id={`a-search-input-${idx}-from`}
+                      label={i18n.t("workspace:toolbar.advancedSearch.dateFrom")}
+                      value={query.from}
+                      disableFuture
+                      placeholder={i18n.t("workspace:toolbar.advancedSearch.datePlaceholderFrom")}
+                      onChange={({ target: { value } }) => this.handleDateChange(idx, "from", value)}
+                      maxDate={query.to}
+                      // @ts-expect-error pragmatic jsx->tsx conversion: outputFormat is not a typed DateField prop
+                      outputFormat="date"
+                    />
+                  </Grid>
+                  <Grid>
+                    <DateField
+                      data-test-id={`a-search-input-${idx}-to`}
+                      label={i18n.t("workspace:toolbar.advancedSearch.dateTo")}
+                      value={query.to}
+                      disableFuture
+                      placeholder={i18n.t("workspace:toolbar.advancedSearch.datePlaceholderTo")}
+                      onChange={({ target: { value } }) => this.handleDateChange(idx, "to", value)}
+                      minDate={query.from}
+                      // @ts-expect-error pragmatic jsx->tsx conversion: outputFormat is not a typed DateField prop
+                      outputFormat="date"
+                    />
+                  </Grid>
+                </React.Suspense>
+              </ErrorBoundary>
             </Grid>
           )}
           {query.filter === "records" && (
