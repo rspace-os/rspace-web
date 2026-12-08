@@ -146,6 +146,28 @@ public interface RecordManager {
   StructuredDocument saveTemporaryDocument(Long fieldId, User user, String data);
 
   /**
+   * Saves API field contents and the document in one transaction, as {@link
+   * #saveStructuredDocument(long, String, boolean, ErrorList) saveStructuredDocument(docId,
+   * user.getUsername(), true, null)} does after autosaving each field, but with no temporary fields
+   * and no autosave log rows for the fields in {@code contentByFieldId}.
+   *
+   * <p>Checks the edit lock and WRITE permission before any change, then for each field persists
+   * its pending chemistry elements, cleans the content and syncs links and attachments. Rolls back
+   * everything on any exception, including {@link DocumentAlreadyEditedException}; new chemistry
+   * images written to disk are deleted on rollback.
+   *
+   * @param docId the document
+   * @param contentByFieldId prepared content per field id; fields not in the map are unchanged
+   * @param user the user saving the document
+   * @return the saved document and its parent folder
+   * @throws DocumentAlreadyEditedException if another user is editing the document
+   * @throws AuthorizationException if {@code user} can't write to the document
+   */
+  FolderRecordPair saveFieldContentsAndDocument(
+      long docId, Map<Long, PreparedFieldContent> contentByFieldId, User user)
+      throws DocumentAlreadyEditedException;
+
+  /**
    * Makes an independent, deep copy of a Record, including comments and image annotations, into a
    * given target Record and persists the new copy. Both Argument {@link Record}s should already be
    * persistent before calling this method.

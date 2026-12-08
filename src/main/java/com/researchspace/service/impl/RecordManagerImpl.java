@@ -39,6 +39,7 @@ import com.researchspace.model.EcatImage;
 import com.researchspace.model.EcatMediaFile;
 import com.researchspace.model.EditStatus;
 import com.researchspace.model.PaginationCriteria;
+import com.researchspace.model.RSChemElement;
 import com.researchspace.model.Role;
 import com.researchspace.model.User;
 import com.researchspace.model.audit.AuditedEntity;
@@ -85,13 +86,18 @@ import com.researchspace.service.CommunicationManager;
 import com.researchspace.service.DefaultRecordContext;
 import com.researchspace.service.DocumentAlreadyEditedException;
 import com.researchspace.service.DocumentCopyManager;
+import com.researchspace.service.EcatChemistryFileManager;
 import com.researchspace.service.MessageSourceUtils;
 import com.researchspace.service.NfsFieldLinkManager;
 import com.researchspace.service.NotificationConfig;
+import com.researchspace.service.PreparedFieldContent;
+import com.researchspace.service.PreparedFieldContent.PendingChemElement;
+import com.researchspace.service.RSChemElementManager;
 import com.researchspace.service.RecordContext;
 import com.researchspace.service.RecordManager;
 import com.researchspace.service.RequiresActiveLicense;
 import com.researchspace.service.UserManager;
+import com.researchspace.service.chemistry.NewChemImageTracker;
 import com.researchspace.session.SessionAttributeUtils;
 import com.researchspace.session.UserSessionTracker;
 import java.sql.Timestamp;
@@ -158,6 +164,8 @@ public class RecordManagerImpl implements RecordManager {
   private @Autowired RichTextUpdater updater;
   private @Autowired DocumentCopyManager copyMgr;
   private @Autowired ApplicationEventPublisher publisher;
+  private @Autowired RSChemElementManager rsChemElementManager;
+  private @Autowired EcatChemistryFileManager chemistryFileManager;
 
   @Override
   public Record get(long id) {
@@ -628,6 +636,66 @@ public class RecordManagerImpl implements RecordManager {
     logAutosaveStageTime(sw, "saving temp field", currFieldId);
 
     return structuredDocument;
+  }
+
+  @Override
+  @Transactional(rollbackFor = DocumentAlreadyEditedException.class)
+  @CacheEvict(cacheNames = "com.researchspace.documentPreview", key = "#docId")
+  public FolderRecordPair saveFieldContentsAndDocument(
+      long docId, Map<Long, PreparedFieldContent> contentByFieldId, User user)
+      throws DocumentAlreadyEditedException {
+    NewChemImageTracker.bindToCurrentTransaction();
+    User editor = userDao.getUserByUsername(user.getUsername());
+    StructuredDocument doc = getRecordWithFields(docId, editor).asStrucDoc();
+    assertNotEditedByOther(editor, doc);
+    permissnUtils.assertIsPermitted(doc, PermissionType.WRITE, editor, "save document");
+
+    long now = new Date().getTime();
+    for (Field field : doc.getFields()) {
+      PreparedFieldContent prepared = contentByFieldId.get(field.getId());
+      if (prepared != null) {
+        saveApiFieldContent(field, prepared, editor, now);
+      }
+    }
+    StructuredDocument tempRecord = tempRecordOf(doc);
+    StructuredDocument modified = tempRecord != null ? tempRecord : doc;
+    modified.setModificationDate(now);
+    modified.setModifiedBy(editor.getUsername(), IActiveUserStrategy.CHECK_OPERATE_AS);
+    // its lock check repeats the one above, inside this transaction
+    return saveStructuredDocument(docId, editor.getUsername(), true, null);
+  }
+
+  private void saveApiFieldContent(
+      Field field, PreparedFieldContent prepared, User editor, long now) {
+    // chemistry writes, including any field content rewrite, come before the sync baseline
+    String data = prepared.content();
+    for (PendingChemElement pending : prepared.pendingChem()) {
+      RSChemElement chemElement =
+          rsChemElementManager.persistPreparedChemElement(pending.data(), field.getId(), editor);
+      EcatChemistryFile chemistryFile = chemistryFileManager.get(pending.chemistryFileId(), editor);
+      data =
+          data.replace(
+              pending.token(),
+              updater.generateURLString(chemistryFile, chemElement, field.getId()));
+    }
+    if (field.isTextField()) {
+      data = cleanTextHtml(data);
+    }
+    if (FieldType.STRING.equals(field.getType())) {
+      data = TextOnlyHtml(data);
+    }
+    Field tempField = field.getTempField();
+    Field baseline = tempField != null ? tempField : (Field) field.shallowCopy();
+    // before setFieldData: FieldLinksEntitySyncImpl.updateRemovedLinks reads the current data
+    fieldContentSynchroniser.syncFieldWithEntitiesOnautosave(field, baseline, data, editor);
+    if (tempField != null) {
+      // a leftover draft: saveStructuredDocument copies it onto the field
+      tempField.setFieldData(data);
+      tempField.setModificationDate(now);
+    } else {
+      field.setFieldData(data);
+      field.setModificationDate(now);
+    }
   }
 
   /**
