@@ -4,9 +4,12 @@ import com.researchspace.api.v1.model.ApiContainer;
 import com.researchspace.api.v1.model.ApiInstrument;
 import com.researchspace.api.v1.model.ApiInstrumentTemplate;
 import com.researchspace.api.v1.model.ApiInventoryRecordRevisionList;
+import com.researchspace.api.v1.model.ApiInventoryRecordVersionSummaryList;
 import com.researchspace.api.v1.model.ApiSample;
 import com.researchspace.api.v1.model.ApiSampleTemplate;
 import com.researchspace.api.v1.model.ApiSubSample;
+import com.researchspace.model.User;
+import com.researchspace.model.core.GlobalIdentifier;
 import com.researchspace.model.inventory.Container;
 import com.researchspace.model.inventory.Instrument;
 import com.researchspace.model.inventory.InstrumentTemplate;
@@ -19,6 +22,21 @@ import com.researchspace.model.inventory.SubSample;
 public interface InventoryAuditApiManager {
 
   ApiInventoryRecordRevisionList getInventoryRecordRevisions(InventoryRecord currentInvRec);
+
+  /**
+   * Returns the version history of the Inventory record with the given unversioned global id: one
+   * entry per audit revision with the record's version, modification date and last editor, read
+   * without loading historical records. Entries follow {@link
+   * #getInventoryRecordRevisions(InventoryRecord)}: same revisions, same order.
+   *
+   * @param globalId global id with one of the SA, IT, SS, IC, BE, IN or NT prefixes
+   * @param user the user asking, who needs read or limited read access to the record
+   * @throws jakarta.ws.rs.NotFoundException if no record of the kind the prefix names has that id
+   *     (a sample addressed as a template, or a workbench as a container), or the user cannot read
+   *     it
+   */
+  ApiInventoryRecordVersionSummaryList getInventoryRecordVersionSummaries(
+      GlobalIdentifier globalId, User user);
 
   ApiSample getApiSampleRevision(Long sampleId, Long revisionId);
 
