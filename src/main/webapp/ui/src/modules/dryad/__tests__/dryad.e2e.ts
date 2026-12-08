@@ -59,6 +59,18 @@ test.describe(`Dryad integration [${INTEGRATION_MODE}]`, { tag: tags.APPS }, () 
     await componentExportWizard.selectRepositoryLicense("CC-0");
     await componentExportWizard.selectGrantingOrganization("Mock", "Mock Funding Body");
 
+    await componentExportWizard.back();
+    await componentExportWizard.next();
+    const dialog = componentExportWizard.root;
+    await expect(dialog.getByRole("textbox", { name: "Title", exact: true })).toHaveValue(`Title for ${doc.name}`);
+    await expect(dialog.getByRole("textbox", { name: "Add an abstract", exact: true })).toHaveValue(
+      `Abstract for ${doc.name}`,
+    );
+    await expect(dialog.getByRole("combobox", { name: "Research Domain", exact: false })).toHaveText("Law");
+    await expect(dialog.getByRole("combobox", { name: "Granting Organization", exact: false })).toHaveValue(
+      "Mock Funding Body",
+    );
+
     const exportRequest = page.waitForRequest(
       (request) => request.url().endsWith("/export/ajax/export") && request.method() === "POST",
     );
