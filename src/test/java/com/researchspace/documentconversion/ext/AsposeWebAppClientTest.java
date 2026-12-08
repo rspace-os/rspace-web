@@ -15,6 +15,7 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 import com.researchspace.apiutils.rest.utils.SimpleResilienceFacade;
 import com.researchspace.documentconversion.spi.ConversionResult;
 import com.researchspace.documentconversion.spi.ConvertibleFile;
+import com.sun.management.ThreadMXBean;
 import io.github.resilience4j.circuitbreaker.CircuitBreaker;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -32,6 +33,7 @@ import java.nio.file.attribute.PosixFilePermissions;
 import java.util.Random;
 import java.util.Set;
 import java.util.function.Supplier;
+import java.util.zip.CRC32;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 import org.junit.jupiter.api.BeforeEach;
@@ -95,8 +97,7 @@ class AsposeWebAppClientTest {
     server.expect(requestTo(PDF_URL)).andRespond(withSuccess(body, MediaType.APPLICATION_PDF));
     AsposeWebAppClient client = client(template);
     File outFile = outDir.resolve("result.pdf").toFile();
-    com.sun.management.ThreadMXBean threads =
-        (com.sun.management.ThreadMXBean) ManagementFactory.getThreadMXBean();
+    ThreadMXBean threads = (ThreadMXBean) ManagementFactory.getThreadMXBean();
 
     long before = threads.getCurrentThreadAllocatedBytes();
     ConversionResult result = client.convert(input, "pdf", outFile);
@@ -189,7 +190,8 @@ class AsposeWebAppClientTest {
     assertFalse(result.isSuccessful());
     assertEquals("old pdf", Files.readString(outFile.toPath()));
     server.verify();
-    CircuitBreaker breaker = (CircuitBreaker) ReflectionTestUtils.getField(facade, "circuitBreaker");
+    CircuitBreaker breaker =
+        (CircuitBreaker) ReflectionTestUtils.getField(facade, "circuitBreaker");
     assertEquals(0, breaker.getMetrics().getNumberOfFailedCalls());
     assertStagingCleanedUp();
   }
@@ -243,6 +245,21 @@ class AsposeWebAppClientTest {
   @Test
   void zipWithoutHtmlEntryLeavesExistingOutputs() throws IOException {
     byte[] body = zip(null, randomBytes(1024));
+    File outFile = existingOutputs("result.html");
+
+    ConversionResult result =
+        client(stubTemplate(() -> new ByteArrayInputStream(body), body.length))
+            .convert(input, "html", outFile);
+
+    assertFalse(result.isSuccessful());
+    assertExistingOutputsUntouched(outFile);
+  }
+
+  @Test
+  void zipEntryFailingCrcCheckLeavesExistingOutputs() throws IOException {
+    byte[] body =
+        zipWithDamagedStoredImage(
+            "<html>new</html>".getBytes(StandardCharsets.UTF_8), randomBytes(1024));
     File outFile = existingOutputs("result.html");
 
     ConversionResult result =
@@ -345,6 +362,38 @@ class AsposeWebAppClientTest {
       zos.closeEntry();
     }
     return bytes.toByteArray();
+  }
+
+  /**
+   * A valid zip whose last entry, a stored image, has one data byte flipped after its CRC was
+   * recorded, so the central directory and length are intact but the entry fails its CRC check.
+   */
+  private static byte[] zipWithDamagedStoredImage(byte[] html, byte[] image) throws IOException {
+    ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+    try (ZipOutputStream zos = new ZipOutputStream(bytes)) {
+      zos.putNextEntry(new ZipEntry("doc.html"));
+      zos.write(html);
+      zos.closeEntry();
+      ZipEntry stored = new ZipEntry("image1.png");
+      CRC32 crc = new CRC32();
+      crc.update(image);
+      stored.setMethod(ZipEntry.STORED);
+      stored.setSize(image.length);
+      stored.setCrc(crc.getValue());
+      zos.putNextEntry(stored);
+      zos.write(image);
+      zos.closeEntry();
+    }
+    byte[] raw = bytes.toByteArray();
+    // the end-of-central-directory record (no comment) holds the central directory offset at +16
+    int eocd = raw.length - 22;
+    int centralDirectory =
+        (raw[eocd + 16] & 0xFF)
+            | (raw[eocd + 17] & 0xFF) << 8
+            | (raw[eocd + 18] & 0xFF) << 16
+            | (raw[eocd + 19] & 0xFF) << 24;
+    raw[centralDirectory - 1] ^= 0x01;
+    return raw;
   }
 
   /** The local entries of a zip without its central directory. */
