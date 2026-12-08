@@ -590,27 +590,22 @@ public class ListOfMaterialsApiManagerTest extends SpringTransactionalTest {
     User owner = createAndSaveUserIfNotExists(getRandomAlphabeticString("owner"));
     initialiseContentWithEmptyContent(owner);
 
-    LookupCounts fiveSubSamples = countLookupsForOwnersSubSamplesOnViewersList(owner, 5);
-    LookupCounts twentySubSamples = countLookupsForOwnersSubSamplesOnViewersList(owner, 20);
-    assertEquals(fiveSubSamples.reverseLookups(), twentySubSamples.reverseLookups());
-    assertEquals(fiveSubSamples.documentChecks(), twentySubSamples.documentChecks());
-
-    LookupCounts fiveSamples = countLookupsForOwnersSamplesOnViewersList(owner, 5);
-    LookupCounts twentySamples = countLookupsForOwnersSamplesOnViewersList(owner, 20);
-    assertEquals(fiveSamples.reverseLookups(), twentySamples.reverseLookups());
-    assertEquals(fiveSamples.documentChecks(), twentySamples.documentChecks());
+    assertOneDocumentCheckForOwnersSubSamplesOnViewersList(owner, 5);
+    assertOneDocumentCheckForOwnersSubSamplesOnViewersList(owner, 20);
+    assertOneDocumentCheckForOwnersSamplesOnViewersList(owner, 5);
+    assertOneDocumentCheckForOwnersSamplesOnViewersList(owner, 20);
   }
 
-  private LookupCounts countLookupsForOwnersSubSamplesOnViewersList(User owner, int count) {
+  private void assertOneDocumentCheckForOwnersSubSamplesOnViewersList(User owner, int count) {
     List<InventoryRecord> subSamples = new ArrayList<>();
     for (int i = 0; i < count; i++) {
       subSamples.add(
           sampleEntity(createBasicSampleForUser(owner, "s" + i), owner).getSubSamples().get(0));
     }
-    return countLookupsForViewersList(subSamples);
+    assertOneDocumentCheckForViewersList(subSamples);
   }
 
-  private LookupCounts countLookupsForOwnersSamplesOnViewersList(User owner, int count) {
+  private void assertOneDocumentCheckForOwnersSamplesOnViewersList(User owner, int count) {
     List<InventoryRecord> samples = new ArrayList<>();
     for (int i = 0; i < count; i++) {
       ApiSampleWithFullSubSamples newSample = new ApiSampleWithFullSubSamples("s" + i);
@@ -618,19 +613,21 @@ public class ListOfMaterialsApiManagerTest extends SpringTransactionalTest {
           List.of(new ApiSubSample("a"), new ApiSubSample("b"), new ApiSubSample("c")));
       samples.add(sampleEntity(sampleApiMgr.createNewApiSample(newSample, owner), owner));
     }
-    return countLookupsForViewersList(samples);
+    assertOneDocumentCheckForViewersList(samples);
   }
 
-  private LookupCounts countLookupsForViewersList(List<InventoryRecord> ownersMaterials) {
+  private void assertOneDocumentCheckForViewersList(List<InventoryRecord> ownersMaterials) {
     ListOfMaterials lom = saveLomInNewDocument(testUser, ownersMaterials);
     LookupCounts counts = convertCountingLookups(lom.getId(), testUser);
+    assertEquals(0, counts.reverseLookups());
+    assertEquals(1, counts.documentChecks());
     assertThat(counts.lom().getMaterials())
+        .hasSize(ownersMaterials.size())
         .allSatisfy(
             mu ->
                 assertEquals(
                     List.of(ApiInventoryRecordPermittedAction.LIMITED_READ),
                     mu.getRecord().getPermittedActions()));
-    return counts;
   }
 
   @Test
@@ -661,16 +658,20 @@ public class ListOfMaterialsApiManagerTest extends SpringTransactionalTest {
     SubSample ownersSubSample =
         sampleEntity(createBasicSampleForUser(owner), owner).getSubSamples().get(0);
     ListOfMaterials listOnOwnersPrivateDoc = saveLomInNewDocument(owner, List.of(ownersSubSample));
-    saveLomInNewDocument(testUser, List.of(ownersSubSample));
     logoutAndLoginAs(testUser);
 
     // the controller converts before asserting list access, so the manager sees unreadable lists
-    ApiListOfMaterials view =
+    ApiListOfMaterials viewWithoutReadableList =
         lomManager.getListOfMaterialsById(listOnOwnersPrivateDoc.getId(), testUser);
+    assertThat(viewWithoutReadableList.getMaterials().get(0).getRecord().getPermittedActions())
+        .doesNotContain(ApiInventoryRecordPermittedAction.LIMITED_READ);
 
+    saveLomInNewDocument(testUser, List.of(ownersSubSample));
+    ApiListOfMaterials viewWithReadableList =
+        lomManager.getListOfMaterialsById(listOnOwnersPrivateDoc.getId(), testUser);
     assertEquals(
         List.of(ApiInventoryRecordPermittedAction.LIMITED_READ),
-        view.getMaterials().get(0).getRecord().getPermittedActions());
+        viewWithReadableList.getMaterials().get(0).getRecord().getPermittedActions());
   }
 
   @Test
