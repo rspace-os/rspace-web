@@ -222,81 +222,51 @@ export function ShareDialog({ open, onClose, globalIds, names, isSnippet = false
     if (open) {
       setOptionsLoading(true);
 
-      // Fetch both groups and group members simultaneously
-      Promise.all([getGroups(), getGroupMembers()])
-        .then(async ([groups, groupMembers]) => {
-          // Combine groups and users into a single options array
+      // A member failure still leaves the groups selectable.
+      const membersPromise = getGroupMembers().catch((error: unknown) => {
+        console.error("Failed to fetch group members:", error);
+        return [];
+      });
+
+      getGroups()
+        .then(async (groups) => {
+          const groupMembers = await membersPromise;
           const groupOptions: ShareOption[] = groups.map((group) => ({
             ...group,
             optionType: "GROUP" as const,
           }));
-
           const userOptions: ShareOption[] = groupMembers.map((user) => ({
             ...user,
             optionType: "USER" as const,
           }));
-
           setShareOptions([...groupOptions, ...userOptions]);
 
-          // Fetch folder names for all groups in options
-          if (groups.length > 0) {
-            const folderNameMap = new Map<number, ShareId>();
-
-            await Promise.allSettled(
-              groups.map(async (group) => {
-                const sharedFolderId = getGroupFolderId(group, isSnippet);
-                if (sharedFolderId) {
-                  try {
-                    const folder = await getFolder(sharedFolderId);
-                    folderNameMap.set(group.id, folder.name);
-                  } catch (error) {
-                    console.error(`Failed to fetch folder for group ${group.id}:`, error);
-                    folderNameMap.set(group.id, t("shareDialog.unknownFolder"));
-                  }
-                }
-              }),
-            );
-
-            setGroupFolderNames((prev) => new Map([...prev, ...folderNameMap]));
-          }
+          // Groups can share a folder, so fetch each distinct folder once.
+          const folderNamesById = new Map<number, Promise<string>>();
+          const folderNameMap = new Map<number, string>();
+          await Promise.all(
+            groups.map(async (group) => {
+              const sharedFolderId = getGroupFolderId(group, isSnippet);
+              if (!sharedFolderId) return;
+              let folderName = folderNamesById.get(sharedFolderId);
+              if (!folderName) {
+                folderName = getFolder(sharedFolderId).then(
+                  (folder) => folder.name,
+                  (error: unknown) => {
+                    console.error(`Failed to fetch folder ${sharedFolderId}:`, error);
+                    return t("shareDialog.unknownFolder");
+                  },
+                );
+                folderNamesById.set(sharedFolderId, folderName);
+              }
+              folderNameMap.set(group.id, await folderName);
+            }),
+          );
+          setGroupFolderNames((prev) => new Map([...prev, ...folderNameMap]));
         })
         .catch((error) => {
           console.error("Failed to fetch share options:", error);
-          // Try to fetch just groups as fallback
-          getGroups()
-            .then(async (groups) => {
-              const groupOptions: ShareOption[] = groups.map((group) => ({
-                ...group,
-                optionType: "GROUP" as const,
-              }));
-              setShareOptions(groupOptions);
-
-              // Fetch folder names for groups in fallback
-              if (groups.length > 0) {
-                const folderNameMap = new Map<number, string>();
-
-                await Promise.allSettled(
-                  groups.map(async (group) => {
-                    const sharedFolderId = getGroupFolderId(group, isSnippet);
-                    if (sharedFolderId) {
-                      try {
-                        const folder = await getFolder(sharedFolderId);
-                        folderNameMap.set(group.id, folder.name);
-                      } catch (error) {
-                        console.error(`Failed to fetch folder for group ${group.id}:`, error);
-                        folderNameMap.set(group.id, t("shareDialog.unknownFolder"));
-                      }
-                    }
-                  }),
-                );
-
-                setGroupFolderNames((prev) => new Map([...prev, ...folderNameMap]));
-              }
-            })
-            .catch((groupError) => {
-              console.error("Failed to fetch groups as fallback:", groupError);
-              setShareOptions([]);
-            });
+          setShareOptions([]);
         })
         .finally(() => {
           setOptionsLoading(false);
