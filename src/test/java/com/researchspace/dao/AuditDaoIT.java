@@ -3,6 +3,7 @@ package com.researchspace.dao;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.researchspace.core.testutil.StringAppenderForTestLogging;
 import com.researchspace.core.util.ISearchResults;
@@ -86,8 +87,7 @@ public class AuditDaoIT extends RealTransactionSpringTestBase {
 
     openTransaction();
     int initDocs = dao.getRecordsToArchive(1).size();
-    // archiving is global, so other tests' revisions count too
-    int initDocsKeeping2 = dao.getRecordsToArchive(2).size();
+    int initDocsBeyondTwo = dao.getRecordsToArchive(2).size();
     commitTransaction();
 
     StructuredDocument[] sdocs = createNDocuments(4);
@@ -96,8 +96,9 @@ public class AuditDaoIT extends RealTransactionSpringTestBase {
     doInTransaction(
         () -> {
           Collection<BaseRecord> test1 = dao.getRecordsToArchive(2);
-          assertEquals(
-              initDocsKeeping2 + 8, test1.size()); // 4 records * 2 modifications to archive
+          assertTrue(test1.size() > 0);
+          // 4 records * 2 modifications to archive
+          assertEquals(initDocsBeyondTwo + 8, test1.size());
 
           Collection<BaseRecord> test2 = dao.getRecordsToArchive(1);
           assertEquals(
