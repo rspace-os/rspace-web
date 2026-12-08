@@ -43,12 +43,15 @@ class RootFolder extends React.Component<any, any> {
   };
 
   // biome-ignore lint/suspicious/noExplicitAny: initial biome migration
-  updateSelected = (add: any, remove: any) => {
+  updateSelected = (add: any, remove: any, removeChildrenOf?: string) => {
     this.setState(
       // biome-ignore lint/suspicious/noExplicitAny: initial biome migration
       (prevState: any) => {
-        // biome-ignore lint/suspicious/noExplicitAny: initial biome migration
-        const remaining = prevState.globalSelect.filter((f: any) => !remove.includes(f));
+        const remaining = prevState.globalSelect.filter(
+          // biome-ignore lint/suspicious/noExplicitAny: initial biome migration
+          (f: any) =>
+            !remove.includes(f) && (removeChildrenOf === undefined || this.props.parentOf.get(f) !== removeChildrenOf),
+        );
         // biome-ignore lint/suspicious/noExplicitAny: initial biome migration
         return { globalSelect: remaining.concat(add.filter((f: any) => !remaining.includes(f))) };
       },
@@ -94,6 +97,7 @@ class RootFolder extends React.Component<any, any> {
           parentOpen={this.state.open}
           globalSelect={this.state.globalSelect}
           listingCache={this.listingCache}
+          parentOf={this.props.parentOf}
         />
       );
     }

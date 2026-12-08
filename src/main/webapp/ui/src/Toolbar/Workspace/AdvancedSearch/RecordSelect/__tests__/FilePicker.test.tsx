@@ -12,13 +12,17 @@ const listings: Record<string, Array<object>> = {
     { id: 1, globalId: "FL1", name: "Alpha", folder: true },
     { id: 2, globalId: "FL2", name: "Beta", folder: true },
     { id: 3, globalId: "SD3", name: "Root doc", folder: false },
+    { id: 4, globalId: "FL4", name: "Empty", folder: true },
   ],
   "1": [
     { id: 11, globalId: "FL11", name: "Alpha sub", folder: true },
     { id: 12, globalId: "SD12", name: "Alpha doc", folder: false },
   ],
   "2": [{ id: 21, globalId: "SD21", name: "Beta doc", folder: false }],
-  "11": [{ id: 111, globalId: "SD111", name: "Alpha sub doc", folder: false }],
+  "11": [
+    { id: 111, globalId: "SD111", name: "Alpha sub doc", folder: false },
+    { id: 112, globalId: "SD112", name: "Alpha sub notes", folder: false },
+  ],
 };
 
 let requestedDirs: Array<string>;
@@ -200,8 +204,34 @@ describe("FilePicker", () => {
 
     await user.click(checkboxFor("Alpha"));
     await confirm(user);
-
     expect(updateSelected).toHaveBeenLastCalledWith(["SD12", "FL1"]);
+
+    requestedDirs = [];
+    await openPicker(user);
+    await user.click(checkboxFor("Alpha"));
+    await confirm(user);
+
+    expect(updateSelected).toHaveBeenLastCalledWith([]);
+    expect(requestedDirs).toEqual(["/"]);
+  });
+
+  test("unticking an unexpanded subfolder of a ticked folder removes its child selected in an earlier session", async () => {
+    const { user, updateSelected } = setup();
+    let dialog = await openPicker(user);
+    await user.click(disclosureFor("Alpha"));
+    await user.click(await within(dialog).findByText("Alpha sub"));
+    await user.click(await within(dialog).findByRole("checkbox", { name: "Alpha sub doc" }));
+    await confirm(user);
+    expect(updateSelected).toHaveBeenLastCalledWith(["SD111"]);
+
+    dialog = await openPicker(user);
+    await user.click(checkboxFor("Alpha"));
+    await user.click(disclosureFor("Alpha"));
+    await within(dialog).findByText("Alpha sub");
+    await user.click(checkboxFor("Alpha sub"));
+    await confirm(user);
+
+    expect(updateSelected).toHaveBeenLastCalledWith(["SD12"]);
   });
 
   test("unticking a child of a ticked folder removes the child's own ID", async () => {
@@ -315,6 +345,18 @@ describe("FilePicker", () => {
     expect(checkboxFor("Alpha sub doc")).toBeChecked();
     await confirm(user);
     expect(updateSelected).toHaveBeenLastCalledWith(["FL1"]);
+  });
+
+  test("an empty folder's name becomes plain text and focus moves to its checkbox", async () => {
+    const { user } = setup();
+    await openPicker(user);
+
+    act(() => disclosureFor("Empty").focus());
+    await user.keyboard("{Enter}");
+
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Empty" })).not.toBeInTheDocument());
+    expect(screen.getByText("Empty")).toBeInTheDocument();
+    expect(checkboxFor("Empty")).toHaveFocus();
   });
 
   test("a failed folder listing can be retried by expanding again", async () => {
