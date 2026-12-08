@@ -2,10 +2,13 @@ package com.researchspace.service.inventory;
 
 import com.researchspace.dao.ContainerDao;
 import com.researchspace.model.User;
-import com.researchspace.model.inventory.Container;
+import java.util.ArrayDeque;
+import java.util.Deque;
 import java.util.Optional;
+import lombok.extern.slf4j.Slf4j;
+import org.aopalliance.intercept.MethodInterceptor;
+import org.aopalliance.intercept.MethodInvocation;
 import org.hibernate.SessionFactory;
-import org.hibernate.engine.spi.EntityKey;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.interceptor.TransactionAspectSupport;
@@ -25,21 +28,25 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
  * {@code Container}) would catch a mistake, so the fast path is allowed only when:
  *
  * <ul>
- *   <li>the transaction holds the workbench's {@code FOR UPDATE} lock, which every workbench writer
- *       takes first;
- *   <li>the transaction was begun by the transaction advice around the calling method itself, and
- *       the lock is the first statement of that method: InnoDB creates the REPEATABLE READ read
- *       view at the first plain read, so only then do our later reads see every earlier lock
- *       holder's commit. The deployed application wraps each manager in two transaction proxies
- *       (the {@code aop:config} advisors are applied again by the {@code
- *       DefaultAdvisorAutoProxyCreator} in security.xml): the outer one begins the transaction and
- *       the inner one joins it, with nothing run in between. So "begun around this method" means
- *       the transaction's name, which Spring sets to the method that began it, equals the method of
- *       the innermost advice around the caller. The first-statement rule is a code rule at the two
- *       callers, {@code SampleApiManager.createNewApiSample} and {@code
- *       InventoryBulkOperationApiManager.runBulkOperation}, pinned by {@code WorkbenchAppendIT};
- *   <li>the workbench entity is not already in the session, so no stale state from an earlier
- *       transaction on the same session is used.
+ *   <li>the transaction holds the workbench's {@code FOR UPDATE} lock. The two creates below take
+ *       it first; every other workbench writer will take it first once the workbench-lock ticket
+ *       (to be filed) lands;
+ *   <li>the transaction was begun for the calling entry point, and the lock is its first statement:
+ *       InnoDB creates the REPEATABLE READ read view at the first plain read, so only then do our
+ *       later reads see every earlier lock holder's commit. The entry points are {@code
+ *       SampleApiManager.createNewApiSample} and {@code
+ *       InventoryBulkOperationApiManager.runBulkOperation}. {@link EntryInterceptor}, ordered
+ *       before their transaction advice, records whether a transaction was already active when the
+ *       call arrived; if none was, the advice that runs next begins it. The deployed application
+ *       wraps each manager in two proxies (the {@code aop:config} advisors are applied again by the
+ *       {@code DefaultAdvisorAutoProxyCreator} in security.xml), so the inner layer inherits the
+ *       outer layer's record for the same method. As a second guard, the transaction's name (the
+ *       method whose advice began it) must equal the method of the innermost transaction advice,
+ *       which rejects a lock taken from another manager joined into the entry point's transaction.
+ *       The first-statement rule is a code rule at the two entry points, pinned by {@code
+ *       WorkbenchAppendIT};
+ *   <li>the session holds no entities yet, so nothing was read before the lock and no stale state
+ *       from an earlier transaction on the same session is used.
  * </ul>
  *
  * <p>When all hold, {@link #lockWorkbench(User)} binds a {@link Holder} to the transaction. A
@@ -49,10 +56,47 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
  * unbound when the transaction is suspended and rebound on resume, and unbound on commit and
  * rollback, as in {@code TransactionScopedVersionBumpGuard}.
  */
+@Slf4j
 @Component
 public class WorkbenchAppendContext {
 
   private static final String HOLDER_KEY = WorkbenchAppendContext.class.getName() + ".holder";
+
+  /** The entry-point calls on this thread, innermost first; see {@link EntryInterceptor}. */
+  private static final ThreadLocal<Deque<Entry>> ENTRIES = ThreadLocal.withInitial(ArrayDeque::new);
+
+  private record Entry(String method, boolean noIncomingTransaction) {}
+
+  /**
+   * Records, before the transaction advice of an entry point runs, whether the call arrived without
+   * a transaction. Applied to the two entry points by the {@code workbenchAppendEntry} advisor in
+   * applicationContext-service.xml, ordered before the transaction advisors. In the deployed double
+   * proxy the inner layer sees the transaction the outer advice began, and inherits the outer
+   * record for the same method; the entry points never call themselves.
+   */
+  @Component("workbenchAppendEntryInterceptor")
+  public static final class EntryInterceptor implements MethodInterceptor {
+    @Override
+    public Object invoke(MethodInvocation invocation) throws Throwable {
+      String method = invocation.getMethod().getName();
+      Deque<Entry> entries = ENTRIES.get();
+      Entry enclosing = entries.peek();
+      boolean noIncomingTransaction =
+          !TransactionSynchronizationManager.isActualTransactionActive()
+              || (enclosing != null
+                  && enclosing.noIncomingTransaction()
+                  && enclosing.method().equals(method));
+      entries.push(new Entry(method, noIncomingTransaction));
+      try {
+        return invocation.proceed();
+      } finally {
+        entries.pop();
+        if (entries.isEmpty()) {
+          ENTRIES.remove();
+        }
+      }
+    }
+  }
 
   private @Autowired ContainerDao containerDao;
   private @Autowired SessionFactory sessionFactory;
@@ -100,7 +144,13 @@ public class WorkbenchAppendContext {
     if (bound != null) {
       return workbenchId.equals(bound.workbenchId) ? Optional.of(bound) : Optional.empty();
     }
-    if (!transactionBegunAroundCaller() || workbenchInSession(workbenchId)) {
+    Entry entry = ENTRIES.get().peek();
+    if (entry == null) {
+      return Optional.empty();
+    }
+    String refusal = refusal(entry);
+    if (refusal != null) {
+      log.debug("No workbench append holder for {}: {}", entry.method(), refusal);
       return Optional.empty();
     }
     Holder holder = new Holder(workbenchId);
@@ -137,15 +187,21 @@ public class WorkbenchAppendContext {
     return Optional.empty();
   }
 
-  /**
-   * True if the advice around the calling method began this transaction: its joinpoint is the
-   * transaction's name. False for a transaction driven without the advice (e.g. a {@code
-   * TransactionTemplate}) or begun around another method that the caller joined.
-   */
-  private static boolean transactionBegunAroundCaller() {
+  /** Why the entry point's transaction may not use the fast path, or null if it may. */
+  private String refusal(Entry entry) {
+    if (!entry.noIncomingTransaction()) {
+      return "the call joined an existing transaction";
+    }
     String joinpoint = InnermostAdvice.joinpoint();
-    return joinpoint != null
-        && joinpoint.equals(TransactionSynchronizationManager.getCurrentTransactionName());
+    if (joinpoint == null
+        || !joinpoint.equals(TransactionSynchronizationManager.getCurrentTransactionName())) {
+      return "the lock was not taken by the method whose advice began the transaction";
+    }
+    long entities = sessionFactory.getCurrentSession().getStatistics().getEntityCount();
+    if (entities != 0) {
+      return entities + " entities were loaded before the lock";
+    }
+    return null;
   }
 
   /** Reaches the protected {@code currentTransactionInfo()}; never instantiated. */
@@ -155,14 +211,5 @@ public class WorkbenchAppendContext {
       TransactionInfo info = currentTransactionInfo();
       return info == null ? null : info.getJoinpointIdentification();
     }
-  }
-
-  private boolean workbenchInSession(Long workbenchId) {
-    return sessionFactory.getCurrentSession().getStatistics().getEntityKeys().stream()
-        .map(EntityKey.class::cast)
-        .anyMatch(
-            key ->
-                Container.class.getName().equals(key.getEntityName())
-                    && workbenchId.equals(key.getIdentifier()));
   }
 }
