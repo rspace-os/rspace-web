@@ -33,6 +33,15 @@ public interface BasketApiManager {
 
   void deleteBasketById(Long basketId, User user);
 
+  /**
+   * Global ids of the records in the basket, without converting the records to API objects.
+   *
+   * @return global ids in basket order; an empty list for an empty basket, never null
+   * @throws jakarta.ws.rs.NotFoundException if the basket does not exist or is not owned by {@code
+   *     user}
+   */
+  List<String> getBasketContentGlobalIds(Long basketId, User user);
+
   ApiInventorySearchResult searchForBasketContent(
       Long basketId,
       String ownedBy,
