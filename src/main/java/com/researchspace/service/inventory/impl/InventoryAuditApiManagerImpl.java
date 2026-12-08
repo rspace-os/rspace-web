@@ -37,10 +37,12 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
+import lombok.extern.slf4j.Slf4j;
 import org.hibernate.Hibernate;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
+@Slf4j
 @Service("inventoryAuditApiManager")
 public class InventoryAuditApiManagerImpl implements InventoryAuditApiManager {
 
@@ -118,15 +120,24 @@ public class InventoryAuditApiManagerImpl implements InventoryAuditApiManager {
 
   /**
    * Finds the record the global id names, requiring the record's own prefix to match: a sample
-   * template is IT, never SA, and a workbench is BE, never IC.
+   * template is IT, never SA, and a workbench is BE, never IC. A missing record, a record of
+   * another kind and (in the caller) a record the user cannot read all get the same 404, so the
+   * response does not reveal whether a private record exists.
    */
   private InventoryRecord getRecordOfPrefixOrThrowNotFound(GlobalIdentifier globalId) {
     GlobalIdPrefix prefix = globalId.getPrefix();
     // the retriever finds workbenches through the container prefix
     GlobalIdPrefix lookupPrefix = prefix == GlobalIdPrefix.BE ? GlobalIdPrefix.IC : prefix;
-    InventoryRecord record =
-        invRecRetriever.getInvRecordByGlobalId(
-            new GlobalIdentifier(lookupPrefix, globalId.getDbId()));
+    InventoryRecord record;
+    try {
+      record =
+          invRecRetriever.getInvRecordByGlobalId(
+              new GlobalIdentifier(lookupPrefix, globalId.getDbId()));
+    } catch (NotFoundException typeSpecificNotFound) {
+      // samples, templates and subsamples throw a type-specific message; replace it below
+      log.warn("No inventory record for {}: {}", globalId, typeSpecificNotFound.getMessage());
+      record = null;
+    }
     if (record == null || record.getGlobalIdPrefix() != prefix) {
       throw new NotFoundException(
           messages.getResourceNotFoundMessage("Inventory record", globalId.getDbId()));
