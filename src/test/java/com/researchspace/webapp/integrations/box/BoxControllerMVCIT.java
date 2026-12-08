@@ -307,6 +307,7 @@ public class BoxControllerMVCIT extends MVCTestBase {
     when(testBoxFileInfo.getOwnedBy()).thenReturn(testBoxOwner);
     when(testBoxFileInfo.getVersion()).thenReturn(testBoxVersion);
     when(testBoxVersion.getID()).thenReturn(mockBoxFileVersionId);
+    when(testBoxFileInfo.getSize()).thenReturn((long) "testMockFileContent".length());
 
     doAnswer(
             new Answer<Void>() {
@@ -317,7 +318,7 @@ public class BoxControllerMVCIT extends MVCTestBase {
                 return null;
               }
             })
-        .when(testBoxFile)
+        .when(testBoxVersion)
         .download(any(OutputStream.class));
 
     when(mockBoxConnector.getBoxFileInfo(any(BoxAPIConnection.class), eq(mockBoxFileId)))
