@@ -210,6 +210,7 @@ class DigitalCommonsDataRepositoryTest {
         repoAdapter.submitDeposit(null, file, metadata, repositoryConfig);
 
     assertTrue(result.isSucceeded());
+    assertEquals("Export uploaded to Digital Commons Data successfully.", result.getMessage());
     InOrder inOrder = inOrder(digitalCommonsDataClient);
     inOrder.verify(digitalCommonsDataClient).createDataset(any(DigitalCommonDataSubmission.class));
     inOrder.verify(digitalCommonsDataClient).depositFile(draft, file.getName(), file);
