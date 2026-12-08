@@ -10,14 +10,15 @@ import {
   type OpeningInterval,
   validOpeningHours,
 } from "@/modules/booking/domain/bookingOpeningHours";
-import { RESPONSIVE_INLINE_FIELD_ROW_CLASS_NAME } from "@/modules/common/collection-form/responsiveFieldLayout";
+import { inlineFieldRowClassName } from "@/modules/common/collection-form/InlineFieldGroup";
 import { Checkbox } from "@/modules/common/ui/checkbox";
 import { FieldDescription, FieldError } from "@/modules/common/ui/field";
 import { Input } from "@/modules/common/ui/input";
 
 // Mirrors FormField's inline row: the label keeps a 36px line at the top, and the control column is at
 // least one 36px line, so single-line controls centre against the label and taller ones grow downward.
-const LABEL_CLASS_NAME = "text-sm font-medium @md:flex @md:min-h-9 @md:items-center @md:self-start";
+const LABEL_CLASS_NAME =
+  "text-sm font-medium @md/inline-fields:flex @md/inline-fields:min-h-9 @md/inline-fields:items-center @md/inline-fields:self-start";
 
 const OPEN_ALL_DAY: OpeningInterval = { start: "00:00", end: "24:00" };
 /** Unchecking Open all day with no remembered custom hours opens this range. */
@@ -27,7 +28,7 @@ type Layout = "stacked" | "inline";
 
 function SettingRow({ layout, label, children }: { layout: Layout; label: ReactNode; children: ReactNode }) {
   return (
-    <div className={layout === "inline" ? RESPONSIVE_INLINE_FIELD_ROW_CLASS_NAME : "space-y-2"}>
+    <div className={layout === "inline" ? inlineFieldRowClassName : "space-y-2"}>
       {label}
       <div className="flex min-h-9 min-w-0 flex-col justify-center gap-2">{children}</div>
     </div>

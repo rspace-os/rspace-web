@@ -13,11 +13,7 @@ import {
   validMaximumForIncrement,
 } from "@/modules/booking/domain/bookingIncrement";
 import { MAX_BOOKING_DURATION_MINUTES, type OpeningSchedule } from "@/modules/booking/domain/bookingOpeningHours";
-import {
-  RESPONSIVE_INLINE_FIELD_CONTAINER_CLASS_NAME,
-  RESPONSIVE_INLINE_FIELD_GRID_CLASS_NAME,
-  RESPONSIVE_INLINE_FIELD_ROW_CLASS_NAME,
-} from "@/modules/common/collection-form/responsiveFieldLayout";
+import { InlineFieldGroup, inlineFieldRowClassName } from "@/modules/common/collection-form/InlineFieldGroup";
 import { Checkbox } from "@/modules/common/ui/checkbox";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/modules/common/ui/field";
 import { Input } from "@/modules/common/ui/input";
@@ -203,7 +199,7 @@ export function SchedulingSettingsFields({
     />
   );
   const inline = layout === "inline";
-  const rowClass = inline ? RESPONSIVE_INLINE_FIELD_ROW_CLASS_NAME : "space-y-2";
+  const rowClass = inline ? inlineFieldRowClassName : "space-y-2";
   const openingHours = <OpeningHoursEditor form={form} disabled={disabled} layout={layout} />;
   const maximumDuration = (
     <div className={rowClass}>
@@ -229,28 +225,31 @@ export function SchedulingSettingsFields({
       </div>
     </>
   );
-  return (
-    <div className={inline ? RESPONSIVE_INLINE_FIELD_CONTAINER_CLASS_NAME : undefined}>
-      <fieldset className={inline ? `${RESPONSIVE_INLINE_FIELD_GRID_CLASS_NAME} gap-y-4` : "space-y-6"}>
-        <legend className={inline ? "sr-only" : "text-base font-medium"}>{t("settings.fields.legend")}</legend>
-        {inline ? openingHours : null}
-        <div className={rowClass}>
-          <FieldLabel htmlFor={`${id}-granularity`}>
-            {inline ? t("bookableItemDetails.fields.granularity") : t("settings.fields.granularity")}
-          </FieldLabel>
-          <TimeIncrementField form={form} id={`${id}-granularity`} disabled={disabled} />
-        </div>
-        {inline ? null : openingHours}
-        {inline ? maximumDuration : null}
-        {buffers}
-        {inline ? null : maximumDuration}
-        <div className={rowClass}>
-          <FieldLabel htmlFor={`${id}-double-booking`}>
-            {inline ? t("bookableItemDetails.fields.doubleBooking") : t("settings.fields.allowDoubleBooking")}
-          </FieldLabel>
-          <div className="flex min-h-9 items-center">{doubleBooking}</div>
-        </div>
-      </fieldset>
-    </div>
+  const legendAndRows = (
+    <>
+      <legend className={inline ? "sr-only" : "text-base font-medium"}>{t("settings.fields.legend")}</legend>
+      {inline ? openingHours : null}
+      <div className={rowClass}>
+        <FieldLabel htmlFor={`${id}-granularity`}>
+          {inline ? t("bookableItemDetails.fields.granularity") : t("settings.fields.granularity")}
+        </FieldLabel>
+        <TimeIncrementField form={form} id={`${id}-granularity`} disabled={disabled} />
+      </div>
+      {inline ? null : openingHours}
+      {inline ? maximumDuration : null}
+      {buffers}
+      {inline ? null : maximumDuration}
+      <div className={rowClass}>
+        <FieldLabel htmlFor={`${id}-double-booking`}>
+          {inline ? t("bookableItemDetails.fields.doubleBooking") : t("settings.fields.allowDoubleBooking")}
+        </FieldLabel>
+        <div className="flex min-h-9 items-center">{doubleBooking}</div>
+      </div>
+    </>
+  );
+  return inline ? (
+    <InlineFieldGroup render={<fieldset />}>{legendAndRows}</InlineFieldGroup>
+  ) : (
+    <fieldset className="space-y-6">{legendAndRows}</fieldset>
   );
 }
