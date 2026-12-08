@@ -220,6 +220,19 @@ public class JournalControllerTest extends SpringTransactionalTest {
     assertLoMIncluded(false, 0);
   }
 
+  @Test
+  public void listOfMaterialsDivCarriesDocumentId() {
+    User user = createAndSaveUserIfNotExists(getRandomAlphabeticString("any"));
+    StructuredDocument doc =
+        recordFactory.createStructuredDocument("testDocWithHtmlContent", user, createTestForm());
+    doc.setId(5L);
+    Mockito.when(
+            systemPropertyPermissionManager.isPropertyAllowed((User) null, "inventory.available"))
+        .thenReturn(true);
+    Document d = Jsoup.parse(journalController.prepareStructuredDocumentContent(doc));
+    assertEquals("5", d.selectFirst("div.invMaterialsListing").attr("data-document-id"));
+  }
+
   void assertLoMIncluded(final boolean include, final int expectedLoMCount) {
     User user = createAndSaveUserIfNotExists(getRandomAlphabeticString("any"));
     RSForm form = createTestForm();
