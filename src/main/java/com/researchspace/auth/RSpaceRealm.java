@@ -8,7 +8,6 @@ import com.researchspace.model.UserGroup;
 import com.researchspace.service.GroupManager;
 import com.researchspace.service.UserManager;
 import java.util.Collection;
-import java.util.List;
 import java.util.stream.Collectors;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
@@ -54,15 +53,15 @@ public class RSpaceRealm extends AuthorizingRealm {
                 .collect(Collectors.toList()),
             ","));
     info.addObjectPermissions(user.getAllPermissions(false, true));
-    List<UserGroup> allUserGroups = groupMgr.findByUserId(user.getId());
-    log.debug("ExplicitlyLoaded {} usergroups for {}", allUserGroups.size(), username);
-    if (user.getUserGroups().size() != allUserGroups.size()) {
+    long membershipCount = groupMgr.countByUserId(user.getId());
+    log.debug("Counted {} usergroups for {}", membershipCount, username);
+    if (user.getUserGroups().size() != membershipCount) {
       log.warn(
           "Mismatch between eagerly laoded usergroups  ({})and explicit user groups ({})",
           user.getUserGroups().size(),
-          allUserGroups.size());
+          membershipCount);
       log.info("Adding in extra permissions");
-      for (UserGroup ug : allUserGroups) {
+      for (UserGroup ug : groupMgr.findByUserId(user.getId())) {
         info.addObjectPermissions(ug.getPermissions());
         info.addObjectPermissions(ug.getGroup().getPermissions());
       }

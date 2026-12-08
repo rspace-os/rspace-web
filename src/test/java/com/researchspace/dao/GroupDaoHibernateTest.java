@@ -253,9 +253,13 @@ public class GroupDaoHibernateTest extends SpringTransactionalTest {
     List<UserGroup> oneGroup = ugDao.findByUserId(loner.getId());
 
     assertThat(twoGroups)
-        .extracting(ug -> ug.getGroup().getId())
-        .containsExactlyInAnyOrder(g1.getId(), g2.getId());
-    assertThat(oneGroup).extracting(ug -> ug.getGroup().getId()).containsExactly(g1.getId());
+        .extracting(ug -> ug.getGroup().getUniqueName())
+        .containsExactlyInAnyOrder(g1.getUniqueName(), g2.getUniqueName());
+    assertThat(oneGroup)
+        .extracting(ug -> ug.getGroup().getUniqueName())
+        .containsExactly(g1.getUniqueName());
+    assertEquals(2L, ugDao.countByUserId(member.getId()));
+    assertEquals(1L, ugDao.countByUserId(loner.getId()));
   }
 
   private boolean userViewHasUser(User user, List<UserView> users) {
