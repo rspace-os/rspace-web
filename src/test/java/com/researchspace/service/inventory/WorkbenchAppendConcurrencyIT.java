@@ -40,7 +40,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 public class WorkbenchAppendConcurrencyIT extends RealTransactionSpringTestBase {
 
   private static final String NEEDS_EVERY_WRITER_LOCKED =
-      "Needs the S38b workbench-lock ticket (to be filed): every workbench writer locks the"
+      "Needs the workbench-lock ticket (to be filed): every workbench writer locks the"
           + " workbench first. Enable when it lands; must pass before RSDEV-1974 merges";
 
   private @Autowired WorkbenchAppendContext workbenchAppendContext;

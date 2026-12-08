@@ -21,10 +21,11 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.validation.BindException;
 
 /**
- * A create inside a transaction that has already read keeps the S38 lock and loads the workbench's
- * locations (RSDEV-1974): only a transaction whose first statement is the lock may append without
- * loading them. The test's own outer transaction is that earlier-reading transaction, as for CSV
- * import and Inventory operations, which call the sample create from inside theirs.
+ * A create inside a transaction that has already read keeps the RSDEV-1958 lock and loads the
+ * workbench's locations (RSDEV-1974): only a transaction whose first statement is the lock may
+ * append without loading them. The test's own outer transaction is that earlier-reading
+ * transaction, as for CSV import and Inventory operations, which call the sample create from inside
+ * theirs.
  */
 public class WorkbenchAppendLegacyPathTest extends SpringTransactionalTest {
 
