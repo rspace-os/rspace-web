@@ -48,6 +48,10 @@ public class FileIndexer extends AttachmentSearchBase implements IFileIndexer {
     ".pptx", ".docx", ".xlsx", ".csv"
   };
 
+  static final int REBUILD_COMMIT_INTERVAL = 500;
+
+  int rebuildCommitInterval = REBUILD_COMMIT_INTERVAL;
+
   private IndexWriter writer;
   private FileFilter filter;
   private Directory dir;
@@ -164,10 +168,13 @@ public class FileIndexer extends AttachmentSearchBase implements IFileIndexer {
     IndexRebuildProgress progress =
         new IndexRebuildProgress("Attachment search index", "indexed", fileList.size());
     int failed = 0;
+    int uncommitted = 0;
     try {
       for (File fx : fileList) {
         try {
-          indexFile(fx);
+          if (addDocument(fx)) {
+            uncommitted++;
+          }
           progress.documentsAdded(1);
         } catch (Exception e) {
           failed++;
@@ -176,10 +183,20 @@ public class FileIndexer extends AttachmentSearchBase implements IFileIndexer {
             if (!failFast || "Error: End-of-File, expected line".equals(e.getMessage())) {
               // most probably harmless PDFBox error, just skip the file
             } else {
+              if (uncommitted > 0) {
+                commitAfterFailure(e);
+              }
               throw e; // rethrow IO exception which might be due to full index or file problem
             }
           }
         }
+        if (uncommitted >= rebuildCommitInterval) {
+          commit();
+          uncommitted = 0;
+        }
+      }
+      if (uncommitted > 0) {
+        commit();
       }
     } finally {
       progress.indexingCompleted(failed);
@@ -187,17 +204,30 @@ public class FileIndexer extends AttachmentSearchBase implements IFileIndexer {
     return writer.getDocStats().numDocs;
   }
 
+  private void commitAfterFailure(Exception failure) {
+    try {
+      commit();
+    } catch (IOException commitFailure) {
+      failure.addSuppressed(commitFailure);
+      log.error("Could not commit attachment index after a failed rebuild", commitFailure);
+    }
+  }
+
   public void indexFile(File file) throws IOException {
+    if (addDocument(file)) {
+      commit();
+    }
+  }
+
+  private boolean addDocument(File file) throws IOException {
     if (!initialised) {
       init();
     }
     if (!filter.accept(file)) {
-      return;
+      return false;
     }
-
-    Document dc = getIndexDocument(file);
-    writer.addDocument(dc);
-    commit();
+    writer.addDocument(getIndexDocument(file));
+    return true;
   }
 
   @Override

@@ -3,6 +3,8 @@ package com.researchspace.search.impl;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.axiope.search.FileSearchResult;
@@ -18,6 +20,9 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import org.apache.commons.io.FileUtils;
 import org.apache.lucene.codecs.CodecUtil;
+import org.apache.lucene.document.Document;
+import org.apache.lucene.index.DirectoryReader;
+import org.apache.lucene.index.SegmentInfos;
 import org.apache.lucene.store.Directory;
 import org.apache.lucene.store.FSDirectory;
 import org.apache.lucene.store.IOContext;
@@ -32,7 +37,7 @@ public class FileIndexerTest {
 
   @TempDir File dataFolder;
 
-  private final FileIndexer indexer = new FileIndexer();
+  private final FaultInjectingIndexer indexer = new FaultInjectingIndexer();
 
   @AfterEach
   void tearDown() throws IOException {
@@ -118,6 +123,107 @@ public class FileIndexerTest {
       String expectedFileName = files.get(i).getName();
       assertTrue(
           results.stream().map(FileSearchResult::getFileName).anyMatch(expectedFileName::equals));
+    }
+  }
+
+  @Test
+  void rebuildCommitsOncePerBatchAndAtEnd() throws IOException {
+    writeTextFiles(5);
+    indexer.setIndexFolderDirectly(indexFolder);
+    indexer.init(true);
+    long generationBefore = latestCommitGeneration();
+    indexer.rebuildCommitInterval = 2;
+
+    int indexed = indexer.indexFolder(dataFolder, false);
+
+    assertEquals(5, indexed);
+    assertEquals(3, latestCommitGeneration() - generationBefore);
+    assertEquals(5, committedDocumentCount());
+  }
+
+  @Test
+  void rebuildCommitsAddedDocumentsWhenFailFastAborts() throws IOException {
+    writeTextFiles(6);
+    indexer.setIndexFolderDirectly(indexFolder);
+    indexer.init(true);
+    indexer.rebuildCommitInterval = 2;
+    indexer.failOnDocument = 4;
+
+    IOException thrown =
+        assertThrows(IOException.class, () -> indexer.indexFolder(dataFolder, true));
+
+    assertSame(indexer.injectedAddFailure, thrown);
+    assertEquals(3, committedDocumentCount());
+  }
+
+  @Test
+  void failedFinalCommitPropagates() throws IOException {
+    writeTextFiles(2);
+    indexer.setIndexFolderDirectly(indexFolder);
+    indexer.init(true);
+    indexer.failCommits = true;
+
+    IOException thrown =
+        assertThrows(IOException.class, () -> indexer.indexFolder(dataFolder, false));
+
+    assertSame(indexer.injectedCommitFailure, thrown);
+  }
+
+  @Test
+  void failedBestEffortCommitIsSuppressed() throws IOException {
+    writeTextFiles(3);
+    indexer.setIndexFolderDirectly(indexFolder);
+    indexer.init(true);
+    indexer.failOnDocument = 2;
+    indexer.failCommits = true;
+
+    IOException thrown =
+        assertThrows(IOException.class, () -> indexer.indexFolder(dataFolder, true));
+
+    assertSame(indexer.injectedAddFailure, thrown);
+    assertThat(thrown.getSuppressed()).containsExactly(indexer.injectedCommitFailure);
+  }
+
+  private void writeTextFiles(int count) throws IOException {
+    for (int i = 0; i < count; i++) {
+      FileUtils.writeStringToFile(new File(dataFolder, i + ".txt"), "content " + i, UTF_8);
+    }
+  }
+
+  private long latestCommitGeneration() throws IOException {
+    try (Directory dir = FSDirectory.open(indexFolder.toPath())) {
+      return SegmentInfos.readLatestCommit(dir).getGeneration();
+    }
+  }
+
+  private int committedDocumentCount() throws IOException {
+    try (Directory dir = FSDirectory.open(indexFolder.toPath());
+        DirectoryReader reader = DirectoryReader.open(dir)) {
+      return reader.numDocs();
+    }
+  }
+
+  private static class FaultInjectingIndexer extends FileIndexer {
+    final IOException injectedAddFailure = new IOException("injected add failure");
+    final IOException injectedCommitFailure = new IOException("injected commit failure");
+    int failOnDocument = -1;
+    boolean failCommits;
+    private int documentsRead;
+
+    @Override
+    Document getIndexDocument(File file) throws IOException {
+      if (++documentsRead == failOnDocument) {
+        throw injectedAddFailure;
+      }
+      return super.getIndexDocument(file);
+    }
+
+    @Override
+    public void commit() throws IOException {
+      if (failCommits) {
+        throw injectedCommitFailure;
+      }
+      super.commit();
     }
   }
 
