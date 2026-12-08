@@ -49,6 +49,7 @@ class DeferredChemistryIndexWritesTest {
 
   @AfterEach
   void clearSynchronization() {
+    TransactionSynchronizationManager.unbindResourceIfPossible(DeferredChemistryIndexWrites.class);
     TransactionSynchronizationManager.clearSynchronization();
     logger.removeAppender(capture);
     capture.stop();
@@ -58,6 +59,15 @@ class DeferredChemistryIndexWritesTest {
   void bindingRegistersWithTheTransaction() {
     assertSame(writes, DeferredChemistryIndexWrites.current().orElseThrow());
     assertThat(TransactionSynchronizationManager.getSynchronizations()).containsExactly(writes);
+  }
+
+  @Test
+  void aSuspendedTransactionUnbindsUntilResumed() {
+    writes.suspend();
+    assertTrue(DeferredChemistryIndexWrites.current().isEmpty());
+
+    writes.resume();
+    assertSame(writes, DeferredChemistryIndexWrites.current().orElseThrow());
   }
 
   @Test
