@@ -40,6 +40,7 @@ import org.hibernate.envers.query.AuditQuery;
 import org.hibernate.envers.query.criteria.AuditDisjunction;
 import org.hibernate.envers.query.criteria.MatchMode;
 import org.hibernate.query.NativeQuery;
+import org.hibernate.type.StandardBasicTypes;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -90,22 +91,37 @@ public class AuditDaoHibernateEnversImpl implements AuditDao {
     // escape backslashes as the HQL this replaced did, so they match literally in MariaDB LIKE
     String likeTerm = "%" + term.replace("\\", "\\\\") + "%";
     Session session = sessionFactory.getCurrentSession();
+    int firstResult = pgCrit.getPageNumber().intValue() * pgCrit.getResultsPerPage();
 
-    NativeQuery<?> countQuery =
-        session.createNativeQuery("SELECT COUNT(rtf.id)" + DELETED_RECORDS_FROM_WHERE);
-    bindDeletedRecordsQuery(countQuery, user, likeTerm);
-    long count = ((Number) countQuery.uniqueResult()).longValue();
-
-    NativeQuery<RecordToFolder> recordsQuery =
-        session.createNativeQuery(
-            "SELECT rtf.*" + DELETED_RECORDS_FROM_WHERE + makeOrderBy(pgCrit),
-            RecordToFolder.class);
+    // the window count totals the filtered rows before LIMIT, so the exclusion subquery runs once
+    NativeQuery<?> recordsQuery =
+        session
+            .createNativeQuery(
+                "SELECT rtf.*, COUNT(*) OVER () AS totalCount"
+                    + DELETED_RECORDS_FROM_WHERE
+                    + makeOrderBy(pgCrit))
+            .addEntity("rtf", RecordToFolder.class)
+            .addScalar("totalCount", StandardBasicTypes.LONG);
     bindDeletedRecordsQuery(recordsQuery, user, likeTerm);
-    recordsQuery
-        .setFirstResult(pgCrit.getPageNumber().intValue() * pgCrit.getResultsPerPage())
-        .setMaxResults(pgCrit.getResultsPerPage());
+    recordsQuery.setFirstResult(firstResult).setMaxResults(pgCrit.getResultsPerPage());
+    List<?> rows = recordsQuery.list();
 
-    List<AuditedRecord> deletedAudRecords = processRecordToFolderResults(recordsQuery.list());
+    List<RecordToFolder> page = new ArrayList<>(rows.size());
+    long count = 0;
+    for (Object row : rows) {
+      Object[] columns = (Object[]) row;
+      page.add((RecordToFolder) columns[0]);
+      count = (Long) columns[1];
+    }
+    if (rows.isEmpty() && firstResult > 0) {
+      // a page past the end carries no window total
+      NativeQuery<?> countQuery =
+          session.createNativeQuery("SELECT COUNT(rtf.id)" + DELETED_RECORDS_FROM_WHERE);
+      bindDeletedRecordsQuery(countQuery, user, likeTerm);
+      count = ((Number) countQuery.uniqueResult()).longValue();
+    }
+
+    List<AuditedRecord> deletedAudRecords = processRecordToFolderResults(page);
     return new SearchResultsImpl<>(deletedAudRecords, pgCrit, count);
   }
 
