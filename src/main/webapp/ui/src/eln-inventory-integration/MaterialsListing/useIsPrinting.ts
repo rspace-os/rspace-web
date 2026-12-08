@@ -16,16 +16,21 @@ const printMediaQuery = (): MediaQueryList | undefined => window.matchMedia?.("p
  * `beforeprint` synchronously from it, so that is safe.
  *
  * The `print` media query covers print-media emulation (DevTools, browser
- * tests, some PDF tooling), which changes the media without the events.
+ * tests, some PDF tooling), which changes the media without the events. When
+ * it turns on, the update is flushed for the same reason; media query
+ * listeners run from the browser's rendering steps, never inside a React
+ * render or effect. `afterprint` reads the query instead of clearing the
+ * state, so emulated print media keeps the copy mounted after a real print.
  */
 export default function useIsPrinting(): boolean {
   const [printing, setPrinting] = useState(() => printMediaQuery()?.matches ?? false);
 
   useEffect(() => {
     const onBeforePrint = () => flushSync(() => setPrinting(true));
-    const onAfterPrint = () => setPrinting(false);
-    const onMediaChange = ({ matches }: { matches: boolean }) => setPrinting(matches);
     const mediaQuery = printMediaQuery();
+    const onAfterPrint = () => setPrinting(mediaQuery?.matches ?? false);
+    const onMediaChange = ({ matches }: { matches: boolean }) =>
+      matches ? flushSync(() => setPrinting(true)) : setPrinting(false);
 
     window.addEventListener("beforeprint", onBeforePrint);
     window.addEventListener("afterprint", onAfterPrint);
