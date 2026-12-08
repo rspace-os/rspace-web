@@ -1,6 +1,7 @@
 {
   "errors": {
     "gallery": {
+      "documentConversionFailed": "Document conversion failed.",
       "documentConverterBusy": "The document converter is busy. Please try again in a moment.",
       "unsupportedConversionFormat": "Conversion to the requested format is not supported.",
       "filestore": {

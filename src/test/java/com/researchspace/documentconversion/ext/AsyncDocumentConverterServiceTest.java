@@ -1,6 +1,7 @@
 package com.researchspace.documentconversion.ext;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -30,6 +31,7 @@ import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 class AsyncDocumentConverterServiceTest {
 
   private static final String BUSY = "converter busy";
+  private static final String FAILED = "conversion failed";
 
   @Mock AsyncDocConverterService runner;
   @Mock Convertible toConvert;
@@ -37,9 +39,12 @@ class AsyncDocumentConverterServiceTest {
   private final File outfile = new File("out.png");
   private final List<ThreadPoolTaskExecutor> pools = new ArrayList<>();
   private final List<ExecutorService> callers = new ArrayList<>();
+  // released after each test, so a failed assertion cannot leave workers holding the JVM open
+  private final CountDownLatch release = new CountDownLatch(1);
 
   @AfterEach
   void shutdown() {
+    release.countDown();
     pools.forEach(ThreadPoolTaskExecutor::shutdown);
     callers.forEach(ExecutorService::shutdownNow);
   }
@@ -55,12 +60,11 @@ class AsyncDocumentConverterServiceTest {
   }
 
   private AsyncDocumentConverterService service(int waitSeconds) {
-    return new AsyncDocumentConverterService(runner, waitSeconds, () -> BUSY);
+    return new AsyncDocumentConverterService(runner, waitSeconds, () -> BUSY, () -> FAILED);
   }
 
   /** Each job counts its start, then holds its worker until released, even if interrupted. */
-  private void submitBlockingJobs(
-      ThreadPoolTaskExecutor pool, AtomicInteger started, CountDownLatch release) {
+  private void submitBlockingJobs(ThreadPoolTaskExecutor pool, AtomicInteger started) {
     when(runner.submitAsync(any(Convertible.class), anyString(), any(File.class)))
         .thenAnswer(
             inv ->
@@ -87,8 +91,7 @@ class AsyncDocumentConverterServiceTest {
   void timedOutQueuedJobsNeverStart() throws Exception {
     ThreadPoolTaskExecutor pool = pool(2, 20);
     AtomicInteger started = new AtomicInteger();
-    CountDownLatch release = new CountDownLatch(1);
-    submitBlockingJobs(pool, started, release);
+    submitBlockingJobs(pool, started);
     AsyncDocumentConverterService service = service(1);
 
     ExecutorService callerPool = Executors.newFixedThreadPool(10);
@@ -114,8 +117,7 @@ class AsyncDocumentConverterServiceTest {
   void queueFullReturnsTransientResult() throws Exception {
     ThreadPoolTaskExecutor pool = pool(1, 1);
     AtomicInteger started = new AtomicInteger();
-    CountDownLatch release = new CountDownLatch(1);
-    submitBlockingJobs(pool, started, release);
+    submitBlockingJobs(pool, started);
     runner.submitAsync(toConvert, "png", outfile);
     runner.submitAsync(toConvert, "png", outfile);
 
@@ -124,7 +126,6 @@ class AsyncDocumentConverterServiceTest {
     assertFalse(result.isSuccessful());
     assertTrue(result.isTransientFailure());
     assertEquals(BUSY, result.getErrorMsg());
-    release.countDown();
   }
 
   @Test
@@ -136,6 +137,20 @@ class AsyncDocumentConverterServiceTest {
 
     assertFalse(result.isSuccessful());
     assertFalse(result.isTransientFailure());
+    assertEquals(FAILED, result.getErrorMsg());
+  }
+
+  @Test
+  void defaultConstructorResolvesCatalogMessagesWithoutDiagnostics() {
+    when(runner.submitAsync(toConvert, "png", outfile))
+        .thenReturn(
+            CompletableFuture.failedFuture(new IllegalStateException("/tmp/aspose-42 exit 3")));
+
+    ConversionResult result =
+        new AsyncDocumentConverterService(runner).convert(toConvert, "png", outfile);
+
+    assertEquals("Document conversion failed.", result.getErrorMsg());
+    assertThat(result.getErrorMsg()).doesNotContain("aspose-42");
   }
 
   @Test
