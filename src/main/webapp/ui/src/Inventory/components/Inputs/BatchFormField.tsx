@@ -51,6 +51,12 @@ export type FormFieldArgs<T> = BaseFormFieldArgs<T> & {
   noValueLabel?: string | null;
 
   /**
+   * Shown instead of the nominal value while `value` is still loading, so a
+   * disabled field does not claim to be empty.
+   */
+  loadingPlaceholder?: React.ReactNode;
+
+  /**
    * These form fields are designed to support both singular editing and batch
    * editing. When batch editing each field being edited must be manually
    * enabled so that each record will only be modified where those specific
@@ -77,8 +83,18 @@ export type FormFieldArgs<T> = BaseFormFieldArgs<T> & {
 
 export default function FormField<T>(props: FormFieldArgs<T>): React.ReactNode {
   const { t } = useTranslation("common");
-  const { disabled, renderInput, value, label, noValueLabel, canChooseWhichToEdit, setDisabled, asFieldset, ...rest } =
-    props;
+  const {
+    disabled,
+    renderInput,
+    value,
+    label,
+    noValueLabel,
+    loadingPlaceholder,
+    canChooseWhichToEdit,
+    setDisabled,
+    asFieldset,
+    ...rest
+  } = props;
 
   /*
    * This ID links together the ChooseToEdit checkbox, used when batching
@@ -127,7 +143,7 @@ export default function FormField<T>(props: FormFieldArgs<T>): React.ReactNode {
             }}
           />
         ) : null}
-        <NoValue label={noValueLabel ?? t("values.noValue")} />
+        {loadingPlaceholder ?? <NoValue label={noValueLabel ?? t("values.noValue")} />}
       </FormControl>
     );
   }

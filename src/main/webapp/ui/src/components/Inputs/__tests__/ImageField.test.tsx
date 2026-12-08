@@ -124,12 +124,19 @@ describe("ImageField", () => {
       vi.unstubAllGlobals();
     });
 
-    async function submitCrop() {
+    async function openEditor() {
       const user = userEvent.setup();
       const storeImage = vi.fn();
       render(<ImageField storeImage={storeImage} imageAsObjectURL={null} alt="alt" uploadGuard={uploadGuard} />);
       await user.click(screen.getByText("common:imageEditingDialog.title"));
-      vi.mocked(DynamicallyLoadedImageEditor).mock.calls.at(-1)?.[0].submitHandler(new Blob());
+      const editor = vi.mocked(DynamicallyLoadedImageEditor);
+      const { submitHandler } = editor.mock.calls.at(-1)?.[0] ?? { submitHandler: () => {} };
+      return { storeImage, submitHandler };
+    }
+
+    async function submitCrop() {
+      const { storeImage, submitHandler } = await openEditor();
+      submitHandler(new Blob());
       return storeImage;
     }
 
@@ -145,6 +152,15 @@ describe("ImageField", () => {
       expect(storeImage).toHaveBeenCalledWith(
         expect.objectContaining({ dataURL: "data:cropped", stillCurrent: expect.any(Function) }),
       );
+    });
+
+    test("is dropped when the editing session ends before encoding finishes", async () => {
+      const { storeImage, submitHandler } = await openEditor();
+      session += 1;
+      submitHandler(new Blob());
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(reads).toHaveLength(0);
+      expect(storeImage).not.toHaveBeenCalled();
     });
 
     test("is dropped when the editing session ends during the read", async () => {

@@ -13,7 +13,7 @@ import materialTheme from "../../../../theme";
 import LocationsImageField from "../LocationsImageField";
 import LocationsImageMarkersDialog from "../LocationsImageMarkersDialog";
 
-let storeImageFunction: (arg: { dataUrl: string; file: Blob }) => void;
+let storeImageFunction: (arg: { dataUrl: string; file: Blob; stillCurrent?: () => boolean }) => void;
 
 vi.mock("../../../../stores/stores/getRootStore", () => ({
   default: vi.fn(() => ({
@@ -169,6 +169,30 @@ describe("LocationImageField", () => {
         setPreviewImageFunction();
       });
       expect(setImageSpy).toHaveBeenCalledWith("image");
+    });
+    test("be no preview image set from an alert whose editing session has ended.", () => {
+      const [rootStore, container] = mockRootStore();
+      const setImageSpy = vi.spyOn(container, "setImage").mockImplementation(() => async () => {});
+      let setPreviewImageFunction: () => void = () => {};
+      vi.spyOn(rootStore.uiStore, "addAlert").mockImplementation(({ onActionClick }) => {
+        setPreviewImageFunction = onActionClick;
+      });
+      let current = true;
+      render(
+        <ThemeProvider theme={materialTheme}>
+          <storesContext.Provider value={rootStore}>
+            <LocationsImageField />
+          </storesContext.Provider>
+        </ThemeProvider>,
+      );
+      act(() => {
+        storeImageFunction({ dataUrl: "", file: new Blob(), stillCurrent: () => current });
+      });
+      current = false;
+      act(() => {
+        setPreviewImageFunction();
+      });
+      expect(setImageSpy).not.toHaveBeenCalledWith("image");
     });
     test("not be an alert, if the container already has a preview image.", () => {
       const [rootStore, container] = mockRootStore();
