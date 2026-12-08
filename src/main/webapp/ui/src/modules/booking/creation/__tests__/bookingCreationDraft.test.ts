@@ -50,6 +50,11 @@ describe("bookingCreationDraftFromHistoryState", () => {
     expect(bookingCreationDraftFromHistoryState({ bookingCreationDraft: input }, "IN123")).toEqual(draft);
   });
 
+  it("preserves that a transferred draft was clean", () => {
+    const cleanDraft = { ...draft, dirty: false };
+    expect(bookingCreationDraftFromHistoryState({ bookingCreationDraft: cleanDraft }, "IN123")).toEqual(cleanDraft);
+  });
+
   it.each([
     { ...draft, purpose: "x".repeat(1001) },
     { ...draft, targetGlobalId: "SA123" },

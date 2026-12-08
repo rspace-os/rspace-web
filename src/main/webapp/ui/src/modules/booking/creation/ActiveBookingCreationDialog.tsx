@@ -1,4 +1,4 @@
-import { useBlocker, useNavigate, useRouter } from "@tanstack/react-router";
+import { useNavigate, useRouter } from "@tanstack/react-router";
 import { XIcon } from "lucide-react";
 import * as React from "react";
 import { useTranslation } from "react-i18next";
@@ -16,6 +16,7 @@ import {
 import { calendarAvailabilityRow } from "@/modules/booking/domain/availability";
 import { useBookingDisplayPreferences } from "@/modules/booking/domain/bookingDisplayPreferences";
 import { useCalendarAvailability } from "@/modules/booking/domain/useCalendarAvailability";
+import { useDirtyNavigationGuard } from "@/modules/common/navigation/DirtyNavigationGuard";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -30,6 +31,8 @@ import { Button } from "@/modules/common/ui/button";
 import { InventoryItem } from "@/modules/common/ui/inventory-item";
 import { Popover, PopoverContent, PopoverDescription, PopoverHeader, PopoverTitle } from "@/modules/common/ui/popover";
 
+const alwaysLeavesCompactEditor = () => true;
+
 export function ActiveBookingCreationDialog({ creation }: { creation: BookingCreationContext }) {
   const { t } = useTranslation("booking");
   const { t: commonT } = useTranslation("common");
@@ -41,81 +44,67 @@ export function ActiveBookingCreationDialog({ creation }: { creation: BookingCre
   const [formState, setFormState] = React.useState<BookingFormState | null>(null);
   const [windowAdjustment, setWindowAdjustment] = React.useState<BookingFormState["draft"]>();
   const [confirmClose, setConfirmClose] = React.useState(false);
-  const dirty = formState?.dirty ?? false;
-  const closingRef = React.useRef(false);
-  // Cleared when the dialog hands focus to the page it opens instead of returning it to its trigger.
+  const dirty = Boolean(formState?.dirty || windowAdjustment || mutation.isError);
   const returnFocusRef = React.useRef(true);
-  const shouldBlock = React.useCallback(() => dirty && !closingRef.current, [dirty]);
-  const blocker = useBlocker({
-    shouldBlockFn: shouldBlock,
-    withResolver: true,
-    enableBeforeUnload: shouldBlock,
+  const { navigateWithDraft, release } = useDirtyNavigationGuard({
+    dirty,
+    pending: mutation.isPending,
+    shouldBlockNavigation: alwaysLeavesCompactEditor,
+    onBlockNavigation: React.useCallback(() => setConfirmClose(false), []),
   });
 
-  // Stable, so the navigation subscription below is not renewed on every render.
-  const closeCreation = React.useCallback(() => {
-    closingRef.current = true;
+  const closeCreation = () => {
+    release();
     endCreation(creation.ownerId);
-  }, [creation.ownerId, endCreation]);
+  };
 
-  // A navigation that leaves the page closes a clean dialog; a search-only change keeps it open.
+  const closeAfterNavigation = React.useEffectEvent((pathChanged: boolean, destinationPathname: string) => {
+    if (!pathChanged && !dirty && !mutation.isPending) return;
+    returnFocusRef.current = destinationPathname.replace(/\/$/, "") !== "/booking/calendar/bookings/add";
+    closeCreation();
+  });
+
   React.useEffect(
     () =>
-      router.subscribe("onResolved", ({ pathChanged }) => {
-        if (pathChanged && !dirty) closeCreation();
+      router.subscribe("onResolved", ({ fromLocation, toLocation, pathChanged }) => {
+        if (fromLocation && fromLocation.state.__TSR_key !== toLocation.state.__TSR_key) {
+          closeAfterNavigation(pathChanged, toLocation.pathname);
+        }
       }),
-    [closeCreation, dirty, router],
+    [router],
   );
 
-  // A blocked navigation whose form has since become clean goes ahead without asking.
-  React.useEffect(() => {
-    if (blocker.status !== "blocked") return;
-    if (!dirty) {
-      closeCreation();
-      blocker.proceed();
-    }
-  }, [blocker, closeCreation, dirty]);
-
   const requestClose = () => {
+    if (mutation.isPending) return;
     if (dirty) setConfirmClose(true);
     else closeCreation();
   };
 
   const openMoreOptions = () => {
-    if (maintenance) return;
+    if (maintenance || mutation.isPending) return;
     const draft: BookingCreationDraft | undefined = formState
       ? {
+          dirty,
           targetGlobalId: formState.target?.globalId,
-          window: formState.draft,
+          window: windowAdjustment ?? formState.draft,
           purpose: formState.purpose,
         }
       : undefined;
     const search = {
-      date: formState?.draft.startDate ?? creation.initialDate,
-      target: formState?.target?.globalId ?? creation.target?.globalId,
+      date: draft?.window.startDate ?? creation.initialDate,
+      target: draft ? draft.targetGlobalId : creation.target?.globalId,
     };
-    returnFocusRef.current = false;
-    closeCreation();
-    window.setTimeout(
-      () =>
-        void navigate({
-          to: "/booking/calendar/bookings/add",
-          search,
-          ...(draft ? { state: (previous) => ({ ...previous, bookingCreationDraft: draft }) } : {}),
-        }),
-      0,
-    );
+    navigateWithDraft(() => {
+      void navigate({
+        to: "/booking/calendar/bookings/add",
+        search,
+        ...(draft ? { state: (previous) => ({ ...previous, bookingCreationDraft: draft }) } : {}),
+      });
+    });
   };
 
   const discard = () => {
-    setConfirmClose(false);
-    closeCreation();
-    if (blocker.status === "blocked") blocker.proceed();
-  };
-
-  const keepEditing = () => {
-    setConfirmClose(false);
-    if (blocker.status === "blocked") blocker.reset();
+    if (!mutation.isPending) closeCreation();
   };
 
   const resetMutation = mutation.reset;
@@ -261,15 +250,17 @@ export function ActiveBookingCreationDialog({ creation }: { creation: BookingCre
           />
         </PopoverContent>
       </Popover>
-      <AlertDialog open={confirmClose || blocker.status === "blocked"} onOpenChange={(open) => !open && keepEditing()}>
+      <AlertDialog open={confirmClose} onOpenChange={setConfirmClose}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>{t("bookings.compact.discardTitle")}</AlertDialogTitle>
             <AlertDialogDescription>{t("bookings.compact.discardDescription")}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel onClick={keepEditing}>{t("bookings.compact.keepEditing")}</AlertDialogCancel>
-            <AlertDialogAction variant="destructive" onClick={discard}>
+            <AlertDialogCancel onClick={() => setConfirmClose(false)}>
+              {t("bookings.compact.keepEditing")}
+            </AlertDialogCancel>
+            <AlertDialogAction variant="destructive" disabled={mutation.isPending} onClick={discard}>
               {t("bookings.compact.discard")}
             </AlertDialogAction>
           </AlertDialogFooter>

@@ -13,6 +13,7 @@ import {
 } from "@/modules/booking/creation/useCreateBooking";
 import { isBookingOverlapError } from "@/modules/booking/domain/booking";
 import { todayInTimeZone, useBookingDisplayPreferences } from "@/modules/booking/domain/bookingDisplayPreferences";
+import { useDirtyNavigationGuard } from "@/modules/common/navigation/DirtyNavigationGuard";
 import { Heading } from "@/modules/common/ui/typography";
 
 export function AddBookingContent() {
@@ -26,9 +27,15 @@ export function AddBookingContent() {
   const initialTarget = useBookableItem(search.target);
   const [selectedTarget, setSelectedTarget] = useState<BookableItemOption>();
   const mutation = useCreateBooking();
+  const [dirty, setDirty] = useState(false);
+  const { release } = useDirtyNavigationGuard({
+    dirty: !mutation.isSuccess && (dirty || (transferredDraft?.dirty ?? Boolean(transferredDraft))),
+    pending: mutation.isPending,
+  });
   const resetMutation = mutation.reset;
   const updatePageState = useCallback(
     (state: BookingFormState) => {
+      setDirty(state.dirty);
       setSelectedTarget(state.target);
       if (!mutation.isError || isBookingOutcomeUncertain(mutation.error)) return;
       resetMutation();
@@ -37,7 +44,8 @@ export function AddBookingContent() {
   );
   const submit = async (submission: BookingFormSubmission) => {
     await mutation.mutateAsync(submission);
-    await navigate({
+    if (release()) return;
+    void navigate({
       to: "/booking/calendar",
       search: { date: submission.returnDate, target: submission.target.globalId },
     });
@@ -61,7 +69,7 @@ export function AddBookingContent() {
               initialDate={transferredDraft?.window.startDate ?? search.date ?? todayInTimeZone(preferences.timeZone)}
               initialWindow={transferredDraft?.window}
               initialPurpose={transferredDraft?.purpose}
-              pending={mutation.isPending}
+              pending={mutation.isPending || mutation.isSuccess}
               error={mutation.error ? t(bookingCreationProblemKey(mutation.error)) : undefined}
               outcomeUncertain={isBookingOutcomeUncertain(mutation.error)}
               submissionBlocked={isBookingOverlapError(mutation.error) || isBookingOutcomeUncertain(mutation.error)}
