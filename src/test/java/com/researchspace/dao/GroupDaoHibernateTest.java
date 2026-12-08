@@ -235,11 +235,11 @@ public class GroupDaoHibernateTest extends SpringTransactionalTest {
     User pi1 = createAndSaveUserIfNotExists(getRandomAlphabeticString("pi"), Constants.PI_ROLE);
     User pi2 = createAndSaveUserIfNotExists(getRandomAlphabeticString("pi"), Constants.PI_ROLE);
     User member = createAndSaveUserIfNotExists(getRandomAlphabeticString("member"));
-    User loner = createAndSaveUserIfNotExists(getRandomAlphabeticString("loner"));
+    User g1Only = createAndSaveUserIfNotExists(getRandomAlphabeticString("g1only"));
     Group g1 = createGroup(getRandomAlphabeticString("grp"), pi1);
     g1.addMember(pi1, RoleInGroup.PI);
     g1.addMember(member, RoleInGroup.DEFAULT);
-    g1.addMember(loner, RoleInGroup.DEFAULT);
+    g1.addMember(g1Only, RoleInGroup.DEFAULT);
     grpDao.save(g1);
     Group g2 = createGroup(getRandomAlphabeticString("grp"), pi2);
     g2.addMember(pi2, RoleInGroup.PI);
@@ -250,7 +250,7 @@ public class GroupDaoHibernateTest extends SpringTransactionalTest {
 
     List<UserGroup> twoGroups = ugDao.findByUserId(member.getId());
     clearSessionAndEvictAll();
-    List<UserGroup> oneGroup = ugDao.findByUserId(loner.getId());
+    List<UserGroup> oneGroup = ugDao.findByUserId(g1Only.getId());
 
     assertThat(twoGroups)
         .extracting(ug -> ug.getGroup().getUniqueName())
@@ -259,7 +259,7 @@ public class GroupDaoHibernateTest extends SpringTransactionalTest {
         .extracting(ug -> ug.getGroup().getUniqueName())
         .containsExactly(g1.getUniqueName());
     assertEquals(2L, ugDao.countByUserId(member.getId()));
-    assertEquals(1L, ugDao.countByUserId(loner.getId()));
+    assertEquals(1L, ugDao.countByUserId(g1Only.getId()));
   }
 
   private boolean userViewHasUser(User user, List<UserView> users) {
