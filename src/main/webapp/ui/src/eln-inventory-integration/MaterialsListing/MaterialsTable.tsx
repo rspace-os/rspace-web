@@ -46,6 +46,11 @@ type TableArgs = {
   isSingleColumn: boolean;
   onRemove?: (material: Material) => void;
   canEdit: boolean;
+  /**
+   * Read-only copy for printing: shares the live list with the dialog, so it
+   * must not touch editing state or render editing controls.
+   */
+  printOnly?: boolean;
 };
 function TableSubCell({
   flex,
@@ -76,7 +81,7 @@ function TableSubCell({
     </Box>
   );
 }
-function MaterialsTable({ list, isSingleColumn, onRemove, canEdit }: TableArgs): React.ReactNode {
+function MaterialsTable({ list, isSingleColumn, onRemove, canEdit, printOnly = false }: TableArgs): React.ReactNode {
   const theme = useTheme();
   const { t } = useTranslation("inventory");
   const quantityColors = {
@@ -84,7 +89,7 @@ function MaterialsTable({ list, isSingleColumn, onRemove, canEdit }: TableArgs):
     modifiedHighlight: theme.palette.modifiedHighlight,
     primary: theme.palette.primary.main,
   };
-  const editingMode = list.editingMode;
+  const editingMode = list.editingMode && !printOnly;
   const materials = list.materials;
   const editableMaterials = materials.filter((m) => m.invRec instanceof SubSampleModel);
   const [selectOption, setSelectOption] = useState("none");
@@ -108,6 +113,8 @@ function MaterialsTable({ list, isSingleColumn, onRemove, canEdit }: TableArgs):
     afterToggleUpdates(material);
   };
   useEffect(() => {
+    // setEditing(true) recaptures the original quantities, which would break cancelling an unsaved edit
+    if (printOnly) return;
     /* on mixed selected categories: prevent values from being updated (and units disappearing) */
     if (list.mixedSelectedCategories) {
       list.setAdditionalQuantity(null);
@@ -118,7 +125,7 @@ function MaterialsTable({ list, isSingleColumn, onRemove, canEdit }: TableArgs):
       // biome-ignore lint/suspicious/useIterableCallbackReturn: initial biome migration
       list.selectedMaterials.forEach((m) => m.setEditing(true, false));
     }
-  }, [list.mixedSelectedCategories]);
+  }, [list.mixedSelectedCategories, printOnly]);
   const multipleSelectOptions = [
     {
       label: t("materialsListing.table.batchSelect.none"),
