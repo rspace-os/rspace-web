@@ -61,10 +61,10 @@ const searchContext = {
   differentSearchForSettingActiveResult: {} as SearchInterface,
 };
 
-function renderField(fieldOwner: SampleModel | MixedInventoryBaseRecordCollection) {
+function renderField(fieldOwner: SampleModel | MixedInventoryBaseRecordCollection, context = searchContext) {
   render(
     <ThemeProvider theme={materialTheme}>
-      <SearchContext.Provider value={searchContext}>
+      <SearchContext.Provider value={context}>
         <Image fieldOwner={fieldOwner} alt="preview" />
       </SearchContext.Provider>
     </ThemeProvider>,
@@ -170,21 +170,34 @@ describe("Image field with the real file picker", () => {
     }
   });
 
-  test("a disabled batch field shows how to set the image while images download", async () => {
+  async function samplesWithPendingImages(count: number): Promise<Array<SampleModel>> {
     const records = [];
-    for (const [id, link] of [
-      [1, "/A1"],
-      [2, "/A2"],
-    ] as const) {
-      server.record = sampleAttrs({ id, globalId: `SA${id}`, _links: [{ link, rel: "image" }] });
+    for (let id = 1; id <= count; id++) {
+      server.record = sampleAttrs({ id, globalId: `SA${id}`, _links: [{ link: `/A${id}`, rel: "image" }] });
       const record = makeMockSample({ id, globalId: `SA${id}` });
       await record.fetchAdditionalInfo();
       records.push(record);
     }
-    renderField(new MixedInventoryBaseRecordCollection(new RsSet(records)));
+    return records;
+  }
+
+  test("a disabled batch field shows how to set the image while images download", async () => {
+    renderField(new MixedInventoryBaseRecordCollection(new RsSet(await samplesWithPendingImages(2))));
 
     expect(screen.getByText("Enable to set image for all items")).toBeVisible();
     expect(screen.queryByText("common:values.noValue")).not.toBeInTheDocument();
+  });
+
+  test("a disabled batch field over the limit shows the limit while images download", async () => {
+    const records = new RsSet(await samplesWithPendingImages(26));
+    renderField(new MixedInventoryBaseRecordCollection(records), {
+      ...searchContext,
+      search: { batchEditingRecords: records } as unknown as SearchInterface,
+    });
+
+    expect(screen.getByText("inventory:fields.image.tooManyToEdit")).toBeVisible();
+    expect(screen.queryByText("Enable to set image for all items")).not.toBeInTheDocument();
+    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
   });
 
   test("a replacement can be chosen while the saved image is still downloading", async () => {
