@@ -268,7 +268,14 @@ or
 Add these lines inside `<VirtualHost *:443>`:
 
 	SetEnvIf Request_URI "^/ws/" no-gzip no-brotli
-	<If "%{REQUEST_URI} =~ m#^/(api/v1/|api/inventory/v1/|gallery/getUploadedFiles$|fileTree/ajax/|workspace/ajax/|ui/dist/|scripts/|styles/)[^;]*$#">
+	<If "%{REQUEST_METHOD} == 'GET' && ( \
+	        %{REQUEST_URI} =~ m#^/api/inventory/v1/(samples|subSamples|containers|instruments|sampleTemplates|instrumentTemplates)(/[0-9]+)?$# \
+	     || %{REQUEST_URI} =~ m#^/api/inventory/v1/search$# \
+	     || %{REQUEST_URI} =~ m#^/api/v1/documents(/[0-9]+)?$# \
+	     || %{REQUEST_URI} =~ m#^/gallery/getUploadedFiles$# \
+	     || %{REQUEST_URI} =~ m#^/fileTree/ajax/(files|directories)$# \
+	     || %{REQUEST_URI} =~ m#^/workspace/ajax/(view/[0-9]+|search|simpleSearch)$# \
+	     || %{REQUEST_URI} =~ m#^/(ui/dist|scripts|styles)/[A-Za-z0-9_./-]+\.(js|mjs|css|svg|map)$# )">
 	    <If "%{HTTP:Accept-Encoding} =~ /(^|,)\s*br\s*(;\s*q=(1(\.0*)?|0?\.\d*[1-9]\d*))?\s*(,|$)/i">
 	        SetEnv no-gzip 1
 	        AddOutputFilterByType BROTLI_COMPRESS text/html text/plain text/css text/javascript application/javascript application/json application/xml image/svg+xml
@@ -279,17 +286,20 @@ Add these lines inside `<VirtualHost *:443>`:
 	</If>
 	BrotliCompressionQuality 5
 
-Ubuntu's stock `deflate.conf` gzips HTML, plain text, CSS, JavaScript and XML on every route, but not `application/json`, so API and UI JSON responses are sent uncompressed. These lines compress JSON too, with Brotli where the client accepts it, but only on an allowlist of routes that carry the large responses and return no credentials:
+Ubuntu's stock `deflate.conf` gzips HTML, plain text, CSS, JavaScript and XML on every route, but not `application/json`, so API and UI JSON responses are sent uncompressed. These lines compress JSON too, with Brotli where the client accepts it, but only for GET requests to an allowlist of listing, search and detail routes that carry the large responses and return no credentials:
 
-- the REST API (`/api/v1/`) and the Inventory API (`/api/inventory/v1/`);
-- the Gallery listing (`/gallery/getUploadedFiles`), the document tree (`/fileTree/ajax/`) and Workspace listing and search (`/workspace/ajax/`);
-- static JavaScript and CSS (`/ui/dist/`, `/scripts/`, `/styles/`).
+- Inventory lists and item details for samples, subsamples, containers, instruments, sample templates and instrument templates (for example `/api/inventory/v1/samples` and `/api/inventory/v1/samples/{id}`), and Inventory search (`/api/inventory/v1/search`);
+- the REST API document list, search and detail (`/api/v1/documents` and `/api/v1/documents/{id}`);
+- the Gallery listing (`/gallery/getUploadedFiles`), the document tree (`/fileTree/ajax/files` and `/fileTree/ajax/directories`) and Workspace listing and search (`/workspace/ajax/view/{id}`, `/workspace/ajax/search` and `/workspace/ajax/simpleSearch`);
+- static JavaScript, CSS, SVG and source maps under `/ui/dist/`, `/scripts/` and `/styles/`.
 
-Every other route keeps the stock behaviour. Routes that return a credential, such as `/oauth/token`, API key and OAuth app routes under `/userform/ajax/`, integration and deployment property settings, and the WOPI file operations under `/wopi/`, return JSON and stay uncompressed, which avoids BREACH-style attacks that recover a secret from compressed response sizes. Do not add a route to the allowlist unless you know it never returns a credential. The pattern ignores paths that contain `;`, because Tomcat treats `;` as the start of path parameters and could map such a path outside the allowlist.
+Each pattern matches a whole path, so a new endpoint, a sub-path such as `/api/inventory/v1/samples/{id}/revisions`, and a POST or PUT to a listed path all keep the stock behaviour, like every other route. Routes that return a credential or a link that grants access on its own return JSON outside the allowlist and stay uncompressed, which avoids BREACH-style attacks that recover a secret from compressed response sizes. Examples are `/oauth/token`, the API key and OAuth app routes under `/userform/ajax/`, integration and deployment property settings, the WOPI file operations under `/wopi/`, export job status (`/api/v1/jobs/{id}`, which can return a presigned S3 download URL) and sharing (`/workspace/ajax/shareRecord`, which returns publication links). Before you add a route, read its controller method and response model and confirm that it never returns a credential, token, presigned URL or other link that grants access.
+
+A path that contains `;` does not match the allowlist, because Tomcat treats `;` as the start of path parameters and could map such a path to another route. That only removes the path from these lines: the stock `deflate.conf` still gzips its response if the content type is one it covers.
 
 The Office Online and Collabora pages under `/officeOnline/` and `/collaboraOnline/` are HTML, so the stock `deflate.conf` already gzips them, as it did before these lines. They hold a WOPI access token, but RSpace issues a new random token on every page load, and a BREACH-style attack needs the same secret in many responses.
 
-Clients that accept Brotli get Brotli and the rest get gzip. The inner `<If>` matches only a `br` coding that the client accepts, so `br;q=0` gets gzip. `SetEnv no-gzip 1` stops the server-wide `DEFLATE` filter from `deflate.conf` from running before Brotli; without it, HTML, CSS and JavaScript on the allowlist are sent as gzip even to Brotli clients. The `SetEnvIf` line turns compression off for `/ws/`: SockJS streams notifications over it, and compression buffering would delay them. File downloads keep their binary content types and are not compressed.
+Clients that accept Brotli get Brotli and clients that accept only gzip get gzip; a client that accepts neither, for example one that sends `Accept-Encoding: identity`, gets the response uncompressed. The inner `<If>` matches only a `br` coding that the client accepts, so `br;q=0` gets gzip. `SetEnv no-gzip 1` stops the server-wide `DEFLATE` filter from `deflate.conf` from running before Brotli; without it, HTML, CSS and JavaScript on the allowlist are sent as gzip even to Brotli clients. The `SetEnvIf` line turns compression off for `/ws/`: SockJS streams notifications over it, and compression buffering would delay them. File downloads are not on the allowlist: binary files such as images and PDFs are not compressed, and a text, HTML or JSON file keeps the stock behaviour for its content type.
 
 mod_deflate and mod_brotli add a `-gzip` or `-br` suffix to the ETag of a response they compress. The backend then no longer recognises the ETag in `If-None-Match`, so conditional requests for those responses get a full 200 instead of a 304.
 
