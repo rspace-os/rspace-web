@@ -2,6 +2,7 @@ package com.researchspace.dao;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.researchspace.core.util.ISearchResults;
 import com.researchspace.core.util.SortOrder;
@@ -18,6 +19,7 @@ import com.researchspace.model.record.RSForm;
 import com.researchspace.model.record.RecordFactory;
 import com.researchspace.model.record.RecordToFolder;
 import com.researchspace.model.record.StructuredDocument;
+import com.researchspace.model.sort.DeletedRecordSort;
 import com.researchspace.service.AuditManager;
 import com.researchspace.testutils.RealTransactionSpringTestBase;
 import java.util.ArrayList;
@@ -80,8 +82,7 @@ public class AuditDaoIT extends RealTransactionSpringTestBase {
 
     openTransaction();
     int initDocs = dao.getRecordsToArchive(1).size();
-    // archiving is global, so other tests' revisions count too
-    int initDocsKeeping2 = dao.getRecordsToArchive(2).size();
+    int initDocsBeyondTwo = dao.getRecordsToArchive(2).size();
     commitTransaction();
 
     StructuredDocument[] sdocs = createNDocuments(4);
@@ -90,8 +91,9 @@ public class AuditDaoIT extends RealTransactionSpringTestBase {
     doInTransaction(
         () -> {
           Collection<BaseRecord> test1 = dao.getRecordsToArchive(2);
-          assertEquals(
-              initDocsKeeping2 + 8, test1.size()); // 4 records * 2 modifications to archive
+          assertTrue(test1.size() > 0);
+          // 4 records * 2 modifications to archive
+          assertEquals(initDocsBeyondTwo + 8, test1.size());
 
           Collection<BaseRecord> test2 = dao.getRecordsToArchive(1);
           assertEquals(
@@ -439,6 +441,43 @@ public class AuditDaoIT extends RealTransactionSpringTestBase {
   }
 
   @Test
+  public void trashZeroSizedPageReturnsNoRowsAndTheExactTotal() throws Exception {
+    Folder root = getRootFolderForUser(user);
+    for (int i = 0; i < 3; i++) {
+      StructuredDocument doc = recordMgr.createBasicDocument(root.getId(), user);
+      recordDeletionMgr.deleteRecord(root.getId(), doc.getId(), user);
+    }
+
+    doInTransaction(
+        () -> {
+          PaginationCriteria<AuditedRecord> pgCrit = createDefaultPagCrit();
+          pgCrit.setResultsPerPage(0);
+          ISearchResults<AuditedRecord> trash = dao.getRestorableDeletedRecords(user, "", pgCrit);
+          assertThat(trash.getResults()).isEmpty();
+          assertEquals(3, trash.getTotalHits().intValue());
+        });
+  }
+
+  @Test
+  public void trashListsWithEverySortKey() throws Exception {
+    Folder root = getRootFolderForUser(user);
+    StructuredDocument doc = recordMgr.createBasicDocument(root.getId(), user);
+    recordDeletionMgr.deleteRecord(root.getId(), doc.getId(), user);
+
+    doInTransaction(
+        () -> {
+          for (DeletedRecordSort sort : DeletedRecordSort.values()) {
+            PaginationCriteria<AuditedRecord> pgCrit = createDefaultPagCrit();
+            pgCrit.setOrderBy(sort.key());
+            assertEquals(
+                Set.of(doc.getId()),
+                recordIds(dao.getRestorableDeletedRecords(user, "", pgCrit)),
+                sort.name());
+          }
+        });
+  }
+
+  @Test
   public void trashSearchMatchesBackslashLiterally() throws Exception {
     Folder root = getRootFolderForUser(user);
     StructuredDocument doc = recordMgr.createBasicDocument(root.getId(), user);
@@ -459,14 +498,24 @@ public class AuditDaoIT extends RealTransactionSpringTestBase {
   public void trashListingStaysBoundedAsDeletedHistoryGrows() throws Exception {
     Folder root = getRootFolderForUser(user);
     deleteFolderWithNDocuments(root, "history1", 30);
-    List<String> after30 = captureEmptyTrashPageSql();
+    List<String> after30 = captureTrashPageSql(10L);
     deleteFolderWithNDocuments(root, "history2", 30);
-    List<String> after60 = captureEmptyTrashPageSql();
+    List<String> after60 = captureTrashPageSql(10L);
+    List<String> firstPage = captureTrashPageSql(0L);
 
-    assertThat(after30).hasSizeLessThanOrEqualTo(2);
-    assertThat(maxBoundParameters(after30)).isLessThanOrEqualTo(6);
-    assertEquals(after30.size(), after60.size());
+    // a page past the end runs only the page query and the fallback count
+    for (List<String> pastTheEnd : List.of(after30, after60)) {
+      assertThat(pastTheEnd).hasSize(2).allMatch(AuditDaoIT::isListingSql);
+      assertThat(pastTheEnd.get(0)).contains("COUNT(*) OVER ()");
+      assertThat(pastTheEnd.get(1)).contains("SELECT COUNT(rtf.id)");
+      assertThat(maxBoundParameters(pastTheEnd)).isLessThanOrEqualTo(6);
+    }
     assertEquals(totalBoundParameters(after30), totalBoundParameters(after60));
+    // a non-empty page runs one listing statement; the rest are per-row revision fetches
+    List<String> firstPageListing =
+        firstPage.stream().filter(AuditDaoIT::isListingSql).collect(Collectors.toList());
+    assertThat(firstPageListing).hasSize(1);
+    assertThat(maxBoundParameters(firstPageListing)).isLessThanOrEqualTo(6);
   }
 
   private void deleteFolderWithNDocuments(Folder parent, String name, int n) {
@@ -477,11 +526,8 @@ public class AuditDaoIT extends RealTransactionSpringTestBase {
     recordDeletionMgr.deleteFolder(parent.getId(), folder.getId(), user);
   }
 
-  /*
-   * Lists a trash page past the last row, so every captured statement belongs to the listing
-   * itself rather than to the per-row revision fetches.
-   */
-  private List<String> captureEmptyTrashPageSql() throws Exception {
+  /* Lists one trash page (page size 10) and returns every statement the session ran. */
+  private List<String> captureTrashPageSql(long pageNumber) throws Exception {
     List<String> statements = new ArrayList<>();
     Session session =
         sessionFactory
@@ -500,16 +546,24 @@ public class AuditDaoIT extends RealTransactionSpringTestBase {
               () -> {
                 PaginationCriteria<AuditedRecord> pgCrit = createDefaultPagCrit();
                 pgCrit.setResultsPerPage(10);
-                pgCrit.setPageNumber(10L);
+                pgCrit.setPageNumber(pageNumber);
                 return dao.getRestorableDeletedRecords(user, "", pgCrit);
               });
     } finally {
       TransactionSynchronizationManager.unbindResource(sessionFactory);
       session.close();
     }
-    assertThat(trash.getResults()).isEmpty();
+    if (pageNumber == 0) {
+      assertThat(trash.getResults()).isNotEmpty();
+    } else {
+      assertThat(trash.getResults()).isEmpty();
+    }
     assertThat(trash.getTotalHits()).isPositive();
     return statements;
+  }
+
+  private static boolean isListingSql(String sql) {
+    return sql.contains("FROM RecordToFolder rtf");
   }
 
   private static long boundParameters(String sql) {
