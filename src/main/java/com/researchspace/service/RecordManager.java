@@ -22,6 +22,7 @@ import com.researchspace.model.record.RecordInformation;
 import com.researchspace.model.record.Snippet;
 import com.researchspace.model.record.StructuredDocument;
 import com.researchspace.model.views.FolderRecordPair;
+import com.researchspace.model.views.NotebookEntryLookup;
 import com.researchspace.model.views.RSpaceDocView;
 import com.researchspace.model.views.RecordCopyResult;
 import com.researchspace.model.views.RecordTypeFilter;
@@ -428,6 +429,30 @@ public interface RecordManager {
    * @return
    */
   List<Record> getLoadableNotebookEntries(User user, Long notebookId);
+
+  /**
+   * Builds the list of entries readable by the user from notebook entry ids that the caller has
+   * already fetched with {@link #getDescendantRecordIdsExcludeFolders(Long)}, keeping their order.
+   *
+   * @param user the viewer
+   * @param notebookEntryIds ordered entry ids of one notebook
+   * @return the readable entries, in the order of the given ids
+   */
+  List<Record> getLoadableNotebookEntries(User user, List<Long> notebookEntryIds);
+
+  /**
+   * Finds the notebook entry to show for a direct link to one entry. Loads and permission-checks
+   * only the requested entry when it is a readable entry of the notebook. Otherwise (the id is not
+   * an entry of this notebook, was deleted, or the user cannot read it) walks the entries from the
+   * start and returns the first readable one, so a miss reveals neither membership nor position.
+   *
+   * @param user the viewer
+   * @param notebookId the notebook id
+   * @param recordId the requested entry id
+   * @return the requested entry, else the first readable entry, each with its index among all
+   *     notebook entries; {@link NotebookEntryLookup#NONE} when the user can read no entry
+   */
+  NotebookEntryLookup findNotebookEntryById(User user, Long notebookId, Long recordId);
 
   /**
    * Unlocks the edit lock on a record
