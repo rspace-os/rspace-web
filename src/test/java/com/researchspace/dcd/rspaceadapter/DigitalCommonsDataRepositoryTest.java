@@ -1,5 +1,6 @@
 package com.researchspace.dcd.rspaceadapter;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -12,6 +13,8 @@ import static org.mockito.Mockito.when;
 
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.researchspace.core.testutil.CoreTestUtils;
+import com.researchspace.core.testutil.StringAppenderForTestLogging;
 import com.researchspace.dcd.client.DigitalCommonsDataClient;
 import com.researchspace.dcd.model.DigitalCommonDataSubmission;
 import com.researchspace.dcd.model.DigitalCommonsDataDataset;
@@ -31,6 +34,7 @@ import java.nio.file.NoSuchFileException;
 import java.util.List;
 import java.util.Optional;
 import org.apache.commons.io.IOUtils;
+import org.apache.logging.log4j.LogManager;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -263,6 +267,34 @@ class DigitalCommonsDataRepositoryTest {
         "Export uploaded to Digital Commons Data successfully, but 1 plan link could not be added"
             + " to the dataset. You can add it to the dataset by hand.",
         result.getMessage());
+  }
+
+  @Test
+  void aRefusedPlanLinkIsLoggedByStatusWithoutTheServiceReply() throws IOException {
+    StringAppenderForTestLogging log =
+        CoreTestUtils.configureStringLogger(
+            LogManager.getLogger(DigitalCommonsDataRepository.class));
+    when(digitalCommonsDataClient.createDataset(any(DigitalCommonDataSubmission.class)))
+        .thenReturn(getDigitalCommonsDataDatasetResponse());
+    String reply = "{\"message\":\"invalid href " + PLAN_LINK_1 + "\"}";
+    when(digitalCommonsDataClient.addRelatedLink(any(), any(), any(), any()))
+        .thenThrow(
+            HttpClientErrorException.create(
+                "400 Bad Request: \"" + reply + "\"",
+                HttpStatus.BAD_REQUEST,
+                "Bad Request",
+                null,
+                reply.getBytes(StandardCharsets.UTF_8),
+                StandardCharsets.UTF_8));
+    SubmissionMetadata metadata = getTestSubmissionMetaData();
+    metadata.setDmpIdentifiers(List.of(PLAN_LINK_1));
+    File file = new File("src/test/resources/files/test.txt");
+
+    repoAdapter.submitDeposit(null, file, metadata, repositoryConfig);
+
+    assertThat(log.logContents)
+        .contains("Plan link 1 of 1", "d7s7hypvt4", "HTTP 400")
+        .doesNotContain(PLAN_LINK_1);
   }
 
   @Test

@@ -33,6 +33,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.apache.logging.log4j.util.Strings;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.client.RestClientException;
+import org.springframework.web.client.RestClientResponseException;
 
 @Getter
 @Setter
@@ -100,15 +101,22 @@ public class DigitalCommonsDataRepository implements IRepository, RepositoryConf
             datasetId, planLinks.get(i), PLAN_RELATION_TYPE, PLAN_SOURCE_TYPE);
       } catch (RuntimeException e) {
         log.warn(
-            "Plan link {} of {} could not be added to Digital Commons Data dataset {}",
+            "Plan link {} of {} could not be added to Digital Commons Data dataset {}: {}",
             i + 1,
             planLinks.size(),
             datasetId,
-            e);
+            failureSummary(e));
         notAdded++;
       }
     }
     return notAdded;
+  }
+
+  // A refusal's message holds the service's reply, which can repeat the plan link.
+  private String failureSummary(RuntimeException e) {
+    return e instanceof RestClientResponseException refusal
+        ? "HTTP " + refusal.getStatusCode().value()
+        : e.toString();
   }
 
   private URL doiLink(DigitalCommonsDataDataset deposition) throws MalformedURLException {
