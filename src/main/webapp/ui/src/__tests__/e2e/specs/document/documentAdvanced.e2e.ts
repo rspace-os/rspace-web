@@ -152,6 +152,23 @@ test.describe("Document comments", () => {
     expect(async, "a rejected comment must not leave jQuery synchronous").toBe(true);
   });
 
+  test("As a user, I can reply to an existing comment from the editor", async ({ pageWorkspace }) => {
+    await pageWorkspace.open();
+    const editor = await pageWorkspace.createBasicDocument();
+    const field = await editor.getField("", 0);
+    await field.insertComment("first comment");
+
+    const { dialog, content } = await field.openExistingComment();
+    await expect(content.getByRole("cell", { name: "first comment", exact: true })).toBeVisible();
+    await content.getByRole("textbox", { name: /Enter a new comment/ }).fill("a reply");
+    await dialog.getByRole("button", { name: "Add comment", exact: true }).click();
+    await dialog.waitFor({ state: "hidden" });
+
+    const reopened = await field.openExistingComment();
+    await expect(reopened.content.getByRole("cell", { name: "a reply", exact: true })).toBeVisible();
+    await expect(field.commentIcon).toHaveCount(1);
+  });
+
   test("As a user, cancelling the comment dialog during a slow save inserts no comment marker", async ({
     page,
     pageWorkspace,
@@ -192,6 +209,41 @@ test.describe("Document comments", () => {
 
     await expect(field.commentIcon).toHaveCount(0);
     expect(pageErrors).toEqual([]);
+  });
+});
+
+test.describe("Document sketches", () => {
+  test("As a user, a reopened sketch loads its drawing before I insert it again", async ({ page, pageWorkspace }) => {
+    await pageWorkspace.open();
+    const editor = await pageWorkspace.createBasicDocument();
+    const field = await editor.getField("", 0);
+
+    const dialog = await field.openSketch();
+    const canvas = dialog.locator("iframe").contentFrame();
+    // Zwibbler's tools are unlabelled images; the title is their only name
+    await canvas.getByTitle("Rectangle tool").click();
+    const box = await canvas.locator("#image-editorSketch canvas").first().boundingBox();
+    if (!box) {
+      throw new Error("The sketch canvas has no size");
+    }
+    await page.mouse.move(box.x + 100, box.y + 100);
+    await page.mouse.down();
+    await page.mouse.move(box.x + 200, box.y + 180, { steps: 5 });
+    await page.mouse.up();
+    const first = await field.insertSketch(dialog);
+    expect(first.get("annotations")).toContain("PathNode");
+
+    const [annotations] = await Promise.all([
+      page.waitForResponse((res) => res.url().includes("/image/ajax/loadSketchImageAnnotations")),
+      field.openSketch(),
+    ]);
+    expect(annotations.ok()).toBe(true);
+    const second = await field.insertSketch(dialog);
+
+    // without the loaded drawing the second save would store an empty sketch over the first
+    expect(second.get("annotations")).toContain("PathNode");
+    expect(second.get("sketchId")).toBe(await field.sketchImage.getAttribute("id"));
+    await expect(field.sketchImage).toHaveCount(1);
   });
 });
 

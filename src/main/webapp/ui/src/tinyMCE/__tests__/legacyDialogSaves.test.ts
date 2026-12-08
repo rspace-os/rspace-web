@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { legacyMsg } from "@/__tests__/helpers/legacyI18n";
 import { bootstrapLegacyEditorHarness } from "./legacyEditorTestHarness";
@@ -27,7 +28,7 @@ type Legacy = typeof globalThis & {
   commentsDialog: LegacyDialog;
   mathjaxDialog: LegacyDialog;
   sketchDialog: LegacyDialog;
-  RS: { msg: typeof legacyMsg; submitIconUpload(cfg: object): void };
+  RS: { msg: typeof legacyMsg; submitIconUpload(cfg: object): void } & Record<string, unknown>;
   AppContext_Glbal: string;
   recordId: string;
   lockedFormId: string;
@@ -35,6 +36,9 @@ type Legacy = typeof globalThis & {
   createURL(url: string): string;
   initFormLockRelease(): void;
   saveForm(): void;
+  initCommentDialog(): void;
+  initUploadImageDialog(): void;
+  photoSnapped: boolean;
 };
 const legacy = globalThis as Legacy;
 
@@ -61,6 +65,65 @@ function loadScript(relativePath: string): Array<() => void> {
     $.fn.ready = ready;
   }
   return readyHandlers;
+}
+
+/** Runs code that registers document-ready handlers, running the handlers straight away. */
+function runNow(init: () => void) {
+  const ready = $.fn.ready;
+  $.fn.ready = function (this: JQuery, handler: () => void) {
+    handler();
+    return this;
+  } as typeof ready;
+  try {
+    init();
+  } finally {
+    $.fn.ready = ready;
+  }
+}
+
+type DialogOptions = {
+  buttons: Record<string, (this: HTMLElement, event: Event) => void>;
+  open?: (this: HTMLElement) => void;
+  close?: (this: HTMLElement) => void;
+};
+
+/** A minimal jQuery UI dialog: real buttons in a button pane, and open, close, isOpen and widget. */
+function fakeJQueryUiDialog() {
+  const options = new Map<HTMLElement, DialogOptions>();
+  const opened = new Set<HTMLElement>();
+  Object.defineProperty($.fn, "dialog", {
+    configurable: true,
+    writable: true,
+    value: function (this: JQuery, arg: DialogOptions | string) {
+      const el = this[0] as HTMLElement;
+      if (typeof arg === "object") {
+        options.set(el, arg);
+        const widget = document.createElement("div");
+        el.replaceWith(widget);
+        widget.append(el);
+        const pane = document.createElement("div");
+        pane.className = "ui-dialog-buttonpane";
+        for (const [label, handler] of Object.entries(arg.buttons)) {
+          const button = document.createElement("button");
+          button.textContent = label;
+          button.addEventListener("click", (event) => handler.call(el, event));
+          pane.append(button);
+        }
+        widget.append(pane);
+      } else if (arg === "widget") {
+        return $(el.parentElement as HTMLElement);
+      } else if (arg === "isOpen") {
+        return opened.has(el);
+      } else if (arg === "open") {
+        opened.add(el);
+        options.get(el)?.open?.call(el);
+      } else if (arg === "close") {
+        opened.delete(el);
+        options.get(el)?.close?.call(el);
+      }
+      return this;
+    },
+  });
 }
 
 /** Records each $.get / $.post and returns a deferred the test settles by hand. */
@@ -180,6 +243,61 @@ describe("comment dialog", () => {
 
     legacy.commentsDialog.insert(ed);
     expect(count("GET", "commentLink")).toBe(2);
+  });
+});
+
+describe("document view comment editor", () => {
+  const saveButton = () =>
+    within(document.body).getByRole("button", { name: legacyMsg("legacyjs.workspace.coreEditor.saveButton") });
+
+  beforeEach(() => {
+    document.body.innerHTML = `<div id="comment-editor"><textarea id="commentText"></textarea></div>`;
+    legacy.createURL = (url: string) => url;
+    Object.assign(legacy.RS, {
+      msg: legacyMsg,
+      switchToBootstrapButton: () => {},
+      switchToJQueryUIButton: () => {},
+    });
+    fakeJQueryUiDialog();
+    loadScript("pages/coreEditor.js");
+    runNow(() => legacy.initCommentDialog());
+  });
+
+  const commentEditor = () => $("#comment-editor") as JQuery & { dialog(action: string): unknown };
+
+  function openFor(commentId: string, text: string) {
+    commentEditor().data("id", commentId).data("fieldId", "11");
+    commentEditor().dialog("open");
+    $("#commentText").val(text);
+  }
+
+  it("ignores a second Save while the first is in flight and closes on success", () => {
+    openFor("1", "A reply");
+
+    saveButton().click();
+    saveButton().click();
+    only("POST", "/workspace/editor/structuredDocument/addComment").deferred.resolve({ data: 1 });
+
+    expect(commentEditor().dialog("isOpen")).toBe(false);
+  });
+
+  it("a late Save response leaves the editor reopened for another comment open, with its text", () => {
+    openFor("1", "Reply to A");
+    saveButton().click();
+    commentEditor().dialog("close");
+    openFor("2", "Reply to B");
+    expect(saveButton()).toBeEnabled();
+
+    only("POST", "addComment").deferred.resolve({ data: 1 });
+
+    expect(commentEditor().dialog("isOpen")).toBe(true);
+    expect(within(document.body).getByRole("textbox")).toHaveValue("Reply to B");
+    expect(saveButton()).toBeEnabled();
+    saveButton().click();
+    expect(requests.filter((r) => r.url.includes("addComment")).map((r) => r.data)).toEqual([
+      { fieldId: "11", commentId: "1", comment: "Reply to A" },
+      { fieldId: "11", commentId: "2", comment: "Reply to B" },
+    ]);
   });
 });
 
@@ -363,6 +481,82 @@ describe("RS.submitIconUpload", () => {
     expect(cfg.onComplete).toHaveBeenCalledWith(false);
   });
 
+  describe("profile Upload button", () => {
+    const uploadButton = () =>
+      within(document.body).getByRole("button", { name: legacyMsg("legacyjs.userForm.upload") });
+    let activeTab: number;
+
+    beforeEach(() => {
+      document.body.insertAdjacentHTML(
+        "beforeend",
+        `<div id="uploadImageDialog">
+          <input type="file" id="fileChooser" />
+          <canvas id="profileImageVideoCanvas"></canvas>
+        </div>`,
+      );
+      activeTab = 0;
+      Object.defineProperty($.fn, "tabs", { configurable: true, writable: true, value: () => activeTab });
+      fakeJQueryUiDialog();
+      loadScript("pages/userform.js");
+      runNow(() => legacy.initUploadImageDialog());
+    });
+
+    function chooseFile() {
+      Object.defineProperty(document.getElementById("fileChooser"), "files", {
+        configurable: true,
+        value: [new File(["png"], "me.png", { type: "image/png" })],
+      });
+    }
+
+    function takePhoto(toBlob: (callback: BlobCallback) => void) {
+      activeTab = 1;
+      legacy.photoSnapped = true;
+      (document.getElementById("profileImageVideoCanvas") as HTMLCanvasElement).toBlob = toBlob;
+    }
+
+    it("a double click sends one upload", () => {
+      chooseFile();
+
+      uploadButton().click();
+      uploadButton().click();
+
+      expect(xhrs).toHaveLength(1);
+      expect(uploadButton()).toBeDisabled();
+    });
+
+    it("a failed upload re-enables the button and a retry uploads again", () => {
+      chooseFile();
+      uploadButton().click();
+      respond(500, "");
+
+      expect(uploadButton()).toBeEnabled();
+      uploadButton().click();
+      expect(xhrs).toHaveLength(2);
+    });
+
+    it("a double click before the camera image is ready captures it once", () => {
+      const toBlob = vi.fn();
+      takePhoto(toBlob);
+
+      uploadButton().click();
+      uploadButton().click();
+
+      expect(toBlob).toHaveBeenCalledTimes(1);
+    });
+
+    it("an empty camera capture is refused and re-enables the button", () => {
+      takePhoto((callback) => callback(null));
+
+      uploadButton().click();
+
+      expect(xhrs).toHaveLength(0);
+      expect(document.getElementById("msgAreaImage")).toHaveTextContent(
+        legacyMsg("legacyjs.core.upload.nothingSelected"),
+      );
+      expect(uploadButton()).toBeEnabled();
+    });
+  });
+
   it("form upload with a 200 and {data:null} fails validation", () => {
     const cfg = upload({ validateResponse: requireIconId });
     respond(200, '{"data": null}');
@@ -436,13 +630,14 @@ describe("form editor lock release", () => {
     );
   });
 
-  it("successful save of a NEW form then pagehide sends no unlock", () => {
+  // the server releases nothing on save, so the page's one unlock is the only release
+  it("successful save of a NEW form then pagehide sends one unlock", () => {
     setUpForm("100", "100");
 
     saveSucceeds();
     window.dispatchEvent(new Event("pagehide"));
 
-    expect(sendBeacon).not.toHaveBeenCalled();
+    expect(unlockedIds()).toEqual(["100"]);
   });
 
   it("successful save of a published form's copy then pagehide sends one unlock with the published id", () => {

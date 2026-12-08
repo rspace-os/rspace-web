@@ -1502,7 +1502,8 @@ RS.submitIconUpload = function (cfg) {
       cfg.onComplete(ok);
     }
   };
-  var file = cfg.fileBlob || $(cfg.fileInputId).prop('files')[0];
+  var files = cfg.fileInputId ? $(cfg.fileInputId).prop('files') : null;
+  var file = cfg.fileBlob || (files && files[0]);
 
   var errorMsg;
   if (!file) {

@@ -125,9 +125,12 @@ public class RSFormController extends BaseController {
   }
 
   /**
-   * @param formId
-   * @return
+   * Releases the caller's edit lock on a form. The form editor sends this once when it is left.
+   *
+   * @param formId the id that was locked, which for a published form is not the temporary copy's id
+   * @return true, whether or not a lock was held
    */
+  @ResponseBody
   @PostMapping("/unlockform")
   public AjaxReturnObject<Boolean> unlockForm(
       @RequestParam("id") long formId, Principal principal) {

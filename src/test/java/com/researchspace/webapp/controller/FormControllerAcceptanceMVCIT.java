@@ -12,6 +12,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.researchspace.Constants;
@@ -35,6 +37,7 @@ import com.researchspace.session.UserSessionTracker;
 import com.researchspace.testutils.RSpaceTestUtils;
 import java.io.InputStream;
 import java.util.List;
+import java.util.function.Function;
 import org.apache.commons.io.IOUtils;
 import org.apache.shiro.SecurityUtils;
 import org.apache.shiro.authz.AuthorizationException;
@@ -42,11 +45,13 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.mock.web.MockServletContext;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.ui.ModelMap;
 
 public class FormControllerAcceptanceMVCIT extends MVCTestBase {
@@ -598,7 +603,9 @@ public class FormControllerAcceptanceMVCIT extends MVCTestBase {
             post(formUrlBase + "unlockform")
                 .principal(editor::getUsername)
                 .param("id", lockedFormId.toString()))
-        .andExpect(status().is2xxSuccessful());
+        .andExpect(status().isOk())
+        .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+        .andExpect(jsonPath("$.data").value(true));
   }
 
   // the PI's checks run in the editor's session, so they never release the editor's locks
@@ -633,20 +640,47 @@ public class FormControllerAcceptanceMVCIT extends MVCTestBase {
 
   @Test
   public void newFormTwoTabsSaveThenLeave() throws Exception {
+    assertNewFormLockHeldUntilBothTabsLeave(
+        formId -> post(formUrlBase + "ajax/saveForm").param("templateId", formId + ""));
+  }
+
+  @Test
+  public void newFormTwoTabsRenameThenLeave() throws Exception {
+    assertNewFormLockHeldUntilBothTabsLeave(
+        formId ->
+            post(formUrlBase + "ajax/rename")
+                .param("recordId", formId + "")
+                .param("newName", "renamed"));
+  }
+
+  @Test
+  public void newFormTwoTabsDescriptionThenLeave() throws Exception {
+    assertNewFormLockHeldUntilBothTabsLeave(
+        formId ->
+            post(formUrlBase + "ajax/description")
+                .param("recordId", formId + "")
+                .param("newName", "described"));
+  }
+
+  /**
+   * Two tabs of one session edit a NEW form. A save from the first tab, whether its page leaves
+   * before or after the response arrives, releases nothing; each tab's single unlock on leaving
+   * releases its own acquisition, so another user is refused until both tabs have left.
+   */
+  private void assertNewFormLockHeldUntilBothTabsLeave(
+      Function<Long, MockHttpServletRequestBuilder> firstTabSave) throws Exception {
     LockUsers users = setUpLockUsers();
     long formId = formMgr.create(users.editor()).getId();
-
-    openForEditing(users.editor(), formId);
+    ModelMap firstTab = openForEditing(users.editor(), formId);
     ModelMap secondTab = openForEditing(users.editor(), formId);
-    assertEquals(formId, secondTab.get("lockedFormId"));
+    assertEquals(formId, firstTab.get("lockedFormId"));
 
-    // saving releases one tab's lock on the server; that tab then sends no unlock of its own
     mockMvc
-        .perform(
-            post(formUrlBase + "ajax/saveForm")
-                .principal(users.editor()::getUsername)
-                .param("templateId", formId + ""))
+        .perform(firstTabSave.apply(formId).principal(users.editor()::getUsername))
         .andExpect(status().isOk());
+    assertEquals(EditStatus.CANNOT_EDIT_OTHER_EDITING, statusForPi(users, formId));
+
+    postUnlock(users.editor(), firstTab.get("lockedFormId"));
     assertEquals(EditStatus.CANNOT_EDIT_OTHER_EDITING, statusForPi(users, formId));
 
     postUnlock(users.editor(), secondTab.get("lockedFormId"));
