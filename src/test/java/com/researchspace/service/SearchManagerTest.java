@@ -74,6 +74,7 @@ import com.researchspace.search.impl.FileIndexSearcher;
 import com.researchspace.search.impl.FileIndexer;
 import com.researchspace.search.impl.LuceneSearchStrategy;
 import com.researchspace.service.inventory.InventoryPermissionUtils;
+import com.researchspace.testutils.CommunityMembershipQueryStats;
 import com.researchspace.testutils.FieldTestUtils;
 import com.researchspace.testutils.RSpaceTestUtils;
 import com.researchspace.testutils.SearchTestUtils;
@@ -87,6 +88,7 @@ import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.Date;
 import java.util.List;
+import java.util.Set;
 import org.apache.commons.lang3.RandomStringUtils;
 import org.apache.lucene.queryparser.classic.ParseException;
 import org.apache.shiro.authz.AuthorizationException;
@@ -2146,6 +2148,44 @@ public class SearchManagerTest extends SearchSpringTestBase {
     assertNotNull(results);
     // three hits from created records + one possible from auto-generated ontology doc
     assertTrue(results.getTotalHits().intValue() >= 3, "tagged content should be found");
+  }
+
+  @Test
+  public void communityAdminInventorySearchLoadsCommunityOnce() {
+    TestGroup group = createTestGroup(1);
+    User admin = createAndSaveAdminUser();
+    initialiseContentWithEmptyContent(admin);
+    createTestCommunity(Set.of(group), admin);
+    logoutAndLoginAs(group.u1());
+    for (int i = 0; i < 50; i++) {
+      createBasicSampleForUser(group.u1(), "commSample");
+    }
+    User outsider = createInitAndLoginAnyUser();
+    ApiSampleWithFullSubSamples outsiderSample = createBasicSampleForUser(outsider, "commSample");
+    logoutAndLoginAs(admin);
+    ApiSampleWithFullSubSamples adminSample = createBasicSampleForUser(admin, "commSample");
+    flushToSearchIndices();
+
+    PaginationCriteria<InventoryRecord> pg =
+        PaginationCriteria.createDefaultForClass(InventoryRecord.class);
+    pg.setResultsPerPage(100);
+    ApiInventorySearchResult[] result = new ApiInventorySearchResult[1];
+    CommunityMembershipQueryStats stats =
+        CommunityMembershipQueryStats.measureInRequest(
+            sessionFactory,
+            () ->
+                result[0] =
+                    searchMgr.searchInventoryWithSimpleQuery(
+                        "commSample", null, null, null, null, pg, admin));
+    log.info("Community admin inventory search, request bound: {}", stats);
+
+    assertEquals(51, result[0].getTotalHits().intValue());
+    assertThat(result[0].getRecords())
+        .extracting(ApiInventoryRecordInfo::getGlobalId)
+        .contains(adminSample.getGlobalId())
+        .doesNotContain(outsiderSample.getGlobalId());
+    assertEquals(1, stats.communityCountQueries());
+    assertEquals(1, stats.communityMemberQueries());
   }
 
   @Test

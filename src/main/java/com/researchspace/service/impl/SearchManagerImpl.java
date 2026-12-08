@@ -171,8 +171,12 @@ public class SearchManagerImpl implements SearchManager {
    * @param subject user performing the search
    */
   private List<String> getUserFilterForInventory(User subject) {
-    if (subject.hasAdminRole()) {
-      return getUserFilter(subject).stream().map(User::getUsername).collect(Collectors.toList());
+    if (subject.hasSysadminRole()) {
+      return new ArrayList<>();
+    }
+    if (subject.hasRole(Role.ADMIN_ROLE)) {
+      // shares the request-memoised community lookup with the per-result permission checks
+      return invPermissionUtils.getOwnersVisibleWithUserRole(subject);
     }
     return invPermissionUtils.getUsernameOfUserAndAllMembersOfTheirGroups(subject);
   }
