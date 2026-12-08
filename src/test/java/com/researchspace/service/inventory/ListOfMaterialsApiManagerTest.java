@@ -13,31 +13,44 @@ import com.researchspace.Constants;
 import com.researchspace.api.v1.model.ApiContainer;
 import com.researchspace.api.v1.model.ApiInstrument;
 import com.researchspace.api.v1.model.ApiInventoryRecordInfo;
+import com.researchspace.api.v1.model.ApiInventoryRecordInfo.ApiInventoryRecordPermittedAction;
 import com.researchspace.api.v1.model.ApiListOfMaterials;
 import com.researchspace.api.v1.model.ApiMaterialUsage;
 import com.researchspace.api.v1.model.ApiQuantityInfo;
 import com.researchspace.api.v1.model.ApiSampleWithFullSubSamples;
 import com.researchspace.api.v1.model.ApiSubSample;
+import com.researchspace.dao.ListOfMaterialsDao;
 import com.researchspace.dao.SampleTemplateDao;
 import com.researchspace.model.Group;
 import com.researchspace.model.User;
 import com.researchspace.model.core.GlobalIdentifier;
+import com.researchspace.model.elninventory.ListOfMaterials;
 import com.researchspace.model.events.ListOfMaterialsCreationEvent;
 import com.researchspace.model.events.ListOfMaterialsDeleteEvent;
 import com.researchspace.model.events.ListOfMaterialsEditingEvent;
 import com.researchspace.model.field.Field;
+import com.researchspace.model.inventory.Container;
+import com.researchspace.model.inventory.InventoryRecord;
+import com.researchspace.model.inventory.SampleEntity;
+import com.researchspace.model.inventory.SampleTemplate;
+import com.researchspace.model.inventory.SubSample;
+import com.researchspace.model.permissions.IPermissionUtils;
 import com.researchspace.model.permissions.PermissionType;
 import com.researchspace.model.record.StructuredDocument;
 import com.researchspace.model.units.RSUnitDef;
 import com.researchspace.testutils.SpringTransactionalTest;
 import jakarta.ws.rs.NotFoundException;
 import java.math.BigDecimal;
+import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.AdditionalAnswers;
 import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.test.util.AopTestUtils;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.validation.BindException;
 
 public class ListOfMaterialsApiManagerTest extends SpringTransactionalTest {
@@ -46,6 +59,7 @@ public class ListOfMaterialsApiManagerTest extends SpringTransactionalTest {
   private @Autowired InventoryPermissionUtils invPermissionUtils;
   private @Autowired SampleTemplateDao sampleTemplateDao;
   private @Autowired SubSampleApiManager subSampleManager;
+  private @Autowired ListOfMaterialsDao lomDao;
 
   private ApplicationEventPublisher mockPublisher;
   private User testUser;
@@ -569,5 +583,202 @@ public class ListOfMaterialsApiManagerTest extends SpringTransactionalTest {
         ApiInventoryRecordInfo.ApiInventoryRecordPermittedAction.LIMITED_READ,
         subSampleOnLomListing.getPermittedActions().get(0));
     assertNull(subSampleOnLomListing.getModifiedBy()); // not visible in limited view
+  }
+
+  @Test
+  public void lomViewChecksDocumentOnceForUnsharedMaterials() {
+    User owner = createAndSaveUserIfNotExists(getRandomAlphabeticString("owner"));
+    initialiseContentWithEmptyContent(owner);
+
+    LookupCounts fiveSubSamples = countLookupsForOwnersSubSamplesOnViewersList(owner, 5);
+    LookupCounts twentySubSamples = countLookupsForOwnersSubSamplesOnViewersList(owner, 20);
+    assertEquals(fiveSubSamples.reverseLookups(), twentySubSamples.reverseLookups());
+    assertEquals(fiveSubSamples.documentChecks(), twentySubSamples.documentChecks());
+
+    LookupCounts fiveSamples = countLookupsForOwnersSamplesOnViewersList(owner, 5);
+    LookupCounts twentySamples = countLookupsForOwnersSamplesOnViewersList(owner, 20);
+    assertEquals(fiveSamples.reverseLookups(), twentySamples.reverseLookups());
+    assertEquals(fiveSamples.documentChecks(), twentySamples.documentChecks());
+  }
+
+  private LookupCounts countLookupsForOwnersSubSamplesOnViewersList(User owner, int count) {
+    List<InventoryRecord> subSamples = new ArrayList<>();
+    for (int i = 0; i < count; i++) {
+      subSamples.add(
+          sampleEntity(createBasicSampleForUser(owner, "s" + i), owner).getSubSamples().get(0));
+    }
+    return countLookupsForViewersList(subSamples);
+  }
+
+  private LookupCounts countLookupsForOwnersSamplesOnViewersList(User owner, int count) {
+    List<InventoryRecord> samples = new ArrayList<>();
+    for (int i = 0; i < count; i++) {
+      ApiSampleWithFullSubSamples newSample = new ApiSampleWithFullSubSamples("s" + i);
+      newSample.setSubSamples(
+          List.of(new ApiSubSample("a"), new ApiSubSample("b"), new ApiSubSample("c")));
+      samples.add(sampleEntity(sampleApiMgr.createNewApiSample(newSample, owner), owner));
+    }
+    return countLookupsForViewersList(samples);
+  }
+
+  private LookupCounts countLookupsForViewersList(List<InventoryRecord> ownersMaterials) {
+    ListOfMaterials lom = saveLomInNewDocument(testUser, ownersMaterials);
+    LookupCounts counts = convertCountingLookups(lom.getId(), testUser);
+    assertThat(counts.lom().getMaterials())
+        .allSatisfy(
+            mu ->
+                assertEquals(
+                    List.of(ApiInventoryRecordPermittedAction.LIMITED_READ),
+                    mu.getRecord().getPermittedActions()));
+    return counts;
+  }
+
+  @Test
+  public void lomViewOfOwnMaterialsRunsNoReverseLookups() {
+    List<InventoryRecord> ownMaterials = new ArrayList<>();
+    for (int i = 0; i < 5; i++) {
+      SampleEntity sample = sampleEntity(createBasicSampleForUser(testUser, "s" + i), testUser);
+      ownMaterials.add(sample);
+      ownMaterials.add(sample.getSubSamples().get(0));
+    }
+    ListOfMaterials lom = saveLomInNewDocument(testUser, ownMaterials);
+
+    LookupCounts counts = convertCountingLookups(lom.getId(), testUser);
+
+    assertEquals(0, counts.reverseLookups());
+    assertEquals(0, counts.documentChecks());
+    assertThat(counts.lom().getMaterials())
+        .allSatisfy(
+            mu ->
+                assertThat(mu.getRecord().getPermittedActions())
+                    .contains(ApiInventoryRecordPermittedAction.UPDATE));
+  }
+
+  @Test
+  public void negativeHintStillConsultsOtherLists() {
+    User owner = createAndSaveUserIfNotExists(getRandomAlphabeticString("owner"));
+    initialiseContentWithEmptyContent(owner);
+    SubSample ownersSubSample =
+        sampleEntity(createBasicSampleForUser(owner), owner).getSubSamples().get(0);
+    ListOfMaterials listOnOwnersPrivateDoc = saveLomInNewDocument(owner, List.of(ownersSubSample));
+    saveLomInNewDocument(testUser, List.of(ownersSubSample));
+    logoutAndLoginAs(testUser);
+
+    // the controller converts before asserting list access, so the manager sees unreadable lists
+    ApiListOfMaterials view =
+        lomManager.getListOfMaterialsById(listOnOwnersPrivateDoc.getId(), testUser);
+
+    assertEquals(
+        List.of(ApiInventoryRecordPermittedAction.LIMITED_READ),
+        view.getMaterials().get(0).getRecord().getPermittedActions());
+  }
+
+  @Test
+  public void hintIgnoredForWorkbenchAndTemplateMaterials() {
+    User owner = createAndSaveUserIfNotExists(getRandomAlphabeticString("owner"));
+    initialiseContentWithEmptyContent(owner);
+    Container ownersWorkbench =
+        containerApiMgr.getContainerById(containerApiMgr.getWorkbenchIdForUser(owner), owner);
+    SampleTemplate ownersTemplate = sampleTemplateDao.get(createBasicSampleTemplate(owner).getId());
+    ListOfMaterials lom = saveLomInNewDocument(testUser, List.of(ownersWorkbench, ownersTemplate));
+    logoutAndLoginAs(testUser);
+
+    ApiListOfMaterials view = lomManager.getListOfMaterialsById(lom.getId(), testUser);
+
+    for (int i = 0; i < 2; i++) {
+      InventoryRecord material = lom.getMaterials().get(i).getInventoryRecord();
+      ApiInventoryRecordInfo expected = ApiInventoryRecordInfo.fromInventoryRecord(material);
+      invPermissionUtils.setPermissionsInApiInventoryRecord(expected, material, testUser);
+      List<ApiInventoryRecordPermittedAction> actual =
+          view.getMaterials().get(i).getRecord().getPermittedActions();
+      assertEquals(expected.getPermittedActions(), actual);
+      assertThat(actual).doesNotContain(ApiInventoryRecordPermittedAction.LIMITED_READ);
+    }
+  }
+
+  @Test
+  public void updateThenConvertUsesSavedList() {
+    User owner = createAndSaveUserIfNotExists(getRandomAlphabeticString("owner"));
+    initialiseContentWithEmptyContent(owner);
+    ApiSampleWithFullSubSamples ownersSample = createBasicSampleForUser(owner);
+    ApiSubSample ownersSubSample = ownersSample.getSubSamples().get(0);
+    saveLomInNewDocument(
+        testUser, List.of(sampleEntity(ownersSample, owner).getSubSamples().get(0)));
+    StructuredDocument doc = createBasicDocumentInRootFolderWithText(testUser, "updated list");
+    ApiListOfMaterials emptyList =
+        createBasicListOfMaterialsForUserAndDocField(testUser, doc.getFields().get(0), null);
+    logoutAndLoginAs(testUser);
+
+    ApiListOfMaterials lomUpdate = new ApiListOfMaterials();
+    lomUpdate.setId(emptyList.getId());
+    lomUpdate.addMaterialUsage(ownersSubSample, null, false);
+    ApiListOfMaterials updated = lomManager.updateListOfMaterials(lomUpdate, testUser);
+
+    assertThat(updated.getMaterials()).hasSize(1);
+    assertEquals(
+        List.of(ApiInventoryRecordPermittedAction.LIMITED_READ),
+        updated.getMaterials().get(0).getRecord().getPermittedActions());
+  }
+
+  private SampleEntity sampleEntity(ApiSampleWithFullSubSamples apiSample, User owner) {
+    return sampleApiMgr.getSampleById(apiSample.getId(), owner);
+  }
+
+  private ListOfMaterials saveLomInNewDocument(User docOwner, List<InventoryRecord> materials) {
+    StructuredDocument doc = createBasicDocumentInRootFolderWithText(docOwner, "lom doc");
+    ListOfMaterials lom = new ListOfMaterials();
+    lom.setName("lom");
+    materials.forEach(material -> lom.addMaterial(material, null));
+    doc.getFields().get(0).addListOfMaterials(lom);
+    ListOfMaterials savedLom = lomDao.save(lom);
+    // the reverse lookup is a native query, so the new rows must be flushed for it to see them
+    flushDatabaseState();
+    return savedLom;
+  }
+
+  private record LookupCounts(ApiListOfMaterials lom, long reverseLookups, long documentChecks) {}
+
+  /**
+   * Converts the list for the viewer, counting reverse list lookups and document permission checks
+   * made by the limited-read fallback and by the conversion itself.
+   */
+  private LookupCounts convertCountingLookups(Long lomId, User viewer) {
+    logoutAndLoginAs(viewer);
+    flushDatabaseState();
+    Object permissionsTarget = AopTestUtils.getUltimateTargetObject(invPermissionUtils);
+    Object managerTarget = AopTestUtils.getUltimateTargetObject(lomManager);
+    ListOfMaterialsDao realDao =
+        (ListOfMaterialsDao) ReflectionTestUtils.getField(permissionsTarget, "lomDao");
+    IPermissionUtils realElnPermissions =
+        (IPermissionUtils) ReflectionTestUtils.getField(permissionsTarget, "elnPermissionUtils");
+    IPermissionUtils realManagerPermissions =
+        (IPermissionUtils) ReflectionTestUtils.getField(managerTarget, "permissionUtils");
+    ListOfMaterialsDao countingDao =
+        Mockito.mock(ListOfMaterialsDao.class, AdditionalAnswers.delegatesTo(realDao));
+    IPermissionUtils countingElnPermissions =
+        Mockito.mock(IPermissionUtils.class, AdditionalAnswers.delegatesTo(realElnPermissions));
+    IPermissionUtils countingManagerPermissions =
+        Mockito.mock(IPermissionUtils.class, AdditionalAnswers.delegatesTo(realManagerPermissions));
+    ReflectionTestUtils.setField(permissionsTarget, "lomDao", countingDao);
+    ReflectionTestUtils.setField(permissionsTarget, "elnPermissionUtils", countingElnPermissions);
+    ReflectionTestUtils.setField(managerTarget, "permissionUtils", countingManagerPermissions);
+    try {
+      ApiListOfMaterials lom = lomManager.getListOfMaterialsById(lomId, viewer);
+      return new LookupCounts(
+          lom,
+          invocationsOf(countingDao, "findLomsByInvRecGlobalId"),
+          invocationsOf(countingElnPermissions, "isPermitted")
+              + invocationsOf(countingManagerPermissions, "isPermitted"));
+    } finally {
+      ReflectionTestUtils.setField(permissionsTarget, "lomDao", realDao);
+      ReflectionTestUtils.setField(permissionsTarget, "elnPermissionUtils", realElnPermissions);
+      ReflectionTestUtils.setField(managerTarget, "permissionUtils", realManagerPermissions);
+    }
+  }
+
+  private static long invocationsOf(Object mock, String methodName) {
+    return Mockito.mockingDetails(mock).getInvocations().stream()
+        .filter(invocation -> invocation.getMethod().getName().equals(methodName))
+        .count();
   }
 }
