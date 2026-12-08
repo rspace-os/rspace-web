@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useNavigate, useSearch } from "@tanstack/react-router";
-import { type RefObject, useRef, useState } from "react";
+import { type ShouldBlockFn, useNavigate, useSearch } from "@tanstack/react-router";
+import { type RefObject, useCallback, useEffect, useRef, useState } from "react";
 import { ApiV2ProblemError } from "@/modules/common/api/v2/ApiV2ProblemError";
 import {
   invalidateListBookingConfigurations,
@@ -10,9 +10,11 @@ import {
 } from "@/modules/common/api/v2/generated/booking-configurations/booking-configurations";
 import { invalidateListBookings } from "@/modules/common/api/v2/generated/bookings/bookings";
 import type { BookingConfigurationsUpdate } from "@/modules/common/api/v2/generated/models/bookingConfigurationsUpdate";
+import { useDirtyNavigationGuard } from "@/modules/common/navigation/DirtyNavigationGuard";
 import type { BookingConfigurationLifecycleAction } from "./BookingConfigurationActionsMenu";
 import type { BookingConfiguration } from "./bookingConfiguration";
 import { bookingConfigurationTargetQuery } from "./bookingConfigurationApi";
+import { bookableItemSearch } from "./search";
 
 const bookableItemTabs = ["details", "audit", "access"] as const;
 export type BookableItemTab = (typeof bookableItemTabs)[number];
@@ -37,6 +39,8 @@ export function useLoadedBookableItemPageActions({ configuration, globalId }: Lo
   const queryClient = useQueryClient();
   const [saveAnnouncement, setSaveAnnouncement] = useState<"saved" | "archived" | "restored" | null>(null);
   const [staleEdit, setStaleEdit] = useState(false);
+  const [rulesDirty, setRulesDirty] = useState(false);
+  const [rulesFormVersion, setRulesFormVersion] = useState(0);
   const [archiveOpen, setArchiveOpen] = useState(false);
   const [permanentDeleteOpen, setPermanentDeleteOpen] = useState(false);
   const [permanentDeleteConfirmation, setPermanentDeleteConfirmation] = useState("");
@@ -53,8 +57,22 @@ export function useLoadedBookableItemPageActions({ configuration, globalId }: Lo
   const canEdit = configuration.capabilities.canEditConfiguration;
   const active = configuration.state === "ACTIVE";
   const editing = active && canEdit && edit;
+  const shouldBlockNavigation = useCallback(
+    ({ next }: Parameters<ShouldBlockFn>[0]) =>
+      next.routeId !== "/booking/bookable-items/$globalId/{-$tab}/" ||
+      next.params.globalId !== globalId ||
+      !bookableItemSearch(next.search).edit,
+    [globalId],
+  );
+  const releaseRulesDraft = () => {
+    const departureHeld = release();
+    setRulesDirty(false);
+    setRulesFormVersion((current) => current + 1);
+    return departureHeld;
+  };
   const setEdit = (next: boolean) => navigate({ search: next ? { edit: true } : {}, replace: true });
   const leaveEdit = () => {
+    if (releaseRulesDraft()) return;
     focusEditOnMount.current = true;
     void setEdit(false);
   };
@@ -94,6 +112,11 @@ export function useLoadedBookableItemPageActions({ configuration, globalId }: Lo
       // The mutation re-enables Save only after this callback settles.
       focusAfterRender(saveButtonRef);
     },
+  });
+  const { release } = useDirtyNavigationGuard({
+    dirty: editing && rulesDirty,
+    pending: editing && updateMutation.isPending,
+    shouldBlockNavigation,
   });
   const archiveMutation = useMutation({
     mutationFn: () =>
@@ -141,7 +164,7 @@ export function useLoadedBookableItemPageActions({ configuration, globalId }: Lo
     onSuccess: async () => {
       await invalidateListBookingConfigurations(queryClient, undefined, { cancelRefetch: false });
       setPermanentDeleteOpen(false);
-      void navigate({ to: "/booking/config/bookable-items", ignoreBlocker: true });
+      if (!releaseRulesDraft()) void navigate({ to: "/booking/config/bookable-items" });
     },
     onError: refetchOnConflict([409, 412]),
   });
@@ -149,9 +172,14 @@ export function useLoadedBookableItemPageActions({ configuration, globalId }: Lo
     mutationFn: () => leaveOperation.mutateAsync({ id: configuration.id }),
     onSuccess: async () => {
       await invalidateListBookingConfigurations(queryClient, undefined, { cancelRefetch: false });
-      void navigate({ to: "/booking", ignoreBlocker: true });
+      setLeaveOpen(false);
+      if (!releaseRulesDraft()) void navigate({ to: "/booking" });
     },
   });
+
+  useEffect(() => {
+    if (!editing) setRulesDirty(false);
+  }, [editing]);
 
   const cancelEdit = () => {
     setSaveAnnouncement(null);
@@ -195,6 +223,8 @@ export function useLoadedBookableItemPageActions({ configuration, globalId }: Lo
     permanentDeleteMutation,
     leaveMutation,
     cancelEdit,
+    rulesFormVersion,
+    setRulesDirty,
     handleLifecycleAction,
   };
 }
