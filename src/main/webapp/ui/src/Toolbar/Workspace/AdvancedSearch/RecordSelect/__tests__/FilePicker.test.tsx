@@ -82,6 +82,24 @@ function checkboxFor(name: string) {
   return screen.getByRole("checkbox", { name });
 }
 
+function disclosureFor(name: string) {
+  return screen.getByRole("button", { name });
+}
+
+async function confirmAlphaDocAndReopen(
+  user: ReturnType<typeof userEvent.setup>,
+  updateSelected: ReturnType<typeof vi.fn>,
+) {
+  let dialog = await openPicker(user);
+  await user.click(disclosureFor("Alpha"));
+  await within(dialog).findByText("Alpha doc");
+  await user.click(checkboxFor("Alpha doc"));
+  await confirm(user);
+  expect(updateSelected).toHaveBeenLastCalledWith(["SD12"]);
+  dialog = await openPicker(user);
+  return dialog;
+}
+
 describe("FilePicker", () => {
   test("opening the picker requests only the root listing", async () => {
     const { user } = setup();
@@ -176,6 +194,47 @@ describe("FilePicker", () => {
     expect(updateSelected).toHaveBeenLastCalledWith(["FL1"]);
   });
 
+  test("ticking a collapsed folder keeps a child selected in an earlier session", async () => {
+    const { user, updateSelected } = setup();
+    await confirmAlphaDocAndReopen(user, updateSelected);
+
+    await user.click(checkboxFor("Alpha"));
+    await confirm(user);
+
+    expect(updateSelected).toHaveBeenLastCalledWith(["SD12", "FL1"]);
+  });
+
+  test("unticking a child of a ticked folder removes the child's own ID", async () => {
+    const { user, updateSelected } = setup();
+    const dialog = await confirmAlphaDocAndReopen(user, updateSelected);
+
+    await user.click(checkboxFor("Alpha"));
+    await user.click(disclosureFor("Alpha"));
+    await within(dialog).findByText("Alpha doc");
+    await user.click(checkboxFor("Alpha doc"));
+    await confirm(user);
+
+    expect(updateSelected).toHaveBeenLastCalledWith(["FL11"]);
+    expect(screen.getByText("FL11")).toBeInTheDocument();
+    expect(screen.queryByText("SD12")).not.toBeInTheDocument();
+  });
+
+  test("a folder can be expanded with the keyboard to reveal a partial selection", async () => {
+    const { user, updateSelected } = setup();
+    const dialog = await confirmAlphaDocAndReopen(user, updateSelected);
+    expect(disclosureFor("Alpha")).toHaveAttribute("aria-expanded", "false");
+
+    act(() => checkboxFor("Alpha").focus());
+    await user.tab();
+    expect(disclosureFor("Alpha")).toHaveFocus();
+    await user.keyboard("{Enter}");
+    await within(dialog).findByText("Alpha doc");
+
+    expect(disclosureFor("Alpha")).toHaveAttribute("aria-expanded", "true");
+    expect(checkboxFor("Alpha")).toHaveAttribute("data-indeterminate", "true");
+    await expectAccessible(dialog);
+  });
+
   test("unticking a preselected collapsed folder clears the selection", async () => {
     const { user, updateSelected } = setup();
     await openPicker(user);
@@ -265,9 +324,10 @@ describe("FilePicker", () => {
       const dialog = await openPicker(user);
 
       dirControls["2"] = { fail: true };
-      await user.click(within(dialog).getByText("Beta"));
+      await user.click(disclosureFor("Beta"));
       await waitFor(() => expect(countFor("2")).toBe(1));
-      await user.click(within(dialog).getByText("Beta"));
+      await waitFor(() => expect(disclosureFor("Beta")).toHaveAttribute("aria-expanded", "false"));
+      await user.click(disclosureFor("Beta"));
       await within(dialog).findByText("Beta doc");
       expect(countFor("2")).toBe(2);
     } finally {
