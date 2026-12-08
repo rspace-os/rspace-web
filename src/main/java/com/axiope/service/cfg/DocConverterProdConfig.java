@@ -144,7 +144,8 @@ public class DocConverterProdConfig {
     return new AsyncDocumentConverterService(
         asposeAppService(),
         docConverterWaitSeconds,
-        () -> messages.getMessage("errors.gallery.documentConverterBusy"));
+        () -> messages.getMessage(AsyncDocumentConverterService.BUSY_MESSAGE_KEY),
+        () -> messages.getMessage(AsyncDocumentConverterService.FAILED_MESSAGE_KEY));
   }
 
   @Bean

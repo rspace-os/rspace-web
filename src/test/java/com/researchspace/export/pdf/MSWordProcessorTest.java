@@ -2,6 +2,7 @@ package com.researchspace.export.pdf;
 
 import static com.researchspace.testutils.RSpaceTestUtils.setupVelocityWithTextFieldTemplates;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -81,6 +82,8 @@ public class MSWordProcessorTest {
         pdfHtmlGenerator, "messages", new MessageSourceUtils(new JsonMessageSource()));
     ReflectionTestUtils.setField(mswordExporter, "pdfHtmlGenerator", pdfHtmlGenerator);
     ReflectionTestUtils.setField(mswordExporter, "userLocaleService", new UserLocaleService());
+    ReflectionTestUtils.setField(
+        mswordExporter, "messages", new MessageSourceUtils(new JsonMessageSource()));
     rtupdater = new RichTextUpdater();
     rtupdater.setVelocity(setupVelocityWithTextFieldTemplates());
     htmlProcessed = Jsoup.parse(STOICHIOMETRY_HTML).html();
@@ -175,10 +178,24 @@ public class MSWordProcessorTest {
   }
 
   @Test
-  public void failedConversionThrows() {
-    returnSuccesfullExport(outfile, new ConversionResult("conversion failed"));
-    assertThrows(
-        IOException.class, () -> mswordExporter.makeExport(outfile, input, rspaceDoc, cfg));
+  public void failedConversionThrowsCatalogMessageWithoutConverterDiagnostics() {
+    returnSuccesfullExport(
+        outfile, new ConversionResult("I/O error on POST http://converter.internal:8060/convert"));
+    IOException thrown =
+        assertThrows(
+            IOException.class, () -> mswordExporter.makeExport(outfile, input, rspaceDoc, cfg));
+    assertEquals("Document conversion failed.", thrown.getMessage());
+    assertThat(thrown.getMessage()).doesNotContain("converter.internal");
+  }
+
+  @Test
+  public void busyConverterKeepsItsLocalizedRetryMessage() {
+    String busy = "The document converter is busy. Please try again in a moment.";
+    returnSuccesfullExport(outfile, ConversionResult.busy(busy));
+    IOException thrown =
+        assertThrows(
+            IOException.class, () -> mswordExporter.makeExport(outfile, input, rspaceDoc, cfg));
+    assertEquals(busy, thrown.getMessage());
   }
 
   private ExportProcessorInput createAnyHTMLWithImage() {
