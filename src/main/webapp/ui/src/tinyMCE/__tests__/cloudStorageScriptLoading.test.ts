@@ -260,12 +260,83 @@ describe("cloud storage scripts in the legacy text editor", () => {
     expect(getScript).toHaveBeenCalledTimes(2);
   });
 
-  it("reports failure when the script loaded but its global is missing", () => {
-    const { apprise, confirm, getScript, run } = loadPlugin("dropbox");
+  it("reports a synchronously rejected load once and retries on the next click", () => {
+    const choose = vi.fn();
+    const { apprise, confirm, getScript, requests, run, sandbox } = loadPlugin("dropbox");
+    getScript.mockImplementationOnce(() => fakeRequest().reject());
+
+    run("cmdDropbox");
+
+    expect(apprise).toHaveBeenCalledTimes(1);
+    expect(apprise).toHaveBeenCalledWith(DROPBOX_FAILURE);
+    expect(confirm).not.toHaveBeenCalled();
+
+    run("cmdDropbox");
+    expect(getScript).toHaveBeenCalledTimes(2);
+    expect(confirm).toHaveBeenCalledTimes(1);
+
+    sandbox.Dropbox = { choose };
+    requests[0].resolve();
+    expect(choose).not.toHaveBeenCalled();
+    expect(apprise).toHaveBeenCalledTimes(1);
+
+    run("cmdDropbox");
+    expect(choose).toHaveBeenCalledTimes(1);
+  });
+
+  it("reports failure when the script loaded but its global is missing, then retries", () => {
+    const choose = vi.fn();
+    const { apprise, confirm, getScript, requests, run, sandbox } = loadPlugin("dropbox");
     getScript.mockImplementationOnce(() => fakeRequest().resolve());
 
     run("cmdDropbox");
 
+    expect(apprise).toHaveBeenCalledTimes(1);
+    expect(apprise).toHaveBeenCalledWith(DROPBOX_FAILURE);
+    expect(confirm).not.toHaveBeenCalled();
+
+    run("cmdDropbox");
+    expect(getScript).toHaveBeenCalledTimes(2);
+    sandbox.Dropbox = { choose };
+    requests[0].resolve();
+    expect(choose).not.toHaveBeenCalled();
+
+    run("cmdDropbox");
+    expect(choose).toHaveBeenCalledTimes(1);
+  });
+
+  it("reports a pending load that finishes without its global once and retries", () => {
+    const { apprise, getScript, requests, run } = loadPlugin("dropbox");
+
+    run("cmdDropbox");
+    run("cmdDropbox");
+    requests[0].resolve();
+
+    expect(apprise).toHaveBeenCalledTimes(1);
+    expect(apprise).toHaveBeenCalledWith(DROPBOX_FAILURE);
+
+    run("cmdDropbox");
+    expect(getScript).toHaveBeenCalledTimes(2);
+  });
+
+  it("reports failure when the loader returns no request", () => {
+    const { apprise, confirm, sandbox } = loadPlugin("dropbox");
+    const whenCloudSdkReady = sandbox.whenCloudSdkReady as (
+      isReady: () => boolean,
+      load: () => unknown,
+      serviceName: string,
+      failureText: string,
+    ) => boolean;
+
+    expect(
+      whenCloudSdkReady(
+        () => false,
+        () => null,
+        "Dropbox",
+        DROPBOX_FAILURE,
+      ),
+    ).toBe(false);
+    expect(apprise).toHaveBeenCalledTimes(1);
     expect(apprise).toHaveBeenCalledWith(DROPBOX_FAILURE);
     expect(confirm).not.toHaveBeenCalled();
   });
