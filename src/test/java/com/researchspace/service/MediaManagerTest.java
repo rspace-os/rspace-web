@@ -34,10 +34,12 @@ import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.FileInputStream;
+import java.io.FileNotFoundException;
 import java.io.FilterInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 import java.util.Date;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -223,6 +225,45 @@ public class MediaManagerTest extends SpringTransactionalTest {
     double workingImgAspectRatio = (double) scaled.getWidth() / (double) scaled.getHeight();
 
     assertThat(workingImgAspectRatio).isCloseTo(originalAspectRatio, within(0.1));
+  }
+
+  @Test
+  public void malformedImageUploadAndReplaceBehaveAsToday() throws Exception {
+    User user = createAndSaveRandomUser();
+    initialiseContentWithEmptyContent(user);
+    byte[] jpeg =
+        IOUtils.toByteArray(RSpaceTestUtils.getInputStreamOnFromTestResourcesFolder("spray.jpg"));
+    byte[] headerOnly = Arrays.copyOf(jpeg, indexOfFirstScan(jpeg));
+    byte[] half = Arrays.copyOf(jpeg, jpeg.length / 2);
+
+    // the 2000 px width is read, scaling the missing pixels fails, and the default icon
+    // that replaces them is not on the test classpath
+    assertThrows(
+        FileNotFoundException.class,
+        () ->
+            mediaMgr.saveNewImage(
+                "headerOnly.jpg", new ByteArrayInputStream(headerOnly), user, null));
+
+    EcatImage original =
+        mediaMgr.saveNewImage("spray.jpg", new ByteArrayInputStream(jpeg), user, null);
+    EcatImage replaced =
+        (EcatImage)
+            mediaMgr.updateMediaFile(
+                original.getId(), new ByteArrayInputStream(half), "half.jpg", user, null);
+    assertEquals(2, replaced.getVersion());
+    assertEquals(2000, replaced.getWidth());
+    assertEquals(1908, replaced.getHeight());
+    assertNotNull(replaced.getWorkingImageFP());
+    assertNotNull(replaced.getThumbnailImageFP());
+  }
+
+  private static int indexOfFirstScan(byte[] jpeg) {
+    for (int i = 2; i < jpeg.length - 1; i++) {
+      if ((jpeg[i] & 0xFF) == 0xFF && (jpeg[i + 1] & 0xFF) == 0xDA) {
+        return i;
+      }
+    }
+    throw new IllegalArgumentException("no SOS marker");
   }
 
   @Test
