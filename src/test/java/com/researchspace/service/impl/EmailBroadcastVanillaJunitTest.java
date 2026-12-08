@@ -18,10 +18,14 @@ import java.text.ParseException;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.Date;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Properties;
 import org.apache.commons.lang3.time.DateFormatUtils;
 import org.apache.commons.lang3.time.FastDateFormat;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -31,6 +35,30 @@ public class EmailBroadcastVanillaJunitTest {
   // a little circular but will detect regressions.
   static final FastDateFormat EMAIL_DATE_FORMAT = DateFormatUtils.SMTP_DATETIME_FORMAT;
   EmailBroadcastImpl emailerBroadcastImpl = new EmailBroadcastImpl(5, 25);
+
+  private static final List<String> SMTP_TIMEOUT_KEYS =
+      List.of("mail.smtp.connectiontimeout", "mail.smtp.timeout", "mail.smtp.writetimeout");
+  private final Map<String, String> originalSmtpTimeouts = new HashMap<>();
+
+  // the JVM may have been started with SMTP timeout overrides; isolate the tests from them
+  @BeforeEach
+  void clearSmtpTimeoutSystemProperties() {
+    for (String key : SMTP_TIMEOUT_KEYS) {
+      originalSmtpTimeouts.put(key, System.clearProperty(key));
+    }
+  }
+
+  @AfterEach
+  void restoreSmtpTimeoutSystemProperties() {
+    originalSmtpTimeouts.forEach(
+        (key, value) -> {
+          if (value == null) {
+            System.clearProperty(key);
+          } else {
+            System.setProperty(key, value);
+          }
+        });
+  }
 
   @Test
   public void testDateHeaderMatchesRFC2822() throws MessagingException, ParseException {
@@ -117,11 +145,7 @@ public class EmailBroadcastVanillaJunitTest {
   public void smtpTimeoutSystemPropertyOverridesDefault() {
     setRequiredMailFields();
     System.setProperty("mail.smtp.timeout", "1234");
-    try {
-      assertEquals(
-          "1234", emailerBroadcastImpl.readEmailProperties().getProperty("mail.smtp.timeout"));
-    } finally {
-      System.clearProperty("mail.smtp.timeout");
-    }
+    assertEquals(
+        "1234", emailerBroadcastImpl.readEmailProperties().getProperty("mail.smtp.timeout"));
   }
 }
