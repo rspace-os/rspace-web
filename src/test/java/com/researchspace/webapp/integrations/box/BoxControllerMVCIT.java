@@ -313,13 +313,13 @@ public class BoxControllerMVCIT extends MVCTestBase {
             new Answer<Void>() {
               @Override
               public Void answer(InvocationOnMock invocation) throws Throwable {
-                OutputStream stream = (OutputStream) invocation.getArguments()[0];
+                OutputStream stream = (OutputStream) invocation.getArguments()[1];
                 stream.write("testMockFileContent".getBytes());
                 return null;
               }
             })
-        .when(testBoxVersion)
-        .download(any(OutputStream.class));
+        .when(mockBoxConnector)
+        .downloadFileVersion(eq(testBoxVersion), any(OutputStream.class));
 
     when(mockBoxConnector.getBoxFileInfo(any(BoxAPIConnection.class), eq(mockBoxFileId)))
         .thenReturn(testBoxFileInfo);

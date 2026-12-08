@@ -73,7 +73,9 @@ class BoxControllerDownloadTest {
   void downloadDoesNotBufferWholeFile() throws Exception {
     long total = 64L * 1024 * 1024;
     stubOldVersionResolution(total);
-    doAnswer(writeBytes(total)).when(oldVersion).download(any(OutputStream.class));
+    doAnswer(writeBytes(total))
+        .when(boxConnector)
+        .downloadFileVersion(eq(oldVersion), any(OutputStream.class));
     when(response.getOutputStream()).thenReturn(out);
     ThreadMXBean threads = (ThreadMXBean) ManagementFactory.getThreadMXBean();
 
@@ -88,13 +90,14 @@ class BoxControllerDownloadTest {
   @Test
   void currentVersionDownloadsPinnedVersion() throws Exception {
     when(info.getSize()).thenReturn(5L);
-    doAnswer(writeBytes(5)).when(currentVersion).download(any(OutputStream.class));
+    doAnswer(writeBytes(5))
+        .when(boxConnector)
+        .downloadFileVersion(eq(currentVersion), any(OutputStream.class));
     when(response.getOutputStream()).thenReturn(out);
 
     download(CURRENT_VERSION_ID);
 
-    verify(currentVersion).download(out);
-    verify(boxFile, never()).download(any(OutputStream.class));
+    verify(boxConnector).downloadFileVersion(currentVersion, out);
     verify(response).setContentLengthLong(5L);
     verify(response)
         .setHeader(
@@ -106,13 +109,15 @@ class BoxControllerDownloadTest {
   @Test
   void historicalVersionDownloadsThatVersion() throws Exception {
     stubOldVersionResolution(7L);
-    doAnswer(writeBytes(7)).when(oldVersion).download(any(OutputStream.class));
+    doAnswer(writeBytes(7))
+        .when(boxConnector)
+        .downloadFileVersion(eq(oldVersion), any(OutputStream.class));
     when(response.getOutputStream()).thenReturn(out);
 
     download(OLD_VERSION_ID);
 
-    verify(oldVersion).download(out);
-    verify(currentVersion, never()).download(any(OutputStream.class));
+    verify(boxConnector).downloadFileVersion(oldVersion, out);
+    verify(boxConnector, never()).downloadFileVersion(eq(currentVersion), any(OutputStream.class));
     verify(response).setContentLengthLong(7L);
     assertEquals(7, out.count);
   }
@@ -134,7 +139,7 @@ class BoxControllerDownloadTest {
 
     download(CURRENT_VERSION_ID);
 
-    verify(currentVersion).download(out);
+    verify(boxConnector).downloadFileVersion(currentVersion, out);
     verify(response).setContentLengthLong(0L);
     verify(response, never()).getWriter();
     assertNotNull(session.getAttribute(BoxController.SESSION_BOX_API_CONNECTION));
@@ -145,11 +150,11 @@ class BoxControllerDownloadTest {
     when(info.getSize()).thenReturn(100L);
     doAnswer(
             invocation -> {
-              invocation.getArgument(0, OutputStream.class).write(new byte[10]);
+              invocation.getArgument(1, OutputStream.class).write(new byte[10]);
               throw new BoxAPIException("Couldn't connect to the Box API");
             })
-        .when(currentVersion)
-        .download(any(OutputStream.class));
+        .when(boxConnector)
+        .downloadFileVersion(eq(currentVersion), any(OutputStream.class));
     when(response.getOutputStream()).thenReturn(out);
     when(response.isCommitted()).thenReturn(true);
 
@@ -165,8 +170,8 @@ class BoxControllerDownloadTest {
   void failureBeforeCommitResetsResponseAndPrintsError() throws Exception {
     when(info.getSize()).thenReturn(100L);
     doThrow(new BoxAPIException("Box error"))
-        .when(currentVersion)
-        .download(any(OutputStream.class));
+        .when(boxConnector)
+        .downloadFileVersion(eq(currentVersion), any(OutputStream.class));
     when(response.getOutputStream()).thenReturn(out);
     StringWriter body = stubErrorBody();
 
@@ -211,7 +216,7 @@ class BoxControllerDownloadTest {
 
   private static Answer<Void> writeBytes(long total) {
     return invocation -> {
-      OutputStream target = invocation.getArgument(0);
+      OutputStream target = invocation.getArgument(1);
       byte[] chunk = new byte[64 * 1024];
       long remaining = total;
       while (remaining > 0) {

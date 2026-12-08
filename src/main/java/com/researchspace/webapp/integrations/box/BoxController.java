@@ -180,7 +180,7 @@ public class BoxController {
         HttpHeaders.CONTENT_DISPOSITION,
         ContentDisposition.attachment().filename(name, StandardCharsets.UTF_8).build().toString());
     try {
-      version.download(response.getOutputStream());
+      boxConnector.downloadFileVersion(version, response.getOutputStream());
     } catch (BoxAPIException bae) {
       if (response.isCommitted()) {
         // also reached when the client aborts, which says nothing about the Box session
