@@ -103,6 +103,14 @@ export class TinyMceEditor {
     await this.commentIcon.waitFor({ state: "visible" });
   }
 
+  /** Opens the comment thread of the existing comment marker; returns the dialog's frame. */
+  async openExistingComment(): Promise<{ dialog: Locator; content: FrameLocator }> {
+    await this.commentIcon.dblclick();
+    const dialog = this.page.getByRole("dialog", { name: "Comments" });
+    await dialog.waitFor({ state: "visible" });
+    return { dialog, content: dialog.locator("iframe").contentFrame() };
+  }
+
   async openMolarityCalculator(): Promise<Page> {
     await this.openMenu("Online Tools");
     await this.page.getByRole("menuitem", { name: "Sigma-Aldrich.com", exact: true }).hover();

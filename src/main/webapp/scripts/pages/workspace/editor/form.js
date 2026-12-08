@@ -232,7 +232,8 @@ $(document).ready(function () {
 
 });
 
-// The server counts edit locks per acquisition, so each page releases its lock at most once.
+// The server counts edit locks per acquisition and no save releases one, so this page is the only
+// owner of its lock and releases it exactly once, when it is left.
 var formLockReleased = false;
 
 /**
@@ -1861,10 +1862,6 @@ function saveForm() {
     }, function (success) {
       if (success.data !== null) {
         wasAutosaved = false;
-        // saving a NEW form releases its lock on the server
-        if (String(recordId) === lockedFormId) {
-          formLockReleased = true;
-        }
         RS.unblockPage();
         window.location.assign(createURL(LISTFORMS_BY_MODFICATIONDATE_DESC));
       } else if (success.errorMsg !== null) {

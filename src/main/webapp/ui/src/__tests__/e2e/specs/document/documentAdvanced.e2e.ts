@@ -151,6 +151,23 @@ test.describe("Document comments", () => {
     expect(async, "a rejected comment must not leave jQuery synchronous").toBe(true);
   });
 
+  test("As a user, I can reply to an existing comment from the editor", async ({ pageWorkspace }) => {
+    await pageWorkspace.open();
+    const editor = await pageWorkspace.createBasicDocument();
+    const field = await editor.getField("", 0);
+    await field.insertComment("first comment");
+
+    const { dialog, content } = await field.openExistingComment();
+    await expect(content.getByRole("cell", { name: "first comment", exact: true })).toBeVisible();
+    await content.getByRole("textbox", { name: /Enter a new comment/ }).fill("a reply");
+    await dialog.getByRole("button", { name: "Add comment", exact: true }).click();
+    await dialog.waitFor({ state: "hidden" });
+
+    const reopened = await field.openExistingComment();
+    await expect(reopened.content.getByRole("cell", { name: "a reply", exact: true })).toBeVisible();
+    await expect(field.commentIcon).toHaveCount(1);
+  });
+
   test("As a user, cancelling the comment dialog during a slow save inserts no comment marker", async ({
     page,
     pageWorkspace,

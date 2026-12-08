@@ -73,7 +73,8 @@ public interface FormManager extends AbstractFormManager<RSForm> {
   Optional<RSForm> getCurrentSystemForm(String name);
 
   /**
-   * Updates the form's last save time.
+   * Updates the form's last save time. Does not release an edit lock; the editor releases its lock
+   * through {@link #unlockForm(Long, User)} when it is left.
    *
    * @param formID
    * @param user
