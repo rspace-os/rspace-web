@@ -80,6 +80,8 @@ export function LoadedBookableItemPage({
     navigate,
     releaseRulesDraft,
     saveAnnouncement,
+    rulesFormVersion,
+    setRulesDirty,
     staleEdit,
     archiveOpen,
     setArchiveOpen,
@@ -153,7 +155,12 @@ export function LoadedBookableItemPage({
             action={
               <>
                 {active && configuration.capabilities.canLeaveConfiguration ? (
-                  <Button type="button" variant="outline" onClick={() => setLeaveOpen(true)}>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={leaveMutation.isSuccess}
+                    onClick={() => setLeaveOpen(true)}
+                  >
                     {t("bookableItemDetails.actions.leave")}
                   </Button>
                 ) : null}
@@ -161,7 +168,12 @@ export function LoadedBookableItemPage({
                   configuration={configuration}
                   itemName={target.value.name}
                   directSysadmin={directSysadmin}
-                  disabled={archiveMutation.isPending || restoreMutation.isPending || permanentDeleteMutation.isPending}
+                  disabled={
+                    archiveMutation.isPending ||
+                    restoreMutation.isPending ||
+                    permanentDeleteMutation.isPending ||
+                    permanentDeleteMutation.isSuccess
+                  }
                   triggerRef={actionsButtonRef}
                   onAction={handleLifecycleAction}
                 />
@@ -235,8 +247,9 @@ export function LoadedBookableItemPage({
                   <CardContent>
                     {editing ? (
                       <BookableItemConfigurationForm
+                        key={rulesFormVersion}
                         configuration={configuration}
-                        globalId={globalId}
+                        onDirtyChange={setRulesDirty}
                         formId={formId}
                         pending={updateMutation.isPending}
                         staleEdit={staleEdit}
