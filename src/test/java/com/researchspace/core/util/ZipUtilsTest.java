@@ -6,8 +6,14 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.attribute.BasicFileAttributeView;
+import java.nio.file.attribute.FileTime;
 import java.util.Collection;
+import java.util.List;
 import java.util.Random;
+import java.util.stream.Stream;
 import org.apache.commons.io.FileUtils;
 import org.apache.commons.io.filefilter.FalseFileFilter;
 import org.apache.commons.io.filefilter.FileFilterUtils;
@@ -100,11 +106,26 @@ public class ZipUtilsTest {
     File plainZip = new File(tempFolder, "plain.zip");
     File crcZip = new File(tempFolder, "withCrc.zip");
 
+    resetAccessTimes(content);
     ZipUtils.createZip(plainZip, content);
+    resetAccessTimes(content);
     ZipUtils.createZipReturningCrc32(crcZip, content);
 
     assertArrayEquals(
         FileUtils.readFileToByteArray(plainZip), FileUtils.readFileToByteArray(crcZip));
+  }
+
+  // entries record each file's last-access time, which reading during the first pass can change
+  private static void resetAccessTimes(File root) throws IOException {
+    FileTime fixed = FileTime.fromMillis(1_700_000_000_000L);
+    List<Path> paths;
+    try (Stream<Path> walk = Files.walk(root.toPath())) {
+      paths = walk.toList();
+    }
+    // set after listing, since listing a directory can update its access time
+    for (Path path : paths) {
+      Files.getFileAttributeView(path, BasicFileAttributeView.class).setTimes(null, fixed, null);
+    }
   }
 
   // nested and empty folders, a hidden file, and a binary file larger than the 8 KB stream buffer
