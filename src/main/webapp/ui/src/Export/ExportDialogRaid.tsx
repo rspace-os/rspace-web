@@ -10,7 +10,7 @@ import Typography from "@mui/material/Typography";
 import { observer } from "mobx-react";
 import { useTranslation } from "react-i18next";
 import type { DEFAULT_STATE } from "@/Export/constants";
-import type { RepoDetails } from "@/Export/repositories/common";
+import type { RepositoryForm } from "@/Export/repositories/common";
 import { useOauthTokenQuery } from "@/modules/common/hooks/auth";
 import { formatList } from "@/modules/common/i18n/listFormat";
 import TransRichText from "@/modules/common/i18n/TransRichText";
@@ -19,10 +19,10 @@ import { useCommonGroupsShareListingQuery } from "@/modules/share/queries";
 
 interface ExportDialogRaidProps {
   state: typeof DEFAULT_STATE;
-  updateRepoConfig: (repoDetails: RepoDetails) => void;
+  updateRepositoryForm: (changes: Partial<RepositoryForm>) => void;
 }
 
-const ExportDialogRaid = ({ state, updateRepoConfig }: ExportDialogRaidProps) => {
+const ExportDialogRaid = ({ state, updateRepositoryForm }: ExportDialogRaidProps) => {
   const { t, i18n } = useTranslation("workspace");
   const language = i18n.resolvedLanguage ?? i18n.language;
   const { data: token } = useOauthTokenQuery();
@@ -77,11 +77,7 @@ const ExportDialogRaid = ({ state, updateRepoConfig }: ExportDialogRaidProps) =>
   };
 
   const handleSwitchChange: SwitchProps["onChange"] = ({ target: { checked } }) => {
-    const newRepoConfig: (typeof DEFAULT_STATE)["repositoryConfig"] = {
-      ...state.repositoryConfig,
-      exportToRaid: checked,
-    };
-    updateRepoConfig(newRepoConfig);
+    updateRepositoryForm({ exportToRaid: checked });
   };
 
   return (
@@ -117,7 +113,7 @@ const ExportDialogRaid = ({ state, updateRepoConfig }: ExportDialogRaidProps) =>
           <FormControlLabel
             control={
               <Switch
-                checked={state.repositoryConfig.exportToRaid}
+                checked={state.repositoryForm.exportToRaid}
                 onChange={handleSwitchChange}
                 value="repository"
                 color="primary"

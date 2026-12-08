@@ -1,25 +1,25 @@
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import fc, { type Arbitrary } from "fast-check";
+import { observable, runInAction } from "mobx";
 import { HttpResponse, http } from "msw/http";
-import { describe, expect, type Mock, test, vi } from "vitest";
+import type React from "react";
+import { beforeEach, describe, expect, test, vi } from "vitest";
 import { mkValidator } from "../../util/Validator";
 import ExportRepo from "../ExportRepo";
 import funders from "./funders.json";
-import repoConfig from "./repoConfig.json";
 import repoList from "./repoList.json";
 import zenodoRepoList from "./zenodoRepoList.json";
 import "@/__tests__/__mocks__/matchMedia";
 import { expectAccessible } from "@/__tests__/accessibility";
 import { renderWithRealI18n } from "@/__tests__/helpers/realI18n";
 import { server } from "@/__tests__/mswServer";
-import { DEFAULT_STATE } from "@/Export/constants";
 import type { Plan } from "@/eln-dmp-integration/linkedPlan";
 import appsEn from "@/modules/common/i18n/locales/en-US/apps.json";
 import commonEn from "@/modules/common/i18n/locales/en-US/common.json";
 import workspaceEn from "@/modules/common/i18n/locales/en-US/workspace.json";
-import { DEFAULT_REPO_CONFIG, type RepoDetails } from "../repositories/common";
-import type { Tag } from "../repositories/Tags";
+import { buildRepositoryConfig } from "../repositories/buildRepositoryConfig";
+import { DEFAULT_REPOSITORY_FORM, type Repo, type RepositoryForm } from "../repositories/common";
 
 window.fetch = vi.fn(() =>
   Promise.resolve({
@@ -33,33 +33,75 @@ const props = {
     ...repo,
     repoCfg: -1,
   })),
-  state: DEFAULT_STATE,
-  repoDetails: repoConfig,
-  validator: mkValidator(),
-  updateRepoConfig: () => {},
-  fetchTags: vi.fn().mockResolvedValue([] as Array<Tag>),
+  loadTags: vi.fn().mockResolvedValue(undefined),
 };
+
+/*
+ * The export dialog owns the Repository step's answers. This stands in for it,
+ * holding them in an observable that outlives the step being unmounted.
+ */
+const mkDialogForm = (answers: Partial<RepositoryForm> = {}) => {
+  const form = observable<RepositoryForm>({ ...DEFAULT_REPOSITORY_FORM, ...answers });
+  const onFormChange = (changes: Partial<RepositoryForm>) => {
+    runInAction(() => {
+      Object.assign(form, changes);
+    });
+  };
+  return { form, onFormChange };
+};
+
+const renderStep = (
+  repos: Array<Repo>,
+  {
+    answers,
+    validator = mkValidator(),
+    renderer = render,
+  }: {
+    answers?: Partial<RepositoryForm>;
+    validator?: ReturnType<typeof mkValidator>;
+    renderer?: (ui: React.ReactElement) => unknown;
+  } = {},
+) => {
+  const { form, onFormChange } = mkDialogForm(answers);
+  const ui = () => (
+    <ExportRepo
+      repoList={repos}
+      form={form}
+      onFormChange={onFormChange}
+      validator={validator}
+      loadTags={props.loadTags}
+    />
+  );
+  const rendered = renderer(ui());
+  return { form, validator, ui, rendered, request: () => buildRepositoryConfig(form, repos) };
+};
+const sentPlans = (request: () => ReturnType<typeof buildRepositoryConfig>) => request()?.selectedDMPs;
+
 describe("ExportRepo", () => {
+  beforeEach(() => {
+    props.loadTags.mockClear();
+  });
+
   test("Should display selection message", async () => {
-    render(<ExportRepo {...props} />);
+    renderStep(props.repoList);
     await waitFor(() => {
-      expect(props.fetchTags).toHaveBeenCalled();
+      expect(props.loadTags).toHaveBeenCalled();
     });
     expect(screen.getByText("workspace:export.repositories.choiceLabel")).toBeInTheDocument();
   });
   test("Should display repository list with two repositories", async () => {
-    render(<ExportRepo {...props} />);
+    renderStep(props.repoList);
     await waitFor(() => {
-      expect(props.fetchTags).toHaveBeenCalled();
+      expect(props.loadTags).toHaveBeenCalled();
     });
     expect(screen.getByText("Repository 1")).toBeInTheDocument();
     expect(screen.getByText("Repository 2")).toBeInTheDocument();
   });
 
   test("Should have first repository in list selected", async () => {
-    render(<ExportRepo {...props} />);
+    renderStep(props.repoList);
     await waitFor(() => {
-      expect(props.fetchTags).toHaveBeenCalled();
+      expect(props.loadTags).toHaveBeenCalled();
     });
     const repo1RadioButton = screen.getByTestId<HTMLInputElement>("radio-button-app.repo1");
     expect(repo1RadioButton).toBeChecked();
@@ -97,18 +139,9 @@ describe("ExportRepo", () => {
             async ([indexes, linkedDMPs]) => {
               const user = userEvent.setup();
               const generatedRepoList = [{ ...zenodoRepoList[0], linkedDMPs, repoCfg: -1 }];
-              render(
-                <ExportRepo
-                  repoDetails={props.repoDetails}
-                  repoList={generatedRepoList}
-                  state={DEFAULT_STATE}
-                  updateRepoConfig={() => {}}
-                  validator={mkValidator()}
-                  fetchTags={props.fetchTags}
-                />,
-              );
+              renderStep(generatedRepoList);
               await waitFor(() => {
-                expect(props.fetchTags).toHaveBeenCalled();
+                expect(props.loadTags).toHaveBeenCalled();
               });
               const repoChoice = await screen.findByRole("radiogroup", {
                 name: "workspace:export.repositories.labels.choice",
@@ -138,7 +171,7 @@ describe("ExportRepo", () => {
           )
           .beforeEach(() => {
             cleanup();
-            props.fetchTags.mockClear();
+            props.loadTags.mockClear();
           }),
         { numRuns: 1 },
       );
@@ -156,23 +189,14 @@ describe("ExportRepo", () => {
       { ...zenodoRepoList[0], linkedDMPs: zenodoRepoList[0].linkedDMPs as Array<Plan>, repoCfg: -1 },
       { ...repoList[0], repoName: "app.dataverse", displayName: "Dataverse", repoCfg: -1 },
     ];
-    const updateRepoConfig = vi.fn<(config: RepoDetails) => void>();
     const validator = mkValidator();
-    const renderRepo = (repoDetails: RepoDetails) =>
-      render(
-        <ExportRepo
-          state={DEFAULT_STATE}
-          repoList={zenodoThenDataverse}
-          repoDetails={repoDetails}
-          validator={validator}
-          updateRepoConfig={updateRepoConfig}
-          fetchTags={vi.fn().mockResolvedValue([])}
-        />,
-      );
+    const { form, ui, rendered } = renderStep(zenodoThenDataverse, { validator });
     const switchFromZenodoToDataverse = async () => {
       await user.click(screen.getByRole("radio", { name: "Zenodo" }));
       // Title and description are valid, so only Dataverse's missing subject can fail validation.
+      await user.clear(screen.getByRole("textbox", { name: "workspace:export.repositories.common.title" }));
       await user.type(screen.getByRole("textbox", { name: "workspace:export.repositories.common.title" }), "Title");
+      await user.clear(screen.getByRole("textbox", { name: "workspace:export.repositories.common.description" }));
       await user.type(
         screen.getByRole("textbox", { name: "workspace:export.repositories.common.description" }),
         "Description",
@@ -181,20 +205,46 @@ describe("ExportRepo", () => {
       // The current user is the default author and contact.
       expect(await screen.findAllByText(/^Test User - /)).toHaveLength(2);
       expect(screen.queryByText(/DUMMY_VALUE/)).not.toBeInTheDocument();
-      const config = updateRepoConfig.mock.lastCall?.[0];
-      expect(JSON.stringify(config)).not.toContain("DUMMY_VALUE");
+      expect(JSON.stringify(buildRepositoryConfig(form, zenodoThenDataverse))).not.toContain("DUMMY_VALUE");
       await expect(validator.isValid()).resolves.toBe(false);
-      return config;
     };
 
-    const { unmount } = renderRepo({ ...DEFAULT_REPO_CONFIG, repoChoice: 0 });
-    const config = await switchFromZenodoToDataverse();
-
-    // Back then Next re-seeds ExportRepo from the config it last reported.
-    unmount();
-    if (!config) throw new Error("ExportRepo did not report its config");
-    renderRepo(config);
     await switchFromZenodoToDataverse();
+
+    // Back then Next unmounts the step and mounts it again with the dialog's answers.
+    (rendered as ReturnType<typeof render>).unmount();
+    render(ui());
+    await switchFromZenodoToDataverse();
+  });
+
+  test("asks for a subject again after switching to a repository that does not list the chosen one", async () => {
+    const user = userEvent.setup();
+    const repos = [
+      { ...repoList[0], repoName: "app.dataverse", displayName: "Dataverse", repoCfg: -1 },
+      {
+        ...repoList[0],
+        repoName: "app.figshare",
+        displayName: "Figshare",
+        subjects: [{ id: null, name: "Chemistry", parentSubject: null }],
+        repoCfg: -1,
+      },
+    ];
+    const { validator, request } = renderStep(repos, {
+      answers: {
+        title: "Survey data",
+        description: "Survey data",
+        subject: "History",
+        // seeded, so the repository forms do not look up the current user
+        authors: [{ uniqueName: "user user", email: "user@user.com", type: "Author" }],
+        contacts: [{ uniqueName: "user user", email: "user@user.com", type: "Contact" }],
+      },
+    });
+    await expect(validator.isValid()).resolves.toBe(true);
+
+    await user.click(screen.getByRole("radio", { name: "Figshare" }));
+
+    await expect(validator.isValid()).resolves.toBe(false);
+    expect(request()?.meta.subject).toBe("");
   });
 
   describe("Plans sent with the export", () => {
@@ -214,73 +264,64 @@ describe("ExportRepo", () => {
         writeBackStatus: "OK",
       },
     ];
-    const renderWithPlans = async (selectedDMPs: Array<number> = []) => {
+    const renderWithPlans = async (selectedPlans: Array<number> = []) => {
       const user = userEvent.setup();
-      const updateRepoConfig = vi.fn<(repoDetails: RepoDetails) => void>();
-      const validator = mkValidator();
-      await renderWithRealI18n(
-        <ExportRepo
-          repoDetails={{
-            ...props.repoDetails,
-            selectedDMPs,
-            meta: {
-              ...props.repoDetails.meta,
-              title: "Survey data",
-              description: "Survey data",
-              subject: "Mathematics",
-            },
-          }}
-          repoList={[{ ...zenodoRepoList[0], linkedDMPs: plans, repoCfg: -1 }]}
-          state={DEFAULT_STATE}
-          updateRepoConfig={updateRepoConfig}
-          validator={validator}
-          fetchTags={props.fetchTags}
-        />,
-        { resources: { workspace: workspaceEn, apps: appsEn, common: commonEn }, defaultNS: "workspace" },
-      );
+      const step = renderStep([{ ...zenodoRepoList[0], linkedDMPs: plans, repoCfg: -1 }], {
+        answers: {
+          selectedPlans,
+          linkDMP: selectedPlans.length > 0,
+          title: "Survey data",
+          description: "Survey data",
+          subject: "Mathematics",
+        },
+        renderer: (ui) =>
+          renderWithRealI18n(ui, {
+            resources: { workspace: workspaceEn, apps: appsEn, common: commonEn },
+            defaultNS: "workspace",
+          }),
+      });
+      await step.rendered;
       const associateSwitch = await screen.findByRole("checkbox", {
         name: "Associate export with a Data Management Plans (DMPs)",
       });
-      return { user, updateRepoConfig, associateSwitch, validator };
+      return { user, request: step.request, associateSwitch, validator: step.validator };
     };
     const tick = (user: ReturnType<typeof userEvent.setup>, title: string) =>
       user.click(screen.getByRole("checkbox", { name: `Select plan: ${title}` }));
-    const lastSentPlans = (updateRepoConfig: Mock<(repoDetails: RepoDetails) => void>) =>
-      updateRepoConfig.mock.lastCall?.[0].selectedDMPs;
 
     test("sends a plan ticked as the last action", async () => {
-      const { user, updateRepoConfig, associateSwitch } = await renderWithPlans();
+      const { user, request, associateSwitch } = await renderWithPlans();
       await user.click(associateSwitch);
       await user.click(screen.getByRole("checkbox", { name: "Select plan: River survey plan" }));
-      expect(lastSentPlans(updateRepoConfig)).toEqual([2]);
+      expect(sentPlans(request)).toEqual([2]);
     });
 
     test("sends no plans after the association switch is turned off", async () => {
-      const { user, updateRepoConfig, associateSwitch } = await renderWithPlans();
+      const { user, request, associateSwitch } = await renderWithPlans();
       await user.click(associateSwitch);
       await user.click(screen.getByRole("checkbox", { name: "Select plan: River survey plan" }));
-      expect(lastSentPlans(updateRepoConfig)).toEqual([2]);
+      expect(sentPlans(request)).toEqual([2]);
       await user.click(associateSwitch);
-      expect(lastSentPlans(updateRepoConfig)).toEqual([]);
+      expect(sentPlans(request)).toEqual([]);
     });
 
     test("sends the earlier ticks again after the association switch is turned off and on", async () => {
-      const { user, updateRepoConfig, associateSwitch } = await renderWithPlans();
+      const { user, request, associateSwitch } = await renderWithPlans();
       await user.click(associateSwitch);
       await tick(user, "River survey plan");
       await user.click(associateSwitch);
       await user.click(associateSwitch);
       expect(screen.getByRole("checkbox", { name: "Select plan: River survey plan" })).toBeChecked();
-      expect(lastSentPlans(updateRepoConfig)).toEqual([2]);
+      expect(sentPlans(request)).toEqual([2]);
     });
 
     test("sends only the plan still ticked after another is unticked", async () => {
-      const { user, updateRepoConfig, associateSwitch } = await renderWithPlans();
+      const { user, request, associateSwitch } = await renderWithPlans();
       await user.click(associateSwitch);
       await tick(user, "Soil survey plan");
       await tick(user, "River survey plan");
       await tick(user, "Soil survey plan");
-      expect(lastSentPlans(updateRepoConfig)).toEqual([2]);
+      expect(sentPlans(request)).toEqual([2]);
     });
 
     test("blocks a Zenodo export with two plans ticked", async () => {
@@ -292,16 +333,16 @@ describe("ExportRepo", () => {
     });
 
     test("lets a Zenodo export continue with two plans ticked once the association switch is off", async () => {
-      const { user, updateRepoConfig, associateSwitch, validator } = await renderWithPlans();
+      const { user, request, associateSwitch, validator } = await renderWithPlans();
       await user.click(associateSwitch);
       await tick(user, "Soil survey plan");
       await tick(user, "River survey plan");
       await user.click(associateSwitch);
       expect(await validator.isValid()).toBe(true);
-      expect(lastSentPlans(updateRepoConfig)).toEqual([]);
+      expect(sentPlans(request)).toEqual([]);
     });
 
-    test("restores the switch and ticked plans from the saved request when reopened", async () => {
+    test("shows the switch and ticked plans held by the dialog when the step is opened", async () => {
       const { associateSwitch } = await renderWithPlans([2]);
       expect(associateSwitch).toBeChecked();
       expect(screen.getByRole("checkbox", { name: "Select plan: River survey plan" })).toBeChecked();
@@ -310,8 +351,6 @@ describe("ExportRepo", () => {
 
     const renderThreeRepos = async () => {
       const user = userEvent.setup();
-      const updateRepoConfig = vi.fn<(repoDetails: RepoDetails) => void>();
-      const validator = mkValidator();
       const withPlans = (repoName: string, displayName: string) => ({
         ...repoList[0],
         repoName,
@@ -319,43 +358,42 @@ describe("ExportRepo", () => {
         linkedDMPs: plans,
         repoCfg: -1,
       });
-      await renderWithRealI18n(
-        <ExportRepo
-          repoDetails={{
-            ...props.repoDetails,
-            repoChoice: 0,
-            meta: {
-              ...props.repoDetails.meta,
-              title: "Survey data",
-              description: "Survey data",
-              subject: "Mathematics",
-            },
-          }}
-          repoList={[
-            withPlans("app.dryad", "Dryad"),
-            withPlans("app.dataverse", "Dataverse"),
-            { ...zenodoRepoList[0], linkedDMPs: plans, repoCfg: -1 },
-          ]}
-          state={DEFAULT_STATE}
-          updateRepoConfig={updateRepoConfig}
-          validator={validator}
-          fetchTags={props.fetchTags}
-        />,
-        { resources: { workspace: workspaceEn, apps: appsEn, common: commonEn }, defaultNS: "workspace" },
+      const step = renderStep(
+        [
+          withPlans("app.dryad", "Dryad"),
+          withPlans("app.dataverse", "Dataverse"),
+          { ...zenodoRepoList[0], linkedDMPs: plans, repoCfg: -1 },
+        ],
+        {
+          answers: {
+            title: "Survey data",
+            description: "Survey data",
+            subject: "Mathematics",
+            // seeded, so Dryad and Dataverse do not look up the current user
+            authors: [{ uniqueName: "user user", email: "user@user.com", type: "Author" }],
+            contacts: [{ uniqueName: "user user", email: "user@user.com", type: "Contact" }],
+          },
+          renderer: (ui) =>
+            renderWithRealI18n(ui, {
+              resources: { workspace: workspaceEn, apps: appsEn, common: commonEn },
+              defaultNS: "workspace",
+            }),
+        },
       );
+      await step.rendered;
       const associateSwitch = await screen.findByRole("checkbox", {
         name: "Associate export with a Data Management Plans (DMPs)",
       });
-      return { user, updateRepoConfig, associateSwitch, validator };
+      return { user, request: step.request, associateSwitch, validator: step.validator };
     };
 
     test("still sends plans ticked on Dryad after switching to Dataverse", async () => {
-      const { user, updateRepoConfig, associateSwitch } = await renderThreeRepos();
+      const { user, request, associateSwitch } = await renderThreeRepos();
       await user.click(associateSwitch);
       await tick(user, "Soil survey plan");
       await tick(user, "River survey plan");
       await user.click(screen.getByRole("radio", { name: "Dataverse" }));
-      expect(lastSentPlans(updateRepoConfig)).toEqual([1, 2]);
+      expect(sentPlans(request)).toEqual([1, 2]);
     });
 
     test("blocks the export and explains the limit after switching to Zenodo with two plans ticked", async () => {
@@ -370,9 +408,9 @@ describe("ExportRepo", () => {
     });
 
     test("does not send a remembered plan that is no longer listed", async () => {
-      const { user, updateRepoConfig } = await renderWithPlans([2, 99]);
+      const { user, request } = await renderWithPlans([2, 99]);
       await tick(user, "Soil survey plan");
-      expect(lastSentPlans(updateRepoConfig)).toEqual([2, 1]);
+      expect(sentPlans(request)).toEqual([2, 1]);
     });
 
     test("does not block a Zenodo export with one listed plan and one remembered plan no longer listed", async () => {
@@ -392,28 +430,25 @@ describe("ExportRepo", () => {
         linkedDMPs,
         repoCfg: -1,
       };
-      const updateRepoConfig = vi.fn<(repoDetails: RepoDetails) => void>();
-      const { baseElement } = await renderWithRealI18n(
-        <ExportRepo
-          repoDetails={props.repoDetails}
-          repoList={[repo]}
-          state={DEFAULT_STATE}
-          updateRepoConfig={updateRepoConfig}
-          validator={mkValidator()}
-          fetchTags={props.fetchTags}
-        />,
-        { resources: { workspace: workspaceEn, apps: appsEn, common: commonEn }, defaultNS: "workspace" },
-      );
+      const step = renderStep([repo], {
+        renderer: (ui) =>
+          renderWithRealI18n(ui, {
+            resources: { workspace: workspaceEn, apps: appsEn, common: commonEn },
+            defaultNS: "workspace",
+          }),
+      });
+      const { baseElement } = (await step.rendered) as ReturnType<typeof render>;
+      const request = step.request;
       await user.click(
         await screen.findByRole("checkbox", {
           name: "Associate export with a Data Management Plans (DMPs)",
         }),
       );
-      return { user, baseElement, updateRepoConfig, table: await screen.findByRole("table") };
+      return { user, baseElement, request, table: await screen.findByRole("table") };
     };
 
     test("sends a ticked plan with the export", async () => {
-      const { user, updateRepoConfig, table } = await renderDigitalCommonsData([
+      const { user, request, table } = await renderDigitalCommonsData([
         {
           dmpUserInternalId: 1,
           dmpTitle: "Soil survey plan",
@@ -423,7 +458,7 @@ describe("ExportRepo", () => {
         },
       ]);
       await user.click(within(table).getByRole("checkbox", { name: "Select plan: Soil survey plan" }));
-      expect(updateRepoConfig.mock.lastCall?.[0].selectedDMPs).toEqual([1]);
+      expect(sentPlans(request)).toEqual([1]);
     });
 
     test("lists a plan on a connected platform without a warning", async () => {
@@ -470,13 +505,13 @@ describe("ExportRepo", () => {
     ] as const)(
       "warns when a plan's status is %s, and still sends it when ticked",
       async (writeBackStatus, platformName, warning) => {
-        const { user, updateRepoConfig, table } = await renderDigitalCommonsData([
+        const { user, request, table } = await renderDigitalCommonsData([
           { dmpUserInternalId: 1, dmpTitle: "Soil survey plan", dmpId: "plan-1", platformName, writeBackStatus },
         ]);
         const checkbox = within(table).getByRole("checkbox", { name: "Select plan: Soil survey plan" });
         expect(checkbox).toHaveAccessibleDescription(warning);
         await user.click(checkbox);
-        expect(updateRepoConfig.mock.lastCall?.[0].selectedDMPs).toEqual([1]);
+        expect(sentPlans(request)).toEqual([1]);
       },
     );
 

@@ -1,6 +1,7 @@
 import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import MockAdapter from "axios-mock-adapter";
+import { useState } from "react";
 import { describe, expect, test, vi } from "vitest";
 import axios from "@/common/axios";
 import DryadRepo from "../DryadRepo";
@@ -15,39 +16,51 @@ describe("DryadRepo", () => {
    * call to /directory/ajax/subject, which then triggers a re-rendering when
    * it completes.
    */
-  const renderDryadRepo = ({ handleChange }: { handleChange?: () => void } = {}) => {
-    return render(
-      <DryadRepo
-        repo={{
-          repoName: "app.dryad",
-          displayName: "Dryad",
-          subjects: [],
-          license: {
-            licenseRequired: false,
-            otherLicensePermitted: false,
-            licenses: [],
-          },
-          repoCfg: -1,
-          linkedDMPs: [],
-        }}
-        handleChange={handleChange ?? (() => {})}
-        handleCrossrefFunderChange={() => {}}
-        handleFetchCrossrefFunder={() => {}}
-        crossrefFunders={[]}
-        inputValidations={{
-          description: true,
-          title: true,
-          author: true,
-          contact: true,
-          subject: true,
-          crossrefFunder: true,
-        }}
-        submitAttempt={false}
-        updatePeople={() => {}}
-        contacts={[]}
-        authors={[]}
-      />,
-    );
+  const renderDryadRepo = ({ handleChange }: { handleChange?: (event: unknown) => void } = {}) => {
+    const Wrapper = () => {
+      const [fields, setFields] = useState({ title: "", description: "" });
+      return (
+        <DryadRepo
+          repo={{
+            repoName: "app.dryad",
+            displayName: "Dryad",
+            subjects: [],
+            license: {
+              licenseRequired: false,
+              otherLicensePermitted: false,
+              licenses: [],
+            },
+            repoCfg: -1,
+            linkedDMPs: [],
+          }}
+          handleChange={(event) => {
+            handleChange?.(event);
+            setFields({ ...fields, [event.target.name]: event.target.value });
+          }}
+          handleCrossrefFunderChange={() => {}}
+          handleFetchCrossrefFunder={() => {}}
+          crossrefFunders={[]}
+          inputValidations={{
+            description: true,
+            title: true,
+            author: true,
+            contact: true,
+            subject: true,
+            crossrefFunder: true,
+          }}
+          submitAttempt={false}
+          updatePeople={() => {}}
+          contacts={[]}
+          authors={[]}
+          funder={null}
+          title={fields.title}
+          description={fields.description}
+          subject=""
+          license={0}
+        />
+      );
+    };
+    return render(<Wrapper />);
   };
   /*
    * We then want to mock that network call so that it is not attempted for
