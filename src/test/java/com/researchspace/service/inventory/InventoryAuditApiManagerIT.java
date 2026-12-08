@@ -3,8 +3,10 @@ package com.researchspace.service.inventory;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
 import com.researchspace.api.v1.model.ApiInstrument;
+import com.researchspace.api.v1.model.ApiInstrumentTemplate;
 import com.researchspace.api.v1.model.ApiInventoryRecordInfo;
 import com.researchspace.api.v1.model.ApiInventoryRecordRevisionList;
 import com.researchspace.api.v1.model.ApiInventoryRecordRevisionList.ApiInventoryRecordRevision;
@@ -12,12 +14,16 @@ import com.researchspace.api.v1.model.ApiSample;
 import com.researchspace.api.v1.model.ApiSampleWithFullSubSamples;
 import com.researchspace.api.v1.model.ApiSubSample;
 import com.researchspace.api.v1.model.ApiSubSampleNote;
+import com.researchspace.dao.AuditDao;
+import com.researchspace.dao.InstrumentTemplateDao;
 import com.researchspace.model.User;
 import com.researchspace.model.inventory.Instrument;
+import com.researchspace.model.inventory.InstrumentTemplate;
 import com.researchspace.model.inventory.SampleEntity;
 import com.researchspace.model.inventory.SubSample;
 import com.researchspace.testutils.RealTransactionSpringTestBase;
 import java.util.List;
+import org.hibernate.stat.Statistics;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -30,6 +36,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 public class InventoryAuditApiManagerIT extends RealTransactionSpringTestBase {
 
   private @Autowired InventoryAuditApiManager inventoryAuditMgr;
+  private @Autowired AuditDao auditDao;
+  private @Autowired InstrumentTemplateDao instrumentTemplateDao;
 
   @BeforeEach
   public void setUp() throws Exception {
@@ -142,5 +150,62 @@ public class InventoryAuditApiManagerIT extends RealTransactionSpringTestBase {
     assertEquals("updated instrument", apiInstrumentRev2.getName());
     assertEquals(secondRevisionId, apiInstrumentRev2.getRevisionId());
     assertNotNull(apiInstrumentRev2.getGlobalId());
+  }
+
+  @Test
+  public void templateVersionResolvesToNewestOfRevisionsSharingIt() throws Exception {
+    User anyUser = createInitAndLoginAnyUser();
+    ApiInstrumentTemplate template = createBasicInstrumentTemplateForUser(anyUser);
+    Long templateId = template.getId();
+    // DAO saves add revisions without bumping the user-facing version, so 3 revisions carry v1
+    for (String description : List.of("first edit", "second edit")) {
+      doInTransaction(
+          () -> {
+            InstrumentTemplate dbTemplate = instrumentTemplateDao.get(templateId);
+            dbTemplate.setDescription(description);
+            instrumentTemplateDao.save(dbTemplate);
+          });
+    }
+    template.setName("renamed");
+    instrumentApiMgr.updateApiInstrumentTemplate(template, anyUser);
+
+    InstrumentTemplate dbTemplate = doInTransaction(() -> instrumentTemplateDao.get(templateId));
+    List<ApiInventoryRecordRevision> history =
+        inventoryAuditMgr.getInventoryRecordRevisions(dbTemplate).getRevisions();
+    assertThat(history).hasSize(4);
+    long newestV1Revision = history.get(2).getRevisionId();
+
+    Statistics stats = sessionFactory.getStatistics();
+    boolean wasEnabled = stats.isStatisticsEnabled();
+    stats.clear();
+    stats.setStatisticsEnabled(true);
+    Number revision;
+    try {
+      revision =
+          doInTransaction(
+              () ->
+                  auditDao.getNewestRevisionNumberForInventoryRecordVersion(
+                      InstrumentTemplate.class, templateId, 1L));
+    } finally {
+      stats.setStatisticsEnabled(wasEnabled);
+    }
+    assertEquals(newestV1Revision, revision.longValue());
+    // one query, projecting the revision number newest first, returning one row and no snapshot
+    assertThat(stats.getQueries()).hasSize(1);
+    String hql = stats.getQueries()[0];
+    assertThat(hql.toLowerCase()).startsWith("select").contains("order by").endsWith("desc");
+    assertEquals(1, stats.getQueryStatistics(hql).getExecutionRowCount());
+    assertEquals(0, stats.getEntityLoadCount());
+
+    assertNull(
+        doInTransaction(
+            () ->
+                auditDao.getNewestRevisionNumberForInventoryRecordVersion(
+                    InstrumentTemplate.class, templateId, 99L)));
+
+    ApiInstrumentTemplate v1 =
+        instrumentApiMgr.getApiInstrumentTemplateVersion(templateId, 1L, anyUser);
+    assertEquals("second edit", v1.getDescription());
+    assertEquals(newestV1Revision, v1.getRevisionId());
   }
 }

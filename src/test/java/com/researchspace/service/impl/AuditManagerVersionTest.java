@@ -6,10 +6,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import com.researchspace.dao.AuditDao;
-import com.researchspace.model.audit.AuditedEntity;
 import com.researchspace.model.inventory.Sample;
-import java.util.Arrays;
-import java.util.Collections;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -30,20 +27,13 @@ public class AuditManagerVersionTest {
 
   @Test
   public void unknownVersionResolvesToNull() {
-    when(auditDao.getRevisionsForInventoryRecordVersion(Sample.class, 42L, 99L))
-        .thenReturn(Collections.emptyList());
-
     assertNull(auditManager.getRevisionNumberForInventoryRecordVersion(Sample.class, 42L, 99L));
   }
 
   @Test
-  public void newestRevisionCarryingTheVersionIsReturned() {
-    Sample snapshot = mock(Sample.class);
-    // the DAO returns revisions newest first; the first one wins
-    when(auditDao.getRevisionsForInventoryRecordVersion(Sample.class, 42L, 2L))
-        .thenReturn(
-            Arrays.asList(
-                new AuditedEntity<>(snapshot, 380L), new AuditedEntity<>(snapshot, 200L)));
+  public void newestRevisionFromTheDaoIsReturned() {
+    when(auditDao.getNewestRevisionNumberForInventoryRecordVersion(Sample.class, 42L, 2L))
+        .thenReturn(380);
 
     assertEquals(
         380L,
