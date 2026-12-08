@@ -6,12 +6,14 @@ import { bookableItemSearch } from "@/modules/booking/pages/bookable-items/searc
 import { bookingFormSearch } from "@/modules/booking/pages/bookingFormSearch";
 import AddBookingPage from "@/modules/booking/pages/bookings/AddBookingPage";
 import CalendarPage from "@/modules/booking/pages/calendar/CalendarPage";
+import { DirtyNavigationProvider } from "@/modules/common/navigation/DirtyNavigationGuard";
 import BookingPage from "../BookingPage";
 import { createBookingEventTestRouteTree } from "../bookings/__tests__/bookingEventTestHarness";
 
 export function createCalendarRouter(history: RouterHistory) {
   const root = createRootRoute({
-    component: () => createElement(NuqsAdapter, null, createElement(Outlet)),
+    component: () =>
+      createElement(DirtyNavigationProvider, null, createElement(NuqsAdapter, null, createElement(Outlet))),
   });
   const booking = createRoute({ getParentRoute: () => root, path: "/booking", component: BookingPage });
   return createRouter({
