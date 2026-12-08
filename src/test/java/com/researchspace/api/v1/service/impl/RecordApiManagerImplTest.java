@@ -82,6 +82,24 @@ class RecordApiManagerImplTest {
   }
 
   @Test
+  void createWithoutSharedTargetOrAutoshareTakesNoGroupShareLock() {
+    User user = new User("user");
+    RSForm form = new RSForm();
+    form.setId(42L);
+    Folder inbox = new Folder();
+    inbox.setId(23L);
+    StructuredDocument created = new StructuredDocument(form);
+    created.setId(99L);
+    when(folderLocator.getApiUploadTargetFolder("", user, null)).thenReturn(inbox);
+    when(recordManager.createNewStructuredDocument(eq(23L), eq(42L), isNull(), eq(user), any()))
+        .thenReturn(created);
+
+    assertEquals(99L, manager.createNewDocument(new ApiDocument(), form, user));
+
+    verifyNoInteractions(groupShareLock);
+  }
+
+  @Test
   void shareIntoParentFolderRunsUnderGroupShareLock() {
     User user = new User("user");
     RSForm form = new RSForm();
