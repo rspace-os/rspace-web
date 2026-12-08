@@ -10,6 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.researchspace.Constants;
 import com.researchspace.api.v1.model.ApiContainer;
 import com.researchspace.api.v1.model.ApiGroupBasicInfo;
+import com.researchspace.api.v1.model.ApiInventoryRecordInfo;
 import com.researchspace.api.v1.model.ApiInventoryRecordInfo.ApiGroupInfoWithSharedFlag;
 import com.researchspace.api.v1.model.ApiInventoryRecordInfo.ApiInventoryRecordPermittedAction;
 import com.researchspace.api.v1.model.ApiInventoryRecordInfo.ApiInventorySharingMode;
@@ -18,9 +19,11 @@ import com.researchspace.api.v1.model.ApiSampleInfo;
 import com.researchspace.api.v1.model.ApiSampleWithFullSubSamples;
 import com.researchspace.api.v1.model.ApiSubSample;
 import com.researchspace.api.v1.model.ApiUser;
+import com.researchspace.dao.ListOfMaterialsDao;
 import com.researchspace.model.Group;
 import com.researchspace.model.RoleInGroup;
 import com.researchspace.model.User;
+import com.researchspace.model.elninventory.ListOfMaterials;
 import com.researchspace.model.inventory.Container;
 import com.researchspace.model.inventory.InventoryRecord.InventorySharingMode;
 import com.researchspace.model.inventory.SampleEntity;
@@ -40,6 +43,7 @@ public class InventoryPermissionUtilsTest extends SpringTransactionalTest {
 
   private @Autowired InventoryPermissionUtils invPermissionUtils;
   private @Autowired IPermissionUtils permissionUtils;
+  private @Autowired ListOfMaterialsDao lomDao;
   private User testUser;
 
   @BeforeEach
@@ -911,6 +915,46 @@ public class InventoryPermissionUtilsTest extends SpringTransactionalTest {
     assertPublicViewOnly(accessList, member);
     assertFullAccess(ownerGroups, owner);
     assertFullAccess(accessList, owner);
+  }
+
+  @Test
+  public void limitedReadWithFalseHintMatchesNoHint() {
+    User pi = createAndSaveUserIfNotExists(getRandomName(10), Constants.PI_ROLE);
+    User owner = createAndSaveUserIfNotExists(getRandomAlphabeticString("hintOwner"));
+    User groupMember = createAndSaveUserIfNotExists(getRandomAlphabeticString("hintMember"));
+    User lomDocReader = createAndSaveUserIfNotExists(getRandomAlphabeticString("hintReader"));
+    User stranger = createAndSaveUserIfNotExists(getRandomAlphabeticString("hintStranger"));
+    initialiseContentWithEmptyContent(pi, owner, groupMember, lomDocReader, stranger);
+    Group group = createGroup("hintGroup", pi);
+    addUsersToGroup(pi, group, owner, groupMember);
+    SubSample subSample =
+        sampleApiMgr
+            .getSampleById(createBasicSampleForUser(owner).getId(), owner)
+            .getSubSamples()
+            .get(0);
+    StructuredDocument doc = createBasicDocumentInRootFolderWithText(lomDocReader, "lom doc");
+    ListOfMaterials lom = new ListOfMaterials();
+    lom.setName("lom");
+    lom.addMaterial(subSample, null);
+    doc.getFields().get(0).addListOfMaterials(lom);
+    lomDao.save(lom);
+    flushDatabaseState();
+
+    for (User viewer : List.of(owner, groupMember, lomDocReader, stranger)) {
+      logoutAndLoginAs(viewer);
+      ApiInventoryRecordInfo noHint = ApiInventoryRecordInfo.fromInventoryRecord(subSample);
+      invPermissionUtils.setPermissionsInApiInventoryRecord(noHint, subSample, viewer);
+      ApiInventoryRecordInfo falseHint = ApiInventoryRecordInfo.fromInventoryRecord(subSample);
+      invPermissionUtils.setPermissionsInApiInventoryRecord(
+          falseHint, subSample, viewer, () -> false);
+      assertEquals(
+          noHint.getPermittedActions(), falseHint.getPermittedActions(), viewer.getUsername());
+      if (viewer == lomDocReader) {
+        assertEquals(
+            List.of(ApiInventoryRecordPermittedAction.LIMITED_READ),
+            falseHint.getPermittedActions());
+      }
+    }
   }
 
   private void assertFullAccess(Container container, User user) {
