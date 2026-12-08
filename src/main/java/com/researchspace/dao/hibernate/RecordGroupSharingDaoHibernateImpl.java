@@ -21,8 +21,10 @@ import com.researchspace.service.impl.CustomFormAppInitialiser;
 import java.lang.reflect.InvocationTargetException;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import org.apache.commons.collections.CollectionUtils;
@@ -265,7 +267,8 @@ public class RecordGroupSharingDaoHibernateImpl
             + " rgs4.shared.owner.id in (:memberIDs) and rgs4.publicLink is not null))";
     String qStrCount = "select count(distinct id) from RecordGroupSharing rgs where" + baseQuery;
     String qStr = "select distinct rgs from RecordGroupSharing rgs where" + baseQuery;
-    return getRecordGroupSharingISearchResults(u, pcg, qStrCount, qStr, membersOfUsersGroups, true);
+    return getRecordGroupSharingISearchResults(
+        u, pcg, qStrCount, qStr, memberIdsParam(membersOfUsersGroups), true);
   }
 
   @Override
@@ -307,14 +310,50 @@ public class RecordGroupSharingDaoHibernateImpl
 
   @Override
   public ISearchResults<RecordGroupSharing> listAllPublishedRecordsForInternet(
-      PaginationCriteria<RecordGroupSharing> pcg) {
-    String qStr =
-        "from RecordGroupSharing rgs where rgs.publicLink is not null and rgs.publishOnInternet ="
-            + " true";
-    String qStrCount =
-        "select count(id) from RecordGroupSharing rgs where rgs.publicLink is not null and"
-            + " rgs.publishOnInternet = true";
-    return getRecordGroupSharingISearchResults(null, pcg, qStrCount, qStr, null, true);
+      PaginationCriteria<RecordGroupSharing> pcg,
+      List<Long> requiredCommunityIds,
+      List<Long> excludedCommunityIds) {
+    String where = "rgs.publicLink is not null and rgs.publishOnInternet = true";
+    Map<String, List<Long>> idLists = new HashMap<>();
+    if (requiredCommunityIds != null) {
+      where +=
+          " and (rgs.sharedBy.id in ("
+              + communityMemberIds("required")
+              + ") or rgs.sharedBy.id in ("
+              + communityAdminIds("required")
+              + "))";
+      idLists.put("required", requiredCommunityIds);
+    }
+    if (!excludedCommunityIds.isEmpty()) {
+      // a publication with no recorded publisher follows the system-wide value
+      where +=
+          " and (rgs.sharedBy is null or (rgs.sharedBy.id not in ("
+              + communityMemberIds("excluded")
+              + ") and rgs.sharedBy.id not in ("
+              + communityAdminIds("excluded")
+              + ")))";
+      idLists.put("excluded", excludedCommunityIds);
+    }
+    String qStr = "from RecordGroupSharing rgs where " + where;
+    String qStrCount = "select count(id) from RecordGroupSharing rgs where " + where;
+    return getRecordGroupSharingISearchResults(null, pcg, qStrCount, qStr, idLists, true);
+  }
+
+  private static Map<String, List<Long>> memberIdsParam(List<Long> memberIds) {
+    return memberIds == null ? null : Map.of("memberIDs", memberIds);
+  }
+
+  private static String communityMemberIds(String communityIdsParam) {
+    return "select ug.user.id from Community c join c.labGroups g join g.userGroups ug where c.id"
+        + " in (:"
+        + communityIdsParam
+        + ")";
+  }
+
+  private static String communityAdminIds(String communityIdsParam) {
+    return "select a.id from Community c join c.admins a where c.id in (:"
+        + communityIdsParam
+        + ")";
   }
 
   @Override
@@ -336,7 +375,7 @@ public class RecordGroupSharingDaoHibernateImpl
         "select count(id) from RecordGroupSharing rgs where rgs.publicLink is not null and"
             + " rgs.sharedBy.id in (:memberIDs)";
     return getRecordGroupSharingISearchResults(
-        null, pcg, qStrCount, qStr, membersOfUsersGroups, true);
+        null, pcg, qStrCount, qStr, memberIdsParam(membersOfUsersGroups), true);
   }
 
   private ISearchResults<RecordGroupSharing> getRecordGroupSharingISearchResults(
@@ -353,7 +392,7 @@ public class RecordGroupSharingDaoHibernateImpl
       PaginationCriteria<RecordGroupSharing> pcg,
       String qStrCount,
       String qStr,
-      List<Long> membersOfUsersGroups,
+      Map<String, List<Long>> idListParams,
       boolean isPublishQuery) {
     String searchTerm = "";
     Session session = getSession();
@@ -397,9 +436,12 @@ public class RecordGroupSharingDaoHibernateImpl
       countQ.setParameter("id", user.getId());
       query.setParameter("id", user.getId());
     }
-    if (membersOfUsersGroups != null) {
-      countQ.setParameterList("memberIDs", membersOfUsersGroups);
-      query.setParameterList("memberIDs", membersOfUsersGroups);
+    if (idListParams != null) {
+      idListParams.forEach(
+          (name, ids) -> {
+            countQ.setParameterList(name, ids);
+            query.setParameterList(name, ids);
+          });
     }
     Long count = countQ.uniqueResult();
 

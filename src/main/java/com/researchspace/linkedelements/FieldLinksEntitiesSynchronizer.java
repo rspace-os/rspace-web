@@ -19,7 +19,8 @@ public interface FieldLinksEntitiesSynchronizer {
       Field persistentField, Field tempField, String newFieldData, User subject);
 
   /**
-   * Undoes associations after cancelling.
+   * Undoes associations after cancelling. Media file links that the autosave marked deleted are
+   * marked undeleted; no new links are created.
    *
    * @param field
    * @param newFieldField

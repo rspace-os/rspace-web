@@ -25,4 +25,16 @@ public interface SystemPropertyPermissionManager {
    * @return
    */
   boolean isPropertyAllowed(Group group, String systemPropertyName);
+
+  /**
+   * Returns whether this property is allowed for at least some users: the system-wide value is
+   * ALLOWED, or it is DENIED_BY_DEFAULT and a community allows it.
+   */
+  boolean isPropertyAllowedAnywhere(String systemPropertyName);
+
+  /**
+   * Returns which users this property is allowed for, by community, using the same rules as {@link
+   * #isPropertyAllowed(User, String)}.
+   */
+  PropertyAudience getPropertyAudience(String systemPropertyName);
 }

@@ -5615,12 +5615,16 @@ export default interface Resources {
       },
       "dmp": {
         "errors": {
-          "bothArgosAndDmpToolEnabled": "DMPTool and Argos cannot both be enabled",
-          "dmpHasNoDoi": "The selected DMP doesn't have a DOI",
           "import": "Couldn't import DMP",
           "invalidLicenseUrl": "{0} is not a valid URL",
-          "list": "Couldn't list DMPs",
-          "selectedDmpNotFound": "Could not find the selected DMP"
+          "list": "Couldn't list DMPs"
+        },
+        "platformName": {
+          "argos": "Argos",
+          "dmpAssistant": "DMP Assistant",
+          "dmpOnline": "DMPonline",
+          "dmpTool": "DMPTool",
+          "dsw": "DSW / FAIR Wizard"
         }
       },
       "dmpAssistant": {
@@ -5644,8 +5648,10 @@ export default interface Resources {
           "downloadFile": "Couldn''t download DMP file for id: {0}",
           "getDetails": "Couldn''t get details of DMP with id: {0}",
           "loadUnavailable": "Unable to load your DMPs. For more information visit {0}",
-          "noAccessToken": "Access token isn't enabled - user must connect in Apps page",
-          "updateDoi": "Couldn''t update DMP with DOI: {0}"
+          "noAccessToken": "Access token isn't enabled - user must connect in Apps page.",
+          "relatedIdentifierRefused": "DMPTool refused the update (error {0}).",
+          "relatedIdentifierUnauthorised": "DMPTool refused the update because RSpace is no longer authorised. Reconnect DMPTool on the Apps page.",
+          "relatedIdentifierUnreachable": "DMPTool could not be reached."
         },
         "update": {
           "success": "DMP updated"
@@ -5873,7 +5879,8 @@ export default interface Resources {
         "submitFailed": "Submitting the deposit failed: {0}",
         "succeeded": "Deposit succeeded.",
         "unexplainedError": "an unexpected error occurred. Ask your administrator to check the server log.",
-        "uploaded": "Export uploaded to {0} successfully."
+        "uploaded": "Export uploaded to {0} successfully.",
+        "uploadedPlanLinksNotAdded": "Export uploaded to {0} successfully, but {1, plural, one {# plan link} other {# plan links}} could not be added to the dataset. You can add {1, plural, one {it} other {them}} to the dataset by hand."
       },
       "errors": {
         "appConfigElementSetNotFound": "No app config element set found for app {0}",
@@ -5940,6 +5947,7 @@ export default interface Resources {
           "changeGroupMemberRole": "Unauthorized attempt by {0} to change the role of user {1} in group {2}",
           "changeGroupPiEditPermission": "Unauthorized attempt by {0} to change {1}''s edit-all-work permission in group {2}",
           "changePiEditAllSetting": "Unauthorized attempt by {0} to change the PI edit-all-work setting in group {1}",
+          "changeSharePermission": "Unauthorized attempt by {0} to change share permission [{1}]",
           "changeUserEnabledState": "Unauthorized attempt by {0} to change a user''s enabled state",
           "createFolderIn": "Unauthorized attempt by {0} to create a folder in [{1}]",
           "createGroupWithoutCommunity": "Unauthorized attempt by {0} to create a group. Please ask to be assigned to a community.",
@@ -6038,6 +6046,7 @@ export default interface Resources {
       "invalidChars": "{0} is not an allowed character for {1}",
       "invalidDateFormat": "Invalid date format used.",
       "invalidDateFormattingString": "Invalid date formatting String used.",
+      "invalidFormFields": "Your request could not be processed. Please submit it using the form.",
       "invalidOrderByClause": "Invalid order by clause {0} - should be one of {1}",
       "invalidPassword": "Password must be between {0} and {1} characters. Numbers, letters, spaces and these special characters are allowed: !\"#$%&'()*+,-./:;<=>?@[]^_`'{'|'}'~",
       "invalidRole": "{0} is not a valid role name - must be one of {1}",
@@ -6125,7 +6134,6 @@ export default interface Resources {
         "structuredDocumentRequired": "only structured documents can be signed"
       },
       "signup": {
-        "invalidFields": "Your sign-up could not be processed. Please sign up using the form.",
         "rateLimited": "Too many sign-ups are being processed right now. Please try again in a moment."
       },
       "signupCode": {
@@ -6702,6 +6710,24 @@ export default interface Resources {
   "server.email.notifications": {
     "email": {
       "notification": {
+        "dmpUpdateCompleteNotification": {
+          "doiLink": "The DOI link for this deposit is <a href=\"{0}\">{0}</a>.",
+          "failedNoValue": "The plan could not be updated. {0}",
+          "identifierLink": "The persistent link for this deposit is <a href=\"{0}\">{0}</a>.",
+          "intro": "RSpace tried to add your deposit on \"{0}\" to {1, plural, one {the plan you selected} other {the plans you selected}}.",
+          "notConnected": "{0} is not connected, so the plan was not updated.",
+          "notSupported": "RSpace cannot yet update plans on {0}, so the plan was not updated.",
+          "nothingToSend": "{0} returned no link that RSpace could add to the plan, so nothing was added.",
+          "planHeading": "{0} ({1})",
+          "plansNotFound": "{0, plural, one {A plan you selected no longer exists, so it was not updated.} other {# plans you selected no longer exist, so they were not updated.}}",
+          "platformOff": "{0} is switched off, so the plan was not updated.",
+          "repositoryLink": "You can open your deposit on {0} at <a href=\"{1}\">{1}</a>.",
+          "unexpectedError": "An unexpected error occurred.",
+          "unknownSource": "RSpace does not know which service this plan came from, so it was not updated.",
+          "updateFailed": "RSpace could not update {1, plural, one {the plan you selected} other {the plans you selected}} after your deposit on \"{0}\". You can add the deposit to {1, plural, one {it} other {them}} by hand.",
+          "valueFailed": "<a href=\"{0}\">{0}</a> could not be added. {1} You can add this link to the plan by hand.",
+          "valueWritten": "<a href=\"{0}\">{0}</a> was added to the plan."
+        },
         "exportCompleteNotification": {
           "archiveSummary": "{0, plural, =0 {No records were exported.} one {The archive includes # record.} other {The archive includes # records.}}",
           "archiveSummaryWithNfs": "{0, plural, =0 {No records were exported} one {The archive includes # record} other {The archive includes # records}}{1, plural, =0 {. No filestore links were included} one { and # linked filestore item} other { and # linked filestore items}}{2, plural, =0 {.} one {.<br/><br/># filestore link was not included.} other {.<br/><br/># filestore links were not included.}}",
@@ -8944,9 +8970,8 @@ export default interface Resources {
       "wrongLinkNotice": "We are sorry, it appears you have the wrong link or the link you have is to a document which is no longer published."
     },
     "publishIsDisabled": {
-      "disabledNotice": "Sorry - Admin has disabled all public documents.",
-      "heading": "Public Documents are disabled",
-      "recordLabel": "Publication disabled"
+      "disabledNotice": "Sorry, this published content is no longer available.",
+      "heading": "Published content is not available"
     },
     "remindUsernameEmailSent": {
       "sentNotice": "Your username has been sent to {0}.",
@@ -10082,6 +10107,7 @@ export default interface Resources {
       "stoichiometry": {
         "copyMoleculeFailed": "Problem saving molecule from SMILES during stoichiometry copy",
         "deleteFailed": "Error deleting stoichiometry with id {0}",
+        "idMismatch": "Stoichiometry id {0} in the request body does not match stoichiometryId {1}",
         "moleculeInfoUnavailable": "Couldn't retrieve molecule info for provided structure",
         "moleculeNotFound": "Molecule ID {0} not found in existing stoichiometry molecules.",
         "recordIdRequired": "recordId must be provided",
@@ -11238,7 +11264,12 @@ export default interface Resources {
         },
         "dmp": {
           "associateLabel": "Associate export with a Data Management Plans (DMPs)",
-          "zenodoLimit": "Only one DMP can be associated with an export to Zenodo."
+          "warning": {
+            "notConnected": "{platform} is not connected, so this plan will not be updated.",
+            "notSupported": "RSpace cannot yet update plans on {platform}, so this plan will not be updated.",
+            "platformOff": "{platform} is switched off, so this plan will not be updated.",
+            "unknownSource": "RSpace does not know which service this plan came from, so it will not be updated."
+          }
         },
         "dryad": {
           "abstract": "Add an abstract",

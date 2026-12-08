@@ -3,172 +3,127 @@ package com.researchspace.webapp.controller;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.Mockito.eq;
-import static org.mockito.Mockito.when;
-import static org.mockito.MockitoAnnotations.openMocks;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 
 import com.researchspace.Constants;
+import com.researchspace.core.util.ISearchResults;
+import com.researchspace.model.Community;
+import com.researchspace.model.Group;
+import com.researchspace.model.PaginationCriteria;
 import com.researchspace.model.RecordGroupSharing;
-import com.researchspace.model.system.SystemPropertyValue;
+import com.researchspace.model.User;
+import com.researchspace.model.preference.HierarchicalPermission;
 import com.researchspace.service.RecordSharingManager;
-import com.researchspace.service.SystemPropertyManager;
-import com.researchspace.service.SystemPropertyPermissionManager;
-import com.researchspace.testutils.SystemPropertyTestFactory;
-import java.util.Collections;
+import com.researchspace.service.SystemPropertyName;
+import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
-import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.mockito.Mock;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.web.WebAppConfiguration;
-import org.springframework.test.util.ReflectionTestUtils;
-import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
-import org.springframework.test.web.servlet.setup.MockMvcBuilders;
-import org.springframework.web.context.WebApplicationContext;
 
 @WebAppConfiguration
 public class PublicRecordsControllerMVCIT extends MVCTestBase {
-  private @Autowired WebApplicationContext wac;
-  private MockMvc mockMvc;
   private @Autowired RecordSharingManager recShareMgr;
-  @Autowired private PublicRecordsController publicRecordsController;
-  @Mock private SystemPropertyManager systemPropertyManagerMock;
-  @Mock private SystemPropertyPermissionManager systemPropertyPermissionManagerMock;
-  private SystemPropertyValue allowed =
-      new SystemPropertyValue(SystemPropertyTestFactory.createASystemProperty(), "ALLOWED");
-  private SystemPropertyValue denied =
-      new SystemPropertyValue(SystemPropertyTestFactory.createASystemProperty(), "DENIED");
+  private User sysadmin;
+  private final List<Community> communities = new ArrayList<>();
 
   @BeforeEach
   public void setUp() throws Exception {
     super.setUp();
-    openMocks(this);
-    this.mockMvc = MockMvcBuilders.webAppContextSetup(this.wac).build();
-    ReflectionTestUtils.setField(
-        publicRecordsController, "systemPropertyManager", systemPropertyManagerMock);
-    ReflectionTestUtils.setField(
-        publicRecordsController,
-        "systemPropertyPermissionManager",
-        systemPropertyPermissionManagerMock);
+    sysadmin = logoutAndLoginAsSysAdmin();
+    setPublishing(HierarchicalPermission.ALLOWED);
+  }
+
+  @AfterEach
+  public void tearDown() throws Exception {
+    logoutAndLoginAsSysAdmin();
+    for (Community community : communities) {
+      saveCommunitySetting(
+          SystemPropertyName.PUBLIC_SHARING, HierarchicalPermission.DENIED, community, sysadmin);
+    }
+    super.tearDown();
   }
 
   @Test
   public void
       shouldListAllPublicDocumentsHavingPublishOnInternetTrueAndExcludeThosePublishedAsLinks()
           throws Exception {
-    when(systemPropertyManagerMock.getAllSysadminPropertiesAsMap())
-        .thenReturn(Collections.singletonMap("public_sharing", allowed));
-    RecordGroupSharing publishOnInternetRgs = setUpGroupAndPublishRecordOnInternet(true);
-    RecordGroupSharing publishAsLinkRgs = setUpGroupAndPublishRecordAsLink(true);
-    MvcResult result = mockMvc.perform(get("/public/publishedView/publishedDocuments")).andReturn();
-    assertEquals(
-        "groups/sharing/public_published_records_list", result.getModelAndView().getViewName());
-    List<RecordGroupSharing> sharedRecs =
-        (List<RecordGroupSharing>) result.getModelAndView().getModel().get("sharedRecords");
+    RecordGroupSharing publishOnInternetRgs =
+        getPublication(setUpGroupAndPublishRecordOnInternet());
+    RecordGroupSharing publishAsLinkRgs = setUpGroupAndPublishRecordAsLink();
+    List<RecordGroupSharing> sharedRecs = listPublishedDocuments();
     assertTrue(isRecordFound(publishOnInternetRgs, sharedRecs));
     assertFalse(isRecordFound(publishAsLinkRgs, sharedRecs));
   }
 
-  public boolean isRecordFound(
-      RecordGroupSharing target, List<RecordGroupSharing> sharedRecs, boolean dataHiding) {
-    for (RecordGroupSharing published : sharedRecs) {
-      if (target.getId().equals(published.getId())) {
-        assertEquals(
-            dataHiding ? "Publication disabled" : "publication_summary_text",
-            published.getPublicationSummary());
-        assertEquals(
-            dataHiding ? "Publication disabled" : target.getShared().getName(),
-            published.getShared().getName());
-        return true;
-      }
-    }
-    return false;
-  }
+  @Test
+  public void publicationsByPublishersInADenyingCommunityAreNotListed() throws Exception {
+    GroupSetUp denied = setUpGroupAndPublishRecordOnInternet();
+    GroupSetUp notInCommunity = setUpGroupAndPublishRecordOnInternet();
+    putInCommunityThatSetsPublishing(denied.group, HierarchicalPermission.DENIED);
 
-  public boolean isRecordFound(RecordGroupSharing target, List<RecordGroupSharing> sharedRecs) {
-    return isRecordFound(target, sharedRecs, false);
-  }
-
-  private RecordGroupSharing setUpGroupAndPublishRecordAsLink(boolean communityAdminAllows)
-      throws Exception {
-    GroupSetUp setupLinkOnly =
-        setUpGroupCreateDocumentAndUserWithUserHavingRole(
-            "standardUser2", Constants.USER_ROLE, false, 1);
-    publishDocumentForUser(setupLinkOnly.user, setupLinkOnly.structuredDocument.getId());
-    when(systemPropertyPermissionManagerMock.isPropertyAllowed(
-            eq(setupLinkOnly.user), eq("public_sharing")))
-        .thenReturn(communityAdminAllows);
-    RecordGroupSharing publishAsLinkRgs =
-        recShareMgr.getSharedRecordsForUser(setupLinkOnly.user).get(0);
-    return publishAsLinkRgs;
-  }
-
-  @NotNull
-  private RecordGroupSharing setUpGroupAndPublishRecordOnInternet(boolean communityAdminAllows)
-      throws Exception {
-    GroupSetUp setupOnInternet =
-        setUpGroupCreateDocumentAndUserWithUserHavingRole(
-            "standardUser1", Constants.USER_ROLE, false, 1);
-    publishDocumentForUser(
-        setupOnInternet.user,
-        setupOnInternet.structuredDocument.getId(),
-        true,
-        true,
-        "publication_summary_text");
-    when(systemPropertyPermissionManagerMock.isPropertyAllowed(
-            eq(setupOnInternet.user), eq("public_sharing")))
-        .thenReturn(communityAdminAllows);
-    RecordGroupSharing publishOnInternetRgs =
-        recShareMgr.getSharedRecordsForUser(setupOnInternet.user).get(0);
-    assertEquals("publication_summary_text", publishOnInternetRgs.getPublicationSummary());
-    return publishOnInternetRgs;
+    List<RecordGroupSharing> sharedRecs = listPublishedDocuments();
+    assertFalse(isRecordFound(getPublication(denied), sharedRecs));
+    assertTrue(isRecordFound(getPublication(notInCommunity), sharedRecs));
   }
 
   @Test
-  public void shouldHideAllDataWhenPublicSharingIsDisabledBySysAdmin() throws Exception {
-    when(systemPropertyManagerMock.getAllSysadminPropertiesAsMap())
-        .thenReturn(Collections.singletonMap("public_sharing", denied));
-    RecordGroupSharing publishOnInternetRgs = setUpGroupAndPublishRecordOnInternet(true);
-    MvcResult result = mockMvc.perform(get("/public/publishedView/publishedDocuments")).andReturn();
-    assertEquals(
-        "groups/sharing/public_published_records_list", result.getModelAndView().getViewName());
-    List<RecordGroupSharing> sharedRecs =
-        (List<RecordGroupSharing>) result.getModelAndView().getModel().get("sharedRecords");
-    assertTrue(isRecordFound(publishOnInternetRgs, sharedRecs, true));
-  }
-
-  @Test
-  public void shouldHideCommunityDataWhenPublicSharingIsDisabledByCommunityAdmin()
+  public void onlyPublicationsByPublishersInAnAllowingCommunityAreListedWhenDeniedByDefault()
       throws Exception {
-    when(systemPropertyManagerMock.getAllSysadminPropertiesAsMap())
-        .thenReturn(Collections.singletonMap("public_sharing", allowed));
-    RecordGroupSharing publishOnInternetRgs = setUpGroupAndPublishRecordOnInternet(false);
-    MvcResult result = mockMvc.perform(get("/public/publishedView/publishedDocuments")).andReturn();
-    assertEquals(
-        "groups/sharing/public_published_records_list", result.getModelAndView().getViewName());
-    List<RecordGroupSharing> sharedRecs =
-        (List<RecordGroupSharing>) result.getModelAndView().getModel().get("sharedRecords");
-    assertTrue(isRecordFound(publishOnInternetRgs, sharedRecs, true));
+    GroupSetUp allowed = setUpGroupAndPublishRecordOnInternet();
+    GroupSetUp notInCommunity = setUpGroupAndPublishRecordOnInternet();
+    putInCommunityThatSetsPublishing(allowed.group, HierarchicalPermission.ALLOWED);
+    setPublishing(HierarchicalPermission.DENIED_BY_DEFAULT);
+
+    List<RecordGroupSharing> sharedRecs = listPublishedDocuments();
+    assertTrue(isRecordFound(getPublication(allowed), sharedRecs));
+    assertFalse(isRecordFound(getPublication(notInCommunity), sharedRecs));
   }
 
   @Test
-  public void shouldReturnPublishAllowed() throws Exception {
-    when(systemPropertyManagerMock.getAllSysadminPropertiesAsMap())
-        .thenReturn(Collections.singletonMap("public_sharing", allowed));
-    MvcResult result =
-        mockMvc.perform(get("/public/publishedView//ajax/publishedDocuments/allowed")).andReturn();
-    Map json = parseJSONObjectFromResponseStream(result);
-    assertTrue((Boolean) json.get("data"));
-    when(systemPropertyManagerMock.getAllSysadminPropertiesAsMap())
-        .thenReturn(Collections.singletonMap("public_sharing", denied));
-    result =
-        mockMvc.perform(get("/public/publishedView//ajax/publishedDocuments/allowed")).andReturn();
-    json = parseJSONObjectFromResponseStream(result);
-    assertFalse((Boolean) json.get("data"));
+  public void aDenyingCommunityWinsOverAnAllowingOne() throws Exception {
+    GroupSetUp inBoth = setUpGroupAndPublishRecordOnInternet();
+    putInCommunityThatSetsPublishing(inBoth.group, HierarchicalPermission.ALLOWED);
+    putInCommunityThatSetsPublishing(
+        createGroupForUsersWithDefaultPi(inBoth.user), HierarchicalPermission.DENIED);
+    setPublishing(HierarchicalPermission.DENIED_BY_DEFAULT);
+
+    assertFalse(isRecordFound(getPublication(inBoth), listPublishedDocuments()));
+  }
+
+  @Test
+  public void publicationsByAnAdminOfADenyingCommunityAreNotListed() throws Exception {
+    GroupSetUp communityAdmin = setUpGroupAndPublishRecordOnInternet();
+    logoutAndLoginAsSysAdmin();
+    User admin = userMgr.get(communityAdmin.user.getId());
+    admin.addRole(roleMgr.getRole(Constants.ADMIN_ROLE));
+    userMgr.save(admin);
+    Community denying = createAndSaveCommunity(admin, getRandomAlphabeticString("community"));
+    communities.add(denying);
+    saveCommunitySetting(
+        SystemPropertyName.PUBLIC_SHARING, HierarchicalPermission.DENIED, denying, sysadmin);
+
+    assertFalse(isRecordFound(getPublication(communityAdmin), listPublishedDocuments()));
+  }
+
+  @Test
+  public void totalCountsOnlyPublicationsThatAreStillAllowed() throws Exception {
+    GroupSetUp allowed = setUpGroupAndPublishRecordOnInternet();
+    setUpGroupAndPublishRecordOnInternet();
+    putInCommunityThatSetsPublishing(allowed.group, HierarchicalPermission.ALLOWED);
+    setPublishing(HierarchicalPermission.DENIED_BY_DEFAULT);
+
+    PaginationCriteria<RecordGroupSharing> onePerPage =
+        PaginationCriteria.createDefaultForClass(RecordGroupSharing.class);
+    onePerPage.setResultsPerPage(1);
+    onePerPage.setOrderBy("creationDate");
+    ISearchResults<RecordGroupSharing> page =
+        recShareMgr.listAllPublishedRecordsForInternet(onePerPage);
+    assertEquals(1L, page.getTotalHits());
+    assertEquals(1, page.getTotalPages());
   }
 
   /**
@@ -178,8 +133,7 @@ public class PublicRecordsControllerMVCIT extends MVCTestBase {
    */
   @Test
   public void anonymousUnknownSortKeyIsRejected() throws Exception {
-    when(systemPropertyManagerMock.getAllSysadminPropertiesAsMap())
-        .thenReturn(Collections.singletonMap("public_sharing", allowed));
+    logoutCurrentUser();
     String payload = "<script>alert(1)</script>";
     MvcResult result =
         mockMvc
@@ -195,5 +149,53 @@ public class PublicRecordsControllerMVCIT extends MVCTestBase {
                 .getModel()
                 .get(ControllerExceptionHandler.EXCEPTION_MESSAGE_ATTR_NAME);
     assertTrue(message.contains(payload));
+  }
+
+  @SuppressWarnings("unchecked")
+  private List<RecordGroupSharing> listPublishedDocuments() throws Exception {
+    logoutCurrentUser();
+    MvcResult result = mockMvc.perform(get("/public/publishedView/publishedDocuments")).andReturn();
+    assertEquals(
+        "groups/sharing/public_published_records_list", result.getModelAndView().getViewName());
+    return (List<RecordGroupSharing>) result.getModelAndView().getModel().get("sharedRecords");
+  }
+
+  private boolean isRecordFound(RecordGroupSharing target, List<RecordGroupSharing> sharedRecs) {
+    return sharedRecs.stream().anyMatch(published -> target.getId().equals(published.getId()));
+  }
+
+  private void putInCommunityThatSetsPublishing(Group group, HierarchicalPermission value) {
+    logoutAndLoginAsSysAdmin();
+    User admin = createAndSaveUser(getRandomAlphabeticString("admin"), Constants.ADMIN_ROLE);
+    initUsers(admin);
+    Community community = createAndSaveCommunity(admin, getRandomAlphabeticString("community"));
+    communities.add(community);
+    communityMgr.addGroupToCommunity(group.getId(), community.getId(), sysadmin);
+    saveCommunitySetting(SystemPropertyName.PUBLIC_SHARING, value, community, sysadmin);
+  }
+
+  private RecordGroupSharing getPublication(GroupSetUp setup) {
+    return recShareMgr.getSharedRecordsForUser(setup.user).get(0);
+  }
+
+  private RecordGroupSharing setUpGroupAndPublishRecordAsLink() throws Exception {
+    GroupSetUp setupLinkOnly =
+        setUpGroupCreateDocumentAndUserWithUserHavingRole(
+            "standardUser2", Constants.USER_ROLE, false, 1);
+    publishDocumentForUser(setupLinkOnly.user, setupLinkOnly.structuredDocument.getId());
+    return getPublication(setupLinkOnly);
+  }
+
+  private GroupSetUp setUpGroupAndPublishRecordOnInternet() throws Exception {
+    GroupSetUp setupOnInternet =
+        setUpGroupCreateDocumentAndUserWithUserHavingRole(
+            "standardUser1", Constants.USER_ROLE, false, 1);
+    publishDocumentForUser(
+        setupOnInternet.user,
+        setupOnInternet.structuredDocument.getId(),
+        true,
+        true,
+        "publication_summary_text");
+    return setupOnInternet;
   }
 }

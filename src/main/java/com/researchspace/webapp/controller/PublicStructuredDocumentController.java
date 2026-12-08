@@ -14,6 +14,7 @@ import com.researchspace.model.record.Record;
 import com.researchspace.model.record.StructuredDocument;
 import com.researchspace.service.RecordSharingManager;
 import com.researchspace.service.RecordSigningManager;
+import com.researchspace.service.SystemPropertyName;
 import com.researchspace.service.SystemPropertyPermissionManager;
 import com.researchspace.session.UserSessionTracker;
 import jakarta.servlet.http.HttpServletRequest;
@@ -70,6 +71,7 @@ public class PublicStructuredDocumentController extends BaseController {
     User sharedBy = rgs.getSharedBy();
     if (!systemPropertyPermissionManager.isPropertyAllowed(sharedBy, "public_sharing")) {
       response.sendRedirect("/public/publishIsDisabled");
+      return null;
     }
     if (user == null) {
       user = getUserByUsername(RecordGroupSharing.ANONYMOUS_USER);
@@ -111,7 +113,8 @@ public class PublicStructuredDocumentController extends BaseController {
    * account, which can read every publication. The caller comes from the Shiro subject: a request
    * {@code Principal} falls back to the servlet container's user, which an SSO front end can set
    * for someone not signed in to RSpace, and looking up the session user would create a session on
-   * this anonymous path.
+   * this anonymous path. A publication whose publisher may no longer publish counts as not
+   * published.
    */
   @GetMapping("/publishedView/publiclink")
   @ResponseBody
@@ -141,7 +144,10 @@ public class PublicStructuredDocumentController extends BaseController {
   private String getPublicLinkForRecord(Long recordID, boolean signedIn) {
     List<RecordGroupSharing> shared = recordSharingManager.getRecordSharingInfo(recordID);
     for (RecordGroupSharing rgs : shared) {
-      if (rgs.getPublicLink() != null && (signedIn || rgs.isPublishOnInternet())) {
+      if (rgs.getPublicLink() != null
+          && (signedIn || rgs.isPublishOnInternet())
+          && systemPropertyPermissionManager.isPropertyAllowed(
+              rgs.getSharedBy(), SystemPropertyName.PUBLIC_SHARING.getPropertyName())) {
         return rgs.getPublicLink();
       }
     }

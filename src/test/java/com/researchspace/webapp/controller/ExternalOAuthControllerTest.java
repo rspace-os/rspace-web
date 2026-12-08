@@ -7,6 +7,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -22,6 +24,7 @@ import com.researchspace.core.util.TransformerUtils;
 import com.researchspace.googleauth.ExternalAuthTokenVerifier;
 import com.researchspace.googleauth.ExternalProfile;
 import com.researchspace.model.User;
+import com.researchspace.properties.IPropertyHolder;
 import com.researchspace.service.ISignupHandlerPolicy;
 import com.researchspace.service.JsonMessageSource;
 import com.researchspace.service.MessageSourceUtils;
@@ -55,6 +58,7 @@ public class ExternalOAuthControllerTest {
   @Mock UserManager userMgr;
   @Mock ISignupHandlerPolicy policy;
   @Mock UserEnablementUtils userEnablementUtils;
+  @Mock IPropertyHolder properties;
   @Spy NewPasswordEncodeGate encodeGate = new NewPasswordEncodeGate(1);
 
   @InjectMocks ExternalAuthController signupCtrller;
@@ -64,6 +68,7 @@ public class ExternalOAuthControllerTest {
   @BeforeEach
   public void setUp() throws Exception {
     signupCtrller.messages = new MessageSourceUtils(new JsonMessageSource());
+    when(properties.getGoogleSigninClientId()).thenReturn(clientId);
   }
 
   @AfterEach
@@ -72,8 +77,7 @@ public class ExternalOAuthControllerTest {
   @Test
   public void testExternalLoginUnverifiedTokenReturnsError() throws UserExistsException {
     when(verifier.verify(clientId, token)).thenReturn(Optional.empty());
-    AjaxReturnObject<String> rc =
-        signupCtrller.externalLogin(token, clientId, new MockHttpServletRequest());
+    AjaxReturnObject<String> rc = signupCtrller.externalLogin(token, new MockHttpServletRequest());
     assertNotNull(rc.getError());
     assertNoLogin();
   }
@@ -84,8 +88,7 @@ public class ExternalOAuthControllerTest {
     when(verifier.verify(clientId, token)).thenReturn(Optional.of(profile));
     User u = TestFactory.createAnyUser("any");
     when(userMgr.getUserByEmail(profile.getEmail())).thenReturn(TransformerUtils.toList(u));
-    AjaxReturnObject<String> rc =
-        signupCtrller.externalLogin(token, clientId, new MockHttpServletRequest());
+    AjaxReturnObject<String> rc = signupCtrller.externalLogin(token, new MockHttpServletRequest());
     assertEquals(WorkspaceController.ROOT_URL, rc.getData());
     assertLogin();
   }
@@ -98,9 +101,47 @@ public class ExternalOAuthControllerTest {
     when(userMgr.getUserByEmail(email)).thenReturn(Collections.emptyList());
     MockHttpServletRequest request = new MockHttpServletRequest();
 
-    assertThrows(
-        IllegalStateException.class, () -> signupCtrller.externalLogin(token, clientId, request));
+    assertThrows(IllegalStateException.class, () -> signupCtrller.externalLogin(token, request));
     assertNoLogin();
+  }
+
+  /** Like the real verifier: accepts the token only when checked against its own audience. */
+  private void stubVerifierToAcceptOnlyAudience(String tokenAudience) {
+    when(verifier.verify(anyString(), eq(token)))
+        .thenAnswer(
+            inv ->
+                tokenAudience.equals(inv.getArgument(0))
+                    ? Optional.of(createEXternalPRofile())
+                    : Optional.empty());
+  }
+
+  @Test
+  public void loginRejectsTokenIssuedToAnotherAppEvenWhenRequestNamesThatApp() {
+    String otherApp = "other-app.apps.googleusercontent.com";
+    stubVerifierToAcceptOnlyAudience(otherApp);
+
+    AjaxReturnObject<String> rc = signupCtrller.externalLogin(token, requestNaming(otherApp));
+
+    assertNotNull(rc.getError());
+    assertNoLogin();
+  }
+
+  @Test
+  public void signupRejectsTokenIssuedToAnotherAppEvenWhenRequestNamesThatApp()
+      throws UserExistsException {
+    String otherApp = "other-app.apps.googleusercontent.com";
+    stubVerifierToAcceptOnlyAudience(otherApp);
+
+    AjaxReturnObject<String> rc = signupCtrller.externalSignup(token, requestNaming(otherApp));
+
+    assertNotNull(rc.getError());
+    assertNoSignup();
+  }
+
+  private MockHttpServletRequest requestNaming(String clientIdFromBrowser) {
+    MockHttpServletRequest request = new MockHttpServletRequest();
+    request.setParameter("clientId", clientIdFromBrowser);
+    return request;
   }
 
   private ExternalProfile createEXternalPRofile() {
@@ -125,8 +166,7 @@ public class ExternalOAuthControllerTest {
   @Test
   public void testExternalSignupUnverifiedTokenReturnsError() throws UserExistsException {
     when(verifier.verify(clientId, token)).thenReturn(Optional.empty());
-    AjaxReturnObject<String> rc =
-        signupCtrller.externalSignup(token, clientId, new MockHttpServletRequest());
+    AjaxReturnObject<String> rc = signupCtrller.externalSignup(token, new MockHttpServletRequest());
     assertNotNull(rc.getError());
     assertNoSignup();
   }
@@ -143,8 +183,7 @@ public class ExternalOAuthControllerTest {
     when(signup.getRedirect(Mockito.any(User.class))).thenReturn("redirect:/workspace");
     when(policy.saveUser(Mockito.any(User.class), Mockito.any(MockHttpServletRequest.class)))
         .thenReturn(TestFactory.createAnyUser("any"));
-    AjaxReturnObject<String> rc =
-        signupCtrller.externalSignup(token, clientId, new MockHttpServletRequest());
+    AjaxReturnObject<String> rc = signupCtrller.externalSignup(token, new MockHttpServletRequest());
     assertNotNull(rc.getData());
     verify(userEnablementUtils, times(1)).checkLicenseForUserInRole(anyInt(), any());
   }
@@ -154,8 +193,7 @@ public class ExternalOAuthControllerTest {
     when(verifier.verify(clientId, token)).thenReturn(Optional.of(createEXternalPRofile()));
     assertTrue(encodeGate.tryAcquire());
 
-    AjaxReturnObject<String> rc =
-        signupCtrller.externalSignup(token, clientId, new MockHttpServletRequest());
+    AjaxReturnObject<String> rc = signupCtrller.externalSignup(token, new MockHttpServletRequest());
 
     assertNotNull(rc.getError());
     assertEquals(
@@ -168,8 +206,7 @@ public class ExternalOAuthControllerTest {
     when(signup.getRedirect(any(User.class))).thenReturn("redirect:/workspace");
     when(policy.saveUser(any(User.class), any(MockHttpServletRequest.class)))
         .thenReturn(TestFactory.createAnyUser("any"));
-    assertNotNull(
-        signupCtrller.externalSignup(token, clientId, new MockHttpServletRequest()).getData());
+    assertNotNull(signupCtrller.externalSignup(token, new MockHttpServletRequest()).getData());
   }
 
   @Test
@@ -181,8 +218,7 @@ public class ExternalOAuthControllerTest {
         .when(signup)
         .postUserCreate(any(), any(), any());
 
-    AjaxReturnObject<String> rc =
-        signupCtrller.externalSignup(token, clientId, new MockHttpServletRequest());
+    AjaxReturnObject<String> rc = signupCtrller.externalSignup(token, new MockHttpServletRequest());
 
     assertEquals("/login?" + SignupController.ACCOUNT_CREATED_LOGIN_BUSY_PARAM, rc.getData());
     assertNull(rc.getError());
@@ -191,8 +227,7 @@ public class ExternalOAuthControllerTest {
 
     doThrow(new IllegalStateException("other")).when(signup).postUserCreate(any(), any(), any());
     MockHttpServletRequest request = new MockHttpServletRequest();
-    assertThrows(
-        IllegalStateException.class, () -> signupCtrller.externalSignup(token, clientId, request));
+    assertThrows(IllegalStateException.class, () -> signupCtrller.externalSignup(token, request));
   }
 
   @Test
@@ -202,8 +237,7 @@ public class ExternalOAuthControllerTest {
         .thenThrow(new UserExistsException("exists"));
     MockHttpServletRequest request = new MockHttpServletRequest();
 
-    assertThrows(
-        UserExistsException.class, () -> signupCtrller.externalSignup(token, clientId, request));
+    assertThrows(UserExistsException.class, () -> signupCtrller.externalSignup(token, request));
 
     assertTrue(encodeGate.tryAcquire());
   }
@@ -211,7 +245,7 @@ public class ExternalOAuthControllerTest {
   @Test
   public void unverifiedTokenDoesNotTakeAnEncodePermit() throws Exception {
     when(verifier.verify(clientId, token)).thenReturn(Optional.empty());
-    signupCtrller.externalSignup(token, clientId, new MockHttpServletRequest());
+    signupCtrller.externalSignup(token, new MockHttpServletRequest());
 
     assertTrue(encodeGate.tryAcquire());
   }

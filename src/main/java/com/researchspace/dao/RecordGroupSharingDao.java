@@ -92,8 +92,18 @@ public interface RecordGroupSharingDao extends GenericDao<RecordGroupSharing, Lo
    */
   List<BaseRecord> getSharedTemplatesWithUser(User u);
 
+  /**
+   * Lists publications shown on the public published-documents page. A publisher belongs to a
+   * community through one of its lab groups, or as one of its admins.
+   *
+   * @param requiredCommunityIds only publishers who belong to one of these communities, or any
+   *     publisher when null
+   * @param excludedCommunityIds leaves out publishers who belong to any of these communities
+   */
   ISearchResults<RecordGroupSharing> listAllPublishedRecordsForInternet(
-      PaginationCriteria<RecordGroupSharing> pcg);
+      PaginationCriteria<RecordGroupSharing> pcg,
+      List<Long> requiredCommunityIds,
+      List<Long> excludedCommunityIds);
 
   ISearchResults<RecordGroupSharing> listAllRecordsPublishedByCommunityMembers(
       PaginationCriteria<RecordGroupSharing> pcg, List<Community> community);

@@ -51,6 +51,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 public class MediaManagerTest extends SpringTransactionalTest {
 
   private @Autowired IPermissionUtils permissionUtils;
+  private @Autowired RSMathManager mathMgr;
 
   @Test
   public void saveChemElementRequiresPermissionOnParentRecord() throws Exception {
@@ -128,6 +129,60 @@ public class MediaManagerTest extends SpringTransactionalTest {
     assertThrows(
         AuthorizationException.class,
         () -> mediaMgr.saveMath(svg, fieldId, newLatex, mathId, other));
+  }
+
+  @Test
+  public void saveMathCannotOverwriteEquationInRecordCallerCannotEdit() throws Exception {
+    User owner = createAndSaveRandomUser();
+    User other = createAndSaveRandomUser();
+    initialiseContentWithEmptyContent(owner, other);
+    RSMath anyMath = TestFactory.createAMathElement();
+    String svg = svgAsString(anyMath);
+
+    logoutAndLoginAs(owner);
+    StructuredDocument ownerDoc = createBasicDocumentInRootFolderWithText(owner, "any");
+    Long ownerMathId =
+        mediaMgr.saveMath(svg, ownerDoc.getFields().get(0).getId(), "owner", null, owner).getId();
+
+    logoutAndLoginAs(other);
+    StructuredDocument otherDoc = createBasicDocumentInRootFolderWithText(other, "any");
+    Long otherFieldId = otherDoc.getFields().get(0).getId();
+    assertThrows(
+        AuthorizationException.class,
+        () -> mediaMgr.saveMath(svg, otherFieldId, "other", ownerMathId, other));
+
+    logoutAndLoginAs(owner);
+    assertEquals("owner", mathMgr.get(ownerMathId, null, owner, false).getLatex());
+  }
+
+  @Test
+  public void saveMathOnSharedEquationNeedsEditAccessToItsRecord() throws Exception {
+    User pi = createAndSaveAPi();
+    User reader = createAndSaveRandomUser();
+    User editor = createAndSaveRandomUser();
+    initialiseContentWithEmptyContent(pi, reader, editor);
+    Group group = createGroup("mathGroup", pi);
+    addUsersToGroup(pi, group, reader, editor);
+    String svg = svgAsString(TestFactory.createAMathElement());
+
+    logoutAndLoginAs(pi);
+    StructuredDocument doc = createBasicDocumentInRootFolderWithText(pi, "any");
+    Long mathId = mediaMgr.saveMath(svg, doc.getFields().get(0).getId(), "pi", null, pi).getId();
+    shareRecordWithUser(pi, doc, reader);
+    shareRecordWithUserForEdit(pi, doc, editor);
+
+    logoutAndLoginAs(reader);
+    Long readerFieldId =
+        createBasicDocumentInRootFolderWithText(reader, "any").getFields().get(0).getId();
+    assertThrows(
+        AuthorizationException.class,
+        () -> mediaMgr.saveMath(svg, readerFieldId, "reader", mathId, reader));
+
+    logoutAndLoginAs(editor);
+    Long editorFieldId =
+        createBasicDocumentInRootFolderWithText(editor, "any").getFields().get(0).getId();
+    assertEquals(
+        "editor", mediaMgr.saveMath(svg, editorFieldId, "editor", mathId, editor).getLatex());
   }
 
   private String svgAsString(RSMath anyMath) {

@@ -8,8 +8,10 @@ import com.researchspace.model.Group;
 import com.researchspace.model.User;
 import com.researchspace.model.preference.HierarchicalPermission;
 import com.researchspace.model.system.SystemPropertyValue;
+import com.researchspace.service.PropertyAudience;
 import com.researchspace.service.SystemPropertyName;
 import com.researchspace.service.SystemPropertyPermissionManager;
+import java.util.ArrayList;
 import java.util.List;
 import org.springframework.beans.factory.annotation.Autowired;
 
@@ -58,20 +60,63 @@ public class SystemPropertyPermissionManagerImpl implements SystemPropertyPermis
     return isPropertyAllowed(communities, systemPropertyName);
   }
 
+  @Override
+  public boolean isPropertyAllowedAnywhere(String systemPropertyName) {
+    HierarchicalPermission systemWide = getSystemWidePermission(systemPropertyName);
+    if (systemWide.equals(HierarchicalPermission.ALLOWED)) {
+      return true;
+    }
+    if (systemWide.equals(HierarchicalPermission.DENIED)) {
+      return false;
+    }
+    return getCommunityPermissions(systemPropertyName).contains(HierarchicalPermission.ALLOWED);
+  }
+
+  @Override
+  public PropertyAudience getPropertyAudience(String systemPropertyName) {
+    HierarchicalPermission systemWide = getSystemWidePermission(systemPropertyName);
+    if (systemWide.equals(HierarchicalPermission.DENIED)) {
+      return new PropertyAudience(false, List.of(), List.of());
+    }
+    List<Long> allowing = new ArrayList<>();
+    List<Long> denying = new ArrayList<>();
+    for (SystemPropertyValue value : getCommunityValues(systemPropertyName)) {
+      if (HierarchicalPermission.valueOf(value.getValue()).equals(HierarchicalPermission.ALLOWED)) {
+        allowing.add(value.getCommunity().getId());
+      } else {
+        denying.add(value.getCommunity().getId());
+      }
+    }
+    return new PropertyAudience(
+        systemWide.equals(HierarchicalPermission.ALLOWED), allowing, denying);
+  }
+
+  private List<HierarchicalPermission> getCommunityPermissions(String systemPropertyName) {
+    return getCommunityValues(systemPropertyName).stream()
+        .map(value -> HierarchicalPermission.valueOf(value.getValue()))
+        .toList();
+  }
+
+  private List<SystemPropertyValue> getCommunityValues(String systemPropertyName) {
+    return syspropdao.getAllCommunityValues(systemPropertyName).stream()
+        .filter(value -> !Community.DEFAULT_COMMUNITY_ID.equals(value.getCommunity().getId()))
+        .toList();
+  }
+
+  private HierarchicalPermission getSystemWidePermission(String systemPropertyName) {
+    SystemPropertyValue property = findByName(systemPropertyName);
+    if (property == null) {
+      return HierarchicalPermission.DEFAULT_SYS_ADMIN_PERMISSION;
+    }
+    return HierarchicalPermission.valueOf(
+        HierarchicalPermission.toPermissionEnumString(property.getValue()));
+  }
+
   private boolean isPropertyAllowed(List<Community> communities, String systemPropertyName) {
     boolean propertyAllowed = false;
 
     // First, system property by system administrator is accessed.
-    SystemPropertyValue property = findByName(systemPropertyName);
-
-    HierarchicalPermission propertyEnumValue;
-    if (property != null) {
-      propertyEnumValue =
-          HierarchicalPermission.valueOf(
-              HierarchicalPermission.toPermissionEnumString(property.getValue()));
-    } else {
-      propertyEnumValue = HierarchicalPermission.DEFAULT_SYS_ADMIN_PERMISSION;
-    }
+    HierarchicalPermission propertyEnumValue = getSystemWidePermission(systemPropertyName);
 
     if (propertyEnumValue.equals(HierarchicalPermission.ALLOWED)) {
       propertyAllowed = true;
@@ -88,7 +133,7 @@ public class SystemPropertyPermissionManagerImpl implements SystemPropertyPermis
         continue;
       }
 
-      property = findByNameAndCommunity(systemPropertyName, community.getId());
+      SystemPropertyValue property = findByNameAndCommunity(systemPropertyName, community.getId());
 
       if (property != null) {
         propertyEnumValue = HierarchicalPermission.valueOf(property.getValue());

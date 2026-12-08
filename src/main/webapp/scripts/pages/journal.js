@@ -267,7 +267,6 @@ function journal($, extensions = default_extensions) {
       $(".journalPageContent").html("<div id=\"journalPageLoading\"><img src=\"" + journalSettings.appPath + extensions.imageSrcPrefix + "images/ajax-loading.gif\"/></div>");
         methods._statusMessage(RS.msg("legacyjs.workspace.journal.loadingEntry"));
         journalPrivateVars.entryTags = data.tags ? data.tags : "";
-        journalPrivateVars.entryTags = RS.unescape(journalPrivateVars.entryTags);
         journalPrivateVars.baseURL = data.baseURL;
         journalPrivateVars.globalId = data.globalId;
         journalPrivateVars.modificationDate = data.modificationDate;

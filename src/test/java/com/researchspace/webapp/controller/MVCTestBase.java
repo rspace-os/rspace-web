@@ -11,10 +11,12 @@ import com.jayway.jsonpath.DocumentContext;
 import com.jayway.jsonpath.JsonPath;
 import com.researchspace.api.v1.controller.API_VERSION;
 import com.researchspace.core.util.JacksonUtil;
+import com.researchspace.model.Community;
 import com.researchspace.model.User;
 import com.researchspace.model.field.ErrorList;
 import com.researchspace.model.field.Field;
 import com.researchspace.model.preference.HierarchicalPermission;
+import com.researchspace.model.system.SystemPropertyValue;
 import com.researchspace.service.SystemPropertyManager;
 import com.researchspace.service.SystemPropertyName;
 import com.researchspace.testutils.RealTransactionSpringTestBase;
@@ -23,6 +25,7 @@ import java.io.UnsupportedEncodingException;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
 import org.apache.shiro.authz.AuthorizationException;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
@@ -54,15 +57,55 @@ public abstract class MVCTestBase extends RealTransactionSpringTestBase {
 
   protected MockMvc mockMvc;
 
+  private String publishingBefore;
+
   @BeforeEach
   public void setUp() throws Exception {
     this.mockMvc = MockMvcBuilders.webAppContextSetup(this.wac).build();
     super.setUp();
   }
 
+  /**
+   * Sets the system-wide publishing setting for this test; the test database starts with it DENIED,
+   * which turns away every /public/publishedView and /public/publicView request. The previous value
+   * comes back after the test.
+   */
+  protected void setPublishing(HierarchicalPermission permission) {
+    if (publishingBefore == null) {
+      publishingBefore = sysPropMgr.findByName(SystemPropertyName.PUBLIC_SHARING).getValue();
+    }
+    sysPropMgr.save(SystemPropertyName.PUBLIC_SHARING, permission, getSysAdminUser());
+  }
+
+  @AfterEach
+  public void restorePublishing() {
+    if (publishingBefore != null) {
+      sysPropMgr.save(SystemPropertyName.PUBLIC_SHARING, publishingBefore, getSysAdminUser());
+      publishingBefore = null;
+    }
+  }
+
   @Autowired protected MvcTestUtils mvcUtils;
 
   @Autowired protected SystemPropertyManager sysPropMgr;
+
+  /** Saves a community's value of a hierarchical system setting, as the given sysadmin. */
+  protected void saveCommunitySetting(
+      SystemPropertyName name,
+      HierarchicalPermission permission,
+      Community community,
+      User sysadmin) {
+    SystemPropertyValue value =
+        sysPropMgr.findByNameAndCommunity(name.getPropertyName(), community.getId());
+    if (value == null) {
+      value =
+          new SystemPropertyValue(
+              sysPropMgr.findByName(name).getProperty(), permission.toString(), community);
+    } else {
+      value.setValue(permission.toString());
+    }
+    sysPropMgr.save(value, sysadmin);
+  }
 
   public void disableGlobalApiAccess() {
     sysPropMgr.save(

@@ -1,13 +1,10 @@
 function onSignUp(googleUser) {
 	var id_token = googleUser.credential;
-	var client_id = googleUser.clientId;
 	var device_tz = $('#timezone_field').val();
-	console.log('auth: ' + id_token);
 	RS.blockPage(RS.msg("legacyjs.googleSignin.registeringAccount"));
 	$.post("/externalAuth/ajax/signup",
 		{
 			idTokenString : id_token,
-			clientId : client_id,
 			timezone:device_tz
 		}, function(xhr) {
 			if (xhr.data != null) {
@@ -28,14 +25,11 @@ function onSignUp(googleUser) {
 
 function onSignIn(googleUser) {
 	var id_token = googleUser.credential;
-	var client_id = googleUser.clientId;
 	var device_tz = $('#timezone_field').val();
-	console.log('auth: ' + id_token);
 	RS.blockPage(RS.msg("legacyjs.googleSignin.signingIn"));
 	$.post("/externalAuth/ajax/login",
 		{
 			idTokenString : id_token,
-			clientId : client_id,
 			timezone:device_tz
 		}, function(xhr) {
 			if (xhr.data != null) {

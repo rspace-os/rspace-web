@@ -1,0 +1,1 @@
+{"application":"dmptool","source":"GET /api/v2/plans/69563","code":200,"message":"OK","items":[{"notice":"not a plan"},{"dmp":{"title":"Testing DMP integration","dmp_id":{"type":"doi","identifier":"https://doi.org/10.48321/D1X"}}}]}
