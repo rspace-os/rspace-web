@@ -7,10 +7,12 @@ import com.researchspace.model.PaginationCriteria;
 import com.researchspace.model.RoleInGroup;
 import com.researchspace.model.User;
 import com.researchspace.model.UserGroup;
+import com.researchspace.model.dtos.GroupSearchCriteria;
 import com.researchspace.model.events.GroupMembershipEvent;
 import com.researchspace.model.record.Folder;
 import com.researchspace.model.record.IllegalAddChildOperation;
 import com.researchspace.model.views.GroupInvitation;
+import com.researchspace.model.views.GroupListResult;
 import com.researchspace.model.views.UserView;
 import java.util.Collection;
 import java.util.List;
@@ -146,6 +148,20 @@ public interface GroupManager {
 
   /** Gets paginated listing of groups */
   ISearchResults<Group> list(User subject, PaginationCriteria<Group> pagCrit);
+
+  /**
+   * Gets the id and display name of every group <code>subject</code> may pick in group filters, in
+   * the order <code>pgCrit</code> asks for. Community admins see their community's groups, or none
+   * if they administer no community; all other roles see all groups. Same scope as {@link
+   * #list(User, PaginationCriteria)} with {@link GroupSearchCriteria#isFilterByCommunity()} set.
+   * Display name and id sorts run as one query that loads no entities; other sorts use the paged
+   * listing.
+   *
+   * @param subject the user requesting the list
+   * @param pgCrit the requested sort; should ask for all results
+   * @return a possibly empty list of group ids and display names
+   */
+  List<GroupListResult> listGroupIdsAndNames(User subject, PaginationCriteria<Group> pgCrit);
 
   /**
    * Creates the communal shared folder for this group
