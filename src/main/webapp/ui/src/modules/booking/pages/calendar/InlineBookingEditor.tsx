@@ -1,8 +1,7 @@
 import { Temporal } from "@js-temporal/polyfill";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import type { ShouldBlockFn } from "@tanstack/react-router";
+import { type ShouldBlockFn, useLocation } from "@tanstack/react-router";
 import { isEqual } from "es-toolkit";
-import { useLocation } from "@tanstack/react-router";
 import { TriangleAlertIcon } from "lucide-react";
 import * as React from "react";
 import { flushSync } from "react-dom";
@@ -37,8 +36,8 @@ import { isApiV2Problem } from "@/modules/common/api/v2/ApiV2ProblemError";
 import { getSearchCalendarEventsQueryKey } from "@/modules/common/api/v2/generated/booking-calendar/booking-calendar";
 import { getSearchCalendarCatalogueQueryKey } from "@/modules/common/api/v2/generated/booking-catalogue/booking-catalogue";
 import { getUpdateBookingMutationOptions } from "@/modules/common/api/v2/generated/bookings/bookings";
-import { Alert, AlertDescription } from "@/modules/common/ui/alert";
 import { useDirtyNavigationGuard } from "@/modules/common/navigation/DirtyNavigationGuard";
+import { Alert, AlertDescription } from "@/modules/common/ui/alert";
 import { Button } from "@/modules/common/ui/button";
 import { Skeleton } from "@/modules/common/ui/skeleton";
 

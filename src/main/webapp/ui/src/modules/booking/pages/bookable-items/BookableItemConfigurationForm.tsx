@@ -87,12 +87,12 @@ export function BookableItemConfigurationForm({
   /** The server version loaded after the last conflict, or null when the draft has not conflicted. */
   conflictVersion?: number | null;
   failed: boolean;
-  onDirtyChange: (dirty: boolean) => void;
   onSubmit: (input: BookingConfigurationsUpdate, version: number) => Promise<unknown>;
   /** Called after the draft is replaced by the latest configuration, so the owner can clear the conflict. */
   onDiscardConflictedDraft?: () => void;
   /** True until a field changes; the owner disables Save. */
   onSaveBlockedChange?: (blocked: boolean) => void;
+  onDirtyChange: (dirty: boolean) => void;
 }) {
   const { t } = useTranslation(["booking", "common"]);
   const { t: bookingT } = useTranslation("booking");
