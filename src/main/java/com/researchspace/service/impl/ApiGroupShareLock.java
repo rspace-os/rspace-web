@@ -11,10 +11,10 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 /**
  * Serialises the group shares that API document creation triggers.
  *
- * <p>Sharing a record with a group adds a permission to the group and saves the group row, which
- * is versioned. Two API creates that share into the same group at the same time therefore race on
- * that row, and the loser fails with an optimistic-lock error after its document has been
- * committed, leaving it unshared and without the posted field content. This lock covers:
+ * <p>Sharing a record with a group adds a permission to the group and saves the group row, which is
+ * versioned. Two API creates that share into the same group at the same time therefore race on that
+ * row, and the loser fails with an optimistic-lock error after its document has been committed,
+ * leaving it unshared and without the posted field content. This lock covers:
  *
  * <ul>
  *   <li>the explicit share into a shared folder or notebook named by {@code parentFolderId};
@@ -22,14 +22,14 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
  *       document in its own transaction once the create commits, in the calling thread.
  * </ul>
  *
- * <p>One lock covers all groups, so shares into different groups also wait for each other, but
- * only for the share itself. Creates without a shared target and without autoshare do not take it.
+ * <p>One lock covers all groups, so shares into different groups also wait for each other, but only
+ * for the share itself. Creates without a shared target and without autoshare do not take it.
  *
  * <p>The lock is released when the action returns, so the share must have committed by then. That
  * holds only when this class is called outside a transaction: inside one, the share commits after
  * unlock and concurrent shares race again. A warning is logged once if that happens. Any change
- * that wraps API document creation in a single transaction (for example to save the fields with
- * the create, RSDEV-1966) must keep these calls outside it.
+ * that wraps API document creation in a single transaction (for example to save the fields with the
+ * create, RSDEV-1966) must keep these calls outside it.
  *
  * <p>Other writers of the same rows (sharing from the UI or the sharing API, group edits) do not
  * take this lock, so a concurrent one can still fail the share step, as before. The lock lives in

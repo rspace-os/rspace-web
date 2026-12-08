@@ -36,9 +36,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.util.AopTestUtils;
 
 /**
- * Concurrent API creates by two members of one group that share into that group, with real
- * commits. The API controllers call a copy of {@link RecordApiManager} without transaction advice,
- * so each step commits on its own; the unproxied bean reproduces that here.
+ * Concurrent API creates by two members of one group that share into that group, with real commits.
+ * The API controllers call a copy of {@link RecordApiManager} without transaction advice, so each
+ * step commits on its own; the unproxied bean reproduces that here.
  */
 class RecordApiManagerConcurrentShareIT extends RealTransactionSpringTestBase {
 
@@ -169,10 +169,7 @@ class RecordApiManagerConcurrentShareIT extends RealTransactionSpringTestBase {
               () -> ((StructuredDocument) recordDao.get(id)).getFields().get(0).getFieldData());
       List<Long> parentIds =
           doInTransaction(
-              () ->
-                  recordDao.get(id).getParentFolders().stream()
-                      .map(BaseRecord::getId)
-                      .toList());
+              () -> recordDao.get(id).getParentFolders().stream().map(BaseRecord::getId).toList());
       assertThat(fieldData).contains(contentById.get(id));
       assertThat(parentIds).contains(folderById.get(id));
     }
