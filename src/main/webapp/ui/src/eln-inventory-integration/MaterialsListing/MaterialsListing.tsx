@@ -154,11 +154,13 @@ const MaterialsLauncher = observer(
 
 type MaterialsListingArgs = {
   elnFieldId: string;
+  documentId?: string;
   canEdit: boolean | null;
   fabRightPadding: number;
 };
 
-export const MaterialsListing = observer(({ elnFieldId, canEdit, fabRightPadding }: MaterialsListingArgs) => {
+export const MaterialsListing = observer((args: MaterialsListingArgs) => {
+  const { elnFieldId, documentId, canEdit, fabRightPadding } = args;
   const { materialsStore } = useStores();
   const [loading, setLoading] = useState(true);
 
@@ -174,7 +176,15 @@ export const MaterialsListing = observer(({ elnFieldId, canEdit, fabRightPadding
   }, []);
 
   useEffect(() => {
-    if (!loading) void materialsStore.getFieldMaterialsListings(parseInt(elnFieldId, 10));
+    if (loading) return;
+    const fieldId = parseInt(elnFieldId, 10);
+    const docId = documentId ? parseInt(documentId, 10) : Number.NaN;
+    if (Number.isNaN(docId)) {
+      void materialsStore.getFieldMaterialsListings(fieldId);
+      return;
+    }
+    // The shared request raises the alert once; log here so each field's rejection is handled.
+    materialsStore.getFieldMaterialsListingsViaDocument(docId, fieldId).catch((e) => console.error(e));
   }, [loading]);
 
   return !loading ? (
