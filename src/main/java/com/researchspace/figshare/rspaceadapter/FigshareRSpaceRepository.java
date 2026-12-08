@@ -11,6 +11,7 @@ import com.researchspace.figshare.api.Figshare;
 import com.researchspace.figshare.impl.FigshareTemplate;
 import com.researchspace.figshare.model.*;
 import com.researchspace.figshare.model.ArticlePost.ArticlePostBuilder;
+import com.researchspace.repository.spi.DoiHosts;
 import com.researchspace.repository.spi.IDepositor;
 import com.researchspace.repository.spi.IRepository;
 import com.researchspace.repository.spi.License;
@@ -28,13 +29,17 @@ import com.researchspace.zipprocessing.ArchiveIteratorImpl;
 import java.io.File;
 import java.io.IOException;
 import java.net.MalformedURLException;
+import java.net.URI;
+import java.net.URISyntaxException;
 import java.net.URL;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.web.client.RestClientException;
 
 @Slf4j
@@ -49,6 +54,10 @@ public class FigshareRSpaceRepository implements IRepository, RepositoryConfigur
   private ArchiveIterator archiveIterator;
 
   @Autowired private MessageSourceUtils messages;
+
+  /** Comma-separated hosts whose links are DOI links, such as {@code doi.org}. */
+  @Value("${deposit.doi.hosts}")
+  private String doiHosts;
 
   // each list is replaced whole by a sorted, immutable copy, so concurrent readers never see one
   // half filled or mid-sort
@@ -76,6 +85,10 @@ public class FigshareRSpaceRepository implements IRepository, RepositoryConfigur
 
   public void setMessages(MessageSourceUtils messages) {
     this.messages = messages;
+  }
+
+  public void setDoiHosts(String doiHosts) {
+    this.doiHosts = doiHosts;
   }
 
   /**
@@ -121,9 +134,35 @@ public class FigshareRSpaceRepository implements IRepository, RepositoryConfigur
             .findFirst();
     FigshareLicense toSet = matchingLicense.orElse(getDefaultLicense());
     articleBuilder.license(toSet.getValue());
+    metadata.getDmpIdentifiers().stream()
+        .map(this::planRelatedMaterial)
+        .forEach(articleBuilder::relatedMaterial);
     ArticlePost toPost = articleBuilder.build();
 
     return doPost(toDeposit, toPost, metadata);
+  }
+
+  private RelatedMaterial planRelatedMaterial(String planLink) {
+    Optional<String> doi = doiOf(planLink);
+    return RelatedMaterial.builder()
+        .identifier(doi.orElse(planLink))
+        .identifierType(doi.isPresent() ? "DOI" : "URL")
+        .relation("IsDocumentedBy")
+        .build();
+  }
+
+  /** The bare DOI of a link on a DOI host: Figshare builds the link itself for type DOI. */
+  private Optional<String> doiOf(String link) {
+    try {
+      URI uri = new URI(link);
+      String doi = StringUtils.removeStart(uri.getPath(), "/");
+      return DoiHosts.contains(doiHosts, uri.getHost()) && StringUtils.isNotBlank(doi)
+          ? Optional.of(doi)
+          : Optional.empty();
+    } catch (URISyntaxException e) {
+      log.warn("Plan link {} is not a valid address, so it is sent to Figshare as a URL", link);
+      return Optional.empty();
+    }
   }
 
   private FigshareLicense getDefaultLicense() {

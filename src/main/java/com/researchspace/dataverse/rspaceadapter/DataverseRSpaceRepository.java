@@ -223,9 +223,14 @@ public class DataverseRSpaceRepository implements IRepository {
       facade.setMetadataLanguage(metadata.getOtherProperties().get("metadataLanguage"));
     }
     facade.setDepositor(depositorName);
+    List<String> otherReferences = new ArrayList<>();
     if (metadata.hasOtherProperty(SubmissionMetadata.RAID_METADATA_PROPERTY)) {
-      facade.setOtherReferences(
-          List.of(metadata.getOtherProperties().get(SubmissionMetadata.RAID_METADATA_PROPERTY)));
+      otherReferences.add(
+          metadata.getOtherProperties().get(SubmissionMetadata.RAID_METADATA_PROPERTY));
+    }
+    otherReferences.addAll(metadata.getDmpIdentifiers());
+    if (!otherReferences.isEmpty()) {
+      facade.setOtherReferences(otherReferences);
     }
     if (metadata.hasOtherProperty(SubmissionMetadata.IGSN_INVENTORY_LINKED_ITEMS)) {
       facade.setRelatedMaterial(

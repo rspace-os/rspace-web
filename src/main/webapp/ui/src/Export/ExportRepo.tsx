@@ -1,4 +1,3 @@
-import Alert from "@mui/material/Alert";
 import type { AutocompleteInputChangeReason } from "@mui/material/Autocomplete";
 import Collapse from "@mui/material/Collapse";
 import Divider from "@mui/material/Divider";
@@ -18,7 +17,7 @@ import type { DMPUserInternalId } from "@/eln-dmp-integration/linkedPlan";
 import DMPTableSmall from "../eln-dmp-integration/DMPTool/DMPTableSmall";
 import { mapNullable } from "../util/Util";
 import type { Validator } from "../util/Validator";
-import { chosenLicense, chosenSubject, listedPlans, plansToSend } from "./repositories/buildRepositoryConfig";
+import { chosenLicense, chosenSubject } from "./repositories/buildRepositoryConfig";
 import { type Person, REPOS_WITHOUT_PEOPLE_OR_SUBJECT, type Repo, type RepositoryForm } from "./repositories/common";
 import DataverseRepo from "./repositories/DataverseRepo";
 import DigitalCommonsDataRepo from "./repositories/DigitalCommonsDataRepo";
@@ -95,9 +94,6 @@ const DmpSelector = observer(
                 addSelectedPlan={addSelectedPlan}
                 removeSelectedPlan={removeSelectedPlan}
               />
-              {repo.repoName === "app.zenodo" && listedPlans(form.selectedPlans, dmps).length > 1 && (
-                <Alert severity="error">{t("export.repositories.dmp.zenodoLimit")}</Alert>
-              )}
             </Collapse>
           </Grid>
         </Grid>
@@ -152,11 +148,7 @@ function ExportRepo({ validator, repoList, form, onFormChange, loadTags }: Expor
       setInputValidations(validations as typeof STANDARD_VALIDATIONS | typeof DRYAD_VALIDATIONS);
       setSubmitAttempt(true);
 
-      return Promise.resolve(
-        [...Object.values(validations), !(repo.repoName === "app.zenodo" && plansToSend(form, repo).length > 1)].every(
-          (b) => b,
-        ),
-      );
+      return Promise.resolve(Object.values(validations).every((b) => b));
     });
   }, [validator, repoList, form]);
 
