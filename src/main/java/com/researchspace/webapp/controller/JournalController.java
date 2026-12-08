@@ -19,6 +19,7 @@ import com.researchspace.model.record.Notebook;
 import com.researchspace.model.record.Record;
 import com.researchspace.model.record.StructuredDocument;
 import com.researchspace.model.views.JournalEntry;
+import com.researchspace.model.views.NotebookEntryLookup;
 import com.researchspace.service.RecordSigningManager;
 import com.researchspace.service.SystemPropertyPermissionManager;
 import jakarta.servlet.http.HttpSession;
@@ -26,7 +27,7 @@ import java.io.IOException;
 import java.security.Principal;
 import java.util.ArrayList;
 import java.util.List;
-import org.apache.commons.lang3.ObjectUtils;
+import java.util.Objects;
 import org.apache.commons.text.StringEscapeUtils;
 import org.apache.shiro.authz.AuthorizationException;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -82,7 +83,12 @@ public class JournalController extends BaseController {
       Principal principal) {
 
     User user = userManager.getUserByUsername(principal.getName());
-    return retrieveEntryByRecordIdOrPosition(notebookId, recordId, null, null, user);
+    NotebookEntryLookup lookup = recordManager.findNotebookEntryById(user, notebookId, recordId);
+    if (lookup.entry() == null) {
+      return new JournalEntry("EMPTY", "");
+    }
+    // a missing or unreadable id gets the first readable entry, not an error or a hint
+    return retrieveJournalEntry(lookup.entry(), user, lookup.notebookIndex());
   }
 
   /** Load notebook entry after opening the notebook or using previuos/next entry arrows */
@@ -96,15 +102,15 @@ public class JournalController extends BaseController {
       Principal principal) {
 
     User user = userManager.getUserByUsername(principal.getName());
-    return retrieveEntryByRecordIdOrPosition(notebookId, null, position, positionModifier, user);
+    return retrieveEntryByPosition(notebookId, position, positionModifier, user);
   }
 
-  private JournalEntry retrieveEntryByRecordIdOrPosition(
-      Long notebookId, Long recordId, Integer position, Integer positionModifier, User user) {
+  private JournalEntry retrieveEntryByPosition(
+      Long notebookId, int position, int positionModifier, User user) {
 
     // this only retrieves structured documents
     List<Long> allRecordIds = recordManager.getDescendantRecordIdsExcludeFolders(notebookId);
-    List<Record> readableRecords = recordManager.getLoadableNotebookEntries(user, notebookId);
+    List<Record> readableRecords = recordManager.getLoadableNotebookEntries(user, allRecordIds);
 
     // this is returned if user is unauthorised but not sure why?
     // mk: this is used for new notebook too
@@ -112,32 +118,25 @@ public class JournalController extends BaseController {
       return new JournalEntry("EMPTY", "");
     }
 
-    // this is the index of requested position, or null if retrieving by id
-    Integer requestedEntryPosition = null;
-    if (position != null && positionModifier != null) {
-      requestedEntryPosition = position + positionModifier;
-    }
+    // index of the requested entry among the entries the user can read
+    int requestedEntryPosition = position + positionModifier;
 
     // this is the counter of readable documents that were processed
     int readableRecordPosition = 0;
 
-    // need to iterate from the beginning, to skip entries that user can't access
-    for (int allRecordPosition = 0; allRecordPosition < allRecordIds.size(); allRecordPosition++) {
+    // need to iterate from the beginning, to skip entries that user can't access;
+    // stop after the last readable entry, unreadable ids may follow it
+    for (int allRecordPosition = 0;
+        allRecordPosition < allRecordIds.size() && readableRecordPosition < readableRecords.size();
+        allRecordPosition++) {
+      Record currentRecord = readableRecords.get(readableRecordPosition);
       // iterate over unreadable records
-      if (!ObjectUtils.equals(
-          allRecordIds.get(allRecordPosition),
-          readableRecords.get(readableRecordPosition).getId())) {
+      if (!Objects.equals(allRecordIds.get(allRecordPosition), currentRecord.getId())) {
         continue;
       }
-
-      Record currentRecord = readableRecords.get(readableRecordPosition);
-      boolean recordFound =
-          requestedEntryPosition != null && requestedEntryPosition.equals(readableRecordPosition)
-              || recordId != null && recordId.equals(currentRecord.getId());
-      if (recordFound) {
+      if (requestedEntryPosition == readableRecordPosition) {
         return retrieveJournalEntry(currentRecord, user, allRecordPosition);
       }
-
       readableRecordPosition++;
     }
 
