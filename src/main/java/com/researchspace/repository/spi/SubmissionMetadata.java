@@ -39,10 +39,10 @@ public class SubmissionMetadata {
   private Optional<String> licenseName;
 
   /**
-   * An optional DIO for a Data Management Plan that is associated with the document being
-   * submitted.
+   * The link of every plan ticked for the deposit, as each platform published it, in the order of
+   * the user's plans. Plans without a link are left out. Never null.
    */
-  private Optional<String> dmpDoi = Optional.empty();
+  private List<String> dmpIdentifiers = new ArrayList<>();
 
   /**
    * A list of terms from controlled vocabularies. Throughout RSpace, these are known tags from

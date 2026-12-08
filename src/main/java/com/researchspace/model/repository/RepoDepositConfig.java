@@ -30,6 +30,9 @@ public class RepoDepositConfig {
 
   @JsonIgnore private RaidGroupAssociationDTO raidAssociated;
 
+  /** The ticked plans as resolved by the server, in the order they are sent to the repository. */
+  @JsonIgnore private List<PlanReference> linkedPlans = new ArrayList<>();
+
   /**
    * @return {@code}true{@code} if 1 or more DMP ids were selected
    */

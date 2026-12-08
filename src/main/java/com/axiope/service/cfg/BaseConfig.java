@@ -155,6 +155,7 @@ import com.researchspace.service.cloud.impl.ShareRecordRequestHandler;
 import com.researchspace.service.dmp.DmpPlatformStatusResolver;
 import com.researchspace.service.dmp.DmpReporter;
 import com.researchspace.service.dmp.DmpSourceDetector;
+import com.researchspace.service.dmp.PlanReferenceResolver;
 import com.researchspace.service.impl.ApiAvailabilityHandlerImpl;
 import com.researchspace.service.impl.AsyncDepositorImpl;
 import com.researchspace.service.impl.ChemistryImageUpdateInitialisor;
@@ -948,6 +949,14 @@ public abstract class BaseConfig {
   @Bean
   DmpSourceDetector dmpSourceDetector(@Qualifier("compositeFileStore") FileStore fileStore) {
     return new DmpSourceDetector(fileStore);
+  }
+
+  @Bean
+  PlanReferenceResolver planReferenceResolver(
+      DMPManager dmpManager,
+      @Qualifier("compositeFileStore") FileStore fileStore,
+      MessageSourceUtils messageSourceUtils) {
+    return new PlanReferenceResolver(dmpManager, fileStore, messageSourceUtils);
   }
 
   @Bean

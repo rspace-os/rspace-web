@@ -29,12 +29,16 @@ import com.researchspace.model.User;
 import com.researchspace.model.comms.CommunicationTarget;
 import com.researchspace.model.comms.Notification;
 import com.researchspace.model.comms.data.ArchiveExportNotificationData;
+import com.researchspace.model.dmps.DMPSource;
+import com.researchspace.model.dmps.DMPUser;
+import com.researchspace.model.dmps.DmpDto;
 import com.researchspace.model.dtos.export.ExportArchiveDialogConfigDTO;
 import com.researchspace.model.preference.Preference;
 import com.researchspace.model.record.Folder;
 import com.researchspace.model.record.RSForm;
 import com.researchspace.model.record.StructuredDocument;
 import com.researchspace.properties.IMutablePropertyHolder;
+import com.researchspace.service.DMPManager;
 import com.researchspace.service.RaIDServiceManager;
 import com.researchspace.testutils.RSpaceTestUtils;
 import java.io.File;
@@ -44,6 +48,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Enumeration;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
@@ -56,6 +61,7 @@ import org.springframework.test.web.servlet.MvcResult;
 public class ExportControllerMVCIT extends MVCTestBase {
 
   @Autowired private RaIDServiceManager raIDServiceManager;
+  @Autowired private DMPManager dmpManager;
   @Autowired private IMutablePropertyHolder propertyHolder;
 
   @BeforeEach
@@ -309,6 +315,48 @@ public class ExportControllerMVCIT extends MVCTestBase {
     } finally {
       raIDServiceManager.unbindRaidFromGroupAndSave(pi1, projectGroup.getId());
     }
+  }
+
+  @Test
+  public void exportElnWithTickedPlanNamesThePlanInManifestAndRoCrate() throws Exception {
+    // GIVEN
+    User user = createAndSaveUser(getRandomAlphabeticString("planner"));
+    initUser(user);
+    logoutAndLoginAs(user);
+    StructuredDocument doc = createBasicDocumentInRootFolderWithText(user, "soil data");
+    DMPUser plan =
+        dmpManager.save(
+            new DMPUser(
+                user,
+                new DmpDto(
+                    "dsw-1",
+                    "Soil sampling plan",
+                    DMPSource.DSW,
+                    null,
+                    "https://dsw.example.org/projects/abc")));
+    ExportArchiveDialogConfigDTO exportRequestDTO =
+        createExportArchiveConfig(
+            new Long[] {doc.getId()}, new String[] {doc.getName()}, new String[] {"NORMAL"}, false);
+    exportRequestDTO.getExportConfig().setArchiveType("eln");
+    exportRequestDTO.getRepositoryConfig().setSelectedDMPs(List.of(plan.getId()));
+
+    // WHEN
+    exportAndExpectSuccess(user, new ObjectMapper().writeValueAsString(exportRequestDTO));
+
+    // THEN
+    Map<String, byte[]> mapFileByName = extractElnExportMapByFilename(user);
+    String manifest = new String(mapFileByName.get("manifest.txt"), StandardCharsets.UTF_8);
+    assertThat(manifest)
+        .contains("DMP 1 identifier:https://dsw.example.org/projects/abc")
+        .contains("DMP 1 platform:DSW / FAIR Wizard")
+        .contains("DMP 1 title:Soil sampling plan");
+    String roCrate =
+        flattenJson(
+            new String(mapFileByName.get("ro-crate-metadata.json"), StandardCharsets.UTF_8));
+    assertThat(roCrate)
+        .contains("\"@id\":\"#dmp-1\"")
+        .contains("\"additionalType\":\"OutputManagementPlan\"")
+        .contains("\"url\":\"https://dsw.example.org/projects/abc\"");
   }
 
   @Test

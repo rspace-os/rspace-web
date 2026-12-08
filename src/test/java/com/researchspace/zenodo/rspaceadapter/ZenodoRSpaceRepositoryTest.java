@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.fasterxml.jackson.databind.DeserializationFeature;
@@ -34,11 +35,15 @@ import org.apache.commons.io.IOUtils;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.client.HttpClientErrorException;
+import org.springframework.web.client.RestClientException;
 
 @ExtendWith(MockitoExtension.class)
 class ZenodoRSpaceRepositoryTest {
@@ -102,6 +107,56 @@ class ZenodoRSpaceRepositoryTest {
         "Deposit to Zenodo failed: 400 Bad Request: Validation error.", result.getMessage());
   }
 
+  @Test
+  void everyPlanLinkIsSentAsItsOwnRelatedIdentifier() throws IOException {
+    SubmissionMetadata metadata = getTestSubmissionMetadata();
+    metadata.setDmpIdentifiers(
+        List.of("https://doi.org/10.48321/D1X", "https://dmp-pgd.ca/plans/12"));
+
+    assertEquals(
+        List.of(
+            plan("https://doi.org/10.48321/D1X"),
+            plan("https://dmp-pgd.ca/plans/12"),
+            new RelatedIdentifier("https://raid.org/10.12345/NICO26", "isPartOf", "other")),
+        relatedIdentifiersSent(metadata));
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "https://dmponline.dcc.ac.uk/api/v1/plans/12345, https://dmponline.dcc.ac.uk/plans/12345",
+    "https://dmponline.dcc.ac.uk/api/v2/plans/12345, https://dmponline.dcc.ac.uk/plans/12345"
+  })
+  void apiPartIsRemovedFromPlanLinksForZenodo(String published, String sent) throws IOException {
+    SubmissionMetadata metadata = getTestSubmissionMetadata();
+    metadata.setDmpIdentifiers(List.of(published));
+
+    assertEquals(plan(sent), relatedIdentifiersSent(metadata).get(0));
+  }
+
+  @Test
+  void noPlanLinksSendsOnlyTheRaid() throws IOException {
+    SubmissionMetadata metadata = getTestSubmissionMetadata();
+    metadata.setDmpIdentifiers(List.of());
+
+    assertEquals(
+        List.of(new RelatedIdentifier("https://raid.org/10.12345/NICO26", "isPartOf", "other")),
+        relatedIdentifiersSent(metadata));
+  }
+
+  private List<RelatedIdentifier> relatedIdentifiersSent(SubmissionMetadata metadata)
+      throws IOException {
+    when(zenodoClient.createDeposition(any(ZenodoSubmission.class)))
+        .thenThrow(new RestClientException("stop after the request is built"));
+    repoAdapter.submitDeposit(null, new File("src/test/resources/test.txt"), metadata, null);
+    ArgumentCaptor<ZenodoSubmission> submission = ArgumentCaptor.forClass(ZenodoSubmission.class);
+    verify(zenodoClient).createDeposition(submission.capture());
+    return submission.getValue().getRelated_identifiers();
+  }
+
+  private static RelatedIdentifier plan(String link) {
+    return new RelatedIdentifier(link, "isDocumentedBy", "publication-datamanagementplan");
+  }
+
   private static ZenodoSubmission getExpectedZenodoSubmission() {
     return new ZenodoSubmission(
         "title",
@@ -110,7 +165,9 @@ class ZenodoRSpaceRepositoryTest {
         true,
         List.of(
             new RelatedIdentifier(
-                "10.5072/zenodo.1059996", "isDocumentedBy", "publication-datamanagementplan"),
+                "https://doi.org/10.5072/zenodo.1059996",
+                "isDocumentedBy",
+                "publication-datamanagementplan"),
             new RelatedIdentifier("https://raid.org/10.12345/NICO26", "isPartOf", "other")),
         new LinkedList<>());
   }
@@ -139,7 +196,7 @@ class ZenodoRSpaceRepositoryTest {
     md.setSubjects(List.of("Other natural sciences"));
     md.setLicense(Optional.of(new URL("https://creativecommons.org/publicdomain/zero/1.0/")));
     md.setTitle("title");
-    md.setDmpDoi(Optional.of("10.5072/zenodo.1059996"));
+    md.setDmpIdentifiers(List.of("https://doi.org/10.5072/zenodo.1059996"));
     md.setOtherProperties(Map.of(RAID_METADATA_PROPERTY, "https://raid.org/10.12345/NICO26"));
 
     return md;

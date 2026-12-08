@@ -216,7 +216,6 @@ class DigitalCommonsDataRepositoryTest {
     md.setSubjects(List.of("Other natural sciences"));
     md.setLicense(Optional.of(new URL("https://creativecommons.org/publicdomain/zero/1.0/")));
     md.setTitle("title");
-    md.setDmpDoi(Optional.of("10.5072/digitalCommonsData.1059996"));
 
     return md;
   }

@@ -189,6 +189,43 @@ public class DataverseRSpaceRepositoryTest {
     assertEquals("depositor", facade.getDepositor());
   }
 
+  @Test
+  void planLinksFollowTheRaidInOtherReferences() {
+    SubmissionMetadata metadata = createAMetaDataWithOrcidId();
+    metadata.setDmpIdentifiers(
+        List.of("https://doi.org/10.48321/D1X", "https://dmponline.dcc.ac.uk/api/v1/plans/12"));
+
+    DatasetFacade facade = adaptor.buildDatasetToSubmit(metadata, "depositor");
+
+    assertEquals(
+        List.of(
+            RAID_REFERENCE,
+            "https://doi.org/10.48321/D1X",
+            "https://dmponline.dcc.ac.uk/api/v1/plans/12"),
+        facade.getOtherReferences());
+  }
+
+  @Test
+  void planLinksAloneFillOtherReferences() {
+    SubmissionMetadata metadata = createAMetaDataWithOrcidId();
+    metadata.getOtherProperties().remove(RAID_METADATA_PROPERTY);
+    metadata.setDmpIdentifiers(List.of("https://doi.org/10.48321/D1X"));
+
+    DatasetFacade facade = adaptor.buildDatasetToSubmit(metadata, "depositor");
+
+    assertEquals(List.of("https://doi.org/10.48321/D1X"), facade.getOtherReferences());
+  }
+
+  @Test
+  void noPlanLinksLeavesOtherReferencesAsBefore() {
+    SubmissionMetadata metadata = createAMetaDataWithOrcidId();
+    metadata.getOtherProperties().remove(RAID_METADATA_PROPERTY);
+
+    DatasetFacade facade = adaptor.buildDatasetToSubmit(metadata, "depositor");
+
+    assertThat(facade.getOtherReferences()).isEmpty();
+  }
+
   private RepositoryConfig createARepConfig() throws MalformedURLException {
     return new RepositoryConfig(new URL("https://any.com"), "id", null, "repoName");
   }

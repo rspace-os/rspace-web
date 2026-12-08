@@ -3,6 +3,7 @@ package com.researchspace.dryad.rspaceadapter;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
@@ -13,6 +14,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.researchspace.dryad.client.DryadClient;
 import com.researchspace.dryad.model.DryadDataset;
 import com.researchspace.dryad.model.DryadFile;
+import com.researchspace.dryad.model.DryadRelatedWork;
 import com.researchspace.dryad.model.DryadSubmission;
 import com.researchspace.repository.spi.IDepositor;
 import com.researchspace.repository.spi.LicenseConfigInfo;
@@ -92,6 +94,55 @@ class DryadRSpaceRepositoryTest {
     verify(dryadClient).createSubmission(submission.capture());
     assertEquals(
         "https://creativecommons.org/publicdomain/zero/1.0/", submission.getValue().getLicense());
+  }
+
+  @Test
+  void planLinksAreSentAsDataManagementPlanRelatedWorks() throws IOException {
+    repoAdapter.setDoiHosts("doi.org, dx.doi.org");
+    SubmissionMetadata metadata = getTestSubmissionMetaData();
+    metadata.setDmpIdentifiers(
+        List.of("https://doi.org/10.48321/D1X", "https://dmponline.dcc.ac.uk/api/v1/plans/12"));
+
+    assertEquals(
+        List.of(
+            relatedWork("https://doi.org/10.48321/D1X", "DOI"),
+            relatedWork("https://dmponline.dcc.ac.uk/api/v1/plans/12", "URL")),
+        submissionSent(metadata).getRelatedWorks());
+  }
+
+  @Test
+  void configuredDoiHostsDecideWhichPlanLinksAreDois() throws IOException {
+    repoAdapter.setDoiHosts("localhost");
+    SubmissionMetadata metadata = getTestSubmissionMetaData();
+    metadata.setDmpIdentifiers(
+        List.of("http://localhost:9099/doi/10.1/x", "https://doi.org/10.48321/D1X"));
+
+    assertEquals(
+        List.of(
+            relatedWork("http://localhost:9099/doi/10.1/x", "DOI"),
+            relatedWork("https://doi.org/10.48321/D1X", "URL")),
+        submissionSent(metadata).getRelatedWorks());
+  }
+
+  @Test
+  void noPlanLinksSendsNoRelatedWorks() throws IOException {
+    assertNull(submissionSent(getTestSubmissionMetaData()).getRelatedWorks());
+  }
+
+  private DryadSubmission submissionSent(SubmissionMetadata metadata) throws IOException {
+    when(dryadClient.createSubmission(any(DryadSubmission.class))).thenReturn(getDryadDataset());
+    repoAdapter.submitDeposit(null, new File("src/test/resources/test.txt"), metadata, null);
+    ArgumentCaptor<DryadSubmission> submission = ArgumentCaptor.forClass(DryadSubmission.class);
+    verify(dryadClient).createSubmission(submission.capture());
+    return submission.getValue();
+  }
+
+  private static DryadRelatedWork relatedWork(String link, String identifierType) {
+    DryadRelatedWork work = new DryadRelatedWork();
+    work.setRelationship("data_management_plan");
+    work.setIdentifier(link);
+    work.setIdentifierType(identifierType);
+    return work;
   }
 
   @Test
