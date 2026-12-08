@@ -68,6 +68,43 @@ describe("Image field", () => {
     vi.restoreAllMocks();
   });
 
+  test("an upload that finishes scaling while still editing is written", async () => {
+    const sample = await editedSample(1, "/A");
+    render(
+      <SearchContext.Provider value={searchContext}>
+        <Image fieldOwner={sample} alt="preview" />
+      </SearchContext.Provider>,
+    );
+    storeImage({ dataURL: "data:raw", file: new Blob() });
+    scalings[0].resolve("data:B");
+    await flush();
+
+    expect(sample.image).toBe("data:B");
+    expect(sample.newBase64Image).toBe("data:B");
+  });
+
+  test("a batch upload that finishes scaling while still editing is written to every record", async () => {
+    const first = await editedSample(1, "/A1");
+    const second = await editedSample(2, "/A2");
+    const collection = new MixedInventoryBaseRecordCollection(new RsSet([first, second]));
+    collection.setFieldEditable("image", true);
+    render(
+      <ThemeProvider theme={materialTheme}>
+        <SearchContext.Provider value={searchContext}>
+          <Image fieldOwner={collection} alt="preview" />
+        </SearchContext.Provider>
+      </ThemeProvider>,
+    );
+    storeImage({ dataURL: "data:raw", file: new Blob() });
+    scalings[0].resolve("data:B");
+    await flush();
+
+    for (const record of [first, second]) {
+      expect(record.image).toBe("data:B");
+      expect(record.newBase64Image).toBe("data:B");
+    }
+  });
+
   test("an upload that finishes scaling after Cancel is dropped", async () => {
     const sample = await editedSample(1, "/A");
     render(
