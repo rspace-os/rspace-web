@@ -25,6 +25,7 @@ import com.researchspace.service.FolderManager;
 import com.researchspace.service.MessageSourceUtils;
 import com.researchspace.service.RecordManager;
 import com.researchspace.service.SharingHandler;
+import com.researchspace.service.impl.ApiUploadTargetFolderLocator;
 import com.researchspace.service.impl.RecordEditorTracker;
 import lombok.Setter;
 import org.apache.commons.lang3.StringUtils;
@@ -47,6 +48,7 @@ public class RecordApiManagerImpl implements RecordApiManager {
 
   private @Autowired RecordManager recordManager;
   private @Autowired FolderManager folderManager;
+  private @Autowired ApiUploadTargetFolderLocator folderLocator;
   private @Autowired RecordEditorTracker recordEditorTracker;
   private @Autowired ApplicationEventPublisher publisher;
   private @Autowired ApiFieldsHelper apiFieldsHelper;
@@ -62,7 +64,7 @@ public class RecordApiManagerImpl implements RecordApiManager {
     // rejection after it would leave an empty document behind (RSDEV-1026)
     documentTagManager.validateApiTagsForNewDocument(apiDocument.getTags(), user);
     Folder targetFolder =
-        folderManager.getApiUploadTargetFolder("", user, apiDocument.getParentFolderId());
+        folderLocator.getApiUploadTargetFolder("", user, apiDocument.getParentFolderId());
     StructuredDocument newDocument =
         createNewDocumentInTargetLocation(
             user, docForm, apiDocument.getName(), targetFolder.getId());
