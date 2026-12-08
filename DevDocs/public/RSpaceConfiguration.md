@@ -202,6 +202,10 @@ There are several deployment properties relating to document preview generation.
 
 Please see https://researchspace.helpdocs.io/article/5k7qib0n3t-installation-of-rspace-add-on-services for details
 
+* **aspose.web.url** URL of the Aspose document converter web service. When set, RSpace uses this service instead of the standalone application.
+* **aspose.web.connectTimeoutMs** Connect timeout for the web service, in milliseconds (default 5000).
+* **aspose.web.readTimeoutMs** Read timeout for the web service, in milliseconds (default 120000). This is the longest RSpace waits for the next bytes of a response, which covers the time the service spends converting a document. It is not a limit on the whole transfer, so large results still download. Raise it if conversions of large documents fail with read timeouts.
+
 ### Snapgene service
 
 To set a URL of a Snapgene server, use
