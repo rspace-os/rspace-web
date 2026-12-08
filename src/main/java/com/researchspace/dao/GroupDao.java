@@ -18,11 +18,13 @@ public interface GroupDao extends GenericDao<Group, Long> {
    * paging. Orders by display name or by id, as <code>pgCrit</code> asks (descending by default),
    * then by id in the same direction.
    *
-   * @param pgCrit the requested sort; its search criteria, if any, filter as in {@link
-   *     #list(PaginationCriteria)}
+   * @param pgCrit the requested sort, which must be by display name or by id; its search criteria,
+   *     if any, filter as in {@link #list(PaginationCriteria)}, and the result is empty if their
+   *     search terms cannot be parsed
    * @param communityAdminId if non-null, restricts the result to the groups of the community with
    *     the lowest id that this user administers; the result is empty if they administer none
    * @return a possibly empty list of group ids and display names
+   * @throws IllegalArgumentException if <code>pgCrit</code> asks for another sort
    */
   List<GroupListResult> listIdsAndDisplayNames(
       PaginationCriteria<Group> pgCrit, Long communityAdminId);

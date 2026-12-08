@@ -461,16 +461,30 @@ public class GroupManagerImpl implements GroupManager {
     if (pgCrit.getSearchCriteria() == null) {
       pgCrit.setSearchCriteria(new GroupSearchCriteria());
     }
+    boolean isAdmin = subject.hasRole(Role.ADMIN_ROLE);
     GroupSort sort = GroupSort.fromRequest(pgCrit.getOrderBy());
-    if (sort == GroupSort.DISPLAY_NAME || sort == GroupSort.USAGE || sort == GroupSort.ID) {
-      Long communityAdminId = subject.hasRole(Role.ADMIN_ROLE) ? subject.getId() : null;
-      return groupDao.listIdsAndDisplayNames(pgCrit, communityAdminId);
+    Long page = pgCrit.getPageNumber();
+    boolean firstPage = page == null || page == 0;
+    if (firstPage
+        && (sort == GroupSort.DISPLAY_NAME || sort == GroupSort.USAGE || sort == GroupSort.ID)) {
+      return groupDao.listIdsAndDisplayNames(pgCrit, isAdmin ? subject.getId() : null);
     }
-    // a distinct projection cannot portably order by a column it does not select
+    // A distinct projection cannot portably order by a column it does not select, and the
+    // projection ignores paging, so other sorts and later pages use the paged listing. Community
+    // admins get the same community as the projection: the one with the lowest id.
     GroupSearchCriteria filter = (GroupSearchCriteria) pgCrit.getSearchCriteria();
     filter.setLoadCommunity(true);
-    filter.setFilterByCommunity(true);
-    return list(subject, pgCrit).getResults().stream()
+    if (isAdmin) {
+      Optional<Long> communityId =
+          communityDao.listCommunitiesForAdmin(subject.getId()).stream()
+              .map(Community::getId)
+              .min(Comparator.naturalOrder());
+      if (communityId.isEmpty()) {
+        return Collections.emptyList();
+      }
+      filter.setCommunityId(communityId.get());
+    }
+    return groupDao.list(pgCrit).getResults().stream()
         .map(group -> new GroupListResult(group.getId(), group.getDisplayName()))
         .collect(Collectors.toList());
   }
