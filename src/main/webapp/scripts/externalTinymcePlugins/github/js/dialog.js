@@ -46,7 +46,7 @@ var githubDialog = {
 $(document).ready(function (e) {
 	githubDialog.init(parent.tinymce.activeEditor);
 
-	parent.tinymce.activeEditor.on('github-insert', function () {
+	tinymceDialogUtils.onEditorEvent('github-insert', function () {
     if (parent && parent.tinymce) {
       githubDialog.insert(parent.tinymce.activeEditor);
     }		

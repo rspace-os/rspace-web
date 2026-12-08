@@ -27,8 +27,24 @@ var dilutionCalcDialog = {
 }
 
 $(document).ready(function () {
+  // Same as tinymceDialogUtils.onEditorEvent, which this dialog's HTML does not load.
+  function onEditorEvent(name, fn) {
+    if (!parent || !parent.tinymce || !parent.tinymce.activeEditor) return null;
+    var ed = parent.tinymce.activeEditor;
+    var owned = ed.__rsDialogHandlers || (ed.__rsDialogHandlers = parent.Object.create(null));
+    if (owned[name]) ed.off(name, owned[name]);
+    owned[name] = fn;
+    ed.on(name, fn);
+    window.addEventListener('pagehide', function () {
+      if (owned[name] === fn) {
+        ed.off(name, fn);
+        delete owned[name];
+      }
+    });
+    return ed;
+  }
 
-  parent.tinymce.activeEditor.on('dilution-calc-insert', function () {
+  onEditorEvent('dilution-calc-insert', function () {
     if (parent && parent.tinymce) {
       dilutionCalcDialog.insertAsText(parent.tinymce.activeEditor);
     }		

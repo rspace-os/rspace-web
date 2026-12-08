@@ -36,6 +36,30 @@ var tinymceDialogUtils = {
     alert(text);
   },
 
+  /**
+   * Listens for `name` on the parent's active editor, replacing the handler an earlier open of
+   * this dialog registered. Each open runs in a new iframe realm, and a stale handler would keep
+   * that closed realm alive. Only this dialog's own callback is removed, so other listeners for
+   * `name` stay. Returns the editor, or null when there is no parent TinyMCE editor.
+   */
+  onEditorEvent: function (name, fn) {
+    if (!parent || !parent.tinymce || !parent.tinymce.activeEditor) return null;
+    var ed = parent.tinymce.activeEditor;
+    // Allocated in the parent realm, so the editor never references this iframe's Object.prototype.
+    var owned = ed.__rsDialogHandlers || (ed.__rsDialogHandlers = parent.Object.create(null));
+    if (owned[name]) ed.off(name, owned[name]);
+    owned[name] = fn;
+    ed.on(name, fn);
+    // Best effort: where pagehide does not fire on removal, the next open still replaces fn.
+    window.addEventListener('pagehide', function () {
+      if (owned[name] === fn) {
+        ed.off(name, fn);
+        delete owned[name];
+      }
+    });
+    return ed;
+  },
+
   resizeDialogToContent: function (activeEditor, $content, extraWidth, extraHeight) {
     var extraWidth = extraWidth || 50;
     var extraHeight = extraHeight || 160;
