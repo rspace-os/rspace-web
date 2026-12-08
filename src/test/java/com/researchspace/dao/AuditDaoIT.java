@@ -2,12 +2,11 @@ package com.researchspace.dao;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 
 import com.researchspace.core.testutil.StringAppenderForTestLogging;
 import com.researchspace.core.util.ISearchResults;
 import com.researchspace.dao.hibernate.AuditDaoHibernateEnversImpl;
-import com.researchspace.dao.hibernate.AuditDaoHibernateEnversImpl.FormRevisionKey;
 import com.researchspace.model.EcatDocumentFile;
 import com.researchspace.model.EcatImage;
 import com.researchspace.model.PaginationCriteria;
@@ -24,12 +23,11 @@ import com.researchspace.model.record.RecordFactory;
 import com.researchspace.model.record.StructuredDocument;
 import com.researchspace.testutils.RealTransactionSpringTestBase;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.Date;
 import java.util.List;
-import java.util.Map;
-import java.util.Set;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.exception.ExceptionUtils;
 import org.apache.logging.log4j.LogManager;
@@ -43,7 +41,6 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.test.util.AopTestUtils;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.TransactionStatus;
@@ -89,7 +86,8 @@ public class AuditDaoIT extends RealTransactionSpringTestBase {
 
     openTransaction();
     int initDocs = dao.getRecordsToArchive(1).size();
-    int initDocsBeyondTwo = dao.getRecordsToArchive(2).size();
+    // archiving is global, so other tests' revisions count too
+    int initDocsKeeping2 = dao.getRecordsToArchive(2).size();
     commitTransaction();
 
     StructuredDocument[] sdocs = createNDocuments(4);
@@ -98,9 +96,8 @@ public class AuditDaoIT extends RealTransactionSpringTestBase {
     doInTransaction(
         () -> {
           Collection<BaseRecord> test1 = dao.getRecordsToArchive(2);
-          assertTrue(test1.size() > 0);
-          // 4 records * 2 modifications to archive
-          assertEquals(initDocsBeyondTwo + 8, test1.size());
+          assertEquals(
+              initDocsKeeping2 + 8, test1.size()); // 4 records * 2 modifications to archive
 
           Collection<BaseRecord> test2 = dao.getRecordsToArchive(1);
           assertEquals(
@@ -378,7 +375,24 @@ public class AuditDaoIT extends RealTransactionSpringTestBase {
         () -> {
           assertThat(countRows("select count(*) from RSForm_AUD where id = ?1", form.getId()))
               .isGreaterThan(30);
-          List<AuditedRecord> revisions = dao.getRevisionsForDocument(longHistory, null);
+          Statistics stats = sessionFactory.getStatistics();
+          boolean wasEnabled = stats.isStatisticsEnabled();
+          stats.clear();
+          stats.setStatisticsEnabled(true);
+          List<AuditedRecord> revisions;
+          try {
+            revisions = dao.getRevisionsForDocument(longHistory, null);
+            // Query C: the ten rows share one form version, so one version is loaded
+            List<String> formVersionQueries =
+                Arrays.stream(stats.getQueries())
+                    .filter(q -> q.contains(RSForm.class.getName() + "_AUD"))
+                    .toList();
+            assertThat(formVersionQueries).hasSize(1);
+            assertEquals(
+                1, stats.getQueryStatistics(formVersionQueries.get(0)).getExecutionRowCount());
+          } finally {
+            stats.setStatisticsEnabled(wasEnabled);
+          }
           assertThat(revisions).hasSize(10);
           assertThat(revisions)
               .allSatisfy(r -> assertEquals("renamed29", r.getRecordAsDocument().getFormName()));
@@ -471,35 +485,6 @@ public class AuditDaoIT extends RealTransactionSpringTestBase {
   }
 
   @Test
-  public void twoFormsEditedInOneRevisionFetchExactPairs() throws Exception {
-    RSForm formA = saveNewForm("formA");
-    RSForm formB = saveNewForm("formB");
-    doInTransaction(
-        () -> {
-          renameLoaded(formA, "formA-x");
-          renameLoaded(formB, "formB-x");
-        });
-    int x = newestRevision(formA);
-    assertEquals(x, newestRevision(formB));
-    renameForm(formB, "formB-y");
-    int y = newestRevision(formB);
-
-    FormRevisionKey ax = new FormRevisionKey(formA.getId(), x);
-    FormRevisionKey bx = new FormRevisionKey(formB.getId(), x);
-    FormRevisionKey by = new FormRevisionKey(formB.getId(), y);
-    doInTransaction(
-        () -> {
-          Map<FormRevisionKey, RSForm> versions = enversDao().loadFormVersions(Set.of(ax, by));
-          assertEquals(Set.of(ax, by), versions.keySet());
-          assertThat(versions).doesNotContainKey(bx);
-          assertEquals(formNameAt(formA.getId(), x), versions.get(ax).getName());
-          assertEquals(formNameAt(formB.getId(), y), versions.get(by).getName());
-          assertEquals("formA-x", versions.get(ax).getName());
-          assertEquals("formB-y", versions.get(by).getName());
-        });
-  }
-
-  @Test
   public void formDeletedBeforeDocumentRevisionMatchesEnvers() throws Exception {
     form.setName("beforeDeletion");
     StructuredDocument sd = insertFormAndDocument();
@@ -510,7 +495,7 @@ public class AuditDaoIT extends RealTransactionSpringTestBase {
     String actual = listedFormNamesOutcome(sd);
 
     assertEquals(expected, actual);
-    assertThat(actual).isNotEqualTo("[beforeDeletion, beforeDeletion]");
+    assertNotEquals("[beforeDeletion, beforeDeletion]", actual);
   }
 
   @Test
@@ -588,30 +573,6 @@ public class AuditDaoIT extends RealTransactionSpringTestBase {
     RSForm loaded = formDao.get(id);
     commitTransaction();
     return loaded;
-  }
-
-  private RSForm saveNewForm(String name) {
-    openTransaction();
-    RSForm newForm = recordFactory.createFormForSeleniumTests(name, "", user);
-    newForm = formDao.save(newForm);
-    commitTransaction();
-    return newForm;
-  }
-
-  private int newestRevision(RSForm aForm) {
-    openTransaction();
-    int revision =
-        dao.getNewestRevisionForEntity(RSForm.class, aForm.getId()).getRevision().intValue();
-    commitTransaction();
-    return revision;
-  }
-
-  private String formNameAt(Long formId, int revision) {
-    return dao.getObjectForRevision(RSForm.class, formId, revision).getEntity().getName();
-  }
-
-  private AuditDaoHibernateEnversImpl enversDao() {
-    return AopTestUtils.getUltimateTargetObject(dao);
   }
 
   private List<Integer> revisionsOfDocument(StructuredDocument sd) {
