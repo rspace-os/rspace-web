@@ -1,6 +1,7 @@
 import { createRoot, type Root } from "react-dom/client";
 import Analytics from "../../Inventory/Analytics";
 import I18nRoot from "../../modules/common/i18n/I18nRoot";
+import getRootStore from "../../stores/stores/getRootStore";
 import { FAB_SIZE, MaterialsListing, NewMaterialsListing } from "./MaterialsListing";
 
 const materialsListingRoots = new WeakMap<Element, Root>();
@@ -23,6 +24,8 @@ function initListOfMaterials({
   makeWrapperRelative: boolean;
   fabRightPadding: number;
 }) {
+  // Each page load or notebook entry view fetches fresh lists.
+  getRootStore().materialsStore.resetDocumentListCache();
   const globalWindow = window as Window & {
     canBeEditable?: () => boolean;
     isEditable?: boolean;
@@ -45,7 +48,12 @@ function initListOfMaterials({
     root.render(
       <I18nRoot namespaces={["inventory", "common"]}>
         <Analytics>
-          <MaterialsListing elnFieldId={fieldId} canEdit={canEdit} fabRightPadding={fabRightPadding} />
+          <MaterialsListing
+            elnFieldId={fieldId}
+            documentId={documentId}
+            canEdit={canEdit}
+            fabRightPadding={fabRightPadding}
+          />
         </Analytics>
       </I18nRoot>,
     );
