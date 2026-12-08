@@ -1,7 +1,5 @@
 package com.researchspace.api.v1.controller;
 
-import static com.researchspace.service.FolderManager.API_INBOX_LOCK;
-
 import com.researchspace.api.v1.ImportApi;
 import com.researchspace.api.v1.model.ApiDocumentInfo;
 import com.researchspace.document.importer.ExternalFileImporter;
@@ -9,6 +7,7 @@ import com.researchspace.model.User;
 import com.researchspace.model.record.BaseRecord;
 import com.researchspace.model.record.Folder;
 import com.researchspace.service.FolderManager;
+import com.researchspace.service.impl.ApiUploadTargetFolderLocator;
 import java.io.IOException;
 import java.util.Optional;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -24,6 +23,7 @@ public class ImportsApiController extends BaseApiController implements ImportApi
   private ExternalFileImporter externalWordFileImporter;
 
   private @Autowired FolderManager folderMgr;
+  private @Autowired ApiUploadTargetFolderLocator folderLocator;
 
   @Override
   public ApiDocumentInfo importWord(
@@ -47,11 +47,7 @@ public class ImportsApiController extends BaseApiController implements ImportApi
   }
 
   private Folder getTargetFolder(Long folderId, User user) {
-    Folder target = null;
-    synchronized (API_INBOX_LOCK) {
-      target = folderMgr.getApiUploadTargetFolder("", user, folderId);
-    }
-    return target;
+    return folderLocator.getApiUploadTargetFolder("", user, folderId);
   }
 
   private BaseRecord doImport(
