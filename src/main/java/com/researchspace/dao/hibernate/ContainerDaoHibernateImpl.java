@@ -144,10 +144,12 @@ public class ContainerDaoHibernateImpl extends InventoryDaoHibernate<Container, 
     // Called once per created item in bulk operations. Skip the auto-flush: once a workbench row
     // exists, pending changes cannot alter the result, as a workbench is never deleted and never
     // changes owner or type. Revisit if workbenches can ever be transferred.
-    Container workbench = queryWorkbench(user, FlushMode.COMMIT);
+    Container workbench =
+        workbenchQuery(user).setHibernateFlushMode(FlushMode.COMMIT).uniqueResult();
     if (workbench == null) {
-      // a workbench saved earlier in this transaction is only visible after a flush
-      workbench = queryWorkbench(user, FlushMode.AUTO);
+      // a workbench saved earlier in this transaction is only visible after a flush, so keep the
+      // session's flush mode here
+      workbench = workbenchQuery(user).uniqueResult();
     }
     if (workbench == null) {
       workbench = save(recordFactory.createWorkbench(user));
@@ -155,14 +157,12 @@ public class ContainerDaoHibernateImpl extends InventoryDaoHibernate<Container, 
     return workbench;
   }
 
-  private Container queryWorkbench(User user, FlushMode flushMode) {
+  private Query<Container> workbenchQuery(User user) {
     return sessionFactory
         .getCurrentSession()
         .createQuery(
             "from Container where containerType = 'WORKBENCH' and owner=:owner", Container.class)
-        .setParameter("owner", user)
-        .setHibernateFlushMode(flushMode)
-        .uniqueResult();
+        .setParameter("owner", user);
   }
 
   @Override
