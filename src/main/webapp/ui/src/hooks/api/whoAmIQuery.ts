@@ -15,10 +15,24 @@ import { deploymentPropertyQueryClient } from "./deploymentPropertyQueryClient";
  */
 export const whoAmIQueryKey = ["rspace.whoami"] as const;
 
+/*
+ * Counts the identity changes announced on this page. A read that was already
+ * in flight when one happened may carry the old identity, and invalidating a
+ * query that has no data yet reuses that pending read, so the query function
+ * repeats the request until no change happened while it was running.
+ */
+let identityGeneration = 0;
+
 export function whoAmIQueryOptions(fetchAttrs: () => Promise<PersonAttrs>) {
   return queryOptions({
     queryKey: whoAmIQueryKey,
-    queryFn: fetchAttrs,
+    queryFn: async () => {
+      for (;;) {
+        const startedAt = identityGeneration;
+        const attrs = await fetchAttrs();
+        if (startedAt === identityGeneration) return attrs;
+      }
+    },
     staleTime: Infinity,
     gcTime: Infinity,
     retry: false,
@@ -33,6 +47,7 @@ export function whoAmIQueryOptions(fetchAttrs: () => Promise<PersonAttrs>) {
 const IDENTITY_CHANGE_EVENTS = ["USER_RENAME", "USER_SET_EMAIL"] as const;
 
 function invalidateWhoAmI(): void {
+  identityGeneration++;
   void deploymentPropertyQueryClient.invalidateQueries({ queryKey: whoAmIQueryKey, exact: true });
 }
 
