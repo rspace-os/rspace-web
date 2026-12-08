@@ -276,9 +276,12 @@ public class ExportObjectGenerator {
     archived.add(exportedRecord);
   }
 
-  /** Loads the external workflow data of all the document's fields at once, keyed by field id. */
-  private Map<Long, Set<ExternalWorkFlowData>> findExternalWorkFlowData(
-      List<ArchivalField> fields) {
+  /**
+   * Loads the external workflow data of all the document's fields with one query per service, keyed
+   * by field id. Rows are grouped before they go into a set, because rows of different fields can
+   * be equal by {@link ExternalWorkFlowData#equals}.
+   */
+  Map<Long, Set<ExternalWorkFlowData>> findExternalWorkFlowData(List<ArchivalField> fields) {
     if (fields.isEmpty()) {
       return Map.of();
     }
