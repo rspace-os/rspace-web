@@ -1,7 +1,6 @@
 import type { FormStore } from "@formisch/react";
 import { type ReactNode, useContext } from "react";
 import { FieldGroup } from "@/modules/common/ui/field";
-import { cn } from "@/modules/common/utils/cn";
 import { CollectionFormSchemaContext } from "./collectionFormSchema";
 import { FieldValues } from "./FieldValues";
 import { FormField } from "./FormField";
@@ -13,6 +12,7 @@ import { RowField } from "./field-types/RowField";
 import { SectionField } from "./field-types/SectionField";
 import { SelectField } from "./field-types/SelectField";
 import { TextField } from "./field-types/TextField";
+import { InlineFieldGroup } from "./InlineFieldGroup";
 import type {
   FieldLayout,
   FormFieldConfig,
@@ -20,10 +20,6 @@ import type {
   NestedFieldsProps,
   RenderFieldsProps,
 } from "./RenderFields.types";
-import {
-  RESPONSIVE_INLINE_FIELD_CONTAINER_CLASS_NAME,
-  RESPONSIVE_INLINE_FIELD_GRID_CLASS_NAME,
-} from "./responsiveFieldLayout";
 
 /** Renders `children` only while `condition` holds, re-evaluating as its declared keys change. */
 function ConditionalGroup<TDocument>({
@@ -134,15 +130,11 @@ export function RenderFields<TDocument extends Record<string, unknown>>({
       );
     });
 
-  // Inline fields stack until this component's own container is wide enough
-  // for the shared 12rem label column. Field details stay in the control column.
   const content =
     layout === "inline" ? (
-      <div className={cn(RESPONSIVE_INLINE_FIELD_CONTAINER_CLASS_NAME, className)}>
-        <div className={cn(RESPONSIVE_INLINE_FIELD_GRID_CLASS_NAME, density === "compact" ? "gap-y-2" : "gap-y-4")}>
-          {renderedFields}
-        </div>
-      </div>
+      <InlineFieldGroup density={density} className={className}>
+        {renderedFields}
+      </InlineFieldGroup>
     ) : (
       <FieldGroup density={density} className={className}>
         {renderedFields}

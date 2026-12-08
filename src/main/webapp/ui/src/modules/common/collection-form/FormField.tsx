@@ -13,8 +13,8 @@ import { FieldContent } from "@/modules/common/ui/field";
 import { FieldHelpTooltip } from "@/modules/common/ui/field-help-tooltip";
 import { FieldValues } from "./FieldValues";
 import { baseUiFrame, structuredFrame } from "./FormFieldFrame";
+import { inlineFieldRowClassName } from "./InlineFieldGroup";
 import type { ControlProps, FieldLayout } from "./RenderFields.types";
-import { RESPONSIVE_INLINE_FIELD_ROW_CLASS_NAME } from "./responsiveFieldLayout";
 
 export function FormField<
   TDocument extends Record<string, unknown>,
@@ -101,14 +101,17 @@ export function FormField<
   const renderFrame = () => {
     if (layout === "inline")
       return (
-        <Frame.Root {...frameState} className={RESPONSIVE_INLINE_FIELD_ROW_CLASS_NAME}>
+        <Frame.Root {...frameState} className={inlineFieldRowClassName}>
           {/* Only once the row is two columns: the label cell would otherwise stretch to the row and
               drop its text to the top, above a control centred in its own 36 px line. self-start keeps
               the label box to that same 36 px at the top of the row, so a tall control (a textarea)
               aligns the label with its first line rather than its middle. Stacked, the label sits
               directly above its control and needs no line box of its own. */}
-          <div className="flex min-w-0 items-center gap-1 @md:self-start">
-            <Frame.Label htmlFor={labelFor} className="@md:min-h-9 @md:items-center @md:self-start">
+          <div className="flex min-w-0 items-center gap-1 @md/inline-fields:self-start">
+            <Frame.Label
+              htmlFor={labelFor}
+              className="@md/inline-fields:min-h-9 @md/inline-fields:items-center @md/inline-fields:self-start"
+            >
               {labelBody}
             </Frame.Label>
             {checkboxHelp}
