@@ -533,6 +533,10 @@
     "tinymce": {
       "boxConfigMissing": "Box integration has not been set up (\"clientId\" or \"clientSecret\" missing). Contact your system administrator.",
       "chemistryIntegrationRequired": "To operate on a chemical structure please active Chemistry integration on Apps page",
+      "cloudStorage": {
+        "stillLoading": "{0} is still loading. Try again in a moment.",
+        "unavailable": "Unable to contact {0}. Please try again later or ensure that your network connection is active and reload the page."
+      },
       "codeSample": {
         "c": "C",
         "cpp": "C++",

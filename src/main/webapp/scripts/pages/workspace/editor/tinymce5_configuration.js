@@ -626,6 +626,37 @@ function loadNextCloudClientScript() {
 	return initTinyMCE_cachedNextCloudClientRequest;
 }
 
+/**
+ * Lets a cloud storage picker command run only while the click that asked for it
+ * is still being handled, so the browser does not block the picker's popup.
+ * Returns true when the SDK is ready. Otherwise starts or rejoins the SDK load,
+ * tells the user, and returns false; the picker never opens later on its own.
+ * @param {function(): boolean} isReady whether the SDK global is usable
+ * @param {function(): object} load the loader returning the jQuery request
+ * @param {string} serviceName name shown in the "still loading" notice
+ * @param {string} failureText message shown when the SDK cannot be loaded
+ */
+function whenCloudSdkReady(isReady, load, serviceName, failureText) {
+	if (isReady()) {
+		return true;
+	}
+
+	var request = load();
+	if (request.state() === "resolved") {
+		apprise(failureText);
+		return false;
+	}
+
+	if (!request.rsFailHandlerAttached) {
+		request.rsFailHandlerAttached = true;
+		request.fail(function () {
+			apprise(failureText);
+		});
+	}
+	RS.confirm(RS.msg("legacyjs.tinymce.cloudStorage.stillLoading", serviceName), "notice", RS.defaultToastDisplayTime);
+	return false;
+}
+
 function waitForLegacyTinyMCEDependencies(dependencyRequests) {
 	if (!dependencyRequests.length) {
 		return Promise.resolve();
@@ -762,7 +793,6 @@ function initTinyMCE(selector) {
 	}
 
 	let requestsPromise = $.when(propertiesRequest, integrationsRequest, toolbarRequest);
-	var legacyDependencyLoadPromise = Promise.resolve();
 	var vitePluginLoadPromise = Promise.resolve();
 	requestsPromise.done(function (propertiesResponse, integrationsResponse, toolbarResponse) {
 		var requiredVitePlugins = ["gallery", "stoichiometry"];
@@ -935,7 +965,10 @@ function initTinyMCE(selector) {
 			dependencyRequests.push(loadNextCloudClientScript());
 		}
 
-		legacyDependencyLoadPromise = waitForLegacyTinyMCEDependencies(dependencyRequests);
+		// The editor does not wait for these: each picker checks its own SDK when used.
+		waitForLegacyTinyMCEDependencies(dependencyRequests).catch(function (error) {
+			console.warn('cloud storage picker script failed to load; the picker will retry when used', error);
+		});
 		vitePluginLoadPromise = ensureTinymceVitePluginsLoaded(requiredVitePlugins);
 	});
 
@@ -945,15 +978,10 @@ function initTinyMCE(selector) {
 
 	let tinymceInitialisedDeferred = $.Deferred();
 	requestsPromise.always(function () {
-		Promise.all([
-			legacyDependencyLoadPromise.catch(function (error) {
-				console.log('box, dropbox, google drive, owncloud or nextcloud client script failed to load - starting with configured tinymce settings');
-				console.error(error);
-			}),
-			vitePluginLoadPromise.catch(function (error) {
+		vitePluginLoadPromise
+			.catch(function (error) {
 				console.error("Failed to preload TinyMCE Vite plugins", error);
-			}),
-		])
+			})
 			.finally(function () {
 				if (localTinymcesetup.toolbar) {
 					complete2ndToolbar(localTinymcesetup);

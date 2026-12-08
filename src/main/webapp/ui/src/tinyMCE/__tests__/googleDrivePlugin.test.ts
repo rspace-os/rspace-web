@@ -108,6 +108,8 @@ function loadGoogleDriveInserter() {
       },
     },
     tinymce: { PluginManager: { add: () => {} } },
+    loadGoogleDriveScripts: vi.fn(),
+    whenCloudSdkReady: (isReady: () => boolean) => isReady(),
     window: {
       location: { host: "rspace.example.com", protocol: "https:" },
     },
