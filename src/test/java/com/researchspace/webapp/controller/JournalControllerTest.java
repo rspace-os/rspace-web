@@ -26,6 +26,7 @@ import com.researchspace.model.record.RSForm;
 import com.researchspace.model.record.Record;
 import com.researchspace.model.record.StructuredDocument;
 import com.researchspace.model.views.JournalEntry;
+import com.researchspace.model.views.NotebookEntryLookup;
 import com.researchspace.service.FolderManager;
 import com.researchspace.service.RecordSigningManager;
 import com.researchspace.service.SystemPropertyPermissionManager;
@@ -38,6 +39,7 @@ import java.io.IOException;
 import java.security.Principal;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import org.apache.shiro.authz.AuthorizationException;
 import org.apache.shiro.session.Session;
 import org.apache.shiro.subject.Subject;
@@ -68,6 +70,9 @@ public class JournalControllerTest extends SpringTransactionalTest {
   private static final String TEST_DATA_RECORD_NAME = "RECORD NAME ";
   private @Autowired JournalController journalController;
   private @Autowired IPermissionUtils permissionUtils;
+  private @Autowired SearchManager searchManager;
+  private @Autowired RecordSigningManager realSigningManager;
+  private @Autowired SystemPropertyPermissionManager sysPropPermissionsMgr;
   @Mock private IPermissionUtils permissionUtilsMock;
 
   private MockServletContext sc;
@@ -118,7 +123,13 @@ public class JournalControllerTest extends SpringTransactionalTest {
   @AfterEach
   public void tearDown() throws Exception {
     super.tearDown();
+    // the controller is a shared singleton: put back the beans replaced in setUp
     journalController.setPermissionUtils(permissionUtils);
+    journalController.setRecordManager(recordMgr);
+    journalController.setSearchManager(searchManager);
+    journalController.setSigningManager(realSigningManager);
+    journalController.setFolderManager(folderMgr);
+    journalController.setSysPropPermissionsMgr(sysPropPermissionsMgr);
     RSpaceTestUtils.logout();
     subjectThreadState.clear();
   }
@@ -208,6 +219,28 @@ public class JournalControllerTest extends SpringTransactionalTest {
     assertEquals("EMPTY", emptyEntry.getName()); // name should be EMPTY
 
     recordManagerStub.makeEmpty(false);
+  }
+
+  @Test
+  public void retrieveEntryByIdTest() {
+    stubSessionUserLookup("user1a");
+    final Long targetParent = 0L;
+
+    JournalEntry entry = journalController.retrieveEntry(targetParent, 5L, mockPrincipal);
+    assertEquals(5L, entry.getId());
+    assertEquals(4, entry.getPosition());
+
+    // ids that are unreadable (2) or not in the notebook (50) get the first readable entry
+    for (Long missingId : List.of(2L, 50L)) {
+      JournalEntry firstReadable =
+          journalController.retrieveEntry(targetParent, missingId, mockPrincipal);
+      assertEquals(1L, firstReadable.getId());
+      assertEquals(0, firstReadable.getPosition());
+    }
+
+    recordManagerStub.makeEmpty(true);
+    assertEquals(
+        "EMPTY", journalController.retrieveEntry(targetParent, 5L, mockPrincipal).getName());
   }
 
   @Test
@@ -389,16 +422,28 @@ public class JournalControllerTest extends SpringTransactionalTest {
     }
 
     public List<Record> getLoadableNotebookEntries(User user, Long notebookId) {
-      List<Record> results = new ArrayList<>();
-      if (!isEmpty) {
-        for (long i = 1L; i < 20; i++) {
-          if (i == 2L || i == 4L || i == 6L) {
-            continue;
-          }
-          results.add(createRecordForStub(i));
+      return getLoadableNotebookEntries(user, getDescendantRecordIdsExcludeFolders(notebookId));
+    }
+
+    @Override
+    public List<Record> getLoadableNotebookEntries(User user, List<Long> notebookEntryIds) {
+      return notebookEntryIds.stream().map(this::get).filter(Objects::nonNull).toList();
+    }
+
+    @Override
+    public NotebookEntryLookup findNotebookEntryById(User user, Long notebookId, Long recordId) {
+      List<Long> ids = getDescendantRecordIdsExcludeFolders(notebookId);
+      int index = ids.indexOf(recordId);
+      if (index >= 0 && get(recordId) != null) {
+        return new NotebookEntryLookup(get(recordId), index);
+      }
+      for (int i = 0; i < ids.size(); i++) {
+        Record candidate = get(ids.get(i));
+        if (candidate != null) {
+          return new NotebookEntryLookup(candidate, i);
         }
       }
-      return results;
+      return NotebookEntryLookup.NONE;
     }
   }
 

@@ -76,6 +76,7 @@ import com.researchspace.model.record.RecordToFolder;
 import com.researchspace.model.record.Snippet;
 import com.researchspace.model.record.StructuredDocument;
 import com.researchspace.model.views.FolderRecordPair;
+import com.researchspace.model.views.NotebookEntryLookup;
 import com.researchspace.model.views.RSpaceDocView;
 import com.researchspace.model.views.RecordCopyResult;
 import com.researchspace.model.views.RecordTypeFilter;
@@ -985,15 +986,7 @@ public class RecordManagerImpl implements RecordManager {
 
   @Override
   public List<Record> getLoadableNotebookEntries(User user, Long notebookId) {
-    List<Long> allRecords = getDescendantRecordIdsExcludeFolders(notebookId);
-    List<Record> readableRecords = new ArrayList<>();
-    for (Long recordId : allRecords) {
-      Record currentRecord = get(recordId);
-      if (isLoadableEntry(user, currentRecord)) {
-        readableRecords.add(currentRecord);
-      }
-    }
-    return readableRecords;
+    return getLoadableNotebookEntries(user, getDescendantRecordIdsExcludeFolders(notebookId));
   }
 
   private boolean isLoadableEntry(User user, Record currentRecord) {
@@ -1506,5 +1499,39 @@ public class RecordManagerImpl implements RecordManager {
   @Override
   public void updateFilePropertyOwnerForMediaFiles(List<Long> mediaIds, String newOwnerUsername) {
     recordDao.updateFilePropertyOwnerForMediaFiles(mediaIds, newOwnerUsername);
+  }
+
+  @Override
+  public List<Record> getLoadableNotebookEntries(User user, List<Long> notebookEntryIds) {
+    List<Record> readableRecords = new ArrayList<>();
+    for (Long recordId : notebookEntryIds) {
+      Record currentRecord = get(recordId);
+      if (isLoadableEntry(user, currentRecord)) {
+        readableRecords.add(currentRecord);
+      }
+    }
+    return readableRecords;
+  }
+
+  @Override
+  public NotebookEntryLookup findNotebookEntryById(User user, Long notebookId, Long recordId) {
+    List<Long> entryIds = getDescendantRecordIdsExcludeFolders(notebookId);
+    int requestedIndex = entryIds.indexOf(recordId);
+    if (requestedIndex >= 0) {
+      Record requested = get(recordId);
+      if (isLoadableEntry(user, requested)) {
+        return new NotebookEntryLookup(requested, requestedIndex);
+      }
+    }
+    for (int index = 0; index < entryIds.size(); index++) {
+      if (index == requestedIndex) {
+        continue;
+      }
+      Record candidate = get(entryIds.get(index));
+      if (isLoadableEntry(user, candidate)) {
+        return new NotebookEntryLookup(candidate, index);
+      }
+    }
+    return NotebookEntryLookup.NONE;
   }
 }
