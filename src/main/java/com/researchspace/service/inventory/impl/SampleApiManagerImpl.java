@@ -257,8 +257,9 @@ public class SampleApiManagerImpl extends InventoryApiManagerImpl<SampleEntity>
   public ApiSampleWithFullSubSamples createNewApiSample(
       ApiSampleWithFullSubSamples apiSample, User user) {
     // first statement, so parallel creates for one user queue on the workbench instead of
-    // deadlocking on its content counts, and recount from fresh data (ADR 0012 D10)
-    containerDao.lockWorkbenchForUser(user);
+    // deadlocking on its content counts, and recount from fresh data (ADR 0012 D10). Must stay the
+    // first statement; see WorkbenchAppendContext.
+    workbenchAppendContext.lockWorkbench(user);
 
     SampleTemplate template = getSampleTemplateIfExists(apiSample, user);
 

@@ -24,6 +24,10 @@ import org.springframework.stereotype.Repository;
 public class ContainerDaoHibernateImpl extends InventoryDaoHibernate<Container, Long>
     implements ContainerDao {
 
+  /** Public so tests can read this query's execution count from Hibernate statistics. */
+  public static final String MAX_LOCATION_COORD_X_HQL =
+      "select coalesce(max(l.coordX), 0) from ContainerLocation l where l.container.id = :id";
+
   @Autowired protected IRecordFactory recordFactory;
 
   public ContainerDaoHibernateImpl(Class<Container> persistentClass) {
@@ -196,6 +200,15 @@ public class ContainerDaoHibernateImpl extends InventoryDaoHibernate<Container, 
             .addScalar("containerId", StandardBasicTypes.LONG)
             .setParameter("userId", user.getId())
             .uniqueResult();
+  }
+
+  @Override
+  public int getMaxLocationCoordX(Long containerId) {
+    return sessionFactory
+        .getCurrentSession()
+        .createQuery(MAX_LOCATION_COORD_X_HQL, Integer.class)
+        .setParameter("id", containerId)
+        .uniqueResult();
   }
 
   @Override

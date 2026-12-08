@@ -80,5 +80,14 @@ public interface ContainerDao extends GenericDao<Container, Long> {
    */
   Long lockWorkbenchForUser(User user);
 
+  /**
+   * The highest {@code coordX} among the container's locations, read without loading the {@code
+   * locations} collection. An HQL query, so locations added earlier in the transaction are flushed
+   * first and counted.
+   *
+   * @return the highest coordX, or 0 if the container has no locations
+   */
+  int getMaxLocationCoordX(Long containerId);
+
   List<Container> getAllUsingImage(FileProperty fileProperty);
 }
