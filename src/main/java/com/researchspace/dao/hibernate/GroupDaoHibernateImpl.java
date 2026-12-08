@@ -5,6 +5,7 @@ import com.researchspace.core.util.SearchResultsImpl;
 import com.researchspace.core.util.SortOrder;
 import com.researchspace.dao.GenericDaoHibernate;
 import com.researchspace.dao.GroupDao;
+import com.researchspace.model.Community;
 import com.researchspace.model.Group;
 import com.researchspace.model.GroupType;
 import com.researchspace.model.PaginationCriteria;
@@ -12,6 +13,7 @@ import com.researchspace.model.RoleInGroup;
 import com.researchspace.model.User;
 import com.researchspace.model.dtos.GroupSearchCriteria;
 import com.researchspace.model.sort.GroupSort;
+import com.researchspace.model.views.GroupListResult;
 import com.researchspace.model.views.UserView;
 import jakarta.persistence.criteria.CriteriaBuilder;
 import jakarta.persistence.criteria.CriteriaQuery;
@@ -20,6 +22,7 @@ import jakarta.persistence.criteria.JoinType;
 import jakarta.persistence.criteria.Path;
 import jakarta.persistence.criteria.Predicate;
 import jakarta.persistence.criteria.Root;
+import jakarta.persistence.criteria.Subquery;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
@@ -146,6 +149,28 @@ public class GroupDaoHibernateImpl extends GenericDaoHibernate<Group, Long> impl
   }
 
   @Override
+  public List<GroupListResult> listIdsAndDisplayNames(
+      PaginationCriteria<Group> pgCrit, Long communityAdminId) {
+    CriteriaBuilder builder = getSession().getCriteriaBuilder();
+    CriteriaQuery<GroupListResult> query = builder.createQuery(GroupListResult.class);
+    Root<Group> root = query.from(Group.class);
+    query.select(builder.construct(GroupListResult.class, root.get("id"), root.get("displayName")));
+    List<Predicate> predicates = buildGroupPredicates(pgCrit, builder, root);
+    if (communityAdminId != null) {
+      Subquery<Long> adminCommunity = query.subquery(Long.class);
+      Root<Community> community = adminCommunity.from(Community.class);
+      adminCommunity
+          .select(builder.min(community.<Long>get("id")))
+          .where(builder.equal(community.join("admins").get("id"), communityAdminId));
+      predicates.add(builder.equal(root.join("communities").get("id"), adminCommunity));
+      query.distinct(true);
+    }
+    query.where(predicates.toArray(new Predicate[0]));
+    applyGroupOrder(pgCrit, builder, root, query);
+    return getSession().createQuery(query).list();
+  }
+
+  @Override
   public Group getByUniqueName(String uniqueName) {
     return getSession()
         .createQuery("from Group where uniqueName=:uniqueName", Group.class)
@@ -250,10 +275,18 @@ public class GroupDaoHibernateImpl extends GenericDaoHibernate<Group, Long> impl
         path = root.get("displayName");
         break;
     }
+    // display names and other sort columns are not unique, so ties are broken by id
+    Path<?> idPath = root.get("id");
     if (SortOrder.ASC.equals(pgCrit.getSortOrder())) {
-      query.orderBy(builder.asc(path));
+      query.orderBy(
+          sort == GroupSort.ID
+              ? List.of(builder.asc(path))
+              : List.of(builder.asc(path), builder.asc(idPath)));
     } else {
-      query.orderBy(builder.desc(path));
+      query.orderBy(
+          sort == GroupSort.ID
+              ? List.of(builder.desc(path))
+              : List.of(builder.desc(path), builder.desc(idPath)));
     }
   }
 

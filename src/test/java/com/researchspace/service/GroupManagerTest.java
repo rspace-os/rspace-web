@@ -19,6 +19,7 @@ import static org.mockito.MockitoAnnotations.openMocks;
 
 import com.researchspace.Constants;
 import com.researchspace.core.testutil.CoreTestUtils;
+import com.researchspace.core.util.SortOrder;
 import com.researchspace.model.Community;
 import com.researchspace.model.DefaultGroupNamingStrategy;
 import com.researchspace.model.Group;
@@ -45,13 +46,18 @@ import com.researchspace.model.record.Record;
 import com.researchspace.model.record.StructuredDocument;
 import com.researchspace.model.system.SystemProperty;
 import com.researchspace.model.system.SystemPropertyValue;
+import com.researchspace.model.views.GroupListResult;
 import com.researchspace.service.impl.UserContentUpdater;
 import com.researchspace.testutils.SpringTransactionalTest;
 import com.researchspace.testutils.TestFactory;
 import com.researchspace.testutils.TestGroup;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Set;
 import org.apache.shiro.authz.AuthorizationException;
+import org.hibernate.stat.EntityStatistics;
+import org.hibernate.stat.Statistics;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
@@ -324,6 +330,125 @@ public class GroupManagerTest extends SpringTransactionalTest {
     communityMgr.addGroupToCommunity(g1.getId(), comm.getId(), communityAdmin);
     // now can see the added group
     assertThat(grpMgr.list(communityAdmin, pgCrit).getResults()).hasSize(1);
+  }
+
+  @Test
+  public void listGroupIdsAndNamesMatchesGroupListing() {
+    User pi = createAndSaveUserIfNotExists(getRandomAlphabeticString("pi"), Constants.PI_ROLE);
+    initialiseContentWithEmptyContent(pi);
+    Group g1 = createGroup(getRandomAlphabeticString("pickerA"), pi);
+    Group g2 = createGroup(getRandomAlphabeticString("pickerB"), pi);
+    createGroup(getRandomAlphabeticString("pickerC"), pi);
+    User communityAdmin = createAndSaveAdminUser();
+    Community comm = createAndSaveCommunity(communityAdmin, getRandomAlphabeticString("comm"));
+    logoutAndLoginAs(communityAdmin);
+    communityMgr.addGroupToCommunity(g1.getId(), comm.getId(), communityAdmin);
+    communityMgr.addGroupToCommunity(g2.getId(), comm.getId(), communityAdmin);
+    User adminWithoutCommunity = createAndSaveAdminUser();
+
+    for (SortOrder order : SortOrder.values()) {
+      for (User subject : List.of(getSysAdminUser(), communityAdmin, adminWithoutCommunity, pi)) {
+        assertEquals(
+            listedByGroupListing(subject, null, order),
+            grpMgr.listGroupIdsAndNames(subject, groupPickerCriteria(null, order)));
+      }
+    }
+    assertThat(
+            grpMgr.listGroupIdsAndNames(communityAdmin, groupPickerCriteria(null, SortOrder.ASC)))
+        .extracting(GroupListResult::getId)
+        .containsExactly(g1.getId(), g2.getId());
+    assertThat(
+            grpMgr.listGroupIdsAndNames(
+                adminWithoutCommunity, groupPickerCriteria(null, SortOrder.DESC)))
+        .isEmpty();
+  }
+
+  @Test
+  public void listGroupIdsAndNamesBreaksDisplayNameTiesById() {
+    User pi = createAndSaveUserIfNotExists(getRandomAlphabeticString("pi"), Constants.PI_ROLE);
+    initialiseContentWithEmptyContent(pi);
+    String sameName = getRandomAlphabeticString("same");
+    Long first = createGroupNamed(sameName, pi).getId();
+    Long second = createGroupNamed(sameName, pi).getId();
+
+    for (SortOrder order : SortOrder.values()) {
+      List<Long> sameNameIds =
+          grpMgr.listGroupIdsAndNames(getSysAdminUser(), groupPickerCriteria(null, order)).stream()
+              .filter(group -> sameName.equals(group.getDisplayName()))
+              .map(GroupListResult::getId)
+              .toList();
+      assertEquals(
+          order == SortOrder.ASC ? List.of(first, second) : List.of(second, first), sameNameIds);
+    }
+  }
+
+  @Test
+  public void listGroupIdsAndNamesFallsBackForOtherSorts() {
+    User pi = createAndSaveUserIfNotExists(getRandomAlphabeticString("pi"), Constants.PI_ROLE);
+    initialiseContentWithEmptyContent(pi);
+    createGroup(getRandomAlphabeticString("pickerA"), pi);
+    createGroup(getRandomAlphabeticString("pickerB"), pi);
+    User sysadmin = getSysAdminUser();
+
+    for (String orderBy : List.of("memberCount", "owner")) {
+      assertEquals(
+          listedByGroupListing(sysadmin, orderBy, SortOrder.ASC),
+          grpMgr.listGroupIdsAndNames(sysadmin, groupPickerCriteria(orderBy, SortOrder.ASC)));
+    }
+  }
+
+  @Test
+  public void listGroupIdsAndNamesRunsOneQueryAndLoadsNoEntities() throws Exception {
+    User pi = createAndSaveUserIfNotExists(getRandomAlphabeticString("pi"), Constants.PI_ROLE);
+    initialiseContentWithEmptyContent(pi);
+    Group g1 = createGroup(getRandomAlphabeticString("pickerA"), pi);
+    addUsersToGroup(pi, g1);
+    User communityAdmin = createAndSaveAdminUser();
+    Community comm = createAndSaveCommunity(communityAdmin, getRandomAlphabeticString("comm"));
+    logoutAndLoginAs(communityAdmin);
+    communityMgr.addGroupToCommunity(g1.getId(), comm.getId(), communityAdmin);
+
+    for (User subject : List.of(getSysAdminUser(), communityAdmin)) {
+      List<List<GroupListResult>> listed = new ArrayList<>();
+      EntityStatistics groupStats =
+          entityStatisticsFor(
+              Group.class,
+              () ->
+                  listed.add(
+                      grpMgr.listGroupIdsAndNames(
+                          subject, groupPickerCriteria(null, SortOrder.DESC))));
+      Statistics stats = sessionFactory.getStatistics();
+      assertThat(listed.get(0)).extracting(GroupListResult::getId).contains(g1.getId());
+      assertEquals(1, stats.getPrepareStatementCount());
+      assertEquals(0, groupStats.getLoadCount());
+      assertEquals(0, stats.getEntityStatistics(UserGroup.class.getName()).getLoadCount());
+    }
+  }
+
+  private Group createGroupNamed(String displayName, User pi) {
+    Group group = createGroup(getRandomAlphabeticString("grp"), pi);
+    group.setDisplayName(displayName);
+    return grpdao.save(group);
+  }
+
+  private PaginationCriteria<Group> groupPickerCriteria(String orderBy, SortOrder order) {
+    PaginationCriteria<Group> pgCrit = new PaginationCriteria<>(Group.class);
+    pgCrit.setOrderBy(orderBy);
+    pgCrit.setSortOrder(order);
+    pgCrit.setGetAllResults();
+    return pgCrit;
+  }
+
+  private List<GroupListResult> listedByGroupListing(
+      User subject, String orderBy, SortOrder order) {
+    PaginationCriteria<Group> pgCrit = groupPickerCriteria(orderBy, order);
+    GroupSearchCriteria filter = new GroupSearchCriteria();
+    filter.setFilterByCommunity(true);
+    filter.setLoadCommunity(true);
+    pgCrit.setSearchCriteria(filter);
+    return grpMgr.list(subject, pgCrit).getResults().stream()
+        .map(group -> new GroupListResult(group.getId(), group.getDisplayName()))
+        .toList();
   }
 
   @Test
