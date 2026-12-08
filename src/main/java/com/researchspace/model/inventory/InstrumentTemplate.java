@@ -23,7 +23,7 @@ import org.hibernate.search.mapper.pojo.mapping.definition.annotation.Indexed;
 @Indexed
 public class InstrumentTemplate extends InstrumentEntity {
 
-  private static final String TEMPLATE_MOVE_NOT_ALLOWED =
+  static final String TEMPLATE_MOVE_NOT_ALLOWED =
       "InstrumentTemplate cannot be moved or attached to containers";
 
   /**

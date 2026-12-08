@@ -279,10 +279,7 @@ public class ContainerApiManagerImpl extends InventoryApiManagerImpl<Container>
 
   private void setWorkbenchAsParentForNewContainer(Container container, User user) {
     Container workbench = containerDao.getWorkbenchForUser(user);
-    if (container.getParentContainer() == null) {
-      container.moveToNewParent(workbench);
-      container.setLastMoveDate(null); // for containers created in workspace don't start move timer
-    }
+    setWorkbenchAsParentForNewInventoryRecord(workbench, container);
   }
 
   private void publishAuditEventsForCreatedContainer(User user, Container container) {
