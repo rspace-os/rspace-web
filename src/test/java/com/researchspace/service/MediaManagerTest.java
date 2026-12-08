@@ -27,6 +27,7 @@ import com.researchspace.model.permissions.IPermissionUtils;
 import com.researchspace.model.permissions.PermissionType;
 import com.researchspace.model.record.BaseRecord;
 import com.researchspace.model.record.StructuredDocument;
+import com.researchspace.service.impl.EcatMediaFactory;
 import com.researchspace.testutils.RSpaceTestUtils;
 import com.researchspace.testutils.SpringTransactionalTest;
 import com.researchspace.testutils.TestFactory;
@@ -34,7 +35,6 @@ import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.FileInputStream;
-import java.io.FileNotFoundException;
 import java.io.FilterInputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -49,11 +49,27 @@ import org.apache.commons.lang3.StringUtils;
 import org.apache.shiro.authz.AuthorizationException;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.core.io.DefaultResourceLoader;
+import org.springframework.core.io.FileSystemResource;
+import org.springframework.core.io.Resource;
+import org.springframework.core.io.ResourceLoader;
+import org.springframework.test.util.AopTestUtils;
 
 public class MediaManagerTest extends SpringTransactionalTest {
 
   private @Autowired IPermissionUtils permissionUtils;
   private @Autowired RSMathManager mathMgr;
+  private @Autowired IMediaFactory mediaFactory;
+  private @Autowired ResourceLoader resourceLoader;
+
+  /** Resolves application paths against the webapp folder, as the servlet context does. */
+  private static final ResourceLoader WEBAPP_RESOURCES =
+      new DefaultResourceLoader() {
+        @Override
+        protected Resource getResourceByPath(String path) {
+          return new FileSystemResource("src/main/webapp" + path);
+        }
+      };
 
   @Test
   public void saveChemElementRequiresPermissionOnParentRecord() throws Exception {
@@ -236,25 +252,33 @@ public class MediaManagerTest extends SpringTransactionalTest {
     byte[] headerOnly = Arrays.copyOf(jpeg, indexOfFirstScan(jpeg));
     byte[] half = Arrays.copyOf(jpeg, jpeg.length / 2);
 
-    // the 2000 px width is read, scaling the missing pixels fails, and the default icon
-    // that replaces them is not on the test classpath
-    assertThrows(
-        FileNotFoundException.class,
-        () ->
-            mediaMgr.saveNewImage(
-                "headerOnly.jpg", new ByteArrayInputStream(headerOnly), user, null));
+    EcatMediaFactory factory = AopTestUtils.getTargetObject(mediaFactory);
+    factory.setResourceLoader(WEBAPP_RESOURCES);
+    try {
+      // the size is read, the missing pixels can't be scaled, so the 128 px jpg icon is used
+      EcatImage headerOnlyImage =
+          mediaMgr.saveNewImage("headerOnly.jpg", new ByteArrayInputStream(headerOnly), user, null);
+      assertEquals(2000, headerOnlyImage.getWidth());
+      assertEquals(1908, headerOnlyImage.getHeight());
+      assertEquals(128, headerOnlyImage.getWidthResized());
+      assertEquals(128, headerOnlyImage.getHeightResized());
+      assertNotNull(headerOnlyImage.getWorkingImageFP());
+      assertNotNull(headerOnlyImage.getThumbnailImageFP());
 
-    EcatImage original =
-        mediaMgr.saveNewImage("spray.jpg", new ByteArrayInputStream(jpeg), user, null);
-    EcatImage replaced =
-        (EcatImage)
-            mediaMgr.updateMediaFile(
-                original.getId(), new ByteArrayInputStream(half), "half.jpg", user, null);
-    assertEquals(2, replaced.getVersion());
-    assertEquals(2000, replaced.getWidth());
-    assertEquals(1908, replaced.getHeight());
-    assertNotNull(replaced.getWorkingImageFP());
-    assertNotNull(replaced.getThumbnailImageFP());
+      EcatImage original =
+          mediaMgr.saveNewImage("spray.jpg", new ByteArrayInputStream(jpeg), user, null);
+      EcatImage replaced =
+          (EcatImage)
+              mediaMgr.updateMediaFile(
+                  original.getId(), new ByteArrayInputStream(half), "half.jpg", user, null);
+      assertEquals(2, replaced.getVersion());
+      assertEquals(2000, replaced.getWidth());
+      assertEquals(1908, replaced.getHeight());
+      assertNotNull(replaced.getWorkingImageFP());
+      assertNotNull(replaced.getThumbnailImageFP());
+    } finally {
+      factory.setResourceLoader(resourceLoader);
+    }
   }
 
   private static int indexOfFirstScan(byte[] jpeg) {
