@@ -2,6 +2,7 @@ package com.researchspace.service.impl;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
@@ -295,6 +296,28 @@ public class RecordSharingManagerImplTest { // } extends SpringTransactionalTest
         .containsExactlyInAnyOrderElementsOf(expected);
     Set<String> persisted = ReflectionTestUtils.invokeMethod(u, "getPermissionStrings");
     assertEquals(expected, persisted);
+  }
+
+  @Test
+  public void threeIdsInOnePermKeepOtherConstraintsOnRetainedIds() {
+    stubPermissionUpdate();
+    u.addPermission(
+        "RECORD:READ:id=" + docId01 + "," + docId02 + "," + docId03 + "&property_owner=someone");
+    ErrorList el = recordSharingManager.updatePermissionForRecord(1L, "WRITE", "unused");
+
+    assertEquals(null, el);
+    List<ConstraintBasedPermission> retained =
+        u.getPermissions().stream()
+            .map(ConstraintBasedPermission.class::cast)
+            .filter(p -> p.getActions().contains(PermissionType.READ))
+            .toList();
+    assertThat(retained)
+        .extracting(ConstraintBasedPermission::getString)
+        .containsExactlyInAnyOrder(
+            "RECORD:READ:id=" + docId02 + "&property_owner=someone",
+            "RECORD:READ:id=" + docId03 + "&property_owner=someone");
+    assertNotSame(
+        retained.get(0).getPropertyConstraints(), retained.get(1).getPropertyConstraints());
   }
 
   // The following four tests ("test...TwoIDsInOnePerm") test for the issue

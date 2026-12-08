@@ -480,7 +480,6 @@ public class RecordSharingManagerImpl implements RecordSharingManager {
       for (ConstraintBasedPermission p : permsToUpdate) {
         // First of all, simply remove that permission.
         Set<Long> originalIds = p.getIdConstraint().getId();
-        String originalPermission = p.getString();
         userOrGroup.removePermission(p);
         removedAcls.add(toACLElement(userOrGroup, p));
 
@@ -493,6 +492,7 @@ public class RecordSharingManagerImpl implements RecordSharingManager {
           IdConstraint newConstraint = new IdConstraint(sharedDocId);
           p.setIdConstraint(newConstraint);
           userOrGroup.removePermission(p);
+          String singleIdPermission = p.getString();
 
           // Add the permissions one at a time, as this is how they
           // should be stored on the user. Each needs its own object, as
@@ -501,7 +501,7 @@ public class RecordSharingManagerImpl implements RecordSharingManager {
             if (!sharedDocId.equals(originalId)) {
               ConstraintBasedPermission single =
                   ConstraintPermissionResolver.populatePermssion(
-                      new ConstraintBasedPermission(), originalPermission);
+                      new ConstraintBasedPermission(), singleIdPermission);
               single.setIdConstraint(new IdConstraint(originalId));
               userOrGroup.addPermission(single);
             }
