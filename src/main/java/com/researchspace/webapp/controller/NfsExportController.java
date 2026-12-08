@@ -8,6 +8,7 @@ import com.researchspace.model.core.GlobalIdentifier;
 import com.researchspace.model.dtos.ExportSelection;
 import com.researchspace.model.dtos.export.ExportArchiveDialogConfigDTO;
 import com.researchspace.netfiles.NfsClient;
+import com.researchspace.netfiles.NfsExportLinkScanner;
 import com.researchspace.netfiles.NfsExportPlan;
 import com.researchspace.service.NfsExportManager;
 import com.researchspace.service.archive.ExportImport;
@@ -44,6 +45,8 @@ public class NfsExportController extends BaseController {
   @Autowired private ExportImport exportManager;
 
   @Autowired private NfsExportManager nfsExportManager;
+
+  @Autowired private NfsExportLinkScanner nfsExportLinkScanner;
 
   private @Autowired ArchiveExportPlanner archivePlanner;
 
@@ -120,7 +123,7 @@ public class NfsExportController extends BaseController {
 
     Map<Long, NfsClient> nfsClients = nfsController.retrieveNfsClientsMapFromSession(request);
     IArchiveExportConfig archiveExportConfig = exportDialogConfig.toArchiveExportConfig();
-    nfsExportManager.scanFileSystemsForFoundNfsLinks(plan, nfsClients, archiveExportConfig);
+    nfsExportLinkScanner.scanFileSystemsForFoundNfsLinks(plan, nfsClients, archiveExportConfig);
 
     return ResponseEntity.ok(plan);
   }

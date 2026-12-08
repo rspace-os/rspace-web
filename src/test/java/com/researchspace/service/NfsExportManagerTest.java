@@ -13,10 +13,10 @@ import com.researchspace.model.netfiles.NfsFileStore;
 import com.researchspace.model.netfiles.NfsFileSystem;
 import com.researchspace.model.record.StructuredDocument;
 import com.researchspace.netfiles.NfsClient;
+import com.researchspace.netfiles.NfsExportLinkScanner;
 import com.researchspace.netfiles.NfsExportPlan;
 import com.researchspace.netfiles.NfsFileDetails;
 import com.researchspace.netfiles.NfsTarget;
-import com.researchspace.service.impl.NfsExportManagerImpl;
 import com.researchspace.testutils.NetFilesTestFactory;
 import com.researchspace.testutils.SpringTransactionalTest;
 import java.io.IOException;
@@ -32,6 +32,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 public class NfsExportManagerTest extends SpringTransactionalTest {
 
   @Autowired private NfsExportManager nfsExportManager;
+
+  @Autowired private NfsExportLinkScanner nfsExportLinkScanner;
 
   @Autowired private DiskSpaceChecker diskSpaceChecker;
 
@@ -138,13 +140,13 @@ public class NfsExportManagerTest extends SpringTransactionalTest {
         .thenReturn(testFileDetails);
 
     // scan should check the files, find both but second with connected 'not available' msg
-    nfsExportManager.scanFileSystemsForFoundNfsLinks(exportPlan, nfsClients, null);
+    nfsExportLinkScanner.scanFileSystemsForFoundNfsLinks(exportPlan, nfsClients, null);
     assertThat(exportPlan.getCheckedNfsLinks()).hasSize(2);
     assertThat(exportPlan.getFoundFileSystems().get(0).getCheckedNfsLinks()).hasSize(2);
     Map<String, String> messages = exportPlan.getCheckedNfsLinkMessages();
     assertThat(messages).hasSize(1);
     assertEquals(
-        messageSource.getMessage(NfsExportManagerImpl.RESOURCE_NOT_ACCESSIBLE_MSG_KEY),
+        messageSource.getMessage(NfsExportLinkScanner.RESOURCE_NOT_ACCESSIBLE_MSG_KEY),
         messages.values().iterator().next());
     assertThat(messages.keySet().iterator().next()).endsWith("test_moved.txt");
     assertThat(exportPlan.getFoundFileSystems().get(0).getCheckedNfsLinkMessages()).hasSize(1);

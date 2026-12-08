@@ -1,4 +1,4 @@
-package com.researchspace.service.impl;
+package com.researchspace.netfiles;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -14,10 +14,6 @@ import com.researchspace.model.netfiles.NfsClientType;
 import com.researchspace.model.netfiles.NfsElement;
 import com.researchspace.model.netfiles.NfsFileStore;
 import com.researchspace.model.netfiles.NfsFileSystem;
-import com.researchspace.netfiles.NfsClient;
-import com.researchspace.netfiles.NfsExportPlan;
-import com.researchspace.netfiles.NfsFileDetails;
-import com.researchspace.netfiles.NfsTarget;
 import com.researchspace.service.DiskSpaceChecker;
 import com.researchspace.service.FilestoreAclChecker;
 import com.researchspace.service.JsonMessageSource;
@@ -27,14 +23,13 @@ import java.util.Collections;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.test.util.ReflectionTestUtils;
 
-class NfsExportManagerImplTest {
+class NfsExportLinkScannerTest {
 
   private static final long FS_ID = 11L;
   private static final long FILESTORE_ID = 21L;
 
-  private NfsExportManagerImpl manager;
+  private NfsExportLinkScanner scanner;
   private NfsClient nfsClient;
   private NfsFileSystem fileSystem;
   private NfsFileStore fileStore;
@@ -46,12 +41,9 @@ class NfsExportManagerImplTest {
 
   @BeforeEach
   void setUp() {
-    manager = new NfsExportManagerImpl();
     FilestoreAclChecker aclChecker = GalleryFilestoreTestUtils.filestoreAclCheckerForTest();
-    manager.setAclChecker(aclChecker);
     messages = new MessageSourceUtils(new JsonMessageSource());
-    manager.setMessages(messages);
-    ReflectionTestUtils.setField(manager, "diskSpaceChecker", mock(DiskSpaceChecker.class));
+    scanner = new NfsExportLinkScanner(aclChecker, messages, mock(DiskSpaceChecker.class));
 
     nfsClient = mock(NfsClient.class);
     when(nfsClient.isUserLoggedIn()).thenReturn(true);
@@ -85,12 +77,12 @@ class NfsExportManagerImplTest {
     fileSystem.setReadAllowlist("alice");
     fileSystem.setWriteAllowlist(null);
 
-    manager.scanFileSystemsForFoundNfsLinks(plan, nfsClients, exportConfig);
+    scanner.scanFileSystemsForFoundNfsLinks(plan, nfsClients, exportConfig);
 
     assertThat(plan.getCheckedNfsLinkMessages())
         .containsEntry(
             FS_ID + "_/test.txt",
-            messages.getMessage(NfsExportManagerImpl.RESOURCE_NOT_ACCESSIBLE_MSG_KEY));
+            messages.getMessage(NfsExportLinkScanner.RESOURCE_NOT_ACCESSIBLE_MSG_KEY));
     verify(nfsClient, never()).queryForNfsFile(any(NfsTarget.class));
   }
 
@@ -103,7 +95,7 @@ class NfsExportManagerImplTest {
     details.setFileSystemFullPath("/test.txt");
     when(nfsClient.queryForNfsFile(any(NfsTarget.class))).thenReturn(details);
 
-    manager.scanFileSystemsForFoundNfsLinks(plan, nfsClients, exportConfig);
+    scanner.scanFileSystemsForFoundNfsLinks(plan, nfsClients, exportConfig);
 
     verify(nfsClient).queryForNfsFile(any(NfsTarget.class));
   }
@@ -117,7 +109,7 @@ class NfsExportManagerImplTest {
     details.setFileSystemFullPath("/test.txt");
     when(nfsClient.queryForNfsFile(any(NfsTarget.class))).thenReturn(details);
 
-    manager.scanFileSystemsForFoundNfsLinks(plan, nfsClients, null);
+    scanner.scanFileSystemsForFoundNfsLinks(plan, nfsClients, null);
 
     verify(nfsClient).queryForNfsFile(any(NfsTarget.class));
   }
