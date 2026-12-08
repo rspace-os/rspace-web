@@ -46,6 +46,7 @@ import type { CoreFetcherArgs } from "../definitions/Search";
 import type { AdjustableTableRow, AdjustableTableRowOptions } from "../definitions/Tables";
 import type { Tag } from "../definitions/Tag";
 import getRootStore from "../stores/getRootStore";
+import type { EvictableImageHolder, ImageLease } from "../stores/ImageStore";
 import { type AttachmentJson, newExistingAttachment } from "./AttachmentModel";
 import { GeneratedBarcode, PersistedBarcode } from "./Barcode";
 import type { ContainerInContainerParams } from "./ContainerModel";
@@ -96,9 +97,13 @@ type FullImageName = Exclude<ImageName, "thumbnail">;
 
 type ImageRequest = {
   link: string;
-  promise: Promise<BlobUrl>;
+  /** Settles after the request has updated the field; rejects when the download fails. */
+  promise: Promise<void>;
+  /*
+   * "fulfilled" only means the download succeeded: the lease is released once
+   * the field is updated, so the blob URL may since have been evicted.
+   */
   state: "pending" | "fulfilled" | "rejected";
-  blobUrl?: BlobUrl;
   error?: unknown;
   /** Value of imageSettleSeq when this request settled. */
   settledSeq?: number;
@@ -215,6 +220,7 @@ type ResultAttrs = {
 export default class InventoryBaseRecord
   implements
     InventoryRecord,
+    EvictableImageHolder,
     AdjustableTableRow<string>,
     HasEditableFields<InventoryBaseRecordEditableFields>,
     HasUneditableFields<InventoryBaseRecordUneditableFields>
@@ -234,6 +240,7 @@ export default class InventoryBaseRecord
   currentlyVisibleFields: Set<string>;
   // @ts-expect-error currentlyEditableFields is initialised by populateFromJson
   currentlyEditableFields: Set<string>;
+  // A component showing image (or locationsImage) must pin it with useRetainedImage.
   image: InventoryBaseRecordEditableFields["image"] = null;
   thumbnail: Thumbnail = null;
   tags: InventoryBaseRecordEditableFields["tags"] = [];
@@ -280,6 +287,8 @@ export default class InventoryBaseRecord
   private imageRequests: Partial<Record<ImageName, ImageRequest>> = {};
   // The link whose blob each image field currently shows.
   private appliedImageLink: Partial<Record<ImageName, string | null>> = {};
+  // Mounted components showing each full image; while any is, it is not evicted.
+  private imagePins: Record<FullImageName, number> = { image: 0, locationsImage: 0 };
   /** The user-facing version of the record, bumped on every content edit. */
   version: number | null = null;
   /**
@@ -555,8 +564,9 @@ export default class InventoryBaseRecord
   }
 
   /*
-   * Cancel drops the upload and puts the saved image back. ImageStore normally
-   * still has the saved image's blob, so this normally makes no network request.
+   * Cancel drops the upload and puts the saved image back. ImageStore often
+   * still has the saved image's blob, but it may have been evicted while the
+   * upload was on the field, so this can refetch it.
    */
   private restoreServerImages(): void {
     this.clearPendingUploads();
@@ -1001,9 +1011,18 @@ export default class InventoryBaseRecord
           lockReleased = await this.releaseLock(silent);
         }
 
-        if (this.state === "create" || lockReleased) {
+        const wasCreate = this.state === "create";
+        if (wasCreate || lockReleased) {
           doSetEditing();
-          runInAction(() => this.restoreServerImages());
+          runInAction(() => {
+            this.restoreServerImages();
+            /*
+             * A draft is never shown again once cancelled, or once create() has
+             * saved it as a separate record and calls this as its teardown.
+             */
+            if (wasCreate) this.releaseImages();
+          });
+          getRootStore().imageStore.trim();
           // will clear interval
           this.handleLockExpiry(0);
           this.setAttributes({
@@ -1183,6 +1202,7 @@ export default class InventoryBaseRecord
         );
       }
       newRecord.attachments = data.attachments;
+      // Also releases this draft's images, which newRecord does not share.
       await this.setEditing(false);
       await searchStore.search.setActiveResult(newRecord);
       uiStore.addAlert(
@@ -1601,7 +1621,7 @@ export default class InventoryBaseRecord
    * Rejects when the download fails. Only the latest request for a field may
    * update it, and never over an upload of the current edit.
    */
-  fetchImage(name: ImageName): Promise<BlobUrl | null> {
+  fetchImage(name: ImageName): Promise<void> {
     const link = this._links[name];
     if (!link) {
       runInAction(() => {
@@ -1612,40 +1632,102 @@ export default class InventoryBaseRecord
         }
         this.setImageLoading(name, false);
       });
-      return Promise.resolve(null);
+      return Promise.resolve();
     }
     const existing = this.imageRequests[name];
     if (existing?.state === "pending" && existing.link === link) return existing.promise;
 
-    const request: ImageRequest = {
-      link,
-      promise: getRootStore().imageStore.fetchImage(link),
-      state: "pending",
-      handled: false,
-    };
-    this.imageRequests[name] = request;
-    const settle = action((outcome: { blobUrl: BlobUrl } | { error: unknown }) => {
+    const { imageStore } = getRootStore();
+    const lease: Promise<ImageLease> =
+      name === "thumbnail"
+        ? imageStore.fetchImage(link).then((blobUrl) => ({ blobUrl, attach: () => {}, release: () => {} }))
+        : imageStore.acquireImage(link);
+    const settle = action((outcome: { lease: ImageLease } | { error: unknown }) => {
       imageSettleSeq += 1;
       request.settledSeq = imageSettleSeq;
-      if ("blobUrl" in outcome) {
+      if ("lease" in outcome) {
         request.state = "fulfilled";
-        request.blobUrl = outcome.blobUrl;
       } else {
         request.state = "rejected";
         request.error = outcome.error;
       }
-      if (this.imageRequests[name] !== request) return;
-      this.setImageLoading(name, false);
-      if ("blobUrl" in outcome && this._links[name] === link && !this.pendingUpload(name)) {
-        this.setImageField(name, outcome.blobUrl);
-        this.appliedImageLink[name] = link;
+      try {
+        if (this.imageRequests[name] !== request) return;
+        this.setImageLoading(name, false);
+        if ("lease" in outcome && this._links[name] === link && !this.pendingUpload(name)) {
+          this.setImageField(name, outcome.lease.blobUrl);
+          this.appliedImageLink[name] = link;
+          if (name !== "thumbnail") outcome.lease.attach(this, name);
+        }
+      } finally {
+        if ("lease" in outcome) outcome.lease.release();
       }
     });
-    void request.promise.then(
-      (blobUrl) => settle({ blobUrl }),
-      (error: unknown) => settle({ error }),
-    );
+    const request: ImageRequest = {
+      link,
+      promise: lease.then(
+        (l) => settle({ lease: l }),
+        (error: unknown) => {
+          settle({ error });
+          throw error;
+        },
+      ),
+      state: "pending",
+      handled: false,
+    };
+    // Callers that do not wait must not see an unhandled rejection; those that do still do.
+    request.promise.catch(() => {});
+    this.imageRequests[name] = request;
     return request.promise;
+  }
+
+  /**
+   * Fetches a full image again when it has been evicted (the field is empty
+   * but the record has a link), with its loading flag raised until it settles.
+   * Rejects when the download fails.
+   */
+  async ensureImage(name: FullImageName): Promise<void> {
+    if (this.imageField(name) !== null || !this._links[name]) return;
+    runInAction(() => this.setImageLoading(name, true));
+    await this.fetchImage(name);
+  }
+
+  /** Keeps the shown full image from being evicted until the returned function is called. */
+  retainImage(name: FullImageName): () => void {
+    this.imagePins[name] += 1;
+    let released = false;
+    return () => {
+      if (released) return;
+      released = true;
+      this.imagePins[name] -= 1;
+      getRootStore().imageStore.trim();
+    };
+  }
+
+  canEvictImage(name: FullImageName, blobUrl: BlobUrl): boolean {
+    if (this.imageField(name) !== blobUrl) return true;
+    return !(this.imagePins[name] > 0 || this.editing || this.id === null || this.pendingUpload(name));
+  }
+
+  releaseEvictedImage(name: FullImageName, blobUrl: BlobUrl): void {
+    runInAction(() => {
+      if (this.imageField(name) !== blobUrl) return;
+      this.setImageField(name, null);
+      this.appliedImageLink[name] = null;
+    });
+  }
+
+  /** Drops this record's full images, other than uploads, so they can be evicted. */
+  releaseImages(): void {
+    runInAction(() => {
+      for (const name of this.fullImageNames()) {
+        if (!this.pendingUpload(name)) {
+          this.setImageField(name, null);
+          this.appliedImageLink[name] = null;
+        }
+      }
+    });
+    getRootStore().imageStore.trim();
   }
 
   /**
@@ -1673,43 +1755,59 @@ export default class InventoryBaseRecord
   }
 
   /**
-   * The full image a copy of this record should carry: the upload of the
-   * current edit, the server's image, or none. Rejects when the server's image
-   * cannot be downloaded, so a copy never silently drops it.
+   * Calls fn once with the full image a copy of this record should carry: the
+   * upload of the current edit, the server's image, or none. The server's
+   * image stays valid until fn settles. Rejects when the server's image cannot
+   * be downloaded, so a copy never silently drops it.
    */
-  async currentFullImage(): Promise<FullImage> {
+  async withFullImage<T>(fn: (image: FullImage) => Promise<T>): Promise<T> {
+    const { imageStore } = getRootStore();
     const startSeq = imageSettleSeq;
-    for (let pass = 0; pass < 3; pass++) {
+    for (let pass = 0; pass < 3; ) {
       const upload = this.pendingUpload("image");
-      if (upload) return { kind: "upload", dataUrl: upload };
+      if (upload) return fn({ kind: "upload", dataUrl: upload });
       const link = this._links.image;
-      if (!link) return { kind: "absent" };
+      if (!link) return fn({ kind: "absent" });
 
       let request = this.imageRequests.image;
       if (request?.link !== link) request = undefined;
-      if (request?.state === "rejected") {
-        // A failure during this copy is the answer; one from before it is retried.
-        if ((request.settledSeq ?? 0) > startSeq) throw request.error;
-        request = undefined;
+      if (request?.state === "pending" && !imageStore.has(link) && !imageStore.isDownloading(link)) {
+        // The download has failed but the request has not applied that yet; joining now would download again.
+        await request.promise.catch(() => {});
+        continue;
       }
-      if (request?.state === "fulfilled" && request.blobUrl) return { kind: "image", blobUrl: request.blobUrl };
-      if (!request) {
-        void this.fetchImage("image");
-        request = this.imageRequests.image;
-        if (!request) continue;
-      }
+      // A failure during this copy is the answer; one from before it is retried.
+      if (request?.state === "rejected" && (request.settledSeq ?? 0) > startSeq) throw request.error;
+      /*
+       * Register or join the record's request and reserve this copy's lease with
+       * no await in between, so settling cannot evict the image before the copy
+       * holds it, and an image not in the store is downloaded once.
+       */
+      if (request?.state !== "pending" && !imageStore.has(link)) void this.fetchImage("image");
+      const owner = this.imageRequests.image;
+      const acquired = imageStore.acquireImage(link);
+      const [outcome] = await Promise.allSettled([acquired, owner?.promise]);
 
-      let outcome: { blobUrl: BlobUrl } | { error: unknown };
+      const lease = outcome.status === "fulfilled" ? outcome.value : null;
+      if (this.imageRequests.image !== owner || this._links.image !== link || this.pendingUpload("image")) {
+        // Ownership changed while waiting; consume the new owner's outcome.
+        lease?.release();
+        pass += 1;
+        continue;
+      }
+      if (!lease) throw (outcome as PromiseRejectedResult).reason;
+      runInAction(() => {
+        if (this.image === null || this.image === lease.blobUrl) {
+          this.image = lease.blobUrl;
+          this.appliedImageLink.image = link;
+          lease.attach(this, "image");
+        }
+      });
       try {
-        outcome = { blobUrl: await request.promise };
-      } catch (error) {
-        outcome = { error };
+        return await fn({ kind: "image", blobUrl: lease.blobUrl });
+      } finally {
+        lease.release();
       }
-      if (this.imageRequests.image === request && this._links.image === link && !this.pendingUpload("image")) {
-        if ("blobUrl" in outcome) return { kind: "image", blobUrl: outcome.blobUrl };
-        throw outcome.error;
-      }
-      // Ownership changed while waiting; consume the new owner's outcome.
     }
     throw new Error(i18n.t("inventory:baseRecord.errors.imageChangedWhileCopying"));
   }

@@ -1,4 +1,5 @@
 import { vi } from "vitest";
+import type ImageStore from "../../../stores/ImageStore";
 
 /*
  * Test doubles for the image and upload flows of InventoryBaseRecord. Keep
@@ -50,8 +51,17 @@ function makeFakeImageStore() {
     inFlight.delete(url);
     return request;
   };
+  // Leases on the fake keep nothing alive: it never evicts.
+  const acquireImage = vi.fn((url: string) =>
+    fetchImage(url).then((blobUrl) => ({ blobUrl, attach: () => {}, release: () => {} })),
+  );
   return {
     fetchImage,
+    acquireImage,
+    has: (url: string): boolean => cache.has(url),
+    isDownloading: (url: string): boolean => inFlight.has(url),
+    trim: (): void => {},
+    attachBlobUrl: (): void => {},
     networkRequests: (url: string): number => network.filter((u) => u === url).length,
     async resolve(url: string): Promise<void> {
       cache.set(url, blobUrlOf(url));
@@ -67,6 +77,7 @@ function makeFakeImageStore() {
       cache.clear();
       network = [];
       fetchImage.mockClear();
+      acquireImage.mockClear();
     },
   };
 }
@@ -115,8 +126,13 @@ export const postedBodies = (url: string): Array<{ newBase64Image?: string | nul
     .filter(([u]) => u === url)
     .map((call) => (call as unknown as [string, { newBase64Image?: string | null }])[1]);
 
+type ImageStoreDouble = Pick<
+  ImageStore,
+  "fetchImage" | "acquireImage" | "has" | "isDownloading" | "trim" | "attachBlobUrl"
+>;
+
 export const mockRootStore = {
-  imageStore: images,
+  imageStore: images as ImageStoreDouble,
   uiStore: {
     addAlert: vi.fn(),
     removeAlert: vi.fn(),
@@ -146,7 +162,13 @@ export function stubBlobFetch(): void {
   );
 }
 
+/** Puts a real, bounded ImageStore behind getRootStore until the next reset. */
+export function installImageStore(store: ImageStoreDouble): void {
+  mockRootStore.imageStore = store;
+}
+
 export function resetImageMocks(): void {
+  mockRootStore.imageStore = images;
   images.reset();
   scalings.length = 0;
   capImageAt1MB.mockClear();
