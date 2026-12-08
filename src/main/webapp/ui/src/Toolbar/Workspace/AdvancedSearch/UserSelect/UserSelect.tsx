@@ -13,11 +13,9 @@ const NO_USERS: ReadonlyArray<ViewableUser> = [];
 // biome-ignore lint/suspicious/noExplicitAny: initial biome migration
 export default function UserSelect(props: any) {
   const { t } = useTranslation("workspace");
-  // biome-ignore lint/suspicious/noExplicitAny: initial biome migration
-  const [multi, setMulti] = React.useState<any[]>([]);
+  const [multi, setMulti] = React.useState<ViewableUser[]>([]);
 
-  // biome-ignore lint/suspicious/noExplicitAny: initial biome migration
-  function handleChangeMulti(value: any) {
+  function handleChangeMulti(value: ViewableUser[]) {
     setMulti(value);
     props.updateSelected(value, "username");
   }
@@ -56,15 +54,18 @@ export default function UserSelect(props: any) {
     }
   }, [suggestions]);
 
+  const unresolved = multi.filter((m) => !suggestions.some((s) => s.username === m.username));
+  const options = unresolved.length > 0 ? [...suggestions, ...unresolved] : suggestions;
+
   return (
     <Autocomplete
       sx={{ flexGrow: 1, mt: "9px" }}
-      options={suggestions}
-      getOptionLabel={(option) =>
-        option.firstName === undefined && option.lastName === undefined
-          ? option.username
-          : `${option.firstName ?? ""} ${option.lastName ?? ""} - ${option.username}`
-      }
+      options={options}
+      getOptionLabel={(option) => {
+        const name = [option.firstName, option.lastName].filter(Boolean).join(" ");
+        return name ? `${name} - ${option.username}` : option.username;
+      }}
+      // A refetch replaces the option objects, so match selections by username.
       isOptionEqualToValue={(option, value) => option.username === value.username}
       onChange={(_, selection) => handleChangeMulti(selection)}
       renderInput={(props) => (

@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw/http";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { server } from "@/__tests__/mswServer";
+import { deploymentPropertyQueryClient } from "@/hooks/api/deploymentPropertyQueryClient";
 import UserSelect from "../UserSelect";
 
 const USERS_URL = "/workspace/ajax/getViewablePublicUserInfoList";
@@ -77,7 +78,9 @@ describe("UserSelect", () => {
     serveUsers(500);
     const user = userEvent.setup();
     const { unmount } = render(<UserSelect updateSelected={vi.fn()} />);
-    await vi.waitFor(() => expect(requestCount).toBe(1));
+    await vi.waitFor(() =>
+      expect(deploymentPropertyQueryClient.getQueryState(["rspace.viewableUsers"])?.status).toBe("error"),
+    );
     unmount();
 
     render(<UserSelect updateSelected={vi.fn()} />);
@@ -117,5 +120,26 @@ describe("UserSelect", () => {
       [expect.objectContaining({ username: "user3c" }), { username: "nosuchuser" }],
       "username",
     );
+  });
+
+  it("a selected owner stays selected when a refetch replaces its option", async () => {
+    let aliceLastName = "Adams";
+    server.use(http.get(USERS_URL, () => HttpResponse.json({ data: [{ ...alice, lastName: aliceLastName }, bob] })));
+    const user = userEvent.setup();
+    const updateSelected = vi.fn();
+    render(<UserSelect selected="alice" updateSelected={updateSelected} />);
+    expect(await screen.findByRole("button", { name: "Alice Adams - alice" })).toBeInTheDocument();
+
+    aliceLastName = "Archer";
+    await deploymentPropertyQueryClient.refetchQueries({ queryKey: ["rspace.viewableUsers"] });
+
+    await user.click(screen.getByRole("combobox"));
+    const listbox = await screen.findByRole("listbox");
+    expect(within(listbox).getByRole("option", { name: "Alice Archer - alice" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    expect(within(listbox).getByRole("option", { name: "Bob Brown - bob" })).toHaveAttribute("aria-selected", "false");
+    expect(updateSelected).toHaveBeenCalledOnce();
   });
 });
