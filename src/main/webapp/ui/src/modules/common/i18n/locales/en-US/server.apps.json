@@ -285,7 +285,8 @@
       "submitFailed": "Submitting the deposit failed: {0}",
       "succeeded": "Deposit succeeded.",
       "unexplainedError": "an unexpected error occurred. Ask your administrator to check the server log.",
-      "uploaded": "Export uploaded to {0} successfully."
+      "uploaded": "Export uploaded to {0} successfully.",
+      "uploadedPlanLinksNotAdded": "Export uploaded to {0} successfully, but {1, plural, one {# plan link} other {# plan links}} could not be added to the dataset. You can add {1, plural, one {it} other {them}} to the dataset by hand."
     },
     "errors": {
       "appConfigElementSetNotFound": "No app config element set found for app {0}",

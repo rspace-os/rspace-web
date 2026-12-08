@@ -77,12 +77,17 @@ Repeats are sent as they are: two ticked plans with the same link send that link
 | Dataverse and Borealis | Other References | plain text, after the RAiD | As published |
 | Dryad | `relatedWorks` | relationship `data_management_plan`; type `DOI` when the link's host is one of the `deposit.doi.hosts` setting (default `doi.org`, `dx.doi.org`), otherwise `URL` | As published |
 | Figshare | `related_materials` | relation `IsDocumentedBy`; type `DOI` when the link's host is one of the `deposit.doi.hosts` setting, otherwise `URL` | The bare DOI for type `DOI`, otherwise as published |
-| Digital Commons Data | None | | |
+| Digital Commons Data | `related_links`, added to the draft after the file is uploaded | relation `related_to`, source type `dataset` | As published |
 
 Zenodo gets the plan page, not the API address, for a DMPonline or DMP Assistant plan without a
 DOI, so its connector removes `/api/v1` and `/api/v2` from each link. Every other connector sends
 the link exactly as published. With no plan links, each connector's request is the same as before
 this change. RSpace no longer limits Zenodo to one plan.
+
+Digital Commons Data takes related links through a separate call per link, so a link can be
+refused after the deposit itself has succeeded. A link that cannot be attached does not fail the
+deposit. The other links are still tried, and the researcher is told how many plan links could
+not be added, so they can add them to the dataset by hand.
 
 ## Consequences
 
@@ -93,8 +98,9 @@ this change. RSpace no longer limits Zenodo to one plan.
 - One Zenodo export carries two addresses for the same DMPonline or DMP Assistant plan without a
   DOI: the export file (manifest and RO-Crate) holds the link as published, its API address, and
   Zenodo receives the plan page.
-- Digital Commons Data receives no plan link until RSDEV-2003, because its Java client has no call
-  for related links. A plan ticked for it is still named in the export file.
+- Digital Commons Data's relation `related_to` and source type `dataset` were taken from public
+  datasets and have not been confirmed by a real deposit. If Digital Commons Data refuses them, the
+  deposit still succeeds but every plan link is reported as not added.
 - None of the repository mappings has yet been confirmed by a real deposit.
 - Ticking plans makes the export request read their small stored files before it answers.
 - A plan's stored links are not refreshed, so a plan registered after import keeps its old link.
