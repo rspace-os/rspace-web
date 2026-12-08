@@ -1,9 +1,19 @@
 import { runInAction } from "mobx";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { silenceConsole } from "@/__tests__/helpers/silenceConsole";
+import { fakeObjectUrls, imageServer } from "../../../stores/__tests__/imageStoreTesting";
+import ImageStore from "../../../stores/ImageStore";
+import type { RootStore } from "../../../stores/RootStore";
 import type InstrumentTemplateModel from "../../InstrumentTemplateModel";
 import { instrumentTemplateAttrs, makeMockInstrumentTemplate } from "../InstrumentTemplateModel/mocking";
-import { blobUrlOf, flush, images, resetImageMocks, server } from "../InventoryBaseRecord/imageMocking";
+import {
+  blobUrlOf,
+  flush,
+  images,
+  installImageStore,
+  resetImageMocks,
+  server,
+} from "../InventoryBaseRecord/imageMocking";
 import { instrumentAttrs, makeMockInstrument } from "./mocking";
 
 vi.mock("../../../../common/InvApiService", async () => ({
@@ -105,5 +115,28 @@ describe("InstrumentModel.setTemplate copies the template's full image", () => {
 
     expect(instrument.template).toBeNull();
     expect(instrument.templateId).toBeNull();
+  });
+
+  test("a draft cancelled while the template image is pending keeps nothing and holds nothing", async () => {
+    const urls = fakeObjectUrls();
+    const network = imageServer();
+    const store = new ImageStore({} as RootStore);
+    store.maxFullImageBytes = 10;
+    installImageStore(store);
+    const attachBlobUrl = vi.spyOn(store, "attachBlobUrl");
+    const template = makeMockInstrumentTemplate(instrumentTemplateAttrs({ id: 7, _links: [image("/images/t")] }));
+    vi.spyOn(template, "fetchAdditionalInfo").mockResolvedValue(undefined);
+    const instrument = unsavedInstrument();
+
+    const chosen = instrument.setTemplate(template);
+    await flush();
+    await instrument.setEditing(false, false);
+    await network.respond("/images/t", 41);
+    await chosen;
+
+    expect(instrument.template).toBeNull();
+    expect(instrument.image).toBeNull();
+    expect(attachBlobUrl).not.toHaveBeenCalled();
+    expect(urls.liveCount()).toBe(0);
   });
 });

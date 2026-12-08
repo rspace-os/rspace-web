@@ -16,6 +16,7 @@ import type { Record } from "../../../stores/definitions/Record";
 import ContainerModel from "../../../stores/models/ContainerModel";
 import useStores from "../../../stores/use-stores";
 import { match } from "../../../util/Util";
+import { useRetainedImage } from "../../useRetainedImage";
 import RecordDetails from "../RecordDetails";
 
 function MoveInstructions(): React.ReactNode {
@@ -24,6 +25,7 @@ function MoveInstructions(): React.ReactNode {
   if (!(scopedResult && scopedResult instanceof ContainerModel))
     throw new Error("Search context's scopedResult must be a ContainerModel");
   const container: ContainerModel = scopedResult;
+  useRetainedImage(container, "locationsImage");
   const { moveStore } = useStores();
   const [expand, setExpand] = useState(false);
 

@@ -6,6 +6,7 @@ import SearchContext from "../../../../stores/contexts/Search";
 import ContainerModel from "../../../../stores/models/ContainerModel";
 import OverlayLoadingSpinner from "../../../components/OverlayLoadingSpinner";
 import EmptyListing from "../../../Search/components/EmptyListing";
+import { useRetainedImage } from "../../../useRetainedImage";
 import * as DragAndDrop from "../DragAndDrop";
 import Dragger from "../Dragger";
 import LocationContent from "../LocationContent";
@@ -20,6 +21,7 @@ function PreviewImage(): React.ReactNode {
     throw new Error("Search context's scopedResult must be a ContainerModel");
   const container: ContainerModel = scopedResult;
   if (!container.locations) throw new Error("Container locations must be known.");
+  useRetainedImage(container, "locationsImage");
 
   const [img, setImg] = useState<HTMLImageElement | null>(null);
   // Observe changes to the size of the image
