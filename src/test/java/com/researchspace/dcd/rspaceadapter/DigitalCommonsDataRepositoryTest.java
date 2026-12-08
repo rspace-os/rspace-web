@@ -283,6 +283,27 @@ class DigitalCommonsDataRepositoryTest {
   }
 
   @Test
+  void aPlanLinkAcceptedWithoutAReplyDoesNotFailTheDeposit() throws IOException {
+    when(digitalCommonsDataClient.createDataset(any(DigitalCommonDataSubmission.class)))
+        .thenReturn(getDigitalCommonsDataDatasetResponse());
+    when(digitalCommonsDataClient.addRelatedLink(
+            "d7s7hypvt4", PLAN_LINK_1, "related_to", "dataset"))
+        .thenThrow(new IllegalStateException("no body"));
+    SubmissionMetadata metadata = getTestSubmissionMetaData();
+    metadata.setDmpIdentifiers(List.of(PLAN_LINK_1));
+    File file = new File("src/test/resources/files/test.txt");
+
+    RepositoryOperationResult result =
+        repoAdapter.submitDeposit(null, file, metadata, repositoryConfig);
+
+    assertTrue(result.isSucceeded());
+    assertEquals(
+        "Export uploaded to Digital Commons Data successfully, but 1 plan link could not be added"
+            + " to the dataset. You can add it to the dataset by hand.",
+        result.getMessage());
+  }
+
+  @Test
   void everyPlanLinkRefusedStillSucceedsAndSaysHowMany() throws IOException {
     when(digitalCommonsDataClient.createDataset(any(DigitalCommonDataSubmission.class)))
         .thenReturn(getDigitalCommonsDataDatasetResponse());
