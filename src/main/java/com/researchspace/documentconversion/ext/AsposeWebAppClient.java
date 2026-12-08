@@ -32,6 +32,8 @@ import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
+import java.util.zip.CRC32;
+import java.util.zip.CheckedInputStream;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 import lombok.extern.slf4j.Slf4j;
@@ -213,15 +215,12 @@ public class AsposeWebAppClient extends AbstractDocumentConversionService
   }
 
   /**
-   * Copies the response body to the staging file. Read errors and a body shorter or longer than
-   * the declared Content-Length propagate (a remote failure); write errors are recorded in {@code
+   * Copies the response body to the staging file. Read errors and a body shorter or longer than the
+   * declared Content-Length propagate (a remote failure); write errors are recorded in {@code
    * localError} so the call still counts as a remote success.
    */
   private Boolean stageBody(
-      InputStream body,
-      long declaredLength,
-      Path staged,
-      AtomicReference<IOException> localError)
+      InputStream body, long declaredLength, Path staged, AtomicReference<IOException> localError)
       throws IOException {
     OutputStream out;
     try {
@@ -314,11 +313,11 @@ public class AsposeWebAppClient extends AbstractDocumentConversionService
 
   /**
    * Unzips entries into a flat folder; the html entry is written as htmlFileName. {@link ZipFile}
-   * reads the central directory first, so a truncated or malformed archive fails before anything
-   * is extracted, and an archive without an html entry is rejected.
+   * reads the central directory first, so a truncated or malformed archive fails before anything is
+   * extracted, an entry whose size or CRC differs from the central directory is rejected, and an
+   * archive without an html entry is rejected.
    */
-  void unzipWordToHtmlResponse(File zipFile, File destDir, String htmlFileName)
-      throws IOException {
+  void unzipWordToHtmlResponse(File zipFile, File destDir, String htmlFileName) throws IOException {
     boolean htmlFound = false;
     try (ZipFile zip = new ZipFile(zipFile)) {
       for (ZipEntry zipEntry : Collections.list(zip.entries())) {
@@ -332,9 +331,15 @@ public class AsposeWebAppClient extends AbstractDocumentConversionService
           newFile = new File(destDir, htmlFileName);
           htmlFound = true;
         }
-        try (InputStream in = zip.getInputStream(zipEntry);
+        CheckedInputStream in = new CheckedInputStream(zip.getInputStream(zipEntry), new CRC32());
+        long written;
+        try (in;
             OutputStream out = openOwnerOnly(newFile.toPath())) {
-          IOUtils.copy(in, out, STAGING_BUFFER_SIZE);
+          written = IOUtils.copyLarge(in, out, new byte[STAGING_BUFFER_SIZE]);
+        }
+        // ZipFile, unlike ZipInputStream, does not check an entry's CRC
+        if (written != zipEntry.getSize() || in.getChecksum().getValue() != zipEntry.getCrc()) {
+          throw new IOException("Aspose web response entry is damaged: " + zipEntry.getName());
         }
       }
     }
