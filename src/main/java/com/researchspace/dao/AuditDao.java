@@ -47,10 +47,11 @@ public interface AuditDao {
   List<AuditedEntity<EcatMediaFile>> getRevisionsForMediaFileVersion(Long mediaId, Number version);
 
   /**
-   * Gets revisions carrying the given user-facing version of an audited inventory record, newest
-   * revision first.
+   * Gets the newest revision number carrying the given user-facing version of an audited inventory
+   * record, or null if no revision carries it. Selects only the revision number, so no audited
+   * snapshot is loaded.
    */
-  <T> List<AuditedEntity<T>> getRevisionsForInventoryRecordVersion(
+  <T> Number getNewestRevisionNumberForInventoryRecordVersion(
       Class<T> cls, Long recordId, Number version);
 
   /**
