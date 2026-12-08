@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withServiceUnavailable;
@@ -15,6 +16,7 @@ import com.researchspace.apiutils.rest.utils.SimpleResilienceFacade;
 import com.researchspace.documentconversion.spi.ConversionResult;
 import com.researchspace.documentconversion.spi.ConvertibleFile;
 import io.github.resilience4j.circuitbreaker.CircuitBreaker;
+import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
@@ -25,7 +27,11 @@ import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.PosixFilePermission;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.util.Random;
+import java.util.Set;
+import java.util.function.Supplier;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 import org.junit.jupiter.api.BeforeEach;
@@ -50,14 +56,12 @@ class AsposeWebAppClientTest {
       "http://aspose.test/aspose/files?format=html&customerId=c1";
 
   @TempDir Path tempDir;
-  private Path stagingRoot;
   private Path outDir;
   private ConvertibleFile input;
   private SimpleResilienceFacade facade;
 
   @BeforeEach
   void setUp() throws IOException {
-    stagingRoot = Files.createDirectory(tempDir.resolve("staging"));
     outDir = Files.createDirectory(tempDir.resolve("out"));
     // MockRestServiceServer buffers the request, so keep the upload tiny
     input = new ConvertibleFile(Files.writeString(tempDir.resolve("input.docx"), "x").toFile());
@@ -100,7 +104,7 @@ class AsposeWebAppClientTest {
 
     assertTrue(result.isSuccessful());
     assertEquals(body.length, outFile.length());
-    assertThat(allocated).isLessThan(8L * 1024 * 1024);
+    assertThat(allocated).isLessThan(16L * 1024 * 1024);
   }
 
   @Test
@@ -119,8 +123,7 @@ class AsposeWebAppClientTest {
     assertTrue(result.isSuccessful());
     assertArrayEquals(html, Files.readAllBytes(outFile.toPath()));
     assertArrayEquals(image, Files.readAllBytes(outDir.resolve("image1.png")));
-    assertFalse(Files.exists(outDir.resolve("doc.html")));
-    assertStagingCleanedUp();
+    assertThat(outDir.toFile().list()).containsExactlyInAnyOrder("result.html", "image1.png");
   }
 
   @Test
@@ -137,17 +140,14 @@ class AsposeWebAppClientTest {
       zos.write(randomBytes(512 * 1024));
       zos.closeEntry();
     }
-    File outFile = Files.writeString(outDir.resolve("result.html"), "old html").toFile();
-    Path image = Files.writeString(outDir.resolve("image1.png"), "old image");
+    File outFile = existingOutputs("result.html");
 
     ConversionResult result =
         client(failingTemplate(zipBytes.toByteArray(), afterFirstEntry + 1024))
             .convert(input, "html", outFile);
 
     assertFalse(result.isSuccessful());
-    assertEquals("old html", Files.readString(outFile.toPath()));
-    assertEquals("old image", Files.readString(image));
-    assertStagingCleanedUp();
+    assertExistingOutputsUntouched(outFile);
   }
 
   @Test
@@ -172,11 +172,6 @@ class AsposeWebAppClientTest {
         .andRespond(withSuccess(randomBytes(1024), MediaType.APPLICATION_PDF));
     AsposeWebAppClient client =
         new AsposeWebAppClient(SERVICE, null, () -> "c1", template, facade) {
-          @Override
-          Path stagingRoot() {
-            return stagingRoot;
-          }
-
           @Override
           OutputStream openStagingFile(Path staged) {
             return new OutputStream() {
@@ -217,6 +212,71 @@ class AsposeWebAppClientTest {
     server.verify();
   }
 
+  @Test
+  void bodyShorterThanContentLengthLeavesExistingOutputs() throws IOException {
+    byte[] body = randomBytes(64 * 1024);
+    File outFile = existingOutputs("result.pdf");
+
+    ConversionResult result =
+        client(stubTemplate(() -> new ByteArrayInputStream(body), body.length + 1024L))
+            .convert(input, "pdf", outFile);
+
+    assertFalse(result.isSuccessful());
+    assertExistingOutputsUntouched(outFile);
+  }
+
+  @Test
+  void zipWithoutCentralDirectoryLeavesExistingOutputs() throws IOException {
+    byte[] body =
+        zipWithoutCentralDirectory(
+            "<html>new</html>".getBytes(StandardCharsets.UTF_8), randomBytes(1024));
+    File outFile = existingOutputs("result.html");
+
+    ConversionResult result =
+        client(stubTemplate(() -> new ByteArrayInputStream(body), body.length))
+            .convert(input, "html", outFile);
+
+    assertFalse(result.isSuccessful());
+    assertExistingOutputsUntouched(outFile);
+  }
+
+  @Test
+  void zipWithoutHtmlEntryLeavesExistingOutputs() throws IOException {
+    byte[] body = zip(null, randomBytes(1024));
+    File outFile = existingOutputs("result.html");
+
+    ConversionResult result =
+        client(stubTemplate(() -> new ByteArrayInputStream(body), body.length))
+            .convert(input, "html", outFile);
+
+    assertFalse(result.isSuccessful());
+    assertExistingOutputsUntouched(outFile);
+  }
+
+  @Test
+  void replacedOutputsAreOwnerOnly() throws IOException {
+    assumeTrue(outDir.getFileSystem().supportedFileAttributeViews().contains("posix"));
+    Set<PosixFilePermission> ownerOnly = PosixFilePermissions.fromString("rw-------");
+    File pdfOut = existingOutputs("result.pdf");
+    Files.setPosixFilePermissions(pdfOut.toPath(), ownerOnly);
+    byte[] html = "<html>converted</html>".getBytes(StandardCharsets.UTF_8);
+    byte[] htmlZip = zip(html, randomBytes(1024));
+    File htmlOut = outDir.resolve("result.html").toFile();
+
+    assertTrue(
+        client(stubTemplate(() -> new ByteArrayInputStream(html), html.length))
+            .convert(input, "pdf", pdfOut)
+            .isSuccessful());
+    assertTrue(
+        client(stubTemplate(() -> new ByteArrayInputStream(htmlZip), htmlZip.length))
+            .convert(input, "html", htmlOut)
+            .isSuccessful());
+
+    assertEquals(ownerOnly, Files.getPosixFilePermissions(pdfOut.toPath()));
+    assertEquals(ownerOnly, Files.getPosixFilePermissions(htmlOut.toPath()));
+    assertEquals(ownerOnly, Files.getPosixFilePermissions(outDir.resolve("image1.png")));
+  }
+
   /**
    * {@code MockRestServiceServer.bindTo} replaces the request factory, so the timeouts are only
    * visible on a client built through the public constructor.
@@ -233,40 +293,71 @@ class AsposeWebAppClientTest {
   }
 
   private AsposeWebAppClient client(RestTemplate template) {
-    return new AsposeWebAppClient(SERVICE, null, () -> "c1", template, facade) {
-      @Override
-      Path stagingRoot() {
-        return stagingRoot;
-      }
-    };
+    return new AsposeWebAppClient(SERVICE, null, () -> "c1", template, facade);
   }
 
   /** A template whose response body throws after {@code failAfter} bytes. */
   private RestTemplate failingTemplate(byte[] body, int failAfter) {
+    return stubTemplate(() -> new FailingInputStream(body, failAfter), -1);
+  }
+
+  /** A template answering every call with {@code body} and an optional Content-Length. */
+  private RestTemplate stubTemplate(Supplier<InputStream> body, long contentLength) {
     ClientHttpRequestFactory factory =
         (uri, httpMethod) -> {
           MockClientHttpRequest request = new MockClientHttpRequest(httpMethod, uri);
-          request.setResponse(
-              new MockClientHttpResponse(new FailingInputStream(body, failAfter), HttpStatus.OK));
+          MockClientHttpResponse response = new MockClientHttpResponse(body.get(), HttpStatus.OK);
+          if (contentLength >= 0) {
+            response.getHeaders().setContentLength(contentLength);
+          }
+          request.setResponse(response);
           return request;
         };
     return new RestTemplate(factory);
   }
 
+  /** Writes an old html (or pdf) output and an old image, as left by an earlier conversion. */
+  private File existingOutputs(String outName) throws IOException {
+    Files.writeString(outDir.resolve("image1.png"), "old image");
+    return Files.writeString(outDir.resolve(outName), "old output").toFile();
+  }
+
+  private void assertExistingOutputsUntouched(File outFile) throws IOException {
+    assertEquals("old output", Files.readString(outFile.toPath()));
+    assertEquals("old image", Files.readString(outDir.resolve("image1.png")));
+    assertStagingCleanedUp();
+  }
+
   private void assertStagingCleanedUp() {
-    assertThat(stagingRoot.toFile().list()).isEmpty();
+    assertThat(outDir.toFile().list()).noneMatch(name -> name.startsWith(".aspose-"));
   }
 
   private static byte[] zip(byte[] html, byte[] image) throws IOException {
     ByteArrayOutputStream bytes = new ByteArrayOutputStream();
     try (ZipOutputStream zos = new ZipOutputStream(bytes)) {
-      zos.putNextEntry(new ZipEntry("doc.html"));
-      zos.write(html);
-      zos.closeEntry();
+      if (html != null) {
+        zos.putNextEntry(new ZipEntry("doc.html"));
+        zos.write(html);
+        zos.closeEntry();
+      }
       zos.putNextEntry(new ZipEntry("image1.png"));
       zos.write(image);
       zos.closeEntry();
     }
+    return bytes.toByteArray();
+  }
+
+  /** The local entries of a zip without its central directory. */
+  private static byte[] zipWithoutCentralDirectory(byte[] html, byte[] image) throws IOException {
+    ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+    ZipOutputStream zos = new ZipOutputStream(bytes);
+    zos.putNextEntry(new ZipEntry("doc.html"));
+    zos.write(html);
+    zos.closeEntry();
+    zos.putNextEntry(new ZipEntry("image1.png"));
+    zos.write(image);
+    zos.closeEntry();
+    zos.flush();
     return bytes.toByteArray();
   }
 

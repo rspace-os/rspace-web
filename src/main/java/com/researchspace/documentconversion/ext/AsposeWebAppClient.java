@@ -15,7 +15,6 @@ import io.vavr.control.Either;
 import io.vavr.control.Try;
 import jakarta.annotation.PostConstruct;
 import java.io.File;
-import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -24,12 +23,17 @@ import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.nio.file.attribute.FileAttribute;
+import java.nio.file.attribute.PosixFilePermission;
+import java.nio.file.attribute.PosixFilePermissions;
+import java.util.Collections;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
 import java.util.zip.ZipEntry;
-import java.util.zip.ZipInputStream;
+import java.util.zip.ZipFile;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.io.FileUtils;
 import org.apache.commons.io.FilenameUtils;
@@ -52,6 +56,8 @@ public class AsposeWebAppClient extends AbstractDocumentConversionService
   static final int DEFAULT_CONNECT_TIMEOUT_MS = 5_000;
   static final int DEFAULT_READ_TIMEOUT_MS = 120_000;
   private static final int STAGING_BUFFER_SIZE = 64 * 1024;
+  private static final FileAttribute<Set<PosixFilePermission>> OWNER_ONLY =
+      PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------"));
 
   private URI serviceURI;
   ConversionChecker conversionChecker;
@@ -160,7 +166,9 @@ public class AsposeWebAppClient extends AbstractDocumentConversionService
 
     Path attemptDir = null;
     try {
-      attemptDir = Files.createTempDirectory(stagingRoot(), "aspose-");
+      // Staging next to outFile keeps the final moves on one file system, so they can be atomic.
+      attemptDir =
+          Files.createTempDirectory(outFile.getAbsoluteFile().getParentFile().toPath(), ".aspose-");
       Path staged = attemptDir.resolve("response.part");
       AtomicReference<IOException> localError = new AtomicReference<>();
       // A 5xx is thrown by the error handler before the extractor runs, so a retry never follows a
@@ -174,7 +182,12 @@ public class AsposeWebAppClient extends AbstractDocumentConversionService
                           url,
                           HttpMethod.POST,
                           template.httpEntityCallback(requestEntity, byte[].class),
-                          response -> stageBody(response.getBody(), staged, localError))));
+                          response ->
+                              stageBody(
+                                  response.getBody(),
+                                  response.getHeaders().getContentLength(),
+                                  staged,
+                                  localError))));
       if (resp.isLeft()) {
         return new ConversionResult(resp.getLeft().getMessage());
       }
@@ -186,30 +199,29 @@ public class AsposeWebAppClient extends AbstractDocumentConversionService
         return new ConversionResult(localError.get().getMessage());
       }
       return publish(staged, attemptDir, outFile, outputExtension);
-    } catch (IOException ie) {
-      log.warn(
-          "Could not save Aspose web response for {}: {}", toConvert.getName(), ie.getMessage());
-      return new ConversionResult(ie.getMessage());
+    } catch (IOException | RuntimeException e) {
+      log.warn("Could not save Aspose web response for {}: {}", toConvert.getName(), e.toString());
+      return new ConversionResult(e.getMessage() != null ? e.getMessage() : e.toString());
     } finally {
       deleteQuietly(attemptDir);
     }
   }
 
-  /** Parent of the per-call staging directories; overridden in tests. */
-  Path stagingRoot() throws IOException {
-    return IoUtils.createOrGetSecureTempDirectory();
-  }
-
   /** Opens the staging file; overridden in tests to simulate local write failures. */
   OutputStream openStagingFile(Path staged) throws IOException {
-    return Files.newOutputStream(staged);
+    return openOwnerOnly(staged);
   }
 
   /**
-   * Copies the response body to the staging file. Read errors propagate (a remote failure); write
-   * errors are recorded in {@code localError} so the call still counts as a remote success.
+   * Copies the response body to the staging file. Read errors and a body shorter or longer than
+   * the declared Content-Length propagate (a remote failure); write errors are recorded in {@code
+   * localError} so the call still counts as a remote success.
    */
-  private Boolean stageBody(InputStream body, Path staged, AtomicReference<IOException> localError)
+  private Boolean stageBody(
+      InputStream body,
+      long declaredLength,
+      Path staged,
+      AtomicReference<IOException> localError)
       throws IOException {
     OutputStream out;
     try {
@@ -218,10 +230,12 @@ public class AsposeWebAppClient extends AbstractDocumentConversionService
       localError.set(e);
       return Boolean.FALSE;
     }
+    long total = 0;
     try {
       byte[] buffer = new byte[STAGING_BUFFER_SIZE];
       int read;
       while ((read = body.read(buffer)) != -1) {
+        total += read;
         try {
           out.write(buffer, 0, read);
         } catch (IOException e) {
@@ -236,6 +250,10 @@ public class AsposeWebAppClient extends AbstractDocumentConversionService
         localError.compareAndSet(null, e);
       }
     }
+    if (declaredLength >= 0 && total != declaredLength) {
+      throw new IOException(
+          "Incomplete Aspose web response: " + total + " of " + declaredLength + " bytes");
+    }
     return Boolean.TRUE;
   }
 
@@ -244,19 +262,17 @@ public class AsposeWebAppClient extends AbstractDocumentConversionService
         && outputExtension.toLowerCase().contains("doc");
   }
 
-  /** Moves a complete staged response into place; nothing visible changes before this. */
+  /** Moves a complete, validated staged response into place; nothing visible changes before. */
   private ConversionResult publish(Path staged, Path attemptDir, File outFile, String outputExt)
       throws IOException {
     if (outputExt.equalsIgnoreCase("html")) {
       // we are getting HTML + images as a zip file.
       Path extracted = Files.createDirectory(attemptDir.resolve("out"));
-      try (ZipInputStream zis = new ZipInputStream(Files.newInputStream(staged))) {
-        unzipWordToHtmlResponse(zis, extracted.toFile(), outFile.getName());
-      }
-      File destDir = outFile.getParentFile();
+      unzipWordToHtmlResponse(staged.toFile(), extracted.toFile(), outFile.getName());
+      Path destDir = outFile.getAbsoluteFile().getParentFile().toPath();
       try (Stream<Path> files = Files.list(extracted)) {
         for (Path file : (Iterable<Path>) files::iterator) {
-          moveIntoPlace(file, destDir.toPath().resolve(file.getFileName().toString()));
+          moveIntoPlace(file, destDir.resolve(file.getFileName().toString()));
         }
       }
     } else {
@@ -284,26 +300,46 @@ public class AsposeWebAppClient extends AbstractDocumentConversionService
     }
   }
 
-  // unzips entries into a flat folder structure; the html entry is written as htmlFileName.
-  void unzipWordToHtmlResponse(ZipInputStream zis, File destDir, String htmlFileName)
-      throws IOException {
-    ZipEntry zipEntry = null;
-    while ((zipEntry = zis.getNextEntry()) != null) {
-      // don't write directories. Write all zip files in flat list.
-      if (zipEntry.isDirectory()) {
-        zis.closeEntry();
-        continue;
+  /** Opens a file for writing, creating it readable and writable by the owner only on POSIX. */
+  private static OutputStream openOwnerOnly(Path file) throws IOException {
+    if (!Files.exists(file)) {
+      if (file.getFileSystem().supportedFileAttributeViews().contains("posix")) {
+        Files.createFile(file, OWNER_ONLY);
+      } else {
+        Files.createFile(file);
       }
+    }
+    return Files.newOutputStream(file);
+  }
 
-      File newFile = newFile(destDir, zipEntry);
-      // this html file is the main content and is set to be the defined outfile
-      if (zipEntry.getName().endsWith(".html")) {
-        newFile = new File(destDir, htmlFileName);
+  /**
+   * Unzips entries into a flat folder; the html entry is written as htmlFileName. {@link ZipFile}
+   * reads the central directory first, so a truncated or malformed archive fails before anything
+   * is extracted, and an archive without an html entry is rejected.
+   */
+  void unzipWordToHtmlResponse(File zipFile, File destDir, String htmlFileName)
+      throws IOException {
+    boolean htmlFound = false;
+    try (ZipFile zip = new ZipFile(zipFile)) {
+      for (ZipEntry zipEntry : Collections.list(zip.entries())) {
+        // don't write directories. Write all zip files in flat list.
+        if (zipEntry.isDirectory()) {
+          continue;
+        }
+        File newFile = newFile(destDir, zipEntry);
+        // this html file is the main content and is set to be the defined outfile
+        if (zipEntry.getName().endsWith(".html")) {
+          newFile = new File(destDir, htmlFileName);
+          htmlFound = true;
+        }
+        try (InputStream in = zip.getInputStream(zipEntry);
+            OutputStream out = openOwnerOnly(newFile.toPath())) {
+          IOUtils.copy(in, out, STAGING_BUFFER_SIZE);
+        }
       }
-      try (FileOutputStream fos = new FileOutputStream(newFile)) {
-        IOUtils.copy(zis, fos, 4096);
-      }
-      zis.closeEntry();
+    }
+    if (!htmlFound) {
+      throw new IOException("Aspose web response has no html entry");
     }
   }
 
