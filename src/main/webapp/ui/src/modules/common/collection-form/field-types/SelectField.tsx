@@ -32,48 +32,38 @@ function normalizeOption(option: SelectOption, disabled: boolean): NormalizedSel
   };
 }
 
-function CardSelectFieldControl<TDocument extends Record<string, unknown>>(props: SelectFieldControlProps<TDocument>) {
-  const { disabled, fieldApi, fieldConfig, options } = props;
+function RadioSelectFieldControl<TDocument extends Record<string, unknown>>(
+  props: SelectFieldControlProps<TDocument> & { variant: "card" | "radio" },
+) {
+  const { disabled, fieldApi, fieldConfig, id, options, variant } = props;
 
   return (
     <RadioGroup
       {...controlAttributes(props)}
-      className="grid-cols-1 sm:grid-cols-2 lg:grid-cols-3"
-      disabled={disabled}
-      inputRef={fieldApi.props.ref}
-      onValueChange={(value) => fieldApi.onChange(value)}
-      readOnly={fieldConfig.readOnly}
-      value={typeof fieldApi.input === "string" ? fieldApi.input : undefined}
-    >
-      {options.map((option) => (
-        <RadioGroupItem
-          aria-label={option.textValue}
-          disabled={option.disabled}
-          key={option.value}
-          value={option.value}
-          variant="card"
-        >
-          <span className="min-w-0">{option.content}</span>
-        </RadioGroupItem>
-      ))}
-    </RadioGroup>
-  );
-}
-
-function RadioSelectFieldControl<TDocument extends Record<string, unknown>>(props: SelectFieldControlProps<TDocument>) {
-  const { disabled, fieldApi, fieldConfig, id, options } = props;
-
-  return (
-    <RadioGroup
-      {...controlAttributes(props)}
-      className="grid-cols-1 gap-x-5 gap-y-1 sm:flex sm:flex-wrap sm:items-center"
-      disabled={disabled}
+      className={
+        variant === "card"
+          ? "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3"
+          : "grid-cols-1 gap-x-5 gap-y-1 sm:flex sm:flex-wrap sm:items-center"
+      }
       inputRef={fieldApi.props.ref}
       onValueChange={(value) => fieldApi.onChange(value)}
       readOnly={fieldConfig.readOnly}
       value={typeof fieldApi.input === "string" ? fieldApi.input : undefined}
     >
       {options.map((option, index) => {
+        if (variant === "card") {
+          return (
+            <RadioGroupItem
+              aria-label={option.textValue}
+              disabled={option.disabled}
+              key={option.value}
+              value={option.value}
+              variant="card"
+            >
+              <span className="min-w-0">{option.content}</span>
+            </RadioGroupItem>
+          );
+        }
         const optionLabelId = `${id}-option-${index}-label`;
 
         return (
@@ -148,8 +138,8 @@ export function SelectField<TDocument extends Record<string, unknown>>(props: Fi
         }
 
         const controls: Record<typeof widget, (props: SelectFieldControlProps<TDocument>) => ReactNode> = {
-          card: (controlProps) => <CardSelectFieldControl {...controlProps} />,
-          radio: (controlProps) => <RadioSelectFieldControl {...controlProps} />,
+          card: (controlProps) => <RadioSelectFieldControl {...controlProps} key="card" variant="card" />,
+          radio: (controlProps) => <RadioSelectFieldControl {...controlProps} key="radio" variant="radio" />,
           select: (controlProps) => <ComboboxSelectFieldControl {...controlProps} />,
         };
         const renderControl = (isDisabled: (option: SelectOption) => boolean) =>
