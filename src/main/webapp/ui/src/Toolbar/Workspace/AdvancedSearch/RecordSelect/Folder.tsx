@@ -25,7 +25,6 @@ class Folder extends React.Component<any, any> {
       open: false,
       selectedFiles: [],
       loaded: false,
-      selecting: false,
     };
   }
 
@@ -59,25 +58,18 @@ class Folder extends React.Component<any, any> {
     return request;
   };
 
-  /*
-   * Resolves once the children are committed to state, so callers can read
-   * this.state.subfiles and this.state.selectedFiles.
-   */
   getSubfiles = (): Promise<void> =>
-    this.fetchListing().then(
-      (subfiles) =>
-        new Promise<void>((resolve) => {
-          const selectedFiles = this.props.selected
-            ? // biome-ignore lint/suspicious/noExplicitAny: initial biome migration
-              subfiles.map((f: any) => f.globalId)
-            : subfiles
-                // biome-ignore lint/suspicious/noExplicitAny: initial biome migration
-                .map((f: any) => f.globalId)
-                // biome-ignore lint/suspicious/noExplicitAny: initial biome migration
-                .filter((id: any) => this.props.globalSelect.includes(id));
-          this.setState({ subfiles, selectedFiles, loaded: true }, () => resolve());
-        }),
-    );
+    this.fetchListing().then((subfiles) => {
+      const selectedFiles = this.props.selected
+        ? // biome-ignore lint/suspicious/noExplicitAny: initial biome migration
+          subfiles.map((f: any) => f.globalId)
+        : subfiles
+            // biome-ignore lint/suspicious/noExplicitAny: initial biome migration
+            .map((f: any) => f.globalId)
+            // biome-ignore lint/suspicious/noExplicitAny: initial biome migration
+            .filter((id: any) => this.props.globalSelect.includes(id));
+      this.setState({ subfiles, selectedFiles, loaded: true });
+    });
 
   // biome-ignore lint/suspicious/noExplicitAny: initial biome migration
   openFolder = (event: any) => {
@@ -90,19 +82,6 @@ class Folder extends React.Component<any, any> {
       }
       this.setState({ open: !this.state.open });
     }
-  };
-
-  toggleSelect = () => {
-    if (this.state.loaded) {
-      this.updateSelfSelect();
-      return;
-    }
-    if (this.state.selecting) return;
-    this.setState({ selecting: true });
-    this.props
-      .trackSelectionWork(this.getSubfiles(), this.updateSelfSelect)
-      .catch((error: unknown) => console.error("Failed to load folder contents", error))
-      .finally(() => this.setState({ selecting: false }));
   };
 
   updateSelfSelect = () => {
@@ -202,7 +181,6 @@ class Folder extends React.Component<any, any> {
           parentOpen={this.state.open}
           globalSelect={this.props.globalSelect}
           listingCache={this.props.listingCache}
-          trackSelectionWork={this.props.trackSelectionWork}
         />
       );
     }
@@ -230,8 +208,7 @@ class Folder extends React.Component<any, any> {
               color="primary"
               edge="start"
               checked={this.props.selected}
-              disabled={this.state.selecting}
-              onChange={this.toggleSelect}
+              onChange={this.updateSelfSelect}
               sx={{ padding: 0 }}
               slotProps={{ input: { "aria-label": this.props.folder.name } }}
               data-test-id={`select-folder-${this.props.folder.globalId}`}

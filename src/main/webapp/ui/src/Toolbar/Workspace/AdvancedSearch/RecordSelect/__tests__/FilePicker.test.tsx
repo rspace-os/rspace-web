@@ -1,5 +1,5 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
-import userEvent, { PointerEventsCheckLevel } from "@testing-library/user-event";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { expectAccessible } from "@/__tests__/accessibility";
@@ -18,7 +18,7 @@ const listings: Record<string, Array<object>> = {
     { id: 12, globalId: "SD12", name: "Alpha doc", folder: false },
   ],
   "2": [{ id: 21, globalId: "SD21", name: "Beta doc", folder: false }],
-  "11": [],
+  "11": [{ id: 111, globalId: "SD111", name: "Alpha sub doc", folder: false }],
 };
 
 let requestedDirs: Array<string>;
@@ -60,7 +60,7 @@ beforeEach(() => {
 });
 
 function setup() {
-  const user = userEvent.setup({ pointerEventsCheck: PointerEventsCheckLevel.Never });
+  const user = userEvent.setup();
   const updateSelected = vi.fn();
   render(<FilePicker term={[]} updateSelected={updateSelected} />);
   return { user, updateSelected };
@@ -80,10 +80,6 @@ async function confirm(user: ReturnType<typeof userEvent.setup>) {
 
 function checkboxFor(name: string) {
   return screen.getByRole("checkbox", { name });
-}
-
-function confirmButton() {
-  return screen.getByRole("button", { name: "common:actions.confirm" });
 }
 
 describe("FilePicker", () => {
@@ -113,18 +109,40 @@ describe("FilePicker", () => {
     expect(countFor("11")).toBe(0);
   });
 
-  test("selecting an unexpanded folder selects it after loading its children", async () => {
+  test("ticking an unexpanded folder selects it without requesting its children", async () => {
     const { user, updateSelected } = setup();
     await openPicker(user);
 
     await user.click(checkboxFor("Alpha"));
-    await waitFor(() => expect(checkboxFor("Alpha")).toBeChecked());
-    expect(countFor("1")).toBe(1);
+    expect(checkboxFor("Alpha")).toBeChecked();
+    expect(countFor("1")).toBe(0);
 
     await confirm(user);
     expect(screen.getByText("FL1")).toBeInTheDocument();
-    expect(screen.queryByText("SD12")).not.toBeInTheDocument();
     expect(updateSelected).toHaveBeenLastCalledWith(["FL1"]);
+  });
+
+  test("ticking a folder with the keyboard keeps focus on its checkbox", async () => {
+    const { user } = setup();
+    await openPicker(user);
+
+    act(() => checkboxFor("Alpha").focus());
+    await user.keyboard(" ");
+
+    expect(checkboxFor("Alpha")).toBeChecked();
+    expect(checkboxFor("Alpha")).toHaveFocus();
+  });
+
+  test("children of a ticked folder are shown ticked once it is expanded", async () => {
+    const { user } = setup();
+    const dialog = await openPicker(user);
+
+    await user.click(checkboxFor("Alpha"));
+    await user.click(within(dialog).getByText("Alpha"));
+    await within(dialog).findByText("Alpha doc");
+
+    expect(checkboxFor("Alpha sub")).toBeChecked();
+    expect(checkboxFor("Alpha doc")).toBeChecked();
   });
 
   test("ticking a child marks its parent folder as indeterminate", async () => {
@@ -138,18 +156,19 @@ describe("FilePicker", () => {
     await waitFor(() => expect(checkboxFor("Alpha")).toHaveAttribute("data-indeterminate", "true"));
   });
 
-  test("selecting a collapsed folder replaces an already selected child", async () => {
+  test("ticking an expanded folder replaces an already selected child", async () => {
     const { user, updateSelected } = setup();
-    const dialog = await openPicker(user);
+    let dialog = await openPicker(user);
     await user.click(within(dialog).getByText("Alpha"));
     await within(dialog).findByText("Alpha doc");
     await user.click(checkboxFor("Alpha doc"));
     await confirm(user);
     expect(updateSelected).toHaveBeenLastCalledWith(["SD12"]);
 
-    await openPicker(user);
+    dialog = await openPicker(user);
+    await user.click(within(dialog).getByText("Alpha"));
+    await within(dialog).findByText("Alpha doc");
     await user.click(checkboxFor("Alpha"));
-    await waitFor(() => expect(checkboxFor("Alpha")).toBeChecked());
     await confirm(user);
 
     expect(screen.getByText("FL1")).toBeInTheDocument();
@@ -161,102 +180,95 @@ describe("FilePicker", () => {
     const { user, updateSelected } = setup();
     await openPicker(user);
     await user.click(checkboxFor("Alpha"));
-    await waitFor(() => expect(checkboxFor("Alpha")).toBeChecked());
     await confirm(user);
     expect(updateSelected).toHaveBeenLastCalledWith(["FL1"]);
 
     await openPicker(user);
-    await waitFor(() => expect(checkboxFor("Alpha")).toBeChecked());
+    expect(checkboxFor("Alpha")).toBeChecked();
     await user.click(checkboxFor("Alpha"));
-    await waitFor(() => expect(checkboxFor("Alpha")).not.toBeChecked());
+    expect(checkboxFor("Alpha")).not.toBeChecked();
     await confirm(user);
 
     expect(screen.queryByText("FL1")).not.toBeInTheDocument();
     expect(updateSelected).toHaveBeenLastCalledWith([]);
   });
 
-  test("Confirm waits for a ticked folder's children to load", async () => {
+  test("a ticked folder stays selected when its parent collapses before its listing arrives", async () => {
     const { user, updateSelected } = setup();
-    await openPicker(user);
-    const release = holdDir("1");
+    const dialog = await openPicker(user);
+    await user.click(within(dialog).getByText("Alpha"));
+    await within(dialog).findByText("Alpha sub");
+    const release = holdDir("11");
 
-    await user.click(checkboxFor("Alpha"));
-    await waitFor(() => expect(confirmButton()).toBeDisabled());
-    await user.click(confirmButton());
-    expect(screen.getByRole("dialog")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "common:actions.cancel" })).toBeEnabled();
-
+    await user.click(within(dialog).getByText("Alpha sub"));
+    await waitFor(() => expect(countFor("11")).toBe(1));
+    await user.click(checkboxFor("Alpha sub"));
+    await user.click(within(dialog).getByText("Alpha"));
+    await waitFor(() => expect(within(dialog).queryByText("Alpha sub")).not.toBeInTheDocument());
     release();
-    await waitFor(() => expect(checkboxFor("Alpha")).toBeChecked());
-    await confirm(user);
+    await user.click(within(dialog).getByText("Alpha"));
+    await user.click(await within(dialog).findByText("Alpha sub"));
+    await within(dialog).findByText("Alpha sub doc");
 
-    expect(screen.getByText("FL1")).toBeInTheDocument();
+    expect(checkboxFor("Alpha sub")).toBeChecked();
+    expect(countFor("11")).toBe(1);
+    await confirm(user);
+    expect(updateSelected).toHaveBeenLastCalledWith(["FL11"]);
+  });
+
+  test("sibling folders ticked while their listings load are both selected", async () => {
+    const { user, updateSelected } = setup();
+    const dialog = await openPicker(user);
+    const releaseAlpha = holdDir("1");
+    const releaseBeta = holdDir("2");
+
+    await user.click(within(dialog).getByText("Alpha"));
+    await user.click(within(dialog).getByText("Beta"));
+    await user.click(checkboxFor("Alpha"));
+    await user.click(checkboxFor("Beta"));
+    releaseAlpha();
+    releaseBeta();
+    await within(dialog).findByText("Alpha doc");
+    await within(dialog).findByText("Beta doc");
+
+    expect(checkboxFor("Alpha")).toBeChecked();
+    expect(checkboxFor("Beta")).toBeChecked();
+    await confirm(user);
+    expect(updateSelected).toHaveBeenLastCalledWith(["FL1", "FL2"]);
+  });
+
+  test("ticking a parent after a child whose listing is still loading selects only the parent", async () => {
+    const { user, updateSelected } = setup();
+    const dialog = await openPicker(user);
+    await user.click(within(dialog).getByText("Alpha"));
+    await within(dialog).findByText("Alpha sub");
+    const release = holdDir("11");
+
+    await user.click(within(dialog).getByText("Alpha sub"));
+    await waitFor(() => expect(countFor("11")).toBe(1));
+    await user.click(checkboxFor("Alpha sub"));
+    await user.click(checkboxFor("Alpha"));
+    release();
+    await within(dialog).findByText("Alpha sub doc");
+
+    expect(checkboxFor("Alpha")).toBeChecked();
+    expect(checkboxFor("Alpha sub")).toBeChecked();
+    expect(checkboxFor("Alpha sub doc")).toBeChecked();
+    await confirm(user);
     expect(updateSelected).toHaveBeenLastCalledWith(["FL1"]);
   });
 
-  test("a selection still loading when the dialog is cancelled is discarded", async () => {
-    const { user, updateSelected } = setup();
-    await openPicker(user);
-    const release = holdDir("1");
-
-    await user.click(checkboxFor("Alpha"));
-    await waitFor(() => expect(confirmButton()).toBeDisabled());
-    await user.click(screen.getByRole("button", { name: "common:actions.cancel" }));
-    release();
-    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
-
-    await openPicker(user);
-    expect(confirmButton()).toBeEnabled();
-    await confirm(user);
-
-    expect(screen.queryByText("FL1")).not.toBeInTheDocument();
-    expect(updateSelected).toHaveBeenLastCalledWith([]);
-  });
-
-  test("clicking a loading folder's checkbox again selects it only once", async () => {
-    const { user, updateSelected } = setup();
-    await openPicker(user);
-    const release = holdDir("1");
-
-    await user.click(checkboxFor("Alpha"));
-    await waitFor(() => expect(checkboxFor("Alpha")).toBeDisabled());
-    await user.click(checkboxFor("Alpha"));
-    release();
-    await waitFor(() => expect(checkboxFor("Alpha")).toBeChecked());
-
-    await user.click(checkboxFor("Alpha"));
-    await waitFor(() => expect(checkboxFor("Alpha")).not.toBeChecked());
-    await confirm(user);
-
-    expect(countFor("1")).toBe(1);
-    expect(screen.queryByText("FL1")).not.toBeInTheDocument();
-    expect(updateSelected).toHaveBeenLastCalledWith([]);
-  });
-
-  test("a failed folder listing can be retried by ticking or expanding again", async () => {
+  test("a failed folder listing can be retried by expanding again", async () => {
     const restoreConsole = silenceConsole(["error"], ["Failed to load folder contents"]);
     try {
-      const { user, updateSelected } = setup();
-      await openPicker(user);
-
-      dirControls["1"] = { fail: true };
-      await user.click(checkboxFor("Alpha"));
-      await waitFor(() => expect(countFor("1")).toBe(1));
-      await waitFor(() => expect(checkboxFor("Alpha")).toBeEnabled());
-      expect(checkboxFor("Alpha")).not.toBeChecked();
-      expect(confirmButton()).toBeEnabled();
-
-      await user.click(checkboxFor("Alpha"));
-      await waitFor(() => expect(checkboxFor("Alpha")).toBeChecked());
-      await confirm(user);
-      expect(updateSelected).toHaveBeenLastCalledWith(["FL1"]);
+      const { user } = setup();
+      const dialog = await openPicker(user);
 
       dirControls["2"] = { fail: true };
-      await openPicker(user);
-      await user.click(screen.getByText("Beta"));
+      await user.click(within(dialog).getByText("Beta"));
       await waitFor(() => expect(countFor("2")).toBe(1));
-      await user.click(screen.getByText("Beta"));
-      await screen.findByText("Beta doc");
+      await user.click(within(dialog).getByText("Beta"));
+      await within(dialog).findByText("Beta doc");
       expect(countFor("2")).toBe(2);
     } finally {
       restoreConsole();
