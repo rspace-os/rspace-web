@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import { HttpResponse, http } from "msw/http";
 import { describe, expect, test, vi } from "vitest";
 import "@/__tests__/__mocks__/matchMedia";
@@ -16,14 +16,15 @@ vi.mock("@/stores/stores/getRootStore", () => ({
 
 function makeStores() {
   const resolved = () => Promise.resolve();
+  const addAlert = vi.fn();
   const rootStore = makeMockRootStore({
     authStore: { synchronizeWithSessionStorage: resolved },
     peopleStore: { fetchCurrentUser: resolved },
     unitStore: { fetchUnits: resolved },
-    uiStore: { addAlert: vi.fn() },
+    uiStore: { addAlert },
   });
   rootStore.materialsStore = new MaterialsStore(rootStore as unknown as RootStore);
-  return rootStore;
+  return { rootStore, addAlert };
 }
 
 describe("MaterialsListing", () => {
@@ -44,7 +45,7 @@ describe("MaterialsListing", () => {
     );
 
     render(
-      <storesContext.Provider value={makeStores()}>
+      <storesContext.Provider value={makeStores().rootStore}>
         <MaterialsListing elnFieldId="11" documentId="5" canEdit={true} fabRightPadding={0} />
         <MaterialsListing elnFieldId="12" documentId="5" canEdit={true} fabRightPadding={0} />
       </storesContext.Provider>,
@@ -56,5 +57,45 @@ describe("MaterialsListing", () => {
     ).toBeInTheDocument();
     expect(documentRequests).toBe(1);
     expect(fieldRequests).toBe(0);
+  });
+
+  // An unhandled rejection from either effect fails the test run.
+  test("handles a failed shared request in every field, with one alert and one log", async () => {
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+    server.use(
+      http.get("/api/inventory/v1/listOfMaterials/forDocument/5", () => new HttpResponse(null, { status: 500 })),
+    );
+    const { rootStore, addAlert } = makeStores();
+
+    render(
+      <storesContext.Provider value={rootStore}>
+        <MaterialsListing elnFieldId="11" documentId="5" canEdit={true} fabRightPadding={0} />
+        <MaterialsListing elnFieldId="12" documentId="5" canEdit={true} fabRightPadding={0} />
+      </storesContext.Provider>,
+    );
+
+    await waitFor(() => expect(addAlert).toHaveBeenCalledTimes(1));
+    expect(consoleError).toHaveBeenCalledTimes(1);
+    expect(consoleError.mock.calls[0][0]).toMatch(/^Error fetching Lists of Materials/);
+    consoleError.mockRestore();
+  });
+
+  test("handles a failed per-field request when the document id is missing", async () => {
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+    server.use(
+      http.get("/api/inventory/v1/listOfMaterials/forField/11", () => new HttpResponse(null, { status: 500 })),
+    );
+    const { rootStore, addAlert } = makeStores();
+
+    render(
+      <storesContext.Provider value={rootStore}>
+        <MaterialsListing elnFieldId="11" canEdit={true} fabRightPadding={0} />
+      </storesContext.Provider>,
+    );
+
+    await waitFor(() => expect(addAlert).toHaveBeenCalledTimes(1));
+    expect(consoleError).toHaveBeenCalledTimes(1);
+    expect(consoleError.mock.calls[0][0]).toMatch(/^Error fetching Lists of Materials/);
+    consoleError.mockRestore();
   });
 });
