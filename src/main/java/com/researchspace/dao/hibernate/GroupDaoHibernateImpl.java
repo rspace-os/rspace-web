@@ -85,19 +85,8 @@ public class GroupDaoHibernateImpl extends GenericDaoHibernate<Group, Long> impl
   public ISearchResults<Group> list(PaginationCriteria<Group> pgCrit) {
     Session session = sessionFactory.getCurrentSession();
     CriteriaBuilder builder = session.getCriteriaBuilder();
-    if (pgCrit.getSearchCriteria() != null) {
-      GroupSearchCriteria filter = (GroupSearchCriteria) pgCrit.getSearchCriteria();
-      if (filter == null) {
-        return createEmptyResultSet(pgCrit);
-      }
-      // If the search terms cannot be parsed we return no results, matching the pre-migration
-      // behaviour: an unparseable filter must not fall through to an unfiltered "list all" query.
-      try {
-        filter.getSearchTermField2Values();
-      } catch (Exception e) {
-        log.error("problem with converting search criteria to search terms", e);
-        return createEmptyResultSet(pgCrit);
-      }
+    if (hasUnparseableSearchTerms(pgCrit)) {
+      return createEmptyResultSet(pgCrit);
     }
 
     CriteriaQuery<Long> countQuery = builder.createQuery(Long.class);
@@ -148,9 +137,33 @@ public class GroupDaoHibernateImpl extends GenericDaoHibernate<Group, Long> impl
     return new SearchResultsImpl<>(session.createQuery(fetchQuery).list(), pgCrit, count);
   }
 
+  /**
+   * If the search terms cannot be parsed, listings return no results, matching the pre-migration
+   * behaviour: an unparseable filter must not fall through to an unfiltered "list all" query.
+   */
+  private boolean hasUnparseableSearchTerms(PaginationCriteria<Group> pgCrit) {
+    if (pgCrit.getSearchCriteria() == null) {
+      return false;
+    }
+    try {
+      pgCrit.getSearchCriteria().getSearchTermField2Values();
+      return false;
+    } catch (Exception e) {
+      log.error("problem with converting search criteria to search terms", e);
+      return true;
+    }
+  }
+
   @Override
   public List<GroupListResult> listIdsAndDisplayNames(
       PaginationCriteria<Group> pgCrit, Long communityAdminId) {
+    GroupSort sort = GroupSort.fromRequest(pgCrit.getOrderBy());
+    if (sort != GroupSort.DISPLAY_NAME && sort != GroupSort.USAGE && sort != GroupSort.ID) {
+      throw new IllegalArgumentException("Only display name and id sorts are supported: " + sort);
+    }
+    if (hasUnparseableSearchTerms(pgCrit)) {
+      return Collections.emptyList();
+    }
     CriteriaBuilder builder = getSession().getCriteriaBuilder();
     CriteriaQuery<GroupListResult> query = builder.createQuery(GroupListResult.class);
     Root<Group> root = query.from(Group.class);

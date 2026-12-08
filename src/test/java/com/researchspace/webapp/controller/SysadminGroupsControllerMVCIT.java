@@ -185,6 +185,16 @@ public class SysadminGroupsControllerMVCIT extends MVCTestBase {
     List ascendingResults = (List) parseJSONObjectFromResponseStream(ascending).get("data");
     Collections.reverse(ascendingResults);
     assertEquals(results, ascendingResults);
+
+    // every group fits on page 0, so page 1 is empty, as before the projection
+    MvcResult secondPage =
+        mockMvc
+            .perform(
+                get("/groups/ajax/admin/listAll")
+                    .param("pageNumber", "1")
+                    .principal(new MockPrincipal(SYS_ADMIN_UNAME)))
+            .andReturn();
+    assertThat((List) parseJSONObjectFromResponseStream(secondPage).get("data")).isEmpty();
   }
 
   private Group setUp12groupsandReturnLargest() throws IOException {

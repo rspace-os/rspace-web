@@ -154,11 +154,12 @@ public interface GroupManager {
    * the order <code>pgCrit</code> asks for. Community admins see their community's groups, or none
    * if they administer no community; all other roles see all groups. Same scope as {@link
    * #list(User, PaginationCriteria)} with {@link GroupSearchCriteria#isFilterByCommunity()} set.
-   * Display name and id sorts run as one query that loads no entities; other sorts use the paged
-   * listing.
+   * Admins of more than one community see the groups of the one with the lowest id. Display name
+   * and id sorts on the first page run as one query that loads no entities; other sorts and later
+   * pages use the paged listing.
    *
    * @param subject the user requesting the list
-   * @param pgCrit the requested sort; should ask for all results
+   * @param pgCrit the requested sort and page; should ask for all results
    * @return a possibly empty list of group ids and display names
    */
   List<GroupListResult> listGroupIdsAndNames(User subject, PaginationCriteria<Group> pgCrit);
