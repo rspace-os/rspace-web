@@ -1,4 +1,3 @@
-import { createRoot, type Root } from "react-dom/client";
 import I18nRoot from "@/modules/common/i18n/I18nRoot";
 import PreviewInfo, {
   getStoichiometryReference,
@@ -6,34 +5,7 @@ import PreviewInfo, {
   type PreviewInfoItem,
   STOICHIOMETRY_TABLE_ONLY_ATTRIBUTE,
 } from "@/tinyMCE/PreviewInfo";
-
-const previewInfoRoots = new Map<Element, Root>();
-
-/*
- * The editor's view-mode scripts replace or remove a field's HTML with jQuery,
- * which detaches the nodes that previews were rendered into without unmounting
- * them. Unmount each preview once its node has left the page, so its tree
- * stops running on detached DOM.
- */
-new MutationObserver(() => {
-  previewInfoRoots.forEach((root, container) => {
-    if (!container.isConnected) {
-      root.unmount();
-      previewInfoRoots.delete(container);
-    }
-  });
-}).observe(document.documentElement, { childList: true, subtree: true });
-
-function getPreviewInfoRoot(container: Element): Root {
-  const existingRoot = previewInfoRoots.get(container);
-  if (existingRoot) {
-    return existingRoot;
-  }
-
-  const root = createRoot(container);
-  previewInfoRoots.set(container, root);
-  return root;
-}
+import { getIslandRoot } from "@/util/islandRoots";
 
 function getAttributes(domNode: Element | null): PreviewInfoItem {
   const attributes: PreviewInfoItem = {};
@@ -58,7 +30,7 @@ function getPreviewNodes(detail?: string | number): Array<HTMLElement> {
 }
 
 function render(attributes: PreviewInfoItem, element: Element) {
-  const root = getPreviewInfoRoot(element);
+  const root = getIslandRoot(element);
   const isTableOnly = attributes[STOICHIOMETRY_TABLE_ONLY_ATTRIBUTE] === "true";
   root.render(
     <I18nRoot
@@ -82,7 +54,7 @@ function renderChemPreview(domContainer: HTMLImageElement) {
   });
   const contents = parent.innerHTML;
 
-  const root = getPreviewInfoRoot(parent);
+  const root = getIslandRoot(parent);
   root.render(
     <I18nRoot
       namespaces={["apps", "common", "workspace"]}
