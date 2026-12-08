@@ -76,7 +76,7 @@ Repeats are sent as they are: two ticked plans with the same link send that link
 | Zenodo | `related_identifiers` | relation `isDocumentedBy`, type `publication-datamanagementplan`, before the RAiD | `/api/v1` and `/api/v2` removed |
 | Dataverse and Borealis | Other References | plain text, after the RAiD | As published |
 | Dryad | `relatedWorks` | relationship `data_management_plan`; type `DOI` when the link's host is one of the `deposit.doi.hosts` setting (default `doi.org`, `dx.doi.org`), otherwise `URL` | As published |
-| Figshare | `references` | plain link | As published |
+| Figshare | `related_materials` | relation `IsDocumentedBy`; type `DOI` when the link's host is one of the `deposit.doi.hosts` setting, otherwise `URL` | The bare DOI for type `DOI`, otherwise as published |
 | Digital Commons Data | None | | |
 
 Zenodo gets the plan page, not the API address, for a DMPonline or DMP Assistant plan without a
@@ -95,8 +95,6 @@ this change. RSpace no longer limits Zenodo to one plan.
   Zenodo receives the plan page.
 - Digital Commons Data receives no plan link until RSDEV-2003, because its Java client has no call
   for related links. A plan ticked for it is still named in the export file.
-- Figshare receives the links in `references` until RSDEV-2004 moves them to related materials,
-  which needs a Java client release.
 - None of the repository mappings has yet been confirmed by a real deposit.
 - Ticking plans makes the export request read their small stored files before it answers.
 - A plan's stored links are not refreshed, so a plan registered after import keeps its old link.
