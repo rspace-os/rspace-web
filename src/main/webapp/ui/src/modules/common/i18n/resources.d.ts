@@ -11833,6 +11833,7 @@ export default interface Resources {
       "workspaceToolbar": {
         "calendarEntry": "Create a calendar entry",
         "favorites": "Favorites",
+        "featureLoadFailed": "This feature could not be loaded. Refresh the page and try again.",
         "folderView": "Folder view",
         "labgroupRecords": "Labgroup records",
         "listView": "List view",
