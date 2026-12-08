@@ -1,5 +1,14 @@
 # Booking development
 
+## Unsaved forms and navigation
+
+The app's dirty-navigation provider shows one confirmation when a route change
+would discard several drafts. Booking editors register their own dirty state and
+any destination that retains the editor. Save and discard actions release only
+their own draft before navigating, so another editor can still protect its
+changes. The compact booking editor keeps its own close confirmation and keeps
+its draft open until a **More options** transfer reaches the full editor.
+
 ## Database migrations
 
 Follow [Database change guidelines](../../src/main/resources/sqlUpdates/DatabaseChangeGuidelines.md)
