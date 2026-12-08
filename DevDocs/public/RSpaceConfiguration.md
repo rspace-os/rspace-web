@@ -587,7 +587,7 @@ All of these options have sensible defaults.
 
 ### Outbound HTTP timeouts
 
-These optional settings bound how long RSpace waits on some external services, so a stalled server cannot hold a request thread forever. Values are in milliseconds. A read timeout is an inactivity limit for each wait for data, not a cap on the total time of a request.
+These optional settings bound how long RSpace waits on some external services, so a stalled server cannot hold a request thread forever. Values are in milliseconds. A read timeout is an inactivity limit for each wait for data, not a cap on the total time of a request. Each value must be between 1 and 2147483647. RSpace refuses to start with 0 (which would mean no timeout), a negative value or a larger one, since any of these would bring back the unbounded wait.
 
 * **http.client.connectTimeoutMs** Maximum time to open a connection to PyRAT, PubChem or the chemistry service. Default is 5000.
 * **http.client.readTimeoutMs** Maximum wait for data from PyRAT or PubChem. Default is 60000. When it expires, the request fails with an error instead of waiting.
