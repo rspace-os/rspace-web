@@ -37,6 +37,7 @@ import org.apache.shiro.authz.AuthorizationException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Spy;
@@ -250,8 +251,34 @@ public class StoichiometryServiceImplTest {
     when(stoichiometryManager.update(any(StoichiometryUpdateDTO.class), eq(user)))
         .thenReturn(updated);
 
-    Stoichiometry result = service.update(1L, mock(StoichiometryUpdateDTO.class), user);
+    Stoichiometry result =
+        service.update(1L, StoichiometryUpdateDTO.builder().id(1L).build(), user);
     assertEquals(updated, result);
+  }
+
+  @Test
+  void update_whenBodyIdDiffersFromCheckedId_rejectsWithoutWriting() throws Exception {
+    Stoichiometry permitted = makeStoichiometryWithRecord(123L);
+    when(stoichiometryManager.get(1L)).thenReturn(permitted);
+    when(permissionUtils.isPermitted(any(), eq(PermissionType.WRITE), eq(user))).thenReturn(true);
+    StoichiometryUpdateDTO update = StoichiometryUpdateDTO.builder().id(2L).build();
+
+    assertThrows(StoichiometryException.class, () -> service.update(1L, update, user));
+    verify(stoichiometryManager, never()).update(any(), any());
+  }
+
+  @Test
+  void update_whenBodyHasNoId_writesCheckedId() throws Exception {
+    Stoichiometry permitted = makeStoichiometryWithRecord(123L);
+    when(stoichiometryManager.get(1L)).thenReturn(permitted);
+    when(permissionUtils.isPermitted(any(), eq(PermissionType.WRITE), eq(user))).thenReturn(true);
+
+    service.update(1L, StoichiometryUpdateDTO.builder().build(), user);
+
+    ArgumentCaptor<StoichiometryUpdateDTO> written =
+        ArgumentCaptor.forClass(StoichiometryUpdateDTO.class);
+    verify(stoichiometryManager).update(written.capture(), eq(user));
+    assertEquals(1L, written.getValue().getId());
   }
 
   @Test

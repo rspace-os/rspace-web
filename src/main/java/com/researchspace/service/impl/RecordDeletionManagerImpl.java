@@ -1,5 +1,7 @@
 package com.researchspace.service.impl;
 
+import static org.apache.commons.text.StringEscapeUtils.escapeHtml4;
+
 import com.researchspace.core.util.MediaUtils;
 import com.researchspace.core.util.progress.ProgressMonitor;
 import com.researchspace.dao.FolderDao;
@@ -315,7 +317,7 @@ public class RecordDeletionManagerImpl implements RecordDeletionManager {
   private String createDeleteNotificationMsg(User deleting, BaseRecord toDelete) {
     return String.format(
         "%s deleted  '%s' (%s)",
-        deleting.getUsername(), toDelete.getName(), toDelete.getGlobalIdentifier());
+        deleting.getUsername(), escapeHtml4(toDelete.getName()), toDelete.getGlobalIdentifier());
   }
 
   private void unshareFromNotebook(User deleting, Folder notebook, Record document) {

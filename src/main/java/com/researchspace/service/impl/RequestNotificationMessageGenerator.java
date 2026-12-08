@@ -1,5 +1,7 @@
 package com.researchspace.service.impl;
 
+import static org.apache.commons.text.StringEscapeUtils.escapeHtml4;
+
 import com.researchspace.model.Group;
 import com.researchspace.model.User;
 import com.researchspace.model.UserGroup;
@@ -7,6 +9,7 @@ import com.researchspace.model.comms.CommunicationStatus;
 import com.researchspace.model.comms.GroupMessageOrRequest;
 import com.researchspace.model.comms.MessageOrRequest;
 import com.researchspace.model.comms.MessageType;
+import com.researchspace.model.record.BaseRecord;
 import com.researchspace.service.LocaleBoundMessages;
 import com.researchspace.service.MessageSourceUtils;
 import com.researchspace.service.UserLocaleService;
@@ -35,9 +38,7 @@ public class RequestNotificationMessageGenerator {
       MessageOrRequest mor) {
     Locale recipientLocale = userLocaleService.getLocaleFor(user);
     if (mor.getMessageType().equals(MessageType.REQUEST_EXTERNAL_SHARE)) {
-      Map<String, Object> model = new HashMap<>();
-      model.put("user", user);
-      model.put("status", newStatus);
+      Map<String, Object> model = userModel(user, newStatus);
       String groupName = "";
       for (UserGroup ug : user.getUserGroups()) {
         if (ug.getGroup().getMemberCount() == 0) { // this is the newly created group
@@ -47,13 +48,11 @@ public class RequestNotificationMessageGenerator {
       model.put(
           "groupType",
           messages.getMessageForLocale("email.group.type.collaborationGroup", recipientLocale));
-      model.put("groupName", groupName);
+      model.put("groupName", escapeHtml4(groupName));
       return processTemplate(model, "collabgroupInvitationAccepted.vm", recipientLocale);
     }
     if (isJoinGroupMessage(mor.getMessageType())) {
-      Map<String, Object> model = new HashMap<>();
-      model.put("user", user);
-      model.put("status", newStatus);
+      Map<String, Object> model = userModel(user, newStatus);
       if (mor instanceof GroupMessageOrRequest) {
         Group newGroup = ((GroupMessageOrRequest) mor).getGroup();
         model.put(
@@ -63,22 +62,30 @@ public class RequestNotificationMessageGenerator {
                     ? "email.group.type.projectGroup"
                     : "email.group.type.labGroup",
                 recipientLocale));
-        model.put("groupName", newGroup.getDisplayName());
+        model.put("groupName", escapeHtml4(newGroup.getDisplayName()));
       }
       return processTemplate(model, "groupInvitationAccepted.vm", recipientLocale);
     }
     if (mor.getMessageType().equals(MessageType.REQUEST_RECORD_WITNESS)) {
-      Map<String, Object> model = new HashMap<>();
-      model.put("user", user);
-      model.put("status", newStatus);
-      model.put("record", mor.getRecord());
+      Map<String, Object> model = userModel(user, newStatus);
+      BaseRecord record = mor.getRecord();
+      model.put("recordName", record == null ? null : escapeHtml4(record.getName()));
       return processTemplate(model, "recordWitnessed.vm", recipientLocale);
     }
     // default
     return messages.getMessage(
         "email.requestStatus.updated",
-        new Object[] {user.getDisplayName(), originalStatus, newStatus},
+        new Object[] {escapeHtml4(user.getDisplayName()), originalStatus, newStatus},
         recipientLocale);
+  }
+
+  // The output is shown as HTML, so user-entered values go into the model escaped.
+  private Map<String, Object> userModel(User user, CommunicationStatus newStatus) {
+    Map<String, Object> model = new HashMap<>();
+    model.put("userFullName", escapeHtml4(user.getFullName()));
+    model.put("userEmail", escapeHtml4(user.getEmail()));
+    model.put("status", newStatus);
+    return model;
   }
 
   private String processTemplate(Map<String, Object> model, String templateName, Locale locale) {

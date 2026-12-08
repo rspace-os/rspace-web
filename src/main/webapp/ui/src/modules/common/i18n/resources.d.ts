@@ -5940,6 +5940,7 @@ export default interface Resources {
           "changeGroupMemberRole": "Unauthorized attempt by {0} to change the role of user {1} in group {2}",
           "changeGroupPiEditPermission": "Unauthorized attempt by {0} to change {1}''s edit-all-work permission in group {2}",
           "changePiEditAllSetting": "Unauthorized attempt by {0} to change the PI edit-all-work setting in group {1}",
+          "changeSharePermission": "Unauthorized attempt by {0} to change share permission [{1}]",
           "changeUserEnabledState": "Unauthorized attempt by {0} to change a user''s enabled state",
           "createFolderIn": "Unauthorized attempt by {0} to create a folder in [{1}]",
           "createGroupWithoutCommunity": "Unauthorized attempt by {0} to create a group. Please ask to be assigned to a community.",
@@ -6038,6 +6039,7 @@ export default interface Resources {
       "invalidChars": "{0} is not an allowed character for {1}",
       "invalidDateFormat": "Invalid date format used.",
       "invalidDateFormattingString": "Invalid date formatting String used.",
+      "invalidFormFields": "Your request could not be processed. Please submit it using the form.",
       "invalidOrderByClause": "Invalid order by clause {0} - should be one of {1}",
       "invalidPassword": "Password must be between {0} and {1} characters. Numbers, letters, spaces and these special characters are allowed: !\"#$%&'()*+,-./:;<=>?@[]^_`'{'|'}'~",
       "invalidRole": "{0} is not a valid role name - must be one of {1}",
@@ -6125,7 +6127,6 @@ export default interface Resources {
         "structuredDocumentRequired": "only structured documents can be signed"
       },
       "signup": {
-        "invalidFields": "Your sign-up could not be processed. Please sign up using the form.",
         "rateLimited": "Too many sign-ups are being processed right now. Please try again in a moment."
       },
       "signupCode": {
@@ -8944,9 +8945,8 @@ export default interface Resources {
       "wrongLinkNotice": "We are sorry, it appears you have the wrong link or the link you have is to a document which is no longer published."
     },
     "publishIsDisabled": {
-      "disabledNotice": "Sorry - Admin has disabled all public documents.",
-      "heading": "Public Documents are disabled",
-      "recordLabel": "Publication disabled"
+      "disabledNotice": "Sorry, this published content is no longer available.",
+      "heading": "Published content is not available"
     },
     "remindUsernameEmailSent": {
       "sentNotice": "Your username has been sent to {0}.",
@@ -10082,6 +10082,7 @@ export default interface Resources {
       "stoichiometry": {
         "copyMoleculeFailed": "Problem saving molecule from SMILES during stoichiometry copy",
         "deleteFailed": "Error deleting stoichiometry with id {0}",
+        "idMismatch": "Stoichiometry id {0} in the request body does not match stoichiometryId {1}",
         "moleculeInfoUnavailable": "Couldn't retrieve molecule info for provided structure",
         "moleculeNotFound": "Molecule ID {0} not found in existing stoichiometry molecules.",
         "recordIdRequired": "recordId must be provided",

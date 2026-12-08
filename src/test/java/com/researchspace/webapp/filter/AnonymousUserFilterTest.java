@@ -9,8 +9,6 @@ import static org.mockito.Mockito.when;
 import static org.mockito.MockitoAnnotations.openMocks;
 
 import com.researchspace.model.RecordGroupSharing;
-import com.researchspace.model.User;
-import com.researchspace.session.SessionAttributeUtils;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.FilterConfig;
 import jakarta.servlet.ServletException;
@@ -21,7 +19,6 @@ import java.nio.file.Path;
 import javax.xml.parsers.DocumentBuilderFactory;
 import javax.xml.xpath.XPathConstants;
 import javax.xml.xpath.XPathFactory;
-import org.apache.shiro.session.Session;
 import org.apache.shiro.subject.Subject;
 import org.apache.shiro.subject.support.SubjectThreadState;
 import org.apache.shiro.util.ThreadState;
@@ -43,9 +40,6 @@ public class AnonymousUserFilterTest {
   @Mock private FilterChain chain;
   @Mock private FilterConfig filterConfig;
   @Mock private Subject subject;
-  @Mock private Session session;
-  @Mock private User anonymousUser;
-  @Mock private User nonAnonymousUser;
   @Captor private ArgumentCaptor<String> redirectUrlCaptor;
 
   @BeforeEach
@@ -58,10 +52,6 @@ public class AnonymousUserFilterTest {
     ReflectionTestUtils.setField(testee, "filterConfig", filterConfig);
     when(filterConfig.getInitParameter("urlsAllowedForAnonymousAccess")).thenReturn("/public,/api");
     when(request.getRequestURI()).thenReturn("/will_be_filtered");
-    when(subject.getSession()).thenReturn(session);
-    when(anonymousUser.getUsername()).thenReturn(RecordGroupSharing.ANONYMOUS_USER);
-    when(anonymousUser.isAnonymousGuestAccount()).thenReturn(true);
-    when(nonAnonymousUser.getUsername()).thenReturn("auser");
   }
 
   @AfterEach
@@ -73,13 +63,11 @@ public class AnonymousUserFilterTest {
     when(request.getRequestURI()).thenReturn("/public");
   }
 
-  private void setUpUserInSession(String userName) {
+  private void setUpSignedInUser(String userName) {
     if (userName.equals("anon")) {
-      when(session.getAttribute(SessionAttributeUtils.USER)).thenReturn(anonymousUser);
+      when(subject.getPrincipal()).thenReturn(RecordGroupSharing.ANONYMOUS_USER);
     } else if (userName.equals("not anonymous")) {
-      when(session.getAttribute(SessionAttributeUtils.USER)).thenReturn(nonAnonymousUser);
-    } else if (userName.equals("none")) {
-      when(session.getAttribute(SessionAttributeUtils.USER)).thenReturn(null);
+      when(subject.getPrincipal()).thenReturn("auser");
     }
   }
 
@@ -88,7 +76,8 @@ public class AnonymousUserFilterTest {
   @Test
   public void testBlocksAnonymousUserWhenRequestUrlNotExcludedFromFiltering()
       throws ServletException, IOException {
-    setUpUserInSession("anon");
+    setUpSignedInUser("anon");
+    when(request.getRequestURI()).thenReturn("/userform/ajax/miniprofile/1");
     testee.doFilterInternal(request, response, chain);
     verify(chain, never()).doFilter(eq(request), eq(response));
   }
@@ -96,7 +85,7 @@ public class AnonymousUserFilterTest {
   @Test
   public void testRedirectsAnonymousUserToLoginWhenRequestHasWorkspace()
       throws ServletException, IOException {
-    setUpUserInSession("anon");
+    setUpSignedInUser("anon");
     when(request.getRequestURI()).thenReturn("/workspace");
     doFilterAndMakeRedirectAssertions();
   }
@@ -104,7 +93,7 @@ public class AnonymousUserFilterTest {
   @Test
   public void testRedirectsAnonymousUserToLoginWhenRequestHasDasboard()
       throws ServletException, IOException {
-    setUpUserInSession("anon");
+    setUpSignedInUser("anon");
     when(request.getRequestURI()).thenReturn("/dashboard");
     doFilterAndMakeRedirectAssertions();
   }
@@ -112,7 +101,7 @@ public class AnonymousUserFilterTest {
   @Test
   public void testRedirectsAnonymousUserToLoginWhenRequestHasApps()
       throws ServletException, IOException {
-    setUpUserInSession("anon");
+    setUpSignedInUser("anon");
     when(request.getRequestURI()).thenReturn("/apps");
     doFilterAndMakeRedirectAssertions();
   }
@@ -120,7 +109,7 @@ public class AnonymousUserFilterTest {
   @Test
   public void testRedirectsAnonymousUserToLoginWhenRequestHasSystem()
       throws ServletException, IOException {
-    setUpUserInSession("anon");
+    setUpSignedInUser("anon");
     when(request.getRequestURI()).thenReturn("/system");
     doFilterAndMakeRedirectAssertions();
   }
@@ -128,7 +117,7 @@ public class AnonymousUserFilterTest {
   @Test
   public void testRedirectsAnonymousUserToLoginWhenRequestHasGroups()
       throws ServletException, IOException {
-    setUpUserInSession("anon");
+    setUpSignedInUser("anon");
     when(request.getRequestURI()).thenReturn("/groups");
     doFilterAndMakeRedirectAssertions();
   }
@@ -136,7 +125,7 @@ public class AnonymousUserFilterTest {
   @Test
   public void testRedirectsAnonymousUserToLoginWhenRequestIsToRoot()
       throws ServletException, IOException {
-    setUpUserInSession("anon");
+    setUpSignedInUser("anon");
     when(request.getRequestURI()).thenReturn("/");
     doFilterAndMakeRedirectAssertions();
   }
@@ -144,7 +133,7 @@ public class AnonymousUserFilterTest {
   @Test
   public void testDoesNotRedirectsAnonymousUserToLoginWhenRequestIsToGallery()
       throws ServletException, IOException {
-    setUpUserInSession("anon");
+    setUpSignedInUser("anon");
     when(request.getRequestURI()).thenReturn("/gallery");
     doFilterAndMakeNoRedirectAssertions();
   }
@@ -152,7 +141,7 @@ public class AnonymousUserFilterTest {
   @Test
   public void testDoesNotRedirectsAnonymousUserToLoginWhenRequestIsToUserForm()
       throws ServletException, IOException {
-    setUpUserInSession("anon");
+    setUpSignedInUser("anon");
     when(request.getRequestURI()).thenReturn("/userform");
     doFilterAndMakeNoRedirectAssertions();
   }
@@ -160,7 +149,7 @@ public class AnonymousUserFilterTest {
   @Test
   public void testDoesNotRedirectsAnonymousUserToLoginWhenRequestIsToPoll()
       throws ServletException, IOException {
-    setUpUserInSession("anon");
+    setUpSignedInUser("anon");
     when(request.getRequestURI()).thenReturn("/poll");
     doFilterAndMakeNoRedirectAssertions();
   }
@@ -168,7 +157,7 @@ public class AnonymousUserFilterTest {
   @Test
   public void testDoesNotRedirectsAnonymousUserToLoginWhenRequestIsToMaintenance()
       throws ServletException, IOException {
-    setUpUserInSession("anon");
+    setUpSignedInUser("anon");
     when(request.getRequestURI()).thenReturn("/ajax/nextMaintenance");
     doFilterAndMakeNoRedirectAssertions();
   }
@@ -189,7 +178,7 @@ public class AnonymousUserFilterTest {
   @Test
   public void testAllowProgressAnonymousUserWhenRequestUrlExcludedFromFiltering()
       throws ServletException, IOException {
-    setUpUserInSession("anon");
+    setUpSignedInUser("anon");
     setUpAUrlWhichWillNotBeFiltered();
     testee.doFilterInternal(request, response, chain);
     verify(chain, times(1)).doFilter(eq(request), eq(response));
@@ -199,7 +188,7 @@ public class AnonymousUserFilterTest {
   public void testWebXmlAllowsViteAssetsForAnonymousUser() throws Exception {
     when(filterConfig.getInitParameter("urlsAllowedForAnonymousAccess"))
         .thenReturn(urlsAllowedForAnonymousAccessFromWebXml());
-    setUpUserInSession("anon");
+    setUpSignedInUser("anon");
     when(request.getRequestURI()).thenReturn("/ui/dist/tinymceGalleryUtils.js");
 
     testee.doFilterInternal(request, response, chain);
@@ -208,9 +197,21 @@ public class AnonymousUserFilterTest {
   }
 
   @Test
+  public void testWebXmlBlocksUserProfileForAnonymousUser() throws Exception {
+    when(filterConfig.getInitParameter("urlsAllowedForAnonymousAccess"))
+        .thenReturn(urlsAllowedForAnonymousAccessFromWebXml());
+    setUpSignedInUser("anon");
+    when(request.getRequestURI()).thenReturn("/userform/ajax/miniprofile/1");
+
+    testee.doFilterInternal(request, response, chain);
+
+    verify(chain, never()).doFilter(eq(request), eq(response));
+  }
+
+  @Test
   public void testAllowProgressNonAnonymousUserAndWhenRequestUrlNotExcludedFromFiltering()
       throws ServletException, IOException {
-    setUpUserInSession("not anonymous");
+    setUpSignedInUser("not anonymous");
     testee.doFilterInternal(request, response, chain);
     verify(chain, times(1)).doFilter(eq(request), eq(response));
   }
@@ -218,7 +219,7 @@ public class AnonymousUserFilterTest {
   @Test
   public void testAllowProgressWhenNoUserAndWhenRequestUrlNotExcludedFromFiltering()
       throws ServletException, IOException {
-    setUpUserInSession("none");
+    setUpSignedInUser("none");
     testee.doFilterInternal(request, response, chain);
     verify(chain, times(1)).doFilter(eq(request), eq(response));
   }

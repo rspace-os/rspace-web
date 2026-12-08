@@ -185,8 +185,8 @@
     var fromNotebook = '${fromNotebook}';
     var isDocumentEditor = true;
     var recordName = "${structuredDocument.editInfo.name}";
-    var recordTags = "${structuredDocument.docTag}";//used to populate the displayed tags text for a document: documentView.js sets this value onto a moustache template as 'tags' look for 'var mdata =' etc)
-    var tagMetaData = "${structuredDocument.tagMetaData}";//this global will be used by coreEditor for tagging
+    var recordTags = RS.unescape("${structuredDocument.docTag}");//used to populate the displayed tags text for a document: documentView.js sets this value onto a moustache template as 'tags' look for 'var mdata =' etc)
+    var tagMetaData = RS.unescape("${structuredDocument.tagMetaData}");//this global will be used by coreEditor for tagging
     if (recordTags != null && recordTags != undefined) {
         recordTags = recordTags.replace(/\,/g, ", ");
     }

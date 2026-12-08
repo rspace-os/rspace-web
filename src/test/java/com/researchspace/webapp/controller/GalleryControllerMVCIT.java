@@ -28,6 +28,7 @@ import com.researchspace.model.RecordGroupSharing;
 import com.researchspace.model.User;
 import com.researchspace.model.dtos.GalleryFilterCriteria;
 import com.researchspace.model.field.Field;
+import com.researchspace.model.preference.HierarchicalPermission;
 import com.researchspace.model.record.BaseRecord;
 import com.researchspace.model.record.Folder;
 import com.researchspace.model.record.RecordInformation;
@@ -852,6 +853,7 @@ public class GalleryControllerMVCIT extends MVCTestBase {
 
   @Test
   public void getLinkedDocumentsRequiresReadPermissionOnMediaFile_RSDEV1329() throws Exception {
+    setPublishing(HierarchicalPermission.ALLOWED);
     RecordInformation imageInfo = uploadImageToGallery();
 
     // the endpoint resolves the subject from the Shiro session
@@ -883,6 +885,7 @@ public class GalleryControllerMVCIT extends MVCTestBase {
 
   @Test
   public void getLinkedDocumentsRefusesPublishedViewGuest_RSDEV1329() throws Exception {
+    setPublishing(HierarchicalPermission.ALLOWED);
     // The route a real anonymous visitor takes: the published view logs in the anonymous guest
     // account, and the guest gains READ on media embedded in the published document (via
     // isPermittedViaMediaLinksToRecords). The linked-documents list must still be refused, and
