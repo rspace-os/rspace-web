@@ -10,6 +10,7 @@ import Card from "../Card";
 
 vi.mock("../../../../stores/stores/getRootStore", () => ({
   default: () => ({
+    imageStore: { trim: () => {} },
     searchStore: {
       search: {
         alwaysFilterOut: () => false,
@@ -43,11 +44,14 @@ describe("Card", () => {
     test("opening the preview stops showing progress and logs a warning.", async () => {
       const user = userEvent.setup();
       const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
-      const mockContainer = makeMockContainer({ owner: personAttrs() });
+      const mockContainer = makeMockContainer({
+        owner: personAttrs(),
+        _links: [{ link: "/images/full", rel: "image" }],
+      });
       runInAction(() => {
         mockContainer.thumbnail = "blob:thumbnail";
       });
-      vi.spyOn(mockContainer, "fetchImage").mockRejectedValue(new Error("404"));
+      vi.spyOn(mockContainer, "ensureImage").mockRejectedValue(new Error("404"));
       render(
         <ThemeProvider theme={materialTheme}>
           <Card record={mockContainer} />

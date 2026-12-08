@@ -4,5 +4,5 @@ import type { FullImage, InventoryRecord } from "./InventoryRecord";
 
 export interface Instrument extends InventoryRecord, HasLocation {
   fields: Array<Field>;
-  currentFullImage(): Promise<FullImage>;
+  withFullImage<T>(fn: (image: FullImage) => Promise<T>): Promise<T>;
 }
