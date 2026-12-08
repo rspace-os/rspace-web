@@ -174,6 +174,13 @@ public class MSWordProcessorTest {
     verify(converter, atMost(1)).convert(any(Convertible.class), eq("doc"), eq(outfile));
   }
 
+  @Test
+  public void failedConversionThrows() {
+    returnSuccesfullExport(outfile, new ConversionResult("conversion failed"));
+    assertThrows(
+        IOException.class, () -> mswordExporter.makeExport(outfile, input, rspaceDoc, cfg));
+  }
+
   private ExportProcessorInput createAnyHTMLWithImage() {
     EcatImage image = TestFactory.createEcatImage(1L);
     String imgHtml = rtupdater.generateURLStringForEcatImageLink(image, 2 + "");

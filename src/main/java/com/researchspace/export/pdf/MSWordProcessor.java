@@ -108,6 +108,7 @@ public class MSWordProcessor extends AbstractExportProcessor implements ExportPr
     ConversionResult result = docConverter.convert(toconvert, "doc", tempExportFile);
     if (!result.isSuccessful()) {
       log.error("Couldn't convert {} to doc format", toconvert);
+      throw new IOException("Word conversion failed: " + result.getErrorMsg());
     }
   }
 
