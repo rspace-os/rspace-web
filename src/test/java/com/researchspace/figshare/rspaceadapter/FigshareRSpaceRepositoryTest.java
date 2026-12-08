@@ -80,7 +80,8 @@ public class FigshareRSpaceRepositoryTest {
   }
 
   @Test
-  void planLinksAreSentAsReferences() {
+  void planLinksAreSentAsRelatedMaterialsAndNotAsReferences() {
+    repoAdapter.setDoiHosts("doi.org, dx.doi.org");
     SubmissionMetadata meta = createMetadata();
     meta.setDmpIdentifiers(
         List.of("https://doi.org/10.48321/D1X", "https://dmponline.dcc.ac.uk/api/v1/plans/12"));
@@ -89,16 +90,37 @@ public class FigshareRSpaceRepositoryTest {
     repoAdapter.submitDeposit(null, new File("any"), meta, null);
 
     assertEquals(
-        List.of("https://doi.org/10.48321/D1X", "https://dmponline.dcc.ac.uk/api/v1/plans/12"),
-        repoAdapter.toPost.getReferences());
+        List.of(
+            new RelatedMaterial("10.48321/D1X", "DOI", "IsDocumentedBy", null),
+            new RelatedMaterial(
+                "https://dmponline.dcc.ac.uk/api/v1/plans/12", "URL", "IsDocumentedBy", null)),
+        repoAdapter.toPost.getRelatedMaterials());
+    assertThat(repoAdapter.toPost.getReferences()).isEmpty();
   }
 
   @Test
-  void noPlanLinksSendsNoReferences() {
+  void configuredDoiHostsDecideWhichPlanLinksAreDois() {
+    repoAdapter.setDoiHosts("localhost");
+    SubmissionMetadata meta = createMetadata();
+    meta.setDmpIdentifiers(List.of("http://localhost:9099/10.1/x", "https://doi.org/10.48321/D1X"));
+    when(figshare.getCategories(false)).thenReturn(categories);
+
+    repoAdapter.submitDeposit(null, new File("any"), meta, null);
+
+    assertEquals(
+        List.of(
+            new RelatedMaterial("10.1/x", "DOI", "IsDocumentedBy", null),
+            new RelatedMaterial("https://doi.org/10.48321/D1X", "URL", "IsDocumentedBy", null)),
+        repoAdapter.toPost.getRelatedMaterials());
+  }
+
+  @Test
+  void noPlanLinksSendsNoRelatedMaterials() {
     when(figshare.getCategories(false)).thenReturn(categories);
 
     repoAdapter.submitDeposit(null, new File("any"), createMetadata(), null);
 
+    assertThat(repoAdapter.toPost.getRelatedMaterials()).isEmpty();
     assertThat(repoAdapter.toPost.getReferences()).isEmpty();
   }
 
