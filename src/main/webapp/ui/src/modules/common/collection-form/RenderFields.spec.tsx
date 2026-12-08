@@ -233,11 +233,15 @@ describe("RenderFields", () => {
         const titleLabel = labelBounds(form.title.element());
         const notes = form.notes.element().getBoundingClientRect();
         const description = form.notesDescription.element().getBoundingClientRect();
+        // The row is a subgrid with a box of its own, not `display: contents`.
+        const titleRow = form.title.element().closest('[data-slot="field"]')?.getBoundingClientRect();
         return {
           descriptionAlignedWithControl: Math.abs(description.left - notes.left) < 1,
           descriptionBelowControl: description.top >= notes.bottom,
           labelBesideControl: titleLabel.right <= title.left,
-          wideLabelColumn: title.left - titleLabel.left >= 220,
+          // 12rem label column plus the group's 2rem gutter.
+          wideLabelColumn: title.left - titleLabel.left >= 222,
+          rowHasBox: (titleRow?.width ?? 0) > 0,
         };
       })
       .toEqual({
@@ -245,6 +249,7 @@ describe("RenderFields", () => {
         descriptionBelowControl: true,
         labelBesideControl: true,
         wideLabelColumn: true,
+        rowHasBox: true,
       });
     await expect.element(form.notes).toHaveAccessibleDescription("The human-readable name of the record.");
     await expectNoAxeViolations();
