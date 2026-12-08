@@ -404,12 +404,21 @@ public class ConstraintBasedPermission
   }
 
   /**
-   * Hashes the domain, actions and ids, which equal permissions always share. Do not mutate a
+   * Hashes the domain, actions and ids, which equal permissions always share. Uses ordinals rather
+   * than enum identity hashes so set iteration order is the same on every JVM run. Do not mutate a
    * permission while it is held in a hash-based collection; it would no longer be found.
    */
   @Override
   public int hashCode() {
-    return Objects.hash(domain, actions, idsOrEmpty());
+    int actionBits = 0;
+    if (actions != null) {
+      for (PermissionType action : actions) {
+        actionBits |= 1 << action.ordinal();
+      }
+    }
+    int result = domain == null ? 0 : domain.ordinal() + 1;
+    result = 31 * result + actionBits;
+    return 31 * result + idsOrEmpty().hashCode();
   }
 
   @Override
