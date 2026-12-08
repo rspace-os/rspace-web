@@ -40,22 +40,13 @@
 
     <script defer src="<rst:assetUrl value='/scripts/segment.js'/>"></script>
 
-    <script src="<rst:assetUrl value='/scripts/bower_components/bootstrap/dist/js/bootstrap.js'/>"></script>
+    <script src="<rst:assetUrl value='/scripts/bower_components/bootstrap/dist/js/bootstrap.min.js'/>"></script>
     <script>
         $(document).ready(function() {
-            $("#page").fadeIn();
+            $("#page").show();
             $.fn.bootstrapButton = $.fn.button.noConflict();
-            var viewRequest = $.get("/deploymentproperties/ajax/property?name=inventory.available");
-            viewRequest.done(function (resp) {
-                 if (resp !== 'ALLOWED') {
-                        $('.inventory-tab').hide();
-                 }
-            });
         });
     </script>
-    <script>
-
-        </script>
 
 </head>
 <body id="<sitemesh:write property='body.id'/>" class="<sitemesh:write property='body.class'/>">
