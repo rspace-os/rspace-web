@@ -1,6 +1,6 @@
 import { Form, isDirty, useForm } from "@formisch/react";
 import { pick } from "es-toolkit";
-import { useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import * as v from "valibot";
 import { SchedulingSettingsFields } from "@/modules/booking/configuration/SchedulingSettingsFields";
@@ -12,7 +12,6 @@ import {
 import type { BookingConfigurationsUpdate } from "@/modules/common/api/v2/generated/models/bookingConfigurationsUpdate";
 import { BookingConfigurationsUpdateSchema } from "@/modules/common/api/v2/generated/valibot/schemas";
 import { RenderFields } from "@/modules/common/collection-form/RenderFields";
-import { DirtyNavigationGuard } from "@/modules/common/navigation/DirtyNavigationGuard";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -50,19 +49,19 @@ function SaveErrorAlert({ staleEdit, failed }: { staleEdit: boolean; failed: boo
 
 export function BookableItemConfigurationForm({
   configuration,
-  globalId,
   formId,
   pending,
   staleEdit,
   failed,
   onSubmit,
+  onDirtyChange,
 }: {
   configuration: BookingConfiguration;
-  globalId: string;
   formId: string;
   pending: boolean;
   staleEdit: boolean;
   failed: boolean;
+  onDirtyChange: (dirty: boolean) => void;
   onSubmit: (input: BookingConfigurationsUpdate, version: number) => Promise<unknown>;
 }) {
   const { t } = useTranslation(["booking", "common"]);
@@ -76,17 +75,10 @@ export function BookableItemConfigurationForm({
     schema: bookableItemConfigurationFormSchema,
     initialInput: configurationInput(configuration),
   });
+  const dirty = isDirty(form);
+  useLayoutEffect(() => onDirtyChange(dirty), [dirty, onDirtyChange]);
   return (
     <>
-      <DirtyNavigationGuard
-        dirty={isDirty(form)}
-        shouldBlockNavigation={({ current, next }) =>
-          current.pathname !== next.pathname &&
-          (next.routeId !== "/booking/bookable-items/$globalId/{-$tab}/" ||
-            next.params.globalId !== globalId ||
-            !next.search.edit)
-        }
-      />
       <Form
         id={formId}
         of={form}
