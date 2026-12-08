@@ -97,6 +97,7 @@ import com.researchspace.service.RecordContext;
 import com.researchspace.service.RecordManager;
 import com.researchspace.service.RequiresActiveLicense;
 import com.researchspace.service.UserManager;
+import com.researchspace.service.chemistry.DeferredChemistryIndexWrites;
 import com.researchspace.service.chemistry.NewChemImageTracker;
 import com.researchspace.session.SessionAttributeUtils;
 import com.researchspace.session.UserSessionTracker;
@@ -645,6 +646,7 @@ public class RecordManagerImpl implements RecordManager {
       long docId, Map<Long, PreparedFieldContent> contentByFieldId, User user)
       throws DocumentAlreadyEditedException {
     NewChemImageTracker.bindToCurrentTransaction();
+    DeferredChemistryIndexWrites.bindToCurrentTransaction();
     User editor = userDao.getUserByUsername(user.getUsername());
     StructuredDocument doc = getRecordWithFields(docId, editor).asStrucDoc();
     assertNotEditedByOther(editor, doc);

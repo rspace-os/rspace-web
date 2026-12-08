@@ -35,6 +35,7 @@ import com.researchspace.service.PreparedChemData;
 import com.researchspace.service.PreparedChemData.Kind;
 import com.researchspace.service.RSChemElementManager;
 import com.researchspace.service.chemistry.ChemistryProvider;
+import com.researchspace.service.chemistry.DeferredChemistryIndexWrites;
 import com.researchspace.service.chemistry.NewChemImageTracker;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
@@ -124,6 +125,13 @@ public class RSChemElementManagerImpl extends GenericManagerImpl<RSChemElement, 
   @Override
   public RSChemElement save(RSChemElement rsChemElement, User user) {
     RSChemElement savedToDB = rsChemElementDao.save(rsChemElement);
+    Optional<DeferredChemistryIndexWrites> deferred = DeferredChemistryIndexWrites.current();
+    if (deferred.isPresent()) {
+      // an API field save: index after the commit, so a rollback leaves no index entry.
+      // Both providers return the element unchanged, so there is nothing to save back.
+      deferred.get().add(savedToDB, chemistryProvider);
+      return savedToDB;
+    }
     RSChemElement chemistrySaved = chemistryProvider.save(savedToDB);
     return rsChemElementDao.save(chemistrySaved);
   }
@@ -398,13 +406,23 @@ public class RSChemElementManagerImpl extends GenericManagerImpl<RSChemElement, 
     String fileName = "chem_" + rsChemElement.getId() + ".png";
     FileProperty fp = fileStore.createAndSaveFileProperty("chemImages", user, fileName, imageIS);
     // the one write site of a new chemistry PNG: an API field save deletes it on rollback
-    NewChemImageTracker.current()
-        .ifPresent(
-            tracker ->
-                tracker.recordNewImage(
-                    Paths.get(URI.create(fp.getAbsolutePathUri().replace('\\', '/'))),
-                    rsChemElement.getId()));
+    NewChemImageTracker.current().ifPresent(tracker -> recordNewImage(tracker, fp, rsChemElement));
     rsChemElement.setImageFileProperty(fp);
+  }
+
+  /** Cleanup bookkeeping only: it must not fail the image write it follows. */
+  private void recordNewImage(
+      NewChemImageTracker tracker, FileProperty fp, RSChemElement rsChemElement) {
+    try {
+      tracker.recordNewImage(
+          Paths.get(URI.create(fp.getAbsolutePathUri().replace('\\', '/'))), rsChemElement.getId());
+    } catch (RuntimeException e) {
+      log.warn(
+          "Could not record chemistry image {} of chem element {} for deletion on rollback",
+          fp.getAbsolutePathUri(),
+          rsChemElement.getId(),
+          e);
+    }
   }
 
   @Override
