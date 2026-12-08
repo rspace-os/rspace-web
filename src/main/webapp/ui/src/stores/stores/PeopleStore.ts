@@ -1,4 +1,6 @@
 import { action, makeObservable, observable, runInAction } from "mobx";
+import { deploymentPropertyQueryClient } from "@/hooks/api/deploymentPropertyQueryClient";
+import { whoAmIQueryOptions } from "@/hooks/api/whoAmIQuery";
 import type { WorkbenchId } from "@/stores/definitions/container/types";
 import ElnApiService from "../../common/ElnApiService";
 import InvApiService from "../../common/InvApiService";
@@ -31,10 +33,12 @@ export default class PeopleStore {
   async fetchCurrentUser(): Promise<PersonModel | undefined> {
     try {
       const [user, operated] = await Promise.all([
-        ElnApiService.get<PersonAttrs>("userDetails/whoami"),
+        deploymentPropertyQueryClient.fetchQuery(
+          whoAmIQueryOptions(() => ElnApiService.get<PersonAttrs>("userDetails/whoami").then(({ data }) => data)),
+        ),
         ElnApiService.get<boolean>("userDetails/isOperatedAs"),
       ]);
-      const currentUser = new MemoisedFactory().newPerson(user.data);
+      const currentUser = new MemoisedFactory().newPerson(user);
       runInAction(() => {
         this.currentUser = currentUser;
         this.currentUser.isOperated = operated.data;
