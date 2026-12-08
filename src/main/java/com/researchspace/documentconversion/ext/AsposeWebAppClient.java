@@ -14,17 +14,24 @@ import com.researchspace.documentconversion.spi.DocumentConversionService;
 import io.vavr.control.Either;
 import io.vavr.control.Try;
 import jakarta.annotation.PostConstruct;
-import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
 import java.net.URI;
+import java.nio.file.AtomicMoveNotSupportedException;
+import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Supplier;
+import java.util.stream.Stream;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.io.FileUtils;
 import org.apache.commons.io.FilenameUtils;
 import org.apache.commons.io.IOUtils;
 import org.apache.commons.lang3.StringUtils;
@@ -32,6 +39,7 @@ import org.springframework.core.io.FileSystemResource;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.web.client.RestTemplate;
 import org.springframework.web.util.UriComponentsBuilder;
@@ -41,6 +49,9 @@ public class AsposeWebAppClient extends AbstractDocumentConversionService
     implements DocumentConversionService, Versionable {
 
   private static final String UNDEFINED_CUSTOMER = "undefined-customer";
+  static final int DEFAULT_CONNECT_TIMEOUT_MS = 5_000;
+  static final int DEFAULT_READ_TIMEOUT_MS = 120_000;
+  private static final int STAGING_BUFFER_SIZE = 64 * 1024;
 
   private URI serviceURI;
   ConversionChecker conversionChecker;
@@ -56,7 +67,25 @@ public class AsposeWebAppClient extends AbstractDocumentConversionService
         uri,
         conversionChecker,
         customerIDSupplier,
-        new RestTemplate(),
+        DEFAULT_CONNECT_TIMEOUT_MS,
+        DEFAULT_READ_TIMEOUT_MS);
+  }
+
+  /**
+   * @param connectTimeoutMs socket connect timeout
+   * @param readTimeoutMs inactivity limit per socket read, not a cap on the whole transfer
+   */
+  public AsposeWebAppClient(
+      URI uri,
+      ConversionChecker conversionChecker,
+      Supplier<String> customerIDSupplier,
+      int connectTimeoutMs,
+      int readTimeoutMs) {
+    this(
+        uri,
+        conversionChecker,
+        customerIDSupplier,
+        timeoutTemplate(connectTimeoutMs, readTimeoutMs),
         new SimpleResilienceFacade("aspose", 1000, 50));
   }
 
@@ -71,6 +100,13 @@ public class AsposeWebAppClient extends AbstractDocumentConversionService
     this.customerIDSupplier = customerIDSupplier;
     this.template = template;
     this.apiClientResilientFacade = simpleResilienceFacade;
+  }
+
+  private static RestTemplate timeoutTemplate(int connectTimeoutMs, int readTimeoutMs) {
+    SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
+    factory.setConnectTimeout(connectTimeoutMs);
+    factory.setReadTimeout(readTimeoutMs);
+    return new RestTemplate(factory);
   }
 
   @PostConstruct
@@ -122,15 +158,85 @@ public class AsposeWebAppClient extends AbstractDocumentConversionService
     HttpEntity<LinkedMultiValueMap<String, Object>> requestEntity =
         createFilePostRequestEntity(map);
 
-    Either<ApiError, byte[]> resp =
-        apiClientResilientFacade.makeApiCall(
-            () -> this.template.exchange(url, HttpMethod.POST, requestEntity, byte[].class));
+    Path attemptDir = null;
+    try {
+      attemptDir = Files.createTempDirectory(stagingRoot(), "aspose-");
+      Path staged = attemptDir.resolve("response.part");
+      AtomicReference<IOException> localError = new AtomicReference<>();
+      // A 5xx is thrown by the error handler before the extractor runs, so a retry never follows a
+      // partial write. Local write failures are kept out of the supplier so that the circuit
+      // breaker and retries only see remote failures.
+      Either<ApiError, Boolean> resp =
+          apiClientResilientFacade.makeApiCall(
+              () ->
+                  ResponseEntity.ok(
+                      template.execute(
+                          url,
+                          HttpMethod.POST,
+                          template.httpEntityCallback(requestEntity, byte[].class),
+                          response -> stageBody(response.getBody(), staged, localError))));
+      if (resp.isLeft()) {
+        return new ConversionResult(resp.getLeft().getMessage());
+      }
+      if (localError.get() != null) {
+        log.warn(
+            "Could not stage Aspose web response for {}: {}",
+            toConvert.getName(),
+            localError.get().getMessage());
+        return new ConversionResult(localError.get().getMessage());
+      }
+      return publish(staged, attemptDir, outFile, outputExtension);
+    } catch (IOException ie) {
+      log.warn(
+          "Could not save Aspose web response for {}: {}", toConvert.getName(), ie.getMessage());
+      return new ConversionResult(ie.getMessage());
+    } finally {
+      deleteQuietly(attemptDir);
+    }
+  }
 
-    return resp.map(
-            bytes ->
-                Try.ofCallable(() -> saveResponseToFile(outFile, bytes, outputExtension))
-                    .getOrElseGet(ie -> new ConversionResult(ie.getMessage())))
-        .getOrElseGet(apiError -> new ConversionResult(apiError.getMessage()));
+  /** Parent of the per-call staging directories; overridden in tests. */
+  Path stagingRoot() throws IOException {
+    return IoUtils.createOrGetSecureTempDirectory();
+  }
+
+  /** Opens the staging file; overridden in tests to simulate local write failures. */
+  OutputStream openStagingFile(Path staged) throws IOException {
+    return Files.newOutputStream(staged);
+  }
+
+  /**
+   * Copies the response body to the staging file. Read errors propagate (a remote failure); write
+   * errors are recorded in {@code localError} so the call still counts as a remote success.
+   */
+  private Boolean stageBody(InputStream body, Path staged, AtomicReference<IOException> localError)
+      throws IOException {
+    OutputStream out;
+    try {
+      out = openStagingFile(staged);
+    } catch (IOException e) {
+      localError.set(e);
+      return Boolean.FALSE;
+    }
+    try {
+      byte[] buffer = new byte[STAGING_BUFFER_SIZE];
+      int read;
+      while ((read = body.read(buffer)) != -1) {
+        try {
+          out.write(buffer, 0, read);
+        } catch (IOException e) {
+          localError.set(e);
+          return Boolean.FALSE;
+        }
+      }
+    } finally {
+      try {
+        out.close();
+      } catch (IOException e) {
+        localError.compareAndSet(null, e);
+      }
+    }
+    return Boolean.TRUE;
   }
 
   private boolean isHtmlToWord(Convertible toConvert, String outputExtension) {
@@ -138,26 +244,49 @@ public class AsposeWebAppClient extends AbstractDocumentConversionService
         && outputExtension.toLowerCase().contains("doc");
   }
 
-  private ConversionResult saveResponseToFile(File outFile, byte[] bytes, String outputExt)
+  /** Moves a complete staged response into place; nothing visible changes before this. */
+  private ConversionResult publish(Path staged, Path attemptDir, File outFile, String outputExt)
       throws IOException {
     if (outputExt.equalsIgnoreCase("html")) {
       // we are getting HTML + images as a zip file.
-
-      ZipInputStream zis = new ZipInputStream(new ByteArrayInputStream(bytes));
-      unzipWordToHtmlResponse(zis, outFile);
-
-    } else {
-      try (FileOutputStream fos = new FileOutputStream(outFile)) {
-        IOUtils.write(bytes, fos);
+      Path extracted = Files.createDirectory(attemptDir.resolve("out"));
+      try (ZipInputStream zis = new ZipInputStream(Files.newInputStream(staged))) {
+        unzipWordToHtmlResponse(zis, extracted.toFile(), outFile.getName());
       }
+      File destDir = outFile.getParentFile();
+      try (Stream<Path> files = Files.list(extracted)) {
+        for (Path file : (Iterable<Path>) files::iterator) {
+          moveIntoPlace(file, destDir.toPath().resolve(file.getFileName().toString()));
+        }
+      }
+    } else {
+      moveIntoPlace(staged, outFile.toPath());
     }
     return new ConversionResult(outFile, getContentTypeForExtension(outputExt));
   }
 
-  // unzips entries into a flat folder structure.
-  void unzipWordToHtmlResponse(ZipInputStream zis, File outFile) throws IOException {
+  private void moveIntoPlace(Path source, Path target) throws IOException {
+    try {
+      Files.move(
+          source, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+    } catch (AtomicMoveNotSupportedException e) {
+      Files.move(source, target, StandardCopyOption.REPLACE_EXISTING);
+    }
+  }
 
-    File destDir = outFile.getParentFile();
+  private void deleteQuietly(Path dir) {
+    if (dir != null) {
+      try {
+        FileUtils.deleteDirectory(dir.toFile());
+      } catch (IOException e) {
+        log.warn("Could not delete Aspose staging directory {}: {}", dir, e.getMessage());
+      }
+    }
+  }
+
+  // unzips entries into a flat folder structure; the html entry is written as htmlFileName.
+  void unzipWordToHtmlResponse(ZipInputStream zis, File destDir, String htmlFileName)
+      throws IOException {
     ZipEntry zipEntry = null;
     while ((zipEntry = zis.getNextEntry()) != null) {
       // don't write directories. Write all zip files in flat list.
@@ -169,14 +298,13 @@ public class AsposeWebAppClient extends AbstractDocumentConversionService
       File newFile = newFile(destDir, zipEntry);
       // this html file is the main content and is set to be the defined outfile
       if (zipEntry.getName().endsWith(".html")) {
-        newFile = outFile;
+        newFile = new File(destDir, htmlFileName);
       }
       try (FileOutputStream fos = new FileOutputStream(newFile)) {
         IOUtils.copy(zis, fos, 4096);
       }
       zis.closeEntry();
     }
-    zis.close();
   }
 
   File newFile(File destinationDir, ZipEntry zipEntry) throws IOException {
