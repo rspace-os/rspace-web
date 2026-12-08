@@ -39,35 +39,46 @@ function Image<
       setDisabled={(checked) => {
         fieldOwner.setFieldEditable("image", checked);
       }}
-      renderInput={({ value }) => (
-        <>
-          {fieldOwner.imageLoading && !itemImage ? (
-            <Skeleton variant="rectangular" width={150} height={150} />
-          ) : (
-            <ImageField
-              storeImage={({ dataURL, file }) => {
-                const stillCurrent = fieldOwner.uploadGuard();
-                void (async () => {
-                  const scaledImage = await capImageAt1MB(file, dataURL);
-                  if (!stillCurrent()) return;
-                  fieldOwner.setFieldsDirty({
-                    image: scaledImage,
-                    newBase64Image: scaledImage,
-                  });
-                })();
-              }}
-              imageAsObjectURL={value}
-              disabled={disabled}
-              height={150}
-              width={150}
-              id="preview-image-form-element"
-              noValueLabel={fieldOwner.noValueLabel.image}
-              alt={alt}
-            />
-          )}
-          {tooManytoBatchThis && <Alert severity="info">{t("fields.image.tooManyToEdit", { max: MAX })}</Alert>}
-        </>
-      )}
+      renderInput={({ value }) => {
+        const downloading = Boolean(fieldOwner.imageLoading) && !itemImage;
+        return (
+          <>
+            {downloading && (
+              <Skeleton
+                variant="rectangular"
+                width={150}
+                height={150}
+                role="progressbar"
+                aria-label={t("fields.image.loading")}
+                sx={{ m: "10px auto" }}
+              />
+            )}
+            {!(downloading && disabled) && (
+              <ImageField
+                storeImage={({ dataURL, file, stillCurrent = fieldOwner.uploadGuard() }) => {
+                  void (async () => {
+                    const scaledImage = await capImageAt1MB(file, dataURL);
+                    if (!stillCurrent()) return;
+                    fieldOwner.setFieldsDirty({
+                      image: scaledImage,
+                      newBase64Image: scaledImage,
+                    });
+                  })();
+                }}
+                uploadGuard={() => fieldOwner.uploadGuard()}
+                imageAsObjectURL={value}
+                disabled={disabled}
+                height={150}
+                width={150}
+                id="preview-image-form-element"
+                noValueLabel={fieldOwner.noValueLabel.image}
+                alt={alt}
+              />
+            )}
+            {tooManytoBatchThis && <Alert severity="info">{t("fields.image.tooManyToEdit", { max: MAX })}</Alert>}
+          </>
+        );
+      }}
     />
   );
 }

@@ -555,8 +555,8 @@ export default class InventoryBaseRecord
   }
 
   /*
-   * Cancel drops the upload and puts the saved image back. ImageStore still
-   * has the saved image's blob, so this makes no network request.
+   * Cancel drops the upload and puts the saved image back. ImageStore normally
+   * still has the saved image's blob, so this normally makes no network request.
    */
   private restoreServerImages(): void {
     this.clearPendingUploads();
@@ -1123,10 +1123,7 @@ export default class InventoryBaseRecord
         this.populateFromJson(this.factory.newFactory(), data);
       }
       // populateFromJson has already started the thumbnail.
-      runInAction(() => {
-        this.setImageLoading("image", Boolean(this._links.image));
-      });
-      this.loadImageInBackground("image");
+      this.loadImageInBackground("image", { showLoading: true });
       return;
     } catch (error) {
       if (!silent) {
@@ -1651,8 +1648,16 @@ export default class InventoryBaseRecord
     return request.promise;
   }
 
-  /** Starts loading an image without waiting for it; a failure is logged once per request. */
-  loadImageInBackground(name: ImageName): void {
+  /**
+   * Starts loading an image without waiting for it; a failure is logged once per request.
+   * With showLoading, the loading flag is raised unless the image for the current link is
+   * already on screen, so a same-link refresh does not flicker it.
+   */
+  loadImageInBackground(name: ImageName, { showLoading = false }: { showLoading?: boolean } = {}): void {
+    if (showLoading) {
+      const link = this._links[name];
+      this.setImageLoading(name, Boolean(link) && this.appliedImageLink[name] !== link);
+    }
     void this.fetchImage(name);
     const request = this.imageRequests[name];
     if (!request || request.handled) return;
@@ -1701,14 +1706,13 @@ export default class InventoryBaseRecord
       }
       // Ownership changed while waiting; consume the new owner's outcome.
     }
-    throw new Error("The image changed while it was being copied.");
+    throw new Error(i18n.t("inventory:baseRecord.errors.imageChangedWhileCopying"));
   }
 
   setImage(
     imageName: "image" | "locationsImage",
-  ): ({ dataURL, file }: { dataURL: string; file: Blob }) => Promise<void> {
-    return async ({ dataURL, file }: { dataURL: string; file: Blob }) => {
-      const stillCurrent = this.uploadGuard();
+  ): (image: { dataURL: string; file: Blob; stillCurrent?: () => boolean }) => Promise<void> {
+    return async ({ dataURL, file, stillCurrent = this.uploadGuard() }) => {
       const scaledImage = await capImageAt1MB(file, dataURL);
       if (!stillCurrent()) return;
       this.setAttributesDirty({
