@@ -45,7 +45,7 @@ function Image<
       value={itemImage}
       label={t("fields.image.label")}
       disabled={disabled}
-      noValueLabel={fieldOwner.noValueLabel.image}
+      noValueLabel={tooManytoBatchThis ? t("fields.image.tooManyToEdit", { max: MAX }) : fieldOwner.noValueLabel.image}
       loadingPlaceholder={placeholder}
       explanation={itemImage ? t("fields.image.explanation") : null}
       canChooseWhichToEdit={fieldOwner.canChooseWhichToEdit && !tooManytoBatchThis}
