@@ -6,7 +6,6 @@ import com.researchspace.linkedelements.FieldContents;
 import com.researchspace.linkedelements.FieldElementLinkPair;
 import com.researchspace.linkedelements.FieldElementLinkPairs;
 import com.researchspace.linkedelements.FieldParser;
-import com.researchspace.model.User;
 import com.researchspace.model.core.GlobalIdentifier;
 import com.researchspace.model.netfiles.NfsElement;
 import com.researchspace.model.netfiles.NfsFileStore;
@@ -16,6 +15,7 @@ import com.researchspace.model.record.Record;
 import com.researchspace.model.record.StructuredDocument;
 import com.researchspace.netfiles.NfsClient;
 import com.researchspace.netfiles.NfsExportPlan;
+import com.researchspace.netfiles.NfsReadAccess;
 import com.researchspace.service.NfsExportManager;
 import com.researchspace.service.NfsManager;
 import java.util.HashSet;
@@ -79,14 +79,17 @@ public class NfsExportManagerImpl implements NfsExportManager {
 
   @Override
   public void checkLoggedAsStatusForFileSystemsInExportPlan(
-      NfsExportPlan plan, Map<Long, NfsClient> nfsClients, User user) {
-    // for each found filesystem check if users is logged in
+      NfsExportPlan plan, Map<Long, NfsClient> nfsClients, NfsReadAccess readAccess) {
+    // for each found filesystem the exporter can read, check if they are logged in
     for (NfsFileSystemInfo fileSystemInfo : plan.getFoundFileSystems()) {
-      String fsUsername =
-          nfsManager.getLoggedAsUsernameIfUserLoggedIn(fileSystemInfo.getId(), nfsClients, user);
-      if (fsUsername != null) {
-        fileSystemInfo.setLoggedAs(fsUsername);
+      String fsUsername = null;
+      if (readAccess.canRead(fileSystemInfo.getId())) {
+        fsUsername =
+            nfsManager.getLoggedAsUsernameIfUserLoggedIn(
+                fileSystemInfo.getId(), nfsClients, readAccess.getExporter());
       }
+      // overwrite any earlier value, which may predate a revocation or an expired login
+      fileSystemInfo.setLoggedAs(fsUsername);
     }
   }
 }

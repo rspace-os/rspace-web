@@ -76,6 +76,26 @@ public class NfsExportPlan implements Serializable {
     }
   }
 
+  /**
+   * Copies this plan without the results of a link scan, so a full-plan request can scan its own
+   * copy. The found links, file stores and file systems are copied; the link and file store objects
+   * are shared, as a scan does not change them. Each file system entry is a shallow copy: its
+   * {@code options} map and {@code userPermissions} are shared with this plan, which is safe
+   * because the export flow does not write them.
+   */
+  public NfsExportPlan copyWithoutScanResults() {
+    NfsExportPlan copy = new NfsExportPlan();
+    copy.setPlanId(planId);
+    copy.foundNfsLinks.putAll(foundNfsLinks);
+    copy.foundFileStoresByIdMap.putAll(foundFileStoresByIdMap);
+    for (NfsFileSystemWithLinks fileSystem : foundFileSystems) {
+      NfsFileSystemWithLinks fileSystemCopy = new NfsFileSystemWithLinks(fileSystem);
+      fileSystemCopy.getFoundNfsLinks().addAll(fileSystem.getFoundNfsLinks());
+      copy.foundFileSystems.add(fileSystemCopy);
+    }
+    return copy;
+  }
+
   public void addFoundFileStore(NfsFileStore nfsFileStore) {
     Long fileStoreId = nfsFileStore.getId();
     if (!foundFileStoresByIdMap.containsKey(fileStoreId)) {
