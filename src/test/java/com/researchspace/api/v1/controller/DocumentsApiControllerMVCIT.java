@@ -61,10 +61,12 @@ import com.researchspace.model.record.Notebook;
 import com.researchspace.model.record.RSForm;
 import com.researchspace.model.record.StructuredDocument;
 import com.researchspace.model.units.RSUnitDef;
+import com.researchspace.service.AuditManager;
 import com.researchspace.service.InternalLinkManager;
 import com.researchspace.service.chemistry.ApiChemElementPreparer;
 import com.researchspace.service.chemistry.RecordingChemistryProvider;
 import com.researchspace.service.chemistry.RecordingChemistryProvider.Call;
+import com.researchspace.service.chemistry.RecordingChemistryProvider.IndexWrite;
 import com.researchspace.service.impl.RecordEditorTracker;
 import com.researchspace.session.UserSessionTracker;
 import com.researchspace.testutils.RSpaceTestUtils;
@@ -78,7 +80,12 @@ import java.math.BigDecimal;
 import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -110,6 +117,7 @@ public class DocumentsApiControllerMVCIT extends API_MVC_TestBase {
   @Autowired InternalLinkManager internalLinkMgr;
   @Autowired ApiChemElementPreparer apiChemElementPreparer;
   @Autowired RecordApiManager recordApiManager;
+  @Autowired AuditManager auditManager;
 
   @Autowired
   @Qualifier("compositeFileStore")
@@ -1488,11 +1496,14 @@ public class DocumentsApiControllerMVCIT extends API_MVC_TestBase {
       }
       ReflectionTestUtils.setField(target(recordMgr), "tracker", lockSpy);
       writtenPngs.clear();
+      recordingProvider.clear();
 
       MvcResult result = putFields(apiKey, user, doc, content);
 
       assertEquals(409, result.getResponse().getStatus(), "late only: " + lateOnly);
       assertEquals(before, fieldWriteState(doc), "late only: " + lateOnly);
+      // nothing reaches the chemical search index for the rolled-back elements
+      assertEquals(List.of(), recordingProvider.indexWrites(), "late only: " + lateOnly);
       if (lateOnly) {
         // the new conversion's PNG was written and then deleted on rollback
         assertEquals(1, writtenPngs.size());
@@ -1506,6 +1517,61 @@ public class DocumentsApiControllerMVCIT extends API_MVC_TestBase {
         assertArrayEquals(source.getValue(), Files.readAllBytes(source.getKey()));
       }
     }
+  }
+
+  /** True when another connection sees the element attached to the field, i.e. committed. */
+  private boolean committedOnField(long elementId, long fieldId) {
+    try (Connection connection = dataSource.getConnection();
+        PreparedStatement query =
+            connection.prepareStatement(
+                "select count(*) from RSChemElement where id = ? and parentId = ?")) {
+      query.setLong(1, elementId);
+      query.setLong(2, fieldId);
+      try (ResultSet rows = query.executeQuery()) {
+        return rows.next() && rows.getLong(1) == 1;
+      }
+    } catch (SQLException e) {
+      throw new IllegalStateException(e);
+    }
+  }
+
+  @Test
+  public void successfulPutIndexesChemElementsAfterCommit() throws Exception {
+    User user = createInitAndLoginAnyUser();
+    String apiKey = createNewApiKeyForUser(user);
+    useProductionApiManagerWiring();
+    useRecordingChemistry();
+    StructuredDocument doc = createBasicDocumentInRootFolderWithText(user, "original");
+    StructuredDocument other = createBasicDocumentInRootFolderWithText(user, "other");
+    EcatChemistryFile gallery = chemistryFileWithGalleryElement(user);
+    EcatChemistryFile linked =
+        chemistryFileWithLinkedElement(user, other.getFields().get(0).getId());
+    EcatChemistryFile fresh = saveChemistryFile(user);
+    long fieldId = doc.getFields().get(0).getId();
+    recordingProvider.clear();
+    recordingProvider.setCommittedCheck(elementId -> committedOnField(elementId, fieldId));
+
+    MvcResult result =
+        putFields(
+            apiKey,
+            user,
+            doc,
+            String.format(
+                "chem <fileId=%d> <fileId=%d> <fileId=%d>",
+                gallery.getId(), linked.getId(), fresh.getId()));
+
+    assertEquals(200, result.getResponse().getStatus(), result.getResponse().getContentAsString());
+    List<Long> fieldElementIds =
+        new JdbcTemplate(dataSource)
+            .queryForList(
+                "select id from RSChemElement where parentId = ? order by id", Long.class, fieldId);
+    assertEquals(3, fieldElementIds.size());
+    // each element of the field is indexed once, after the field transaction committed it
+    assertEquals(
+        fieldElementIds.stream().map(id -> new IndexWrite(id, true)).toList(),
+        recordingProvider.indexWrites().stream()
+            .sorted(Comparator.comparing(IndexWrite::elementId))
+            .toList());
   }
 
   @Test
@@ -1615,6 +1681,10 @@ public class DocumentsApiControllerMVCIT extends API_MVC_TestBase {
 
     // (a) published versions: the same as main, recorded there first
     assertEquals(List.of("2:[a1, b1, c1]", "3:[a2, b2, c2]", "4:[a3, b2, c2]"), published);
+    // and each one read back through the revision history after the final PUT
+    assertEquals(
+        List.of("2:[a1, b1, c1]", "3:[a2, b2, c2]", "4:[a3, b2, c2]"),
+        List.of(historicalState(docId, 2), historicalState(docId, 3), historicalState(docId, 4)));
     // (b) intermediate audit rows per call, recorded on main first: main audits no temp record
     // or temp field revision, so none may disappear and the rows must match exactly
     assertEquals(
@@ -1630,6 +1700,20 @@ public class DocumentsApiControllerMVCIT extends API_MVC_TestBase {
     rows.put("fields", fields);
     rows.put("tempFields", tempFields);
     return rows;
+  }
+
+  private String historicalState(long docId, int userVersion) throws Exception {
+    return doInTransaction(
+        () -> {
+          StructuredDocument current = recordMgr.get(docId).asStrucDoc();
+          StructuredDocument version =
+              auditManager
+                  .getDocumentRevisionOrVersion(current, null, userVersion)
+                  .getRecordAsDocument();
+          return version.getUserVersion().getVersion()
+              + ":"
+              + version.getFields().stream().map(Field::getFieldData).toList();
+        });
   }
 
   private String publishedState(long docId) throws Exception {
