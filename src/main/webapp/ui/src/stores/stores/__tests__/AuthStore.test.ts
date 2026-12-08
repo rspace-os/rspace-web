@@ -1,21 +1,20 @@
 import "@/stores/stores/RootStore";
 import { HttpResponse, http } from "msw";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from "vitest";
 import { server } from "@/__tests__/mswServer";
 import JwtService from "@/common/JwtService";
+import { pageLocation } from "@/modules/common/utils/pageLocation";
 import AuthStore from "@/stores/stores/AuthStore";
 import type { RootStore } from "@/stores/stores/RootStore";
-
-const initialLocation = window.location.href;
-const initialOrigin = window.location.origin;
 
 const tokenExpiringIn = (seconds: number) =>
   `eyJhbGciOiJub25lIn0.${btoa(JSON.stringify({ exp: Math.floor(Date.now() / 1000) + seconds }))}.signature`;
 let store: AuthStore;
+let assign: MockInstance<typeof pageLocation.assign>;
 
 beforeEach(() => {
   vi.useFakeTimers();
-  vi.stubGlobal("location", { href: initialLocation, origin: initialOrigin });
+  assign = vi.spyOn(pageLocation, "assign").mockImplementation(() => {});
   sessionStorage.clear();
   store = new AuthStore({} as RootStore);
 });
@@ -23,7 +22,7 @@ beforeEach(() => {
 afterEach(() => {
   store.signOut();
   vi.useRealTimers();
-  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 const failWith = (status: number | "network") =>
@@ -43,7 +42,7 @@ describe("AuthStore refresh recovery", () => {
     await store.authenticate();
     expect(store.isAuthenticated).toBe(true);
     expect(JwtService.getToken()).toBe(token);
-    expect(window.location.href).toBe(initialLocation);
+    expect(assign).not.toHaveBeenCalled();
     authenticate.mockResolvedValueOnce();
     await vi.advanceTimersByTimeAsync(1000);
     expect(authenticate).toHaveBeenCalledTimes(2);
@@ -73,7 +72,7 @@ describe("AuthStore refresh recovery", () => {
       await authenticate.mock.results.at(-1)?.value.catch(() => undefined);
       expect(requests).toBe(index + 2);
     }
-    expect(window.location.href).toBe("/login");
+    expect(assign).toHaveBeenCalledWith("/login");
     expect(store.isAuthenticated).toBe(true);
     expect(JwtService.getToken()).toBeNull();
     expect(store.timeoutId).toBeNull();
@@ -108,7 +107,7 @@ describe("AuthStore refresh recovery", () => {
     authenticate.mockClear();
     await vi.advanceTimersByTimeAsync(1000);
     expect(authenticate).toHaveBeenCalledTimes(1);
-    expect(window.location.href).toBe(initialLocation);
+    expect(assign).not.toHaveBeenCalled();
   });
 
   it.each([401, 500])("clears an expired token and redirects after %s", async (status) => {
@@ -116,7 +115,7 @@ describe("AuthStore refresh recovery", () => {
     store.isAuthenticated = true;
     failWith(status);
     await expect(store.authenticate()).rejects.toBeDefined();
-    expect(window.location.href).toBe("/login");
+    expect(assign).toHaveBeenCalledWith("/login");
     expect(store.isAuthenticated).toBe(true);
     expect(JwtService.getToken()).toBeNull();
     expect(store.timeoutId).toBeNull();
@@ -127,7 +126,7 @@ describe("AuthStore refresh recovery", () => {
     store.isAuthenticated = true;
     failWith(401);
     await expect(store.authenticate()).rejects.toBeDefined();
-    expect(window.location.href).toBe("/login");
+    expect(assign).toHaveBeenCalledWith("/login");
     expect(JwtService.getToken()).toBeNull();
   });
 
@@ -168,7 +167,7 @@ describe("AuthStore refresh recovery", () => {
     await store.authenticate();
     server.use(http.get("*/userform/ajax/inventoryOauthToken", () => new Promise<Response>(() => {})));
     await vi.advanceTimersByTimeAsync(20_000);
-    expect(window.location.href).toBe("/login");
+    expect(assign).toHaveBeenCalledWith("/login");
     expect(store.isAuthenticated).toBe(true);
     expect(JwtService.getToken()).toBeNull();
     expect(store.timeoutId).toBeNull();
@@ -193,7 +192,7 @@ describe("AuthStore refresh recovery", () => {
     await rejected;
     expect(store.isAuthenticated).toBe(true);
     expect(JwtService.getToken()).toBeNull();
-    expect(window.location.href).toBe("/login");
+    expect(assign).toHaveBeenCalledWith("/login");
     expect(store.timeoutId).toBeNull();
   });
 });

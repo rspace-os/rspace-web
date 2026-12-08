@@ -32,6 +32,18 @@ network mocks or translations; put any test that does in another folder.
 `--project node` or `--project jsdom` runs one project, for example
 `pnpm run test --project node`.
 
+`vitest doctor` picked each project's pool. `node` runs without per-file
+isolation, so its tests must not leave state behind. `jsdom` uses the
+`vmForks` pool, which runs each test file inside jsdom's own VM context and
+caps each worker at `vmMemoryLimit`. That context brings three rules:
+
+- jsdom's `location` cannot be stubbed. Navigate through
+  `modules/common/utils/pageLocation` and spy on it in tests.
+- Load legacy page scripts with `runLegacyScript` from
+  `src/__tests__/helpers`, not `node:vm`'s `runInThisContext`.
+- Errors from `fetch` come from Node's realm, so `instanceof Error` is false
+  for them. Read `message` instead.
+
 ### Other useful arguments
 
 Appending `--verbose` outputs a detailed listing of each test. pnpm passes

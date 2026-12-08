@@ -1,5 +1,6 @@
 import { jwtDecode } from "jwt-decode";
 import { clearStoredToken, getStoredToken, saveStoredToken } from "./auth";
+import { pageLocation } from "./pageLocation";
 
 const recoveries = new Map<string, Promise<string | undefined>>();
 
@@ -14,9 +15,10 @@ function refreshTokenHash(token: string): string | undefined {
 
 export function isUiApiUrl(url: string): boolean {
   // A timer can still send a request after a test's page has been torn down.
-  if (!globalThis.location) return false;
-  const target = new URL(url, globalThis.location.href);
-  return target.origin === globalThis.location.origin && target.pathname.startsWith("/api/");
+  const location = pageLocation.current();
+  if (!location) return false;
+  const target = new URL(url, location.href);
+  return target.origin === location.origin && target.pathname.startsWith("/api/");
 }
 
 /** Use a refreshed token even when a hook or query still holds the expired one. */
@@ -45,7 +47,7 @@ async function recoverSession(authorization: string, identityRejected: boolean):
   // The public controller restores the anonymous session when the document reloads.
   if (document.getElementById("public_document_view")) {
     clearStoredToken();
-    globalThis.location.reload();
+    pageLocation.reload();
     return;
   }
 
@@ -54,20 +56,20 @@ async function recoverSession(authorization: string, identityRejected: boolean):
   });
   if (tokenResponse.status === 401 || tokenResponse.status === 403) {
     clearStoredToken();
-    globalThis.location.assign("/login");
+    pageLocation.assign("/login");
     return;
   }
   if (!tokenResponse.ok) return;
   // A successful HTML response is the login page reached by a redirect; error pages are not.
   if (tokenResponse.headers.get("Content-Type")?.includes("text/html")) {
     clearStoredToken();
-    globalThis.location.assign("/login");
+    pageLocation.assign("/login");
     return;
   }
   const { data: token } = (await tokenResponse.json()) as { data?: unknown };
   if (typeof token !== "string" || !token) {
     clearStoredToken();
-    globalThis.location.assign("/login");
+    pageLocation.assign("/login");
     return;
   }
 
@@ -83,7 +85,7 @@ async function recoverSession(authorization: string, identityRejected: boolean):
   const previousHash = refreshTokenHash(authorization.slice("Bearer ".length));
   if (previousHash !== undefined && previousHash === refreshTokenHash(token)) return token;
   // Reload to discard caches and page state belonging to the previous identity.
-  globalThis.location.reload();
+  pageLocation.reload();
 }
 
 /** Share recovery only between requests using the same rejected UI token. */
