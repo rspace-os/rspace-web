@@ -42,7 +42,11 @@ type CardArgs = {
 
 type ContentItem = React.ComponentProps<typeof DescriptionList>["content"][number];
 
-/** The full image preview of a card, pinned while it is open; closes when the image cannot be shown. */
+/**
+ * The full image preview of a card, pinned while it is open. It closes when
+ * the image cannot be shown or the record moves to another image: the
+ * lightbox keeps the URL it opened with, which may be revoked once replaced.
+ */
 const CardImagePreview = observer(function CardImagePreview({
   record,
   onClose,
@@ -53,10 +57,13 @@ const CardImagePreview = observer(function CardImagePreview({
   const { failed } = useRetainedImage(record, "image");
   const [size, setSize] = useState<{ width: number; height: number } | null>(null);
   const missing = !record.image && !record.imageLoading && !record._links.image;
+  const [openedOn, setOpenedOn] = useState<string | null>(null);
+  if (record.image && openedOn === null) setOpenedOn(record.image);
+  const replaced = openedOn !== null && record.image !== openedOn;
   useEffect(() => {
-    if (failed || missing) onClose();
-  }, [failed, missing, onClose]);
-  if (!record.image) return null;
+    if (failed || missing || replaced) onClose();
+  }, [failed, missing, replaced, onClose]);
+  if (!record.image || replaced) return null;
   return (
     <Portal>
       <ImagePreview closePreview={onClose} link={record.image} size={size} setSize={setSize} />
@@ -184,7 +191,9 @@ function RecordCard({ record }: CardArgs): React.ReactNode {
             }}
             title={record.name}
             image={record.thumbnail}
-            onClick={() => setPreviewOpen(true)}
+            onClick={() => {
+              if (record instanceof InventoryBaseRecord) setPreviewOpen(true);
+            }}
           />
         ) : (
           <CardMedia

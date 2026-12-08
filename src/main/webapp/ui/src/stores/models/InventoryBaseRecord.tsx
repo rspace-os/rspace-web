@@ -1795,6 +1795,14 @@ export default class InventoryBaseRecord
         pass += 1;
         continue;
       }
+      /*
+       * The owner's outcome is the answer. Another record sharing the link may
+       * have started a retry that this copy leased while the owner's request failed.
+       */
+      if (owner?.state === "rejected" && (owner.settledSeq ?? 0) > startSeq) {
+        lease?.release();
+        throw owner.error;
+      }
       if (!lease) throw (outcome as PromiseRejectedResult).reason;
       runInAction(() => {
         if (this.image === null || this.image === lease.blobUrl) {

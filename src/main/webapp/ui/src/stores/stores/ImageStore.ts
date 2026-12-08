@@ -50,6 +50,10 @@ export default class ImageStore {
   private waiting: Map<URLType, Promise<Entry>> = new Map();
   /** Leases promised to the callers of a request in flight. */
   private pendingLeases: Map<URLType, number> = new Map();
+  /** Requests in flight with a holder-less caller, whose entry is inserted as permanent. */
+  private pendingPermanent: Set<URLType> = new Set();
+  /** The bytes of the entries that are not permanent, which trim keeps under the limit. */
+  private evictableBytes = 0;
 
   constructor(rootStore: RootStore) {
     this.rootStore = rootStore;
@@ -57,9 +61,13 @@ export default class ImageStore {
 
   /** For holder-less callers such as thumbnails and template icons; the URL stays valid. */
   async fetchImage(url: URLType): Promise<BlobUrl> {
-    const lease = await this.acquireImage(url);
+    // Marked before the entry is inserted, so a thumbnail never counts towards the limit or evicts a full image.
     const entry = this.entries.get(url);
-    if (entry) entry.permanent = true;
+    if (entry) this.makePermanent(entry);
+    else this.pendingPermanent.add(url);
+    const lease = await this.acquireImage(url);
+    const inserted = this.entries.get(url);
+    if (inserted) this.makePermanent(inserted);
     lease.release();
     return lease.blobUrl;
   }
@@ -106,18 +114,16 @@ export default class ImageStore {
 
   /** Evicts the oldest evictable full images until they fit, or none is evictable. */
   trim(): void {
-    let total = 0;
-    for (const entry of this.entries.values()) if (!entry.permanent) total += entry.bytes;
-    if (total <= this.maxFullImageBytes) return;
+    if (this.evictableBytes <= this.maxFullImageBytes) return;
     for (const [url, entry] of [...this.entries]) {
-      if (total <= this.maxFullImageBytes) return;
+      if (this.evictableBytes <= this.maxFullImageBytes) return;
       if (entry.permanent || entry.leases > 0) continue;
       const holders = this.pruneHolders(entry);
       if (holders.some(({ holder, field }) => !holder.canEvictImage(field, entry.blobUrl))) continue;
       for (const { holder, field } of holders) holder.releaseEvictedImage(field, entry.blobUrl);
       this.entries.delete(url);
       URL.revokeObjectURL(entry.blobUrl);
-      total -= entry.bytes;
+      this.evictableBytes -= entry.bytes;
     }
   }
 
@@ -134,11 +140,12 @@ export default class ImageStore {
       const entry: Entry = {
         blobUrl: URL.createObjectURL(data),
         bytes: data.size,
-        permanent: false,
+        permanent: this.pendingPermanent.has(url),
         leases: this.pendingLeases.get(url) ?? 0,
         holders: [],
       };
       this.entries.set(url, entry);
+      if (!entry.permanent) this.evictableBytes += entry.bytes;
       this.pendingLeases.delete(url);
       this.trim();
       return entry;
@@ -146,7 +153,14 @@ export default class ImageStore {
       // Clear on failure too, so one failed request does not fail every later caller of this URL.
       this.waiting.delete(url);
       this.pendingLeases.delete(url);
+      this.pendingPermanent.delete(url);
     }
+  }
+
+  private makePermanent(entry: Entry): void {
+    if (entry.permanent) return;
+    entry.permanent = true;
+    this.evictableBytes -= entry.bytes;
   }
 
   private leaseOf(entry: Entry): ImageLease {
