@@ -1,12 +1,14 @@
 package com.researchspace.extmessages.base;
 
 import com.researchspace.analytics.service.AnalyticsManager;
+import com.researchspace.core.util.http.TimeoutRestTemplates;
 import com.researchspace.model.User;
 import com.researchspace.model.apps.AppConfigElementSet;
 import com.researchspace.model.comms.MessageOrRequest;
 import com.researchspace.service.MessageSourceUtils;
 import java.net.URI;
 import java.net.URISyntaxException;
+import java.time.Duration;
 import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -27,6 +29,14 @@ import org.springframework.web.client.RestTemplate;
  */
 @Slf4j
 public abstract class AbstractExternalWebhookMessageSender implements ExternalMessageSender {
+
+  /** Slack and Teams webhooks are SaaS endpoints that answer quickly or not at all. */
+  static final Duration WEBHOOK_CONNECT_TIMEOUT = Duration.ofSeconds(5);
+
+  static final Duration WEBHOOK_READ_TIMEOUT = Duration.ofSeconds(10);
+
+  private final RestTemplate restTemplate =
+      TimeoutRestTemplates.create(WEBHOOK_CONNECT_TIMEOUT, WEBHOOK_READ_TIMEOUT);
 
   protected @Autowired MessageSourceUtils messages;
   protected @Autowired AnalyticsManager analyticsMgr;
@@ -90,7 +100,7 @@ public abstract class AbstractExternalWebhookMessageSender implements ExternalMe
    * Package scoped for testing
    */
   RestTemplate getRestTemplate() {
-    return new RestTemplate();
+    return restTemplate;
   }
 
   /**
