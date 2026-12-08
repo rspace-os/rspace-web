@@ -18,6 +18,7 @@ import org.apache.lucene.document.Document;
 import org.apache.lucene.document.Field;
 import org.apache.lucene.document.StringField;
 import org.apache.lucene.document.TextField;
+import org.apache.lucene.index.DirectoryReader;
 import org.apache.lucene.index.IndexFormatTooNewException;
 import org.apache.lucene.index.IndexFormatTooOldException;
 import org.apache.lucene.index.IndexWriter;
@@ -162,6 +163,9 @@ public class FileIndexer extends AttachmentSearchBase implements IFileIndexer {
   }
 
   public int indexFolder(File folder, boolean failFast) throws IOException {
+    if (!initialised) {
+      init();
+    }
     List<File> fileList = new ArrayList<File>();
     extractFiles(folder, fileList);
     fileList.removeIf(file -> !accept(file));
@@ -183,32 +187,50 @@ public class FileIndexer extends AttachmentSearchBase implements IFileIndexer {
             if (!failFast || "Error: End-of-File, expected line".equals(e.getMessage())) {
               // most probably harmless PDFBox error, just skip the file
             } else {
-              if (uncommitted > 0) {
-                commitAfterFailure(e);
-              }
               throw e; // rethrow IO exception which might be due to full index or file problem
             }
           }
         }
         if (uncommitted >= rebuildCommitInterval) {
-          commit();
+          // cleared first, so a failed commit propagates without a best-effort retry
           uncommitted = 0;
+          commit();
         }
       }
       if (uncommitted > 0) {
+        uncommitted = 0;
         commit();
       }
+    } catch (Throwable failure) {
+      // e.g. the fail-fast rethrow or a parser NoClassDefFoundError: keep what was added
+      if (uncommitted > 0) {
+        commitAfterFailure(failure);
+      }
+      throw failure;
     } finally {
       progress.indexingCompleted(failed);
     }
-    return writer.getDocStats().numDocs;
+    return committedDocumentCount();
   }
 
-  private void commitAfterFailure(Exception failure) {
+  // Concurrent uploads share the writer, so its own count can include an upload that has not
+  // committed yet; a reader on the directory sees committed documents only.
+  private int committedDocumentCount() throws IOException {
+    if (!DirectoryReader.indexExists(dir)) {
+      return 0;
+    }
+    try (DirectoryReader reader = DirectoryReader.open(dir)) {
+      return reader.numDocs();
+    }
+  }
+
+  private void commitAfterFailure(Throwable failure) {
     try {
       commit();
-    } catch (IOException commitFailure) {
-      failure.addSuppressed(commitFailure);
+    } catch (Throwable commitFailure) {
+      if (commitFailure != failure) {
+        failure.addSuppressed(commitFailure);
+      }
       log.error("Could not commit attachment index after a failed rebuild", commitFailure);
     }
   }
