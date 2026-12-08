@@ -8,11 +8,13 @@ import {
   makeMockInstrumentTemplate,
 } from "../../../models/__tests__/InstrumentTemplateModel/mocking";
 import getRootStore from "../../getRootStore";
+import { MAX_FULL_IMAGE_BYTES } from "../../ImageStore";
 import { fakeObjectUrls, imageServer } from "../imageStoreTesting";
 
 describe("method: createNewInstrument", () => {
   afterEach(() => {
     vi.restoreAllMocks();
+    getRootStore().imageStore.maxFullImageBytes = MAX_FULL_IMAGE_BYTES;
   });
 
   test("Should be shared with the owner's groups by default", async () => {

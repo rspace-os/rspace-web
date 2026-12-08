@@ -177,6 +177,34 @@ describe("Copying a full image from the bounded ImageStore", () => {
     await expect(copied).resolves.toEqual({ kind: "image", bytes: 41, decodes: true });
   });
 
+  test("two records share a link: a copy that leases the other record's retry still fails with its own request", async () => {
+    const first = await openSample("/images/a");
+    const second = await openSample("/images/a");
+    await vi.waitFor(() => expect(images.gets("/images/a")).toBe(1));
+    let copied: Promise<string> | undefined;
+    const dispose = reaction(
+      () => first.imageLoading,
+      (loading) => {
+        if (loading || copied) return;
+        // The first record retries before the second has applied the shared failure.
+        first.loadImageInBackground("image");
+        copied = copy(second).then(
+          () => "copied",
+          () => "rejected",
+        );
+      },
+    );
+    await images.fail("/images/a");
+    await vi.waitFor(() => expect(copied).toBeDefined());
+    dispose();
+    await images.respond("/images/a", 41);
+
+    expect(await copied).toBe("rejected");
+    await vi.waitFor(() => expect(first.imageLoading).toBe(false));
+    store.trim();
+    expect(urls.liveCount()).toBe(0);
+  });
+
   test("an image larger than the limit pending when the copy starts: one GET, it decodes in fn", async () => {
     const sample = await openSample("/images/a");
     const copied = copy(sample);

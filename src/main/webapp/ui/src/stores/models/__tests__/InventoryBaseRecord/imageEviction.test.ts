@@ -1,13 +1,12 @@
 import { reaction, runInAction } from "mobx";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { silenceConsole } from "@/__tests__/helpers/silenceConsole";
 import { fakeObjectUrls, imageServer } from "../../../stores/__tests__/imageStoreTesting";
 import ImageStore from "../../../stores/ImageStore";
 import type { RootStore } from "../../../stores/RootStore";
 import type SampleModel from "../../SampleModel";
 import { containerAttrs, makeMockContainer } from "../ContainerModel/mocking";
 import { makeMockSample, sampleAttrs } from "../SampleModel/mocking";
-import { api, flush, installImageStore, resetImageMocks, response, server } from "./imageMocking";
+import { api, flush, installImageStore, mockRootStore, resetImageMocks, response, server } from "./imageMocking";
 
 vi.mock("../../../../common/InvApiService", async () => ({ default: (await import("./imageMocking")).api }));
 vi.mock("../../../stores/getRootStore", async () => {
@@ -232,20 +231,37 @@ describe("Evicting full images from records", () => {
     expect(urls.decodes(shown)).toBe(false);
   });
 
-  test("a successful create releases the draft's image", async () => {
-    const restoreConsole = silenceConsole(["error"], [/./]);
-    try {
-      const draft = await draftWithImage("/images/a");
-      const shown = draft.image;
-      const created = response({ ...sampleAttrs({ id: 9, globalId: "SA9" }), attachments: [] });
-      api.post.mockResolvedValueOnce(created as unknown as Awaited<ReturnType<typeof api.post>>);
+  test("a successful create activates the saved record and releases the draft's image", async () => {
+    const draft = await draftWithImage("/images/a");
+    const shown = draft.image;
+    const created = response({ ...sampleAttrs({ id: 9, globalId: "SA9" }), attachments: [] });
+    api.post.mockResolvedValueOnce(created as unknown as Awaited<ReturnType<typeof api.post>>);
 
-      await draft.create().catch(() => undefined);
+    await draft.create();
 
-      expect(api.post).toHaveBeenCalledWith("samples?", expect.anything(), expect.anything());
-      expect(urls.decodes(shown)).toBe(false);
-    } finally {
-      restoreConsole();
-    }
+    expect(api.post).toHaveBeenCalledWith("samples?", expect.anything(), expect.anything());
+    expect(mockRootStore.searchStore.search.setActiveResult).toHaveBeenCalledWith(
+      expect.objectContaining({ globalId: "SA9" }),
+    );
+    expect(draft.image).toBeNull();
+    expect(urls.decodes(shown)).toBe(false);
+  });
+
+  test("a link changed while the old image downloads releases the old image once it arrives", async () => {
+    server.record = sampleAttrs({ _links: [image("/images/a")] });
+    const sample = makeMockSample();
+    await sample.fetchAdditionalInfo();
+    const release = sample.retainImage("image");
+    images.serve("/images/b", 40);
+    server.record = sampleAttrs({ _links: [image("/images/b")] });
+    await sample.fetchAdditionalInfo();
+    await vi.waitFor(() => expect(urls.sizeOf(sample.image ?? "")).toBe(40));
+
+    await images.respond("/images/a", 400);
+    await flush();
+
+    expect(urls.liveCount()).toBe(1);
+    expect(urls.sizeOf(sample.image ?? "")).toBe(40);
+    release();
   });
 });

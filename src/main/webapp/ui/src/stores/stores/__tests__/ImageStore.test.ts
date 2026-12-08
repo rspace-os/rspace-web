@@ -180,6 +180,37 @@ describe("ImageStore", () => {
       expect(urls.decodes(a)).toBe(true);
     });
 
+    it("a thumbnail loaded once full images fill the limit evicts none of them", async () => {
+      images.serve("/images/a", 60);
+      images.serve("/images/b", 40);
+      images.serve("/images/t", 400);
+      const a = await load("/images/a");
+      const b = await load("/images/b");
+
+      const thumbnail = await store.fetchImage("/images/t");
+
+      expect([a, b, thumbnail].map(urls.decodes)).toEqual([true, true, true]);
+    });
+
+    it("a holder-less caller joining a full image download makes it permanent before it is inserted", async () => {
+      images.serve("/images/a", 60);
+      images.serve("/images/b", 40);
+      const a = await load("/images/a");
+      const b = await load("/images/b");
+      const holder = fakeHolder();
+
+      const withHolder = store.acquireImage("/images/m");
+      const holderLess = store.fetchImage("/images/m");
+      await images.respond("/images/m", 400);
+      const lease = await withHolder;
+      lease.attach(holder, "image");
+      lease.release();
+      const m = await holderLess;
+
+      expect([a, b, m].map(urls.decodes)).toEqual([true, true, true]);
+      expect(holder.checks).toBe(0);
+    });
+
     it("repeated hits register one holder", async () => {
       images.serve("/images/a", 40);
       images.serve("/images/b", 80);
