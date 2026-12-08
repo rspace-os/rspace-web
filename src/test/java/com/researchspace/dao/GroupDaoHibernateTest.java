@@ -9,6 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.researchspace.Constants;
 import com.researchspace.core.util.ISearchResults;
 import com.researchspace.core.util.SortOrder;
+import com.researchspace.model.Community;
 import com.researchspace.model.Group;
 import com.researchspace.model.GroupType;
 import com.researchspace.model.PaginationCriteria;
@@ -16,6 +17,7 @@ import com.researchspace.model.RoleInGroup;
 import com.researchspace.model.User;
 import com.researchspace.model.dtos.GroupSearchCriteria;
 import com.researchspace.model.record.IllegalAddChildOperation;
+import com.researchspace.model.views.GroupListResult;
 import com.researchspace.model.views.UserView;
 import com.researchspace.testutils.SpringTransactionalTest;
 import java.util.Arrays;
@@ -46,6 +48,36 @@ public class GroupDaoHibernateTest extends SpringTransactionalTest {
     grpDao.save(g);
     assertNotNull(grpdao.getByUniqueName(uniqueName));
     assertThat(ugDao.findByUserId(u1.getId())).hasSize(1);
+  }
+
+  @Test
+  public void listIdsAndDisplayNamesFiltersByCommunity() {
+    User pi = createAndSaveUserIfNotExists(getRandomAlphabeticString("pi"), Constants.PI_ROLE);
+    Group inCommunity1 = createGroup(getRandomAlphabeticString("in1"), pi);
+    Group inCommunity2 = createGroup(getRandomAlphabeticString("in2"), pi);
+    Group outside = createGroup(getRandomAlphabeticString("out"), pi);
+    User communityAdmin = createAndSaveAdminUser();
+    Community comm = new Community();
+    comm.setUniqueName(getRandomAlphabeticString("comm"));
+    comm.setDisplayName(comm.getUniqueName());
+    comm.addAdmin(communityAdmin);
+    comm = communityMgr.save(comm);
+    User sysadmin = logoutAndLoginAsSysAdmin();
+    communityMgr.addGroupToCommunity(inCommunity1.getId(), comm.getId(), sysadmin);
+    communityMgr.addGroupToCommunity(inCommunity2.getId(), comm.getId(), sysadmin);
+    pgCrit.setGetAllResults();
+
+    List<GroupListResult> filtered = grpDao.listIdsAndDisplayNames(pgCrit, communityAdmin.getId());
+    assertThat(filtered)
+        .extracting(GroupListResult::getId)
+        .containsExactly(inCommunity2.getId(), inCommunity1.getId());
+    assertThat(filtered)
+        .extracting(GroupListResult::getDisplayName)
+        .containsExactly(inCommunity2.getDisplayName(), inCommunity1.getDisplayName());
+    assertThat(grpDao.listIdsAndDisplayNames(pgCrit, null))
+        .extracting(GroupListResult::getId)
+        .contains(inCommunity1.getId(), inCommunity2.getId(), outside.getId());
+    assertThat(grpDao.listIdsAndDisplayNames(pgCrit, createAndSaveAdminUser().getId())).isEmpty();
   }
 
   @Test

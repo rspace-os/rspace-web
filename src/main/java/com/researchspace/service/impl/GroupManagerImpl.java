@@ -63,8 +63,10 @@ import com.researchspace.model.record.IRecordFactory;
 import com.researchspace.model.record.IllegalAddChildOperation;
 import com.researchspace.model.record.RSPath;
 import com.researchspace.model.record.RecordToFolder;
+import com.researchspace.model.sort.GroupSort;
 import com.researchspace.model.views.GroupInvitation;
 import com.researchspace.model.views.GroupInvitation.Invitee;
+import com.researchspace.model.views.GroupListResult;
 import com.researchspace.model.views.ServiceOperationResult;
 import com.researchspace.model.views.UserView;
 import com.researchspace.service.BaseRecordManager;
@@ -451,6 +453,26 @@ public class GroupManagerImpl implements GroupManager {
       }
     }
     return groupDao.list(pgCrit);
+  }
+
+  @Override
+  public List<GroupListResult> listGroupIdsAndNames(
+      User subject, PaginationCriteria<Group> pgCrit) {
+    if (pgCrit.getSearchCriteria() == null) {
+      pgCrit.setSearchCriteria(new GroupSearchCriteria());
+    }
+    GroupSort sort = GroupSort.fromRequest(pgCrit.getOrderBy());
+    if (sort == GroupSort.DISPLAY_NAME || sort == GroupSort.USAGE || sort == GroupSort.ID) {
+      Long communityAdminId = subject.hasRole(Role.ADMIN_ROLE) ? subject.getId() : null;
+      return groupDao.listIdsAndDisplayNames(pgCrit, communityAdminId);
+    }
+    // a distinct projection cannot portably order by a column it does not select
+    GroupSearchCriteria filter = (GroupSearchCriteria) pgCrit.getSearchCriteria();
+    filter.setLoadCommunity(true);
+    filter.setFilterByCommunity(true);
+    return list(subject, pgCrit).getResults().stream()
+        .map(group -> new GroupListResult(group.getId(), group.getDisplayName()))
+        .collect(Collectors.toList());
   }
 
   private boolean isCommunityAdmin(User subject, FilterCriteria searchCrit) {
