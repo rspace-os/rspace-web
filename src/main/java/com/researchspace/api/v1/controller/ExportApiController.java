@@ -84,7 +84,7 @@ public class ExportApiController extends BaseApiController implements ExportApi 
   // config has none-null id
   @Override
   public ApiJob exportById(
-      ExportApiConfig config, BindingResult errors, @RequestAttribute User user)
+      @Valid ExportApiConfig config, BindingResult errors, @RequestAttribute User user)
       throws BindException {
     return export(config, errors, user);
   }
