@@ -23,12 +23,22 @@ import org.apache.commons.lang3.StringUtils;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.web.context.request.RequestContextHolder;
 
 public class InventorySearchApiControllerMVCIT extends API_MVC_InventoryTestBase {
 
   @BeforeEach
   public void setup() throws Exception {
     super.setUp();
+  }
+
+  /**
+   * A request bound for a whole test body would keep the per-request Inventory permission memo
+   * alive across membership changes in that test; MockMvc binds a fresh request per perform.
+   */
+  @Test
+  public void noRequestBoundInTestBody() {
+    assertNull(RequestContextHolder.getRequestAttributes());
   }
 
   @Test
