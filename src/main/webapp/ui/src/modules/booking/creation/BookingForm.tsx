@@ -24,10 +24,6 @@ import type { BookingEventKind } from "@/modules/common/api/v2/generated/models/
 import type { BookingsCreate } from "@/modules/common/api/v2/generated/models/bookingsCreate";
 import { resolveCollectionConfig } from "@/modules/common/collection/resolveConfig";
 import { RenderFields } from "@/modules/common/collection-form/RenderFields";
-import {
-  RESPONSIVE_INLINE_FIELD_CONTAINER_CLASS_NAME,
-  RESPONSIVE_INLINE_FIELD_GRID_CLASS_NAME,
-} from "@/modules/common/collection-form/responsiveFieldLayout";
 import { epochMillisecondsOf } from "@/modules/common/time/instant";
 import { ActionBar } from "@/modules/common/ui/action-bar";
 import { Button, buttonVariants } from "@/modules/common/ui/button";
@@ -479,15 +475,7 @@ export function BookingForm(props: BookingFormProps) {
             ) : null}
           </>
         ) : null}
-        {inline ? (
-          <div className={RESPONSIVE_INLINE_FIELD_CONTAINER_CLASS_NAME}>
-            <div className={`${RESPONSIVE_INLINE_FIELD_GRID_CLASS_NAME} gap-y-4`}>
-              <div className="@md:col-span-2">{windowFields}</div>
-            </div>
-          </div>
-        ) : (
-          windowFields
-        )}
+        {inline ? <div className="min-w-0">{windowFields}</div> : windowFields}
         {allowPolicyMismatch && validation?.policyInvalid && (
           <p role="status" className="text-sm text-muted-foreground">
             {eventKind === "MAINTENANCE"
