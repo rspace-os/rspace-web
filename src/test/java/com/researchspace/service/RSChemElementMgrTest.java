@@ -39,6 +39,7 @@ import com.researchspace.model.record.BaseRecordAdaptable;
 import com.researchspace.model.record.StructuredDocument;
 import com.researchspace.service.PreparedChemData.Kind;
 import com.researchspace.service.chemistry.ChemistryProvider;
+import com.researchspace.service.chemistry.DeferredChemistryIndexWrites;
 import com.researchspace.service.chemistry.NewChemImageTracker;
 import com.researchspace.service.chemistry.NewChemImageTracker.NewImage;
 import com.researchspace.service.impl.RSChemElementManagerImpl;
@@ -433,6 +434,7 @@ public class RSChemElementMgrTest {
       TransactionSynchronizationManager.clearSynchronization();
     }
     TransactionSynchronizationManager.unbindResourceIfPossible(NewChemImageTracker.class);
+    TransactionSynchronizationManager.unbindResourceIfPossible(DeferredChemistryIndexWrites.class);
   }
 
   private RSChemElement galleryElement() {
@@ -504,6 +506,11 @@ public class RSChemElementMgrTest {
         .thenReturn(new byte[] {1, 2, 3});
     when(chemistryProvider.convert("mockChemString", "mol", "smiles")).thenReturn("C");
     when(chemistryProvider.defaultFormat()).thenReturn(ChemElementsFormat.MOL);
+    when(filestore.createAndSaveFileProperty(eq("chemImages"), eq(user), eq("chem_5.png"), any()))
+        .thenReturn(newImage);
+  }
+
+  private void givenNewImageWritten() throws IOException {
     when(filestore.createAndSaveFileProperty(eq("chemImages"), eq(user), eq("chem_5.png"), any()))
         .thenReturn(newImage);
   }
@@ -769,6 +776,42 @@ public class RSChemElementMgrTest {
 
     assertThat(tracker.getNewImages()).isEmpty();
     verifyNoInteractions(filestore);
+  }
+
+  @Test
+  void anImagePathThatIsNotAUriIsNotRecordedAndDoesNotFailTheSave() throws IOException {
+    givenChemistryFileReadable();
+    givenSavesAssignIds();
+    givenNewImageWritten();
+    givenWritableField();
+    newImage.setRelPath("chemImages/chem 5.png");
+    TransactionSynchronizationManager.initSynchronization();
+    NewChemImageTracker tracker = NewChemImageTracker.bindToCurrentTransaction();
+
+    RSChemElement saved =
+        chemElementManager.persistPreparedChemElement(newConversion(), FIELD_ID, user);
+
+    assertSame(newImage, saved.getImageFileProperty());
+    assertThat(tracker.getNewImages()).isEmpty();
+    assertThat(capture.logContents)
+        .contains("Could not record chemistry image file:/filestore/chemImages/chem 5.png");
+  }
+
+  @Test
+  void anApiSaveIndexesTheElementOnlyAfterCommit() throws IOException {
+    givenChemistryFileReadable();
+    givenSavesAssignIds();
+    givenNewImageWritten();
+    givenWritableField();
+    TransactionSynchronizationManager.initSynchronization();
+    DeferredChemistryIndexWrites deferred = DeferredChemistryIndexWrites.bindToCurrentTransaction();
+
+    RSChemElement saved =
+        chemElementManager.persistPreparedChemElement(newConversion(), FIELD_ID, user);
+
+    verify(chemistryProvider, never()).save(any());
+    deferred.afterCommit();
+    verify(chemistryProvider).save(saved);
   }
 
   private EcatChemistryFile createMockChemFile() {

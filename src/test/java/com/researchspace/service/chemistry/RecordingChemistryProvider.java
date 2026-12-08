@@ -10,6 +10,7 @@ import java.io.IOException;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.LongPredicate;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /**
@@ -21,8 +22,15 @@ public class RecordingChemistryProvider implements ChemistryProvider {
   /** One provider call. */
   public record Call(String method, boolean inTransaction, Thread thread) {}
 
+  /**
+   * One chemical search index write, and whether the element's row was committed at that moment.
+   */
+  public record IndexWrite(Long elementId, boolean committed) {}
+
   private final DefaultChemistryProvider delegate = new DefaultChemistryProvider();
   private final List<Call> calls = new CopyOnWriteArrayList<>();
+  private final List<IndexWrite> indexWrites = new CopyOnWriteArrayList<>();
+  private LongPredicate isCommitted = elementId -> false;
 
   public RecordingChemistryProvider() {
     delegate.setConvertedChemString("converted");
@@ -42,8 +50,19 @@ public class RecordingChemistryProvider implements ChemistryProvider {
     return calls.stream().filter(call -> !call.method().equals("save")).toList();
   }
 
+  /** The index writes ({@link #save}) since the last {@link #clear}. */
+  public List<IndexWrite> indexWrites() {
+    return List.copyOf(indexWrites);
+  }
+
+  /** Decides, at each index write, whether the element's row is committed. */
+  public void setCommittedCheck(LongPredicate isCommitted) {
+    this.isCommitted = isCommitted;
+  }
+
   public void clear() {
     calls.clear();
+    indexWrites.clear();
   }
 
   @Override
@@ -56,6 +75,7 @@ public class RecordingChemistryProvider implements ChemistryProvider {
   @Override
   public RSChemElement save(RSChemElement rsChemElement) {
     record("save");
+    indexWrites.add(new IndexWrite(rsChemElement.getId(), isCommitted.test(rsChemElement.getId())));
     return delegate.save(rsChemElement);
   }
 
