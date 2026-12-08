@@ -1,11 +1,7 @@
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { openingHoursFacts } from "@/modules/booking/configuration/openingHoursFacts";
-import {
-  RESPONSIVE_INLINE_FIELD_CONTAINER_CLASS_NAME,
-  RESPONSIVE_INLINE_FIELD_GRID_CLASS_NAME,
-  RESPONSIVE_INLINE_FIELD_ROW_CLASS_NAME,
-} from "@/modules/common/collection-form/responsiveFieldLayout";
+import { InlineFieldGroup, inlineFieldRowClassName } from "@/modules/common/collection-form/InlineFieldGroup";
 import type { BookingConfiguration } from "./bookingConfiguration";
 
 export function BookableItemRulesReadOut({ configuration }: { configuration: BookingConfiguration }) {
@@ -38,15 +34,13 @@ export function BookableItemRulesReadOut({ configuration }: { configuration: Boo
   ];
 
   return (
-    <div className={RESPONSIVE_INLINE_FIELD_CONTAINER_CLASS_NAME}>
-      <dl className={`${RESPONSIVE_INLINE_FIELD_GRID_CLASS_NAME} gap-y-4`}>
-        {facts.map(([label, value]) => (
-          <div className={RESPONSIVE_INLINE_FIELD_ROW_CLASS_NAME} key={label}>
-            <dt className="font-medium">{label}</dt>
-            <dd>{value}</dd>
-          </div>
-        ))}
-      </dl>
-    </div>
+    <InlineFieldGroup render={<dl />}>
+      {facts.map(([label, value]) => (
+        <div className={inlineFieldRowClassName} key={label}>
+          <dt className="font-medium">{label}</dt>
+          <dd>{value}</dd>
+        </div>
+      ))}
+    </InlineFieldGroup>
   );
 }

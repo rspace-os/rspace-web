@@ -197,6 +197,15 @@ describe("BookableItemPage", () => {
       expect(headingBox?.right).toBeGreaterThan(factsBox.left);
       expect(Math.abs((headingBox?.right ?? 0) - factsBox.right)).toBeLessThanOrEqual(2);
       expect(factsBox.top).toBeGreaterThanOrEqual(tabsBox?.bottom ?? 0);
+      // Each rule's value starts past the 12rem term column and its 2rem gutter.
+      const rules = page.getByText("Booking rules").element().closest('[data-slot="card"]');
+      await expect
+        .poll(() => {
+          const term = rules?.querySelector("dt");
+          const value = term?.nextElementSibling;
+          return term && value ? value.getBoundingClientRect().left - term.getBoundingClientRect().left : 0;
+        })
+        .toBeGreaterThanOrEqual(222);
     });
   });
 
