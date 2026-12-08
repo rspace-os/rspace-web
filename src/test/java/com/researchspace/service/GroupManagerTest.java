@@ -398,6 +398,31 @@ public class GroupManagerTest extends SpringTransactionalTest {
   }
 
   @Test
+  public void listGroupIdsAndNamesUsesLowestIdCommunityOnEverySortPath() {
+    User pi = createAndSaveUserIfNotExists(getRandomAlphabeticString("pi"), Constants.PI_ROLE);
+    initialiseContentWithEmptyContent(pi);
+    Group inFirst1 = createGroup(getRandomAlphabeticString("pickerA"), pi);
+    Group inFirst2 = createGroup(getRandomAlphabeticString("pickerB"), pi);
+    Group inSecond = createGroup(getRandomAlphabeticString("pickerC"), pi);
+    User communityAdmin = createAndSaveAdminUser();
+    Community first = createAndSaveCommunity(communityAdmin, getRandomAlphabeticString("comm1"));
+    Community second = createAndSaveCommunity(communityAdmin, getRandomAlphabeticString("comm2"));
+    assertThat(first.getId()).isLessThan(second.getId());
+    logoutAndLoginAs(communityAdmin);
+    communityMgr.addGroupToCommunity(inFirst1.getId(), first.getId(), communityAdmin);
+    communityMgr.addGroupToCommunity(inFirst2.getId(), first.getId(), communityAdmin);
+    communityMgr.addGroupToCommunity(inSecond.getId(), second.getId(), communityAdmin);
+
+    for (String orderBy : Arrays.asList(null, "memberCount", "owner")) {
+      assertThat(
+              grpMgr.listGroupIdsAndNames(
+                  communityAdmin, groupPickerCriteria(orderBy, SortOrder.DESC)))
+          .extracting(GroupListResult::getId)
+          .containsExactlyInAnyOrder(inFirst1.getId(), inFirst2.getId());
+    }
+  }
+
+  @Test
   public void listGroupIdsAndNamesRunsOneQueryAndLoadsNoEntities() throws Exception {
     User pi = createAndSaveUserIfNotExists(getRandomAlphabeticString("pi"), Constants.PI_ROLE);
     initialiseContentWithEmptyContent(pi);

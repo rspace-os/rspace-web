@@ -23,6 +23,7 @@ import com.researchspace.model.views.UserView;
 import com.researchspace.testutils.SpringTransactionalTest;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
 import java.util.Set;
 import org.hibernate.Hibernate;
@@ -81,6 +82,23 @@ public class GroupDaoHibernateTest extends SpringTransactionalTest {
         .extracting(GroupListResult::getId)
         .contains(inCommunity1.getId(), inCommunity2.getId(), outside.getId());
     assertThat(grpDao.listIdsAndDisplayNames(pgCrit, createAndSaveAdminUser().getId())).isEmpty();
+  }
+
+  @Test
+  public void listIdsAndDisplayNamesIsEmptyWhenSearchTermsCannotBeParsed() {
+    User pi = createAndSaveUserIfNotExists(getRandomAlphabeticString("pi"), Constants.PI_ROLE);
+    createGroup(getRandomAlphabeticString("grp"), pi);
+    pgCrit.setGetAllResults();
+    pgCrit.setSearchCriteria(
+        new GroupSearchCriteria() {
+          @Override
+          public Map<String, Object> getSearchTermField2Values() throws IllegalAccessException {
+            throw new IllegalAccessException("unparseable");
+          }
+        });
+
+    assertThat(grpDao.list(pgCrit).getResults()).isEmpty();
+    assertThat(grpDao.listIdsAndDisplayNames(pgCrit, null)).isEmpty();
   }
 
   @Test
