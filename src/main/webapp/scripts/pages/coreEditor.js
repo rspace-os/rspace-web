@@ -67,6 +67,10 @@ function showCommentDialog(element, isNotebookEditor) {
   }
 }
 
+// Each opening of #comment-editor gets its own number, so a late Save response from an earlier
+// opening cannot close or re-enable the dialog that was opened after it.
+var commentEditorOpenings = 0;
+
 function initCommentDialog() {
 
   $(document).ready(function () {
@@ -84,6 +88,10 @@ function initCommentDialog() {
         },
         [RS.msg("legacyjs.workspace.coreEditor.saveButton")]: function (event) {
           var $dlg = $(this);
+          var opening = $dlg.data('opening');
+          var isSameOpening = function () {
+            return $dlg.data('opening') === opening;
+          };
           var $saveButton = $(event.target).closest("button");
           var commentId = $dlg.data('id');
           var fieldId = $dlg.data('fieldId');
@@ -99,7 +107,9 @@ function initCommentDialog() {
           var jqxhr = $.post(createURL('/workspace/editor/structuredDocument/addComment'), data,
             function (data) {
               if (data.data !== null) {
-                $dlg.dialog('close');
+                if (isSameOpening()) {
+                  $dlg.dialog('close');
+                }
               } else {
                 apprise(RS.msg("legacyjs.workspace.coreEditor.errorsPrefix", getValidationErrorString(data.errorMsg)));
               }
@@ -108,11 +118,15 @@ function initCommentDialog() {
             RS.ajaxFailed(RS.msg("legacyjs.workspace.coreEditor.ajaxSavingComment"), false, jqxhr);
           });
           jqxhr.always(function () {
-            $saveButton.prop("disabled", false);
+            if (isSameOpening()) {
+              $saveButton.prop("disabled", false);
+            }
           });
         }
       },
       open: function () {
+        $(this).data('opening', ++commentEditorOpenings);
+        $(this).dialog('widget').find('.ui-dialog-buttonpane button').prop('disabled', false);
 
         var commentId = $(this).data('id');
         var revision = $(this).data('revision');

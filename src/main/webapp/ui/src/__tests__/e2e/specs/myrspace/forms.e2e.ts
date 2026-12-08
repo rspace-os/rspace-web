@@ -284,7 +284,7 @@ test.describe("My RSpace form edit lock", () => {
     await expect.poll(unlockedIds).toEqual([String(form.id)]);
   });
 
-  test("As a form author, saving a new form sends no unlock of its own", async ({
+  test("As a form author, saving a new form and leaving sends one unlock", async ({
     page,
     clientForms,
     pageCreateForm,
@@ -296,9 +296,9 @@ test.describe("My RSpace form edit lock", () => {
     const unlockedIds = await recordUnlocks(page);
     await pageCreateForm.openExisting(form.id);
 
-    // the save already releases the lock on the server; another unlock would take another tab's
+    // the save releases nothing on the server, so leaving the editor is the one release
     await pageCreateForm.saveAndClose();
 
-    expect(await unlockedIds()).toEqual([]);
+    await expect.poll(unlockedIds).toEqual([String(form.id)]);
   });
 });
