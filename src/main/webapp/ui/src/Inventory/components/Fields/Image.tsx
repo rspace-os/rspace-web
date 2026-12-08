@@ -1,4 +1,5 @@
 import Alert from "@mui/material/Alert";
+import Skeleton from "@mui/material/Skeleton";
 import { observer } from "mobx-react-lite";
 import type React from "react";
 import { useContext } from "react";
@@ -17,7 +18,7 @@ function Image<
     image: BlobUrl | null;
     newBase64Image: string | null;
   },
-  FieldOwner extends HasEditableFields<Fields>,
+  FieldOwner extends HasEditableFields<Fields> & { uploadGuard(): () => boolean; imageLoading?: boolean },
 >({ fieldOwner, alt }: { fieldOwner: FieldOwner; alt: string }): React.ReactNode {
   const { t } = useTranslation("inventory");
   const { search } = useContext(SearchContext);
@@ -40,24 +41,30 @@ function Image<
       }}
       renderInput={({ value }) => (
         <>
-          <ImageField
-            storeImage={({ dataURL, file }) => {
-              void (async () => {
-                const scaledImage = await capImageAt1MB(file, dataURL);
-                fieldOwner.setFieldsDirty({
-                  image: scaledImage,
-                  newBase64Image: scaledImage,
-                });
-              })();
-            }}
-            imageAsObjectURL={value}
-            disabled={disabled}
-            height={150}
-            width={150}
-            id="preview-image-form-element"
-            noValueLabel={fieldOwner.noValueLabel.image}
-            alt={alt}
-          />
+          {fieldOwner.imageLoading && !itemImage ? (
+            <Skeleton variant="rectangular" width={150} height={150} />
+          ) : (
+            <ImageField
+              storeImage={({ dataURL, file }) => {
+                const stillCurrent = fieldOwner.uploadGuard();
+                void (async () => {
+                  const scaledImage = await capImageAt1MB(file, dataURL);
+                  if (!stillCurrent()) return;
+                  fieldOwner.setFieldsDirty({
+                    image: scaledImage,
+                    newBase64Image: scaledImage,
+                  });
+                })();
+              }}
+              imageAsObjectURL={value}
+              disabled={disabled}
+              height={150}
+              width={150}
+              id="preview-image-form-element"
+              noValueLabel={fieldOwner.noValueLabel.image}
+              alt={alt}
+            />
+          )}
           {tooManytoBatchThis && <Alert severity="info">{t("fields.image.tooManyToEdit", { max: MAX })}</Alert>}
         </>
       )}

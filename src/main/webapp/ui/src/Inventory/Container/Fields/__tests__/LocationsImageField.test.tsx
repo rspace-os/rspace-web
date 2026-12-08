@@ -1,6 +1,7 @@
 import { ThemeProvider } from "@mui/material/styles";
 import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { runInAction } from "mobx";
 import { describe, expect, test, vi } from "vitest";
 import ImageField from "../../../../components/Inputs/ImageField";
 import { makeMockContainer } from "../../../../stores/models/__tests__/ContainerModel/mocking";
@@ -192,6 +193,41 @@ describe("LocationImageField", () => {
       });
       expect(addScopedToastSpy).not.toHaveBeenCalled();
       expect(addAlertMock).not.toHaveBeenCalledWith();
+    });
+  });
+  describe("While the container's images are downloading there should", () => {
+    test("be no alert to use the locations image as the preview image.", () => {
+      const [rootStore, container] = mockRootStore();
+      vi.spyOn(container, "setImage").mockImplementation(() => async () => {});
+      const addScopedToastSpy = vi.spyOn(container, "addScopedToast");
+      runInAction(() => {
+        container.imageLoading = true;
+      });
+      render(
+        <ThemeProvider theme={materialTheme}>
+          <storesContext.Provider value={rootStore}>
+            <LocationsImageField />
+          </storesContext.Provider>
+        </ThemeProvider>,
+      );
+      act(() => {
+        storeImageFunction({ dataUrl: "", file: new Blob() });
+      });
+      expect(addScopedToastSpy).not.toHaveBeenCalled();
+    });
+    test("be no warning that the locations image is missing.", () => {
+      const [rootStore, container] = mockRootStore();
+      runInAction(() => {
+        container.locationsImageLoading = true;
+      });
+      render(
+        <ThemeProvider theme={materialTheme}>
+          <storesContext.Provider value={rootStore}>
+            <LocationsImageField />
+          </storesContext.Provider>
+        </ThemeProvider>,
+      );
+      expect(ImageField).toHaveBeenLastCalledWith(expect.objectContaining({ warningAlert: "" }), undefined);
     });
   });
   describe("When a visual container has a locationsImage there should", () => {

@@ -23,7 +23,14 @@ import type { Factory } from "../definitions/Factory";
 import type { SharedWithGroup } from "../definitions/Group";
 import type { HasLocationEditableFields, HasLocationUneditableFields } from "../definitions/HasLocation";
 import type { IdentifierAttrs } from "../definitions/Identifier";
-import type { Action, CreateOption, InventoryRecord, RecordType, SharingMode } from "../definitions/InventoryRecord";
+import type {
+  Action,
+  CreateOption,
+  ImageName,
+  InventoryRecord,
+  RecordType,
+  SharingMode,
+} from "../definitions/InventoryRecord";
 import { mapPermissioned, type Permissioned } from "../definitions/PermissionedData";
 import type { PersonAttrs } from "../definitions/Person";
 import type { RecordDetails } from "../definitions/Record";
@@ -159,6 +166,8 @@ export default class ContainerModel
   locations: Array<Location> | null = [];
   unchangedLocationsIds: ReadonlyArray<number> = [];
   locationsImage: BlobUrl | null = null;
+  /** True while the locations image is downloading. */
+  locationsImageLoading: boolean = false;
   gridLayout: GridLayout | null = null;
   newBase64LocationsImage: string | null = null;
   cType: ContainerType = "LIST";
@@ -186,6 +195,7 @@ export default class ContainerModel
       locations: observable,
       unchangedLocationsIds: observable,
       locationsImage: observable,
+      locationsImageLoading: observable,
       gridLayout: observable,
       newBase64LocationsImage: observable,
       cType: observable,
@@ -216,6 +226,8 @@ export default class ContainerModel
       recordType: override,
       showNewlyCreatedRecordSearchParams: override,
       populateFromJson: override,
+      clearPendingUploads: override,
+      setImageLoading: override,
       children: override,
       recordDetails: override,
       supportsBatchEditing: override,
@@ -258,7 +270,6 @@ export default class ContainerModel
     this.canStoreSamples = params.canStoreSamples;
     this.canStoreInstruments = params.canStoreInstruments;
     this.quantity = params.quantity;
-    this.locationsImage = null;
     this.gridLayout = params.gridLayout;
     this.cType = params.cType;
     this.locationsCount = params.locationsCount === null ? Infinity : params.locationsCount;
@@ -602,17 +613,30 @@ export default class ContainerModel
       });
       await super.fetchAdditionalInfo(silent, queryParameters);
     }
-    this.setLoading(true);
-
     if (this.cType === "IMAGE") {
       runInAction(() => {
-        this.locationsImage = null;
+        this.locationsImageLoading = Boolean(this._links.locationsImage);
       });
-      await this.fetchImage("locationsImage");
+      this.loadImageInBackground("locationsImage");
     }
+  }
 
-    this.setLoading(false);
-    return;
+  protected fullImageNames(): ReadonlyArray<"image" | "locationsImage"> {
+    return ["image", "locationsImage"];
+  }
+
+  protected pendingUpload(name: ImageName): string | null {
+    return name === "locationsImage" ? this.newBase64LocationsImage : super.pendingUpload(name);
+  }
+
+  clearPendingUploads(): void {
+    super.clearPendingUploads();
+    this.newBase64LocationsImage = null;
+  }
+
+  setImageLoading(name: ImageName, value: boolean): void {
+    if (name === "locationsImage") this.locationsImageLoading = value;
+    else super.setImageLoading(name, value);
   }
 
   findLocation(col: number, row: number): Location | undefined {

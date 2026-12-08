@@ -71,7 +71,7 @@ function MoveInstructions(): React.ReactNode {
         },
       ],
       [
-        () => container.cType === "IMAGE" && !container.locationsImage,
+        () => container.cType === "IMAGE" && !container.locationsImage && !container.locationsImageLoading,
         {
           message: t("moveToTarget.messages.visualContainerNoImage"),
           severity: "warning",
