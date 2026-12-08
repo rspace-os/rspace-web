@@ -12,7 +12,6 @@ import com.researchspace.model.EcatDocumentFile;
 import com.researchspace.model.EcatImage;
 import com.researchspace.model.EcatMediaFile;
 import com.researchspace.model.EcatVideo;
-import com.researchspace.model.RSChemElement;
 import com.researchspace.model.User;
 import com.researchspace.model.field.ErrorList;
 import com.researchspace.model.field.Field;
@@ -26,12 +25,17 @@ import com.researchspace.model.permissions.SecurityLogger;
 import com.researchspace.model.record.BaseRecord;
 import com.researchspace.service.BaseRecordManager;
 import com.researchspace.service.MessageSourceUtils;
-import com.researchspace.service.RSChemElementManager;
-import java.util.ArrayList;
-import java.util.Collections;
+import com.researchspace.service.PreparedChemData;
+import com.researchspace.service.PreparedFieldContent;
+import com.researchspace.service.PreparedFieldContent.PendingChemElement;
+import com.researchspace.service.chemistry.ApiChemElementPreparer;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Queue;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import java.util.function.UnaryOperator;
@@ -70,29 +74,32 @@ public class ApiFieldsHelper {
 
   private @Autowired BaseRecordManager baseMgr;
 
-  private @Autowired RSChemElementManager rsChemElementManager;
-
   private @Autowired MessageSourceUtils messages;
 
+  private @Autowired ApiChemElementPreparer apiChemElementPreparer;
+
+  /** Placeholder for a pending chemistry element, replaced in the save transaction. */
+  private static final String CHEM_ELEMENT_TOKEN_PREFIX = "<!--rspace-api-chem-element-";
+
   /**
-   * Converts incoming content of API field so it's ready to be saved in DB.
+   * Converts incoming content of API field so it's ready to be saved in DB, without writing
+   * anything.
    *
    * <p>Various changes may be applied, e.g. for text fields the file attachment markers are
-   * replaced with html fragments.
+   * replaced with html fragments. A chemistry file marker is prepared by {@link
+   * ApiChemElementPreparer} outside any transaction and left as a placeholder token, with a pending
+   * element that {@code RecordManager.saveFieldContentsAndDocument} persists.
    *
-   * @returns converted apiFieldContents
+   * @return converted content and its pending chemistry elements
    */
-  public ApiFieldContent getContentToSaveForIncomingApiContent(
+  public PreparedFieldContent prepareContentForIncomingApiContent(
       String apiContent, Field field, User user) {
-
     if (FieldType.TEXT.equals(field.getType())) {
       return replaceNewAttachmentMarkersWithHtmlFragments(apiContent, field, user);
     } else if (FieldType.CHOICE.equals(field.getType())) {
-      ApiFieldContent rc = convertChoiceFieldContentReceivedFromClient(apiContent);
-      rc.setField(field);
-      return rc;
+      return PreparedFieldContent.of(convertChoiceFieldContentReceivedFromClient(apiContent));
     } else {
-      return new ApiFieldContent(apiContent, field, Collections.emptyList());
+      return PreparedFieldContent.of(apiContent);
     }
   }
 
@@ -102,17 +109,15 @@ public class ApiFieldsHelper {
    * @param field
    * @param user
    */
-  private ApiFieldContent replaceNewAttachmentMarkersWithHtmlFragments(
+  private PreparedFieldContent replaceNewAttachmentMarkersWithHtmlFragments(
       String apiFieldContent, Field field, User user) {
 
     if (StringUtils.isEmpty(apiFieldContent)) {
-      return new ApiFieldContent(apiFieldContent, field, Collections.emptyList());
+      return PreparedFieldContent.of(apiFieldContent);
     }
 
-    String result = apiFieldContent;
     Matcher matcher = incomingAttachmentPattern.matcher(apiFieldContent);
-    List<EcatMediaFile> medias = new ArrayList<>();
-    Map<String, BaseRecord> attachmentMarkerFragmentsAndLinkedItems = new HashMap();
+    Map<String, BaseRecord> attachmentMarkerFragmentsAndLinkedItems = new HashMap<>();
     while (matcher.find()) {
       String attachmentMarkerFragment = matcher.group(0);
       Long fileId = Long.parseLong(matcher.group(1));
@@ -128,43 +133,47 @@ public class ApiFieldsHelper {
             linkedItem.getGlobalIdentifier());
       }
       attachmentMarkerFragmentsAndLinkedItems.put(attachmentMarkerFragment, linkedItem);
-      if (linkedItem.isMediaRecord()) {
-        medias.add((EcatMediaFile) linkedItem);
-      }
     }
-    if (attachmentMarkerFragmentsAndLinkedItems.size() > 0) {
-      String processed =
-          callApiFieldsParallelHelper(attachmentMarkerFragmentsAndLinkedItems, user, field, result);
-      result = processed;
+    if (attachmentMarkerFragmentsAndLinkedItems.isEmpty()) {
+      return PreparedFieldContent.of(apiFieldContent);
     }
-    return new ApiFieldContent(result, field, medias);
+    return callApiFieldsParallelHelper(
+        attachmentMarkerFragmentsAndLinkedItems, user, field, apiFieldContent);
   }
 
   /**
    * If this is a chemistry field, sequential calls to chemical server take 1-2 seconds each:
    * therefore we parallelise the helper calls.
    */
-  private String callApiFieldsParallelHelper(
+  private PreparedFieldContent callApiFieldsParallelHelper(
       Map<String, BaseRecord> attachmentMarkerFragmentsAndLinkedItems,
       User user,
       Field field,
       String result) {
     AtomicReference<String> documentString = new AtomicReference<>(result);
+    Queue<PendingChemElement> pendingChem = new ConcurrentLinkedQueue<>();
     attachmentMarkerFragmentsAndLinkedItems.keySet().stream()
         .parallel()
         .forEach(
             attachmentMarkerFragment -> {
               BaseRecord linkedItem =
                   attachmentMarkerFragmentsAndLinkedItems.get(attachmentMarkerFragment);
-              String replacement = getHtmlFragmentForMediaFile(linkedItem, field.getId(), user);
+              String replacement =
+                  getHtmlFragmentForMediaFile(linkedItem, field.getId(), user, pendingChem::add);
               UnaryOperator<String> updateFunction =
                   s -> s.replace(attachmentMarkerFragment, Matcher.quoteReplacement(replacement));
               documentString.getAndUpdate(updateFunction);
             });
-    return documentString.get();
+    String content = documentString.get();
+    List<PendingChemElement> inContentOrder =
+        pendingChem.stream()
+            .sorted(Comparator.comparingInt(pending -> content.indexOf(pending.token())))
+            .toList();
+    return new PreparedFieldContent(content, inContentOrder);
   }
 
-  private String getHtmlFragmentForMediaFile(BaseRecord linkedItem, Long fieldId, User user) {
+  private String getHtmlFragmentForMediaFile(
+      BaseRecord linkedItem, Long fieldId, User user, Consumer<PendingChemElement> pendingChem) {
     String htmlFragment = null;
     if (linkedItem instanceof EcatImage) {
       EcatImage img = (EcatImage) linkedItem;
@@ -180,12 +189,10 @@ public class ApiFieldsHelper {
       htmlFragment = richTextUpdater.generateURLString(doc);
     } else if (linkedItem instanceof EcatChemistryFile) {
       EcatChemistryFile chemistryFile = (EcatChemistryFile) linkedItem;
-      RSChemElement chemElement = null;
       try {
-        chemElement =
-            rsChemElementManager.generateRsChemElementFromChemistryFile(
-                chemistryFile, fieldId, user);
-        htmlFragment = richTextUpdater.generateURLString(chemistryFile, chemElement, fieldId);
+        PreparedChemData data = apiChemElementPreparer.prepare(chemistryFile.getId(), user);
+        htmlFragment = CHEM_ELEMENT_TOKEN_PREFIX + UUID.randomUUID() + "-->";
+        pendingChem.accept(new PendingChemElement(htmlFragment, chemistryFile.getId(), data));
       } catch (Exception e) {
         log.error("Unable to generate RSChemElement from chemistry file.", e);
         htmlFragment =
@@ -197,7 +204,7 @@ public class ApiFieldsHelper {
     return htmlFragment;
   }
 
-  private ApiFieldContent convertChoiceFieldContentReceivedFromClient(String incomingChoices) {
+  private String convertChoiceFieldContentReceivedFromClient(String incomingChoices) {
     String content = incomingChoices;
     if (StringUtils.isNotEmpty(incomingChoices)) {
       String[] choices = incomingChoices.split(",");
@@ -211,7 +218,7 @@ public class ApiFieldsHelper {
       }
       content = sb.toString();
     }
-    return new ApiFieldContent(content, null, Collections.emptyList());
+    return content;
   }
 
   /**
@@ -257,7 +264,7 @@ public class ApiFieldsHelper {
       String incomingContent, ValidatingField formField) {
     String toValidate = incomingContent;
     if (FieldType.CHOICE.equals(formField.getType())) {
-      toValidate = convertChoiceFieldContentReceivedFromClient(incomingContent).getContent();
+      toValidate = convertChoiceFieldContentReceivedFromClient(incomingContent);
     }
     return messages.resolve(formField.validate(toValidate));
   }

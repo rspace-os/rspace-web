@@ -49,6 +49,8 @@
                  InventoryOperationTransactionRuleTest. -->
             <tx:method name="performOperation"
                 rollback-for="org.springframework.validation.BindException"/>
+            <tx:method name="saveFieldContentsAndDocument"
+                rollback-for="com.researchspace.service.DocumentAlreadyEditedException"/>
             <tx:method name="*"/>
         </tx:attributes>
     </tx:advice>
