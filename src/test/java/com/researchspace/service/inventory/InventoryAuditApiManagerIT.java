@@ -1,23 +1,38 @@
 package com.researchspace.service.inventory;
 
+import static com.researchspace.core.testutil.CoreTestUtils.getRandomName;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 
+import com.researchspace.api.v1.model.ApiContainer;
+import com.researchspace.api.v1.model.ApiContainerInfo;
 import com.researchspace.api.v1.model.ApiInstrument;
+import com.researchspace.api.v1.model.ApiInstrumentEntityInfo;
+import com.researchspace.api.v1.model.ApiInstrumentTemplate;
 import com.researchspace.api.v1.model.ApiInventoryRecordInfo;
 import com.researchspace.api.v1.model.ApiInventoryRecordRevisionList;
 import com.researchspace.api.v1.model.ApiInventoryRecordRevisionList.ApiInventoryRecordRevision;
+import com.researchspace.api.v1.model.ApiInventoryRecordVersionSummaryList;
 import com.researchspace.api.v1.model.ApiSample;
+import com.researchspace.api.v1.model.ApiSampleInfo;
+import com.researchspace.api.v1.model.ApiSampleTemplate;
 import com.researchspace.api.v1.model.ApiSampleWithFullSubSamples;
 import com.researchspace.api.v1.model.ApiSubSample;
+import com.researchspace.api.v1.model.ApiSubSampleInfo;
 import com.researchspace.api.v1.model.ApiSubSampleNote;
+import com.researchspace.dao.AuditDao;
 import com.researchspace.model.User;
+import com.researchspace.model.core.GlobalIdPrefix;
+import com.researchspace.model.core.GlobalIdentifier;
 import com.researchspace.model.inventory.Instrument;
+import com.researchspace.model.inventory.InventoryRecord;
 import com.researchspace.model.inventory.SampleEntity;
 import com.researchspace.model.inventory.SubSample;
 import com.researchspace.testutils.RealTransactionSpringTestBase;
+import java.util.Arrays;
 import java.util.List;
+import org.hibernate.stat.Statistics;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -30,6 +45,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 public class InventoryAuditApiManagerIT extends RealTransactionSpringTestBase {
 
   private @Autowired InventoryAuditApiManager inventoryAuditMgr;
+  private @Autowired InventoryRecordRetriever invRecRetriever;
+  private @Autowired AuditDao auditDao;
 
   @BeforeEach
   public void setUp() throws Exception {
@@ -142,5 +159,190 @@ public class InventoryAuditApiManagerIT extends RealTransactionSpringTestBase {
     assertEquals("updated instrument", apiInstrumentRev2.getName());
     assertEquals(secondRevisionId, apiInstrumentRev2.getRevisionId());
     assertNotNull(apiInstrumentRev2.getGlobalId());
+  }
+
+  @Test
+  public void versionSummariesMatchFullRevisionList() throws Exception {
+    User owner = createAndSaveUser(getRandomName(10));
+    User editor = createAndSaveUser(getRandomName(10));
+    // test users share one full name; rename the second editor so a wrong name lookup shows
+    editor.setLastName("SecondEditor");
+    editor = userMgr.save(editor);
+    initUsers(owner, editor);
+    // group members may edit each other's group-shared items
+    createGroupForUsersWithDefaultPi(owner, editor);
+    logoutAndLoginAs(owner);
+
+    ApiSampleWithFullSubSamples sample = createComplexSampleForUser(owner);
+    ApiSubSample subSample = sample.getSubSamples().get(0);
+    sample.setName("renamed by owner");
+    sampleApiMgr.updateApiSample(sample, owner);
+    ApiSample editorEdit = new ApiSample();
+    editorEdit.setId(sample.getId());
+    editorEdit.setDescription("edited by another group member");
+    sampleApiMgr.updateApiSample(editorEdit, editor);
+    // notes add revisions without bumping the subsample's version
+    subSampleApiMgr.addSubSampleNote(subSample.getId(), new ApiSubSampleNote("note 1"), owner);
+    subSampleApiMgr.addSubSampleNote(subSample.getId(), new ApiSubSampleNote("note 2"), owner);
+    subSample.setName("renamed subsample");
+    subSampleApiMgr.updateApiSubSample(subSample, owner);
+
+    ApiContainer container = createBasicContainerForUser(owner, "container");
+    ApiContainer containerEdit = new ApiContainer();
+    containerEdit.setId(container.getId());
+    containerEdit.setDescription("edited");
+    containerApiMgr.updateApiContainer(containerEdit, owner);
+
+    ApiSampleTemplate template = createBasicSampleTemplate(owner);
+    ApiSampleTemplate templateEdit = new ApiSampleTemplate();
+    templateEdit.setId(template.getId());
+    templateEdit.setDescription("edited");
+    sampleApiMgr.updateApiSampleTemplate(templateEdit, owner);
+
+    ApiInstrument instrument = createBasicInstrumentForUser(owner, "instrument");
+    instrument.setName("renamed instrument");
+    instrumentApiMgr.updateApiInstrument(instrument, owner);
+
+    ApiInstrumentTemplate instrumentTemplate = createBasicInstrumentTemplateForUser(owner);
+    ApiInstrumentTemplate instrumentTemplateEdit = new ApiInstrumentTemplate();
+    instrumentTemplateEdit.setId(instrumentTemplate.getId());
+    instrumentTemplateEdit.setDescription("edited");
+    instrumentApiMgr.updateApiInstrumentTemplate(instrumentTemplateEdit, owner);
+
+    Long workbenchId = containerApiMgr.getWorkbenchIdForUser(owner);
+
+    List<List<Object>> subSampleRows =
+        assertSummariesMatchRevisions(
+            new GlobalIdentifier(GlobalIdPrefix.SS, subSample.getId()), owner);
+    assertThat(subSampleRows.stream().map(row -> row.get(2)).distinct().count())
+        .as("several subsample revisions share a version")
+        .isLessThan(subSampleRows.size());
+    List<List<Object>> sampleRows =
+        assertSummariesMatchRevisions(
+            new GlobalIdentifier(GlobalIdPrefix.SA, sample.getId()), owner);
+    assertThat(sampleRows.stream().map(row -> row.get(5)).distinct().count())
+        .as("the sample was edited by two users with different full names")
+        .isEqualTo(2);
+    assertSummariesMatchRevisions(
+        new GlobalIdentifier(GlobalIdPrefix.IC, container.getId()), owner);
+    assertSummariesMatchRevisions(new GlobalIdentifier(GlobalIdPrefix.BE, workbenchId), owner);
+    assertSummariesMatchRevisions(new GlobalIdentifier(GlobalIdPrefix.IT, template.getId()), owner);
+    assertSummariesMatchRevisions(
+        new GlobalIdentifier(GlobalIdPrefix.IN, instrument.getId()), owner);
+    assertSummariesMatchRevisions(
+        new GlobalIdentifier(GlobalIdPrefix.NT, instrumentTemplate.getId()), owner);
+  }
+
+  @Test
+  public void versionSummariesLoadNoHistoricalEntities() {
+    User owner = createInitAndLoginAnyUser();
+    ApiInstrument fewEdits = createBasicInstrumentForUser(owner, "few edits");
+    ApiInstrument manyEdits = createBasicInstrumentForUser(owner, "many edits");
+    renameRepeatedly(fewEdits, 4, owner);
+    renameRepeatedly(manyEdits, 29, owner);
+
+    SummaryQueryCost few = summaryQueryCost(fewEdits.getId());
+    SummaryQueryCost many = summaryQueryCost(manyEdits.getId());
+
+    assertEquals(5, few.rows());
+    assertEquals(30, many.rows());
+    assertEquals(0, few.entityLoads());
+    assertEquals(0, many.entityLoads());
+    assertEquals(few.statements(), many.statements());
+  }
+
+  /**
+   * Asserts the summaries list the same revisions, in the same order, with the same version and
+   * edit details as the full revision list, and returns those rows.
+   */
+  private List<List<Object>> assertSummariesMatchRevisions(GlobalIdentifier globalId, User user) {
+    List<List<Object>> expected =
+        inventoryAuditMgr.getInventoryRecordRevisions(findRecord(globalId)).getRevisions().stream()
+            .map(
+                revision -> {
+                  ApiInventoryRecordInfo record = revision.getRecord();
+                  return Arrays.<Object>asList(
+                      revision.getRevisionId(),
+                      revision.getRevisionType(),
+                      versionOf(record),
+                      record.getLastModifiedMillis(),
+                      record.getModifiedBy(),
+                      record.getModifiedByFullName());
+                })
+            .toList();
+    ApiInventoryRecordVersionSummaryList summaries =
+        inventoryAuditMgr.getInventoryRecordVersionSummaries(globalId, user);
+    List<List<Object>> actual =
+        summaries.getRevisions().stream()
+            .map(
+                summary ->
+                    Arrays.<Object>asList(
+                        summary.getRevisionId(),
+                        summary.getRevisionType(),
+                        summary.getRecord().getVersion(),
+                        summary.getRecord().getLastModifiedMillis(),
+                        summary.getRecord().getModifiedBy(),
+                        summary.getRecord().getModifiedByFullName()))
+            .toList();
+    assertThat(actual).as(globalId.getIdString()).isNotEmpty().isEqualTo(expected);
+    assertEquals(expected.size(), summaries.getRevisionsCount());
+    return actual;
+  }
+
+  private InventoryRecord findRecord(GlobalIdentifier globalId) {
+    GlobalIdPrefix lookupPrefix =
+        globalId.getPrefix() == GlobalIdPrefix.BE ? GlobalIdPrefix.IC : globalId.getPrefix();
+    openTransaction();
+    try {
+      return invRecRetriever.getInvRecordByGlobalId(
+          new GlobalIdentifier(lookupPrefix, globalId.getDbId()));
+    } finally {
+      commitTransaction();
+    }
+  }
+
+  private static Long versionOf(ApiInventoryRecordInfo record) {
+    if (record instanceof ApiSampleInfo sample) {
+      return sample.getVersion();
+    }
+    if (record instanceof ApiSubSampleInfo subSample) {
+      return subSample.getVersion();
+    }
+    if (record instanceof ApiContainerInfo container) {
+      return container.getVersion();
+    }
+    if (record instanceof ApiInstrumentEntityInfo instrumentEntity) {
+      return instrumentEntity.getVersion();
+    }
+    throw new IllegalArgumentException("no version on " + record.getClass());
+  }
+
+  private void renameRepeatedly(ApiInstrument instrument, int times, User user) {
+    for (int i = 1; i <= times; i++) {
+      instrument.setName(instrument.getName() + " " + i);
+      instrumentApiMgr.updateApiInstrument(instrument, user);
+    }
+  }
+
+  private record SummaryQueryCost(int rows, long entityLoads, long statements) {}
+
+  /** Runs the summary query on a fresh session and counts what it loaded and prepared. */
+  private SummaryQueryCost summaryQueryCost(Long instrumentId) {
+    openTransaction();
+    Statistics stats = sessionFactory.getStatistics();
+    boolean wasEnabled = stats.isStatisticsEnabled();
+    try {
+      stats.clear();
+      stats.setStatisticsEnabled(true);
+      int rows =
+          auditDao.getInventoryRecordRevisionSummaries(Instrument.class, instrumentId).size();
+      return new SummaryQueryCost(
+          rows,
+          stats.getEntityLoadCount() + stats.getEntityFetchCount(),
+          stats.getPrepareStatementCount());
+    } finally {
+      stats.setStatisticsEnabled(wasEnabled);
+      commitTransaction();
+    }
   }
 }

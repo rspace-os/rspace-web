@@ -15,6 +15,7 @@ import com.researchspace.model.PaginationCriteria;
 import com.researchspace.model.User;
 import com.researchspace.model.audit.AuditedEntity;
 import com.researchspace.model.audit.AuditedRecord;
+import com.researchspace.model.audit.InventoryRevisionSummary;
 import com.researchspace.model.dtos.RevisionSearchCriteria;
 import com.researchspace.model.events.RestoreDeletedEvent;
 import com.researchspace.model.field.Field;
@@ -373,6 +374,12 @@ public class AuditManagerImpl implements AuditManager {
   @Override
   public <T> List<AuditedEntity<T>> getRevisionsForEntity(Class<T> cls, Long primaryKey) {
     return auditDao.getRevisionsForObject(cls, primaryKey);
+  }
+
+  @Override
+  public List<InventoryRevisionSummary> getInventoryRecordRevisionSummaries(
+      Class<?> cls, Long recordId) {
+    return auditDao.getInventoryRecordRevisionSummaries(cls, recordId);
   }
 
   @Override
