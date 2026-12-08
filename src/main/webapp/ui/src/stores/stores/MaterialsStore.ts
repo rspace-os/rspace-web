@@ -17,6 +17,7 @@ import type { RootStore } from "./RootStore";
 
 type FieldLists = Map<ElnFieldId, Array<ListOfMaterials>>;
 type DocumentLists = Map<ElnDocumentId, Array<ListOfMaterials>>;
+type ListsByField = Map<ElnFieldId, Array<ListOfMaterialsAttrs>>;
 
 export default class MaterialsStore {
   rootStore: RootStore;
@@ -26,6 +27,17 @@ export default class MaterialsStore {
   fieldLists: FieldLists;
   documentLists: DocumentLists;
   setupPromise: Promise<void> | null = null; // access only through this.setup
+
+  /*
+   * One forDocument request per document, shared by every field widget of the
+   * page or notebook entry view. Cleared by resetDocumentListCache.
+   */
+  private documentFetches: Map<ElnDocumentId, Promise<ListsByField>> = new Map();
+  /*
+   * Fields refetched individually (after a create, edit or delete) since the
+   * last reset; a late shared response must not overwrite their newer data.
+   */
+  private fieldsRefreshedSinceInit: Set<ElnFieldId> = new Set();
 
   /*
    * This is globally set for all LoM if it can be determined based on whether
@@ -45,6 +57,8 @@ export default class MaterialsStore {
       setup: action,
       getDocumentMaterialsListings: action,
       getFieldMaterialsListings: action,
+      getFieldMaterialsListingsViaDocument: action,
+      resetDocumentListCache: action,
       getMaterialsListing: action,
       newListOfMaterials: action,
       replaceListInField: action,
@@ -116,6 +130,53 @@ export default class MaterialsStore {
     }
   }
 
+  resetDocumentListCache(): void {
+    this.documentFetches.clear();
+    this.fieldsRefreshedSinceInit.clear();
+  }
+
+  private fetchListsByField(documentId: ElnDocumentId): Promise<ListsByField> {
+    const existing = this.documentFetches.get(documentId);
+    if (existing) return existing;
+    const fetch = InvApiService.get<Array<ListOfMaterialsAttrs>>(`listOfMaterials/forDocument`, documentId).then(
+      ({ data }) => {
+        const listsByField: ListsByField = new Map();
+        for (const attrs of data) {
+          listsByField.set(attrs.elnFieldId, [...(listsByField.get(attrs.elnFieldId) ?? []), attrs]);
+        }
+        return listsByField;
+      },
+      (error: unknown) => {
+        this.documentFetches.delete(documentId);
+        this.rootStore.uiStore.addAlert(
+          mkAlert({
+            title: i18n.t("inventory:materialsListing.alerts.fetchFailed"),
+            message: getErrorMessage(error, i18n.t("inventory:errors.unknownReason")),
+            variant: "error",
+          }),
+        );
+        console.error(`Error fetching Lists of Materials for document ${documentId}`, error);
+        throw error;
+      },
+    );
+    this.documentFetches.set(documentId, fetch);
+    return fetch;
+  }
+
+  /*
+   * The lists of one ELN Text Field, loaded with one request for the whole document
+   */
+  async getFieldMaterialsListingsViaDocument(documentId: ElnDocumentId, fieldId: ElnFieldId): Promise<void> {
+    const listsByField = await this.fetchListsByField(documentId);
+    runInAction(() => {
+      if (this.fieldsRefreshedSinceInit.has(fieldId)) return;
+      this.fieldLists.set(
+        fieldId,
+        (listsByField.get(fieldId) ?? []).map((attrs) => new ListOfMaterials(attrs)),
+      );
+    });
+  }
+
   /*
    * All of the data associated with a particular ELN Text Field
    */
@@ -125,6 +186,7 @@ export default class MaterialsStore {
     try {
       const { data } = await InvApiService.get<Array<ListOfMaterialsAttrs>>(`listOfMaterials/forField`, fieldId);
       runInAction(() => {
+        this.fieldsRefreshedSinceInit.add(fieldId);
         this.fieldLists.set(
           fieldId,
           data.map((d) => new ListOfMaterials(d)),
