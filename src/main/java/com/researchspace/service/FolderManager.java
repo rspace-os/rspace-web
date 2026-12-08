@@ -256,16 +256,16 @@ public interface FolderManager {
   /**
    * Callers that may create an API inbox must go through {@link
    * com.researchspace.service.impl.ApiUploadTargetFolderLocator}, outside any transaction, else
-   * duplicate API inboxes can be created. Synchonizing this method itself will not create thread
+   * duplicate API inboxes can be created. Synchronizing this method itself will not create thread
    * safety, as this method is a transaction boundary, and the Spring Proxy that opens transactions
-   * will allow multiple threads to open transactions before any thread reaches the synchonized
+   * will allow multiple threads to open transactions before any thread reaches the synchronized
    * method of the underlying class.
    *
    * <p>Locates a folder to which API-generated content should be added:
    *
    * <ul>
    *   <li>If <code>folderId</code> is non-null, the corresponding folder will be returned.
-   *   <li>If <code>folderId</code> is <code>null</code>,the default API inbox folder for the
+   *   <li>If <code>folderId</code> is <code>null</code>, the default API inbox folder for the
    *       content will be returned. This folder will be created if it does not exist.
    * </ul>
    *

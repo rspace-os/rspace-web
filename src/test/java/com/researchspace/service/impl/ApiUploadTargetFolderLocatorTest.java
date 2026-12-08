@@ -65,6 +65,7 @@ class ApiUploadTargetFolderLocatorTest {
         assertSame(inbox, result.get(10, SECONDS));
       }
     } finally {
+      start.countDown();
       executor.shutdownNow();
     }
 

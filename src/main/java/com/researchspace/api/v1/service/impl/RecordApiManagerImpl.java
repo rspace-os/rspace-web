@@ -25,8 +25,10 @@ import com.researchspace.service.FolderManager;
 import com.researchspace.service.MessageSourceUtils;
 import com.researchspace.service.RecordManager;
 import com.researchspace.service.SharingHandler;
+import com.researchspace.service.impl.ApiGroupShareLock;
 import com.researchspace.service.impl.ApiUploadTargetFolderLocator;
 import com.researchspace.service.impl.RecordEditorTracker;
+import java.util.function.Supplier;
 import lombok.Setter;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.shiro.authz.AuthorizationException;
@@ -49,6 +51,7 @@ public class RecordApiManagerImpl implements RecordApiManager {
   private @Autowired RecordManager recordManager;
   private @Autowired FolderManager folderManager;
   private @Autowired ApiUploadTargetFolderLocator folderLocator;
+  private @Autowired ApiGroupShareLock groupShareLock;
   private @Autowired RecordEditorTracker recordEditorTracker;
   private @Autowired ApplicationEventPublisher publisher;
   private @Autowired ApiFieldsHelper apiFieldsHelper;
@@ -65,14 +68,20 @@ public class RecordApiManagerImpl implements RecordApiManager {
     documentTagManager.validateApiTagsForNewDocument(apiDocument.getTags(), user);
     Folder targetFolder =
         folderLocator.getApiUploadTargetFolder("", user, apiDocument.getParentFolderId());
+    Supplier<StructuredDocument> create =
+        () ->
+            createNewDocumentInTargetLocation(
+                user, docForm, apiDocument.getName(), targetFolder.getId());
+    // the autoshare listener shares the new document within the create call
     StructuredDocument newDocument =
-        createNewDocumentInTargetLocation(
-            user, docForm, apiDocument.getName(), targetFolder.getId());
+        user.hasAutoshareGroups() ? groupShareLock.callLocked(create) : create.get();
 
     if (apiDocument.getParentFolderId() != null) {
       Folder originalParentFolder = folderManager.getFolder(apiDocument.getParentFolderId(), user);
-      recordShareHandler.shareIntoSharedFolderOrNotebook(
-          user, originalParentFolder, newDocument.getId(), apiDocument.getGrandParentId());
+      groupShareLock.callLocked(
+          () ->
+              recordShareHandler.shareIntoSharedFolderOrNotebook(
+                  user, originalParentFolder, newDocument.getId(), apiDocument.getGrandParentId()));
     }
     try {
       saveApiDocumentChangesToStructuredDocument(apiDocument, user, newDocument);
