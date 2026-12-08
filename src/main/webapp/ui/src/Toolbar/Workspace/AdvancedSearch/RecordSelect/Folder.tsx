@@ -25,6 +25,7 @@ class Folder extends React.Component<any, any> {
       open: false,
       selectedFiles: [],
       loaded: false,
+      selecting: false,
     };
   }
 
@@ -82,7 +83,10 @@ class Folder extends React.Component<any, any> {
   openFolder = (event: any) => {
     if (event.target.tagName.toUpperCase() !== "INPUT") {
       if (!this.state.open && !this.state.loaded) {
-        void this.getSubfiles();
+        this.getSubfiles().catch((error: unknown) => {
+          console.error("Failed to load folder contents", error);
+          this.setState({ open: false });
+        });
       }
       this.setState({ open: !this.state.open });
     }
@@ -91,9 +95,14 @@ class Folder extends React.Component<any, any> {
   toggleSelect = () => {
     if (this.state.loaded) {
       this.updateSelfSelect();
-    } else {
-      void this.getSubfiles().then(() => this.updateSelfSelect());
+      return;
     }
+    if (this.state.selecting) return;
+    this.setState({ selecting: true });
+    this.props
+      .trackSelectionWork(this.getSubfiles(), this.updateSelfSelect)
+      .catch((error: unknown) => console.error("Failed to load folder contents", error))
+      .finally(() => this.setState({ selecting: false }));
   };
 
   updateSelfSelect = () => {
@@ -193,6 +202,7 @@ class Folder extends React.Component<any, any> {
           parentOpen={this.state.open}
           globalSelect={this.props.globalSelect}
           listingCache={this.props.listingCache}
+          trackSelectionWork={this.props.trackSelectionWork}
         />
       );
     }
@@ -220,6 +230,7 @@ class Folder extends React.Component<any, any> {
               color="primary"
               edge="start"
               checked={this.props.selected}
+              disabled={this.state.selecting}
               onChange={this.toggleSelect}
               sx={{ padding: 0 }}
               slotProps={{ input: { "aria-label": this.props.folder.name } }}
