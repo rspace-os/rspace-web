@@ -19,6 +19,7 @@ import {
   getGetCurrentUserQueryKey,
   getGetMyBookingPreferencesQueryKey,
 } from "@/modules/common/api/v2/generated/users/users";
+import { DirtyNavigationProvider } from "@/modules/common/navigation/DirtyNavigationGuard";
 import { tableViewRouteOptions } from "@/modules/common/table-list/tableViewRoute";
 import { inheritedBrowserBookingPreferences } from "../preferences/bookingPreferencesFixtures";
 
@@ -61,7 +62,9 @@ export function BookableItemPageStory({
   const rootRoute = createRootRoute({
     component: () => (
       <NuqsAdapter>
-        <Outlet />
+        <DirtyNavigationProvider>
+          <Outlet />
+        </DirtyNavigationProvider>
       </NuqsAdapter>
     ),
   });

@@ -495,6 +495,24 @@ describe("BookableItemPage", () => {
     expect(new URLSearchParams(history.location.search).get("edit")).toBe("true");
   });
 
+  test("protects a same-path search change that closes the configuration editor", async () => {
+    render(<BookableItemPageStory history={history} />);
+    await expect.element(pageObj.heading).toBeVisible();
+    await pageObj.openEditor();
+    await userEvent.fill(pageObj.maximumDuration, "60");
+
+    history.replace("/booking/bookable-items/IN123/details?edit=1");
+    const dialog = page.getByRole("alertdialog", { name: "Leave the editor?" });
+    await expect.element(dialog).toBeVisible();
+    await dialog.getByRole("button", { name: "Cancel" }).click();
+    await expect.element(pageObj.maximumDuration).toHaveValue(60);
+
+    history.replace("/booking/bookable-items/IN123/details");
+    await expect.element(dialog).toBeVisible();
+    await dialog.getByRole("button", { name: "Leave" }).click();
+    await expect.element(pageObj.edit).toBeVisible();
+  });
+
   test("keeps one accessible active panel and supports arrow-key tab navigation", async () => {
     render(<BookableItemPageStory history={history} />);
     await expect.element(pageObj.heading).toBeVisible();

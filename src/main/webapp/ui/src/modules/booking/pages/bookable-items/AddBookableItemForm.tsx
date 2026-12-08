@@ -1,6 +1,6 @@
 import { Form, isDirty, useField, useForm } from "@formisch/react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Link, useNavigate } from "@tanstack/react-router";
+import { Link, type ShouldBlockFn, useNavigate } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import * as v from "valibot";
 import { SchedulingSettingsFields } from "@/modules/booking/configuration/SchedulingSettingsFields";
@@ -23,7 +23,7 @@ import {
 import { withoutDecoding } from "@/modules/common/api/v2/withDecoded";
 import { RenderFields } from "@/modules/common/collection-form/RenderFields";
 import { lazyT } from "@/modules/common/i18n/lazyT";
-import { DirtyNavigationGuard } from "@/modules/common/navigation/DirtyNavigationGuard";
+import { useDirtyNavigationGuard } from "@/modules/common/navigation/DirtyNavigationGuard";
 import { parseOrThrow } from "@/modules/common/queries/parseOrThrow";
 import type { RelationshipSource } from "@/modules/common/relationship-picker/sources";
 import { Button } from "@/modules/common/ui/button";
@@ -32,6 +32,7 @@ import { Separator } from "@/modules/common/ui/separator";
 import { Heading } from "@/modules/common/ui/typography";
 import { bookingConfigurationFields } from "./bookingConfiguration";
 import { MINIMUM_TARGET_QUERY_LENGTH, searchBookingTargets } from "./bookingConfigurationTargets";
+import { addBookableItemSearch } from "./search";
 
 const createBookableItemFormSchema = v.intersect([
   v.object({
@@ -116,6 +117,12 @@ function TargetUnavailableAlert({ targetId, conflicted }: { targetId: number | u
   );
 }
 
+const leavesBookableItemForm = ({ current, next }: Parameters<ShouldBlockFn>[0]) =>
+  current.pathname !== next.pathname ||
+  (current.routeId === "/booking/bookable-items/add/" &&
+    next.routeId === "/booking/bookable-items/add/" &&
+    addBookableItemSearch(current.search).target !== addBookableItemSearch(next.search).target);
+
 export function AddBookableItemForm({
   defaults,
 
@@ -149,7 +156,7 @@ export function AddBookableItemForm({
     mutationFn: (input: BookingConfigurationsCreate) => createOperation.mutateAsync({ data: input }),
     onSuccess: async () => {
       await invalidateListBookingConfigurations(queryClient, undefined, { cancelRefetch: false });
-      await navigate({ to: "/booking/config/bookable-items", ignoreBlocker: true });
+      if (!release()) void navigate({ to: "/booking/config/bookable-items" });
     },
     onError: async (error) => {
       if (error instanceof ApiV2ProblemError && error.code === TARGET_CONFLICT) {
@@ -157,6 +164,12 @@ export function AddBookableItemForm({
       }
     },
   });
+  const { release } = useDirtyNavigationGuard({
+    dirty: isDirty(form) && !createMutation.isSuccess,
+    pending: createMutation.isPending,
+    shouldBlockNavigation: leavesBookableItemForm,
+  });
+  const formDisabled = createMutation.isPending || createMutation.isSuccess;
   const failedForSelectedTarget = createMutation.variables?.target.value === selectedTargetId;
   const conflict =
     createMutation.error instanceof ApiV2ProblemError &&
@@ -169,34 +182,29 @@ export function AddBookableItemForm({
 
   return (
     <main className="p-4 sm:p-8">
-      <DirtyNavigationGuard dirty={isDirty(form) && !createMutation.isSuccess} />
       <Heading level={3} as="h1" className="mb-5">
         {t("bookableItems.addTitle")}
       </Heading>
       <Separator className="mb-8 h-px bg-gray-300" />
-      <Form of={form} className="max-w-2xl space-y-8" onSubmit={(input) => createMutation.mutateAsync(input)}>
-        <RenderFields
-          fields={targetFields}
-          form={form}
-          relationshipSources={targetSources}
-          disabled={createMutation.isPending}
-        />
+      <Form
+        of={form}
+        className="max-w-2xl space-y-8"
+        onSubmit={async (input) => {
+          if (!formDisabled) await createMutation.mutateAsync(input);
+        }}
+      >
+        <RenderFields fields={targetFields} form={form} relationshipSources={targetSources} disabled={formDisabled} />
         <TargetUnavailableAlert targetId={selectedTargetId} conflicted={conflict !== null} />
         {canComplete ? (
           <>
-            <RenderFields fields={detailFields} form={form} disabled={createMutation.isPending} />
-            <SchedulingSettingsFields form={form} disabled={createMutation.isPending} />
+            <RenderFields fields={detailFields} form={form} disabled={formDisabled} />
+            <SchedulingSettingsFields form={form} disabled={formDisabled} />
             {createFailed ? (
               <p role="alert" className="text-sm text-destructive">
                 {t("bookableItems.addError")}
               </p>
             ) : null}
-            <Button
-              type="submit"
-              className="rounded-sm"
-              disabled={createMutation.isPending}
-              aria-busy={createMutation.isPending}
-            >
+            <Button type="submit" className="rounded-sm" disabled={formDisabled} aria-busy={createMutation.isPending}>
               {t("bookableItems.actions.submit")}
             </Button>
           </>
