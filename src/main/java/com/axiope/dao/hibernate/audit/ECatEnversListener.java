@@ -24,8 +24,6 @@ public class ECatEnversListener {
     initFilters();
   }
 
-  private FilterProcessor fp = new RejectIfOneFilterRejectsFilterProcessor();
-
   private void initFilters() {
     PermanentEntityFilter pef = new PermanentEntityFilter();
     AuditableDeltasFilter adf = new AuditableDeltasFilter();

@@ -25,7 +25,6 @@ import java.nio.charset.StandardCharsets;
 import java.security.Principal;
 import java.time.Instant;
 import java.util.Map;
-import java.util.Optional;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -247,11 +246,5 @@ public class DMPToolOAuthController extends BaseOAuth2Controller {
     log.info("dmpId: " + dmpId);
     User user = userManager.getAuthenticatedUserInSession();
     dmpToolDMPProvider.addDoiIdentifierToDMP(dmpId, doi, user);
-  }
-
-  private Optional<UserConnection> getUserConnection(Principal principal) {
-    Optional<UserConnection> optConn =
-        userConnectionManager.findByUserNameProviderName(principal.getName(), DMPTOOL_APP_NAME);
-    return optConn;
   }
 }
