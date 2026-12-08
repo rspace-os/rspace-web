@@ -25,6 +25,15 @@ public interface RecordUserFavoritesDao extends GenericDao<RecordUserFavorites, 
   List<BaseRecord> getFavoriteRecordsByUser(Long userId);
 
   /**
+   * Get the IDs of all records a specific user has marked as favourite, without loading the
+   * records.
+   *
+   * @param userId the user whose favourites are listed
+   * @return the favourite record IDs (might be empty)
+   */
+  List<Long> getFavoriteRecordIdsByUser(Long userId);
+
+  /**
    * Check if a base record is favorite by user.
    *
    * @param recordId

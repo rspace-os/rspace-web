@@ -87,9 +87,12 @@ import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.Date;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.stream.Collectors;
 import org.apache.commons.lang3.RandomStringUtils;
 import org.apache.lucene.queryparser.classic.ParseException;
 import org.apache.shiro.authz.AuthorizationException;
+import org.hibernate.stat.EntityStatistics;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -1532,6 +1535,101 @@ public class SearchManagerTest extends SearchSpringTestBase {
     ISearchResults<BaseRecord> results = searchMgr.searchWorkspaceRecords(config, user);
     assertNotNull(results);
     assertEquals(1, results.getTotalHits().longValue());
+  }
+
+  private static final int FILTER_FIXTURE_SIZE = 20;
+
+  @Test
+  public void sharedFilterSearchDoesNotLoadSharedEntityList() {
+    TestGroup group = createTestGroup(1);
+    User pi = group.getPi();
+    User sharee = group.u1();
+    String term = getRandomName(10);
+    logoutAndLoginAs(pi);
+    StructuredDocument match = createBasicDocumentInRootFolderWithText(pi, term);
+    shareRecordWithUser(pi, match, sharee);
+    for (int i = 1; i < FILTER_FIXTURE_SIZE; i++) {
+      shareRecordWithUser(pi, createBasicDocumentInRootFolderWithText(pi, "filler"), sharee);
+    }
+    flushToSearchIndices();
+    logoutAndLoginAs(sharee);
+    WorkspaceFilters filters = new WorkspaceFilters();
+    filters.setSharedFilter(true);
+
+    AtomicReference<List<Long>> hitIds = new AtomicReference<>();
+    EntityStatistics stats =
+        entityStatisticsFor(
+            StructuredDocument.class, () -> hitIds.set(fullTextHitIds(term, filters, sharee)));
+
+    assertEquals(List.of(match.getId()), hitIds.get());
+    assertThat(stats.getLoadCount()).isLessThanOrEqualTo(1);
+  }
+
+  @Test
+  public void favouritesFilterSearchDoesNotLoadFavouriteEntityList() {
+    User user = createInitAndLoginAnyUser();
+    String term = getRandomName(10);
+    StructuredDocument match = createBasicDocumentInRootFolderWithText(user, term);
+    favoritesManager.saveFavoriteRecord(match.getId(), user.getId());
+    for (int i = 1; i < FILTER_FIXTURE_SIZE; i++) {
+      StructuredDocument filler = createBasicDocumentInRootFolderWithText(user, "filler");
+      favoritesManager.saveFavoriteRecord(filler.getId(), user.getId());
+    }
+    flushToSearchIndices();
+    WorkspaceFilters filters = new WorkspaceFilters();
+    filters.setFavoritesFilter(true);
+
+    AtomicReference<List<Long>> hitIds = new AtomicReference<>();
+    EntityStatistics stats =
+        entityStatisticsFor(
+            StructuredDocument.class, () -> hitIds.set(fullTextHitIds(term, filters, user)));
+
+    assertEquals(List.of(match.getId()), hitIds.get());
+    assertThat(stats.getLoadCount()).isLessThanOrEqualTo(1);
+  }
+
+  @Test
+  public void sharedAndFavouritesFilterSearchReturnsIntersection() throws IOException {
+    TestGroup group = createTestGroup(1);
+    User pi = group.getPi();
+    User sharee = group.u1();
+    String term = getRandomName(10);
+    logoutAndLoginAs(pi);
+    StructuredDocument sharedFavourite = createBasicDocumentInRootFolderWithText(pi, term);
+    StructuredDocument sharedOnly = createBasicDocumentInRootFolderWithText(pi, term);
+    shareRecordWithUser(pi, sharedFavourite, sharee);
+    shareRecordWithUser(pi, sharedOnly, sharee);
+    logoutAndLoginAs(sharee);
+    StructuredDocument favouriteOnly = createBasicDocumentInRootFolderWithText(sharee, term);
+    favoritesManager.saveFavoriteRecord(sharedFavourite.getId(), sharee.getId());
+    favoritesManager.saveFavoriteRecord(favouriteOnly.getId(), sharee.getId());
+    flushToSearchIndices();
+
+    WorkspaceFilters shared = new WorkspaceFilters();
+    shared.setSharedFilter(true);
+    assertThat(fullTextHitIds(term, shared, sharee))
+        .containsExactlyInAnyOrder(sharedFavourite.getId(), sharedOnly.getId());
+    WorkspaceFilters favourites = new WorkspaceFilters();
+    favourites.setFavoritesFilter(true);
+    assertThat(fullTextHitIds(term, favourites, sharee))
+        .containsExactlyInAnyOrder(sharedFavourite.getId(), favouriteOnly.getId());
+    WorkspaceFilters both = new WorkspaceFilters();
+    both.setSharedFilter(true);
+    both.setFavoritesFilter(true);
+    assertEquals(List.of(sharedFavourite.getId()), fullTextHitIds(term, both, sharee));
+  }
+
+  private List<Long> fullTextHitIds(String term, WorkspaceFilters filters, User user)
+      throws IOException {
+    WorkspaceListingConfig config =
+        createAdvSearchCfgWithFilters(
+            new String[] {FULL_TEXT_SEARCH_OPTION},
+            new String[] {term},
+            SearchOperator.AND,
+            filters);
+    return searchMgr.searchWorkspaceRecords(config, user).getResults().stream()
+        .map(BaseRecord::getId)
+        .collect(Collectors.toList());
   }
 
   @Test
