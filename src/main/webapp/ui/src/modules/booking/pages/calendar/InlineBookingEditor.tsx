@@ -1,8 +1,15 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import type { ShouldBlockFn } from "@tanstack/react-router";
+import { isEqual } from "es-toolkit";
 import * as React from "react";
 import { useTranslation } from "react-i18next";
 import { useBookableItemConfiguration } from "@/modules/booking/creation/BookableItemPicker";
-import { BookingForm, type BookingFormSubmission, type EditableBooking } from "@/modules/booking/creation/BookingForm";
+import {
+  BookingForm,
+  type BookingFormState,
+  type BookingFormSubmission,
+  type EditableBooking,
+} from "@/modules/booking/creation/BookingForm";
 import { bookingProblemKey, isBookingOutcomeUncertain } from "@/modules/booking/creation/useCreateBooking";
 import {
   type BookingListDocument,
@@ -15,8 +22,12 @@ import {
   invalidateGetBooking,
   invalidateListBookings,
 } from "@/modules/common/api/v2/generated/bookings/bookings";
+import { useDirtyNavigationGuard } from "@/modules/common/navigation/DirtyNavigationGuard";
 import { Button } from "@/modules/common/ui/button";
 import { Skeleton } from "@/modules/common/ui/skeleton";
+
+const leavesCalendarEditor = ({ current, next }: Parameters<ShouldBlockFn>[0]) =>
+  current.pathname !== next.pathname || !isEqual(current.search, next.search);
 
 export const BookingEditorsContext = React.createContext<
   | {
@@ -37,6 +48,7 @@ export function InlineBookingEditor({
 }) {
   const { t } = useTranslation(["booking", "common"]);
   const queryClient = useQueryClient();
+  const [dirty, setDirty] = React.useState(false);
   const [event, setEvent] = React.useState(initialEvent);
   const [formEvent, setFormEvent] = React.useState(initialEvent);
   const anchorEvent = React.useRef(initialEvent).current;
@@ -85,6 +97,11 @@ export function InlineBookingEditor({
       await editOptions.onError(error);
     },
   });
+  useDirtyNavigationGuard({
+    dirty,
+    pending: mutation.isPending,
+    shouldBlockNavigation: leavesCalendarEditor,
+  });
   const mutationHasError = React.useRef(false);
   if (event !== initialEvent && !mutation.isPending) {
     setEvent(initialEvent);
@@ -92,11 +109,15 @@ export function InlineBookingEditor({
   }
   mutationHasError.current = mutation.isError;
   const resetMutation = mutation.reset;
-  const clearMutationErrorOnChange = React.useCallback(() => {
-    if (!mutationHasError.current) return;
-    mutationHasError.current = false;
-    resetMutation();
-  }, [resetMutation]);
+  const clearMutationErrorOnChange = React.useCallback(
+    (state: BookingFormState) => {
+      setDirty(state.dirty);
+      if (!mutationHasError.current) return;
+      mutationHasError.current = false;
+      resetMutation();
+    },
+    [resetMutation],
+  );
 
   if (configuration.isPending) {
     return (

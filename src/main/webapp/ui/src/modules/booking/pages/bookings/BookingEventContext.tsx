@@ -17,7 +17,6 @@ export type BookingEventContextValue = {
   formId: string;
   editButtonRef: RefObject<HTMLAnchorElement | null>;
   announce: Dispatch<SetStateAction<string>>;
-  setDirty: Dispatch<SetStateAction<boolean>>;
   refreshBooking: () => Promise<void>;
 };
 
