@@ -248,7 +248,7 @@ We also have to ensure the proxy module is enabled
     
     sudo a2enmod proxy && sudo a2enmod headers &&  sudo a2enmod remoteip && sudo a2enmod ssl
 
-and the HTTP/2 and compression modules. HTTP/2 needs the event MPM: Apache's HTTP/2 module does not support the prefork MPM and stays inactive under it, logging a warning, so clients keep using HTTP/1.1. If this server runs only RSpace, switch to the event MPM:
+and the HTTP/2 and compression modules. We recommend the event MPM, which is Ubuntu's default; the worker MPM also supports HTTP/2. Do not use the prefork MPM: Apache's HTTP/2 module does not support it and stays inactive under it, logging a warning, so clients keep using HTTP/1.1. If this server runs only RSpace and uses prefork, switch to the event MPM:
 
     sudo a2dismod mpm_prefork; sudo a2enmod mpm_event
     sudo a2enmod http2 deflate brotli filter
@@ -267,24 +267,29 @@ or
 
 Add these lines inside `<VirtualHost *:443>`:
 
-	SetEnvIfNoCase Request_URI "^/(ws/|oauth/token|(public/publicView/)?userform[^/]*/ajax/(apiKey|oAuthApps|inventoryOauthToken)|apps/(nextcloud|owncloud)/(accessCredentials|refreshToken)|integration/|deploymentproperties[^/]*/ajax/propert|system/ajax/generateRandomPassword)" no-gzip no-brotli
-	<If "%{HTTP:Accept-Encoding} =~ /(^|,)\s*br\s*(;\s*q=(1(\.0*)?|0?\.\d*[1-9]\d*))?\s*(,|$)/i">
-	    SetEnv no-gzip 1
-	    AddOutputFilterByType BROTLI_COMPRESS text/html text/plain text/css text/javascript application/javascript application/json application/xml image/svg+xml
+	SetEnvIf Request_URI "^/ws/" no-gzip no-brotli
+	<If "%{REQUEST_URI} =~ m#^/(api/v1/|api/inventory/v1/|gallery/getUploadedFiles$|fileTree/ajax/|workspace/ajax/|ui/dist/|scripts/|styles/)[^;]*$#">
+	    <If "%{HTTP:Accept-Encoding} =~ /(^|,)\s*br\s*(;\s*q=(1(\.0*)?|0?\.\d*[1-9]\d*))?\s*(,|$)/i">
+	        SetEnv no-gzip 1
+	        AddOutputFilterByType BROTLI_COMPRESS text/html text/plain text/css text/javascript application/javascript application/json application/xml image/svg+xml
+	    </If>
+	    <Else>
+	        AddOutputFilterByType DEFLATE text/html text/plain text/css text/javascript application/javascript application/json application/xml image/svg+xml
+	    </Else>
 	</If>
-	<Else>
-	    AddOutputFilterByType DEFLATE text/html text/plain text/css text/javascript application/javascript application/json application/xml image/svg+xml
-	</Else>
 	BrotliCompressionQuality 5
 
-Ubuntu's stock `deflate.conf` does not compress `application/json`, so without these lines API and UI JSON responses are sent uncompressed. Clients that accept Brotli get Brotli and the rest get gzip. The `<If>` matches only a `br` coding that the client accepts, so `br;q=0` gets gzip. `SetEnv no-gzip 1` stops the server-wide `DEFLATE` filter that `deflate.conf` adds for HTML, CSS and JavaScript from running before Brotli; without it those types are sent as gzip even to Brotli clients.
+Ubuntu's stock `deflate.conf` gzips HTML, plain text, CSS, JavaScript and XML on every route, but not `application/json`, so API and UI JSON responses are sent uncompressed. These lines compress JSON too, with Brotli where the client accepts it, but only on an allowlist of routes that carry the large responses and return no credentials:
 
-The `SetEnvIfNoCase` line turns compression off for:
+- the REST API (`/api/v1/`) and the Inventory API (`/api/inventory/v1/`);
+- the Gallery listing (`/gallery/getUploadedFiles`), the document tree (`/fileTree/ajax/`) and Workspace listing and search (`/workspace/ajax/`);
+- static JavaScript and CSS (`/ui/dist/`, `/scripts/`, `/styles/`).
 
-- `/ws/`: SockJS streams notifications over it, and compression buffering would delay them.
-- Responses that contain credentials, to avoid BREACH-style attacks that recover a secret from compressed response sizes: the OAuth token endpoint (`/oauth/token`), API key creation and status (`/userform/ajax/apiKey...`), OAuth app registration, which returns the client secret (`/userform/ajax/oAuthApps/...`), the Inventory token (`/userform/ajax/inventoryOauthToken`), Nextcloud and ownCloud access tokens, integration settings that can carry access tokens (`/integration/`), deployment properties that can carry browser API keys, and generated passwords (`/system/ajax/generateRandomPassword`). The `userform` routes are also served under `/public/publicView/`.
+Every other route keeps the stock behaviour. Routes that return a credential, such as `/oauth/token`, API key and OAuth app routes under `/userform/ajax/`, integration and deployment property settings, and the WOPI file operations under `/wopi/`, return JSON and stay uncompressed, which avoids BREACH-style attacks that recover a secret from compressed response sizes. Do not add a route to the allowlist unless you know it never returns a credential. The pattern ignores paths that contain `;`, because Tomcat treats `;` as the start of path parameters and could map such a path outside the allowlist.
 
-If a later RSpace release adds a route that returns a credential, add it to this line. File downloads keep their binary content types and are not compressed.
+The Office Online and Collabora pages under `/officeOnline/` and `/collaboraOnline/` are HTML, so the stock `deflate.conf` already gzips them, as it did before these lines. They hold a WOPI access token, but RSpace issues a new random token on every page load, and a BREACH-style attack needs the same secret in many responses.
+
+Clients that accept Brotli get Brotli and the rest get gzip. The inner `<If>` matches only a `br` coding that the client accepts, so `br;q=0` gets gzip. `SetEnv no-gzip 1` stops the server-wide `DEFLATE` filter from `deflate.conf` from running before Brotli; without it, HTML, CSS and JavaScript on the allowlist are sent as gzip even to Brotli clients. The `SetEnvIf` line turns compression off for `/ws/`: SockJS streams notifications over it, and compression buffering would delay them. File downloads keep their binary content types and are not compressed.
 
 mod_deflate and mod_brotli add a `-gzip` or `-br` suffix to the ETag of a response they compress. The backend then no longer recognises the ETag in `If-None-Match`, so conditional requests for those responses get a full 200 instead of a 304.
 
