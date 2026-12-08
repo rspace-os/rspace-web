@@ -1,16 +1,20 @@
 package com.researchspace.dcd.rspaceadapter;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.researchspace.core.testutil.CoreTestUtils;
+import com.researchspace.core.testutil.StringAppenderForTestLogging;
 import com.researchspace.dcd.client.DigitalCommonsDataClient;
 import com.researchspace.dcd.model.DigitalCommonDataSubmission;
 import com.researchspace.dcd.model.DigitalCommonsDataDataset;
@@ -30,9 +34,11 @@ import java.nio.file.NoSuchFileException;
 import java.util.List;
 import java.util.Optional;
 import org.apache.commons.io.IOUtils;
+import org.apache.logging.log4j.LogManager;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -41,6 +47,9 @@ import org.springframework.web.client.HttpClientErrorException;
 
 @ExtendWith(MockitoExtension.class)
 class DigitalCommonsDataRepositoryTest {
+
+  private static final String PLAN_LINK_1 = "https://doi.org/10.48321/D1X";
+  private static final String PLAN_LINK_2 = "https://dmponline.example.org/api/v2/plans/42";
 
   @Mock private DigitalCommonsDataClient digitalCommonsDataClient;
   @InjectMocks private DigitalCommonsDataRepository repoAdapter;
@@ -169,11 +178,13 @@ class DigitalCommonsDataRepositoryTest {
             HttpClientErrorException.create(
                 "upload refused", HttpStatus.BAD_REQUEST, "Bad Request", null, null, null));
     SubmissionMetadata metadata = getTestSubmissionMetaData();
+    metadata.setDmpIdentifiers(List.of(PLAN_LINK_1));
     File file = new File("src/test/resources/files/test.txt");
     RepositoryOperationResult dataset =
         repoAdapter.submitDeposit(null, file, metadata, repositoryConfig);
     assertFalse(dataset.isSucceeded());
     assertEquals("Deposit to Digital Commons Data failed: upload refused", dataset.getMessage());
+    verify(digitalCommonsDataClient, never()).addRelatedLink(any(), any(), any(), any());
   }
 
   @Test
@@ -190,6 +201,143 @@ class DigitalCommonsDataRepositoryTest {
         "Deposit to Digital Commons Data failed: an unexpected error occurred. Ask your"
             + " administrator to check the server log.",
         dataset.getMessage());
+  }
+
+  @Test
+  void planLinksAreAttachedToTheDraftAfterTheFileIsUploaded() throws IOException {
+    DigitalCommonsDataDataset draft = getDigitalCommonsDataDatasetResponse();
+    when(digitalCommonsDataClient.createDataset(any(DigitalCommonDataSubmission.class)))
+        .thenReturn(draft);
+    SubmissionMetadata metadata = getTestSubmissionMetaData();
+    metadata.setDmpIdentifiers(List.of(PLAN_LINK_1, PLAN_LINK_2));
+    File file = new File("src/test/resources/files/test.txt");
+
+    RepositoryOperationResult result =
+        repoAdapter.submitDeposit(null, file, metadata, repositoryConfig);
+
+    assertTrue(result.isSucceeded());
+    assertEquals("Export uploaded to Digital Commons Data successfully.", result.getMessage());
+    InOrder inOrder = inOrder(digitalCommonsDataClient);
+    inOrder.verify(digitalCommonsDataClient).createDataset(any(DigitalCommonDataSubmission.class));
+    inOrder.verify(digitalCommonsDataClient).depositFile(draft, file.getName(), file);
+    inOrder
+        .verify(digitalCommonsDataClient)
+        .addRelatedLink("d7s7hypvt4", PLAN_LINK_1, "related_to", "dataset");
+    inOrder
+        .verify(digitalCommonsDataClient)
+        .addRelatedLink("d7s7hypvt4", PLAN_LINK_2, "related_to", "dataset");
+  }
+
+  @Test
+  void noPlanLinksAttachesNothing() throws IOException {
+    when(digitalCommonsDataClient.createDataset(any(DigitalCommonDataSubmission.class)))
+        .thenReturn(getDigitalCommonsDataDatasetResponse());
+    File file = new File("src/test/resources/files/test.txt");
+
+    RepositoryOperationResult result =
+        repoAdapter.submitDeposit(null, file, getTestSubmissionMetaData(), repositoryConfig);
+
+    assertTrue(result.isSucceeded());
+    assertEquals("Export uploaded to Digital Commons Data successfully.", result.getMessage());
+    verify(digitalCommonsDataClient, never()).addRelatedLink(any(), any(), any(), any());
+  }
+
+  @Test
+  void aRefusedPlanLinkDoesNotFailTheDeposit() throws IOException {
+    when(digitalCommonsDataClient.createDataset(any(DigitalCommonDataSubmission.class)))
+        .thenReturn(getDigitalCommonsDataDatasetResponse());
+    when(digitalCommonsDataClient.addRelatedLink(
+            "d7s7hypvt4", PLAN_LINK_1, "related_to", "dataset"))
+        .thenThrow(
+            HttpClientErrorException.create(
+                "link refused", HttpStatus.BAD_REQUEST, "Bad Request", null, null, null));
+    SubmissionMetadata metadata = getTestSubmissionMetaData();
+    metadata.setDmpIdentifiers(List.of(PLAN_LINK_1, PLAN_LINK_2));
+    File file = new File("src/test/resources/files/test.txt");
+
+    RepositoryOperationResult result =
+        repoAdapter.submitDeposit(null, file, metadata, repositoryConfig);
+
+    verify(digitalCommonsDataClient)
+        .addRelatedLink("d7s7hypvt4", PLAN_LINK_2, "related_to", "dataset");
+    assertTrue(result.isSucceeded());
+    assertEquals(new URL("https://data.mendeley.com/drafts/d7s7hypvt4"), result.getUrl());
+    assertEquals(new URL("https://doi.org/10.17632/d7s7hypvt4.1"), result.getDoiUrl());
+    assertEquals(
+        "Export uploaded to Digital Commons Data successfully, but 1 plan link could not be added"
+            + " to the dataset. You can add it to the dataset by hand.",
+        result.getMessage());
+  }
+
+  @Test
+  void aRefusedPlanLinkIsLoggedByStatusWithoutTheServiceReply() throws IOException {
+    StringAppenderForTestLogging log =
+        CoreTestUtils.configureStringLogger(
+            LogManager.getLogger(DigitalCommonsDataRepository.class));
+    when(digitalCommonsDataClient.createDataset(any(DigitalCommonDataSubmission.class)))
+        .thenReturn(getDigitalCommonsDataDatasetResponse());
+    String reply = "{\"message\":\"invalid href " + PLAN_LINK_1 + "\"}";
+    when(digitalCommonsDataClient.addRelatedLink(any(), any(), any(), any()))
+        .thenThrow(
+            HttpClientErrorException.create(
+                "400 Bad Request: \"" + reply + "\"",
+                HttpStatus.BAD_REQUEST,
+                "Bad Request",
+                null,
+                reply.getBytes(StandardCharsets.UTF_8),
+                StandardCharsets.UTF_8));
+    SubmissionMetadata metadata = getTestSubmissionMetaData();
+    metadata.setDmpIdentifiers(List.of(PLAN_LINK_1));
+    File file = new File("src/test/resources/files/test.txt");
+
+    repoAdapter.submitDeposit(null, file, metadata, repositoryConfig);
+
+    assertThat(log.logContents)
+        .contains("Plan link 1 of 1", "d7s7hypvt4", "HTTP 400")
+        .doesNotContain(PLAN_LINK_1);
+  }
+
+  @Test
+  void aPlanLinkAcceptedWithoutAReplyDoesNotFailTheDeposit() throws IOException {
+    when(digitalCommonsDataClient.createDataset(any(DigitalCommonDataSubmission.class)))
+        .thenReturn(getDigitalCommonsDataDatasetResponse());
+    when(digitalCommonsDataClient.addRelatedLink(
+            "d7s7hypvt4", PLAN_LINK_1, "related_to", "dataset"))
+        .thenThrow(new IllegalStateException("no body"));
+    SubmissionMetadata metadata = getTestSubmissionMetaData();
+    metadata.setDmpIdentifiers(List.of(PLAN_LINK_1));
+    File file = new File("src/test/resources/files/test.txt");
+
+    RepositoryOperationResult result =
+        repoAdapter.submitDeposit(null, file, metadata, repositoryConfig);
+
+    assertTrue(result.isSucceeded());
+    assertEquals(
+        "Export uploaded to Digital Commons Data successfully, but 1 plan link could not be added"
+            + " to the dataset. You can add it to the dataset by hand.",
+        result.getMessage());
+  }
+
+  @Test
+  void everyPlanLinkRefusedStillSucceedsAndSaysHowMany() throws IOException {
+    when(digitalCommonsDataClient.createDataset(any(DigitalCommonDataSubmission.class)))
+        .thenReturn(getDigitalCommonsDataDatasetResponse());
+    when(digitalCommonsDataClient.addRelatedLink(any(), any(), any(), any()))
+        .thenThrow(
+            HttpClientErrorException.create(
+                "link refused", HttpStatus.BAD_REQUEST, "Bad Request", null, null, null));
+    SubmissionMetadata metadata = getTestSubmissionMetaData();
+    metadata.setDmpIdentifiers(List.of(PLAN_LINK_1, PLAN_LINK_2));
+    File file = new File("src/test/resources/files/test.txt");
+
+    RepositoryOperationResult result =
+        repoAdapter.submitDeposit(null, file, metadata, repositoryConfig);
+
+    assertTrue(result.isSucceeded());
+    assertEquals(
+        "Export uploaded to Digital Commons Data successfully, but 2 plan links could not be added"
+            + " to the dataset. You can add them to the dataset by hand.",
+        result.getMessage());
   }
 
   private DigitalCommonsDataFile getDigitalCommonsDataFile() throws IOException {

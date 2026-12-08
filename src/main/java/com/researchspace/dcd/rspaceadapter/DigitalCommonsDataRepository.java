@@ -33,11 +33,15 @@ import lombok.extern.slf4j.Slf4j;
 import org.apache.logging.log4j.util.Strings;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.client.RestClientException;
+import org.springframework.web.client.RestClientResponseException;
 
 @Getter
 @Setter
 @Slf4j
 public class DigitalCommonsDataRepository implements IRepository, RepositoryConfigurer {
+
+  private static final String PLAN_RELATION_TYPE = "related_to";
+  private static final String PLAN_SOURCE_TYPE = "dataset";
 
   private DigitalCommonsDataClient digitalCommonsDataClient;
   @Autowired private MessageSourceUtils messages;
@@ -63,9 +67,18 @@ public class DigitalCommonsDataRepository implements IRepository, RepositoryConf
           digitalCommonsDataClient.createDataset(datasetReequest);
       DigitalCommonsDataFile depositedFile =
           digitalCommonsDataClient.depositFile(deposition, file.getName(), file);
+      int planLinksNotAdded =
+          addPlanLinks(deposition.getId(), submissionMetadata.getDmpIdentifiers());
+      String message =
+          planLinksNotAdded == 0
+              ? messages.getMessage(
+                  "repository.deposit.uploaded", new Object[] {"Digital Commons Data"})
+              : messages.getMessage(
+                  "repository.deposit.uploadedPlanLinksNotAdded",
+                  new Object[] {"Digital Commons Data", planLinksNotAdded});
       return new RepositoryOperationResult(
           true,
-          messages.getMessage("repository.deposit.uploaded", new Object[] {"Digital Commons Data"}),
+          message,
           new URL(repositoryConfig.getServerURL() + "/drafts/" + deposition.getId()),
           doiLink(deposition));
 
@@ -78,6 +91,32 @@ public class DigitalCommonsDataRepository implements IRepository, RepositoryConf
               new Object[] {"Digital Commons Data", DepositFailureReason.of(messages, e)}),
           null);
     }
+  }
+
+  private int addPlanLinks(String datasetId, List<String> planLinks) {
+    int notAdded = 0;
+    for (int i = 0; i < planLinks.size(); i++) {
+      try {
+        digitalCommonsDataClient.addRelatedLink(
+            datasetId, planLinks.get(i), PLAN_RELATION_TYPE, PLAN_SOURCE_TYPE);
+      } catch (RuntimeException e) {
+        log.warn(
+            "Plan link {} of {} could not be added to Digital Commons Data dataset {}: {}",
+            i + 1,
+            planLinks.size(),
+            datasetId,
+            failureSummary(e));
+        notAdded++;
+      }
+    }
+    return notAdded;
+  }
+
+  // A refusal's message holds the service's reply, which can repeat the plan link.
+  private String failureSummary(RuntimeException e) {
+    return e instanceof RestClientResponseException refusal
+        ? "HTTP " + refusal.getStatusCode().value()
+        : e.toString();
   }
 
   private URL doiLink(DigitalCommonsDataDataset deposition) throws MalformedURLException {
