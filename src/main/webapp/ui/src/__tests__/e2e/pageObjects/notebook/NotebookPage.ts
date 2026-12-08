@@ -5,6 +5,7 @@ import { SigningDialogComponent } from "@/__tests__/e2e/components/document/Sign
 import { WitnessDocumentDialogComponent } from "@/__tests__/e2e/components/document/WitnessDocumentDialogComponent";
 import { NotebookEntryStrip } from "@/__tests__/e2e/components/notebook/NotebookEntryStrip";
 import { NotebookViewToolbar } from "@/__tests__/e2e/components/notebook/NotebookViewToolbar";
+import { FileTreeBrowser } from "@/__tests__/e2e/components/shared/FileTreeBrowser";
 import type { RecordInfoDialog } from "@/__tests__/e2e/components/shared/RecordInfoDialog";
 import { WorkspaceTemplatePickerDialog } from "@/__tests__/e2e/components/workspace/WorkspaceTemplatePickerDialog";
 import { BasePage } from "../BasePage";
@@ -17,6 +18,7 @@ export class NotebookPage extends BasePage {
   readonly header: DocumentHeader;
   readonly toolbar: NotebookViewToolbar;
   readonly entryStrip: NotebookEntryStrip;
+  readonly fileTree: FileTreeBrowser;
   readonly signingDialog: SigningDialogComponent;
   readonly witnessDialog: WitnessDocumentDialogComponent;
   readonly ribbon: Locator;
@@ -31,6 +33,7 @@ export class NotebookPage extends BasePage {
     this.header = new DocumentHeader(page);
     this.toolbar = new NotebookViewToolbar(page);
     this.entryStrip = new NotebookEntryStrip(page);
+    this.fileTree = new FileTreeBrowser(page);
     this.signingDialog = new SigningDialogComponent(page);
     this.witnessDialog = new WitnessDocumentDialogComponent(page);
     // Legacy jQuery-rendered ribbon container; no stable accessible role or label.
@@ -164,6 +167,10 @@ export class NotebookPage extends BasePage {
     }
     await dialog.waitFor({ state: "hidden" });
     await this.isLoaded();
+  }
+
+  async nextEntry(): Promise<void> {
+    await this.entryStrip.next();
   }
 
   async previousEntry(): Promise<void> {

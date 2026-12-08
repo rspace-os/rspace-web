@@ -133,15 +133,16 @@ function setUpFileTreeBrowser(settings) {
  * otherwise it won't find the record.
  */
 function selectFileTreeBrowserRecordById(recordId) {
+  // Before the root level has loaded, keep the latest request for the init callback to select.
+  fileTreeBrowserRecordId = recordId;
   if (!fileTreeBrowser) {
     return;
   }
-    
+
   fileTreeBrowserCurrentBreadcrumbIds = [];
   $.each($("#breadcrumbTag_editorBcrumb").data('bcrumb') || [], function (i, elem) {
     fileTreeBrowserCurrentBreadcrumbIds.push(elem.id);
   });
-  fileTreeBrowserRecordId = recordId;
 
   // remove previous selection
   if (fileTreeBrowser.countSelected()) {
