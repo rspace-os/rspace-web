@@ -1,6 +1,7 @@
 import "@/stores/stores/RootStore";
-import { autorun, runInAction } from "mobx";
+import { autorun, getObserverTree, runInAction } from "mobx";
 import { describe, expect, test } from "vitest";
+import type { Location } from "@/stores/definitions/Container";
 import LocationModel from "../../LocationModel";
 import { containerAttrs, makeMockContainer } from "./mocking";
 
@@ -41,16 +42,22 @@ describe("findLocation", () => {
     expect(list.findLocation(4, 4)).toBe(replacement);
   });
 
-  test("the coordinate index is cached while observed", () => {
+  test("an observer of findLocation alone re-runs when the matching location is replaced", () => {
     const box = gridBox();
-    const maps: Array<unknown> = [];
+    const original = box.findLocation(2, 1);
+    const replacement = new LocationModel({ id: 12, coordX: 2, coordY: 1, content: null, parentContainer: box });
+    const seen: Array<Location | undefined> = [];
     const dispose = autorun(() => {
-      maps.push(box.locationsByCoord);
-      box.findLocation(2, 1);
-      maps.push(box.locationsByCoord);
+      seen.push(box.findLocation(2, 1));
+    });
+    const indexObservers = getObserverTree(box, "locationsByCoord").observers;
+    runInAction(() => {
+      box.locations = (box.locations ?? []).map((l) => (l === original ? replacement : l));
     });
     dispose();
-    expect(maps[0]).toBeInstanceOf(Map);
-    expect(maps[0]).toBe(maps[1]);
+    expect(seen).toHaveLength(2);
+    expect(seen[0]).toBe(original);
+    expect(seen[1]).toBe(replacement);
+    expect(indexObservers).not.toHaveLength(0);
   });
 });
