@@ -77,6 +77,7 @@ public class ImageController extends BaseController {
   private DocumentConversionService docConverter;
 
   static final byte MAX_THUMBNAIL_ATTEMPTS = 3;
+  private static final int BUSY_CONVERTER_ICON_CACHE_SECONDS = 10;
 
   /**
    * Gets a Document thumbnail if it exists. Not authorised.
@@ -137,6 +138,10 @@ public class ImageController extends BaseController {
         File tempFile = File.createTempFile("input", ".png", secureTmpDir);
         try {
           ConversionResult result = docConverter.convert(ecatDocumentFile, "png", tempFile);
+          if (result.isTransientFailure()) {
+            // converter busy: retry soon, without using up one of the document's attempts
+            return suffixIcon(ecatDocumentFile, BUSY_CONVERTER_ICON_CACHE_SECONDS);
+          }
           ecatDocumentFile.setNumThumbnailConversionAttemptsMade(++numAttempts);
           if (result.isSuccessful()) {
             FileProperty fp;
@@ -163,15 +168,23 @@ public class ImageController extends BaseController {
       }
     }
 
-    final HttpHeaders headers = new HttpHeaders();
-    ResponseHeaders.setContentTypeAndPreventSniffing(headers, MediaType.IMAGE_PNG);
     // we couldn't make a thumbnail, use default icon
     if (byteSupplier == null) {
-      byte[] bytes = mediaFactory.getFileSuffixIcon(ecatDocumentFile.getFileName());
-      byteSupplier = () -> bytes;
+      return suffixIcon(ecatDocumentFile, ResponseUtil.YEAR);
     }
-    setCacheTimeInBrowser(ResponseUtil.YEAR, null, headers);
-    return new ResponseEntity<>(byteSupplier.get(), headers, HttpStatus.OK);
+    return pngResponse(byteSupplier.get(), ResponseUtil.YEAR);
+  }
+
+  private ResponseEntity<byte[]> suffixIcon(EcatDocumentFile document, int cacheSeconds)
+      throws IOException {
+    return pngResponse(mediaFactory.getFileSuffixIcon(document.getFileName()), cacheSeconds);
+  }
+
+  private ResponseEntity<byte[]> pngResponse(byte[] png, int cacheSeconds) {
+    final HttpHeaders headers = new HttpHeaders();
+    ResponseHeaders.setContentTypeAndPreventSniffing(headers, MediaType.IMAGE_PNG);
+    setCacheTimeInBrowser(cacheSeconds, null, headers);
+    return new ResponseEntity<>(png, headers, HttpStatus.OK);
   }
 
   /**

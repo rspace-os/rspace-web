@@ -7002,6 +7002,7 @@ export default interface Resources {
   "server.gallery": {
     "errors": {
       "gallery": {
+        "documentConverterBusy": "The document converter is busy. Please try again in a moment.",
         "filestore": {
           "validation": {
             "destFilestoreIdRequired": "destFilestoreId is mandatory",
