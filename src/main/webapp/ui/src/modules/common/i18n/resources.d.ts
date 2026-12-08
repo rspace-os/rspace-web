@@ -11243,6 +11243,7 @@ export default interface Resources {
           "heading": "Link availability scan",
           "includedHeading": "Included files from {name}",
           "noFilesIncluded": "Export <strong>will not include any filestore files</strong>.",
+          "planExpired": "The previous filestore check expired, so it has been run again. Please scan the filestore links again.",
           "runHint": "Before continuing please run the filestore links availability scan, which will report on any unaccessible or filtered links.",
           "scanButton": "Scan filestore links",
           "showLastButton": "Show last scan results",

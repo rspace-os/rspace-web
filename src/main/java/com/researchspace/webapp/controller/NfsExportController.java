@@ -24,6 +24,8 @@ import java.util.List;
 import java.util.Map;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -91,7 +93,7 @@ public class NfsExportController extends BaseController {
 
   @PostMapping("/ajax/createFullExportPlan")
   @ResponseBody
-  public NfsExportPlan createFullExportPlan(
+  public ResponseEntity<?> createFullExportPlan(
       @RequestParam(value = "planId") String quickPlanId,
       @Valid @RequestBody ExportArchiveDialogConfigDTO exportDialogConfig,
       HttpServletRequest request,
@@ -103,9 +105,12 @@ public class NfsExportController extends BaseController {
       plan = plansFromSession.get(quickPlanId);
     }
     if (plan == null) {
-      throw new IllegalArgumentException(
-          messages.getResourceNotFoundMessage(
-              messages.getMessage("resourceType.exportPlan"), quickPlanId));
+      // evicted by newer plans in this session, or never created: the client needs a new plan
+      log.info("export plan [{}] not found in session", quickPlanId);
+      return ResponseEntity.status(HttpStatus.GONE)
+          .body(
+              messages.getResourceNotFoundMessage(
+                  messages.getMessage("resourceType.exportPlan"), quickPlanId));
     }
 
     // let's refresh list of system to login, as it could have changed since plan was generated
@@ -117,7 +122,7 @@ public class NfsExportController extends BaseController {
     IArchiveExportConfig archiveExportConfig = exportDialogConfig.toArchiveExportConfig();
     nfsExportManager.scanFileSystemsForFoundNfsLinks(plan, nfsClients, archiveExportConfig);
 
-    return plan;
+    return ResponseEntity.ok(plan);
   }
 
   protected Map<String, NfsExportPlan> getNfsExportPlansFromSession(HttpServletRequest request) {
