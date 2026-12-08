@@ -10,7 +10,6 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
-import java.util.Map.Entry;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -140,19 +139,13 @@ public class RecordEditorTracker {
 
   public void removeLockedRecordInSession(String sessionId) {
     synchronized (editlock) {
-      for (Entry<Long, Map<UserSessionKey, Integer>> entry : recordEditing.entrySet()) {
-        Map<UserSessionKey, Integer> usersEditing = entry.getValue();
-        for (UserSessionKey key : usersEditing.keySet()) {
-          if (key.getSession().equals(sessionId)) {
-            String username = key.getUsername();
-            UserSessionKey usersessionkey = new UserSessionKey(username, sessionId);
-            usersEditing.remove(usersessionkey);
-            if (usersEditing.isEmpty()) {
-              recordEditing.remove(entry.getKey());
-            }
-          }
-        }
-      }
+      recordEditing
+          .values()
+          .removeIf(
+              usersEditing -> {
+                usersEditing.keySet().removeIf(key -> key.getSession().equals(sessionId));
+                return usersEditing.isEmpty();
+              });
     } // end synchronized block
   }
 

@@ -2,8 +2,9 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { within } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { legacyMsg } from "@/__tests__/helpers/legacyI18n";
+import { silenceConsole } from "@/__tests__/helpers/silenceConsole";
 import { bootstrapLegacyEditorHarness } from "./legacyEditorTestHarness";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -36,6 +37,7 @@ type Legacy = typeof globalThis & {
   createURL(url: string): string;
   initFormLockRelease(): void;
   saveForm(): void;
+  changeOrder(): void;
   initCommentDialog(): void;
   initUploadImageDialog(): void;
   photoSnapped: boolean;
@@ -244,6 +246,20 @@ describe("comment dialog", () => {
     legacy.commentsDialog.insert(ed);
     expect(count("GET", "commentLink")).toBe(2);
   });
+
+  it("the comment is read-only while saving and editable again after a failure", () => {
+    const ed = setUpNewComment();
+    const commentText = within(document.body).getByRole("textbox");
+
+    legacy.commentsDialog.insert(ed);
+    expect(commentText).toHaveAttribute("readonly");
+
+    only("GET", "commentLink").deferred.reject();
+    expect(commentText).not.toHaveAttribute("readonly");
+
+    legacy.commentsDialog.insert(ed);
+    expect(commentText).toHaveAttribute("readonly");
+  });
 });
 
 describe("document view comment editor", () => {
@@ -257,6 +273,7 @@ describe("document view comment editor", () => {
       msg: legacyMsg,
       switchToBootstrapButton: () => {},
       switchToJQueryUIButton: () => {},
+      ajaxFailed: vi.fn(),
     });
     fakeJQueryUiDialog();
     loadScript("pages/coreEditor.js");
@@ -298,6 +315,34 @@ describe("document view comment editor", () => {
       { fieldId: "11", commentId: "1", comment: "Reply to A" },
       { fieldId: "11", commentId: "2", comment: "Reply to B" },
     ]);
+  });
+
+  it("the comment is read-only while saving and editable again after a failure", () => {
+    openFor("1", "A reply");
+    const commentText = within(document.body).getByRole("textbox");
+
+    saveButton().click();
+    expect(commentText).toHaveAttribute("readonly");
+
+    only("POST", "addComment").deferred.reject();
+    expect(commentText).not.toHaveAttribute("readonly");
+    expect(saveButton()).toBeEnabled();
+
+    saveButton().click();
+    expect(commentText).toHaveAttribute("readonly");
+    expect(count("POST", "addComment")).toBe(2);
+  });
+
+  it("a fresh opening is editable while an earlier opening's Save is pending", () => {
+    openFor("1", "Reply to A");
+    saveButton().click();
+    commentEditor().dialog("close");
+    openFor("2", "Reply to B");
+
+    const commentText = within(document.body).getByRole("textbox");
+    expect(commentText).not.toHaveAttribute("readonly");
+    only("POST", "addComment").deferred.reject();
+    expect(commentText).not.toHaveAttribute("readonly");
   });
 });
 
@@ -578,7 +623,7 @@ describe("form editor lock release", () => {
     legacy.recordId = recordId;
     legacy.lockedFormId = lockedFormId;
     legacy.wasAutosaved = false;
-    legacy.createURL = (url: string) => url;
+    legacy.createURL = vi.fn((url: string) => url);
     sendBeacon = vi.fn((_url: string, _body: URLSearchParams) => true);
     Object.defineProperty(navigator, "sendBeacon", { configurable: true, value: sendBeacon });
     loadScript("pages/workspace/editor/form.js");
@@ -647,6 +692,24 @@ describe("form editor lock release", () => {
     window.dispatchEvent(new Event("pagehide"));
 
     expect(unlockedIds()).toEqual(["100"]);
+  });
+
+  it("reorder Done on a published form's copy reloads the editor on the published id", () => {
+    onTestFinished(silenceConsole(["error"], ["Not implemented: navigation"]));
+    setUpForm("200", "100");
+    document.body.innerHTML = `
+      <div id="reorderFieldsDialog"><table id="reorderFieldTable"></table></div>
+      <div class="field" id="field_7"><span>Name</span></div>`;
+    Object.assign(legacy.RS, { msg: legacyMsg, confirm: vi.fn(), escapeHtml: (text: string) => text });
+    fakeJQueryUiDialog();
+
+    legacy.changeOrder();
+    within(document.body)
+      .getByRole("button", { name: legacyMsg("legacyjs.workspace.form.doneButton") })
+      .click();
+    only("POST", "/workspace/editor/form/reorderFields").deferred.resolve({ data: true });
+
+    expect(legacy.createURL).toHaveBeenLastCalledWith("/workspace/editor/form/edit/100");
   });
 
   it("registers nothing when the page holds no lock", () => {

@@ -54,12 +54,17 @@ var commentsDialog = {
 		var prefix = tinymceDialogUtils.getContextPath();
 
 		var fieldId = $('.fieldIdComment').attr("data-id");
-		var comment = $('#commentText').val();
-		var typeComment = $('#commentText').attr("class");
+		var $commentText = $('#commentText');
+		var comment = $commentText.val();
+		var typeComment = $commentText.attr("class");
+		// text typed after Save would be lost when the dialog closes, so keep it read-only until the
+		// requests settle; each opening loads a fresh dialog document, so it starts editable
 		var saveFinished = function () {
 			commentsDialog.saveInProgress = false;
+			$commentText.prop("readOnly", false);
 		};
 		commentsDialog.saveInProgress = true;
+		$commentText.prop("readOnly", true);
 
 		//If is a newComment it should insert a new <img class="commentIcon" /> on the text
 		if (typeComment == "newComment") {
