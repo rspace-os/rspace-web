@@ -1,4 +1,4 @@
-import { expect } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import { dynamicUserTest as test } from "@/__tests__/e2e/fixtures/dynamicUser";
 import { uniqueName } from "@/__tests__/e2e/testData";
 
@@ -233,5 +233,72 @@ test.describe("My RSpace Choice fields", () => {
     await expect(editor.choiceDefaultOption("checkbox", quoted)).toBeChecked();
     await editor.save();
     await expectLegacyDefaults();
+  });
+});
+
+/**
+ * Playwright does not report `navigator.sendBeacon` requests, so the page records the form ids it
+ * asks to unlock, whether by beacon or by the keepalive `fetch` fallback.
+ */
+async function recordUnlocks(page: Page): Promise<() => Promise<Array<string | null>>> {
+  await page.addInitScript(() => {
+    const record = (url: string, body: unknown) => {
+      if (!url.includes("/workspace/editor/form/unlockform")) {
+        return;
+      }
+      const ids = JSON.parse(localStorage.getItem("e2eUnlocks") ?? "[]") as Array<string | null>;
+      ids.push(new URLSearchParams(String(body)).get("id"));
+      localStorage.setItem("e2eUnlocks", JSON.stringify(ids));
+    };
+    const sendBeacon = navigator.sendBeacon.bind(navigator);
+    navigator.sendBeacon = (url, body) => {
+      record(String(url), body);
+      return sendBeacon(url, body);
+    };
+    const fetch = window.fetch.bind(window);
+    window.fetch = (input, init) => {
+      record(String(input), init?.body);
+      return fetch(input, init);
+    };
+  });
+  return () => page.evaluate(() => JSON.parse(localStorage.getItem("e2eUnlocks") ?? "[]") as Array<string | null>);
+}
+
+test.describe("My RSpace form edit lock", () => {
+  test("As a form author, leaving the editor of a published form releases its edit lock", async ({
+    page,
+    clientForms,
+    pageCreateForm,
+  }) => {
+    const form = await clientForms.create({
+      name: uniqueName("LockedPublishedForm"),
+      fields: [{ name: "Text", type: "String" }],
+    });
+    await clientForms.publish(form.id);
+    const unlockedIds = await recordUnlocks(page);
+    await pageCreateForm.openExisting(form.id);
+
+    await page.goto("/workspace");
+
+    // the editor works on a temporary copy, so the unlock must name the published form
+    await expect.poll(unlockedIds).toEqual([String(form.id)]);
+  });
+
+  test("As a form author, saving a new form sends no unlock of its own", async ({
+    page,
+    clientForms,
+    pageCreateForm,
+  }) => {
+    const form = await clientForms.create({
+      name: uniqueName("LockedNewForm"),
+      fields: [{ name: "Text", type: "String" }],
+    });
+    const unlockedIds = await recordUnlocks(page);
+    await pageCreateForm.openExisting(form.id);
+
+    // the save already releases the lock on the server; another unlock would take another tab's
+    await pageCreateForm.saveAndClose();
+
+    expect(await unlockedIds()).toEqual([]);
   });
 });

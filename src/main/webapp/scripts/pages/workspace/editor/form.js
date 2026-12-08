@@ -13,17 +13,26 @@ function initChangeFormIconDialog() {
       [RS.msg("legacyjs.workspace.form.cancelButton")]: function () {
         $("#changeFormIconDialog").dialog('close');
       },
-      [RS.msg("legacyjs.workspace.form.submitButton")]: function () {
+      [RS.msg("legacyjs.workspace.form.submitButton")]: function (event) {
+        var $submitButton = $(event.target).closest("button");
         var cfg = {
           fileInputId: "#newIconImage",
           postParamName: "filex",
           postURL: "/workspace/editor/form/ajax/saveImage/" + recordId,
+          // the new icon's id goes into the image URL
+          validateResponse: function (json) {
+            return json !== null && json.data != null;
+          },
           "onloadSuccess": function (json) {
             $("#changeFormIconDialog").dialog('close');
             $('#iconImgSrc').attr('src', createURL('/image/getIconImage/' + json.data));
             RS.confirm(RS.msg("legacyjs.workspace.form.iconChanged"), "success", 3000);
+          },
+          onComplete: function () {
+            $submitButton.prop("disabled", false);
           }
         };
+        $submitButton.prop("disabled", true);
         RS.submitIconUpload(cfg);
       }
     }
@@ -191,11 +200,7 @@ $(document).ready(function () {
       }
     });
 
-    $(window).unload(function () {
-      if (wasAutosaved) {
-        unlockform();
-      }
-    });
+    initFormLockRelease();
   }
 
   // Events handler related to reorder fields functionality
@@ -227,15 +232,38 @@ $(document).ready(function () {
 
 });
 
-function unlockform() {
-  $.ajaxSetup({
-    async: false
+// The server counts edit locks per acquisition, so each page releases its lock at most once.
+var formLockReleased = false;
+
+/**
+ * Releases this page's edit lock when the page is left. A page restored from the back/forward
+ * cache reloads, so it asks for the lock again.
+ */
+function initFormLockRelease() {
+  if (!lockedFormId) {
+    return;
+  }
+  window.addEventListener('pagehide', releaseFormLock);
+  window.addEventListener('pageshow', function (e) {
+    if (e.persisted) {
+      location.reload();
+    }
   });
-  var data = {
-    id: recordId
-  };
-  $.post(createURL('/workspace/editor/form/unlockform'), data,
-    function () {
+}
+
+function releaseFormLock() {
+  if (formLockReleased || !lockedFormId) {
+    return;
+  }
+  formLockReleased = true;
+  var url = createURL('/workspace/editor/form/unlockform');
+  var params = new URLSearchParams({ id: lockedFormId });
+  if (navigator.sendBeacon && navigator.sendBeacon(url, params)) {
+    return;
+  }
+  fetch(url, { method: "POST", body: params, keepalive: true, credentials: "same-origin" })
+    .catch(function (e) {
+      console.warn("Could not release the form edit lock", e);
     });
 }
 
@@ -1833,6 +1861,10 @@ function saveForm() {
     }, function (success) {
       if (success.data !== null) {
         wasAutosaved = false;
+        // saving a NEW form releases its lock on the server
+        if (String(recordId) === lockedFormId) {
+          formLockReleased = true;
+        }
         RS.unblockPage();
         window.location.assign(createURL(LISTFORMS_BY_MODFICATIONDATE_DESC));
       } else if (success.errorMsg !== null) {
@@ -1852,18 +1884,12 @@ function saveForm() {
 
 function updateForm() {
   RS.blockPage(RS.msg("legacyjs.workspace.form.updatingFormBlock"));
-  $.ajaxSetup({
-    async: false
-  });
 
   var jqxhr = $.post(createURL("/workspace/editor/form/ajax/updateForm"), {
     templateId: recordId
   }, function (data) {
     if (data.data !== null) {
       wasAutosaved = false;
-      $.ajaxSetup({
-        async: true
-      });
       RS.unblockPage();
       $('#noMessages').html(RS.msg("legacyjs.workspace.form.formUpdatedMessage"));
       setTimeout(function () {
@@ -1872,9 +1898,6 @@ function updateForm() {
 
     } else if (data.errorMsg !== null) {
       apprise(RS.msg("legacyjs.workspace.form.fieldErrors", getValidationErrorString(data.errorMsg)));
-      $.ajaxSetup({
-        async: true
-      });
       RS.unblockPage();
     }
   }, "json");
@@ -1945,25 +1968,16 @@ function changeOrder() {
 
 function abandonUpdateForm() {
   RS.blockPage(RS.msg("legacyjs.workspace.form.abandoningFormUpdatesBlock"));
-  $.ajaxSetup({
-    async: false
-  });
 
   var jqxhr = $.post(createURL("/workspace/editor/form/ajax/abandonUpdateForm"), {
     templateId: recordId
   }, function (data) {
     if (data.data !== null) {
       wasAutosaved = false;
-      $.ajaxSetup({
-        async: true
-      });
       RS.unblockPage();
       window.location = createURL(LISTFORMS_BY_MODFICATIONDATE_DESC);
     } else if (data.errorMsg !== null) {
       apprise(RS.msg("legacyjs.workspace.form.fieldErrors", getValidationErrorString(data.errorMsg)));
-      $.ajaxSetup({
-        async: true
-      });
       RS.unblockPage();
     }
   }, "json");

@@ -82,22 +82,24 @@ function initCommentDialog() {
         [RS.msg("legacyjs.workspace.coreEditor.cancelButton")]: function () {
           apprise(RS.msg("legacyjs.workspace.coreEditor.cancelCommentConfirm"), { confirm: true, textOk: RS.msg("legacyjs.workspace.coreEditor.cancelCommentConfirmYes"), textCancel: RS.msg("legacyjs.workspace.coreEditor.cancelCommentConfirmNo") }, function () { $("#comment-editor").dialog('close'); });
         },
-        [RS.msg("legacyjs.workspace.coreEditor.saveButton")]: function () {
-          $.ajaxSetup({ async: false });
-          var commentId = $(this).data('id');
-          var fieldId = $(this).data('fieldId');
+        [RS.msg("legacyjs.workspace.coreEditor.saveButton")]: function (event) {
+          var $dlg = $(this);
+          var $saveButton = $(event.target).closest("button");
+          var commentId = $dlg.data('id');
+          var fieldId = $dlg.data('fieldId');
           var comment = $('#commentText').val();
           var data = {
             fieldId: fieldId,
             commentId: commentId,
             comment: comment
           };
-          var closeDialog = false;
+          // a second Save while the request is in flight must not add the comment twice
+          $saveButton.prop("disabled", true);
           //Add a new comment content
           var jqxhr = $.post(createURL('/workspace/editor/structuredDocument/addComment'), data,
             function (data) {
               if (data.data !== null) {
-                closeDialog = true;
+                $dlg.dialog('close');
               } else {
                 apprise(RS.msg("legacyjs.workspace.coreEditor.errorsPrefix", getValidationErrorString(data.errorMsg)));
               }
@@ -105,11 +107,9 @@ function initCommentDialog() {
           jqxhr.fail(function () {
             RS.ajaxFailed(RS.msg("legacyjs.workspace.coreEditor.ajaxSavingComment"), false, jqxhr);
           });
-
-          if (closeDialog) {
-            $.ajaxSetup({ async: true });
-            $(this).dialog('close');
-          }
+          jqxhr.always(function () {
+            $saveButton.prop("disabled", false);
+          });
         }
       },
       open: function () {

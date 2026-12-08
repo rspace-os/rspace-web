@@ -424,6 +424,10 @@ public class RSFormController extends BaseController {
 
     // we have at least read permission
     populateModelForEditing(model, form);
+    // the lock is on the requested id, not on the temporary copy made for a published form
+    if (EditStatus.EDIT_MODE.equals(form.getEditStatus())) {
+      model.addAttribute("lockedFormId", formId);
+    }
     return new ModelAndView("workspace/editor/form");
   }
 
