@@ -3,6 +3,7 @@ import { WALL_TIME } from "@/modules/booking/domain/bookingOpeningHours";
 import { type BookingWindowDraft, isPlainDate } from "@/modules/booking/domain/bookingTime";
 
 export type BookingCreationDraft = {
+  dirty?: boolean;
   targetGlobalId?: string;
   window: BookingWindowDraft;
   purpose: string;
@@ -14,7 +15,8 @@ const occurrenceSchema = v.optional(v.union([v.literal("earlier"), v.literal("la
 
 const bookingCreationDraftSchema = v.pipe(
   v.object({
-    targetGlobalId: v.optional(v.pipe(v.string(), v.regex(/^IN\d+$/))),
+    dirty: v.optional(v.boolean()),
+    targetGlobalId: v.optional(v.pipe(v.string(), v.regex(/^IN[1-9]\d*$/))),
     window: v.object({
       startDate: dateSchema,
       startTime: timeSchema,
@@ -27,6 +29,7 @@ const bookingCreationDraftSchema = v.pipe(
   }),
   v.transform(
     (draft): BookingCreationDraft => ({
+      ...(draft.dirty === undefined ? {} : { dirty: draft.dirty }),
       ...(draft.targetGlobalId ? { targetGlobalId: draft.targetGlobalId } : {}),
       window: {
         startDate: draft.window.startDate,

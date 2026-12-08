@@ -1,7 +1,7 @@
 import { type QueryClient, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Navigate, useNavigate } from "@tanstack/react-router";
 import { SaveIcon, XIcon } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useBookableItemConfiguration } from "@/modules/booking/creation/BookableItemPicker";
 import { BookingForm, type BookingFormState, type BookingFormSubmission } from "@/modules/booking/creation/BookingForm";
@@ -17,6 +17,7 @@ import {
   getGetBookingQueryKey,
   getUpdateBookingMutationOptions,
 } from "@/modules/common/api/v2/generated/bookings/bookings";
+import { useDirtyNavigationGuard } from "@/modules/common/navigation/DirtyNavigationGuard";
 import { Button } from "@/modules/common/ui/button";
 import { Skeleton } from "@/modules/common/ui/skeleton";
 import { Panel, useBookingEvent } from "./BookingEventContext";
@@ -67,32 +68,37 @@ function errorKey(
 }
 
 export default function BookingInlineEditForm() {
+  const [draftVersion, setDraftVersion] = useState(0);
+  return <BookingInlineEditSession key={draftVersion} onDiscard={() => setDraftVersion((version) => version + 1)} />;
+}
+
+function BookingInlineEditSession({ onDiscard }: { onDiscard: () => void }) {
   const { t } = useTranslation(["booking", "common"]);
-  const { booking, displayTimeZone, formId, editButtonRef, announce, setDirty, refreshBooking } = useBookingEvent();
+  const { booking, displayTimeZone, formId, editButtonRef, announce, refreshBooking } = useBookingEvent();
   const [base] = useState(booking);
+  const [saved, setSaved] = useState(false);
+  const [dirty, setDirty] = useState(false);
   const [conflict, setConflict] = useState(false);
   const navigate = useNavigate({ from: "/booking/calendar/bookings/$id/edit/" });
   const queryClient = useQueryClient();
   const saveButtonRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const configuration = useBookableItemConfiguration(editable(base) ? base.target.globalId : undefined);
-  const toView = async () => {
-    await navigate({
+  const toView = useCallback(() => {
+    void navigate({
       to: "/booking/calendar/bookings/$id",
       params: { id: String(base.id) },
       replace: true,
       resetScroll: false,
-      ignoreBlocker: true,
-    });
-    requestAnimationFrame(() => editButtonRef.current?.focus());
-  };
+    }).then(() => requestAnimationFrame(() => editButtonRef.current?.focus()));
+  }, [base.id, editButtonRef, navigate]);
   const updateOptions = getUpdateBookingMutationOptions(queryClient);
   const editOptions = bookingEditMutationOptions(queryClient, base);
   const mutation = useMutation({
     mutationFn: (submission: BookingFormSubmission) => editOptions.mutationFn(submission),
     onSuccess: async (updated, _submission, onMutateResult, mutationContext) => {
-      setDirty(false);
-      await toView();
+      setSaved(true);
+      if (!release()) toView();
       if (updated) {
         updateOptions.onSuccess?.(
           { id: updated.id },
@@ -137,35 +143,29 @@ export default function BookingInlineEditForm() {
     },
   });
 
-  // Leaving the edit route clears the page's unsaved-changes guard.
-  useEffect(() => () => setDirty(false), [setDirty]);
+  const { release } = useDirtyNavigationGuard({
+    dirty: !saved && editable(booking) && dirty,
+    pending: mutation.isPending && !saved,
+  });
 
   const resetMutation = mutation.reset;
   const handleStateChange = useCallback(
     (state: BookingFormState) => {
       setDirty(state.dirty);
-      if (mutation.isError && !conflict) {
-        resetMutation();
-      }
+      if (mutation.isError && !conflict) resetMutation();
     },
-    [setDirty, resetMutation, mutation.isError, conflict],
+    [resetMutation, mutation.isError, conflict],
   );
 
   // The route opens only for an editable booking; one that stops being editable returns to the readout.
   if (!editable(booking)) {
     return (
-      <Navigate
-        to="/booking/calendar/bookings/$id"
-        params={{ id: String(base.id) }}
-        replace
-        resetScroll={false}
-        ignoreBlocker
-      />
+      <Navigate to="/booking/calendar/bookings/$id" params={{ id: String(base.id) }} replace resetScroll={false} />
     );
   }
   if (!editable(base)) return null;
 
-  const blocked = conflict || isBookingOverlapError(mutation.error);
+  const blocked = saved || conflict || isBookingOverlapError(mutation.error);
 
   return (
     <div ref={panelRef}>
@@ -194,9 +194,8 @@ export default function BookingInlineEditForm() {
               variant="ghost"
               disabled={mutation.isPending}
               onClick={() => {
-                mutation.reset();
-                setDirty(false);
-                void toView();
+                onDiscard();
+                if (!release()) toView();
               }}
             >
               <XIcon aria-hidden="true" />
@@ -236,7 +235,7 @@ export default function BookingInlineEditForm() {
             displayTimezone={displayTimeZone}
             booking={base}
             configuration={configuration.data}
-            pending={mutation.isPending || conflict}
+            pending={mutation.isPending || conflict || saved}
             error={mutation.error && !conflict ? t(errorKey(mutation.error)) : undefined}
             submissionBlocked={blocked}
             onStateChange={handleStateChange}
