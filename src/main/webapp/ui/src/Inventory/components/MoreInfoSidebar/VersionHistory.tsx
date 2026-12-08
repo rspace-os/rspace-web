@@ -24,6 +24,7 @@ import type { InventoryRecord } from "../../../stores/definitions/InventoryRecor
 import { getErrorMessage } from "../../../util/error";
 import { isoToLocale } from "../../../util/Util";
 import { groupByVersion } from "../../../util/versionHistory";
+import { GLOBAL_ID_PATTERN } from "../Fields/Link/linkTarget";
 
 type RevisionsListResponse = {
   revisions: Array<{
@@ -132,10 +133,14 @@ function VersionHistory({ record }: VersionHistoryArgs): React.ReactNode {
   const [open, setOpen] = useState(false);
   const [state, setState] = useState<State>({ state: "init" });
 
+  // the global id can carry a version suffix on a historical record; the endpoint takes the
+  // unversioned id, with the record's own prefix (BE for a bench, IC for other containers)
+  const globalIdPrefix = record.globalId ? GLOBAL_ID_PATTERN.exec(record.globalId)?.[1] : undefined;
+  const unversionedGlobalId = globalIdPrefix && record.id !== null ? `${globalIdPrefix}${record.id}` : null;
   const supported =
     ["sample", "subSample", "container", "sampleTemplate", "instrument", "instrumentTemplate"].includes(
       record.recordType,
-    ) && record.id !== null;
+    ) && unversionedGlobalId !== null;
 
   useEffect(() => {
     if (open && supported) {
@@ -144,7 +149,7 @@ function VersionHistory({ record }: VersionHistoryArgs): React.ReactNode {
       setState({ state: "loading" });
       void (async () => {
         try {
-          const { data } = await ApiService.get<RevisionsListResponse>(`${record.recordType}s/${record.id}/revisions`);
+          const { data } = await ApiService.get<RevisionsListResponse>(`versionHistory/${unversionedGlobalId}`);
           if (!cancelled) setState({ state: "success", versions: toVersionRows(data) });
         } catch (e) {
           if (!cancelled)
@@ -158,7 +163,7 @@ function VersionHistory({ record }: VersionHistoryArgs): React.ReactNode {
         cancelled = true;
       };
     }
-  }, [open, supported, record.recordType, record.id]);
+  }, [open, supported, unversionedGlobalId]);
 
   if (!supported) return null;
 

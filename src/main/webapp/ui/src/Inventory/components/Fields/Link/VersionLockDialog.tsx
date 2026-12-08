@@ -32,8 +32,9 @@ interface ParsedTarget {
   prefix: string;
   id: number;
   /**
-   * Inventory revisions path segment (samples/subSamples/...), or null for ELN targets
-   * (e.g. SD) whose revisions come from the ELN endpoint instead of the inventory API.
+   * Inventory API path segment (samples/subSamples/...), or null for ELN targets (e.g. SD) whose
+   * revisions come from the ELN endpoint. Here it only marks an Inventory target, whose history
+   * comes from the inventory versionHistory endpoint.
    */
   inventoryPathSegment: string | null;
 }
@@ -184,7 +185,7 @@ export default function VersionLockDialog(props: VersionLockDialogProps): React.
       return toVersionRecords(payloadOrThrow(data, "gallery version history unavailable").revisions);
     }
     if (parsed.inventoryPathSegment) {
-      const { data } = await ApiService.get<ApiRevisionList>(`${parsed.inventoryPathSegment}/${parsed.id}/revisions`);
+      const { data } = await ApiService.get<ApiRevisionList>(`versionHistory/${parsed.prefix}${parsed.id}`);
       return toVersionRecords(data.revisions);
     }
     return [];

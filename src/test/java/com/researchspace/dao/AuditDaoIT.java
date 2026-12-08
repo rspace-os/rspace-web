@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.researchspace.api.v1.model.ApiContainer;
 import com.researchspace.core.util.ISearchResults;
 import com.researchspace.model.EcatDocumentFile;
 import com.researchspace.model.EcatImage;
@@ -11,6 +12,8 @@ import com.researchspace.model.PaginationCriteria;
 import com.researchspace.model.User;
 import com.researchspace.model.audit.AuditedEntity;
 import com.researchspace.model.audit.AuditedRecord;
+import com.researchspace.model.audit.InventoryRevisionSummary;
+import com.researchspace.model.inventory.Container;
 import com.researchspace.model.record.BaseRecord;
 import com.researchspace.model.record.Folder;
 import com.researchspace.model.record.IllegalAddChildOperation;
@@ -23,6 +26,10 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.Date;
 import java.util.List;
+import org.hibernate.Session;
+import org.hibernate.envers.AuditReaderFactory;
+import org.hibernate.envers.RevisionType;
+import org.hibernate.envers.query.AuditEntity;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -327,6 +334,38 @@ public class AuditDaoIT extends RealTransactionSpringTestBase {
     commitTransaction();
 
     return sd;
+  }
+
+  @Test
+  public void revisionSummariesExcludeDeleteRevisions() {
+    ApiContainer container = createBasicContainerForUser(user, "to be hard deleted");
+    moveContainerToTopLevel(container, user);
+    Long containerId = container.getId();
+    // Inventory only soft-deletes; remove the row directly to get an Envers delete revision
+    openTransaction();
+    Session session = sessionFactory.getCurrentSession();
+    session.remove(session.get(Container.class, containerId));
+    commitTransaction();
+
+    openTransaction();
+    List<?> withDeletes =
+        AuditReaderFactory.get(sessionFactory.getCurrentSession())
+            .createQuery()
+            .forRevisionsOfEntity(Container.class, false, true)
+            .add(AuditEntity.id().eq(containerId))
+            .getResultList();
+    List<Long> fullRevisions =
+        dao.getRevisionsForObject(Container.class, containerId).stream()
+            .map(revision -> revision.getRevision().longValue())
+            .toList();
+    List<InventoryRevisionSummary> summaries =
+        dao.getInventoryRecordRevisionSummaries(Container.class, containerId);
+    commitTransaction();
+
+    assertEquals(fullRevisions.size() + 1, withDeletes.size(), "a delete revision exists");
+    assertEquals(
+        fullRevisions, summaries.stream().map(summary -> summary.revision().longValue()).toList());
+    assertThat(summaries).noneMatch(summary -> summary.revisionType() == RevisionType.DEL);
   }
 
   public static TransactionStatus openTransaction(PlatformTransactionManager txMgr) {

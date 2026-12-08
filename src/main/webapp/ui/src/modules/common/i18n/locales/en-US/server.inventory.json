@@ -28,7 +28,8 @@
       "globalId": {
         "unsupportedType": "Unsupported global id type: {0}",
         "unsupportedParent": "Unknown parent global id: {0}",
-        "unsupportedParentPrefix": "Unsupported parent oid prefix: {0}"
+        "unsupportedParentPrefix": "Unsupported parent oid prefix: {0}",
+        "unversionedRecordRequired": "{0} is not the unversioned global id of a sample, subsample, container, bench, instrument or template"
       },
       "container": {
         "directLocationUnsupported": "{0} containers cannot add locations directly",
