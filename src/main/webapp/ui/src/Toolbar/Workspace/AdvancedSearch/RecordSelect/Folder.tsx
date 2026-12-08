@@ -7,6 +7,7 @@ import Checkbox from "@mui/material/Checkbox";
 import Collapse from "@mui/material/Collapse";
 import List from "@mui/material/List";
 import ListItem from "@mui/material/ListItem";
+import ListItemButton from "@mui/material/ListItemButton";
 import ListItemIcon from "@mui/material/ListItemIcon";
 import ListItemText from "@mui/material/ListItemText";
 import { produce } from "immer";
@@ -71,17 +72,14 @@ class Folder extends React.Component<any, any> {
       this.setState({ subfiles, selectedFiles, loaded: true });
     });
 
-  // biome-ignore lint/suspicious/noExplicitAny: initial biome migration
-  openFolder = (event: any) => {
-    if (event.target.tagName.toUpperCase() !== "INPUT") {
-      if (!this.state.open && !this.state.loaded) {
-        this.getSubfiles().catch((error: unknown) => {
-          console.error("Failed to load folder contents", error);
-          this.setState({ open: false });
-        });
-      }
-      this.setState({ open: !this.state.open });
+  toggleOpen = () => {
+    if (!this.state.open && !this.state.loaded) {
+      this.getSubfiles().catch((error: unknown) => {
+        console.error("Failed to load folder contents", error);
+        this.setState({ open: false });
+      });
     }
+    this.setState({ open: !this.state.open });
   };
 
   updateSelfSelect = () => {
@@ -153,7 +151,12 @@ class Folder extends React.Component<any, any> {
         () => {
           if (this.props.selected) {
             this.props.onSelectChange(this.props.folder.globalId, false);
-            this.props.updateSelected(this.state.selectedFiles, [this.props.folder.globalId]);
+            // Also drop the children's own IDs, which may be stored next to this folder's ID.
+            this.props.updateSelected(
+              this.state.selectedFiles,
+              // biome-ignore lint/suspicious/noExplicitAny: initial biome migration
+              [this.props.folder.globalId].concat(this.state.subfiles.map((file: any) => file.globalId)),
+            );
           } else {
             this.props.updateSelected(
               this.state.selectedFiles,
@@ -200,8 +203,7 @@ class Folder extends React.Component<any, any> {
   render() {
     return (
       <>
-        {/* @ts-expect-error pragmatic jsx->tsx conversion: `button` prop removed from ListItem in MUI v9 */}
-        <ListItem button onClick={this.openFolder} data-test-id={`open-folder-${this.props.folder.globalId}`}>
+        <ListItem>
           <ListItemIcon>
             <Checkbox
               indeterminate={this.state.selectedFiles.length > 0 && !this.props.selected}
@@ -219,9 +221,17 @@ class Folder extends React.Component<any, any> {
               <FontAwesomeIcon icon={faFolder} size="2x" />
             )}
           </ListItemIcon>
-          <ListItemText primary={this.props.folder.name} />
-          {(!this.state.loaded || this.state.subfiles.length > 0) &&
-            (this.state.open ? <FontAwesomeIcon icon={faChevronUp} /> : <FontAwesomeIcon icon={faChevronDown} />)}
+          <ListItemButton
+            onClick={this.toggleOpen}
+            aria-expanded={this.state.open}
+            disableGutters
+            sx={{ py: 0 }}
+            data-test-id={`open-folder-${this.props.folder.globalId}`}
+          >
+            <ListItemText primary={this.props.folder.name} />
+            {(!this.state.loaded || this.state.subfiles.length > 0) &&
+              (this.state.open ? <FontAwesomeIcon icon={faChevronUp} /> : <FontAwesomeIcon icon={faChevronDown} />)}
+          </ListItemButton>
         </ListItem>
         {this.state.subfiles.length > 0 && (
           <Collapse in={this.state.open} timeout="auto" unmountOnExit>
