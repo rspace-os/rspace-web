@@ -48,6 +48,7 @@ import com.researchspace.model.Group;
 import com.researchspace.model.PaginationCriteria;
 import com.researchspace.model.RSChemElement;
 import com.researchspace.model.RSMath;
+import com.researchspace.model.RecordGroupSharing;
 import com.researchspace.model.RoleInGroup;
 import com.researchspace.model.User;
 import com.researchspace.model.Version;
@@ -1272,6 +1273,103 @@ public class RecordManagerTest extends SpringTransactionalTest {
     assertNull(child2.getTempRecord());
     assertNull(child2.getFields().get(0).getTempField());
     assertEquals(b4, child2.getUserVersion());
+  }
+
+  @Test
+  public void cancelAutosaveDoesNotLinkGalleryFileTheUserCannotRead() throws Exception {
+    User owner = createAndSaveRandomUser();
+    User other = createAndSaveRandomUser();
+    initialiseContentWithEmptyContent(owner, other);
+    logoutAndLoginAs(owner);
+    EcatImage ownersImage = addImageToGallery(owner);
+
+    logoutAndLoginAs(other);
+    StructuredDocument doc = createBasicDocumentInRootFolderWithText(other, "text");
+    Field field = doc.getFields().get(0);
+    addImageToFieldButNoFieldAttachment(field, other, ownersImage);
+    recordMgr.saveTemporaryDocument(field, other, "text");
+    recordMgr.requestRecordEdit(doc.getId(), other, anySessionTracker());
+
+    recordMgr.cancelStructuredDocumentAutosavedEdits(doc.getId(), other.getUsername());
+
+    assertNull(field.getTempField());
+    assertThat(field.getLinkedMediaFiles()).isEmpty();
+    assertFalse(
+        permissionUtils.isPermittedViaMediaLinksToRecords(ownersImage, PermissionType.READ, other));
+  }
+
+  @Test
+  public void cancelAutosaveRestoresRemovedLinkToReadableGalleryFile() throws Exception {
+    StructuredDocument doc = createBasicDocumentInRootFolderWithText(user, "text");
+    Field field = doc.getFields().get(0);
+    EcatImage image = addImageToField(field, user);
+    recordMgr.saveTemporaryDocument(field, user, "text");
+    recordMgr.requestRecordEdit(doc.getId(), user, anySessionTracker());
+
+    recordMgr.cancelStructuredDocumentAutosavedEdits(doc.getId(), user.getUsername());
+
+    assertOnlyLiveLinkIs(field, image);
+  }
+
+  @Test
+  public void cancelAutosaveRestoresRemovedLinkForEditorWhoReadsFileOnlyViaTheDocument()
+      throws Exception {
+    User pi = createAndSaveAPi();
+    User editor = createAndSaveRandomUser();
+    initialiseContentWithEmptyContent(pi, editor);
+    Group group = createGroup("anyGroup", pi);
+    addUsersToGroup(pi, group, editor);
+    logoutAndLoginAs(pi);
+    StructuredDocument doc = createBasicDocumentInRootFolderWithText(pi, "text");
+    Field field = doc.getFields().get(0);
+    EcatImage image = addImageToField(field, pi);
+    shareRecordWithUserForEdit(pi, doc, editor);
+
+    logoutAndLoginAs(editor);
+    assertFalse(permissionUtils.isPermitted(image, PermissionType.READ, editor));
+    recordMgr.saveTemporaryDocument(field, editor, "text");
+    recordMgr.requestRecordEdit(doc.getId(), editor, anySessionTracker());
+
+    recordMgr.cancelStructuredDocumentAutosavedEdits(doc.getId(), editor.getUsername());
+
+    assertOnlyLiveLinkIs(field, image);
+  }
+
+  @Test
+  public void cancelAutosaveRestoresRemovedLinkForEditorWhoLostEditAccess() throws Exception {
+    User pi = createAndSaveAPi();
+    User editor = createAndSaveRandomUser();
+    initialiseContentWithEmptyContent(pi, editor);
+    Group group = createGroup("anyGroup", pi);
+    addUsersToGroup(pi, group, editor);
+    logoutAndLoginAs(pi);
+    StructuredDocument doc = createBasicDocumentInRootFolderWithText(pi, "text");
+    Field field = doc.getFields().get(0);
+    EcatImage image = addImageToField(field, pi);
+    RecordGroupSharing share = shareRecordWithUserForEdit(pi, doc, editor);
+
+    logoutAndLoginAs(editor);
+    recordMgr.saveTemporaryDocument(field, editor, "text");
+    recordMgr.requestRecordEdit(doc.getId(), editor, anySessionTracker());
+    logoutAndLoginAs(pi);
+    sharingMgr.updatePermissionForRecord(share.getId(), "read", pi.getUsername());
+
+    logoutAndLoginAs(editor);
+    assertFalse(permissionUtils.isPermitted(doc, PermissionType.WRITE, editor));
+    recordMgr.cancelStructuredDocumentAutosavedEdits(doc.getId(), editor.getUsername());
+
+    assertNull(field.getTempField());
+    assertOnlyLiveLinkIs(field, image);
+  }
+
+  private void assertOnlyLiveLinkIs(Field field, EcatMediaFile mediaFile) {
+    assertThat(field.getLinkedMediaFiles())
+        .singleElement()
+        .satisfies(
+            fa -> {
+              assertEquals(mediaFile, fa.getMediaFile());
+              assertFalse(fa.isDeleted());
+            });
   }
 
   @Test

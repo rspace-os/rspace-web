@@ -171,7 +171,10 @@ public class DefaultGroupCreationStrategy implements IGroupCreationStrategy {
   }
 
   @Override
-  public Group createAndSaveGroup(Group group, User groupCreator, List<User> users) {
+  public Group saveNewGroup(Group group, User groupCreator, List<User> users) {
+    if (group.getId() != null) {
+      throw new IllegalArgumentException("A new group must not have an id");
+    }
     group.createAndSetUniqueGroupName();
 
     PermissionFactory permissionFactory = new DefaultPermissionFactory();

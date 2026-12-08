@@ -53,6 +53,8 @@ import org.apache.commons.lang3.StringUtils;
 import org.apache.shiro.authz.AuthorizationException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.BeanWrapper;
+import org.springframework.beans.PropertyAccessorFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.ApplicationEventPublisher;
@@ -499,5 +501,25 @@ public abstract class BaseController implements ServletContextAware {
   protected ResponseEntity<Object> getAjaxMessageResponseEntity(
       HttpStatus status, String errorMsg) {
     return ResponseEntity.status(status).body(new AjaxMessageObject(errorMsg));
+  }
+
+  /**
+   * Names of the target's own properties that the request sent but the binder's allow-list dropped.
+   * Request parameters that match no property are left out, so the result is safe to log.
+   */
+  protected static List<String> blockedFields(Object target, BindingResult errors) {
+    BeanWrapper properties = PropertyAccessorFactory.forBeanPropertyAccess(target);
+    List<String> blocked = new ArrayList<>();
+    for (String suppressed : errors.getSuppressedFields()) {
+      if (properties.isWritableProperty(suppressed)) {
+        blocked.add(suppressed);
+      }
+    }
+    return blocked;
+  }
+
+  /** True if the request tried to set the persistent identity of the bound entity. */
+  protected static boolean triesToSetIdOrVersion(List<String> blockedFields) {
+    return blockedFields.contains("id") || blockedFields.contains("version");
   }
 }

@@ -25,15 +25,12 @@ import com.researchspace.webapp.filter.RemoteUserRetrievalPolicy.RemoteUserAttri
 import com.researchspace.webapp.filter.SSOShiroFormAuthFilterExt;
 import jakarta.servlet.http.HttpServletRequest;
 import java.io.UnsupportedEncodingException;
-import java.util.ArrayList;
 import java.util.List;
 import lombok.AccessLevel;
 import lombok.Setter;
 import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.BeanWrapper;
-import org.springframework.beans.PropertyAccessorFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
@@ -253,13 +250,7 @@ public class SignupController extends BaseController {
     if (request.getParameter("cancel") != null) {
       return getCancelView();
     }
-    List<String> blockedUserFields = new ArrayList<>();
-    BeanWrapper userProperties = PropertyAccessorFactory.forBeanPropertyAccess(user);
-    for (String suppressed : errors.getSuppressedFields()) {
-      if (userProperties.isWritableProperty(suppressed)) {
-        blockedUserFields.add(suppressed);
-      }
-    }
+    List<String> blockedUserFields = blockedFields(user, errors);
     if (!blockedUserFields.isEmpty()) {
       SECURITY_LOG.warn(
           "Signup from {} tried to set User fields the form does not expose, which were not"
@@ -269,8 +260,8 @@ public class SignupController extends BaseController {
     }
     // Signup never sets id or version, so a request carrying them is refused. Other stray fields
     // (such as role) are ignored, as signup has always done.
-    if (blockedUserFields.contains("id") || blockedUserFields.contains("version")) {
-      errors.reject("errors.signup.invalidFields");
+    if (triesToSetIdOrVersion(blockedUserFields)) {
+      errors.reject("errors.invalidFormFields");
       return returnToSignupPage(user);
     }
     log.info("Signing up user {}", user.getUsername());
@@ -306,6 +297,17 @@ public class SignupController extends BaseController {
       }
       user.setPassword(pwd);
       user.setConfirmPassword(pwd);
+      // the form hides the PI option from these users; ignore it if the request sends it anyway
+      if (properties.isSSOSelfDeclarePiEnabled()
+          && user.isPicreateGroupOnSignup()
+          && !getIsAllowedPiRoleFromRemote(request)) {
+        SECURITY_LOG.warn(
+            "SSO signup for [{}] from {} asked for the PI role, which the identity provider does"
+                + " not allow; signing up as a regular user",
+            user.getUsername(),
+            RequestUtil.remoteAddr(request));
+        user.setPicreateGroupOnSignup(false);
+      }
     }
     addRole(user);
 

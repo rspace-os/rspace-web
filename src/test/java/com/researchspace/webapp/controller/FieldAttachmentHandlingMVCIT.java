@@ -18,6 +18,7 @@ import com.researchspace.model.audit.AuditedEntity;
 import com.researchspace.model.field.Field;
 import com.researchspace.model.permissions.PermissionType;
 import com.researchspace.model.record.RSForm;
+import com.researchspace.model.record.RecordInformation;
 import com.researchspace.model.record.StructuredDocument;
 import com.researchspace.service.AuditManager;
 import com.researchspace.testutils.RSpaceTestUtils;
@@ -174,6 +175,64 @@ public class FieldAttachmentHandlingMVCIT extends MVCTestBase {
     auditMgr.restoreRevisionAsCurrent(docs.get(1).getRevision(), setup.doc.getId());
     // now should no longer be deleted
     assertFalse(getFieldAttachment(setup.mediaFile, setup.field).isDeleted());
+  }
+
+  // PRT-1174
+  @Test
+  public void cancellingAReinsertedAttachmentKeepsTheSavedLink() throws Exception {
+    User anyUser = createInitAndLoginAnyUser();
+    StructuredDocument doc = createBasicDocumentInRootFolderWithText(anyUser, "");
+    Field field = doc.getFields().get(0);
+    EcatDocumentFile file = addDocumentToGallery(anyUser);
+    String linkText = richTextUpdater.generateURLString(file);
+
+    // a link that was never saved is still removed on cancel
+    doAutosaveMVC(field, linkText, anyUser);
+    doAutosaveMVC(field, "", anyUser);
+    doAutosaveMVC(field, linkText, anyUser);
+    cancelAutosave(field, anyUser);
+    assertThat(linkedDocumentIds(file, anyUser)).isEmpty();
+
+    doAutosaveAndSaveMVC(field, linkText, anyUser);
+    assertThat(linkedDocumentIds(file, anyUser)).containsExactly(doc.getId());
+
+    // This cancel adds a revision to the saved link, so the re-inserted link below differs from it
+    doAutosaveMVC(field, "", anyUser);
+    cancelAutosave(field, anyUser);
+    assertThat(linkedDocumentIds(file, anyUser)).containsExactly(doc.getId());
+
+    doAutosaveMVC(field, "", anyUser);
+    assertThat(linkedDocumentIds(file, anyUser)).isEmpty();
+    doAutosaveMVC(field, linkText, anyUser);
+    cancelAutosave(field, anyUser);
+
+    assertThat(linkedDocumentIds(file, anyUser)).containsExactly(doc.getId());
+  }
+
+  // PRT-1174 review: a second copy of a saved file in the draft
+  @Test
+  public void cancellingASecondCopyOfASavedAttachmentKeepsTheSavedLink() throws Exception {
+    User anyUser = createInitAndLoginAnyUser();
+    StructuredDocument doc = createBasicDocumentInRootFolderWithText(anyUser, "");
+    Field field = doc.getFields().get(0);
+    EcatDocumentFile file = addDocumentToGallery(anyUser);
+    String linkText = richTextUpdater.generateURLString(file);
+
+    doAutosaveAndSaveMVC(field, linkText, anyUser);
+    assertThat(linkedDocumentIds(file, anyUser)).containsExactly(doc.getId());
+
+    doAutosaveMVC(field, linkText + linkText, anyUser);
+    cancelAutosave(field, anyUser);
+
+    assertThat(linkedDocumentIds(file, anyUser)).containsExactly(doc.getId());
+  }
+
+  private List<Long> linkedDocumentIds(EcatMediaFile file, User user) throws Exception {
+    return doInTransaction(
+        () ->
+            mediaMgr.getIdsOfLinkedDocuments(file.getId(), user).stream()
+                .map(RecordInformation::getId)
+                .toList());
   }
 
   @Test

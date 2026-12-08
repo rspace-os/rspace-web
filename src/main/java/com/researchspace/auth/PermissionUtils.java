@@ -20,6 +20,7 @@ import com.researchspace.model.permissions.SecurityLogger;
 import com.researchspace.model.record.BaseRecord;
 import com.researchspace.model.record.BaseRecordAdaptable;
 import com.researchspace.model.record.PermissionsAdaptable;
+import com.researchspace.service.PublicationAccessManager;
 import com.researchspace.session.SessionAttributeUtils;
 import jakarta.servlet.http.HttpSession;
 import java.util.ArrayList;
@@ -55,6 +56,7 @@ public class PermissionUtils implements IPermissionUtils {
   private ConstraintPermissionResolver parser = new ConstraintPermissionResolver();
 
   @Autowired protected BaseRecordAdaptable recordAdapter;
+  @Autowired private PublicationAccessManager publicationAccessManager;
 
   public PermissionUtils() {}
 
@@ -233,6 +235,9 @@ public class PermissionUtils implements IPermissionUtils {
     // ANY user is allowed to READ a published document
     if (toTest instanceof BaseRecord && permissionType == PermissionType.READ) {
       BaseRecord baseRecord = ((BaseRecord) toTest);
+      if (user == null || user.isAnonymousGuestAccount()) {
+        return isReadableByGuest(baseRecord);
+      }
       if (hasPublicLink(baseRecord)) {
         return true;
       } // entries in published folders don't have public links (unless published independently), so
@@ -253,6 +258,26 @@ public class PermissionUtils implements IPermissionUtils {
     }
     adapter.setAction(permissionType);
     return checkPermissions(adapter, user);
+  }
+
+  /**
+   * The guest, or a visitor with no login, reads only what is published, so it may read a record
+   * that is published, or sits in a published notebook, only while the publisher may still publish.
+   * The guest's own entry in the record's ACL stays after publishing is disabled, so the ACL alone
+   * can't decide. Every parent counts, as an entry shared into a published notebook also has its
+   * owner's folder as a parent.
+   */
+  private boolean isReadableByGuest(BaseRecord record) {
+    return hasAllowedPublication(record)
+        || record.getParentFolders().stream().anyMatch(this::hasAllowedPublication);
+  }
+
+  private boolean hasAllowedPublication(BaseRecord record) {
+    // without a PublicationAccessManager (a PermissionUtils built with new), the guest reads
+    // nothing
+    return hasPublicLink(record)
+        && publicationAccessManager != null
+        && publicationAccessManager.isPublishedByAllowedPublisher(record.getId());
   }
 
   private boolean hasPublicLink(BaseRecord record) {

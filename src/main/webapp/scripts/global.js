@@ -419,13 +419,15 @@ RS.escapeHtml = function (string) {
 /*
  * Unescapes a string of escaped HTML.
  * E.g., given '&lt;a&gt;' will return '<a>'.
- * Don't use this for untrusted input ( e.g., any user input); just use
- *  for content known to be benign, such as server-generated content.
+ * A textarea parses its content as text, so markup in the input stays text and
+ * never becomes elements (a detached div would still load an <img> and run onerror).
  * Arguments
- *  -safe A string of escaped HTML that can safely be escaped
+ *  -safe A string of escaped HTML
  */
 RS.unescape = function (safe) {
-  return $('<div />').html(safe).text();
+  var textarea = document.createElement('textarea');
+  textarea.innerHTML = safe;
+  return textarea.value;
 };
 /*
  * Filter out forbidden characters from a string, useful for frontend

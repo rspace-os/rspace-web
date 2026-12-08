@@ -9,6 +9,7 @@ import com.axiope.userimport.RequireValidUserNameStrategy;
 import com.axiope.userimport.UserNameCreationStrategy;
 import com.axiope.userimport.UserNameFromFirstLastNameStrategy;
 import com.researchspace.archive.model.ArchiveExportConfig;
+import com.researchspace.auth.GoogleSignInTokenVerifier;
 import com.researchspace.auth.GroupPermissionUtils;
 import com.researchspace.auth.LoginHelper;
 import com.researchspace.auth.ManualLoginHelperImpl;
@@ -40,7 +41,6 @@ import com.researchspace.files.service.FileStore;
 import com.researchspace.files.service.FileStoreImpl;
 import com.researchspace.files.service.InternalFileStore;
 import com.researchspace.googleauth.ExternalAuthTokenVerifier;
-import com.researchspace.googleauth.impl.GoogleTokenVerifier;
 import com.researchspace.licensews.client.DefaultLicenseRequestProcessor;
 import com.researchspace.licensews.client.LicenseRequestProcessor;
 import com.researchspace.linkedelements.FieldLinksEntitiesSynchronizer;
@@ -406,7 +406,7 @@ public abstract class BaseConfig {
   }
 
   private void logSettingRepositoryImplementation(IRepository repo) {
-    log.info("Setting in repository implementation {}", repo);
+    log.debug("Setting in repository implementation {}", repo);
   }
 
   @Bean
@@ -905,7 +905,7 @@ public abstract class BaseConfig {
 
   @Bean
   ExternalAuthTokenVerifier ExternalAuthTokenVerifier() {
-    return new GoogleTokenVerifier();
+    return new GoogleSignInTokenVerifier();
   }
 
   @Bean(name = "manualLoginHelper")
@@ -1193,9 +1193,10 @@ public abstract class BaseConfig {
    * @return the repository adapter
    */
   @Bean(name = "zenodoRepository")
+  @Scope(ConfigurableBeanFactory.SCOPE_PROTOTYPE)
   public IRepository zenodoRepository() {
     ZenodoRSpaceRepository rc = new ZenodoRSpaceRepository();
-    log.info("Setting in repository implementation {}", rc);
+    log.debug("Setting in repository implementation {}", rc);
     return rc;
   }
 
@@ -1205,9 +1206,10 @@ public abstract class BaseConfig {
    * @return the repository adapter
    */
   @Bean(name = "digitalCommonsDataRepository")
+  @Scope(ConfigurableBeanFactory.SCOPE_PROTOTYPE)
   public IRepository digitalCommonsDataRepository() {
     DigitalCommonsDataRepository rc = new DigitalCommonsDataRepository();
-    log.info("Setting in repository implementation {}", rc);
+    log.debug("Setting in repository implementation {}", rc);
     return rc;
   }
 

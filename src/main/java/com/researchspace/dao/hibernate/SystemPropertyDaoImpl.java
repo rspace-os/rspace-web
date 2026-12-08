@@ -98,6 +98,17 @@ public class SystemPropertyDaoImpl extends GenericDaoHibernate<SystemPropertyVal
   }
 
   @Override
+  public List<SystemPropertyValue> getAllCommunityValues(String systemPropertyName) {
+    return getSession()
+        .createQuery(
+            "from SystemPropertyValue spv where"
+                + " spv.property.descriptor.name=:systemPropertyName and spv.community is not null",
+            SystemPropertyValue.class)
+        .setParameter("systemPropertyName", systemPropertyName)
+        .list();
+  }
+
+  @Override
   public int deleteSystemPropertyValueByCommunityId(Long communityId) {
     return getSession()
         .createQuery("delete from SystemPropertyValue spv where spv.community.id=:communityId")

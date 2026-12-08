@@ -247,6 +247,8 @@ public interface MediaManager {
    * @param subject
    * @return EcatImageAnnotation
    * @throws IOException
+   * @throws org.apache.shiro.authz.AuthorizationException if subject is null or lacks WRITE on the
+   *     document the sketch belongs to
    */
   EcatImageAnnotation saveSketch(
       String annotations,
@@ -265,6 +267,8 @@ public interface MediaManager {
    * @param imageId
    * @return EcatImageAnnotation
    * @throws IOException
+   * @throws org.apache.shiro.authz.AuthorizationException if subject is null or lacks WRITE on the
+   *     document the annotation belongs to
    */
   EcatImageAnnotation saveImageAnnotation(
       String annotations,
