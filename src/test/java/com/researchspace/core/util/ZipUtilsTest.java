@@ -1,11 +1,13 @@
 package com.researchspace.core.util;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.io.File;
 import java.io.IOException;
 import java.util.Collection;
+import java.util.Random;
 import org.apache.commons.io.FileUtils;
 import org.apache.commons.io.filefilter.FalseFileFilter;
 import org.apache.commons.io.filefilter.FileFilterUtils;
@@ -73,5 +75,49 @@ public class ZipUtilsTest {
         .hasSize(2);
     String contents = FileUtils.readFileToString(new File(zipRoot, "a.txt"));
     assertEquals(EXPECTED_CONTENTS, contents);
+  }
+
+  @Test
+  public void createZipReturningCrc32MatchesFileChecksum() throws IOException {
+    File content = createChecksumFixture();
+    File zip = new File(tempFolder, "crc.zip");
+
+    long crc = ZipUtils.createZipReturningCrc32(zip, content);
+
+    assertEquals(FileUtils.checksumCRC32(zip), crc);
+    ZipUtils.extractZip(zip, EXTRACTED_FOLDER);
+    File extracted = new File(EXTRACTED_FOLDER, content.getName());
+    assertThat(new File(extracted, "empty")).isEmptyDirectory();
+    assertThat(new File(extracted, ".hidden")).hasContent("hidden");
+    assertThat(new File(extracted, "nested/deeper/c.txt")).hasContent("c");
+    assertThat(new File(extracted, "nested/large.bin"))
+        .hasSameBinaryContentAs(new File(content, "nested/large.bin"));
+  }
+
+  @Test
+  public void createZipReturningCrc32WritesSameBytesAsCreateZip() throws IOException {
+    File content = createChecksumFixture();
+    File plainZip = new File(tempFolder, "plain.zip");
+    File crcZip = new File(tempFolder, "withCrc.zip");
+
+    ZipUtils.createZip(plainZip, content);
+    ZipUtils.createZipReturningCrc32(crcZip, content);
+
+    assertArrayEquals(
+        FileUtils.readFileToByteArray(plainZip), FileUtils.readFileToByteArray(crcZip));
+  }
+
+  // nested and empty folders, a hidden file, and a binary file larger than the 8 KB stream buffer
+  private File createChecksumFixture() throws IOException {
+    File content = new File(tempFolder, "content");
+    File deeper = new File(content, "nested/deeper");
+    deeper.mkdirs();
+    new File(content, "empty").mkdirs();
+    FileUtils.writeStringToFile(new File(content, ".hidden"), "hidden", "UTF-8");
+    FileUtils.writeStringToFile(new File(deeper, "c.txt"), "c", "UTF-8");
+    byte[] binary = new byte[100_000];
+    new Random(42).nextBytes(binary);
+    FileUtils.writeByteArrayToFile(new File(content, "nested/large.bin"), binary);
+    return content;
   }
 }
