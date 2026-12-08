@@ -1,6 +1,10 @@
+import "@/__tests__/__mocks__/muiTransitions";
+import "@/__tests__/__mocks__/imageCanvasMocks";
 import { ThemeProvider } from "@mui/material/styles";
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { silenceConsole } from "@/__tests__/helpers/silenceConsole";
 import SearchContext from "../../../../stores/contexts/Search";
 import type { Search as SearchInterface } from "../../../../stores/definitions/Search";
 import {
@@ -14,8 +18,10 @@ import {
   stubBlobFetch,
 } from "../../../../stores/models/__tests__/InventoryBaseRecord/imageMocking";
 import { makeMockSample, sampleAttrs } from "../../../../stores/models/__tests__/SampleModel/mocking";
+import { MixedInventoryBaseRecordCollection } from "../../../../stores/models/InventoryBaseRecordCollection";
 import type SampleModel from "../../../../stores/models/SampleModel";
 import materialTheme from "../../../../theme";
+import RsSet from "../../../../util/set";
 import Image from "../Image";
 
 vi.mock("../../../../common/InvApiService", async () => ({
@@ -40,6 +46,10 @@ class HeldFileReader {
   readAsDataURL(): void {
     HeldFileReader.reads.push(this);
   }
+  // The image editor reads its file this way; that read is not under test.
+  readAsBinaryString(): void {
+    queueMicrotask(() => this.finish("B"));
+  }
   finish(result: string): void {
     this.result = result;
     this.onload?.();
@@ -51,11 +61,11 @@ const searchContext = {
   differentSearchForSettingActiveResult: {} as SearchInterface,
 };
 
-function renderField(sample: SampleModel) {
+function renderField(fieldOwner: SampleModel | MixedInventoryBaseRecordCollection) {
   render(
     <ThemeProvider theme={materialTheme}>
       <SearchContext.Provider value={searchContext}>
-        <Image fieldOwner={sample} alt="preview" />
+        <Image fieldOwner={fieldOwner} alt="preview" />
       </SearchContext.Provider>
     </ThemeProvider>,
   );
@@ -98,6 +108,83 @@ describe("Image field with the real file picker", () => {
     expect(sample.image).toBe(blobUrlOf("/A"));
     expect(sample.newBase64Image).toBeNull();
     expect(mockRootStore.uiStore.setDirty).not.toHaveBeenCalled();
+  });
+
+  test("a crop still encoding across Cancel and a new edit is dropped", async () => {
+    const user = userEvent.setup();
+    const encodings: Array<BlobCallback> = [];
+    vi.spyOn(HTMLCanvasElement.prototype, "toBlob").mockImplementation((callback) => {
+      encodings.push(callback);
+    });
+    server.record = sampleAttrs({ _links: [{ link: "/A", rel: "image" }] });
+    const sample = makeMockSample();
+    await sample.fetchAdditionalInfo();
+    await images.resolve("/A");
+    await act(() => sample.setEditing(true));
+    renderField(sample);
+    await act(flush);
+
+    await user.click(screen.getByRole("button", { name: "common:imageEditingDialog.title" }));
+    const editor = await screen.findByRole("dialog");
+    await within(editor).findByRole("img");
+    await act(flush);
+    await user.click(within(editor).getByRole("button", { name: "common:imageEditingDialog.rotateClockwise" }));
+    await act(flush);
+    await user.click(within(editor).getByRole("button", { name: "common:actions.done" }));
+    expect(encodings).toHaveLength(1);
+
+    await act(() => sample.setEditing(false));
+    await act(() => sample.setEditing(true));
+    mockRootStore.uiStore.setDirty.mockClear();
+    act(() => encodings[0](new Blob(["C"], { type: "image/png" })));
+    await act(flush);
+
+    expect(HeldFileReader.reads).toHaveLength(0);
+    expect(scalings).toHaveLength(0);
+    expect(sample.image).toBe(blobUrlOf("/A"));
+    expect(sample.newBase64Image).toBeNull();
+    expect(mockRootStore.uiStore.setDirty).not.toHaveBeenCalled();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  test.each([
+    ["arrives", "resolve"],
+    ["fails", "reject"],
+  ] as const)("in preview mode, a placeholder is shown until the image %s", async (_, outcome) => {
+    server.record = sampleAttrs({ _links: [{ link: "/A", rel: "image" }] });
+    const sample = makeMockSample();
+    await sample.fetchAdditionalInfo();
+    renderField(sample);
+    expect(screen.getByRole("progressbar", { name: "inventory:fields.image.loading" })).toBeInTheDocument();
+    expect(screen.queryByText("common:values.noValue")).not.toBeInTheDocument();
+
+    const restoreConsole = silenceConsole(["error"], ["Could not load image for SA1"]);
+    await act(() => images[outcome]("/A"));
+    restoreConsole();
+
+    expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
+    if (outcome === "resolve") {
+      expect(screen.getByRole("img", { name: "preview" })).toBeInTheDocument();
+    } else {
+      expect(screen.getByText("common:values.noValue")).toBeVisible();
+    }
+  });
+
+  test("a disabled batch field shows how to set the image while images download", async () => {
+    const records = [];
+    for (const [id, link] of [
+      [1, "/A1"],
+      [2, "/A2"],
+    ] as const) {
+      server.record = sampleAttrs({ id, globalId: `SA${id}`, _links: [{ link, rel: "image" }] });
+      const record = makeMockSample({ id, globalId: `SA${id}` });
+      await record.fetchAdditionalInfo();
+      records.push(record);
+    }
+    renderField(new MixedInventoryBaseRecordCollection(new RsSet(records)));
+
+    expect(screen.getByText("Enable to set image for all items")).toBeVisible();
+    expect(screen.queryByText("common:values.noValue")).not.toBeInTheDocument();
   });
 
   test("a replacement can be chosen while the saved image is still downloading", async () => {
