@@ -95,14 +95,17 @@ function initCommentDialog() {
           var $saveButton = $(event.target).closest("button");
           var commentId = $dlg.data('id');
           var fieldId = $dlg.data('fieldId');
-          var comment = $('#commentText').val();
+          var $commentText = $('#commentText');
+          var comment = $commentText.val();
           var data = {
             fieldId: fieldId,
             commentId: commentId,
             comment: comment
           };
-          // a second Save while the request is in flight must not add the comment twice
+          // a second Save while the request is in flight must not add the comment twice, and text
+          // typed after Save would be lost when the dialog closes, so lock both until it settles
           $saveButton.prop("disabled", true);
+          $commentText.prop("readOnly", true);
           //Add a new comment content
           var jqxhr = $.post(createURL('/workspace/editor/structuredDocument/addComment'), data,
             function (data) {
@@ -120,6 +123,7 @@ function initCommentDialog() {
           jqxhr.always(function () {
             if (isSameOpening()) {
               $saveButton.prop("disabled", false);
+              $commentText.prop("readOnly", false);
             }
           });
         }
@@ -127,6 +131,7 @@ function initCommentDialog() {
       open: function () {
         $(this).data('opening', ++commentEditorOpenings);
         $(this).dialog('widget').find('.ui-dialog-buttonpane button').prop('disabled', false);
+        $('#commentText').prop('readOnly', false);
 
         var commentId = $(this).data('id');
         var revision = $(this).data('revision');
