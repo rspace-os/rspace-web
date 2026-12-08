@@ -1,6 +1,5 @@
 package com.researchspace.service;
 
-import com.researchspace.archive.model.IArchiveExportConfig;
 import com.researchspace.model.User;
 import com.researchspace.model.core.GlobalIdentifier;
 import com.researchspace.netfiles.NfsClient;
@@ -32,20 +31,4 @@ public interface NfsExportManager {
    */
   void checkLoggedAsStatusForFileSystemsInExportPlan(
       NfsExportPlan plan, Map<Long, NfsClient> nfsClients, User user);
-
-  /**
-   * Connects to filesystems and retrieve details of every nfs link from export plan object, then
-   * checks the archive export config filters (e.g. filesize/type) and add explanation messages for
-   * resources that will be skipped.
-   *
-   * <p>Updates plan.checkedNfsLinks property, and archive size limits properties.
-   *
-   * @param plan
-   * @param nfsClients
-   * @param archiveExportConfig
-   */
-  void scanFileSystemsForFoundNfsLinks(
-      NfsExportPlan plan,
-      Map<Long, NfsClient> nfsClients,
-      IArchiveExportConfig archiveExportConfig);
 }

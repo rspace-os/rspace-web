@@ -14,11 +14,11 @@ import com.researchspace.model.netfiles.NfsElement;
 import com.researchspace.model.netfiles.NfsFileStore;
 import com.researchspace.model.record.StructuredDocument;
 import com.researchspace.netfiles.NfsClient;
+import com.researchspace.netfiles.NfsExportLinkScanner;
 import com.researchspace.netfiles.NfsExportPlan;
 import com.researchspace.netfiles.NfsFileDetails;
 import com.researchspace.netfiles.NfsFolderDetails;
 import com.researchspace.netfiles.NfsTarget;
-import com.researchspace.service.impl.NfsExportManagerImpl;
 import java.util.Collections;
 import java.util.Map;
 import org.junit.jupiter.api.AfterEach;
@@ -138,7 +138,7 @@ public class NfsExportControllerMVCIT extends MVCTestBase {
     assertThat(fullPlan.getFoundFileSystems().get(0).getCheckedNfsLinkMessages())
         .hasSize(1); // from skipped subfolder
     assertEquals(
-        messageSource.getMessage(NfsExportManagerImpl.SUBFOLDER_NOT_INCLUDED_MSG_KEY),
+        messageSource.getMessage(NfsExportLinkScanner.SUBFOLDER_NOT_INCLUDED_MSG_KEY),
         fullPlan.getCheckedNfsLinkMessages().values().iterator().next());
 
     // let's re-generate full export plan and ensure the results are the same
