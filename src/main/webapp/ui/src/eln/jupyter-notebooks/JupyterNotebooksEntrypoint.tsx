@@ -138,21 +138,28 @@ function disposeDetachedWrappers() {
 }
 
 async function loadNotebooks(wrapperDiv: HTMLElement, state: WrapperState) {
-  const isOwned = () => !state.disposed && wrapperDiv.isConnected;
   state.status = "loading";
+  wrapperDiv.setAttribute("aria-busy", "true");
+  try {
+    await fillWrapper(wrapperDiv, state);
+  } finally {
+    wrapperDiv.removeAttribute("aria-busy");
+  }
+}
+
+async function fillWrapper(wrapperDiv: HTMLElement, state: WrapperState) {
+  const isOwned = () => !state.disposed && wrapperDiv.isConnected;
   const status = document.createElement("div");
   status.setAttribute("role", "status");
-  status.setAttribute("aria-busy", "true");
   wrapperDiv.append(status);
-
-  await i18n.loadNamespaces("workspace");
-  if (!isOwned()) {
-    return;
-  }
-  status.textContent = i18n.t("workspace:jupyterNotebooks.loading");
 
   let viewer: typeof import("./JupyterNotebookViewer");
   try {
+    await i18n.loadNamespaces("workspace");
+    if (!isOwned()) {
+      return;
+    }
+    status.textContent = i18n.t("workspace:jupyterNotebooks.loading");
     viewer = await import("./JupyterNotebookViewer");
   } catch (error) {
     if (!isOwned()) {
