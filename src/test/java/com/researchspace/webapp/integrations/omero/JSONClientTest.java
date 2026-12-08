@@ -34,7 +34,6 @@ import java.util.List;
 import java.util.Map;
 import lombok.SneakyThrows;
 import org.apache.http.HttpHost;
-import org.apache.http.client.ClientProtocolException;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -155,9 +154,11 @@ public class JSONClientTest {
     try {
       elsewhere.get("/secret/").respond("secret");
       mockServer.get("/thumb/5/96/").redirect(elsewhere.getBaseUrl() + "/secret/");
-      assertThrows(
-          ClientProtocolException.class,
-          () -> jsonClient.getRenderedThumbnail(baseUrl + "/thumb/", 5, 96));
+      JSONClient.RedirectRefusedException e =
+          assertThrows(
+              JSONClient.RedirectRefusedException.class,
+              () -> jsonClient.getRenderedThumbnail(baseUrl + "/thumb/", 5, 96));
+      assertThat(e.getMessage()).contains(elsewhere.getBaseUrl(), "omero.api.url");
     } finally {
       elsewhere.stop();
     }

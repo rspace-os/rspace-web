@@ -562,12 +562,21 @@ public class JSONClient {
         throws ProtocolException {
       URI location = super.getLocationURI(request, response, context);
       if (!sameServer(server, URIUtils.extractHost(location))) {
-        throw new ProtocolException(
-            "OMERO redirected to another server: "
-                + location
-                + ". Check that omero.api.url uses the scheme, host and port OMERO is served on.");
+        // unchecked, because HttpClient wraps a ProtocolException in a ClientProtocolException
+        // that has no message, but passes unchecked exceptions through unchanged
+        throw new RedirectRefusedException(location);
       }
       return location;
+    }
+  }
+
+  /** OMERO redirected a request away from the configured server. */
+  public static class RedirectRefusedException extends IllegalStateException {
+    RedirectRefusedException(URI location) {
+      super(
+          "OMERO redirected to another server: "
+              + location
+              + ". Check that omero.api.url uses the scheme, host and port OMERO is served on.");
     }
   }
 

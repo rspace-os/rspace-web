@@ -5727,6 +5727,7 @@ export default interface Resources {
           "credentialsDelimiter": "An OMERO username or password may not contain \"{0}\".",
           "login": "Could not log in to OMERO: {0}",
           "notConnected": "You are not connected to OMERO. Connect from the Apps page.",
+          "redirectedElsewhere": "OMERO answered from a different address than the one RSpace is configured to use. Please contact an administrator.",
           "rejectedCredentials": "OMERO rejected these credentials. Check your username and password.",
           "unknownServer": "RSpace is configured for an OMERO server named \"{0}\", which this OMERO instance does not offer. Please contact an administrator."
         }
