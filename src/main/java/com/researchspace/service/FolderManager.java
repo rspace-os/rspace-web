@@ -22,12 +22,6 @@ import org.apache.shiro.authz.AuthorizationException;
 public interface FolderManager {
 
   /**
-   * Calls to any method which could create an API_INBOX, should be inside a synchronized block
-   * which locks on this object.
-   */
-  Object API_INBOX_LOCK = new Object();
-
-  /**
    * Equivalent to getFolder(folderID, user, false). <br>
    * Throws ObjectRetrievalFailureException Runtime Exception is thrown if nothing is found, or
    * AuthorizationException if user can't read the folder.
@@ -260,11 +254,12 @@ public interface FolderManager {
   Folder getTemplateFolderForUser(User user);
 
   /**
-   * All use of this method must be inside a synchronized block else duplicate API_INBOX can be
-   * created. Synchronized blocks should use the API_INBOX_LOCK object. Synchonizing this method
-   * itself will not create thread safety, as this method is a transaction boundary, and the Spring
-   * Proxy that opens transactions will allow multiple threads to open transactions before any
-   * thread reaches the synchonized method of the underlying class.
+   * Callers that may create an API inbox must go through {@link
+   * com.researchspace.service.impl.ApiUploadTargetFolderLocator}, outside any transaction, else
+   * duplicate API inboxes can be created. Synchonizing this method itself will not create thread
+   * safety, as this method is a transaction boundary, and the Spring Proxy that opens transactions
+   * will allow multiple threads to open transactions before any thread reaches the synchonized
+   * method of the underlying class.
    *
    * <p>Locates a folder to which API-generated content should be added:
    *

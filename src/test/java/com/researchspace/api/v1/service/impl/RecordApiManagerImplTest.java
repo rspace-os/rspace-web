@@ -12,9 +12,9 @@ import com.researchspace.model.User;
 import com.researchspace.model.record.Folder;
 import com.researchspace.model.record.RSForm;
 import com.researchspace.service.DocumentTagManager;
-import com.researchspace.service.FolderManager;
 import com.researchspace.service.MessageSourceUtils;
 import com.researchspace.service.RecordManager;
+import com.researchspace.service.impl.ApiUploadTargetFolderLocator;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -25,7 +25,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 class RecordApiManagerImplTest {
 
   @Mock private RecordManager recordManager;
-  @Mock private FolderManager folderManager;
+  @Mock private ApiUploadTargetFolderLocator folderLocator;
   @Mock private MessageSourceUtils messages;
   @Mock private DocumentTagManager documentTagManager;
   @InjectMocks private RecordApiManagerImpl manager;
@@ -38,7 +38,7 @@ class RecordApiManagerImplTest {
     form.setId(42L);
     Folder targetFolder = new Folder();
     targetFolder.setId(23L);
-    when(folderManager.getApiUploadTargetFolder("", user, null)).thenReturn(targetFolder);
+    when(folderLocator.getApiUploadTargetFolder("", user, null)).thenReturn(targetFolder);
     when(messages.getResourceNotFoundMessage("Form", 42L)).thenReturn("form unavailable");
 
     IllegalArgumentException exception =
@@ -62,6 +62,6 @@ class RecordApiManagerImplTest {
             () -> manager.createNewDocument(document, new RSForm(), user));
 
     assertSame(rejection, exception);
-    verifyNoInteractions(folderManager, recordManager);
+    verifyNoInteractions(folderLocator, recordManager);
   }
 }
