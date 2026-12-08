@@ -1948,7 +1948,8 @@ function changeOrder() {
           }, function (response) {
             if (response.data) {
               RS.confirm(RS.msg("legacyjs.workspace.form.fieldsReorderedMessage"), "success", 3000);
-              location.href = "/workspace/editor/form/edit/" + recordId;
+              // a published form's lock is on its own id, not the temporary copy's (recordId)
+              location.href = createURL("/workspace/editor/form/edit/" + (lockedFormId || recordId));
             }
           });
 
