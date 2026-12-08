@@ -221,18 +221,30 @@ public class EcatMediaFactoryTest {
     }
   }
 
-  static Stream<File> testImages() {
-    File resources = new File("src/test/resources/TestResources");
-    return Stream.of(resources, new File(resources, "testimages"))
-        .flatMap(dir -> Arrays.stream(dir.listFiles()))
-        .filter(f -> f.getName().toLowerCase().matches(".*\\.(png|gif|bmp|jpe?g|tiff?)$"))
-        .sorted();
+  static Stream<File> testImages() throws IOException {
+    try (Stream<Path> files = Files.walk(RSpaceTestUtils.getResource("").toPath())) {
+      return files
+          .map(Path::toFile)
+          .filter(f -> f.getName().toLowerCase().matches(".*\\.(png|gif|bmp|jpe?g|tiff?)$"))
+          .sorted()
+          .toList()
+          .stream();
+    }
   }
 
   @ParameterizedTest
   @MethodSource("testImages")
-  public void readDimensionMatchesOldRoutine(File image) throws Exception {
-    assertEquals(oldDimensionRoutine(image), impl.readDimension(image));
+  public void readDimensionMatchesOldRoutine(File image) {
+    assertEquals(
+        outcome(() -> oldDimensionRoutine(image)), outcome(() -> impl.readDimension(image)));
+  }
+
+  @Test
+  public void bmpDimensionMatchesOldRoutine(@TempDir Path tmp) throws Exception {
+    File bmp = tmp.resolve("image.bmp").toFile();
+    assertTrue(ImageIO.write(new BufferedImage(30, 20, BufferedImage.TYPE_INT_RGB), "bmp", bmp));
+    assertEquals(new Dimension(30, 20), oldDimensionRoutine(bmp));
+    assertEquals(new Dimension(30, 20), impl.readDimension(bmp));
   }
 
   @Test
