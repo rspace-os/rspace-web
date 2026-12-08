@@ -27,7 +27,11 @@ import com.researchspace.model.permissions.PermissionType;
 import com.researchspace.service.MessageSourceUtils;
 import com.researchspace.service.UserManager;
 import jakarta.ws.rs.NotFoundException;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -52,21 +56,40 @@ public class InventoryPermissionUtils {
    *     belonging to one of current user's group
    */
   public List<String> getUsernameOfUserAndAllMembersOfTheirGroups(User user) {
-    return Stream.concat(
-            Stream.of(user.getUsername()),
-            user.getGroups().stream().flatMap(g -> g.getMembers().stream()).map(User::getUsername))
-        .distinct()
-        .collect(Collectors.toList());
+    return new ArrayList<>(groupMemberUsernameSet(user));
   }
 
-  private List<String> getUsernamesOfGroupMembersWhereUserIsPIorLA(User user) {
-    return user.getUserGroups().stream()
-        .filter(ug -> ug.isPIRole() || (ug.isAdminRole() && ug.isAdminViewDocsEnabled()))
-        .map(UserGroup::getGroup)
-        .flatMap(g -> g.getMembers().stream())
-        .map(User::getUsername)
-        .distinct()
-        .collect(Collectors.toList());
+  private Set<String> groupMemberUsernameSet(User user) {
+    Supplier<Set<String>> loader =
+        () ->
+            toUsernameSet(
+                Stream.concat(
+                    Stream.of(user.getUsername()),
+                    user.getGroups().stream()
+                        .flatMap(g -> g.getMembers().stream())
+                        .map(User::getUsername)));
+    return InventoryPermissionRequestMemo.current()
+        .map(memo -> memo.groupMemberUsernames(user.getUsername(), loader))
+        .orElseGet(loader);
+  }
+
+  private Set<String> piOrLaGroupMemberUsernameSet(User user) {
+    Supplier<Set<String>> loader =
+        () ->
+            toUsernameSet(
+                user.getUserGroups().stream()
+                    .filter(
+                        ug -> ug.isPIRole() || (ug.isAdminRole() && ug.isAdminViewDocsEnabled()))
+                    .map(UserGroup::getGroup)
+                    .flatMap(g -> g.getMembers().stream())
+                    .map(User::getUsername));
+    return InventoryPermissionRequestMemo.current()
+        .map(memo -> memo.piOrLaGroupMemberUsernames(user.getUsername(), loader))
+        .orElseGet(loader);
+  }
+
+  private static Set<String> toUsernameSet(Stream<String> usernames) {
+    return usernames.collect(Collectors.toCollection(LinkedHashSet::new));
   }
 
   public boolean isInventoryOwnerReadableByUser(String owner, User user) {
@@ -78,14 +101,18 @@ public class InventoryPermissionUtils {
     }
     // FIXME another case is PI who can access group members' items, and that's it - for regular
     // users access needs to be decided by sharingMode, not by being group member with owner
-    return getUsernameOfUserAndAllMembersOfTheirGroups(user).contains(owner);
+    return groupMemberUsernameSet(user).contains(owner);
   }
 
   public List<String> getOwnersVisibleWithUserRole(User user) {
+    return new ArrayList<>(ownersVisibleWithUserRoleSet(user));
+  }
+
+  private Set<String> ownersVisibleWithUserRoleSet(User user) {
     if (user.hasRole(Role.ADMIN_ROLE)) {
       return getCommunityMemberUnamesForCommunityAdmin(user);
     }
-    return getUsernamesOfGroupMembersWhereUserIsPIorLA(user);
+    return piOrLaGroupMemberUsernameSet(user);
   }
 
   public boolean canUserReadInventoryRecord(GlobalIdentifier invRecOid, User user) {
@@ -126,8 +153,7 @@ public class InventoryPermissionUtils {
     boolean result = false;
     if (InventorySharingMode.OWNER_GROUPS.equals(recordForPermissionCheck.getSharingMode())) {
       result =
-          getUsernameOfUserAndAllMembersOfTheirGroups(user)
-              .contains(recordForPermissionCheck.getOwner().getUsername());
+          groupMemberUsernameSet(user).contains(recordForPermissionCheck.getOwner().getUsername());
     } else {
       result = isUserInWhitelistedGroupForRecord(recordForPermissionCheck, user);
     }
@@ -135,7 +161,7 @@ public class InventoryPermissionUtils {
   }
 
   private boolean canViewWithUserRole(InventoryRecord record, User user) {
-    return getOwnersVisibleWithUserRole(user).contains(record.getOwner().getUsername());
+    return ownersVisibleWithUserRoleSet(user).contains(record.getOwner().getUsername());
   }
 
   private boolean canAccessAsSystemOrCommunityAdmin(String userToAccess, User currentUser) {
@@ -149,17 +175,22 @@ public class InventoryPermissionUtils {
   }
 
   private boolean isItemOwnerWithinAdminCommunity(String ownerUsername, User commAdmin) {
-    List<String> communityMemberUnames = getCommunityMemberUnamesForCommunityAdmin(commAdmin);
-    return communityMemberUnames.contains(ownerUsername);
+    return getCommunityMemberUnamesForCommunityAdmin(commAdmin).contains(ownerUsername);
   }
 
-  private List<String> getCommunityMemberUnamesForCommunityAdmin(User commAdmin) {
-    return Stream.concat(
-            Stream.of(commAdmin.getUsername()),
-            userMgr.getAllUsersInAdminsCommunity(commAdmin.getUsername()).stream()
-                .map(User::getUsername))
-        .distinct()
-        .collect(Collectors.toList());
+  /** The admin first, then the members of their community; memoised per request. */
+  private Set<String> getCommunityMemberUnamesForCommunityAdmin(User commAdmin) {
+    String adminUsername = commAdmin.getUsername();
+    Supplier<Set<String>> loader =
+        () ->
+            toUsernameSet(
+                Stream.concat(
+                    Stream.of(adminUsername),
+                    userMgr.getAllUsersInAdminsCommunity(adminUsername).stream()
+                        .map(User::getUsername)));
+    return InventoryPermissionRequestMemo.current()
+        .map(memo -> memo.communityMemberUsernames(adminUsername, loader))
+        .orElseGet(loader);
   }
 
   private boolean isContainerRelatedReadAccessAllowed(InventoryRecord record, User user) {
