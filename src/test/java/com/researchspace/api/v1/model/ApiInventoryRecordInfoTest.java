@@ -212,7 +212,7 @@ public class ApiInventoryRecordInfoTest {
   }
 
   private static final UriComponentsBuilder BASE_URL =
-      UriComponentsBuilder.fromHttpUrl("http://localhost:8080/api/inventory/v1");
+      UriComponentsBuilder.fromUriString("http://localhost:8080/api/inventory/v1");
 
   private ApiInventoryRecordInfo imagedRecord() {
     ApiInventoryRecordInfo rec =

@@ -81,7 +81,7 @@ public class DNAViewerControllerTest {
     ResponseEntity<byte[]> bytes =
         dnaController.getPngView(1L, GeneratePngMapConfig.builder().build());
     assertThat(bytes.getBody()).hasSize(3);
-    assertEquals(200, bytes.getStatusCodeValue());
+    assertEquals(200, bytes.getStatusCode().value());
   }
 
   @Test
@@ -93,7 +93,7 @@ public class DNAViewerControllerTest {
     assertThat(new String(bytes.getBody(), "UTF-8"))
         .as(new String(bytes.getBody(), "UTF-8"))
         .startsWith(messages.getMessage("connect.snapgene.errors.webserviceNoDetails"));
-    assertEquals(HttpStatus.BAD_REQUEST.value(), bytes.getStatusCodeValue());
+    assertEquals(HttpStatus.BAD_REQUEST.value(), bytes.getStatusCode().value());
   }
 
   @Test
@@ -104,7 +104,7 @@ public class DNAViewerControllerTest {
     assertThat(bytes.getBody())
         .as(bytes.getBody())
         .startsWith(messages.getMessage("connect.snapgene.errors.webserviceNoDetails"));
-    assertEquals(HttpStatus.NOT_FOUND.value(), bytes.getStatusCodeValue());
+    assertEquals(HttpStatus.NOT_FOUND.value(), bytes.getStatusCode().value());
   }
 
   @Test
@@ -113,7 +113,7 @@ public class DNAViewerControllerTest {
     mockSuccessfulSnapgeneStatus(HttpStatus.OK);
     ResponseEntity<String> bytes = dnaController.status();
     assertEquals("{\"json\": \"someData\"}", bytes.getBody());
-    assertEquals(200, bytes.getStatusCodeValue());
+    assertEquals(200, bytes.getStatusCode().value());
   }
 
   @Test
@@ -124,7 +124,7 @@ public class DNAViewerControllerTest {
     verify(wsClient).status();
     assertEquals(
         messages.getMessage("connect.snapgene.errors.webserviceNoDetails"), bytes.getBody());
-    assertEquals(HttpStatus.FAILED_DEPENDENCY.value(), bytes.getStatusCodeValue());
+    assertEquals(HttpStatus.FAILED_DEPENDENCY.value(), bytes.getStatusCode().value());
   }
 
   @Test
@@ -134,7 +134,7 @@ public class DNAViewerControllerTest {
     ResponseEntity<String> bytes = dnaController.status();
     verifyNoInteractions(wsClient);
     assertEquals("Snapgene not allowed", bytes.getBody());
-    assertEquals(200, bytes.getStatusCodeValue());
+    assertEquals(200, bytes.getStatusCode().value());
   }
 
   @Test
@@ -144,7 +144,7 @@ public class DNAViewerControllerTest {
     ResponseEntity<String> bytes = dnaController.status();
     verifyNoInteractions(wsClient);
     assertEquals("Snapgene not allowed", bytes.getBody());
-    assertEquals(HttpStatus.OK.value(), bytes.getStatusCodeValue());
+    assertEquals(HttpStatus.OK.value(), bytes.getStatusCode().value());
   }
 
   @Test

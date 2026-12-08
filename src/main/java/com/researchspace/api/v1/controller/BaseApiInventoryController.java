@@ -64,7 +64,7 @@ public class BaseApiInventoryController extends BaseApiController {
   protected @Autowired BasketApiManager basketApiMgr;
 
   protected UriComponentsBuilder getInventoryApiBaseURIBuilder() {
-    return UriComponentsBuilder.fromHttpUrl(getServerURL()).path(API_INVENTORY_V1);
+    return UriComponentsBuilder.fromUriString(getServerURL()).path(API_INVENTORY_V1);
   }
 
   protected void setLinksInInventoryRecordInfoList(List<? extends ApiInventoryRecordInfo> result) {
