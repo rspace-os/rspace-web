@@ -2,12 +2,11 @@ import { ThemeProvider } from "@mui/material/styles";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { silenceConsole } from "../../../__tests__/helpers/silenceConsole";
-import { sampleAttrs } from "../../../stores/models/__tests__/SampleModel/mocking";
-import { subsampleAttrs } from "../../../stores/models/__tests__/SubSampleModel/mocking";
-import { ListOfMaterials } from "../../../stores/models/MaterialsModel";
+import type { ListOfMaterials } from "../../../stores/models/MaterialsModel";
 import SubSampleModel from "../../../stores/models/SubSampleModel";
 import materialTheme from "../../../theme";
 import PrintedMaterialsListing from "../PrintedMaterialsListing";
+import { makeListOfMaterials } from "./PrintedMaterialsListing.story";
 
 vi.mock("../../../common/InvApiService", () => ({ default: {} }));
 vi.mock("../../../stores/stores/getRootStore", () => ({
@@ -24,27 +23,6 @@ vi.mock("../../../stores/stores/getRootStore", () => ({
     materialsStore: { canEdit: false },
   }),
 }));
-
-const makeList = (id: number, name: string, count: number): ListOfMaterials =>
-  new ListOfMaterials({
-    id,
-    name,
-    description: `${name} description`,
-    elnFieldId: 11,
-    materials: Array.from({ length: count }, (_, i) => {
-      const n = id * 100 + i;
-      return {
-        invRec: subsampleAttrs({
-          id: n,
-          globalId: `SS${n}`,
-          name: `Subsample ${n}`,
-          sample: sampleAttrs({ id: n, globalId: `SA${n}` }),
-          quantity: { numericValue: 10, unitId: 3 },
-        }),
-        usedQuantity: { numericValue: 2, unitId: 3 },
-      };
-    }),
-  });
 
 const renderListing = (lists: Array<ListOfMaterials>) =>
   render(
@@ -84,7 +62,7 @@ describe("PrintedMaterialsListing", () => {
   });
 
   test("renders no material rows until printing starts", () => {
-    renderListing([makeList(1, "List one", 3)]);
+    renderListing([makeListOfMaterials(1, "List one", 3)]);
     expect(hiddenRows()).toHaveLength(0);
   });
 
@@ -98,7 +76,7 @@ describe("PrintedMaterialsListing", () => {
     });
 
     test("renders every list and material synchronously, and removes them on afterprint", () => {
-      renderListing([makeList(1, "List one", 3), makeList(2, "List two", 2)]);
+      renderListing([makeListOfMaterials(1, "List one", 3), makeListOfMaterials(2, "List two", 2)]);
 
       window.dispatchEvent(new Event("beforeprint"));
 
@@ -117,7 +95,7 @@ describe("PrintedMaterialsListing", () => {
       render(
         <ThemeProvider theme={materialTheme}>
           <button type="button" aria-label="Print" onClick={() => window.dispatchEvent(new Event("beforeprint"))} />
-          <PrintedMaterialsListing listsOfMaterials={[makeList(1, "List one", 3)]} />
+          <PrintedMaterialsListing listsOfMaterials={[makeListOfMaterials(1, "List one", 3)]} />
         </ThemeProvider>,
       );
 
@@ -129,33 +107,56 @@ describe("PrintedMaterialsListing", () => {
     });
   });
 
-  test("a print media change mounts and unmounts the copy", () => {
+  test("a print media change mounts the copy synchronously and unmounts it", () => {
     const media = mockPrintMediaQuery();
-    renderListing([makeList(1, "List one", 3)]);
+    renderListing([makeListOfMaterials(1, "List one", 3)]);
     expect(hiddenRows()).toHaveLength(0);
 
+    const restoreConsole = silenceConsole(["error"], ["not wrapped in act"]);
+    media.change(true);
+    expect(hiddenRows()).toHaveLength(1 + 3);
+    restoreConsole();
+
+    act(() => media.change(false));
+    expect(hiddenRows()).toHaveLength(0);
+  });
+
+  test("afterprint keeps the copy while print media still matches", () => {
+    const media = mockPrintMediaQuery();
+    renderListing([makeListOfMaterials(1, "List one", 3)]);
     act(() => media.change(true));
+
+    act(() => window.dispatchEvent(new Event("beforeprint")));
+    act(() => window.dispatchEvent(new Event("afterprint")));
     expect(hiddenRows()).toHaveLength(1 + 3);
 
     act(() => media.change(false));
     expect(hiddenRows()).toHaveLength(0);
   });
 
-  test("removes its print listeners on unmount", () => {
+  test("removes the print listeners it added on unmount", () => {
     const media = mockPrintMediaQuery();
+    const addEventListener = vi.spyOn(window, "addEventListener");
     const removeEventListener = vi.spyOn(window, "removeEventListener");
-    const { unmount } = renderListing([makeList(1, "List one", 3)]);
+    const { unmount } = renderListing([makeListOfMaterials(1, "List one", 3)]);
+    const added = (type: string) => addEventListener.mock.calls.find(([t]) => t === type)?.[1];
+    const beforePrint = added("beforeprint");
+    const afterPrint = added("afterprint");
+    const [, mediaChange] = media.query.addEventListener.mock.calls[0];
 
     unmount();
 
-    expect(removeEventListener).toHaveBeenCalledWith("beforeprint", expect.any(Function));
-    expect(removeEventListener).toHaveBeenCalledWith("afterprint", expect.any(Function));
-    expect(media.query.removeEventListener).toHaveBeenCalledWith("change", expect.any(Function));
+    expect(beforePrint).toBeDefined();
+    expect(afterPrint).toBeDefined();
+    expect(removeEventListener).toHaveBeenCalledWith("beforeprint", beforePrint);
+    expect(removeEventListener).toHaveBeenCalledWith("afterprint", afterPrint);
+    expect(media.query.removeEventListener).toHaveBeenCalledWith("change", mediaChange);
+    addEventListener.mockRestore();
     removeEventListener.mockRestore();
   });
 
   test("printing during an unsaved quantity edit keeps cancel working", () => {
-    const list = makeList(1, "List one", 1);
+    const list = makeListOfMaterials(1, "List one", 1);
     const [material] = list.materials;
     const record = material.invRec;
     if (!(record instanceof SubSampleModel)) throw new Error("expected a subsample");
