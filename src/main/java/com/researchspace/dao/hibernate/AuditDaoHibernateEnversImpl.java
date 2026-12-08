@@ -17,6 +17,7 @@ import com.researchspace.model.audit.AuditedRecord;
 import com.researchspace.model.dtos.RevisionSearchCriteria;
 import com.researchspace.model.record.BaseRecord;
 import com.researchspace.model.record.Folder;
+import com.researchspace.model.record.RSForm;
 import com.researchspace.model.record.RecordToFolder;
 import com.researchspace.model.record.StructuredDocument;
 import com.researchspace.model.sort.DeletedRecordSort;
@@ -24,9 +25,15 @@ import java.lang.reflect.InvocationTargetException;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Map.Entry;
+import java.util.Optional;
+import java.util.Set;
+import org.apache.commons.collections4.ListUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.hibernate.Session;
 import org.hibernate.SessionFactory;
@@ -53,6 +60,7 @@ public class AuditDaoHibernateEnversImpl implements AuditDao {
   public static final String DELETED = "deleted";
   public static final String EDIT_INFO_MODIFIED_BY = "editInfo_modifiedBy";
   public static final String EDIT_INFO_MODIFICATION_DATE = "editInfo_modificationDate";
+  static final int MAX_REVISIONS_PER_FORM_QUERY = 1000;
   private @Autowired SessionFactory sessionFactory;
 
   private final Logger log = LoggerFactory.getLogger(getClass());
@@ -196,8 +204,6 @@ public class AuditDaoHibernateEnversImpl implements AuditDao {
   public List<AuditedRecord> getRevisionsForDocument(
       StructuredDocument doc, PaginationCriteria<AuditedRecord> pgCrit) {
     AuditReader auditReader = getAuditReader();
-
-    List<AuditedRecord> auditedRecords = new ArrayList<>();
     Long id = doc.getId();
 
     int maxResults = Integer.MAX_VALUE;
@@ -211,35 +217,179 @@ public class AuditDaoHibernateEnversImpl implements AuditDao {
         auditReader
             .createQuery()
             .forRevisionsOfEntity(StructuredDocument.class, false, true)
-            .addProjection(AuditEntity.revisionNumber())
             .add(AuditEntity.id().eq(id))
+            .add(AuditEntity.revisionType().ne(RevisionType.DEL))
+            .addOrder(AuditEntity.revisionNumber().asc())
             .setFirstResult(firstResult)
             .setMaxResults(maxResults);
 
-    List<Number> revisions;
-
     if (pgCrit != null && pgCrit.getSearchCriteria() != null) {
-      FilterCriteria searchCriteria = pgCrit.getSearchCriteria();
       try {
-        AuditQuery withSearchCriteria = addSearchCriteria(searchCriteria, auditQuery);
-        revisions = typedAuditResults(withSearchCriteria, Number.class);
+        addSearchCriteria(pgCrit.getSearchCriteria(), auditQuery);
       } catch (IllegalAccessException | InvocationTargetException | NoSuchMethodException e) {
         return logAndReturnEmptyList(e);
       }
-    } else {
-      revisions = typedAuditResults(auditQuery, Number.class);
     }
 
-    for (Number revisionNumber : revisions) {
-      StructuredDocument sd =
-          auditReader.find(StructuredDocument.class, doc.getId(), revisionNumber);
-      // initialise for perm checking
-      sd.getForm().getName();
+    Map<Integer, StructuredDocument> docsByRevision = new LinkedHashMap<>();
+    for (Object result : auditQuery.getResultList()) {
+      Object[] row = Object[].class.cast(result);
+      docsByRevision.put(
+          DefaultRevisionEntity.class.cast(row[1]).getId(), StructuredDocument.class.cast(row[0]));
+    }
+    if (docsByRevision.isEmpty()) {
+      return new ArrayList<>();
+    }
+
+    List<Integer> revisions = new ArrayList<>(docsByRevision.keySet());
+    Map<Integer, FormRow> formRows = loadFormRows(id, revisions);
+    Set<FormRevisionKey> pairs = new LinkedHashSet<>();
+    for (FormRow formRow : formRows.values()) {
+      formRow.bulkKey().ifPresent(pairs::add);
+    }
+    Map<FormRevisionKey, RSForm> formVersions =
+        pairs.isEmpty() ? Collections.emptyMap() : loadFormVersions(pairs);
+    FormAssignment assignment = assignFormVersions(revisions, formRows, formVersions);
+
+    for (Entry<Integer, RSForm> bulk : assignment.bulk().entrySet()) {
+      docsByRevision.get(bulk.getKey()).setForm(bulk.getValue());
+    }
+    if (!assignment.fallback().isEmpty()) {
+      log.warn(
+          "Document {}: {} revision(s) have no usable audited form version; resolving them one"
+              + " by one",
+          id,
+          assignment.fallback().size());
+      for (Integer revision : assignment.fallback()) {
+        StructuredDocument sd = auditReader.find(StructuredDocument.class, id, revision);
+        // initialise for perm checking
+        sd.getForm().getName();
+        docsByRevision.put(revision, sd);
+      }
+    }
+
+    List<AuditedRecord> auditedRecords = new ArrayList<>();
+    for (Entry<Integer, StructuredDocument> entry : docsByRevision.entrySet()) {
+      StructuredDocument sd = entry.getValue();
       sd.getOwner().getUsername();
-      auditedRecords.add(new AuditedRecord(sd, revisionNumber));
+      auditedRecords.add(new AuditedRecord(sd, entry.getKey()));
     }
-
     return auditedRecords;
+  }
+
+  /** A form id and the revision of one of its audit rows. */
+  public record FormRevisionKey(Long formId, Integer revision) {}
+
+  /**
+   * One document revision's form, as Envers resolves it: the latest form audit row at or below the
+   * document revision. {@code formRevision} is null when the form has no such row.
+   */
+  record FormRow(Long formId, Integer formRevision, Integer formRevType) {
+
+    /** The form version to load in bulk, or empty when Envers resolves no usable form. */
+    Optional<FormRevisionKey> bulkKey() {
+      if (formId == null
+          || formRevision == null
+          || Integer.valueOf(RevisionType.DEL.getRepresentation()).equals(formRevType)) {
+        return Optional.empty();
+      }
+      return Optional.of(new FormRevisionKey(formId, formRevision));
+    }
+  }
+
+  /** Bulk-resolved forms by document revision, and the revisions left to per-row Envers reads. */
+  record FormAssignment(Map<Integer, RSForm> bulk, List<Integer> fallback) {}
+
+  static FormAssignment assignFormVersions(
+      List<Integer> revisions,
+      Map<Integer, FormRow> formRows,
+      Map<FormRevisionKey, RSForm> formVersions) {
+    Map<Integer, RSForm> bulk = new LinkedHashMap<>();
+    List<Integer> fallback = new ArrayList<>();
+    for (Integer revision : revisions) {
+      RSForm form =
+          Optional.ofNullable(formRows.get(revision))
+              .flatMap(FormRow::bulkKey)
+              .map(formVersions::get)
+              .orElse(null);
+      if (form == null) {
+        fallback.add(revision);
+      } else {
+        bulk.put(revision, form);
+      }
+    }
+    return new FormAssignment(bulk, fallback);
+  }
+
+  static List<List<Integer>> chunkRevisions(List<Integer> revisions) {
+    return ListUtils.partition(revisions, MAX_REVISIONS_PER_FORM_QUERY);
+  }
+
+  /*
+   * Same rule as Envers' default audit strategy: take the form's latest audit row at or below the
+   * document revision, then look at its type.
+   */
+  private Map<Integer, FormRow> loadFormRows(Long docId, List<Integer> revisions) {
+    Map<Integer, FormRow> rows = new HashMap<>();
+    for (List<Integer> chunk : chunkRevisions(revisions)) {
+      List<Object[]> results =
+          sessionFactory
+              .getCurrentSession()
+              .createNativeQuery(
+                  "select sd.REV, sd.form_id, f.REV as formRev, f.REVTYPE as formRevType"
+                      + " from StructuredDocument_AUD sd"
+                      + " left join RSForm_AUD f on f.id = sd.form_id and f.REV ="
+                      + " (select max(f2.REV) from RSForm_AUD f2"
+                      + " where f2.id = sd.form_id and f2.REV <= sd.REV)"
+                      + " where sd.id = :docId and sd.REV in (:revs)",
+                  Object[].class)
+              .setParameter("docId", docId)
+              .setParameterList("revs", chunk)
+              .list();
+      for (Object[] row : results) {
+        rows.put(
+            toInteger(row[0]),
+            new FormRow(
+                row[1] == null ? null : ((Number) row[1]).longValue(),
+                toInteger(row[2]),
+                toInteger(row[3])));
+      }
+    }
+    return rows;
+  }
+
+  private static Integer toInteger(Object value) {
+    return value == null ? null : ((Number) value).intValue();
+  }
+
+  /**
+   * Loads exactly the requested form versions, keyed by form id and revision.
+   *
+   * @param pairs form id and revision pairs; must not be empty
+   * @return the audited forms found, at most one per requested pair
+   */
+  public Map<FormRevisionKey, RSForm> loadFormVersions(Set<FormRevisionKey> pairs) {
+    AuditDisjunction anyPair = AuditEntity.disjunction();
+    for (FormRevisionKey pair : pairs) {
+      anyPair.add(
+          AuditEntity.conjunction()
+              .add(AuditEntity.id().eq(pair.formId()))
+              .add(AuditEntity.revisionNumber().eq(pair.revision())));
+    }
+    AuditQuery query =
+        getAuditReader()
+            .createQuery()
+            .forRevisionsOfEntity(RSForm.class, false, false)
+            .add(anyPair);
+    Map<FormRevisionKey, RSForm> versions = new HashMap<>();
+    for (Object result : query.getResultList()) {
+      Object[] row = Object[].class.cast(result);
+      RSForm form = RSForm.class.cast(row[0]);
+      versions.put(
+          new FormRevisionKey(form.getId(), DefaultRevisionEntity.class.cast(row[1]).getId()),
+          form);
+    }
+    return versions;
   }
 
   private static AuditQuery addSearchCriteria(FilterCriteria searchCriteria, AuditQuery auditQuery)
@@ -412,7 +562,8 @@ public class AuditDaoHibernateEnversImpl implements AuditDao {
         ar.createQuery()
             .forRevisionsOfEntity(StructuredDocument.class, false, true)
             .addProjection(AuditEntity.revisionNumber().count())
-            .add(AuditEntity.id().eq(doc.getId()));
+            .add(AuditEntity.id().eq(doc.getId()))
+            .add(AuditEntity.revisionType().ne(RevisionType.DEL));
 
     if (sc != null) {
       if (sc.getModifiedBy() != null) {
