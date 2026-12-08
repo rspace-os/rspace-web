@@ -853,18 +853,19 @@ class HibernateSandboxTest extends HibernateTest {
     assertEquals(GridLayoutAxisLabelEnum.CBA, loadedContainer.getGridLayoutColumnsLabelType());
     assertEquals(GridLayoutAxisLabelEnum.N321, loadedContainer.getGridLayoutRowsLabelType());
 
-    // check grid layout parameter validation
-    Container invalidContainer = rf.createListContainer("invalid grid params container", user);
-    invalidContainer.configureAsGridLayoutContainer(2, -1); // negative incorrect
-    assertThrows(
-        ConstraintViolationException.class, () -> dao.save(invalidContainer, Container.class));
+    // check grid layout parameter validation; a failed save leaves an id on the container, so
+    // each attempt uses a new one
+    Container negative = rf.createListContainer("invalid grid params container", user);
+    negative.configureAsGridLayoutContainer(2, -1);
+    assertThrows(ConstraintViolationException.class, () -> dao.save(negative, Container.class));
 
-    invalidContainer.configureAsGridLayoutContainer(25, 2); // more than size limit 24x24
-    assertThrows(
-        ConstraintViolationException.class, () -> dao.save(invalidContainer, Container.class));
+    Container tooBig = rf.createListContainer("invalid grid params container", user);
+    tooBig.configureAsGridLayoutContainer(25, 2); // more than size limit 24x24
+    assertThrows(ConstraintViolationException.class, () -> dao.save(tooBig, Container.class));
 
-    invalidContainer.configureAsGridLayoutContainer(24, 2); // should work now
-    Container savedContainer2 = dao.save(invalidContainer, Container.class);
+    Container maxSize = rf.createListContainer("max grid params container", user);
+    maxSize.configureAsGridLayoutContainer(24, 2);
+    Container savedContainer2 = dao.save(maxSize, Container.class);
     assertTrue(savedContainer2.isGridLayoutContainer());
   }
 
@@ -983,7 +984,7 @@ class HibernateSandboxTest extends HibernateTest {
 
     // gallery document file
     FileProperty galleryFileFP = TestFactory.createAnyTransientFileProperty(u);
-    EcatDocumentFile connectedMediaFile = TestFactory.createEcatDocument(10L, u);
+    EcatDocumentFile connectedMediaFile = TestFactory.createEcatDocument(null, u);
     connectedMediaFile.setFileProperty(galleryFileFP);
 
     Sample sample = TestFactory.createBasicSampleInContainer(u);
@@ -1242,7 +1243,7 @@ class HibernateSandboxTest extends HibernateTest {
     fileStore.setFileSystem(fileSystem);
     dao.save(fileStore, NfsFileStore.class);
 
-    EcatImage connectedMediaFile = TestFactory.createEcatImage(10L);
+    EcatImage connectedMediaFile = TestFactory.createEcatImage(null);
     connectedMediaFile.setOwner(operationUser);
     dao.save(connectedMediaFile, EcatImage.class);
 
