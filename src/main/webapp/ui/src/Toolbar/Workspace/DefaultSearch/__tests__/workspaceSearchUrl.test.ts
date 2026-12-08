@@ -153,8 +153,11 @@ describe("summariseSearch", () => {
       templatesFilter: "Templates",
       ontologiesFilter: "Ontology files",
     },
-    operators: { AND: "AND", OR: "OR" },
     dateRange: (from: string | null, to: string | null) => `${from ?? "any"} to ${to ?? "any"}`,
+    criterion: (label: string, term: string) => `${label}: ${term}`,
+    joined: (left: string, right: string, operator: "AND" | "OR") => `${left} ${operator} ${right}`,
+    list: (items: Array<string>) => items.join(", "),
+    withFilters: (criteria: string, filters: string) => `${criteria}; ${filters}`,
   };
 
   test("a simple search names its option and term", () => {

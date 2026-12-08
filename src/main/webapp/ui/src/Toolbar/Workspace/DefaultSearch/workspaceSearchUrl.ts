@@ -55,34 +55,46 @@ export function toSearchQuery(settings: WorkspaceSearchState): string {
   return params.toString();
 }
 
+/** The words and the word order for a summary, so that this module holds no text or punctuation of its own. */
 export type SummaryLabels = {
   options: Record<SearchOption, string>;
   filters: Record<FilterKey, string>;
-  operators: Record<"AND" | "OR", string>;
   dateRange: (from: string | null, to: string | null) => string;
+  /** A search option with its term. */
+  criterion: (label: string, term: string) => string;
+  /** The criteria so far and the next one, joined by the search's operator. */
+  joined: (left: string, right: string, operator: "AND" | "OR") => string;
+  /** Several values or filters as one list. */
+  list: (items: Array<string>) => string;
+  /** The criteria followed by the active filters. */
+  withFilters: (criteria: string, filters: string) => string;
 };
+
+// The stored separators between owners and between tags
+const TERM_SEPARATORS = /<<>>|__rspactags_comma__/;
 
 function summariseTerm(option: string, term: string, labels: SummaryLabels): string {
   if (option === "created" || option === "lastModified") {
     const [from, to] = term.split("; ").map((date) => (!date || date === "null" ? null : date.slice(0, 10)));
     return labels.dateRange(from ?? null, to ?? null);
   }
-  return term.replaceAll("<<>>", ", ").replaceAll("__rspactags_comma__", ", ");
+  return labels.list(term.split(TERM_SEPARATORS));
 }
 
 /**
  * Plain text describing a search, for a tooltip. Render it as a text node.
  */
 export function summariseSearch(state: WorkspaceSearchState, labels: SummaryLabels): string {
-  const operator = labels.operators[state.operator === "OR" ? "OR" : "AND"];
-  const criteria = state.options
-    .map((option, i) => {
-      const label = labels.options[option as SearchOption] ?? option;
-      return `${label}: ${summariseTerm(option, state.terms[i] ?? "", labels)}`;
-    })
-    .join(` ${operator} `);
+  const operator = state.operator === "OR" ? "OR" : "AND";
+  const [first = "", ...rest] = state.options.map((option, i) =>
+    labels.criterion(
+      labels.options[option as SearchOption] ?? option,
+      summariseTerm(option, state.terms[i] ?? "", labels),
+    ),
+  );
+  const criteria = rest.reduce((left, right) => labels.joined(left, right, operator), first);
   const filters = FILTER_KEYS.filter((key) => state[key]).map((key) => labels.filters[key]);
-  return filters.length > 0 ? `${criteria}; ${filters.join(", ")}` : criteria;
+  return filters.length > 0 ? labels.withFilters(criteria, labels.list(filters)) : criteria;
 }
 
 export type ParsedSearchQuery =

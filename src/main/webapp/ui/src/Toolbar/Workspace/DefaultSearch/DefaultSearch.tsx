@@ -9,6 +9,7 @@ import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import ConfirmProvider, { useConfirm } from "@/components/ConfirmProvider";
 import useUiPreference, { fetchPreferences, PREFERENCES, UiPreferences } from "@/hooks/api/useUiPreference";
+import { formatList } from "@/modules/common/i18n/listFormat";
 import { getFilterLabels } from "../SimpleSearch/SimpleSearch";
 import { RECORD_LIST_SHOWN, SEARCH_INPUT_ID, VIEW_MODE_BUTTON_ID, workspaceSettings } from "./workspaceGlobals";
 import { parseSearchQuery, type SummaryLabels, summariseSearch, toSearchQuery } from "./workspaceSearchUrl";
@@ -31,7 +32,8 @@ function useCurrentSearchQuery(): string | null {
 }
 
 function useSummary(): (query: string) => string {
-  const { t } = useTranslation("workspace");
+  const { t, i18n } = useTranslation("workspace");
+  const language = i18n.resolvedLanguage ?? i18n.language;
   return (query) => {
     const parsed = parseSearchQuery(`?${query}`);
     if (parsed.kind !== "search") return "";
@@ -44,8 +46,20 @@ function useSummary(): (query: string) => string {
         templatesFilter: t("toolbar.workspaceToolbar.templates"),
         ontologiesFilter: t("toolbar.workspaceToolbar.ontologyFiles"),
       },
-      operators: { AND: t("toolbar.defaultSearch.operatorAnd"), OR: t("toolbar.defaultSearch.operatorOr") },
-      dateRange: (from, to) => t("toolbar.defaultSearch.dateRange", { from: from ?? "…", to: to ?? "…" }),
+      dateRange: (from, to) => {
+        if (from && to) return t("toolbar.defaultSearch.dateRange", { from, to });
+        if (from) return t("toolbar.defaultSearch.dateFrom", { from });
+        if (to) return t("toolbar.defaultSearch.dateUntil", { to });
+        return t("toolbar.defaultSearch.dateAny");
+      },
+      criterion: (label, term) => t("toolbar.defaultSearch.criterion", { label, term }),
+      joined: (left, right, operator) =>
+        operator === "OR"
+          ? t("toolbar.defaultSearch.criteriaOr", { left, right })
+          : t("toolbar.defaultSearch.criteriaAnd", { left, right }),
+      // A unit list has no "and", because the items are separate filters or values, not a sentence
+      list: (items) => formatList(items, language, { style: "short", type: "unit" }),
+      withFilters: (criteria, filters) => t("toolbar.defaultSearch.criteriaWithFilters", { criteria, filters }),
     };
     return summariseSearch(parsed.state, labels);
   };

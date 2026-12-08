@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw/http";
 import { afterEach, beforeEach, describe, expect, onTestFinished, test, vi } from "vitest";
 import { expectAccessible } from "@/__tests__/accessibility";
+import { setupRealAppI18n } from "@/__tests__/helpers/realI18n";
 import { server } from "@/__tests__/mswServer";
 import DefaultSearch from "../DefaultSearch";
 import { RECORD_LIST_SHOWN, SEARCH_INPUT_ID, VIEW_MODE_BUTTON_ID } from "../workspaceGlobals";
@@ -97,21 +98,6 @@ describe("DefaultSearch", () => {
     expect(savedPreferences[0].OTHER.value).toBe("kept");
   });
 
-  test("saving over a different default asks first, and cancelling keeps the old default", async () => {
-    const user = userEvent.setup();
-    givenStoredPreferences({ [KEY]: { value: BKMKTAG } });
-    givenWorkspace({});
-    render(<DefaultSearch />);
-
-    await user.click(await screen.findByRole("button", { name: "workspace:toolbar.defaultSearch.save" }));
-    const dialog = await screen.findByRole("dialog");
-    expect(within(dialog).getByText(/bkmktag/)).toBeVisible();
-    await user.click(within(dialog).getByRole("button", { name: "common:actions.cancel" }));
-
-    expect(await screen.findByRole("button", { name: "workspace:toolbar.defaultSearch.save" })).toBeVisible();
-    expect(savedPreferences).toHaveLength(0);
-  });
-
   test("confirming the replacement stores the new default", async () => {
     const user = userEvent.setup();
     givenStoredPreferences({ [KEY]: { value: BKMKTAG } });
@@ -128,36 +114,6 @@ describe("DefaultSearch", () => {
     expect(await screen.findByText("workspace:toolbar.defaultSearch.isDefault")).toBeVisible();
     await vi.waitFor(() => expect(savedPreferences).toHaveLength(1));
     expect(savedPreferences[0][KEY].value).toBe(ZEBRAFISH);
-  });
-
-  test("saving asks first when another tab has since stored a default", async () => {
-    const user = userEvent.setup();
-    givenStoredPreferences({}, { [KEY]: { value: BKMKTAG } });
-    givenWorkspace({});
-    render(<DefaultSearch />);
-
-    await user.click(await screen.findByRole("button", { name: "workspace:toolbar.defaultSearch.save" }));
-    const dialog = await screen.findByRole("dialog");
-    expect(within(dialog).getByText(/bkmktag/)).toBeVisible();
-    await user.click(within(dialog).getByRole("button", { name: "common:actions.cancel" }));
-
-    expect(await screen.findByRole("button", { name: "workspace:toolbar.defaultSearch.run" })).toBeVisible();
-    expect(savedPreferences).toHaveLength(0);
-  });
-
-  test("removing asks first when another tab has since stored a different default", async () => {
-    const user = userEvent.setup();
-    givenStoredPreferences({ [KEY]: { value: ZEBRAFISH } }, { [KEY]: { value: BKMKTAG } });
-    givenWorkspace({});
-    render(<DefaultSearch />);
-
-    await user.click(await clearButton());
-    const dialog = await screen.findByRole("dialog");
-    expect(within(dialog).getByText(/bkmktag/)).toBeVisible();
-    await user.click(within(dialog).getByRole("button", { name: "common:actions.cancel" }));
-
-    expect(await screen.findByRole("button", { name: "workspace:toolbar.defaultSearch.run" })).toBeVisible();
-    expect(savedPreferences).toHaveLength(0);
   });
 
   test("saving with the keyboard moves focus to the run button and announces it", async () => {
@@ -532,20 +488,6 @@ describe("DefaultSearch", () => {
     expect(searchBoxSlot).toContainElement(runButton());
   });
 
-  test("a stored term with markup shows as text in the tooltip", async () => {
-    const user = userEvent.setup();
-    givenStoredPreferences({
-      [KEY]: { value: toSearchQuery({ ...searchSettings, terms: ["<script>alert(1)</script>"] }) },
-    });
-    givenWorkspace({ searchMode: false });
-    render(<DefaultSearch />);
-
-    await user.hover(await screen.findByRole("button", { name: "workspace:toolbar.defaultSearch.run" }));
-
-    expect((await screen.findByRole("tooltip")).textContent).toContain("<script>alert(1)</script>");
-    expect(document.querySelector("script")).toBeNull();
-  });
-
   test.each([
     ["no default", {}],
     ["a default", { [KEY]: { value: BKMKTAG } }],
@@ -574,5 +516,69 @@ describe("DefaultSearch", () => {
     window.dispatchEvent(new CustomEvent(RECORD_LIST_SHOWN));
 
     expect(await screen.findByRole("button", { name: "workspace:toolbar.defaultSearch.save" })).toBeVisible();
+  });
+
+  // The default test language shows keys in place of text, which would hide the search term in a summary
+  describe("names the search in the English text", () => {
+    setupRealAppI18n();
+
+    test("saving over a different default asks first, and cancelling keeps the old default", async () => {
+      const user = userEvent.setup();
+      givenStoredPreferences({ [KEY]: { value: BKMKTAG } });
+      givenWorkspace({});
+      render(<DefaultSearch />);
+
+      await user.click(await screen.findByRole("button", { name: "Save as default search" }));
+      const dialog = await screen.findByRole("dialog");
+      expect(within(dialog).getByText("Tag(s): bkmktag")).toBeVisible();
+      await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+
+      expect(await screen.findByRole("button", { name: "Save as default search" })).toBeVisible();
+      expect(savedPreferences).toHaveLength(0);
+    });
+
+    test("saving asks first when another tab has since stored a default", async () => {
+      const user = userEvent.setup();
+      givenStoredPreferences({}, { [KEY]: { value: BKMKTAG } });
+      givenWorkspace({});
+      render(<DefaultSearch />);
+
+      await user.click(await screen.findByRole("button", { name: "Save as default search" }));
+      const dialog = await screen.findByRole("dialog");
+      expect(within(dialog).getByText("Tag(s): bkmktag")).toBeVisible();
+      await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+
+      expect(await screen.findByRole("button", { name: "Default search" })).toBeVisible();
+      expect(savedPreferences).toHaveLength(0);
+    });
+
+    test("removing asks first when another tab has since stored a different default", async () => {
+      const user = userEvent.setup();
+      givenStoredPreferences({ [KEY]: { value: ZEBRAFISH } }, { [KEY]: { value: BKMKTAG } });
+      givenWorkspace({});
+      render(<DefaultSearch />);
+
+      await user.click(await screen.findByRole("button", { name: "Clear default search" }));
+      const dialog = await screen.findByRole("dialog");
+      expect(within(dialog).getByText("Tag(s): bkmktag")).toBeVisible();
+      await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+
+      expect(await screen.findByRole("button", { name: "Default search" })).toBeVisible();
+      expect(savedPreferences).toHaveLength(0);
+    });
+
+    test("a stored term with markup shows as text in the tooltip", async () => {
+      const user = userEvent.setup();
+      givenStoredPreferences({
+        [KEY]: { value: toSearchQuery({ ...searchSettings, terms: ["<script>alert(1)</script>"] }) },
+      });
+      givenWorkspace({ searchMode: false });
+      render(<DefaultSearch />);
+
+      await user.hover(await screen.findByRole("button", { name: "Default search" }));
+
+      expect(await screen.findByRole("tooltip")).toHaveTextContent("Name: <script>alert(1)</script>");
+      expect(document.querySelector("script")).toBeNull();
+    });
   });
 });

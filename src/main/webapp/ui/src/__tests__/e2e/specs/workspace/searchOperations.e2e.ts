@@ -461,23 +461,33 @@ test.describe(`Workspace search operations`, () => {
     pageWorkspace,
     clientDocuments,
   }) => {
-    test.setTimeout(60_000);
     const docName = uniqueName("e2e-search-slower-link");
     await clientDocuments.create({ name: docName });
+    let releaseSearch: () => void = () => {};
+    const searchHeld = new Promise<void>((resolve) => {
+      releaseSearch = resolve;
+    });
     await page.route("**/workspace/ajax/search**", async (route) => {
-      await new Promise((resolve) => setTimeout(resolve, 17_000));
+      await searchHeld;
       await route.continue();
     });
+    // The page's clock is moved past the listing's 15 second safety timer below, so the test does not wait it out
+    await page.clock.install();
+    const searchStarted = page.waitForRequest((request) => request.url().includes("/workspace/ajax/search"));
 
     await page.goto(`/workspace?options%5B%5D=name&terms%5B%5D=${docName}`);
     // The jQuery blockUI overlay has no role or label, so it is found by its class
     const overlay = page.locator("#record_list_frame > .blockOverlay");
     await overlay.waitFor();
-    await page.waitForTimeout(16_000);
+    await searchStarted;
+    await page.clock.fastForward(15_000);
+    // Long enough for the overlay to fade out, had the timer removed it
+    await page.clock.runFor(1_000);
     await expect(overlay).toBeVisible();
     await expect(page.getByText("Loading records")).toHaveCount(1);
 
-    await expect(pageWorkspace.table.row(docName)).toBeVisible({ timeout: 10_000 });
+    releaseSearch();
+    await expect(pageWorkspace.table.row(docName)).toBeVisible();
     await expect(overlay).toHaveCount(0);
   });
 

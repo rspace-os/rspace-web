@@ -70,6 +70,7 @@ export class WorkspaceSearchBar {
 
   async removeDefaultSearch(): Promise<void> {
     await this.clearDefaultSearchButton.click();
+    await this.defaultSearchButton.waitFor({ state: "hidden" });
   }
 
   async isSearchActive(): Promise<boolean> {
