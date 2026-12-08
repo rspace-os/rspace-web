@@ -220,9 +220,10 @@ public class InventoryAuditApiManagerIT extends RealTransactionSpringTestBase {
     List<List<Object>> sampleRows =
         assertSummariesMatchRevisions(
             new GlobalIdentifier(GlobalIdPrefix.SA, sample.getId()), owner);
-    assertThat(sampleRows.stream().map(row -> row.get(5)).distinct().count())
-        .as("the sample was edited by two users with different full names")
-        .isEqualTo(2);
+    assertEquals(
+        2,
+        sampleRows.stream().map(row -> row.get(5)).distinct().count(),
+        "the sample was edited by two users with different full names");
     assertSummariesMatchRevisions(
         new GlobalIdentifier(GlobalIdPrefix.IC, container.getId()), owner);
     assertSummariesMatchRevisions(new GlobalIdentifier(GlobalIdPrefix.BE, workbenchId), owner);

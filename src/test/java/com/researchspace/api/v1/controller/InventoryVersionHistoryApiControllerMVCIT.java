@@ -14,7 +14,9 @@ import com.researchspace.api.v1.model.ApiSubSample;
 import com.researchspace.model.Group;
 import com.researchspace.model.User;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.web.servlet.MvcResult;
@@ -27,7 +29,6 @@ public class InventoryVersionHistoryApiControllerMVCIT extends API_MVC_Inventory
 
   @BeforeEach
   public void setup() throws Exception {
-    super.setUp();
     owner = createInitAndLoginAnyUser();
     ownerApiKey = createNewApiKeyForUser(owner);
   }
@@ -49,15 +50,6 @@ public class InventoryVersionHistoryApiControllerMVCIT extends API_MVC_Inventory
     assertEquals(owner.getUsername(), record.path("modifiedBy").asText());
     assertEquals(owner.getFullName(), record.path("modifiedByFullName").asText());
     assertThat(record.path("lastModified").asText()).isNotBlank();
-  }
-
-  @Test
-  public void strangerGetsNotFound() throws Exception {
-    ApiSampleWithFullSubSamples sample = createBasicSampleForUser(owner);
-    User stranger = createInitAndLoginAnyUser();
-    String strangerApiKey = createNewApiKeyForUser(stranger);
-
-    versionHistory(stranger, strangerApiKey, "SA" + sample.getId(), status().isNotFound());
   }
 
   @Test
@@ -95,16 +87,50 @@ public class InventoryVersionHistoryApiControllerMVCIT extends API_MVC_Inventory
   }
 
   @Test
-  public void prefixMustNameTheRecordsOwnKind() throws Exception {
-    ApiSampleWithFullSubSamples sample = createBasicSampleForUser(owner);
+  public void templatesAndBenchesAreFoundByTheirOwnPrefix() throws Exception {
     ApiSampleTemplate template = createBasicSampleTemplate(owner);
     Long workbenchId = containerApiMgr.getWorkbenchIdForUser(owner);
 
-    versionHistory(owner, ownerApiKey, "IT" + sample.getId(), status().isNotFound());
-    versionHistory(owner, ownerApiKey, "SA" + template.getId(), status().isNotFound());
-    versionHistory(owner, ownerApiKey, "IC" + workbenchId, status().isNotFound());
     versionHistory(owner, ownerApiKey, "IT" + template.getId(), status().isOk());
     versionHistory(owner, ownerApiKey, "BE" + workbenchId, status().isOk());
+  }
+
+  @Test
+  public void missingMismatchedAndDeniedRecordsGetTheSameNotFoundError() throws Exception {
+    ApiSampleWithFullSubSamples sample = createBasicSampleForUser(owner);
+    ApiSampleTemplate template = createBasicSampleTemplate(owner);
+    Long workbenchId = containerApiMgr.getWorkbenchIdForUser(owner);
+    long missingId = Long.MAX_VALUE;
+    User stranger = createInitAndLoginAnyUser();
+    String strangerApiKey = createNewApiKeyForUser(stranger);
+
+    JsonNode denied =
+        versionHistory(stranger, strangerApiKey, "SA" + sample.getId(), status().isNotFound());
+    String expectedMessage = messageWithoutId(denied, sample.getId());
+    logoutAndLoginAs(owner);
+    Map<String, Long> ownerRequests = new LinkedHashMap<>();
+    for (String prefix : List.of("SA", "IT", "SS", "IC", "BE", "IN", "NT")) {
+      ownerRequests.put(prefix + missingId, missingId);
+    }
+    ownerRequests.put("IT" + sample.getId(), sample.getId());
+    ownerRequests.put("SA" + template.getId(), template.getId());
+    ownerRequests.put("IC" + workbenchId, workbenchId);
+
+    for (Map.Entry<String, Long> request : ownerRequests.entrySet()) {
+      JsonNode error = versionHistory(owner, ownerApiKey, request.getKey(), status().isNotFound());
+      assertEquals(
+          denied.path("internalCode").asInt(),
+          error.path("internalCode").asInt(),
+          request.getKey());
+      assertEquals(expectedMessage, messageWithoutId(error, request.getValue()), request.getKey());
+    }
+  }
+
+  private static String messageWithoutId(JsonNode error, Long id) {
+    String message = error.path("message").asText();
+    String idInMessage = "[" + id + "]";
+    assertThat(message).contains(idInMessage);
+    return message.replace(idInMessage, "[{id}]");
   }
 
   private JsonNode versionHistory(User user, String apiKey, String globalId, ResultMatcher status)
