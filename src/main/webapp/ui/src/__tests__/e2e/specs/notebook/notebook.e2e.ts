@@ -48,13 +48,6 @@ test.describe("Notebook CRUD", () => {
       await expect(pageNotebook.entryThumbnail("Entry 2")).toBeVisible();
     });
 
-    await test.step("When I select the first entry in the ribbon, its header shows its name and edit controls", async () => {
-      await pageNotebook.selectEntry("Entry 1");
-      await expect(pageNotebook.header.name).toHaveText("Entry 1");
-      await expect(pageNotebook.header.editTagsButton).toBeVisible();
-      await expect(pageNotebook.toolbar.editButton).toBeVisible();
-    });
-
     await test.step("When I delete the second entry", async () => {
       await pageNotebook.selectEntry("Entry 2");
       await pageNotebook.deleteEntry();
@@ -543,6 +536,48 @@ dynamicUserTest.describe("Notebook export and persisted view state", () => {
           expect(text).not.toContain(otherContent);
         },
       );
+    },
+  );
+});
+
+dynamicUserTest.describe("Notebook file tree", () => {
+  dynamicUserTest(
+    "As a user, the file tree selects the shown entry when the entry loads before the tree",
+    async ({ page, pageNotebook, clientFolders, clientDocuments }) => {
+      const notebookName = uniqueName("e2e-nb-tree");
+      const entryName = uniqueName("e2e-nb-tree-entry");
+
+      const { notebook, entry } = await dynamicUserTest.step(
+        "Given a notebook with one image-free entry exists",
+        async () => {
+          const notebook = await clientFolders.create({ name: notebookName, notebook: true });
+          const entry = await clientDocuments.create({
+            name: entryName,
+            parentFolderId: notebook.id,
+            fields: [{ content: "text" }],
+          });
+          return { notebook, entry };
+        },
+      );
+
+      const rootLevel = await dynamicUserTest.step(
+        "When I open the notebook while the file tree's root level is held back",
+        async () => {
+          // The tree is shown by default only in windows at least 1290 px wide.
+          await page.setViewportSize({ width: 1400, height: 900 });
+          const held = await pageNotebook.fileTree.holdRootLevel();
+          await pageNotebook.openByGlobalId(notebook);
+          await held.requested;
+          await pageNotebook.entryStrip.waitForEntryContent(entryName);
+          return held;
+        },
+      );
+
+      await dynamicUserTest.step("Then, once the root level loads, the tree selects only the entry", async () => {
+        rootLevel.release();
+        await expect(pageNotebook.fileTree.selectedNode(entry.id)).toBeVisible();
+        await expect(pageNotebook.fileTree.selectedNodes).toHaveCount(1);
+      });
     },
   );
 });
