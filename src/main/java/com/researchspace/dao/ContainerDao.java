@@ -7,7 +7,11 @@ import com.researchspace.model.PaginationCriteria;
 import com.researchspace.model.User;
 import com.researchspace.model.inventory.Container;
 import com.researchspace.model.inventory.Container.ContainerType;
+import com.researchspace.model.inventory.ContainerContentRow;
+import com.researchspace.model.inventory.InventoryRecord;
+import com.researchspace.model.inventory.InventoryRecord.InventoryRecordType;
 import java.util.List;
+import java.util.Map;
 
 /** For DAO operations on Inventory Container. */
 public interface ContainerDao extends GenericDao<Container, Long> {
@@ -65,4 +69,23 @@ public interface ContainerDao extends GenericDao<Container, Long> {
   Long getWorkbenchIdForUser(User user);
 
   List<Container> getAllUsingImage(FileProperty fileProperty);
+
+  /**
+   * Lists the items stored in one container without loading them. No permission or deleted filter
+   * is applied.
+   *
+   * @param containerId the parent container
+   * @param typeOrNull SUBSAMPLE, CONTAINER or INSTRUMENT to list only that type; null for all
+   *     three; any other type gives an empty list
+   * @return one row per stored item, unsorted
+   */
+  List<ContainerContentRow> getContentRows(Long containerId, InventoryRecordType typeOrNull);
+
+  /**
+   * Loads stored items by id, one query per type.
+   *
+   * @param idsByType ids of subsamples, containers and instruments, keyed by type
+   * @return the found items, in no particular order
+   */
+  List<InventoryRecord> getStoredRecordsByIds(Map<InventoryRecordType, List<Long>> idsByType);
 }

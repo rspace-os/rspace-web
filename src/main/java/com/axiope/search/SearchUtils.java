@@ -2,9 +2,11 @@ package com.axiope.search;
 
 import com.researchspace.core.util.SortOrder;
 import com.researchspace.model.PaginationCriteria;
+import com.researchspace.model.inventory.ContainerContentRow;
 import com.researchspace.model.inventory.InventoryRecord;
 import com.researchspace.model.record.BaseRecord;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.List;
 
 public class SearchUtils {
@@ -95,6 +97,38 @@ public class SearchUtils {
       }
     }
     return list;
+  }
+
+  /**
+   * Sorts container content rows as {@link #sortInventoryList} sorts the stored items themselves,
+   * with the same comparisons, a stable sort and a reversed list for DESC.
+   */
+  public static List<ContainerContentRow> sortContentRows(
+      List<ContainerContentRow> rows, PaginationCriteria<?> paginationCriteria) {
+    if (paginationCriteria != null) {
+      String orderBy = paginationCriteria.getOrderBy();
+      SortOrder sortOrder = paginationCriteria.getSortOrder();
+      if (orderBy != null && sortOrder != null) {
+        Comparator<ContainerContentRow> byName =
+            Comparator.comparing(row -> row.name().toLowerCase());
+        Comparator<ContainerContentRow> byType = Comparator.comparing(row -> row.type().toString());
+        if (orderBy.equalsIgnoreCase(ORDER_BY_NAME)) {
+          rows.sort(byName);
+        } else if (orderBy.equalsIgnoreCase(ORDER_BY_TYPE)) {
+          rows.sort(byType.thenComparing(byName));
+        } else if (orderBy.equalsIgnoreCase(ORDER_BY_GLOBAL_ID)) {
+          rows.sort(byType.thenComparing(ContainerContentRow::id));
+        } else if (orderBy.equalsIgnoreCase(ORDER_BY_CREATION_DATE)) {
+          rows.sort(Comparator.comparing(ContainerContentRow::creationDate));
+        } else if (orderBy.equalsIgnoreCase(ORDER_BY_MODIFICATION_DATE)) {
+          rows.sort(Comparator.comparing(ContainerContentRow::modificationDate));
+        }
+        if (sortOrder == SortOrder.DESC) {
+          Collections.reverse(rows);
+        }
+      }
+    }
+    return rows;
   }
 
   public static <T> List<T> repaginateResults(List<T> list, int pageSize, int startPage) {
