@@ -5,9 +5,9 @@ import { collectionText } from "@/modules/common/collection/config";
 import { Card, CardContent, CardHeader } from "@/modules/common/ui/card";
 import { Separator } from "@/modules/common/ui/separator";
 import { cn } from "@/modules/common/utils/cn";
+import { inlineFieldSpanClassName } from "../InlineFieldGroup";
 import { RenderFields } from "../RenderFields";
 import type { FieldLayout, NestedFieldsProps, SectionFieldConfig } from "../RenderFields.types";
-import { RESPONSIVE_INLINE_FIELD_SPAN_CLASS_NAME } from "../responsiveFieldLayout";
 
 export function SectionField<TDocument extends Record<string, unknown>>({
   fieldConfig: { fields, labelKey, variant },
@@ -26,7 +26,7 @@ export function SectionField<TDocument extends Record<string, unknown>>({
       className={cn(
         "shadow-none",
         variant === "transparent" && "border-0 bg-transparent ring-0",
-        layout === "inline" && RESPONSIVE_INLINE_FIELD_SPAN_CLASS_NAME,
+        layout === "inline" && inlineFieldSpanClassName,
       )}
     >
       <CardHeader className="gap-0">
