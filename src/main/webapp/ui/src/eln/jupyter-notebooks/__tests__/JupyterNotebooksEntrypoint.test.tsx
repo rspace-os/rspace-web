@@ -1,7 +1,8 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { HttpResponse, http } from "msw";
 import { useEffect } from "react";
-import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, onTestFinished, test, vi } from "vitest";
+import { silenceConsole } from "@/__tests__/helpers/silenceConsole";
 import { server } from "@/__tests__/mswServer";
 import workspaceEn from "@/modules/common/i18n/locales/en-US/workspace.json";
 
@@ -79,6 +80,31 @@ function flush(): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve));
 }
 
+/**
+ * Wraps the real viewer in spies. The optional gate holds the dynamic import
+ * of the viewer until it is resolved.
+ */
+function spyOnViewer(gate?: Promise<void>) {
+  vi.doMock("../JupyterNotebookViewer", async (importOriginal) => {
+    await gate;
+    const actual = await importOriginal<typeof import("../JupyterNotebookViewer")>();
+    return {
+      fetchNotebook: vi.fn(actual.fetchNotebook),
+      renderNotebook: vi.fn(actual.renderNotebook),
+    };
+  });
+}
+
+async function viewerSpies() {
+  const viewer = await import("../JupyterNotebookViewer");
+  return { fetchNotebook: vi.mocked(viewer.fetchNotebook), renderNotebook: vi.mocked(viewer.renderNotebook) };
+}
+
+/** Loading ends, on every path, when the wrapper is no longer busy. */
+async function loadingEnded(field: HTMLElement) {
+  await waitFor(() => expect(field).not.toHaveAttribute("aria-busy"));
+}
+
 let entrypoint: typeof import("../JupyterNotebooksEntrypoint");
 
 async function importEntrypoint() {
@@ -129,10 +155,16 @@ describe("JupyterNotebooksEntrypoint", () => {
     clickViewer();
 
     expect(wrapper()).toBeVisible();
-    expect(await within(wrapper()).findByRole("status")).toHaveTextContent(workspaceEn.jupyterNotebooks.loading);
+    await waitFor(() => {
+      const status = within(wrapper()).getByRole("status");
+      expect(status).toHaveTextContent(workspaceEn.jupyterNotebooks.loading);
+      expect(status).not.toHaveAttribute("aria-busy");
+      expect(wrapper()).toHaveAttribute("aria-busy", "true");
+    });
     response.resolve();
     expect(await within(wrapper()).findByText("123.ipynb")).toBeInTheDocument();
-    await waitFor(() => expect(within(wrapper()).queryByRole("status")).not.toBeInTheDocument());
+    await loadingEnded(wrapper());
+    expect(within(wrapper()).queryByRole("status")).not.toBeInTheDocument();
     expect(streamfileRequests).toEqual(["123"]);
 
     clickViewer();
@@ -179,21 +211,19 @@ describe("JupyterNotebooksEntrypoint", () => {
     serveNotebooks({ fail: true });
     buildDocumentField(["123"]);
     await importEntrypoint();
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    onTestFinished(silenceConsole(["warn"], ["Failed to load Jupyter notebook"]));
+    const warn = console.warn;
 
     clickViewer();
 
     expect(await within(wrapper()).findByRole("alert")).toHaveTextContent(workspaceEn.jupyterNotebooks.loadError);
-    expect(warn).toHaveBeenCalled();
-    warn.mockRestore();
+    await loadingEnded(wrapper());
+    expect(vi.mocked(warn)).toHaveBeenCalledWith("Failed to load Jupyter notebook 123", expect.anything());
   });
 
   test("navigation during the deferred import starts no request", async () => {
     const viewerImport = deferred();
-    vi.doMock("../JupyterNotebookViewer", async (importOriginal) => {
-      await viewerImport.promise;
-      return importOriginal();
-    });
+    spyOnViewer(viewerImport.promise);
     serveNotebooks();
     buildDocumentField(["123"]);
     await importEntrypoint();
@@ -206,19 +236,23 @@ describe("JupyterNotebooksEntrypoint", () => {
     document.body.innerHTML = "";
     window.dispatchEvent(new Event("jupyterNotebooks-init"));
     viewerImport.resolve();
-    await flush();
-    await flush();
+    await loadingEnded(field);
 
+    const { fetchNotebook, renderNotebook } = await viewerSpies();
+    expect(fetchNotebook).not.toHaveBeenCalled();
+    expect(renderNotebook).not.toHaveBeenCalled();
     expect(streamfileRequests).toEqual([]);
     expect(field.querySelector("[id^='rootDiv_']")).toBeNull();
-    expect(within(field).queryByRole("alert")).not.toBeInTheDocument();
+    expect(field.querySelector("[role='alert']")).toBeNull();
   });
 
   test("a replaced entry unmounts mounted roots and never mounts late ones", async () => {
     const second = deferred();
+    spyOnViewer();
     serveNotebooks({ hold: { "222": second } });
     buildDocumentField(["111", "222"]);
     await importEntrypoint();
+    const field = wrapper();
 
     clickViewer();
     await waitFor(() => expect(notebookLifecycle.mounted).toEqual(["111.ipynb"]));
@@ -228,8 +262,14 @@ describe("JupyterNotebooksEntrypoint", () => {
 
     expect(notebookLifecycle.unmounted).toEqual(["111.ipynb"]);
     second.resolve();
-    await flush();
-    await flush();
+    await loadingEnded(field);
+
+    const { fetchNotebook, renderNotebook } = await viewerSpies();
+    expect(fetchNotebook.mock.calls.map(([fileId]) => fileId).toSorted()).toEqual(["111", "222"]);
+    expect(renderNotebook).toHaveBeenCalledTimes(1);
+    expect(renderNotebook).toHaveBeenCalledWith(expect.anything(), expect.anything(), "111");
     expect(notebookLifecycle.mounted).toEqual(["111.ipynb"]);
+    expect(field.querySelector("#rootDiv_222")?.childElementCount ?? 0).toBe(0);
+    expect(field.querySelector("[role='alert']")).toBeNull();
   });
 });
