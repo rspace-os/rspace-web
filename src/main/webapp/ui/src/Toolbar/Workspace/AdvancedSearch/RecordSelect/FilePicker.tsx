@@ -22,9 +22,6 @@ import RootFolder from "./RootFolder";
 
 // biome-ignore lint/suspicious/noExplicitAny: initial biome migration
 class FilePicker extends React.Component<any, any> {
-  // Bumped whenever the dialog closes, so selection work started in an earlier session is discarded.
-  dialogSession = 0;
-
   // biome-ignore lint/suspicious/noExplicitAny: initial biome migration
   constructor(props: any) {
     super(props);
@@ -33,7 +30,6 @@ class FilePicker extends React.Component<any, any> {
       selectedFiles: props.term,
       globalSelect: props.term,
       fromWorkspace: true,
-      pendingSelections: 0,
     };
   }
 
@@ -52,36 +48,11 @@ class FilePicker extends React.Component<any, any> {
   };
 
   closeDialog = () => {
-    this.dialogSession++;
-    this.setState({ dialogOpen: false, pendingSelections: 0 });
+    this.setState({ dialogOpen: false });
   };
 
   confirmChoices = () => {
-    this.dialogSession++;
-    this.setState(
-      { dialogOpen: false, pendingSelections: 0, selectedFiles: this.state.globalSelect },
-      this.propagateChange,
-    );
-  };
-
-  /*
-   * Keeps Confirm disabled until `work` settles, then runs `apply` unless the
-   * dialog has been closed in the meantime.
-   */
-  trackSelectionWork = (work: Promise<void>, apply: () => void): Promise<void> => {
-    const session = this.dialogSession;
-    // biome-ignore lint/suspicious/noExplicitAny: initial biome migration
-    this.setState((prevState: any) => ({ pendingSelections: prevState.pendingSelections + 1 }));
-    return work
-      .then(() => {
-        if (session === this.dialogSession) apply();
-      })
-      .finally(() => {
-        if (session === this.dialogSession) {
-          // biome-ignore lint/suspicious/noExplicitAny: initial biome migration
-          this.setState((prevState: any) => ({ pendingSelections: prevState.pendingSelections - 1 }));
-        }
-      });
+    this.setState({ dialogOpen: false, selectedFiles: this.state.globalSelect }, this.propagateChange);
   };
 
   // biome-ignore lint/suspicious/noExplicitAny: initial biome migration
@@ -156,11 +127,7 @@ class FilePicker extends React.Component<any, any> {
           </DialogTitle>
           <DialogContent>
             <List component="nav" aria-labelledby="nested-list-subheader">
-              <RootFolder
-                globalSelect={this.state.selectedFiles}
-                updateSelectedFiles={this.updateSelectedFiles}
-                trackSelectionWork={this.trackSelectionWork}
-              />
+              <RootFolder globalSelect={this.state.selectedFiles} updateSelectedFiles={this.updateSelectedFiles} />
             </List>
           </DialogContent>
           <DialogActions>
@@ -169,7 +136,6 @@ class FilePicker extends React.Component<any, any> {
             </Button>
             <Button
               onClick={this.confirmChoices}
-              disabled={this.state.pendingSelections > 0}
               variant="contained"
               color="primary"
               data-test-id="confirm-record-select"
