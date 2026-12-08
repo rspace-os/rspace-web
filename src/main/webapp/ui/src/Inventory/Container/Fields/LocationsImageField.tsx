@@ -23,7 +23,7 @@ function LocationsImageField(): React.ReactNode {
 
   const storeImage = (newImageData: ImageData) => {
     void activeResult.setImage("locationsImage")(newImageData);
-    if (activeResult.image) return;
+    if (activeResult.image || activeResult.imageLoading) return;
 
     if (toast) {
       uiStore.removeAlert(toast);
@@ -73,7 +73,7 @@ function LocationsImageField(): React.ReactNode {
               }
               showPreview={false}
               warningAlert={
-                activeResult.loading
+                activeResult.loading || activeResult.locationsImageLoading
                   ? ""
                   : !locationsImage
                     ? t("container.fields.locationsImage.warningNoImage")

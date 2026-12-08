@@ -14,7 +14,7 @@ import type { Field } from "../definitions/Field";
 import type { HasLocationEditableFields, HasLocationUneditableFields } from "../definitions/HasLocation";
 import type { IdentifierAttrs } from "../definitions/Identifier";
 import type { Instrument } from "../definitions/Instrument";
-import type { Action, CreateOption, RecordType } from "../definitions/InventoryRecord";
+import type { Action, CreateOption, FullImage, RecordType } from "../definitions/InventoryRecord";
 import type { PersonAttrs } from "../definitions/Person";
 import type { RecordDetails } from "../definitions/Record";
 import type { CoreFetcherArgs } from "../definitions/Search";
@@ -354,7 +354,16 @@ export default class InstrumentModel
   }
 
   async setTemplate(template: InstrumentTemplateModel | null): Promise<void> {
-    if (template) await template.fetchAdditionalInfo();
+    // A draft discarded, or an edit ended, while the template loads keeps none of it.
+    const isDraft = this.state === "edit" || this.state === "create";
+    const stillCurrent = this.uploadGuard();
+    let templateImage: FullImage | null = null;
+    if (template) {
+      await template.fetchAdditionalInfo();
+      // Before any change, so a template whose image fails leaves this instrument as it was.
+      templateImage = await template.currentFullImage();
+      if (isDraft && !stillCurrent()) return;
+    }
 
     this.setAttributes({
       template,
@@ -395,8 +404,11 @@ export default class InstrumentModel
       if (!this.description) this.setAttributes({ description: template.description });
       this.setAttributes({
         tags: [...template.tags],
-        image: template.image,
-        newBase64Image: template.newBase64Image,
+        ...(templateImage?.kind === "upload"
+          ? { image: templateImage.dataUrl, newBase64Image: templateImage.dataUrl }
+          : templateImage?.kind === "image"
+            ? { image: templateImage.blobUrl, newBase64Image: template.newBase64Image }
+            : { image: null, newBase64Image: null }),
       });
     }
   }
