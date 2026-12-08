@@ -171,4 +171,5 @@
 	var wasAutosaved = false;
 	var modificationDate = '${modificationDate}';
 	var recordId = "${template.id}";
+	var lockedFormId = "${lockedFormId}";
 </script>

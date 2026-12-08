@@ -58,7 +58,11 @@ var hotDialog = {
 		var data = getDataFromHot();
 		var dataAsHtml = convertHotToHtmlTable();
 
-		$.ajaxSetup({ async: false }); // to wait until server give a response
+		// a second Insert while the request is in flight must not insert the table twice
+		if (hotDialog.insertInProgress) {
+			return;
+		}
+		hotDialog.insertInProgress = true;
 		var jqxhr = $.get("/fieldTemplates/ajax/calcTableLink", function (htmlTemplate) {
 			var json = {
 				data: data,
@@ -72,7 +76,7 @@ var hotDialog = {
 			ed.windowManager.close();
 		});
 		jqxhr.always(function () {
-			$.ajaxSetup({ async: true });
+			hotDialog.insertInProgress = false;
 		});
 		jqxhr.fail(function () {
 			tinymceDialogUtils.showErrorAlert(tinymceDialogUtils.msg("legacyjs.tinymce.handsontable.insertFailed"));

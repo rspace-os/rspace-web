@@ -47,14 +47,19 @@ var commentsDialog = {
 	},
 
 	insert: function (ed) {
+		// a second Save while the requests are in flight must not write the comment twice
+		if (commentsDialog.saveInProgress) {
+			return;
+		}
 		var prefix = tinymceDialogUtils.getContextPath();
-		//It needs async flag to false to wait until server give a response.
-		$.ajaxSetup({ async: false });
 
 		var fieldId = $('.fieldIdComment').attr("data-id");
 		var comment = $('#commentText').val();
 		var typeComment = $('#commentText').attr("class");
-		var closeDialog = false;
+		var saveFinished = function () {
+			commentsDialog.saveInProgress = false;
+		};
+		commentsDialog.saveInProgress = true;
 
 		//If is a newComment it should insert a new <img class="commentIcon" /> on the text
 		if (typeComment == "newComment") {
@@ -64,28 +69,29 @@ var commentsDialog = {
 				comment: comment
 			};
 			var imageURL = prefix.concat('/images/commentIcon.gif');
-			var jxqr = $.post(prefix.concat("/workspace/editor/structuredDocument/insertComment"), formdata,
-				function (data) {
-					if (data.data != null) {
-						var json = {
-							id: data.data,
-							imageURL: imageURL
-						};
-						$.get("/fieldTemplates/ajax/commentLink", function (htmlTemplate) {
-							var html = Mustache.render(htmlTemplate, json);
+			// fetch the template before saving, so a failed fetch leaves no saved comment behind
+			$.get("/fieldTemplates/ajax/commentLink").done(function (htmlTemplate) {
+				var jxqr = $.post(prefix.concat("/workspace/editor/structuredDocument/insertComment"), formdata,
+					function (data) {
+						if (data.data != null) {
+							var html = Mustache.render(htmlTemplate, { id: data.data, imageURL: imageURL });
 							if (html != "") {
 								ed.execCommand('mceInsertContent', false, html);
 							}
-						});
-						closeDialog = true;
-					} else {
-						if (data.errorMsg.errorMessages.length) {
-							tinymceDialogUtils.showErrorAlert(data.errorMsg.errorMessages.join(' '));
+							// closing the dialog removes its frame, so close only after the last request
+							ed.windowManager.close();
+						} else {
+							if (data.errorMsg.errorMessages.length) {
+								tinymceDialogUtils.showErrorAlert(data.errorMsg.errorMessages.join(' '));
+							}
 						}
-					}
+					});
+				jxqr.fail(function () {
+					tinymceDialogUtils.showErrorAlert(RS.msg("legacyjs.tinymce.comments.insertFailed"));
 				});
-
-			jxqr.fail(function () {
+				jxqr.always(saveFinished);
+			}).fail(function () {
+				saveFinished();
 				tinymceDialogUtils.showErrorAlert(RS.msg("legacyjs.tinymce.comments.insertFailed"));
 			});
 
@@ -99,7 +105,7 @@ var commentsDialog = {
 			var jxqr = $.post(prefix.concat("/workspace/editor/structuredDocument/addComment"), data,
 				function (data) {
 					if (data.data != null) {
-						closeDialog = true;
+						ed.windowManager.close();
 					} else {
 						if (data.errorMsg.errorMessages.length) {
 							tinymceDialogUtils.showErrorAlert(data.errorMsg.errorMessages.join(' '));
@@ -109,13 +115,7 @@ var commentsDialog = {
 			jxqr.fail(function () {
 				tinymceDialogUtils.showErrorAlert(RS.msg("legacyjs.tinymce.comments.addFailed"));
 			});
-		}
-
-		if (closeDialog) {
-			$.ajaxSetup({ async: true });
-
-			// Close the front most window (dialog.htm)
-			ed.windowManager.close();
+			jxqr.always(saveFinished);
 		}
 	}
 };

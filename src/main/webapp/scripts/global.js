@@ -1485,15 +1485,23 @@ RS.navigateTo = function (url) {
  * - postParamName the name of the multipart file parameter expected in the controller
  * -postURL the URL to post the form to
  * -onloadSuccess(data) a function that is called when the file upload succeeds.
- *  If the controller returns a JSON object, this will be available in the 'data' argument passed to this function.
+ *  If the controller returns a JSON object, this will be available in the 'data' argument passed to this function;
+ *  an empty response body gives null.
  *
- *  and one optional parameter:
+ *  and optional parameters:
  *  - maxFileSizekB the max file size (in kB)
+ *  - validateResponse(data) returns false to treat a 2xx response as a failure
+ *  - onComplete(ok) is called once when the upload ends or is refused, whether or not it succeeded
  *
  * @param cfg
  */
 RS.submitIconUpload = function (cfg) {
   var maxFileSizekB = cfg.maxFileSize || 1000;
+  var complete = function (ok) {
+    if (cfg.onComplete) {
+      cfg.onComplete(ok);
+    }
+  };
   var file = cfg.fileBlob || $(cfg.fileInputId).prop('files')[0];
 
   var errorMsg;
@@ -1508,6 +1516,7 @@ RS.submitIconUpload = function (cfg) {
     $('#imagePreview').children().remove();
     $('#msgAreaImage').text(errorMsg);
     $('#msgAreaImage').slideDown('slow');
+    complete(false);
     return;
   }
 
@@ -1515,17 +1524,38 @@ RS.submitIconUpload = function (cfg) {
   fd.append(cfg.postParamName, file, cfg.filename);
   var xhr = new XMLHttpRequest();
   var postURL = createURL(cfg.postURL);
-  //Async is false to upload files one to one
-  xhr.open("post", postURL, false);
+  xhr.open("post", postURL, true);
   xhr.setRequestHeader("X-Requested-With", "XMLHttpRequest");
 
-  xhr.addEventListener("load", function (e) {
+  var onFailure = function () {
+    $('#msgAreaImage').text(RS.msg("legacyjs.core.upload.failed"));
+    $('#msgAreaImage').slideDown('slow');
+    complete(false);
+  };
+  xhr.addEventListener("load", function () {
     var json = null;
-    if (this.response != null && this.response.length > 0) {
-      json = $.parseJSON(this.response);
+    try {
+      if (this.status < 200 || this.status >= 300) {
+        throw new Error("Upload failed with status " + this.status);
+      }
+      if (this.response != null && this.response.length > 0) {
+        json = JSON.parse(this.response);
+      }
+      if (cfg.validateResponse && !cfg.validateResponse(json)) {
+        throw new Error("Upload response was rejected");
+      }
+    } catch (e) {
+      console.warn("Icon upload failed", e);
+      onFailure();
+      return;
     }
-    cfg.onloadSuccess(json);
+    try {
+      cfg.onloadSuccess(json);
+    } finally {
+      complete(true);
+    }
   });
+  xhr.addEventListener("error", onFailure);
   // Send data
   xhr.send(fd);
 };

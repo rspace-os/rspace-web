@@ -8006,6 +8006,7 @@ export default interface Resources {
           "selectTitle": "Select a template"
         },
         "upload": {
+          "failed": "The image could not be uploaded. Please try again.",
           "notAnImage": "The file type is not an image.",
           "nothingSelected": "Please select something to upload",
           "tooLarge": "Please upload a smaller file, that''s less than {0}kB"
