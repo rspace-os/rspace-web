@@ -61,6 +61,7 @@ public class AuditDaoHibernateEnversImpl implements AuditDao {
   public static final String EDIT_INFO_MODIFIED_BY = "editInfo_modifiedBy";
   public static final String EDIT_INFO_MODIFICATION_DATE = "editInfo_modificationDate";
   static final int MAX_REVISIONS_PER_FORM_QUERY = 1000;
+  static final int MAX_FORM_VERSIONS_PER_QUERY = 100;
   private @Autowired SessionFactory sessionFactory;
 
   private final Logger log = LoggerFactory.getLogger(getClass());
@@ -278,7 +279,7 @@ public class AuditDaoHibernateEnversImpl implements AuditDao {
   }
 
   /** A form id and the revision of one of its audit rows. */
-  public record FormRevisionKey(Long formId, Integer revision) {}
+  record FormRevisionKey(Long formId, Integer revision) {}
 
   /**
    * One document revision's form, as Envers resolves it: the latest form audit row at or below the
@@ -363,12 +364,27 @@ public class AuditDaoHibernateEnversImpl implements AuditDao {
   }
 
   /**
-   * Loads exactly the requested form versions, keyed by form id and revision.
+   * Loads exactly the requested form versions, keyed by form id and revision. An unpaged call can
+   * need one version per form edit made between document saves, so the pairs are queried in batches
+   * to keep each statement's parameter list bounded.
    *
    * @param pairs form id and revision pairs; must not be empty
    * @return the audited forms found, at most one per requested pair
    */
-  public Map<FormRevisionKey, RSForm> loadFormVersions(Set<FormRevisionKey> pairs) {
+  Map<FormRevisionKey, RSForm> loadFormVersions(Set<FormRevisionKey> pairs) {
+    return loadFormVersions(pairs, MAX_FORM_VERSIONS_PER_QUERY);
+  }
+
+  Map<FormRevisionKey, RSForm> loadFormVersions(Set<FormRevisionKey> pairs, int batchSize) {
+    Map<FormRevisionKey, RSForm> versions = new HashMap<>();
+    for (List<FormRevisionKey> batch : ListUtils.partition(new ArrayList<>(pairs), batchSize)) {
+      versions.putAll(loadFormVersionBatch(batch));
+    }
+    return versions;
+  }
+
+  /* One disjunction of exact (id, revision) pairs, so no unrequested pair is fetched */
+  private Map<FormRevisionKey, RSForm> loadFormVersionBatch(List<FormRevisionKey> pairs) {
     AuditDisjunction anyPair = AuditEntity.disjunction();
     for (FormRevisionKey pair : pairs) {
       anyPair.add(
