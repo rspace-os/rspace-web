@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link, type ShouldBlockFn, useNavigate, useSearch } from "@tanstack/react-router";
-import { type RefObject, useCallback, useEffect, useRef, useState } from "react";
+import { type RefObject, useCallback, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { invalidateBookingCatalogueQueries } from "@/modules/booking/domain/bookingInvalidation";
 import {
@@ -224,7 +224,8 @@ export function useLoadedBookableItemPageActions({ configuration, globalId }: Lo
           item: target?.value.name ?? commonT("values.unknownItem"),
         }),
       });
-      if (!releaseRulesDraft()) void navigate({ to: "/booking/all-items" });
+      releaseRulesDraft();
+      void navigate({ to: "/booking/all-items" });
     },
     onError: refetchOnConflict([409, 412]),
   });
@@ -236,13 +237,10 @@ export function useLoadedBookableItemPageActions({ configuration, globalId }: Lo
         invalidateBookingCatalogueQueries(queryClient, { cancelRefetch: false }),
       ]);
       setLeaveOpen(false);
-      if (!releaseRulesDraft()) void navigate({ to: "/booking" });
+      releaseRulesDraft();
+      void navigate({ to: "/booking" });
     },
   });
-
-  useEffect(() => {
-    if (!editing) setRulesDirty(false);
-  }, [editing]);
 
   const cancelEdit = () => {
     setSaveAnnouncement(null);
@@ -291,10 +289,10 @@ export function useLoadedBookableItemPageActions({ configuration, globalId }: Lo
     permanentDeleteMutation,
     leaveMutation,
     cancelEdit,
-    rulesFormVersion,
-    setRulesDirty,
     handleLifecycleAction,
     rulesSaveBlocked,
+    rulesFormVersion,
+    setRulesDirty,
     setRulesSaveBlocked,
     conflictVersion,
     discardConflictedDraft,

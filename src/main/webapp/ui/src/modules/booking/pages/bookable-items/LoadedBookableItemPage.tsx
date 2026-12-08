@@ -82,8 +82,6 @@ export function LoadedBookableItemPage({
   const {
     localNotices,
     saveAnnouncement,
-    rulesFormVersion,
-    setRulesDirty,
     staleEdit,
     archiveOpen,
     setArchiveOpen,
@@ -109,6 +107,8 @@ export function LoadedBookableItemPage({
     cancelEdit,
     handleLifecycleAction,
     rulesSaveBlocked,
+    rulesFormVersion,
+    setRulesDirty,
     setRulesSaveBlocked,
     conflictVersion,
     discardConflictedDraft,
@@ -169,7 +169,7 @@ export function LoadedBookableItemPage({
                     originHost="item-detail"
                     target={bookableItemOption({ ...configuration, target })}
                     lockTarget
-                    disabled={!configuration.enabled}
+                    disabled={!configuration.enabled || permanentDeleteMutation.isSuccess || leaveMutation.isSuccess}
                   />
                 ) : null}
                 {configuration.capabilities.canSubscribeCalendar ? (
@@ -292,9 +292,8 @@ export function LoadedBookableItemPage({
                   <CardContent>
                     {editing ? (
                       <BookableItemConfigurationForm
-                        key={rulesFormVersion}
                         configuration={configuration}
-                        onDirtyChange={setRulesDirty}
+                        key={rulesFormVersion}
                         formId={formId}
                         pending={updateMutation.isPending}
                         staleEdit={staleEdit}
@@ -303,6 +302,7 @@ export function LoadedBookableItemPage({
                         onSubmit={(input, version) => updateMutation.mutateAsync({ input, version })}
                         onDiscardConflictedDraft={discardConflictedDraft}
                         onSaveBlockedChange={setRulesSaveBlocked}
+                        onDirtyChange={setRulesDirty}
                       />
                     ) : (
                       <BookableItemRulesReadOut configuration={configuration} />

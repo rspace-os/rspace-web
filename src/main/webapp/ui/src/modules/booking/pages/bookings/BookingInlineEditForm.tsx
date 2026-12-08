@@ -70,6 +70,7 @@ function BookingInlineEditSession({ onDiscard }: { onDiscard: () => void }) {
   const saveButtonRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const configuration = useBookableItemConfiguration(editable(base) ? base.target.globalId : undefined);
+  const dirty = Boolean(draftBridge.formState?.dirty || draftBridge.adjustmentPending || draftBridge.interactionActive);
   const toView = useCallback(() => {
     void navigate({
       to: "/booking/calendar/bookings/$id",
@@ -117,25 +118,11 @@ function BookingInlineEditSession({ onDiscard }: { onDiscard: () => void }) {
     },
   });
 
-  // Runs once the failure has rendered, so the alert exists and Save is enabled again.
-  const failure = conflict ? null : mutation.error;
-  useEffect(() => {
-    if (!failure) return;
-    if (!isBookingConflictError(failure)) {
-      saveButtonRef.current?.focus();
-      return;
-    }
-    const alert = panelRef.current?.querySelector<HTMLElement>("[role='alert']");
-    alert?.setAttribute("tabindex", "-1");
-    alert?.focus();
-  }, [failure]);
-
-  const dirty = Boolean(draftBridge.formState?.dirty || draftBridge.adjustmentPending || draftBridge.interactionActive);
-
   const { release } = useDirtyNavigationGuard({
     dirty: !saved && editable(booking) && dirty,
     pending: mutation.isPending && !saved,
   });
+
   const resetMutation = mutation.reset;
   const handleStateChange = (state: BookingFormState) => {
     draftBridge.onStateChange(state);
