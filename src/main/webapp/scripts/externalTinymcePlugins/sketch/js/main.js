@@ -538,7 +538,7 @@ $(document).ready(function (e) {
   sketchDialog.init(parent.tinymce.activeEditor);
 
   	// listen for insert button click
-	parent.tinymce.activeEditor.on('sketch-insert', function () {
+	tinymceDialogUtils.onEditorEvent('sketch-insert', function () {
     if(parent && parent.tinymce) {
       sketchDialog.insert(parent.tinymce.activeEditor);
     }

@@ -79,21 +79,34 @@ export class TinyMceEditor {
   }
 
   get commentIcon(): Locator {
-    return this.frame.locator("img.commentIcon");
+    return this.frame.getByRole("img", { name: "Comment link icon" });
+  }
+
+  get commentDialog(): Locator {
+    return this.page.getByRole("dialog", { name: "Comments" });
+  }
+
+  /** Opens the comments dialog from the Insert menu and waits for its iframe to load. */
+  async openCommentDialog(): Promise<FrameLocator> {
+    await this.openMenu("Insert");
+    await this.menuItem("Comment").click();
+    await this.commentDialog.waitFor({ state: "visible" });
+    const dialogFrame = this.commentDialog.frameLocator("iframe");
+    await dialogFrame.getByRole("textbox", { name: "Enter a new comment:" }).waitFor({ state: "visible" });
+    return dialogFrame;
+  }
+
+  /** Closes the comments dialog with its header Close button, which skips the cancel confirmation. */
+  async closeCommentDialog(): Promise<void> {
+    await this.commentDialog.getByRole("button", { name: "Close" }).click();
+    await this.commentDialog.waitFor({ state: "hidden" });
   }
 
   /** Opens Insert > Comment and types the comment; the caller decides whether to add it. */
   async openNewComment(text: string): Promise<Locator> {
-    await this.openMenu("Insert");
-    await this.menuItem("Comment").click();
-    const dialog = this.page.getByRole("dialog", { name: "Comments" });
-    await dialog.waitFor({ state: "visible" });
-    await dialog
-      .locator("iframe")
-      .contentFrame()
-      .getByRole("textbox", { name: /Enter a new comment/ })
-      .fill(text);
-    return dialog;
+    const dialogFrame = await this.openCommentDialog();
+    await dialogFrame.getByRole("textbox", { name: "Enter a new comment:" }).fill(text);
+    return this.commentDialog;
   }
 
   async insertComment(text: string): Promise<void> {
@@ -106,7 +119,7 @@ export class TinyMceEditor {
   /** Opens the comment thread of the existing comment marker; returns the dialog's frame. */
   async openExistingComment(): Promise<{ dialog: Locator; content: FrameLocator }> {
     await this.commentIcon.dblclick();
-    const dialog = this.page.getByRole("dialog", { name: "Comments" });
+    const dialog = this.commentDialog;
     await dialog.waitFor({ state: "visible" });
     return { dialog, content: dialog.locator("iframe").contentFrame() };
   }

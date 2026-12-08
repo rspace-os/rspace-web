@@ -129,7 +129,7 @@ $(document).ready(function (e) {
 	commentsDialog.init(parent.tinymce.activeEditor);
 
 	// listen for insert button click
-	parent.tinymce.activeEditor.on('comments-insert', function () {
+	tinymceDialogUtils.onEditorEvent('comments-insert', function () {
 		if(parent && parent.tinymce) {
 			commentsDialog.insert(parent.tinymce.activeEditor);
 		}

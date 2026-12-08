@@ -59,10 +59,27 @@ var pcrMasterMixDialog = {
 
 
 $(document).ready(function () {
+	// Same as tinymceDialogUtils.onEditorEvent, which this dialog's HTML does not load.
+	function onEditorEvent(name, fn) {
+		if (!parent || !parent.tinymce || !parent.tinymce.activeEditor) return null;
+		var ed = parent.tinymce.activeEditor;
+		var owned = ed.__rsDialogHandlers || (ed.__rsDialogHandlers = parent.Object.create(null));
+		if (owned[name]) ed.off(name, owned[name]);
+		owned[name] = fn;
+		ed.on(name, fn);
+		window.addEventListener('pagehide', function () {
+			if (owned[name] === fn) {
+				ed.off(name, fn);
+				delete owned[name];
+			}
+		});
+		return ed;
+	}
+
 	pcrMasterMixDialog.init(parent.tinymce.activeEditor);
 
 	// handle insert
-	parent.tinymce.activeEditor.on('master-mix-insert', function () {
+	onEditorEvent('master-mix-insert', function () {
 		if (parent && parent.tinymce) {
 			pcrMasterMixDialog.insert(parent.tinymce.activeEditor);
 		}

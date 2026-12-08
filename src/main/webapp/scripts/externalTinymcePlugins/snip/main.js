@@ -59,7 +59,7 @@ $(document).ready(function (e) {
 	snippetDialog.init();
 
 	// listen for create button click
-	parent.tinymce.activeEditor.on('snippet-create', function () {
+	tinymceDialogUtils.onEditorEvent('snippet-create', function () {
 		if(parent && parent.tinymce) {
 			snippetDialog.saveSnippet(parent.tinymce.activeEditor);
 		}

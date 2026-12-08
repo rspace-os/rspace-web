@@ -179,21 +179,38 @@ var custom_toolbar = {
 }
 
 $(function() {
+  // Same as tinymceDialogUtils.onEditorEvent, which this dialog's HTML does not load.
+  function onEditorEvent(name, fn) {
+    if (!parent || !parent.tinymce || !parent.tinymce.activeEditor) return null;
+    var ed = parent.tinymce.activeEditor;
+    var owned = ed.__rsDialogHandlers || (ed.__rsDialogHandlers = parent.Object.create(null));
+    if (owned[name]) ed.off(name, owned[name]);
+    owned[name] = fn;
+    ed.on(name, fn);
+    window.addEventListener('pagehide', function () {
+      if (owned[name] === fn) {
+        ed.off(name, fn);
+        delete owned[name];
+      }
+    });
+    return ed;
+  }
+
   toolbar_plugin = custom_toolbar.init();
 
-  parent.tinymce.activeEditor.on('toolbar-reset', function () {
+  onEditorEvent('toolbar-reset', function () {
     if(parent && parent.tinymce) {
       toolbar_plugin.applyCurrentConfig();
     }
   });
   
-  parent.tinymce.activeEditor.on('toolbar-hard-reset', function () {
+  onEditorEvent('toolbar-hard-reset', function () {
     if(parent && parent.tinymce) {
       toolbar_plugin.hardReset();
     }
   });
   
-  parent.tinymce.activeEditor.on('toolbar-save', function () {
+  onEditorEvent('toolbar-save', function () {
     if(parent && parent.tinymce) {
       toolbar_plugin.saveSettings();
     }

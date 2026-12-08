@@ -210,6 +210,28 @@ test.describe("Document comments", () => {
     await expect(field.commentIcon).toHaveCount(0);
     expect(pageErrors).toEqual([]);
   });
+
+  test("As a user, reopening the comments dialog inserts the comment once", async ({ page, pageWorkspace }) => {
+    await pageWorkspace.open();
+    const editor = await pageWorkspace.createBasicDocument();
+    const field = await editor.getField("", 0);
+    await field.waitForReady();
+    for (let i = 0; i < 3; i++) {
+      await field.openCommentDialog();
+      await field.closeCommentDialog();
+    }
+    const insertRequests: string[] = [];
+    page.on("request", (request) => {
+      if (new URL(request.url()).pathname.endsWith("/workspace/editor/structuredDocument/insertComment")) {
+        insertRequests.push(request.url());
+      }
+    });
+
+    await field.insertComment(alphaNumericUnique("Comment"));
+
+    await expect(field.commentIcon).toHaveCount(1);
+    expect(insertRequests, "Only the open dialog's handler posts the comment").toHaveLength(1);
+  });
 });
 
 test.describe("Document sketches", () => {
