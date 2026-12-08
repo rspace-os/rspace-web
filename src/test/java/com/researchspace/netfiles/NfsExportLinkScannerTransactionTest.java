@@ -3,6 +3,7 @@ package com.researchspace.netfiles;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 
+import com.researchspace.model.User;
 import com.researchspace.model.netfiles.NfsElement;
 import com.researchspace.model.netfiles.NfsFileStore;
 import com.researchspace.model.netfiles.NfsFileSystem;
@@ -62,8 +63,10 @@ class NfsExportLinkScannerTransactionTest {
               return null;
             });
 
+    NfsReadAccess readAccess =
+        nfsExportLinkScanner.loadCurrentReadAccess(plan, new User("anyUser"));
     nfsExportLinkScanner.scanFileSystemsForFoundNfsLinks(
-        plan, Map.of(fileSystem.getId(), client), null);
+        plan, Map.of(fileSystem.getId(), client), null, readAccess);
 
     assertEquals(1, transactionActiveDuringQuery.size());
     assertFalse(transactionActiveDuringQuery.get(0));

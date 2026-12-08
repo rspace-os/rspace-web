@@ -2,7 +2,6 @@ package com.researchspace.webapp.controller;
 
 import com.researchspace.archive.ImmutableExportRecordList;
 import com.researchspace.archive.model.ArchiveExportConfig;
-import com.researchspace.archive.model.IArchiveExportConfig;
 import com.researchspace.model.User;
 import com.researchspace.model.core.GlobalIdentifier;
 import com.researchspace.model.dtos.ExportSelection;
@@ -10,6 +9,7 @@ import com.researchspace.model.dtos.export.ExportArchiveDialogConfigDTO;
 import com.researchspace.netfiles.NfsClient;
 import com.researchspace.netfiles.NfsExportLinkScanner;
 import com.researchspace.netfiles.NfsExportPlan;
+import com.researchspace.netfiles.NfsReadAccess;
 import com.researchspace.service.NfsExportManager;
 import com.researchspace.service.archive.ExportImport;
 import com.researchspace.service.archive.export.ArchiveExportPlanner;
@@ -88,10 +88,12 @@ public class NfsExportController extends BaseController {
     return plan;
   }
 
-  private void updatePlanWithFileSystemRequiringLogin(
+  private NfsReadAccess updatePlanWithFileSystemRequiringLogin(
       HttpServletRequest request, User exporter, NfsExportPlan plan) {
+    NfsReadAccess readAccess = nfsExportLinkScanner.loadCurrentReadAccess(plan, exporter);
     Map<Long, NfsClient> nfsClients = nfsController.retrieveNfsClientsMapFromSession(request);
-    nfsExportManager.checkLoggedAsStatusForFileSystemsInExportPlan(plan, nfsClients, exporter);
+    nfsExportManager.checkLoggedAsStatusForFileSystemsInExportPlan(plan, nfsClients, readAccess);
+    return readAccess;
   }
 
   @PostMapping("/ajax/createFullExportPlan")
@@ -103,11 +105,11 @@ public class NfsExportController extends BaseController {
       Principal principal) {
 
     Map<String, NfsExportPlan> plansFromSession = getNfsExportPlansFromSession(request);
-    NfsExportPlan plan;
+    NfsExportPlan quickPlan;
     synchronized (plansFromSession) {
-      plan = plansFromSession.get(quickPlanId);
+      quickPlan = plansFromSession.get(quickPlanId);
     }
-    if (plan == null) {
+    if (quickPlan == null) {
       // evicted by newer plans in this session, or never created: the client needs a new plan
       log.info("export plan [{}] not found in session", quickPlanId);
       return ResponseEntity.status(HttpStatus.GONE)
@@ -116,14 +118,20 @@ public class NfsExportController extends BaseController {
                   messages.getMessage("resourceType.exportPlan"), quickPlanId));
     }
 
+    // Scan a request-local copy: the session keeps the quick plan only, so overlapping requests
+    // for the same plan id, with different access decisions, never share scan results.
+    NfsExportPlan plan = quickPlan.copyWithoutScanResults();
+
     // let's refresh list of system to login, as it could have changed since plan was generated
     User exporter = getUserByUsername(principal.getName());
-    updatePlanWithFileSystemRequiringLogin(request, exporter, plan);
+    NfsReadAccess readAccess = updatePlanWithFileSystemRequiringLogin(request, exporter, plan);
     log.info("[{}] file system(s) require login", plan.countFileSystemsRequiringLogin());
 
     Map<Long, NfsClient> nfsClients = nfsController.retrieveNfsClientsMapFromSession(request);
-    IArchiveExportConfig archiveExportConfig = exportDialogConfig.toArchiveExportConfig();
-    nfsExportLinkScanner.scanFileSystemsForFoundNfsLinks(plan, nfsClients, archiveExportConfig);
+    ArchiveExportConfig archiveExportConfig = exportDialogConfig.toArchiveExportConfig();
+    archiveExportConfig.setExporter(exporter);
+    nfsExportLinkScanner.scanFileSystemsForFoundNfsLinks(
+        plan, nfsClients, archiveExportConfig, readAccess);
 
     return ResponseEntity.ok(plan);
   }

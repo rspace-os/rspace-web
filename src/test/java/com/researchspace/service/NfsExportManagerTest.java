@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import com.researchspace.archive.model.ArchiveExportConfig;
 import com.researchspace.model.User;
 import com.researchspace.model.core.GlobalIdentifier;
 import com.researchspace.model.netfiles.NfsElement;
@@ -88,7 +89,8 @@ public class NfsExportManagerTest extends SpringTransactionalTest {
 
     // empty nfsClients map - user not yet logged anywhere
     Map<Long, NfsClient> nfsClients = new HashMap<>();
-    nfsExportManager.checkLoggedAsStatusForFileSystemsInExportPlan(exportPlan, nfsClients, user);
+    nfsExportManager.checkLoggedAsStatusForFileSystemsInExportPlan(
+        exportPlan, nfsClients, nfsExportLinkScanner.loadCurrentReadAccess(exportPlan, user));
     assertThat(exportPlan.getFoundFileSystems()).hasSize(1);
     assertEquals(1, exportPlan.countFileSystemsRequiringLogin());
     assertThat(exportPlan.getCheckedNfsLinks()).isEmpty();
@@ -100,7 +102,8 @@ public class NfsExportManagerTest extends SpringTransactionalTest {
     nfsClients.put(testFileSystemId, mockNfsClient);
 
     // should update plan so user appears logged in
-    nfsExportManager.checkLoggedAsStatusForFileSystemsInExportPlan(exportPlan, nfsClients, user);
+    nfsExportManager.checkLoggedAsStatusForFileSystemsInExportPlan(
+        exportPlan, nfsClients, nfsExportLinkScanner.loadCurrentReadAccess(exportPlan, user));
     assertThat(exportPlan.getFoundFileSystems()).hasSize(1);
     assertEquals(0, exportPlan.countFileSystemsRequiringLogin());
     assertThat(exportPlan.getCheckedNfsLinks()).isEmpty();
@@ -140,7 +143,13 @@ public class NfsExportManagerTest extends SpringTransactionalTest {
         .thenReturn(testFileDetails);
 
     // scan should check the files, find both but second with connected 'not available' msg
-    nfsExportLinkScanner.scanFileSystemsForFoundNfsLinks(exportPlan, nfsClients, null);
+    ArchiveExportConfig exportConfig = new ArchiveExportConfig();
+    exportConfig.setExporter(user);
+    nfsExportLinkScanner.scanFileSystemsForFoundNfsLinks(
+        exportPlan,
+        nfsClients,
+        exportConfig,
+        nfsExportLinkScanner.loadCurrentReadAccess(exportPlan, user));
     assertThat(exportPlan.getCheckedNfsLinks()).hasSize(2);
     assertThat(exportPlan.getFoundFileSystems().get(0).getCheckedNfsLinks()).hasSize(2);
     Map<String, String> messages = exportPlan.getCheckedNfsLinkMessages();
