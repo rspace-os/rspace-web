@@ -62,6 +62,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.function.BooleanSupplier;
 import java.util.function.UnaryOperator;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.collections.CollectionUtils;
@@ -481,7 +482,17 @@ public abstract class InventoryApiManagerImpl<T extends InventoryRecord>
   @Override
   public void setOtherFieldsForOutgoingApiInventoryRecord(
       ApiInventoryRecordInfo recordInfo, InventoryRecord invRec, User user) {
-    invPermissions.setPermissionsInApiInventoryRecord(recordInfo, invRec, user);
+    setOtherFieldsForOutgoingApiInventoryRecord(recordInfo, invRec, user, () -> false);
+  }
+
+  @Override
+  public void setOtherFieldsForOutgoingApiInventoryRecord(
+      ApiInventoryRecordInfo recordInfo,
+      InventoryRecord invRec,
+      User user,
+      BooleanSupplier knownLomGrantsLimitedRead) {
+    invPermissions.setPermissionsInApiInventoryRecord(
+        recordInfo, invRec, user, knownLomGrantsLimitedRead);
     if (recordInfo.isLimitedReadItem()) {
       recordInfo.clearPropertiesForLimitedView();
     } else if (recordInfo.isPublicReadItem()) {

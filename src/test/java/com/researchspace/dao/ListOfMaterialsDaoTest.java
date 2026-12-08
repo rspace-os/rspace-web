@@ -12,6 +12,7 @@ import com.researchspace.model.inventory.Sample;
 import com.researchspace.model.inventory.SubSample;
 import com.researchspace.model.record.StructuredDocument;
 import com.researchspace.testutils.SpringTransactionalTest;
+import org.hibernate.stat.Statistics;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
@@ -52,5 +53,22 @@ public class ListOfMaterialsDaoTest extends SpringTransactionalTest {
 
     int finalCount = listOfMaterialsDao.getAllDistinct().size();
     assertEquals(initialCount + 1, finalCount);
+  }
+
+  @Test
+  public void findLomsByInvRecGlobalIdRunsOneQueryWhenItemIsInNoList() {
+    User user = createInitAndLoginAnyUser();
+    Sample sample = sampleDao.get(createBasicSampleForUser(user).getId());
+    flushDatabaseState();
+    Statistics stats = sessionFactory.getStatistics();
+    boolean statsWereEnabled = stats.isStatisticsEnabled();
+    stats.clear();
+    stats.setStatisticsEnabled(true);
+    try {
+      assertThat(listOfMaterialsDao.findLomsByInvRecGlobalId(sample.getOid())).isEmpty();
+      assertEquals(1, stats.getPrepareStatementCount());
+    } finally {
+      stats.setStatisticsEnabled(statsWereEnabled);
+    }
   }
 }
