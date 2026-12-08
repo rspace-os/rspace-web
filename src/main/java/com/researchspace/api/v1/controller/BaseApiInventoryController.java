@@ -21,6 +21,7 @@ import com.researchspace.service.inventory.SubSampleApiManager;
 import com.researchspace.service.inventory.impl.InventoryEditLockTracker;
 import com.researchspace.webapp.controller.ResponseHeaders;
 import jakarta.ws.rs.NotFoundException;
+import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
 import java.util.List;
@@ -138,7 +139,15 @@ public class BaseApiInventoryController extends BaseApiController {
 
     Optional<FileInputStream> fis = fileStore.retrieve(imageFileProp);
     if (fis.isEmpty()) {
-      throw new NotFoundException("no image found");
+      /*
+       * retrieve() returns empty both for a missing file and for a storage failure, such as a
+       * malformed stored path. Only a resolvable path with no file behind it is a missing image.
+       */
+      File imageFile = fileStore.findFile(imageFileProp);
+      if (imageFile != null && !imageFile.exists()) {
+        throw new NotFoundException("no image found");
+      }
+      throw new IOException("Could not read image file " + imageFileProp.getId());
     }
     try (FileInputStream in = fis.get()) {
       return IOUtils.toByteArray(in);
