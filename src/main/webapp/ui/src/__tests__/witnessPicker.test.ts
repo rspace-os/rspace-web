@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { runInThisContext } from "node:vm";
 import { beforeAll, describe, expect, it } from "vitest";
+import { runLegacyScript } from "@/__tests__/helpers/runLegacyScript";
 
 type LegacyGlobals = typeof globalThis & {
   witnessCheckboxHtml: (user: { username: string; fullName: string; email: string }) => string;
@@ -12,9 +12,9 @@ const webapp = resolve(__dirname, "../../..");
 
 describe("witness picker", () => {
   beforeAll(() => {
-    runInThisContext(readFileSync(resolve(webapp, "scripts/bower_components/jquery/dist/jquery.min.js"), "utf8"));
-    runInThisContext(readFileSync(resolve(webapp, "scripts/global.js"), "utf8"));
-    runInThisContext(readFileSync(resolve(webapp, "scripts/pages/signingProcess.js"), "utf8"));
+    runLegacyScript(readFileSync(resolve(webapp, "scripts/bower_components/jquery/dist/jquery.min.js"), "utf8"));
+    runLegacyScript(readFileSync(resolve(webapp, "scripts/global.js"), "utf8"));
+    runLegacyScript(readFileSync(resolve(webapp, "scripts/pages/signingProcess.js"), "utf8"));
   });
 
   it("shows names as text and keeps the raw username as the value", () => {

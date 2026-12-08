@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { runInThisContext } from "node:vm";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { legacyMsg } from "@/__tests__/helpers/legacyI18n";
+import { runLegacyScript } from "@/__tests__/helpers/runLegacyScript";
 
 type LegacyGlobals = typeof globalThis & {
   RS: Record<string, unknown>;
@@ -18,13 +18,13 @@ const webapp = resolve(__dirname, "../../..");
 function loadSignatureTagFunctions() {
   const tag = readFileSync(resolve(webapp, "WEB-INF/tags/signature.tag"), "utf8");
   const script = tag.slice(tag.indexOf("<script>") + "<script>".length, tag.indexOf("$(document).ready("));
-  runInThisContext(script);
+  runLegacyScript(script);
 }
 
 describe("signature panel", () => {
   beforeAll(() => {
-    runInThisContext(readFileSync(resolve(webapp, "scripts/bower_components/jquery/dist/jquery.min.js"), "utf8"));
-    runInThisContext(readFileSync(resolve(webapp, "scripts/global.js"), "utf8"));
+    runLegacyScript(readFileSync(resolve(webapp, "scripts/bower_components/jquery/dist/jquery.min.js"), "utf8"));
+    runLegacyScript(readFileSync(resolve(webapp, "scripts/global.js"), "utf8"));
     legacy.RS.msg = legacyMsg;
     legacy.displayStatus = () => {};
     loadSignatureTagFunctions();

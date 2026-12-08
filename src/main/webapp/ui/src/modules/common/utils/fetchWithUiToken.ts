@@ -1,5 +1,6 @@
 import { jwtDecode } from "jwt-decode";
 import { clearStoredToken, getStoredToken, saveStoredToken } from "./auth";
+import { pageLocation } from "./pageLocation";
 
 const recoveries = new Map<string, Promise<string | undefined>>();
 
@@ -12,11 +13,16 @@ function refreshTokenHash(token: string): string | undefined {
   }
 }
 
-export function isUiApiUrl(url: string): boolean {
+function parseUiApiUrl(url: string): URL | undefined {
   // A timer can still send a request after a test's page has been torn down.
-  if (!globalThis.location) return false;
-  const target = new URL(url, globalThis.location.href);
-  return target.origin === globalThis.location.origin && target.pathname.startsWith("/api/");
+  const location = pageLocation.current();
+  if (!location) return;
+  const target = new URL(url, location.href);
+  if (target.origin === location.origin && target.pathname.startsWith("/api/")) return target;
+}
+
+export function isUiApiUrl(url: string): boolean {
+  return parseUiApiUrl(url) !== undefined;
 }
 
 /** Use a refreshed token even when a hook or query still holds the expired one. */
@@ -45,7 +51,7 @@ async function recoverSession(authorization: string, identityRejected: boolean):
   // The public controller restores the anonymous session when the document reloads.
   if (document.getElementById("public_document_view")) {
     clearStoredToken();
-    globalThis.location.reload();
+    pageLocation.reload();
     return;
   }
 
@@ -54,20 +60,20 @@ async function recoverSession(authorization: string, identityRejected: boolean):
   });
   if (tokenResponse.status === 401 || tokenResponse.status === 403) {
     clearStoredToken();
-    globalThis.location.assign("/login");
+    pageLocation.assign("/login");
     return;
   }
   if (!tokenResponse.ok) return;
   // A successful HTML response is the login page reached by a redirect; error pages are not.
   if (tokenResponse.headers.get("Content-Type")?.includes("text/html")) {
     clearStoredToken();
-    globalThis.location.assign("/login");
+    pageLocation.assign("/login");
     return;
   }
   const { data: token } = (await tokenResponse.json()) as { data?: unknown };
   if (typeof token !== "string" || !token) {
     clearStoredToken();
-    globalThis.location.assign("/login");
+    pageLocation.assign("/login");
     return;
   }
 
@@ -83,7 +89,7 @@ async function recoverSession(authorization: string, identityRejected: boolean):
   const previousHash = refreshTokenHash(authorization.slice("Bearer ".length));
   if (previousHash !== undefined && previousHash === refreshTokenHash(token)) return token;
   // Reload to discard caches and page state belonging to the previous identity.
-  globalThis.location.reload();
+  pageLocation.reload();
 }
 
 /** Share recovery only between requests using the same rejected UI token. */
@@ -107,15 +113,15 @@ export function recoverUiToken(authorization: string, identityRejected = false):
 export async function fetchWithUiToken(url: string, init: RequestInit): Promise<Response> {
   const headers = new Headers(init.headers);
   let authorization = headers.get("Authorization");
-  const uiRequest = isUiApiUrl(url) && authorization?.startsWith("Bearer ");
-  if (uiRequest && authorization) {
+  const uiApiUrl = parseUiApiUrl(url);
+  const uiAuthorization = authorization?.startsWith("Bearer ");
+  if (uiApiUrl && uiAuthorization && authorization) {
     authorization = getUiAuthorization(authorization);
     headers.set("Authorization", authorization);
   }
   const response = await fetch(url, { ...init, headers });
-  if (response.status === 401 && uiRequest && authorization) {
-    const identityRejected =
-      new URL(url, globalThis.location.href).pathname.replace(/\/$/, "") === "/api/v1/userDetails/whoami";
+  if (response.status === 401 && uiApiUrl && uiAuthorization && authorization) {
+    const identityRejected = uiApiUrl.pathname.replace(/\/$/, "") === "/api/v1/userDetails/whoami";
     const token = await recoverUiToken(authorization, identityRejected);
     if (token && (init.method ?? "GET").toUpperCase() === "GET") {
       headers.set("Authorization", `Bearer ${token}`);
