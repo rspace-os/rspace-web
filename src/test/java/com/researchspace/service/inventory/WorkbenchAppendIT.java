@@ -10,24 +10,38 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
 
 import com.researchspace.api.v1.controller.InventoryBulkOperationsApiController.InventoryBulkOperationConfig;
+import com.researchspace.api.v1.controller.InventoryImportApiController.ApiInventoryImportSamplesSettings;
+import com.researchspace.api.v1.controller.InventoryImportApiController.ApiInventoryImportSettingsPost;
+import com.researchspace.api.v1.controller.InventoryImportPostFullValidator.ApiInventoryImportPostFull;
 import com.researchspace.api.v1.model.ApiContainer;
+import com.researchspace.api.v1.model.ApiInstrument;
 import com.researchspace.api.v1.model.ApiInventoryBulkOperationPost.BulkApiOperationType;
 import com.researchspace.api.v1.model.ApiInventoryBulkOperationResult;
+import com.researchspace.api.v1.model.ApiInventoryOperationRequests;
 import com.researchspace.api.v1.model.ApiInventoryRecordInfo;
+import com.researchspace.api.v1.model.ApiQuantityInfo;
+import com.researchspace.api.v1.model.ApiSampleTemplatePost;
 import com.researchspace.api.v1.model.ApiSampleWithFullSubSamples;
 import com.researchspace.api.v1.model.ApiSubSample;
 import com.researchspace.dao.ContainerDao;
 import com.researchspace.model.User;
 import com.researchspace.model.inventory.Container;
+import com.researchspace.model.inventory.Container.ContainerType;
 import com.researchspace.model.inventory.SubSample;
+import com.researchspace.model.units.RSUnitDef;
 import com.researchspace.service.inventory.WorkbenchAppendContext.Holder;
 import com.researchspace.service.inventory.impl.InventoryBulkOperationHandler;
+import com.researchspace.service.inventory.operations.AliquotOperation;
 import com.researchspace.testutils.RealTransactionSpringTestBase;
 import com.researchspace.testutils.RecordingStatementInspector;
+import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.Callable;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
@@ -36,11 +50,15 @@ import org.hibernate.stat.Statistics;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
+import org.springframework.aop.framework.ProxyFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.util.AopTestUtils;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.interceptor.MatchAlwaysTransactionAttributeSource;
+import org.springframework.transaction.interceptor.TransactionInterceptor;
 import org.springframework.transaction.support.DefaultTransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -56,6 +74,9 @@ public class WorkbenchAppendIT extends RealTransactionSpringTestBase {
   private @Autowired WorkbenchAppendContext workbenchAppendContext;
   private @Autowired InventoryBulkOperationHandler bulkOperationHandler;
   private @Autowired ContainerDao containerDao;
+  private @Autowired InventoryImportManager inventoryImportManager;
+  private @Autowired InventoryOperationManager inventoryOperationManager;
+  private @Autowired AliquotOperation aliquotOperation;
 
   private User user;
   private Long workbenchId;
@@ -92,6 +113,30 @@ public class WorkbenchAppendIT extends RealTransactionSpringTestBase {
     assertEquals(63, counter("contentCountSubSamples"));
     assertEquals(63, counter("contentCount"));
     assertEquals(List.of(61, 62, 63), coordXOfSample("three"));
+    assertCountersMatchStoredRecords();
+  }
+
+  /**
+   * The deployed application wraps each manager in a second transaction proxy, which begins the
+   * transaction that the inner advice joins; see WorkbenchAppendContext.
+   */
+  @Test
+  public void createThroughDoubleTransactionProxyAppends() {
+    ProxyFactory factory = new ProxyFactory();
+    factory.setTarget(sampleApiMgr);
+    factory.setInterfaces(SampleApiManager.class);
+    factory.addAdvice(
+        new TransactionInterceptor(getTxMger(), new MatchAlwaysTransactionAttributeSource()));
+    SampleApiManager doubleProxied = (SampleApiManager) factory.getProxy();
+    Statistics stats = startStatistics();
+    try {
+      doubleProxied.createNewApiSample(sampleWithSubSamples("doubleProxied", 3), user);
+
+      assertEquals(0, stats.getCollectionStatistics(LOCATIONS_ROLE).getFetchCount());
+    } finally {
+      stats.setStatisticsEnabled(false);
+    }
+    assertEquals(List.of(61, 62, 63), coordXOfSample("doubleProxied"));
     assertCountersMatchStoredRecords();
   }
 
@@ -165,6 +210,108 @@ public class WorkbenchAppendIT extends RealTransactionSpringTestBase {
       stats.setStatisticsEnabled(false);
     }
     assertCoordinatesContiguous(65);
+    assertCountersMatchStoredRecords();
+  }
+
+  @Test
+  public void atomicBulkCreateOfSampleAndListContainerAppends() {
+    List<ApiInventoryRecordInfo> records =
+        List.of(
+            sampleWithSubSamples("mixed", 2), new ApiContainer("mixedList", ContainerType.LIST));
+    Statistics stats = startStatistics();
+    try {
+      ApiInventoryBulkOperationResult result =
+          inventoryBulkOpApiMgr.runBulkOperation(atomicCreate(new ArrayList<>(records)));
+      assertEquals(2, result.getSuccessCount());
+
+      assertEquals(1, stats.getQueryStatistics(MAX_LOCATION_COORD_X_HQL).getExecutionCount());
+      assertEquals(0, stats.getCollectionStatistics(LOCATIONS_ROLE).getFetchCount());
+    } finally {
+      stats.setStatisticsEnabled(false);
+    }
+    assertCoordinatesContiguous(63);
+    assertEquals(1, counter("contentCountContainers"));
+    assertCountersMatchStoredRecords();
+  }
+
+  /** Bulk CREATE accepts only samples and containers, so instruments reach the fast path here. */
+  @Test
+  public void atomicBulkDuplicateOfSampleContainerAndInstrumentAppends() {
+    ApiSampleWithFullSubSamples sample =
+        sampleApiMgr.createNewApiSample(sampleWithSubSamples("toCopy", 2), user);
+    ApiContainer container = createBasicContainerForUser(user, "listToCopy");
+    ApiInstrument instrument = createBasicInstrumentForUser(user, "instrumentToCopy");
+    Statistics stats = startStatistics();
+    try {
+      ApiInventoryBulkOperationResult result =
+          inventoryBulkOpApiMgr.runBulkOperation(
+              new InventoryBulkOperationConfig(
+                  BulkApiOperationType.DUPLICATE,
+                  new ArrayList<>(List.of(sample, container, instrument)),
+                  true,
+                  user));
+      assertEquals(3, result.getSuccessCount());
+
+      assertEquals(1, stats.getQueryStatistics(MAX_LOCATION_COORD_X_HQL).getExecutionCount());
+      assertEquals(0, stats.getCollectionStatistics(LOCATIONS_ROLE).getFetchCount());
+    } finally {
+      stats.setStatisticsEnabled(false);
+    }
+    // a sample duplicate has one subsample
+    assertCoordinatesContiguous(67);
+    assertEquals(2, counter("contentCountContainers"));
+    assertEquals(2, counter("contentCountInstruments"));
+    assertCountersMatchStoredRecords();
+  }
+
+  /** CSV import reads before it creates, so its creates lock and then load the locations. */
+  @Test
+  public void csvImportRowLocksAndLoadsLocations() {
+    ApiSampleTemplatePost templateInfo = new ApiSampleTemplatePost();
+    templateInfo.setName("csvTemplate");
+    ApiInventoryImportSamplesSettings sampleSettings = new ApiInventoryImportSamplesSettings();
+    sampleSettings.setFieldMappings(Map.of("Name", "name"));
+    sampleSettings.setTemplateInfo(templateInfo);
+    ApiInventoryImportSettingsPost settings = new ApiInventoryImportSettingsPost();
+    settings.setSampleSettings(sampleSettings);
+    MockMultipartFile csv =
+        new MockMultipartFile(
+            "samplesFile",
+            "samples.csv",
+            "text/csv",
+            "Name\ncsvRow\n".getBytes(StandardCharsets.UTF_8));
+
+    assertInnerCreateLockedAndLoaded(
+        () ->
+            inventoryImportManager.importInventoryCsvFiles(
+                new ApiInventoryImportPostFull(settings, null, csv, null, null), user));
+
+    // the import puts its rows into a new list container, which goes on the workbench
+    assertEquals(List.of(1), coordXOfSample("csvRow"));
+    assertEquals(1, counter("contentCountContainers"));
+    assertCoordinatesContiguous(61);
+    assertCountersMatchStoredRecords();
+  }
+
+  /** An Inventory operation updates its origin before it creates, so it also loads them. */
+  @Test
+  public void inventoryOperationCreateLocksAndLoadsLocations() {
+    ApiSubSample origin = createBasicSampleForUser(user, "origin").getSubSamples().get(0);
+    ApiInventoryOperationRequests.Origin requestOrigin = new ApiInventoryOperationRequests.Origin();
+    requestOrigin.setGlobalId(origin.getGlobalId());
+    requestOrigin.setAmountTaken(new ApiQuantityInfo(BigDecimal.ONE, RSUnitDef.GRAM));
+    ApiInventoryOperationRequests.Aliquot request = new ApiInventoryOperationRequests.Aliquot();
+    request.setSampleName("aliquoted");
+    request.setEachAmount(new ApiQuantityInfo(BigDecimal.ONE, RSUnitDef.GRAM));
+    request.setOrigin(requestOrigin);
+
+    assertInnerCreateLockedAndLoaded(
+        () ->
+            inventoryOperationManager.performOperation(
+                aliquotOperation, request, List.of(origin.getId()), user));
+
+    assertEquals(List.of(62), coordXOfSample("aliquoted"));
+    assertCoordinatesContiguous(62);
     assertCountersMatchStoredRecords();
   }
 
@@ -250,6 +397,39 @@ public class WorkbenchAppendIT extends RealTransactionSpringTestBase {
     subSampleApiMgr.updateApiSubSample(move, user);
     // a removal recounts the workbench
     assertCountersMatchStoredRecords();
+  }
+
+  /**
+   * Runs a public entry point whose transaction reads before its nested sample create: every create
+   * it makes still takes the workbench lock, gets no holder, and loads the locations.
+   */
+  private void assertInnerCreateLockedAndLoaded(Callable<?> entryPoint) {
+    List<Optional<Holder>> returned = new ArrayList<>();
+    WorkbenchAppendContext spy = recordingSpy(returned, new ArrayList<>(), null);
+    Statistics stats = startStatistics();
+    List<String> statements;
+    RecordingStatementInspector.start();
+    try {
+      withSpy(
+          spy,
+          () -> {
+            try {
+              entryPoint.call();
+            } catch (Exception e) {
+              throw new IllegalStateException(e);
+            }
+          });
+      assertTrue(stats.getCollectionStatistics(LOCATIONS_ROLE).getFetchCount() > 0);
+    } finally {
+      statements = RecordingStatementInspector.stop();
+      stats.setStatisticsEnabled(false);
+    }
+    assertFalse(returned.isEmpty(), "the nested sample create locks");
+    returned.forEach(holder -> assertTrue(holder.isEmpty()));
+    assertTrue(
+        statements.stream()
+            .map(String::toLowerCase)
+            .anyMatch(sql -> sql.contains("for update") && sql.contains("workbench")));
   }
 
   private void assertFirstStatementLocksTheWorkbench(List<String> statements) {

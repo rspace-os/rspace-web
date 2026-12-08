@@ -8,7 +8,6 @@ import org.hibernate.SessionFactory;
 import org.hibernate.engine.spi.EntityKey;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.NoTransactionException;
 import org.springframework.transaction.interceptor.TransactionAspectSupport;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
@@ -28,11 +27,16 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
  * <ul>
  *   <li>the transaction holds the workbench's {@code FOR UPDATE} lock, which every workbench writer
  *       takes first;
- *   <li>the transaction advice around the caller started a new transaction, and the lock is the
- *       first statement of that method: InnoDB creates the REPEATABLE READ read view at the first
- *       plain read, so only then do our later reads see every earlier lock holder's commit. The
- *       first-statement rule is a code rule at the two callers, {@code
- *       SampleApiManager.createNewApiSample} and {@code
+ *   <li>the transaction was begun by the transaction advice around the calling method itself, and
+ *       the lock is the first statement of that method: InnoDB creates the REPEATABLE READ read
+ *       view at the first plain read, so only then do our later reads see every earlier lock
+ *       holder's commit. The deployed application wraps each manager in two transaction proxies
+ *       (the {@code aop:config} advisors are applied again by the {@code
+ *       DefaultAdvisorAutoProxyCreator} in security.xml): the outer one begins the transaction and
+ *       the inner one joins it, with nothing run in between. So "begun around this method" means
+ *       the transaction's name, which Spring sets to the method that began it, equals the method of
+ *       the innermost advice around the caller. The first-statement rule is a code rule at the two
+ *       callers, {@code SampleApiManager.createNewApiSample} and {@code
  *       InventoryBulkOperationApiManager.runBulkOperation}, pinned by {@code WorkbenchAppendIT};
  *   <li>the workbench entity is not already in the session, so no stale state from an earlier
  *       transaction on the same session is used.
@@ -96,7 +100,7 @@ public class WorkbenchAppendContext {
     if (bound != null) {
       return workbenchId.equals(bound.workbenchId) ? Optional.of(bound) : Optional.empty();
     }
-    if (!adviceStartedNewTransaction() || workbenchInSession(workbenchId)) {
+    if (!transactionBegunAroundCaller() || workbenchInSession(workbenchId)) {
       return Optional.empty();
     }
     Holder holder = new Holder(workbenchId);
@@ -133,12 +137,23 @@ public class WorkbenchAppendContext {
     return Optional.empty();
   }
 
-  private static boolean adviceStartedNewTransaction() {
-    try {
-      return TransactionAspectSupport.currentTransactionStatus().isNewTransaction();
-    } catch (NoTransactionException e) {
-      // a transaction driven without the advice, e.g. a TransactionTemplate: not proven
-      return false;
+  /**
+   * True if the advice around the calling method began this transaction: its joinpoint is the
+   * transaction's name. False for a transaction driven without the advice (e.g. a {@code
+   * TransactionTemplate}) or begun around another method that the caller joined.
+   */
+  private static boolean transactionBegunAroundCaller() {
+    String joinpoint = InnermostAdvice.joinpoint();
+    return joinpoint != null
+        && joinpoint.equals(TransactionSynchronizationManager.getCurrentTransactionName());
+  }
+
+  /** Reaches the protected {@code currentTransactionInfo()}; never instantiated. */
+  private abstract static class InnermostAdvice extends TransactionAspectSupport {
+    /** The method of the innermost transaction advice on this thread, or null if there is none. */
+    static String joinpoint() {
+      TransactionInfo info = currentTransactionInfo();
+      return info == null ? null : info.getJoinpointIdentification();
     }
   }
 
