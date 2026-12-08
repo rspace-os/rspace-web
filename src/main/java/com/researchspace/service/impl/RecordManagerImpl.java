@@ -1148,9 +1148,12 @@ public class RecordManagerImpl implements RecordManager {
     }
 
     if (filters.isFavoritesFilter()) {
-      List<BaseRecord> favoritesRecords =
-          recordUserFavoritesDao.getFavoriteRecordsByUser(user.getId());
-      init = addOrRetain(hits, init, favoritesRecords);
+      if (init) {
+        retainIds(hits, recordUserFavoritesDao.getFavoriteRecordIdsByUser(user.getId()));
+      } else {
+        hits.addAll(recordUserFavoritesDao.getFavoriteRecordsByUser(user.getId()));
+        init = true;
+      }
     }
 
     if (filters.isViewableItemsFilter() || filters.isTemplatesFilter()) {
@@ -1170,28 +1173,18 @@ public class RecordManagerImpl implements RecordManager {
         boolean avFilter = "av".equalsIgnoreCase(mediaType);
         boolean chemFilter = "chemistry".equalsIgnoreCase(mediaType);
 
-        List<BaseRecord> matchingTypeHits = new ArrayList<>();
-        for (BaseRecord hit : hits) {
-          if (imageFilter && (hit instanceof EcatImage)
-              || documentFilter && (hit instanceof EcatDocumentFile)
-              || chemFilter && (hit instanceof EcatChemistryFile)
-              || avFilter && (((EcatMediaFile) hit).isAV())) {
-            matchingTypeHits.add(hit);
-          }
-        }
-        hits.retainAll(matchingTypeHits);
+        hits.removeIf(
+            hit ->
+                !(imageFilter && (hit instanceof EcatImage)
+                    || documentFilter && (hit instanceof EcatDocumentFile)
+                    || chemFilter && (hit instanceof EcatChemistryFile)
+                    || avFilter && (((EcatMediaFile) hit).isAV())));
       }
     }
 
     // documents filter should be combined with some other filter, as it only removes non-documents
     if (filters.isDocumentsFilter()) {
-      List<BaseRecord> documentHits = new ArrayList<>();
-      for (BaseRecord hit : hits) {
-        if (hit.isStructuredDocument()) {
-          documentHits.add(hit);
-        }
-      }
-      hits.retainAll(documentHits);
+      hits.removeIf(hit -> !hit.isStructuredDocument());
     }
     return hits;
   }
@@ -1200,11 +1193,16 @@ public class RecordManagerImpl implements RecordManager {
   private boolean addOrRetain(
       List<BaseRecord> list, boolean init, Collection<BaseRecord> newRecords) {
     if (init) {
-      list.retainAll(newRecords);
+      retainIds(list, newRecords.stream().map(BaseRecord::getId).collect(Collectors.toList()));
     } else {
       list.addAll(newRecords);
     }
     return true;
+  }
+
+  private static void retainIds(List<BaseRecord> list, Collection<Long> idsToKeep) {
+    Set<Long> ids = new HashSet<>(idsToKeep);
+    list.removeIf(r -> !ids.contains(r.getId()));
   }
 
   private Folder getFolderOrRecordParent(Long parentId, User user, Record original) {
