@@ -2,6 +2,7 @@ package com.researchspace.api.v1.model;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.web.util.UriComponentsBuilder;
@@ -49,14 +50,15 @@ public class ApiSampleInfoIconLinkTest {
 
   /** Same order as the controllers: the manager clears the view, then links are built. */
   @Test
-  public void publicViewIconLinkDoesNotExposeTemplateId() {
+  public void publicViewHasNoIconLink() {
     ApiSampleInfo sample = sample(1L, 50L);
-    assertThat(sample.isPublicReadItem()).isTrue();
+    assertTrue(sample.isPublicReadItem());
 
     sample.clearPropertiesForPublicView();
     sample.buildAndAddInventoryRecordLinks(BASE_URL);
     sample.removeImageLinksForLimitedView();
 
+    assertThat(sample.getLinks()).noneMatch(l -> ApiLinkItem.ICON_REL.equals(l.getRel()));
     assertThat(sample.getLinks()).noneMatch(l -> l.getLink().contains("/sampleTemplates/50/"));
   }
 
