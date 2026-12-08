@@ -90,6 +90,7 @@ class RootFolder extends React.Component<any, any> {
           parentOpen={this.state.open}
           globalSelect={this.state.globalSelect}
           listingCache={this.listingCache}
+          trackSelectionWork={this.props.trackSelectionWork}
         />
       );
     }
