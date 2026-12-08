@@ -7,13 +7,17 @@ import com.researchspace.model.netfiles.NfsFileStore;
 import com.researchspace.service.DiskSpaceChecker;
 import com.researchspace.service.FilestoreAclChecker;
 import com.researchspace.service.MessageSourceUtils;
+import com.researchspace.service.NfsManager;
 import com.researchspace.service.archive.export.NfsExportContext;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Map.Entry;
 import java.util.Objects;
+import java.util.Set;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
 /**
@@ -21,6 +25,7 @@ import org.springframework.stereotype.Component;
  *
  * <p>Not a transactional service: the remote queries must not hold a database connection.
  */
+@Slf4j
 @Component
 public class NfsExportLinkScanner {
 
@@ -33,17 +38,41 @@ public class NfsExportLinkScanner {
   public static final String NOT_LOGGED_INTO_FILE_SYSTEM_MSG_KEY =
       "netFileStores.export.notLoggedIn";
 
+  private final NfsManager nfsManager;
   private final FilestoreAclChecker aclChecker;
   private final MessageSourceUtils messages;
   private final DiskSpaceChecker diskSpaceChecker;
 
   public NfsExportLinkScanner(
+      NfsManager nfsManager,
       FilestoreAclChecker aclChecker,
       MessageSourceUtils messages,
       DiskSpaceChecker diskSpaceChecker) {
+    this.nfsManager = Objects.requireNonNull(nfsManager);
     this.aclChecker = Objects.requireNonNull(aclChecker);
     this.messages = Objects.requireNonNull(messages);
     this.diskSpaceChecker = Objects.requireNonNull(diskSpaceChecker);
+  }
+
+  /**
+   * Reloads each file system of the plan and checks whether the exporter can read it now, so an
+   * allow-list change or a disabled file system since the quick plan is taken into account. Call it
+   * once per request, before the login refresh and the scan.
+   */
+  public NfsReadAccess loadCurrentReadAccess(NfsExportPlan plan, User exporter) {
+    Objects.requireNonNull(exporter);
+    Set<Long> readable = new HashSet<>();
+    for (NfsFileSystemWithLinks fileSystemInfo : plan.getFoundFileSystems()) {
+      Long fileSystemId = fileSystemInfo.getId();
+      try {
+        if (aclChecker.canRead(exporter, nfsManager.getFileSystem(fileSystemId))) {
+          readable.add(fileSystemId);
+        }
+      } catch (IllegalStateException e) {
+        log.warn("File system [{}] is not active: {}", fileSystemId, e.getMessage());
+      }
+    }
+    return new NfsReadAccess(exporter, readable);
   }
 
   /**
@@ -51,22 +80,24 @@ public class NfsExportLinkScanner {
    * checks the archive export config filters (e.g. file size or type) and adds explanation messages
    * for resources that will be skipped.
    *
+   * <p>Links on file systems the exporter cannot read are marked not accessible and not queried.
+   *
    * <p>Updates plan.checkedNfsLinks and the archive size limit properties.
    */
   public void scanFileSystemsForFoundNfsLinks(
       NfsExportPlan plan,
       Map<Long, NfsClient> nfsClients,
-      IArchiveExportConfig archiveExportConfig) {
-
+      IArchiveExportConfig archiveExportConfig,
+      NfsReadAccess readAccess) {
+    Objects.requireNonNull(readAccess);
     plan.clearCheckedNfsLinks();
-    User exporter = archiveExportConfig == null ? null : archiveExportConfig.getExporter();
-    checkFoundLinksOnConnectedFileSystems(plan, nfsClients, exporter);
+    checkFoundLinksOnConnectedFileSystems(plan, nfsClients, readAccess);
     addExportFilterMsgForCheckedLinksInPlan(plan, archiveExportConfig);
     setArchiveSizeLimitProperties(plan);
   }
 
   private void checkFoundLinksOnConnectedFileSystems(
-      NfsExportPlan plan, Map<Long, NfsClient> nfsClients, User exporter) {
+      NfsExportPlan plan, Map<Long, NfsClient> nfsClients, NfsReadAccess readAccess) {
     for (NfsElement nfsElem : plan.getFoundNfsLinks().values()) {
       NfsFileStore fileStore = plan.getFoundFileStoresByIdMap().get(nfsElem.getFileStoreId());
       Long fileSystemId = fileStore.getFileSystem().getId();
@@ -76,13 +107,12 @@ public class NfsExportLinkScanner {
       if (!plan.isFileAlreadyChecked(fileSystemId, absolutePath)) {
         NfsResourceDetails foundDetails = null;
         NfsClient nfsClient = nfsClients.get(fileSystemId);
-        if (nfsClient == null || !nfsClient.isUserLoggedIn()) {
-          plan.addCheckedNfsLinkMsg(
-              fileSystemId, absolutePath, messages.getMessage(NOT_LOGGED_INTO_FILE_SYSTEM_MSG_KEY));
-        } else if (exporter != null && !aclChecker.canRead(exporter, fileStore.getFileSystem())) {
-          // skip the remote query when the exporter has no read access on the filesystem
+        if (!readAccess.canRead(fileSystemId)) {
           plan.addCheckedNfsLinkMsg(
               fileSystemId, absolutePath, messages.getMessage(RESOURCE_NOT_ACCESSIBLE_MSG_KEY));
+        } else if (nfsClient == null || !nfsClient.isUserLoggedIn()) {
+          plan.addCheckedNfsLinkMsg(
+              fileSystemId, absolutePath, messages.getMessage(NOT_LOGGED_INTO_FILE_SYSTEM_MSG_KEY));
         } else {
           if (nfsElem.isFolderLink()) {
             try {
