@@ -6,7 +6,6 @@ var sketchDialog = {
   init: function (ed) {
     this.fieldId = ed.id.split("_")[1];
     var n = ed.selection.getNode();
-    var listElem = null;
     var prefix = tinymceDialogUtils.getContextPath();
 
     sketchDialog.addZwibblerButtons();
@@ -56,22 +55,22 @@ var sketchDialog = {
       url = prefix.concat("/image/ajax/loadImageAnnotations");
     }
 
+    // the canvas is created only after the annotations load, so nothing drawn can be lost to a late
+    // load and a failed load cannot be saved over the existing annotations
     if (url != null) {
-      $.ajaxSetup({ async: false });
-      var jxqr = $.get(url, data,
-        function (result) {
-          if (result != null && result.data != "") {
-            listElem = result.data;
-          }
-        }, "json");
+      var jxqr = $.get(url, data, null, "json");
+      jxqr.done(function (result) {
+        sketchDialog.finishInit(ZwibblerOptions, src, result != null && result.data != "" ? result.data : null);
+      });
       jxqr.fail(function () {
         tinymceDialogUtils.showErrorAlert(tinymceDialogUtils.msg("legacyjs.tinymce.sketch.loadAnnotationsFailed"));
       });
-      jxqr.always(function () {
-        $.ajaxSetup({ async: true });
-      });
+    } else {
+      sketchDialog.finishInit(ZwibblerOptions, src, null);
     }
+  },
 
+  finishInit: function (ZwibblerOptions, src, listElem) {
     var editorSketch = document.getElementById("image-editorSketch");
     editorSketch.style.width = window.innerWidth - 160 + "px";
     editorSketch.style.height = window.innerHeight - 20 + "px";
@@ -179,6 +178,8 @@ var sketchDialog = {
         sketchDialog.addTemplate(templates[i], i);
       }
     });
+
+    sketchDialog.ready = true;
   },
 
 	/** 
@@ -452,8 +453,9 @@ var sketchDialog = {
   },
 
   insert: function (ed) {
-    // repeated Insert clicks must not save the same sketch more than once
-    if (sketchDialog.insertInProgress) {
+    // repeated Insert clicks must not save the same sketch more than once, and there is nothing to
+    // save until the canvas exists
+    if (!sketchDialog.ready || sketchDialog.insertInProgress) {
       return;
     }
     sketchDialog.insertInProgress = true;

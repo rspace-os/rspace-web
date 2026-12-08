@@ -125,6 +125,76 @@ test.describe("Document editor menus and history", () => {
   });
 });
 
+test.describe("Document comments", () => {
+  test("As a user, adding a comment keeps later editor requests asynchronous", async ({ page, pageWorkspace }) => {
+    await pageWorkspace.open();
+    const editor = await pageWorkspace.createBasicDocument();
+    await (await editor.getField("", 0)).insertComment("first comment");
+    const view = await editor.saveAndView();
+    await page.route(
+      "**/structuredDocument/addComment",
+      (route) => route.fulfill({ json: { data: null, errorMsg: { errorMessages: ["rejected"] } } }),
+      { times: 1 },
+    );
+
+    await (await view.getFieldViewContent("", 0)).locator(".commentIcon").click();
+    const dialog = page.getByRole("dialog", { name: "Comments" });
+    await dialog.getByRole("textbox").fill("second comment");
+    await Promise.all([
+      page.waitForResponse("**/structuredDocument/addComment"),
+      dialog.getByRole("button", { name: "Save", exact: true }).click(),
+    ]);
+
+    await expect(dialog).toBeVisible();
+    const async = await page.evaluate(
+      () => (window as unknown as { $: { ajaxSettings: { async?: boolean } } }).$.ajaxSettings.async,
+    );
+    expect(async, "a rejected comment must not leave jQuery synchronous").toBe(true);
+  });
+
+  test("As a user, cancelling the comment dialog during a slow save inserts no comment marker", async ({
+    page,
+    pageWorkspace,
+  }) => {
+    const pageErrors: Array<Error> = [];
+    page.on("pageerror", (error) => pageErrors.push(error));
+    await pageWorkspace.open();
+    const editor = await pageWorkspace.createBasicDocument();
+    const field = await editor.getField("", 0);
+    let markSaveSent = () => {};
+    const saveSent = new Promise<void>((resolve) => {
+      markSaveSent = resolve;
+    });
+    let releaseSave = () => {};
+    const saveReleased = new Promise<void>((resolve) => {
+      releaseSave = resolve;
+    });
+    await page.route("**/structuredDocument/insertComment", async (route) => {
+      markSaveSent();
+      await saveReleased;
+      // closing the dialog may already have aborted the request
+      await route.fulfill({ json: { data: 1, errorMsg: null } }).catch(() => {});
+    });
+    const isInsert = (request: { url(): string }) => request.url().includes("/structuredDocument/insertComment");
+    const settled = Promise.race([
+      page.waitForEvent("requestfailed", isInsert),
+      page.waitForEvent("requestfinished", isInsert),
+    ]).catch(() => {});
+
+    const dialog = await field.openNewComment("cancelled comment");
+    await dialog.getByRole("button", { name: "Add comment", exact: true }).click();
+    await saveSent;
+    await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+    await page.getByRole("button", { name: "Yes, cancel", exact: true }).click();
+    await dialog.waitFor({ state: "hidden" });
+    releaseSave();
+    await settled;
+
+    await expect(field.commentIcon).toHaveCount(0);
+    expect(pageErrors).toEqual([]);
+  });
+});
+
 dynamicUserTest.describe("Choice fields", () => {
   dynamicUserTest(
     "As a user, a single-selection Choice field shows radio buttons, and a field holding several values keeps them all",
