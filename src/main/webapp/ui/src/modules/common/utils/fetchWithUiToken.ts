@@ -13,12 +13,16 @@ function refreshTokenHash(token: string): string | undefined {
   }
 }
 
-export function isUiApiUrl(url: string): boolean {
+function parseUiApiUrl(url: string): URL | undefined {
   // A timer can still send a request after a test's page has been torn down.
   const location = pageLocation.current();
-  if (!location) return false;
+  if (!location) return;
   const target = new URL(url, location.href);
-  return target.origin === location.origin && target.pathname.startsWith("/api/");
+  if (target.origin === location.origin && target.pathname.startsWith("/api/")) return target;
+}
+
+export function isUiApiUrl(url: string): boolean {
+  return parseUiApiUrl(url) !== undefined;
 }
 
 /** Use a refreshed token even when a hook or query still holds the expired one. */
@@ -109,15 +113,15 @@ export function recoverUiToken(authorization: string, identityRejected = false):
 export async function fetchWithUiToken(url: string, init: RequestInit): Promise<Response> {
   const headers = new Headers(init.headers);
   let authorization = headers.get("Authorization");
-  const uiRequest = isUiApiUrl(url) && authorization?.startsWith("Bearer ");
-  if (uiRequest && authorization) {
+  const uiApiUrl = parseUiApiUrl(url);
+  const uiAuthorization = authorization?.startsWith("Bearer ");
+  if (uiApiUrl && uiAuthorization && authorization) {
     authorization = getUiAuthorization(authorization);
     headers.set("Authorization", authorization);
   }
   const response = await fetch(url, { ...init, headers });
-  if (response.status === 401 && uiRequest && authorization) {
-    const identityRejected =
-      new URL(url, globalThis.location.href).pathname.replace(/\/$/, "") === "/api/v1/userDetails/whoami";
+  if (response.status === 401 && uiApiUrl && uiAuthorization && authorization) {
+    const identityRejected = uiApiUrl.pathname.replace(/\/$/, "") === "/api/v1/userDetails/whoami";
     const token = await recoverUiToken(authorization, identityRejected);
     if (token && (init.method ?? "GET").toUpperCase() === "GET") {
       headers.set("Authorization", `Bearer ${token}`);

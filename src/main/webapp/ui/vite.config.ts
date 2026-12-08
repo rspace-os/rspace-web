@@ -396,6 +396,7 @@ export default defineConfig(async ({ mode }) => {
           extends: true,
           // `vitest doctor` measured these pure-utility files 64% faster without per-file
           // isolation, and they passed its shuffled-order shared-state check.
+          // Files in this project share state. Keep them free of module mocks and global mutations.
           test: { name: "node", environment: "node", setupFiles: [], include: nodeTestFiles, isolate: false },
         },
         {

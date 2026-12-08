@@ -41,8 +41,8 @@ caps each worker at `vmMemoryLimit`. That context brings three rules:
   `modules/common/utils/pageLocation` and spy on it in tests.
 - Load legacy page scripts with `runLegacyScript` from
   `src/__tests__/helpers`, not `node:vm`'s `runInThisContext`.
-- Errors from `fetch` come from Node's realm, so `instanceof Error` is false
-  for them. Read `message` instead.
+- Errors from `fetch` come from Node's realm, so `instanceof Error` can return
+  false. Use `getErrorMessage` from `src/util/error.ts` to read their messages.
 
 ### Other useful arguments
 

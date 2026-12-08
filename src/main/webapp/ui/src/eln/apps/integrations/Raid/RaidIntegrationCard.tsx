@@ -16,17 +16,12 @@ import { useTranslation } from "react-i18next";
 import { LOGO_COLOR } from "@/assets/branding/raid";
 import { useBroadcastChannel } from "@/modules/common/hooks/broadcast";
 import TransRichText from "@/modules/common/i18n/TransRichText";
+import { getErrorMessage } from "@/util/error";
 import { Optional } from "@/util/optional";
-import * as Parsers from "@/util/parsers";
 import RaidIcon from "../../../../assets/branding/raid/logo.svg";
 import AlertContext, { mkAlert } from "../../../../stores/contexts/Alert";
 import IntegrationCard from "../../IntegrationCard";
 import { type IntegrationStates, useIntegrationsEndpoint } from "../../useIntegrationsEndpoint";
-
-// Not `instanceof Error`: a rejected fetch can come from another realm, as Node's fetch does
-// under Vitest's VM pools.
-const errorMessage = (e: unknown): string =>
-  Parsers.objectPath(["message"], e).flatMap(Parsers.isString).orElse(JSON.stringify(e));
 
 type RaidArgs = {
   integrationState: IntegrationStates["RAID"];
@@ -126,7 +121,7 @@ const RaidIntegrationCard = ({ integrationState, update }: RaidArgs) => {
           mkAlert({
             variant: "error",
             title: t("integrations.raid.alerts.disconnectError", { alias }),
-            message: errorMessage(e),
+            message: getErrorMessage(e, t("common:apiErrors.unknown")),
           }),
         );
       }
@@ -153,7 +148,7 @@ const RaidIntegrationCard = ({ integrationState, update }: RaidArgs) => {
           mkAlert({
             variant: "error",
             title: t("integrations.raid.alerts.deleteError", { alias }),
-            message: errorMessage(e),
+            message: getErrorMessage(e, t("common:apiErrors.unknown")),
           }),
         );
       }
@@ -193,7 +188,7 @@ const RaidIntegrationCard = ({ integrationState, update }: RaidArgs) => {
           mkAlert({
             variant: "error",
             title: t("integrations.raid.alerts.addError", { alias }),
-            message: errorMessage(e),
+            message: getErrorMessage(e, t("common:apiErrors.unknown")),
           }),
         );
       }
