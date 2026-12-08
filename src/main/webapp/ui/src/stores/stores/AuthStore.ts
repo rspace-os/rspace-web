@@ -2,6 +2,7 @@ import { action, makeObservable, observable } from "mobx";
 import axios from "@/common/axios";
 import i18n from "@/modules/common/i18n";
 import { tokenRefreshDelayMs } from "@/modules/common/utils/auth";
+import { pageLocation } from "@/modules/common/utils/pageLocation";
 import ElnApiService from "../../common/ElnApiService";
 import InvApiService from "../../common/InvApiService";
 import JwtService from "../../common/JwtService";
@@ -99,7 +100,7 @@ export default class AuthStore {
 
           if (typeof token === "undefined") {
             // Usually this means that backend returned login.html in response.data
-            window.location.href = "/login";
+            pageLocation.assign("/login");
             return Promise.resolve();
           }
           if (this.isSigningOut) return;
@@ -121,7 +122,7 @@ export default class AuthStore {
           const status = axios.isAxiosError(error) ? error.response?.status : undefined;
           if (status === 401 || !(validityMs > 0)) {
             JwtService.destroyToken();
-            window.location.href = "/login";
+            pageLocation.assign("/login");
             throw error;
           }
           // Network failures and non-Axios errors have no status; retry while the token is usable.
@@ -134,7 +135,7 @@ export default class AuthStore {
             ElnApiService.setAuthorizationHeader();
             return;
           }
-          window.location.href = "/login";
+          pageLocation.assign("/login");
         }),
       );
   }
