@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
@@ -21,6 +22,8 @@ import com.researchspace.model.record.StructuredDocument;
 import com.researchspace.service.PreparedChemData.Kind;
 import com.researchspace.service.PreparedFieldContent.PendingChemElement;
 import com.researchspace.service.chemistry.ApiChemElementPreparer;
+import com.researchspace.service.chemistry.RecordingChemistryProvider;
+import com.researchspace.service.chemistry.RecordingChemistryProvider.IndexWrite;
 import com.researchspace.service.impl.RecordEditorTracker;
 import com.researchspace.testutils.RSpaceTestUtils;
 import com.researchspace.testutils.RealTransactionSpringTestBase;
@@ -45,6 +48,8 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.util.AopTestUtils;
 import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * {@link RecordManager#saveFieldContentsAndDocument} with real commits: a rejected or failed save
@@ -59,6 +64,7 @@ public class RecordManagerSaveFieldsIT extends RealTransactionSpringTestBase {
 
   private JdbcTemplate jdbc;
   private User user;
+  private RSForm form;
   private StructuredDocument doc;
   private Object recordManagerTarget;
   private Object chemElementManagerTarget;
@@ -68,7 +74,7 @@ public class RecordManagerSaveFieldsIT extends RealTransactionSpringTestBase {
   void setUpDocument() throws Exception {
     jdbc = new JdbcTemplate(dataSource);
     user = createInitAndLoginAnyUser();
-    RSForm form = formMgr.save(recordFactory.createExperimentForm("exp", "", user), user);
+    form = formMgr.save(recordFactory.createExperimentForm("exp", "", user), user);
     doc =
         recordMgr.createNewStructuredDocument(
             getRootFolderForUser(user).getId(), form.getId(), user);
@@ -80,6 +86,7 @@ public class RecordManagerSaveFieldsIT extends RealTransactionSpringTestBase {
   void restoreCollaborators() {
     ReflectionTestUtils.setField(recordManagerTarget, "tracker", editorTracker);
     ReflectionTestUtils.setField(chemElementManagerTarget, "fileStore", fileStore);
+    ReflectionTestUtils.setField(chemElementManagerTarget, "chemistryProvider", chemistryProvider);
     RSpaceTestUtils.logout();
   }
 
@@ -281,6 +288,70 @@ public class RecordManagerSaveFieldsIT extends RealTransactionSpringTestBase {
             Long.class,
             chemistryFile.getId()));
     assertEquals(chemImagesBefore, countChemImages());
+  }
+
+  @Test
+  void committedRequiresNewSaveKeepsItsImageAndIndexWriteWhenTheOuterSaveRollsBack()
+      throws Exception {
+    StructuredDocument innerDoc =
+        recordMgr.createNewStructuredDocument(
+            getRootFolderForUser(user).getId(), form.getId(), user);
+    EcatChemistryFile outerFile = saveChemistryFile();
+    EcatChemistryFile innerFile = saveChemistryFile();
+    PreparedChemData outerData = apiChemElementPreparer.prepare(outerFile.getId(), user);
+    PreparedChemData innerData = apiChemElementPreparer.prepare(innerFile.getId(), user);
+    recordFileStoreWrites(false);
+    RecordingChemistryProvider provider = new RecordingChemistryProvider();
+    provider.setCommittedCheck(
+        id ->
+            jdbc.queryForObject("select count(*) from RSChemElement where id = ?", Long.class, id)
+                > 0);
+    ReflectionTestUtils.setField(chemElementManagerTarget, "chemistryProvider", provider);
+    TransactionTemplate outer = new TransactionTemplate(getTxMger());
+    TransactionTemplate inner = new TransactionTemplate(getTxMger());
+    inner.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+
+    assertThrows(
+        IllegalStateException.class,
+        () ->
+            outer.executeWithoutResult(
+                outerStatus -> {
+                  saveExpectingNoConflict(
+                      doc.getId(),
+                      Map.of(
+                          doc.getFields().get(0).getId(),
+                          withChemistry("outer ", outerFile, outerData)));
+                  inner.executeWithoutResult(
+                      innerStatus ->
+                          saveExpectingNoConflict(
+                              innerDoc.getId(),
+                              Map.of(
+                                  innerDoc.getFields().get(0).getId(),
+                                  withChemistry("inner ", innerFile, innerData))));
+                  throw new IllegalStateException("outer save fails after the inner commit");
+                }));
+
+    assertEquals(2, writtenFiles.size(), "one new PNG per save");
+    assertFalse(Files.exists(pathOf(writtenFiles.get(0))), "outer PNG deleted on rollback");
+    assertTrue(Files.exists(pathOf(writtenFiles.get(1))), "inner PNG kept after its commit");
+    assertEquals(
+        0,
+        jdbc.queryForObject(
+            "select count(*) from RSChemElement where ecatChemFileId = ?",
+            Long.class,
+            outerFile.getId()));
+    Long innerElementId =
+        jdbc.queryForObject(
+            "select id from RSChemElement where ecatChemFileId = ?", Long.class, innerFile.getId());
+    assertEquals(List.of(new IndexWrite(innerElementId, true)), provider.indexWrites());
+  }
+
+  private void saveExpectingNoConflict(long docId, Map<Long, PreparedFieldContent> contents) {
+    try {
+      recordMgr.saveFieldContentsAndDocument(docId, contents, user);
+    } catch (DocumentAlreadyEditedException e) {
+      throw new AssertionError("no other editor is set up", e);
+    }
   }
 
   private long countChemImages() {
