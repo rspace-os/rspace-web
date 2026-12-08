@@ -11,7 +11,6 @@ import com.researchspace.model.User;
 import com.researchspace.model.audittrail.AuditAction;
 import com.researchspace.model.audittrail.AuditDomain;
 import com.researchspace.model.dto.UserBasicInfo;
-import com.researchspace.model.dtos.UserSearchCriteria;
 import com.researchspace.model.field.ErrorList;
 import com.researchspace.model.views.CommunityListResult;
 import com.researchspace.model.views.GroupListResult;
@@ -21,13 +20,11 @@ import com.researchspace.service.audit.search.AuditTrailHandler;
 import com.researchspace.service.audit.search.AuditTrailSearchResult;
 import jakarta.validation.Valid;
 import java.io.IOException;
-import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
-import org.apache.commons.lang3.StringUtils;
 import org.apache.shiro.authz.AuthorizationException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
@@ -43,6 +40,9 @@ import org.springframework.web.servlet.ModelAndView;
 @Controller("auditTrailController")
 @RequestMapping("/audit")
 public class AuditTrailController extends BaseController {
+
+  /** The autocomplete shows 10 users; 11 keeps the response size it has had since RSPAC-1252. */
+  private static final int AUTOCOMPLETE_LIMIT = 11;
 
   private @Autowired AuditTrailHandler auditTrailHandler;
   private @Autowired CommunityServiceManager communityMgr;
@@ -89,29 +89,9 @@ public class AuditTrailController extends BaseController {
   @ResponseBody
   public AjaxReturnObject<List<UserBasicInfo>> getUsersToQuery(
       @RequestParam(value = "term") String term) {
-
     User subject = userManager.getAuthenticatedUserInSession();
-    PaginationCriteria<User> pgCrit = PaginationCriteria.createDefaultForClass(User.class);
-    pgCrit.setGetAllResults();
-    UserSearchCriteria userSearchCriteria = new UserSearchCriteria();
-    userSearchCriteria.setOnlyEnabled(true);
-    pgCrit.setSearchCriteria(userSearchCriteria);
-    List<User> queryableUsers = userManager.getViewableUsers(subject, pgCrit).getResults();
-    if (StringUtils.isNotEmpty(term)) {
-      List<User> matchingUsers = userManager.searchUsers(term);
-      queryableUsers.retainAll(matchingUsers);
-    }
-
-    List<UserBasicInfo> userInfos = new ArrayList<>();
-    final int autoCompleteDisplayLimit = 10;
-    for (User user : queryableUsers) {
-      userInfos.add(user.toBasicInfo());
-      if (userInfos.size() > autoCompleteDisplayLimit) {
-        break; // autocomplete displays only 10 users, so no need for
-        // more (RSPAC-1252)
-      }
-    }
-    return new AjaxReturnObject<List<UserBasicInfo>>(userInfos, null);
+    return new AjaxReturnObject<>(
+        userManager.searchViewableUsers(subject, term, AUTOCOMPLETE_LIMIT), null);
   }
 
   /**
