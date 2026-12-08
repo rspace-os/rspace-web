@@ -226,6 +226,7 @@ SSL Enabled
 
     <VirtualHost *:443>
 	Protocols h2 http/1.1
+	H2Push off
 	ServerName _YOURDOMAIN_
 	ProxyRequests Off
 	
@@ -241,13 +242,13 @@ SSL Enabled
 	ProxyPassReverse / ajp://localhost:8009/
     </VirtualHost>""
 
-`Protocols h2 http/1.1` enables HTTP/2 for browsers, so the UI's parallel requests share one connection. Leave `H2Push` off. HTTP/2 ends at Apache: the `ProxyPass ... ajp://` connection to Tomcat is unchanged. Do not add `Protocols` to the port 80 vhost, which only redirects. HTTP/2 can raise the number of concurrent AJP requests per user; Tomcat's default AJP `maxThreads` of 200 is enough for a single server.
+`Protocols h2 http/1.1` enables HTTP/2 for browsers, so the UI's parallel requests share one connection. `H2Push` is on by default; `H2Push off` turns it off. HTTP/2 ends at Apache: the `ProxyPass ... ajp://` connection to Tomcat is unchanged. Do not add `Protocols` to the port 80 vhost, which only redirects. HTTP/2 can raise the number of concurrent AJP requests per user, so watch Tomcat's AJP connector `maxThreads` (default 200) on busy servers.
 
 We also have to ensure the proxy module is enabled
     
     sudo a2enmod proxy && sudo a2enmod headers &&  sudo a2enmod remoteip && sudo a2enmod ssl
 
-and the HTTP/2 and compression modules. If this server runs only RSpace, also switch Apache to the event MPM, because HTTP/2 under the prefork MPM handles one request per connection at a time:
+and the HTTP/2 and compression modules. HTTP/2 needs the event MPM: Apache's HTTP/2 module does not support the prefork MPM and stays inactive under it, logging a warning, so clients keep using HTTP/1.1. If this server runs only RSpace, switch to the event MPM:
 
     sudo a2dismod mpm_prefork; sudo a2enmod mpm_event
     sudo a2enmod http2 deflate brotli filter
@@ -266,8 +267,9 @@ or
 
 Add these lines inside `<VirtualHost *:443>`:
 
-	SetEnvIfNoCase Request_URI "^/(ws/|oauth/token|userform/ajax/apiKeyValue)" no-gzip no-brotli
-	<If "%{HTTP:Accept-Encoding} =~ /\bbr\b/">
+	SetEnvIfNoCase Request_URI "^/(ws/|oauth/token|(public/publicView/)?userform[^/]*/ajax/(apiKey|oAuthApps|inventoryOauthToken)|apps/(nextcloud|owncloud)/(accessCredentials|refreshToken)|integration/|deploymentproperties[^/]*/ajax/propert|system/ajax/generateRandomPassword)" no-gzip no-brotli
+	<If "%{HTTP:Accept-Encoding} =~ /(^|,)\s*br\s*(;\s*q=(1(\.0*)?|0?\.\d*[1-9]\d*))?\s*(,|$)/i">
+	    SetEnv no-gzip 1
 	    AddOutputFilterByType BROTLI_COMPRESS text/html text/plain text/css text/javascript application/javascript application/json application/xml image/svg+xml
 	</If>
 	<Else>
@@ -275,9 +277,16 @@ Add these lines inside `<VirtualHost *:443>`:
 	</Else>
 	BrotliCompressionQuality 5
 
-Ubuntu's stock `deflate.conf` does not compress `application/json`, so without these lines API and UI JSON responses are sent uncompressed. Browsers that accept Brotli get Brotli and the rest get gzip; the `<If>` split is needed because a single `BROTLI_COMPRESS;DEFLATE` filter chain sends gzip even to Brotli clients on Ubuntu 22.04's Apache 2.4.52. `/ws/` is excluded because SockJS streams notifications over it and compression buffering would delay them. `/oauth/token` and `/userform/ajax/apiKeyValue` return secrets and are excluded to avoid BREACH-style attacks. File downloads keep their binary content types and are not compressed.
+Ubuntu's stock `deflate.conf` does not compress `application/json`, so without these lines API and UI JSON responses are sent uncompressed. Clients that accept Brotli get Brotli and the rest get gzip. The `<If>` matches only a `br` coding that the client accepts, so `br;q=0` gets gzip. `SetEnv no-gzip 1` stops the server-wide `DEFLATE` filter that `deflate.conf` adds for HTML, CSS and JavaScript from running before Brotli; without it those types are sent as gzip even to Brotli clients.
 
-Compression changes the ETag of a proxied response (mod_deflate and mod_brotli add a `-gzip` or `-br` suffix), so Tomcat no longer recognises it in `If-None-Match` and conditional requests for those responses get a full 200 instead of a 304.
+The `SetEnvIfNoCase` line turns compression off for:
+
+- `/ws/`: SockJS streams notifications over it, and compression buffering would delay them.
+- Responses that contain credentials, to avoid BREACH-style attacks that recover a secret from compressed response sizes: the OAuth token endpoint (`/oauth/token`), API key creation and status (`/userform/ajax/apiKey...`), OAuth app registration, which returns the client secret (`/userform/ajax/oAuthApps/...`), the Inventory token (`/userform/ajax/inventoryOauthToken`), Nextcloud and ownCloud access tokens, integration settings that can carry access tokens (`/integration/`), deployment properties that can carry browser API keys, and generated passwords (`/system/ajax/generateRandomPassword`). The `userform` routes are also served under `/public/publicView/`.
+
+If a later RSpace release adds a route that returns a credential, add it to this line. File downloads keep their binary content types and are not compressed.
+
+mod_deflate and mod_brotli add a `-gzip` or `-br` suffix to the ETag of a response they compress. The backend then no longer recognises the ETag in `If-None-Match`, so conditional requests for those responses get a full 200 instead of a 304.
 
 Do not set `Cache-Control` or `Expires` for `/ui/dist/` in Apache; RSpace sets the caching headers for its own static assets.
 
