@@ -51,6 +51,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 import org.springframework.aop.framework.ProxyFactory;
+import org.springframework.aop.support.AopUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockMultipartFile;
@@ -60,7 +61,9 @@ import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.interceptor.MatchAlwaysTransactionAttributeSource;
 import org.springframework.transaction.interceptor.TransactionInterceptor;
 import org.springframework.transaction.support.DefaultTransactionDefinition;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.util.ClassUtils;
 
 /**
  * Creates that start their own transaction append to the workbench without loading its locations
@@ -77,6 +80,7 @@ public class WorkbenchAppendIT extends RealTransactionSpringTestBase {
   private @Autowired InventoryImportManager inventoryImportManager;
   private @Autowired InventoryOperationManager inventoryOperationManager;
   private @Autowired AliquotOperation aliquotOperation;
+  private @Autowired WorkbenchAppendContext.EntryInterceptor entryInterceptor;
 
   private User user;
   private Long workbenchId;
@@ -117,26 +121,89 @@ public class WorkbenchAppendIT extends RealTransactionSpringTestBase {
   }
 
   /**
-   * The deployed application wraps each manager in a second transaction proxy, which begins the
-   * transaction that the inner advice joins; see WorkbenchAppendContext.
+   * The deployed application wraps each manager in a second proxy with the same advisors, whose
+   * transaction advice begins the transaction that the inner advice joins; see
+   * WorkbenchAppendContext.
    */
   @Test
   public void createThroughDoubleTransactionProxyAppends() {
     ProxyFactory factory = new ProxyFactory();
     factory.setTarget(sampleApiMgr);
     factory.setInterfaces(SampleApiManager.class);
+    factory.addAdvice(entryInterceptor);
     factory.addAdvice(
         new TransactionInterceptor(getTxMger(), new MatchAlwaysTransactionAttributeSource()));
     SampleApiManager doubleProxied = (SampleApiManager) factory.getProxy();
     Statistics stats = startStatistics();
+    RecordingStatementInspector.start();
     try {
       doubleProxied.createNewApiSample(sampleWithSubSamples("doubleProxied", 3), user);
 
       assertEquals(0, stats.getCollectionStatistics(LOCATIONS_ROLE).getFetchCount());
     } finally {
+      assertFirstStatementLocksTheWorkbench(RecordingStatementInspector.stop());
       stats.setStatisticsEnabled(false);
     }
     assertEquals(List.of(61, 62, 63), coordXOfSample("doubleProxied"));
+    assertCountersMatchStoredRecords();
+  }
+
+  /**
+   * A transaction begun outside the entry point is refused even when it carries the name the entry
+   * point's own advice would give it, since it may have read before the lock.
+   */
+  @Test
+  public void namedTemplateThatReadsFirstBindsNoHolder() throws Exception {
+    TransactionTemplate template = new TransactionTemplate(getTxMger());
+    template.setName(
+        ClassUtils.getQualifiedMethodName(
+            SampleApiManager.class.getMethod(
+                "createNewApiSample", ApiSampleWithFullSubSamples.class, User.class),
+            AopUtils.getTargetClass(sampleApiMgr)));
+    List<Object> returned = new ArrayList<>();
+    List<String> transactionNames = new ArrayList<>();
+    WorkbenchAppendContext spy = Mockito.spy(workbenchAppendContext);
+    doAnswer(
+            invocation -> {
+              transactionNames.add(TransactionSynchronizationManager.getCurrentTransactionName());
+              Object holder = invocation.callRealMethod();
+              returned.add(holder);
+              return holder;
+            })
+        .when(spy)
+        .lockWorkbench(any());
+    Statistics stats = startStatistics();
+    List<String> statements;
+    try {
+      withSpy(
+          spy,
+          () -> {
+            sampleApiMgr.createNewApiSample(sampleWithSubSamples("plain", 1), user);
+            RecordingStatementInspector.start();
+            template.executeWithoutResult(
+                tx -> {
+                  sessionFactory
+                      .getCurrentSession()
+                      .createNativeQuery("select count(*) from Sample")
+                      .uniqueResult();
+                  sampleApiMgr.createNewApiSample(sampleWithSubSamples("named", 1), user);
+                });
+          });
+      assertTrue(stats.getCollectionStatistics(LOCATIONS_ROLE).getFetchCount() > 0);
+    } finally {
+      statements = RecordingStatementInspector.stop();
+      stats.setStatisticsEnabled(false);
+    }
+    // the advice names its own transaction exactly as the template is named
+    assertEquals(List.of(template.getName(), template.getName()), transactionNames);
+    assertTrue(((Optional<?>) returned.get(0)).isPresent());
+    assertEquals(Optional.empty(), returned.get(1));
+    assertTrue(statements.get(0).toLowerCase().contains("from sample"));
+    assertTrue(
+        statements.stream()
+            .map(String::toLowerCase)
+            .anyMatch(sql -> sql.contains("for update") && sql.contains("workbench")));
+    assertEquals(List.of(62), coordXOfSample("named"));
     assertCountersMatchStoredRecords();
   }
 
