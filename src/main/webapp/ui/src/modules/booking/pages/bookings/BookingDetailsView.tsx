@@ -2,11 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { PencilIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import {
-  RESPONSIVE_INLINE_FIELD_CONTAINER_CLASS_NAME,
-  RESPONSIVE_INLINE_FIELD_GRID_CLASS_NAME,
-  RESPONSIVE_INLINE_FIELD_ROW_CLASS_NAME,
-} from "@/modules/common/collection-form/responsiveFieldLayout";
+import { InlineFieldGroup, inlineFieldRowClassName } from "@/modules/common/collection-form/InlineFieldGroup";
 import { buttonVariants } from "@/modules/common/ui/button";
 import { UserBadge } from "@/modules/common/ui/user-badge";
 import { formatBookingEventDateTime, Panel, useBookingEvent } from "./BookingEventContext";
@@ -76,16 +72,14 @@ export function BookingDetailsView() {
         ) : null
       }
     >
-      <div className={RESPONSIVE_INLINE_FIELD_CONTAINER_CLASS_NAME}>
-        <dl className={`${RESPONSIVE_INLINE_FIELD_GRID_CLASS_NAME} gap-y-4`}>
-          {facts.map(([label, value]) => (
-            <div className={RESPONSIVE_INLINE_FIELD_ROW_CLASS_NAME} key={label}>
-              <dt className="font-medium">{label}</dt>
-              <dd className="min-w-0">{value}</dd>
-            </div>
-          ))}
-        </dl>
-      </div>
+      <InlineFieldGroup render={<dl />}>
+        {facts.map(([label, value]) => (
+          <div className={inlineFieldRowClassName} key={label}>
+            <dt className="font-medium">{label}</dt>
+            <dd className="min-w-0">{value}</dd>
+          </div>
+        ))}
+      </InlineFieldGroup>
     </Panel>
   );
 }
