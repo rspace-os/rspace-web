@@ -179,12 +179,11 @@ export const MaterialsListing = observer((args: MaterialsListingArgs) => {
     if (loading) return;
     const fieldId = parseInt(elnFieldId, 10);
     const docId = documentId ? parseInt(documentId, 10) : Number.NaN;
-    if (Number.isNaN(docId)) {
-      void materialsStore.getFieldMaterialsListings(fieldId);
-      return;
-    }
-    // The shared request raises the alert once; log here so each field's rejection is handled.
-    materialsStore.getFieldMaterialsListingsViaDocument(docId, fieldId).catch((e) => console.error(e));
+    const load = Number.isNaN(docId)
+      ? materialsStore.getFieldMaterialsListings(fieldId)
+      : materialsStore.getFieldMaterialsListingsViaDocument(docId, fieldId);
+    // The store logs and alerts once per failed request.
+    load.catch(() => undefined);
   }, [loading]);
 
   return !loading ? (

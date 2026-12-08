@@ -38,6 +38,12 @@ export default class MaterialsStore {
    * last reset; a late shared response must not overwrite their newer data.
    */
   private fieldsRefreshedSinceInit: Set<ElnFieldId> = new Set();
+  /*
+   * Incremented by resetDocumentListCache. A request started before a reset
+   * belongs to a previous view and must not write to, evict from or alert on
+   * the current one.
+   */
+  private listView: number = 0;
 
   /*
    * This is globally set for all LoM if it can be determined based on whether
@@ -133,42 +139,53 @@ export default class MaterialsStore {
   resetDocumentListCache(): void {
     this.documentFetches.clear();
     this.fieldsRefreshedSinceInit.clear();
+    this.listView++;
   }
 
   private fetchListsByField(documentId: ElnDocumentId): Promise<ListsByField> {
     const existing = this.documentFetches.get(documentId);
     if (existing) return existing;
-    const fetch = InvApiService.get<Array<ListOfMaterialsAttrs>>(`listOfMaterials/forDocument`, documentId).then(
+    const view = this.listView;
+    const request: Promise<ListsByField> = InvApiService.get<Array<ListOfMaterialsAttrs>>(
+      `listOfMaterials/forDocument`,
+      documentId,
+    ).then(
       ({ data }) => {
         const listsByField: ListsByField = new Map();
         for (const attrs of data) {
-          listsByField.set(attrs.elnFieldId, [...(listsByField.get(attrs.elnFieldId) ?? []), attrs]);
+          const lists = listsByField.get(attrs.elnFieldId);
+          if (lists) lists.push(attrs);
+          else listsByField.set(attrs.elnFieldId, [attrs]);
         }
         return listsByField;
       },
       (error: unknown) => {
-        this.documentFetches.delete(documentId);
-        this.rootStore.uiStore.addAlert(
-          mkAlert({
-            title: i18n.t("inventory:materialsListing.alerts.fetchFailed"),
-            message: getErrorMessage(error, i18n.t("inventory:errors.unknownReason")),
-            variant: "error",
-          }),
-        );
+        if (this.documentFetches.get(documentId) === request) this.documentFetches.delete(documentId);
         console.error(`Error fetching Lists of Materials for document ${documentId}`, error);
+        if (view === this.listView) {
+          this.rootStore.uiStore.addAlert(
+            mkAlert({
+              title: i18n.t("inventory:materialsListing.alerts.fetchFailed"),
+              message: getErrorMessage(error, i18n.t("inventory:errors.unknownReason")),
+              variant: "error",
+            }),
+          );
+        }
         throw error;
       },
     );
-    this.documentFetches.set(documentId, fetch);
-    return fetch;
+    this.documentFetches.set(documentId, request);
+    return request;
   }
 
   /*
    * The lists of one ELN Text Field, loaded with one request for the whole document
    */
   async getFieldMaterialsListingsViaDocument(documentId: ElnDocumentId, fieldId: ElnFieldId): Promise<void> {
-    const listsByField = await this.fetchListsByField(documentId);
+    const request = this.fetchListsByField(documentId);
+    const listsByField = await request;
     runInAction(() => {
+      if (this.documentFetches.get(documentId) !== request) return;
       if (this.fieldsRefreshedSinceInit.has(fieldId)) return;
       this.fieldLists.set(
         fieldId,
@@ -182,10 +199,12 @@ export default class MaterialsStore {
    */
   async getFieldMaterialsListings(fieldId: ElnFieldId): Promise<void> {
     this.setLoading(true);
+    const view = this.listView;
 
     try {
       const { data } = await InvApiService.get<Array<ListOfMaterialsAttrs>>(`listOfMaterials/forField`, fieldId);
       runInAction(() => {
+        if (view !== this.listView) return;
         this.fieldsRefreshedSinceInit.add(fieldId);
         this.fieldLists.set(
           fieldId,
@@ -193,13 +212,15 @@ export default class MaterialsStore {
         );
       });
     } catch (error) {
-      this.rootStore.uiStore.addAlert(
-        mkAlert({
-          title: i18n.t("inventory:materialsListing.alerts.fetchFailed"),
-          message: getErrorMessage(error, i18n.t("inventory:errors.unknownReason")),
-          variant: "error",
-        }),
-      );
+      if (view === this.listView) {
+        this.rootStore.uiStore.addAlert(
+          mkAlert({
+            title: i18n.t("inventory:materialsListing.alerts.fetchFailed"),
+            message: getErrorMessage(error, i18n.t("inventory:errors.unknownReason")),
+            variant: "error",
+          }),
+        );
+      }
       console.error(`Error fetching Lists of Materials for field ${fieldId}`, error);
       throw error;
     } finally {

@@ -31,10 +31,12 @@ function makeStore() {
 
 function deferred<T>() {
   let resolve: (value: T) => void = () => {};
-  const promise = new Promise<T>((res) => {
+  let reject: (reason: unknown) => void = () => {};
+  const promise = new Promise<T>((res, rej) => {
     resolve = res;
+    reject = rej;
   });
-  return { promise, resolve };
+  return { promise, resolve, reject };
 }
 
 const names = (store: MaterialsStore, fieldId: number) => store.fieldLists.get(fieldId)?.map((l) => l.name);
@@ -64,8 +66,8 @@ describe("getFieldMaterialsListingsViaDocument", () => {
     expect(store.fieldLists.get(2)).toEqual([]);
   });
 
-  test("groups lists by field", async () => {
-    vi.spyOn(InvApiService, "get").mockResolvedValue(response([lom(1, 1), lom(2, 1), lom(3, 3)]));
+  test("groups lists by field in response order", async () => {
+    vi.spyOn(InvApiService, "get").mockResolvedValue(response([lom(1, 1), lom(3, 3), lom(2, 1)]));
     const { store } = makeStore();
 
     await Promise.all([1, 3].map((fieldId) => store.getFieldMaterialsListingsViaDocument(5, fieldId)));
@@ -111,6 +113,66 @@ describe("getFieldMaterialsListingsViaDocument", () => {
     await initialLoad;
 
     expect(names(store, 1)).toEqual(["Newer"]);
+  });
+
+  test("ignores a previous view's success that settles after a reset", async () => {
+    const previousView = deferred<AxiosResponse>();
+    const get = vi
+      .spyOn(InvApiService, "get")
+      .mockReturnValueOnce(previousView.promise)
+      .mockResolvedValueOnce(response([lom(2, 1, "Current")]));
+    const { store } = makeStore();
+
+    const previousLoad = store.getFieldMaterialsListingsViaDocument(5, 1);
+    store.resetDocumentListCache();
+    await store.getFieldMaterialsListingsViaDocument(5, 1);
+    previousView.resolve(response([lom(1, 1, "Previous")]));
+    await previousLoad;
+
+    expect(names(store, 1)).toEqual(["Current"]);
+    await store.getFieldMaterialsListingsViaDocument(5, 2);
+    expect(get).toHaveBeenCalledTimes(2);
+  });
+
+  test("ignores a previous view's failure that settles after a reset", async () => {
+    const restoreConsole = silenceConsole(["error"], ["Error fetching Lists of Materials"]);
+    const previousView = deferred<AxiosResponse>();
+    const get = vi
+      .spyOn(InvApiService, "get")
+      .mockReturnValueOnce(previousView.promise)
+      .mockResolvedValueOnce(response([lom(2, 1, "Current")]));
+    const { store, addAlert } = makeStore();
+
+    const previousLoad = store.getFieldMaterialsListingsViaDocument(5, 1);
+    store.resetDocumentListCache();
+    await store.getFieldMaterialsListingsViaDocument(5, 1);
+    previousView.reject(new Error("boom"));
+    await expect(previousLoad).rejects.toThrow("boom");
+    restoreConsole();
+
+    expect(addAlert).not.toHaveBeenCalled();
+    expect(names(store, 1)).toEqual(["Current"]);
+    await store.getFieldMaterialsListingsViaDocument(5, 2);
+    expect(get).toHaveBeenCalledTimes(2);
+  });
+
+  test("ignores a previous view's field refresh that settles after a reset", async () => {
+    const previousRefresh = deferred<AxiosResponse>();
+    vi.spyOn(InvApiService, "get").mockImplementation((resource) =>
+      resource === "listOfMaterials/forField"
+        ? previousRefresh.promise
+        : Promise.resolve(response([lom(2, 1, "Current")])),
+    );
+    const { store } = makeStore();
+
+    const refresh = store.getFieldMaterialsListings(1);
+    store.resetDocumentListCache();
+    const currentLoad = store.getFieldMaterialsListingsViaDocument(5, 1);
+    previousRefresh.resolve(response([lom(1, 1, "Previous")]));
+    await refresh;
+    await currentLoad;
+
+    expect(names(store, 1)).toEqual(["Current"]);
   });
 
   test("alerts once when the shared request fails, then retries", async () => {
