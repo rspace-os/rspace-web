@@ -19,16 +19,41 @@ import com.researchspace.model.User;
 import com.researchspace.service.IMediaFactory;
 import com.researchspace.testutils.RSpaceTestUtils;
 import com.researchspace.testutils.TestFactory;
+import com.sun.management.ThreadMXBean;
 import ij.IJ;
 import ij.ImagePlus;
 import ij.io.FileSaver;
+import java.awt.Dimension;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
+import java.lang.management.ManagementFactory;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Arrays;
+import java.util.concurrent.Callable;
+import java.util.stream.Stream;
+import javax.imageio.IIOImage;
+import javax.imageio.ImageIO;
+import javax.imageio.ImageReader;
+import javax.imageio.ImageWriteParam;
+import javax.imageio.ImageWriter;
+import javax.imageio.stream.ImageInputStream;
+import javax.imageio.stream.ImageOutputStream;
+import net.coobird.thumbnailator.Thumbnails;
+import org.apache.commons.imaging.ImageReadException;
+import org.apache.commons.imaging.Imaging;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.api.function.Executable;
+import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -174,5 +199,160 @@ public class EcatMediaFactoryTest {
     // image will be resized
     byte[] data = impl.getFileSuffixIcon("x.XYZ");
     assertTrue(data.length > 0);
+  }
+
+  /** Main's dimension routine before RSDEV-1975: full Thumbnailator decode, then Imaging. */
+  private static Dimension oldDimensionRoutine(File imageFile)
+      throws IOException, ImageReadException {
+    try (FileInputStream fis = new FileInputStream(imageFile)) {
+      BufferedImage bufferedImage = Thumbnails.of(fis).scale(1).asBufferedImage();
+      return new Dimension(bufferedImage.getWidth(), bufferedImage.getHeight());
+    } catch (Exception e) {
+      return Imaging.getImageSize(imageFile);
+    }
+  }
+
+  /** The dimension, or the exception class when the routine throws. */
+  private static Object outcome(Callable<Dimension> routine) {
+    try {
+      return routine.call();
+    } catch (Exception e) {
+      return e.getClass();
+    }
+  }
+
+  static Stream<File> testImages() {
+    File resources = new File("src/test/resources/TestResources");
+    return Stream.of(resources, new File(resources, "testimages"))
+        .flatMap(dir -> Arrays.stream(dir.listFiles()))
+        .filter(f -> f.getName().toLowerCase().matches(".*\\.(png|gif|bmp|jpe?g|tiff?)$"))
+        .sorted();
+  }
+
+  @ParameterizedTest
+  @MethodSource("testImages")
+  public void readDimensionMatchesOldRoutine(File image) throws Exception {
+    assertEquals(oldDimensionRoutine(image), impl.readDimension(image));
+  }
+
+  @Test
+  public void orientationFallbackMatchesOldRoutine(@TempDir Path tmp) throws Exception {
+    File rotated = tmp.resolve("rotated.jpg").toFile();
+    Files.write(rotated.toPath(), jpegWithExifBeforeJfif(40, 20, 6));
+    // ImageIO cannot read this file's metadata, so Thumbnailator recovers the
+    // orientation from the EXIF bytes it captured while streaming
+    try (ImageInputStream iis = ImageIO.createImageInputStream(rotated)) {
+      ImageReader reader = ImageIO.getImageReaders(iis).next();
+      reader.setInput(iis);
+      assertThrows(IOException.class, () -> reader.getImageMetadata(0));
+      reader.dispose();
+    }
+    assertEquals(new Dimension(20, 40), oldDimensionRoutine(rotated));
+
+    assertEquals(new Dimension(20, 40), impl.readDimension(rotated));
+  }
+
+  @Test
+  public void malformedImageFallsBackAsToday(@TempDir Path tmp) throws Exception {
+    byte[] jpeg = Files.readAllBytes(RSpaceTestUtils.getResource("spray.jpg").toPath());
+    File halfJpeg = tmp.resolve("half.jpg").toFile();
+    Files.write(halfJpeg.toPath(), Arrays.copyOf(jpeg, jpeg.length / 2));
+    File headerOnlyJpeg = tmp.resolve("headerOnly.jpg").toFile();
+    Files.write(headerOnlyJpeg.toPath(), Arrays.copyOf(jpeg, indexOfFirstScan(jpeg)));
+    File textAsPng = tmp.resolve("text.png").toFile();
+    Files.writeString(textAsPng.toPath(), "not an image");
+
+    for (File file : new File[] {halfJpeg, headerOnlyJpeg, textAsPng}) {
+      assertEquals(
+          outcome(() -> oldDimensionRoutine(file)),
+          outcome(() -> impl.readDimension(file)),
+          file.getName());
+    }
+    assertEquals(new Dimension(2000, 1908), impl.readDimension(halfJpeg));
+    assertEquals(new Dimension(2000, 1908), impl.readDimension(headerOnlyJpeg));
+    assertThrows(ImageReadException.class, () -> impl.readDimension(textAsPng));
+  }
+
+  @Test
+  public void pngHeaderReadDoesNotDecodePixels(@TempDir Path tmp) throws Throwable {
+    assertHeaderReadAllocatesLittle(tmp, "png");
+  }
+
+  @Test
+  public void jpegHeaderReadDoesNotDecodePixels(@TempDir Path tmp) throws Throwable {
+    assertHeaderReadAllocatesLittle(tmp, "jpg");
+  }
+
+  @Test
+  public void tiffHeaderReadDoesNotDecodePixels(@TempDir Path tmp) throws Throwable {
+    assertHeaderReadAllocatesLittle(tmp, "tiff");
+  }
+
+  private void assertHeaderReadAllocatesLittle(Path tmp, String format) throws Throwable {
+    File warmUp = writeGrayImage(tmp.resolve("warmup." + format).toFile(), 8, 8, format);
+    impl.readDimension(warmUp);
+    File large = writeGrayImage(tmp.resolve("large." + format).toFile(), 6000, 6000, format);
+
+    Dimension[] read = new Dimension[1];
+    long allocated = allocatedBytes(() -> read[0] = impl.readDimension(large));
+
+    assertEquals(new Dimension(6000, 6000), read[0]);
+    assertThat(allocated).isLessThan(4L * 1024 * 1024);
+  }
+
+  private static long allocatedBytes(Executable action) throws Throwable {
+    ThreadMXBean threads = (ThreadMXBean) ManagementFactory.getThreadMXBean();
+    long before = threads.getCurrentThreadAllocatedBytes();
+    action.execute();
+    return threads.getCurrentThreadAllocatedBytes() - before;
+  }
+
+  private static File writeGrayImage(File file, int width, int height, String format)
+      throws IOException {
+    BufferedImage image = new BufferedImage(width, height, BufferedImage.TYPE_BYTE_GRAY);
+    ImageWriter writer = ImageIO.getImageWritersByFormatName(format).next();
+    ImageWriteParam param = writer.getDefaultWriteParam();
+    if ("tiff".equals(format)) {
+      param.setCompressionMode(ImageWriteParam.MODE_EXPLICIT);
+      param.setCompressionType("LZW");
+    }
+    try (ImageOutputStream out = ImageIO.createImageOutputStream(file)) {
+      writer.setOutput(out);
+      writer.write(null, new IIOImage(image, null, null), param);
+    } finally {
+      writer.dispose();
+    }
+    return file;
+  }
+
+  private static int indexOfFirstScan(byte[] jpeg) {
+    for (int i = 2; i < jpeg.length - 1; i++) {
+      if ((jpeg[i] & 0xFF) == 0xFF && (jpeg[i + 1] & 0xFF) == 0xDA) {
+        return i;
+      }
+    }
+    throw new IllegalArgumentException("no SOS marker");
+  }
+
+  /** A JPEG whose EXIF APP1 segment precedes the JFIF APP0 segment. */
+  private static byte[] jpegWithExifBeforeJfif(int width, int height, int orientation)
+      throws IOException {
+    ByteArrayOutputStream jpeg = new ByteArrayOutputStream();
+    ImageIO.write(new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB), "jpg", jpeg);
+    byte[] plain = jpeg.toByteArray();
+    ByteArrayOutputStream exif = new ByteArrayOutputStream();
+    // APP1 marker and segment length
+    exif.write(new byte[] {(byte) 0xFF, (byte) 0xE1, 0, 34});
+    exif.write("Exif\0\0".getBytes(StandardCharsets.US_ASCII));
+    // big-endian TIFF header with the first IFD at offset 8, holding one entry
+    exif.write(new byte[] {'M', 'M', 0, 0x2A, 0, 0, 0, 8, 0, 1});
+    // Orientation tag, type SHORT, count 1, then the offset of a next IFD (none)
+    exif.write(new byte[] {0x01, 0x12, 0, 3, 0, 0, 0, 1, 0, (byte) orientation, 0, 0});
+    exif.write(new byte[] {0, 0, 0, 0});
+    ByteArrayOutputStream out = new ByteArrayOutputStream();
+    out.write(plain, 0, 2); // SOI
+    out.write(exif.toByteArray());
+    out.write(plain, 2, plain.length - 2);
+    return out.toByteArray();
   }
 }

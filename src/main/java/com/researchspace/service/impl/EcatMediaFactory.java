@@ -23,12 +23,19 @@ import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.URLConnection;
+import java.util.Iterator;
 import java.util.Optional;
 import javax.imageio.ImageIO;
+import javax.imageio.ImageReader;
+import javax.imageio.spi.ImageReaderSpi;
+import javax.imageio.stream.ImageInputStream;
 import net.coobird.thumbnailator.Thumbnails;
+import net.coobird.thumbnailator.util.exif.ExifUtils;
+import net.coobird.thumbnailator.util.exif.Orientation;
 import org.apache.commons.imaging.ImageReadException;
 import org.apache.commons.imaging.Imaging;
 import org.apache.commons.io.IOUtils;
+import org.apache.commons.lang3.ArrayUtils;
 import org.apache.commons.lang3.Validate;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -67,6 +74,8 @@ public class EcatMediaFactory implements IMediaFactory {
   private Long maxImageMemorySize = EcatImage.MAX_IMAGE_IN_MEMORY;
 
   private Logger log = LoggerFactory.getLogger(EcatMediaFactory.class);
+
+  private static final String JPEG_METADATA_FORMAT = "javax_imageio_jpeg_image_1.0";
 
   /**
    * Setter in bytes for the the maximum size of image to be scaled in one go.
@@ -109,7 +118,7 @@ public class EcatMediaFactory implements IMediaFactory {
       ecatImage.setFileProperty(originalImgFProp);
       Long fileSize = Long.parseLong(originalImgFProp.getFileSize());
       ecatImage.setSize(fileSize);
-      Dimension size = getDimension(imageFile);
+      Dimension size = readDimension(imageFile);
       ecatImage.setWidth(size.width);
       ecatImage.setHeight(size.height);
       try (FileInputStream inputStream = new FileInputStream(imageFile)) {
@@ -126,7 +135,58 @@ public class EcatMediaFactory implements IMediaFactory {
     }
   }
 
-  private Dimension getDimension(File imageFile) throws IOException, ImageReadException {
+  /**
+   * Reads the image size from the file header, swapping width and height for a JPEG whose EXIF
+   * orientation rotates it, as Thumbnailator does. Decodes the whole image only when the header
+   * cannot be read.
+   */
+  Dimension readDimension(File imageFile) throws IOException, ImageReadException {
+    Optional<Dimension> fromHeader = readDimensionFromHeader(imageFile);
+    return fromHeader.isPresent() ? fromHeader.get() : decodeDimension(imageFile);
+  }
+
+  private Optional<Dimension> readDimensionFromHeader(File imageFile) {
+    try (ImageInputStream iis = ImageIO.createImageInputStream(imageFile)) {
+      Iterator<ImageReader> readers = iis == null ? null : ImageIO.getImageReaders(iis);
+      if (readers == null || !readers.hasNext()) {
+        return Optional.empty();
+      }
+      ImageReader reader = readers.next();
+      try {
+        reader.setInput(iis);
+        boolean rotated = isRotatedByExifOrientation(reader);
+        int width = reader.getWidth(0);
+        int height = reader.getHeight(0);
+        return Optional.of(rotated ? new Dimension(height, width) : new Dimension(width, height));
+      } finally {
+        reader.dispose();
+      }
+    } catch (IOException | RuntimeException e) {
+      // Thumbnailator recovers some orientations that ImageIO cannot read, so decode instead
+      log.warn("Couldn't read the header of image {}, decoding it", imageFile.getName(), e);
+      return Optional.empty();
+    }
+  }
+
+  /** Thumbnailator only applies EXIF orientation found in JPEG metadata. */
+  private boolean isRotatedByExifOrientation(ImageReader reader) throws IOException {
+    ImageReaderSpi provider = reader.getOriginatingProvider();
+    boolean jpegMetadata =
+        provider != null
+            && (JPEG_METADATA_FORMAT.equals(provider.getNativeImageMetadataFormatName())
+                || ArrayUtils.contains(
+                    provider.getExtraImageMetadataFormatNames(), JPEG_METADATA_FORMAT));
+    if (!jpegMetadata) {
+      return false;
+    }
+    Orientation orientation = ExifUtils.getExifOrientation(reader, 0);
+    return orientation == Orientation.LEFT_TOP
+        || orientation == Orientation.RIGHT_TOP
+        || orientation == Orientation.RIGHT_BOTTOM
+        || orientation == Orientation.LEFT_BOTTOM;
+  }
+
+  private Dimension decodeDimension(File imageFile) throws IOException, ImageReadException {
     try (FileInputStream fis = new FileInputStream(imageFile)) {
       // Try to get the image dimensions using the thumbnailator package to maintain
       // image metadata and save correct height/width to ecatImage.
@@ -135,7 +195,7 @@ public class EcatMediaFactory implements IMediaFactory {
     } catch (Exception e) {
       // If we fail to get dimensions using thumbnailator package, try with
       // apache imaging package instead.
-      log.error("Error getting dimensions for image: {}", imageFile.getName(), e);
+      log.warn("Error getting dimensions for image: {}", imageFile.getName(), e);
       return Imaging.getImageSize(imageFile);
     }
   }
