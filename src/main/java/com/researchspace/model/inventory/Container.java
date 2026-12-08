@@ -314,6 +314,59 @@ public class Container extends MovableInventoryRecord implements Serializable {
   }
 
   /**
+   * Adds the record at {@code (coordX, 1)} of a list container or workbench without loading {@code
+   * locations}: the new location is queued on the uninitialised collection, and the content counts
+   * change by one instead of being recounted.
+   *
+   * <p>Exact only while no other transaction can add to or remove from this container before ours
+   * commits: the caller must hold the container's lock (for the workbench, {@code
+   * WorkbenchAppendContext}) and supply the next free coordinate. Everything is validated before
+   * anything changes, so a rejected record leaves the container untouched. The caller sets the move
+   * date.
+   *
+   * @throws IllegalArgumentException if this container has fixed locations, or the record cannot be
+   *     stored here
+   */
+  public ContainerLocation appendToListLocations(MovableInventoryRecord record, int coordX) {
+    Validate.notNull(record);
+    if (!isListLayoutContainer() && !isWorkbench()) {
+      throw new LocalizedIllegalArgumentException(
+          "errors.inventory.container.noCoordinatesRequired", getContainerType());
+    }
+    // assertCanStoreRecord accepts anything for a workbench, so check the type here
+    if (record instanceof InstrumentTemplate) {
+      throw new IllegalArgumentException(InstrumentTemplate.TEMPLATE_MOVE_NOT_ALLOWED);
+    }
+    if (record instanceof Container && ((Container) record).isWorkbench()) {
+      throw new LocalizedIllegalArgumentException("errors.inventory.move.workbenchIntoContainer");
+    }
+    if (!(record instanceof SubSample)
+        && !(record instanceof Instrument)
+        && !(record instanceof Container)) {
+      throw new IllegalArgumentException(
+          "can't put record: " + record.getGlobalIdentifier() + " into container location");
+    }
+    assertCanStoreRecord(record);
+
+    ContainerLocation newLocation = new ContainerLocation(this);
+    newLocation.setCoordX(coordX);
+    newLocation.setCoordY(1);
+    locations.add(newLocation);
+    newLocation.addStoredRecord(record);
+    record.setParentLocation(newLocation);
+
+    if (record.isSubSample()) {
+      contentCountSubSamples++;
+    } else if (record.isContainer()) {
+      contentCountContainers++;
+    } else {
+      contentCountInstruments++;
+    }
+    contentCount++;
+    return newLocation;
+  }
+
+  /**
    * One past the highest coordinate in use, NOT one past how many locations there are. The two
    * agree only while the coordinates are the contiguous 1..n that {@code
    * resetListLayoutLocationCoords} restores; where the persisted rows have a gap, counting resolves
