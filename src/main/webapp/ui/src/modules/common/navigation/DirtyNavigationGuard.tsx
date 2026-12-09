@@ -20,6 +20,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/modules/common/ui/alert-dialog";
+import { unloadPromptSuppressed } from "./leaveWithoutPrompt";
 
 type Navigation = Parameters<ShouldBlockFn>[0];
 type DirtyNavigationGuardProps = {
@@ -189,7 +190,7 @@ function NavigationConfirmation({ registry }: { registry: Registry }) {
     },
     [history, registry],
   );
-  useBlocker({ shouldBlockFn, enableBeforeUnload: registry.hasUnsavedChanges });
+  useBlocker({ shouldBlockFn, enableBeforeUnload: () => !unloadPromptSuppressed() && registry.hasUnsavedChanges() });
 
   useEffect(
     () => () => {

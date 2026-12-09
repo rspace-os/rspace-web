@@ -33,6 +33,7 @@ function Example({ disabled = false, readOnly = false, show = true }) {
         name: "rows",
         type: "array",
         labelKey: "tableListExamples:fields.score",
+        list: false,
         readOnly,
         form: {
           component: RowEditor,

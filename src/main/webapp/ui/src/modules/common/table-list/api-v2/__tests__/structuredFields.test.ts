@@ -24,6 +24,7 @@ const config = {
       name: "rows",
       type: "array",
       labelKey: "tableListExamples:fields.score",
+      list: { renderCell: () => null },
       fields: [
         {
           name: "dayOfWeek",
@@ -234,6 +235,17 @@ describe("declared structured fields", () => {
     ).toThrow("Field is not filterable: rows");
   });
 
+  it("accepts a generated readonly enum write constraint", () => {
+    // `satisfies` is the check: generated metadata is `as const`, so its enum is a readonly tuple.
+    const generated = {
+      type: "object",
+      nullable: false,
+      readOnly: false,
+      fields: [{ name: "kind", type: "select", options: ["A", "B"], writeConstraints: { enum: ["A", "B"] } }],
+    } as const satisfies ApiV2StructuredField;
+    expect(generated.fields[0].writeConstraints.enum).toEqual(["A", "B"]);
+  });
+
   it("rejects configured structured fields with a missing extension or incompatible type", () => {
     expect(() => adapter(metadata({}))).toThrow("must declare x-rspace-fields");
     expect(() => adapter(metadata({ rows: { ...rows, type: "object" } }))).toThrow("has a different structured type");
@@ -310,6 +322,52 @@ describe("declared structured fields", () => {
 
       expect(dayOfWeek).toMatchObject({ type: "number", labelKey: "tableListExamples:fields.title" });
       expect(dayOfWeek).not.toHaveProperty("maximumLength");
+    });
+
+    it("rejects a configured child the API does not declare", () => {
+      const misspelt = withRows({
+        fields: [{ name: "dayOfWeak", type: "number", labelKey: "tableListExamples:fields.score" }],
+      });
+
+      expect(() => resolvedRows(misspelt)).toThrow(
+        "Collection config fields are not declared by the API: rows.dayOfWeak",
+      );
+    });
+
+    it("keeps a configured child's read-only flag, and its default and row bounds where the API declares none", () => {
+      const configured = withRows({
+        fields: [
+          { name: "dayOfWeek", type: "number", labelKey: "tableListExamples:fields.score", readOnly: true },
+          {
+            name: "details",
+            type: "object",
+            labelKey: "tableListExamples:fields.notes",
+            defaultValue: { label: "Configured" },
+            fields: [
+              {
+                name: "roles",
+                type: "array",
+                labelKey: "tableListExamples:fields.collaborators",
+                minRows: 2,
+                fields: [],
+              },
+            ],
+          },
+        ],
+      });
+      // The API declares no minimum row count for roles.
+      const unbounded = structuredClone(rows);
+      delete childrenOf(childrenOf(unbounded)[1])[1].minRows;
+      const resolved = createApiV2CollectionAdapter({
+        config: configured,
+        documentSchema,
+        metadata: metadata({ rows: unbounded }),
+      }).config.fields.find((entry) => entry.name === "rows");
+
+      const [dayOfWeek, details] = childrenOf(resolved);
+      expect(dayOfWeek).toMatchObject({ readOnly: true, defaultValue: 1 });
+      expect(details).toMatchObject({ defaultValue: { label: "Configured" } });
+      expect(childrenOf(details)[1]).toMatchObject({ name: "roles", minRows: 2, maxRows: 3 });
     });
 
     it("keeps a field the configuration marks read-only read-only", () => {
