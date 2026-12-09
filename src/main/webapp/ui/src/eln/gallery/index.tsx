@@ -6,7 +6,7 @@ import StyledEngineProvider from "@mui/styled-engine/StyledEngineProvider";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import React from "react";
 import { useTranslation } from "react-i18next";
-import { Navigate, Route, Routes, useParams, useSearchParams } from "react-router";
+import { Navigate, Route, Routes, useParams } from "react-router";
 import axios from "@/common/axios";
 import createAccentedTheme from "../../accentedTheme";
 import { ACCENT_COLOR } from "../../assets/branding/rspace/gallery";
@@ -424,9 +424,9 @@ type FileResolution =
  */
 function GalleryFileInFolder() {
   const { fileId: fileIdParam, version: versionParam } = useParams();
-  /* snippet permalinks add ?type=snippet, as snippets are not served by the files API */
-  const [searchParams] = useSearchParams();
-  const isSnippet = typeof versionParam === "undefined" && searchParams.get("type") === "snippet";
+  /* snippet links carry the ST global ID, as snippets are not served by the files API */
+  const snippetId = /^ST(\d+)$/.exec(fileIdParam ?? "")?.[1];
+  const itemId = snippetId ?? fileIdParam;
   const { t } = useTranslation("gallery");
   const { useNavigate } = React.useContext(NavigateContext);
   const navigate = useNavigate();
@@ -447,7 +447,7 @@ function GalleryFileInFolder() {
   async function fetchFileDetails(hasBeenSuperseded: () => boolean) {
     try {
       const token = await getToken();
-      const { data } = await axios.get<unknown>(`/api/v1/${isSnippet ? "snippets" : "files"}/${fileIdParam}`, {
+      const { data } = await axios.get<unknown>(`/api/v1/${snippetId ? "snippets" : "files"}/${itemId}`, {
         headers: {
           Authorization: `Bearer ${token}`,
         },
@@ -479,7 +479,7 @@ function GalleryFileInFolder() {
         return;
       }
 
-      const versions = await fetchVersionHistory(String(fileIdParam), t("actionsMenu.versionHistory.loadFailed"));
+      const versions = await fetchVersionHistory(String(itemId), t("actionsMenu.versionHistory.loadFailed"));
       const pinned = versions.find(({ version }) => version === requestedVersion);
       if (!pinned) throw new Error(t("pinnedVersion.notFound", { version: requestedVersion }));
       if (hasBeenSuperseded()) return;
@@ -512,15 +512,15 @@ function GalleryFileInFolder() {
     return () => {
       superseded = true;
     };
-  }, [fileIdParam, versionParam, isSnippet]);
+  }, [itemId, snippetId, versionParam]);
 
   const autoSelect = React.useMemo(
     () =>
-      Parsers.isNotBottom(fileIdParam)
+      Parsers.isNotBottom(itemId)
         .flatMap(Parsers.parseInteger)
         .map((fileId) => [fileId])
         .orElse([]),
-    [fileIdParam],
+    [itemId],
   );
 
   /*
@@ -541,7 +541,7 @@ function GalleryFileInFolder() {
     loading: () => t("landingPage.loading"),
     error: (error) => t("landingPage.error", { error }),
     success: (resolved) => {
-      if (resolved.tag === "redirectToLive") return <Navigate to={galleryItemHref(String(fileIdParam))} replace />;
+      if (resolved.tag === "redirectToLive") return <Navigate to={galleryItemHref(String(itemId))} replace />;
       return (
         <WholePage
           listingOf={{ tag: "folder", folderId: resolved.folderId }}
