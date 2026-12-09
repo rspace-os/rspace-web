@@ -124,7 +124,7 @@ describe("FilestoreReferencingInventoryItemsPanel", () => {
     expect(screen.queryByText(/referencingInventoryItems\.privateItems/)).not.toBeInTheDocument();
   });
 
-  it("reports a failed request inside the grid and keeps the heading", async () => {
+  it("reports a failed request as text and keeps the heading", async () => {
     server.use(http.get(ENDPOINT, () => HttpResponse.json({ message: "boom" }, { status: 500 })));
 
     render(withProviders(<FilestoreReferencingInventoryItemsPanel file={file} />));
@@ -165,7 +165,10 @@ describe("FilestoreReferencingInventoryItemsPanel", () => {
     render(withProviders(file.linkedDocuments));
 
     expect(await screen.findByText("Buffer A")).toBeInTheDocument();
-    const [documentsGrid] = screen.getAllByRole("grid");
-    expect(within(documentsGrid).getByText("gallery:linkedDocumentsPanel.noRows")).toBeInTheDocument();
+    // only the populated section mounts a grid; the empty one says so in text
+    const grids = screen.getAllByRole("grid");
+    expect(grids).toHaveLength(1);
+    expect(within(grids[0]).getByText("Buffer A")).toBeInTheDocument();
+    expect(screen.getByText("gallery:linkedDocumentsPanel.noRows")).toBeInTheDocument();
   });
 });
