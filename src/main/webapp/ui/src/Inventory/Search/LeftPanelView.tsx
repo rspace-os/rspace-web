@@ -6,7 +6,7 @@ import { useTranslation } from "react-i18next";
 import { Route, Routes } from "react-router";
 import { useLandmark } from "../../components/LandmarksContext";
 import NavigateContext from "../../stores/contexts/Navigate";
-import { getSavedGlobalId, globalIdDefinitions } from "../../stores/definitions/BaseRecord";
+import { globalIdDefinitions } from "../../stores/definitions/BaseRecord";
 import type { CoreFetcherArgs } from "../../stores/definitions/Search";
 import { hasLocation } from "../../stores/models/HasLocation";
 import SubSampleModel from "../../stores/models/SubSampleModel";
@@ -18,72 +18,53 @@ import { RightPanelToggle, useIsSingleColumnLayout } from "../components/Layout/
 import Search from "./Search";
 import SearchView from "./SearchView";
 
-function LeftPanelView(): React.ReactNode {
-  const { t } = useTranslation("inventory");
-  const { searchStore, uiStore } = useStores();
+/*
+ * Breadcrumbs above the search results. This is its own observer so that
+ * selecting a record re-renders only the breadcrumbs, not the search header
+ * and results that LeftPanelView renders.
+ */
+const LeftPanelBreadcrumbs = observer(function LeftPanelBreadcrumbs(): React.ReactNode {
+  const { searchStore } = useStores();
   const isSingleColumnLayout = useIsSingleColumnLayout();
-  const { useNavigate } = React.useContext(NavigateContext);
-  const navigate = useNavigate();
-  const searchNavRef = useLandmark("Search");
+  const { search } = searchStore;
+  const { activeResult, filteredResults, searchView } = search;
+  const isTreeView = searchView === "TREE";
 
-  const results = searchStore.search.filteredResults.map(getSavedGlobalId);
+  const isActiveIncluded = activeResult !== null && search.isInResults(activeResult);
 
-  const [isActiveIncluded, setIsActiveIncluded] = React.useState<boolean | undefined>();
-  React.useEffect(() => {
-    const active = searchStore.search.activeResult?.globalId;
-    const activeIncluded = (results as Array<string | null | undefined>).includes(active);
-    setIsActiveIncluded(activeIncluded);
-  }, [searchStore.search.filteredResults, searchStore.search.activeResult]);
+  const isParentContainerIncluded = Parsers.isNotNull(activeResult)
+    .toOptional()
+    .flatMap(hasLocation)
+    .map((recordWithLocation) => recordWithLocation.allParentContainers.some((parent) => search.isInResults(parent)))
+    .orElse(false);
 
-  const [isParentContainerIncluded, setIsParentContainerIncluded] = React.useState<boolean | undefined>();
-  React.useEffect(() => {
-    setIsParentContainerIncluded(
-      Parsers.isNotNull(searchStore.search.activeResult)
-        .toOptional()
-        .flatMap(hasLocation)
-        .map((recordWithLocation) =>
-          recordWithLocation.allParentContainers
-            .map(({ globalId }) => globalId)
-            .some((g) => (results as Array<string | null>).includes(g)),
-        )
-        .orElse(false),
-    );
-  }, [searchStore.search.filteredResults, searchStore.search.activeResult]);
+  const { parentGlobalId } = search.fetcher;
+  const inContainerSearch =
+    typeof parentGlobalId === "string" && globalIdDefinitions.container.pattern.test(parentGlobalId);
 
-  const [inContainerSearch, setInContainerSearch] = React.useState<boolean | undefined>(false);
-  React.useEffect(() => {
-    const inContainer =
-      typeof searchStore.search.fetcher.parentGlobalId === "string"
-        ? globalIdDefinitions.container.pattern.test(searchStore.search.fetcher.parentGlobalId)
-        : false;
-    setInContainerSearch(inContainer);
-  }, [searchStore.search.searchView, searchStore.search.fetcher.parentGlobalId]);
+  const isParentSampleIncluded = activeResult instanceof SubSampleModel && search.isInResults(activeResult.sample);
 
-  const [isParentSampleIncluded, setIsParentSampleIncluded] = React.useState<boolean | undefined>();
-  React.useEffect(() => {
-    if (!(searchStore.activeResult instanceof SubSampleModel)) return;
-    const parentSampleGlobalId = searchStore.activeResult.sample.globalId;
-    const subSampleInSampleTree =
-      searchStore.activeResult instanceof SubSampleModel &&
-      (results as Array<string | null>).includes(parentSampleGlobalId);
-    setIsParentSampleIncluded(subSampleInSampleTree);
-  }, [searchStore.search.filteredResults, searchStore.search.activeResult]);
-
-  const inContainerWithResults = inContainerSearch && searchStore.search.filteredResults.length > 0;
+  const inContainerWithResults = inContainerSearch && filteredResults.length > 0;
 
   const showLeftBreadcrumbs = isSingleColumnLayout
     ? isActiveIncluded ||
       inContainerWithResults ||
-      (searchStore.search.searchView === "TREE" && (isParentContainerIncluded || isParentSampleIncluded))
-    : searchStore.search.searchView === "TREE" && inContainerWithResults;
+      (isTreeView && (isParentContainerIncluded || isParentSampleIncluded))
+    : isTreeView && inContainerWithResults;
 
-  // get a fallback for showing breadcrumbs when activeResult is not in container we navigated to
-  const recordForBreadcrumbs =
-    inContainerSearch && !isActiveIncluded
-      ? searchStore.search.filteredResults.length > 0
-        ? searchStore.search.filteredResults[0]
-        : null
-      : searchStore.activeResult;
+  // fall back to the first result when the active record is not in the container we navigated to
+  const recordForBreadcrumbs = inContainerSearch && !isActiveIncluded ? (filteredResults[0] ?? null) : activeResult;
+
+  if (!showLeftBreadcrumbs || !recordForBreadcrumbs) return null;
+  return <Breadcrumbs record={recordForBreadcrumbs} showCurrent={false} />;
+});
+
+function LeftPanelView(): React.ReactNode {
+  const { t } = useTranslation("inventory");
+  const { searchStore, uiStore } = useStores();
+  const { useNavigate } = React.useContext(NavigateContext);
+  const navigate = useNavigate();
+  const searchNavRef = useLandmark("Search");
 
   // processes a change to the search query string only
   const handleSearch = (qry: string) => {
@@ -113,9 +94,7 @@ function LeftPanelView(): React.ReactNode {
     >
       <Box sx={{ width: "100%" }}>
         <Search handleSearch={handleSearch} searchbarAdornment={<RightPanelToggle />} />
-        {showLeftBreadcrumbs && recordForBreadcrumbs && (
-          <Breadcrumbs record={recordForBreadcrumbs} showCurrent={false} />
-        )}
+        <LeftPanelBreadcrumbs />
       </Box>
       <Box sx={{ overflow: "hidden", display: "flex", flexDirection: "column", flexGrow: 1 }}>
         <Routes>
