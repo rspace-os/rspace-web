@@ -5,6 +5,7 @@ import { HttpResponse, http } from "msw/http";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { page } from "vitest/browser";
 import { worker } from "@/__tests__/browserMocks";
+import { expectNoAxeViolations } from "@/__tests__/pageObjects/accessibility";
 import materialTheme from "@/theme";
 import { FilestoreLinkedDocumentsPanel } from "../components/LinkedDocumentsPanel";
 import { Filestore, RemoteFile } from "../useGalleryListing";
@@ -90,5 +91,17 @@ describe("FilestoreLinkedDocumentsPanel", () => {
 
     await expect.element(page.getByText("Other 1", { exact: true })).toBeVisible();
     expect(page.getByText("Other 101", { exact: true }).elements()).toHaveLength(0);
+  });
+
+  test("shows an empty result as text under the heading, without a grid", async () => {
+    worker.use(http.get("/api/v1/gallery/filestores/42/linkedDocuments", () => HttpResponse.json([])));
+
+    render(panel(remoteFile("empty.dat"), queryClient));
+
+    await expect.element(page.getByText("No Linked Documents", { exact: true })).toBeVisible();
+    await expect.element(page.getByRole("heading", { name: "Linked Documents" })).toBeVisible();
+    expect(page.getByRole("grid").elements()).toHaveLength(0);
+    await expect.element(page.getByRole("status")).toBeEmptyDOMElement();
+    await expectNoAxeViolations();
   });
 });

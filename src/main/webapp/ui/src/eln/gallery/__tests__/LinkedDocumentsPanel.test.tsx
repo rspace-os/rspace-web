@@ -1,11 +1,13 @@
 import "@/__tests__/__mocks__/matchMedia";
+import { ThemeProvider } from "@mui/material/styles";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { HttpResponse, http } from "msw/http";
 import { describe, expect, it } from "vitest";
 import { renderWithRealI18n } from "@/__tests__/helpers/realI18n";
 import { server } from "@/__tests__/mswServer";
 import galleryCatalog from "@/modules/common/i18n/locales/en-US/gallery.json";
+import materialTheme from "@/theme";
 import { LinkedDocumentsPanel } from "../components/LinkedDocumentsPanel";
 import type { GalleryFile } from "../useGalleryListing";
 
@@ -14,9 +16,11 @@ const file = { id: 42 } as GalleryFile;
 function renderPanel(galleryFile: GalleryFile) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
-    <QueryClientProvider client={queryClient}>
-      <LinkedDocumentsPanel file={galleryFile} />
-    </QueryClientProvider>,
+    <ThemeProvider theme={materialTheme}>
+      <QueryClientProvider client={queryClient}>
+        <LinkedDocumentsPanel file={galleryFile} />
+      </QueryClientProvider>
+    </ThemeProvider>,
   );
 }
 
@@ -38,6 +42,60 @@ describe("LinkedDocumentsPanel", () => {
     await screen.findByText(/linkedDocumentsPanel\.privateDocs/);
     // ...so the empty-state label must not simultaneously claim there are no linked documents
     expect(screen.queryByText(/linkedDocumentsPanel\.noRows/)).not.toBeInTheDocument();
+    expect(screen.getAllByText(/linkedDocumentsPanel\.privateDocs/)).toHaveLength(1);
+    expect(screen.queryByRole("grid")).not.toBeInTheDocument();
+  });
+
+  it("shows a loading status and no grid until the documents arrive, then lists them", async () => {
+    let respond: () => void = () => {};
+    const responded = new Promise<void>((resolve) => {
+      respond = resolve;
+    });
+    server.use(
+      http.get("/gallery/ajax/getLinkedDocuments/42", async () => {
+        await responded;
+        return HttpResponse.json({
+          data: [{ id: 7, oid: { idString: "SD7" }, name: "Experiment notes", ownerFullName: "Ada Lovelace" }],
+          error: null,
+          success: true,
+        });
+      }),
+    );
+
+    renderPanel(file);
+
+    expect(screen.getByRole("status")).toHaveTextContent("gallery:linkedDocumentsPanel.loading");
+    expect(screen.queryByRole("grid")).not.toBeInTheDocument();
+    respond();
+    const grid = await screen.findByRole("grid");
+    expect(within(grid).getByText("Experiment notes")).toBeInTheDocument();
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+  });
+
+  it("shows an empty result as text under the heading, without a grid", async () => {
+    server.use(
+      http.get("/gallery/ajax/getLinkedDocuments/42", () =>
+        HttpResponse.json({ data: [], error: null, success: true }),
+      ),
+    );
+
+    renderPanel(file);
+
+    expect(await screen.findByText("gallery:linkedDocumentsPanel.noRows")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "gallery:linkedDocumentsPanel.heading" })).toBeInTheDocument();
+    expect(screen.queryByRole("grid")).not.toBeInTheDocument();
+  });
+
+  it("reports a failed lookup as text, without a grid", async () => {
+    server.use(
+      http.get("/gallery/ajax/getLinkedDocuments/42", () => HttpResponse.json({ message: "boom" }, { status: 500 })),
+    );
+
+    renderPanel(file);
+
+    expect(await screen.findByText("gallery:linkedDocumentsPanel.loadFailed")).toBeInTheDocument();
+    expect(screen.queryByText("gallery:linkedDocumentsPanel.noRows")).not.toBeInTheDocument();
+    expect(screen.queryByRole("grid")).not.toBeInTheDocument();
   });
 
   it("still shows the no-rows label when the response is genuinely empty", async () => {
