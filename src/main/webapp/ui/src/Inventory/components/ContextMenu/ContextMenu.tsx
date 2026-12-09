@@ -26,6 +26,9 @@ export type ContextMenuArgs = {
   basketSearch: boolean;
 };
 
+const sameMembers = (a: ReadonlySet<number>, b: ReadonlySet<number>): boolean =>
+  a.size === b.size && [...a].every((i) => b.has(i));
+
 function ContextMenu({
   selectedResults = [],
   forceDisabled = "",
@@ -76,9 +79,7 @@ function ContextMenu({
     root.querySelectorAll<HTMLElement>("[data-idx]").forEach((el) => {
       if (el.getBoundingClientRect().right > visibleRight + 1) initialOverflow.add(Number(el.dataset.idx));
     });
-    setOverflow((prev) =>
-      prev.size === initialOverflow.size && [...prev].every((i) => initialOverflow.has(i)) ? prev : initialOverflow,
-    );
+    setOverflow((prev) => (sameMembers(prev, initialOverflow) ? prev : initialOverflow));
     setMeasured(true);
 
     const io = new IntersectionObserver(
@@ -90,7 +91,8 @@ function ContextMenu({
             if (e.intersectionRatio < 1) next.add(idx);
             else next.delete(idx);
           }
-          return next;
+          // Keep the same Set when nothing moved, so React skips the re-render.
+          return sameMembers(prev, next) ? prev : next;
         });
       },
       { root, threshold: 1 },
