@@ -131,6 +131,13 @@ function ReferencingInventoryItemsGrid({
       <LinkedRecordsContent
         loading={loading}
         loadingLabel={t("gallery:referencingInventoryItems.loading")}
+        outcomeLabel={
+          isError
+            ? t("gallery:referencingInventoryItems.loadFailedStatus")
+            : t("gallery:referencingInventoryItems.loadedStatus", {
+                count: items.length + privateByOwner.reduce((sum, p) => sum + p.count, 0),
+              })
+        }
         emptyLabel={
           isError
             ? t("gallery:referencingInventoryItems.loadFailed")

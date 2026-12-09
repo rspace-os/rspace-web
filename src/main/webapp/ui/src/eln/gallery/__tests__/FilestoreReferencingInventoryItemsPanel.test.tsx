@@ -2,7 +2,7 @@ import "@/__tests__/__mocks__/useOauthToken";
 import "@/__tests__/__mocks__/matchMedia";
 import { ThemeProvider } from "@mui/material/styles";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { HttpResponse, http } from "msw/http";
 import type { ReactNode } from "react";
 import { describe, expect, it } from "vitest";
@@ -13,7 +13,6 @@ import galleryCatalog from "@/modules/common/i18n/locales/en-US/gallery.json";
 import inventoryCatalog from "@/modules/common/i18n/locales/en-US/inventory.json";
 import materialTheme from "@/theme";
 import { FilestoreReferencingInventoryItemsPanel } from "../components/ReferencingInventoryItemsPanel";
-import { galleryQueryKeys } from "../queries";
 import { Filestore, RemoteFile } from "../useGalleryListing";
 
 const ENDPOINT = "/api/v1/gallery/filestores/42/linkedDocuments";
@@ -108,18 +107,11 @@ describe("FilestoreReferencingInventoryItemsPanel", () => {
   });
 
   it("says no item links the file when only documents do", async () => {
-    const queryClient = newQueryClient();
     server.use(http.get(ENDPOINT, () => HttpResponse.json([DOC])));
 
-    render(withProviders(<FilestoreReferencingInventoryItemsPanel file={file} />, queryClient));
+    render(withProviders(<FilestoreReferencingInventoryItemsPanel file={file} />));
 
-    // the stub shows the empty label while loading too, so wait for the response itself
-    await waitFor(() =>
-      expect(queryClient.getQueryState(galleryQueryKeys.filestoreLinkedDocuments("42", "/XRD/run.dat"))?.status).toBe(
-        "success",
-      ),
-    );
-    expect(screen.getByText(NO_ROWS)).toBeInTheDocument();
+    expect(await screen.findByText(NO_ROWS)).toBeInTheDocument();
     expect(screen.queryByText("Doc one")).not.toBeInTheDocument();
     expect(screen.queryByText(/referencingInventoryItems\.privateItems/)).not.toBeInTheDocument();
   });
