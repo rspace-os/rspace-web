@@ -68,6 +68,31 @@ describe("ImageStore", () => {
       expect(urls.decodes(c)).toBe(true);
     });
 
+    it("counts an entry once when releasing its holder trims again", async () => {
+      images.serve("/images/a", 40);
+      images.serve("/images/b", 40);
+      images.serve("/images/c", 40);
+      images.serve("/images/d", 40);
+      const holderA = fakeHolder(true);
+      const pinned = fakeHolder(true);
+      await load("/images/a", holderA);
+      const b = await load("/images/b", pinned);
+      await load("/images/c", pinned);
+      let reentered = false;
+      holderA.releaseEvictedImage = () => {
+        if (reentered) return;
+        reentered = true;
+        store.trim();
+      };
+      holderA.vetoes = false;
+
+      store.trim();
+      pinned.vetoes = false;
+      await load("/images/d");
+
+      expect(urls.decodes(b)).toBe(false);
+    });
+
     it("two distinct completions in one turn, older entries pinned, limit forces eviction", async () => {
       images.serve("/images/a", 40);
       images.serve("/images/b", 40);

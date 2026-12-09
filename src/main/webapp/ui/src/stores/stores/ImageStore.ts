@@ -117,10 +117,13 @@ export default class ImageStore {
     if (this.evictableBytes <= this.maxFullImageBytes) return;
     for (const [url, entry] of [...this.entries]) {
       if (this.evictableBytes <= this.maxFullImageBytes) return;
+      // A reaction to a released holder may have trimmed again and evicted this entry already.
+      if (this.entries.get(url) !== entry) continue;
       if (entry.permanent || entry.leases > 0) continue;
       const holders = this.pruneHolders(entry);
       if (holders.some(({ holder, field }) => !holder.canEvictImage(field, entry.blobUrl))) continue;
       for (const { holder, field } of holders) holder.releaseEvictedImage(field, entry.blobUrl);
+      if (this.entries.get(url) !== entry) continue;
       this.entries.delete(url);
       URL.revokeObjectURL(entry.blobUrl);
       this.evictableBytes -= entry.bytes;
