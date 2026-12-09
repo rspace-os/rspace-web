@@ -107,6 +107,8 @@ test.describe("publishing notebooks", () => {
     pageMyRSpace,
     pageWorkspace,
   }) => {
+    // Two notebook edits, two guest page loads and two guest ribbon clicks exceed 60 s in Firefox.
+    test.slow();
     await flowFreshPiPermissions("e2eNotebookFutureMember");
 
     const notebookName = uniqueName("e2e-future-entries-notebook");
