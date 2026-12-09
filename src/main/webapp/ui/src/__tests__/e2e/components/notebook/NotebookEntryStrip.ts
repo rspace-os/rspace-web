@@ -103,7 +103,7 @@ export class NotebookEntryStrip {
     this.nextButton = page.locator("#nextEntryButton");
     this.prevButton = page.locator("#prevEntryButton");
     this.searchInput = page.getByRole("textbox", { name: "Search Notebook..." });
-    this.searchSubmit = page.getByRole("button", { name: "Search" });
+    this.searchSubmit = page.getByRole("button", { name: "Search", exact: true });
   }
 
   entryThumbnail(name: string): Locator {
