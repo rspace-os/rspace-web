@@ -186,11 +186,13 @@ describe("RenderFields", () => {
     render(<ConditionalGroups />);
 
     await expect.element(form.relationshipsSection).toBeVisible();
+    // Not the story's initial owner, so a reset while hidden would show.
+    await form.chooseOwner("Katherine Johnson");
     await form.toggleEnabled();
     await expect.element(form.relationshipsSection).not.toBeInTheDocument();
     await form.toggleEnabled();
     await expect.element(form.relationshipsSection).toBeVisible();
-    await expect.element(form.owner).toHaveValue("Ada Lovelace");
+    await expect.element(form.owner).toHaveValue("Katherine Johnson");
   });
 
   test("closes up a row when one of its fields is hidden", async () => {

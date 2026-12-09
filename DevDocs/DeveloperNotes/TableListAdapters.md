@@ -140,7 +140,8 @@ retain their existing `hasMany` behavior; scalar multiplicity remains deferred.
 The table-metadata generator (`scripts/api-v2-valibot/tableMetadata.ts`) follows the list
 response's `docs.items` reference to its Read component. Each declared array or object property publishes recursive backend `FieldSchema[]`
 directly in `x-rspace-fields`. The adapter uses these children for the configured field,
-including child types, titles, required/nullable/read-only flags, defaults and write constraints.
+including child types, required/nullable/read-only flags, defaults and write constraints. Child
+labels come from the collection config; the generator checks each child's title but does not emit it.
 The extension remains on the property when `items` uses a named reference, as `roleSources`
 does. The generator does not derive children from that reference or from a resource's name.
 Configured array/object fields must have this extension when using generated metadata;
@@ -297,67 +298,12 @@ effective field projection.
 
 The hook passes an `AbortSignal` to the generated request. TanStack Query can cancel an obsolete request.
 
-## Reuse collection fields in forms
-
-Use `RenderFields` when a create or edit page uses the same collection field configuration. Pass
-the resolved fields and a Formisch form store.
-
-```tsx
-const fields = resolveCollectionConfig(experimentConfig).fields;
-const form = useForm({ schema: ExperimentInputSchema, initialInput });
-
-<Form of={form} onSubmit={saveExperiment}>
-  <RenderFields fields={fields} form={form} />
-</Form>
-```
-
-Set `form: false` for a field that the form must omit. A field form configuration can set its
-description, widget, width, or display condition. `RenderFields` also supports row and section
-layout entries.
-
-Build a field, section or row condition with `dependsOn(keys, when)`, and select option
-disabling with `optionsDependOn(keys, test)`, from `collection-form/dependencies.ts`. Each
-declared key gets its own Formisch subscription, so the condition re-runs only when one of its
-keys changes, and `when` can read only those keys from `data`; any other read is not
-subscribed. A form with conditions creates its store with `useCollectionForm`, which returns the
-store with the schema it was built from, and passes both to `RenderFields`:
-
-```tsx
-const { form, schema } = useCollectionForm({ schema: ExperimentInputSchema, initialInput });
-
-<RenderFields fields={fields} form={form} schema={schema} />
-```
-
-`RenderFields` checks every declared key against that schema's `entries` and throws for a key
-the schema lacks, or when keys are declared without a schema. Sections and rows inherit the
-schema. The schema must be a Valibot object, loose object or strict object; variant and
-intersect roots are not supported.
-
-Scalar, select and relationship fields render in a Base UI `Field`, which names, describes and
-marks invalid the Base UI control inside it. A control Base UI does not wire, such as the
-native textarea, keeps its own `id`, `aria-describedby` and `aria-invalid`. Array and object
-editors keep the plain field frame and receive those attributes as props.
-
-A relationship field uses `relationshipSources` when its target has a registered remote source.
-Otherwise, pass static choices through `relationshipOptions`. Pass
-`relationshipOptionAvailability` when another record can make an option unavailable.
-
-With `hasMany`, both static and remote relationship fields keep an array of IDs in the form.
-The remote picker converts that array to and from its global-ID selection string.
-
-Custom controls must forward change events and the Formisch field
-[focus and blur props](https://formisch.dev/react/api/useField/)
-so touched state and the configured validation mode work.
-
-The [form renderer](../../src/main/webapp/ui/src/modules/common/collection-form/RenderFields.tsx)
-and [form types](../../src/main/webapp/ui/src/modules/common/collection-form/RenderFields.types.ts)
-define the supported layout and control contracts.
-
 ## Related guides
 
 See [Table List interactions](./TableListInteractions.md) for shared interactions and filters,
-and [Table List data sources](./TableListDataSources.md) for rows already in the browser and other
-endpoints.
+[Table List data sources](./TableListDataSources.md) for rows already in the browser and other
+endpoints, and [Collection forms](./CollectionForms.md) for create and edit forms built from the same
+collection fields.
 
 API v2 tables load count-free pages and request `totals=true` separately once per
 filter/sort combination. The total uses the generated collection key with `totals: true` and a fixed first page.

@@ -15,6 +15,7 @@ import { page } from "vitest/browser";
 import { createRealI18nWrapper } from "@/__tests__/helpers/realI18n";
 import commonEnglish from "@/modules/common/i18n/locales/en-US/common.json";
 import { DirtyNavigationProvider, useDirtyNavigationGuard } from "./DirtyNavigationGuard";
+import { leaveWithoutPrompt } from "./leaveWithoutPrompt";
 
 type SubmissionOutcome = "success" | "failure";
 type HarnessControls = {
@@ -311,5 +312,24 @@ describe("DirtyNavigationProvider", () => {
     await expect.element(primaryDraft()).toHaveValue("Failed submission draft");
     await page.getByRole("button", { name: "Cancel" }).click();
     expect(window.location.pathname).toBe("/source");
+  });
+
+  // Last: the suppression lasts for the rest of the page, as it does once the browser leaves.
+  test("lets a full-page navigation that must not ask leave a dirty editor without the browser prompt", async () => {
+    await renderHarness();
+    await primaryDraft().fill("Draft from an ended session");
+    const unload = () => {
+      const event = new Event("beforeunload", { cancelable: true });
+      window.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    expect(unload()).toBe(true);
+
+    let promptedOnLeave: boolean | undefined;
+    leaveWithoutPrompt(() => {
+      promptedOnLeave = unload();
+    });
+
+    expect(promptedOnLeave).toBe(false);
   });
 });

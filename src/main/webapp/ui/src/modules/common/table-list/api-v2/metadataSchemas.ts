@@ -156,7 +156,8 @@ export const metadataRowBoundsSchema = v.pipe(
     ...(maxItems === undefined ? {} : { maxRows: maxItems }),
   })),
 );
-const enumValues = v.pipe(strings, v.nonEmpty());
+// Readonly, like the generated `as const` metadata the compile-time check in metadata.ts compares against.
+const enumValues = v.pipe(strings, v.nonEmpty(), v.readonly());
 const writeConstraints = v.pipe(
   objectInput,
   v.looseObject({

@@ -53,16 +53,23 @@ const forms: { current?: FormStore } = {};
 function InstrumentForm({
   initial,
   onOptionChange,
+  staticOptions,
 }: {
   initial: unknown;
   onOptionChange?: (option: RelationshipOption | null) => void;
+  /** Offers these options instead of searching the instrument source. */
+  staticOptions?: readonly RelationshipOption[];
 }) {
   const form = useForm({ schema: v.object({ instrument: v.unknown() }), initialInput: { instrument: initial } });
   forms.current = form;
   const fields = instrumentFields(onOptionChange);
   return (
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <RenderFields fields={fields} form={form} relationshipSources={{ instruments: source }} />
+      {staticOptions ? (
+        <RenderFields fields={fields} form={form} relationshipOptions={{ instruments: staticOptions }} />
+      ) : (
+        <RenderFields fields={fields} form={form} relationshipSources={{ instruments: source }} />
+      )}
     </QueryClientProvider>
   );
 }
@@ -89,6 +96,27 @@ describe("a to-one relationship field backed by a search source", () => {
     expect(onOptionChange).toHaveBeenLastCalledWith(expect.objectContaining({ value: "IN5", label: "Scope 5" }));
 
     await user.click(screen.getByRole("button", { name: "common:relationshipPicker.clear" }));
+    expect(written()).toBeNull();
+    expect(onOptionChange).toHaveBeenLastCalledWith(null);
+  });
+});
+
+describe("a to-one relationship field with static options", () => {
+  it("writes a chosen option as a relationship value, and a cleared one as null, reporting each option", async () => {
+    const user = userEvent.setup();
+    const onOptionChange = vi.fn();
+    const options = [
+      { value: 3, label: "Scope 3" },
+      { value: 5, label: "Scope 5" },
+    ];
+    render(<InstrumentForm initial={null} onOptionChange={onOptionChange} staticOptions={options} />);
+
+    await user.type(screen.getByRole("combobox", { name: "Instrument" }), "Scope");
+    await user.click(await screen.findByRole("option", { name: "Scope 5" }));
+    expect(written()).toEqual({ relationTo: "instruments", value: 5 });
+    expect(onOptionChange).toHaveBeenLastCalledWith({ value: 5, label: "Scope 5" });
+
+    await user.click(screen.getByRole("button", { name: "common:collectionForm.actions.clear" }));
     expect(written()).toBeNull();
     expect(onOptionChange).toHaveBeenLastCalledWith(null);
   });
