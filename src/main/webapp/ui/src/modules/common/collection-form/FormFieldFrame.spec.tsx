@@ -1,7 +1,7 @@
 import "@/modules/common/styles/index.css";
-import { type FormStore, getInput, useForm, validate } from "@formisch/react";
+import { type FormStore, getInput, reset, useForm, validate } from "@formisch/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render } from "@testing-library/react";
+import { act, cleanup, render } from "@testing-library/react";
 import * as v from "valibot";
 import { afterEach, describe, expect, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
@@ -9,6 +9,7 @@ import { expectNoAxeViolations } from "@/__tests__/pageObjects/accessibility";
 import type { StructuredFieldProps } from "@/modules/common/collection/config";
 import { resolveCollectionConfig } from "@/modules/common/collection/resolveConfig";
 import type { RelationshipSource } from "@/modules/common/relationship-picker/sources";
+import type { ToOneRelationshipValue } from "@/modules/common/relationship-picker/types";
 import { RenderFields } from "./RenderFields";
 
 afterEach(cleanup);
@@ -25,7 +26,7 @@ type FrameDocument = {
   tier: string | null;
   size: string | null;
   ownerId: unknown;
-  collaboratorIds: string[];
+  collaboratorIds: ToOneRelationshipValue<string>[];
   instrumentId: unknown;
   rows: Row[];
 };
@@ -63,7 +64,10 @@ const schema = v.object({
   tier: v.pipe(v.nullable(v.string()), wrong<string | null>("Tier")),
   size: v.pipe(v.nullable(v.string()), wrong<string | null>("Size")),
   ownerId: v.pipe(v.unknown(), wrong<unknown>("Owner")),
-  collaboratorIds: v.pipe(v.array(v.string()), wrong<string[]>("Collaborators")),
+  collaboratorIds: v.pipe(
+    v.array(v.object({ relationTo: v.string(), value: v.string() })),
+    wrong<FrameDocument["collaboratorIds"]>("Collaborators"),
+  ),
   instrumentId: v.pipe(v.unknown(), wrong<unknown>("Instrument")),
   rows: v.pipe(v.array(v.object({ first: v.string(), second: v.string() })), wrong<Row[]>("Rows")),
 });
@@ -233,6 +237,39 @@ describe("collection form field frame", () => {
     await expect.element(page.getByRole("radio", { name: "gold" })).toHaveFocus();
     await userEvent.click(page.getByText("Enabled", { exact: true }));
     await expect.element(page.getByRole("checkbox", { name: "Enabled" })).toHaveFocus();
+  });
+
+  test.each([
+    { path: "tier", option: "gold" },
+    { path: "size", option: "large" },
+  ])("reset clears a $path choice that started empty", async ({ path, option }) => {
+    render(<FrameForm />);
+    const form = currentForm as FormStore;
+    const choice = page.getByRole("radio", { name: option });
+    await expect.element(choice).not.toBeChecked();
+
+    await userEvent.click(choice);
+    await expect.element(choice).toBeChecked();
+    expect(getInput(form, { path: [path] })).toBe(option);
+
+    act(() => reset(form));
+
+    await expect.element(choice).not.toBeChecked();
+    expect(getInput(form, { path: [path] })).toBeNull();
+  });
+
+  test("keeps an unavailable collaborator until explicitly removed", async () => {
+    const unavailable = { relationTo: "users", value: "retired-user" };
+    const grace = { relationTo: "users", value: "u1" };
+    render(<FrameForm seeded={{ collaboratorIds: [unavailable] }} />);
+
+    await userEvent.fill(controls.Collaborators(), "Grace");
+    await userEvent.click(page.getByRole("option", { name: "Grace", exact: true }));
+    expect(getInput(currentForm as FormStore, { path: ["collaboratorIds"] })).toEqual([unavailable, grace]);
+
+    await userEvent.keyboard("{Escape}");
+    await userEvent.click(page.getByRole("button", { name: "Remove retired-user from Collaborators" }));
+    expect(getInput(currentForm as FormStore, { path: ["collaboratorIds"] })).toEqual([grace]);
   });
 
   test("valued data attributes survive Base UI's presence attributes", async () => {

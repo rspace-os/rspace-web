@@ -163,8 +163,9 @@ function RelationshipFieldControl<TDocument extends Record<string, unknown>>(
     );
   }
 
-  const values = referencedValues(fieldApi.input);
-  const selected = options.filter((option) => values.includes(option.value));
+  const selected = referencedValues(fieldApi.input).map(
+    (value) => options.find((option) => option.value === value) ?? { value, label: String(value) },
+  );
   return (
     <Combobox
       items={options}
