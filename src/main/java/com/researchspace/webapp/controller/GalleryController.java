@@ -10,10 +10,12 @@ import com.researchspace.core.util.SearchResultsImpl;
 import com.researchspace.model.*;
 import com.researchspace.model.audit.AuditedEntity;
 import com.researchspace.model.core.RecordType;
+import com.researchspace.model.dto.IntegrationInfo;
 import com.researchspace.model.dtos.GalleryFilterCriteria;
 import com.researchspace.model.dtos.GalleryVersionHistory;
 import com.researchspace.model.field.ErrorList;
 import com.researchspace.model.permissions.PermissionType;
+import com.researchspace.model.preference.Preference;
 import com.researchspace.model.record.BaseRecord;
 import com.researchspace.model.record.Breadcrumb;
 import com.researchspace.model.record.Folder;
@@ -30,6 +32,9 @@ import com.researchspace.service.MediaContentMismatchException;
 import com.researchspace.service.MediaManager;
 import com.researchspace.service.RSChemElementManager;
 import com.researchspace.service.RecordDeletionManager;
+import com.researchspace.service.chemistry.ChemistryClientException;
+import com.researchspace.service.chemistry.ChemistryConversionRejectedException;
+import com.researchspace.service.chemistry.ChemistryProvider;
 import java.io.ByteArrayInputStream;
 import java.io.FileInputStream;
 import java.io.IOException;
@@ -45,6 +50,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import org.apache.commons.io.FilenameUtils;
 import org.apache.commons.io.IOUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.shiro.authz.AuthorizationException;
@@ -64,6 +70,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.servlet.ModelAndView;
+import org.springframework.web.util.HtmlUtils;
 
 /** This controller handles all the operations in the gallery. */
 @Controller
@@ -86,6 +93,7 @@ public class GalleryController extends BaseController {
   private @Autowired MediaManager mediaManager;
   private @Autowired DetailedRecordInformationProvider infoProvider;
   private @Autowired RSChemElementManager rsChemElementManager;
+  private @Autowired ChemistryProvider chemistryProvider;
 
   /** List Gallery folder by id of Gallery item: */
   @GetMapping("/item/{itemId}")
@@ -316,6 +324,21 @@ public class GalleryController extends BaseController {
       Long targetFolderId,
       User subject)
       throws IOException {
+    if (fieldId != null
+        && MediaUtils.CHEMISTRY_MEDIA_FLDER_NAME.equals(
+            MediaUtils.extractFileTypeFromPath(originalFileName))
+        && isChemistryEnabled(subject)) {
+      try {
+        inputStream = checkChemistryFileConverts(inputStream, originalFileName);
+      } catch (ChemistryConversionRejectedException e) {
+        String fileName = HtmlUtils.htmlEscape(originalFileName);
+        return new ChemistryRejectedUpload(
+            ErrorList.of(
+                getText(
+                    "gallery.errors.chemistryNotConvertible",
+                    new Object[] {fileName, messages.getExceptionMessage(e)})));
+      }
+    }
     try {
       Folder targetFolder = null;
       if (targetFolderId != null) {
@@ -349,6 +372,49 @@ public class GalleryController extends BaseController {
       return new AjaxReturnObject<>(null, errorList);
     } catch (MediaContentMismatchException e) {
       return new AjaxReturnObject<>(null, ErrorList.of(messages.getExceptionMessage(e)));
+    }
+  }
+
+  private boolean isChemistryEnabled(User subject) {
+    IntegrationInfo info = integrationsHandler.getIntegration(subject, Preference.CHEMISTRY.name());
+    return info.isAvailable() && info.isEnabled();
+  }
+
+  /**
+   * Converts a chemistry file uploaded into a field the way inserting it as a structure will,
+   * before anything is saved, so a file the chemistry service can't convert is never added. A
+   * chemistry service that is down, doesn't answer within the conversion timeout or fails otherwise
+   * doesn't block the upload.
+   *
+   * @return the file content, to save
+   * @throws ChemistryConversionRejectedException if the chemistry service can't convert the file
+   */
+  private InputStream checkChemistryFileConverts(InputStream inputStream, String fileName)
+      throws IOException {
+    byte[] content;
+    try (inputStream) {
+      content = inputStream.readAllBytes();
+    }
+    String extension = FilenameUtils.getExtension(fileName);
+    try {
+      chemistryProvider.convertToDefaultFormatWithTimeout(
+          chemistryProvider.toChemString(content, extension), extension);
+    } catch (ChemistryConversionRejectedException e) {
+      throw e;
+    } catch (ChemistryClientException e) {
+      log.warn("Couldn't check that chemistry file {} converts: {}", fileName, e.getMessage());
+    }
+    return new ByteArrayInputStream(content);
+  }
+
+  /** Error response for a field upload whose chemistry file the chemistry service can't convert. */
+  public static class ChemistryRejectedUpload extends AjaxReturnObject<RecordInformation> {
+    ChemistryRejectedUpload(ErrorList errors) {
+      super(errors);
+    }
+
+    public boolean isChemistryRejected() {
+      return true;
     }
   }
 

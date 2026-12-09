@@ -5,6 +5,7 @@ import com.researchspace.model.dtos.chemistry.ChemicalExportFormat;
 import com.researchspace.model.dtos.chemistry.ChemicalExportType;
 import com.researchspace.model.dtos.chemistry.ChemicalSearchResultsDTO;
 import com.researchspace.model.dtos.chemistry.ElementalAnalysisDTO;
+import java.time.Duration;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
@@ -23,6 +24,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
+import org.springframework.web.client.HttpServerErrorException;
 import org.springframework.web.client.HttpStatusCodeException;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestTemplate;
@@ -33,13 +36,50 @@ public class ChemistryClient {
   @Value("${chemistry.service.url}")
   private String chemistryServiceUrl;
 
+  /**
+   * Bound on connecting to and on waiting for the chemistry service in {@link #convertWithTimeout}.
+   * A conversion normally answers in well under a second, so this only cuts off a service that is
+   * unreachable or stalled, while leaving room for large files.
+   */
+  static final Duration CONVERT_TIMEOUT = Duration.ofSeconds(10);
+
   private final RestTemplate restTemplate;
+  private final RestTemplate boundedRestTemplate;
 
   public ChemistryClient(RestTemplate restTemplate) {
+    this(restTemplate, boundedRestTemplate(CONVERT_TIMEOUT));
+  }
+
+  private ChemistryClient(RestTemplate restTemplate, RestTemplate boundedRestTemplate) {
     this.restTemplate = restTemplate;
+    this.boundedRestTemplate = boundedRestTemplate;
+  }
+
+  static ChemistryClient withConvertTimeout(RestTemplate restTemplate, Duration timeout) {
+    return new ChemistryClient(restTemplate, boundedRestTemplate(timeout));
+  }
+
+  private static RestTemplate boundedRestTemplate(Duration timeout) {
+    SimpleClientHttpRequestFactory requestFactory = new SimpleClientHttpRequestFactory();
+    requestFactory.setConnectTimeout(timeout);
+    requestFactory.setReadTimeout(timeout);
+    return new RestTemplate(requestFactory);
   }
 
   public String convert(String chemical, String inputFormat, String outputFormat) {
+    return convert(restTemplate, chemical, inputFormat, outputFormat);
+  }
+
+  /**
+   * As {@link #convert(String, String, String)}, but gives up after {@link #CONVERT_TIMEOUT} to
+   * connect and again to read the answer, throwing a {@link ChemistryClientException}.
+   */
+  public String convertWithTimeout(String chemical, String inputFormat, String outputFormat) {
+    return convert(boundedRestTemplate, chemical, inputFormat, outputFormat);
+  }
+
+  private String convert(
+      RestTemplate template, String chemical, String inputFormat, String outputFormat) {
     Map<String, Object> body = new HashMap<>();
     body.put("input", chemical);
     body.put("inputFormat", inputFormat);
@@ -50,7 +90,7 @@ public class ChemistryClient {
     HttpEntity<Map<String, Object>> httpEntity = new HttpEntity<>(body, headers);
     String url = chemistryServiceUrl + "/chemistry/convert";
     try {
-      ResponseEntity<String> response = restTemplate.postForEntity(url, httpEntity, String.class);
+      ResponseEntity<String> response = template.postForEntity(url, httpEntity, String.class);
       HttpStatusCode responseStatus = response.getStatusCode();
       if (!responseStatus.is2xxSuccessful()) {
         log.warn("Unsuccessful conversion with url: " + url + ", code " + responseStatus.value());
@@ -62,8 +102,19 @@ public class ChemistryClient {
     } catch (RestClientException e) {
       log.warn(
           "Problem with chemistry service converting the chemical at {}: {}", url, e.getMessage());
+      if (isConversionRejected(e, outputFormat)) {
+        throw new ChemistryConversionRejectedException(e);
+      }
       throw new ChemistryClientException("errors.chemistry.convertFailed", e);
     }
+  }
+
+  // rspace-os/chemistry ConvertService answers input it can't parse with exactly this 500 body
+  private static boolean isConversionRejected(RestClientException e, String outputFormat) {
+    return e instanceof HttpServerErrorException se
+        && se.getStatusCode().value() == 500
+        && se.getResponseBodyAsString()
+            .equals(String.format("Unable to perform conversion to %s.", outputFormat));
   }
 
   public Optional<ElementalAnalysisDTO> extract(String chem) {

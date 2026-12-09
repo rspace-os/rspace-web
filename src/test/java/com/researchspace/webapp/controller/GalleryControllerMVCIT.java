@@ -12,6 +12,10 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -26,9 +30,11 @@ import com.researchspace.model.PaginationCriteria;
 import com.researchspace.model.RSChemElement;
 import com.researchspace.model.RecordGroupSharing;
 import com.researchspace.model.User;
+import com.researchspace.model.dto.IntegrationInfo;
 import com.researchspace.model.dtos.GalleryFilterCriteria;
 import com.researchspace.model.field.Field;
 import com.researchspace.model.preference.HierarchicalPermission;
+import com.researchspace.model.preference.Preference;
 import com.researchspace.model.record.BaseRecord;
 import com.researchspace.model.record.Folder;
 import com.researchspace.model.record.RecordInformation;
@@ -40,16 +46,23 @@ import com.researchspace.search.impl.FileIndexer;
 import com.researchspace.search.impl.LuceneSearchStrategy;
 import com.researchspace.service.BaseRecordManager;
 import com.researchspace.service.EcatChemistryFileManager;
+import com.researchspace.service.IntegrationsHandler;
 import com.researchspace.service.RecordManager;
+import com.researchspace.service.SystemPropertyManager;
+import com.researchspace.service.SystemPropertyName;
+import com.researchspace.service.chemistry.ChemistryClient;
 import com.researchspace.testutils.RSpaceTestUtils;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.FileNotFoundException;
 import java.io.IOException;
+import java.net.SocketTimeoutException;
 import java.net.URISyntaxException;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Stream;
 import javax.imageio.ImageIO;
 import org.apache.http.entity.ContentType;
 import org.junit.jupiter.api.AfterEach;
@@ -57,13 +70,23 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
+import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers;
 import org.springframework.ui.ModelMap;
+import org.springframework.web.client.HttpServerErrorException;
+import org.springframework.web.client.ResourceAccessException;
+import org.springframework.web.client.RestClientException;
+import org.springframework.web.client.RestTemplate;
 
 @TestPropertySource(properties = "chemistry.provider=indigo")
 public class GalleryControllerMVCIT extends MVCTestBase {
@@ -72,11 +95,15 @@ public class GalleryControllerMVCIT extends MVCTestBase {
   private @Autowired BaseRecordManager baseRecordMgr;
   private @Autowired EcatChemistryFileManager chemistryFileManager;
   private @Autowired RecordManager recordManager;
+  private @Autowired IntegrationsHandler integrationsHandler;
+  private @Autowired SystemPropertyManager systemPropertyManager;
+  private @Autowired ChemistryClient chemistryClient;
   @TempDir public File tempIndexFolder;
   @Autowired FileIndexSearcher searcher;
 
   private User owner;
   private PaginationCriteria<BaseRecord> pgcrit = null;
+  private String chemistryAvailableBeforeTest;
 
   @BeforeEach
   public void setUp() throws Exception {
@@ -94,6 +121,13 @@ public class GalleryControllerMVCIT extends MVCTestBase {
     // sharing row while leaving the corresponding group ACL on the BaseRecord behind.
     // Unsharing through the manager takes the ACL with it.
     unpublishRecordsPublishedByThisTest();
+    if (chemistryAvailableBeforeTest != null) {
+      systemPropertyManager.save(
+          SystemPropertyName.CHEMISTRY_AVAILABLE,
+          chemistryAvailableBeforeTest,
+          logoutAndLoginAsSysAdmin());
+      chemistryAvailableBeforeTest = null;
+    }
     super.tearDown();
   }
 
@@ -913,5 +947,136 @@ public class GalleryControllerMVCIT extends MVCTestBase {
             .perform(get("/public/publicView/gallery/ajax/getLinkedDocuments/" + image.getId()))
             .andReturn();
     assertAuthorizationException(guestResult);
+  }
+
+  @Test
+  public void chemistryFileTheServiceRejectsIsNotAddedWhenUploadedIntoField() throws Exception {
+    Field field = createFieldWithChemistry(true);
+    int initialChemCount = countChemistryGalleryItems();
+
+    MvcResult result =
+        withChemistryServiceThrowing(
+            conversionError("Unable to perform conversion to mol."),
+            () -> uploadIntoField("a<b&c.mol", field));
+
+    assertNull(getFromJsonAjaxReturnObject(result, RecordInformation.class));
+    jsonPath("$.chemistryRejected").value(true).match(result);
+    jsonPath("$.error.errorMessages[0]")
+        .value("a&lt;b&amp;c.mol was not added: Chemistry service couldn't convert the chemical.")
+        .match(result);
+    assertEquals(initialChemCount, countChemistryGalleryItems());
+    assertEquals(0, countLinkedMediaFiles(field));
+  }
+
+  @Test
+  public void chemistryFileTheServiceRejectsIsAddedWhenUserHasChemistryOff() throws Exception {
+    Field field = createFieldWithChemistry(false);
+
+    MvcResult result =
+        withChemistryServiceThrowing(
+            conversionError("Unable to perform conversion to mol."),
+            () -> uploadIntoField("Amfetamine.mol", field));
+
+    assertNotNull(getFromJsonAjaxReturnObject(result, RecordInformation.class));
+    assertEquals(1, countLinkedMediaFiles(field));
+  }
+
+  static Stream<RestClientException> chemistryServiceErrorsThatKeepTheFile() {
+    return Stream.of(
+        conversionError("Problem while converting."),
+        conversionError("Unable to perform conversion to mol"),
+        new ResourceAccessException("Connection refused"),
+        new ResourceAccessException(
+            "Read timed out", new SocketTimeoutException("Read timed out")));
+  }
+
+  @ParameterizedTest
+  @MethodSource("chemistryServiceErrorsThatKeepTheFile")
+  public void chemistryFileIsAddedWhenTheServiceFailsOtherwise(RestClientException serviceError)
+      throws Exception {
+    Field field = createFieldWithChemistry(true);
+    int initialChemCount = countChemistryGalleryItems();
+
+    MvcResult result =
+        withChemistryServiceThrowing(serviceError, () -> uploadIntoField("Amfetamine.mol", field));
+
+    assertNotNull(getFromJsonAjaxReturnObject(result, RecordInformation.class));
+    assertEquals(initialChemCount + 1, countChemistryGalleryItems());
+    assertEquals(1, countLinkedMediaFiles(field));
+  }
+
+  private static HttpServerErrorException conversionError(String body) {
+    return HttpServerErrorException.create(
+        HttpStatus.INTERNAL_SERVER_ERROR,
+        "Internal Server Error",
+        HttpHeaders.EMPTY,
+        body.getBytes(StandardCharsets.UTF_8),
+        StandardCharsets.UTF_8);
+  }
+
+  private Field createFieldWithChemistry(boolean enabled) throws Exception {
+    User sysadmin = logoutAndLoginAsSysAdmin();
+    chemistryAvailableBeforeTest =
+        systemPropertyManager.findByName(SystemPropertyName.CHEMISTRY_AVAILABLE).getValue();
+    systemPropertyManager.save(
+        SystemPropertyName.CHEMISTRY_AVAILABLE, HierarchicalPermission.ALLOWED, sysadmin);
+    logoutAndLoginAs(owner);
+    mockPrincipal = owner::getUsername;
+    IntegrationInfo info = integrationsHandler.getIntegration(owner, Preference.CHEMISTRY.name());
+    info.setEnabled(enabled);
+    integrationsHandler.updateIntegrationInfo(owner, info);
+    return createBasicDocumentInRootFolderWithText(owner, "any").getFields().get(0);
+  }
+
+  private MvcResult uploadIntoField(String fileName, Field field) throws Exception {
+    MockMultipartFile mf =
+        new MockMultipartFile(
+            "xfile",
+            fileName,
+            ContentType.DEFAULT_BINARY.getMimeType(),
+            getTestResourceFileStream("Amfetamine.mol"));
+    return mockMvc
+        .perform(
+            multipart("/gallery/ajax/uploadFile")
+                .file(mf)
+                .param("fieldId", field.getId().toString())
+                .principal(mockPrincipal))
+        .andExpect(status().isOk())
+        .andReturn();
+  }
+
+  private interface Upload {
+    MvcResult run() throws Exception;
+  }
+
+  private MvcResult withChemistryServiceThrowing(RestClientException error, Upload upload)
+      throws Exception {
+    RestTemplate restTemplate = Mockito.mock(RestTemplate.class);
+    when(restTemplate.postForEntity(anyString(), any(), eq(String.class))).thenThrow(error);
+    Object original = ReflectionTestUtils.getField(chemistryClient, "restTemplate");
+    Object originalBounded = ReflectionTestUtils.getField(chemistryClient, "boundedRestTemplate");
+    ReflectionTestUtils.setField(chemistryClient, "restTemplate", restTemplate);
+    ReflectionTestUtils.setField(chemistryClient, "boundedRestTemplate", restTemplate);
+    try {
+      return upload.run();
+    } finally {
+      ReflectionTestUtils.setField(chemistryClient, "restTemplate", original);
+      ReflectionTestUtils.setField(chemistryClient, "boundedRestTemplate", originalBounded);
+    }
+  }
+
+  private int countChemistryGalleryItems() {
+    return galleryController
+        .getUploadedFiles(CHEMISTRY_MEDIA_FLDER_NAME, 0, false, pgcrit, null)
+        .getData()
+        .getItems()
+        .getHits();
+  }
+
+  private int countLinkedMediaFiles(Field field) {
+    openTransaction();
+    int count = fieldMgr.get(field.getId(), owner).get().getLinkedMediaFiles().size();
+    commitTransaction();
+    return count;
   }
 }
