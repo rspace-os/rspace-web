@@ -14,9 +14,9 @@ import { SimplePageWithAppBar } from "./index.story";
 
 const mockAxios = new MockAdapter(axios);
 
-function stubEndpoints(visibleTabs?: Partial<VisibleTabs>) {
+function stubEndpoints(visibleTabs?: Partial<VisibleTabs>, updateBannerVersion?: string) {
   mockAxios.reset();
-  stubAppChrome(mockAxios, { visibleTabs });
+  stubAppChrome(mockAxios, { visibleTabs, updateBannerVersion });
   // Any other request the bootstrap fires (e.g. whoami when not mocked) should
   // resolve cleanly rather than reject and produce console noise.
   mockAxios.onAny().reply(200, {});
@@ -129,6 +129,25 @@ describe("App Bar", () => {
       name: "common:appBar.logOut",
     });
     expect(logoutOption).toBeVisible();
+  });
+
+  describe("Update banner", () => {
+    const CLOSE_BANNER = "common:appBar.updateBanner.close";
+
+    test("Shows when the server sends a version", async () => {
+      stubEndpoints({}, "v2.30.0");
+      render(<SimplePageWithAppBar variant="page" />);
+
+      expect(await screen.findByRole("button", { name: CLOSE_BANNER })).toBeVisible();
+    });
+
+    test("Inventory shows no banner", async () => {
+      stubEndpoints({}, "v2.30.0");
+      render(<SimplePageWithAppBar variant="page" currentPage="inventory" />);
+      await waitForLoaded();
+
+      expect(screen.queryByRole("button", { name: CLOSE_BANNER })).not.toBeInTheDocument();
+    });
   });
 
   /*

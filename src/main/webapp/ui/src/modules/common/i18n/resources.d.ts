@@ -914,6 +914,10 @@ export default interface Resources {
           "subheader": "Notebooks and documents",
           "title": "Workspace"
         }
+      },
+      "updateBanner": {
+        "close": "Close update banner",
+        "message": "Your server has been recently updated to RSpace {version}. Check out the new features <helpDocs docLink=\"changelog\">outlined in our changelog</helpDocs>."
       }
     },
     "confirmationDialog": {
