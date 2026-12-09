@@ -213,6 +213,7 @@ public class UserDetailsApiControllerMVCIT extends API_MVC_TestBase {
     assertEquals("/public/banner", retrievedData.getBannerImgSrc());
     assertNull(retrievedData.getNextMaintenance());
     assertFalse(retrievedData.isOperatedAs());
+    assertNull(retrievedData.getUpdateBannerVersion());
 
     ApiUiNavigationVisibleTabs visibleTabs = retrievedData.getVisibleTabs();
     assertTrue(visibleTabs.isInventory());

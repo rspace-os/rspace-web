@@ -498,6 +498,7 @@ These optional settings configure  behaviour of the RSpace application.
 * **ui.bannerImage.url**. (Deprecated) A URL to navigate to after clicking on the banner image. Currently only applies to the banner displayed on login/signup page. Consider 'ui.footer.urls' property instead.
 * **ui.bannerImage.loggedOutUrl**. A URL to navigate to after clicking on banner image, when user is not logged in. Default is https://www.researchspace.com/
 * **ui.footer.urls** A JSON Object representing a map of links and urls to display in the footer of every page, and in 'help' dropdown; e.g. `{'linkName1':'http://www.url.com/example1','linkName2':'http://www.url.com/example2'}`
+* **ui.updateBanner.enabled** true/false. If true, a banner at the top of every page tells users which RSpace version the server now runs, with a link to the changelog. Each user can close it; it shows again after the next version update. Default is false.
 * **profile.email.editable** true/false. If true, user can edit their email address in their profile page. If false, they cannot. Default is true.
 * **profile.firstlastname.editable** true/false. If true, user can edit their display name in their profile page. If false, they cannot. Default is true.
 * **profile.hiding.enabled** All user profile information is hidden to other users.

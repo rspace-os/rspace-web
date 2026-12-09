@@ -321,4 +321,10 @@ public interface IPropertyHolder extends Versionable {
   boolean isRsDevUnsafeMoveAllowed();
 
   Map<String, String> getUiFooterUrls();
+
+  /**
+   * Returns boolean value of <code>ui.updateBanner.enabled</code> property: whether the app bar
+   * shows users a banner naming the RSpace version the server now runs.
+   */
+  boolean isUpdateBannerEnabled();
 }

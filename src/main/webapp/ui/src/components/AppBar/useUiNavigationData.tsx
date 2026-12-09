@@ -30,6 +30,7 @@ export type UiNavigationData = {
   bannerImgSrc: string;
   operatedAs: boolean;
   nextMaintenance: null | { startDate: Date };
+  updateBannerVersion: null | string;
 };
 
 interface UserRenameEvent extends CustomEvent {
@@ -163,6 +164,9 @@ export default function useUiNavigationData(): FetchingData.Fetched<UiNavigation
                   .orElseTry(() => Parsers.isNull(o)),
               )
               .elseThrow();
+            const updateBannerVersion = Parsers.objectPath(["updateBannerVersion"], obj)
+              .flatMap(Parsers.isString)
+              .orElse(null);
             return Result.Ok({
               userDetails: {
                 email,
@@ -182,6 +186,7 @@ export default function useUiNavigationData(): FetchingData.Fetched<UiNavigation
               extraHelpLinks,
               operatedAs,
               nextMaintenance,
+              updateBannerVersion,
             });
           } catch (e) {
             return Result.Error<UiNavigationData>([

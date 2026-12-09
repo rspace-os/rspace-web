@@ -131,6 +131,47 @@ describe("App Bar", () => {
     expect(logoutOption).toBeVisible();
   });
 
+  describe("Update banner", () => {
+    const CLOSE_BANNER = "common:appBar.updateBanner.close";
+
+    beforeEach(() => {
+      window.localStorage.clear();
+    });
+
+    test("Closing the banner keeps it hidden for that version", async () => {
+      const user = userEvent.setup();
+      mockAxios.reset();
+      stubAppChrome(mockAxios, { updateBannerVersion: "2.30.0" });
+      mockAxios.onAny().reply(200, {});
+      render(<SimplePageWithAppBar variant="page" />);
+
+      await user.click(await screen.findByRole("button", { name: CLOSE_BANNER }));
+
+      expect(screen.queryByRole("button", { name: CLOSE_BANNER })).not.toBeInTheDocument();
+      expect(window.localStorage.getItem("rspaceBannerClosed")).toBe("2.30.0");
+    });
+
+    test("A banner closed for an earlier version shows again", async () => {
+      window.localStorage.setItem("rspaceBannerClosed", "2.29.0");
+      mockAxios.reset();
+      stubAppChrome(mockAxios, { updateBannerVersion: "2.30.0" });
+      mockAxios.onAny().reply(200, {});
+      render(<SimplePageWithAppBar variant="page" />);
+
+      expect(await screen.findByRole("button", { name: CLOSE_BANNER })).toBeVisible();
+    });
+
+    test("Inventory shows no banner", async () => {
+      mockAxios.reset();
+      stubAppChrome(mockAxios, { updateBannerVersion: "2.30.0" });
+      mockAxios.onAny().reply(200, {});
+      render(<SimplePageWithAppBar variant="page" currentPage="inventory" />);
+      await waitForLoaded();
+
+      expect(screen.queryByRole("button", { name: CLOSE_BANNER })).not.toBeInTheDocument();
+    });
+  });
+
   /*
    * The /uiNavigationData endpoint provides the visibleTabs object, which
    * determines which navigation opions are available in the app bar and the
