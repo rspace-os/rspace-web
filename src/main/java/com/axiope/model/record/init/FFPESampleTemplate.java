@@ -27,7 +27,7 @@ public class FFPESampleTemplate extends BuiltinContent implements SampleTemplate
 
   @Override
   protected String getFormName() {
-    return "FFPE ";
+    return "FFPE tissue";
   }
 
   public Optional<SampleTemplate> createSampleTemplate(User createdBy) {
