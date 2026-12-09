@@ -267,7 +267,6 @@ describe("collection form field frame", () => {
     await userEvent.click(page.getByRole("option", { name: "Grace", exact: true }));
     expect(getInput(currentForm as FormStore, { path: ["collaboratorIds"] })).toEqual([unavailable, grace]);
 
-    await userEvent.keyboard("{Escape}");
     await userEvent.click(page.getByRole("button", { name: "Remove retired-user from Collaborators" }));
     expect(getInput(currentForm as FormStore, { path: ["collaboratorIds"] })).toEqual([grace]);
   });
