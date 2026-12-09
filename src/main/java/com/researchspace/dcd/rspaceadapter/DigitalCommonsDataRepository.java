@@ -25,7 +25,7 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import lombok.Getter;
+import java.util.function.Function;
 import lombok.Setter;
 import lombok.SneakyThrows;
 import lombok.extern.slf4j.Slf4j;
@@ -34,23 +34,16 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestClientResponseException;
 
-@Getter
-@Setter
 @Slf4j
 public class DigitalCommonsDataRepository implements IRepository, RepositoryConfigurer {
 
   private static final String PLAN_RELATION_TYPE = "related_to";
   private static final String PLAN_SOURCE_TYPE = "dataset";
 
-  private DigitalCommonsDataClient digitalCommonsDataClient;
-  @Autowired private MessageSourceUtils messages;
+  Function<RepositoryConfig, DigitalCommonsDataClient> clientFactory =
+      cfg -> new DigitalCommonsDataClientImpl(cfg.getServerURL(), cfg.getIdentifier());
 
-  @Override
-  public void configure(RepositoryConfig repositoryConfig) {
-    this.digitalCommonsDataClient =
-        new DigitalCommonsDataClientImpl(
-            repositoryConfig.getServerURL(), repositoryConfig.getIdentifier());
-  }
+  @Setter @Autowired private MessageSourceUtils messages;
 
   @Override
   public RepositoryOperationResult submitDeposit(
@@ -61,12 +54,13 @@ public class DigitalCommonsDataRepository implements IRepository, RepositoryConf
     DigitalCommonDataSubmission datasetReequest = createDatasetRequest(submissionMetadata);
 
     try {
-
+      DigitalCommonsDataClient digitalCommonsDataClient = clientFactory.apply(repositoryConfig);
       DigitalCommonsDataDataset deposition =
           digitalCommonsDataClient.createDataset(datasetReequest);
       digitalCommonsDataClient.depositFile(deposition, file.getName(), file);
       int planLinksNotAdded =
-          addPlanLinks(deposition.getId(), submissionMetadata.getDmpIdentifiers());
+          addPlanLinks(
+              digitalCommonsDataClient, deposition.getId(), submissionMetadata.getDmpIdentifiers());
       String message =
           planLinksNotAdded == 0
               ? messages.getMessage(
@@ -91,7 +85,8 @@ public class DigitalCommonsDataRepository implements IRepository, RepositoryConf
     }
   }
 
-  private int addPlanLinks(String datasetId, List<String> planLinks) {
+  private int addPlanLinks(
+      DigitalCommonsDataClient digitalCommonsDataClient, String datasetId, List<String> planLinks) {
     int notAdded = 0;
     for (int i = 0; i < planLinks.size(); i++) {
       try {
@@ -133,8 +128,8 @@ public class DigitalCommonsDataRepository implements IRepository, RepositoryConf
   }
 
   @Override
-  public RepositoryOperationResult testConnection() {
-    if (digitalCommonsDataClient.testConnection()) {
+  public RepositoryOperationResult testConnection(RepositoryConfig repositoryConfig) {
+    if (clientFactory.apply(repositoryConfig).testConnection()) {
       return new RepositoryOperationResult(
           true, messages.getMessage("repository.connection.ok"), null);
     }
@@ -143,7 +138,7 @@ public class DigitalCommonsDataRepository implements IRepository, RepositoryConf
   }
 
   @Override
-  public RepositoryConfigurer getConfigurer() {
+  public RepositoryConfigurer getConfigurer(RepositoryConfig repositoryConfig) {
     return this;
   }
 

@@ -90,8 +90,7 @@ public class RepositoryDepositHandlerImpl implements RepositoryDepositHandler {
 
     IRepository repository = repoFactory.getRepository(getRepoName(app));
     RepositoryConfig repoConnectionInfo = getRepoConnectionInfo(cfg, app, subject);
-    repository.configure(repoConnectionInfo);
-    repository.testConnection();
+    repository.testConnection(repoConnectionInfo);
 
     Future<RepositoryOperationResult> futureDepositResult =
         asyncDepositor.depositDocument(
@@ -112,8 +111,7 @@ public class RepositoryDepositHandlerImpl implements RepositoryDepositHandler {
 
     IRepository repository = repoFactory.getRepository(getRepoName(app));
     RepositoryConfig repoConnectionInfo = getRepoConnectionInfo(cfg, app, subject);
-    repository.configure(repoConnectionInfo);
-    repository.testConnection();
+    repository.testConnection(repoConnectionInfo);
 
     Future<RepositoryOperationResult> futureDepositResult =
         asyncDepositor.depositArchive(
@@ -185,8 +183,7 @@ public class RepositoryDepositHandlerImpl implements RepositoryDepositHandler {
     RepositoryConfig repoCfg =
         repoCfgFactory.createRepositoryConfigFromAppCfg(connectionCfg, subject);
     IRepository repo = repoFactory.getRepository(getRepoName(app));
-    repo.configure(repoCfg);
-    RepositoryOperationResult result = repo.testConnection();
+    RepositoryOperationResult result = repo.testConnection(repoCfg);
     if (!result.isSucceeded()) {
       log.warn("Test connection to Dataverse failed - {}", result.getMessage());
     }
@@ -274,8 +271,7 @@ public class RepositoryDepositHandlerImpl implements RepositoryDepositHandler {
   // makes API calls to repository to get static info about licenses, subjects etc
   private RepoUIConfigInfo getRepositoryConfiguration(App app, RepositoryConfig repoCfg) {
     IRepository repo = repoFactory.getRepository(getRepoName(app));
-    repo.configure(repoCfg);
-    RepositoryConfigurer configurer = repo.getConfigurer();
+    RepositoryConfigurer configurer = repo.getConfigurer(repoCfg);
 
     List<Subject> subjects = configurer.getSubjects();
     LicenseConfigInfo license = configurer.getLicenseConfigInfo();

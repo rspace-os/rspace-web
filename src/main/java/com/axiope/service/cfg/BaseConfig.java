@@ -19,8 +19,6 @@ import com.researchspace.auth.WhiteListIPChecker;
 import com.researchspace.auth.WhiteListIPCheckerImpl;
 import com.researchspace.auth.password.SentinelPasswordCheck;
 import com.researchspace.core.util.ResponseUtil;
-import com.researchspace.dataverse.api.v1.DataverseAPI;
-import com.researchspace.dataverse.http.DataverseAPIImpl;
 import com.researchspace.dataverse.rspaceadapter.DataverseRSpaceRepository;
 import com.researchspace.dataverse.rspaceadapter.DataverseRepoConfigurer;
 import com.researchspace.dcd.rspaceadapter.DigitalCommonsDataRepository;
@@ -397,7 +395,7 @@ public abstract class BaseConfig {
   }
 
   /**
-   * Create a new stateful repository adapter per request. <br>
+   * Create a new repository adapter per request. <br>
    * The name is created from appName+'Repository' as IRepository beans are created on-demand at
    * export time.
    */
@@ -406,19 +404,12 @@ public abstract class BaseConfig {
   public IRepository dataverseRepository() {
     DataverseRSpaceRepository repo = new DataverseRSpaceRepository();
     repo.setConfigurer(dataverseRepoConfigurer());
-    repo.setDvAPI(dataverseAPI());
     logSettingRepositoryImplementation(repo);
     return repo;
   }
 
   private void logSettingRepositoryImplementation(IRepository repo) {
     log.debug("Setting in repository implementation {}", repo);
-  }
-
-  @Bean
-  @Scope(value = "prototype")
-  public DataverseAPI dataverseAPI() {
-    return new DataverseAPIImpl();
   }
 
   @Bean(name = "configurerDataverse")

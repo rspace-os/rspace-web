@@ -28,18 +28,13 @@ public class StubRepositoryImpl implements IRepository {
   }
 
   @Override
-  public void configure(RepositoryConfig config) {
-    ;
-  }
-
-  @Override
-  public RepositoryOperationResult testConnection() {
+  public RepositoryOperationResult testConnection(RepositoryConfig repoCfg) {
     log.info("Testing connection");
     return new RepositoryOperationResult(success, null, null, null);
   }
 
   @Override
-  public RepositoryConfigurer getConfigurer() {
+  public RepositoryConfigurer getConfigurer(RepositoryConfig repoCfg) {
     return RepositoryConfigurer.NULL_OPS;
   }
 }

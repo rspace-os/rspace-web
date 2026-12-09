@@ -34,7 +34,6 @@ public class RepositoryFactoryTest extends SpringTransactionalTest {
     assertFalse(repoFactory.getRepository() == repoFactory.getRepository());
   }
 
-  /** Adapters keep the configured user's client in a field, so they must never be shared. */
   @ParameterizedTest
   @ValueSource(strings = {"zenodoRepository", "digitalCommonsDataRepository"})
   public void eachLookupGetsItsOwnAdapter(String beanName) {
@@ -42,7 +41,7 @@ public class RepositoryFactoryTest extends SpringTransactionalTest {
   }
 
   @Test
-  public void depositUsesTheTokenOfTheUserWhoStartedIt(@TempDir Path tempDir) throws Exception {
+  public void oneAdapterSendsTheTokenOfEachCall(@TempDir Path tempDir) throws Exception {
     List<String> authHeaders = new CopyOnWriteArrayList<>();
     HttpServer zenodo = HttpServer.create(new InetSocketAddress("localhost", 0), 0);
     zenodo.createContext(
@@ -56,18 +55,16 @@ public class RepositoryFactoryTest extends SpringTransactionalTest {
     try {
       URL zenodoUrl = new URL("http://localhost:" + zenodo.getAddress().getPort());
       RepositoryConfig userACfg = new RepositoryConfig(zenodoUrl, "tokenA", null, "zenodo");
-      IRepository userADeposit = repoFactory.getRepository("zenodoRepository");
-      userADeposit.configure(userACfg);
+      RepositoryConfig userBCfg = new RepositoryConfig(zenodoUrl, "tokenB", null, "zenodo");
+      IRepository zenodoAdapter = repoFactory.getRepository("zenodoRepository");
 
-      // user B opens the export dialog while user A's archive is still being built
-      repoFactory
-          .getRepository("zenodoRepository")
-          .configure(new RepositoryConfig(zenodoUrl, "tokenB", null, "zenodo"));
-
+      zenodoAdapter.testConnection(userACfg);
+      // user B starts an export with the same adapter while user A's archive is still being built
+      zenodoAdapter.testConnection(userBCfg);
       File archive = Files.createFile(tempDir.resolve("export.zip")).toFile();
-      userADeposit.submitDeposit(null, archive, new SubmissionMetadata(), userACfg);
+      zenodoAdapter.submitDeposit(null, archive, new SubmissionMetadata(), userACfg);
 
-      assertEquals(List.of("Bearer tokenA"), authHeaders);
+      assertEquals(List.of("Bearer tokenA", "Bearer tokenB", "Bearer tokenA"), authHeaders);
     } finally {
       zenodo.stop(0);
     }

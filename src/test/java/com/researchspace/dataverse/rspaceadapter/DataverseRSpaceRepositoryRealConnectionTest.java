@@ -10,7 +10,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.researchspace.dataverse.api.v1.DataverseAPI;
 import com.researchspace.repository.spi.ControlledVocabularyTerm;
 import com.researchspace.repository.spi.ExternalId;
 import com.researchspace.repository.spi.IDepositor;
@@ -45,7 +44,6 @@ public class DataverseRSpaceRepositoryRealConnectionTest {
 
   final String validSubject = "Law";
 
-  private @Autowired DataverseAPI dvAPI;
   private @Autowired DataverseRepoConfigurer configurer;
   DataverseRSpaceRepository adapter;
 
@@ -64,7 +62,6 @@ public class DataverseRSpaceRepositoryRealConnectionTest {
   @BeforeEach
   public void setUp() {
     adapter = new DataverseRSpaceRepository();
-    adapter.setDvAPI(dvAPI);
     adapter.setConfigurer(configurer);
     adapter.setMessages(new MessageSourceUtils(new JsonMessageSource()));
   }
@@ -75,8 +72,7 @@ public class DataverseRSpaceRepositoryRealConnectionTest {
   @Test
   public void testConnection() throws MalformedURLException {
     RepositoryConfig cfg = createRepoConnectionCfg();
-    adapter.configure(cfg);
-    assertTrue(adapter.testConnection().isSucceeded());
+    assertTrue(adapter.testConnection(cfg).isSucceeded());
   }
 
   private RepositoryConfig createRepoConnectionCfg() throws MalformedURLException {
@@ -125,13 +121,12 @@ public class DataverseRSpaceRepositoryRealConnectionTest {
 
   @Test
   public void testGetSubjects() {
-    assertEquals(14, adapter.getConfigurer().getSubjects().size());
+    assertEquals(14, adapter.getConfigurer(null).getSubjects().size());
   }
 
   @Test
   public void testConnectionFailure() throws MalformedURLException {
     RepositoryConfig cfg = new RepositoryConfig(new URL(serverURL), apiKey, null, "unknownRepo");
-    adapter.configure(cfg);
-    assertFalse(adapter.testConnection().isSucceeded());
+    assertFalse(adapter.testConnection(cfg).isSucceeded());
   }
 }
