@@ -56,12 +56,12 @@ public class NotebookEntryNavigationTest extends SpringTransactionalTest {
   @Test
   public void byIdMissReturnsFirstReadableEntry() throws Exception {
     logoutAndLoginAs(owner);
-    Notebook notebook = createNotebookWithNEntries(rootId(owner), "partial", 7, owner);
+    Notebook notebook = createNotebookWithNEntries(rootId(owner), "partial", 8, owner);
     List<Long> ids = entryIds(notebook);
     for (Long readableId : ids.subList(2, 6)) {
       shareRecordWithUser(owner, doc(readableId), reader);
     }
-    Long deletedId = ids.get(6);
+    Long deletedId = ids.get(7);
     recordDeletionMgr.deleteRecord(notebook.getId(), deletedId, owner);
     Notebook foreign = createNotebookWithNEntries(rootId(owner), "foreign", 1, owner);
     Long foreignEntryId = entryIds(foreign).get(0);
@@ -85,6 +85,19 @@ public class NotebookEntryNavigationTest extends SpringTransactionalTest {
       // the walk stops at the first readable entry: entries 0 and 1 are loaded and skipped
       assertEquals(singleEntryLoads + 2, loads, "requested id " + missingId);
     }
+
+    Long unreadableAfterFirstReadableId = ids.get(6);
+    AtomicReference<JournalEntry> response = new AtomicReference<>();
+    long loads =
+        entityStatisticsFor(
+                StructuredDocument.class,
+                () -> response.set(byId(reader, notebook.getId(), unreadableAfterFirstReadableId)))
+            .getLoadCount();
+
+    assertEquals(ids.get(2), response.get().getId());
+    assertEquals(2, response.get().getPosition());
+    // the READ check of the requested entry is one load on top of the walk
+    assertEquals(singleEntryLoads + 3, loads);
   }
 
   @Test
@@ -92,11 +105,13 @@ public class NotebookEntryNavigationTest extends SpringTransactionalTest {
     logoutAndLoginAs(owner);
     Notebook notebook = createNotebookWithNEntries(rootId(owner), "unreadable", 3, owner);
     List<Long> ids = entryIds(notebook);
+    Long deletedId = ids.get(2);
+    recordDeletionMgr.deleteRecord(notebook.getId(), deletedId, owner);
     Notebook foreign = createNotebookWithNEntries(rootId(owner), "foreign", 1, owner);
     Long foreignEntryId = entryIds(foreign).get(0);
     shareRecordWithUser(owner, doc(foreignEntryId), reader);
 
-    for (Long missingId : List.of(foreignEntryId, Long.MAX_VALUE, ids.get(1))) {
+    for (Long missingId : List.of(foreignEntryId, deletedId, Long.MAX_VALUE, ids.get(1))) {
       assertEmpty(byId(reader, notebook.getId(), missingId));
     }
   }
