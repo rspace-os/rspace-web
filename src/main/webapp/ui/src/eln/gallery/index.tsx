@@ -1,7 +1,7 @@
 import Box from "@mui/material/Box";
 import CssBaseline from "@mui/material/CssBaseline";
 import Stack from "@mui/material/Stack";
-import { lighten, ThemeProvider } from "@mui/material/styles";
+import { ThemeProvider } from "@mui/material/styles";
 import StyledEngineProvider from "@mui/styled-engine/StyledEngineProvider";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import React from "react";
@@ -29,7 +29,7 @@ import NavigateContext from "../../stores/contexts/Navigate";
 import * as FetchingData from "../../util/fetchingData";
 import * as Parsers from "../../util/parsers";
 import RsSet from "../../util/set";
-import { GALLERY_SECTION, type GallerySection, SELECTED_OR_FOCUS_BLUE, translateGallerySectionLabel } from "./common";
+import { GALLERY_SECTION, type GallerySection, translateGallerySectionLabel } from "./common";
 import { CallableAsposePreview } from "./components/CallableAsposePreview";
 import { CallableImagePreview } from "./components/CallableImagePreview";
 import { CallablePdfPreview } from "./components/CallablePdfPreview";
@@ -191,17 +191,6 @@ const WholePage = ({
   return (
     <Box
       sx={{
-        "@keyframes drop": {
-          "0%": {
-            borderColor: lighten(SELECTED_OR_FOCUS_BLUE, 0.6),
-          },
-          "50%": {
-            borderColor: lighten(SELECTED_OR_FOCUS_BLUE, 0.8),
-          },
-          "100%": {
-            borderColor: lighten(SELECTED_OR_FOCUS_BLUE, 0.6),
-          },
-        },
         height: "100%",
       }}
     >
