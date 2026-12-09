@@ -111,7 +111,8 @@ public class MSWordProcessor extends AbstractExportProcessor implements ExportPr
     ConversionResult result = docConverter.convert(toconvert, "doc", tempExportFile);
     if (!result.isSuccessful()) {
       log.error("Couldn't convert {} to doc format: {}", toconvert, result.getErrorMsg());
-      // the message reaches the user's export notification, so converter diagnostics stay in the log
+      // the message reaches the user's export notification, so converter diagnostics stay in the
+      // log
       String userMessage =
           result.isTransientFailure()
               ? result.getErrorMsg()
