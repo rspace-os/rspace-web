@@ -84,10 +84,8 @@ public class GlobalLookupController extends BaseController {
       url = prefixToUrl.get(prefix);
       if (url != null) {
         url = addTrailingSlashIfNeeded(url, prefix);
-        url += oid.getDbId();
-      }
-      if (GlobalIdPrefix.ST.equals(prefix)) {
-        url += GalleryController.SNIPPET_ITEM_QUERY;
+        // the Gallery tells snippets from files by the ST prefix
+        url += GlobalIdPrefix.ST.equals(prefix) ? oid.getIdString() : oid.getDbId();
       }
     }
     if (oid.hasVersionId() && GlobalIdPrefix.SD.equals(oid.getPrefix())) {

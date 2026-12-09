@@ -173,8 +173,9 @@
       <from>/gallery</from>
       <to>/eln/gallery.jsp</to>
     </rule>
+    <!-- A snippet is addressed by its global ID: /gallery/item/ST<id> -->
     <rule match-type="regex">
-      <from>^/gallery/item/([0-9]+)$</from>
+      <from>^/gallery/item/(ST)?[0-9]+$</from>
       <to>/eln/gallery.jsp</to>
     </rule>
     <!-- The same item pinned to a past version: /gallery/item/<id>/<version> -->
