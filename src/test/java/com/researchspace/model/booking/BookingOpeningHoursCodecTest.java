@@ -68,6 +68,7 @@ class BookingOpeningHoursCodecTest {
         "[{\"dayOfWeek\":1,\"start\":null,\"end\":\"17:00\"}]",
         "[{\"dayOfWeek\":1,\"start\":900,\"end\":\"17:00\"}]",
         "[{\"dayOfWeek\":1,\"start\":\"9:00\",\"end\":\"17:00\"}]",
+        "[{\"dayOfWeek\":1,\"start\":\"09:00\",\"end\":\"25:00\"}]",
         "[{\"dayOfWeek\":1,\"start\":\"17:00\",\"end\":\"09:00\"}]",
         "[{\"dayOfWeek\":1,\"start\":\"09:00\",\"end\":\"09:00\"}]",
         "[{\"dayOfWeek\":1,\"start\":\"24:00\",\"end\":\"24:00\"}]",
