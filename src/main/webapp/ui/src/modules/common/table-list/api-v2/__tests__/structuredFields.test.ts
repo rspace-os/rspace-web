@@ -280,6 +280,28 @@ describe("declared structured fields", () => {
       });
     });
 
+    it("rejects an unpublished option in a nested select", () => {
+      const stale = withRows({
+        fields: [
+          {
+            name: "details",
+            type: "object",
+            fields: [
+              {
+                name: "roles",
+                type: "array",
+                fields: [{ name: "role", type: "select", options: [{ value: "RETIRED", label: "Retired" }] }],
+              },
+            ],
+          },
+        ],
+      });
+
+      expect(() => resolvedRows(stale)).toThrow(
+        "Select field rows.details.roles.role offers values the API does not publish: RETIRED",
+      );
+    });
+
     it("takes only the label of a configured child whose type differs", () => {
       const retyped = withRows({
         fields: [{ name: "dayOfWeek", type: "text", labelKey: "tableListExamples:fields.title", maximumLength: 5 }],
