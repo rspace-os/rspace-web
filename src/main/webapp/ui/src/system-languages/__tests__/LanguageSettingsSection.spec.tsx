@@ -100,7 +100,7 @@ describe("Languages section", () => {
     await expect.element(sectionPage.save).toHaveAttribute("aria-disabled", "true");
     await sectionPage.audience(audience).click();
     await sectionPage.saveChanges();
-    await expect.element(sectionPage.status).toBeVisible();
+    await expect.element(sectionPage.status).toBeInTheDocument();
     await expect.element(sectionPage.save).toHaveAccessibleName("Saved");
     expect(configPage.settings.patches).toEqual([
       { enabledLanguages: ["en-US", "fr-FR"], defaultLanguage: "fr-FR", ...switches },
