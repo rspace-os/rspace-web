@@ -1,7 +1,19 @@
 import { expect } from "@playwright/test";
+import type { DocumentsClient } from "@/__tests__/e2e/api/clients/DocumentsClient";
+import type { FoldersClient } from "@/__tests__/e2e/api/clients/FoldersClient";
+import { expectNoAxeViolations } from "@/__tests__/e2e/assertions/accessibility";
 import { dynamicUserTest } from "@/__tests__/e2e/fixtures/dynamicUser";
 import { test } from "@/__tests__/e2e/fixtures/flows";
+import type { NotebookPage } from "@/__tests__/e2e/pageObjects/notebook/NotebookPage";
+import type { WorkspacePage } from "@/__tests__/e2e/pageObjects/workspace/WorkspacePage";
 import { alphaNumericUnique, TINY_PNG, uniqueName } from "@/__tests__/e2e/testData";
+
+type RibbonFixtures = {
+  pageWorkspace: WorkspacePage;
+  pageNotebook: NotebookPage;
+  clientFolders: FoldersClient;
+  clientDocuments: DocumentsClient;
+};
 
 test.describe("Notebook CRUD", () => {
   test("As a user, I can create a notebook and add, rename, and delete entries", async ({
@@ -125,6 +137,171 @@ test.describe("Notebook CRUD", () => {
         expect(await pageNotebook.isEntryVisibleInRibbon("Entry 2")).toBe(true);
         expect(await pageNotebook.isEntryVisibleInRibbon("Entry 1")).toBe(false);
       }).toPass();
+    });
+  });
+
+  test.describe("Ribbon keyboard access", () => {
+    const ENTRY_NAMES = ["Entry 1", "Entry 2", "Entry 3"];
+    // Short soft-assertion timeout: on failure each check reports separately without a 15 s wait.
+    const SOFT = { timeout: 2_000 };
+
+    async function createThreeEntryNotebook(
+      { clientFolders, clientDocuments }: Pick<RibbonFixtures, "clientFolders" | "clientDocuments">,
+      lastEntryContent = "last",
+    ) {
+      const notebook = await clientFolders.create({ name: uniqueName("e2e-nb-ribbon-keys"), notebook: true });
+      for (const [index, name] of ENTRY_NAMES.entries()) {
+        const content = index === ENTRY_NAMES.length - 1 ? lastEntryContent : name;
+        await clientDocuments.create({ name, parentFolderId: notebook.id, fields: [{ content }] });
+      }
+      return notebook;
+    }
+
+    /** Opens a new 3-entry notebook with the ribbon shown; it opens at the newest entry, entry 3. */
+    async function openThreeEntryNotebook(fixtures: RibbonFixtures, lastEntryContent = "last"): Promise<void> {
+      const { pageWorkspace, pageNotebook } = fixtures;
+      const notebook = await createThreeEntryNotebook(fixtures, lastEntryContent);
+      await pageWorkspace.open();
+      await pageWorkspace.table.openNotebook(notebook.name);
+      await pageNotebook.isLoaded();
+      await pageNotebook.showAllEntries();
+      await expect(pageNotebook.entryStrip.entryCounter).toHaveText("Entry 3 of 3");
+    }
+
+    test("As a user, I see notebook ribbon cards as named buttons with the open entry marked current", async ({
+      page,
+      pageWorkspace,
+      pageNotebook,
+      clientFolders,
+      clientDocuments,
+    }) => {
+      const fixtures = { pageWorkspace, pageNotebook, clientFolders, clientDocuments };
+      await openThreeEntryNotebook(fixtures);
+      const strip = pageNotebook.entryStrip;
+      for (const name of ENTRY_NAMES) {
+        await expect.soft(strip.card(name), `"${name}" card is a button`).toHaveRole("button", SOFT);
+        await expect
+          .soft(strip.card(name), `"${name}" card is named by its entry name, form and date`)
+          .toHaveAccessibleName(new RegExp(`^${name} Basic Document \\d{4}-\\d{2}-\\d{2} \\d{1,2}:\\d{2}$`), SOFT);
+      }
+      await expect
+        .soft(strip.card("Entry 3"), "The open entry's card is current")
+        .toHaveAttribute("aria-current", "true", SOFT);
+      await expect
+        .soft(page.locator('.journalEntry[aria-current="true"]'), "Exactly one card is current")
+        .toHaveCount(1, SOFT);
+      await expectNoAxeViolations(page, "#journalEntriesRibbon");
+    });
+
+    test("As a user, I can open notebook ribbon entries with Enter and Space and keep my place", async ({
+      page,
+      pageWorkspace,
+      pageNotebook,
+      clientFolders,
+      clientDocuments,
+    }) => {
+      const fixtures = { pageWorkspace, pageNotebook, clientFolders, clientDocuments };
+      await openThreeEntryNotebook(fixtures);
+      const strip = pageNotebook.entryStrip;
+
+      // The previous/next buttons keep their own keyboard handling.
+      await strip.previous("Enter");
+      await expect(strip.entryCounter).toHaveText("Entry 2 of 3");
+
+      // The only explicit focus call: later keys must find focus where the redraw left it.
+      await strip.card("Entry 1").focus();
+      await strip.activateEntry("Entry 1", "Enter");
+      await page.keyboard.press("Tab");
+      await expect(strip.card("Entry 2"), "Tab moves from the restored card to the next card").toBeFocused();
+      await strip.activateEntry("Entry 2", "Space");
+
+      await strip.next("Enter");
+      await expect(strip.entryCounter).toHaveText("Entry 3 of 3");
+    });
+
+    test("As a user, opening a ribbon entry with Enter while the file tree is still loading keeps focus on the card", async ({
+      page,
+      pageNotebook,
+      clientFolders,
+      clientDocuments,
+    }) => {
+      // The tree is shown by default from 1290 px wide.
+      await page.setViewportSize({ width: 1400, height: 900 });
+      const notebook = await createThreeEntryNotebook({ clientFolders, clientDocuments });
+
+      // Hold the tree's first (root) load until an entry has been opened from the ribbon.
+      let releaseRootLoad = () => {};
+      const rootLoadReleased = new Promise<void>((resolve) => {
+        releaseRootLoad = resolve;
+      });
+      let rootLoadHeld = false;
+      await page.route("**/fileTree/ajax/filesInModel/", async (route) => {
+        if (!rootLoadHeld) {
+          rootLoadHeld = true;
+          await rootLoadReleased;
+        }
+        await route.continue();
+      });
+
+      await pageNotebook.openByGlobalId(notebook);
+      await pageNotebook.showAllEntries();
+      await expect(pageNotebook.entryStrip.entryCounter).toHaveText("Entry 3 of 3");
+      await expect(page.locator("#fileBrowsing"), "The file tree is shown").toBeVisible();
+      await expect.poll(() => rootLoadHeld, { message: "The tree's root load is held" }).toBe(true);
+
+      const strip = pageNotebook.entryStrip;
+      await strip.card("Entry 1").focus();
+      await strip.activateEntry("Entry 1", "Enter");
+
+      releaseRootLoad();
+      await expect(
+        page.locator("#fancyTree .fancytree-active"),
+        "Once loaded, the tree selects the entry opened from the ribbon",
+      ).toContainText("Entry 1");
+      await expect(strip.card("Entry 1"), "Selecting it in the tree leaves focus on the card").toBeFocused();
+    });
+
+    test("As a user, pressing Space on a notebook ribbon card does not scroll the page", async ({
+      page,
+      pageWorkspace,
+      pageNotebook,
+      clientFolders,
+      clientDocuments,
+    }) => {
+      const fixtures = { pageWorkspace, pageNotebook, clientFolders, clientDocuments };
+      await page.setViewportSize({ width: 1280, height: 500 });
+      const longContent = Array.from({ length: 80 }, (_, i) => `<p>Line ${i + 1}</p>`).join("");
+      await openThreeEntryNotebook(fixtures, longContent);
+      const strip = pageNotebook.entryStrip;
+      const scrollY = () => page.evaluate(() => window.scrollY);
+
+      // Prove the window itself can scroll with Space, so the check below can fail.
+      await expect
+        .poll(() => page.evaluate(() => document.documentElement.scrollHeight > window.innerHeight))
+        .toBe(true);
+      await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+      await page.keyboard.press("Space");
+      await expect.poll(scrollY, "Space on the page body scrolls the window").toBeGreaterThan(0);
+      await page.evaluate(() => window.scrollTo(0, 0));
+
+      await strip.card("Entry 2").focus();
+      // Take the baseline once scrolling from focus() and layout has settled.
+      let before = -1;
+      await expect
+        .poll(
+          async () => {
+            const previous = before;
+            before = await scrollY();
+            return before === previous;
+          },
+          { intervals: [250] },
+        )
+        .toBe(true);
+      await strip.activateEntry("Entry 2", "Space", async () => {
+        // Give the default keydown scroll time to happen before the key is released.
+        await page.waitForTimeout(300);
+        expect(await scrollY(), "Holding Space on a focused card does not scroll the window").toBe(before);
+      });
     });
   });
 
