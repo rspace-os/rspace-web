@@ -1,21 +1,12 @@
 package com.researchspace.service.impl;
 
-import com.axiope.model.record.init.AntibodySampleTemplate;
-import com.axiope.model.record.init.BacterialSampleTemplate;
 import com.axiope.model.record.init.BuiltinContentMessages;
-import com.axiope.model.record.init.Elisa;
-import com.axiope.model.record.init.Experiment;
-import com.axiope.model.record.init.FFPESampleTemplate;
 import com.axiope.model.record.init.IBuiltinContent;
-import com.axiope.model.record.init.LabProtocol;
-import com.axiope.model.record.init.RtPCR;
 import com.axiope.model.record.init.SampleTemplateBuiltIn;
-import com.axiope.model.record.init.SyntheticWaxSampleTemplate;
 import com.researchspace.archive.ArchivalImportConfig;
 import com.researchspace.core.util.progress.ProgressMonitor;
 import com.researchspace.model.EcatMediaFile;
 import com.researchspace.model.User;
-import com.researchspace.model.inventory.SampleTemplate;
 import com.researchspace.model.record.BaseRecord;
 import com.researchspace.model.record.Folder;
 import com.researchspace.model.record.Notebook;
@@ -24,16 +15,13 @@ import com.researchspace.model.record.StructuredDocument;
 import com.researchspace.service.FolderManager;
 import com.researchspace.service.IContentInitializer;
 import com.researchspace.service.UserFolderSetup;
-import com.researchspace.service.UserLocaleService;
 import com.researchspace.service.archive.ExportImport;
 import com.researchspace.service.archive.ImportArchiveReport;
 import com.researchspace.service.archive.ImportStrategy;
 import java.io.IOException;
-import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
-import java.util.Optional;
 import java.util.ResourceBundle;
 import java.util.Set;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -56,7 +44,6 @@ public class ProdContentInitializerManager extends AbstractContentInitializer
 
   private @Autowired @Qualifier("importRecordsOnly") ImportStrategy importRecordsOnly;
   private @Autowired FolderManager fMger;
-  private @Autowired UserLocaleService userLocaleService;
 
   // this class is supposed to be a singleton but spring creates > 1 instance, so
   // this is static for now till it gets sorted.
@@ -68,51 +55,19 @@ public class ProdContentInitializerManager extends AbstractContentInitializer
 
   @Override
   protected void addCustomForms(User user) {
-    List<RSForm> forms = new ArrayList<>();
     createBuiltIns();
     log.info("No forms in system; adding builtin forms");
     for (IBuiltinContent builtin : builtins) {
-      RSForm form = builtin.createForm(user);
-
-      log.info("Created form {}", form.getName());
-      try {
-        createAndSaveIconEntity(builtin.getFormIconName(), form);
-      } catch (IOException e) {
-        log.error(
-            "Could not add icon [{}] to form [{}]. Message: {}",
-            builtin.getFormIconName(),
-            form.getName(),
-            e.getMessage());
-      }
-      forms.add(form);
+      createBuiltInForm(builtin, user);
     }
   }
 
   @Override
   protected void addCustomSampleTemplates(User u) {
-    List<SampleTemplate> templates = new ArrayList<>();
     createBuiltIns();
     log.info("No sample templates in system; adding builtin sample templates");
     for (SampleTemplateBuiltIn builtin : sampleBuiltins) {
-      Optional<SampleTemplate> sampleTemplateOpt = builtin.createSampleTemplate(u);
-      if (!sampleTemplateOpt.isPresent()) {
-        log.warn("Couldn't create template with name : {}", builtin.getClass().getName());
-        continue;
-      }
-      SampleTemplate template = sampleTemplateOpt.get();
-
-      log.info("Created sample template {}", template.getName());
-      try {
-        createAndSaveIconEntity(builtin.getFormIconName(), template);
-        createAndSavePreviewImage(builtin.getPreviewImageName(), u, template);
-      } catch (IOException e) {
-        log.error(
-            "Could not add icon [{}] to form [{}]. Message: {}",
-            builtin.getFormIconName(),
-            template.getName(),
-            e.getMessage());
-      }
-      templates.add(template);
+      createBuiltInSampleTemplate(builtin, u);
     }
   }
 
@@ -175,26 +130,10 @@ public class ProdContentInitializerManager extends AbstractContentInitializer
 
   private void createBuiltIns() {
     if (builtins == null) {
-      BuiltInPersistorFacade persistor = new BuiltInPersistorFacade(this);
-      Locale locale = userLocaleService.getLocale();
-      builtins =
-          new IBuiltinContent[] {
-            new LabProtocol(persistor, locale),
-            new Experiment(persistor, locale),
-            new RtPCR(persistor, locale),
-            new Elisa(persistor, locale)
-          };
+      builtins = newBuiltInForms();
     }
-
     if (sampleBuiltins == null) {
-      BuiltInPersistorFacade persistor = new BuiltInPersistorFacade(this);
-      sampleBuiltins =
-          new SampleTemplateBuiltIn[] {
-            new AntibodySampleTemplate(persistor),
-            new BacterialSampleTemplate(persistor),
-            new FFPESampleTemplate(persistor),
-            new SyntheticWaxSampleTemplate(persistor)
-          };
+      sampleBuiltins = newBuiltInSampleTemplates();
     }
   }
 

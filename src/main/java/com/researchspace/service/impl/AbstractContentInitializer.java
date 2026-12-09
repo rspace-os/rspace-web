@@ -1,5 +1,15 @@
 package com.researchspace.service.impl;
 
+import com.axiope.model.record.init.AntibodySampleTemplate;
+import com.axiope.model.record.init.BacterialSampleTemplate;
+import com.axiope.model.record.init.Elisa;
+import com.axiope.model.record.init.Experiment;
+import com.axiope.model.record.init.FFPESampleTemplate;
+import com.axiope.model.record.init.IBuiltinContent;
+import com.axiope.model.record.init.LabProtocol;
+import com.axiope.model.record.init.RtPCR;
+import com.axiope.model.record.init.SampleTemplateBuiltIn;
+import com.axiope.model.record.init.SyntheticWaxSampleTemplate;
 import com.researchspace.dao.FolderDao;
 import com.researchspace.dao.FormDao;
 import com.researchspace.dao.RecordDao;
@@ -28,11 +38,14 @@ import com.researchspace.service.MediaManager;
 import com.researchspace.service.RecordManager;
 import com.researchspace.service.UserFolderCreator;
 import com.researchspace.service.UserFolderSetup;
+import com.researchspace.service.UserLocaleService;
 import com.researchspace.service.inventory.ContainerApiManager;
 import com.researchspace.service.inventory.SampleApiManager;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.Locale;
+import java.util.Optional;
 import org.apache.commons.codec.binary.Base64;
 import org.apache.commons.io.IOUtils;
 import org.slf4j.Logger;
@@ -75,6 +88,7 @@ public abstract class AbstractContentInitializer
   protected @Autowired IPermissionUtils permissnUtils;
   protected @Autowired RichTextUpdater updater;
   protected @Autowired IContentInitialiserUtils contentInitialiserUtils;
+  protected @Autowired UserLocaleService userLocaleService;
 
   @Qualifier("defaultUserFolderCreator")
   protected @Autowired UserFolderCreator userContentCreator;
@@ -256,6 +270,68 @@ public abstract class AbstractContentInitializer
    * @param user who will be creator of the sample template
    */
   protected abstract void addCustomSampleTemplates(User user);
+
+  /** The built-in forms, including Experiment, as shipped to customers. */
+  protected IBuiltinContent[] newBuiltInForms() {
+    BuiltInPersistorFacade persistor = new BuiltInPersistorFacade(this);
+    Locale locale = userLocaleService.getLocale();
+    return new IBuiltinContent[] {
+      new LabProtocol(persistor, locale),
+      new Experiment(persistor, locale),
+      new RtPCR(persistor, locale),
+      new Elisa(persistor, locale)
+    };
+  }
+
+  /** The built-in sample templates, as shipped to customers. */
+  protected SampleTemplateBuiltIn[] newBuiltInSampleTemplates() {
+    BuiltInPersistorFacade persistor = new BuiltInPersistorFacade(this);
+    return new SampleTemplateBuiltIn[] {
+      new AntibodySampleTemplate(persistor),
+      new BacterialSampleTemplate(persistor),
+      new FFPESampleTemplate(persistor),
+      new SyntheticWaxSampleTemplate(persistor)
+    };
+  }
+
+  /** Creates and saves a built-in form with its icon. */
+  protected RSForm createBuiltInForm(IBuiltinContent builtin, User user) {
+    RSForm form = builtin.createForm(user);
+    log.info("Created form {}", form.getName());
+    try {
+      createAndSaveIconEntity(builtin.getFormIconName(), form);
+    } catch (IOException e) {
+      log.error(
+          "Could not add icon [{}] to form [{}]. Message: {}",
+          builtin.getFormIconName(),
+          form.getName(),
+          e.getMessage());
+    }
+    return form;
+  }
+
+  /** Creates and saves a built-in sample template with its icon and preview image. */
+  protected Optional<SampleTemplate> createBuiltInSampleTemplate(
+      SampleTemplateBuiltIn builtin, User u) {
+    Optional<SampleTemplate> sampleTemplateOpt = builtin.createSampleTemplate(u);
+    if (sampleTemplateOpt.isEmpty()) {
+      log.warn("Couldn't create template with name : {}", builtin.getClass().getName());
+      return sampleTemplateOpt;
+    }
+    SampleTemplate template = sampleTemplateOpt.get();
+    log.info("Created sample template {}", template.getName());
+    try {
+      createAndSaveIconEntity(builtin.getFormIconName(), template);
+      createAndSavePreviewImage(builtin.getPreviewImageName(), u, template);
+    } catch (IOException e) {
+      log.error(
+          "Could not add icon [{}] to form [{}]. Message: {}",
+          builtin.getFormIconName(),
+          template.getName(),
+          e.getMessage());
+    }
+    return sampleTemplateOpt;
+  }
 
   /**
    * @param fileName A filename of a file in the formIcons/ folder in src/main/resources
