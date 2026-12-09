@@ -90,7 +90,6 @@ public class RepositoryDepositHandlerImpl implements RepositoryDepositHandler {
 
     IRepository repository = repoFactory.getRepository(getRepoName(app));
     RepositoryConfig repoConnectionInfo = getRepoConnectionInfo(cfg, app, subject);
-    repository.testConnection(repoConnectionInfo);
 
     Future<RepositoryOperationResult> futureDepositResult =
         asyncDepositor.depositDocument(
@@ -111,7 +110,6 @@ public class RepositoryDepositHandlerImpl implements RepositoryDepositHandler {
 
     IRepository repository = repoFactory.getRepository(getRepoName(app));
     RepositoryConfig repoConnectionInfo = getRepoConnectionInfo(cfg, app, subject);
-    repository.testConnection(repoConnectionInfo);
 
     Future<RepositoryOperationResult> futureDepositResult =
         asyncDepositor.depositArchive(
