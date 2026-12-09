@@ -113,6 +113,33 @@ describe("Languages section", () => {
     await expect.element(sectionPage.alert).not.toBeInTheDocument();
   });
 
+  test("saves the enabled languages in row order after rows are toggled on and off", async () => {
+    await sectionPage.open();
+    // Afrikaans sorts before French, so enabling it inserts a row in the middle of the list.
+    await sectionPage.enabled("Afrikaans").click();
+    await sectionPage.enabled(GERMAN).click();
+    await sectionPage.enabled("Afrikaans").click();
+    await expect.element(sectionPage.enabledCount).toHaveTextContent("3 of 65 enabled");
+    await sectionPage.saveChanges();
+    await expect.element(sectionPage.save).toHaveAccessibleName("Saved");
+    expect(configPage.settings.patches).toEqual([
+      {
+        enabledLanguages: ["en-US", "fr-FR", "de-DE"],
+        defaultLanguage: "fr-FR",
+        userChoiceEnabled: true,
+        browserLanguageDetection: false,
+      },
+    ]);
+  });
+
+  test("has nothing to save once a row is toggled back", async () => {
+    await sectionPage.open();
+    await sectionPage.enabled("Afrikaans").click();
+    await expect.element(sectionPage.save).not.toHaveAttribute("aria-disabled", "true");
+    await sectionPage.enabled("Afrikaans").click();
+    await expect.element(sectionPage.save).toHaveAttribute("aria-disabled", "true");
+  });
+
   describe("after a concurrent change", () => {
     /** Saves over another administrator's change, which leaves focus on Reload. */
     async function saveOverConcurrentChange(): Promise<void> {
