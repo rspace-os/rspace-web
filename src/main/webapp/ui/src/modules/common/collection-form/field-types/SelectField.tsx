@@ -48,7 +48,7 @@ function RadioSelectFieldControl<TDocument extends Record<string, unknown>>(
       inputRef={fieldApi.props.ref}
       onValueChange={(value) => fieldApi.onChange(value)}
       readOnly={fieldConfig.readOnly}
-      value={typeof fieldApi.input === "string" ? fieldApi.input : undefined}
+      value={typeof fieldApi.input === "string" ? fieldApi.input : null}
     >
       {options.map((option, index) => {
         if (variant === "card") {
