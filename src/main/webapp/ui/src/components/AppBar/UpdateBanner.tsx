@@ -40,7 +40,8 @@ export default function UpdateBanner({ version }: { version: string }): React.Re
         fontWeight: "bold",
         fontSize: "14px",
         lineHeight: 1.4,
-        "& a": { color: "blue", textDecoration: "underline" },
+        // !important to beat the theme's own !important link colour.
+        "& a": { color: "blue !important", textDecorationColor: "currentColor" },
       }}
     >
       <Box
