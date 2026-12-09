@@ -49,73 +49,134 @@ function LinkedDocumentsGrid({
   const documents = linkedDocuments.data?.documents ?? [];
   const privateByOwner = linkedDocuments.data?.privateByOwner ?? [];
   const { trackEvent } = React.useContext(AnalyticsContext);
+  const hasRows = documents.length > 0;
 
+  useAutosizeColumns(apiRef, hasRows ? documents : null);
+
+  const columns = React.useMemo(
+    () => [
+      DataGridColumn.newColumnWithFieldName<"name", Document>("name", {
+        headerName: t("linkedDocumentsPanel.columns.name"),
+        flex: 1,
+        sortable: false,
+        resizable: true,
+      }),
+      DataGridColumn.newColumnWithFieldName<"globalId", Document>("globalId", {
+        headerName: t("linkedDocumentsPanel.columns.globalId"),
+        flex: 0,
+        resizable: true,
+        sortable: false,
+        renderCell: ({ row }) => (
+          <GlobalId
+            record={row.linkableRecord}
+            onClick={() => {
+              trackEvent("user:click:globalId:galleryLinkedDocuments");
+            }}
+          />
+        ),
+      }),
+    ],
+    [t, trackEvent],
+  );
+
+  return (
+    <Box component="section" sx={{ flexGrow: 1, mt: 0.5 }}>
+      <Typography variant="h4" component="h4">
+        {t("linkedDocumentsPanel.heading")}
+      </Typography>
+      <LinkedRecordsContent
+        loading={linkedDocuments.isLoading}
+        loadingLabel={t("linkedDocumentsPanel.loading")}
+        // when only private placeholders exist the per-owner counts below explain the
+        // empty section, so "No Linked Documents" would contradict them
+        emptyLabel={
+          linkedDocuments.isError
+            ? t("linkedDocumentsPanel.loadFailed")
+            : privateByOwner.length > 0
+              ? null
+              : t("linkedDocumentsPanel.noRows")
+        }
+        grid={
+          hasRows && (
+            <DataGrid
+              columns={columns}
+              rows={documents}
+              initialState={{
+                columns: {},
+              }}
+              density="compact"
+              disableColumnFilter
+              // the free DataGrid shows 100 rows per page, so the pager appears only past that; a
+              // single page size keeps a smaller one from hiding rows behind the hidden footer
+              hideFooter={documents.length <= 100}
+              pageSizeOptions={[100]}
+              autoHeight
+              apiRef={apiRef}
+              getRowId={(row) => row.id}
+              sx={{
+                ml: 2,
+              }}
+            />
+          )
+        }
+      />
+      <PrivateRecordsByOwner privateByOwner={privateByOwner} messageKey="linkedDocumentsPanel.privateDocs" />
+    </Box>
+  );
+}
+
+/**
+ * Sizes a linked-records grid's columns to their content once its rows have rendered. Pass
+ * `null` while no grid is mounted, so an empty section schedules no work. A pending sizing is
+ * cancelled when the rows change or the section unmounts on another selection.
+ */
+export function useAutosizeColumns(
+  apiRef: ReturnType<typeof useGridApiRef>,
+  rows: ReadonlyArray<unknown> | null,
+): void {
   React.useEffect(() => {
-    setTimeout(() => {
+    if (!rows) return;
+    const timeout = setTimeout(() => {
       void apiRef.current?.autosizeColumns({
         includeHeaders: true,
         includeOutliers: true,
       });
     }, 10); // 10ms for react to re-render
-  }, [documents, apiRef]);
+    return () => clearTimeout(timeout);
+  }, [rows, apiRef]);
+}
 
+/**
+ * The body of an Info panel section listing linking records. A DataGrid mounts only when there
+ * are rows: an empty one still measures the page on every selection, so loading, failure and
+ * no results are plain text instead. The status region announces loading only; the result
+ * that follows is ordinary text.
+ */
+export function LinkedRecordsContent({
+  loading,
+  loadingLabel,
+  emptyLabel,
+  grid,
+}: {
+  loading: boolean;
+  loadingLabel: string;
+  /** Shown when there is no grid; null when the private counts below already explain it. */
+  emptyLabel: string | null;
+  grid: React.ReactNode;
+}): React.ReactNode {
   return (
-    <Box component="section" sx={{ flexGrow: 1, mt: 0.5, "--DataGrid-overlayHeight": "40px" }}>
-      <Typography variant="h4" component="h4">
-        {t("linkedDocumentsPanel.heading")}
-      </Typography>
-      <DataGrid
-        columns={[
-          DataGridColumn.newColumnWithFieldName<"name", Document>("name", {
-            headerName: t("linkedDocumentsPanel.columns.name"),
-            flex: 1,
-            sortable: false,
-            resizable: true,
-          }),
-          DataGridColumn.newColumnWithFieldName<"globalId", Document>("globalId", {
-            headerName: t("linkedDocumentsPanel.columns.globalId"),
-            flex: 0,
-            resizable: true,
-            sortable: false,
-            renderCell: ({ row }) => (
-              <GlobalId
-                record={row.linkableRecord}
-                onClick={() => {
-                  trackEvent("user:click:globalId:galleryLinkedDocuments");
-                }}
-              />
-            ),
-          }),
-        ]}
-        rows={documents}
-        initialState={{
-          columns: {},
-        }}
-        density="compact"
-        disableColumnFilter
-        // the free DataGrid shows 100 rows per page, so the pager appears only past that; a
-        // single page size keeps a smaller one from hiding rows behind the hidden footer
-        hideFooter={documents.length <= 100}
-        pageSizeOptions={[100]}
-        autoHeight
-        apiRef={apiRef}
-        localeText={{
-          // when only private placeholders exist the per-owner counts below explain the
-          // empty grid, so "No Linked Documents" would contradict them
-          noRowsLabel: linkedDocuments.isError
-            ? t("linkedDocumentsPanel.loadFailed")
-            : privateByOwner.length > 0
-              ? ""
-              : t("linkedDocumentsPanel.noRows"),
-        }}
-        loading={linkedDocuments.isLoading}
-        getRowId={(row) => row.id}
-        sx={{
-          ml: 2,
-        }}
-      />
-      <PrivateRecordsByOwner privateByOwner={privateByOwner} messageKey="linkedDocumentsPanel.privateDocs" />
-    </Box>
+    <>
+      <Box role="status" sx={{ ml: 2 }}>
+        {loading && <Typography variant="body2">{loadingLabel}</Typography>}
+      </Box>
+      {!loading &&
+        (grid ||
+          (emptyLabel && (
+            <Typography variant="body2" sx={{ ml: 2 }}>
+              {emptyLabel}
+            </Typography>
+          )))}
+    </>
   );
 }
 
