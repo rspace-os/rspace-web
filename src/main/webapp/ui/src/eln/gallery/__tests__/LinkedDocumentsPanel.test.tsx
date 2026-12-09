@@ -9,12 +9,15 @@ import { server } from "@/__tests__/mswServer";
 import galleryCatalog from "@/modules/common/i18n/locales/en-US/gallery.json";
 import materialTheme from "@/theme";
 import { LinkedDocumentsPanel } from "../components/LinkedDocumentsPanel";
+import { galleryQueryKeys } from "../queries";
 import type { GalleryFile } from "../useGalleryListing";
 
 const file = { id: 42 } as GalleryFile;
 
-function renderPanel(galleryFile: GalleryFile) {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+function renderPanel(
+  galleryFile: GalleryFile,
+  queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+) {
   return render(
     <ThemeProvider theme={materialTheme}>
       <QueryClientProvider client={queryClient}>
@@ -69,6 +72,40 @@ describe("LinkedDocumentsPanel", () => {
     respond();
     const grid = await screen.findByRole("grid");
     expect(within(grid).getByText("Experiment notes")).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("gallery:linkedDocumentsPanel.loadedStatus");
+  });
+
+  it("keeps cached rows in the grid during a refetch and announces nothing", async () => {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    server.use(
+      http.get("/gallery/ajax/getLinkedDocuments/42", () =>
+        HttpResponse.json({
+          data: [{ id: 7, oid: { idString: "SD7" }, name: "Cached notes", ownerFullName: "Ada Lovelace" }],
+          error: null,
+          success: true,
+        }),
+      ),
+    );
+    const { unmount } = renderPanel(file, queryClient);
+    await screen.findByRole("grid");
+    unmount();
+    let refetchStarted: () => void = () => {};
+    const refetching = new Promise<void>((resolve) => {
+      refetchStarted = resolve;
+    });
+    server.use(
+      http.get("/gallery/ajax/getLinkedDocuments/42", async () => {
+        refetchStarted();
+        await new Promise(() => {});
+        return HttpResponse.json({ data: [], error: null, success: true });
+      }),
+    );
+    // reselecting the file mounts a new panel over the cached rows, then they refetch
+    renderPanel(file, queryClient);
+    void queryClient.invalidateQueries({ queryKey: galleryQueryKeys.linkedDocuments("42") });
+    await refetching;
+
+    expect(within(screen.getByRole("grid")).getByText("Cached notes")).toBeInTheDocument();
     expect(screen.getByRole("status")).toBeEmptyDOMElement();
   });
 
@@ -84,33 +121,29 @@ describe("LinkedDocumentsPanel", () => {
     expect(await screen.findByText("gallery:linkedDocumentsPanel.noRows")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "gallery:linkedDocumentsPanel.heading" })).toBeInTheDocument();
     expect(screen.queryByRole("grid")).not.toBeInTheDocument();
+    expect(screen.queryByText(/linkedDocumentsPanel\.privateDocs/)).not.toBeInTheDocument();
   });
 
-  it("reports a failed lookup as text, without a grid", async () => {
+  it("reports a failed lookup as text without a grid, and announces the failure", async () => {
+    let respond: () => void = () => {};
+    const responded = new Promise<void>((resolve) => {
+      respond = resolve;
+    });
     server.use(
-      http.get("/gallery/ajax/getLinkedDocuments/42", () => HttpResponse.json({ message: "boom" }, { status: 500 })),
+      http.get("/gallery/ajax/getLinkedDocuments/42", async () => {
+        await responded;
+        return HttpResponse.json({ message: "boom" }, { status: 500 });
+      }),
     );
 
     renderPanel(file);
 
+    expect(screen.getByRole("status")).toHaveTextContent("gallery:linkedDocumentsPanel.loading");
+    respond();
     expect(await screen.findByText("gallery:linkedDocumentsPanel.loadFailed")).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("gallery:linkedDocumentsPanel.loadFailedStatus");
     expect(screen.queryByText("gallery:linkedDocumentsPanel.noRows")).not.toBeInTheDocument();
     expect(screen.queryByRole("grid")).not.toBeInTheDocument();
-  });
-
-  it("still shows the no-rows label when the response is genuinely empty", async () => {
-    // Guards the other side of the noRowsLabel ternary: without this, collapsing the label to
-    // a constant "" would keep the suite green while silently removing the empty state.
-    server.use(
-      http.get("/gallery/ajax/getLinkedDocuments/42", () =>
-        HttpResponse.json({ data: [], error: null, success: true }),
-      ),
-    );
-
-    renderPanel(file);
-
-    expect(await screen.findByText("gallery:linkedDocumentsPanel.noRows")).toBeInTheDocument();
-    expect(screen.queryByText(/linkedDocumentsPanel\.privateDocs/)).not.toBeInTheDocument();
   });
 
   // The suite runs i18n in cimode, where t() returns the bare key, so these render through a
@@ -155,6 +188,8 @@ describe("LinkedDocumentsPanel", () => {
       await renderPanelWithRealI18n(file);
 
       expect(await screen.findByText("2 private docs belonging to Grace Hopper")).toBeInTheDocument();
+      // the owner counts appear once; the status only gives the total
+      expect(screen.getByRole("status")).toHaveTextContent("2 linked documents found");
     });
   });
 });

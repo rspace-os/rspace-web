@@ -1,5 +1,6 @@
 import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
+import visuallyHidden from "@mui/utils/visuallyHidden";
 import { DataGrid, useGridApiRef } from "@mui/x-data-grid";
 import type { UseQueryResult } from "@tanstack/react-query";
 import React from "react";
@@ -87,6 +88,13 @@ function LinkedDocumentsGrid({
       <LinkedRecordsContent
         loading={linkedDocuments.isLoading}
         loadingLabel={t("linkedDocumentsPanel.loading")}
+        outcomeLabel={
+          linkedDocuments.isError
+            ? t("linkedDocumentsPanel.loadFailedStatus")
+            : t("linkedDocumentsPanel.loadedStatus", {
+                count: documents.length + privateByOwner.reduce((sum, p) => sum + p.count, 0),
+              })
+        }
         // when only private placeholders exist the per-owner counts below explain the
         // empty section, so "No Linked Documents" would contradict them
         emptyLabel={
@@ -149,25 +157,40 @@ export function useAutosizeColumns(
 /**
  * The body of an Info panel section listing linking records. A DataGrid mounts only when there
  * are rows: an empty one still measures the page on every selection, so loading, failure and
- * no results are plain text instead. The status region announces loading only; the result
- * that follows is ordinary text.
+ * no results are plain text instead. The status region shows the loading line and, once a
+ * load this section waited for finishes, a visually hidden outcome for screen readers. Results
+ * already cached when the section mounts, and later background refetches, announce nothing.
  */
 export function LinkedRecordsContent({
   loading,
   loadingLabel,
+  outcomeLabel,
   emptyLabel,
   grid,
 }: {
   loading: boolean;
   loadingLabel: string;
+  /** The short result announced after loading, such as a count or the failure. */
+  outcomeLabel: string;
   /** Shown when there is no grid; null when the private counts below already explain it. */
   emptyLabel: string | null;
   grid: React.ReactNode;
 }): React.ReactNode {
+  // sections are keyed by the selected file, so this tracks a load within one selection
+  const [waitedForLoad, setWaitedForLoad] = React.useState(loading);
+  if (loading && !waitedForLoad) setWaitedForLoad(true);
   return (
     <>
       <Box role="status" sx={{ ml: 2 }}>
-        {loading && <Typography variant="body2">{loadingLabel}</Typography>}
+        {loading ? (
+          <Typography variant="body2">{loadingLabel}</Typography>
+        ) : (
+          waitedForLoad && (
+            <Box component="span" sx={visuallyHidden}>
+              {outcomeLabel}
+            </Box>
+          )
+        )}
       </Box>
       {!loading &&
         (grid ||
