@@ -12,7 +12,7 @@ export class GallerySortMenu {
   readonly menu: Locator;
 
   constructor(private readonly page: Page) {
-    this.button = page.getByRole("button", { name: "Sort" });
+    this.button = page.getByRole("button", { name: "Sort", exact: true });
     this.menu = page.getByRole("menu", { name: "sort listing" });
   }
 
