@@ -210,14 +210,17 @@ public class RecordDaoHibernate extends GenericDaoHibernate<Record, Long> implem
     return " order by br.editInfo." + field + " " + sortOrder;
   }
 
+  /** Entries of the notebook {@code :folder}, shared by the notebook entry id queries. */
+  private static final String NOTEBOOK_ENTRIES =
+      "from StructuredDocument doc inner join doc.parents rtf where"
+          + " rtf.recordInFolderDeleted=false and doc.type like :type and doc.deleted=false and"
+          + " doc.temporaryDoc=false and rtf.folder.id = :folder";
+
   @Override
   public List<Long> getNotebookContentsExcludeFolders(Long parentId) {
     Session session = getSessionFactory().getCurrentSession();
     String query =
-        "select doc.id from StructuredDocument doc inner join doc.parents rtf where"
-            + " rtf.recordInFolderDeleted=false and doc.type like :type and doc.deleted=false and"
-            + " doc.temporaryDoc=false and rtf.folder.id = :folder  order by"
-            + " doc.editInfo.creationDateMillis asc";
+        "select doc.id " + NOTEBOOK_ENTRIES + " order by doc.editInfo.creationDateMillis asc";
     Query<Long> q = session.createQuery(query, Long.class);
     q.setParameter("folder", parentId);
     q.setParameter("type", "%" + RecordType.NORMAL.name() + "%");
@@ -921,5 +924,18 @@ public class RecordDaoHibernate extends GenericDaoHibernate<Record, Long> implem
       return List.of();
     }
     return getSession().byMultipleIds(Record.class).withBatchSize(50).multiLoad(ids);
+  }
+
+  @Override
+  public List<Long> getNotebookEntryIdsAmong(Long notebookId, Collection<Long> ids) {
+    if (ids.isEmpty()) {
+      return List.of();
+    }
+    return getSession()
+        .createQuery("select doc.id " + NOTEBOOK_ENTRIES + " and doc.id in (:ids)", Long.class)
+        .setParameter("folder", notebookId)
+        .setParameter("type", "%" + RecordType.NORMAL.name() + "%")
+        .setParameterList("ids", ids)
+        .list();
   }
 }
