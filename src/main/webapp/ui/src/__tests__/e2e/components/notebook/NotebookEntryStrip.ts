@@ -1,27 +1,94 @@
-import { expect, type Locator, type Page } from "@playwright/test";
+import { expect, type Locator, type Page, type Response } from "@playwright/test";
 
 type LoadedEntry = { id: number; name: string; position: number };
 
+/** Pointer click, or a key pressed on the card that already has keyboard focus. */
+export type RibbonActivation = "click" | "Enter" | "Space";
+
+/** A by-ID entry request takes about 50 ms; a key press that sends none fails fast instead of at the 30 s default. */
+const KEY_ACTIVATION_TIMEOUT = 5_000;
+
+const ENTRY_REQUEST = /\/journal\/ajax\/retrieveEntry(ById)?\//;
+
+/** Legacy Mustache ribbon card; its id is "journalEntry<record id>" and its name span has a title. */
+export function ribbonCard(page: Page, name: string): Locator {
+  return page.locator(".journalEntry").filter({ has: page.getByTitle(`Name: '${name}'`) });
+}
+
+type OpenRibbonCardOptions = {
+  /** URL prefix of the journal endpoints: "" for signed-in users, "/public/publicView" for guests. */
+  pathPrefix?: string;
+  /** Space only: runs while the key is held down, before it is released. */
+  whileSpaceHeld?: () => Promise<void>;
+};
+
 /**
- * Clicks a ribbon card and returns the loaded entry. A card click must open
- * that card's record by ID, not by its position in the ribbon page.
+ * Opens a ribbon card and returns the loaded entry. The card must open its own
+ * record by ID. Keys are pressed on the focused element without moving focus,
+ * so a card that lost focus fails here instead of being re-focused.
  */
-export async function clickRibbonCard(page: Page, name: string): Promise<LoadedEntry> {
-  // Legacy Mustache ribbon: the card has no role; its id is "journalEntry<record id>".
-  const card = page.locator(".journalEntry").filter({ has: page.getByTitle(`Name: '${name}'`) });
+export async function openRibbonCard(
+  page: Page,
+  name: string,
+  how: RibbonActivation = "click",
+  { pathPrefix = "", whileSpaceHeld }: OpenRibbonCardOptions = {},
+): Promise<LoadedEntry> {
+  const card = ribbonCard(page, name);
   const cardId = Number((await card.getAttribute("id"))?.replace("journalEntry", ""));
   expect(Number.isInteger(cardId), `Ribbon card for "${name}" has a record ID`).toBe(true);
-  const [response] = await Promise.all([
-    page.waitForResponse((res) => /\/journal\/ajax\/retrieveEntry(ById)?\//.test(new URL(res.url()).pathname)),
-    card.click(),
-  ]);
-  expect(new URL(response.url()).pathname, "A ribbon click loads the clicked record by ID").toMatch(
-    new RegExp(`/journal/ajax/retrieveEntryById/\\d+/${cardId}$`),
+  const isEntryRequest = (res: Response) => ENTRY_REQUEST.test(new URL(res.url()).pathname);
+
+  let response: Response;
+  if (how === "click") {
+    [response] = await Promise.all([page.waitForResponse(isEntryRequest), card.click()]);
+  } else {
+    await expect(card, `Ribbon card "${name}" has keyboard focus before ${how} is pressed`).toBeFocused({
+      timeout: KEY_ACTIVATION_TIMEOUT,
+    });
+    const pressKey = async () => {
+      if (how !== "Space") {
+        await page.keyboard.press(how);
+        return;
+      }
+      await page.keyboard.down("Space");
+      try {
+        await whileSpaceHeld?.();
+      } finally {
+        await page.keyboard.up("Space");
+      }
+    };
+    // Together, so a failing whileSpaceHeld check does not leave the response wait to reject unhandled.
+    [response] = await Promise.all([
+      page.waitForResponse(isEntryRequest, { timeout: KEY_ACTIVATION_TIMEOUT }).catch(() => {
+        throw new Error(
+          `${how} on the focused ribbon card "${name}" sent no entry request within ${KEY_ACTIVATION_TIMEOUT} ms`,
+        );
+      }),
+      pressKey(),
+    ]);
+  }
+  expect(new URL(response.url()).pathname, `Opening a ribbon card (${how}) loads that record by ID`).toMatch(
+    new RegExp(`^${pathPrefix}/journal/ajax/retrieveEntryById/\\d+/${cardId}$`),
   );
-  expect(response.ok(), "Loading the clicked notebook entry succeeds").toBe(true);
+  expect(response.ok(), "Loading the opened notebook entry succeeds").toBe(true);
   const entry = (await response.json()) as LoadedEntry;
-  expect(entry.id, "The opened entry is the clicked card").toBe(cardId);
+  expect(entry.id, "The opened entry is the activated card").toBe(cardId);
   return entry;
+}
+
+/** Kept for #1716's pointer callers. */
+export async function clickRibbonCard(page: Page, name: string, pathPrefix = ""): Promise<LoadedEntry> {
+  return openRibbonCard(page, name, "click", { pathPrefix });
+}
+
+/**
+ * After a keyboard open the ribbon is drawn again; the opened card must be the
+ * only current card and must have focus back.
+ */
+export async function expectFocusedCurrentRibbonCard(page: Page, name: string): Promise<void> {
+  await expect(ribbonCard(page, name), `"${name}" is the current ribbon card`).toHaveAttribute("aria-current", "true");
+  await expect(page.locator('.journalEntry[aria-current="true"]'), "Exactly one ribbon card is current").toHaveCount(1);
+  await expect(ribbonCard(page, name), `Focus returns to "${name}" after the ribbon is redrawn`).toBeFocused();
 }
 
 export class NotebookEntryStrip {
@@ -43,6 +110,10 @@ export class NotebookEntryStrip {
     return this.page.getByTitle(`Name: '${name}'`);
   }
 
+  card(name: string): Locator {
+    return ribbonCard(this.page, name);
+  }
+
   async clickEntry(name: string): Promise<void> {
     const currentName = this.page.locator("#recordNameInHeader");
     if ((await currentName.textContent()) === name) {
@@ -55,21 +126,38 @@ export class NotebookEntryStrip {
     await this.waitForLoadedEntry(entry, total);
   }
 
-  async next(): Promise<void> {
-    const { current } = await this.getEntryCount();
-    await this.navigateAndWaitForEntry(this.nextButton, { position: current });
-  }
-
-  async previous(): Promise<void> {
-    const { current } = await this.getEntryCount();
-    await this.navigateAndWaitForEntry(this.prevButton, { position: current - 2 });
-  }
-
-  private async navigateAndWaitForEntry(target: Locator, expected: { position: number }): Promise<void> {
+  /**
+   * Opens the named card with a key. The card must already have focus: the
+   * caller focuses the first card, and later keys rely on restored focus and Tab.
+   */
+  async activateEntry(name: string, key: "Enter" | "Space", whileSpaceHeld?: () => Promise<void>): Promise<void> {
     const { total } = await this.getEntryCount();
+    const entry = await openRibbonCard(this.page, name, key, { whileSpaceHeld });
+    expect(entry.name).toBe(name);
+    await this.waitForLoadedEntry(entry, total);
+    await expectFocusedCurrentRibbonCard(this.page, name);
+  }
+
+  async next(how: "click" | "Enter" = "click"): Promise<void> {
+    const { current } = await this.getEntryCount();
+    await this.navigateAndWaitForEntry(this.nextButton, { position: current }, how);
+  }
+
+  async previous(how: "click" | "Enter" = "click"): Promise<void> {
+    const { current } = await this.getEntryCount();
+    await this.navigateAndWaitForEntry(this.prevButton, { position: current - 2 }, how);
+  }
+
+  private async navigateAndWaitForEntry(
+    target: Locator,
+    expected: { position: number },
+    how: "click" | "Enter",
+  ): Promise<void> {
+    const { total } = await this.getEntryCount();
+    if (how === "Enter") await target.focus();
     const [response] = await Promise.all([
       this.page.waitForResponse((res) => new URL(res.url()).pathname.startsWith("/journal/ajax/retrieveEntry/")),
-      target.click(),
+      how === "Enter" ? this.page.keyboard.press("Enter") : target.click(),
     ]);
     expect(response.ok(), "Loading the requested notebook entry succeeds").toBe(true);
     const entry = (await response.json()) as LoadedEntry;
