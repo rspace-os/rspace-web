@@ -665,17 +665,7 @@ function journal($, extensions = default_extensions) {
     _journalEntryInRibbonClickHandler: function(recordId) {
         $(".journalEntry").removeClass("journalSelectedEntry");
         $("#journalEntry" + recordId).addClass("journalSelectedEntry");
-
-        var position = 0;
-
-        if (journalPrivateVars.searchModeOn) {
-          methods.loadEntryById(recordId);
-        } else {
-          position = ((journalPrivateVars.historyPosition - 1) * 7) + journalPrivateVars.displayedRecordIds.indexOf(recordId);
-          journalPrivateVars.recordPosition = position;
-          journalPrivateVars.selectedRecordId = recordId;
-          methods.loadEntry(0);
-        }
+        methods.loadEntryById(recordId);
     },
 
     /* =========================
