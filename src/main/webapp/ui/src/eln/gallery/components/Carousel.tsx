@@ -11,10 +11,8 @@ import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
 import React from "react";
 import { useTranslation } from "react-i18next";
-import axios from "@/common/axios";
 import { ACCENT_COLOR } from "../../../assets/branding/rspace/gallery";
 import type { Optional } from "../../../util/optional";
-import * as Parsers from "../../../util/parsers";
 import type { URL as Url } from "../../../util/types";
 import usePrimaryAction, {
   useAsposePreviewOfGalleryFile,
@@ -215,9 +213,10 @@ const Preview = React.memo(function Preview({
   const canPreviewAsImage = useImagePreviewOfGalleryFile();
   const canPreviewAsPdf = usePdfPreviewOfGalleryFile();
   const canPreviewWithAspose = useAsposePreviewOfGalleryFile();
-  const [asposePdfUrl, setAsposePdfUrl] = React.useState<
-    { tag: "loading" } | { tag: "loaded"; url: Url } | { tag: "error" } | null
-  >(null);
+  // a new version of the file is loaded afresh; an unchanged file from a refreshed listing keeps its preview
+  // filestore files have no version, so their size and modification date stand in for one
+  const fileVersion = `${file.key}@${file.version ?? `${file.size}@${file.modificationDate?.getTime() ?? ""}`}`;
+  const loadedVersion = React.useRef<string | null>(null);
   const [imageUrl, setImageUrl] = React.useState<
     { tag: "loading" } | { tag: "loaded"; url: Url } | { tag: "error" } | null
   >(null);

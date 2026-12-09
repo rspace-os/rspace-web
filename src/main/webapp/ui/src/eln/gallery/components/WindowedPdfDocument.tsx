@@ -107,6 +107,7 @@ function WindowedPages({ file, scale, width }: WindowedPdfDocumentProps): React.
 
   return (
     <Document
+      suspense={false}
       file={file}
       onItemClick={scrollToLinkTarget}
       onLoadSuccess={({ numPages: loadedNumPages }) => setNumPages(loadedNumPages)}

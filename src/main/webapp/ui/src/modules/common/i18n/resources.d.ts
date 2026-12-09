@@ -5670,14 +5670,6 @@ export default interface Resources {
           "versionCheck": "Could not check the version of the DSW server at the saved URL. Check the URL, or try again later."
         }
       },
-      "egnyte": {
-        "errors": {
-          "authenticationFailed": "Couldn't authenticate with provided credentials.",
-          "credentialsRequired": "Egnyte username and password must be provided.",
-          "invalidAccessToken": "Received un-workable Egnyte access token for provided credentials.",
-          "invalidDomainUrl": "Egnyte Domain URL must be an http:// or https:// address."
-        }
-      },
       "errors": {
         "cannotUpdateThisWay": "This App cannot be updated this way",
         "configPropertiesWrongApp": "Configuration properties do not belong to the requested app",
