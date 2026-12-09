@@ -2724,7 +2724,7 @@
     <!-- this is the name of the test db to drop/recreate -->
     <jdbc.db.maven>rspace</jdbc.db.maven>
 
-    <hibernate.dialect>org.hibernate.dialect.MariaDB106Dialect</hibernate.dialect>
+    <hibernate.dialect>com.researchspace.dao.hibernate.RSpaceMariaDBDialect</hibernate.dialect>
     <!-- override these at runtime to show logging -->
     <hibernate.formatSql>false</hibernate.formatSql>
     <hibernate.showSqlComments>false</hibernate.showSqlComments>
