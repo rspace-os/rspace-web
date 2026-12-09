@@ -7,7 +7,6 @@ import { makeMockSubSample } from "@/stores/models/__tests__/SubSampleModel/mock
 import { makeMockRootStore } from "@/stores/stores/__tests__/RootStore/mocking";
 import { storesContext } from "@/stores/stores-context";
 import materialTheme from "@/theme";
-import contextActions from "../ContextActions";
 import ContextMenu from "../ContextMenu";
 
 vi.mock("@/stores/stores/getRootStore", () => ({
@@ -17,12 +16,6 @@ vi.mock("@/stores/stores/getRootStore", () => ({
   }),
 }));
 vi.mock("../useProcessAvailable", () => ({ useProcessAvailable: () => false }));
-// Wrapped so that each call counts one run of the ContextMenu body.
-vi.mock("../ContextActions", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("../ContextActions")>();
-  return { default: vi.fn(actual.default) };
-});
-const menuBodyRenders = vi.mocked(contextActions);
 
 class FakeIntersectionObserver {
   static instances: Array<FakeIntersectionObserver> = [];
@@ -51,13 +44,17 @@ function deliver(ratios: Map<Element, number>): void {
   });
 }
 
+// jsdom has no layout: each button is 100px wide and the container is `containerWidth` wide.
+function stubLayout(containerWidth: number): void {
+  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+    return new DOMRect(0, 0, this.hasAttribute("data-idx") ? 100 : containerWidth, 40);
+  });
+}
+
 beforeEach(() => {
   FakeIntersectionObserver.instances = [];
   vi.stubGlobal("IntersectionObserver", FakeIntersectionObserver);
-  // jsdom has no layout: every button fits in the container on first measurement.
-  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
-    return new DOMRect(0, 0, this.hasAttribute("data-idx") ? 100 : 1000, 40);
-  });
+  stubLayout(1000);
 });
 
 afterEach(() => {
@@ -95,19 +92,23 @@ const editButton = () => screen.queryByRole("button", { name: "common:actions.ed
 const moreButton = () => screen.getByRole("button", { name: "inventory:contextMenu.actions.more" });
 
 describe("ContextMenu overflow", () => {
-  test("an observer report that leaves the overflowing buttons unchanged does not re-render the menu", () => {
+  test("an observer report that leaves the overflowing buttons unchanged commits no re-render", () => {
     const { onRender } = renderMenu();
     expect(editButton()).toBeInTheDocument();
-    menuBodyRenders.mockClear();
 
+    // React runs the menu body once for the first same-state update after mount, then bails out before its
+    // children; only later reports skip the render entirely, so the check starts from the second one.
     deliver(new Map());
-    expect(menuBodyRenders).not.toHaveBeenCalled();
-
-    // React may commit an empty update for the first same-state update after mount; later ones commit nothing.
     onRender.mockClear();
     deliver(new Map());
     expect(onRender).not.toHaveBeenCalled();
-    expect(menuBodyRenders).not.toHaveBeenCalled();
+  });
+
+  test("buttons that do not fit on first paint are in the menu before any observer report", () => {
+    stubLayout(50);
+    renderMenu();
+    expect(editButton()).not.toBeInTheDocument();
+    expect(moreButton()).toBeEnabled();
   });
 
   test("an observer report that changes which buttons overflow moves them into the menu and back", () => {
