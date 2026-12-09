@@ -96,10 +96,14 @@ There are three main profiles:
 
 When you run `prod` locally, properties set the environment differences, not
 the profile. Examples are `email.enabled`, `license.server.active`,
-`aspose.enabled`, `api.throttling.enabled` and `rs.dev.groupcreation`, which
-creates the dev lab groups when the Liquibase `dev-test` seed users exist. It
-logs in as `sysadmin1` with the built-in password, so never set it on a
-customer server.
+`aspose.enabled`, `api.throttling.enabled`, `rs.dev.groupcreation` and
+`rs.dev.seedData`. `rs.dev.groupcreation` creates the dev lab groups when the
+Liquibase `dev-test` seed users exist. It logs in as `sysadmin1` with the
+built-in password, so never set it on a customer server. `rs.dev.seedData=true`
+gives new users the run example content, and the system keeps the production
+built-in forms and sample templates as well. You can set it before or after the
+first user is created. It changes only users that RSpace seeds after the
+restart. It is off by default.
 Frontend dev mode turns on per-request cache busting and manifest reloads. It is
 on when `reactDevMode=true` or `frontendDevMode=true`, or the legacy `run`
 profile is active.

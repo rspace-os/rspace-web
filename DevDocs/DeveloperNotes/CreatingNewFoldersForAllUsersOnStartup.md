@@ -173,9 +173,22 @@ and
 ContentInitializerForDevRunManager
 ```
 
-The latter is the one we run in a standard local RSpace run, the former is the one that gets deployed (not sure if
-pangolin 86 etc is prod profile or not). We can run prod locally just by using prod profile. Prod is also used on AWS
-instances if we deploy from a branch.
+`ContentInitializerForDevRunManager` is the `contentInitializer` bean under the `run` and `dev` profiles.
+Under `prod`, `ProductionConfig` defines the bean. It is `ProdContentInitializerManager` by default, which is what
+customers get. Set `rs.dev.seedData=true` in `deployments/dev/deployment.properties` and restart the app to use
+`ContentInitializerForDevRunManager` under `prod` instead. AWS instances deployed from a branch also run `prod`.
+
+With `rs.dev.seedData=true`, new users get the run example content, and the system has the production built-in forms
+and sample templates as well. Before it creates a user's example records, `ContentInitializerForDevRunManager` creates
+each missing form and sample template by name. It reuses an existing `Experiment` form, whoever created it, and never
+creates a second one. These are the forms and templates:
+
+- Forms: Experiment, Selenium, Lab Protocol, rtPCR and ELISA.
+- Sample templates: Complex Sample Template, ComplexTemplate2, Antibody, Bacteria, FFPE tissue and Synthetic Wax.
+
+You can set the flag before or after the first user is created. The result is the same, so turning it off later
+leaves the production built-in forms and sample templates complete. The flag changes only users that RSpace seeds after
+the restart. RSpace seeds a user once, when the user's Workspace is empty.
 
 ProdContentInitializerManager is tested by the Integration test:
 

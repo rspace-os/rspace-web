@@ -35,7 +35,8 @@ are reused across worktrees so you only download dependencies once.
 On first run `rspace-dev` also creates the git-ignored
 `src/main/resources/deployments/dev/deployment.properties` from the checked-in
 `deployment.properties.example`, since Spring will not start without it. Edit the copy to add your
-local credentials.
+local credentials or to set flags, then run `rspace-dev restart`. For example,
+`rs.dev.seedData=true` gives new users the run example content.
 
 ## Prerequisites
 
