@@ -400,7 +400,9 @@ public class SampleApiManagerTest extends SpringTransactionalTest {
   }
 
   // The second subsample's location lookup is a query that runs after the first subsample has
-  // joined the container while the sample is unsaved. ORM 7 rejects that auto-flush.
+  // joined the container while the sample is unsaved. ORM 6.4 allows that auto-flush; ORM 7
+  // rejects it, so this test is expected to fail on ORM 7 until the location is looked up
+  // before the subsample joins the container.
   @Test
   public void createSampleWithSubSamplesPlacedByLocation() {
     ApiContainer imageContainer = createBasicImageContainerForUser(testUser);
