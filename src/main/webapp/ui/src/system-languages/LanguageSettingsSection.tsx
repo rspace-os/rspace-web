@@ -251,8 +251,9 @@ export function LanguageSettingsSection() {
       </div>
 
       <SectionAlert stale={stale} reloadFailed={reloadFailed} error={mutation.error} />
-      <p role="status" className={saved ? "text-sm text-muted-foreground" : "sr-only"}>
-        {saved ? t("languages.savedNotice") : null}
+      {/* The Save button shows the save; this announces it to screen readers. */}
+      <p role="status" className="sr-only">
+        {saved ? t("languages.saved") : null}
       </p>
 
       <div className="space-y-2">
