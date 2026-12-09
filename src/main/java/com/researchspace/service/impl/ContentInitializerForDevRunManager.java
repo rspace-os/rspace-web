@@ -96,7 +96,7 @@ public class ContentInitializerForDevRunManager extends AbstractContentInitializ
     }
   }
 
-  private void createExperimentForm(User u) {
+  private RSForm createExperimentForm(User u) {
     RSForm form =
         recordFactory.createExperimentForm(
             EXPERIMENT_FORM_NAME, " A standard experiment description", u);
@@ -107,33 +107,37 @@ public class ContentInitializerForDevRunManager extends AbstractContentInitializ
     } catch (IOException e) {
       log.error("error loading default icons", e);
     }
+    return form;
   }
 
-  private void createSeleniumForm(User u) {
+  private RSForm createSeleniumForm(User u) {
     RSForm seleniumForm =
         recordFactory.createFormForSeleniumTests(SELENIUM_FORM_NAME, "for selenium tests", u);
     seleniumForm.getAccessControl().setWorldPermissionType(PermissionType.READ);
     formDao.save(seleniumForm);
+    return seleniumForm;
   }
 
-  /** Adds each missing form: run's Experiment and Selenium, then the production built-ins. */
-  private void ensureForms(User u) {
+  /**
+   * Adds each missing form: run's Experiment and Selenium, then the production built-ins. Returns
+   * all forms, including the ones it created.
+   */
+  private List<RSForm> ensureForms(User u) {
+    List<RSForm> forms = new ArrayList<>(formDao.getAll());
     Set<String> names =
-        formDao.getAll().stream()
-            .filter(RSForm::isCurrent)
-            .map(RSForm::getName)
-            .collect(Collectors.toSet());
+        forms.stream().filter(RSForm::isCurrent).map(RSForm::getName).collect(Collectors.toSet());
     if (names.add(EXPERIMENT_FORM_NAME)) {
-      createExperimentForm(u);
+      forms.add(createExperimentForm(u));
     }
     if (names.add(SELENIUM_FORM_NAME)) {
-      createSeleniumForm(u);
+      forms.add(createSeleniumForm(u));
     }
     for (IBuiltinContent builtin : newBuiltInForms()) {
       if (names.add(builtin.getBuiltinName())) {
-        createBuiltInForm(builtin, u);
+        forms.add(createBuiltInForm(builtin, u));
       }
     }
+    return forms;
   }
 
   /** Adds each missing sample template: run's two complex ones, then the production built-ins. */
@@ -186,12 +190,13 @@ public class ContentInitializerForDevRunManager extends AbstractContentInitializ
   protected Folder doInit(User u, UserFolderSetup folders) {
     try {
       log.info("Initializing users's content - adding default example records");
+      List<RSForm> forms;
       if (addProductionBuiltIns) {
-        ensureForms(u);
+        forms = ensureForms(u);
         ensureSampleTemplates(u);
+      } else {
+        forms = formDao.getAll();
       }
-
-      List<RSForm> forms = formDao.getAll();
       String formnames =
           StringUtils.join(
               forms.stream()
