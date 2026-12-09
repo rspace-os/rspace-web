@@ -70,6 +70,15 @@ Inventory's own search uses Hibernate Search instead. It sees SQL-inserted rows
 only after reindexing. `rs.indexOnstartup=true` is the deployment default. The
 Docker stack disables it unless `RSPACE_INDEX_ON_STARTUP=true`.
 
+## Server strings and problem codes
+
+Booking server strings live in
+[`server.booking.json`](../../src/main/webapp/ui/src/modules/common/i18n/locales/en-US/server.booking.json).
+REST API v2 problem codes and their messages sit under `errors.booking.*`, and
+duration words under `booking.duration.*`. Shared catalogs such as
+`server.core.json` hold no Booking keys. `BookingProblemCatalogTest` checks that
+each parameterised Booking problem message has a stable `...Title` sibling.
+
 ## Permanent user deletion
 
 Permanent user deletion removes live Booking rows through
