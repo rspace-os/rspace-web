@@ -50,6 +50,7 @@ public class HibernateUtils {
         RSpaceLuceneAnalysisConfigurer.class.getName());
 
     settings.put(Environment.DIALECT, "org.hibernate.dialect.MySQLDialect");
+    settings.put(Environment.MAX_FETCH_DEPTH, "2");
     settings.put(Environment.SHOW_SQL, "true");
     settings.put(Environment.CURRENT_SESSION_CONTEXT_CLASS, "thread");
     settings.put(Environment.HBM2DDL_AUTO, "create-drop");
