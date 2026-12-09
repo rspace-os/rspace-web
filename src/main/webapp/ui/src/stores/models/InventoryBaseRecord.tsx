@@ -1799,7 +1799,7 @@ export default class InventoryBaseRecord
        * The owner's outcome is the answer. Another record sharing the link may
        * have started a retry that this copy leased while the owner's request failed.
        */
-      if (owner?.state === "rejected" && (owner.settledSeq ?? 0) > startSeq) {
+      if (owner?.link === link && owner.state === "rejected" && (owner.settledSeq ?? 0) > startSeq) {
         lease?.release();
         throw owner.error;
       }
