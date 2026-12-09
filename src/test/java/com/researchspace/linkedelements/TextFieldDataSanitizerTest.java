@@ -193,4 +193,13 @@ public class TextFieldDataSanitizerTest extends SpringTransactionalTest {
             && cleaned.contains("allow=\"encrypted-media *\""),
         "was: " + cleaned);
   }
+
+  @Test
+  public void leadingFramesetCannotSmuggleInAnInternalIframeParagraph() {
+    String smuggled =
+        "<frameset><p class=\"rsKnownIframeReplacement\""
+            + " data-src=\"javascript:alert(document.domain)\"></p>";
+    String cleaned = fieldDataSanitizer.cleanData(smuggled);
+    assertThat(cleaned).doesNotContain("<iframe").doesNotContain("javascript:");
+  }
 }

@@ -45,10 +45,6 @@
         var settingsKey = '${settingsKey}';
 
 
-        <c:if test="${not empty sessionScope.get(settingsKey)}">
-        var settingsObject = <c:out value="${sessionScope.get(settingsKey).toJson()}" escapeXml="false" />;
-        </c:if>
-
         var clientUISettingsPref = "${clientUISettingsPref}";
         var isDocumentEditor = false;
         <c:choose>

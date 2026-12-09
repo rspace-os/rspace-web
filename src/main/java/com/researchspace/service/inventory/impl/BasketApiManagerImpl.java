@@ -45,21 +45,17 @@ public class BasketApiManagerImpl implements BasketApiManager {
 
   @Override
   public ApiBasket getBasketById(Long basketId, User user) {
-    Basket basket = getIfExists(basketId);
+    Basket basket = getOwnedBasketOrThrow(basketId, user);
     return getApiBasketWithPopulatedContent(basket, user);
   }
 
-  public Basket getIfExists(Long basketId) {
-    Optional<Basket> dbLomOpt = basketDao.getSafeNull(basketId);
-    if (!dbLomOpt.isPresent()) {
-      throwBasketNotFoundException(basketId);
+  /* another user's basket is reported as missing, so a guessed id does not confirm it exists */
+  private Basket getOwnedBasketOrThrow(Long basketId, User user) {
+    Optional<Basket> basket = basketDao.getSafeNull(basketId);
+    if (basket.isEmpty() || !user.equals(basket.get().getOwner())) {
+      throw new NotFoundException(messages.getResourceNotFoundMessage("Basket", basketId));
     }
-    return dbLomOpt.get();
-  }
-
-  private void throwBasketNotFoundException(Long lomId) {
-    String msg = messages.getResourceNotFoundMessage("Basket", lomId);
-    throw new NotFoundException(msg);
+    return basket.get();
   }
 
   @Override
@@ -83,7 +79,7 @@ public class BasketApiManagerImpl implements BasketApiManager {
 
   @Override
   public ApiBasket updateApiBasket(ApiBasket basketUpdate, User user) {
-    Basket basket = getIfExists(basketUpdate.getId());
+    Basket basket = getOwnedBasketOrThrow(basketUpdate.getId(), user);
     if (StringUtils.isNotBlank(basketUpdate.getName())) {
       basket.setName(basketUpdate.getName());
     }
@@ -92,7 +88,7 @@ public class BasketApiManagerImpl implements BasketApiManager {
 
   @Override
   public ApiBasket addItemsToBasket(Long basketId, List<String> itemGlobalIds, User user) {
-    Basket basket = getIfExists(basketId);
+    Basket basket = getOwnedBasketOrThrow(basketId, user);
     addItemsToBasket(basket, itemGlobalIds, user);
     return getApiBasketWithPopulatedContent(basket, user);
   }
@@ -110,7 +106,7 @@ public class BasketApiManagerImpl implements BasketApiManager {
 
   @Override
   public ApiBasket removeItemsFromBasket(Long basketId, List<String> itemGlobalIds, User user) {
-    Basket basket = getIfExists(basketId);
+    Basket basket = getOwnedBasketOrThrow(basketId, user);
     if (itemGlobalIds != null) {
       for (String globalIdString : itemGlobalIds) {
         GlobalIdentifier globalId = new GlobalIdentifier(globalIdString);
@@ -137,7 +133,7 @@ public class BasketApiManagerImpl implements BasketApiManager {
 
   @Override
   public void deleteBasketById(Long basketId, User user) {
-    basketDao.remove(basketId);
+    basketDao.remove(getOwnedBasketOrThrow(basketId, user).getId());
   }
 
   @Override
@@ -150,9 +146,6 @@ public class BasketApiManagerImpl implements BasketApiManager {
       User user) {
 
     ApiBasket apiBasket = getBasketById(basketId, user);
-    if (apiBasket == null) {
-      throw new NotFoundException("Basket with id: " + basketId + " does not exist");
-    }
     List<InventoryRecord> children = new ArrayList<>();
     for (String globalIdString : apiBasket.getContentGlobalIds()) {
       children.add(

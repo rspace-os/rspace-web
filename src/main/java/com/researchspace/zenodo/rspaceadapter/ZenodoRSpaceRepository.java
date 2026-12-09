@@ -99,13 +99,11 @@ public class ZenodoRSpaceRepository implements IRepository, RepositoryConfigurer
 
   private List<RelatedIdentifier> getRelatedIdentifiers(SubmissionMetadata submissionMetadata) {
     List<RelatedIdentifier> relatedIdentifiers = new ArrayList<>();
-    // add related DmpDoi
-    if (submissionMetadata.getDmpDoi().isPresent()) {
+    for (String planLink : submissionMetadata.getDmpIdentifiers()) {
+      // Zenodo gets the plan page, not the plan's API address
+      String planPage = planLink.replace("/api/v1", "").replace("/api/v2", "");
       relatedIdentifiers.add(
-          new RelatedIdentifier(
-              submissionMetadata.getDmpDoi().get(),
-              "isDocumentedBy",
-              "publication-datamanagementplan"));
+          new RelatedIdentifier(planPage, "isDocumentedBy", "publication-datamanagementplan"));
     }
     // add related RAiD
     if (submissionMetadata.getOtherProperties() != null

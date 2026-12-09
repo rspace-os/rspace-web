@@ -5615,12 +5615,16 @@ export default interface Resources {
       },
       "dmp": {
         "errors": {
-          "bothArgosAndDmpToolEnabled": "DMPTool and Argos cannot both be enabled",
-          "dmpHasNoDoi": "The selected DMP doesn't have a DOI",
           "import": "Couldn't import DMP",
           "invalidLicenseUrl": "{0} is not a valid URL",
-          "list": "Couldn't list DMPs",
-          "selectedDmpNotFound": "Could not find the selected DMP"
+          "list": "Couldn't list DMPs"
+        },
+        "platformName": {
+          "argos": "Argos",
+          "dmpAssistant": "DMP Assistant",
+          "dmpOnline": "DMPonline",
+          "dmpTool": "DMPTool",
+          "dsw": "DSW / FAIR Wizard"
         }
       },
       "dmpAssistant": {
@@ -5644,8 +5648,10 @@ export default interface Resources {
           "downloadFile": "Couldn''t download DMP file for id: {0}",
           "getDetails": "Couldn''t get details of DMP with id: {0}",
           "loadUnavailable": "Unable to load your DMPs. For more information visit {0}",
-          "noAccessToken": "Access token isn't enabled - user must connect in Apps page",
-          "updateDoi": "Couldn''t update DMP with DOI: {0}"
+          "noAccessToken": "Access token isn't enabled - user must connect in Apps page.",
+          "relatedIdentifierRefused": "DMPTool refused the update (error {0}).",
+          "relatedIdentifierUnauthorised": "DMPTool refused the update because RSpace is no longer authorised. Reconnect DMPTool on the Apps page.",
+          "relatedIdentifierUnreachable": "DMPTool could not be reached."
         },
         "update": {
           "success": "DMP updated"
@@ -5873,7 +5879,8 @@ export default interface Resources {
         "submitFailed": "Submitting the deposit failed: {0}",
         "succeeded": "Deposit succeeded.",
         "unexplainedError": "an unexpected error occurred. Ask your administrator to check the server log.",
-        "uploaded": "Export uploaded to {0} successfully."
+        "uploaded": "Export uploaded to {0} successfully.",
+        "uploadedPlanLinksNotAdded": "Export uploaded to {0} successfully, but {1, plural, one {# plan link} other {# plan links}} could not be added to the dataset. You can add {1, plural, one {it} other {them}} to the dataset by hand."
       },
       "errors": {
         "appConfigElementSetNotFound": "No app config element set found for app {0}",
@@ -5940,6 +5947,7 @@ export default interface Resources {
           "changeGroupMemberRole": "Unauthorized attempt by {0} to change the role of user {1} in group {2}",
           "changeGroupPiEditPermission": "Unauthorized attempt by {0} to change {1}''s edit-all-work permission in group {2}",
           "changePiEditAllSetting": "Unauthorized attempt by {0} to change the PI edit-all-work setting in group {1}",
+          "changeSharePermission": "Unauthorized attempt by {0} to change share permission [{1}]",
           "changeUserEnabledState": "Unauthorized attempt by {0} to change a user''s enabled state",
           "createFolderIn": "Unauthorized attempt by {0} to create a folder in [{1}]",
           "createGroupWithoutCommunity": "Unauthorized attempt by {0} to create a group. Please ask to be assigned to a community.",
@@ -6038,6 +6046,7 @@ export default interface Resources {
       "invalidChars": "{0} is not an allowed character for {1}",
       "invalidDateFormat": "Invalid date format used.",
       "invalidDateFormattingString": "Invalid date formatting String used.",
+      "invalidFormFields": "Your request could not be processed. Please submit it using the form.",
       "invalidOrderByClause": "Invalid order by clause {0} - should be one of {1}",
       "invalidPassword": "Password must be between {0} and {1} characters. Numbers, letters, spaces and these special characters are allowed: !\"#$%&'()*+,-./:;<=>?@[]^_`'{'|'}'~",
       "invalidRole": "{0} is not a valid role name - must be one of {1}",
@@ -6125,7 +6134,6 @@ export default interface Resources {
         "structuredDocumentRequired": "only structured documents can be signed"
       },
       "signup": {
-        "invalidFields": "Your sign-up could not be processed. Please sign up using the form.",
         "rateLimited": "Too many sign-ups are being processed right now. Please try again in a moment."
       },
       "signupCode": {
@@ -6702,6 +6710,24 @@ export default interface Resources {
   "server.email.notifications": {
     "email": {
       "notification": {
+        "dmpUpdateCompleteNotification": {
+          "doiLink": "The DOI link for this deposit is <a href=\"{0}\">{0}</a>.",
+          "failedNoValue": "The plan could not be updated. {0}",
+          "identifierLink": "The persistent link for this deposit is <a href=\"{0}\">{0}</a>.",
+          "intro": "RSpace tried to add your deposit on \"{0}\" to {1, plural, one {the plan you selected} other {the plans you selected}}.",
+          "notConnected": "{0} is not connected, so the plan was not updated.",
+          "notSupported": "RSpace cannot yet update plans on {0}, so the plan was not updated.",
+          "nothingToSend": "{0} returned no link that RSpace could add to the plan, so nothing was added.",
+          "planHeading": "{0} ({1})",
+          "plansNotFound": "{0, plural, one {A plan you selected no longer exists, so it was not updated.} other {# plans you selected no longer exist, so they were not updated.}}",
+          "platformOff": "{0} is switched off, so the plan was not updated.",
+          "repositoryLink": "You can open your deposit on {0} at <a href=\"{1}\">{1}</a>.",
+          "unexpectedError": "An unexpected error occurred.",
+          "unknownSource": "RSpace does not know which service this plan came from, so it was not updated.",
+          "updateFailed": "RSpace could not update {1, plural, one {the plan you selected} other {the plans you selected}} after your deposit on \"{0}\". You can add the deposit to {1, plural, one {it} other {them}} by hand.",
+          "valueFailed": "<a href=\"{0}\">{0}</a> could not be added. {1} You can add this link to the plan by hand.",
+          "valueWritten": "<a href=\"{0}\">{0}</a> was added to the plan."
+        },
         "exportCompleteNotification": {
           "archiveSummary": "{0, plural, =0 {No records were exported.} one {The archive includes # record.} other {The archive includes # records.}}",
           "archiveSummaryWithNfs": "{0, plural, =0 {No records were exported} one {The archive includes # record} other {The archive includes # records}}{1, plural, =0 {. No filestore links were included} one { and # linked filestore item} other { and # linked filestore items}}{2, plural, =0 {.} one {.<br/><br/># filestore link was not included.} other {.<br/><br/># filestore links were not included.}}",
@@ -8945,9 +8971,8 @@ export default interface Resources {
       "wrongLinkNotice": "We are sorry, it appears you have the wrong link or the link you have is to a document which is no longer published."
     },
     "publishIsDisabled": {
-      "disabledNotice": "Sorry - Admin has disabled all public documents.",
-      "heading": "Public Documents are disabled",
-      "recordLabel": "Publication disabled"
+      "disabledNotice": "Sorry, this published content is no longer available.",
+      "heading": "Published content is not available"
     },
     "remindUsernameEmailSent": {
       "sentNotice": "Your username has been sent to {0}.",
@@ -10083,6 +10108,7 @@ export default interface Resources {
       "stoichiometry": {
         "copyMoleculeFailed": "Problem saving molecule from SMILES during stoichiometry copy",
         "deleteFailed": "Error deleting stoichiometry with id {0}",
+        "idMismatch": "Stoichiometry id {0} in the request body does not match stoichiometryId {1}",
         "moleculeInfoUnavailable": "Couldn't retrieve molecule info for provided structure",
         "moleculeNotFound": "Molecule ID {0} not found in existing stoichiometry molecules.",
         "recordIdRequired": "recordId must be provided",
@@ -11041,6 +11067,111 @@ export default interface Resources {
       }
     }
   },
+  "valibot": {
+    "base64": "Invalid Base64: Received {received}",
+    "bic": "Invalid BIC: Received {received}",
+    "bytes": "Invalid bytes: Expected {expected} but received {received}",
+    "check": "Invalid input: Received {received}",
+    "checkAsync": "Invalid input: Received {received}",
+    "checkItems": "Invalid item: Received {received}",
+    "checkItemsAsync": "Invalid item: Received {received}",
+    "codePoints": "Invalid code points: Expected {expected} but received {received}",
+    "creditCard": "Invalid credit card: Received {received}",
+    "cuid2": "Invalid Cuid2: Received {received}",
+    "decimal": "Invalid decimal: Received {received}",
+    "digits": "Invalid digits: Received {received}",
+    "domain": "Invalid domain: Received {received}",
+    "email": "Invalid email: Received {received}",
+    "emoji": "Invalid emoji: Received {received}",
+    "empty": "Invalid length: Expected {expected} but received {received}",
+    "endsWith": "Invalid end: Expected {expected} but received {received}",
+    "entries": "Invalid entries: Expected {expected} but received {received}",
+    "everyItem": "Invalid item: Received {received}",
+    "excludes": "Invalid content: Expected {expected} but received {received}",
+    "finite": "Invalid finite: Received {received}",
+    "graphemes": "Invalid graphemes: Expected {expected} but received {received}",
+    "gtValue": "Invalid value: Expected {expected} but received {received}",
+    "guard": "Invalid input: Received {received}",
+    "hash": "Invalid hash: Received {received}",
+    "hexColor": "Invalid hex color: Received {received}",
+    "hexadecimal": "Invalid hexadecimal: Received {received}",
+    "imei": "Invalid IMEI: Received {received}",
+    "includes": "Invalid content: Expected {expected} but received {received}",
+    "integer": "Invalid integer: Received {received}",
+    "ip": "Invalid IP: Received {received}",
+    "ipv4": "Invalid IPv4: Received {received}",
+    "ipv6": "Invalid IPv6: Received {received}",
+    "isbn": "Invalid ISBN: Received {received}",
+    "isoDate": "Invalid date: Received {received}",
+    "isoDateTime": "Invalid date-time: Received {received}",
+    "isoDateTimeSecond": "Invalid date-time-second: Received {received}",
+    "isoTime": "Invalid time: Received {received}",
+    "isoTimeSecond": "Invalid time-second: Received {received}",
+    "isoTimestamp": "Invalid timestamp: Received {received}",
+    "isoWeek": "Invalid week: Received {received}",
+    "isrc": "Invalid ISRC: Received {received}",
+    "jwsCompact": "Invalid JWS compact: Received {received}",
+    "ksuid": "Invalid KSUID: Received {received}",
+    "length": "Invalid length: Expected {expected} but received {received}",
+    "ltValue": "Invalid value: Expected {expected} but received {received}",
+    "mac": "Invalid MAC: Received {received}",
+    "mac48": "Invalid 48-bit MAC: Received {received}",
+    "mac64": "Invalid 64-bit MAC: Received {received}",
+    "maxBytes": "Invalid bytes: Expected {expected} but received {received}",
+    "maxCodePoints": "Invalid code points: Expected {expected} but received {received}",
+    "maxEntries": "Invalid entries: Expected {expected} but received {received}",
+    "maxGraphemes": "Invalid graphemes: Expected {expected} but received {received}",
+    "maxLength": "Invalid length: Expected {expected} but received {received}",
+    "maxSize": "Invalid size: Expected {expected} but received {received}",
+    "maxValue": "Invalid value: Expected {expected} but received {received}",
+    "maxWords": "Invalid words: Expected {expected} but received {received}",
+    "mimeType": "Invalid MIME type: Expected {expected} but received {received}",
+    "minBytes": "Invalid bytes: Expected {expected} but received {received}",
+    "minCodePoints": "Invalid code points: Expected {expected} but received {received}",
+    "minEntries": "Invalid entries: Expected {expected} but received {received}",
+    "minGraphemes": "Invalid graphemes: Expected {expected} but received {received}",
+    "minLength": "Invalid length: Expected {expected} but received {received}",
+    "minSize": "Invalid size: Expected {expected} but received {received}",
+    "minValue": "Invalid value: Expected {expected} but received {received}",
+    "minWords": "Invalid words: Expected {expected} but received {received}",
+    "multipleOf": "Invalid multiple: Expected {expected} but received {received}",
+    "nanoid": "Invalid Nano ID: Received {received}",
+    "nonEmpty": "Invalid length: Expected {expected} but received {received}",
+    "notBytes": "Invalid bytes: Expected {expected} but received {received}",
+    "notCodePoints": "Invalid code points: Expected {expected} but received {received}",
+    "notEntries": "Invalid entries: Expected {expected} but received {received}",
+    "notGraphemes": "Invalid graphemes: Expected {expected} but received {received}",
+    "notLength": "Invalid length: Expected {expected} but received {received}",
+    "notSize": "Invalid size: Expected {expected} but received {received}",
+    "notValue": "Invalid value: Expected {expected} but received {received}",
+    "notValues": "Invalid value: Expected {expected} but received {received}",
+    "notWords": "Invalid words: Expected {expected} but received {received}",
+    "octal": "Invalid octal: Received {received}",
+    "parseBoolean": "Invalid boolean: Expected {expected} but received {received}",
+    "parseJson": "Invalid JSON: Received {received}",
+    "partialCheck": "Invalid input: Received {received}",
+    "rawCheck": "Invalid input: Received {received}",
+    "rawTransform": "Invalid input: Received {received}",
+    "regex": "Invalid format: Expected {expected} but received {received}",
+    "rfcEmail": "Invalid email: Received {received}",
+    "safeInteger": "Invalid safe integer: Received {received}",
+    "schema": "Invalid type: Expected {expected} but received {received}",
+    "size": "Invalid size: Expected {expected} but received {received}",
+    "slug": "Invalid slug: Received {received}",
+    "someItem": "Invalid item: Received {received}",
+    "startsWith": "Invalid start: Expected {expected} but received {received}",
+    "stringifyJson": "Invalid JSON: Received {received}",
+    "toBigint": "Invalid bigint: Received {received}",
+    "toDate": "Invalid date: Received {received}",
+    "toNumber": "Invalid number: Received {received}",
+    "toString": "Invalid string: Received {received}",
+    "ulid": "Invalid ULID: Received {received}",
+    "url": "Invalid URL: Received {received}",
+    "uuid": "Invalid UUID: Received {received}",
+    "value": "Invalid value: Expected {expected} but received {received}",
+    "values": "Invalid value: Expected {expected} but received {received}",
+    "words": "Invalid words: Expected {expected} but received {received}"
+  },
   "workspace": {
     "export": {
       "dialog": {
@@ -11239,7 +11370,12 @@ export default interface Resources {
         },
         "dmp": {
           "associateLabel": "Associate export with a Data Management Plans (DMPs)",
-          "zenodoLimit": "Only one DMP can be associated with an export to Zenodo."
+          "warning": {
+            "notConnected": "{platform} is not connected, so this plan will not be updated.",
+            "notSupported": "RSpace cannot yet update plans on {platform}, so this plan will not be updated.",
+            "platformOff": "{platform} is switched off, so this plan will not be updated.",
+            "unknownSource": "RSpace does not know which service this plan came from, so it will not be updated."
+          }
         },
         "dryad": {
           "abstract": "Add an abstract",

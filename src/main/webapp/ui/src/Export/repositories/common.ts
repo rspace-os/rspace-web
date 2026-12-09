@@ -7,6 +7,9 @@
  * components.
  */
 
+import type { DMPUserInternalId, Plan } from "@/eln-dmp-integration/linkedPlan";
+import type { Tag } from "./Tags";
+
 /**
  * The definition of a person when collecting metadata such as author and
  * contact.
@@ -15,26 +18,6 @@ export type Person = {
   uniqueName: string;
   email: string;
   type: string;
-};
-
-/**
- * The Id of DMP, according to the service from which is originated.
- */
-type DMPId = number | string;
-
-/**
- * The Id of DMP, according to RSpace.
- */
-export type DMPUserInternalId = number;
-
-/**
- * A definition of a DMP, for the purposes of selecting one to attach to a
- * deposit to a repository.
- */
-export type Plan = {
-  dmpId: DMPId;
-  dmpTitle: string;
-  dmpUserInternalId: DMPUserInternalId;
 };
 
 /**
@@ -85,23 +68,73 @@ export type StandardValidations = {
   subject: boolean;
 };
 
-export const DEFAULT_REPO_CONFIG = {
-  repoChoice: 0,
+/**
+ * The repository part of the export request, as the backend's
+ * RepoDepositConfig reads it.
+ */
+export type RepoDetails = {
+  repoChoice: number;
+  appName: string;
+  depositToRepository: boolean;
+  repoCfg: unknown;
+  selectedDMPs: Array<DMPUserInternalId>;
   meta: {
-    title: "",
-    description: "",
-    subject: "",
-    licenseName: "",
-    authors: [] as Array<Person>,
-    contacts: [] as Array<Person>,
-    publish: false as boolean,
-    otherProperties: {},
-  },
-  depositToRepository: false as boolean,
-  exportToRaid: false,
+    title: string;
+    description: string;
+    subject: string;
+    licenseName: string;
+    licenseUrl: string;
+    authors: Array<Person>;
+    contacts: Array<Person>;
+    publish: boolean;
+    otherProperties: { metadataLanguage?: string; funder?: string };
+    tags: Array<Tag>;
+  };
+  exportToRaid: boolean;
 };
 
-export type RepoDetails = typeof DEFAULT_REPO_CONFIG;
+/**
+ * Every answer the Repository step collects. The export dialog owns this
+ * object so that the answers survive the step being left and returned to;
+ * the request sent to the server is built from it only when the user exports.
+ */
+export type RepositoryForm = {
+  repoChoice: number;
+  title: string;
+  description: string;
+  subject: string;
+  /** Licences are remembered by name because each repository lists its own. */
+  licenseName: string;
+  publish: boolean;
+  authors: Array<Person>;
+  contacts: Array<Person>;
+  otherProperties: { metadataLanguage?: string; funder?: string };
+  tags: Array<Tag>;
+  tagsStatus: "notLoaded" | "loading" | "loaded";
+  linkDMP: boolean;
+  selectedPlans: Array<DMPUserInternalId>;
+  exportToRaid: boolean;
+};
+
+/** The repoChoice when the chosen repository left a refreshed list, so the user must choose again. */
+export const NO_REPOSITORY_CHOSEN = -1;
+
+export const DEFAULT_REPOSITORY_FORM: RepositoryForm = {
+  repoChoice: 0,
+  title: "",
+  description: "",
+  subject: "",
+  licenseName: "",
+  publish: false,
+  authors: [],
+  contacts: [],
+  otherProperties: {},
+  tags: [],
+  tagsStatus: "notLoaded",
+  linkDMP: false,
+  selectedPlans: [],
+  exportToRaid: false,
+};
 
 /*
  * The backend's RepoDepositMeta requires authors, contacts and a subject for

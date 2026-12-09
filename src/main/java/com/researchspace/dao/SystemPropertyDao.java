@@ -53,6 +53,13 @@ public interface SystemPropertyDao extends GenericDao<SystemPropertyValue, Long>
   List<SystemPropertyValue> getAllByCommunity(Long communityId);
 
   /**
+   * Retrieves every community's {@link SystemPropertyValue} for the given property
+   *
+   * @param systemPropertyName the {@link SystemProperty}'s unique name
+   */
+  List<SystemPropertyValue> getAllCommunityValues(String systemPropertyName);
+
+  /**
    * Deletes {@link SystemPropertyValue} with foreign key to Community
    *
    * @param communityId

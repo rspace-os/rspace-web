@@ -18,7 +18,7 @@ class EmailTemplateI18nTest {
   void groupInvitationAcceptedRendersI18nText() {
     Map<String, Object> model = new HashMap<>();
     model.put("status", "COMPLETED");
-    model.put("user", new FakeUser("Jane Doe", "jane@example.com"));
+    model.put("userFullName", "Jane Doe");
     model.put("groupType", "lab group");
     model.put("groupName", "Smith Lab");
     String out = templates.render("groupInvitationAccepted.vm", model);
@@ -31,8 +31,9 @@ class EmailTemplateI18nTest {
   void recordWitnessedDeclinedRendersI18nText() {
     Map<String, Object> model = new HashMap<>();
     model.put("status", "REJECTED");
-    model.put("user", new FakeUser("Jane Doe", "jane@example.com"));
-    model.put("record", new FakeRecord("Experiment 1"));
+    model.put("userFullName", "Jane Doe");
+    model.put("userEmail", "jane@example.com");
+    model.put("recordName", "Experiment 1");
     String out = templates.render("recordWitnessed.vm", model);
     assertTrue(
         out.contains(
@@ -128,18 +129,6 @@ class EmailTemplateI18nTest {
 
     public Long getId() {
       return 99L;
-    }
-  }
-
-  public static class FakeRecord {
-    private final String name;
-
-    FakeRecord(String name) {
-      this.name = name;
-    }
-
-    public String getName() {
-      return name;
     }
   }
 

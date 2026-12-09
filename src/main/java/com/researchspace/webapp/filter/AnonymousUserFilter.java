@@ -1,7 +1,6 @@
 package com.researchspace.webapp.filter;
 
-import com.researchspace.model.User;
-import com.researchspace.session.SessionAttributeUtils;
+import com.researchspace.model.RecordGroupSharing;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -11,7 +10,6 @@ import java.util.Arrays;
 import java.util.List;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.shiro.SecurityUtils;
-import org.apache.shiro.session.Session;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 /**
@@ -45,9 +43,8 @@ public class AnonymousUserFilter extends OncePerRequestFilter {
       }
     }
     if (urlNotAllowedForAnonymous) {
-      Session session = SecurityUtils.getSubject().getSession();
-      User user = session != null ? (User) session.getAttribute(SessionAttributeUtils.USER) : null;
-      if (user != null && user.isAnonymousGuestAccount()) {
+      // The principal, not the session's cached User: signing in the guest does not cache it.
+      if (RecordGroupSharing.ANONYMOUS_USER.equals(SecurityUtils.getSubject().getPrincipal())) {
         // current jquery manipulation of the public page still results in requests to the non
         // public urls
         // being made, as well. Its not an error, so logging at debug to avoid swamping the logs.

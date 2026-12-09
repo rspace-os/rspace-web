@@ -1,5 +1,4 @@
 import * as Parsers from "./parsers";
-import Result from "./result";
 
 /**
  * This script contains various common general-purpose error classes and utility
@@ -49,13 +48,9 @@ export class InvalidLocalStorageState extends Error {
 }
 
 /**
- * Get the error message from either an Axios response object, an generic Error,
- * or else the passed fallback.
- *
- * @arg error     Anything, and if it is an Axios response or an Error then the
- *                message is extracted.
- * @arg fallback  The value returned if `error` is neither an Axios response
- *                nor an Error
+ * Read the message from an Axios response or from the error itself, including
+ * errors created in another JavaScript realm. Use the fallback when neither
+ * supplies a string message.
  * @example
  *   getErrorMessage(new Error("example"), "Unknown reason")
  */
@@ -63,9 +58,7 @@ export function getErrorMessage(error: unknown, fallback: string): string {
   return Parsers.objectPath(["response", "data", "message"], error)
     .orElseTry(() => Parsers.objectPath(["response", "data", "exceptionMessage"], error))
     .flatMap(Parsers.isString)
-    .orElseTry(() =>
-      Parsers.isObject(error).flatMap((e) => (e instanceof Error ? Result.Ok(e.message) : Result.Error<string>([]))),
-    )
+    .orElseTry(() => Parsers.objectPath(["message"], error).flatMap(Parsers.isString))
     .orElse(fallback);
 }
 

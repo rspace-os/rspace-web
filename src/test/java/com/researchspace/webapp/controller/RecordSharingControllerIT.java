@@ -1,9 +1,11 @@
 package com.researchspace.webapp.controller;
 
+import static com.researchspace.core.testutil.CoreTestUtils.getRandomName;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.researchspace.Constants;
@@ -23,6 +25,7 @@ import com.researchspace.testutils.RealTransactionSpringTestBase;
 import java.security.Principal;
 import java.util.Collections;
 import java.util.List;
+import org.apache.shiro.authz.AuthorizationException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -278,5 +281,27 @@ public class RecordSharingControllerIT extends RealTransactionSpringTestBase {
         EditStatus.CANNOT_EDIT_NO_PERMISSION,
         recordMgr.requestRecordEdit(
             setup.structuredDocument.getId(), setup.user, anySessionTracker()));
+  }
+
+  @Test
+  public void onlyUsersWhoCanShareTheRecordCanChangeSharePermission() throws Exception {
+    GroupSetUp setup = setUpDocumentGroupForPIUserAndShareRecord();
+    recordSharingCtrller.list(model, mockPrincipal, createPagCrit());
+    Long shareId = getListOfSharedRecords().get(0).getId();
+    assertNull(
+        recordSharingCtrller.updatePermissions(mockPrincipal, shareId, "read").getErrorMsg());
+
+    User outsider = createAndSaveUser(getRandomName(10));
+    initUser(outsider);
+    for (User caller : List.of(setup.user, outsider)) {
+      logoutAndLoginAs(caller);
+      assertThrows(
+          AuthorizationException.class,
+          () -> recordSharingCtrller.updatePermissions(caller::getUsername, shareId, "write"));
+    }
+
+    logoutAndLoginAs(piUser);
+    recordSharingCtrller.list(model, mockPrincipal, createPagCrit());
+    assertEquals(PermissionType.READ, getListOfSharedRecords().get(0).getPermType());
   }
 }

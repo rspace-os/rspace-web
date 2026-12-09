@@ -24,6 +24,7 @@ import com.researchspace.archive.model.IArchiveExportConfig;
 import com.researchspace.model.EcatMediaFile;
 import com.researchspace.model.dtos.RaidGroupAssociationDTO;
 import com.researchspace.model.record.StructuredDocument;
+import com.researchspace.model.repository.PlanReference;
 import com.researchspace.service.RoRService;
 import com.researchspace.service.archive.ExportImport;
 import edu.kit.datamanager.ro_crate.RoCrate;
@@ -52,8 +53,11 @@ import java.text.SimpleDateFormat;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.Date;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import lombok.SneakyThrows;
 import org.apache.commons.io.FileUtils;
 import org.apache.commons.lang3.StringUtils;
@@ -301,6 +305,7 @@ public class RoCrateHandler {
         ContextualEntityBuilder raidContext = createRaidContextEntity(aconfig);
         roCrate.addContextualEntity(raidContext.build());
       }
+      addLinkedPlans(roCrate, aconfig.getLinkedPlans());
       RootDataEntity rde = roCrate.getRootDataEntity();
       // Recommended to be a DOI - change this to be a DOI if we ever have one for RSpace instances
       rde.addProperty(IDENTIFIER, aconfig.getArchivalMeta().getSource());
@@ -320,6 +325,47 @@ public class RoCrateHandler {
       folderRoCrateWriter.save(roCrate, exportContext.getArchiveAssmblyFlder().getPath());
       replaceSingleKeyWordsInRoCrate(exportContext);
     }
+  }
+
+  /**
+   * Adds a {@code CreativeWork} entity per plan, numbered as in the manifest, an {@code
+   * Organization} per distinct platform as its publisher, and links the plans from the root with
+   * {@code subjectOf}. Local ids are used because two plans can share a link.
+   */
+  static void addLinkedPlans(RoCrate roCrate, List<PlanReference> plans) {
+    if (plans.isEmpty()) {
+      return;
+    }
+    Set<String> platformIds = new HashSet<>();
+    List<String> planIds = new ArrayList<>();
+    for (int i = 0; i < plans.size(); i++) {
+      PlanReference plan = plans.get(i);
+      String planId = "#dmp-" + (i + 1);
+      ContextualEntityBuilder entity =
+          new ContextualEntityBuilder()
+              .setId(planId)
+              .addType("CreativeWork")
+              .addProperty("additionalType", "OutputManagementPlan")
+              .addProperty("name", StringUtils.defaultString(plan.title()));
+      if (plan.hasIdentifier()) {
+        entity.addProperty(IDENTIFIER, plan.identifier());
+        entity.addProperty("url", plan.identifier());
+      }
+      if (StringUtils.isNotBlank(plan.platformName())) {
+        String platformId = "#dmp-platform-" + plan.source().name();
+        entity.addIdProperty("publisher", platformId);
+        if (platformIds.add(platformId)) {
+          roCrate.addContextualEntity(
+              new OrganizationEntity.OrganizationEntityBuilder()
+                  .setId(platformId)
+                  .addProperty("name", plan.platformName())
+                  .build());
+        }
+      }
+      roCrate.addContextualEntity(entity.build());
+      planIds.add(planId);
+    }
+    roCrate.getRootDataEntity().addIdListProperties("subjectOf", planIds);
   }
 
   @NotNull
@@ -367,8 +413,7 @@ public class RoCrateHandler {
    * @param exportContext
    * @throws IOException
    */
-  private static void replaceSingleKeyWordsInRoCrate(ExportContext exportContext)
-      throws IOException {
+  static void replaceSingleKeyWordsInRoCrate(ExportContext exportContext) throws IOException {
     File writtenJson = new File(exportContext.getArchiveAssmblyFlder(), "ro-crate-metadata.json");
     FileInputStream inputStream = new FileInputStream(writtenJson);
     StringBuilder resultStringBuilder = new StringBuilder();
@@ -376,7 +421,7 @@ public class RoCrateHandler {
     try (BufferedReader br = new BufferedReader(new InputStreamReader(inputStream))) {
       String line;
       while ((line = br.readLine()) != null) {
-        if (line.indexOf("keywords") != -1 && line.indexOf('[') == -1) {
+        if (line.trim().startsWith("\"keywords\" :") && line.indexOf('[') == -1) {
           replaceRoCrate = true;
           String singleKeyword = line.replace("\"keywords\" :", "");
           singleKeyword = singleKeyword.substring(0, singleKeyword.length() - 1);

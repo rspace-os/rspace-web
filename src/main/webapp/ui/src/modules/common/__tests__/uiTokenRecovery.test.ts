@@ -4,21 +4,16 @@ import { server } from "@/__tests__/mswServer";
 import axios from "@/common/axios";
 import { getStoredToken, saveStoredToken } from "@/modules/common/utils/auth";
 import { fetchWithUiToken, isUiApiUrl } from "@/modules/common/utils/fetchWithUiToken";
+import { pageLocation } from "@/modules/common/utils/pageLocation";
 
 afterEach(() => {
   document.getElementById("public_document_view")?.remove();
-  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 function stubLocation() {
-  const assign = vi.fn();
-  const reload = vi.fn();
-  vi.stubGlobal("location", {
-    href: window.location.href,
-    origin: window.location.origin,
-    assign,
-    reload,
-  });
+  const assign = vi.spyOn(pageLocation, "assign").mockImplementation(() => {});
+  const reload = vi.spyOn(pageLocation, "reload").mockImplementation(() => {});
   return { assign, reload };
 }
 
@@ -619,7 +614,7 @@ test("a valid-token identity check in flight does not suppress another token's r
 });
 
 test("a request made after the page is gone is not treated as a UI API request", () => {
-  vi.stubGlobal("location", undefined);
+  vi.spyOn(pageLocation, "current").mockReturnValue(undefined);
 
   expect(isUiApiUrl("/api/v1/test-read")).toBe(false);
 });

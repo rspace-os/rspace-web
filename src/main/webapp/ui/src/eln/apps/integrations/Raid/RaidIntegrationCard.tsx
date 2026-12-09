@@ -16,6 +16,7 @@ import { useTranslation } from "react-i18next";
 import { LOGO_COLOR } from "@/assets/branding/raid";
 import { useBroadcastChannel } from "@/modules/common/hooks/broadcast";
 import TransRichText from "@/modules/common/i18n/TransRichText";
+import { getErrorMessage } from "@/util/error";
 import { Optional } from "@/util/optional";
 import RaidIcon from "../../../../assets/branding/raid/logo.svg";
 import AlertContext, { mkAlert } from "../../../../stores/contexts/Alert";
@@ -120,7 +121,7 @@ const RaidIntegrationCard = ({ integrationState, update }: RaidArgs) => {
           mkAlert({
             variant: "error",
             title: t("integrations.raid.alerts.disconnectError", { alias }),
-            message: e instanceof Error ? e.message : JSON.stringify(e),
+            message: getErrorMessage(e, t("common:apiErrors.unknown")),
           }),
         );
       }
@@ -147,7 +148,7 @@ const RaidIntegrationCard = ({ integrationState, update }: RaidArgs) => {
           mkAlert({
             variant: "error",
             title: t("integrations.raid.alerts.deleteError", { alias }),
-            message: e instanceof Error ? e.message : JSON.stringify(e),
+            message: getErrorMessage(e, t("common:apiErrors.unknown")),
           }),
         );
       }
@@ -187,7 +188,7 @@ const RaidIntegrationCard = ({ integrationState, update }: RaidArgs) => {
           mkAlert({
             variant: "error",
             title: t("integrations.raid.alerts.addError", { alias }),
-            message: e instanceof Error ? e.message : JSON.stringify(e),
+            message: getErrorMessage(e, t("common:apiErrors.unknown")),
           }),
         );
       }

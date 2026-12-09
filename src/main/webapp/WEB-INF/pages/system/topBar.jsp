@@ -32,11 +32,13 @@
 			<shiro:hasRole name="ROLE_SYSADMIN">
 				<li class="divider"></li>
 
-				<li>
-					<a id="performanceGraph" href="/monitoring" target="_blank">
-						<spring:message code="system.performance.button.label" />
-					</a>
-				</li>
+				<c:if test="${applicationScope.monitoringPageAvailable}">
+					<li>
+						<a id="performanceGraph" href="/monitoring" target="_blank">
+							<spring:message code="system.performance.button.label" />
+						</a>
+					</li>
+				</c:if>
 				<li>
 					<a id="supportLink" href="/system/support"><spring:message code="system.support.button.label" /></a>
 				</li>

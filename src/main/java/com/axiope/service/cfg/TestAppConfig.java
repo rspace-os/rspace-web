@@ -238,9 +238,10 @@ public class TestAppConfig extends BaseConfig {
   }
 
   @Bean(name = "figshareRepository")
+  @Scope(ConfigurableBeanFactory.SCOPE_PROTOTYPE)
   public IRepository figshareRepository() {
     FigshareRSpaceRepository rc = new FigshareRSpaceRepository();
-    log.info("Setting in repository implementation " + rc);
+    log.debug("Setting in repository implementation {}", rc);
     return rc;
   }
 
@@ -250,9 +251,10 @@ public class TestAppConfig extends BaseConfig {
    * @return the repository adapter
    */
   @Bean(name = "dryadRepository")
+  @Scope(ConfigurableBeanFactory.SCOPE_PROTOTYPE)
   public IRepository dryadRepository() {
     DryadRSpaceRepository rc = new DryadRSpaceRepository();
-    log.info("Setting in repository implementation {}", rc);
+    log.debug("Setting in repository implementation {}", rc);
     return rc;
   }
 }

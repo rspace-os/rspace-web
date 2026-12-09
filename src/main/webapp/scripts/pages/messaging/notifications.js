@@ -198,11 +198,36 @@ $(document).ready(function() {
 	});
 });
 
+// Notification and message text is escaped on the page. It may hold server-built links and
+// line breaks, so it is shown as HTML, but only the tags HTMLCleaner keeps for messages.
+var MESSAGE_HTML_ALLOWED = {
+	ALLOWED_TAGS: ['a', 'b', 'blockquote', 'br', 'cite', 'code', 'dd', 'dl', 'dt', 'em', 'i', 'li',
+		'ol', 'p', 'pre', 'q', 'small', 'span', 'strike', 'strong', 'sub', 'sup', 'u', 'ul'],
+	ALLOWED_ATTR: ['href', 'target', 'rel'],
+	// Bootstrap's click handlers read data-* attributes as selectors, which jQuery can build HTML from.
+	ALLOW_DATA_ATTR: false,
+	ALLOW_ARIA_ATTR: false
+};
+
+// Runs once per element: a second pass would read the shown text as markup.
+function renderMessageHtml(element) {
+	var message$ = $(element);
+	if (message$.attr('data-message-rendered')) {
+		return;
+	}
+	message$.html(DOMPurify.sanitize(message$.text(), MESSAGE_HTML_ALLOWED));
+	message$.attr('data-message-rendered', 'true');
+}
+
+function renderMessageListHtml() {
+	$('.messageContent').each(function () {
+		renderMessageHtml(this);
+	});
+}
+
 function unescapeMessageContent(){
-	$('#notificationListContents').find('.msgContent').each(function (index){
-		var currHTml = $(this).html();
-		var unescapedMsg = RS.unescape(currHTml);
-		$(this).html(unescapedMsg);
+	$('#notificationListContents').find('.msgContent').each(function () {
+		renderMessageHtml(this);
 	});
 }
 
