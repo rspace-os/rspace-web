@@ -101,7 +101,7 @@ describe("FilestoreLinkedDocumentsPanel", () => {
     await expect.element(page.getByText("No Linked Documents", { exact: true })).toBeVisible();
     await expect.element(page.getByRole("heading", { name: "Linked Documents" })).toBeVisible();
     expect(page.getByRole("grid").elements()).toHaveLength(0);
-    await expect.element(page.getByRole("status")).toBeEmptyDOMElement();
+    await expect.element(page.getByRole("status")).toHaveTextContent("No linked documents found");
     await expectNoAxeViolations();
   });
 });

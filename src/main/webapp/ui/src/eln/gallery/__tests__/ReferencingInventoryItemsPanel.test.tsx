@@ -73,7 +73,7 @@ describe("ReferencingInventoryItemsPanel (a file stored in the Gallery)", () => 
     expect(screen.queryByRole("grid")).not.toBeInTheDocument();
     respond();
     expect(await screen.findByText("gallery:referencingInventoryItems.noRows")).toBeInTheDocument();
-    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+    expect(screen.getByRole("status")).toHaveTextContent("gallery:referencingInventoryItems.loadedStatus");
   });
 
   it("shows an empty result as text under the heading, without a grid", async () => {
