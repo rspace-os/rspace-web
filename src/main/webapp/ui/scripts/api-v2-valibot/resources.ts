@@ -8,10 +8,10 @@ import { filteredWhereOperations } from "./filters.ts";
 import {
   componentRefName,
   isReference,
-  operationsOf,
+  operations,
   orvalOperationName,
   orvalQueryKeyName,
-  parseOpenApiDocument,
+  resolveComponent,
   responsesOf,
 } from "./openapi.ts";
 
@@ -52,10 +52,9 @@ interface ParameterObject {
 }
 
 function runtimeFieldNamespaces(document: OpenApiDocument, parameters: unknown[], path: string): string[] {
-  const components = (document.components?.parameters ?? {}) as Record<string, ParameterObject>;
   const pathParameters = (parameters as ParameterObject[])
-    .map((entry) => (entry.$ref ? components[entry.$ref.split("/").at(-1) ?? ""] : entry))
-    .filter((parameter) => parameter?.in === "path");
+    .map((entry) => resolveComponent(document, entry, "parameters"))
+    .filter((parameter) => parameter.in === "path");
   const values = pathParameters.length === 1 ? pathParameters[0].schema?.enum : undefined;
   if (!values?.length || !values.every((value) => typeof value === "string"))
     throw new Error(`${path}: RUNTIME_FIELDS operation needs one path parameter with a string enum`);
@@ -64,28 +63,26 @@ function runtimeFieldNamespaces(document: OpenApiDocument, parameters: unknown[]
 
 export function collectionOperations(document: OpenApiDocument): Map<string, Map<Slot, ResourceOperation>> {
   const resources = new Map<string, Map<Slot, ResourceOperation>>();
-  for (const [path, item] of Object.entries(document.paths ?? {})) {
-    for (const [, operation] of operationsOf(item)) {
-      const kind = operation["x-rspace-operation"];
-      if (kind === "CUSTOM") continue;
-      if (typeof kind !== "string" || !Object.hasOwn(slots, kind))
-        throw new Error(`${path}: ${kind == null ? "Untagged operation" : `Unknown operation kind ${kind}`}`);
-      const slot = slots[kind as Kind];
-      if (!operation.operationId || !operation.tags?.length) throw new Error(`Invalid resource operation: ${path}`);
-      for (const resource of operation.tags) {
-        const entries = resources.get(resource) ?? new Map<Slot, ResourceOperation>();
-        if (entries.has(slot)) throw new Error(`Duplicate slot ${resource}.${slot}`);
-        const tag = getTagKey(resource);
-        entries.set(slot, {
-          id: operation.operationId,
-          file: `./${tag}/${tag}.ts`,
-          read: reads.has(slot),
-          ...(slot === "runtimeFields"
-            ? { namespaces: runtimeFieldNamespaces(document, operation.parameters ?? [], path) }
-            : {}),
-        });
-        resources.set(resource, entries);
-      }
+  for (const [path, , operation] of operations(document)) {
+    const kind = operation["x-rspace-operation"];
+    if (kind === "CUSTOM") continue;
+    if (typeof kind !== "string" || !Object.hasOwn(slots, kind))
+      throw new Error(`${path}: ${kind == null ? "Untagged operation" : `Unknown operation kind ${kind}`}`);
+    const slot = slots[kind as Kind];
+    if (!operation.operationId || !operation.tags?.length) throw new Error(`Invalid resource operation: ${path}`);
+    for (const resource of operation.tags) {
+      const entries = resources.get(resource) ?? new Map<Slot, ResourceOperation>();
+      if (entries.has(slot)) throw new Error(`Duplicate slot ${resource}.${slot}`);
+      const tag = getTagKey(resource);
+      entries.set(slot, {
+        id: operation.operationId,
+        file: `./${tag}/${tag}.ts`,
+        read: reads.has(slot),
+        ...(slot === "runtimeFields"
+          ? { namespaces: runtimeFieldNamespaces(document, operation.parameters ?? [], path) }
+          : {}),
+      });
+      resources.set(resource, entries);
     }
   }
   return resources;
@@ -161,19 +158,17 @@ interface ReadSchema {
 /** The component schema each resource's READ operation returns, keyed like the registry and sorted by resource. */
 export function readSchemas(document: OpenApiDocument): Map<string, ReadSchema> {
   const result = new Map<string, ReadSchema>();
-  for (const [path, item] of Object.entries(document.paths ?? {})) {
-    for (const [, operation] of operationsOf(item)) {
-      if (operation["x-rspace-operation"] !== "READ") continue;
-      const resource = operation.tags?.[0];
-      const response = responsesOf(operation).find(([status]) => status === "200")?.[1];
-      const readSchema = isReference(response) ? undefined : response?.content?.["application/json"]?.schema;
-      const name = isReference(readSchema) ? componentRefName(readSchema.$ref) : undefined;
-      const schema = name === undefined ? undefined : document.components?.schemas?.[name];
-      if (!resource || name === undefined || typeof schema !== "object")
-        throw new Error(`${path}: READ operation without a referenced read schema`);
-      if (result.has(resource)) throw new Error(`Duplicate READ operation for ${resource}`);
-      result.set(resource, { name, schema });
-    }
+  for (const [path, , operation] of operations(document)) {
+    if (operation["x-rspace-operation"] !== "READ") continue;
+    const resource = operation.tags?.[0];
+    const response = responsesOf(operation).find(([status]) => status === "200")?.[1];
+    const readSchema = isReference(response) ? undefined : response?.content?.["application/json"]?.schema;
+    const name = isReference(readSchema) ? componentRefName(readSchema.$ref) : undefined;
+    const schema = name === undefined ? undefined : document.components?.schemas?.[name];
+    if (!resource || name === undefined || typeof schema !== "object")
+      throw new Error(`${path}: READ operation without a referenced read schema`);
+    if (result.has(resource)) throw new Error(`Duplicate READ operation for ${resource}`);
+    result.set(resource, { name, schema });
   }
   return new Map(sortBy([...result], [([resource]) => resource]));
 }
@@ -230,18 +225,9 @@ export type ApiV2GuaranteedReadFields = {
   return biomeFormat(source, "guaranteedReadFields.ts");
 }
 
-export async function generateResourceFile(input: string, output: string): Promise<void> {
-  const document = parseOpenApiDocument(await readFile(input, "utf8"));
+export async function generateResourceFile(document: OpenApiDocument, output: string): Promise<void> {
   const source = await generateResources(document, (file) => readFile(resolve(output, file), "utf8"));
   await writeFile(resolve(output, "apiV2Resources.ts"), source);
   await writeFile(resolve(output, "guaranteedReadFields.ts"), generateGuaranteedReadFields(document));
   await writeFile(resolve(output, "apiV2ReadSchemas.ts"), generateReadSchemas(document));
-}
-
-if (import.meta.main) {
-  const ui = resolve(import.meta.dirname, "../..");
-  await generateResourceFile(
-    resolve(ui, "src/modules/common/api/v2/openapi.generated.json"),
-    resolve(ui, "src/modules/common/api/v2/generated"),
-  );
 }
