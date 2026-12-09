@@ -26,13 +26,12 @@ import java.util.ResourceBundle;
 import java.util.Set;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
-import org.springframework.context.annotation.Profile;
 import org.springframework.core.io.ClassPathResource;
-import org.springframework.stereotype.Service;
 
-/** Default initializer for example content in user folders, for production releases. */
-@Service("contentInitializer")
-@Profile({"prod", "prod-test"})
+/**
+ * Default initializer for example content in user folders, for production releases. Registered as
+ * the {@code contentInitializer} bean by {@code ProductionConfig}.
+ */
 public class ProdContentInitializerManager extends AbstractContentInitializer
     implements IContentInitializer {
 

@@ -18,13 +18,16 @@ import com.researchspace.service.Broadcaster;
 import com.researchspace.service.CommunicationManager;
 import com.researchspace.service.GlobalInitManager;
 import com.researchspace.service.IApplicationInitialisor;
+import com.researchspace.service.IContentInitializer;
 import com.researchspace.service.IMediaFactory;
 import com.researchspace.service.RemoteLicenseService;
 import com.researchspace.service.impl.CommunicationManagerImpl;
+import com.researchspace.service.impl.ContentInitializerForDevRunManager;
 import com.researchspace.service.impl.DeveloperGroupSetup;
 import com.researchspace.service.impl.EcatMediaFactory;
 import com.researchspace.service.impl.GlobalInitManagerImpl;
 import com.researchspace.service.impl.LicenseServerChecker;
+import com.researchspace.service.impl.ProdContentInitializerManager;
 import com.researchspace.service.impl.license.NoCheckLicenseService;
 import com.researchspace.spring.taskexecutors.ShiroThreadBindingSubjectThreadPoolExecutor;
 import com.researchspace.webapp.filter.EASERemoteUserPolicy;
@@ -69,7 +72,22 @@ public class ProductionConfig extends BaseConfig {
   @Value("${figshare.licenses.path:}")
   private String figshareLicensesPath;
 
+  /** Dev only: gives new users the example content of the legacy {@code run} profile. */
+  @Value("${rs.dev.seedData:false}")
+  private boolean seedDevData;
+
   private @Autowired TaskExecutorConfig taskExecutorConfig;
+
+  /** Chooses the example content new users get; the built-ins unless rs.dev.seedData is true. */
+  @Bean(name = "contentInitializer")
+  public IContentInitializer contentInitializer() {
+    if (!seedDevData) {
+      return new ProdContentInitializerManager();
+    }
+    ContentInitializerForDevRunManager initializer = new ContentInitializerForDevRunManager();
+    initializer.setAddProductionBuiltIns(true);
+    return initializer;
+  }
 
   @Bean()
   public CommunicationManager communicationManager() {
