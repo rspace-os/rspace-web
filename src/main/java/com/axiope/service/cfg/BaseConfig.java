@@ -1205,7 +1205,6 @@ public abstract class BaseConfig {
    * @return the repository adapter
    */
   @Bean(name = "zenodoRepository")
-  @Scope(ConfigurableBeanFactory.SCOPE_PROTOTYPE)
   public IRepository zenodoRepository() {
     ZenodoRSpaceRepository rc = new ZenodoRSpaceRepository();
     log.debug("Setting in repository implementation {}", rc);
@@ -1218,7 +1217,6 @@ public abstract class BaseConfig {
    * @return the repository adapter
    */
   @Bean(name = "digitalCommonsDataRepository")
-  @Scope(ConfigurableBeanFactory.SCOPE_PROTOTYPE)
   public IRepository digitalCommonsDataRepository() {
     DigitalCommonsDataRepository rc = new DigitalCommonsDataRepository();
     log.debug("Setting in repository implementation {}", rc);

@@ -2,7 +2,6 @@ package com.axiope.service.cfg;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.researchspace.repository.spi.IRepository;
@@ -20,8 +19,6 @@ import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 
 public class RepositoryFactoryTest extends SpringTransactionalTest {
@@ -32,12 +29,6 @@ public class RepositoryFactoryTest extends SpringTransactionalTest {
   public void testIsPrototype() {
     assertTrue(repoFactory.getRepository() != null);
     assertFalse(repoFactory.getRepository() == repoFactory.getRepository());
-  }
-
-  @ParameterizedTest
-  @ValueSource(strings = {"zenodoRepository", "digitalCommonsDataRepository"})
-  public void eachLookupGetsItsOwnAdapter(String beanName) {
-    assertNotSame(repoFactory.getRepository(beanName), repoFactory.getRepository(beanName));
   }
 
   @Test

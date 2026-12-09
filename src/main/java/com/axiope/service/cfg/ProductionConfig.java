@@ -226,7 +226,6 @@ public class ProductionConfig extends BaseConfig {
    * @return the repository adapter
    */
   @Bean(name = "figshareRepository")
-  @Scope(ConfigurableBeanFactory.SCOPE_PROTOTYPE)
   public IRepository figshareRepository() {
     FigshareRSpaceRepository repo = new FigshareRSpaceRepository();
     try {
@@ -255,7 +254,6 @@ public class ProductionConfig extends BaseConfig {
    * @return the repository adapter
    */
   @Bean(name = "dryadRepository")
-  @Scope(ConfigurableBeanFactory.SCOPE_PROTOTYPE)
   public IRepository dryadRepository() {
     DryadRSpaceRepository repo = new DryadRSpaceRepository();
     logSettingRepositoryImplementation(repo);
