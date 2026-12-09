@@ -106,6 +106,10 @@ export function resolveCollectionConfig<
     if ((field.type === "array" || field.type === "object") && field.form !== false && !field.form?.component) {
       throw new Error(`${field.type} field ${field.name} needs a custom editor or form: false`);
     }
+    // Without a cell renderer, a row of objects would show as "[object Object]".
+    if ((field.type === "array" || field.type === "object") && field.list !== false && !field.list?.renderCell) {
+      throw new Error(`${field.type} field ${field.name} needs a list renderCell or list: false`);
+    }
     if (resolvedFieldsByName.has(field.name)) throw new Error(`Duplicate field: ${field.name}`);
     if (field.labelKey === undefined && field.label === undefined && field.derivedLabel === undefined) {
       throw new Error(`Field needs a labelKey, label or derivedLabel: ${field.name}`);

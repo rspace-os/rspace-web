@@ -319,13 +319,20 @@ type ChildField = FieldConfig<Record<string, unknown>>;
 /**
  * The API declares each child's type and constraints; the collection config supplies what users read: labels,
  * descriptions and option labels. A child keeps the declared constraints and takes a configured child of the same
- * type as its presentation; a child of another type takes only the configured label.
+ * type as its presentation; a child of another type takes only the configured label. As at the top level, a child
+ * either side marks read-only stays read-only, and the config's default and row bounds apply where the API declares
+ * none. A configured child the API does not declare is a configuration error.
  */
 function withConfiguredChildren(
   parentName: string,
   declared: readonly ChildField[],
   configured: readonly ChildField[],
 ): ChildField[] {
+  const undeclared = configured.filter((own) => !declared.some((child) => child.name === own.name));
+  if (undeclared.length > 0)
+    throw new Error(
+      `Collection config fields are not declared by the API: ${undeclared.map((own) => `${parentName}.${own.name}`).join(", ")}`,
+    );
   return declared.map((child) => {
     const own = configured.find((candidate) => candidate.name === child.name);
     if (!own) return child;
@@ -338,16 +345,16 @@ function withConfiguredChildren(
       ...own,
       required: child.required,
       nullable: child.nullable,
-      readOnly: child.readOnly,
-      defaultValue: child.defaultValue,
+      readOnly: own.readOnly || child.readOnly,
+      defaultValue: child.defaultValue ?? own.defaultValue,
       writeConstraints: child.writeConstraints,
     };
     if (merged.type === "text" && child.type === "text") return { ...merged, maximumLength: child.maximumLength };
     if ((merged.type === "array" || merged.type === "object") && (child.type === "array" || child.type === "object"))
       return {
         ...merged,
-        minRows: child.minRows,
-        maxRows: child.maxRows,
+        minRows: child.minRows ?? merged.minRows,
+        maxRows: child.maxRows ?? merged.maxRows,
         fields: withConfiguredChildren(name, child.fields, merged.fields),
       };
     return merged;
