@@ -1,6 +1,7 @@
 package com.researchspace.service.impl;
 
 import static org.apache.commons.collections4.ListUtils.removeAll;
+import static org.apache.commons.text.StringEscapeUtils.escapeHtml4;
 
 import com.ibm.icu.text.ListFormatter;
 import com.researchspace.core.util.ListFormatUtils;
@@ -30,12 +31,12 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Future;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.collections4.ListUtils;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.scheduling.annotation.AsyncResult;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -261,7 +262,10 @@ public class AutoshareManagerImpl implements AutoshareManager {
           sysnotify(
               groupMember,
               messages.getMessage(
-                  messageKey, new Object[] {subject.getFullName(), targetGroup.getDisplayName()}));
+                  messageKey,
+                  new Object[] {
+                    escapeHtml4(subject.getFullName()), escapeHtml4(targetGroup.getDisplayName())
+                  }));
         }
       }
     }
@@ -301,7 +305,7 @@ public class AutoshareManagerImpl implements AutoshareManager {
     String notificationMessage = createNotificationMessage(targetAutoshareStatus, result);
     sysnotify(subject, notificationMessage);
 
-    return new AsyncResult<>(result);
+    return CompletableFuture.completedFuture(result);
   }
 
   public String createNotificationMessage(
@@ -328,7 +332,7 @@ public class AutoshareManagerImpl implements AutoshareManager {
               targetAutoshareStatus
                   ? "autoshare.notification.partialFailureEnabled"
                   : "autoshare.notification.partialFailureDisabled",
-              new Object[] {StringAbbreviationUtils.abbreviate(failures, 255)});
+              new Object[] {escapeHtml4(StringAbbreviationUtils.abbreviate(failures, 255))});
     } else {
       String exceptions =
           ListFormatUtils.formatList(
@@ -338,7 +342,7 @@ public class AutoshareManagerImpl implements AutoshareManager {
               targetAutoshareStatus
                   ? "autoshare.notification.mayHaveFailedEnabled"
                   : "autoshare.notification.mayHaveFailedDisabled",
-              new Object[] {StringAbbreviationUtils.abbreviate(exceptions, 255)});
+              new Object[] {escapeHtml4(StringAbbreviationUtils.abbreviate(exceptions, 255))});
     }
 
     return notificationMessage;

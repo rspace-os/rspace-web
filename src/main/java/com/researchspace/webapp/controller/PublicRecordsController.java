@@ -12,7 +12,7 @@ import com.researchspace.model.User;
 import com.researchspace.model.dtos.SharedRecordSearchCriteria;
 import com.researchspace.model.preference.Preference;
 import com.researchspace.service.RecordSharingManager;
-import com.researchspace.service.SystemPropertyManager;
+import com.researchspace.service.SystemPropertyName;
 import com.researchspace.service.SystemPropertyPermissionManager;
 import java.io.IOException;
 import java.util.List;
@@ -40,7 +40,6 @@ public class PublicRecordsController extends BaseController {
   private static final String USER_LOGGED_IN = "user_logged_in";
 
   private @Autowired RecordSharingManager recShareMgr;
-  @Autowired private SystemPropertyManager systemPropertyManager;
   @Autowired private SystemPropertyPermissionManager systemPropertyPermissionManager;
 
   @GetMapping("publishedDocuments")
@@ -60,14 +59,6 @@ public class PublicRecordsController extends BaseController {
     return populateAndShowManageView(model, u, pagCrit, PUBLIC_PUBLISHED_RECORDS_LIST);
   }
 
-  private boolean getPublishAllowedBySysAdmin() {
-    return systemPropertyManager
-        .getAllSysadminPropertiesAsMap()
-        .get("public_sharing")
-        .getValue()
-        .equals("ALLOWED");
-  }
-
   @GetMapping("publishedDocuments/sort")
   public ModelAndView publicViewOfPublicLinkList(
       Model model,
@@ -82,7 +73,10 @@ public class PublicRecordsController extends BaseController {
   @GetMapping("/ajax/publishedDocuments/allowed")
   @ResponseBody
   public AjaxReturnObject<Boolean> isPublishAllowed() {
-    return new AjaxReturnObject<>(getPublishAllowedBySysAdmin(), null);
+    return new AjaxReturnObject<>(
+        systemPropertyPermissionManager.isPropertyAllowedAnywhere(
+            SystemPropertyName.PUBLIC_SHARING.getPropertyName()),
+        null);
   }
 
   private User doShareManageSetup(
@@ -109,17 +103,7 @@ public class PublicRecordsController extends BaseController {
             sharedRecs.getTotalPages(), sharedRecs.getPageNumber(), urlGn);
     model.addAttribute("paginationList", listings);
     model.addAttribute("numberRecords", sharedRecs.getHitsPerPage());
-    List<RecordGroupSharing> published = sharedRecs.getResults();
-    for (RecordGroupSharing publishedRecord : published) {
-      User publisher = publishedRecord.getSharedBy();
-      if (!getPublishAllowedBySysAdmin()
-          || !systemPropertyPermissionManager.isPropertyAllowed(publisher, "public_sharing")) {
-        String publicationDisabled = getText("publishIsDisabled.recordLabel");
-        publishedRecord.setPublicationSummary(publicationDisabled);
-        publishedRecord.getShared().setName(publicationDisabled);
-      }
-    }
-    model.addAttribute(SHARED_RECORDS_ATTR_NAME, published);
+    model.addAttribute(SHARED_RECORDS_ATTR_NAME, sharedRecs.getResults());
 
     Map<String, PaginationObject> sortableHeaders =
         PaginationUtil.generateOrderByLinks(null, urlGn, "name", "sharee", "creationDate");

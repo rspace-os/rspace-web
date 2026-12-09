@@ -71,8 +71,19 @@
     <include relativeToChangelogFile="true" file="changeLog-rsdev-1326.xml"/>
     <include relativeToChangelogFile="true" file="changeLog-rsdev-1236.xml"/>
     <include relativeToChangelogFile="true" file="changeLog-rsdev-1577.xml"/>
+    <include relativeToChangelogFile="true" file="changeLog-rsdev-1659.xml"/>
+    <include relativeToChangelogFile="true" file="changeLog-rsdev-1658.xml"/>
 
     <include relativeToChangelogFile="true" file="changeLog-user-preference-unique.xml"/>
+    <include relativeToChangelogFile="true" file="changeLog-notification-message-text.xml"/>
+    <include relativeToChangelogFile="true" file="changeLog-rsdev-1438.xml"/>
+    <include relativeToChangelogFile="true" file="changeLog-rsdev-1657.xml"/>
+    <include relativeToChangelogFile="true" file="changeLog-rsdev-1734.xml"/>
+    <include relativeToChangelogFile="true" file="changeLog-rsdev-1736.xml"/>
+
+    <include relativeToChangelogFile="true" file="changeLog-communication-sequences.xml"/>
+    <include relativeToChangelogFile="true" file="changeLog-rsdev-1735-remove-egnyte.xml"/>
+    <include relativeToChangelogFile="true" file="changeLog-rsdev-1664.xml"/>
     <include relativeToChangelogFile="true" file="changeLog-user-group-unique.xml"/>
 
   <!-- These two run last: recurring-changeLog.xml (runAlways diagnostics / batch re-init) then

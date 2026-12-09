@@ -86,7 +86,7 @@ public class SlackMessageSender extends AbstractExternalWebhookMessageSender
       ResponseEntity<String> rc, URI uri, MessageDetails message, User subject) {
     log.info(
         "Message sent with response code {} by {} [{}]",
-        rc.getStatusCodeValue(),
+        rc.getStatusCode().value(),
         subject.getUsername(),
         subject.getId());
     analyticsMgr.trackChatApp(subject, "message_post", AnalyticsEvent.SLACK_USED);

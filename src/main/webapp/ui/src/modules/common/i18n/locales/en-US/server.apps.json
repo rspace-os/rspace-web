@@ -14,10 +14,16 @@
     },
     "dmp": {
       "errors": {
-        "bothArgosAndDmpToolEnabled": "DMPTool and Argos cannot both be enabled",
         "import": "Couldn't import DMP",
         "invalidLicenseUrl": "{0} is not a valid URL",
         "list": "Couldn't list DMPs"
+      },
+      "platformName": {
+        "argos": "Argos",
+        "dmpAssistant": "DMP Assistant",
+        "dmpOnline": "DMPonline",
+        "dmpTool": "DMPTool",
+        "dsw": "DSW / FAIR Wizard"
       }
     },
     "dmpAssistant": {
@@ -41,8 +47,10 @@
         "downloadFile": "Couldn''t download DMP file for id: {0}",
         "getDetails": "Couldn''t get details of DMP with id: {0}",
         "loadUnavailable": "Unable to load your DMPs. For more information visit {0}",
-        "noAccessToken": "Access token isn't enabled - user must connect in Apps page",
-        "updateDoi": "Couldn''t update DMP with DOI: {0}"
+        "noAccessToken": "Access token isn't enabled - user must connect in Apps page.",
+        "relatedIdentifierRefused": "DMPTool refused the update (error {0}).",
+        "relatedIdentifierUnauthorised": "DMPTool refused the update because RSpace is no longer authorised. Reconnect DMPTool on the Apps page.",
+        "relatedIdentifierUnreachable": "DMPTool could not be reached."
       },
       "update": {
         "success": "DMP updated"
@@ -53,7 +61,9 @@
         "credentials": "Cannot access the server using the supplied API key",
         "project": "Error retrieving DSW project",
         "projects": "Error getting DSW projects",
-        "serverUrl": "Cannot access the specified server URL"
+        "redirect": "The saved DSW URL redirects to a different address. Check it, for example http instead of https.",
+        "serverUrl": "Cannot access the specified server URL",
+        "versionCheck": "Could not check the version of the DSW server at the saved URL. Check the URL, or try again later."
       }
     },
     "dialogTitles": {
@@ -77,14 +87,6 @@
       "notFoundByProperty": "App could not be identified for property {0}",
       "requestSupport": "There is a problem with your request, please contact support.",
       "updateConfigSetNotPermitted": "Not permitted to update this AppConfig set"
-    },
-    "egnyte": {
-      "errors": {
-        "authenticationFailed": "Couldn't authenticate with provided credentials.",
-        "credentialsRequired": "Egnyte username and password must be provided.",
-        "invalidAccessToken": "Received un-workable Egnyte access token for provided credentials.",
-        "invalidDomainUrl": "Egnyte Domain URL must be an http:// or https:// address."
-      }
     },
     "fieldmark": {
       "errors": {
@@ -134,6 +136,11 @@
         "notConnected": "You are not connected to OMERO. Connect from the Apps page.",
         "rejectedCredentials": "OMERO rejected these credentials. Check your username and password.",
         "unknownServer": "RSpace is configured for an OMERO server named \"{0}\", which this OMERO instance does not offer. Please contact an administrator."
+      }
+    },
+    "protocolsio": {
+      "errors": {
+        "disabled": "protocols.io is not enabled."
       }
     },
     "raid": {
@@ -188,15 +195,6 @@
       "closeWindowNotice": "You may now close this window.",
       "defaultTitle": "RSpace connection result",
       "title": "Connected"
-    },
-    "egnyte": {
-      "connectionSetup": {
-        "credentialsPrompt": "Please provide your Egnyte credential so RSpace can access your account.",
-        "passwordPlaceholder": "Egnyte Password",
-        "skipConfigLink": "Skip Egnyte configuration, go to Workspace",
-        "title": "Connect to Egnyte",
-        "usernamePlaceholder": "Egnyte Username"
-      }
     },
     "msoffice": {
       "officeView": {
@@ -273,8 +271,22 @@
   },
   "repository": {
     "connection": {
+      "checkSettings": "Test connection failed - please check settings.",
       "failed": "Failed! {0}",
+      "failedWithReason": "Test connection failed - {0}",
+      "ok": "Test connection OK!",
       "success": "Success! {0}"
+    },
+    "deposit": {
+      "failed": "Deposit to {0} failed: {1}",
+      "figshareArticleNotCreated": "Deposit to Figshare failed: Figshare could not create the article.",
+      "published": "Deposit succeeded and the item was published.",
+      "publishFailed": "Deposit succeeded, but publishing failed: {0}",
+      "submitFailed": "Submitting the deposit failed: {0}",
+      "succeeded": "Deposit succeeded.",
+      "unexplainedError": "an unexpected error occurred. Ask your administrator to check the server log.",
+      "uploaded": "Export uploaded to {0} successfully.",
+      "uploadedPlanLinksNotAdded": "Export uploaded to {0} successfully, but {1, plural, one {# plan link} other {# plan links}} could not be added to the dataset. You can add {1, plural, one {it} other {them}} to the dataset by hand."
     },
     "errors": {
       "appConfigElementSetNotFound": "No app config element set found for app {0}",

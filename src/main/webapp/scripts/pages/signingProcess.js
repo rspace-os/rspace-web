@@ -1,3 +1,8 @@
+function witnessCheckboxHtml(user) {
+	return "<label><input class='witnesses' type='checkbox' value='" + RS.escapeHtml(user.username) + "'> "
+		+ RS.escapeHtml(user.fullName) + " (" + RS.escapeHtml(user.email) + ") </label>";
+}
+
 function initSignDialog(dialogTitle) {
     $(document).ready(function () {
         RS.switchToBootstrapButton();
@@ -26,7 +31,7 @@ function initSignDialog(dialogTitle) {
     				var users = result.data;
     				var htmlList = "";
     				$.each(users, function( index, value ) {
-    					htmlList += "<label><input class='witnesses' type='checkbox' value="+value.username+"> "+value.fullName +" (" +value.email+") </label>";
+    					htmlList += witnessCheckboxHtml(value);
     				});
     				$("#witnessesList").append(htmlList);
     			});

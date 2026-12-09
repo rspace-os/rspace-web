@@ -7,6 +7,7 @@ import TransRichText from "@/modules/common/i18n/TransRichText";
 import ApiService from "../../common/InvApiService";
 import { decodeTagString, encodeTagString } from "../../components/Tags/ParseEncodedTagStrings";
 import { allAreValid, IsInvalid, IsValid, type ValidationResult } from "../../components/ValidatingSubmitButton";
+import { isSameFilestoreTarget } from "../../Inventory/components/Fields/Link/linkTarget";
 import type { SortProperty } from "../../Inventory/components/Tables/SortableProperty";
 import { getErrorMessage } from "../../util/error";
 import { capImageAt1MB } from "../../util/images";
@@ -22,7 +23,7 @@ import type { BarcodeRecord, PersistedBarcodeAttrs } from "../definitions/Barcod
 import { type GlobalId, globalIdDefinitions, type Id } from "../definitions/BaseRecord";
 import type { Location } from "../definitions/Container";
 import type { HasEditableFields, HasUneditableFields } from "../definitions/Editable";
-import type { ExtraField, ExtraFieldAttrs } from "../definitions/ExtraField";
+import type { ExtraField, ExtraFieldAttrs, ExtraInventoryLink } from "../definitions/ExtraField";
 import type { Factory } from "../definitions/Factory";
 import type { SharedWithGroup } from "../definitions/Group";
 import type { Identifier, IdentifierAttrs } from "../definitions/Identifier";
@@ -532,11 +533,7 @@ export default class InventoryBaseRecord
         type: "text" | "number" | "link";
         newFieldRequest: boolean;
         deleteFieldRequest: boolean;
-        link?: {
-          relationType: string;
-          targetGlobalId: string;
-          versionPin: number | null;
-        };
+        link?: ExtraInventoryLink;
       } = {
         name: ef.name,
         content: ef.content,
@@ -551,6 +548,7 @@ export default class InventoryBaseRecord
           targetGlobalId: ef.link.targetGlobalId,
           versionPin: ef.link.versionPin ?? null,
         };
+        if (ef.link.filestoreTarget) base.link.filestoreTarget = ef.link.filestoreTarget;
       }
       return base;
     });
@@ -1326,11 +1324,7 @@ export default class InventoryBaseRecord
     updatedField: {
       name: string;
       type: string;
-      link?: {
-        relationType: string;
-        targetGlobalId: string;
-        versionPin: number | null;
-      };
+      link?: ExtraInventoryLink;
     },
   ) {
     const field = this.extraFields.find((ef) => ef.name === oldFieldName);
@@ -1363,7 +1357,8 @@ export default class InventoryBaseRecord
         (existingLink !== null &&
           existingLink.relationType === incomingLink.relationType &&
           existingLink.targetGlobalId === incomingLink.targetGlobalId &&
-          (existingLink.versionPin ?? null) === (incomingLink.versionPin ?? null));
+          (existingLink.versionPin ?? null) === (incomingLink.versionPin ?? null) &&
+          isSameFilestoreTarget(existingLink.filestoreTarget, incomingLink.filestoreTarget));
       const areEqual = isEqual(pick(field, ["name", "type"]), pick(updatedField, ["name", "type"])) && linkUnchanged;
       if (areEqual) {
         field.setAttributes(attrs);

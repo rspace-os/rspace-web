@@ -84,7 +84,9 @@ import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
 import org.springframework.validation.ValidationUtils;
 import org.springframework.validation.Validator;
+import org.springframework.web.bind.WebDataBinder;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.InitBinder;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -165,16 +167,39 @@ public class GroupController extends BaseController {
   }
 
   /**
-   * Saves a group with users
+   * The create-group form binds onto the Group entity, so bind only the fields the form posts. The
+   * attribute is not named "group" because addUser binds that name and needs the group id.
+   */
+  @InitBinder("newGroup")
+  void restrictNewGroupFields(WebDataBinder binder) {
+    binder.setAllowedFields("displayName", "pis", "groupOwners", "groupType", "memberString");
+  }
+
+  /**
+   * Creates a new group with users. Never updates an existing group.
    *
-   * @param group
-   * @param errors
-   * @return
-   * @throws AuthorizationException if user can't edit given group
+   * @throws AuthorizationException if user can't create the group
    */
   @PostMapping("admin")
-  public String createGroup(@ModelAttribute("group") Group group, BindingResult errors, Model model)
+  public String createGroup(
+      @ModelAttribute("newGroup") Group group, BindingResult errors, Model model)
       throws AuthorizationException {
+
+    Session session = SecurityUtils.getSubject().getSession();
+    User groupCreator = (User) session.getAttribute(SessionAttributeUtils.USER);
+    List<String> blockedGroupFields = blockedFields(group, errors);
+    if (!blockedGroupFields.isEmpty()) {
+      SECURITY_LOG.warn(
+          "Create-group request by {} tried to set Group fields the form does not expose, which"
+              + " were not bound: {}",
+          groupCreator.getUsername(),
+          String.join(", ", blockedGroupFields));
+    }
+    if (triesToSetIdOrVersion(blockedGroupFields)) {
+      errors.reject("errors.invalidFormFields");
+      loadUsers(model);
+      return EDIT_GROUP_VIEW_NAME;
+    }
 
     ValidationUtils.invokeValidator(groupValidator, group, errors);
     if (errors.hasErrors()) {
@@ -182,8 +207,6 @@ public class GroupController extends BaseController {
       return EDIT_GROUP_VIEW_NAME;
     }
 
-    Session session = SecurityUtils.getSubject().getSession();
-    User groupCreator = (User) session.getAttribute(SessionAttributeUtils.USER);
     permissionUtils.assertIsPermitted(group, PermissionType.CREATE, groupCreator, "edit group");
 
     List<User> users = new ArrayList<>();
@@ -212,7 +235,7 @@ public class GroupController extends BaseController {
       group.setOwner(groupCreator);
     }
 
-    group = groupCreationStrategy.createAndSaveGroup(group, groupCreator, users);
+    group = groupCreationStrategy.saveNewGroup(group, groupCreator, users);
     return "redirect:/groups/view/" + group.getId();
   }
 

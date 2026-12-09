@@ -162,6 +162,13 @@ public class S3NfsClient extends NfsAbstractClient implements WritableNfsClient 
     return null;
   }
 
+  @Override
+  public boolean isFolder(NfsTarget nfsTarget) {
+    S3FolderContentItem item =
+        s3Utilities.getObjectDetails(stripStartAndEndSlashFromPath(nfsTarget.getPath()));
+    return item != null && item.isFolder();
+  }
+
   @NotNull
   private static NfsResourceDetails getNfsResourceDetailsFromContentItem(
       S3FolderContentItem contentItem, String path) {

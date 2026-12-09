@@ -150,6 +150,14 @@ public class StoichiometryServiceImpl implements StoichiometryService {
       throw new AuthorizationException(
           "User does not have write permissions on document containing stoichiometry");
     }
+    // the manager writes the table named in the DTO, so it must be the one checked above
+    Long bodyId = stoichiometryUpdateDTO.getId();
+    if (bodyId != null && bodyId != stoichiometryId) {
+      throw new StoichiometryException(
+          messages.getMessage(
+              "errors.stoichiometry.idMismatch", new Object[] {bodyId, stoichiometryId}));
+    }
+    stoichiometryUpdateDTO.setId(stoichiometryId);
 
     return stoichiometryManager.update(stoichiometryUpdateDTO, user);
   }

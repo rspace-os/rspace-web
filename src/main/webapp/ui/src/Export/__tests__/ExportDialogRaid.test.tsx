@@ -36,26 +36,26 @@ const makeState = (overrides: Partial<typeof DEFAULT_STATE> = {}) => ({
     ...DEFAULT_STATE.exportSelection,
     exportIds: ["1", "2"],
   },
-  repositoryConfig: {
-    ...DEFAULT_STATE.repositoryConfig,
+  repositoryForm: {
+    ...DEFAULT_STATE.repositoryForm,
   },
   ...overrides,
 });
 
-const renderExportDialogRaid = (stateOverrides: Partial<typeof DEFAULT_STATE> = {}, updateRepoConfig = vi.fn()) =>
+const renderExportDialogRaid = (stateOverrides: Partial<typeof DEFAULT_STATE> = {}, updateRepositoryForm = vi.fn()) =>
   render(
     <ThemeProvider theme={materialTheme}>
-      <ExportDialogRaid state={makeState(stateOverrides)} updateRepoConfig={updateRepoConfig} />
+      <ExportDialogRaid state={makeState(stateOverrides)} updateRepositoryForm={updateRepositoryForm} />
     </ThemeProvider>,
   );
 
 const renderExportDialogRaidWithRealI18n = async (
   stateOverrides: Partial<typeof DEFAULT_STATE> = {},
-  updateRepoConfig = vi.fn(),
+  updateRepositoryForm = vi.fn(),
 ) => {
   return renderWithRealI18n(
     <ThemeProvider theme={materialTheme}>
-      <ExportDialogRaid state={makeState(stateOverrides)} updateRepoConfig={updateRepoConfig} />
+      <ExportDialogRaid state={makeState(stateOverrides)} updateRepositoryForm={updateRepositoryForm} />
     </ThemeProvider>,
     { resources: { workspace: workspaceEn }, defaultNS: "workspace" },
   );
@@ -180,9 +180,9 @@ describe("ExportDialogRaid", () => {
       }),
     );
 
-    const updateRepoConfig = vi.fn();
+    const updateRepositoryForm = vi.fn();
 
-    await renderExportDialogRaidWithRealI18n({}, updateRepoConfig);
+    await renderExportDialogRaidWithRealI18n({}, updateRepositoryForm);
 
     const alert = screen.getByRole("alert");
     expect(alert).toBeInTheDocument();
@@ -196,6 +196,6 @@ describe("ExportDialogRaid", () => {
     const toggle = screen.getByRole("checkbox", { name: "Report to RAiD" });
     await user.click(toggle);
 
-    expect(updateRepoConfig).toHaveBeenCalledWith(expect.objectContaining({ exportToRaid: true }));
+    expect(updateRepositoryForm).toHaveBeenCalledWith({ exportToRaid: true });
   });
 });

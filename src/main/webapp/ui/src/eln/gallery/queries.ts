@@ -1,13 +1,16 @@
 import { useQuery } from "@tanstack/react-query";
+import * as v from "valibot";
 import axios from "@/common/axios";
+import useOauthToken from "@/hooks/auth/useOauthToken";
 import { INVENTORY_PREFIX_ICON_DATA, prefixOf } from "@/Inventory/components/Fields/Link/iconForGlobalId";
 import i18n from "@/modules/common/i18n";
+import { parseOrThrow } from "@/modules/common/queries/parseOrThrow";
 import { getLinkedDocuments as fetchLinkedDocuments } from "@/modules/workspace/linkedRecords";
-import type { PrivateLinkedRecordsByOwner } from "@/modules/workspace/schema";
+import type { LinkedRecords, PrivateLinkedRecordsByOwner, ReadableLinkedRecord } from "@/modules/workspace/schema";
 import type { LinkableRecord } from "../../stores/definitions/LinkableRecord";
 import * as Parsers from "../../util/parsers";
 import Result from "../../util/result";
-import { type GalleryFile, idToString } from "./useGalleryListing";
+import { type GalleryFile, idToString, type RemoteFile } from "./useGalleryListing";
 
 /**
  * Both desktop and mobile info panels remain mounted in the responsive layout. This keeps a
@@ -47,6 +50,8 @@ const GALLERY_FILE_PREFIX = "GL";
 export const galleryQueryKeys = {
   all: ["rspace.gallery"] as const,
   linkedDocuments: (fileId: string) => [...galleryQueryKeys.all, "linkedDocuments", fileId] as const,
+  filestoreLinkedDocuments: (filestoreId: string, remotePath: string) =>
+    [...galleryQueryKeys.all, "filestoreLinkedDocuments", filestoreId, remotePath] as const,
   referencingInventoryItems: (globalId: string | null) =>
     [...galleryQueryKeys.all, "referencingInventoryItems", globalId] as const,
 };
@@ -87,7 +92,10 @@ export type LinkedDocuments = {
  * caller cannot read. Those are surfaced as per-owner counts rather than as table rows.
  */
 async function getLinkedDocuments(fileId: number): Promise<LinkedDocuments> {
-  const { readable, privateByOwner } = await fetchLinkedDocuments(fileId);
+  return toLinkedDocuments(await fetchLinkedDocuments(fileId));
+}
+
+function toLinkedDocuments({ readable, privateByOwner }: LinkedRecords): LinkedDocuments {
   return {
     documents: readable.map(({ id, globalId, name }) => ({
       id,
@@ -97,6 +105,68 @@ async function getLinkedDocuments(fileId: number): Promise<LinkedDocuments> {
       linkableRecord: new LinkableDocument({ id, globalId, name }),
     })),
     privateByOwner,
+  };
+}
+
+const FilestoreLinkedDocumentsSchema = v.array(
+  v.object({
+    id: v.optional(v.nullable(v.number())),
+    globalId: v.optional(v.nullable(v.string())),
+    name: v.optional(v.nullable(v.string())),
+    ownerFullName: v.optional(v.nullable(v.string())),
+    type: v.optional(v.nullable(v.string())),
+    relationType: v.optional(v.nullable(v.string())),
+  }),
+);
+
+type FilestoreReferencingInventoryItems = {
+  items: ReadonlyArray<ReferencingInventoryItem>;
+  privateByOwner: ReadonlyArray<PrivateLinkedRecordsByOwner>;
+};
+
+type FilestoreLinks = {
+  linkedDocuments: LinkedDocuments;
+  referencingInventoryItems: FilestoreReferencingInventoryItems;
+};
+
+/** Rows with a `type` other than `DOCUMENT` are Inventory items; a row without a `type` is a document. */
+async function getFilestoreLinks(filestoreId: string, remotePath: string, token: string): Promise<FilestoreLinks> {
+  const { data } = await axios.get<unknown>(
+    `/api/v1/gallery/filestores/${filestoreId}/linkedDocuments?remotePath=${encodeURIComponent(remotePath)}`,
+    { headers: { Authorization: `Bearer ${token}` } },
+  );
+  const readable: Array<ReadableLinkedRecord> = [];
+  const privateCounts = new Map<string, number>();
+  const items: Array<ReferencingInventoryItem> = [];
+  const privateItemCounts = new Map<string, number>();
+  for (const row of parseOrThrow(FilestoreLinkedDocumentsSchema, data)) {
+    const owner = row.ownerFullName ?? "";
+    if (row.type != null && row.type !== "DOCUMENT") {
+      if (row.globalId) {
+        items.push(toReferencingInventoryItem(row.globalId, row.name ?? "", row.type, row.relationType ?? "", false));
+      } else {
+        privateItemCounts.set(owner, (privateItemCounts.get(owner) ?? 0) + 1);
+      }
+    } else if (row.id != null && row.globalId) {
+      readable.push({
+        id: row.id,
+        globalId: row.globalId,
+        name: row.name ?? "",
+        ownerFullName: row.ownerFullName ?? null,
+      });
+    } else {
+      privateCounts.set(owner, (privateCounts.get(owner) ?? 0) + 1);
+    }
+  }
+  return {
+    linkedDocuments: toLinkedDocuments({
+      readable,
+      privateByOwner: Array.from(privateCounts, ([ownerFullName, count]) => ({ ownerFullName, count })),
+    }),
+    referencingInventoryItems: {
+      items,
+      privateByOwner: Array.from(privateItemCounts, ([ownerFullName, count]) => ({ ownerFullName, count })),
+    },
   };
 }
 
@@ -117,6 +187,31 @@ export function useLinkedDocumentsQuery(file: GalleryFile) {
     retry: false,
     staleTime: INFO_PANEL_STALE_TIME,
   });
+}
+
+function useFilestoreLinksQuery<T>(file: RemoteFile, select: (links: FilestoreLinks) => T) {
+  const { getToken } = useOauthToken();
+  const filestoreId = idToString(file.path.at(0)?.id ?? null).orElse(null);
+  const { remotePath } = file;
+  return useQuery({
+    queryKey: galleryQueryKeys.filestoreLinkedDocuments(filestoreId ?? "", remotePath),
+    queryFn: async () => getFilestoreLinks(filestoreId as string, remotePath, await getToken()),
+    select,
+    enabled: filestoreId !== null,
+    retry: false,
+    staleTime: INFO_PANEL_STALE_TIME,
+  });
+}
+
+const selectLinkedDocuments = (links: FilestoreLinks) => links.linkedDocuments;
+const selectReferencingInventoryItems = (links: FilestoreLinks) => links.referencingInventoryItems;
+
+export function useFilestoreLinkedDocumentsQuery(file: RemoteFile) {
+  return useFilestoreLinksQuery(file, selectLinkedDocuments);
+}
+
+export function useFilestoreReferencingInventoryItemsQuery(file: RemoteFile) {
+  return useFilestoreLinksQuery(file, selectReferencingInventoryItems);
 }
 
 /**
@@ -168,30 +263,40 @@ function parseReferencingInventoryItems(data: unknown, isAttachment: boolean): A
             const type = Parsers.getValueWithKey("sourceType")(obj).flatMap(Parsers.isString);
             const relationType = Parsers.getValueWithKey("relationType")(obj).flatMap(Parsers.isString).orElse("");
 
-            return Result.all(sourceGlobalId, name, type).map(([globalId, itemName, itemType]) => {
-              const iconData = INVENTORY_PREFIX_ICON_DATA[prefixOf(globalId) ?? ""];
-              return {
-                globalId,
-                name: itemName,
-                type: itemType,
-                relationType,
-                isAttachment,
-                permalinkHref: `/globalId/${globalId}`,
-                linkableRecord: {
-                  id: parseInt(globalId.replace(/^[A-Z]{2}/, ""), 10) || null,
-                  globalId,
-                  name: itemName,
-                  get recordTypeLabel() {
-                    return iconData?.recordTypeLabel ?? i18n.t("common:recordTypes.item.singular");
-                  },
-                  iconName: iconData?.iconName ?? "container",
-                  permalinkURL: `/globalId/${globalId}`,
-                },
-              };
-            });
+            return Result.all(sourceGlobalId, name, type).map(([globalId, itemName, itemType]) =>
+              toReferencingInventoryItem(globalId, itemName, itemType, relationType, isAttachment),
+            );
           })
           .do((row) => rows.push(row));
       }
     });
   return rows;
+}
+
+function toReferencingInventoryItem(
+  globalId: string,
+  name: string,
+  type: string,
+  relationType: string,
+  isAttachment: boolean,
+): ReferencingInventoryItem {
+  const iconData = INVENTORY_PREFIX_ICON_DATA[prefixOf(globalId) ?? ""];
+  return {
+    globalId,
+    name,
+    type,
+    relationType,
+    isAttachment,
+    permalinkHref: `/globalId/${globalId}`,
+    linkableRecord: {
+      id: parseInt(globalId.replace(/^[A-Z]{2}/, ""), 10) || null,
+      globalId,
+      name,
+      get recordTypeLabel() {
+        return iconData?.recordTypeLabel ?? i18n.t("common:recordTypes.item.singular");
+      },
+      iconName: iconData?.iconName ?? "container",
+      permalinkURL: `/globalId/${globalId}`,
+    },
+  };
 }

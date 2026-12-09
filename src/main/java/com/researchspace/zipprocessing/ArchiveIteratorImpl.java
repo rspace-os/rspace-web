@@ -6,6 +6,7 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Enumeration;
 import java.util.function.Predicate;
@@ -14,7 +15,6 @@ import java.util.zip.ZipException;
 import java.util.zip.ZipFile;
 import org.apache.commons.io.FileUtils;
 import org.apache.commons.io.IOUtils;
-import org.apache.commons.lang3.RandomStringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -24,13 +24,8 @@ public class ArchiveIteratorImpl implements ArchiveIterator {
   public void processZip(
       File zipArchive, ZipEntryFileProcessor entryProcessor, Predicate<ZipEntry> include)
       throws IOException, FileNotFoundException, ZipException {
-    File outputDir = FileUtils.getTempDirectory();
+    File zipDir = Files.createTempDirectory("rspace-unzip").toFile();
     try (ZipFile zipFile = new ZipFile(zipArchive)) {
-      String filename = RandomStringUtils.randomAlphabetic(10);
-      File zipDir = new File(outputDir, filename);
-      if (!zipDir.mkdir()) {
-        throw new IOException("Couldn't create folder to unzip archive");
-      }
       Path zipDirPath = zipDir.getCanonicalFile().toPath();
       Enumeration<? extends ZipEntry> entries = zipFile.entries();
       log.info("Processing individual zip entries ...");
@@ -47,10 +42,12 @@ public class ArchiveIteratorImpl implements ArchiveIterator {
           try (InputStream in = zipFile.getInputStream(entry);
               OutputStream out = new FileOutputStream(entryDestination)) {
             IOUtils.copy(in, out);
-            entryProcessor.process(entryDestination);
           }
+          entryProcessor.process(entryDestination);
         }
       }
+    } finally {
+      FileUtils.deleteQuietly(zipDir);
     }
   }
 

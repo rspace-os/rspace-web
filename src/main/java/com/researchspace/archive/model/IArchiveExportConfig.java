@@ -6,9 +6,11 @@ import com.researchspace.core.util.progress.ProgressMonitor;
 import com.researchspace.model.User;
 import com.researchspace.model.core.GlobalIdentifier;
 import com.researchspace.model.dtos.RaidGroupAssociationDTO;
+import com.researchspace.model.repository.PlanReference;
 import com.researchspace.netfiles.NfsClient;
 import com.researchspace.repository.spi.IRepository;
 import java.io.File;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -122,4 +124,9 @@ public interface IArchiveExportConfig extends IExportConfig {
   boolean hasRaidAssociation();
 
   RaidGroupAssociationDTO getRaidGroupAssociated();
+
+  /**
+   * @return the plans ticked in the export dialog, in the order they are written; never null
+   */
+  List<PlanReference> getLinkedPlans();
 }

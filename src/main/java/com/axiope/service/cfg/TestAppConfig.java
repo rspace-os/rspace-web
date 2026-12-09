@@ -52,7 +52,7 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 /**
  * Run profile spring configuration used for running the web application in test/dev environments.
  *
- * <p>This is the default setting when running the web app ( this default is set in web.xml)<br>
+ * <p>Legacy: being replaced by the prod profile plus dev properties. web.xml defaults to prod.<br>
  * Activate using property -Dspring.profiles.active=run
  */
 @Configuration
@@ -123,11 +123,12 @@ public class TestAppConfig extends BaseConfig {
 
   @Bean
   public GlobalInitManager globalInitManager(
-      @Qualifier("dBDataIntegrityChecker") IApplicationInitialisor dBDataIntegrityChecker) {
+      @Qualifier("dBDataIntegrityChecker") IApplicationInitialisor dBDataIntegrityChecker,
+      @Qualifier("indexer") IApplicationInitialisor indexer) {
     GlobalInitManagerImpl mgr = new GlobalInitManagerImpl();
     List<IApplicationInitialisor> inits = new ArrayList<IApplicationInitialisor>();
     inits.add(fileStoreRootDetector());
-    inits.add(indexer());
+    inits.add(indexer);
     inits.add(chemistryIndexer());
     inits.add(chemistryImageUpdater());
     // must be before devGrpSetup
@@ -237,9 +238,10 @@ public class TestAppConfig extends BaseConfig {
   }
 
   @Bean(name = "figshareRepository")
+  @Scope(ConfigurableBeanFactory.SCOPE_PROTOTYPE)
   public IRepository figshareRepository() {
     FigshareRSpaceRepository rc = new FigshareRSpaceRepository();
-    log.info("Setting in repository implementation " + rc);
+    log.debug("Setting in repository implementation {}", rc);
     return rc;
   }
 
@@ -249,9 +251,10 @@ public class TestAppConfig extends BaseConfig {
    * @return the repository adapter
    */
   @Bean(name = "dryadRepository")
+  @Scope(ConfigurableBeanFactory.SCOPE_PROTOTYPE)
   public IRepository dryadRepository() {
     DryadRSpaceRepository rc = new DryadRSpaceRepository();
-    log.info("Setting in repository implementation {}", rc);
+    log.debug("Setting in repository implementation {}", rc);
     return rc;
   }
 }

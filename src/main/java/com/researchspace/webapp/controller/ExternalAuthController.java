@@ -75,14 +75,11 @@ public class ExternalAuthController extends BaseController {
   @PostMapping(path = "ajax/signup")
   @IgnoreInLoggingInterceptor(ignoreAllRequestParams = true)
   public @ResponseBody AjaxReturnObject<String> externalSignup(
-      @RequestParam("idTokenString") String idTokenString,
-      @RequestParam("clientId") String clientId,
-      HttpServletRequest request)
+      @RequestParam("idTokenString") String idTokenString, HttpServletRequest request)
       throws UserExistsException {
-    Optional<ExternalProfile> profile = externalAuthVerifier.verify(clientId, idTokenString);
+    Optional<ExternalProfile> profile = verifyGoogleIdToken(idTokenString);
     if (profile.isPresent()) {
       User newUser = createUserFromProfile(profile.get());
-      log.info("{}", profile);
       if (!encodeGate.tryAcquire()) {
         SECURITY_LOG.warn(
             "Google signup for [{}] from {} refused: no free new-password hashing slot",
@@ -119,21 +116,15 @@ public class ExternalAuthController extends BaseController {
   }
 
   /**
-   * @param idTokenString
-   * @param clientId
-   * @param request
    * @return The post-login redirect URL
    */
   @PostMapping(path = "ajax/login")
   @IgnoreInLoggingInterceptor(ignoreAllRequestParams = true)
   public @ResponseBody AjaxReturnObject<String> externalLogin(
-      @RequestParam("idTokenString") String idTokenString,
-      @RequestParam("clientId") String clientId,
-      HttpServletRequest request) {
-    Optional<ExternalProfile> profile = externalAuthVerifier.verify(clientId, idTokenString);
+      @RequestParam("idTokenString") String idTokenString, HttpServletRequest request) {
+    Optional<ExternalProfile> profile = verifyGoogleIdToken(idTokenString);
     if (profile.isPresent()) {
       User newUser = createUserFromProfile(profile.get());
-      log.info("{}", profile);
       // we have no account, reject
       List<User> existingUser = userManager.getUserByEmail(newUser.getEmail());
       if (existingUser.isEmpty()) {
@@ -156,6 +147,10 @@ public class ExternalAuthController extends BaseController {
           null,
           ErrorList.createErrListWithSingleMsg(getText("externalAuth.errors.invalidIdToken")));
     }
+  }
+
+  private Optional<ExternalProfile> verifyGoogleIdToken(String idTokenString) {
+    return externalAuthVerifier.verify(properties.getGoogleSigninClientId(), idTokenString);
   }
 
   private User createUserFromProfile(ExternalProfile profile) {

@@ -1,5 +1,7 @@
 package com.researchspace.service.impl;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -10,6 +12,7 @@ import com.researchspace.files.service.FileStore;
 import com.researchspace.model.FileProperty;
 import com.researchspace.model.Signature;
 import com.researchspace.model.User;
+import com.researchspace.model.comms.NotificationType;
 import com.researchspace.model.record.StructuredDocument;
 import com.researchspace.model.views.SigningResult;
 import com.researchspace.service.CommunicationManager;
@@ -19,15 +22,16 @@ import com.researchspace.service.archive.export.ExportFileResult;
 import com.researchspace.testutils.TestFactory;
 import java.io.File;
 import java.io.IOException;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Future;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.scheduling.annotation.AsyncResult;
 
 @ExtendWith(MockitoExtension.class)
 public class PostRecordSigningExportHashTest {
@@ -59,7 +63,7 @@ public class PostRecordSigningExportHashTest {
   @Test
   public void testBasicExportAndSigning() throws IOException {
     result.setExportFile(File.createTempFile("test", "html"));
-    when(performMockArchive()).thenReturn(new AsyncResult<ArchiveResult>(result));
+    when(performMockArchive()).thenReturn(CompletableFuture.completedFuture(result));
     setUpPerformPdfExportOk();
     postSigner.postRecordSign(signatureResult);
     final int EXPECTED_TOTAL_EXPORT_COUNT = 3;
@@ -77,6 +81,26 @@ public class PostRecordSigningExportHashTest {
     final int EXPECTED_TOTAL_EXPORT_COUNT = 1;
     verifyNFilesSaved(EXPECTED_TOTAL_EXPORT_COUNT);
     verifyNSigsUpdated(EXPECTED_TOTAL_EXPORT_COUNT);
+  }
+
+  @Test
+  public void completionNoticeShowsRecordNameAsText() throws IOException {
+    doc.setName("<img src=x onerror=alert(1)>");
+    when(performMockArchive()).thenThrow(RuntimeException.class);
+    setUpPerformPdfExportOk();
+
+    postSigner.postRecordSign(signatureResult);
+
+    ArgumentCaptor<String> message = ArgumentCaptor.forClass(String.class);
+    verify(comms)
+        .systemNotify(
+            eq(NotificationType.PROCESS_COMPLETED),
+            message.capture(),
+            eq(any.getUsername()),
+            eq(true));
+    assertThat(message.getValue())
+        .doesNotContain("<img")
+        .contains("&lt;img src=x onerror=alert(1)&gt;");
   }
 
   private Future<ArchiveResult> performMockArchive() {
@@ -99,6 +123,6 @@ public class PostRecordSigningExportHashTest {
   private void setUpPerformPdfExportOk() throws IOException {
     when(exportImport.asyncExportSelectionToPdfForSigning(
             Mockito.any(), Mockito.any(), Mockito.any(), Mockito.any(), Mockito.any()))
-        .thenReturn(new AsyncResult<ExportFileResult>(mockPdfExportFile));
+        .thenReturn(CompletableFuture.completedFuture(mockPdfExportFile));
   }
 }

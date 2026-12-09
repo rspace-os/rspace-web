@@ -119,7 +119,8 @@ public class AutoshareManagerIT extends RealTransactionSpringTestBase {
   private Folder setUpFolderTree(User u1) throws Exception, InterruptedException {
     Folder subFolder = doInTransaction(() -> createFolder(getRootFolderForUser(u1), u1, "to-Copy"));
     StructuredDocument doc = createBasicDocumentInFolder(u1, subFolder, "doc not in notebook");
-    Folder childFolder = doInTransaction(() -> createFolder(subFolder, u1, "to-Copy"));
+    Folder childFolder =
+        doInTransaction(() -> createFolder(folderDao.get(subFolder.getId()), u1, "to-Copy"));
 
     Notebook notebook = createNotebookWithNEntries(childFolder.getId(), "nb", 3, u1);
     return subFolder;

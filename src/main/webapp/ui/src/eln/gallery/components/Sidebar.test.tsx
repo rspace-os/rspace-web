@@ -7,7 +7,13 @@ import MockAdapter from "axios-mock-adapter";
 import { expectAccessible } from "@/__tests__/accessibility";
 import axios from "@/common/axios";
 import allIntegrationsAreDisabled from "../../apps/__tests__/allIntegrationsAreDisabled.json";
-import { DefaultSidebar, queryClient, S3_FILESTORE_ID, S3FilestoreSidebar } from "./Sidebar.story";
+import {
+  DefaultSidebar,
+  FilestoresOnlySidebar,
+  queryClient,
+  S3_FILESTORE_ID,
+  S3FilestoreSidebar,
+} from "./Sidebar.story";
 
 const mockAxios = new MockAdapter(axios);
 
@@ -115,6 +121,31 @@ describe("Sidebar", () => {
     await screen.findByRole("button", { name: "common:actions.create" });
 
     await expectAccessible(baseElement);
+  });
+
+  describe("Limited to one section", () => {
+    test("shows only that section's tab, with no Create button", async () => {
+      const user = userEvent.setup();
+      const { baseElement } = render(<FilestoresOnlySidebar />);
+
+      const tabs = within(await screen.findByRole("navigation")).getAllByRole("button");
+      expect(tabs).toHaveLength(1);
+      expect(tabs[0]).toHaveTextContent("gallery:sections.networkFiles");
+      // arrow keys must not move the roving tab stop off the only tab
+      tabs[0].focus();
+      await user.keyboard("{ArrowDown}");
+      expect(tabs[0]).toHaveAttribute("tabindex", "0");
+      expect(screen.queryByRole("button", { name: "common:actions.create" })).not.toBeInTheDocument();
+      await expectAccessible(baseElement);
+    });
+
+    test("keeps the Create button and every section without a limit", async () => {
+      render(<DefaultSidebar />);
+
+      await screen.findByRole("button", { name: "common:actions.create" });
+      // the nine sections other than Filestores, which this deployment has switched off
+      expect(within(screen.getByRole("navigation")).getAllByRole("button")).toHaveLength(9);
+    });
   });
 
   describe("New Folder", () => {
