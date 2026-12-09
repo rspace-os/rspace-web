@@ -31,7 +31,7 @@ export class LanguagesSectionPage {
   }
 
   get status(): Locator {
-    return page.getByRole("status").filter({ hasText: "Pages people already have open" });
+    return page.getByRole("status").filter({ hasText: /^Saved$/ });
   }
 
   get tableRegion(): Locator {

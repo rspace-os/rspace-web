@@ -12724,7 +12724,6 @@ export default interface Resources {
       "reload": "Reload",
       "saveFailed": "The language settings could not be saved.",
       "saved": "Saved",
-      "savedNotice": "Saved. Pages people already have open keep their language until they reload.",
       "table": {
         "alwaysEnabled": "Always enabled",
         "defaultColumn": "Default",
