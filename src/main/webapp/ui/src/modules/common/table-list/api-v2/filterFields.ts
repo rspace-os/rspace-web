@@ -300,6 +300,8 @@ function derivedRuntimeFields<TDocument>(
   );
 }
 
+const optionValue = (option: SelectOption) => (typeof option === "string" ? option : option.value);
+
 /** A configured select may offer a subset of an enum selector's published values, never a value the API rejects. */
 function assertPublishedOptions(
   name: string,
@@ -307,9 +309,7 @@ function assertPublishedOptions(
   published: readonly (string | number)[],
 ): void {
   const values = new Set(published.map(String));
-  const unpublished = options
-    .map((option) => (typeof option === "string" ? option : option.value))
-    .filter((value) => !values.has(value));
+  const unpublished = options.map(optionValue).filter((value) => !values.has(value));
   if (unpublished.length > 0)
     throw new Error(`Select field ${name} offers values the API does not publish: ${unpublished.join(", ")}`);
 }
@@ -321,12 +321,19 @@ type ChildField = FieldConfig<Record<string, unknown>>;
  * descriptions and option labels. A child keeps the declared constraints and takes a configured child of the same
  * type as its presentation; a child of another type takes only the configured label.
  */
-function withConfiguredChildren(declared: readonly ChildField[], configured: readonly ChildField[]): ChildField[] {
+function withConfiguredChildren(
+  parentName: string,
+  declared: readonly ChildField[],
+  configured: readonly ChildField[],
+): ChildField[] {
   return declared.map((child) => {
     const own = configured.find((candidate) => candidate.name === child.name);
     if (!own) return child;
     if (own.type !== child.type)
       return { ...child, labelKey: own.labelKey, label: own.label, derivedLabel: own.derivedLabel };
+    const name = `${parentName}.${child.name}`;
+    if (own.type === "select" && child.type === "select")
+      assertPublishedOptions(name, own.options, child.options.map(optionValue));
     const merged = {
       ...own,
       required: child.required,
@@ -341,7 +348,7 @@ function withConfiguredChildren(declared: readonly ChildField[], configured: rea
         ...merged,
         minRows: child.minRows,
         maxRows: child.maxRows,
-        fields: withConfiguredChildren(child.fields, merged.fields),
+        fields: withConfiguredChildren(name, child.fields, merged.fields),
       };
     return merged;
   });
@@ -373,7 +380,7 @@ export function createApiV2FilterFields<TDocument>({
         ...field,
         ...structured,
         readOnly: field.readOnly || structured.readOnly,
-        fields: withConfiguredChildren(structured.fields, field.fields),
+        fields: withConfiguredChildren(String(field.name), structured.fields, field.fields),
       };
     } else if (structured && field.type !== "relationship") {
       throw new Error(`Collection config field ${field.name} must use type ${structured.type}`);
