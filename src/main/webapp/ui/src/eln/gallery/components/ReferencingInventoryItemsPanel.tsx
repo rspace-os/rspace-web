@@ -13,7 +13,7 @@ import {
   useReferencingInventoryItemsQuery,
 } from "../queries";
 import type { GalleryFile, RemoteFile } from "../useGalleryListing";
-import { PrivateRecordsByOwner } from "./LinkedDocumentsPanel";
+import { LinkedRecordsContent, PrivateRecordsByOwner, useAutosizeColumns } from "./LinkedDocumentsPanel";
 
 /**
  * One grid row per link field for a Gallery file, per relation for a Filestore
@@ -75,79 +75,92 @@ function ReferencingInventoryItemsGrid({
   const { t } = useTranslation(["inventory", "gallery"]);
   const { trackEvent } = React.useContext(AnalyticsContext);
 
-  React.useEffect(() => {
-    setTimeout(() => {
-      void apiRef.current?.autosizeColumns({
-        includeHeaders: true,
-        includeOutliers: true,
-      });
-    }, 10); // 10ms for react to re-render
-  }, [items, apiRef]);
+  const rows = React.useMemo(
+    () =>
+      items.length === 0
+        ? null
+        : items.map((item, index) => ({
+            ...item,
+            relationType: item.isAttachment
+              ? t("inventory:fields.link.relatedInventoryItems.attachment")
+              : item.relationType,
+            rowId: `${item.globalId}-${index}`,
+          })),
+    [items, t],
+  );
+
+  useAutosizeColumns(apiRef, rows);
+
+  const columns = React.useMemo(
+    () => [
+      DataGridColumn.newColumnWithFieldName<"name", ReferencingItemRow>("name", {
+        headerName: t("fields.link.relatedInventoryItems.columns.name"),
+        flex: 1,
+        sortable: false,
+        resizable: true,
+      }),
+      DataGridColumn.newColumnWithFieldName<"relationType", ReferencingItemRow>("relationType", {
+        headerName: t("fields.link.relatedInventoryItems.columns.relation"),
+        flex: 0,
+        sortable: false,
+        resizable: true,
+      }),
+      DataGridColumn.newColumnWithFieldName<"globalId", ReferencingItemRow>("globalId", {
+        headerName: t("fields.link.relatedInventoryItems.columns.globalId"),
+        flex: 0,
+        resizable: true,
+        sortable: false,
+        renderCell: ({ row }) => (
+          <GlobalId
+            record={row.linkableRecord}
+            onClick={() => {
+              trackEvent("user:click:globalId:galleryReferencingInventoryItems");
+            }}
+          />
+        ),
+      }),
+    ],
+    [t, trackEvent],
+  );
 
   return (
-    <Box component="section" sx={{ mt: 0.5, "--DataGrid-overlayHeight": "40px", flexGrow: 1 }}>
+    <Box component="section" sx={{ mt: 0.5, flexGrow: 1 }}>
       <Typography variant="h4" component="h4">
         {t("fields.link.relatedInventoryItems.title")}
       </Typography>
-      <DataGrid
-        columns={[
-          DataGridColumn.newColumnWithFieldName<"name", ReferencingItemRow>("name", {
-            headerName: t("fields.link.relatedInventoryItems.columns.name"),
-            flex: 1,
-            sortable: false,
-            resizable: true,
-          }),
-          DataGridColumn.newColumnWithFieldName<"relationType", ReferencingItemRow>("relationType", {
-            headerName: t("fields.link.relatedInventoryItems.columns.relation"),
-            flex: 0,
-            sortable: false,
-            resizable: true,
-          }),
-          DataGridColumn.newColumnWithFieldName<"globalId", ReferencingItemRow>("globalId", {
-            headerName: t("fields.link.relatedInventoryItems.columns.globalId"),
-            flex: 0,
-            resizable: true,
-            sortable: false,
-            renderCell: ({ row }) => (
-              <GlobalId
-                record={row.linkableRecord}
-                onClick={() => {
-                  trackEvent("user:click:globalId:galleryReferencingInventoryItems");
-                }}
-              />
-            ),
-          }),
-        ]}
-        rows={items.map((item, index) => ({
-          ...item,
-          relationType: item.isAttachment
-            ? t("inventory:fields.link.relatedInventoryItems.attachment")
-            : item.relationType,
-          rowId: `${item.globalId}-${index}`,
-        }))}
-        initialState={{
-          columns: {},
-        }}
-        density="compact"
-        disableColumnFilter
-        // the free DataGrid shows 100 rows per page, so the pager appears only past that; a
-        // single page size keeps a smaller one from hiding rows behind the hidden footer
-        hideFooter={items.length <= 100}
-        pageSizeOptions={[100]}
-        autoHeight
-        apiRef={apiRef}
-        localeText={{
-          noRowsLabel: isError
+      <LinkedRecordsContent
+        loading={loading}
+        loadingLabel={t("gallery:referencingInventoryItems.loading")}
+        emptyLabel={
+          isError
             ? t("gallery:referencingInventoryItems.loadFailed")
             : privateByOwner.length > 0
-              ? ""
-              : t("gallery:referencingInventoryItems.noRows"),
-        }}
-        loading={loading}
-        getRowId={(row) => row.rowId}
-        sx={{
-          ml: 2,
-        }}
+              ? null
+              : t("gallery:referencingInventoryItems.noRows")
+        }
+        grid={
+          rows && (
+            <DataGrid
+              columns={columns}
+              rows={rows}
+              initialState={{
+                columns: {},
+              }}
+              density="compact"
+              disableColumnFilter
+              // the free DataGrid shows 100 rows per page, so the pager appears only past that; a
+              // single page size keeps a smaller one from hiding rows behind the hidden footer
+              hideFooter={rows.length <= 100}
+              pageSizeOptions={[100]}
+              autoHeight
+              apiRef={apiRef}
+              getRowId={(row) => row.rowId}
+              sx={{
+                ml: 2,
+              }}
+            />
+          )
+        }
       />
       <PrivateRecordsByOwner privateByOwner={privateByOwner} messageKey="referencingInventoryItems.privateItems" />
     </Box>
