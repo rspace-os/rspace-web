@@ -282,9 +282,10 @@ describe("RenderFields card select", () => {
     await expect.element(form.cardStatus("Draft")).toBeChecked();
     await expect.element(form.cardStatus("Published")).toBeDisabled();
     await expect.element(form.cardStatus("Archived")).toBeDisabled();
-    expect(getComputedStyle(form.cardStatus("Draft").element()).backgroundColor).not.toBe(
-      getComputedStyle(form.cardStatus("In review").element()).backgroundColor,
-    );
+    const checked = getComputedStyle(form.cardStatus("Draft").element());
+    const unchecked = getComputedStyle(form.cardStatus("In review").element());
+    expect(checked.backgroundColor).not.toBe(unchecked.backgroundColor);
+    expect(checked.color).toBe(unchecked.color);
     await expectNoAxeViolations();
   });
 
