@@ -92,8 +92,12 @@ describe("setActiveResult", () => {
       const a = makeMockSample({ id: 1, globalId: "SA1" });
       const b = makeMockSample({ id: 2, globalId: "SA2" });
       stubFetch(a, b);
+      runInAction(() => {
+        a.infoLoaded = true;
+      });
       confirmDiscardAnyChanges.mockResolvedValue(true);
       await search.setActiveResult(a);
+      expect(a.loading).toBe(false);
       const writes: Array<boolean> = [];
       observe(a, "loading", ({ newValue }) => {
         writes.push(newValue as boolean);
