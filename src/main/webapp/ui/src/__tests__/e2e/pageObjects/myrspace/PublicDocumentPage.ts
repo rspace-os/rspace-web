@@ -1,4 +1,5 @@
-import type { Locator } from "@playwright/test";
+import { expect, type Locator } from "@playwright/test";
+import { clickRibbonCard } from "@/__tests__/e2e/components/notebook/NotebookEntryStrip";
 import { BasePage } from "../BasePage";
 
 export class PublicDocumentPage extends BasePage {
@@ -26,6 +27,12 @@ export class PublicDocumentPage extends BasePage {
 
   entryThumbnail(name: string): Locator {
     return this.page.getByTitle(`Name: '${name}'`);
+  }
+
+  /** Opens the named entry from the notebook ribbon and waits for its counter. */
+  async clickEntry(name: string, total: number): Promise<void> {
+    const entry = await clickRibbonCard(this.page, name);
+    await expect(this.entryCounter(entry.position + 1, total)).toBeVisible();
   }
 
   async robotsMeta(): Promise<string | null> {
