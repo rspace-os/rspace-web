@@ -75,9 +75,10 @@ public class ContentInitializerBuiltInsIT extends RealTransactionSpringTestBase 
   }
 
   private void assertAllRequiredContentExists(User user) throws Exception {
-    assertThat(currentFormNames()).containsAll(REQUIRED_FORMS);
+    List<String> forms = currentFormNames();
+    assertThat(forms).containsAll(REQUIRED_FORMS);
     assertThat(templateNames(user)).containsAll(REQUIRED_TEMPLATES);
-    assertThat(currentFormNames().stream().filter("Experiment"::equals)).hasSize(1);
+    assertThat(forms.stream().filter("Experiment"::equals)).hasSize(1);
   }
 
   @Test

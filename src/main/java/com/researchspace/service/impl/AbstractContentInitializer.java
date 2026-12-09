@@ -325,7 +325,7 @@ public abstract class AbstractContentInitializer
       createAndSavePreviewImage(builtin.getPreviewImageName(), u, template);
     } catch (IOException e) {
       log.error(
-          "Could not add icon [{}] to form [{}]. Message: {}",
+          "Could not add icon [{}] to sample template [{}]. Message: {}",
           builtin.getFormIconName(),
           template.getName(),
           e.getMessage());
