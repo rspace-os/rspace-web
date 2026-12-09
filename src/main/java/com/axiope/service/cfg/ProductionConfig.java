@@ -84,6 +84,9 @@ public class ProductionConfig extends BaseConfig {
     if (!seedDevData) {
       return new ProdContentInitializerManager();
     }
+    log.warn(
+        "rs.dev.seedData is true: new users get dev example content. Never set it on a customer"
+            + " server.");
     ContentInitializerForDevRunManager initializer = new ContentInitializerForDevRunManager();
     initializer.setAddProductionBuiltIns(true);
     return initializer;

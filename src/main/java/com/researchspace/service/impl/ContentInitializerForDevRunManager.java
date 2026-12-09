@@ -107,12 +107,11 @@ public class ContentInitializerForDevRunManager extends AbstractContentInitializ
     } catch (IOException e) {
       log.error("error loading default icons", e);
     }
-    formDao.save(form);
   }
 
   private void createSeleniumForm(User u) {
     RSForm seleniumForm =
-        recordFactory.createFormForSeleniumTests(SELENIUM_FORM_NAME, "for selnium tests", u);
+        recordFactory.createFormForSeleniumTests(SELENIUM_FORM_NAME, "for selenium tests", u);
     seleniumForm.getAccessControl().setWorldPermissionType(PermissionType.READ);
     formDao.save(seleniumForm);
   }
