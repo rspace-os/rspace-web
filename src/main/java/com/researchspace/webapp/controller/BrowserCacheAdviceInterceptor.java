@@ -6,7 +6,6 @@ import java.util.Collections;
 import java.util.Date;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
-import org.apache.commons.httpclient.HttpStatus;
 import org.springframework.web.method.HandlerMethod;
 import org.springframework.web.servlet.HandlerInterceptor;
 import org.springframework.web.servlet.ModelAndView;
@@ -37,7 +36,7 @@ public class BrowserCacheAdviceInterceptor implements HandlerInterceptor {
         String req = getURLFromString(request);
         if (EtagBrowserCacheAdvice.URL.equals(bca.cacheStrategy())) {
           if (urls.contains(req)) {
-            response.setStatus(HttpStatus.SC_NOT_MODIFIED);
+            response.setStatus(HttpServletResponse.SC_NOT_MODIFIED);
             return false;
           }
         }
