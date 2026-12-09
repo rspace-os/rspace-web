@@ -131,6 +131,8 @@ test.describe("publishing notebooks", () => {
     await publicPage.reload();
     await expect(publicPage.entryThumbnail(firstEntryName)).toBeVisible();
     await expect(publicPage.entryThumbnail(secondEntryName)).toBeVisible();
+    await publicPage.clickEntry(firstEntryName, 2);
+    await publicPage.clickEntry(secondEntryName, 2);
   });
 
   test("As a user, an entry explicitly published on its own remains public after its parent notebook is unpublished", async ({
