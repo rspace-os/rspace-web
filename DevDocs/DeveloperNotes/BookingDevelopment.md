@@ -6,10 +6,13 @@ Follow [Database change guidelines](../../src/main/resources/sqlUpdates/Database
 for changesets, contexts and fresh/upgrade validation. Add new changesets rather
 than editing an applied changeset.
 
-The [master changelog](../../src/main/resources/sqlUpdates/liquibase-master.xml)
-creates each Booking table and its Envers history once, in dependency order, with
-its final columns. `openingHours` stores independent weekday intervals directly.
-The resource-access tables precede Booking configuration creation. Keep new
+The Booking schema lives in
+[`changeLog-rsdev-1187-booking.xml`](../../src/main/resources/sqlUpdates/changeLog-rsdev-1187-booking.xml),
+which the [master changelog](../../src/main/resources/sqlUpdates/liquibase-master.xml)
+includes once. It creates each Booking table and its Envers history once, in
+dependency order, one table per changeset, with its final columns.
+`openingHours` stores independent weekday intervals directly. The
+resource-access tables precede Booking configuration creation. Keep new
 includes after their dependencies. `recurring-changeLog.xml` follows the
 application changesets, and `customUpdates-changeLog.xml` remains the final
 include.
@@ -17,7 +20,9 @@ include.
 The Booking changesets are unreleased, so they are still edited in place to
 keep each table in its final shape. Liquibase rejects an edited changeset on a
 database that already ran it (checksum validation), so reset any development or
-feature-branch database that ran an earlier version of these changesets.
+feature-branch database that ran an earlier version of these changesets. Moving a
+changeset to another file or renaming it also changes its Liquibase identity
+(file path, id and author), so the same reset applies.
 
 ## Static development seed
 
