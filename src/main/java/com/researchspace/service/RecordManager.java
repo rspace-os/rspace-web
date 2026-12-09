@@ -433,6 +433,8 @@ public interface RecordManager {
   /**
    * Builds the list of entries readable by the user from notebook entry ids that the caller has
    * already fetched with {@link #getDescendantRecordIdsExcludeFolders(Long)}, keeping their order.
+   * Does not check that the ids belong to a notebook or are not deleted; pass only ids from that
+   * query.
    *
    * @param user the viewer
    * @param notebookEntryIds ordered entry ids of one notebook

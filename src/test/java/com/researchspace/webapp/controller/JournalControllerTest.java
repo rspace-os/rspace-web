@@ -34,6 +34,7 @@ import com.researchspace.session.SessionAttributeUtils;
 import com.researchspace.testutils.RSpaceTestUtils;
 import com.researchspace.testutils.SpringTransactionalTest;
 import com.researchspace.testutils.TestFactory;
+import jakarta.servlet.ServletContext;
 import jakarta.servlet.http.HttpSession;
 import java.io.IOException;
 import java.security.Principal;
@@ -76,6 +77,7 @@ public class JournalControllerTest extends SpringTransactionalTest {
   @Mock private IPermissionUtils permissionUtilsMock;
 
   private MockServletContext sc;
+  private ServletContext originalServletContext;
 
   private JournalRecordManagerStub recordManagerStub;
   private JournalSearchManagerStub searchManagerStub;
@@ -115,6 +117,7 @@ public class JournalControllerTest extends SpringTransactionalTest {
     sc = new MockServletContext();
     sc.setAttribute(USERS_KEY, anySessionTracker());
 
+    originalServletContext = journalController.getServletContext();
     journalController.setServletContext(sc);
     setUpSearchResults();
   }
@@ -130,6 +133,7 @@ public class JournalControllerTest extends SpringTransactionalTest {
     journalController.setSigningManager(realSigningManager);
     journalController.setFolderManager(folderMgr);
     journalController.setSysPropPermissionsMgr(sysPropPermissionsMgr);
+    journalController.setServletContext(originalServletContext);
     RSpaceTestUtils.logout();
     subjectThreadState.clear();
   }
