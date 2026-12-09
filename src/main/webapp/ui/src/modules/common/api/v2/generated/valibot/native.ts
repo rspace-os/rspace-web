@@ -7,6 +7,8 @@
  */
 import * as v from "valibot";
 
+import type * as Models from "../models/index.ts";
+
 export const AuditAction = v.picklist([
   "CREATE",
   "DELETE",
@@ -54,14 +56,7 @@ export const ApiV2AuditEvent = v.object({
     "WORKSPACE",
     "UNKNOWN",
   ]),
-  eventId: v.pipe(
-    v.string(),
-    v.check((value) => value.length >= 128 || [...value].length >= 64, "Invalid length: Expected >=64"),
-    v.check(
-      (value) => value.length <= 64 || (value.length <= 128 && [...value].length <= 64),
-      "Invalid length: Expected <=64",
-    ),
-  ),
+  eventId: v.pipe(v.string(), v.minCodePoints(64), v.maxCodePoints(64)),
   fullName: v.nullable(v.string()),
   payload: v.record(v.string(), v.unknown()),
   target: v.nullable(v.pipe(v.string(), v.description("Stable audited resource identifier"))),
@@ -189,15 +184,7 @@ export const ContainersRead = v.object({
   deleted: v.optional(v.boolean()),
   globalId: v.optional(v.string()),
   id: v.pipe(v.number(), v.integer()),
-  name: v.optional(
-    v.pipe(
-      v.string(),
-      v.check(
-        (value) => value.length <= 255 || (value.length <= 510 && [...value].length <= 255),
-        "Invalid length: Expected <=255",
-      ),
-    ),
-  ),
+  name: v.optional(v.pipe(v.string(), v.maxCodePoints(255))),
 });
 
 export const ContainersReference = v.object({
@@ -213,14 +200,7 @@ export const FeatureFlagsRead = v.object({
     ),
   ),
   canOverride: v.optional(v.pipe(v.boolean(), v.description("Whether this caller can set a user override."))),
-  name: v.pipe(
-    v.string(),
-    v.check(
-      (value) => value.length <= 128 || (value.length <= 256 && [...value].length <= 128),
-      "Invalid length: Expected <=128",
-    ),
-    v.description("Stable lower-camel-case feature flag name."),
-  ),
+  name: v.pipe(v.string(), v.maxCodePoints(128), v.description("Stable lower-camel-case feature flag name.")),
   overrideValue: v.nullish(v.pipe(v.boolean(), v.description("Caller override. Set null to clear the override."))),
   source: v.optional(
     v.pipe(
@@ -233,13 +213,7 @@ export const FeatureFlagsRead = v.object({
 
 export const FeatureFlagsReference = v.object({
   relationTo: v.literal("feature-flags"),
-  value: v.pipe(
-    v.string(),
-    v.check(
-      (value) => value.length <= 128 || (value.length <= 256 && [...value].length <= 128),
-      "Invalid length: Expected <=128",
-    ),
-  ),
+  value: v.pipe(v.string(), v.maxCodePoints(128)),
 });
 
 export const FeatureFlagsUpdate = v.object({
@@ -258,16 +232,7 @@ export const InstrumentsRead = v.object({
   extraFields: v.optional(v.record(v.string(), v.unknown())),
   globalId: v.optional(v.pipe(v.string(), v.description("RSpace global identifier."))),
   id: v.pipe(v.number(), v.integer(), v.description("Stable instrument identifier.")),
-  name: v.optional(
-    v.pipe(
-      v.string(),
-      v.check(
-        (value) => value.length <= 255 || (value.length <= 510 && [...value].length <= 255),
-        "Invalid length: Expected <=255",
-      ),
-      v.description("Display name of the instrument."),
-    ),
-  ),
+  name: v.optional(v.pipe(v.string(), v.maxCodePoints(255), v.description("Display name of the instrument."))),
   parentContainer: v.optional(
     v.union([
       v.union([
@@ -298,16 +263,7 @@ export const MaintenancesRead = v.object({
   ),
   endDate: v.optional(v.pipe(v.string(), v.isoTimestamp(), v.description("End of the maintenance window."))),
   id: v.pipe(v.number(), v.integer(), v.description("Stable maintenance identifier.")),
-  message: v.nullish(
-    v.pipe(
-      v.string(),
-      v.check(
-        (value) => value.length <= 255 || (value.length <= 510 && [...value].length <= 255),
-        "Invalid length: Expected <=255",
-      ),
-      v.description("User-facing maintenance message."),
-    ),
-  ),
+  message: v.nullish(v.pipe(v.string(), v.maxCodePoints(255), v.description("User-facing maintenance message."))),
   startDate: v.optional(v.pipe(v.string(), v.isoTimestamp(), v.description("Beginning of the maintenance window."))),
   stopUserLoginDate: v.nullish(
     v.pipe(
@@ -327,16 +283,7 @@ export const MaintenancesBulkResult = v.object({
 
 export const MaintenancesCreate = v.object({
   endDate: v.pipe(v.string(), v.isoTimestamp(), v.description("End of the maintenance window.")),
-  message: v.nullish(
-    v.pipe(
-      v.string(),
-      v.check(
-        (value) => value.length <= 255 || (value.length <= 510 && [...value].length <= 255),
-        "Invalid length: Expected <=255",
-      ),
-      v.description("User-facing maintenance message."),
-    ),
-  ),
+  message: v.nullish(v.pipe(v.string(), v.maxCodePoints(255), v.description("User-facing maintenance message."))),
   startDate: v.pipe(v.string(), v.isoTimestamp(), v.description("Beginning of the maintenance window.")),
   stopUserLoginDate: v.nullish(
     v.pipe(
@@ -356,16 +303,7 @@ export const MaintenancesReference = v.object({
 
 export const MaintenancesUpdate = v.object({
   endDate: v.optional(v.pipe(v.string(), v.isoTimestamp(), v.description("End of the maintenance window."))),
-  message: v.nullish(
-    v.pipe(
-      v.string(),
-      v.check(
-        (value) => value.length <= 255 || (value.length <= 510 && [...value].length <= 255),
-        "Invalid length: Expected <=255",
-      ),
-      v.description("User-facing maintenance message."),
-    ),
-  ),
+  message: v.nullish(v.pipe(v.string(), v.maxCodePoints(255), v.description("User-facing maintenance message."))),
   startDate: v.optional(v.pipe(v.string(), v.isoTimestamp(), v.description("Beginning of the maintenance window."))),
   stopUserLoginDate: v.nullish(
     v.pipe(
@@ -467,6 +405,188 @@ export const UsersReference = v.object({
   value: v.pipe(v.number(), v.integer()),
 });
 
+type Assert<T extends true> = T;
+type Extends<A, B> = [A] extends [B] ? true : false;
+type SchemaModelTypeChecks = {
+  AuditAction: [
+    Assert<Extends<v.InferOutput<typeof AuditAction>, Models.AuditAction>>,
+    Assert<Extends<Models.AuditAction, v.InferOutput<typeof AuditAction>>>,
+  ];
+  ApiV2AuditEvent: [
+    Assert<Extends<v.InferOutput<typeof ApiV2AuditEvent>, Models.ApiV2AuditEvent>>,
+    Assert<Extends<Models.ApiV2AuditEvent, v.InferOutput<typeof ApiV2AuditEvent>>>,
+  ];
+  ApiV2ConfigBranding: [
+    Assert<Extends<v.InferOutput<typeof ApiV2ConfigBranding>, Models.ApiV2ConfigBranding>>,
+    Assert<Extends<Models.ApiV2ConfigBranding, v.InferOutput<typeof ApiV2ConfigBranding>>>,
+  ];
+  ApiV2ConfigHelpLink: [
+    Assert<Extends<v.InferOutput<typeof ApiV2ConfigHelpLink>, Models.ApiV2ConfigHelpLink>>,
+    Assert<Extends<Models.ApiV2ConfigHelpLink, v.InferOutput<typeof ApiV2ConfigHelpLink>>>,
+  ];
+  ApiV2Config: [
+    Assert<Extends<v.InferOutput<typeof ApiV2Config>, Models.ApiV2Config>>,
+    Assert<Extends<Models.ApiV2Config, v.InferOutput<typeof ApiV2Config>>>,
+  ];
+  ApiV2CountResult: [
+    Assert<Extends<v.InferOutput<typeof ApiV2CountResult>, Models.ApiV2CountResult>>,
+    Assert<Extends<Models.ApiV2CountResult, v.InferOutput<typeof ApiV2CountResult>>>,
+  ];
+  ApiV2CurrentUserCapabilities: [
+    Assert<Extends<v.InferOutput<typeof ApiV2CurrentUserCapabilities>, Models.ApiV2CurrentUserCapabilities>>,
+    Assert<Extends<Models.ApiV2CurrentUserCapabilities, v.InferOutput<typeof ApiV2CurrentUserCapabilities>>>,
+  ];
+  ApiV2CurrentUserLiveChat: [
+    Assert<Extends<v.InferOutput<typeof ApiV2CurrentUserLiveChat>, Models.ApiV2CurrentUserLiveChat>>,
+    Assert<Extends<Models.ApiV2CurrentUserLiveChat, v.InferOutput<typeof ApiV2CurrentUserLiveChat>>>,
+  ];
+  ApiV2CurrentUserOrcid: [
+    Assert<Extends<v.InferOutput<typeof ApiV2CurrentUserOrcid>, Models.ApiV2CurrentUserOrcid>>,
+    Assert<Extends<Models.ApiV2CurrentUserOrcid, v.InferOutput<typeof ApiV2CurrentUserOrcid>>>,
+  ];
+  ApiV2CurrentUserSession: [
+    Assert<Extends<v.InferOutput<typeof ApiV2CurrentUserSession>, Models.ApiV2CurrentUserSession>>,
+    Assert<Extends<Models.ApiV2CurrentUserSession, v.InferOutput<typeof ApiV2CurrentUserSession>>>,
+  ];
+  ApiV2CurrentUser: [
+    Assert<Extends<v.InferOutput<typeof ApiV2CurrentUser>, Models.ApiV2CurrentUser>>,
+    Assert<Extends<Models.ApiV2CurrentUser, v.InferOutput<typeof ApiV2CurrentUser>>>,
+  ];
+  ApiV2ProblemInvalidParam: [
+    Assert<Extends<v.InferOutput<typeof ApiV2ProblemInvalidParam>, Models.ApiV2ProblemInvalidParam>>,
+    Assert<Extends<Models.ApiV2ProblemInvalidParam, v.InferOutput<typeof ApiV2ProblemInvalidParam>>>,
+  ];
+  ApiV2Problem: [
+    Assert<Extends<v.InferOutput<typeof ApiV2Problem>, Models.ApiV2Problem>>,
+    Assert<Extends<Models.ApiV2Problem, v.InferOutput<typeof ApiV2Problem>>>,
+  ];
+  ApiV2RuntimeFieldCatalogSource: [
+    Assert<Extends<v.InferOutput<typeof ApiV2RuntimeFieldCatalogSource>, Models.ApiV2RuntimeFieldCatalogSource>>,
+    Assert<Extends<Models.ApiV2RuntimeFieldCatalogSource, v.InferOutput<typeof ApiV2RuntimeFieldCatalogSource>>>,
+  ];
+  ApiV2RuntimeFieldCatalogEntry: [
+    Assert<Extends<v.InferOutput<typeof ApiV2RuntimeFieldCatalogEntry>, Models.ApiV2RuntimeFieldCatalogEntry>>,
+    Assert<Extends<Models.ApiV2RuntimeFieldCatalogEntry, v.InferOutput<typeof ApiV2RuntimeFieldCatalogEntry>>>,
+  ];
+  ApiV2RuntimeFieldCatalog: [
+    Assert<Extends<v.InferOutput<typeof ApiV2RuntimeFieldCatalog>, Models.ApiV2RuntimeFieldCatalog>>,
+    Assert<Extends<Models.ApiV2RuntimeFieldCatalog, v.InferOutput<typeof ApiV2RuntimeFieldCatalog>>>,
+  ];
+  ApiV2UiToken: [
+    Assert<Extends<v.InferOutput<typeof ApiV2UiToken>, Models.ApiV2UiToken>>,
+    Assert<Extends<Models.ApiV2UiToken, v.InferOutput<typeof ApiV2UiToken>>>,
+  ];
+  ContainersRead: [
+    Assert<Extends<v.InferOutput<typeof ContainersRead>, Models.ContainersRead>>,
+    Assert<Extends<Models.ContainersRead, v.InferOutput<typeof ContainersRead>>>,
+  ];
+  ContainersReference: [
+    Assert<Extends<v.InferOutput<typeof ContainersReference>, Models.ContainersReference>>,
+    Assert<Extends<Models.ContainersReference, v.InferOutput<typeof ContainersReference>>>,
+  ];
+  FeatureFlagsRead: [
+    Assert<Extends<v.InferOutput<typeof FeatureFlagsRead>, Models.FeatureFlagsRead>>,
+    Assert<Extends<Models.FeatureFlagsRead, v.InferOutput<typeof FeatureFlagsRead>>>,
+  ];
+  FeatureFlagsReference: [
+    Assert<Extends<v.InferOutput<typeof FeatureFlagsReference>, Models.FeatureFlagsReference>>,
+    Assert<Extends<Models.FeatureFlagsReference, v.InferOutput<typeof FeatureFlagsReference>>>,
+  ];
+  FeatureFlagsUpdate: [
+    Assert<Extends<v.InferOutput<typeof FeatureFlagsUpdate>, Models.FeatureFlagsUpdate>>,
+    Assert<Extends<Models.FeatureFlagsUpdate, v.InferOutput<typeof FeatureFlagsUpdate>>>,
+  ];
+  InstrumentsRead: [
+    Assert<Extends<v.InferOutput<typeof InstrumentsRead>, Models.InstrumentsRead>>,
+    Assert<Extends<Models.InstrumentsRead, v.InferOutput<typeof InstrumentsRead>>>,
+  ];
+  InstrumentsReference: [
+    Assert<Extends<v.InferOutput<typeof InstrumentsReference>, Models.InstrumentsReference>>,
+    Assert<Extends<Models.InstrumentsReference, v.InferOutput<typeof InstrumentsReference>>>,
+  ];
+  MaintenancesRead: [
+    Assert<Extends<v.InferOutput<typeof MaintenancesRead>, Models.MaintenancesRead>>,
+    Assert<Extends<Models.MaintenancesRead, v.InferOutput<typeof MaintenancesRead>>>,
+  ];
+  MaintenancesBulkResult: [
+    Assert<Extends<v.InferOutput<typeof MaintenancesBulkResult>, Models.MaintenancesBulkResult>>,
+    Assert<Extends<Models.MaintenancesBulkResult, v.InferOutput<typeof MaintenancesBulkResult>>>,
+  ];
+  MaintenancesCreate: [
+    Assert<Extends<v.InferOutput<typeof MaintenancesCreate>, Models.MaintenancesCreate>>,
+    Assert<Extends<Models.MaintenancesCreate, v.InferOutput<typeof MaintenancesCreate>>>,
+  ];
+  MaintenancesReference: [
+    Assert<Extends<v.InferOutput<typeof MaintenancesReference>, Models.MaintenancesReference>>,
+    Assert<Extends<Models.MaintenancesReference, v.InferOutput<typeof MaintenancesReference>>>,
+  ];
+  MaintenancesUpdate: [
+    Assert<Extends<v.InferOutput<typeof MaintenancesUpdate>, Models.MaintenancesUpdate>>,
+    Assert<Extends<Models.MaintenancesUpdate, v.InferOutput<typeof MaintenancesUpdate>>>,
+  ];
+  ResourceGranteeKind: [
+    Assert<Extends<v.InferOutput<typeof ResourceGranteeKind>, Models.ResourceGranteeKind>>,
+    Assert<Extends<Models.ResourceGranteeKind, v.InferOutput<typeof ResourceGranteeKind>>>,
+  ];
+  ResourceRoleSourceKind: [
+    Assert<Extends<v.InferOutput<typeof ResourceRoleSourceKind>, Models.ResourceRoleSourceKind>>,
+    Assert<Extends<Models.ResourceRoleSourceKind, v.InferOutput<typeof ResourceRoleSourceKind>>>,
+  ];
+  ResourceRoleSourceGrantee: [
+    Assert<Extends<v.InferOutput<typeof ResourceRoleSourceGrantee>, Models.ResourceRoleSourceGrantee>>,
+    Assert<Extends<Models.ResourceRoleSourceGrantee, v.InferOutput<typeof ResourceRoleSourceGrantee>>>,
+  ];
+  ResourceRoleSource: [
+    Assert<Extends<v.InferOutput<typeof ResourceRoleSource>, Models.ResourceRoleSource>>,
+    Assert<Extends<Models.ResourceRoleSource, v.InferOutput<typeof ResourceRoleSource>>>,
+  ];
+  ResourceAccessGranteeDocument: [
+    Assert<Extends<v.InferOutput<typeof ResourceAccessGranteeDocument>, Models.ResourceAccessGranteeDocument>>,
+    Assert<Extends<Models.ResourceAccessGranteeDocument, v.InferOutput<typeof ResourceAccessGranteeDocument>>>,
+  ];
+  ResourceAccessAssignmentDocument: [
+    Assert<Extends<v.InferOutput<typeof ResourceAccessAssignmentDocument>, Models.ResourceAccessAssignmentDocument>>,
+    Assert<Extends<Models.ResourceAccessAssignmentDocument, v.InferOutput<typeof ResourceAccessAssignmentDocument>>>,
+  ];
+  ResourceAccessCallerCapabilities: [
+    Assert<Extends<v.InferOutput<typeof ResourceAccessCallerCapabilities>, Models.ResourceAccessCallerCapabilities>>,
+    Assert<Extends<Models.ResourceAccessCallerCapabilities, v.InferOutput<typeof ResourceAccessCallerCapabilities>>>,
+  ];
+  ResourceAccessCallerDocument: [
+    Assert<Extends<v.InferOutput<typeof ResourceAccessCallerDocument>, Models.ResourceAccessCallerDocument>>,
+    Assert<Extends<Models.ResourceAccessCallerDocument, v.InferOutput<typeof ResourceAccessCallerDocument>>>,
+  ];
+  ResourceAccessDocument: [
+    Assert<Extends<v.InferOutput<typeof ResourceAccessDocument>, Models.ResourceAccessDocument>>,
+    Assert<Extends<Models.ResourceAccessDocument, v.InferOutput<typeof ResourceAccessDocument>>>,
+  ];
+  ResourceAccessGrant: [
+    Assert<Extends<v.InferOutput<typeof ResourceAccessGrant>, Models.ResourceAccessGrant>>,
+    Assert<Extends<Models.ResourceAccessGrant, v.InferOutput<typeof ResourceAccessGrant>>>,
+  ];
+  ResourceAccessReplacement: [
+    Assert<Extends<v.InferOutput<typeof ResourceAccessReplacement>, Models.ResourceAccessReplacement>>,
+    Assert<Extends<Models.ResourceAccessReplacement, v.InferOutput<typeof ResourceAccessReplacement>>>,
+  ];
+  ResourceGranteeDirectoryEntry: [
+    Assert<Extends<v.InferOutput<typeof ResourceGranteeDirectoryEntry>, Models.ResourceGranteeDirectoryEntry>>,
+    Assert<Extends<Models.ResourceGranteeDirectoryEntry, v.InferOutput<typeof ResourceGranteeDirectoryEntry>>>,
+  ];
+  ResourceGranteeDirectoryDocument: [
+    Assert<Extends<v.InferOutput<typeof ResourceGranteeDirectoryDocument>, Models.ResourceGranteeDirectoryDocument>>,
+    Assert<Extends<Models.ResourceGranteeDirectoryDocument, v.InferOutput<typeof ResourceGranteeDirectoryDocument>>>,
+  ];
+  UsersRead: [
+    Assert<Extends<v.InferOutput<typeof UsersRead>, Models.UsersRead>>,
+    Assert<Extends<Models.UsersRead, v.InferOutput<typeof UsersRead>>>,
+  ];
+  UsersReference: [
+    Assert<Extends<v.InferOutput<typeof UsersReference>, Models.UsersReference>>,
+    Assert<Extends<Models.UsersReference, v.InferOutput<typeof UsersReference>>>,
+  ];
+};
+declare const schemaModelTypeChecks: SchemaModelTypeChecks;
+
 /**
  * Returns branding, help links, and deployment information from an allowlist of public deployment properties. It never exposes other properties, credentials, or secret paths.
  * @summary Get public REST API v2 configuration
@@ -481,10 +601,7 @@ export const ListContainersQueryParams = v.object({
   where: v.optional(
     v.pipe(
       v.string(),
-      v.check(
-        (value) => value.length <= 32768 || (value.length <= 65536 && [...value].length <= 32768),
-        "Invalid length: Expected <=32768",
-      ),
+      v.maxCodePoints(32768),
       v.description(
         "Bounded RSQL filter expression. Available selectors and operators are provided in x-rspace-filter. For ID selectors on relationships whose targets are all users, exact me resolves to the authenticated effective subject's numeric ID; for example, createdBy.value==me. Scalar user-id selectors may explicitly opt into the same alias.",
       ),
@@ -578,10 +695,7 @@ export const CountContainersQueryParams = v.object({
   where: v.optional(
     v.pipe(
       v.string(),
-      v.check(
-        (value) => value.length <= 32768 || (value.length <= 65536 && [...value].length <= 32768),
-        "Invalid length: Expected <=32768",
-      ),
+      v.maxCodePoints(32768),
       v.description(
         "Bounded RSQL filter expression. Available selectors and operators are provided in x-rspace-filter. For ID selectors on relationships whose targets are all users, exact me resolves to the authenticated effective subject's numeric ID; for example, createdBy.value==me. Scalar user-id selectors may explicitly opt into the same alias.",
       ),
@@ -664,10 +778,7 @@ export const ListContainerAuditEventsQueryParams = v.object({
   q: v.optional(
     v.pipe(
       v.string(),
-      v.check(
-        (value) => value.length <= 255 || (value.length <= 510 && [...value].length <= 255),
-        "Invalid length: Expected <=255",
-      ),
+      v.maxCodePoints(255),
       v.description(
         "Case-insensitive text contained in the actor's username or full name, the action, or a recorded value the caller can read. Descriptions are never searched.",
       ),
@@ -692,10 +803,7 @@ export const ListFeatureFlagsQueryParams = v.object({
   where: v.optional(
     v.pipe(
       v.string(),
-      v.check(
-        (value) => value.length <= 32768 || (value.length <= 65536 && [...value].length <= 32768),
-        "Invalid length: Expected <=32768",
-      ),
+      v.maxCodePoints(32768),
       v.description(
         "Bounded RSQL filter expression. Available selectors and operators are provided in x-rspace-filter. For ID selectors on relationships whose targets are all users, exact me resolves to the authenticated effective subject's numeric ID; for example, createdBy.value==me. Scalar user-id selectors may explicitly opt into the same alias.",
       ),
@@ -789,10 +897,7 @@ export const CountFeatureFlagsQueryParams = v.object({
   where: v.optional(
     v.pipe(
       v.string(),
-      v.check(
-        (value) => value.length <= 32768 || (value.length <= 65536 && [...value].length <= 32768),
-        "Invalid length: Expected <=32768",
-      ),
+      v.maxCodePoints(32768),
       v.description(
         "Bounded RSQL filter expression. Available selectors and operators are provided in x-rspace-filter. For ID selectors on relationships whose targets are all users, exact me resolves to the authenticated effective subject's numeric ID; for example, createdBy.value==me. Scalar user-id selectors may explicitly opt into the same alias.",
       ),
@@ -807,14 +912,7 @@ export const CountFeatureFlagsResponse = ApiV2CountResult;
  * @summary Get one feature-flags
  */
 export const GetFeatureFlagParams = v.object({
-  id: v.pipe(
-    v.string(),
-    v.check(
-      (value) => value.length <= 128 || (value.length <= 256 && [...value].length <= 128),
-      "Invalid length: Expected <=128",
-    ),
-    v.description("Resource identifier."),
-  ),
+  id: v.pipe(v.string(), v.maxCodePoints(128), v.description("Resource identifier.")),
 });
 
 export const GetFeatureFlagQueryParams = v.object({
@@ -859,14 +957,7 @@ export const GetFeatureFlagResponse = FeatureFlagsRead;
  * @summary Update one feature-flags
  */
 export const UpdateFeatureFlagParams = v.object({
-  id: v.pipe(
-    v.string(),
-    v.check(
-      (value) => value.length <= 128 || (value.length <= 256 && [...value].length <= 128),
-      "Invalid length: Expected <=128",
-    ),
-    v.description("Resource identifier."),
-  ),
+  id: v.pipe(v.string(), v.maxCodePoints(128), v.description("Resource identifier.")),
 });
 
 export const UpdateFeatureFlagBody = FeatureFlagsUpdate;
@@ -878,14 +969,7 @@ export const UpdateFeatureFlagResponse = FeatureFlagsRead;
  * @summary List audit events for one feature-flags resource
  */
 export const ListFeatureFlagAuditEventsParams = v.object({
-  id: v.pipe(
-    v.string(),
-    v.check(
-      (value) => value.length <= 128 || (value.length <= 256 && [...value].length <= 128),
-      "Invalid length: Expected <=128",
-    ),
-    v.description("Resource identifier."),
-  ),
+  id: v.pipe(v.string(), v.maxCodePoints(128), v.description("Resource identifier.")),
 });
 
 export const ListFeatureFlagAuditEventsQueryParams = v.object({
@@ -908,10 +992,7 @@ export const ListFeatureFlagAuditEventsQueryParams = v.object({
   q: v.optional(
     v.pipe(
       v.string(),
-      v.check(
-        (value) => value.length <= 255 || (value.length <= 510 && [...value].length <= 255),
-        "Invalid length: Expected <=255",
-      ),
+      v.maxCodePoints(255),
       v.description(
         "Case-insensitive text contained in the actor's username or full name, the action, or a recorded value the caller can read. Descriptions are never searched.",
       ),
@@ -936,10 +1017,7 @@ export const ListInstrumentsQueryParams = v.object({
   where: v.optional(
     v.pipe(
       v.string(),
-      v.check(
-        (value) => value.length <= 32768 || (value.length <= 65536 && [...value].length <= 32768),
-        "Invalid length: Expected <=32768",
-      ),
+      v.maxCodePoints(32768),
       v.description(
         "Bounded RSQL filter expression. Available selectors and operators are provided in x-rspace-filter. For ID selectors on relationships whose targets are all users, exact me resolves to the authenticated effective subject's numeric ID; for example, createdBy.value==me. Scalar user-id selectors may explicitly opt into the same alias. Further per-caller selectors are listed by the catalog named in x-rspace-runtime-fields.",
       ),
@@ -1035,10 +1113,7 @@ export const CountInstrumentsQueryParams = v.object({
   where: v.optional(
     v.pipe(
       v.string(),
-      v.check(
-        (value) => value.length <= 32768 || (value.length <= 65536 && [...value].length <= 32768),
-        "Invalid length: Expected <=32768",
-      ),
+      v.maxCodePoints(32768),
       v.description(
         "Bounded RSQL filter expression. Available selectors and operators are provided in x-rspace-filter. For ID selectors on relationships whose targets are all users, exact me resolves to the authenticated effective subject's numeric ID; for example, createdBy.value==me. Scalar user-id selectors may explicitly opt into the same alias. Further per-caller selectors are listed by the catalog named in x-rspace-runtime-fields.",
       ),
@@ -1136,10 +1211,7 @@ export const ListInstrumentAuditEventsQueryParams = v.object({
   q: v.optional(
     v.pipe(
       v.string(),
-      v.check(
-        (value) => value.length <= 255 || (value.length <= 510 && [...value].length <= 255),
-        "Invalid length: Expected <=255",
-      ),
+      v.maxCodePoints(255),
       v.description(
         "Case-insensitive text contained in the actor's username or full name, the action, or a recorded value the caller can read. Descriptions are never searched.",
       ),
@@ -1163,10 +1235,7 @@ export const ListInstrumentAuditEventsResponse = v.object({
 export const DeleteManyMaintenancesQueryParams = v.object({
   where: v.pipe(
     v.string(),
-    v.check(
-      (value) => value.length <= 32768 || (value.length <= 65536 && [...value].length <= 32768),
-      "Invalid length: Expected <=32768",
-    ),
+    v.maxCodePoints(32768),
     v.description(
       "Bounded RSQL filter expression. Available selectors and operators are provided in x-rspace-filter. For ID selectors on relationships whose targets are all users, exact me resolves to the authenticated effective subject's numeric ID; for example, createdBy.value==me. Scalar user-id selectors may explicitly opt into the same alias.",
     ),
@@ -1183,10 +1252,7 @@ export const ListMaintenancesQueryParams = v.object({
   where: v.optional(
     v.pipe(
       v.string(),
-      v.check(
-        (value) => value.length <= 32768 || (value.length <= 65536 && [...value].length <= 32768),
-        "Invalid length: Expected <=32768",
-      ),
+      v.maxCodePoints(32768),
       v.description(
         "Bounded RSQL filter expression. Available selectors and operators are provided in x-rspace-filter. For ID selectors on relationships whose targets are all users, exact me resolves to the authenticated effective subject's numeric ID; for example, createdBy.value==me. Scalar user-id selectors may explicitly opt into the same alias.",
       ),
@@ -1268,10 +1334,7 @@ export const ListMaintenancesResponse = v.object({
 export const UpdateManyMaintenancesQueryParams = v.object({
   where: v.pipe(
     v.string(),
-    v.check(
-      (value) => value.length <= 32768 || (value.length <= 65536 && [...value].length <= 32768),
-      "Invalid length: Expected <=32768",
-    ),
+    v.maxCodePoints(32768),
     v.description(
       "Bounded RSQL filter expression. Available selectors and operators are provided in x-rspace-filter. For ID selectors on relationships whose targets are all users, exact me resolves to the authenticated effective subject's numeric ID; for example, createdBy.value==me. Scalar user-id selectors may explicitly opt into the same alias.",
     ),
@@ -1319,10 +1382,7 @@ export const CountMaintenancesQueryParams = v.object({
   where: v.optional(
     v.pipe(
       v.string(),
-      v.check(
-        (value) => value.length <= 32768 || (value.length <= 65536 && [...value].length <= 32768),
-        "Invalid length: Expected <=32768",
-      ),
+      v.maxCodePoints(32768),
       v.description(
         "Bounded RSQL filter expression. Available selectors and operators are provided in x-rspace-filter. For ID selectors on relationships whose targets are all users, exact me resolves to the authenticated effective subject's numeric ID; for example, createdBy.value==me. Scalar user-id selectors may explicitly opt into the same alias.",
       ),
@@ -1437,10 +1497,7 @@ export const ListUsersQueryParams = v.object({
   where: v.optional(
     v.pipe(
       v.string(),
-      v.check(
-        (value) => value.length <= 32768 || (value.length <= 65536 && [...value].length <= 32768),
-        "Invalid length: Expected <=32768",
-      ),
+      v.maxCodePoints(32768),
       v.description(
         "Bounded RSQL filter expression. Available selectors and operators are provided in x-rspace-filter. For ID selectors on relationships whose targets are all users, exact me resolves to the authenticated effective subject's numeric ID; for example, createdBy.value==me. Scalar user-id selectors may explicitly opt into the same alias.",
       ),
@@ -1534,10 +1591,7 @@ export const CountUsersQueryParams = v.object({
   where: v.optional(
     v.pipe(
       v.string(),
-      v.check(
-        (value) => value.length <= 32768 || (value.length <= 65536 && [...value].length <= 32768),
-        "Invalid length: Expected <=32768",
-      ),
+      v.maxCodePoints(32768),
       v.description(
         "Bounded RSQL filter expression. Available selectors and operators are provided in x-rspace-filter. For ID selectors on relationships whose targets are all users, exact me resolves to the authenticated effective subject's numeric ID; for example, createdBy.value==me. Scalar user-id selectors may explicitly opt into the same alias.",
       ),
@@ -1626,10 +1680,7 @@ export const ListUserAuditEventsQueryParams = v.object({
   q: v.optional(
     v.pipe(
       v.string(),
-      v.check(
-        (value) => value.length <= 255 || (value.length <= 510 && [...value].length <= 255),
-        "Invalid length: Expected <=255",
-      ),
+      v.maxCodePoints(255),
       v.description(
         "Case-insensitive text contained in the actor's username or full name, the action, or a recorded value the caller can read. Descriptions are never searched.",
       ),

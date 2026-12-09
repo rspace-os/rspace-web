@@ -1,17 +1,15 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { isEqual, uniqWith } from "es-toolkit";
-import type { OpenApiDocument, OpenApiReferenceObject, OpenApiRequestBodyObject, OpenApiResponseObject } from "orval";
+import type { OpenApiDocument, OpenApiRequestBodyObject, OpenApiResponseObject, OpenApiSchemaObject } from "orval";
 import { biomeWrite } from "./biome.ts";
 import {
   type Content,
-  isReference,
-  operationsOf,
+  operations,
   orvalOperationName,
   orvalTypeName,
-  parseOpenApiDocument,
+  resolveComponent,
   responsesOf,
-  type SchemaObject,
   type SchemaOrReference,
 } from "./openapi.ts";
 import { assertSupportedSpec } from "./preflight.ts";
@@ -25,30 +23,36 @@ export interface GeneratedSources {
   operations: string;
 }
 
+/**
+ * Fails when Orval's `modelTypeChecks` block in `native.ts` skips a component (Orval writes `// Name: skipped, reason`
+ * for a schema it considers looser or stricter than its model on purpose) or has no entry for one.
+ */
+function assertModelTypeChecks(native: string, names: string[]): void {
+  const skipped = [...native.matchAll(/^ {2}\/\/ (\w+): skipped, (.*)$/gm)].map(
+    ([, name, reason]) => `${name} (${reason})`,
+  );
+  if (skipped.length) throw new Error(`Orval skipped the model type checks of ${skipped.join(", ")}`);
+  const start = native.indexOf("type SchemaModelTypeChecks = {");
+  const end = start === -1 ? -1 : native.indexOf("\n};", start);
+  const block = end === -1 ? "" : native.slice(start, end);
+  // Biome puts a short component's entry on one line.
+  const checked = new Set([...block.matchAll(/^ {2}(\w+): \[/gm)].map((match) => match[1]));
+  const missing = names.filter((name) => !checked.has(orvalTypeName(name)));
+  if (missing.length) throw new Error(`Missing model type checks for ${missing.join(", ")}`);
+}
+
 /** Register Orval's reusable Valibot output without translating schema validation. */
 export function generate(
   document: OpenApiDocument,
   nativeSource: string,
-  { modelImport = "../models" }: { modelImport?: string } = {},
+  { modelTypeChecks = false }: { modelTypeChecks?: boolean } = {},
 ): GeneratedSources {
   assertSupportedSpec(document);
   if (typeof nativeSource !== "string") throw new Error("Orval native Valibot output is required");
   const components = document.components?.schemas ?? {};
-  function resolveObject<T extends object>(
-    value: T | OpenApiReferenceObject | undefined,
-    section: "schemas" | "requestBodies" | "responses",
-    seen = new Set<string>(),
-  ): T | undefined {
-    if (!isReference(value)) return value;
-    const prefix = `#/components/${section}/`;
-    const ref = value.$ref;
-    if (!ref.startsWith(prefix) || seen.has(ref)) throw new Error(`Unsupported reference ${ref}`);
-    const target = document.components?.[section]?.[ref.slice(prefix.length)] as T | OpenApiReferenceObject | undefined;
-    if (!target) throw new Error(`Missing reference ${ref}`);
-    return resolveObject(target, section, new Set([...seen, ref]));
-  }
   function binary(schema: SchemaOrReference) {
-    return typeof schema !== "boolean" && resolveObject<SchemaObject>(schema, "schemas")?.format === "binary";
+    const resolved = resolveComponent<OpenApiSchemaObject>(document, schema, "schemas");
+    return typeof resolved !== "boolean" && resolved.format === "binary";
   }
   function jsonContent(content: Content | undefined, location: string) {
     return Object.entries(content ?? {}).filter(([media, entry]) => {
@@ -60,75 +64,71 @@ export function generate(
   // Deep equality ignores key order, which cannot change media equivalence.
   const distinct = (schemas: SchemaOrReference[]) => uniqWith(schemas, isEqual).length;
   const ids = new Set<string>(),
-    operations: string[] = [];
-  for (const [path, item] of Object.entries(document.paths ?? {}))
-    for (const [, op] of operationsOf(item)) {
-      const id = op.operationId;
-      if (!id || ids.has(id)) throw new Error(`${path}: Missing or duplicate operationId ${id}`);
-      ids.add(id);
-      const name = orvalTypeName(orvalOperationName(id)),
-        security = op.security ?? document.security ?? [];
-      const parts: string[] = [];
-      if (!security.length) parts.push("public: true");
-      else if (
-        security.every(
-          (requirement) => Object.keys(requirement).length === 1 && Object.hasOwn(requirement, "browserSession"),
-        )
+    registered: string[] = [];
+  for (const [path, , op] of operations(document)) {
+    const id = op.operationId;
+    if (!id || ids.has(id)) throw new Error(`${path}: Missing or duplicate operationId ${id}`);
+    ids.add(id);
+    const name = orvalTypeName(orvalOperationName(id)),
+      security = op.security ?? document.security ?? [];
+    const parts: string[] = [];
+    if (!security.length) parts.push("public: true");
+    else if (
+      security.every(
+        (requirement) => Object.keys(requirement).length === 1 && Object.hasOwn(requirement, "browserSession"),
       )
-        parts.push("session: true");
-      const requestContent = resolveObject<OpenApiRequestBodyObject>(op.requestBody, "requestBodies")?.content;
-      const requests = jsonContent(requestContent, `${id}.request`);
-      if (
-        requests.length &&
-        distinct(Object.values(requestContent ?? {}).flatMap((entry) => (entry.schema ? [entry.schema] : []))) > 1
-      )
-        throw new Error(`Distinct JSON request schemas require synthetic operations: ${id}`);
-      if (requests.length) parts.push(`request: native.${name}Body`);
-      const responses: string[] = [],
-        jsonSchemas: SchemaOrReference[] = [],
-        successSchemas: SchemaOrReference[] = [];
-      for (const [status, response] of responsesOf(op)) {
-        if (!/^2(?:\d\d|XX)$/.test(status) || status === "204") continue;
-        const responseContent = resolveObject<OpenApiResponseObject>(response, "responses")?.content;
-        for (const entry of Object.values(responseContent ?? {})) if (entry.schema) successSchemas.push(entry.schema);
-        const entries = jsonContent(responseContent, `${id}.responses.${status}`);
-        for (const [, entry] of entries) if (entry.schema) jsonSchemas.push(entry.schema);
-        if (entries.length)
-          responses.push(
-            `${json(status)}: {${entries.map(([media]) => `${json(media)}: native.${name}Response`).join(", ")}}`,
-          );
-      }
-      if (jsonSchemas.length && distinct(successSchemas) > 1)
-        throw new Error(`Distinct JSON success schemas require synthetic operations: ${id}`);
-      parts.push(`responses: {${responses.join(", ")}}`);
-      operations.push(`${json(id)}: {${parts.join(", ")}}`);
+    )
+      parts.push("session: true");
+    const requestContent = resolveComponent<OpenApiRequestBodyObject>(
+      document,
+      op.requestBody,
+      "requestBodies",
+    )?.content;
+    const requests = jsonContent(requestContent, `${id}.request`);
+    if (
+      requests.length &&
+      distinct(Object.values(requestContent ?? {}).flatMap((entry) => (entry.schema ? [entry.schema] : []))) > 1
+    )
+      throw new Error(`Distinct JSON request schemas require synthetic operations: ${id}`);
+    if (requests.length) parts.push(`request: native.${name}Body`);
+    const responses: string[] = [],
+      jsonSchemas: SchemaOrReference[] = [],
+      successSchemas: SchemaOrReference[] = [];
+    for (const [status, response] of responsesOf(op)) {
+      if (!/^2(?:\d\d|XX)$/.test(status) || status === "204") continue;
+      const responseContent = resolveComponent<OpenApiResponseObject>(document, response, "responses")?.content;
+      for (const entry of Object.values(responseContent ?? {})) if (entry.schema) successSchemas.push(entry.schema);
+      const entries = jsonContent(responseContent, `${id}.responses.${status}`);
+      for (const [, entry] of entries) if (entry.schema) jsonSchemas.push(entry.schema);
+      if (entries.length)
+        responses.push(
+          `${json(status)}: {${entries.map(([media]) => `${json(media)}: native.${name}Response`).join(", ")}}`,
+        );
     }
+    if (jsonSchemas.length && distinct(successSchemas) > 1)
+      throw new Error(`Distinct JSON success schemas require synthetic operations: ${id}`);
+    parts.push(`responses: {${responses.join(", ")}}`);
+    registered.push(`${json(id)}: {${parts.join(", ")}}`);
+  }
   const native = nativeSource;
   const exports = new Set([...native.matchAll(/export const (\w+)/g)].map((match) => match[1]));
   const names = Object.keys(components).sort();
   for (const name of names) if (!exports.has(orvalTypeName(name))) throw new Error(`Missing native component ${name}`);
-  for (const entry of operations)
+  if (modelTypeChecks) assertModelTypeChecks(native, names);
+  for (const entry of registered)
     for (const [, name] of entry.matchAll(/native\.(\w+)/g)) {
       if (!exports.has(name)) throw new Error(`Missing native operation schema ${name}`);
     }
-  // Remove once Orval emits schema/model type checks itself: https://github.com/orval-labs/orval/issues/4549
-  const checks = names
-    .map(
-      (name) =>
-        `  ${name}: [Assert<Extends<v.InferOutput<typeof ${name}Schema>, Models.${orvalTypeName(name)}>>, Assert<Extends<Models.${orvalTypeName(name)}, v.InferOutput<typeof ${name}Schema>>>];`,
-    )
-    .join("\n");
   return {
     native,
-    schemas: `${header}import type * as v from "valibot";\nimport * as native from "./native";\nimport type * as Models from ${json(modelImport)};\n${names.map((name) => `export const ${name}Schema = native.${orvalTypeName(name)};`).join("\n")}\ntype Assert<T extends true> = T;\ntype Extends<A, B> = [A] extends [B] ? true : false;\nexport type SchemaModelTypeChecks = {\n${checks}\n};\n`,
-    operations: `${header}import type * as v from "valibot";\nimport * as native from "./native";\nexport const apiV2Operations: Record<string, { public?: true; session?: true; request?: v.GenericSchema; responses: Record<string, Record<string, v.GenericSchema>> }> = {\n${operations.join(",\n")}\n};\n`,
+    schemas: `${header}import * as native from "./native";\n${names.map((name) => `export const ${name}Schema = native.${orvalTypeName(name)};`).join("\n")}\n`,
+    operations: `${header}import type * as v from "valibot";\nimport * as native from "./native";\nexport const apiV2Operations: Record<string, { public?: true; session?: true; request?: v.GenericSchema; responses: Record<string, Record<string, v.GenericSchema>> }> = {\n${registered.join(",\n")}\n};\n`,
   };
 }
 
 /** Writes the adapter output, then runs the same Biome check that Orval runs on its own output. */
-export async function generateFiles(input: string, output: string): Promise<void> {
-  const document = parseOpenApiDocument(await readFile(input, "utf8"));
-  const result = generate(document, await readFile(resolve(output, "native.ts"), "utf8"));
+export async function generateFiles(document: OpenApiDocument, output: string): Promise<void> {
+  const result = generate(document, await readFile(resolve(output, "native.ts"), "utf8"), { modelTypeChecks: true });
   await mkdir(output, { recursive: true });
   const files = Object.entries(result).map(([name, source]) => ({
     path: resolve(output, `${name}.ts`),
@@ -136,12 +136,4 @@ export async function generateFiles(input: string, output: string): Promise<void
   }));
   for (const { path, source } of files) await writeFile(path, source);
   biomeWrite(files.map(({ path }) => path));
-}
-
-if (import.meta.main) {
-  const ui = resolve(import.meta.dirname, "../..");
-  await generateFiles(
-    resolve(ui, "src/modules/common/api/v2/openapi.generated.json"),
-    resolve(ui, "src/modules/common/api/v2/generated/valibot"),
-  );
 }

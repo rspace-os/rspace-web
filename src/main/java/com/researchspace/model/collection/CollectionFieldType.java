@@ -2,6 +2,8 @@ package com.researchspace.model.collection;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.databind.JsonNode;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -57,7 +59,7 @@ public interface CollectionFieldType<V> {
       structure =
           structure == null || structure.isEmpty()
               ? Map.of()
-              : java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(structure));
+              : Collections.unmodifiableMap(new LinkedHashMap<>(structure));
     }
   }
 

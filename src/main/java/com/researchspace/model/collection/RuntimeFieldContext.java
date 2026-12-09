@@ -2,6 +2,7 @@ package com.researchspace.model.collection;
 
 import com.researchspace.model.User;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -122,9 +123,7 @@ public record RuntimeFieldContext(
     for (String selector : selectors) {
       RuntimeCollectionFields<?> provider = providerFor(available, selector);
       if (provider != null) {
-        byProvider
-            .computeIfAbsent(provider, ignored -> new java.util.LinkedHashSet<>())
-            .add(selector);
+        byProvider.computeIfAbsent(provider, ignored -> new LinkedHashSet<>()).add(selector);
       }
     }
     Map<String, ResolvedRuntimeField> resolved = new LinkedHashMap<>();
