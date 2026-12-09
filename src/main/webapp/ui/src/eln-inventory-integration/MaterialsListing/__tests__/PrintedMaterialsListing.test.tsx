@@ -134,6 +134,22 @@ describe("PrintedMaterialsListing", () => {
     expect(hiddenRows()).toHaveLength(0);
   });
 
+  test("print media turning off between beforeprint and afterprint keeps the copy", () => {
+    // the sequence Chromium's print preview fires while it builds the preview
+    const media = mockPrintMediaQuery();
+    renderListing([makeListOfMaterials(1, "List one", 3)]);
+
+    act(() => window.dispatchEvent(new Event("beforeprint")));
+    act(() => media.change(false));
+    expect(hiddenRows()).toHaveLength(1 + 3);
+    act(() => media.change(true));
+    act(() => media.change(false));
+    expect(hiddenRows()).toHaveLength(1 + 3);
+
+    act(() => window.dispatchEvent(new Event("afterprint")));
+    expect(hiddenRows()).toHaveLength(0);
+  });
+
   test("removes the print listeners it added on unmount", () => {
     const media = mockPrintMediaQuery();
     const addEventListener = vi.spyOn(window, "addEventListener");

@@ -19,18 +19,32 @@ const printMediaQuery = (): MediaQueryList | undefined => window.matchMedia?.("p
  * tests, some PDF tooling), which changes the media without the events. When
  * it turns on, the update is flushed for the same reason; media query
  * listeners run from the browser's rendering steps, never inside a React
- * render or effect. `afterprint` reads the query instead of clearing the
- * state, so emulated print media keeps the copy mounted after a real print.
+ * render or effect.
+ *
+ * Between `beforeprint` and `afterprint` the media turning off is ignored:
+ * Chromium's print preview switches print media off and on again while it
+ * builds the preview, and unmounting then would drop the lists from it.
+ * `afterprint` reads the query instead of clearing the state, so emulated
+ * print media keeps the copy mounted after a real print.
  */
 export default function useIsPrinting(): boolean {
   const [printing, setPrinting] = useState(() => printMediaQuery()?.matches ?? false);
 
   useEffect(() => {
-    const onBeforePrint = () => flushSync(() => setPrinting(true));
     const mediaQuery = printMediaQuery();
-    const onAfterPrint = () => setPrinting(mediaQuery?.matches ?? false);
-    const onMediaChange = ({ matches }: { matches: boolean }) =>
-      matches ? flushSync(() => setPrinting(true)) : setPrinting(false);
+    let betweenPrintEvents = false;
+    const onBeforePrint = () => {
+      betweenPrintEvents = true;
+      flushSync(() => setPrinting(true));
+    };
+    const onAfterPrint = () => {
+      betweenPrintEvents = false;
+      setPrinting(mediaQuery?.matches ?? false);
+    };
+    const onMediaChange = ({ matches }: { matches: boolean }) => {
+      if (matches) flushSync(() => setPrinting(true));
+      else if (!betweenPrintEvents) setPrinting(false);
+    };
 
     window.addEventListener("beforeprint", onBeforePrint);
     window.addEventListener("afterprint", onAfterPrint);
