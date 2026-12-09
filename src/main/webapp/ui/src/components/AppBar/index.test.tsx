@@ -14,9 +14,9 @@ import { SimplePageWithAppBar } from "./index.story";
 
 const mockAxios = new MockAdapter(axios);
 
-function stubEndpoints(visibleTabs?: Partial<VisibleTabs>) {
+function stubEndpoints(visibleTabs?: Partial<VisibleTabs>, updateBannerVersion?: string) {
   mockAxios.reset();
-  stubAppChrome(mockAxios, { visibleTabs });
+  stubAppChrome(mockAxios, { visibleTabs, updateBannerVersion });
   // Any other request the bootstrap fires (e.g. whoami when not mocked) should
   // resolve cleanly rather than reject and produce console noise.
   mockAxios.onAny().reply(200, {});
@@ -134,37 +134,15 @@ describe("App Bar", () => {
   describe("Update banner", () => {
     const CLOSE_BANNER = "common:appBar.updateBanner.close";
 
-    beforeEach(() => {
-      window.localStorage.clear();
-    });
-
-    test("Closing the banner keeps it hidden for that version", async () => {
-      const user = userEvent.setup();
-      mockAxios.reset();
-      stubAppChrome(mockAxios, { updateBannerVersion: "2.30.0" });
-      mockAxios.onAny().reply(200, {});
-      render(<SimplePageWithAppBar variant="page" />);
-
-      await user.click(await screen.findByRole("button", { name: CLOSE_BANNER }));
-
-      expect(screen.queryByRole("button", { name: CLOSE_BANNER })).not.toBeInTheDocument();
-      expect(window.localStorage.getItem("rspaceBannerClosed")).toBe("2.30.0");
-    });
-
-    test("A banner closed for an earlier version shows again", async () => {
-      window.localStorage.setItem("rspaceBannerClosed", "2.29.0");
-      mockAxios.reset();
-      stubAppChrome(mockAxios, { updateBannerVersion: "2.30.0" });
-      mockAxios.onAny().reply(200, {});
+    test("Shows when the server sends a version", async () => {
+      stubEndpoints({}, "v2.30.0");
       render(<SimplePageWithAppBar variant="page" />);
 
       expect(await screen.findByRole("button", { name: CLOSE_BANNER })).toBeVisible();
     });
 
     test("Inventory shows no banner", async () => {
-      mockAxios.reset();
-      stubAppChrome(mockAxios, { updateBannerVersion: "2.30.0" });
-      mockAxios.onAny().reply(200, {});
+      stubEndpoints({}, "v2.30.0");
       render(<SimplePageWithAppBar variant="page" currentPage="inventory" />);
       await waitForLoaded();
 

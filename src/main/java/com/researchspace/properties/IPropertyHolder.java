@@ -323,8 +323,8 @@ public interface IPropertyHolder extends Versionable {
   Map<String, String> getUiFooterUrls();
 
   /**
-   * Returns boolean value of <code>ui.updateBanner.enabled</code> property: whether the app bar
-   * shows users a banner naming the RSpace version the server now runs.
+   * Returns boolean value of <code>ui.updateBanner.enabled</code> property: whether users see a
+   * banner above the app bar naming the RSpace version the server now runs.
    */
   boolean isUpdateBannerEnabled();
 }

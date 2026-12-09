@@ -972,8 +972,7 @@ function GalleryAppBar({
     variant === "page" &&
     currentPage !== "inventory" &&
     FetchingData.getSuccessValue(uiNavigationData)
-      .map(({ updateBannerVersion }) => updateBannerVersion)
-      .flatMap(Parsers.isNotNull)
+      .flatMap(({ updateBannerVersion }) => Parsers.isNotNull(updateBannerVersion))
       .map((version) => <UpdateBanner version={version} />)
       .orElse(null);
 
