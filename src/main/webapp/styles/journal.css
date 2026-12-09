@@ -112,6 +112,13 @@
   font-size: 150%; }
 
 .journalEntry {
+  /* The card is a <button>: undo the UA button styles so it keeps the old div look.
+     A div took box-sizing from the page (content-box for owners, 107 x 107; the guest
+     page's bootstrap sets border-box on everything, 99 x 105), so follow the parent. */
+  box-sizing: inherit;
+  font: inherit;
+  color: inherit;
+  align-items: stretch;
   display:flex;
   flex-direction: column;
   justify-content: normal;
@@ -139,6 +146,26 @@
   box-shadow: 0px 0px 4px 4px #666;
   background-color: #e3e3e3;
   /* background-color: rgba(0, 174, 239, 0.5); */
+}
+
+.journalEntry > span {
+  display: block;
+}
+
+/* Beat the global button:focus shadow (rs-global.css), which loads after this file on the guest page. */
+.journalEntry:focus {
+  box-shadow: 0px 0px 1px 1px #666 !important;
+}
+
+.journalSelectedEntry:focus {
+  box-shadow: 0px 0px 4px 4px #666 !important;
+}
+
+/* Drawn on the border edge, not inset: an inset ring crossed the clipped second line
+   of the wrapped date on the narrower guest cards. */
+.journalEntry:focus-visible {
+  outline: 2px solid #1a1a1a;
+  outline-offset: 0;
 }
 
 .journalName {

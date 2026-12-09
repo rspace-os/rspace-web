@@ -1,6 +1,7 @@
 
 var fileTreeBrowserRecordId;
 var fileTreeBrowserCurrentBreadcrumbIds;
+var fileTreeBrowserSelectWithoutFocus = false; // see selectFileTreeBrowserRecordById
 var fileTreeBrowser;
 var navigateToDocument = _defaultNavigationHandler; // function that is called to go to a doc
 var showGallery = true;
@@ -98,7 +99,7 @@ function setUpFileTreeBrowser(settings) {
       var selection = fileTreeBrowser.lastSelectedNode;
 
       if (fileTreeBrowserRecordId && (!selection || selection.key != fileTreeBrowserRecordId)) {
-        selectFileTreeBrowserRecordById(fileTreeBrowserRecordId);
+        selectFileTreeBrowserRecordById(fileTreeBrowserRecordId, { noFocus: fileTreeBrowserSelectWithoutFocus });
       }
     },
     loadChildren: function(event, data) {
@@ -131,17 +132,22 @@ function setUpFileTreeBrowser(settings) {
  * 
  * requires 'fullPathIdSequence' to be correct path to recordId, 
  * otherwise it won't find the record.
+ *
+ * options.noFocus: activate the node without moving keyboard focus into the tree.
+ * The record and the option are kept together for the init callback, when the tree
+ * is still loading, and for the follow-up selections made after lazy branch loads.
  */
-function selectFileTreeBrowserRecordById(recordId) {
+function selectFileTreeBrowserRecordById(recordId, options) {
+  fileTreeBrowserRecordId = recordId;
+  fileTreeBrowserSelectWithoutFocus = !!(options && options.noFocus);
   if (!fileTreeBrowser) {
     return;
   }
-    
+
   fileTreeBrowserCurrentBreadcrumbIds = [];
   $.each($("#breadcrumbTag_editorBcrumb").data('bcrumb') || [], function (i, elem) {
     fileTreeBrowserCurrentBreadcrumbIds.push(elem.id);
   });
-  fileTreeBrowserRecordId = recordId;
 
   // remove previous selection
   if (fileTreeBrowser.countSelected()) {
@@ -312,7 +318,7 @@ function _defaultNavigationHandler(urlToOpen, clickedNode) {
 
 function _selectFileTreeBrowserNode(node) {
   node.setSelected(true);
-  node.setActive(true);
+  node.setActive(true, { noFocus: fileTreeBrowserSelectWithoutFocus });
 
   var $tree = $('#fancyTree');
   var topMargin = -($tree.height() / 3); // so selected record is about the middle

@@ -2,11 +2,12 @@
 <%@ taglib uri="http://researchspace.com/tags" prefix="rst" %>
 
 <script id="journalEntryOnRibbonTemplate" type="text/mustache">
-  <div id={{id}} class="journalEntry {{selectedEntryClass}}" tabindex="0">
-    <div class="journalName" title="Name: '{{name}}'">{{name}}</div>
-    <div><img src="{{imgPrefix}}/image/getIconImage/{{formIconId}}" title="Form: '{{formName}}'" style="height: 32px;"/></div>
-    <div class="journalEntryDate" title="Creation date: '{{dateString}}'">{{dateString}}</div>
-  </div>
+  <%-- tabindex keeps the card in the Tab order in Safari, which skips buttons by default. --%>
+  <button type="button" id="{{id}}" class="journalEntry {{selectedEntryClass}}" tabindex="0" {{#selected}}aria-current="true"{{/selected}}>
+    <span class="journalName" title="Name: '{{name}}'">{{name}}</span>
+    <span><img src="{{imgPrefix}}/image/getIconImage/{{formIconId}}" alt="{{formName}}" title="Form: '{{formName}}'" style="height: 32px;"/></span>
+    <span class="journalEntryDate" title="Creation date: '{{dateString}}'">{{dateString}}</span>
+  </button>
 </script>
 
 <script id="journalPageTemplate" type="text/mustache">
