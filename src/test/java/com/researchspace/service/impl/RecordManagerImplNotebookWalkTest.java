@@ -26,9 +26,14 @@ import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.LongStream;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -51,20 +56,31 @@ class RecordManagerImplNotebookWalkTest {
     ids = new ArrayList<>();
   }
 
-  @Test
-  void windowCountMatchesTargetIndex() {
+  static Stream<Arguments> targetsAndWindowEnds() {
+    return Stream.of(
+        Arguments.of(0, List.of(50)),
+        Arguments.of(60, List.of(50, 100)),
+        Arguments.of(119, List.of(50, 100, 120)));
+  }
+
+  @ParameterizedTest
+  @MethodSource("targetsAndWindowEnds")
+  void loadsExactlyTheWindowsUpToTarget(int target, List<Integer> windowEnds) {
     notebookWithEntries(120, Set.of());
 
-    for (int target : List.of(0, 60, 119)) {
-      NotebookPositionLookup lookup = lookup(target, false);
-      assertEquals(ids.get(target), lookup.entry().getId());
-      assertEquals(target, lookup.notebookIndex());
-    }
+    NotebookPositionLookup lookup = lookup(target, false);
 
-    // index 0 loads window 1, index 60 windows 1-2, index 119 windows 1-3
-    verify(recordDao, times(3)).getRecordsByIdsInOrder(ids.subList(0, 50));
-    verify(recordDao, times(2)).getRecordsByIdsInOrder(ids.subList(50, 100));
-    verify(recordDao, times(1)).getRecordsByIdsInOrder(ids.subList(100, 120));
+    assertEquals(ids.get(target), lookup.entry().getId());
+    assertEquals(target, lookup.notebookIndex());
+    ArgumentCaptor<List<Long>> windows = ArgumentCaptor.captor();
+    verify(recordDao, times(windowEnds.size())).getRecordsByIdsInOrder(windows.capture());
+    List<List<Long>> expected = new ArrayList<>();
+    int start = 0;
+    for (int end : windowEnds) {
+      expected.add(ids.subList(start, end));
+      start = end;
+    }
+    assertEquals(expected, windows.getAllValues());
     verify(recordDao, never()).get(any());
   }
 

@@ -176,6 +176,21 @@ public class NotebookEntryNavigationTest extends SpringTransactionalTest {
   }
 
   @Test
+  public void previousOfFirstEntryStopsAtFirstReadableEntry() throws Exception {
+    logoutAndLoginAs(owner);
+    Notebook single = createNotebookWithNEntries(rootId(owner), "single", 1, owner);
+    Notebook large = createNotebookWithNEntries(rootId(owner), "large", 120, owner);
+
+    long singleEntryLoads = positionCost(owner, single, 0, -1).loads();
+    PositionCost largeCost = positionCost(owner, large, 0, -1);
+
+    // modifier -1 needs no readable count: at most the first window, not all 120
+    long extraLoads = largeCost.loads() - singleEntryLoads;
+    assertTrue(extraLoads <= 49, "extra loads " + extraLoads);
+    assertNoResult(largeCost.response(), -1);
+  }
+
+  @Test
   public void lastEntryOpenUsesBatchedSelects() throws Exception {
     logoutAndLoginAs(owner);
     Notebook single = createNotebookWithNEntries(rootId(owner), "single", 1, owner);
