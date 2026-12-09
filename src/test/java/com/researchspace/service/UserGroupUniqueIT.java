@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -126,10 +127,10 @@ class UserGroupUniqueIT extends RealTransactionSpringTestBase {
     initUsers(user);
     Group group = createGroupForUsersWithDefaultPi();
     CountDownLatch firstAdded = new CountDownLatch(1);
-    CountDownLatch secondStarted = new CountDownLatch(1);
     var executor = Executors.newFixedThreadPool(2);
     try {
-      // The first add stays uncommitted until the second has started, so both see no membership.
+      // The first add keeps its membership row uncommitted until the second add is blocked on that
+      // row's lock, so the second has passed its membership check and must hit the unique key.
       var first =
           executor.submit(
               () ->
@@ -137,26 +138,22 @@ class UserGroupUniqueIT extends RealTransactionSpringTestBase {
                       .execute(
                           status -> {
                             boolean added = addUser(user, group);
+                            sessionFactory.getCurrentSession().flush();
                             firstAdded.countDown();
-                            assertDoesNotThrow(
-                                () -> assertTrue(secondStarted.await(10, TimeUnit.SECONDS)));
-                            assertDoesNotThrow(() -> Thread.sleep(500));
+                            assertDoesNotThrow(this::awaitMembershipInsertBlocked);
                             return added;
                           }));
       var second =
           executor.submit(
               () -> {
                 assertTrue(firstAdded.await(10, TimeUnit.SECONDS));
-                secondStarted.countDown();
                 return addUser(user, group);
               });
 
       assertTrue(first.get(30, TimeUnit.SECONDS));
-      try {
-        assertFalse(second.get(30, TimeUnit.SECONDS));
-      } catch (ExecutionException e) {
-        assertThat(e.getCause()).isInstanceOf(DataIntegrityViolationException.class);
-      }
+      ExecutionException failure =
+          assertThrows(ExecutionException.class, () -> second.get(30, TimeUnit.SECONDS));
+      assertInstanceOf(DataIntegrityViolationException.class, failure.getCause());
     } finally {
       executor.shutdownNow();
       assertTrue(executor.awaitTermination(30, TimeUnit.SECONDS));
@@ -192,6 +189,25 @@ class UserGroupUniqueIT extends RealTransactionSpringTestBase {
     assertThat(memberships).hasSize(1);
     assertTrue(Hibernate.isInitialized(memberships.get(0).getGroup()));
     assertDoesNotThrow(() -> memberships.get(0).getGroup().getPermissions());
+  }
+
+  /**
+   * Waits until another connection is inserting a membership. While this transaction holds an
+   * uncommitted membership row, that insert can only be waiting on the unique key's lock.
+   * PROCESSLIST shows the test user's own connections without the PROCESS privilege.
+   */
+  private void awaitMembershipInsertBlocked() throws InterruptedException {
+    JdbcTemplate jdbc = new JdbcTemplate(dataSource);
+    long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+    while (jdbc.queryForObject(
+            "SELECT COUNT(*) FROM information_schema.PROCESSLIST"
+                + " WHERE INFO LIKE 'insert into UserGroup%'",
+            Integer.class)
+        == 0) {
+      assertTrue(
+          System.nanoTime() < deadline, "the second add never blocked inserting its membership");
+      Thread.sleep(50);
+    }
   }
 
   private boolean addUser(User user, Group group) {

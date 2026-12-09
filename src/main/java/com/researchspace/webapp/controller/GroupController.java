@@ -618,13 +618,14 @@ public class GroupController extends BaseController {
       usersToAddOrInvite.add(u);
     }
 
-    if (subject.hasAdminRole() && !GroupType.COLLABORATION_GROUP.equals(group.getGroupType())) {
+    Group storedGroup = groupManager.getGroup(group.getId());
+    if (subject.hasAdminRole() && !storedGroup.isCollaborationGroup()) {
       /* if current user is admin/sysadmin, add users directly */
       List<String> failedAutoshares = new ArrayList<>();
-      group = groupManager.getGroup(group.getId());
+      group = storedGroup;
 
       for (User userToAdd : usersToAddOrInvite) {
-        if (!addUserIfNotMember(userToAdd.getUsername(), group.getId())) {
+        if (!addUserIfNotMember(userToAdd, group.getId())) {
           continue;
         }
 
@@ -656,7 +657,7 @@ public class GroupController extends BaseController {
     MsgOrReqstCreationCfg cgf = new MsgOrReqstCreationCfg(subject, permissionUtils);
     cgf.setGroupId(group.getId());
     cgf.setMessageType(
-        group.isProjectGroup()
+        storedGroup.isProjectGroup()
             ? MessageType.REQUEST_JOIN_PROJECT_GROUP
             : MessageType.REQUEST_JOIN_LAB_GROUP);
     MessageOrRequest request =
@@ -674,14 +675,15 @@ public class GroupController extends BaseController {
    * @return false if the user was already a member, including when a concurrent request (such as a
    *     double click) added them first and the unique key on UserGroup rejected this insert
    */
-  private boolean addUserIfNotMember(String username, Long groupId) {
+  private boolean addUserIfNotMember(User user, Long groupId) {
     try {
-      return groupManager.addUserToGroupIfNotMember(username, groupId, RoleInGroup.DEFAULT);
+      return groupManager.addUserToGroupIfNotMember(
+          user.getUsername(), groupId, RoleInGroup.DEFAULT);
     } catch (DataIntegrityViolationException e) {
-      Long userId = userManager.getUserByUsername(username).getId();
-      if (groupManager.findByUserId(userId).stream()
+      if (groupManager.findByUserId(user.getId()).stream()
           .anyMatch(ug -> groupId.equals(ug.getGroup().getId()))) {
-        log.warn("User {} was added to group {} by a concurrent request", username, groupId);
+        log.warn(
+            "User {} was added to group {} by a concurrent request", user.getUsername(), groupId);
         return false;
       }
       throw e;
