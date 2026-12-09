@@ -88,7 +88,9 @@ public class NfsManagerTest extends SpringTransactionalTest {
     NfsFileSystem staleEdit = createAnyNfsFileSystem();
     staleEdit.setId(deletedId);
 
-    assertThrows(IllegalArgumentException.class, () -> nfsMgr.saveNfsFileSystem(staleEdit));
+    IllegalArgumentException thrown =
+        assertThrows(IllegalArgumentException.class, () -> nfsMgr.saveNfsFileSystem(staleEdit));
+    assertThat(thrown.getMessage()).contains("File system " + deletedId + " no longer exists");
     assertThat(nfsMgr.getFileSystems()).hasSize(fileSystemsCount);
   }
 
