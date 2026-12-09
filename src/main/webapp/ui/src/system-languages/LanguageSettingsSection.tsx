@@ -1,9 +1,10 @@
-import { useForm, useSelector } from "@tanstack/react-form";
+import { Form, getInput, isDirty, reset, setInput, useForm } from "@formisch/react";
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { CheckIcon, SaveIcon } from "lucide-react";
 import { useCallback, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
+import * as v from "valibot";
 import { ApiV2Error, ApiV2ProblemError } from "@/modules/common/api/v2/ApiV2ProblemError";
 import { getGetAdminLanguageSettingsQueryKey } from "@/modules/common/api/v2/generated/admin/admin";
 import type { AdminLanguage } from "@/modules/common/api/v2/generated/models/adminLanguage";
@@ -45,9 +46,13 @@ function audienceOf(settings: LanguageSettings): Audience {
  * The form edits the audience instead of its two switches. `enabledLanguages` stays in row order, so comparing it
  * with the defaults does not depend on the order the checkboxes were toggled in.
  */
-type LanguageSettingsForm = Pick<LanguageSettingsDraft, "enabledLanguages" | "defaultLanguage"> & {
-  audience: Audience;
-};
+const LanguageSettingsFormSchema = v.object({
+  audience: v.picklist(AUDIENCES),
+  enabledLanguages: v.array(v.string()),
+  defaultLanguage: v.string(),
+});
+
+type LanguageSettingsForm = v.InferOutput<typeof LanguageSettingsFormSchema>;
 
 function formValues(settings: LanguageSettings): LanguageSettingsForm {
   return {
@@ -128,9 +133,10 @@ export function LanguageSettingsSection() {
   const ids = useId();
   const queryClient = useQueryClient();
   const { data: settings, refetch, isRefetching: reloading } = useSuspenseQuery(languageSettingsQuery());
-  const form = useForm({ defaultValues: formValues(settings) });
-  const values = useSelector(form.store, (state) => state.values);
-  const dirty = !useSelector(form.store, (state) => state.isDefaultValue);
+  const form = useForm({ schema: LanguageSettingsFormSchema, initialInput: formValues(settings) });
+  // Every field is set from the start, so the input always parses; parsing gives it its full type.
+  const values = v.parse(LanguageSettingsFormSchema, getInput(form));
+  const dirty = isDirty(form);
   // A 412 sticks until Reload fetches the current version; editing the stale draft must not clear it.
   const [stale, setStale] = useState(false);
   const [reloadFailed, setReloadFailed] = useState(false);
@@ -153,7 +159,7 @@ export function LanguageSettingsSection() {
     mutationFn: (draft: LanguageSettingsForm) => saveLanguageSettings(toPatch(draft), settings.etag),
     onSuccess: ({ response, settings: saved }) => {
       queryClient.setQueryData(getGetAdminLanguageSettingsQueryKey(), response);
-      form.reset(formValues(saved));
+      reset(form, { initialInput: formValues(saved) });
     },
     onError: (error) => {
       if (error instanceof ApiV2ProblemError && error.status === 412) {
@@ -169,20 +175,20 @@ export function LanguageSettingsSection() {
   const languages = settings.languages;
   const setAudience = (audience: Audience) => {
     mutation.reset();
-    form.setFieldValue("audience", audience);
+    setInput(form, { path: ["audience"], input: audience });
   };
   const setDefaultLanguage = (tag: string) => {
     mutation.reset();
-    form.setFieldValue("defaultLanguage", tag);
+    setInput(form, { path: ["defaultLanguage"], input: tag });
   };
   const setEnabled = (tag: string, enabled: boolean) => {
     mutation.reset();
-    form.setFieldValue(
-      "enabledLanguages",
-      languages
+    setInput(form, {
+      path: ["enabledLanguages"],
+      input: languages
         .filter((language) => (language.tag === tag ? enabled : values.enabledLanguages.includes(language.tag)))
         .map((language) => language.tag),
-    );
+    });
   };
   const reload = async (reloadButton: HTMLButtonElement) => {
     const latest = await refetch();
@@ -190,7 +196,7 @@ export function LanguageSettingsSection() {
     if (latest.isSuccess) {
       // Checked now, not on activation: the administrator may have moved on while the settings were fetched.
       if (hasFocus(reloadButton)) headingRef.current?.focus();
-      form.reset(formValues(latest.data));
+      reset(form, { initialInput: formValues(latest.data) });
       setStale(false);
       mutation.reset();
     }
@@ -209,11 +215,11 @@ export function LanguageSettingsSection() {
   };
 
   return (
-    <form
+    <Form
+      of={form}
       className="max-w-2xl space-y-5 p-4"
-      onSubmit={(event) => {
-        event.preventDefault();
-        if (!locked && dirty && !stale) mutation.mutate(form.state.values);
+      onSubmit={(draft) => {
+        if (!locked && dirty && !stale) mutation.mutate(draft);
       }}
     >
       <div className="flex items-center justify-between gap-4">
@@ -359,6 +365,6 @@ export function LanguageSettingsSection() {
           })}
         </section>
       </div>
-    </form>
+    </Form>
   );
 }
