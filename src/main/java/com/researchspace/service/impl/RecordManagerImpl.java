@@ -77,6 +77,7 @@ import com.researchspace.model.record.Snippet;
 import com.researchspace.model.record.StructuredDocument;
 import com.researchspace.model.views.FolderRecordPair;
 import com.researchspace.model.views.NotebookEntryLookup;
+import com.researchspace.model.views.NotebookPositionLookup;
 import com.researchspace.model.views.RSpaceDocView;
 import com.researchspace.model.views.RecordCopyResult;
 import com.researchspace.model.views.RecordTypeFilter;
@@ -1503,14 +1504,7 @@ public class RecordManagerImpl implements RecordManager {
 
   @Override
   public List<Record> getLoadableNotebookEntries(User user, List<Long> notebookEntryIds) {
-    List<Record> readableRecords = new ArrayList<>();
-    for (Long recordId : notebookEntryIds) {
-      Record currentRecord = get(recordId);
-      if (isLoadableEntry(user, currentRecord)) {
-        readableRecords.add(currentRecord);
-      }
-    }
-    return readableRecords;
+    return walkLoadableEntries(user, notebookEntryIds, Integer.MAX_VALUE, true).readable();
   }
 
   @Override
@@ -1533,5 +1527,54 @@ public class RecordManagerImpl implements RecordManager {
       }
     }
     return NotebookEntryLookup.NONE;
+  }
+
+  @Override
+  public NotebookPositionLookup findNotebookEntryAtReadableIndex(
+      User user, Long notebookId, int readableIndex, boolean countAllOnMiss) {
+    List<Long> entryIds = getDescendantRecordIdsExcludeFolders(notebookId);
+    if (readableIndex >= 0) {
+      NotebookWalk walk = walkLoadableEntries(user, entryIds, readableIndex, false);
+      return new NotebookPositionLookup(walk.match(), walk.matchIndex(), walk.readableSeen());
+    }
+    // a negative index matches nothing; walk only as far as the caller's answer needs
+    int stopAt = countAllOnMiss ? Integer.MAX_VALUE : 0;
+    NotebookWalk walk = walkLoadableEntries(user, entryIds, stopAt, false);
+    return new NotebookPositionLookup(null, -1, walk.readableSeen());
+  }
+
+  private static final int NOTEBOOK_WALK_BATCH = 50;
+
+  private record NotebookWalk(
+      Record match, int matchIndex, int readableSeen, List<Record> readable) {}
+
+  /**
+   * Walks notebook entries in id order, loading them in batches, until the readable entry at {@code
+   * stopAtReadableIndex} (non-negative; {@link Integer#MAX_VALUE} walks all entries).
+   */
+  private NotebookWalk walkLoadableEntries(
+      User user, List<Long> entryIds, int stopAtReadableIndex, boolean collect) {
+    List<Record> readable = new ArrayList<>();
+    int readableSeen = 0;
+    for (int windowStart = 0; windowStart < entryIds.size(); windowStart += NOTEBOOK_WALK_BATCH) {
+      int windowEnd = Math.min(windowStart + NOTEBOOK_WALK_BATCH, entryIds.size());
+      List<Record> window =
+          recordDao.getRecordsByIdsInOrder(entryIds.subList(windowStart, windowEnd));
+      for (int offset = 0; offset < window.size(); offset++) {
+        Record entry = window.get(offset);
+        // a row deleted since the id query is null here: skipped, but it keeps its index
+        if (!isLoadableEntry(user, entry)) {
+          continue;
+        }
+        if (collect) {
+          readable.add(entry);
+        }
+        if (readableSeen == stopAtReadableIndex) {
+          return new NotebookWalk(entry, windowStart + offset, readableSeen + 1, readable);
+        }
+        readableSeen++;
+      }
+    }
+    return new NotebookWalk(null, -1, readableSeen, readable);
   }
 }
