@@ -7,7 +7,6 @@ import java.util.Date;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import org.apache.commons.httpclient.HttpStatus;
-import org.springframework.stereotype.Component;
 import org.springframework.web.method.HandlerMethod;
 import org.springframework.web.servlet.HandlerInterceptor;
 import org.springframework.web.servlet.ModelAndView;
@@ -23,7 +22,6 @@ import org.springframework.web.servlet.ModelAndView;
  * directly returned to the servlet output stream from a controller - in that case, the response
  * headers should be manipulated directly, for example using {@link ResponseUtil}.
  */
-@Component
 public class BrowserCacheAdviceInterceptor implements HandlerInterceptor {
 
   private Set<String> urls = Collections.newSetFromMap(new ConcurrentHashMap<String, Boolean>());

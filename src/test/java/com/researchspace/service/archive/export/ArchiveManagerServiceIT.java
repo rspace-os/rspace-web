@@ -103,7 +103,7 @@ public class ArchiveManagerServiceIT extends RealTransactionSpringTestBase {
   private IArchiveParser archivalParser;
 
   @Autowired
-  @Qualifier("archiveManager")
+  @Qualifier("archiverServiceManager")
   private ArchiveExportServiceManager archiveService;
 
   final int EXPECTED_FILE_COUNT_FOR_COMPLEX_DOC = 9;

@@ -94,7 +94,7 @@ public class ArchiveImportPreservesAllFieldsIT extends RealTransactionSpringTest
   private ImportStrategy importStrategy;
 
   @Autowired
-  @Qualifier("archiveManager")
+  @Qualifier("archiverServiceManager")
   private ArchiveExportServiceManager archiveService;
 
   @Autowired private ArchiveExportPlanner archivePlanner;
