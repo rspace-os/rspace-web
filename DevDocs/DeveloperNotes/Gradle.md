@@ -282,13 +282,13 @@ A typical development run:
   -Dlog4j2.configurationFile=log4j2-dev.xml
 ```
 
-The Docker dev stack (`docker/dev/`) builds with `jettyLaunchArgs --no-daemon`,
+The Docker dev stack (`docker/dev/`) builds with `jettyLaunchArgs`,
 then execs `java @/var/rspace-build/app/jetty/launch.args`. The argfile and `jettyRun` share JVM
 options, properties, classpaths and program arguments. The file can contain
 credentials, so it is owner-readable only. Jetty becomes PID 1 and receives
 SIGTERM directly. Its shutdown hook stops Jetty and Spring; Compose allows
-120 seconds before killing it. Gradle exits before Jetty starts, so reload uses
-the same project cache without a resident build daemon. Container outputs and
+120 seconds before killing it. The Gradle daemon started at boot stays in the
+container, so reload compiles reuse it and the same project cache. Container outputs and
 Gradle caches use per-stack volumes outside `/rspace`, under `/var/rspace-build`.
 An external project view links to the live source and copies Gradle settings and
 build scripts. An init script sets root and buildSrc output directories.

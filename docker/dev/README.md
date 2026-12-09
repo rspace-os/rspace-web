@@ -428,9 +428,10 @@ HotSpot HotSwap). The existing bean runs the new code; it is not re-created.
 >   many class files at once. Use IDE hot code replace for individual classes,
 >   or `reload` to compile and rebuild the context.
 
-`reload` runs `classes` with the same container settings as startup, using a
-single-use Gradle daemon and the same project cache as startup. Gradle has
-already exited, so no build locks remain held while Jetty runs. Incremental
+`reload` runs `classes` with the same container settings as startup, using the
+Gradle daemon that startup left running in the container and the same project
+cache. A one-file edit compiles in about 1.5 seconds. Each build releases its
+locks when it finishes, so none remain held while Jetty runs. Incremental
 compilation reuses the startup state and preserves the startup environment,
 including `drop-recreate-db`, and all resource-filter flags. `classes` does not
 depend on `recreateDatabase`, so reload never resets the database. Unchanged
@@ -532,7 +533,7 @@ is the quick lookup.
 
 The stack reproduces the documented local workflow, just containerized:
 
-- backend: `./gradlew --no-daemon jettyLaunchArgs` then `exec java @/var/rspace-build/app/jetty/launch.args`,
+- backend: `./gradlew jettyLaunchArgs` then `exec java @/var/rspace-build/app/jetty/launch.args`,
   on the `prod` profile or the legacy dev wiring with `RSPACE_SPRING_PROFILE=run`,
   with the DB pointed at the `db` service and the Vite dev-server proxy pointed
   at `localhost:5173`. The app container shares the `frontend` container's
@@ -558,7 +559,9 @@ again.
 The launch argfile uses the same options, properties, launcher classpath and
 program arguments as `jettyRun`. Jetty is PID 1 and receives SIGTERM directly;
 its shutdown hook stops Jetty and the Spring context. Compose allows 120 seconds
-before forcing termination. No Gradle daemon remains resident after startup.
+before forcing termination. The Gradle daemon started at boot stays resident for
+reloads (heap up to 3 GB, set in `gradle.properties`), and exits after three hours
+idle; the next reload then starts a new one.
 
 Jetty's heap and extra JVM arguments, including application `-D` properties such
 as the PyRAT configuration, go in `ORG_GRADLE_PROJECT_jettyJvmArgs` in `.env`.

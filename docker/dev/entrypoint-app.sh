@@ -94,7 +94,9 @@ for source in /rspace/buildSrc/*; do
   esac
 done
 cd "${PROJECT}"
-GRADLE_BUILD_ARGS=(--project-dir "${PROJECT}" --no-daemon --console=plain
+# Startup leaves a Gradle daemon running in the container, so later reload compiles skip
+# JVM startup and reuse its warm compiler (about 1.5 s instead of 6-8 s for a one-file edit).
+GRADLE_BUILD_ARGS=(--project-dir "${PROJECT}" --console=plain
   --init-script /rspace/docker/dev/gradle-state.init.gradle)
 
 # RSpace fails to start if these directories do not exist.
@@ -235,7 +237,7 @@ if [ "${RSPACE_HOTSWAP:-true}" != "false" ]; then
   echo "[entrypoint] HotswapAgent enabled (JBR enhanced class redefinition)"
 fi
 
-# Gradle exits, including its single-use daemon, before the long-lived JVM starts.
+# The Gradle client exits before the long-lived JVM starts; its daemon stays for reloads.
 ./gradlew "${GRADLE_BUILD_ARGS[@]}" jettyLaunchArgs "${GRADLE_ARGS[@]}"
 rm -f "${FIFO}"
 mkfifo "${FIFO}"
