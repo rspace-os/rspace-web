@@ -12,7 +12,6 @@ import { server } from "@/__tests__/mswServer";
 import createAccentedTheme from "@/accentedTheme";
 import { ACCENT_COLOR } from "@/assets/branding/rspace/gallery";
 import { LandmarksProvider } from "@/components/LandmarksContext";
-import { DeploymentPropertyContext } from "@/hooks/api/useDeploymentProperty";
 import * as FetchingData from "@/util/fetchingData";
 import { Optional } from "@/util/optional";
 import { Filestore, RemoteFile, useGalleryListing } from "../useGalleryListing";
@@ -131,11 +130,7 @@ function RefreshableCarousel() {
 }
 
 function withProviders(carousel: React.ReactNode, queryClient: QueryClient) {
-  return (
-    <QueryClientProvider client={queryClient}>
-      <DeploymentPropertyContext.Provider value={new Map()}>{carousel}</DeploymentPropertyContext.Provider>
-    </QueryClientProvider>
-  );
+  return <QueryClientProvider client={queryClient}>{carousel}</QueryClientProvider>;
 }
 
 function renderCarousel(carousel: React.ReactElement) {
