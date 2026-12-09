@@ -27,6 +27,8 @@ public class ContentInitializerBuiltInsIT extends RealTransactionSpringTestBase 
           "Bacteria",
           "FFPE tissue",
           "Synthetic Wax");
+  private static final List<String> RUN_TEMPLATES =
+      List.of("Complex Sample Template", "ComplexTemplate2");
 
   private FormDao formDaoBean;
 
@@ -144,6 +146,64 @@ public class ContentInitializerBuiltInsIT extends RealTransactionSpringTestBase 
                   RSForm managed = formDaoBean.get(f.getId());
                   managed.setCurrent(true);
                   formDaoBean.save(managed);
+                });
+          });
+    }
+  }
+
+  private List<SampleTemplate> liveRunTemplates() {
+    return sampleTemplateDao.getAll().stream()
+        .filter(t -> !t.isDeleted() && RUN_TEMPLATES.contains(t.getName()))
+        .collect(Collectors.toList());
+  }
+
+  @Test
+  public void runTemplatesMissingFromExistingDbAreCreatedOnceForEveryone() throws Exception {
+    initNewUser();
+    // Simulates a DB made under prod: no run templates.
+    List<Long> hidden =
+        doInTransaction(
+            () -> {
+              List<SampleTemplate> run = liveRunTemplates();
+              run.forEach(t -> t.setRecordDeleted(true));
+              run.forEach(sampleTemplateDao::save);
+              return run.stream().map(SampleTemplate::getId).collect(Collectors.toList());
+            });
+    try {
+      User first = initNewUser();
+      User second = initNewUser();
+
+      List<String> owners =
+          doInTransaction(
+              () -> {
+                List<SampleTemplate> created = liveRunTemplates();
+                assertThat(created.stream().map(SampleTemplate::getName))
+                    .containsExactlyInAnyOrderElementsOf(RUN_TEMPLATES);
+                return created.stream()
+                    .map(t -> t.getOwner().getUsername())
+                    .distinct()
+                    .collect(Collectors.toList());
+              });
+      String defaultOwner = doInTransaction(() -> sampleTemplateDao.getDefaultTemplatesOwner());
+      assertThat(owners).containsExactly(defaultOwner);
+      assertThat(templateNames(first)).containsAll(RUN_TEMPLATES);
+      assertThat(templateNames(second)).containsAll(RUN_TEMPLATES);
+    } finally {
+      // Leave the shared test DB with the original run templates only.
+      doInTransaction(
+          () -> {
+            liveRunTemplates().stream()
+                .filter(t -> !hidden.contains(t.getId()))
+                .forEach(
+                    t -> {
+                      t.setRecordDeleted(true);
+                      sampleTemplateDao.save(t);
+                    });
+            hidden.forEach(
+                id -> {
+                  SampleTemplate managed = sampleTemplateDao.get(id);
+                  managed.setRecordDeleted(false);
+                  sampleTemplateDao.save(managed);
                 });
           });
     }

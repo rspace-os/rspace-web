@@ -140,17 +140,21 @@ public class ContentInitializerForDevRunManager extends AbstractContentInitializ
     return forms;
   }
 
-  /** Adds each missing sample template: run's two complex ones, then the production built-ins. */
+  /**
+   * Adds each missing sample template: run's two complex ones, then the production built-ins. The
+   * default templates owner owns them, so every user sees them and later users don't recreate them.
+   */
   private void ensureSampleTemplates(User u) {
+    User owner = userDao.getUserByUsername(sampleTemplateDao.getDefaultTemplatesOwner());
     Set<String> names = existingTemplateNames(u);
     for (String name : List.of(COMPLEX_SAMPLE_TEMPLATE_NAME, COMPLEX_SAMPLE_TEMPLATE_2_NAME)) {
       if (names.add(name)) {
-        createComplexSampleTemplate(u, name);
+        createComplexSampleTemplate(owner, name);
       }
     }
     for (SampleTemplateBuiltIn builtin : newBuiltInSampleTemplates()) {
       if (names.add(builtin.getBuiltinName())) {
-        createBuiltInSampleTemplate(builtin, u);
+        createBuiltInSampleTemplate(builtin, owner);
       }
     }
   }
