@@ -385,12 +385,6 @@ const StyledMenu = (props: React.ComponentProps<typeof Menu>) => (
     }}
   />
 );
-/**
- * The number of times any FileCardShell has rendered. Only the tests read it,
- * to report shell renders next to body renders.
- */
-export const fileCardShellRenders = { count: 0 };
-
 /*
  * The one place a card reads whether its file is selected. It runs inside an
  * observer, and the selection's observable map tracks `has` per key, so only
@@ -417,6 +411,7 @@ type FileCardBodyProps = {
   onMouseUp: () => void;
   onTouchStart: (event: React.TouchEvent<HTMLDivElement>) => void;
   onTouchEnd: () => void;
+  onTouchCancel: () => void;
   onKeyDown: (event: React.KeyboardEvent<HTMLDivElement>) => void;
   onDragEnter: (event: React.DragEvent) => void;
   onDragOver: (event: React.DragEvent) => void;
@@ -452,6 +447,7 @@ const FileCardBody = observer(function FileCardBody({
   onMouseUp,
   onTouchStart,
   onTouchEnd,
+  onTouchCancel,
   onKeyDown,
   onDragEnter,
   onDragOver,
@@ -519,6 +515,7 @@ const FileCardBody = observer(function FileCardBody({
         onMouseUp={onMouseUp}
         onTouchStart={onTouchStart}
         onTouchEnd={onTouchEnd}
+        onTouchCancel={onTouchCancel}
         onKeyDown={onKeyDown}
         {...attributes}
         tabIndex={tabIndex}
@@ -703,7 +700,6 @@ const FileCardShell = observer(function FileCardShell({
   onCardFocus: () => void;
   onCardBlur: () => void;
 }) {
-  fileCardShellRenders.count++;
   const { uploadFiles } = useGalleryActions();
   const { openFolder } = useFolderOpen();
   const selection = useGallerySelection();
@@ -795,18 +791,31 @@ const FileCardShell = observer(function FileCardShell({
       dndDebounce.current = null;
     }
   }, []);
-  const onMouseDown = React.useCallback((event: React.MouseEvent<HTMLDivElement>) => {
-    dndDebounce.current = setTimeout(() => {
-      dndDebounce.current = null;
-      latest.current.listeners?.onMouseDown(event);
-    }, 500);
-  }, []);
-  const onTouchStart = React.useCallback((event: React.TouchEvent<HTMLDivElement>) => {
-    dndDebounce.current = setTimeout(() => {
-      dndDebounce.current = null;
-      latest.current.listeners?.onTouchStart(event);
-    }, 500);
-  }, []);
+  const onMouseDown = React.useCallback(
+    (event: React.MouseEvent<HTMLDivElement>) => {
+      clearDndDebounce();
+      dndDebounce.current = setTimeout(() => {
+        dndDebounce.current = null;
+        latest.current.listeners?.onMouseDown(event);
+      }, 500);
+    },
+    [clearDndDebounce],
+  );
+  const onTouchStart = React.useCallback(
+    (event: React.TouchEvent<HTMLDivElement>) => {
+      clearDndDebounce();
+      dndDebounce.current = setTimeout(() => {
+        dndDebounce.current = null;
+        latest.current.listeners?.onTouchStart(event);
+      }, 500);
+    },
+    [clearDndDebounce],
+  );
+  /*
+   * A card that is removed, or mounted again in another row, while held must
+   * not start a drag: a new card may already have registered the same file.
+   */
+  React.useEffect(() => clearDndDebounce, [clearDndDebounce]);
   /*
    * A folder opens on Space. Every other file leaves the key to the
    * KeyboardSensor of the drag-and-drop mechanism, which picks it up.
@@ -871,6 +880,7 @@ const FileCardShell = observer(function FileCardShell({
       onMouseUp={clearDndDebounce}
       onTouchStart={onTouchStart}
       onTouchEnd={clearDndDebounce}
+      onTouchCancel={clearDndDebounce}
       onKeyDown={onKeyDown}
       onDragEnter={onDragEnter}
       onDragOver={onDragOver}
@@ -931,14 +941,23 @@ const GridView = observer(
      * arrow keys, as implemented below, to move that focus. If they then tab
      * away from the grid and back again, the last card they had focussed is
      * remembered and returned to. It is a key, not a position, so that it
-     * stays on the same file when files are inserted before it.
+     * stays on the same file when files are inserted before it. When that
+     * file leaves the listing (moved or deleted), the tab stop stays at the
+     * same position, clamped to the listing, and adopts the file now there.
      */
     const [tabStopKey, setTabStopKey] = React.useState<GalleryFile["key"] | null>(null);
-    const tabStopIndex = Math.max(
-      0,
-      list.findIndex((f) => f.key === tabStopKey),
-    );
+    const lastTabStopIndex = React.useRef(0);
+    const indexOfTabStopKey = list.findIndex((f) => f.key === tabStopKey);
+    const tabStopIndex =
+      indexOfTabStopKey === -1 ? Math.min(lastTabStopIndex.current, Math.max(list.length - 1, 0)) : indexOfTabStopKey;
     const tabIndexCoord = { x: tabStopIndex % cols, y: Math.floor(tabStopIndex / cols) };
+    const fileAtTabStop: GalleryFile | undefined = list[tabStopIndex];
+    React.useLayoutEffect(() => {
+      lastTabStopIndex.current = tabStopIndex;
+    });
+    React.useEffect(() => {
+      if (tabStopKey !== null && indexOfTabStopKey === -1 && fileAtTabStop) setTabStopKey(fileAtTabStop.key);
+    }, [tabStopKey, indexOfTabStopKey, fileAtTabStop]);
 
     /*
      * the card that has focus, if the grid has focus, otherwise the card that
@@ -946,14 +965,27 @@ const GridView = observer(
      * puts its node here.
      */
     const focusFileCardRef = React.useRef<HTMLDivElement | null>(null);
+    const gridRef = React.useRef<HTMLDivElement | null>(null);
+
+    /*
+     * Whether focus is on a card, or was on one that has since been removed
+     * (the browser then leaves focus on the body, and may not send a blur).
+     * Focus elsewhere on the page is never pulled back into the grid.
+     */
+    const [gridHasFocus, setGridHasFocus] = React.useState(false);
+    const focusIsInOrLostFromGrid = (): boolean => {
+      if (!gridHasFocus) return false;
+      const active = document.activeElement;
+      if (active === null || active === document.body) return true;
+      return gridRef.current?.contains(active) ?? false;
+    };
 
     /*
      * When the tab stop changes, perhaps because an arrow key has been
      * tapped, we want to set focus to the card that should have focus.
      */
-    const [gridHasFocus, setGridHasFocus] = React.useState(false);
     React.useEffect(() => {
-      if (gridHasFocus) focusFileCardRef.current?.focus();
+      if (focusIsInOrLostFromGrid()) focusFileCardRef.current?.focus();
     }, [tabStopKey]);
 
     /*
@@ -1150,6 +1182,7 @@ const GridView = observer(
     return (
       <>
         <Box
+          ref={gridRef}
           role="grid"
           aria-label={t("mainPanel.gridViewLabel")}
           aria-multiselectable="true"
@@ -1230,7 +1263,15 @@ const GridView = observer(
             );
             setTabStopKey(listing.list[y * cols + x].key);
           }}
-          onFocus={() => {
+          onFocus={(e) => {
+            if (!fileAtTabStop) return;
+            /*
+             * Keyboard entry focuses the tab-stop card. Record its file, so that
+             * the tab stop and the Shift anchor stay on it if files are later
+             * inserted before it. An existing anchor is kept.
+             */
+            const enteringTabStop = e.target === focusFileCardRef.current;
+            if (enteringTabStop && tabStopKey !== fileAtTabStop.key) setTabStopKey(fileAtTabStop.key);
             /*
              * This is so that when the grid first receives tab focus, and thus
              * no files have been selected, the file card with a tabIndex of 0 is
@@ -1238,7 +1279,10 @@ const GridView = observer(
              * Pressing the escape key will clear the selection so when the grid
              * regains focus this will then run again
              */
-            if (selection.isEmpty) selection.append(listing.list[tabStopIndex]);
+            if (selection.isEmpty) {
+              selection.append(fileAtTabStop);
+              if (enteringTabStop && shiftOriginFileId === null) setShiftOriginFileId(fileAtTabStop.id);
+            }
           }}
         >
           {chunk(listing.list, cols).map((files: Array<GalleryFile>, y: number) => (
