@@ -9,10 +9,12 @@ import com.researchspace.service.JsonMessageSource;
 import com.researchspace.service.MessageSourceUtils;
 import com.researchspace.service.UserLocaleService;
 import com.researchspace.testutils.TestFactory;
+import java.io.Writer;
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
 import org.apache.velocity.app.VelocityEngine;
+import org.apache.velocity.context.Context;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -27,10 +29,7 @@ class EmailContentGeneratorTest {
         new VelocityEngine() {
           @Override
           public boolean mergeTemplate(
-              String name,
-              String encoding,
-              org.apache.velocity.context.Context context,
-              java.io.Writer writer) {
+              String name, String encoding, Context context, Writer writer) {
             String path =
                 name.contains("/")
                     ? name

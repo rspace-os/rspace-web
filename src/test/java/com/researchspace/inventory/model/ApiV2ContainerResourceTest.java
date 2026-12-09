@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import com.researchspace.model.collection.Field;
 import com.researchspace.model.collection.WriteOperation;
 import java.util.List;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 class ApiV2ContainerResourceTest {
@@ -15,10 +16,10 @@ class ApiV2ContainerResourceTest {
     assertEquals(
         List.of("id", "globalId", "name", "containerType", "deleted"),
         description.fields().stream().map(Field::name).toList());
-    assertEquals(java.util.Set.of(), description.requireField("globalId").operators());
+    assertEquals(Set.of(), description.requireField("globalId").operators());
     assertFalse(description.requireField("globalId").sortable());
     for (WriteOperation operation : WriteOperation.values()) {
-      assertEquals(java.util.Set.of(), description.writableFields(operation));
+      assertEquals(Set.of(), description.writableFields(operation));
     }
   }
 }

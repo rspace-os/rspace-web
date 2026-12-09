@@ -1,31 +1,27 @@
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import type { OpenApiDocument } from "orval";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { apiV2SerializeQuery } from "../../src/modules/common/api/v2/apiV2SerializeQuery";
 import { filteredWhereOperations } from "./filters.ts";
-import { orvalUrlName } from "./openapi.ts";
+import {
+  API_V2_DIR,
+  operations as documentOperations,
+  orvalUrlName,
+  readApiV2OpenApi,
+  resolveComponent,
+} from "./openapi.ts";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../../../../../..");
-const ui = resolve(root, "src/main/webapp/ui");
-const document: OpenApiDocument = JSON.parse(
-  readFileSync(resolve(ui, "src/modules/common/api/v2/openapi.generated.json"), "utf8"),
-);
+const document = readApiV2OpenApi();
 const operations = filteredWhereOperations(document);
-const components = (document.components?.parameters ?? {}) as Record<string, { name?: string }>;
 const declared = new Map(
-  Object.values(document.paths ?? {}).flatMap((item) =>
-    Object.values(item).flatMap((operation) => {
-      const op = operation as { operationId?: string; parameters?: { $ref?: string; name?: string }[] };
-      if (!op?.operationId || !operations.has(op.operationId)) return [];
-      const names = (op.parameters ?? []).map((p) =>
-        p.$ref ? components[p.$ref.split("/").at(-1) ?? ""]?.name : p.name,
-      );
-      return [[op.operationId, new Set(names)] as const];
-    }),
-  ),
+  documentOperations(document).flatMap(([, , op]) => {
+    if (!op.operationId || !operations.has(op.operationId)) return [];
+    const names = (op.parameters ?? []).map((p) => resolveComponent(document, p, "parameters").name);
+    return [[op.operationId, new Set(names)] as const];
+  }),
 );
 const samples: Record<string, unknown>[] = [
   {},
@@ -45,7 +41,7 @@ beforeAll(async () => {
   directory = mkdtempSync(resolve(scratch, "params-parity-"));
   writeFileSync(
     resolve(directory, "orval.config.mjs"),
-    `export default { parity: { input: ${JSON.stringify(resolve(ui, "src/modules/common/api/v2/openapi.generated.json"))}, output: { target: ${JSON.stringify(resolve(directory, "client.ts"))}, client: "fetch", mode: "single", override: { fetch: { includeHttpResponseReturnType: false, arrayFormat: "repeat" } } } } };`,
+    `export default { parity: { input: ${JSON.stringify(resolve(API_V2_DIR, "openapi.generated.json"))}, output: { target: ${JSON.stringify(resolve(directory, "client.ts"))}, client: "fetch", mode: "single", override: { fetch: { includeHttpResponseReturnType: false, arrayFormat: "repeat" } } } } };`,
   );
   execFileSync(
     process.execPath,

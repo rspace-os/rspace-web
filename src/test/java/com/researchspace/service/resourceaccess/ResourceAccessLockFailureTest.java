@@ -19,13 +19,14 @@ import java.util.Set;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.dao.PessimisticLockingFailureException;
 
 @ExtendWith(MockitoExtension.class)
 class ResourceAccessLockFailureTest {
-  static Stream<org.junit.jupiter.params.provider.Arguments> failures() {
+  static Stream<Arguments> failures() {
     return Stream.of(1020, 1213, 1205)
         .flatMap(
             code ->
@@ -33,10 +34,7 @@ class ResourceAccessLockFailureTest {
                     .flatMap(
                         translated ->
                             Stream.of("facts", "lock", "flush")
-                                .map(
-                                    stage ->
-                                        org.junit.jupiter.params.provider.Arguments.of(
-                                            code, translated, stage))));
+                                .map(stage -> Arguments.of(code, translated, stage))));
   }
 
   @ParameterizedTest

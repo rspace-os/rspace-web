@@ -9,11 +9,14 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.researchspace.model.collection.CollectionFieldTypes.Constraints;
+import com.researchspace.model.collection.types.ConstrainedFieldType;
+import com.researchspace.model.collection.types.StructuredValueFieldType;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
+import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 class CollectionFieldTypesTest {
@@ -21,8 +24,8 @@ class CollectionFieldTypesTest {
   @Test
   void configurableTextRetainsIdentityParsing() {
     CollectionFieldType<String> type = CollectionFieldTypes.text(Set.of(Operator.EQUAL), false);
-    org.junit.jupiter.api.Assertions.assertNull(type.parse(null));
-    org.junit.jupiter.api.Assertions.assertDoesNotThrow(() -> type.validate(null));
+    Assertions.assertNull(type.parse(null));
+    Assertions.assertDoesNotThrow(() -> type.validate(null));
   }
 
   @Test
@@ -200,13 +203,13 @@ class CollectionFieldTypesTest {
     assertThrows(
         IllegalArgumentException.class,
         () ->
-            new com.researchspace.model.collection.types.ConstrainedFieldType<>(
+            new ConstrainedFieldType<>(
                 CollectionFieldTypes.readOnlyObject(Item.class),
                 minLength(1).toFieldConstraints()));
     assertThrows(
         IllegalArgumentException.class,
         () ->
-            new com.researchspace.model.collection.types.StructuredValueFieldType<>(
+            new StructuredValueFieldType<>(
                 String.class,
                 CollectionFieldType.InputKind.ARRAY,
                 new CollectionFieldType.Schema("array", null, null),

@@ -20,6 +20,7 @@ import com.researchspace.model.inventory.field.InventoryEntityField;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
@@ -43,7 +44,7 @@ class RuntimeFieldQueryTest {
       String id, RuntimeFieldValueType type, Operator operator, List<Object> values) {
     ResolvedRuntimeField resolved = field(id, type);
     RuntimeFieldSelection selection =
-        new RuntimeFieldSelection(Map.of(resolved.selector(), resolved), java.util.Set.of());
+        new RuntimeFieldSelection(Map.of(resolved.selector(), resolved), Set.of());
     return TRANSLATOR.translate(
         new FilterExpression.Comparison(resolved.selector(), operator, values, false),
         RelationshipReadAccess.none(),
@@ -178,7 +179,7 @@ class RuntimeFieldQueryTest {
                     new FilterExpression.Comparison(
                         resolved.selector(), Operator.EQUAL, List.of("BSL-2"), false))),
             RelationshipReadAccess.none(),
-            new RuntimeFieldSelection(Map.of(resolved.selector(), resolved), java.util.Set.of()));
+            new RuntimeFieldSelection(Map.of(resolved.selector(), resolved), Set.of()));
 
     assertTrue(predicate.expression().contains("LOWER(item.editInfo.name) LIKE"));
     assertTrue(predicate.expression().contains("EXISTS "));

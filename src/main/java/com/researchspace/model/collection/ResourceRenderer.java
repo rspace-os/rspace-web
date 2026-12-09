@@ -2,6 +2,7 @@ package com.researchspace.model.collection;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -81,8 +82,7 @@ public final class ResourceRenderer {
     }
 
     private static Map<String, Object> immutable(Map<String, Object> values, String name) {
-      return java.util.Collections.unmodifiableMap(
-          new LinkedHashMap<>(Objects.requireNonNull(values, name)));
+      return Collections.unmodifiableMap(new LinkedHashMap<>(Objects.requireNonNull(values, name)));
     }
   }
 

@@ -46,8 +46,8 @@ const formats: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * Reject schema drift before adapting native output. Remove once Orval can fail generation on loosely validated
- * constructs: https://github.com/orval-labs/orval/issues/4550
+ * Reject schema drift before adapting native output. Orval's `override.valibot.unsupported: "error"` would also
+ * reject the `idn-email`, `uri-reference` and `oneOf` constructs the API uses on purpose, so it stays off.
  */
 export function assertSupportedSpec(document: OpenApiDocument): void {
   const components = document.components?.schemas ?? {};

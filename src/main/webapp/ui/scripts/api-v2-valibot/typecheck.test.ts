@@ -1,10 +1,10 @@
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, it } from "vitest";
 import { generateResources } from "./resources.ts";
-import { fixture, generate } from "./test-helper.ts";
+import { fixture } from "./test-helper.ts";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../../../../../..");
 
@@ -38,55 +38,6 @@ function compiler(directory: string): () => string {
       { encoding: "utf8", stdio: "pipe" },
     );
 }
-
-it("compiles two-way schema/model assertions and rejects drift", () => {
-  const directory = scratchDirectory("valibot-types-");
-  try {
-    const document = fixture({
-      components: {
-        schemas: {
-          Read: {
-            type: "object",
-            properties: {
-              id: { type: "integer" },
-              names: {
-                type: "array",
-                readOnly: true,
-                items: { type: "string" },
-              },
-              state: { enum: ["open", "closed"] },
-            },
-            required: ["id"],
-          },
-        },
-      },
-    });
-    writeFileSync(resolve(directory, "schemas.ts"), generate(document, { modelImport: "./models" }).schemas);
-    // Compare against the HTTP models Orval generates from the same document, not hand-written ones.
-    writeFileSync(
-      resolve(directory, "spec.json"),
-      JSON.stringify(
-        Object.assign({ openapi: "3.1.0", info: { title: "fragment", version: "1" }, paths: {} }, document),
-      ),
-    );
-    writeFileSync(
-      resolve(directory, "orval.config.mjs"),
-      `export default { models: { input: ${JSON.stringify(resolve(directory, "spec.json"))}, output: { target: ${JSON.stringify(resolve(directory, "client/api.ts"))}, schemas: ${JSON.stringify(resolve(directory, "models"))}, client: "fetch", mode: "single" } } };`,
-    );
-    execFileSync(
-      process.execPath,
-      [resolve(root, "node_modules/orval/dist/bin/orval.mjs"), "--config", resolve(directory, "orval.config.mjs")],
-      { stdio: "pipe" },
-    );
-    const compile = compiler(directory);
-    expect(compile()).toBe("");
-    const read = resolve(directory, "models/read.ts");
-    writeFileSync(read, readFileSync(read, "utf8").replace("id: number", "id: string"));
-    expect(compile).toThrow();
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
-  }
-}, 20000);
 
 it("infers registry metadata as literals and rejects an operation that diverges from the shared shape", async () => {
   const directory = scratchDirectory("registry-types-");

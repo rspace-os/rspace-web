@@ -60,4 +60,21 @@ allowBuilds:
 # against supply-chain attacks that are typically caught within that window.
 # Stricter than pnpm 11's 1440-minute (1 day) default.
 minimumReleaseAge: 4320
+# Orval 8.52.0 fixes orval-labs/orval#4666 but is younger than this window; drop these entries once it matures.
+minimumReleaseAgeExclude:
+  - orval@8.52.0
+  - '@orval/angular@8.52.0'
+  - '@orval/axios@8.52.0'
+  - '@orval/core@8.52.0'
+  - '@orval/effect@8.52.0'
+  - '@orval/fetch@8.52.0'
+  - '@orval/hono@8.52.0'
+  - '@orval/mcp@8.52.0'
+  - '@orval/mock@8.52.0'
+  - '@orval/pinia-colada@8.52.0'
+  - '@orval/query@8.52.0'
+  - '@orval/solid-start@8.52.0'
+  - '@orval/swr@8.52.0'
+  - '@orval/valibot@8.52.0'
+  - '@orval/zod@8.52.0'
 strictPeerDependencies: true

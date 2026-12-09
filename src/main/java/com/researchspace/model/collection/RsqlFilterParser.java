@@ -12,6 +12,7 @@ import cz.jirutka.rsql.parser.ast.RSQLVisitor;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -149,13 +150,13 @@ public final class RsqlFilterParser {
   private void prepareRuntimeFields(Node root) {
     resolvedRuntimeFields.clear();
     runtimeRelationships.clear();
-    Set<String> own = new java.util.LinkedHashSet<>();
+    Set<String> own = new LinkedHashSet<>();
     Map<String, List<TargetRuntimeSelector>> targets = new LinkedHashMap<>();
     collectRuntimeSelectors(root, own, targets);
     resolvedRuntimeFields.putAll(runtimeFields.resolveAll(own));
     targets.forEach(
         (resourceName, selectors) -> {
-          Set<String> requested = new java.util.LinkedHashSet<>();
+          Set<String> requested = new LinkedHashSet<>();
           selectors.forEach(selector -> requested.add(selector.targetSelector()));
           Map<String, ResolvedRuntimeField> resolved =
               runtimeFields.resolveAllOnTarget(resourceName, requested);
