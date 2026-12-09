@@ -271,9 +271,10 @@ public class RecordDaoTest extends BaseDaoTestCase {
   public void getNotebookEntryIdsAmongMatchesNotebookQuery() throws Exception {
     User u = createInitAndLoginAnyUser();
     Long root = folderMgr.getRootFolderForUser(u).getId();
-    Notebook notebook = createNotebookWithNEntries(root, "nb", 4, u);
+    Notebook notebook = createNotebookWithNEntries(root, "nb", 5, u);
     Notebook other = createNotebookWithNEntries(root, "other", 0, u);
-    List<Long> ids = dao.getNotebookContentsExcludeFolders(notebook.getId());
+    List<Long> all = dao.getNotebookContentsExcludeFolders(notebook.getId());
+    List<Long> ids = all.subList(0, 4);
     recordDeletionMgr.deleteRecord(notebook.getId(), ids.get(1), u);
     StructuredDocument temporary = dao.get(ids.get(2)).asStrucDoc();
     temporary.setTemporaryDoc(true);
@@ -288,6 +289,7 @@ public class RecordDaoTest extends BaseDaoTestCase {
         dao.getNotebookContentsExcludeFolders(notebook.getId()).stream()
             .filter(ids::contains)
             .toList();
+    assertTrue(dao.getNotebookContentsExcludeFolders(notebook.getId()).contains(all.get(4)));
     assertEquals(List.of(ids.get(0)), expected);
     assertThat(among).containsExactlyInAnyOrderElementsOf(expected);
     assertTrue(dao.getNotebookEntryIdsAmong(notebook.getId(), List.of()).isEmpty());
