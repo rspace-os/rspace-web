@@ -27,6 +27,7 @@ import com.researchspace.model.record.BaseRecord;
 import com.researchspace.properties.IPropertyHolder;
 import com.researchspace.service.GroupManager;
 import com.researchspace.service.JsonMessageSource;
+import com.researchspace.service.MessageOrRequestCreatorManager;
 import com.researchspace.service.MessageSourceUtils;
 import com.researchspace.service.SystemPropertyPermissionManager;
 import com.researchspace.service.UserManager;
@@ -58,6 +59,7 @@ public class GroupControllerTest {
   @Mock IGroupPermissionUtils groupPermissionUtils;
   @Mock SystemPropertyPermissionManager systemPropertyPermissionUtils;
   @Mock SystemPropertyPermissionManager systemPropertyPermissionManager;
+  @Mock MessageOrRequestCreatorManager requestCreateMgr;
 
   @InjectMocks GroupController grpController;
 
@@ -226,6 +228,17 @@ public class GroupControllerTest {
 
     assertThrows(
         DataIntegrityViolationException.class, () -> grpController.addUser(principal, form, null));
+  }
+
+  @Test
+  public void addUserInvitesToCollabGroupWhenRequestOmitsGroupType() {
+    Group form = stubSysadminAddsUserBToAutoshareGroup();
+    group.setGroupType(GroupType.COLLABORATION_GROUP);
+
+    grpController.addUser(principal, form, null);
+
+    verify(grpMgr, never()).addUserToGroupIfNotMember(anyString(), anyLong(), any());
+    verify(requestCreateMgr).createRequest(any(), any(), any(), any(), any());
   }
 
   private Group stubSysadminAddsUserBToAutoshareGroup() {
