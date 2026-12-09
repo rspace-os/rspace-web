@@ -265,12 +265,11 @@ function createEditorHarness({
 }
 
 async function instantiateStoichiometryPlugin() {
-  // vi.resetModules() (in beforeEach) gives the plugin module a fresh copy of
-  // the i18n singleton, whose "common" namespace loads asynchronously. Await
-  // it here so the plugin's synchronous i18n.t() calls in its constructor
-  // always see real translations instead of racing the namespace load.
+  // vi.resetModules() re-inits the shared i18next instance without awaiting, so it is still in
+  // setup.ts's cimode; switch to English before the plugin's constructor calls i18n.t()
+  // (loadNamespaces returns early in cimode).
   const i18n = (await import("@/modules/common/i18n")).default;
-  await i18n.loadNamespaces("common");
+  await i18n.changeLanguage("en-US");
   await import("@/tinyMCE/stoichiometry/StoichiometryEntrypoint");
 }
 
