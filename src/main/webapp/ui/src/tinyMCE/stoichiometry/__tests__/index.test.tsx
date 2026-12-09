@@ -265,9 +265,7 @@ function createEditorHarness({
 }
 
 async function instantiateStoichiometryPlugin() {
-  // vi.resetModules() re-inits the shared i18next instance without awaiting, so it is still in
-  // setup.ts's cimode; switch to English before the plugin's constructor calls i18n.t()
-  // (loadNamespaces returns early in cimode).
+  // vi.resetModules() leaves i18next in setup.ts's cimode, where loadNamespaces loads nothing; load English first.
   const i18n = (await import("@/modules/common/i18n")).default;
   await i18n.changeLanguage("en-US");
   await import("@/tinyMCE/stoichiometry/StoichiometryEntrypoint");
