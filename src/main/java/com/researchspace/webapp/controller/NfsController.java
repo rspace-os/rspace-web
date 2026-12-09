@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.researchspace.model.DeploymentPropertyType;
 import com.researchspace.model.User;
 import com.researchspace.model.UserKeyPair;
+import com.researchspace.model.netfiles.NfsElement;
 import com.researchspace.model.netfiles.NfsFileStore;
 import com.researchspace.model.netfiles.NfsFileStoreInfo;
 import com.researchspace.model.netfiles.NfsFileSystemInfo;
@@ -205,20 +206,12 @@ public class NfsController extends BaseController {
       HttpServletRequest request,
       Principal p) {
 
-    if (StringUtils.isEmpty(namePath) || !namePath.contains(":")) {
-      throw new IllegalArgumentException(
-          getText("netFileStores.errors.invalidNamePathFormat", new Object[] {namePath}));
-    }
-
+    NfsElement link = parseNamePath(namePath);
     User user = getPrincipalUser(p);
     Map<Long, NfsClient> nfsClients = retrieveNfsClientsMapFromSession(request);
 
-    /* links to file store documents are stored as fileStoreId:relativePath,
-     * so this method resolves such link to full path */
-    String[] namePathArray = namePath.split(":");
-    Long fileStoreId = Long.valueOf(namePathArray[0]);
-    String path = namePathArray[1];
-    NfsTarget nfsTarget = new NfsTarget(path, nfsId);
+    Long fileStoreId = link.getFileStoreId();
+    NfsTarget nfsTarget = new NfsTarget(link.getPath(), nfsId);
 
     NfsFileStore fileStore = nfsManager.getNfsFileStore(fileStoreId);
     if (fileStore == null) {
@@ -235,6 +228,15 @@ public class NfsController extends BaseController {
     NfsClient nfsClient = getNfsClientFromMap(fileSystemId, nfsClients);
     NfsFileDetails nfsFileDetails = nfsFileHandler.getCurrentPath(nfsTarget, nfsClient);
     return nfsFileDetails.getFileSystemFullPath();
+  }
+
+  private NfsElement parseNamePath(String namePath) {
+    return NfsElement.fromLink(namePath)
+        .orElseThrow(
+            () ->
+                new IllegalArgumentException(
+                    getText(
+                        "netFileStores.errors.invalidNamePathFormat", new Object[] {namePath})));
   }
 
   /*
@@ -255,19 +257,12 @@ public class NfsController extends BaseController {
       HttpServletRequest request,
       Principal p) {
 
-    if (StringUtils.isEmpty(namePath) || !namePath.contains(":")) {
-      throw new IllegalArgumentException(
-          getText("netFileStores.errors.invalidNamePathFormat", new Object[] {namePath}));
-    }
-
+    NfsElement link = parseNamePath(namePath);
     User user = getPrincipalUser(p);
     Map<Long, NfsClient> nfsClients = retrieveNfsClientsMapFromSession(request);
 
-    /* links to file store documents are stored as fileStoreId:relativePath,
-     * so this method resolves such link to full path */
-    String[] namePathArray = namePath.split(":");
-    Long fileStoreId = Long.valueOf(namePathArray[0]);
-    String relativePath = namePathArray[1];
+    Long fileStoreId = link.getFileStoreId();
+    String relativePath = link.getPath();
 
     NfsFileStore fileStore = nfsManager.getNfsFileStore(fileStoreId);
     if (fileStore == null) {

@@ -83,7 +83,7 @@ public class BaseApiController implements ServletContextAware {
   }
 
   protected UriComponentsBuilder getApiBaseURI() {
-    return UriComponentsBuilder.fromHttpUrl(getServerURL()).path(API_V1);
+    return UriComponentsBuilder.fromUriString(getServerURL()).path(API_V1);
   }
 
   protected <T> PaginationCriteria<T> getPaginationCriteriaForApiSearch(

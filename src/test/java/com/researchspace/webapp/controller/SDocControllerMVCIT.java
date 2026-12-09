@@ -40,6 +40,7 @@ import com.researchspace.model.dtos.RevisionSearchCriteria;
 import com.researchspace.model.field.ErrorList;
 import com.researchspace.model.field.Field;
 import com.researchspace.model.permissions.PermissionType;
+import com.researchspace.model.preference.HierarchicalPermission;
 import com.researchspace.model.record.BaseRecord;
 import com.researchspace.model.record.EditInfo;
 import com.researchspace.model.record.Folder;
@@ -701,7 +702,7 @@ public class SDocControllerMVCIT extends MVCTestBase {
 
     openTransaction();
     Folder refreshedNotebook = folderMgr.getNotebook(notebook.getId());
-    List<BaseRecord> createdEntries = new ArrayList<>(refreshedNotebook.getChildrens());
+    List<BaseRecord> createdEntries = new ArrayList<>(folderDao.getChildren(refreshedNotebook));
     commitTransaction();
     assertThat(createdEntries).allMatch(BaseRecord::isNotebookEntry);
     Collections.sort(createdEntries, BaseRecord.CREATION_DATE_COMPARATOR);
@@ -956,6 +957,7 @@ public class SDocControllerMVCIT extends MVCTestBase {
 
   @Test
   public void getAutoSavedFieldsRequiresAuthAndWritePermission_RSDEV1329() throws Exception {
+    setPublishing(HierarchicalPermission.ALLOWED);
     User owner = createInitAndLoginAnyUser();
     StructuredDocument doc = createBasicDocumentInRootFolderWithText(owner, "autosave auth test");
 
@@ -1025,6 +1027,7 @@ public class SDocControllerMVCIT extends MVCTestBase {
 
   @Test
   public void publicGetCommentsServesPublishedDocumentGuest_RSDEV1329() throws Exception {
+    setPublishing(HierarchicalPermission.ALLOWED);
     // the positive path the wrapper controller exists for: the published view's anonymous
     // guest must be able to read comments on a published document.
     // Publishing needs a group member, not a lone user (mirrors GalleryControllerMVCIT).
@@ -1051,6 +1054,7 @@ public class SDocControllerMVCIT extends MVCTestBase {
 
   @Test
   public void publicGetCommentsRouteStillMapped_RSDEV1329() throws Exception {
+    setPublishing(HierarchicalPermission.ALLOWED);
     // comment viewing is the one editor endpoint the published-document view requests under the
     // anonymous /public/publicView prefix (coreEditor.js), served by
     // PublicStructuredDocumentCommentsController; it must not 404

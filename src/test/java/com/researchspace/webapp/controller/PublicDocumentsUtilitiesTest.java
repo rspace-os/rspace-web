@@ -57,6 +57,8 @@ class PublicDocumentsUtilitiesTest {
         new DefaultSecurityManager(List.of(passwordRealm, guestRealm));
     ((ModularRealmAuthenticator) securityManager.getAuthenticator())
         .setAuthenticationStrategy(new FirstSuccessOrExceptionAuthStrategy());
+    // an earlier test class can leave its subject bound to this thread
+    ThreadContext.unbindSubject();
     ThreadContext.bind(securityManager);
 
     PublicDocumentsUtilities.loginAnonymousUser();

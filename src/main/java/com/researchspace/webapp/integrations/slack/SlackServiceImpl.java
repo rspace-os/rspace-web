@@ -111,7 +111,8 @@ public class SlackServiceImpl implements SlackService {
               userLocaleService.getLocaleFor(user));
       ResponseEntity<String> resp = sendResponseToSlack(responseURI, msg);
       if (!HttpStatus.OK.equals(resp.getStatusCode())) {
-        throw new SlackErrorResponseException("Slack responded with " + resp.getStatusCodeValue());
+        throw new SlackErrorResponseException(
+            "Slack responded with " + resp.getStatusCode().value());
       }
     } catch (RuntimeException | SlackErrorResponseException | URISyntaxException exception) {
       // Format error message as a SlackMessage

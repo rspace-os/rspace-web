@@ -661,6 +661,14 @@ public class MediaManagerImpl implements MediaManager {
     ImageBlob svgByteBlob = new ImageBlob(svgBytes);
     if (mathId != null) {
       math = mathDao.get(mathId);
+      Optional<BaseRecord> mathRecord = recordAdapter.getAsBaseRecord(math);
+      if (mathRecord.isEmpty()
+          || !permUtils.isPermitted(mathRecord.get(), PermissionType.WRITE, subject)) {
+        throw new AuthorizationException(
+            messages.getMessage(
+                "errors.authorization.failure.saveMathEquation",
+                new Object[] {subject.getUsername()}));
+      }
       math.setLatex(latex);
       math.setMathSvg(svgByteBlob);
     } else {
@@ -741,19 +749,20 @@ public class MediaManagerImpl implements MediaManager {
       Record record,
       User subject)
       throws IOException {
-    if (subject == null) {
-      log.warn("Subject should not be null; this method is authorised");
+    EcatImageAnnotation ecatImageAnnotation = null;
+    if (!sketchId.isEmpty()) {
+      ecatImageAnnotation = ecatImageAnnotationManager.get(Long.parseLong(sketchId), subject);
     }
+    BaseRecord target =
+        ecatImageAnnotation == null
+            ? record
+            : recordManager.get(ecatImageAnnotation.getRecord().getId());
+    assertCanEditAnnotation(target, subject, "errors.authorization.failure.saveSketch");
 
     Base64 dec = new Base64();
     byte[] decodedBytes = dec.decode(imageBase64.split(",")[1]);
 
     BufferedImage bufferedImage = getImageFromBytes(decodedBytes);
-
-    EcatImageAnnotation ecatImageAnnotation = null;
-    if (!sketchId.isEmpty()) {
-      ecatImageAnnotation = ecatImageAnnotationManager.get(Long.parseLong(sketchId), subject);
-    }
 
     if (ecatImageAnnotation != null) {
       // we modify an already existing annotation
@@ -766,15 +775,25 @@ public class MediaManagerImpl implements MediaManager {
       ecatImageAnnotation.setHeight(bufferedImage.getHeight());
       ecatImageAnnotation.setWidth(bufferedImage.getWidth());
     }
-
-    Record parentRecord = recordManager.get(ecatImageAnnotation.getRecord().getId());
-    if (subject != null && !permUtils.isPermitted(parentRecord, PermissionType.READ, subject)) {
-      throw new AuthorizationException(
-          messages.getMessage(
-              "errors.authorization.failure.saveSketch", new Object[] {subject.getUsername()}));
-    }
     ecatImageAnnotationManager.save(ecatImageAnnotation, subject);
     return ecatImageAnnotation;
+  }
+
+  /**
+   * Sketches and image annotations are edits to the document, so they need WRITE: READ is granted
+   * to every user (and the anonymous guest) on a published document.
+   */
+  private void assertCanEditAnnotation(BaseRecord target, User subject, String messageKey) {
+    if (subject == null
+        || target == null
+        || !permUtils.isPermitted(target, PermissionType.WRITE, subject)) {
+      throw new AuthorizationException(
+          messages.getMessage(
+              messageKey,
+              new Object[] {
+                subject == null ? RecordGroupSharing.ANONYMOUS_USER : subject.getUsername()
+              }));
+    }
   }
 
   private BufferedImage getImageFromBytes(byte[] decodedBytes) throws IOException {
@@ -806,25 +825,18 @@ public class MediaManagerImpl implements MediaManager {
       long imageId,
       User subject)
       throws IOException {
+    EcatImageAnnotation ecatImageAnnotation =
+        ecatImageAnnotationManager.getByParentIdAndImageId(parentId, imageId, subject);
+    BaseRecord target =
+        ecatImageAnnotation == null
+            ? record
+            : recordAdapter.getAsBaseRecord(ecatImageAnnotation).orElse(null);
+    assertCanEditAnnotation(target, subject, "errors.authorization.failure.saveAnnotation");
 
     Base64 dec = new Base64();
     byte[] decodedBytes = dec.decode(imageBase64.split(",")[1]);
 
     BufferedImage bufferedImage = getImageFromBytes(decodedBytes);
-
-    EcatImageAnnotation ecatImageAnnotation =
-        ecatImageAnnotationManager.getByParentIdAndImageId(parentId, imageId, subject);
-    if (ecatImageAnnotation != null) {
-      Optional<BaseRecord> brOpt = recordAdapter.getAsBaseRecord(ecatImageAnnotation);
-      if (!brOpt.isPresent()
-          || (subject != null
-              && !permUtils.isPermitted(brOpt.get(), PermissionType.WRITE, subject))) {
-        throw new AuthorizationException(
-            messages.getMessage(
-                "errors.authorization.failure.saveAnnotation",
-                new Object[] {subject.getUsername()}));
-      }
-    }
 
     boolean updatingExistingAnnotation = false;
     if (ecatImageAnnotation != null) {

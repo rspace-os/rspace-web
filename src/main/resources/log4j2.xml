@@ -109,6 +109,12 @@
     <!--  Always give info messages on application start up -->
     <Logger name="com.researchspace.service.impl.AbstractAppInitializor" level="INFO"/>
 
+    <!-- search index rebuild progress -->
+    <Logger name="com.researchspace.search.impl.IndexRebuildProgress" level="INFO"/>
+
+    <!-- font warnings, mostly "Using fallback font" for fonts not installed on the server -->
+    <Logger name="org.apache.pdfbox.pdmodel.font" level="ERROR"/>
+
     <!-- log configuration setup -->
     <Logger name="com.axiope.service.cfg" level="INFO"/>
 

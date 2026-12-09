@@ -46,6 +46,11 @@ public class NfsClientStub extends NfsAbstractClient implements WritableNfsClien
   }
 
   @Override
+  public boolean isFolder(NfsTarget nfsTarget) {
+    return false;
+  }
+
+  @Override
   public String uploadFile(File source, String destDirectoryPath) {
     return destDirectoryPath + "/" + source.getName();
   }

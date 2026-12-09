@@ -48,6 +48,7 @@ public class PublicNotebookEditorController extends BaseController {
     User sharedBy = rgs.getSharedBy();
     if (!systemPropertyPermissionManager.isPropertyAllowed(sharedBy, "public_sharing")) {
       response.sendRedirect("/public/publishIsDisabled");
+      return null;
     }
     if (user == null) {
       user = getUserByUsername(RecordGroupSharing.ANONYMOUS_USER);

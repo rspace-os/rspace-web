@@ -415,6 +415,8 @@ To enable reCAPTCHA on 'Sign up' page:
 * user.signup.captcha.secret=<your Secret key>
 3. Restart RSpace instance, go to 'Sign up' page. The captcha field should appear, and should be required for signup.
 
+* **google.signin.client.id** OAuth 2.0 web client ID used by 'Sign in with Google' on RSpace Community (`deployment.cloud=true`). The login and signup pages show the Google button for this client, and the server only accepts Google ID tokens issued to it.
+
 ### LDAP connections
 These optional settings will enable you to import user data from LDAP, or enable LDAP authentication:
 
@@ -487,8 +489,9 @@ These optional settings configure  behaviour of the RSpace application.
 * **max.tiff.conversionSize** The max file size in bytes at which conversion of TIFF images to .png working images will be attempted. The default is 8192000 (8Mb)
 * **rs.attachment.lucene.index.dir** The directory where Lucene indexes are stored. Must be writable by Tomcat.  Default is `$TOMCAT_HOME/LuceneFTsearchIndices`
 * **rs.hibernate.searchIndex.folder** The directory where database full-text indexes are stored. Must be writable by Tomcat.  Default is `$TOMCAT_HOME/FTsearchIndices`
-* **rs.filestore** Whether you are using RSpace's local file-store or Egnyte. Default is 'LOCAL'. Don't change this.
-* **rs.indexOnstartup**  true/false. Default is `true`. Controls whether text-data is re-indexed or not at application start-up. Setting to false will result in faster startup times.
+* **rs.indexOnstartup** true/false. Default is `true`. Whether both search indexes are rebuilt every time RSpace starts. RSpace is unavailable until the rebuild finishes, and progress is written to the log. Set to `false` for faster startup. To rebuild only one index, use the two properties below.
+* **rs.db.indexOnstartup** true/false. Not set by default, so `rs.indexOnstartup` applies. Whether the database search index is rebuilt at startup. This index covers documents, notebooks, folders, snippets, comments, Inventory items and the names and descriptions of Gallery files.
+* **rs.attachment.indexOnstartup** true/false. Not set by default, so `rs.indexOnstartup` applies. Whether the attachment search index is rebuilt at startup. This index covers the text inside Gallery files. For example, `rs.indexOnstartup=false` with `rs.db.indexOnstartup=true` rebuilds only the database index.
 
 #### UI customization
 * **ui.bannerImage.path** A URI to a png, gif or jpg that can be used to replace the RSpace logo. E.g. file:/etc/rspace/mylogo.png. Default is standard RSpace logo.
@@ -582,22 +585,11 @@ All of these options have sensible defaults.
 * **liquibase.context** Controls which database changesets are applied. Enterprise/on-prem installations use `run` (the default). You normally do not need to change this unless ResearchSpace advises pre-loading installation-specific data.
 * **licenseserver.poll.cron** Crontab value defining how often to poll license server for updates. Default is every 30 minutes.
 
-### Using an external file store
-
-RSpace can now use a 3rd party file storage service as its backing file store. Initially we are supporting Egnyte file store, which requires the following properties to be set:
-
-**rs.filestore=EGNYTE** Tells RSpace to expect to use Egnyte as file store
-**rs.ext.filestore.baseURL** The URL of your Egnyte instance, e.g. `rs.ext.filestore.baseURL=https://apprspace.egnyte.com`
-**rs.ext.filestore.root** The top-level folder under which RSpace will save files, e.g. `rs.ext.filestore.root=/Shared/RSpaceFileStore`
-**egnyte.internal.app.client.id** The client ID obtained after registering RSpace as an integration on Egnyte
-
-This feature is currently in beta, please ask if you are interested in using this feature.
-
 ### Cache configuration
 This is an advanced topic and on initial set up will not require configuration. Regular monitoring
 can detect if and when the caches become full.
 These  caches can become full when using the default settings. You can see the cache usage in the
-System->Monitoring tab. If either of these caches is at, or near, 100% capacity it is a good idea to resize.
+Monitoring page in the System top bar, once monitoring is turned on (see [Monitoring](#monitoring)). If either of these caches is at, or near, 100% capacity it is a good idea to resize.
 Try doubling the cache size until the cache is no longer full. Resetting these properties requires a restart to take effect. Population of caches depends on usage and may take some time (hours or days) before the  caches are being used fully.
 The values are the number of items to store in the cache.
 
@@ -632,8 +624,33 @@ The public Inventory client that every install ships is accepted on this route b
 
 ### Monitoring
 
-RSpace contains an embedded monitoring capability to monitor CPU usage, memory, server load etc at `/monitoring` . The login username is
-`rs_monitoring`.
+RSpace contains an embedded monitoring capability (JavaMelody) to monitor CPU usage, memory, server load etc at `/monitoring`.
+
+Monitoring is off by default. It records no metrics and `/monitoring` is not found. To turn it on, set both of these:
+
+- `javamelody.disabled` to `false`
+- `javamelody.authorized-users` to a login
+
+If you turn monitoring on without a login, the page is still not found and RSpace logs a warning at startup. Once both are set, sysadmins can open the page from the Monitoring link in the System top bar.
+
+The login is `username:password`, with a strong password. Separate several logins with commas. A plain password must not contain a comma, because RSpace would cut it short there; use a hash for such a password. You can store a hash instead of the password itself. To make one, run this, type the password and press Enter:
+
+    IFS= read -rs PW; printf '%sjavamelody' "$PW" | sha256sum; unset PW
+
+Then use `username:{SHA-256}HASH` as the value, with HASH replaced by the 64-character output.
+
+The best place for both settings is a `<Parameter>` inside the existing `<Context>` element of Tomcat's `conf/context.xml` (on Ubuntu, `/etc/tomcat10/context.xml`), which keeps the login out of the process list:
+
+    <Parameter name="javamelody.disabled" value="false" override="false"/>
+    <Parameter name="javamelody.authorized-users" value="monitor:{SHA-256}HASH" override="false"/>
+
+Make the file readable only by root and the Tomcat user. Do not use a `Catalina/localhost/ROOT.xml` file for this: Tomcat then ignores the context settings inside the RSpace war. JVM options in `CATALINA_OPTS` also work, but anyone on the server who can list processes can read them, and the monitoring page itself lists them:
+
+    -Djavamelody.disabled=false -Djavamelody.authorized-users=monitor:{SHA-256}HASH
+
+A JVM option overrides the same setting in `context.xml`, so if you move the login to `context.xml`, remove any `-Djavamelody` options. Restart Tomcat after either change.
+
+System actions on the page, such as running garbage collection, taking heap dumps and invalidating user sessions, are off, and so is the list of user sessions. To turn them on, set `javamelody.system-actions-enabled` to `true` in the same way.
 
 ### OAuth 'password' grant flow.
 
@@ -694,9 +711,9 @@ batch-upload new users via the 'System' tab.
 
 ### Browser requirements:
 
-A modern browser that supports HTML5 is essential; we support recent (< 1 year old) versions of Chrome, Firefox and Safari
+A modern browser that supports HTML5 is essential. We support recent (< 1 year old) versions of Chrome, Firefox, Safari and Microsoft Edge.
 
-We do not recommend using Edge or Explorer browsers or any Microsoft browser..
+We do not support Internet Explorer or legacy versions of Microsoft Edge.
 
 
 Troubleshooting

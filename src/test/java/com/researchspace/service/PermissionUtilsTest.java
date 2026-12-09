@@ -5,6 +5,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 import com.researchspace.auth.PermissionUtils;
 import com.researchspace.core.util.ISearchResults;
@@ -15,6 +18,8 @@ import com.researchspace.model.RecordGroupSharing;
 import com.researchspace.model.Role;
 import com.researchspace.model.User;
 import com.researchspace.model.permissions.*;
+import com.researchspace.model.record.Folder;
+import com.researchspace.model.record.Notebook;
 import com.researchspace.model.record.RSForm;
 import com.researchspace.model.record.StructuredDocument;
 import com.researchspace.testutils.TestFactory;
@@ -22,6 +27,7 @@ import java.util.*;
 import org.apache.shiro.authz.Permission;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.test.util.ReflectionTestUtils;
 
 public class PermissionUtilsTest {
 
@@ -226,5 +232,70 @@ public class PermissionUtilsTest {
     ACLElement publicShared = new ACLElement(RecordGroupSharing.ANONYMOUS_USER, cbp);
     structuredDocument.getSharingACL().addACLElement(publicShared);
     assertTrue(permissionUtils.isPermitted(structuredDocument, PermissionType.READ, user));
+  }
+
+  @Test
+  public void guestReadsEntrySharedIntoPublishedNotebookWhateverItsOtherParent() {
+    PublishedEntry published = new PublishedEntry();
+    when(published.access.isPublishedByAllowedPublisher(published.notebook.getId()))
+        .thenReturn(true);
+
+    assertTrue(published.isReadableBy(guest()));
+  }
+
+  @Test
+  public void guestCannotReadWhenNoPublisherMayStillPublish() {
+    PublishedEntry published = new PublishedEntry();
+    published.entry.getSharingACL().addACLElement(guestRead());
+
+    assertFalse(published.isReadableBy(guest()));
+    verify(published.access).isPublishedByAllowedPublisher(published.entry.getId());
+    verify(published.access).isPublishedByAllowedPublisher(published.notebook.getId());
+  }
+
+  @Test
+  public void visitorWithNoLoginIsCheckedLikeTheGuest() {
+    PublishedEntry published = new PublishedEntry();
+    assertFalse(published.isReadableBy(null));
+
+    when(published.access.isPublishedByAllowedPublisher(published.notebook.getId()))
+        .thenReturn(true);
+    assertTrue(published.isReadableBy(null));
+  }
+
+  private static User guest() {
+    return TestFactory.createAnyUser(RecordGroupSharing.ANONYMOUS_USER);
+  }
+
+  private static ACLElement guestRead() {
+    return new ACLElement(
+        RecordGroupSharing.ANONYMOUS_USER,
+        new ConstraintBasedPermission(PermissionDomain.RECORD, PermissionType.READ));
+  }
+
+  /** An entry in its owner's folder, also shared into a published notebook. */
+  private static class PublishedEntry {
+    final PublicationAccessManager access = mock(PublicationAccessManager.class);
+    final Notebook notebook;
+    final StructuredDocument entry;
+    private final PermissionUtils permissions = new PermissionUtils();
+
+    PublishedEntry() {
+      User owner = TestFactory.createAnyUser("owner");
+      Folder ownersFolder = TestFactory.createAFolder("folder", owner);
+      ownersFolder.setId(1L);
+      notebook = TestFactory.createANotebook("notebook", owner);
+      notebook.setId(2L);
+      entry = TestFactory.createAnySD();
+      entry.setId(3L);
+      ownersFolder.addChild(entry, owner);
+      notebook.addChild(entry, owner);
+      notebook.getSharingACL().addACLElement(guestRead());
+      ReflectionTestUtils.setField(permissions, "publicationAccessManager", access);
+    }
+
+    boolean isReadableBy(User visitor) {
+      return permissions.isPermitted(entry, PermissionType.READ, visitor);
+    }
   }
 }

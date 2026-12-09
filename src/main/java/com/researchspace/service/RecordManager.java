@@ -139,6 +139,7 @@ public interface RecordManager {
    * @param user
    * @param data
    * @return
+   * @throws AuthorizationException if {@code user} can't write to the field's document
    */
   StructuredDocument saveTemporaryDocument(Field field, User user, String data);
 
@@ -294,9 +295,6 @@ public interface RecordManager {
    */
   StructuredDocument createNewStructuredDocument(Long parentId, Long formId, User user);
 
-  StructuredDocument createNewStructuredDocument(
-      Long parentId, Long formId, User user, boolean skipAddingToChildren);
-
   /**
    * Overloaded createNewStructuredDocument that takes an {@link RecordContext} that can modify how
    * record-related method works.
@@ -314,12 +312,7 @@ public interface RecordManager {
    * context);
    */
   StructuredDocument createNewStructuredDocument(
-      Long parentId,
-      Long formID,
-      String name,
-      User user,
-      RecordContext context,
-      boolean skipAddingToChildren);
+      Long parentId, Long formID, String name, User user, RecordContext context);
 
   /**
    * Convenience method to create a new empty {@link StructuredDocument} based on the BasicDocument

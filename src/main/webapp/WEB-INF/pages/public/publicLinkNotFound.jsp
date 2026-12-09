@@ -17,7 +17,7 @@
 <div class="container">
     <div class="row">
         <div class="biggerLogoDiv" style="text-align: center">
-            <img src="/public/images/mainLogo3.png" alt="<spring:message code='logo.alt'/>">
+            <img src="/public/images/mainLogo3.png" alt="<spring:message code='logo.alt'/>" style="width: 400px; max-width: 100%;">
         </div>
         <div>
             <h1 class="form-signup-heading" style="text-align: center"><spring:message code="publicLinkNotFound.heading"/></h1>

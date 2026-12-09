@@ -526,7 +526,7 @@
     "accessPermissions": {
       "addGroup": "Add group",
       "editFirst": "You need to be in Edit mode to edit permissions.",
-      "explanation": "Specify who will have full view and edit access to this item using the options below. See the documentation for information on <helpDocs docLink=\"permissions\">access permissions</helpDocs>, including under what circumstances some infomation may be more widely shared.",
+      "explanation": "Specify who will have full view and edit access to this item using the options below. See the documentation for information on <helpDocs docLink=\"permissions\">access permissions</helpDocs>, including under what circumstances some information may be more widely shared.",
       "explicitAccess": {
         "description": "Accessible to only those who are in a lab or collaboration group that is listed in the table below, which can be any group in the system.",
         "title": "Explicit access list"
@@ -687,7 +687,7 @@
         "fieldBeingEdited": "The field \"{name}\" is being edited. Update or cancel the edit before saving.",
         "invalidFieldType": "Invalid field type.",
         "linkRelationAndTargetRequired": "Link fields require a relation type and target.",
-        "linkTargetRequired": "The link field \"{name}\" needs its Target Global ID set. Set a target or cancel the edit.",
+        "linkTargetRequired": "The link field \"{name}\" needs a target. Set one or cancel the edit.",
         "nameTooLong": "Name must be no longer than 255 characters.",
         "newFieldBeingAdded": "A new field is being added. Apply or discard it before saving.",
         "textContentMustBeString": "The content of textual extra fields must be a string."
@@ -952,8 +952,10 @@
       "download": "Download",
       "editor": {
         "browseEln": "Browse ELN",
+        "browseFilestores": "Browse filestores",
         "browseInventory": "Browse Inventory",
         "latest": "Latest",
+        "onlyFilestoreItems": "Choose a file or folder inside a filestore.",
         "pinnedVersion": "Pinned to v{version}",
         "pinVersion": "Pin version",
         "pinVersionFor": "Pin version for {globalId}",
@@ -979,6 +981,8 @@
         "workspaceTreeLabel": "Workspace tree"
       },
       "field": {
+        "filestoreItemLabel": "{filestore}: {path}",
+        "filestoreTarget": "Filestore item {target}",
         "label": "Link field",
         "namedLabel": "Link field {name}"
       },
@@ -2256,8 +2260,8 @@
           "subsamplesTransferred": "{count, plural, =2 {Both subsamples will be transferred to {requester}} other {All # subsamples will be transferred to {requester}}}"
         },
         "heading": "Hand over {sampleName} to {requester}",
-        "newSampleHint": "The new sample {sampleName} has now been created and is currently in your own Inventory. If you Cancel the transfer now it will remain in your Inventory until it has been transferred manually.",
-        "warning": "<strong>You will no longer own this sample.</strong> Only {requester} or their PI can transfer it back.",
+        "newSampleHint": "The new sample <sampleName></sampleName> has now been created and is currently in your own Inventory. If you Cancel the transfer now it will remain in your Inventory until it has been transferred manually.",
+        "warning": "<strong>You will no longer own this sample.</strong> Only <requester></requester> or their PI can transfer it back.",
         "whatWillHappen": "What will happen:"
       },
       "transferSampleButton": "Transfer Sample",
@@ -2599,6 +2603,7 @@
       "basket": "Basket: {basket}",
       "benchOwner": "Bench Owner: {owner}",
       "contentsOf": "Contents of: {globalId}",
+      "globalId": "Global ID: {globalId}",
       "owner": "Owner: {owner}",
       "requestable": "Requestable only",
       "status": "Status: {status}",

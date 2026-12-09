@@ -2,7 +2,6 @@
 <head>
     <title><spring:message code="signup.title"/></title>
     <meta name="heading" content="<spring:message code='signup.heading'/>"/>
-    <meta name="google-signin-client_id" content="731959816562-p2igqsv375nta4bd0g3c3tkq5r90kpg5.apps.googleusercontent.com">
     <link href="<rst:assetUrl value='/scripts/bower_components/Apprise-v2/apprise-v2.css'/>" rel="stylesheet" />
     <script src="<rst:assetUrl value='/scripts/bower_components/Apprise-v2/apprise-v2.js'/>"></script>
     <script src="<rst:assetUrl value='/scripts/global.js'/>"></script>
@@ -34,33 +33,8 @@
 </head>
 
 <div class="page">
-  <spring:message code="signup.browserWarning.iconAlt" var="signupBrowserIconAlt"/>
-  <div id="browser-warning" class="bootstrap-custom-flat">
-      <h4><spring:message code="signup.browserWarning.heading"/></h4>
-      <p><spring:message code="signup.browserWarning.notice1"/></p>
-      <p><spring:message code="signup.browserWarning.notice2"/></p>
-      <div class="row">
-        <a rel="noreferrer" href="https://www.google.co.uk/chrome/" target="_blank">
-          <div class="col-md-4 browser-container">
-            <img src="/images/icons/chrome-icon.png" alt="${signupBrowserIconAlt}"><br />
-            <spring:message code="signup.browserWarning.chrome"/>
-          </div>
-        </a>
-        <a rel="noreferrer" href="https://www.mozilla.org/en-GB/firefox/" target="_blank">
-          <div class="col-md-4 browser-container">
-            <img src="/images/icons/firefox-icon.png" alt="${signupBrowserIconAlt}"><br />
-            <spring:message code="signup.browserWarning.firefox"/>
-          </div>
-        </a>
-        <a rel="noreferrer" href="https://www.apple.com/uk/safari/" target="_blank">
-          <div class="col-md-4 browser-container">
-            <img src="/images/icons/safari-icon.png" alt="${signupBrowserIconAlt}"><br />
-            <spring:message code="signup.browserWarning.safari"/>
-          </div>
-        </a>
-      </div>
-    </div>
-    
+  <%@ include file="/common/browserWarning.jspf" %>
+
   <jsp:include page="/common/externalPagesNavbar.jsp" />
 
   <!-- BEGIN: sign up form -->
@@ -275,7 +249,7 @@
           </div>
           <div class="form-group col-lg-12 rs-field rs-google-signup-menu sign-up">
             <div id="g_id_onload"
-                 data-client_id="731959816562-p2igqsv375nta4bd0g3c3tkq5r90kpg5.apps.googleusercontent.com"
+                 data-client_id="${fn:escapeXml(applicationScope['RS_DEPLOY_PROPS']['googleSigninClientId'])}"
                  data-callback="onSignUp">
             </div>
             <div class="g_id_signin" data-type="standard" 

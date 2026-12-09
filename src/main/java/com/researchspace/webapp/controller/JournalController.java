@@ -335,9 +335,8 @@ public class JournalController extends BaseController {
       // in this case.
       if (user.isAnonymousGuestAccount()) {
         Notebook nb = folderManager.getNotebook(recordId);
-        if (!nb.isPublished()) {
-          throw new AuthorizationException(
-              "Anonymous user searching unpublished records - likely a hacking attempt");
+        if (!permissionUtils.isPermitted(nb, PermissionType.READ, user)) {
+          throw new AuthorizationException(getResourceNotFoundMessage("Notebook", recordId));
         }
         user = nb.getOwner();
       }

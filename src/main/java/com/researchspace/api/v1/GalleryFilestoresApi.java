@@ -8,6 +8,7 @@ import com.researchspace.api.v1.model.ApiExternalStorageOperationResult;
 import com.researchspace.api.v1.model.ApiGalleryFilestoreAuditInfo;
 import com.researchspace.api.v1.model.ApiGalleryFilestoreDeleteRequest;
 import com.researchspace.api.v1.model.ApiGalleryFilestoreFolderRequest;
+import com.researchspace.api.v1.model.ApiGalleryFilestoreLinkedDocument;
 import com.researchspace.api.v1.model.ApiGalleryFilestoreMoveRequest;
 import com.researchspace.api.v1.model.ApiGalleryFilestoreOperationRequest;
 import com.researchspace.api.v1.model.ApiGalleryFilestoreSidecarFile;
@@ -56,6 +57,25 @@ public interface GalleryFilestoresApi {
   @GetMapping("/filestores/{filestoreId}/metadata")
   ApiGalleryFilestoreAuditInfo getFilestoreItemMetadata(
       Long filestoreId, String remotePath, User user) throws BindException;
+
+  /**
+   * Returns the ELN documents linking the filestore item, oldest first, then the Inventory items
+   * whose Link field targets it, by Global ID and then relation, a readable item once per relation
+   * type with that {@code relationType}, an item the user cannot read once, through any user's
+   * filestore of the same filesystem; where each user signs in with their own login, only through
+   * the caller's own filestores, and only where the client reads the item's path and the link's
+   * path, each following its filestore's path, as the same file by their leading slashes (none,
+   * one, or more): SFTP, iRODS and SMB under a server URL's folder can read a path with a leading
+   * slash apart from one without, SMBJ reads a first folder named like the share as the share, and
+   * iRODS a path starting with the account's home as it is, unless two slashes precede it. The item
+   * path is taken as sent, except that a missing leading slash is added under a non-empty filestore
+   * path that does not end with one. Every row carries its {@code type}: {@code DOCUMENT} or the
+   * kind of item. Documents and items the user cannot read in full are placeholders with only the
+   * type and the owner's name. Requires read access; works for every filestore type.
+   */
+  @GetMapping("/filestores/{filestoreId}/linkedDocuments")
+  List<ApiGalleryFilestoreLinkedDocument> getFilestoreItemLinkedDocuments(
+      Long filestoreId, String remotePath, User user);
 
   @PostMapping("/filestores")
   @ResponseBody
@@ -166,8 +186,9 @@ public interface GalleryFilestoresApi {
 
   /**
    * Composes a metadata sidecar for the folder at {@code path} in the request and returns it
-   * without writing anything. Auto-populated from the S3 file listing, the current user, and the
-   * RSpace instance configuration. Non-S3 backends produce 404.
+   * without writing anything. Auto-populated from the S3 file listing, the Linked documents and
+   * linking Inventory items the user can read, the current user, and the RSpace instance
+   * configuration. Non-S3 backends produce 404.
    */
   @PostMapping(
       value = "/filestores/{filestoreId}/sidecarFile/preview",

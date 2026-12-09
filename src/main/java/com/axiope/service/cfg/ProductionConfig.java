@@ -21,6 +21,7 @@ import com.researchspace.service.IApplicationInitialisor;
 import com.researchspace.service.IMediaFactory;
 import com.researchspace.service.RemoteLicenseService;
 import com.researchspace.service.impl.CommunicationManagerImpl;
+import com.researchspace.service.impl.DeveloperGroupSetup;
 import com.researchspace.service.impl.EcatMediaFactory;
 import com.researchspace.service.impl.GlobalInitManagerImpl;
 import com.researchspace.service.impl.LicenseServerChecker;
@@ -35,6 +36,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
@@ -61,11 +63,11 @@ public class ProductionConfig extends BaseConfig {
   @Value("${license.server.active:true}")
   private boolean licenseServerActive;
 
-  @Value("${figshare.categories.path}")
-  private Path figshareCategoriesPath;
+  @Value("${figshare.categories.path:}")
+  private String figshareCategoriesPath;
 
-  @Value("${figshare.licenses.path}")
-  private Path figshareLicensesPath;
+  @Value("${figshare.licenses.path:}")
+  private String figshareLicensesPath;
 
   private @Autowired TaskExecutorConfig taskExecutorConfig;
 
@@ -151,16 +153,19 @@ public class ProductionConfig extends BaseConfig {
   @Bean
   @Profile("!prod-test")
   public GlobalInitManager globalInitManager(
-      @Qualifier("dBDataIntegrityChecker") IApplicationInitialisor dBDataIntegrityChecker) {
+      @Qualifier("dBDataIntegrityChecker") IApplicationInitialisor dBDataIntegrityChecker,
+      @Qualifier("indexer") IApplicationInitialisor indexer) {
     GlobalInitManagerImpl mgr = new GlobalInitManagerImpl();
     List<IApplicationInitialisor> inits = new ArrayList<>();
     inits.add(licenseServerChecker());
     inits.add(fileStoreRootDetector());
-    inits.add(indexer());
+    inits.add(indexer);
     inits.add(chemistryIndexer());
     inits.add(chemistryImageUpdater());
     inits.add(integrationsHandlerInitialisor());
     inits.add(sampleTemplateAppInitialiser());
+    // no-op unless rs.dev.groupcreation=true and the dev-test seed users exist
+    inits.add(devGrpSetup());
     inits.add(customForms());
     // should be last
     inits.add(dBDataIntegrityChecker);
@@ -171,14 +176,20 @@ public class ProductionConfig extends BaseConfig {
     return mgr;
   }
 
+  @Bean
+  public IApplicationInitialisor devGrpSetup() {
+    return new DeveloperGroupSetup();
+  }
+
   /** Removes sanity checker from test setup */
   @Bean
   @Profile("!prod")
-  public GlobalInitManager globalInitManagerTest() {
+  public GlobalInitManager globalInitManagerTest(
+      @Qualifier("indexer") IApplicationInitialisor indexer) {
     GlobalInitManagerImpl mgr = new GlobalInitManagerImpl();
     List<IApplicationInitialisor> inits = new ArrayList<>();
     inits.add(loadfromCSV());
-    inits.add(indexer());
+    inits.add(indexer);
     inits.add(chemistryIndexer());
 
     inits.add(chemistryImageUpdater());
@@ -194,18 +205,21 @@ public class ProductionConfig extends BaseConfig {
    * @return the repository adapter
    */
   @Bean(name = "figshareRepository")
+  @Scope(ConfigurableBeanFactory.SCOPE_PROTOTYPE)
   public IRepository figshareRepository() {
     FigshareRSpaceRepository repo = new FigshareRSpaceRepository();
     try {
-      if (figshareLicensesPath != null && figshareCategoriesPath != null) {
-        log.info(
+      if (StringUtils.isNotBlank(figshareLicensesPath)
+          && StringUtils.isNotBlank(figshareCategoriesPath)) {
+        log.debug(
             "Setting Figshare categories and licenses from static files, "
                 + "Categories: [{}]  Licenses: {}",
             figshareCategoriesPath,
             figshareLicensesPath);
         repo.setStaticFigshareConfig(
-            Files.readString(figshareLicensesPath), Files.readString(figshareCategoriesPath));
-        log.info("Licenses are: {}", repo.getFigshareLicenses());
+            Files.readString(Path.of(figshareLicensesPath)),
+            Files.readString(Path.of(figshareCategoriesPath)));
+        log.debug("Licenses are: {}", repo.getFigshareLicenses());
       }
     } catch (Exception e) {
       log.error("Error setting static categories and subjects from JSON file: {}", e.getMessage());
@@ -220,6 +234,7 @@ public class ProductionConfig extends BaseConfig {
    * @return the repository adapter
    */
   @Bean(name = "dryadRepository")
+  @Scope(ConfigurableBeanFactory.SCOPE_PROTOTYPE)
   public IRepository dryadRepository() {
     DryadRSpaceRepository repo = new DryadRSpaceRepository();
     logSettingRepositoryImplementation(repo);
@@ -274,6 +289,6 @@ public class ProductionConfig extends BaseConfig {
   }
 
   private void logSettingRepositoryImplementation(IRepository repo) {
-    log.info("Setting in repository implementation {}", repo);
+    log.debug("Setting in repository implementation {}", repo);
   }
 }

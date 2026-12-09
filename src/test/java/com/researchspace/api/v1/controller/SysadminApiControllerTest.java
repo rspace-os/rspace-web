@@ -423,7 +423,7 @@ public class SysadminApiControllerTest extends JakartaValidatorTest {
 
     // but with >=1 PI, succeeds
     internalUser.addRole(Role.PI_ROLE);
-    when(grpStrategy.createAndSaveGroup(
+    when(grpStrategy.saveNewGroup(
             Mockito.any(Group.class), Mockito.any(User.class), Mockito.anyList()))
         .thenReturn(createAnyGroup(internalUser));
 
@@ -496,7 +496,7 @@ public class SysadminApiControllerTest extends JakartaValidatorTest {
             new UserGroupPost("pi2", "DEFAULT"),
             new UserGroupPost(pi3PiOfGroup.getUsername(), "PI")));
 
-    when(grpStrategy.createAndSaveGroup(
+    when(grpStrategy.saveNewGroup(
             Mockito.any(Group.class), userCaptor.capture(), Mockito.anyList()))
         .thenReturn(createAnyGroup(pi3PiOfGroup, pi1, pi2));
 

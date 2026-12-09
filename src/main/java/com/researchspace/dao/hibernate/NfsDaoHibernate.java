@@ -1,9 +1,15 @@
 package com.researchspace.dao.hibernate;
 
 import com.researchspace.dao.NfsDao;
+import com.researchspace.model.User;
+import com.researchspace.model.netfiles.LeadingSlashes;
+import com.researchspace.model.netfiles.NfsFieldLink;
 import com.researchspace.model.netfiles.NfsFileStore;
 import com.researchspace.model.netfiles.NfsFileSystem;
+import com.researchspace.model.record.StructuredDocument;
+import java.util.Collection;
 import java.util.List;
+import java.util.Set;
 import org.hibernate.Session;
 import org.hibernate.SessionFactory;
 import org.slf4j.Logger;
@@ -46,7 +52,7 @@ public class NfsDaoHibernate implements NfsDao {
   public void deleteNfsFileStore(NfsFileStore fileStore) {
     Session ss = sessionFactory.getCurrentSession();
     Object mergedFileStore = ss.merge(fileStore);
-    ss.delete(mergedFileStore);
+    ss.remove(mergedFileStore);
     ss.flush();
   }
 
@@ -122,8 +128,65 @@ public class NfsDaoHibernate implements NfsDao {
     }
 
     Object mergedFileSystem = ss.merge(getNfsFileSystem(id));
-    ss.delete(mergedFileSystem);
+    ss.remove(mergedFileSystem);
     ss.flush();
     return true;
+  }
+
+  @Override
+  public List<NfsFieldLink> getFieldLinks(Long fieldId) {
+    return sessionFactory
+        .getCurrentSession()
+        .createQuery("from NfsFieldLink where field.id = :fieldId", NfsFieldLink.class)
+        .setParameter("fieldId", fieldId)
+        .list();
+  }
+
+  @Override
+  public void saveFieldLink(NfsFieldLink link) {
+    sessionFactory.getCurrentSession().persist(link);
+  }
+
+  @Override
+  public void deleteFieldLink(NfsFieldLink link) {
+    sessionFactory.getCurrentSession().remove(link);
+  }
+
+  @Override
+  public List<StructuredDocument> getDocumentsLinkingTo(
+      Long fileSystemId,
+      Collection<String> absolutePaths,
+      User filestoreOwner,
+      Set<LeadingSlashes> spellings) {
+    if (absolutePaths.isEmpty()) {
+      return List.of();
+    }
+    // the column's collation pads trailing spaces, which S3 keys keep: compare exactly here
+    Set<String> exactPaths = Set.copyOf(absolutePaths);
+    String where = " where l.fileSystem.id = :fsId and l.absolutePath in (:paths)";
+    if (filestoreOwner != null) {
+      where +=
+          " and l.fileStore.user = :owner"
+              + LeadingSlashes.hqlCondition("l.fileStore.path", "l.relPath", spellings);
+    }
+    var query =
+        sessionFactory
+            .getCurrentSession()
+            .createQuery(
+                "select l.absolutePath, doc from NfsFieldLink l join l.field f"
+                    + " join f.structuredDocument doc"
+                    + where
+                    + " and doc.deleted = false order by doc.id",
+                Object[].class)
+            .setParameter("fsId", fileSystemId)
+            .setParameterList("paths", absolutePaths);
+    if (filestoreOwner != null) {
+      query.setParameter("owner", filestoreOwner);
+    }
+    return query.list().stream()
+        .filter(row -> exactPaths.contains((String) row[0]))
+        .map(row -> (StructuredDocument) row[1])
+        .distinct()
+        .toList();
   }
 }
