@@ -1,5 +1,6 @@
 import { type FormStore, useField } from "@formisch/react";
 import type { Meta, StoryObj } from "@storybook/tanstack-react";
+import type { Namespace } from "i18next";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { expect, userEvent, within } from "storybook/test";
@@ -14,6 +15,7 @@ import { RenderFields } from "./RenderFields";
 import type { FormFieldConfig } from "./RenderFields.types";
 import { FormWithValues } from "./renderFieldsStorySupport.story";
 import { useCollectionForm } from "./useCollectionForm";
+import "./__tests__/i18n/collectionFormExamples";
 
 type ExampleDocument = {
   id: string;
@@ -42,48 +44,48 @@ const exampleConfig = resolveCollectionConfig<ExampleDocument>({
   slug: "records",
   idField: "id",
   labels: {
-    singularKey: "collectionForm.examples.record",
-    pluralKey: "collectionForm.examples.records",
+    singularKey: "collectionFormExamples:record",
+    pluralKey: "collectionFormExamples:records",
   },
   useAsTitle: "title",
   defaultColumns: ["title"],
   fields: [
-    { name: "id", type: "text", labelKey: "collectionForm.examples.fields.id", form: false },
+    { name: "id", type: "text", labelKey: "collectionFormExamples:fields.id", form: false },
     {
       name: "title",
       type: "text",
-      labelKey: "collectionForm.examples.fields.title",
+      labelKey: "collectionFormExamples:fields.title",
       required: true,
       maximumLength: 80,
     },
     {
       name: "notes",
       type: "text",
-      labelKey: "collectionForm.examples.fields.notes",
+      labelKey: "collectionFormExamples:fields.notes",
       form: {
         widget: "textarea",
-        descriptionKey: "collectionForm.examples.fields.titleDescription",
+        descriptionKey: "collectionFormExamples:fields.titleDescription",
         condition: dependsOn(["enabled"], ({ data, value }) => data.enabled === true && value !== "hide"),
       },
     },
     {
       name: "score",
       type: "number",
-      labelKey: "collectionForm.examples.fields.score",
+      labelKey: "collectionFormExamples:fields.score",
       nullable: true,
       form: { width: "10rem" },
     },
-    { name: "enabled", type: "boolean", labelKey: "collectionForm.examples.fields.enabled" },
+    { name: "enabled", type: "boolean", labelKey: "collectionFormExamples:fields.enabled" },
     {
       name: "modifiedAt",
       type: "dateTime",
-      labelKey: "collectionForm.examples.fields.modified",
+      labelKey: "collectionFormExamples:fields.modified",
       nullable: true,
     },
     {
       name: "status",
       type: "select",
-      labelKey: "collectionForm.examples.fields.status",
+      labelKey: "collectionFormExamples:fields.status",
       nullable: true,
       options: [
         "draft",
@@ -98,14 +100,14 @@ const exampleConfig = resolveCollectionConfig<ExampleDocument>({
     {
       name: "ownerId",
       type: "relationship",
-      labelKey: "collectionForm.examples.fields.owner",
+      labelKey: "collectionFormExamples:fields.owner",
       relationTo: "users",
       hasMany: false,
     },
     {
       name: "collaboratorIds",
       type: "relationship",
-      labelKey: "collectionForm.examples.fields.collaborators",
+      labelKey: "collectionFormExamples:fields.collaborators",
       relationTo: "users",
       hasMany: true,
     },
@@ -115,7 +117,7 @@ const exampleConfig = resolveCollectionConfig<ExampleDocument>({
 const exampleFormFields: readonly FormFieldConfig<ExampleDocument>[] = [
   {
     type: "section",
-    labelKey: "collectionForm.examples.recordDetails",
+    labelKey: "collectionFormExamples:recordDetails",
     fields: [
       {
         type: "row",
@@ -134,7 +136,7 @@ const exampleFormFields: readonly FormFieldConfig<ExampleDocument>[] = [
   },
   {
     type: "section",
-    labelKey: "collectionForm.examples.relationships",
+    labelKey: "collectionFormExamples:relationships",
     fields: exampleConfig.fields.filter((field) => field.type === "relationship"),
   },
 ];
@@ -163,31 +165,25 @@ const itemDetailsFormFields = exampleFields(
   "collaboratorIds",
 );
 
+/** The row's fields: the title, and the score only while the status is "review". */
+function conditionalRowFields(field: (typeof exampleConfig.fields)[number]) {
+  if (field.name === "title") return [field];
+  if (field.name !== "score" || field.type !== "number") return [];
+  const condition = dependsOn<ExampleDocument, ["status"]>(["status"], ({ data }) => data.status === "review");
+  return [{ ...field, form: { ...(field.form || {}), condition } }];
+}
+
 // Mirrors the Repeat panel pattern: a group shown only for one value, and a row that closes up
 // when one of its fields is hidden.
 const conditionalFormFields: readonly FormFieldConfig<ExampleDocument>[] = [
   ...exampleFields("enabled", "status"),
   {
     type: "row",
-    fields: exampleConfig.fields.flatMap((field) =>
-      field.name === "title"
-        ? [field]
-        : field.name === "score" && field.type === "number"
-          ? [
-              {
-                ...field,
-                form: {
-                  ...(field.form || {}),
-                  condition: dependsOn<ExampleDocument, ["status"]>(["status"], ({ data }) => data.status === "review"),
-                },
-              },
-            ]
-          : [],
-    ),
+    fields: exampleConfig.fields.flatMap(conditionalRowFields),
   },
   {
     type: "section",
-    labelKey: "collectionForm.examples.relationships",
+    labelKey: "collectionFormExamples:relationships",
     fields: relationshipFormFields,
     condition: dependsOn(["enabled"], ({ data }) => data.enabled === true),
   },
@@ -264,7 +260,7 @@ function RenderFieldsExample({
     | "conditional";
   sectionVariant?: "card" | "transparent";
 }) {
-  const { t } = useTranslation("common");
+  const { t } = useTranslation<Namespace>("common");
   const schema = v.object({
     id: v.string(),
     title: v.pipe(v.string(), v.nonEmpty("Title is required.")),
@@ -306,12 +302,12 @@ function RenderFieldsExample({
               fields={[
                 {
                   type: "section",
-                  labelKey: "collectionForm.examples.recordDetails",
+                  labelKey: "collectionFormExamples:recordDetails",
                   fields: metadataFormFields,
                 },
                 {
                   type: "section",
-                  labelKey: "collectionForm.examples.relationships",
+                  labelKey: "collectionFormExamples:relationships",
                   fields: relationshipFormFields,
                 },
               ]}
@@ -325,11 +321,11 @@ function RenderFieldsExample({
         <div className="space-y-6">
           <RenderFields {...fieldProps} fields={primaryFormFields} />
           <details className="rounded-sm border bg-card p-4">
-            <summary className="cursor-pointer font-medium">{t("collectionForm.examples.recordDetails")}</summary>
+            <summary className="cursor-pointer font-medium">{t("collectionFormExamples:recordDetails")}</summary>
             <RenderFields {...fieldProps} className="pt-5" fields={metadataFormFields} />
           </details>
           <details className="rounded-sm border bg-card p-4">
-            <summary className="cursor-pointer font-medium">{t("collectionForm.examples.relationships")}</summary>
+            <summary className="cursor-pointer font-medium">{t("collectionFormExamples:relationships")}</summary>
             <RenderFields {...fieldProps} className="pt-5" fields={relationshipFormFields} />
           </details>
         </div>
@@ -387,7 +383,7 @@ function RenderFieldsExample({
       fields = (
         <Card>
           <CardHeader>
-            <CardTitle>{t("collectionForm.examples.recordDetails")}</CardTitle>
+            <CardTitle>{t("collectionFormExamples:recordDetails")}</CardTitle>
           </CardHeader>
           <CardContent>
             <RenderFields {...fieldProps} fields={itemDetailsFormFields} layout="inline" />

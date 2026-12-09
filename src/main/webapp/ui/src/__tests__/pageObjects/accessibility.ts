@@ -55,35 +55,38 @@ function isDataGridOnly(violation: axe.Result): boolean {
   return violation.nodes.every((node) => node.html.includes("MuiDataGrid-main"));
 }
 
+/** The violations a component test reports, after the exceptions listed below. */
+export function reportedViolations(violations: readonly axe.Result[]): axe.Result[] {
+  return violations.filter((v) => {
+    /*
+     * These violations are expected in component tests as we're not rendering
+     * a complete page with proper document structure:
+     *
+     * 1. Component tests don't have main landmarks as they're isolated components
+     * 2. Component tests typically don't have h1 headings as they're not full pages
+     * 3. Content not in landmarks is expected in component testing context
+     * 4. Dialogs that don't include a DialogTitle (e.g. PDF preview, which uses
+     *    the document URL as its implicit title) trigger aria-dialog-name in
+     *    component tests, where no page-level label is available to assign.
+     * 5. TinyMCE renders its editable area inside an <iframe> without a title
+     *    attribute; this is a known upstream limitation — the component-test
+     *    wrapper has no page-level label to assign, and fixing it would require
+     *    patching the TinyMCE init config in every consumer.
+     */
+    return (
+      !(v.id === "aria-required-children" && isDataGridOnly(v)) &&
+      v.id !== "landmark-one-main" &&
+      v.id !== "page-has-heading-one" &&
+      v.id !== "region" &&
+      v.id !== "aria-dialog-name" &&
+      v.id !== "frame-title"
+    );
+  });
+}
+
 export async function expectNoAxeViolations(): Promise<void> {
   const results = await withoutElementReflection(() => axe.run(document));
-  expect(
-    results.violations.filter((v) => {
-      /*
-       * These violations are expected in component tests as we're not rendering
-       * a complete page with proper document structure:
-       *
-       * 1. Component tests don't have main landmarks as they're isolated components
-       * 2. Component tests typically don't have h1 headings as they're not full pages
-       * 3. Content not in landmarks is expected in component testing context
-       * 4. Dialogs that don't include a DialogTitle (e.g. PDF preview, which uses
-       *    the document URL as its implicit title) trigger aria-dialog-name in
-       *    component tests, where no page-level label is available to assign.
-       * 5. TinyMCE renders its editable area inside an <iframe> without a title
-       *    attribute; this is a known upstream limitation — the component-test
-       *    wrapper has no page-level label to assign, and fixing it would require
-       *    patching the TinyMCE init config in every consumer.
-       */
-      return (
-        !(v.id === "aria-required-children" && isDataGridOnly(v)) &&
-        v.id !== "landmark-one-main" &&
-        v.id !== "page-has-heading-one" &&
-        v.id !== "region" &&
-        v.id !== "aria-dialog-name" &&
-        v.id !== "frame-title"
-      );
-    }),
-  ).toEqual([]);
+  expect(reportedViolations(results.violations)).toEqual([]);
 }
 
 /*

@@ -129,6 +129,7 @@ const config = resolveCollectionConfig<FrameDocument>({
       name: "rows",
       type: "array",
       label: "Rows",
+      list: false,
       form: { component: RowEditor, ...describe_("Rows") },
       fields: [
         { name: "first", type: "text", label: "First" },

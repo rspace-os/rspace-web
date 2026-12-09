@@ -230,6 +230,7 @@ describe("declared array metadata", () => {
     type: "array",
     labelKey: "tableListExamples:fields.score",
     form: false,
+    list: { renderCell: () => null },
     fields,
   });
   const resolve = (field: FieldConfig<TestRecord>) =>
@@ -384,10 +385,13 @@ describe("declared array metadata", () => {
     ).toThrow("array field title cannot be filtered or sorted");
   });
 
-  it("requires a custom editor and rejects array sorting or filtering", () => {
+  it("requires a custom editor and a cell renderer, and rejects array sorting or filtering", () => {
     const custom = array();
     Reflect.deleteProperty(custom, "form");
     expect(() => resolve(custom)).toThrow("custom editor");
+    const listed = array();
+    Reflect.deleteProperty(listed, "list");
+    expect(() => resolve(listed)).toThrow("array field title needs a list renderCell or list: false");
     expect(() => resolve({ ...array(), capabilities: { sortable: true } })).toThrow("cannot be filtered or sorted");
     expect(() => resolve({ ...array(), capabilities: { filterOperators: ["equals"] } })).toThrow(
       "cannot be filtered or sorted",

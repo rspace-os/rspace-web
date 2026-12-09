@@ -1,6 +1,6 @@
 import axe from "axe-core";
 import { afterEach, describe, expect, test } from "vitest";
-import { expectNoAxeViolations } from "./accessibility";
+import { expectNoAxeViolations, reportedViolations } from "./accessibility";
 
 function unnamedButton(): HTMLButtonElement {
   const button = document.createElement("button");
@@ -43,6 +43,21 @@ describe("expectNoAxeViolations", () => {
     `);
 
     await expect(expectNoAxeViolations()).rejects.toThrow();
+  });
+
+  test("keeps an aria-required-children violation that also lists a DataGrid grid", async () => {
+    mount(`
+      <div role="menu" aria-label="Account">
+        <div tabindex="0"></div>
+        <div role="menuitem" tabindex="-1">Sign out</div>
+      </div>
+    `);
+    const { violations } = await axe.run(document, { runOnly: ["aria-required-children"] });
+    const [menu] = violations;
+    // As Firefox reports it when a grid and another node break the same rule.
+    const mixed = { ...menu, nodes: [...menu.nodes, { ...menu.nodes[0], html: '<div class="MuiDataGrid-main">' }] };
+
+    expect(reportedViolations([mixed]).map((violation) => violation.id)).toEqual(["aria-required-children"]);
   });
 
   test("excuses MUI DataGrid's focusable presentational scroller", async () => {
