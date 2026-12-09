@@ -107,7 +107,7 @@ test.describe("publishing notebooks", () => {
     pageMyRSpace,
     pageWorkspace,
   }) => {
-    // Two notebook edits, two guest page loads and two guest ribbon clicks exceed 60 s in Firefox.
+    // This test runs close to the 60 s budget in WebKit and over it in Firefox.
     test.slow();
     await flowFreshPiPermissions("e2eNotebookFutureMember");
 
