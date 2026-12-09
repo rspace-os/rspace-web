@@ -243,7 +243,7 @@ public class JournalControllerMVCIT extends MVCTestBase {
     User sharee = group.getUserByPrefix("u2");
     logoutAndLoginAs(owner);
     Notebook notebook =
-        createNotebookWithNEntries(getRootFolderForUser(owner).getId(), "nb", 5, owner);
+        createNotebookWithNEntries(getRootFolderForUser(owner).getId(), "nb", 8, owner);
     shareNotebookWithGroupMember(owner, notebook, sharee);
     List<Long> allIds = entryIds(notebook);
 

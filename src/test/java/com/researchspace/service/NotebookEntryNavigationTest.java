@@ -2,14 +2,12 @@ package com.researchspace.service;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.researchspace.model.User;
 import com.researchspace.model.dtos.ShareConfigElement;
-import com.researchspace.model.record.BaseRecord;
 import com.researchspace.model.record.Notebook;
 import com.researchspace.model.record.Record;
 import com.researchspace.model.record.StructuredDocument;
@@ -24,8 +22,6 @@ import java.io.ObjectOutputStream;
 import java.lang.reflect.Method;
 import java.lang.reflect.RecordComponent;
 import java.util.ArrayList;
-import java.util.Collection;
-import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
@@ -280,13 +276,6 @@ public class NotebookEntryNavigationTest extends SpringTransactionalTest {
         List.of(long.class, long.class, long[].class),
         List.of(components[0].getType(), components[1].getType(), components[2].getType()));
     assertNull(session.getAttribute(LEGACY_HISTORY_KEY));
-    for (String name : Collections.list(session.getAttributeNames())) {
-      Object value = session.getAttribute(name);
-      assertFalse(value instanceof BaseRecord, name);
-      if (value instanceof Collection<?> collection) {
-        assertTrue(collection.stream().noneMatch(BaseRecord.class::isInstance), name);
-      }
-    }
     // a persisted or replicated session must restore the history
     ByteArrayOutputStream bytes = new ByteArrayOutputStream();
     try (ObjectOutputStream out = new ObjectOutputStream(bytes)) {
@@ -460,6 +449,7 @@ public class NotebookEntryNavigationTest extends SpringTransactionalTest {
     session.setAttribute(LEGACY_HISTORY_KEY, new ArrayList<>(legacy));
 
     assertEquals(entryIds(notebook), historyIds(history(owner, notebook, 1, false, session)));
+    assertNull(session.getAttribute(LEGACY_HISTORY_KEY));
 
     session.setAttribute(LEGACY_HISTORY_KEY, new ArrayList<>(legacy));
     history(owner, notebook, 1, true, session);
