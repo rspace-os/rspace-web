@@ -31,7 +31,7 @@ function GalleryStory({
     | `?mediaType=${GallerySection}`
     | `/${number}`
     | `/item/${number}`
-    | `/item/${number}?type=snippet`
+    | `/item/ST${number}`
     | `/item/${number}/${string}`;
 }) {
   return (
@@ -366,7 +366,7 @@ describe("Gallery", () => {
       );
     });
 
-    test("On '/item/{id}?type=snippet', the snippet is fetched from the snippets API and selected", async () => {
+    test("On '/item/ST{id}', the snippet is fetched from the snippets API and selected", async () => {
       mockAxios.onGet("/api/v1/snippets/634").reply(200, {
         id: 634,
         globalId: "ST634",
@@ -382,7 +382,7 @@ describe("Gallery", () => {
         ),
       );
 
-      render(<GalleryStory urlSuffix="/item/634?type=snippet" />);
+      render(<GalleryStory urlSuffix="/item/ST634" />);
 
       await waitFor(() => {
         expect(screen.getByRole("gridcell", { name: /shared snippet/ })).toHaveAttribute("aria-selected", "true");
@@ -403,7 +403,7 @@ describe("Gallery", () => {
       try {
         const consoleError = console.error;
 
-        render(<GalleryStory urlSuffix="/item/634?type=snippet" />);
+        render(<GalleryStory urlSuffix="/item/ST634" />);
 
         expect(await screen.findByText("gallery:landingPage.error")).toBeVisible();
         // the page shows only the key in tests, so the message is checked where it is logged

@@ -65,7 +65,7 @@ public class GlobalLookupControllerRedirectTest {
   }
 
   @Test
-  public void snippetRedirectsToGalleryItemAsSnippet() {
-    assertEquals("redirect:/gallery/item/634?type=snippet", controller.globalIdLookUp("ST634"));
+  public void snippetRedirectsToGalleryItemByGlobalId() {
+    assertEquals("redirect:/gallery/item/ST634", controller.globalIdLookUp("ST634"));
   }
 }
