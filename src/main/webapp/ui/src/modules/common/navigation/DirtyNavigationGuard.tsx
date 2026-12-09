@@ -6,7 +6,6 @@ import {
   useContext,
   useEffect,
   useLayoutEffect,
-  useRef,
   useState,
   useSyncExternalStore,
 } from "react";
@@ -30,6 +29,12 @@ type DirtyNavigationGuardProps = {
   shouldBlockNavigation?: (navigation: Navigation) => boolean;
   onBlockNavigation?: () => void;
 };
+/** A navigation waiting for the confirmation, and the editor whose draft it transfers, if any. */
+type HeldNavigation = {
+  navigation: Navigation;
+  exempt: symbol | undefined;
+  resolve: (block: boolean) => void;
+};
 
 const pathnameChanges = ({ current, next }: Navigation) => current.pathname !== next.pathname;
 
@@ -38,32 +43,24 @@ function createRegistry() {
   const listeners = new Set<() => void>();
   let revision = 0;
   let exemptEditor: symbol | undefined;
-  let held: Pick<PendingNavigation, "navigation" | "exempt"> | null = null;
+  let held: HeldNavigation | null = null;
   const changed = () => {
     revision += 1;
     for (const listener of listeners) listener();
   };
+  const blocks = (id: symbol, entry: DirtyNavigationGuardProps, navigation: Navigation, exempt: symbol | undefined) =>
+    id !== exempt && (entry.dirty || entry.pending) && (entry.shouldBlockNavigation ?? pathnameChanges)(navigation);
   return {
     update(id: symbol, entry: DirtyNavigationGuardProps) {
       entries.set(id, entry);
       changed();
     },
-    remove(id: symbol) {
-      if (entries.delete(id)) changed();
-    },
+    /** Unregisters the editor; true when a held navigation already counted it, so that navigation leaves for it. */
     release(id: symbol) {
       const entry = entries.get(id);
-      const participates =
-        held !== null &&
-        held.exempt !== id &&
-        entry !== undefined &&
-        (entry.dirty || entry.pending) &&
-        (entry.shouldBlockNavigation ?? pathnameChanges)(held.navigation);
+      const counted = held !== null && entry !== undefined && blocks(id, entry, held.navigation, held.exempt);
       if (entries.delete(id)) changed();
-      return Boolean(participates);
-    },
-    setHeld(attempt: typeof held) {
-      held = attempt;
+      return counted;
     },
     /** The router starts checking client-side push/replace blockers during the navigate call. */
     navigateWithDraft(id: symbol, navigate: () => void) {
@@ -77,14 +74,21 @@ function createRegistry() {
     },
     getExemptEditor: () => exemptEditor,
     getBlockers(navigation: Navigation, exempt: symbol | undefined) {
-      return [...entries].filter(
-        ([id, entry]) =>
-          id !== exempt &&
-          (entry.dirty || entry.pending) &&
-          (entry.shouldBlockNavigation ?? pathnameChanges)(navigation),
-      );
+      return [...entries].filter(([id, entry]) => blocks(id, entry, navigation, exempt));
     },
     hasUnsavedChanges: () => [...entries.values()].some((entry) => entry.dirty || entry.pending),
+    getHeld: () => held,
+    hold(navigation: HeldNavigation) {
+      held = navigation;
+      changed();
+    },
+    /** Resolves the held navigation once; a stale attempt is ignored. */
+    settle(navigation: HeldNavigation, block: boolean) {
+      if (held !== navigation) return;
+      held = null;
+      changed();
+      navigation.resolve(block);
+    },
     subscribe(listener: () => void) {
       listeners.add(listener);
       return () => listeners.delete(listener);
@@ -96,6 +100,7 @@ function createRegistry() {
 type Registry = ReturnType<typeof createRegistry>;
 const RegistryContext = createContext<Registry | null>(null);
 
+/** Asks once before a navigation that would discard any registered editor's unsaved changes. Render inside the router. */
 export function DirtyNavigationProvider({ children }: { children: ReactNode }) {
   const [registry] = useState(createRegistry);
   return (
@@ -106,62 +111,58 @@ export function DirtyNavigationProvider({ children }: { children: ReactNode }) {
   );
 }
 
-/** Registers an editor and returns controls for actions that save, discard, or transfer its draft. */
+/**
+ * Registers an editor with the nearest `DirtyNavigationProvider` and returns controls for actions that save,
+ * discard, or transfer its draft. Without a provider, as in a test with no router, it does nothing.
+ */
 export function useDirtyNavigationGuard({
   dirty,
   pending,
   shouldBlockNavigation,
   onBlockNavigation,
 }: DirtyNavigationGuardProps) {
-  const sharedRegistry = useContext(RegistryContext);
-  const [registry] = useState(() => sharedRegistry ?? createRegistry());
+  const registry = useContext(RegistryContext);
   const [id] = useState(() => Symbol());
-  useLayoutEffect(() => () => registry.remove(id), [registry, id]);
+  useLayoutEffect(
+    () => () => {
+      registry?.release(id);
+    },
+    [registry, id],
+  );
   useLayoutEffect(() => {
-    registry.update(id, { dirty, pending, shouldBlockNavigation, onBlockNavigation });
+    registry?.update(id, { dirty, pending, shouldBlockNavigation, onBlockNavigation });
   }, [registry, id, dirty, pending, shouldBlockNavigation, onBlockNavigation]);
 
   return {
     /** True when a held departure already owns the next navigation for this editor. */
-    release: useCallback(() => registry.release(id), [registry, id]),
-    navigateWithDraft: useCallback((navigate: () => void) => registry.navigateWithDraft(id, navigate), [registry, id]),
-    confirmation: sharedRegistry ? null : <StandaloneConfirmation registry={registry} />,
+    release: useCallback(() => registry?.release(id) ?? false, [registry, id]),
+    navigateWithDraft: useCallback(
+      (navigate: () => void) => (registry ? registry.navigateWithDraft(id, navigate) : navigate()),
+      [registry, id],
+    ),
   };
 }
 
+/** For a form that only needs the prompt. */
 export function DirtyNavigationGuard(props: DirtyNavigationGuardProps) {
-  return useDirtyNavigationGuard(props).confirmation;
+  useDirtyNavigationGuard(props);
+  return null;
 }
-
-function StandaloneConfirmation({ registry }: { registry: Registry }) {
-  const router = useRouter({ warn: false });
-  return router ? <NavigationConfirmation registry={registry} /> : null;
-}
-
-type PendingNavigation = {
-  navigation: Navigation;
-  exempt: symbol | undefined;
-  resolve: (block: boolean) => void;
-};
 
 function NavigationConfirmation({ registry }: { registry: Registry }) {
   const { t } = useTranslation("common");
   const { history } = useRouter();
   useSyncExternalStore(registry.subscribe, registry.getSnapshot, registry.getSnapshot);
-  const [pending, setPending] = useState<PendingNavigation | null>(null);
-  const pendingRef = useRef<PendingNavigation | null>(null);
+  const held = registry.getHeld();
   const shouldBlockFn: ShouldBlockFn = useCallback(
     (navigation) => {
-      if (pendingRef.current) return true;
+      if (registry.getHeld()) return true;
       const exempt = registry.getExemptEditor();
       const blockers = registry.getBlockers(navigation, exempt);
       if (blockers.length === 0) return false;
-      const hold = (resolve: PendingNavigation["resolve"]) => {
-        const attempt = { navigation, exempt, resolve };
-        pendingRef.current = attempt;
-        registry.setHeld(attempt);
+      const hold = (resolve: HeldNavigation["resolve"]) => {
+        registry.hold({ navigation, exempt, resolve });
         for (const [, entry] of blockers) entry.onBlockNavigation?.();
-        setPending(attempt);
       };
       if (navigation.action === "PUSH" || navigation.action === "REPLACE") {
         return new Promise<boolean>(hold);
@@ -190,51 +191,36 @@ function NavigationConfirmation({ registry }: { registry: Registry }) {
   );
   useBlocker({ shouldBlockFn, enableBeforeUnload: registry.hasUnsavedChanges });
 
-  const settle = useCallback(
-    (attempt: PendingNavigation, block: boolean) => {
-      if (pendingRef.current !== attempt) return;
-      pendingRef.current = null;
-      registry.setHeld(null);
-      setPending(null);
-      attempt.resolve(block);
-    },
-    [registry],
-  );
   useEffect(
     () => () => {
-      pendingRef.current?.resolve(true);
-      pendingRef.current = null;
-      registry.setHeld(null);
+      const navigation = registry.getHeld();
+      if (navigation) registry.settle(navigation, true);
     },
     [registry],
   );
 
-  const blockers = pending ? registry.getBlockers(pending.navigation, pending.exempt) : [];
+  const blockers = held ? registry.getBlockers(held.navigation, held.exempt) : [];
   const blockerCount = blockers.length;
   const saving = blockers.some(([, entry]) => entry.pending);
   useEffect(() => {
-    if (pending && blockerCount === 0) settle(pending, false);
-  }, [blockerCount, pending, settle]);
+    if (held && blockerCount === 0) registry.settle(held, false);
+  }, [blockerCount, held, registry]);
 
   return (
-    <AlertDialog open={pending !== null} onOpenChange={(open) => !open && pending && settle(pending, true)}>
+    <AlertDialog open={held !== null} onOpenChange={(open) => !open && held && registry.settle(held, true)}>
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>{t("dirtyNavigation.title")}</AlertDialogTitle>
           <AlertDialogDescription>{t("dirtyNavigation.message")}</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel onClick={() => pending && settle(pending, true)}>{t("actions.cancel")}</AlertDialogCancel>
+          <AlertDialogCancel onClick={() => held && registry.settle(held, true)}>
+            {t("actions.cancel")}
+          </AlertDialogCancel>
           <AlertDialogAction
             variant="destructive"
             disabled={saving}
-            onClick={() => {
-              if (
-                pending &&
-                !registry.getBlockers(pending.navigation, pending.exempt).some(([, entry]) => entry.pending)
-              )
-                settle(pending, false);
-            }}
+            onClick={() => held && registry.settle(held, false)}
           >
             {t("dirtyNavigation.leave")}
           </AlertDialogAction>
