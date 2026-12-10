@@ -69,6 +69,16 @@ if (!(buildEnvironment in knownEnvironments)) {
   throw new GradleException("Unknown -Denvironment=${buildEnvironment}; expected one of ${knownEnvironments.drop(1).join(', ')}")
 }
 def prodRelease = buildEnvironment == 'prodRelease'
+
+// Maven test switches with no Gradle meaning. Ignoring them would run the tests they asked to skip.
+def mavenSkipSwitches = ['skipTests': 'war to package without tests', 'maven.test.skip': 'war to package without tests',
+                         'skipUnitTests': 'integrationTests in place of verify']
+mavenSkipSwitches.each { name, instead ->
+  if (setting(name) != null) {
+    throw new GradleException("-D${name} is a Maven switch that Gradle does not support; use ${instead}.")
+  }
+}
+
 // Test tasks (and jettyRun) first drop and recreate the test database.
 def recreatesDatabase = buildEnvironment in ['drop-recreate-db', 'drop-recreate-hibernate-db']
 ext.recreatesDatabase = recreatesDatabase
@@ -586,7 +596,13 @@ tasks.register('recreateDatabase', RecreateDatabase) {
   // another port while jdbc.server.url still points at the default localhost:3306.
   def appJdbcUrl = setting('jdbc.url')
   def resetTarget = "${filterProperties['jdbc.server.url']}/${filterProperties['jdbc.server.db']}".toString()
+  def environmentName = buildEnvironment
   doFirst {
+    // As Maven did, reset nothing unless a reset environment asks for it.
+    if (!(environmentName in ['drop-recreate-db', 'drop-recreate-hibernate-db'])) {
+      throw new GradleException("recreateDatabase would drop ${resetTarget}; run it with " +
+        '-Denvironment=drop-recreate-db or -Denvironment=drop-recreate-hibernate-db.')
+    }
     if (appJdbcUrl != null && !(appJdbcUrl ==~ /${java.util.regex.Pattern.quote(resetTarget)}(\?.*)?/)) {
       throw new GradleException("${buildEnvironment} would reset ${resetTarget}, but jdbc.url is ${appJdbcUrl}. " +
         'Set -Djdbc.server.url and -Djdbc.server.db to match -Djdbc.url.')
@@ -840,7 +856,10 @@ def pnpmInstall = tasks.register('pnpmInstall', Exec) {
   workingDir = projectDir
   commandLine(['pnpm'] + (setting('frontend.dependencies.install.arg') ?: 'install --frozen-lockfile').split(' ').toList())
   inputs.files(frontendRootInputs + ['src/main/webapp/ui/package.json'].findAll { file(it).exists() })
-  outputs.dir(uiDir.dir('node_modules'))
+  // The workspace installs into the root node_modules. pnpm rewrites .modules.yaml on every install,
+  // so a missing or replaced dependency tree reruns this task; tracking the whole tree would
+  // fingerprint the package store it links to.
+  outputs.file('node_modules/.modules.yaml')
 }
 // Bundle reuse across runners needs explicit caching, beyond local up-to-date checks.
 def frontendToolVersions = ['node': ['pnpm', 'exec', 'node', '--version'], 'pnpm': ['pnpm', '--version']]
@@ -915,6 +934,9 @@ def checkReleaseDependencies = tasks.register('checkReleaseDependencies') {
     if (isSnapshot(projectVersion)) {
       throw new GradleException("Release builds need a release version, not ${projectVersion}")
     }
+    if (projectVersion.endsWith('-dev')) {
+      throw new GradleException("Release builds need -Dtimestamp=now or a fixed -Dtimestamp, not the dev default (${projectVersion})")
+    }
     def snapshots = resolved.collectMany { it.get() }.unique().sort().findAll { isSnapshot(it.split(':')[2]) }
     if (snapshots) {
       throw new GradleException("Release builds cannot depend on snapshots:\n  ${snapshots.join('\n  ')}")
@@ -963,9 +985,11 @@ spotless {
   java {
     target 'src/**/*.java', 'buildSrc/src/**/*.java'
     if (spotlessFiles) {
-      target(sourceSets.main.allJava.plus(sourceSets.test.allJava).plus(sourceSets.markdownRenderer.allJava).plus(fileTree('buildSrc/src') { include '**/*.java' }).filter { f ->
-        spotlessFiles.any { f.absolutePath.matches(it) }
-      })
+      // the same files as the full target above, so every source tree (src/jetty/java too) is covered
+      target(fileTree(projectDir) {
+        include 'src/**/*.java', 'buildSrc/src/**/*.java'
+        exclude '**/node_modules/**'
+      }.filter { f -> spotlessFiles.any { f.absolutePath.matches(it) } })
     }
     toggleOffOn()
     shortenFullyQualifiedTypes()
