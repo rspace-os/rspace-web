@@ -1238,9 +1238,12 @@ public class WorkspaceController extends BaseController {
   }
 
   /**
-   * Similar to `relist()` but only persists workspace settings. Requires settings key.
+   * Similar to `relist()` but only persists the workspace settings and the current search for the
+   * session's listing. Requires settings key. A search that fails validation is ignored and the
+   * previous search is kept.
    *
-   * @return an empty string always.
+   * @return an empty OK reply, or a bad-request reply with a message when the settings key is
+   *     invalid or the session has no listing.
    */
   @ResponseBody
   @PostMapping("/ajax/saveWorkspaceSettings")
