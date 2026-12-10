@@ -148,7 +148,7 @@ describe("Galaxy Upload Data tests", () => {
       expect(await screen.findByText("workspace:tinymce.galaxy.historyViewedHere")).toBeInTheDocument();
       expect(
         await screen.findByRole("link", { name: "RSPACE_Untitled document_SD375v4_Data_FD229379_1" }),
-      ).toHaveAttribute("href", "https://usegalaxy.org/histories/view?id=f8e722da311b8793");
+      ).toHaveAttribute("href", "https://usegalaxy.eu/histories/view?id=f8e722da311b8793");
     });
     test("once upload complete events are dispatched", async () => {
       await renderGalaxy();
