@@ -256,11 +256,15 @@ Use this part for the Inventory templates article.
     it. One exception, also as before: an instrument's Landing page may be left blank when you
     create the instrument, even if the template makes it mandatory. When you update an
     instrument, a mandatory field that was already empty when the instrument was loaded may stay
-    empty, unless a rule hid it then and it is now shown.
+    empty, unless a rule hid it then and it is now shown. The Landing page may stay empty even
+    then. Removing the identifier that filled the Landing page also empties it, without error;
+    emptying a filled, shown, mandatory Landing page yourself is refused.
   - Instrument **Save** now checks the instrument's template fields in the browser before
-    sending anything, as sample Save already did, with the same checks the server makes:
-    mandatory fields that are shown, and the format of dates, URIs and other values. Before,
-    the server found these problems only after Save.
+    sending anything, as sample Save already did: mandatory fields that are shown, and the
+    format of dates, URIs and other values. Before, the server found these problems only after
+    Save. The checks match the server's, except that the browser does not know about removing
+    the Landing page's identifier in the same save, so it can ask for a Landing page the server
+    would let you leave empty. It never accepts one the server would refuse.
   - Samples and instruments: **Save** stays disabled while a hidden field's input has an
     error, such as an unfinished number or an impossible date. The message names the field and, usually, the field
     whose answer shows it: 'The field "{field}" is hidden but holds a value that cannot be
@@ -283,10 +287,13 @@ Use this part for the Inventory templates article.
 
 ### The server decides on save
 
-The page shows and hides fields in your browser as you work, but the server checks the rules
-again whenever you save, sign, or create or update a record through the API, and its answer is
-the one that counts for mandatory fields and Sign. The two agree for everything you are likely
-to type. They can differ in rare cases:
+The page shows and hides fields in your browser as you work, but the server works the rules
+out again whenever a document, sample or instrument is saved, in the page or through the API,
+and its answer is the one that counts. In Inventory, it decides whether a save with a shown,
+empty mandatory field is accepted. In ELN, it decides, from the document as last saved,
+whether **Sign** is offered and whether the workspace warns about missing mandatory fields;
+signing itself does not check the fields again, and saving is never blocked. The browser and
+server agree for everything you are likely to type. They can differ in rare cases:
 
 - **Recently added characters.** The server compares text using ICU4J, with fixed Unicode
   tables (Unicode 18 in this release), so its answer does not depend on the Java version. Your
