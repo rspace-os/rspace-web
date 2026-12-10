@@ -37,6 +37,7 @@ import com.researchspace.service.JsonMessageSource;
 import com.researchspace.service.MessageSourceUtils;
 import com.researchspace.service.UserExistsException;
 import com.researchspace.testutils.TestFactory;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Date;
 import java.util.List;
@@ -104,6 +105,26 @@ public class UserManagerImplTest extends BaseManagerMockTestCase {
     when(userDao.getUserPassword(user.getUsername())).thenReturn(encoded);
     userManager.saveUser(user);
     assertEquals(encoded, user.getPassword());
+  }
+
+  /** The notification is recorded before the role changes, in the same transactional call. */
+  @Test
+  public void revokeGlobalPiRoleNotifiesBeforeTheChangeAndKeepsTheUserRole() {
+    User pi = TestFactory.createAnyUserWithRole("pi", Role.PI_ROLE.getName());
+    when(roleDao.getRoleByName(Constants.PI_ROLE)).thenReturn(Role.PI_ROLE);
+    when(roleDao.getRoleByName(Constants.USER_ROLE)).thenReturn(Role.USER_ROLE);
+    when(userDao.save(pi)).thenReturn(pi);
+    List<Boolean> wasPiWhenNotified = new ArrayList<>();
+    Mockito.doAnswer(invocation -> wasPiWhenNotified.add(pi.hasRole(Role.PI_ROLE)))
+        .when(permissionUtils)
+        .notifyUserOrGroupToRefreshCache(pi);
+
+    userManager.revokeGlobalPiRole(pi);
+
+    assertEquals(List.of(true), wasPiWhenNotified);
+    assertFalse(pi.hasRole(Role.PI_ROLE));
+    assertTrue(pi.hasRole(Role.USER_ROLE));
+    verify(userDao).save(pi);
   }
 
   @Test

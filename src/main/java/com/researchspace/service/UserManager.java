@@ -139,6 +139,16 @@ public interface UserManager extends GenericManager<User, Long> {
   void removePermission(ConstraintBasedPermission permission, String userName);
 
   /**
+   * Removes the global PI role from the user, keeping the user role, and saves the user. The
+   * change is recorded for the user's authorisation cache in the same transaction, before the
+   * role is removed, so the user's next permission check after commit sees it.
+   *
+   * @param user a user with the global PI role who is not PI of any group
+   * @return the saved user
+   */
+  User revokeGlobalPiRole(User user);
+
+  /**
    * Gets user with initialized preferences
    *
    * @param name

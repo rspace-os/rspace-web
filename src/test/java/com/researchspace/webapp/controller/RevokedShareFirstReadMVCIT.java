@@ -4,6 +4,7 @@ import static java.util.concurrent.TimeUnit.SECONDS;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -28,15 +29,19 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import org.apache.shiro.SecurityUtils;
 import org.apache.shiro.authc.UsernamePasswordToken;
+import org.apache.shiro.authz.AuthorizationInfo;
+import org.apache.shiro.cache.Cache;
 import org.apache.shiro.mgt.RealmSecurityManager;
 import org.apache.shiro.realm.AuthorizingRealm;
 import org.apache.shiro.realm.Realm;
+import org.apache.shiro.subject.PrincipalCollection;
 import org.apache.shiro.subject.Subject;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.mock.web.MockHttpSession;
+import org.springframework.test.util.AopTestUtils;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -114,14 +119,24 @@ public class RevokedShareFirstReadMVCIT extends MVCTestBase {
         });
   }
 
-  /** Empties every realm's authorisation cache without recording a change. */
-  private static void evictAuthorisationCaches() {
+  /**
+   * Evicts the reader's cached authorisation info without recording a change. Realm beans are JDK
+   * proxies, so each is unwrapped to its target. The entry must exist before and be gone after.
+   */
+  private static void evictReaderAuthorisation() {
+    PrincipalCollection principals = SecurityUtils.getSubject().getPrincipals();
+    int evicted = 0;
     for (Realm realm : ((RealmSecurityManager) SecurityUtils.getSecurityManager()).getRealms()) {
-      if (realm instanceof AuthorizingRealm authorizing
-          && authorizing.getAuthorizationCache() != null) {
-        authorizing.getAuthorizationCache().clear();
+      AuthorizingRealm target = AopTestUtils.getUltimateTargetObject(realm);
+      Cache<Object, AuthorizationInfo> cache = target.getAuthorizationCache();
+      if (cache != null) {
+        if (cache.remove(principals) != null) {
+          evicted++;
+        }
+        assertNull(cache.get(principals), target.getName());
       }
     }
+    assertTrue(evicted > 0, "the reader had no cached authorisation info to evict");
   }
 
   private Long journalEntryId(String url) throws Exception {
@@ -129,6 +144,18 @@ public class RevokedShareFirstReadMVCIT extends MVCTestBase {
         mockMvc
             .perform(get(url, notebook.getId()).principal(new MockPrincipal(reader.getUsername())))
             .andReturn();
+    return getFromJsonResponseBody(result, JournalEntry.class).getId();
+  }
+
+  /** The returned entry's ID, or null for an empty response or an entry without an ID. */
+  private Long journalEntryIdOrNull(String url) throws Exception {
+    MvcResult result =
+        mockMvc
+            .perform(get(url, notebook.getId()).principal(new MockPrincipal(reader.getUsername())))
+            .andReturn();
+    if (result.getResponse().getContentAsString().isEmpty()) {
+      return null;
+    }
     return getFromJsonResponseBody(result, JournalEntry.class).getId();
   }
 
@@ -154,6 +181,14 @@ public class RevokedShareFirstReadMVCIT extends MVCTestBase {
     assertEquals(e1.getId(), journalEntryId(BY_POSITION));
     revokeAsOwner(e1Share);
     assertEquals(e2.getId(), journalEntryId(BY_POSITION));
+  }
+
+  @Test
+  public void journalByIdFirstReadAfterRevoke() throws Exception {
+    String byId = "/journal/ajax/retrieveEntryById/{nb}/" + e1.getId();
+    assertEquals(e1.getId(), journalEntryId(byId));
+    revokeAsOwner(e1Share);
+    assertNotEquals(e1.getId(), journalEntryIdOrNull(byId));
   }
 
   @Test
@@ -206,7 +241,7 @@ public class RevokedShareFirstReadMVCIT extends MVCTestBase {
   private void snapshotBeforeRevokeThenFirstCheck(boolean coldCache) throws Exception {
     assertEquals(e1.getId(), journalEntryId(BY_POSITION));
     if (coldCache) {
-      evictAuthorisationCaches();
+      evictReaderAuthorisation();
     }
     new TransactionTemplate(txManager)
         .executeWithoutResult(

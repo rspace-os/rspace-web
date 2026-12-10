@@ -3,6 +3,7 @@ package com.researchspace.webapp.controller;
 import static com.researchspace.testutils.TestFactory.createAnyGroup;
 import static com.researchspace.testutils.TestFactory.createAnyUser;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.doThrow;
@@ -87,13 +88,11 @@ public class UserRoleHandlerImplTest {
 
   @Test
   public void revokePiRole() {
-    stubPiRole();
     User toDemote = createAPi();
-    when(userManager.save(toDemote)).thenReturn(toDemote);
-    toDemote = roleHandler.revokeGlobalPiRoleFromUser(admin, toDemote);
-    verify(userManager).save(toDemote);
-    assertFalse(toDemote.hasRole(Role.PI_ROLE));
-    assertTrue(toDemote.hasRole(Role.USER_ROLE));
+    when(userManager.revokeGlobalPiRole(toDemote)).thenReturn(toDemote);
+    assertSame(toDemote, roleHandler.revokeGlobalPiRoleFromUser(admin, toDemote));
+    verify(userManager).revokeGlobalPiRole(toDemote);
+    verify(permUtils, never()).notifyUserOrGroupToRefreshCache(toDemote);
   }
 
   @Test
@@ -101,7 +100,7 @@ public class UserRoleHandlerImplTest {
     User user = createAnyUser("any");
     user.addRole(Role.USER_ROLE);
     user = roleHandler.revokeGlobalPiRoleFromUser(admin, user);
-    verify(userManager, never()).save(user);
+    verify(userManager, never()).revokeGlobalPiRole(user);
     assertFalse(user.hasRole(Role.PI_ROLE));
     assertTrue(user.hasRole(Role.USER_ROLE));
   }
@@ -124,7 +123,7 @@ public class UserRoleHandlerImplTest {
     assertThrows(
         AuthorizationException.class,
         () -> roleHandler.revokeGlobalPiRoleFromUser(admin, toDemote));
-    verify(userManager, never()).save(toDemote);
+    verify(userManager, never()).revokeGlobalPiRole(toDemote);
     assertTrue(toDemote.hasRole(Role.PI_ROLE));
   }
 

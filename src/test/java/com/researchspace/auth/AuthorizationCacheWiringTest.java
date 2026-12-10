@@ -1,6 +1,6 @@
 package com.researchspace.auth;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.file.Path;
@@ -30,8 +30,9 @@ class AuthorizationCacheWiringTest {
         "src/test/resources/applicationContext-test-service.xml"
       })
   void transactionManagerNotifiesTheAuthorizationCache(String context) throws Exception {
-    assertEquals(
-        List.of("authorizationCacheVersions"), transactionExecutionListeners(Path.of(context)));
+    // other listeners may be registered alongside it
+    assertThat(transactionExecutionListeners(Path.of(context)))
+        .containsOnlyOnce("authorizationCacheVersions");
   }
 
   private static List<String> transactionExecutionListeners(Path context) throws Exception {
