@@ -539,6 +539,55 @@ public class BundleTagTest {
   }
 
   @Test
+  public void bundleWithoutNamespacesPreloadsNoTranslations() throws JspException {
+    stubServletContext();
+    stubWriter();
+    when(servletContext.getResourceAsStream(BundleTag.VITE_MANIFEST_PATH))
+        .thenReturn(translationManifestStream());
+    manifest = BundleTag.ChunkManifest.load(servletContext);
+    tag.setBundle("inventoryEntry");
+
+    assertEquals(TagSupport.SKIP_BODY, tag.doStartTag());
+
+    assertEquals(List.of(), translationPreloads(output.toString()));
+    assertThat(output.toString()).contains("href=\"/ui/dist/chunks/shared.js\"");
+    verify(pageContext, never()).getRequest();
+  }
+
+  @Test
+  public void refreshedManifestSuppliesTranslationPreloads() throws JspException {
+    stubRequest();
+    stubServletContext();
+    stubWriter();
+    BundleTag realTag =
+        new BundleTag() {
+          @Override
+          Set<String> getRenderedAssetKeys() {
+            return renderedAssets;
+          }
+        };
+    realTag.setPageContext(pageContext);
+    servletContext.setAttribute(FrontendCacheVersion.DEV_MODE_CACHE_ATTR, Boolean.FALSE);
+    servletContext.setAttribute(
+        BundleTag.MANIFEST_CACHE_ATTR,
+        BundleTag.ChunkManifest.fromBundles(
+            Collections.singletonMap(
+                "toastMessage",
+                new BundleTag.ChunkManifest.BundleAssets(
+                    List.of(), List.of(), List.of("/ui/dist/toastMessage-abc123.js")))));
+    when(servletContext.getResourceAsStream(BundleTag.VITE_MANIFEST_PATH))
+        .thenReturn(translationManifestStream());
+    realTag.setBundle("inventoryEntry");
+    realTag.setNamespaces("inventory");
+
+    assertEquals(TagSupport.SKIP_BODY, realTag.doStartTag());
+
+    assertEquals(
+        List.of("/ui/dist/chunks/common-en.js", "/ui/dist/chunks/inventory-en.js"),
+        translationPreloads(output.toString()));
+  }
+
+  @Test
   public void hmrModeEmitsNoTranslationPreloads() throws JspException {
     stubWriter();
     BundleTag realTag =
