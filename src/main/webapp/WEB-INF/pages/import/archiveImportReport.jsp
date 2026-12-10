@@ -14,6 +14,10 @@
      $(document).ready(function () {
 	 $.get("/export/ajax/latestImportResults", function (data){
 		 var templateHTML = $('#archiveImportReportData').html();
+		 if (data) {
+		   var countsTemplate = "<spring:message code='importExport.import.report.counts' arguments='{{importedDocumentCount}},{{failedItemCount}}' javaScriptEscape='true'/>";
+		   data.countsSummary = Mustache.render(countsTemplate, data);
+		 }
 
 	 var resultsHTML = Mustache.render(templateHTML, data);
            $('#reportContent').html(resultsHTML);
