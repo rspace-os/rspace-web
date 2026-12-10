@@ -136,6 +136,8 @@ public class ApiSubSampleTest extends SpringTransactionalTest {
     // ApiSubSampleInfo-level properties
     subSampleWithJustLimitedViewProperties.setParentContainers(apiSubSample.getParentContainers());
     subSampleWithJustLimitedViewProperties.setParentLocation(apiSubSample.getParentLocation());
+    subSampleWithJustLimitedViewProperties.setStoredInContainer(
+        apiSubSample.getStoredInContainer());
     // ApiSubSampleInfoWithSampleInfo-level properties: limited view of parent sample
     SampleEntity parentSample =
         sampleApiMgr.getSampleById(apiSubSample.getSampleInfo().getId(), user);

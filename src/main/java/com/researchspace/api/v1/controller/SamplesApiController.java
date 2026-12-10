@@ -109,7 +109,7 @@ public class SamplesApiController extends BaseApiInventoryController implements 
       @RequestAttribute(name = "user") User user)
       throws BindException {
 
-    assertNotSampleTemplate(apiSample.isTemplate());
+    assertNotSampleTemplate(Boolean.TRUE.equals(apiSample.getTemplate()));
     validateCreateSampleInput(apiSample, errors, user);
 
     Integer subSamplesCount = apiSample.getNewSampleSubSamplesCount();

@@ -88,7 +88,7 @@ export type ContainerAttrs = {
   created: string | null;
   lastModified: string | null;
   modifiedByFullName: string | null;
-  deleted: boolean;
+  deleted: boolean | null;
   attachments: Array<AttachmentJson>;
   barcodes: Array<BarcodeAttrs>;
   identifiers: Array<IdentifierAttrs>;
@@ -96,7 +96,7 @@ export type ContainerAttrs = {
   sharedWith: Array<SharedWithGroup>;
   _links: Array<_LINK>;
   version?: number | null;
-  historicalVersion?: boolean;
+  historicalVersion?: boolean | null;
 };
 
 const DEFAULT_CONTAINER: ContainerAttrs = {

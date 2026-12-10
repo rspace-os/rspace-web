@@ -53,7 +53,8 @@ public class InstrumentTemplatesApiControllerMVCIT extends API_MVC_InventoryTest
     // POST
     ApiInstrumentTemplate created = postValidInstrumentTemplate(createValidPostWithOneField());
     assertNotNull(created.getId());
-    assertTrue(created.isTemplate());
+    assertTrue(created.getTemplate());
+    assertFalse(created.getStoredInContainer()); // a template cannot be stored, but is not hidden
     assertEquals("mvc-template", created.getName());
     assertEquals(GlobalIdPrefix.NT.name(), created.getGlobalId().substring(0, 2));
     assertEquals(1L, (long) created.getVersion());
@@ -147,7 +148,7 @@ public class InstrumentTemplatesApiControllerMVCIT extends API_MVC_InventoryTest
     ApiInstrumentTemplate v1 = getFromJsonResponseBody(result, ApiInstrumentTemplate.class);
     assertNotNull(v1);
     assertEquals(1L, (long) v1.getVersion());
-    assertTrue(v1.isHistoricalVersion());
+    assertTrue(v1.getHistoricalVersion());
     assertEquals("mvc-template", v1.getName());
   }
 
@@ -358,7 +359,7 @@ public class InstrumentTemplatesApiControllerMVCIT extends API_MVC_InventoryTest
             .andReturn();
     ApiInstrumentTemplate deleted = getFromJsonResponseBody(result, ApiInstrumentTemplate.class);
     assertNotNull(deleted);
-    assertTrue(deleted.isDeleted());
+    assertTrue(deleted.getDeleted());
     assertFalse(deleted.getDeletedDate() == null);
   }
 

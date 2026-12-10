@@ -75,7 +75,7 @@ public class ApiInstrumentEntityInfo extends ApiInventoryRecordInfo {
   private Long templateVersion;
 
   @JsonProperty(value = "template", access = Access.READ_ONLY)
-  private boolean template;
+  private Boolean template;
 
   /* to use when generating image/thumbnail links on controller level, but not sent to front-end */
   @JsonIgnore private boolean templateImageAvailable;
@@ -87,7 +87,7 @@ public class ApiInstrumentEntityInfo extends ApiInventoryRecordInfo {
   private Long version;
 
   @JsonProperty("historicalVersion")
-  private boolean historicalVersion;
+  private Boolean historicalVersion;
 
   @JsonProperty("parentContainers")
   private List<ApiContainerInfo> parentContainers = new ArrayList<>();
@@ -105,7 +105,7 @@ public class ApiInstrumentEntityInfo extends ApiInventoryRecordInfo {
   private Long lastMoveDateMillis;
 
   @JsonProperty("storedInContainer")
-  private boolean storedInContainer;
+  private Boolean storedInContainer;
 
   public ApiInstrumentEntityInfo(InstrumentEntity instrumentEntity) {
     super(instrumentEntity);
@@ -135,8 +135,10 @@ public class ApiInstrumentEntityInfo extends ApiInventoryRecordInfo {
       storedInContainer = in.isStoredInContainer();
     } else { // then it is an InstrumentTemplate
       this.setTemplate(true);
+      storedInContainer = false;
     }
     this.setVersion(instrumentEntity.getVersion());
+    setHistoricalVersion(false);
   }
 
   protected boolean applyChangesToDatabaseInstrument(InstrumentEntity instrument) {
@@ -172,7 +174,7 @@ public class ApiInstrumentEntityInfo extends ApiInventoryRecordInfo {
   }
 
   protected String getSelfLinkEndpoint() {
-    if (isTemplate()) {
+    if (Boolean.TRUE.equals(template)) {
       return BaseApiInventoryController.INSTRUMENT_TEMPLATES_ENDPOINT;
     }
     return BaseApiInventoryController.INSTRUMENTS_ENDPOINT;
@@ -198,10 +200,16 @@ public class ApiInstrumentEntityInfo extends ApiInventoryRecordInfo {
   }
 
   @Override
+  protected void populatePublicViewCopy(ApiInventoryRecordInfo apiInvRecCopy) {
+    super.populatePublicViewCopy(apiInvRecCopy);
+    // not hidden: the record type already tells whether it is a template
+    ((ApiInstrumentEntityInfo) apiInvRecCopy).setTemplate(getTemplate());
+  }
+
+  @Override
   protected void populateLimitedViewCopy(ApiInventoryRecordInfo apiInvRecCopy) {
     super.populateLimitedViewCopy(apiInvRecCopy);
     ApiInstrumentEntityInfo limitedViewCopy = (ApiInstrumentEntityInfo) apiInvRecCopy;
-    limitedViewCopy.setTemplate(this.template); // can be null
     limitedViewCopy.setTemplateId(getTemplateId());
     limitedViewCopy.setTemplateVersion(getTemplateVersion());
     limitedViewCopy.setTemplateImageAvailable(isTemplateImageAvailable());
