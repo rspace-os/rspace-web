@@ -146,6 +146,26 @@ public class ApiFieldsHelperTest {
   }
 
   @Test
+  public void loneBlankRadioOptionCountsAsNoSelection() {
+    List<InventoryEntityField> templateFields = gmoTemplateFields(null);
+    templateFields
+        .get(1)
+        .setDisplayRule(new FieldDisplayRule(GMO_KEY, ConditionOperator.HAS_VALUE, List.of()));
+
+    Errors optional = new MapBindingResult(new HashMap<>(), "sample");
+    helper.validateMandatoryFieldsForEntityPost(
+        List.of(radioValue(""), new ApiInventoryEntityField()), templateFields, optional);
+    assertFalse(optional.hasErrors(), "the dependent is hidden, as on the saved record");
+
+    templateFields.get(0).setMandatory(true);
+    Errors mandatory = new MapBindingResult(new HashMap<>(), "sample");
+    helper.validateMandatoryFieldsForEntityPost(
+        List.of(radioValue(""), new ApiInventoryEntityField()), templateFields, mandatory);
+    assertEquals(
+        "errors.inventory.field.mandatoryFieldNoSelection", mandatory.getFieldError().getCode());
+  }
+
+  @Test
   public void visibilityOfOmittedFieldsFollowsTheTemplateDefaults() {
     Errors shownByDefault = new MapBindingResult(new HashMap<>(), "sample");
     helper.validateMandatoryFieldsForEntityPost(
