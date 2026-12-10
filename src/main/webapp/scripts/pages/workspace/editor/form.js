@@ -1,4 +1,6 @@
 var fieldId = -1;
+// the template's tags as last saved; Save and Close is the only thing that saves the Tags field
+var savedFormTags;
 var LISTFORMS_BY_MODFICATIONDATE_DESC = "/workspace/editor/form/list?orderBy=modificationDate&sortOrder=DESC&userFormsOnly=true";
 
 function initChangeFormIconDialog() {
@@ -184,9 +186,14 @@ $(document).ready(function () {
     loadTimeFields();
     setUpPublishButtons();
 
+    savedFormTags = $('#tmp_tag').val();
     $(window).bind('beforeunload', function () {
       if (wasAutosaved) {
         autosave(true);
+        return RS.msg("legacyjs.workspace.documentEdit.exitWithoutSavingConfirm");
+      }
+      // nothing autosaves the Tags field, so leaving, or a language change reloading the page, loses an edit there
+      if ($('#tmp_tag').val() !== savedFormTags) {
         return RS.msg("legacyjs.workspace.documentEdit.exitWithoutSavingConfirm");
       }
     });
@@ -1822,6 +1829,15 @@ function loadRecord(record) {
 }
 
 /*
+ * Leaves for the form list once the server has saved or discarded the template. Staying would leave
+ * the editor on a finished or deleted draft, so the unsaved-Tags prompt must not stop this navigation.
+ */
+function leaveForFormList() {
+  savedFormTags = $('#tmp_tag').val();
+  window.location.assign(createURL(LISTFORMS_BY_MODFICATIONDATE_DESC));
+}
+
+/*
  * Saves template and goes to admin page
  */
 function saveForm() {
@@ -1834,7 +1850,7 @@ function saveForm() {
       if (success.data !== null) {
         wasAutosaved = false;
         RS.unblockPage();
-        window.location.assign(createURL(LISTFORMS_BY_MODFICATIONDATE_DESC));
+        leaveForFormList();
       } else if (success.errorMsg !== null) {
         apprise(RS.msg("legacyjs.workspace.form.fieldErrors", getValidationErrorString(success.errorMsg)));
         RS.unblockPage();
@@ -1852,6 +1868,19 @@ function saveForm() {
 
 function updateForm() {
   RS.blockPage(RS.msg("legacyjs.workspace.form.updatingFormBlock"));
+  // the new version takes this draft's stored tags, so save the Tags field first and stay if that fails
+  saveFormTag().done(function (tagResult) {
+    if (tagResult.data) {
+      commitFormVersion();
+    } else {
+      RS.unblockPage();
+    }
+  }).fail(function () {
+    RS.unblockPage();
+  });
+}
+
+function commitFormVersion() {
   $.ajaxSetup({
     async: false
   });
@@ -1866,9 +1895,7 @@ function updateForm() {
       });
       RS.unblockPage();
       $('#noMessages').html(RS.msg("legacyjs.workspace.form.formUpdatedMessage"));
-      setTimeout(function () {
-        window.location = createURL(LISTFORMS_BY_MODFICATIONDATE_DESC);
-      }, 1000);
+      setTimeout(leaveForFormList, 1000);
 
     } else if (data.errorMsg !== null) {
       apprise(RS.msg("legacyjs.workspace.form.fieldErrors", getValidationErrorString(data.errorMsg)));
@@ -1958,7 +1985,7 @@ function abandonUpdateForm() {
         async: true
       });
       RS.unblockPage();
-      window.location = createURL(LISTFORMS_BY_MODFICATIONDATE_DESC);
+      leaveForFormList();
     } else if (data.errorMsg !== null) {
       apprise(RS.msg("legacyjs.workspace.form.fieldErrors", getValidationErrorString(data.errorMsg)));
       $.ajaxSetup({
@@ -2184,7 +2211,9 @@ function deleteField(fieldId) {
 var saveFormTag = function saveTmpTag() {
   var tagTxt = $('#tmp_tag').val();
   var jqxhr = $.post(createURL("/workspace/editor/form/ajax/savetag"), { recordId: recordId, tagtext: tagTxt }, function (data) {
-    if (!data.data) {
+    if (data.data) {
+      savedFormTags = tagTxt;
+    } else {
       apprise(getValidationErrorString(data.error));
     }
   });
