@@ -85,6 +85,18 @@ const CreateFolderDialog = ({ open, onClose, onSubmit, isLoading }: CreateFolder
   );
 };
 
+/**
+ * Appends a page of folders, skipping any already shown: a folder created since the previous page
+ * moves the server's page boundaries, so the next page can repeat one.
+ */
+function appendPage(
+  shown: ReadonlyArray<FolderTreeNode>,
+  page: ReadonlyArray<FolderTreeNode>,
+): ReadonlyArray<FolderTreeNode> {
+  const shownIds = new Set(shown.map(({ id }) => id));
+  return [...shown, ...page.filter(({ id }) => !shownIds.has(id))];
+}
+
 const TreeItemContent = ({
   folder,
   onFolderCreated,
@@ -106,6 +118,7 @@ const TreeItemContent = ({
       // If this folder is the parent, add the new folder to our children
       if (parentId === folder.id) {
         setFolders((prev) => [newFolder, ...prev]);
+        setTotalHits((prev) => prev + 1);
       }
       // Propagate up to parent
       onFolderCreated?.(newFolder, parentId);
@@ -127,7 +140,7 @@ const TreeItemContent = ({
         });
 
         if (append) {
-          setFolders((prev) => [...prev, ...response.records]);
+          setFolders((prev) => appendPage(prev, response.records));
         } else {
           setFolders(response.records);
         }
@@ -157,6 +170,7 @@ const TreeItemContent = ({
         });
         const newFolder = folderDetailsAsTreeNode(newFolderDetails);
         setFolders((prev) => [newFolder, ...prev]);
+        setTotalHits((prev) => prev + 1);
         onFolderCreated?.(newFolder, folder.id);
         setIsDialogOpen(false);
       } catch (_err) {
@@ -270,7 +284,7 @@ export default function FolderTree({
         });
 
         if (append) {
-          setRootFolders((prev) => [...prev, ...response.records]);
+          setRootFolders((prev) => appendPage(prev, response.records));
         } else {
           setRootFolders(response.records);
         }
@@ -328,6 +342,7 @@ export default function FolderTree({
         });
         const newFolder = folderDetailsAsTreeNode(newFolderDetails);
         setRootFolders((prev) => [newFolder, ...prev]);
+        setTotalHits((prev) => prev + 1);
         setSelectedFolder(newFolder);
         onFolderSelect?.(newFolder);
         setIsDialogOpen(false);
