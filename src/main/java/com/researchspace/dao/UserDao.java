@@ -236,6 +236,13 @@ public interface UserDao extends GenericDao<User, Long> {
    */
   UserView getUserViewByUsername(String username);
 
+  /**
+   * Gets a user's full name, formatted as {@link User#getFullName()}, without loading the user.
+   *
+   * @return the full name, or {@code null} if no user has that username
+   */
+  String getFullNameByUsername(String username);
+
   /** Retrieves all tags used for tagging users (on System->Users page) */
   List<String> getAllUserTags();
 }

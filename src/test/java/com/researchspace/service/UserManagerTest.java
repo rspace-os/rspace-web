@@ -36,21 +36,25 @@ import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.Date;
 import java.util.Set;
+import org.hibernate.stat.EntityStatistics;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.cache.CacheManager;
 import org.springframework.mock.web.MockHttpSession;
 
 public class UserManagerTest extends SpringTransactionalTest {
 
   final int INDIVIDUAL_DEFAULT_VIEWABLE_USERS = 1;
   private static final String USER2 = "user1a";
+  private static final String FULL_NAME_CACHE = "com.researchspace.model.User.fullName";
   private Logger log = LoggerFactory.getLogger(UserManagerTest.class);
 
   private @Autowired IPermissionUtils permissionUtils;
   private @Autowired RoleManager roleManager;
+  private @Autowired CacheManager cacheManager;
 
   @BeforeEach
   public void setUp() throws Exception {
@@ -70,6 +74,26 @@ public class UserManagerTest extends SpringTransactionalTest {
     User user = userMgr.getUserByUsername(USER2);
     assertEquals(user.getFullName(), userMgr.getFullNameByUsername(USER2));
     assertNull(userMgr.getFullNameByUsername("nonexistent" + getRandomName(8)));
+  }
+
+  @Test
+  public void getFullNameByUsernameMissIsOneQueryWithoutLoadingTheUser() {
+    User user = createAndSaveUserIfNotExists(getRandomAlphabeticString("fullname"));
+    cacheManager.getCache(FULL_NAME_CACHE).clear();
+    String[] names = new String[2];
+
+    EntityStatistics userStats =
+        entityStatisticsFor(
+            User.class,
+            () -> {
+              names[0] = userMgr.getFullNameByUsername(user.getUsername());
+              names[1] = userMgr.getFullNameByUsername(user.getUsername());
+            });
+
+    assertEquals(user.getFirstName() + " " + user.getLastName(), names[0]);
+    assertEquals(names[0], names[1]);
+    assertEquals(0, userStats.getLoadCount());
+    assertEquals(1, sessionFactory.getStatistics().getPrepareStatementCount());
   }
 
   @Test
