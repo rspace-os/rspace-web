@@ -110,13 +110,28 @@ public class JsonMessageSource extends AbstractMessageSource {
     return messagesByLocale.getOrDefault(locale.toLanguageTag(), Map.of());
   }
 
-  private static Map<String, Map<String, String>> phrasesFor(ResourcePatternResolver resolver) {
-    return PHRASES_BY_LOADER.computeIfAbsent(resolver.getClassLoader(), loader -> load(resolver));
+  // Only a complete read is cached, so a later instance retries after a failed one.
+  static Map<String, Map<String, String>> phrasesFor(ResourcePatternResolver resolver) {
+    ClassLoader loader = resolver.getClassLoader();
+    Map<String, Map<String, String>> cached = PHRASES_BY_LOADER.get(loader);
+    if (cached != null) {
+      return cached;
+    }
+    Phrases loaded = load(resolver);
+    if (!loaded.complete()) {
+      return loaded.byLocale();
+    }
+    Map<String, Map<String, String>> existing =
+        PHRASES_BY_LOADER.putIfAbsent(loader, loaded.byLocale());
+    return existing != null ? existing : loaded.byLocale();
   }
 
-  private static Map<String, Map<String, String>> load(ResourcePatternResolver resolver) {
+  private record Phrases(Map<String, Map<String, String>> byLocale, boolean complete) {}
+
+  private static Phrases load(ResourcePatternResolver resolver) {
     ObjectMapper objectMapper = new ObjectMapper();
     Map<String, Map<String, String>> result = new HashMap<>();
+    boolean complete = true;
     try {
       Resource[] resources = resolver.getResources(RESOURCE_PATTERN);
       for (Resource resource : resources) {
@@ -129,10 +144,12 @@ public class JsonMessageSource extends AbstractMessageSource {
           Map<String, String> target = result.computeIfAbsent(locale, k -> new HashMap<>());
           flatten(prefixFor(resource), root, target);
         } catch (IOException e) {
+          complete = false;
           log.error("Could not read phrase file {}", resource.getDescription(), e);
         }
       }
     } catch (IOException e) {
+      complete = false;
       log.error("Could not scan phrase files matching {}", RESOURCE_PATTERN, e);
     }
     log.info(
@@ -140,7 +157,7 @@ public class JsonMessageSource extends AbstractMessageSource {
         result.keySet(),
         result.values().stream().mapToInt(Map::size).sum());
     result.replaceAll((locale, phrases) -> Collections.unmodifiableMap(phrases));
-    return Collections.unmodifiableMap(result);
+    return new Phrases(Collections.unmodifiableMap(result), complete);
   }
 
   private static String localeOf(Resource resource) {
