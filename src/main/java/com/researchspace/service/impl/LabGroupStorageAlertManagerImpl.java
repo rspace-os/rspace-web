@@ -47,7 +47,7 @@ public class LabGroupStorageAlertManagerImpl implements LabGroupStorageAlertMana
 
   private static final SystemPropertyName THRESHOLD =
       SystemPropertyName.LABGROUP_STORAGE_ALERT_THRESHOLD_MB;
-  private static final Pattern WHOLE_MB = Pattern.compile("[1-9]\\d{0,11}");
+  private static final Pattern WHOLE_MB = Pattern.compile("0*[1-9]\\d{0,11}");
   private static final double BYTES_PER_MB = 1_000_000d;
 
   private final SystemPropertyManager systemPropertyManager;
@@ -123,7 +123,7 @@ public class LabGroupStorageAlertManagerImpl implements LabGroupStorageAlertMana
         value.isEmpty() ? Optional.empty() : Optional.of(Long.valueOf(value));
     evaluate(thresholdMb);
     // last: save updates a cache that a rollback of the evaluation would not undo
-    systemPropertyManager.save(THRESHOLD, value, subject);
+    systemPropertyManager.save(THRESHOLD, thresholdMb.map(String::valueOf).orElse(""), subject);
     return thresholdMb;
   }
 

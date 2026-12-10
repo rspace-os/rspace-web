@@ -351,6 +351,16 @@ class LabGroupStorageAlertManagerImplTest {
   }
 
   @Test
+  void leadingZerosAreDroppedBeforeItIsSaved() {
+    usageIs();
+    alreadyReported();
+
+    assertEquals(Optional.of(7L), manager.setThresholdMb("007", sysadmin1));
+
+    verify(systemPropertyManager).save(THRESHOLD, "7", sysadmin1);
+  }
+
+  @Test
   void largestAllowedThresholdIsAccepted() {
     usageIs();
     alreadyReported();
@@ -361,7 +371,7 @@ class LabGroupStorageAlertManagerImplTest {
   }
 
   @ParameterizedTest
-  @ValueSource(strings = {"0", "-5", "+5", "1.5", "1e3", "abc", "12 3", "1000000000000"})
+  @ValueSource(strings = {"0", "00", "-5", "+5", "1.5", "1e3", "abc", "12 3", "1000000000000"})
   void invalidThresholdIsRefusedAndNothingIsSaved(String invalid) {
     LocalizedIllegalArgumentException refused =
         assertThrows(
