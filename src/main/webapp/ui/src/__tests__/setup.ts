@@ -9,6 +9,7 @@ import { afterAll, afterEach, beforeAll, expect } from "vitest";
 import { throwOnIcuFormatError } from "@/__tests__/helpers/createTestI18n";
 import { silenceProcessOutput } from "@/__tests__/helpers/silenceConsole";
 import { server } from "@/__tests__/mswServer";
+import { uiNavigationDataQueryClient } from "@/components/AppBar/uiNavigationDataQueryClient";
 import { deploymentPropertyQueryClient } from "@/hooks/api/deploymentPropertyQueryClient";
 import i18n from "@/modules/common/i18n";
 
@@ -56,6 +57,7 @@ beforeAll(() => server.listen({ onUnhandledFrame: "error" }));
 afterEach(() => {
   cleanup();
   deploymentPropertyQueryClient.clear();
+  uiNavigationDataQueryClient.clear();
   globalThis.localStorage?.clear?.();
   globalThis.sessionStorage?.clear?.();
   server.resetHandlers();
