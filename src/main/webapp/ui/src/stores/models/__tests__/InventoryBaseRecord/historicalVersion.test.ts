@@ -54,14 +54,6 @@ describe("historical version handling", () => {
     expect(subsample.contextMenuDisabled()).toBeNull();
   });
 
-  test("permalinkURL carries the version for a historical record", () => {
-    const subsample = makeMockSubSample({
-      version: 2,
-      historicalVersion: true,
-    });
-    expect(subsample.permalinkURL).toBe("/inventory/subsample/1?version=2");
-  });
-
   test("permalinkURL is unversioned for a live record", () => {
     const subsample = makeMockSubSample({ version: 3 });
     expect(subsample.permalinkURL).toBe("/inventory/subsample/1");

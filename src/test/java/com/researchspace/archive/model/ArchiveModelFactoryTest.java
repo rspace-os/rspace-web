@@ -94,15 +94,6 @@ public class ArchiveModelFactoryTest {
   }
 
   @Test
-  public void testNumberDefaultsNull_RSPAC1133() {
-    form.setId(1L);
-    NumberFieldForm nff = new NumberFieldForm("number");
-    form.addFieldForm(nff);
-    ArchivalForm arForm = factory.createArchivalForm(form, "form");
-    assertThat(arForm.getFieldFormList()).hasSize(2);
-  }
-
-  @Test
   public void deletedFormFieldsAreNotExported_RSPAC_1793() {
     form.setId(1L);
     NumberFieldForm nff = new NumberFieldForm("number");

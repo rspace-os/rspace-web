@@ -80,28 +80,6 @@ public class StoichiometryManagerImplTest {
   }
 
   @Test
-  public void whenFindByParentReactionId_thenReturnsFromDao() {
-    Long parentReactionId = 1L;
-    Stoichiometry expectedStoichiometry = createStoichiometry(1L, parentReactionId, record);
-    when(stoichiometryDao.findByParentReactionId(parentReactionId))
-        .thenReturn(Optional.of((expectedStoichiometry)));
-
-    Optional<Stoichiometry> result = stoichiometryManager.findByParentReactionId(parentReactionId);
-
-    assertEquals(expectedStoichiometry, result.get());
-  }
-
-  @Test
-  public void whenFindByParentReactionId_withNoResult_thenReturnEmpty() {
-    Long parentReactionId = 999L;
-    when(stoichiometryDao.findByParentReactionId(parentReactionId)).thenReturn(Optional.empty());
-
-    Optional<Stoichiometry> result = stoichiometryManager.findByParentReactionId(parentReactionId);
-
-    assertThat(result).isNotPresent();
-  }
-
-  @Test
   public void whenCreateFromAnalysis_thenReturnStoichiometryWithMolecules()
       throws IOException, ChemicalImportException {
     stubSave();

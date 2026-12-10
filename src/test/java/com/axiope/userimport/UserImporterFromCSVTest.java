@@ -13,13 +13,9 @@ import com.researchspace.properties.PropertyHolder;
 import com.researchspace.service.MessageSourceUtils;
 import com.researchspace.testutils.RSpaceTestUtils;
 import java.io.ByteArrayInputStream;
-import java.io.File;
-import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.List;
-import org.apache.commons.io.IOUtils;
-import org.apache.commons.lang3.RandomStringUtils;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.support.ResourceBundleMessageSource;
 
@@ -34,35 +30,6 @@ public class UserImporterFromCSVTest {
 
   private UserImporterFromCSV importer;
   private UserLineParserFromCSV userLineParser;
-
-  @Test
-  public void writeFile() throws IOException {
-    String base = RandomStringUtils.randomAlphabetic(8);
-    File out = new File("jmeterusers.csv");
-    FileOutputStream fos = new FileOutputStream(out);
-    File out2 = new File("logins.csv");
-    FileOutputStream fos2 = new FileOutputStream(out2);
-    for (int i = 0; i < 300; i++) {
-      String unique = base + i;
-      StringBuffer sb = new StringBuffer();
-      sb.append(unique)
-          .append(", ")
-          .append(unique)
-          .append("sur")
-          .append(", ")
-          .append(unique)
-          .append("@jmeter.com")
-          .append(", ")
-          .append("ROLE_USER")
-          .append(", ")
-          .append(unique)
-          .append(",")
-          .append("user1234")
-          .append("\n");
-      IOUtils.write(sb.toString(), fos);
-      IOUtils.write(unique + ",user1234\n", fos2);
-    }
-  }
 
   @Test
   public void testAcceptanceOfRoles() {

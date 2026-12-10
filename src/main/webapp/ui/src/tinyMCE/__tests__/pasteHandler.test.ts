@@ -25,10 +25,6 @@ describe("tinymceRS_pasteHandler", () => {
     vi.restoreAllMocks();
   });
 
-  it("initialises on the page", () => {
-    expect(pasteHandler).toBeDefined();
-  });
-
   it("does not process arbitrary pasted html", () => {
     const text = "paragraph a, with an img script in itparagraph b";
     const html =

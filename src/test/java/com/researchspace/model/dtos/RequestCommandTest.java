@@ -3,14 +3,12 @@ package com.researchspace.model.dtos;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
-import com.researchspace.comms.CommunicationTargetFinderPolicy.TargetFinderPolicy;
 import com.researchspace.model.User;
 import com.researchspace.model.comms.MessageType;
 import com.researchspace.model.comms.MsgOrReqstCreationCfg;
 import com.researchspace.model.permissions.IPermissionUtils;
 import com.researchspace.testutils.RSpaceTestUtils;
 import com.researchspace.testutils.SpringTransactionalTest;
-import java.util.EnumSet;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -28,14 +26,6 @@ public class RequestCommandTest extends SpringTransactionalTest {
   public void testSetTargetFinderPolicyThrowsIAEIfNotInEnum() {
     MsgOrReqstCreationCfg rc = new MsgOrReqstCreationCfg();
     assertThrows(IllegalArgumentException.class, () -> rc.setTargetFinderPolicy("XXX"));
-  }
-
-  public void testSetTargetFinderPolicyHappyCase() {
-
-    for (TargetFinderPolicy tpc : EnumSet.allOf(TargetFinderPolicy.class)) {
-      MsgOrReqstCreationCfg rc = new MsgOrReqstCreationCfg();
-      rc.setTargetFinderPolicy(tpc.name());
-    }
   }
 
   @Test

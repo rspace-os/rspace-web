@@ -53,12 +53,6 @@ public class ChoiceFieldFormTest {
   }
 
   @Test
-  public void testGetSummaryDoesNotThrowNPE() {
-
-    System.err.println(cft.getSummary());
-  }
-
-  @Test
   public void singleFieldShowsCheckboxesOnlyWithSeveralDefaults() {
     cft.setDefaultChoiceOption("a=b");
     assertFalse(cft.isShownAsCheckboxes());

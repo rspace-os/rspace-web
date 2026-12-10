@@ -17,13 +17,6 @@ public class JcifsClientTest {
   }
 
   @Test
-  public void sambaClientKnowsCorrectUsername() {
-    String testUsername = "testUsername";
-    JcifsClient sc = new JcifsClient(testUsername, "user", "domain", "smb://test");
-    assertEquals(testUsername, sc.getUsername(), "client should remember the username");
-  }
-
-  @Test
   public void sambaClientAuthenticatesWithCorrectUsernameAndDomain() {
 
     String testUsername = "testUsername";

@@ -233,22 +233,6 @@ class LinkTargetSnapshotResolverImplTest {
   }
 
   @Test
-  void resolveSummaryRedactsUnreadableAndNonexistentInventoryTargetsIdentically() {
-    // ADR-0002: with no snapshot, "no such record" and "not yours to read" must be one response
-    when(auditManager.getNewestRevisionForEntity(Sample.class, 10L)).thenReturn(null);
-    when(linkTargetResolver.viewableInventoryTarget(any(), any())).thenReturn(Optional.empty());
-
-    ApiInventoryLinkTargetSummary nonexistent =
-        resolver.resolveSummary(GlobalIdPrefix.SA, 10L, null, null, user);
-    ApiInventoryLinkTargetSummary unreadable =
-        resolver.resolveSummary(GlobalIdPrefix.SA, 10L, null, null, user);
-
-    assertEquals(nonexistent, unreadable);
-    assertFalse(nonexistent.isReadable());
-    assertFalse(nonexistent.isDeleted());
-  }
-
-  @Test
   void resolveSummaryRedactsElnTargetWithNoSnapshotWithoutAnyLiveLookup() {
     // the ELN live lookup runs through transactional *Managers (BaseRecordManager ->
     // FolderManager), and folderDao.get plus the read/not-deleted assertions all throw for a

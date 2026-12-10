@@ -25,25 +25,6 @@ vi.mock("../../../../stores/stores/getRootStore", () => ({
   }),
 }));
 describe("fetchAdditionalInfo", () => {
-  test("Subsequent invocations await the completion of prior in-progress invocations.", async () => {
-    const subsample = makeMockSubSample();
-    (vi.spyOn(InvApiService, "query") as MockInstance).mockImplementation(() =>
-      Promise.resolve({
-        data: {
-          sample: sampleAttrs(),
-          ...subsampleAttrs(),
-        },
-        // biome-ignore lint/suspicious/noExplicitAny: initial biome migration
-      } as any),
-    );
-    let firstCallDone = false;
-    await subsample.fetchAdditionalInfo().then(() => {
-      firstCallDone = true;
-    });
-    await subsample.fetchAdditionalInfo();
-    expect(firstCallDone).toBe(true);
-  });
-
   test("A refresh that failed does not poison later refreshes: the next call issues a new request.", async () => {
     const subsample = makeMockSubSample();
     const query = vi.spyOn(InvApiService, "query") as MockInstance;

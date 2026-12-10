@@ -15,11 +15,6 @@ describe("InstrumentTemplateModel.permalinkURL", () => {
     expect(template.permalinkURL).toBe(null);
   });
 
-  test("is non-null when the template has been saved", () => {
-    const template = makeMockInstrumentTemplate({ id: 1, globalId: "NT1" });
-    expect(template.permalinkURL).not.toBeNull();
-  });
-
   test("carries the version for a historical record", () => {
     const template = makeMockInstrumentTemplate({
       version: 2,

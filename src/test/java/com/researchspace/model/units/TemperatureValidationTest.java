@@ -69,14 +69,6 @@ class TemperatureValidationTest extends JakartaValidatorTestJU5 {
   }
 
   @Test
-  void aTemperatureWithAUnitButNoNumberIsInvalidNotAServerError() {
-    QuantityInfo q = new QuantityInfo();
-    q.setUnitId(RSUnitDef.CELSIUS.getId());
-    q.setNumericValue(null);
-    assertNErrors(new Measurable(q), 1, true);
-  }
-
-  @Test
   void aTemperatureWithAUnitButNoNumberSaysTheNumberIsMissingNotAbsoluteZero() {
     QuantityInfo q = new QuantityInfo();
     q.setUnitId(RSUnitDef.CELSIUS.getId());

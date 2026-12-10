@@ -45,12 +45,6 @@ describe("InstrumentTemplateModel.removeCustomField", () => {
       expect(template.fields).toHaveLength(1);
       expect(template.fields[0].name).toBe("Frequency");
     });
-
-    test("field count decreases by one", () => {
-      const template = makeMockInstrumentTemplate({ id: null, globalId: null, fields: twoFields });
-      template.removeCustomField(10, 0);
-      expect(template.fields).toHaveLength(1);
-    });
   });
 
   describe("when the field has no id (newly added)", () => {

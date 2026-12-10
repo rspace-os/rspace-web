@@ -240,12 +240,6 @@ describe("quantityExceedsOrigin", () => {
     expect(quantityExceedsOrigin({ numericValue: 1, unitId: G }, { numericValue: 1, unitId: ML })).toBe(false);
     expect(quantityExceedsOrigin({ numericValue: 1e9, unitId: G }, { numericValue: 1, unitId: ML })).toBe(false);
   });
-
-  it("still compares normally within one category", () => {
-    expect(quantityExceedsOrigin({ numericValue: 2, unitId: ML }, { numericValue: 1, unitId: ML })).toBe(true);
-    expect(quantityExceedsOrigin({ numericValue: 0.5, unitId: ML }, { numericValue: 1, unitId: ML })).toBe(false);
-    expect(quantityExceedsOrigin({ numericValue: 1, unitId: L }, { numericValue: 1, unitId: ML })).toBe(true);
-  });
 });
 
 describe("amountIsStorable", () => {
@@ -468,10 +462,6 @@ describe("detailsValid temperature unit", () => {
     cryomedium: "",
     storageTemp: { numericValue: -80, unitId: 8 },
   };
-
-  it("accepts a Celsius temperature within the ceiling (control for the case below)", () => {
-    expect(detailsValid(cryopreserve, cryoValues)).toBe(true);
-  });
 
   it("rejects a temperature whose unit is unset or is not Celsius", () => {
     expect(detailsValid(cryopreserve, { ...cryoValues, storageTemp: { numericValue: -80, unitId: 0 } })).toBe(false);

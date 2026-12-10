@@ -57,11 +57,6 @@ class GroupTest {
   }
 
   @Test
-  public void getMembers() {
-    assertNotNull(group.getMembers());
-  }
-
-  @Test
   public void getSize() {
     group.addMember(pi1, RoleInGroup.PI);
     assertTrue(group.hasPIs());

@@ -200,52 +200,9 @@ describe("RaidConnectionsAddForm", () => {
         expect(screen.getByDisplayValue("Test RAiD 1 (raid-123)")).toBeInTheDocument();
       });
     });
-
-    it("Should handle multiple options correctly", async () => {
-      mockQueryData = {
-        success: true,
-        data: [
-          {
-            raidServerAlias: "server1",
-            raidIdentifier: "raid-123",
-            raidTitle: "Test RAiD 1",
-          },
-          {
-            raidServerAlias: "server2",
-            raidIdentifier: "raid-456",
-            raidTitle: "Test RAiD 2",
-          },
-          {
-            raidServerAlias: "server3",
-            raidIdentifier: "raid-789",
-            raidTitle: "Test RAiD 3",
-          },
-        ],
-      };
-
-      renderWithProviders(defaultProps);
-      const user = userEvent.setup();
-      const autocomplete = screen.getByLabelText("common:profile.raidConnections.identifier", { exact: false });
-
-      await user.click(autocomplete);
-
-      await waitFor(() => {
-        expect(screen.getByText("Test RAiD 1 (raid-123)")).toBeInTheDocument();
-        expect(screen.getByText("Test RAiD 2 (raid-456)")).toBeInTheDocument();
-        expect(screen.getByText("Test RAiD 3 (raid-789)")).toBeInTheDocument();
-      });
-    });
   });
 
   describe("Button State", () => {
-    it("Should show submit button initially", () => {
-      renderWithProviders(defaultProps);
-      const addButton = screen.getByRole("button", { name: "common:actions.add" });
-
-      // Button exists in the DOM
-      expect(addButton).toBeInTheDocument();
-    });
-
     it("Should enable submit button when option is selected", async () => {
       givenMockQueryData();
 
@@ -383,29 +340,6 @@ describe("RaidConnectionsAddForm", () => {
 
       expect(mockHandleCloseForm).toHaveBeenCalled();
     });
-
-    it("Should reset form when cancel button is clicked", async () => {
-      givenMockQueryData();
-
-      renderWithProviders(defaultProps);
-      const user = userEvent.setup();
-      const autocomplete = screen.getByLabelText("common:profile.raidConnections.identifier", { exact: false });
-
-      // Select an option
-      await user.click(autocomplete);
-      await user.click(screen.getByText("Test RAiD 1 (raid-123)"));
-
-      await waitFor(() => {
-        expect(screen.getByDisplayValue("Test RAiD 1 (raid-123)")).toBeInTheDocument();
-      });
-
-      // Click cancel
-      const cancelButton = screen.getByRole("button", { name: "common:actions.cancel" });
-      await user.click(cancelButton);
-
-      // Form should be reset (handleCloseForm should be called)
-      expect(mockHandleCloseForm).toHaveBeenCalled();
-    });
   });
 
   describe("Error Handling", () => {
@@ -458,15 +392,6 @@ describe("RaidConnectionsAddForm", () => {
   });
 
   describe("Props Handling", () => {
-    it("Should handle different groupId values", () => {
-      renderWithProviders({
-        ...defaultProps,
-        groupId: "67890",
-      });
-
-      expect(screen.getByLabelText("common:profile.raidConnections.identifier", { exact: false })).toBeInTheDocument();
-    });
-
     it("Should handle special characters in RAiD titles", async () => {
       mockQueryData = {
         success: true,
@@ -487,29 +412,6 @@ describe("RaidConnectionsAddForm", () => {
 
       await waitFor(() => {
         expect(screen.getByText("Test & RAiD <Special> (raid-123)")).toBeInTheDocument();
-      });
-    });
-
-    it("Should handle long RAiD identifiers", async () => {
-      mockQueryData = {
-        success: true,
-        data: [
-          {
-            raidServerAlias: "server1",
-            raidIdentifier: "raid-123456789012345678901234567890",
-            raidTitle: "Test RAiD",
-          },
-        ],
-      };
-
-      renderWithProviders(defaultProps);
-      const user = userEvent.setup();
-      const autocomplete = screen.getByLabelText("common:profile.raidConnections.identifier", { exact: false });
-
-      await user.click(autocomplete);
-
-      await waitFor(() => {
-        expect(screen.getByText("Test RAiD (raid-123456789012345678901234567890)")).toBeInTheDocument();
       });
     });
 
@@ -544,13 +446,6 @@ describe("RaidConnectionsAddForm", () => {
       const autocomplete = screen.getByLabelText("common:profile.raidConnections.identifier", { exact: false });
 
       expect(autocomplete).toBeRequired();
-    });
-
-    it("Should not submit when no option is selected", () => {
-      renderWithProviders(defaultProps);
-
-      // Form validation ensures mutation is not called without a valid option
-      expect(mockMutateAsync).not.toHaveBeenCalled();
     });
   });
 

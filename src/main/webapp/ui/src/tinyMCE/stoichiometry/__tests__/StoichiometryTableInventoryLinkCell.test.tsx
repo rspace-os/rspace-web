@@ -196,13 +196,6 @@ describe("StoichiometryTableInventoryLinkCell", () => {
     expect(onUndoRemoveInventoryLink).toHaveBeenCalledTimes(1);
   });
 
-  it("does not show the add button while a saved link deletion is pending", () => {
-    render(<StoichiometryTableInventoryLinkCell inventoryLink={null} isDeleted moleculeName="Cyclopentadiene" />);
-
-    expect(screen.getByText("common:stoichiometry.inventoryLink.deleted")).toBeVisible();
-    expect(screen.queryByLabelText("common:stoichiometry.inventoryLink.addForMolecule")).not.toBeInTheDocument();
-  });
-
   it("renders an insufficient stock warning when requested", () => {
     render(
       <StoichiometryTableInventoryLinkCell

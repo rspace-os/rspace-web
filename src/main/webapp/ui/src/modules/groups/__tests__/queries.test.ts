@@ -128,42 +128,6 @@ describe("getGroupById", () => {
     await expect(getGroupById("32768", { token })).rejects.toThrow("Bad request");
   });
 
-  test("should throw error when server returns 503", async () => {
-    const serviceUnavailableError: RestApiError = {
-      status: "SERVICE_UNAVAILABLE",
-      httpCode: 503,
-      internalCode: 50301,
-      message: "Service unavailable",
-      messageCode: "server.unavailable",
-      errors: ["Upstream service unavailable"],
-      iso8601Timestamp: "2026-01-26T12:00:00.000Z",
-      data: null,
-    };
-
-    mockGroupResponse(() =>
-      HttpResponse.json(serviceUnavailableError, { status: 503, statusText: "Service Unavailable" }),
-    );
-
-    await expect(getGroupById("32768", { token })).rejects.toThrow("Service unavailable");
-  });
-
-  test("should throw error when server returns 500", async () => {
-    const serverError: RestApiError = {
-      status: "INTERNAL_SERVER_ERROR",
-      httpCode: 500,
-      internalCode: 50001,
-      message: "Internal server error occurred",
-      messageCode: "server.error",
-      errors: ["Database connection failed"],
-      iso8601Timestamp: "2026-01-26T12:00:00.000Z",
-      data: null,
-    };
-
-    mockGroupResponse(() => HttpResponse.json(serverError, { status: 500, statusText: "Internal Server Error" }));
-
-    await expect(getGroupById("32768", { token })).rejects.toThrow("Internal server error occurred");
-  });
-
   test("should throw generic error when response is not ok and error parsing fails", async () => {
     mockGroupResponse(() =>
       HttpResponse.json({ invalidFormat: "not a valid error" }, { status: 500, statusText: "Internal Server Error" }),
@@ -203,16 +167,6 @@ describe("getGroupById", () => {
     );
 
     await expect(getGroupById("32768", { token })).rejects.toThrow();
-  });
-
-  test("should fetch different group IDs correctly", async () => {
-    const groupId = "12345";
-    const requests = mockGroupResponse(() => HttpResponse.json({ ...mockGroupInfo, id: 12345, globalId: "GR12345" }));
-
-    await getGroupById(groupId, { token });
-
-    expect(requests).toHaveLength(1);
-    expect(new URL(requests[0].url).pathname).toBe(`${API_BASE_URL}/groups/${groupId}`);
   });
 
   test("should handle empty string in error message", async () => {

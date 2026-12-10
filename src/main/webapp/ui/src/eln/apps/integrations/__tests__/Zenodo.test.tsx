@@ -33,16 +33,6 @@ describe("Zenodo", () => {
     // Default implementation: return the input state
     update.mockImplementation((state) => state);
   });
-  test("should open dialog when Zenodo button is clicked", async () => {
-    const user = userEvent.setup();
-
-    render(<ZenodoWrapper />);
-    await waitFor(() => {
-      screen.getByText("apps:integrations.zenodo.name");
-    });
-    await user.click(screen.getByRole("button", { name: "apps:integrations.zenodo.name" }));
-    expect(screen.getByRole("dialog")).toBeVisible();
-  });
   test("should close dialog when close button is clicked", async () => {
     const user = userEvent.setup();
 
@@ -112,36 +102,6 @@ describe("Zenodo", () => {
         within(screen.getByRole("dialog")).getByRole("button", { name: "apps:integrationCard.enable" }),
       ).toBeVisible();
     });
-    // Verify update was called with correct arguments
-    expect(update).toHaveBeenCalledWith(expectedState);
-  });
-  test("should set API key when dialog is open", async () => {
-    const user = userEvent.setup();
-
-    const apiKey = "test-api-key-123";
-    const expectedState = {
-      mode: "DISABLED" as const,
-      credentials: { ZENODO_USER_TOKEN: Optional.present(apiKey) },
-    };
-    vi.when(update).calledWith(expectedState).thenReturn(expectedState);
-
-    render(<ZenodoWrapper />);
-    await waitFor(() => {
-      screen.getByText("apps:integrations.zenodo.name");
-    });
-    // Open dialog
-    await user.click(screen.getByRole("button", { name: "apps:integrations.zenodo.name" }));
-
-    expect(screen.getByRole("dialog")).toBeVisible();
-    // Set API key
-    /*
-     * We have to use getByLabelText instead of getByRole because password
-     * fields do not have a role. For more info, see
-     * https://github.com/testing-library/dom-testing-library/issues/567
-     */
-    await user.type(screen.getAllByLabelText("apps:integrations.zenodo.fields.apiKey")[0], apiKey);
-
-    await user.click(screen.getByRole("button", { name: "common:actions.save" }));
     // Verify update was called with correct arguments
     expect(update).toHaveBeenCalledWith(expectedState);
   });

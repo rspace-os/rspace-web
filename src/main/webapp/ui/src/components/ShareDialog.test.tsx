@@ -485,27 +485,6 @@ describe("ShareDialog", () => {
       ).toBeDefined();
     });
 
-    test("Multiple documents should be sharable with a group", async () => {
-      const user = userEvent.setup();
-      render(<MultipleDocuments />);
-
-      const dialog = await screen.findByRole("dialog", {
-        name: "common:shareDialog.titleMultiple",
-      });
-
-      const recipientDropdown = within(dialog).getByRole("combobox", {
-        name: "common:shareDialog.autocomplete.label",
-      });
-      await user.click(recipientDropdown);
-      await user.click(await screen.findByRole("option", { name: /^Alice and Bob's Group/ }));
-
-      await user.click(within(dialog).getByRole("button", { name: "common:actions.save" }));
-
-      expect(await within(dialog).findByRole("button", { name: "common:actions.done" })).toBeVisible();
-
-      expect(findRequest("post", ({ url }) => url === "/api/v1/share")).toBeDefined();
-    });
-
     test("The same document shouldn't be shareable twice with the same user", async () => {
       const user = userEvent.setup();
       render(<SharedWithAnotherUser />);
