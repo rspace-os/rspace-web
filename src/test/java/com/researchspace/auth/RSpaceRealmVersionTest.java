@@ -618,9 +618,9 @@ class RSpaceRealmVersionTest {
   }
 
   /**
-   * A synchronization that runs after ours in {@code afterCompletion} (as {@code
-   * @TransactionalEventListener} does) finds no state: the change is already published, its load
-   * is not shared, its own change publishes at once, and the next transaction begins normally.
+   * A synchronization that runs after ours in {@code afterCompletion} (as
+   * {@code @TransactionalEventListener} does) finds no state: the change is already published, its
+   * load is not shared, its own change publishes at once, and the next transaction begins normally.
    */
   @Test
   void lookupsAndChangesInTheAfterCompletionPhase() {
@@ -817,9 +817,9 @@ class RSpaceRealmVersionTest {
   }
 
   /**
-   * {@code PermissionUtils.filter} drops an item whose
-   * grant was revoked once the change is published. The other item has no grant and no ACL entry
-   * for the reader, so the realm's answer is the final decision.
+   * {@code PermissionUtils.filter} drops an item whose grant was revoked once the change is
+   * published. The other item has no grant and no ACL entry for the reader, so the realm's answer
+   * is the final decision.
    */
   @Test
   void filterDropsAnItemWhoseGrantWasRevoked() throws Exception {
