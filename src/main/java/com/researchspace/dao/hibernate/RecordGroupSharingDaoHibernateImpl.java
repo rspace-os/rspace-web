@@ -16,6 +16,8 @@ import com.researchspace.model.TaggableElnRecord;
 import com.researchspace.model.User;
 import com.researchspace.model.core.RecordType;
 import com.researchspace.model.record.BaseRecord;
+import com.researchspace.model.record.Folder;
+import com.researchspace.model.record.StructuredDocument;
 import com.researchspace.model.sort.SharedRecordSort;
 import com.researchspace.service.impl.CustomFormAppInitialiser;
 import java.lang.reflect.InvocationTargetException;
@@ -186,19 +188,30 @@ public class RecordGroupSharingDaoHibernateImpl
         .list();
   }
 
+  @Override
   public List<String> getTagsMetaDataForRecordsSharedWithUser(User subject, String tagFilter) {
-    List<BaseRecord> allSharedDocs = getSharedRecordsWithUser(subject);
-    List<String> result =
-        allSharedDocs.stream()
-            .filter(
-                br ->
-                    br.isTaggable() && StringUtils.isNotEmpty(((TaggableElnRecord) br).getDocTag()))
-            .filter(
-                br ->
-                    StringUtils.isBlank(tagFilter)
-                        || (((TaggableElnRecord) br).getDocTag().contains(tagFilter)))
-            .map(br -> ((TaggableElnRecord) br).getTagMetaData())
-            .collect(toList());
+    List<String> result = new ArrayList<>();
+    for (Class<? extends TaggableElnRecord> taggable :
+        List.of(StructuredDocument.class, Folder.class)) {
+      List<Object[]> tagAndMetaData =
+          getSession()
+              .createQuery(
+                  "select r.docTag, r.tagMetaData from "
+                      + taggable.getSimpleName()
+                      + " r where r.docTag is not null and r.id in (select shared.id"
+                      + SHARED_WITH_USER_BASE
+                      + ")",
+                  Object[].class)
+              .setParameter("userId", subject.getId())
+              .list();
+      for (Object[] row : tagAndMetaData) {
+        String docTag = (String) row[0];
+        if (StringUtils.isNotEmpty(docTag)
+            && (StringUtils.isBlank(tagFilter) || docTag.contains(tagFilter))) {
+          result.add((String) row[1]);
+        }
+      }
+    }
     return result;
   }
 
