@@ -4,8 +4,12 @@ import com.researchspace.dao.GenericDaoHibernate;
 import com.researchspace.dao.SystemPropertyDao;
 import com.researchspace.model.system.SystemProperty;
 import com.researchspace.model.system.SystemPropertyValue;
+import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
+import org.hibernate.NonUniqueResultException;
 import org.hibernate.Session;
 import org.springframework.stereotype.Repository;
 
@@ -64,15 +68,25 @@ public class SystemPropertyDaoImpl extends GenericDaoHibernate<SystemPropertyVal
   @Override
   public List<String> findByPropertyNameAndCommunityIds(
       String systemPropertyName, Collection<Long> communityIds) {
-    return getSession()
-        .createQuery(
-            "select spv.value from SystemPropertyValue spv where"
-                + " spv.property.descriptor.name=:systemPropertyName and"
-                + " spv.community.id in (:communityIds)",
-            String.class)
-        .setParameter("systemPropertyName", systemPropertyName)
-        .setParameterList("communityIds", communityIds)
-        .list();
+    List<Object[]> rows =
+        getSession()
+            .createQuery(
+                "select spv.community.id, spv.value from SystemPropertyValue spv where"
+                    + " spv.property.descriptor.name=:systemPropertyName and"
+                    + " spv.community.id in (:communityIds)",
+                Object[].class)
+            .setParameter("systemPropertyName", systemPropertyName)
+            .setParameterList("communityIds", communityIds)
+            .list();
+    Set<Long> seenCommunityIds = new HashSet<>();
+    List<String> values = new ArrayList<>();
+    for (Object[] row : rows) {
+      if (!seenCommunityIds.add((Long) row[0])) {
+        throw new NonUniqueResultException(2);
+      }
+      values.add((String) row[1]);
+    }
+    return values;
   }
 
   @Override

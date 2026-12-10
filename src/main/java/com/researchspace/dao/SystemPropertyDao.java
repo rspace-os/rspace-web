@@ -34,6 +34,8 @@ public interface SystemPropertyDao extends GenericDao<SystemPropertyValue, Long>
    * @param systemPropertyName the {@link SystemProperty}'s unique name
    * @param communityIds ids of the communities; must not be empty
    * @return the raw values, one per community that sets the property, in no particular order
+   * @throws org.hibernate.NonUniqueResultException if a community has more than one value for the
+   *     property, as {@link #findByPropertyNameAndCommunity} does
    */
   List<String> findByPropertyNameAndCommunityIds(
       String systemPropertyName, Collection<Long> communityIds);

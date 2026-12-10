@@ -177,8 +177,14 @@ public class CommunityDaoTest extends SpringTransactionalTest {
     User defaultOnly = createAndSaveRandomUser();
     initialiseContentWithEmptyContent(pi, member, defaultOnly);
     Group movedGroup = createGroupForUsers(pi, pi.getUsername(), "", pi, member);
-    moveToCommunity(movedGroup, memberCommunity);
+    logoutAndLoginAs(admin);
+    communityMgr.addGroupToCommunity(movedGroup.getId(), memberCommunity.getId(), admin);
     createGroupForUsers(pi, pi.getUsername(), "", pi, defaultOnly);
+    User defaultCommunityAdmin = createAndSaveAdminUser();
+    Community defaultCommunity = communityDao.get(Community.DEFAULT_COMMUNITY_ID);
+    defaultCommunity.addAdmin(defaultCommunityAdmin);
+    defaultCommunity.addAdmin(admin);
+    communityDao.save(defaultCommunity);
 
     assertEquals(
         Set.of(memberCommunity.getId()),
@@ -188,16 +194,11 @@ public class CommunityDaoTest extends SpringTransactionalTest {
     assertEquals(
         Set.of(adminOnlyCommunity.getId()),
         communityDao.getNonDefaultCommunityIdsForUser(communityAdmin.getId()));
+    assertEquals(
+        Set.of(memberCommunity.getId()),
+        communityDao.getNonDefaultCommunityIdsForUser(admin.getId()));
     assertThat(communityDao.getNonDefaultCommunityIdsForUser(defaultOnly.getId())).isEmpty();
-  }
-
-  private void moveToCommunity(Group group, Community community) {
-    Community defaultCommunity = communityDao.get(Community.DEFAULT_COMMUNITY_ID);
-    defaultCommunity.removeLabGroup(group);
-    communityDao.save(defaultCommunity);
-    Community target = communityDao.get(community.getId());
-    target.addLabGroup(group);
-    communityDao.save(target);
-    flushDatabaseState();
+    assertThat(communityDao.getNonDefaultCommunityIdsForUser(defaultCommunityAdmin.getId()))
+        .isEmpty();
   }
 }
