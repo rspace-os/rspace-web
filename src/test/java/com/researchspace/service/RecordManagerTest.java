@@ -1210,7 +1210,7 @@ public class RecordManagerTest extends SpringTransactionalTest {
   }
 
   @Test
-  public void saveTemporaryDocumentRequiresWriteAccess() {
+  public void saveTemporaryDocumentRequiresWriteAccess() throws Exception {
     User pi = createAndSaveAPi();
     User reader = createAndSaveRandomUser();
     User editor = createAndSaveRandomUser();

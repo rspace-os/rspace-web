@@ -64,6 +64,7 @@ import com.researchspace.service.SystemPropertyPermissionManager;
 import com.researchspace.service.impl.DocumentTagManagerImpl;
 import com.researchspace.service.impl.RecordEditorTracker;
 import com.researchspace.session.UserSessionTracker;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 import java.io.IOException;
 import java.io.InputStream;
@@ -1028,14 +1029,16 @@ public class StructuredDocumentController extends BaseController {
    * @param data
    * @param fieldId
    * @param principal
-   * @return AjaxReturnObject<Boolean> true or error list
+   * @return AjaxReturnObject<Boolean> true or error list; HTTP 409 with the error if another user
+   *     holds the document's edit lock
    */
   @ResponseBody
   @PostMapping("ajax/autosaveField")
   public AjaxReturnObject<Boolean> autosaveField(
       @RequestParam("dataValue") String data,
       @RequestParam("fieldId") long fieldId,
-      Principal principal) {
+      Principal principal,
+      HttpServletResponse response) {
     User user = getUserByUsername(principal.getName());
 
     Field field = fieldManager.get(fieldId, user).get();
@@ -1045,7 +1048,14 @@ public class StructuredDocumentController extends BaseController {
     }
     // we have to pass field ID here, and not pass existing field into a new
     // transaction
-    recordManager.saveTemporaryDocument(field.getId(), user, data);
+    try {
+      recordManager.saveTemporaryDocument(field.getId(), user, data);
+    } catch (DocumentAlreadyEditedException e) {
+      log.warn(
+          "Autosave of field {} by {} refused: {}", fieldId, user.getUsername(), e.getMessage());
+      response.setStatus(HttpServletResponse.SC_CONFLICT);
+      return new AjaxReturnObject<Boolean>(null, ErrorList.of(e.getMessage()));
+    }
     log.info("Field {}  was autosaved", fieldId);
     log.debug(" with data {}", data);
     return new AjaxReturnObject<Boolean>(Boolean.TRUE, null);

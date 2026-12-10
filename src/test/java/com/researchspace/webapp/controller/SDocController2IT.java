@@ -62,6 +62,7 @@ import org.junit.jupiter.api.Test;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.mock.web.MockServletContext;
 import org.springframework.util.StringUtils;
@@ -299,7 +300,8 @@ public class SDocController2IT extends RealTransactionSpringTestBase {
     assertEquals(EditStatus.EDIT_MODE, requestEdit, "user should be able to edit created document");
 
     // autosave
-    controller.autosaveField(textToAutosave, field.getId(), mockPrincipal);
+    controller.autosaveField(
+        textToAutosave, field.getId(), mockPrincipal, new MockHttpServletResponse());
 
     StructuredDocument sdAfterAutosave =
         recordMgr.getRecordWithFields(sd.getId(), piUser).asStrucDoc();
