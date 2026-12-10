@@ -171,7 +171,6 @@ function initialiseAnalyticsOnce(): Promise<AnalyticsMode> {
     }
   })();
   analyticsInitialisation.current = initialisation;
-  // A failed request is not cached, so the next root to mount retries it.
   initialisation.catch(() => {
     if (analyticsInitialisation.current === initialisation) {
       analyticsInitialisation.current = null;

@@ -1,11 +1,7 @@
 /*
- * Every React root on a page renders its own <Analytics>, so the analytics
- * settings are fetched and the analytics service is initialised once per page
- * load through this shared promise.
- *
- * This module imports nothing so that the test setup files can reset it
- * without loading the component (and with it the real axios module) before a
- * test file's `vi.mock` calls take effect.
+ * Shared across every <Analytics> root so the settings are fetched once per
+ * page. It imports nothing so test setup can reset it without loading axios
+ * before a test file's `vi.mock` calls take effect.
  */
 export type AnalyticsMode = "posthog" | "segment" | "unavailable";
 

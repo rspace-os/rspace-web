@@ -16,10 +16,6 @@ const Availability = observer(function Availability({ root }: { root: string }) 
   return <div data-testid={root}>{String(isAvailable)}</div>;
 });
 
-/*
- * Each root gets its own context value so that one root's result cannot be
- * mistaken for another's.
- */
 function renderRoot(root: string) {
   return render(
     <AnalyticsContext.Provider value={makeAutoObservable({ isAvailable: null, trackEvent: () => {} })}>
@@ -96,7 +92,6 @@ describe("Analytics", () => {
     });
 
     test("initialises Segment once", async () => {
-      // The snippet inserts the Segment script before the first script element.
       document.head.appendChild(document.createElement("script"));
       const errorSpy = vi.spyOn(console, "error");
       try {
