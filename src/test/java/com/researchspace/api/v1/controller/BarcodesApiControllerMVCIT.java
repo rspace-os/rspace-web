@@ -4,9 +4,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.researchspace.core.util.imageutils.BarcodeUtils;
 import com.researchspace.model.User;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.test.context.web.WebAppConfiguration;
 import org.springframework.test.web.servlet.MvcResult;
 
@@ -97,5 +100,44 @@ public class BarcodesApiControllerMVCIT extends API_MVC_InventoryTestBase {
                     .param("imageWidth", "15"))
             .andExpect(status().isOk())
             .andReturn();
+  }
+
+  @ParameterizedTest
+  @CsvSource({"imageWidth,width", "imageHeight,height"})
+  public void testImageDimensionsAboveMaximumAreRejected(String parameterName, String dimension)
+      throws Exception {
+    MvcResult result =
+        mockMvc
+            .perform(
+                createBuilderForGet(API_VERSION.ONE, apiKey, "/barcodes", anyUser)
+                    .param("content", "SA12")
+                    .param(parameterName, String.valueOf(BarcodeUtils.MAX_IMAGE_DIMENSION + 1)))
+            .andExpect(status().isBadRequest())
+            .andReturn();
+
+    assertThat(result.getResponse().getContentAsString())
+        .contains(
+            "Requested "
+                + dimension
+                + " must be at most "
+                + BarcodeUtils.MAX_IMAGE_DIMENSION
+                + " pixels.");
+  }
+
+  @Test
+  public void testEncodedBarcodeWidthAboveMaximumIsRejected() throws Exception {
+    MvcResult result =
+        mockMvc
+            .perform(
+                createBuilderForGet(API_VERSION.ONE, apiKey, "/barcodes", anyUser)
+                    .param("content", "A".repeat(200))
+                    .param("imageWidth", "100")
+                    .param("imageHeight", "100"))
+            .andExpect(status().isUnprocessableEntity())
+            .andReturn();
+
+    assertThat(result.getResponse().getContentAsString())
+        .contains(
+            "Requested width must be at most " + BarcodeUtils.MAX_IMAGE_DIMENSION + " pixels.");
   }
 }

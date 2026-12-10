@@ -3,6 +3,7 @@ package com.axiope.service.cfg;
 import com.researchspace.webapp.filter.OriginRefererChecker;
 import java.util.List;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.messaging.simp.config.ChannelRegistration;
 import org.springframework.messaging.simp.config.MessageBrokerRegistry;
 import org.springframework.web.socket.config.annotation.EnableWebSocketMessageBroker;
 import org.springframework.web.socket.config.annotation.StompEndpointRegistry;
@@ -13,14 +14,23 @@ import org.springframework.web.socket.config.annotation.WebSocketMessageBrokerCo
 public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
 
   private final OriginRefererChecker originRefererChecker;
+  private final NotificationTopicAuthorizationInterceptor notificationTopicAuthorizationInterceptor;
 
-  public WebSocketConfig(OriginRefererChecker originRefererChecker) {
+  public WebSocketConfig(
+      OriginRefererChecker originRefererChecker,
+      NotificationTopicAuthorizationInterceptor notificationTopicAuthorizationInterceptor) {
     this.originRefererChecker = originRefererChecker;
+    this.notificationTopicAuthorizationInterceptor = notificationTopicAuthorizationInterceptor;
   }
 
   @Override
   public void configureMessageBroker(MessageBrokerRegistry config) {
     config.enableSimpleBroker("/topic");
+  }
+
+  @Override
+  public void configureClientInboundChannel(ChannelRegistration registration) {
+    registration.interceptors(notificationTopicAuthorizationInterceptor);
   }
 
   @Override

@@ -5,6 +5,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 
 import com.researchspace.model.User;
 import com.researchspace.model.comms.MessageOrRequest;
@@ -14,6 +15,9 @@ import com.researchspace.model.record.StructuredDocument;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MvcResult;
 
 public class DashboardControllerMVCIT extends MVCTestBase {
@@ -50,6 +54,28 @@ public class DashboardControllerMVCIT extends MVCTestBase {
         .perform(get("/dashboard/ajax/listNotifications").principal(sender::getUsername))
         .andExpect(status().isOk())
         .andExpect(model().attributeExists("paginationList", "notificationList", "timeOfListing"));
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "/dashboard/ajax/listNotifications,dashboard/notifications_ajax",
+    "/dashboard,dashboard/dashboard"
+  })
+  public void jspControllersDoNotSerializeModelsAsJson(String path, String expectedView)
+      throws Exception {
+    User sender = createInitAndLoginAnyUser();
+    logoutAndLoginAs(sender);
+
+    MvcResult result =
+        this.mockMvc
+            .perform(get(path).principal(sender::getUsername).accept(MediaType.APPLICATION_JSON))
+            .andExpect(status().isOk())
+            .andExpect(view().name(expectedView))
+            .andReturn();
+
+    assertThat(result.getResponse().getContentType())
+        .isNotEqualTo(MediaType.APPLICATION_JSON_VALUE);
+    assertThat(result.getResponse().getContentAsString()).doesNotContain("\"notificationList\"");
   }
 
   /**

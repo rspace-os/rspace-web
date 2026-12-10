@@ -31,12 +31,6 @@
     <import resource="classpath:applicationContext-resources.xml"/>
 
 	<bean class="org.springframework.web.servlet.view.ContentNegotiatingViewResolver">
-		<property name="defaultViews">
-			<list>
-				<bean class="org.springframework.web.servlet.view.json.MappingJackson2JsonView" />
-			</list>
-		</property>
-
 		<property name="viewResolvers">
 			<list>
 				<!-- These are listed in the same order they are evaluated by their 'order' attributes -->

@@ -1,6 +1,8 @@
 /** RSpace Inventory API Access your RSpace Inventory programmatically. */
 package com.researchspace.api.v1.model;
 
+import com.researchspace.core.util.imageutils.BarcodeUtils;
+import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
@@ -19,8 +21,14 @@ public class ApiBarcodeRequest {
   private String barcodeType;
 
   @Min(value = 0, message = "{errors.inventory.barcode.widthNonNegative}")
+  @Max(
+      value = BarcodeUtils.MAX_IMAGE_DIMENSION,
+      message = "{errors.inventory.barcode.widthAboveMaximum}")
   private Integer imageWidth;
 
   @Min(value = 0, message = "{errors.inventory.barcode.heightNonNegative}")
+  @Max(
+      value = BarcodeUtils.MAX_IMAGE_DIMENSION,
+      message = "{errors.inventory.barcode.heightAboveMaximum}")
   private Integer imageHeight;
 }

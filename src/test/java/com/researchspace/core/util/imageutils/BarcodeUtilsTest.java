@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import com.google.zxing.WriterException;
+import com.researchspace.model.field.LocalizedIllegalArgumentException;
 import java.awt.image.BufferedImage;
 import java.io.File;
 import java.io.IOException;
@@ -60,6 +61,35 @@ public class BarcodeUtilsTest {
   }
 
   @Test
+  public void testBarcodeGenerationRejectsDimensionsAboveMaximum() {
+    LocalizedIllegalArgumentException widthException =
+        assertThrows(
+            LocalizedIllegalArgumentException.class,
+            () ->
+                BarcodeUtils.generateBarcodeImage(
+                    "SA1", BarcodeUtils.MAX_IMAGE_DIMENSION + 1, null));
+    assertEquals("validation.barcode.widthAboveMaximum", widthException.getMessage());
+
+    LocalizedIllegalArgumentException heightException =
+        assertThrows(
+            LocalizedIllegalArgumentException.class,
+            () ->
+                BarcodeUtils.generateBarcodeImage(
+                    "SA1", null, BarcodeUtils.MAX_IMAGE_DIMENSION + 1));
+    assertEquals("validation.barcode.heightAboveMaximum", heightException.getMessage());
+  }
+
+  @Test
+  public void testBarcodeGenerationRejectsEncodedWidthAboveMaximum() {
+    LocalizedIllegalArgumentException exception =
+        assertThrows(
+            LocalizedIllegalArgumentException.class,
+            () -> BarcodeUtils.generateBarcodeImage("A".repeat(200), 100, 100));
+
+    assertEquals("validation.barcode.widthAboveMaximum", exception.getMessage());
+  }
+
+  @Test
   @EnabledOnJre(JRE.JAVA_8)
   public void testQRCodeGeneration() throws WriterException, IOException {
     // short content QR, default size
@@ -98,6 +128,25 @@ public class BarcodeUtilsTest {
     assertEquals("validation.barcode.qrTextRequired", emptyQrCode.getMessage());
     assertThrows(
         NullPointerException.class, () -> BarcodeUtils.generateQRCodeImage(null, null, null));
+  }
+
+  @Test
+  public void testQRCodeGenerationRejectsDimensionsAboveMaximum() {
+    LocalizedIllegalArgumentException widthException =
+        assertThrows(
+            LocalizedIllegalArgumentException.class,
+            () ->
+                BarcodeUtils.generateQRCodeImage(
+                    "SA1", BarcodeUtils.MAX_IMAGE_DIMENSION + 1, null));
+    assertEquals("validation.barcode.widthAboveMaximum", widthException.getMessage());
+
+    LocalizedIllegalArgumentException heightException =
+        assertThrows(
+            LocalizedIllegalArgumentException.class,
+            () ->
+                BarcodeUtils.generateQRCodeImage(
+                    "SA1", null, BarcodeUtils.MAX_IMAGE_DIMENSION + 1));
+    assertEquals("validation.barcode.heightAboveMaximum", heightException.getMessage());
   }
 
   @Test
