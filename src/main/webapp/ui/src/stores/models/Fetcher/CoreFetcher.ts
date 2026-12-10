@@ -714,7 +714,8 @@ export default class CoreFetcher {
   }
 
   get allTypesAllowed(): boolean {
-    return Boolean(this.query) || Boolean(this.parentGlobalId);
+    // Mirrors search(): a bookable filter alone is enough for /search to return every type.
+    return Boolean(this.query) || Boolean(this.parentGlobalId) || this.bookable !== null;
   }
 
   get deletedItemsLabel(): string {
