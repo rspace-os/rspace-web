@@ -42,7 +42,6 @@ import java.util.function.UnaryOperator;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import lombok.extern.slf4j.Slf4j;
-import org.apache.commons.collections.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -375,13 +374,19 @@ public class ApiFieldsHelper {
     }
 
     // The effective record: an omitted field (no entry at its position) keeps the template's
-    // default; an entry replaces it, and null content is stored as blank.
+    // default; an entry replaces it, null content is stored as blank, and a selection is read as
+    // the field would store it.
     List<FieldContent> effectiveRecord = new ArrayList<>();
     for (int i = 0; i < templateFields.size(); i++) {
       InventoryEntityField templateField = templateFields.get(i);
       if (incomingApiFields.size() > i) {
         ApiInventoryEntityField incoming = incomingApiFields.get(i);
-        effectiveRecord.add(new FieldContent(incoming.getSelectedOptions(), incoming.getContent()));
+        effectiveRecord.add(
+            new FieldContent(
+                templateField.isOptionsStoringField()
+                    ? templateField.selectedOptionsAsStored(incoming.getSelectedOptions())
+                    : incoming.getSelectedOptions(),
+                incoming.getContent()));
       } else {
         effectiveRecord.add(FieldContent.of(templateField));
       }
@@ -394,11 +399,7 @@ public class ApiFieldsHelper {
         boolean hasApiFieldForTemplateField = incomingApiFields.size() > i;
         boolean isOptionsStoringField = templateField.isOptionsStoringField();
         if (isOptionsStoringField) {
-          List<String> selectedOptions =
-              hasApiFieldForTemplateField
-                  ? incomingApiFields.get(i).getSelectedOptions()
-                  : templateField.getSelectedOptions();
-          if (CollectionUtils.isEmpty(selectedOptions)) {
+          if (effectiveRecord.get(i).selectedOptions().isEmpty()) {
             errors.rejectValue(
                 "fields",
                 MANDATORY_FIELD_NO_SELECTION,
