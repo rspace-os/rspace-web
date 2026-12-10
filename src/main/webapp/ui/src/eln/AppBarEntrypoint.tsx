@@ -1,11 +1,11 @@
 import { CacheProvider } from "@emotion/react";
 import Box from "@mui/material/Box";
 import CssBaseline from "@mui/material/CssBaseline";
-import { ThemeProvider } from "@mui/material/styles";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import * as React from "react";
 import { createRoot } from "react-dom/client";
 import { createMuiCssLayerCache } from "@/components/MuiCssLayerProvider";
+import RSpaceThemeProvider from "@/components/RSpaceThemeProvider";
 import { color, currentPageKey } from "@/util/pageBranding";
 import createAccentedTheme from "../accentedTheme";
 import Analytics from "../components/Analytics";
@@ -50,7 +50,7 @@ window.addEventListener("load", () => {
                 name="theme-color"
                 content={`hsl(${pageColor.background.hue}, ${pageColor.background.saturation}%, ${pageColor.background.lightness}%)`}
               />
-              <ThemeProvider theme={createAccentedTheme(pageColor)}>
+              <RSpaceThemeProvider theme={createAccentedTheme(pageColor)}>
                 <Box sx={{ fontSize: "1rem", lineHeight: "1.5" }}>
                   {/*
                    * We use a DialogBoundary to keep the menu inside the shadow DOM
@@ -60,7 +60,7 @@ window.addEventListener("load", () => {
                   </DialogBoundary>
                 </Box>
                 <Box sx={{ height: "30px" }}></Box>
-              </ThemeProvider>
+              </RSpaceThemeProvider>
             </ErrorBoundary>
           </Analytics>
         </QueryClientProvider>

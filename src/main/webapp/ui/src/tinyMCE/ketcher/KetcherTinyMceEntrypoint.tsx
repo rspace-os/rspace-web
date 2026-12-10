@@ -1,5 +1,5 @@
-import { ThemeProvider } from "@mui/material/styles";
 import { createRoot, type Root } from "react-dom/client";
+import RSpaceThemeProvider from "@/components/RSpaceThemeProvider";
 import I18nRoot from "@/modules/common/i18n/I18nRoot";
 import KetcherTinyMce from "@/tinyMCE/ketcher/KetcherTinyMce";
 import Alerts from "../../components/Alerts/Alerts";
@@ -36,7 +36,7 @@ function renderKetcherDialog(): void {
   };
 
   root.render(
-    <ThemeProvider theme={theme}>
+    <RSpaceThemeProvider theme={theme}>
       <Analytics>
         <Alerts>
           <I18nRoot namespaces={["common"]}>
@@ -44,7 +44,7 @@ function renderKetcherDialog(): void {
           </I18nRoot>
         </Alerts>
       </Analytics>
-    </ThemeProvider>,
+    </RSpaceThemeProvider>,
   );
 }
 

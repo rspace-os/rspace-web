@@ -1,6 +1,6 @@
-import { ThemeProvider } from "@mui/material/styles";
 import StyledEngineProvider from "@mui/styled-engine/StyledEngineProvider";
 import { createRoot } from "react-dom/client";
+import RSpaceThemeProvider from "@/components/RSpaceThemeProvider";
 import I18nRoot from "../modules/common/i18n/I18nRoot";
 import materialTheme from "../theme";
 import Snackbars from "./ToastMessage";
@@ -20,9 +20,9 @@ if (domContainer) {
   root.render(
     <I18nRoot namespaces={["common"]}>
       <StyledEngineProvider injectFirst enableCssLayer>
-        <ThemeProvider theme={materialTheme}>
+        <RSpaceThemeProvider theme={materialTheme}>
           <Snackbars />
-        </ThemeProvider>
+        </RSpaceThemeProvider>
       </StyledEngineProvider>
     </I18nRoot>,
   );

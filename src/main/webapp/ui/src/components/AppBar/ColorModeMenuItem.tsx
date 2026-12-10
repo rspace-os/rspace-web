@@ -5,12 +5,20 @@ import LightModeIcon from "@mui/icons-material/LightMode";
 import SettingsBrightnessIcon from "@mui/icons-material/SettingsBrightness";
 import Divider from "@mui/material/Divider";
 import { useColorScheme } from "@mui/material/styles";
-import type React from "react";
+import { type ReactNode, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
-import { type ColorMode, colorModeFrom, darkModeAvailable, darkModeUnsupported, setColorMode } from "@/colorScheme";
+import {
+  type ColorMode,
+  colorModeFrom,
+  darkModeAvailable,
+  darkModeUnsupported,
+  legacyColorModePreference,
+  setColorMode,
+  subscribeToAppliedMode,
+} from "@/colorScheme";
 import AccentMenuItem from "../AccentMenuItem";
 
-const MODES: ReadonlyArray<{ mode: ColorMode; icon: React.ReactNode }> = [
+const MODES: ReadonlyArray<{ mode: ColorMode; icon: ReactNode }> = [
   { mode: "system", icon: <SettingsBrightnessIcon /> },
   { mode: "light", icon: <LightModeIcon /> },
   { mode: "dark", icon: <DarkModeIcon /> },
@@ -28,6 +36,7 @@ const MODES: ReadonlyArray<{ mode: ColorMode; icon: React.ReactNode }> = [
 export default function ColorModeMenuItem({ onClose }: { onClose: () => void }) {
   const { t } = useTranslation("common");
   const { mode, darkColorScheme } = useColorScheme();
+  const legacyPreference = useSyncExternalStore(subscribeToAppliedMode, legacyColorModePreference, () => undefined);
   if (darkModeUnsupported) {
     return (
       <AccentMenuItem
@@ -41,7 +50,7 @@ export default function ColorModeMenuItem({ onClose }: { onClose: () => void }) 
   }
   if (!darkModeAvailable) return null;
   // MUI keeps the mode before it knows the stored one undefined.
-  const current = mode === undefined ? undefined : colorModeFrom(mode, darkColorScheme);
+  const current = legacyPreference ?? (mode === undefined ? undefined : colorModeFrom(mode, darkColorScheme));
   const titles: Record<ColorMode, string> = {
     system: t("appBar.colorMode.system"),
     light: t("appBar.colorMode.light"),

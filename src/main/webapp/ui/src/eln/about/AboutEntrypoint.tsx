@@ -2,11 +2,11 @@ import { CacheProvider } from "@emotion/react";
 import Box from "@mui/material/Box";
 import Container from "@mui/material/Container";
 import CssBaseline from "@mui/material/CssBaseline";
-import { ThemeProvider } from "@mui/material/styles";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import * as React from "react";
 import { createRoot } from "react-dom/client";
 import { createMuiCssLayerCache } from "@/components/MuiCssLayerProvider";
+import RSpaceThemeProvider from "@/components/RSpaceThemeProvider";
 import I18nRoot from "@/modules/common/i18n/I18nRoot";
 import createAccentedTheme from "../../accentedTheme";
 import { ACCENT_COLOR as OTHER_COLOR } from "../../assets/branding/rspace/other";
@@ -52,7 +52,7 @@ window.addEventListener("load", () => {
           <Analytics>
             <ErrorBoundary>
               <CssBaseline />
-              <ThemeProvider theme={createAccentedTheme(OTHER_COLOR)}>
+              <RSpaceThemeProvider theme={createAccentedTheme(OTHER_COLOR)}>
                 <I18nRoot namespaces={["about"]} fallback={<LoaderCircular />}>
                   <Box sx={{ fontSize: "1rem", lineHeight: "1.5" }}>
                     <DialogBoundary>
@@ -64,7 +64,7 @@ window.addEventListener("load", () => {
                     </DialogBoundary>
                   </Box>
                 </I18nRoot>
-              </ThemeProvider>
+              </RSpaceThemeProvider>
             </ErrorBoundary>
           </Analytics>
         </QueryClientProvider>

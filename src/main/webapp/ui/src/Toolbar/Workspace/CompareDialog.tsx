@@ -9,7 +9,6 @@ import DialogTitle from "@mui/material/DialogTitle";
 import MenuItem from "@mui/material/MenuItem";
 import Portal from "@mui/material/Portal";
 import Stack from "@mui/material/Stack";
-import { ThemeProvider } from "@mui/material/styles";
 import Typography from "@mui/material/Typography";
 import {
   ColumnsPanelTrigger,
@@ -23,6 +22,7 @@ import {
 import React from "react";
 import { useTranslation } from "react-i18next";
 import axios from "@/common/axios";
+import RSpaceThemeProvider from "@/components/RSpaceThemeProvider";
 import type { GlobalId } from "@/stores/definitions/BaseRecord";
 import createAccentedTheme from "../../accentedTheme";
 import Alerts from "../../components/Alerts/Alerts";
@@ -500,9 +500,9 @@ export default function Wrapper(): React.ReactNode {
       <ErrorBoundary topOfViewport>
         <Portal>
           <Alerts>
-            <ThemeProvider theme={createAccentedTheme(COLOR)}>
+            <RSpaceThemeProvider theme={createAccentedTheme(COLOR)}>
               <CompareDialog />
-            </ThemeProvider>
+            </RSpaceThemeProvider>
           </Alerts>
         </Portal>
       </ErrorBoundary>

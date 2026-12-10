@@ -10,13 +10,13 @@ import InputLabel from "@mui/material/InputLabel";
 import MenuItem from "@mui/material/MenuItem";
 import Select from "@mui/material/Select";
 import Stack from "@mui/material/Stack";
-import { ThemeProvider } from "@mui/material/styles";
 import Typography from "@mui/material/Typography";
 import { GridToolbarColumnsButton, GridToolbarContainer } from "@mui/x-data-grid";
 import React from "react";
 import { useTranslation } from "react-i18next";
 import axios from "@/common/axios";
 import { useConfirm } from "@/components/ConfirmProvider";
+import RSpaceThemeProvider from "@/components/RSpaceThemeProvider";
 import useOauthToken from "@/hooks/auth/useOauthToken";
 import i18n from "@/modules/common/i18n";
 import TransRichText, { helpDocsArticleUrl } from "@/modules/common/i18n/TransRichText";
@@ -339,7 +339,7 @@ export default function FieldmarkImportDialog({ open, onClose }: FieldmarkImport
     });
   }
   return (
-    <ThemeProvider theme={createAccentedTheme(ACCENT_COLOR)}>
+    <RSpaceThemeProvider theme={createAccentedTheme(ACCENT_COLOR)}>
       <Dialog open={open} onClose={handleClose} maxWidth="lg" fullWidth fullScreen={isViewportSmall}>
         <AppBar
           variant="dialog"
@@ -550,6 +550,6 @@ export default function FieldmarkImportDialog({ open, onClose }: FieldmarkImport
           </Stack>
         </DialogActions>
       </Dialog>
-    </ThemeProvider>
+    </RSpaceThemeProvider>
   );
 }

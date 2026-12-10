@@ -457,13 +457,18 @@ describe("AMOLED", () => {
     const { initColorMode, setColorMode } = await loadOnDarkModePage();
     initColorMode();
     const pending: Array<() => void> = [];
+    let stylesLoaded = false;
     (window as Window & { rsDarkMode?: unknown }).rsDarkMode = {
-      whenReady: (_mode: string, callback: () => void) => pending.push(callback),
+      whenReady: (_mode: string, callback: () => void) => {
+        if (stylesLoaded) callback();
+        else pending.push(callback);
+      },
     };
     setColorMode("amoled");
 
     window.dispatchEvent(new Event("beforeprint"));
     const { events, stop } = recordStorageEvents();
+    stylesLoaded = true;
     for (const callback of pending) callback();
     stop();
     expect(document.documentElement).toHaveClass("light");

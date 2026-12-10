@@ -5,10 +5,10 @@ import DialogContent from "@mui/material/DialogContent";
 import DialogTitle from "@mui/material/DialogTitle";
 import Link from "@mui/material/Link";
 import Stack from "@mui/material/Stack";
-import { ThemeProvider } from "@mui/material/styles";
 import Typography from "@mui/material/Typography";
 import React from "react";
 import { useTranslation } from "react-i18next";
+import RSpaceThemeProvider from "@/components/RSpaceThemeProvider";
 import { helpDocsArticleUrl } from "@/modules/common/i18n/TransRichText";
 import { useApplicationVersionQuery } from "@/modules/common/queries/applicationVersion";
 import createAccentedTheme from "../../accentedTheme";
@@ -137,7 +137,7 @@ export function AboutRSpaceContent(): React.ReactElement {
 export default function AboutRSpaceDialog({ open, onClose }: AboutRSpaceDialogProps): React.ReactElement {
   const { t } = useTranslation(["about", "common"]);
   return (
-    <ThemeProvider theme={createAccentedTheme(ACCENT_COLOR)}>
+    <RSpaceThemeProvider theme={createAccentedTheme(ACCENT_COLOR)}>
       <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth>
         <DialogTitle>{t("title")}</DialogTitle>
         <DialogContent>
@@ -147,6 +147,6 @@ export default function AboutRSpaceDialog({ open, onClose }: AboutRSpaceDialogPr
           <Button onClick={onClose}>{t("common:actions.close")}</Button>
         </DialogActions>
       </Dialog>
-    </ThemeProvider>
+    </RSpaceThemeProvider>
   );
 }

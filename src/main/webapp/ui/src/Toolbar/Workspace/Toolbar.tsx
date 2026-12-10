@@ -13,11 +13,11 @@ import Box from "@mui/material/Box";
 import IconButton from "@mui/material/IconButton";
 import Menu from "@mui/material/Menu";
 import MenuItem from "@mui/material/MenuItem";
-import { ThemeProvider } from "@mui/material/styles";
 import Tooltip from "@mui/material/Tooltip";
 import StyledEngineProvider from "@mui/styled-engine/StyledEngineProvider";
 import { produce } from "immer";
 import React from "react";
+import RSpaceThemeProvider from "@/components/RSpaceThemeProvider";
 import Analytics from "../../components/Analytics";
 import BaseToolbar from "../../components/BaseToolbar";
 import ShareDialog from "../../components/ShareDialog";
@@ -519,7 +519,7 @@ class WorkspaceToolbar extends React.Component<WorkspaceToolbarProps> {
   render() {
     return (
       <StyledEngineProvider injectFirst enableCssLayer>
-        <ThemeProvider theme={materialTheme}>
+        <RSpaceThemeProvider theme={materialTheme}>
           <Analytics>
             <BaseToolbar content={this.content()} />
             {this.state.advancedOpen && <AdvancedSearch ref={this.advancedSearch} />}
@@ -528,7 +528,7 @@ class WorkspaceToolbar extends React.Component<WorkspaceToolbarProps> {
             <RenameDialog />
             <ShareDialog />
           </Analytics>
-        </ThemeProvider>
+        </RSpaceThemeProvider>
       </StyledEngineProvider>
     );
   }
