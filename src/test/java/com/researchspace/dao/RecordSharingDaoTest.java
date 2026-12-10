@@ -12,6 +12,7 @@ import com.researchspace.Constants;
 import com.researchspace.core.testutil.CoreTestUtils;
 import com.researchspace.core.util.SortOrder;
 import com.researchspace.core.util.StringAbbreviationUtils;
+import com.researchspace.model.AbstractUserOrGroupImpl;
 import com.researchspace.model.Group;
 import com.researchspace.model.PaginationCriteria;
 import com.researchspace.model.RecordGroupSharing;
@@ -20,8 +21,10 @@ import com.researchspace.model.User;
 import com.researchspace.model.dtos.SharedRecordSearchCriteria;
 import com.researchspace.model.record.Folder;
 import com.researchspace.model.record.ObjectToIdPropertyTransformer;
+import com.researchspace.model.record.RSForm;
 import com.researchspace.model.record.Record;
 import com.researchspace.model.record.StructuredDocument;
+import com.researchspace.service.impl.CustomFormAppInitialiser;
 import com.researchspace.testutils.TestFactory;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -38,6 +41,7 @@ public class RecordSharingDaoTest extends BaseDaoTestCase {
   private @Autowired RecordGroupSharingDao rShareDao;
   private @Autowired GroupDao grpDao;
   private @Autowired FolderDao folderDao;
+  private @Autowired FormDao formDao;
 
   private User user;
 
@@ -265,7 +269,7 @@ public class RecordSharingDaoTest extends BaseDaoTestCase {
   }
 
   @Test
-  public void sharedTagMetaDataUsesAtMostTwoStatementsWithoutLoadingEntities() {
+  public void sharedTagMetaDataUsesThreeStatementsWithoutLoadingEntities() {
     User sharee = createAndSaveUserIfNotExists(CoreTestUtils.getRandomName(10));
     Group grp = TestFactory.createAnyGroup(user, sharee);
     grp.setUniqueName(CoreTestUtils.getRandomName(8));
@@ -282,15 +286,105 @@ public class RecordSharingDaoTest extends BaseDaoTestCase {
     stats.setStatisticsEnabled(true);
     try {
       assertThat(rShareDao.getTagsMetaDataForRecordsSharedWithUser(sharee, "tag")).hasSize(20);
-      long statements = stats.getPrepareStatementCount();
-      assertTrue(
-          statements >= 1 && statements <= 2,
-          "one projection per taggable type at most, but was " + statements);
+      assertEquals(
+          3,
+          stats.getPrepareStatementCount(),
+          "one sharee id lookup and one projection per taggable type");
       assertEquals(0, stats.getEntityLoadCount());
     } finally {
       stats.setStatisticsEnabled(wasEnabled);
       stats.clear();
     }
+  }
+
+  @Test
+  public void sharedWithUserIncludesDirectAndGroupSharesOnly() {
+    User sharee = createAndSaveUserIfNotExists(CoreTestUtils.getRandomName(10));
+    User other = createAndSaveUserIfNotExists(CoreTestUtils.getRandomName(10));
+    Group grp = TestFactory.createAnyGroup(user, sharee);
+    grp.setUniqueName(CoreTestUtils.getRandomName(8));
+    grp = grpDao.save(grp);
+
+    Record direct = saveAndShare(user, sharee);
+    Record viaGroup = saveAndShare(user, grp);
+    saveAndShare(user, other);
+    saveAndShare(sharee, grp);
+    pointSharesAtUnknownSharee(saveAndShare(user, other));
+    flush();
+
+    assertThat(rShareDao.getSharedRecordsWithUser(sharee))
+        .containsExactlyInAnyOrder(direct, viaGroup);
+    assertThat(rShareDao.getSharedRecordIdsWithUser(sharee))
+        .containsExactlyInAnyOrderElementsOf(
+            rShareDao
+                .getRecordGroupSharingsForRecordIds(List.of(direct.getId(), viaGroup.getId()))
+                .stream()
+                .map(RecordGroupSharing::getId)
+                .collect(Collectors.toList()));
+  }
+
+  @Test
+  public void sharedOntologiesIncludeDirectAndGroupSharesOnly() {
+    User sharee = createAndSaveUserIfNotExists(CoreTestUtils.getRandomName(10));
+    User other = createAndSaveUserIfNotExists(CoreTestUtils.getRandomName(10));
+    Group grp = TestFactory.createAnyGroup(user, sharee);
+    grp.setUniqueName(CoreTestUtils.getRandomName(8));
+    grp = grpDao.save(grp);
+    RSForm ontologyForm =
+        new RSForm(
+            CustomFormAppInitialiser.ONTOLOGY_FORM_NAME,
+            "desc",
+            createAndSaveUserIfNotExists("sysadmin1", Constants.SYSADMIN_ROLE));
+    ontologyForm.setCurrent(true);
+    ontologyForm.addFieldForm(TestFactory.createTextFieldForm());
+    formDao.save(ontologyForm);
+
+    StructuredDocument direct = shareOntology(ontologyForm, user, sharee, "direct");
+    StructuredDocument viaGroup = shareOntology(ontologyForm, user, grp, "group");
+    shareOntology(ontologyForm, user, other, "other");
+    shareOntology(ontologyForm, sharee, grp, "own");
+    pointSharesAtUnknownSharee(shareOntology(ontologyForm, user, other, "unknown sharee"));
+    flush();
+
+    assertThat(rShareDao.getTextDataFromOntologiesSharedWithUser(sharee))
+        .containsExactlyInAnyOrder("direct", "group");
+    assertThat(rShareDao.getOntologiesFilesSharedWithUser(sharee))
+        .containsExactlyInAnyOrder(direct, viaGroup);
+    assertThat(
+            rShareDao.getTextDataFromOntologiesSharedWithUserIfSharedWithAGroup(
+                sharee, new Long[] {viaGroup.getId()}))
+        .containsExactly("group");
+  }
+
+  private Record saveAndShare(User owner, AbstractUserOrGroupImpl sharee) {
+    Record record = TestFactory.createAnyRecord(owner);
+    recordDao.save(record);
+    rShareDao.save(new RecordGroupSharing(sharee, record));
+    return record;
+  }
+
+  private StructuredDocument shareOntology(
+      RSForm form, User owner, AbstractUserOrGroupImpl sharee, String text) {
+    StructuredDocument doc = TestFactory.createAnySDForUser(form, owner);
+    doc.getFields().get(0).setFieldData(text);
+    recordDao.save(doc);
+    rShareDao.save(new RecordGroupSharing(sharee, doc));
+    return doc;
+  }
+
+  /**
+   * Points the shares of {@code shared} at an id no user or group has (sharee_id has no foreign
+   * key). Documents that such shares are not returned; not a check against the old join.
+   */
+  private void pointSharesAtUnknownSharee(Record shared) {
+    flush();
+    sessionFactory
+        .getCurrentSession()
+        .createNativeQuery(
+            "update RecordGroupSharing set sharee_id = (select max(id) + 1000000 from User)"
+                + " where shared_id = :id")
+        .setParameter("id", shared.getId())
+        .executeUpdate();
   }
 
   /** The implementation before RSDEV-2039: load every shared record and filter in Java. */
