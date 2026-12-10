@@ -88,4 +88,16 @@ describe("Galaxy dialog", () => {
     await expect.element(galaxy.historyLink).toBeVisible();
     expect(uploadRequests.map((url) => url.searchParams.get("selectedAttachmentIds"))).toEqual(["first,second"]);
   });
+
+  test("a failed upload clears the progress and shows an error", async () => {
+    worker.use(http.post("/apps/galaxy/setUpDataInGalaxyFor", () => HttpResponse.error()));
+    render(<Galaxy fieldId="1" recordId="2" attachedFileInfo={[attachment("first")]} />);
+    await galaxy.selectFirstRow();
+
+    await clickGalaxyToolbarButton();
+
+    await expect.element(galaxy.errorAlert).toBeVisible();
+    await expect.element(galaxy.uploadProgress).not.toBeInTheDocument();
+    expect(mceActions()).toEqual(expect.arrayContaining(["uploading-complete", "enableClose"]));
+  });
 });
