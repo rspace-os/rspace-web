@@ -36,6 +36,23 @@ public class InstrumentEntityApiManagerIT extends RealTransactionSpringTestBase 
   }
 
   @Test
+  public void checkInstrumentPermissionAssertions() throws Exception {
+    User owner = createAndSaveUser(CoreTestUtils.getRandomName(10));
+    setUpUserWithoutCustomContent(owner);
+    ApiInstrument created = createBasicInstrumentForUser(owner, "permissions-it");
+
+    assertNotNull(instrumentApiMgr.assertUserCanReadInstrument(created.getId(), owner));
+    assertNotNull(instrumentApiMgr.assertUserCanEditInstrument(created.getId(), owner));
+
+    User otherUser = createAndSaveUser(CoreTestUtils.getRandomName(10));
+    setUpUserWithoutCustomContent(otherUser);
+    Long instrumentId = created.getId();
+    assertThrows(
+        Exception.class,
+        () -> instrumentApiMgr.assertUserCanEditInstrument(instrumentId, otherUser));
+  }
+
+  @Test
   public void checkInventoryEntityFieldPermissionRoutingForSample() throws Exception {
     User testUser = createAndSaveUser(CoreTestUtils.getRandomName(10));
     setUpUserWithInitialisedContent(testUser);
@@ -127,5 +144,36 @@ public class InstrumentEntityApiManagerIT extends RealTransactionSpringTestBase 
     Long transferredId = transferred.getId();
     assertThrows(
         Exception.class, () -> instrumentApiMgr.assertUserCanEditInstrument(transferredId, owner));
+  }
+
+  @Test
+  public void assertUserCanDeleteInstrument_ownerCanDeleteOtherUserCannot() throws Exception {
+    User owner = createAndSaveUser(CoreTestUtils.getRandomName(10));
+    setUpUserWithoutCustomContent(owner);
+    User other = createAndSaveUser(CoreTestUtils.getRandomName(10));
+    setUpUserWithoutCustomContent(other);
+
+    ApiInstrument created = createBasicInstrumentForUser(owner, "perm-delete-it");
+
+    assertNotNull(instrumentApiMgr.assertUserCanDeleteInstrument(created.getId(), owner));
+    Long instrumentId = created.getId();
+    assertThrows(
+        Exception.class, () -> instrumentApiMgr.assertUserCanDeleteInstrument(instrumentId, other));
+  }
+
+  @Test
+  public void assertUserCanTransferInstrument_ownerCanTransferOtherUserCannot() throws Exception {
+    User owner = createAndSaveUser(CoreTestUtils.getRandomName(10));
+    setUpUserWithoutCustomContent(owner);
+    User other = createAndSaveUser(CoreTestUtils.getRandomName(10));
+    setUpUserWithoutCustomContent(other);
+
+    ApiInstrument created = createBasicInstrumentForUser(owner, "perm-transfer-it");
+
+    assertNotNull(instrumentApiMgr.assertUserCanTransferInstrument(created.getId(), owner));
+    Long instrumentId = created.getId();
+    assertThrows(
+        Exception.class,
+        () -> instrumentApiMgr.assertUserCanTransferInstrument(instrumentId, other));
   }
 }
