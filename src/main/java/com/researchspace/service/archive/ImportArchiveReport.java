@@ -92,6 +92,8 @@ public class ImportArchiveReport implements Serializable {
 
   private List<ValidationResult> results;
 
+  private int failedItemCount;
+
   private String expandedZipFolderPath;
   private boolean complete;
   private boolean validationComplete = false;
@@ -229,6 +231,19 @@ public class ImportArchiveReport implements Serializable {
 
   public void addImportedNotebook(Notebook nb) {
     importedNotebooks.add(nb);
+  }
+
+  /** Counts an archive item that could not be imported; its reason goes in the error list. */
+  public void addFailedItem() {
+    failedItemCount++;
+  }
+
+  public int getFailedItemCount() {
+    return failedItemCount;
+  }
+
+  public int getImportedDocumentCount() {
+    return importedRecords.size();
   }
 
   public List<RecordInformation> getRecordInfo() {
