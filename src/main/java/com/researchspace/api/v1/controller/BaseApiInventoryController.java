@@ -21,12 +21,13 @@ import com.researchspace.service.inventory.SubSampleApiManager;
 import com.researchspace.service.inventory.impl.InventoryEditLockTracker;
 import com.researchspace.webapp.controller.ResponseHeaders;
 import jakarta.ws.rs.NotFoundException;
+import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Supplier;
-import org.apache.commons.compress.utils.IOUtils;
+import org.apache.commons.io.IOUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -137,8 +138,20 @@ public class BaseApiInventoryController extends BaseApiController {
   private byte[] getImageBytes(FileProperty imageFileProp) throws IOException {
 
     Optional<FileInputStream> fis = fileStore.retrieve(imageFileProp);
-    byte[] data = IOUtils.toByteArray(fis.get());
-    return data;
+    if (fis.isEmpty()) {
+      /*
+       * retrieve() returns empty both for a missing file and for a storage failure, such as a
+       * malformed stored path. Only a resolvable path with no file behind it is a missing image.
+       */
+      File imageFile = fileStore.findFile(imageFileProp);
+      if (imageFile != null && !imageFile.exists()) {
+        throw new NotFoundException("no image found");
+      }
+      throw new IOException("Could not read image file " + imageFileProp.getId());
+    }
+    try (FileInputStream in = fis.get()) {
+      return IOUtils.toByteArray(in);
+    }
   }
 
   protected void addInventoryFileLink(ApiInventoryFile file) {
