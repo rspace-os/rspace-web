@@ -275,7 +275,11 @@ export function initColorMode(): void {
   applyToDocument(readMode());
   if (typeof window.matchMedia === "function") {
     window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
-      if (readMode() === "system" && !printing) applyToDocument("system");
+      if (readMode() !== "system" || printing) return;
+      whenShowable("system", () => {
+        applyToDocument("system");
+        notifyRoots("system");
+      });
     });
   }
   // Changes from other tabs and from scripts/darkMode.js. The two keys change
