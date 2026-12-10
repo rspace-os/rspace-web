@@ -42,16 +42,20 @@ function readLegacyCatalogues() {
         return [entry.name, fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : undefined];
       }),
   );
-  return Object.entries(mergeLegacyCatalogues(phrasesByLocale)).map(([locale, messages]) => ({
+  return Object.entries(mergeLegacyCatalogues(phrasesByLocale)).map(([locale, { messages, phraseLocales }]) => ({
     locale,
     fileName: legacyCatalogueFileName(locale),
-    source: `window.RS = window.RS || {};\nwindow.RS.i18n = ${JSON.stringify(messages)};\n`,
+    source:
+      "window.RS = window.RS || {};\n" +
+      `window.RS.i18n = ${JSON.stringify(messages)};\n` +
+      `window.RS.i18nPhraseLocales = ${JSON.stringify(phraseLocales)};\n`,
   }));
 }
 
 /*
  * Emits the legacy message catalogue as one static file per locale folder, assigning
- * `window.RS.i18n`, so every language a sysadmin can enable has one.
+ * `window.RS.i18n`, so every language a sysadmin can enable has one, and
+ * `window.RS.i18nPhraseLocales`, the locale of each phrase borrowed from another catalogue.
  * Kept out of the `legacyI18n` chunk so the messages, which change on any copy edit, cache
  * separately from the formatting code, which does not. They land under `/ui/dist/`, already served
  * anonymously with a JavaScript MIME type, so nothing serves them at runtime.
