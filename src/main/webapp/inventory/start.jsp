@@ -9,7 +9,7 @@
     />
     <title><spring:message code="inventory:pageTitle"/></title>
     <rst:viteClient />
-    <rst:bundle bundle="inventoryEntry" />
+    <rst:bundle bundle="inventoryEntry" namespaces="inventory,about" />
     <style>
       html, body, #app, #app > div, #app > div > div {
         height: 100%;

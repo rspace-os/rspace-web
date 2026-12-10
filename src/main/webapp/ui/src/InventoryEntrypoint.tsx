@@ -10,6 +10,7 @@ window.addEventListener("load", () => {
   if (domContainer) {
     const root = createRoot(domContainer);
     root.render(
+      // Keep in step with the namespaces on rst:bundle in inventory/start.jsp
       <I18nRoot namespaces={["inventory", "common", "about"]} fallback={<LoaderCircular />}>
         <App />
       </I18nRoot>,
