@@ -6,7 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import com.researchspace.model.User;
 import com.researchspace.model.record.StructuredDocument;
 import com.researchspace.service.AutosaveLogManager;
-import com.researchspace.service.impl.AutosaveLogPurgeJobTest.MutableClock;
+import com.researchspace.testutils.MutableClock;
 import com.researchspace.testutils.RealTransactionSpringTestBase;
 import java.sql.Timestamp;
 import java.time.Duration;
