@@ -48,7 +48,7 @@ pipeline {
     parameters {
         string(name: 'TOOLCHAIN_JAVA_VERSION', defaultValue: '21', description: 'Java version of the Gradle toolchain (17 or 21)')
         string(name: 'MAVEN_TOOLCHAIN_JAVA_VERSION', defaultValue: '', description: 'Deprecated, will be removed in a later version: use TOOLCHAIN_JAVA_VERSION. Overrides it when set')
-        string(name: 'NIGHTLY_BUILD', defaultValue: '', description: 'optional extra Gradle arguments for the full Java tests, e.g. -DincludedTestGroups=nightly')
+        string(name: 'NIGHTLY_BUILD', defaultValue: '', description: 'optional extra Gradle arguments for the full Java tests, e.g. -Dnightly')
         booleanParam(name: 'ONLY_BUILD_WAR', defaultValue: false, description: 'It only build the WAR file without deploying in AWS')
         booleanParam(name: 'STORYBOOK', defaultValue: false, description: 'Build and bundle Storybook in the WAR; serving requires dev.storybook.preview.enabled=true')
         booleanParam(name: 'AWS_DEPLOY', defaultValue: false, description: 'Deploy branch build to AWS')
