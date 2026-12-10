@@ -42,8 +42,9 @@ function DirtyTextManager() {
     return this._dirtyListIndx(id) != -1;
   };
 
-  /* adds a field with given id and content as dirty */
+  /* adds a field with given id and content as dirty, replacing its older content */
   this.markDirty = function (id, html) {
+    this.remove(id);
     var id2Data = {};
     id2Data[id] = html;
     this._dirtyFieldList.push(id2Data);

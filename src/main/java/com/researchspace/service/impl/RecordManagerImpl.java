@@ -596,17 +596,21 @@ public class RecordManagerImpl implements RecordManager {
   }
 
   @Override
-  public StructuredDocument saveTemporaryDocument(Long currFieldId, User subject, String data) {
+  public StructuredDocument saveTemporaryDocument(Long currFieldId, User subject, String data)
+      throws DocumentAlreadyEditedException {
     Field field = fieldDao.get(currFieldId);
     return saveTemporaryDocument(field, subject, data);
   }
 
   @Override
-  public StructuredDocument saveTemporaryDocument(Field currField, User subject, String data) {
+  public StructuredDocument saveTemporaryDocument(Field currField, User subject, String data)
+      throws DocumentAlreadyEditedException {
     // The next editor loads this draft, and callers such as the API commit it before
     // saveStructuredDocument checks write access, so check here too.
     permissnUtils.assertIsPermitted(
         currField.getStructuredDocument(), PermissionType.WRITE, subject, "save document");
+    // Only the lock holder's draft may be replaced; with no lock (e.g. expired), allow the save.
+    assertNotEditedByOther(subject, currField.getStructuredDocument());
     // collect some info as this might be slow
     StopWatch sw = new StopWatch();
     sw.start();

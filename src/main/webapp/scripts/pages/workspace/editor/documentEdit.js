@@ -111,6 +111,10 @@ function requestEditStatus(editable, recordId) {
         }
         if (data == "EDIT_MODE") {
           hasEditLock = true;
+          autosaveRefusalShown = false; // a later lock loss shows its own dialog
+          // the fields were reloaded, so values sent before the refusal no longer describe them
+          autosaveSentValues = {};
+          autosaveUnconfirmed = {};
           deferred.resolve();
         } else {
           var cantEditMsg;
@@ -547,30 +551,11 @@ function _autosaveFields() {
       return;
     }
 
-    var attr = $field.attr("name");
-    if (attr === "text") {
-      var textFieldId = $field.find("textarea[name='fieldRtfData']").attr("id");
-      currentId = getFieldIdFromTextFieldId(textFieldId);
-
+    currentId = _getFieldId($field);
+    if ($field.attr("name") === "text") {
       fieldPromises.push(_autosaveText($field));
     } else {
-      currentId = $field.attr("id").split("_")[1];
-
-      if (attr === "number") {
-        fieldPromises.push(_autosaveNumber($field));
-      } else if (attr === "string") {
-        fieldPromises.push(_autosaveString($field));
-      } else if (attr === "radio") {
-        fieldPromises.push(_autosaveRadio($field));
-      } else if (attr === "picklist") {
-        fieldPromises.push(_autosavePickList($field));
-      } else if (attr === "choice") {
-        fieldPromises.push(_autosaveChoice($field));
-      } else if (attr === "date") {
-        fieldPromises.push(_autosaveDate($field));
-      } else if (attr === "time") {
-        fieldPromises.push(_autosaveTime($field));
-      }
+      fieldPromises.push(_postAutosave(_fieldAutosaveValue($field), $field));
     }
 
     $fieldName = $("#field-name-" + currentId);
@@ -589,19 +574,15 @@ function _autosaveFields() {
 }
 
 function _autosaveText($field) {
-  var textArea$ = $field.find("textarea[name='fieldRtfData']");
-  var dataV = textArea$.html();
-  var textFieldId = textArea$.attr("id");
-  if (dirtyFieldsMgr.isDirty(textFieldId)) {
-    dataV = dirtyFieldsMgr.getDataForId(textFieldId);
-  }
-  var jqxhr = _postAutosave(dataV, $field);
+  var textFieldId = $field.find("textarea[name='fieldRtfData']").attr("id");
+  var dataValue = _fieldAutosaveValue($field);
+  var jqxhr = _postAutosave(dataValue, $field);
 
   /* if field is on dirtyFieldsMgr list, then tinymce is not active anymore and we should wait
-   * for successful autosave before clearing the field */
+   * for successful autosave before clearing the field; text edited again since then stays */
   jqxhr.done(function (data) {
     if (data.data === true) {
-      if (dirtyFieldsMgr.isDirty(textFieldId)) {
+      if (dirtyFieldsMgr.isDirty(textFieldId) && dirtyFieldsMgr.getDataForId(textFieldId) === dataValue) {
         dirtyFieldsMgr.remove(textFieldId);
       }
     }
@@ -609,52 +590,43 @@ function _autosaveText($field) {
   return jqxhr;
 }
 
-function _autosaveNumber($field) {
-  var dataV = $field.find("input[name='fieldData']").val();
-  return _postAutosave(dataV, $field);
+function _getFieldId($field) {
+  if ($field.attr("name") === "text") {
+    return getFieldIdFromTextFieldId($field.find("textarea[name='fieldRtfData']").attr("id"));
+  }
+  return $field.attr("id").split("_")[1];
 }
 
-function _autosaveString($field) {
-  var dataV = $field.find("input[name='fieldData']").val();
-  return _postAutosave(dataV, $field);
-}
-
-function _autosaveRadio($field) {
+// the value autosave sends for a field
+function _fieldAutosaveValue($field) {
   var fieldId = $field.find("input[name='fieldId']").val();
-  const radioSelected = $field.find("input[name=fieldDefaultRadioFinal_" + fieldId + "]:checked").val();
-  return _postAutosave(radioSelected, $field);
-}
-
-function _autosavePickList($field) {
-  var fieldId = $field.find("input[name='fieldId']").val();
-  const pickListSelected = $field
-      .find("option[class='radioLi " + fieldId + "' ]:selected")
-      .val();
-  return _postAutosave(pickListSelected, $field);
-}
-
-function _autosaveChoice($field) {
-  var fieldId = $field.find("input[name='fieldId']").val();
-  var selectedValues = $field.find(
-    "input[name='fieldSelectedChoicesFinal_" + fieldId + "']:checked"
-  );
-  selectedValues =
-    selectedValues === undefined
-      ? ""
-      : RS._serializeWithNoEscapes(selectedValues);
-  return _postAutosave(selectedValues, $field);
-}
-
-function _autosaveDate($field) {
-  var fieldId = $field.find("input[name='fieldId']").val();
-  var dateData = $field.find("input[name='dateField_" + fieldId + "']").val();
-  return _postAutosave(dateData, $field);
-}
-
-function _autosaveTime($field) {
-  var fieldId = $field.find("input[name='fieldId']").val();
-  var timeData = $field.find("input[name='timeField_" + fieldId + "']").val();
-  return _postAutosave(timeData, $field);
+  switch ($field.attr("name")) {
+    case "text": {
+      var textArea$ = $field.find("textarea[name='fieldRtfData']");
+      var textFieldId = textArea$.attr("id");
+      if (dirtyFieldsMgr.isDirty(textFieldId)) {
+        return dirtyFieldsMgr.getDataForId(textFieldId);
+      }
+      return textArea$.html();
+    }
+    case "number":
+    case "string":
+      return $field.find("input[name='fieldData']").val();
+    case "radio":
+      return $field.find("input[name=fieldDefaultRadioFinal_" + fieldId + "]:checked").val();
+    case "picklist":
+      return $field.find("option[class='radioLi " + fieldId + "' ]:selected").val();
+    case "choice": {
+      var selectedValues = $field.find(
+        "input[name='fieldSelectedChoicesFinal_" + fieldId + "']:checked"
+      );
+      return selectedValues === undefined ? "" : RS._serializeWithNoEscapes(selectedValues);
+    }
+    case "date":
+      return $field.find("input[name='dateField_" + fieldId + "']").val();
+    case "time":
+      return $field.find("input[name='timeField_" + fieldId + "']").val();
+  }
 }
 
 function _postAutosave(dataValue, $field) {
@@ -670,9 +642,20 @@ function _postAutosave(dataValue, $field) {
     dataType: "json",
     timeout: autosaveRequestTimeout,
   });
+  var sentFieldId = _getFieldId($field);
+  autosaveSentValues[sentFieldId] = dataValue;
+  autosaveUnconfirmed[sentFieldId] = { request: jqxhr, value: dataValue };
   jqxhr.done(function (data) {
     //console.log('autosave complete');
-    if (data.data !== true) {
+    if (data.data === true) {
+      _releaseUnconfirmed(sentFieldId, jqxhr);
+    } else if (autosaveRefusalShown) {
+      // the value was rejected and editing has stopped, so it goes to the copy box
+      if (_releaseUnconfirmed(sentFieldId, jqxhr)) {
+        _recordRefusedValue(sentFieldId, dataValue);
+      }
+    } else {
+      // stays unconfirmed: a later refusal records it, since the server never kept it
       apprise(RS.msg("legacyjs.workspace.documentEdit.autosaveErrors", getValidationErrorString(data.errorMsg, ";", true)));
     }
     if (autoSaveFailureCount > 0) {
@@ -682,6 +665,18 @@ function _postAutosave(dataValue, $field) {
     }
   });
   jqxhr.fail(function () {
+    var isLatestRequest = _releaseUnconfirmed(sentFieldId, jqxhr);
+    if (jqxhr.status === 409) {
+      _handleAutosaveRefusedByEditLock(jqxhr, dataValue, $field, isLatestRequest);
+      return;
+    }
+    if (autosaveRefusalShown) {
+      // editing already stopped and the field reloads, so its value goes to the copy box
+      if (isLatestRequest) {
+        _recordRefusedValue(sentFieldId, dataValue);
+      }
+      return;
+    }
     _setWasChangedFlagOnField($field, true); // marking the field for next autosave attempt
     var errorStatus = jqxhr.status;
     if (errorStatus !== autoSaveLastErrorStatus) {
@@ -705,6 +700,145 @@ function _postAutosave(dataValue, $field) {
   _setWasChangedFlagOnField($field, false);
 
   return jqxhr;
+}
+
+var autosaveRefusedValues = {}; // field ID -> unsaved value, kept after another user took the lock
+var autosaveRefusalShown = false; // the refusal dialog is open for this lock loss
+var autosaveSentValues = {}; // field ID -> value of its latest autosave request
+/* field ID -> { request, value } of its latest autosave while that is pending or was rejected
+ * with a validation error. Several batches can overlap (a failed request ends its batch early),
+ * so only the latest request of a field may clear its entry. */
+var autosaveUnconfirmed = {};
+
+// clears the field's entry if this request is its latest one; returns whether it was
+function _releaseUnconfirmed(fieldId, jqxhr) {
+  var entry = autosaveUnconfirmed[fieldId];
+  if (entry && entry.request === jqxhr) {
+    delete autosaveUnconfirmed[fieldId];
+    return true;
+  }
+  return false;
+}
+
+/* an edit the field's changed flag does not show: a value that differs from the one last sent,
+ * or typing in a still-focused number, date or time input (they mark their field changed only
+ * on 'change', usually at blur) */
+function _hasUnflaggedEdit($field) {
+  var fieldId = _getFieldId($field);
+  if ($field.attr("name") === "text") {
+    return false;
+  }
+  if (Object.prototype.hasOwnProperty.call(autosaveSentValues, fieldId)) {
+    return _fieldAutosaveValue($field) !== autosaveSentValues[fieldId];
+  }
+  var active = document.activeElement;
+  return (
+    !!active &&
+    $.contains($field[0], active) &&
+    $(active).is("input[type='text']") &&
+    active.value !== active.defaultValue
+  );
+}
+
+// keeps the first value recorded for a field (later ones of the same batch are older) and refreshes the copy box
+function _recordRefusedValue(fieldId, value) {
+  if (!Object.prototype.hasOwnProperty.call(autosaveRefusedValues, fieldId)) {
+    autosaveRefusedValues[fieldId] = value;
+  }
+  $("#autosaveRefusedText").val(_unsavedValuesAsText());
+}
+
+// latest value of a field, including what was typed in its open editor since the last autosave
+function _fieldUnsavedValue($field) {
+  if ($field.attr("name") === "text") {
+    var editor = tinyMCE.get($field.find("textarea[name='fieldRtfData']").attr("id"));
+    if (editor) {
+      return editor.getContent();
+    }
+  }
+  return _fieldAutosaveValue($field);
+}
+
+function _unsavedValuesAsText() {
+  var parts = [];
+  $.each($(".field"), function (i, val) {
+    var fieldId = _getFieldId($(val));
+    if (!Object.prototype.hasOwnProperty.call(autosaveRefusedValues, fieldId)) {
+      return;
+    }
+    var text = autosaveRefusedValues[fieldId] || "";
+    if ($(val).attr("name") === "text") {
+      // DOMParser documents are inert, so this does not load images or run scripts
+      text = new DOMParser().parseFromString(text, "text/html").body.textContent;
+    }
+    // structured documents show the field's name; basic documents have no name
+    var fieldName = $.trim($("#field-name-" + fieldId + " .fieldHeaderName").text());
+    parts.push(fieldName ? fieldName + "\n" + text : text);
+  });
+  return parts.join("\n\n");
+}
+
+/* Another user holds the edit lock (e.g. this tab's lock expired and they took it): stop
+ * autosaving, switch to view mode and show the unsaved values so the user can copy them.
+ * The user may have typed after the refused request was sent, so the first refusal records
+ * the latest value of every changed field before editing is closed and the fields reload. */
+function _handleAutosaveRefusedByEditLock(jqxhr, dataValue, $field, isLatestRequest) {
+  if (autosaveRefusalShown) {
+    // the first refusal already recorded every field's latest value
+    if (isLatestRequest) {
+      _recordRefusedValue(_getFieldId($field), dataValue);
+    }
+    return;
+  }
+  autosaveRefusalShown = true;
+
+  autosaveRefusedValues = {};
+  $.each($(".field"), function (i, val) {
+    var $f = $(val);
+    var fieldId = _getFieldId($f);
+    if (_getWasChangedFlagFromField($f) || _hasUnflaggedEdit($f)) {
+      autosaveRefusedValues[fieldId] = _fieldUnsavedValue($f); // edited since its last autosave
+    } else if (Object.prototype.hasOwnProperty.call(autosaveUnconfirmed, fieldId)) {
+      autosaveRefusedValues[fieldId] = autosaveUnconfirmed[fieldId].value; // newer request still pending
+    } else if ($f.is($field) && isLatestRequest) {
+      autosaveRefusedValues[fieldId] = dataValue;
+    }
+    // the values are now in the copy box; nothing should autosave them once the lock is free
+    if ($f.attr("name") === "text") {
+      var textFieldId = $f.find("textarea[name='fieldRtfData']").attr("id");
+      dirtyFieldsMgr.remove(textFieldId);
+      if (tinyMCE.get(textFieldId)) {
+        tinyMCE.get(textFieldId).setDirty(false);
+      }
+    } else {
+      $f.find("input[name='wasChanged']").val(false);
+    }
+  });
+
+  editable = "CANNOT_EDIT_OTHER_EDITING";
+  hasEditLock = false;
+  runAnotherAutosave = false;
+  fieldsSynchronized = false;
+  disableLastFields();
+  _updateMenuUponEditStop();
+  displayStatus(editable);
+  // the saved content may be older than this tab's view, so reload every field
+  $("#lastModificationRecord").val(0);
+  updateFieldsContentFromServer(true);
+
+  var response = jqxhr.responseJSON || {};
+  var label = RS.msg("legacyjs.workspace.documentEdit.autosaveRefusedUnsavedText");
+  apprise(
+    "<p>" +
+      getValidationErrorString(response.errorMsg, "; ", true) +
+      "</p><p>" +
+      RS.escapeHtml(RS.msg("legacyjs.workspace.documentEdit.autosaveRefusedOtherEditing")) +
+      "</p><textarea id='autosaveRefusedText' readonly rows='10' style='width:100%' aria-label='" +
+      RS.escapeHtml(label) +
+      "'>" +
+      RS.escapeHtml(_unsavedValuesAsText()) +
+      "</textarea>"
+  );
 }
 
 /* resets autosave error handling variables, so next incoming autosave error
