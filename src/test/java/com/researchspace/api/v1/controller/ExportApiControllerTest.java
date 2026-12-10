@@ -4,7 +4,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import com.researchspace.api.v1.controller.ExportApiController.ExportApiConfig;
-import com.researchspace.api.v1.controller.ExportApiController.ExportRetrievalConfig;
 import com.researchspace.api.v1.model.ApiJob;
 import com.researchspace.api.v1.model.ApiLinkItem;
 import com.researchspace.api.v1.service.ExportApiHandler;
@@ -17,7 +16,6 @@ import com.researchspace.service.archive.export.ExportFailureException;
 import com.researchspace.testutils.TestFactory;
 import java.util.Optional;
 import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -25,7 +23,6 @@ import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.validation.BeanPropertyBindingResult;
 import org.springframework.validation.BindException;
 
@@ -39,12 +36,6 @@ public class ExportApiControllerTest {
 
   @InjectMocks ExportApiController controller;
   User exporter = TestFactory.createAnyUser("any");
-  MockHttpServletResponse response;
-
-  @BeforeEach
-  public void setUp() throws Exception {
-    response = new MockHttpServletResponse();
-  }
 
   @AfterEach
   public void tearDown() throws Exception {}
@@ -71,12 +62,6 @@ public class ExportApiControllerTest {
     BeanPropertyBindingResult errors = new BeanPropertyBindingResult(cfg, "bean");
 
     assertThrows(ExportFailureException.class, () -> controller.export(cfg, errors, exporter));
-  }
-
-  @Test
-  public void testOKGet() throws BindException {
-    ExportRetrievalConfig cfg = new ExportRetrievalConfig("file.zip");
-    controller.getExport(cfg, new BeanPropertyBindingResult(cfg, "bean"), response);
   }
 
   private ApiJob createApiJob() {

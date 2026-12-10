@@ -228,15 +228,6 @@ describe("TreeView", () => {
         expect(screen.queryByRole("tree")).not.toBeInTheDocument();
       });
     });
-
-    test("Should show load more functionality", async () => {
-      render(<TreeViewLoading />);
-      // Just verify the component mounts with loadMore present.
-      // The actual loadMore button testing would need additional setup.
-      await waitFor(() => {
-        expect(screen.queryByRole("tree")).not.toBeInTheDocument();
-      });
-    });
   });
 
   describe("Filtering", () => {

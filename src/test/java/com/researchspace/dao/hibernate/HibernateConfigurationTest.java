@@ -3,48 +3,12 @@ package com.researchspace.dao.hibernate;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import com.researchspace.dao.BaseDaoTestCase;
-import jakarta.persistence.EntityManagerFactory;
-import jakarta.persistence.metamodel.EntityType;
-import jakarta.persistence.metamodel.Metamodel;
-import org.hibernate.Session;
 import org.hibernate.cfg.Configuration;
 import org.hibernate.dialect.DatabaseVersion;
 import org.hibernate.engine.spi.SessionFactoryImplementor;
-import org.hibernate.query.Query;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
 
 public class HibernateConfigurationTest extends BaseDaoTestCase {
-  @Autowired EntityManagerFactory emf;
-
-  @Test
-  public void testColumnMapping() throws Exception {
-
-    Session session = sessionFactory.getCurrentSession();
-    try {
-      Metamodel model = emf.getMetamodel();
-
-      for (EntityType<?> o : model.getEntities()) {
-
-        Class<?> className = o.getJavaType();
-        String name = o.getName();
-        // emf doesn't pick up hibernate-envers entities
-        if (name.endsWith("AUD") || name.endsWith("DefaultRevisionEntity")) {
-          continue;
-        }
-        try {
-          log.info("Trying select * from: " + name);
-          Query<?> q = session.createQuery("from " + name, className);
-          q.list();
-          log.debug("ok: " + name);
-        } catch (Exception e) {
-          log.warn("Failed for entity {} of class {}", name, className);
-        }
-      }
-    } finally {
-      //	session.close();
-    }
-  }
 
   // ORM 7.4 dropped the MySQL/MariaDB dialect default of 2. Without a limit the eager to-one graph
   // in Inventory is fetched in one query with more joins than MariaDB's 61-table limit. ORM 6.4

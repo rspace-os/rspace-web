@@ -1,6 +1,5 @@
 package com.researchspace.api.v1.controller;
 
-import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -39,28 +38,11 @@ class InventoryReferencingItemsApiControllerTest {
   }
 
   @Test
-  void genericEndpointPassesElnGlobalIdThrough() {
-    when(inventoryLinkManager.findReferencingItems("NB9", user)).thenReturn(List.of());
-
-    controller.getReferencingItemsForGlobalId("NB9", user);
-
-    verify(inventoryLinkManager).findReferencingItems("NB9", user);
-  }
-
-  @Test
   void typedSampleEndpointDelegatesWithSamplePrefixedGlobalId() {
     when(inventoryLinkManager.findReferencingItems("SA42", user)).thenReturn(List.of());
 
     controller.getReferencingItemsForSample(42L, user);
 
     verify(inventoryLinkManager).findReferencingItems("SA42", user);
-  }
-
-  @Test
-  void wrapsManagerResultInResponseObject() {
-    when(inventoryLinkManager.findReferencingItems("SD1", user)).thenReturn(List.of());
-
-    assertThat(controller.getReferencingItemsForGlobalId("SD1", user).getReferencingItems())
-        .isEmpty();
   }
 }

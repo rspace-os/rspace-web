@@ -94,11 +94,6 @@ describe("ImportDialog", () => {
     mockAxios.reset();
   });
 
-  test("Renders correctly", () => {
-    render(<ImportDialogStory />);
-    expect(screen.getByRole("dialog")).toBeVisible();
-  });
-
   test("Should be a dialog header banner", async () => {
     render(<ImportDialogStory />);
     const dialogHeader = await screen.findByRole("banner", {

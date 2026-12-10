@@ -31,12 +31,6 @@ public class GlobalIdentifierTest {
   }
 
   @Test
-  public void testValidSyntaxOK() {
-    new GlobalIdentifier("SD12345");
-    new GlobalIdentifier("SD12345v234");
-  }
-
-  @Test
   public void testValidSyntaxThrowsIAE() {
     assertThrows(
         IllegalArgumentException.class, () -> new GlobalIdentifier(GlobalIdPrefix.CH, null));

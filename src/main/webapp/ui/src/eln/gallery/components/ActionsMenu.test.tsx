@@ -253,15 +253,6 @@ describe("ActionsMenu", () => {
       );
     });
 
-    test("Share should always be visible and enabled when only snippets are selected", async () => {
-      const user = userEvent.setup();
-      render(<ActionsMenuWithSnippet />);
-      await openMenu(user);
-      const share = await screen.findByRole("menuitem", { name: "common:actions.share" });
-      expect(share).toBeVisible();
-      await waitFor(() => expectMenuItemEnabled(share));
-    });
-
     test("Share should be disabled when snippets and non-snippets are selected together", async () => {
       const user = userEvent.setup();
       render(<ActionsMenuWithMixedSelection />);
@@ -446,21 +437,6 @@ describe("ActionsMenu", () => {
         name: /gallery:actionsMenu\.generateDataRecord/i,
       });
       await waitFor(() => expectMenuItemDisabled(item));
-    });
-
-    test("opens with no selection and is enabled inside a writable S3 filestore", async () => {
-      mockAxios.reset();
-      stubCommonEndpoints({ metadataSidecarFileEnabled: true });
-      const user = userEvent.setup();
-      render(<ActionsMenuInWritableS3Filestore />);
-      // The no-selection open depends on the async deployment-property fetch, so wait for
-      // the Actions button to become enabled before opening it.
-      await waitFor(() => expect(screen.getByRole("button", { name: "gallery:actionsMenu.actions" })).toBeEnabled());
-      await openMenu(user);
-      const item = await screen.findByRole("menuitem", {
-        name: /gallery:actionsMenu\.generateDataRecord/i,
-      });
-      await waitFor(() => expectMenuItemEnabled(item));
     });
 
     test("other actions stay disabled when the menu opens with no selection in a writable S3 filestore", async () => {

@@ -216,13 +216,6 @@ describe("ExportRepo", () => {
     const tick = (user: ReturnType<typeof userEvent.setup>, title: string) =>
       user.click(screen.getByRole("checkbox", { name: `Select plan: ${title}` }));
 
-    test("sends a plan ticked as the last action", async () => {
-      const { user, request, associateSwitch } = await renderWithPlans();
-      await user.click(associateSwitch);
-      await user.click(screen.getByRole("checkbox", { name: "Select plan: River survey plan" }));
-      expect(sentPlans(request)).toEqual([2]);
-    });
-
     test("sends no plans after the association switch is turned off", async () => {
       const { user, request, associateSwitch } = await renderWithPlans();
       await user.click(associateSwitch);

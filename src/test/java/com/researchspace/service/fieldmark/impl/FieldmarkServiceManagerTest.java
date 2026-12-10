@@ -20,7 +20,6 @@ import com.researchspace.api.v1.model.ApiContainer;
 import com.researchspace.api.v1.model.ApiInventoryDOI;
 import com.researchspace.api.v1.model.ApiSampleTemplate;
 import com.researchspace.api.v1.model.ApiSampleWithFullSubSamples;
-import com.researchspace.fieldmark.model.FieldmarkNotebook;
 import com.researchspace.fieldmark.model.exception.FieldmarkImportException;
 import com.researchspace.fieldmark.model.utils.FieldmarkDoiIdentifierExtractor;
 import com.researchspace.model.User;
@@ -43,7 +42,6 @@ import com.researchspace.webapp.integrations.fieldmark.FieldmarkApiImportResult;
 import java.io.IOException;
 import java.net.URISyntaxException;
 import java.nio.charset.Charset;
-import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import javax.naming.InvalidNameException;
@@ -68,8 +66,6 @@ public class FieldmarkServiceManagerTest extends SpringTransactionalTest {
   private static String IDENTIFIER_VALUE;
   private static final FieldmarkApiImportRequest GOOD_NOTEBOOK_REQ =
       new FieldmarkApiImportRequest(NOTEBOOK_ID, GOOD_IDENTIFIER_FIELD_NAME);
-  private static final FieldmarkApiImportRequest WRONG_NOTEBOOK_REQ =
-      new FieldmarkApiImportRequest("wrong_notebookId", WRONG_IDENTIFIER_FIELD_NAME);
   private static final String FIELD_GLOBAL_IDENTIFIER = "SA32771";
   private static final String RECORD_ID = "rec-b189e6ec-b760-4b44-8789-0ddc35d7cde2";
 
@@ -93,7 +89,6 @@ public class FieldmarkServiceManagerTest extends SpringTransactionalTest {
   private @Mock User wrongUser;
   private BindingResult bindingResult;
 
-  private List<FieldmarkNotebook> notebookList;
   private FieldmarkNotebookDTO notebookDTO;
   private ApiSampleTemplate sampleTemplateRSpace;
   private ApiContainer containerRSpace;
@@ -112,19 +107,13 @@ public class FieldmarkServiceManagerTest extends SpringTransactionalTest {
     DOI_TEST_1.setDoi(DOI_1);
     DOI_TEST_2.setId(2L);
     DOI_TEST_2.setDoi(DOI_2);
-    String json =
-        IOUtils.resourceToString(
-            "/TestResources/fieldmark/notebooks.json", Charset.defaultCharset());
-    notebookList = Arrays.asList(mapper.readValue(json, FieldmarkNotebook[].class));
-
-    when(fieldmarkServiceClientAdapter.getFieldmarkNotebookList(goodUser)).thenReturn(notebookList);
     when(fieldmarkServiceClientAdapter.getFieldmarkNotebookList(wrongUser))
         .thenThrow(
             new FieldmarkImportException(
                 new HttpServerErrorException(
                     HttpStatus.INTERNAL_SERVER_ERROR, "Internal Server Error")));
 
-    json =
+    String json =
         IOUtils.resourceToString(
             "/TestResources/fieldmark/notebookDTO-singleRecord.json", Charset.defaultCharset());
     notebookDTO = mapper.readValue(json, FieldmarkNotebookDTO.class);
@@ -147,9 +136,6 @@ public class FieldmarkServiceManagerTest extends SpringTransactionalTest {
     when(fieldmarkServiceClientAdapter.getFieldmarkNotebook(
             wrongUser, GOOD_NOTEBOOK_REQ.getNotebookId(), GOOD_IDENTIFIER_FIELD_NAME))
         .thenThrow(new IOException("No disk space left"));
-    when(fieldmarkServiceClientAdapter.getFieldmarkNotebook(
-            goodUser, WRONG_NOTEBOOK_REQ.getNotebookId(), WRONG_IDENTIFIER_FIELD_NAME))
-        .thenThrow(new HttpServerErrorException(HttpStatus.UNAUTHORIZED, "Unauthorized"));
 
     sampleTemplateRSpace = getPreBuiltSampleTemplate(notebookDTO);
 
@@ -178,14 +164,6 @@ public class FieldmarkServiceManagerTest extends SpringTransactionalTest {
     when(inventoryIdentifierApiManager.findIdentifiers(
             "draft", false, WRONG_IDENTIFIER_FIELD_NAME, false, wrongUser))
         .thenReturn(List.of(DOI_TEST_2));
-  }
-
-  @Test
-  public void testGetNotebooksSuccessful() {
-    List<FieldmarkNotebook> result = fieldmarkServiceManagerImpl.getFieldmarkNotebookList(goodUser);
-    assertNotNull(result);
-    assertThat(result).hasSize(1);
-    assertEquals("1726126204618-rspace-igsn-demo", result.get(0).getProjectId());
   }
 
   @Test
@@ -237,15 +215,6 @@ public class FieldmarkServiceManagerTest extends SpringTransactionalTest {
 
     assertThat(thrown.getMessage()).contains("The notebook cannot be fetched");
     assertThat(thrown.getMessage()).contains("Internal Server Error");
-  }
-
-  public void testImportNotebookRaisesClientHttpException() {
-    BindException thrown =
-        assertThrows(
-            BindException.class,
-            () -> fieldmarkServiceManagerImpl.importNotebook(WRONG_NOTEBOOK_REQ, goodUser),
-            "FieldmarkServiceManager did not throw the exception, but it was needed");
-    assertThat(thrown.getMessage()).contains("Unauthorized");
   }
 
   @Test

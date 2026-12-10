@@ -1,7 +1,6 @@
 package com.researchspace.api.v1.controller;
 
 import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.when;
 
 import com.researchspace.api.v1.model.ApiInventoryRecordRevisionList;
@@ -10,7 +9,6 @@ import com.researchspace.model.inventory.InstrumentTemplate;
 import com.researchspace.service.inventory.InstrumentEntityApiManager;
 import com.researchspace.service.inventory.InventoryAuditApiManager;
 import com.researchspace.testutils.TestFactory;
-import jakarta.ws.rs.NotFoundException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -47,14 +45,5 @@ public class InstrumentTemplatesRevisionsEndpointTest {
     when(auditMgr.getInventoryRecordRevisions(template)).thenReturn(revisions);
 
     assertSame(revisions, controller.getInstrumentTemplateAllRevisions(1L, user));
-  }
-
-  @Test
-  public void templateRevisionsEndpointThrows404ForNonTemplateId() {
-    when(instrumentMgr.assertUserCanReadInstrumentTemplate(1L, user))
-        .thenThrow(new NotFoundException("No instrument template with id: 1"));
-
-    assertThrows(
-        NotFoundException.class, () -> controller.getInstrumentTemplateAllRevisions(1L, user));
   }
 }

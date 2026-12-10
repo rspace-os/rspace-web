@@ -5,7 +5,6 @@ import static java.time.Instant.now;
 import static java.time.temporal.ChronoUnit.DAYS;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.researchspace.archive.ArchivalDocument;
@@ -21,11 +20,6 @@ public class ArDocumentParserREfTest {
   @BeforeEach
   public void setUp() throws Exception {
     parserRef = new ArchivalDocumentParserRef();
-  }
-
-  @Test
-  public void testGetFileList() {
-    assertNotNull(parserRef.getFileList());
   }
 
   @Test

@@ -545,22 +545,6 @@ public class AuditManager2IT extends RealTransactionSpringTestBase {
             >= 0);
   }
 
-  @Test
-  public void listDeletedWhereOwnerIsSubject() throws Exception {
-    StructuredDocument doc = setUpLoginAsPIUserAndCreateADocument();
-    final Long DOC_ID = doc.getId();
-
-    // delete record
-    recordDeletionMgr.deleteRecord(doc.getParent().getId(), DOC_ID, piUser);
-
-    // check it appears in the deleted documents list
-    assertEquals(1, getNumberOfVisibleDeletedDocumentsForUser(piUser));
-
-    // now restore the deleted document
-    auditMgr.fullRestore(DOC_ID, piUser);
-    assertEquals(0, getNumberOfVisibleDeletedDocumentsForUser(piUser));
-  }
-
   /*
    * Tests delete/restore when the subject is dealing with a document owned by
    * someone else

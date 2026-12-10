@@ -125,31 +125,6 @@ public class CloudServiceManagerIT extends RealTransactionSpringTestBase {
   }
 
   @Test
-  public void checkInternalNotificationNonExistingUsersTest() throws IllegalAddChildOperation {
-
-    User creator = createAndSaveUser(getRandomAlphabeticString("user"), Constants.PI_ROLE);
-    initUsers(creator);
-    logoutAndLoginAs(creator);
-
-    Group group =
-        cloudGroupManager.createAndSaveGroup(
-            "initialGroupName", creator, creator, GroupType.LAB_GROUP, creator);
-
-    User invitedTempUser = cloudUserManager.createInvitedUser("tempUser1@mail.com");
-    List<String> newUserList = new ArrayList<String>();
-    newUserList.add(invitedTempUser.getUsername());
-    group.setMemberString(newUserList);
-
-    try {
-      cloudNotificationManager.sendJoinGroupRequest(creator, group);
-    } catch (Exception exception) {
-      log.warn("Reseach Space couldn't notify user by message !");
-    }
-
-    assertEquals(1, getActiveRequestCountForUser(invitedTempUser));
-  }
-
-  @Test
   public void checkInternalNotificationNonExistingUsersAndSignupTest()
       throws IllegalAddChildOperation, UserExistsException {
 

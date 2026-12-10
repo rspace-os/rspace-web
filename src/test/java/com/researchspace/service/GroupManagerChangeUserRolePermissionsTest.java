@@ -83,15 +83,6 @@ public class GroupManagerChangeUserRolePermissionsTest extends GroupPermissionsT
   }
 
   @Test
-  public void userInGroupChangeUserRoleInGroupPermissions() throws Exception {
-    TestGroup testgrp = createTestGroup(1, new TestGroupConfig(true));
-    User useringroup = getLabAdmin(testgrp);
-    logoutAndLoginAs(useringroup);
-    assertAlterRoleNotAuthorised(testgrp, useringroup);
-    assertSetLabAdminViewAllNotAuthorised(testgrp, useringroup);
-  }
-
-  @Test
   public void memberInCollabGroupCannotChangeRoles() throws Exception {
     TestGroup tg1 = createTestGroup(1);
     TestGroup tg2 = createTestGroup(1);

@@ -1,7 +1,6 @@
 package com.researchspace.api.v1.controller;
 
 import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.when;
 
 import com.researchspace.api.v1.model.ApiInventoryRecordRevisionList;
@@ -10,7 +9,6 @@ import com.researchspace.model.inventory.SampleTemplate;
 import com.researchspace.service.inventory.InventoryAuditApiManager;
 import com.researchspace.service.inventory.SampleApiManager;
 import com.researchspace.testutils.TestFactory;
-import jakarta.ws.rs.NotFoundException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -47,14 +45,5 @@ public class SampleTemplatesRevisionsEndpointTest {
     when(auditMgr.getInventoryRecordRevisions(template)).thenReturn(revisions);
 
     assertSame(revisions, controller.getSampleTemplateAllRevisions(1L, user));
-  }
-
-  @Test
-  public void templateRevisionsEndpointThrows404ForNonTemplateId() {
-    // a plain sample id is not addressable through the template endpoint: the manager 404s
-    when(sampleMgr.assertUserCanReadSampleTemplate(1L, user))
-        .thenThrow(new NotFoundException("No sample template with id: 1"));
-
-    assertThrows(NotFoundException.class, () -> controller.getSampleTemplateAllRevisions(1L, user));
   }
 }

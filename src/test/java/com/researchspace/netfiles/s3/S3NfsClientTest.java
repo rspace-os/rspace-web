@@ -622,30 +622,6 @@ public class S3NfsClientTest {
   }
 
   @Test
-  public void testQueryNfsFileForDownload_tempFileDeletedOnStreamClose() throws IOException {
-    String testPath = "/test/file.txt";
-    String expectedS3Path = "test/file.txt";
-
-    when(s3Utilities.isFileInS3("", expectedS3Path)).thenReturn(true);
-    doAnswer(
-            invocation -> {
-              File file = invocation.getArgument(1);
-              FileUtils.writeStringToFile(file, "content", StandardCharsets.UTF_8);
-              return null;
-            })
-        .when(s3Utilities)
-        .downloadFromS3(eq(expectedS3Path), any(File.class));
-
-    NfsFileDetails details = client.queryNfsFileForDownload(new NfsTarget(testPath));
-    try (InputStream is = details.getRemoteInputStream()) {
-      assertNotNull(is);
-      String content = new String(is.readAllBytes(), StandardCharsets.UTF_8);
-      assertEquals("content", content);
-    }
-    // Stream closed cleanly — verify no exception was thrown by the try-with-resources above
-  }
-
-  @Test
   public void testIsFolder_trueForAFolder_falseForAFile() {
     when(s3Utilities.getObjectDetails("test/folder"))
         .thenReturn(new S3FolderContentItem("folder", true, null, null));

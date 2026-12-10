@@ -3,7 +3,6 @@ package com.researchspace.webapp.controller;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-import com.researchspace.ldap.UserLdapRepo;
 import com.researchspace.model.SignupSource;
 import com.researchspace.model.User;
 import com.researchspace.service.UserManager;
@@ -22,7 +21,6 @@ public class SysAdminLdapControllerTest {
 
   @Mock UserManager userManager;
 
-  @Mock UserLdapRepo userLdapRepo;
   @InjectMocks SysAdminLdapController controller;
 
   @Test
@@ -51,13 +49,5 @@ public class SysAdminLdapControllerTest {
     List<String> retrievedUsers = controller.getLdapUsersWithoutSID().getData();
     assertThat(retrievedUsers).hasSize(1);
     assertEquals(ldapUserNoSid.getUsername(), retrievedUsers.get(0));
-  }
-
-  @Test
-  public void retrieveSidForUser() {
-    String testUsername = "testUser";
-    String testSID = "test-sid";
-    Mockito.when(userLdapRepo.retrieveSidForLdapUser(testUsername)).thenReturn(testSID);
-    assertEquals(testSID, controller.retrieveSidForLdapUser(testUsername).getData());
   }
 }

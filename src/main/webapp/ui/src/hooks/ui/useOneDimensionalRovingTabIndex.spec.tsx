@@ -8,12 +8,6 @@ const rovingPage = new RovingTabIndexPage();
 afterEach(cleanup);
 
 describe("useOneDimensionalRovingTabIndex", () => {
-  test("The before button is focusable", async () => {
-    render(<SimpleExample />);
-    await rovingPage.focusBeforeButton();
-    await expect.element(rovingPage.beforeButton).toHaveFocus();
-  });
-
   test("Tabbing through the roving list focusses the after button", async () => {
     render(<SimpleExample />);
     await rovingPage.focusBeforeButton();

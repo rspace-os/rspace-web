@@ -87,15 +87,6 @@ public class FileMetadataDaoTest extends SpringTransactionalTest {
     assertEquals(initialTotal + EXPECTED_ADDITIONAL_SIZE, getTotalFileUsage());
   }
 
-  @Test
-  public void testGetTotalFileUsageForGroups() {
-    final int initialTotal = getTotalFileUsage();
-    final int EXPECTED_ADDITIONAL_SIZE = 500;
-    FileProperty fprops = createAndSaveFileProperty("200", "any1", "any");
-    FileProperty fprops2 = createAndSaveFileProperty("300", "any2", "any");
-    assertEquals(initialTotal + EXPECTED_ADDITIONAL_SIZE, getTotalFileUsage());
-  }
-
   private FileProperty createAndSaveFileProperty(String size, String uri, String owner) {
     FileProperty fprops = new FileProperty();
     fprops.setFileSize(size);

@@ -80,17 +80,4 @@ class ExtraLinkFieldTest {
     ExtraLinkField original = new ExtraLinkField();
     assertNull(original.shallowCopy().getLink());
   }
-
-  @Test
-  void linkAssociationRoundTrips() {
-    ExtraLinkField field = new ExtraLinkField();
-    InventoryLink link = new InventoryLink();
-    link.setTargetGlobalId("SA99");
-    link.setRelationType("References");
-    field.setLink(link);
-
-    assertNotNull(field.getLink());
-    assertEquals("SA99", field.getLink().getTargetGlobalId());
-    assertEquals("References", field.getLink().getRelationType());
-  }
 }

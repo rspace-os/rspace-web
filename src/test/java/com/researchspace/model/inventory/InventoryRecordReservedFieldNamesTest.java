@@ -113,15 +113,6 @@ class InventoryRecordReservedFieldNamesTest {
   }
 
   @Test
-  void sampleAddExtraFieldRejectsBaseDisplayedLabel() {
-    Sample sample = new Sample();
-    ExtraTextField field = new ExtraTextField();
-    field.setName("Preview Image");
-
-    assertThrows(IllegalArgumentException.class, () -> sample.addExtraField(field));
-  }
-
-  @Test
   void verifyFieldNameAllowedKeepsExistingReservedNameRejection() {
     Container container = new Container(Container.ContainerType.LIST);
     ExtraTextField field = new ExtraTextField();

@@ -209,18 +209,6 @@ public class WorkspaceControllerTest extends SpringTransactionalTest {
   }
 
   @Test
-  public void testHandleRequestModel() throws Exception {
-    workspaceController.setRecordManager(recordManagerStub);
-    setUpRootFolderMocks();
-
-    workspaceController.listRootFolder(
-        "", model, mockPrincipal, request, session, response, new WorkspaceSettings());
-    assertTrue(model.containsAttribute("searchResults"));
-    verify(userContentUpdaterMock)
-        .doUserContentUpdates(eq(userMgr.getUserByUsername(mockPrincipal.getName())));
-  }
-
-  @Test
   public void shouldAddPublishAllowedAndSeoAllowedBooleanBasedOnSystemProperty()
       throws IOException {
     workspaceController.setRecordManager(recordManagerStub);

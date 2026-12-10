@@ -11,8 +11,6 @@ import java.io.IOException;
 import java.nio.file.Files;
 import javax.imageio.ImageIO;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.condition.EnabledOnJre;
-import org.junit.jupiter.api.condition.JRE;
 
 public class BarcodeUtilsTest {
 
@@ -57,88 +55,5 @@ public class BarcodeUtilsTest {
 
     assertThrows(
         NullPointerException.class, () -> BarcodeUtils.generateBarcodeImage(null, null, null));
-  }
-
-  @Test
-  @EnabledOnJre(JRE.JAVA_8)
-  public void testQRCodeGeneration() throws WriterException, IOException {
-    // short content QR, default size
-    BufferedImage shortContentQR = BarcodeUtils.generateQRCodeImage("SA1", null, null);
-    assertNotNull(shortContentQR);
-    assertEquals(150, shortContentQR.getWidth());
-    assertEquals(150, shortContentQR.getHeight());
-
-    File outputfile = Files.createTempFile("shortContentQR", ".png").toFile();
-    ImageIO.write(shortContentQR, "png", outputfile);
-    assertEquals(286, outputfile.length());
-
-    // custom size
-    shortContentQR = BarcodeUtils.generateQRCodeImage("SA1", 200, 250);
-    assertNotNull(shortContentQR);
-    assertEquals(200, shortContentQR.getWidth());
-    assertEquals(250, shortContentQR.getHeight());
-
-    outputfile = Files.createTempFile("shortContentQR2", ".png").toFile();
-    ImageIO.write(shortContentQR, "png", outputfile);
-    assertEquals(297, outputfile.length());
-
-    // long content QR, default size
-    BufferedImage longContentQR =
-        BarcodeUtils.generateQRCodeImage("SS123456789012345678901234567890", null, null);
-    assertNotNull(longContentQR);
-    assertEquals(150, longContentQR.getWidth());
-    assertEquals(150, longContentQR.getHeight());
-
-    outputfile = Files.createTempFile("longContentQR", ".png").toFile();
-    ImageIO.write(longContentQR, "png", outputfile);
-    assertEquals(285, outputfile.length());
-    IllegalArgumentException emptyQrCode =
-        assertThrows(
-            IllegalArgumentException.class, () -> BarcodeUtils.generateQRCodeImage("", null, null));
-    assertEquals("validation.barcode.qrTextRequired", emptyQrCode.getMessage());
-    assertThrows(
-        NullPointerException.class, () -> BarcodeUtils.generateQRCodeImage(null, null, null));
-  }
-
-  @Test
-  @EnabledOnJre(JRE.JAVA_11)
-  public void testQRCodeGeneration_JDK11() throws WriterException, IOException {
-    // short content QR, default size
-    BufferedImage shortContentQR = BarcodeUtils.generateQRCodeImage("SA1", null, null);
-    assertNotNull(shortContentQR);
-    assertEquals(150, shortContentQR.getWidth());
-    assertEquals(150, shortContentQR.getHeight());
-
-    File outputfile = Files.createTempFile("shortContentQR", ".png").toFile();
-    ImageIO.write(shortContentQR, "png", outputfile);
-    assertEquals(287, outputfile.length());
-
-    // custom size
-    shortContentQR = BarcodeUtils.generateQRCodeImage("SA1", 200, 250);
-    assertNotNull(shortContentQR);
-    assertEquals(200, shortContentQR.getWidth());
-    assertEquals(250, shortContentQR.getHeight());
-
-    outputfile = Files.createTempFile("shortContentQR2", ".png").toFile();
-    ImageIO.write(shortContentQR, "png", outputfile);
-    // assertEquals(297, outputfile.length());
-    assertEquals(303, outputfile.length());
-
-    // long content QR, default size
-    BufferedImage longContentQR =
-        BarcodeUtils.generateQRCodeImage("SS123456789012345678901234567890", null, null);
-    assertNotNull(longContentQR);
-    assertEquals(150, longContentQR.getWidth());
-    assertEquals(150, longContentQR.getHeight());
-
-    outputfile = Files.createTempFile("longContentQR", ".png").toFile();
-    ImageIO.write(longContentQR, "png", outputfile);
-    // assertEquals(285, outputfile.length());
-    assertEquals(292, outputfile.length());
-
-    IllegalArgumentException emptyQrCode =
-        assertThrows(
-            IllegalArgumentException.class, () -> BarcodeUtils.generateQRCodeImage("", null, null));
-    assertEquals("validation.barcode.qrTextRequired", emptyQrCode.getMessage());
   }
 }

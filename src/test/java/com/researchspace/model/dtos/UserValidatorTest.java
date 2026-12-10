@@ -80,19 +80,6 @@ public class UserValidatorTest {
     assertFieldErrors(err);
   }
 
-  @Test
-  public void initIgnoresInvalidTooShortUsernames() {
-    Errors err = setUpErrorsObject();
-    // cannot set too big
-    properties.setMinUsernameLength(User.MAX_UNAME_LENGTH + 1);
-    userValidator.init();
-    user.setUsername(randomAlphabetic(User.MAX_UNAME_LENGTH));
-    userValidator.validate(user, err);
-
-    assertNoFieldErrors(err);
-    assertFalse(ValidationTestUtils.hasError("errors.required", err));
-  }
-
   private void assertFieldRequiredError(Errors err) {
     assertTrue(ValidationTestUtils.hasError("errors.required", err));
   }

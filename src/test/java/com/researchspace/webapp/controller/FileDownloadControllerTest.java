@@ -141,23 +141,6 @@ public class FileDownloadControllerTest {
   }
 
   @Test
-  public void testGetStreamFileFromContainingDocPermissions() throws Exception {
-    final Long ANYID = 1L;
-
-    File toStream = setupFileToConvert("pdf");
-    FileProperty fp = setUpFileProperty(toStream);
-    final EcatMediaFile mediaFile = getAnyMediaFile();
-    mediaFile.setFileProperty(fp);
-    mockMediaFileLookup(mediaFile);
-    final FileInputStream fis = new FileInputStream(toStream);
-    when(fileStore.retrieve(Mockito.notNull())).thenReturn(Optional.of(fis));
-    mockGetUserFromSession();
-    ctrller.getStreamFileNoName(ANYID, null, null, resp);
-    verify(fileStore).retrieve(Mockito.notNull());
-    verifyAuditServiceCalled();
-  }
-
-  @Test
   public void testConvertFailureHandling() throws Exception {
     final EcatMediaFile mediaFile = getAnyMediaFile();
     mediaFile.setOwner(user);

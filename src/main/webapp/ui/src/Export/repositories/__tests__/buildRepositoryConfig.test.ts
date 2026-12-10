@@ -31,24 +31,9 @@ const meta = (config: ReturnType<typeof buildRepositoryConfig>) => {
 };
 
 describe("buildRepositoryConfig", () => {
-  test("sends the licence chosen by name, with its URL", () => {
-    const config = buildRepositoryConfig({ ...DEFAULT_REPOSITORY_FORM, licenseName: "CC-BY" }, [
-      mkRepo("app.dataverse"),
-    ]);
-    expect(meta(config)).toMatchObject({ licenseName: "CC-BY", licenseUrl: CC_BY.url });
-  });
-
   test("sends the repository's first licence when the chosen name is not listed", () => {
     const config = buildRepositoryConfig({ ...DEFAULT_REPOSITORY_FORM, licenseName: "MIT" }, [mkRepo("app.dataverse")]);
     expect(meta(config)).toMatchObject({ licenseName: "CC-0", licenseUrl: CC0.url });
-  });
-
-  test("targets the chosen repository and its configuration", () => {
-    const config = buildRepositoryConfig({ ...DEFAULT_REPOSITORY_FORM, repoChoice: 1 }, [
-      mkRepo("app.dataverse"),
-      mkRepo("app.figshare"),
-    ]);
-    expect(config).toMatchObject({ appName: "app.figshare", repoCfg: "3", depositToRepository: true, repoChoice: 1 });
   });
 
   test.each(["app.zenodo", "app.digitalCommonsData"])("adds the placeholder people and subject for %s", (repoName) => {

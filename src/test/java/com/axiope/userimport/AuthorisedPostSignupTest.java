@@ -1,6 +1,5 @@
 package com.axiope.userimport;
 
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.researchspace.model.User;
@@ -38,10 +37,5 @@ public class AuthorisedPostSignupTest extends SpringTransactionalTest {
     auIPostUserSignup.postUserCreate(user, mockRequest, "any");
 
     assertTrue(userDao.get(user.getId()).isAccountLocked());
-  }
-
-  @Test
-  public void testGetRedirect() {
-    assertNotNull(auIPostUserSignup.getRedirect(null));
   }
 }

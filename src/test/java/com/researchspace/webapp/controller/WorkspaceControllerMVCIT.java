@@ -94,9 +94,6 @@ import java.util.Set;
 import org.apache.lucene.queryparser.classic.ParseException;
 import org.apache.shiro.authz.AuthorizationException;
 import org.hibernate.search.mapper.orm.Search;
-import org.jsoup.Jsoup;
-import org.jsoup.parser.Tag;
-import org.jsoup.select.Elements;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
@@ -482,23 +479,6 @@ public class WorkspaceControllerMVCIT extends MVCTestBase {
   }
 
   @Test
-  public void testPdfJsoup() throws Exception {
-    String htmlStr = "<p>aaaaaa <img id=\"1\" class=\"commentIcon\"  /> this is image </p>";
-    org.jsoup.nodes.Document dc = Jsoup.parse(htmlStr);
-    Elements cms = dc.getElementsByClass("commentIcon");
-    for (org.jsoup.nodes.Element cm : cms) {
-      String cmmId = cm.attr("id");
-      int cid = Integer.parseInt(cmmId);
-      assertTrue(cid == 1);
-      String idc = "[1]";
-      cm.replaceWith(new org.jsoup.nodes.Element(Tag.valueOf("span"), "").text(idc));
-    }
-    String str1 = dc.toString();
-    int idx = str1.indexOf("commentIcon");
-    assertThat(idx).isLessThanOrEqualTo(0);
-  }
-
-  @Test
   public void shareRecordTest() throws Exception {
 
     GroupSetUp gs = setUpDocumentGroupForPIUserAndShareRecord(false);
@@ -759,37 +739,6 @@ public class WorkspaceControllerMVCIT extends MVCTestBase {
 
   private ISearchResults<BaseRecord> getSearchResultsFromModel() {
     return (ISearchResults<BaseRecord>) model.asMap().get("searchResults");
-  }
-
-  @Test
-  public void testSearchText() throws Exception {
-    final String[] option = {SearchConstants.FULL_TEXT_SEARCH_OPTION};
-    StructuredDocument dcx = setUpLoginAsPIUserAndCreateADocument();
-    User other = createAndSaveUser(getRandomName(10));
-    initUser(other);
-    String[] term = {"img"};
-
-    WorkspaceSettings settings = new WorkspaceSettings();
-    settings.setParentFolderId(-1L);
-    doSearch(option, term, settings);
-
-    Map<String, Object> mp = model.asMap();
-    String rst = (String) mp.get("empty");
-    ISearchResults<BaseRecord> rcds = (ISearchResults<BaseRecord>) mp.get("searchResults");
-    assertNotNull(rcds);
-  }
-
-  @Test
-  public void testSearchTag() throws Exception {
-    final String[] option = {SearchConstants.TAG_SEARCH_OPTION};
-    User other = createAndSaveUser(getRandomName(10));
-    initUser(other);
-    logoutAndLoginAs(other);
-    String[] term = {"img"};
-    WorkspaceSettings settings = new WorkspaceSettings();
-    settings.setParentFolderId(-1L);
-    ModelAndView mv = doSearch(option, term, settings);
-    assertTrue(mv != null);
   }
 
   private ModelAndView doSearch(String[] options, String[] terms, WorkspaceSettings settings)

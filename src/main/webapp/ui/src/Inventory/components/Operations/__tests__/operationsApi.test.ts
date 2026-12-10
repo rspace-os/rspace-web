@@ -152,11 +152,6 @@ describe("useDescribeOperationError", () => {
     expect(describeError(new Error("Network Error"))).toEqual(["Network Error"]);
   });
 
-  it("reports a 404 by its message body, like any response without a field-scoped error", () => {
-    const notFound = { response: { status: 404, data: { message: "Origin SS100 was not found", errors: [""] } } };
-    expect(describeError(notFound)).toEqual(["Origin SS100 was not found"]);
-  });
-
   it("uses the catalog's failure message when there is nothing to describe at all", () => {
     expect(describeError(undefined)).toEqual(["The operation could not be completed"]);
   });

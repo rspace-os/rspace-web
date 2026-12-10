@@ -5,12 +5,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.io.File;
 import java.io.IOException;
-import java.util.Collection;
 import org.apache.commons.io.FileUtils;
-import org.apache.commons.io.filefilter.FalseFileFilter;
 import org.apache.commons.io.filefilter.FileFilterUtils;
 import org.apache.commons.io.filefilter.TrueFileFilter;
-import org.apache.commons.io.filefilter.WildcardFileFilter;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -41,17 +38,6 @@ public class ZipUtilsTest {
   @AfterEach
   public void tearDown() throws Exception {
     FileUtils.deleteDirectory(EXTRACTED_FOLDER);
-  }
-
-  @Test
-  public void testFileFilter() throws IOException {
-    // get 2 files
-    assertThat(FileUtils.listFiles(ROOTFOLDER_FILE, TrueFileFilter.TRUE, null)).hasSize(2);
-    Collection dirs =
-        FileUtils.listFilesAndDirs(
-            ROOTFOLDER_FILE, FalseFileFilter.FALSE, new WildcardFileFilter("*evel1"));
-    // this includes the original direcotry
-    assertThat(dirs).hasSize(2);
   }
 
   @Test

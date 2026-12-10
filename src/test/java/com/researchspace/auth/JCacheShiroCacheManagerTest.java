@@ -38,12 +38,6 @@ class JCacheShiroCacheManagerTest {
   }
 
   @Test
-  void getCacheCreatesNewCache() {
-    Cache<String, String> cache = shiroCacheManager.getCache("eternal-cache");
-    assertNotNull(cache);
-  }
-
-  @Test
   void getCacheReturnsFunctionalCache() {
     Cache<String, String> cache = shiroCacheManager.getCache("eternal-cache");
     cache.put("key", "value");

@@ -20,14 +20,6 @@ public class FormSearchCriteriaTest {
   public void tearDown() throws Exception {}
 
   @Test
-  public void testCanSetValidSearchTerm() {
-    sc.setSearchTerm(null);
-    sc.setSearchTerm("");
-    sc.setSearchTerm(" a valid name");
-    sc.setSearchTerm(" user's name");
-  }
-
-  @Test
   public void testSearchFieldC()
       throws IllegalAccessException, InvocationTargetException, NoSuchMethodException {
     assertThat(sc.getSearchTermField2Values().keySet()).hasSize(2);
