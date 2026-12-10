@@ -81,9 +81,9 @@ describe("SidebarInfoEntrypoint", () => {
   });
 
   it("shows a chemical card in the sidebar after the same field is edited again", async () => {
-    const { editor } = mountEditor(1);
+    const first = mountEditor(1);
     await dispatch("tinymce-iframe-loaded", "#field_1_ifr");
-    await removeEditor(editor);
+    await removeEditor(first.editor);
 
     const { sidebar } = mountEditor(1);
     await dispatch("tinymce-iframe-loaded", "#field_1_ifr");
@@ -92,5 +92,6 @@ describe("SidebarInfoEntrypoint", () => {
 
     expect(await within(sidebar).findAllByRole("region", { name: "Chemical chem-1" })).toHaveLength(1);
     expect(screen.getAllByRole("region", { name: "Chemical chem-1" })).toHaveLength(1);
+    expect(first.sidebar).toBeEmptyDOMElement();
   });
 });
