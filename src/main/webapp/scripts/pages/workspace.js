@@ -434,6 +434,13 @@ var paginationEventHandler = function (source, e) {
  **/
 function getAndDisplayWorkspaceResults(url, data, onLoad = result => {
 }, onFail) {
+  // Listing a folder ends any search, so that its criteria do not reach the address bar or the saved settings
+  if (url.indexOf('/workspace/ajax/view/') > -1 && (workspaceSettings.searchMode ||
+      (workspaceSettings.options || []).length > 0 || (workspaceSettings.terms || []).length > 0)) {
+    workspaceSettings.options = [];
+    workspaceSettings.terms = [];
+    workspaceSettings.searchMode = false;
+  }
   // block page so that user knows something is loading, unless a search link already has
   if (!searchLinkPending) {
     RS.blockPage(RS.msg("legacyjs.workspace.main.loadingRecords"), false, $('.rs-working-area'));

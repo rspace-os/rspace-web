@@ -325,6 +325,77 @@ test.describe(`Workspace search operations`, () => {
     await expect(pageWorkspace.searchBar.searchInput).toHaveValue("");
   });
 
+  test(`As a user with View all on, leaving a search for Lab Groups does not bring the search back on reload`, async ({
+    page,
+    pageWorkspace,
+    clientDocuments,
+  }) => {
+    const docName = uniqueName("e2e-search-then-group-shortcut");
+    await clientDocuments.create({ name: docName });
+    await pageWorkspace.open();
+    await pageWorkspace.toolbar.switchScope("all");
+    await pageWorkspace.searchBar.search(docName);
+
+    await pageWorkspace.toolbar.clickLabGroupShortcut();
+    await expect(page).toHaveURL(/\/workspace$/);
+    await page.reload();
+
+    await expect(pageWorkspace.table.dataRows.first()).toBeVisible();
+    await expect(pageWorkspace.table.row(docName)).toBeHidden();
+    await expect(pageWorkspace.searchBar.clearSearchButton).toBeHidden();
+  });
+
+  test(`As a user, creating a folder after a search does not bring the search back on reload`, async ({
+    page,
+    pageWorkspace,
+    clientDocuments,
+  }) => {
+    const docName = uniqueName("e2e-search-then-folder-doc");
+    const folderName = uniqueName("e2e-search-then-folder");
+    await clientDocuments.create({ name: docName });
+    await pageWorkspace.open();
+    await pageWorkspace.searchBar.search(docName);
+
+    await pageWorkspace.createFolder(folderName);
+    await expect(pageWorkspace.table.row(folderName)).toBeVisible();
+    await expect(page).toHaveURL(/\/workspace$/);
+    await page.reload();
+
+    await expect(pageWorkspace.table.row(folderName)).toBeVisible();
+    await expect(pageWorkspace.searchBar.clearSearchButton).toBeHidden();
+  });
+
+  test(`As a user, Back to Workspace from Revisions after leaving a search shows my Favorites, not the search`, async ({
+    page,
+    pageWorkspace,
+    clientDocuments,
+  }) => {
+    const favouriteName = uniqueName("e2e-search-then-revisions-fav");
+    const searchedName = uniqueName("e2e-search-then-revisions-other");
+    await clientDocuments.create({ name: favouriteName });
+    await clientDocuments.create({ name: searchedName });
+    await pageWorkspace.open();
+    await pageWorkspace.searchBar.search(favouriteName);
+    await pageWorkspace.table.selectRecord(favouriteName);
+    await pageWorkspace.selectionBar.toggleFavorite();
+    await pageWorkspace.table.deselectRecord(favouriteName);
+    await pageWorkspace.searchBar.search(searchedName);
+
+    await pageWorkspace.toolbar.clickLabGroupShortcut();
+    await pageWorkspace.toolbar.toggleFilter("favorites");
+    await pageWorkspace.toolbar.switchLayout("tree");
+    await pageWorkspace.toolbar.switchLayout("list");
+    await expect(pageWorkspace.table.row(favouriteName)).toBeVisible();
+    await expect(page).toHaveURL(/\/workspace$/);
+    await pageWorkspace.table.selectRecord(favouriteName);
+    await pageWorkspace.selectionBar.clickAction("Revisions");
+    await page.getByRole("link", { name: "Back to Workspace" }).click();
+
+    await expect(pageWorkspace.table.row(favouriteName)).toBeVisible();
+    await expect(pageWorkspace.table.row(searchedName)).toBeHidden();
+    await expect(pageWorkspace.searchBar.clearSearchButton).toBeHidden();
+  });
+
   test(`As a user, a search link that cannot be run says why and leaves the search box empty`, async ({
     page,
     pageWorkspace,
