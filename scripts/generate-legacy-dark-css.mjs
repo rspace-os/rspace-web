@@ -70,7 +70,7 @@ const IGNORED = [
 const DECORATORS = ["WEB-INF/decorators/default.jsp", "WEB-INF/decorators/externalPages.jsp"];
 const TEMPLATES = [
   ...DECORATORS,
-  ...globSync("**/*.{jsp,tag,jspf,html}", {
+  ...globSync("**/*.{jsp,tag,jspf,html,htm}", {
     cwd: WEBAPP,
     exclude: (path) => /^(ui|scripts\/(bower_components|tinymce)|node_modules)(\/|$)/.test(path),
   })

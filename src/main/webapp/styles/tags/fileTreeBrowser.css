@@ -138,6 +138,7 @@
 /* fileTreeBrowser.js puts both arrows in each expander */
 .fileTreeBrowserPanel .fileTreeExpanderIcon {
     display: none;
+    pointer-events: none;
     width: 100%;
     height: 100%;
 }

@@ -204,6 +204,53 @@ test.describe("Dark mode", { tag: tags.DARK_MODE }, () => {
     });
   });
 
+  test.describe("late legacy stylesheets", () => {
+    test.use({ colorMode: "light" });
+
+    test("As a user, dismissing a message fragment leaves the shared dark stylesheets in place", async ({
+      page,
+      pageWorkspace,
+      componentColorModeMenu,
+    }) => {
+      await pageWorkspace.open();
+      await componentColorModeMenu.choose("dark");
+      await expectDarkPage(page);
+
+      // The inbox injects its stylesheet into the fragment it replaces on dismissal.
+      await page.evaluate(() => {
+        const fragment = document.createElement("div");
+        fragment.id = "e2e-message-fragment";
+        document.body.append(fragment);
+        const stylesheet = document.createElement("link");
+        stylesheet.rel = "stylesheet";
+        stylesheet.href = "/styles/messages.css";
+        fragment.append(stylesheet);
+      });
+      const fragment = page.locator("#e2e-message-fragment");
+      await expect(fragment.locator('link[href*="/styles/dark/generated/styles/messages.css"]')).toHaveCount(1);
+      await fragment.evaluate((node) => node.replaceChildren("No messages"));
+
+      await expect(page.locator("link[data-dark-mode-last]")).toHaveCount(2);
+      await expectDarkPage(page);
+    });
+
+    test("As a user, the Lab Tools dialog gets screen-only dark styles on its first theme switch", async ({
+      pageWorkspace,
+      componentColorModeMenu,
+      secondTab,
+    }) => {
+      await pageWorkspace.open();
+      await secondTab.page.goto("/scripts/externalTinymcePlugins/tools/rspaceTools.htm");
+      await expectLightMode(secondTab.page);
+
+      await componentColorModeMenu.choose("dark");
+      await expectDarkMode(secondTab.page);
+      const labToolsDark = secondTab.page.locator('link[href*="/styles/dark/generated/styles/labtools.css"]');
+      await expect(labToolsDark).toHaveAttribute("media", "screen");
+      await expect(secondTab.page.locator('link[data-dark-mode-sheet]:not([media="screen"])')).toHaveCount(0);
+    });
+  });
+
   test.describe("with an out-of-date mode cookie", () => {
     test.use({ colorMode: "dark" });
 

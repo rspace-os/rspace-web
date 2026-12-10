@@ -100,6 +100,7 @@
   function darkLink(path, last) {
     var link = document.createElement("link");
     link.rel = "stylesheet";
+    link.media = "screen";
     link.href = base + "styles/dark/" + path + query;
     link.setAttribute("data-dark-mode-sheet", "");
     if (last) link.setAttribute("data-dark-mode-last", "");
@@ -128,14 +129,16 @@
       }
     }
     var others = document.querySelectorAll('link[rel~="stylesheet"]:not([data-dark-mode-last])');
-    var tail = others.length ? others[others.length - 1] : document.head.lastChild;
+    var tail = others.length ? others[others.length - 1] : document.head;
+    var container = document.head.contains(tail) ? document.head : document.body || document.head;
     for (var k = 0; k < LAST.length; k++) {
       var lastPath = "styles/dark/" + LAST[k];
       var link = have[lastPath] || darkLink(LAST[k], true);
       have[lastPath] = link;
-      // Keep the <style>-block and hand-written rules after every stylesheet.
-      if (!link.parentNode || link.compareDocumentPosition(tail) & Node.DOCUMENT_POSITION_FOLLOWING) {
-        tail.after(link);
+      // Keep shared rules after the source stylesheets on the head or body,
+      // outside fragments that can be replaced independently.
+      if (link.parentNode !== container || link.compareDocumentPosition(tail) & Node.DOCUMENT_POSITION_FOLLOWING) {
+        container.appendChild(link);
       }
       tail = link;
     }
