@@ -47,13 +47,3 @@ export type AccessMutationFactories = {
     options?: { mutation?: UseMutationOptions<void, ErrorType<unknown>, { id: number }> },
   ) => UseMutationOptions<void, ErrorType<unknown>, { id: number }>;
 };
-
-export async function searchResourceGrantees(
-  resource: Pick<AccessResource, "grantees">,
-  id: number,
-  query: string,
-  signal?: AbortSignal,
-) {
-  const document = await resource.grantees.request(id, { q: query, limit: 20 }, { signal });
-  return document.docs;
-}
