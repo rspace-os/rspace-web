@@ -303,6 +303,9 @@ public class FileMetadataHibernate extends GenericDaoHibernate<FileProperty, Lon
     } catch (URISyntaxException e) {
       log.warn("can't parse URI: {}", fp.getAbsolutePathUri());
       return null;
+    } catch (IllegalArgumentException e) {
+      log.warn("skipping non-local file resource {}: {}", fp.getId(), e.getMessage());
+      return null;
     }
   }
 

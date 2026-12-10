@@ -255,4 +255,18 @@ public class FileMetadataDaoTest extends SpringTransactionalTest {
     assertThat(audioFile).as("expected file to exist").exists();
     assertThat(audioFile).hasSize(198658);
   }
+
+  @Test
+  public void collectFilestoreResourcesSkipsNonFileUris() {
+    User owner = createAndSaveRandomUser();
+    FileStoreRoot externalRoot =
+        new FileStoreRoot("https://files.example.test/" + getRandomName(10) + "/");
+    externalRoot.setExternal(true);
+    externalRoot = filedao.saveFileStoreRoot(externalRoot);
+    FileProperty external = setupFileProperty(owner, 10);
+    external.setRoot(externalRoot);
+    filedao.save(external);
+
+    assertThat(filedao.collectUserFilestoreResources(owner)).isEmpty();
+  }
 }
