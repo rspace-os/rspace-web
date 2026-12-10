@@ -18,6 +18,8 @@ import { useTranslation } from "react-i18next";
 import createAccentedTheme from "../../accentedTheme";
 import { ACCENT_COLOR as INVENTORY_COLOR } from "../../assets/branding/rspace/inventory";
 import AlwaysNewWindowNavigationContext from "../../components/AlwaysNewWindowNavigationContext";
+import ErrorBoundary from "../../components/ErrorBoundary";
+import Alerts from "../../Inventory/components/Alerts";
 import AnalyticsContext from "../../stores/contexts/Analytics";
 import type { ElnFieldId } from "../../stores/models/MaterialsModel";
 import useStores from "../../stores/use-stores";
@@ -29,7 +31,9 @@ export const FAB_SIZE = 48;
 const loadMaterialsDialog = () => import("./MaterialsDialog");
 const MaterialsDialog = React.lazy(loadMaterialsDialog);
 const prefetchMaterialsDialog = () => {
-  void loadMaterialsDialog();
+  loadMaterialsDialog().catch((error: unknown) => {
+    console.error("Could not prefetch the List of Materials dialog", error);
+  });
 };
 
 /**
@@ -42,9 +46,11 @@ function LazyMaterialsDialog({ open, setOpen }: { open: boolean; setOpen: (value
   if (!opened) return null;
   return (
     <ThemeProvider theme={createAccentedTheme(INVENTORY_COLOR)}>
-      <Suspense fallback={null}>
-        <MaterialsDialog open={open} setOpen={setOpen} />
-      </Suspense>
+      <ErrorBoundary topOfViewport>
+        <Suspense fallback={null}>
+          <MaterialsDialog open={open} setOpen={setOpen} />
+        </Suspense>
+      </ErrorBoundary>
     </ThemeProvider>
   );
 }
@@ -203,9 +209,11 @@ export const MaterialsListing = observer(({ elnFieldId, canEdit, fabRightPadding
     <StyledEngineProvider injectFirst enableCssLayer>
       <ThemeProvider theme={materialTheme}>
         <AlwaysNewWindowNavigationContext>
-          {materialsStore.fieldLists.has(parseInt(elnFieldId, 10)) && (
-            <MaterialsLauncher elnFieldId={parseInt(elnFieldId, 10)} fabRightPadding={fabRightPadding} />
-          )}
+          <Alerts>
+            {materialsStore.fieldLists.has(parseInt(elnFieldId, 10)) && (
+              <MaterialsLauncher elnFieldId={parseInt(elnFieldId, 10)} fabRightPadding={fabRightPadding} />
+            )}
+          </Alerts>
         </AlwaysNewWindowNavigationContext>
       </ThemeProvider>
     </StyledEngineProvider>
@@ -230,27 +238,29 @@ export const NewMaterialsListing = observer(({ elnFieldId }: NewMaterialsListing
       <StyledEngineProvider injectFirst enableCssLayer>
         <ThemeProvider theme={materialTheme}>
           <AlwaysNewWindowNavigationContext>
-            <div className="bootstrap-custom-flat">
-              {/** biome-ignore lint/a11y/useButtonType: initial biome migration */}
-              <button
-                className="btn btn-default"
-                style={{
-                  float: "right",
-                  marginRight: "8px",
-                }}
-                onMouseEnter={prefetchMaterialsDialog}
-                onFocus={prefetchMaterialsDialog}
-                onClick={({ currentTarget }) => {
-                  trackEvent("user:create:list_of_materials");
-                  setShowDialog(true);
-                  currentTarget.blur();
-                  materialsStore.newListOfMaterials(parseInt(elnFieldId, 10));
-                }}
-              >
-                {t("materialsListing.launcher.newList")}
-              </button>
-              <LazyMaterialsDialog open={showDialog} setOpen={setShowDialog} />
-            </div>
+            <Alerts>
+              <div className="bootstrap-custom-flat">
+                {/** biome-ignore lint/a11y/useButtonType: initial biome migration */}
+                <button
+                  className="btn btn-default"
+                  style={{
+                    float: "right",
+                    marginRight: "8px",
+                  }}
+                  onMouseEnter={prefetchMaterialsDialog}
+                  onFocus={prefetchMaterialsDialog}
+                  onClick={({ currentTarget }) => {
+                    trackEvent("user:create:list_of_materials");
+                    setShowDialog(true);
+                    currentTarget.blur();
+                    materialsStore.newListOfMaterials(parseInt(elnFieldId, 10));
+                  }}
+                >
+                  {t("materialsListing.launcher.newList")}
+                </button>
+                <LazyMaterialsDialog open={showDialog} setOpen={setShowDialog} />
+              </div>
+            </Alerts>
           </AlwaysNewWindowNavigationContext>
         </ThemeProvider>
       </StyledEngineProvider>
