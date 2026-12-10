@@ -415,8 +415,7 @@ public class MediaManagerImpl implements MediaManager {
       media =
           withStagedCopy(
               inputStream,
-              "tmp_file_upload_" + originalFileName,
-              "." + extension,
+              extension,
               tempFile -> {
                 FileProperty fp;
                 try (FileInputStream tempFileStream = new FileInputStream(tempFile)) {
@@ -548,8 +547,7 @@ public class MediaManagerImpl implements MediaManager {
       newFileProperty =
           withStagedCopy(
               inputStream,
-              "originalFileName",
-              "." + media.getExtension(),
+              media.getExtension(),
               tempFile -> {
                 FileProperty fp;
                 try (FileInputStream tempFileStream = new FileInputStream(tempFile)) {
@@ -602,14 +600,20 @@ public class MediaManagerImpl implements MediaManager {
     T apply(File staged) throws IOException;
   }
 
+  private static final List<String> STAGING_EXTENSIONS =
+      List.of("tif", "tiff", "jpeg", "jpg", "gif", "png", "bmp");
+
   /**
    * Copies {@code in} into a new file in the secure temp directory, runs {@code action} on it and
    * then deletes the file, also when the action fails.
    */
-  <T> T withStagedCopy(InputStream in, String prefix, String suffix, StagedFileAction<T> action)
+  <T> T withStagedCopy(InputStream in, String extension, StagedFileAction<T> action)
       throws IOException {
     File staged =
-        File.createTempFile(prefix, suffix, IoUtils.createOrGetSecureTempDirectory().toFile());
+        File.createTempFile(
+            "rspaceUpload",
+            stagingSuffix(extension),
+            IoUtils.createOrGetSecureTempDirectory().toFile());
     try {
       try (FileOutputStream fos = new FileOutputStream(staged)) {
         IOUtils.copy(in, fos);
@@ -622,6 +626,16 @@ public class MediaManagerImpl implements MediaManager {
         log.warn("Could not delete staging file {}", staged, e);
       }
     }
+  }
+
+  /** Keeps user-supplied names out of the staging path: only a known image extension is used. */
+  static String stagingSuffix(String extension) {
+    for (String known : STAGING_EXTENSIONS) {
+      if (known.equalsIgnoreCase(extension)) {
+        return "." + known;
+      }
+    }
+    return ".tmp";
   }
 
   private boolean isNewFileExtensionAllowed(String oldExtension, String newExtension) {
