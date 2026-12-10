@@ -8,7 +8,12 @@ import java.util.Objects;
  */
 public final class UserSearchScope {
 
-  /** The kinds of scope; each has a fixed query restriction. */
+  /**
+   * The kinds of scope; each has a fixed query restriction. The audit trail autocomplete uses
+   * {@link #ALL_ENABLED}, {@link #COMMUNITY}, {@link #PI_OF} and {@link #SELF}; the run-as
+   * autocomplete uses {@link #ALL_ANY_STATUS} and {@link #COMMUNITY_ANY_STATUS}, which keep
+   * disabled users.
+   */
   public enum Kind {
     /** Every enabled user except the anonymous user. */
     ALL_ENABLED,
@@ -17,7 +22,11 @@ public final class UserSearchScope {
     /** Members, enabled or not, of every lab group where one user is PI. */
     PI_OF,
     /** One user. */
-    SELF
+    SELF,
+    /** Every user, enabled or not, the anonymous user included. */
+    ALL_ANY_STATUS,
+    /** Members, enabled or not, of the lab groups in one community. */
+    COMMUNITY_ANY_STATUS
   }
 
   private final Kind kind;
@@ -48,11 +57,24 @@ public final class UserSearchScope {
     return new UserSearchScope(Kind.SELF, Objects.requireNonNull(userId));
   }
 
+  /** Every user, enabled or not, the anonymous user included. */
+  public static UserSearchScope allAnyStatus() {
+    return new UserSearchScope(Kind.ALL_ANY_STATUS, null);
+  }
+
+  /** Members, enabled or not, of the lab groups in the community with this id. */
+  public static UserSearchScope communityAnyStatus(Long communityId) {
+    return new UserSearchScope(Kind.COMMUNITY_ANY_STATUS, Objects.requireNonNull(communityId));
+  }
+
   public Kind getKind() {
     return kind;
   }
 
-  /** The community or user id the scope is restricted to; null for {@link Kind#ALL_ENABLED}. */
+  /**
+   * The community or user id the scope is restricted to; null for {@link Kind#ALL_ENABLED} and
+   * {@link Kind#ALL_ANY_STATUS}.
+   */
   public Long getId() {
     return id;
   }

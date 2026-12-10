@@ -96,6 +96,11 @@ public class UserDaoHibernate extends GenericDaoHibernate<User, Long> implements
           + " or lower(u.tagsJsonString) like :term)";
 
   private static final String SCOPE_ID = "scopeId";
+
+  /** The order of {@link #searchUsers(String)}, made total; every column is selected. */
+  private static final String NAME_ASCENDING =
+      " order by u.lastName asc, u.firstName asc, u.username asc, u.id";
+
   private static final String ORDER_BY_QUERY_FORMAT = " order by u.%s %s";
   private static final String ENABLED = "enabled";
   private static final String EMAIL = "email";
@@ -1041,6 +1046,17 @@ public class UserDaoHibernate extends GenericDaoHibernate<User, Long> implements
       case SELF:
         from = " from User u where u.id = :scopeId";
         orderBy = "";
+        break;
+      case ALL_ANY_STATUS:
+        from = " from User u where 1 = 1";
+        orderBy = NAME_ASCENDING;
+        break;
+      case COMMUNITY_ANY_STATUS:
+        distinct = true;
+        from =
+            " from User u join u.userGroups ug join ug.group g join g.communities c"
+                + " where c.id = :scopeId";
+        orderBy = NAME_ASCENDING;
         break;
       default:
         throw new IllegalArgumentException("Unknown scope " + scope.getKind());
