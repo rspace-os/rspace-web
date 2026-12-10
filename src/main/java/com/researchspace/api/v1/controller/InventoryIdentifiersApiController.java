@@ -198,12 +198,24 @@ public class InventoryIdentifiersApiController extends BaseApiInventoryControlle
   }
 
   @Override
-  public boolean testPidinstConnection(User user) {
-    // route to whichever PIDINST provider is currently enabled
-    if (b2instConnector.isConfiguredAndEnabled()) {
-      return b2instConnector.testConnection();
+  public boolean testPidinstConnection(
+      @RequestParam(name = "provider", required = false) IdentifierType provider, User user) {
+    if (provider == null) {
+      provider =
+          b2instConnector.isConfiguredAndEnabled()
+              ? IdentifierType.PIDINST_B2INST
+              : IdentifierType.PIDINST_DATACITE;
     }
-    return dataCiteConnector.testDataCiteConnection(InventorySettingType.PIDINST);
+    return switch (provider) {
+      case PIDINST_B2INST ->
+          b2instConnector.isConfiguredAndEnabled() && b2instConnector.testConnection();
+      case PIDINST_DATACITE ->
+          dataCiteConnector.isDataCiteConfiguredAndEnabled(InventorySettingType.PIDINST)
+              && dataCiteConnector.testDataCiteConnection(InventorySettingType.PIDINST);
+      default ->
+          throw new IllegalArgumentException(
+              getMessage("errors.identifierProvider.unsupported", new Object[] {provider}));
+    };
   }
 
   @Override
