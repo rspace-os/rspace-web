@@ -24,11 +24,15 @@ import java.sql.Connection;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import liquibase.changelog.ChangeLogParameters;
 import liquibase.database.DatabaseFactory;
 import liquibase.database.jvm.JdbcConnection;
 import liquibase.parser.ChangeLogParserFactory;
 import liquibase.resource.ClassLoaderResourceAccessor;
+import org.apache.shiro.SecurityUtils;
 import org.hibernate.envers.AuditReader;
 import org.hibernate.envers.AuditReaderFactory;
 import org.junit.jupiter.api.AfterEach;
@@ -330,6 +334,64 @@ public class FormFieldsSaveIT extends RealTransactionSpringTestBase {
     permit.setFieldKey(originalKeys.get(1));
     permit.setDisplayRule(showWhen(originalKeys.get(0), "Yes"));
     formMgr.editForm(formId, definition(gmo, permit), user, anySessionTracker());
+  }
+
+  @Test
+  public void overlappingSavesFromOneAccountCannotCommitARuleCycle() throws Exception {
+    String keyA = UUID.randomUUID().toString();
+    String keyB = UUID.randomUUID().toString();
+    RSForm form = formMgr.create(user);
+    form =
+        formMgr.saveFields(
+            form.getId(),
+            List.of(
+                new FormFieldSaveItem(null, "Radio", keyA, null, radio("A")),
+                new FormFieldSaveItem(null, "Radio", keyB, null, radio("B"))),
+            user);
+    Long formId = form.getId();
+    List<Long> ids = activeFields(form).stream().map(FieldForm::getId).toList();
+
+    // the second save reads the form before the first one commits
+    openTransaction();
+    RSForm read = formMgr.get(formId, user);
+    read.getFieldForms().size();
+
+    // the first save, from the same account in another request, adds A shown when B is Yes
+    Callable<RSForm> firstSave =
+        SecurityUtils.getSubject()
+            .associateWith(
+                () ->
+                    formMgr.saveFields(
+                        formId,
+                        List.of(
+                            new FormFieldSaveItem(
+                                ids.get(0), "Radio", null, showWhen(keyB, "Yes"), radio("A")),
+                            new FormFieldSaveItem(ids.get(1), "Radio", null, null, radio("B"))),
+                        user));
+    ExecutorService otherRequest = Executors.newSingleThreadExecutor();
+    try {
+      otherRequest.submit(firstSave).get();
+    } finally {
+      otherRequest.shutdown();
+    }
+
+    // the second save adds B shown when A is Yes; with the first save, that is a cycle
+    List<FormFieldSaveItem> secondSave =
+        List.of(
+            new FormFieldSaveItem(ids.get(0), "Radio", null, null, radio("A")),
+            new FormFieldSaveItem(ids.get(1), "Radio", null, showWhen(keyA, "Yes"), radio("B")));
+    FormFieldsValidationException e =
+        assertThrows(
+            FormFieldsValidationException.class,
+            () -> formMgr.saveFields(formId, secondSave, user));
+    getTxMger().rollback(status);
+    assertThat(e.getErrors()).anySatisfy(msg -> assertThat(msg).contains("another save"));
+
+    doInTransaction(
+        () -> {
+          assertEquals(rule(keyB, "Yes"), formMgr.getField(ids.get(0)).getDisplayRule());
+          assertNull(formMgr.getField(ids.get(1)).getDisplayRule());
+        });
   }
 
   private void runChangeSet(String id) throws Exception {
