@@ -1,10 +1,10 @@
 package com.researchspace.webapp.controller;
 
 import static java.util.concurrent.TimeUnit.SECONDS;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
-import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -57,6 +57,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 public class RevokedShareFirstReadMVCIT extends MVCTestBase {
 
   private static final String BY_POSITION = "/journal/ajax/retrieveEntry/{nb}/1/0";
+  private static final String E1_TEXT = "RevokedEntryFieldText";
 
   @Autowired private PlatformTransactionManager txManager;
 
@@ -140,23 +141,13 @@ public class RevokedShareFirstReadMVCIT extends MVCTestBase {
   }
 
   private Long journalEntryId(String url) throws Exception {
-    MvcResult result =
-        mockMvc
-            .perform(get(url, notebook.getId()).principal(new MockPrincipal(reader.getUsername())))
-            .andReturn();
-    return getFromJsonResponseBody(result, JournalEntry.class).getId();
+    return getFromJsonResponseBody(journalRequest(url), JournalEntry.class).getId();
   }
 
-  /** The returned entry's ID, or null for an empty response or an entry without an ID. */
-  private Long journalEntryIdOrNull(String url) throws Exception {
-    MvcResult result =
-        mockMvc
-            .perform(get(url, notebook.getId()).principal(new MockPrincipal(reader.getUsername())))
-            .andReturn();
-    if (result.getResponse().getContentAsString().isEmpty()) {
-      return null;
-    }
-    return getFromJsonResponseBody(result, JournalEntry.class).getId();
+  private MvcResult journalRequest(String url) throws Exception {
+    return mockMvc
+        .perform(get(url, notebook.getId()).principal(new MockPrincipal(reader.getUsername())))
+        .andReturn();
   }
 
   private List<Long> historyIds(MockHttpSession session) throws Exception {
@@ -183,12 +174,68 @@ public class RevokedShareFirstReadMVCIT extends MVCTestBase {
     assertEquals(e2.getId(), journalEntryId(BY_POSITION));
   }
 
+  /**
+   * On this base a by-ID request for an entry the reader cannot read reaches the not-found branch,
+   * which unboxes a null position modifier. That NPE is the only accepted failure; a successful
+   * fallback must return the first readable entry, e0. Either way e1's content is not served.
+   */
   @Test
   public void journalByIdFirstReadAfterRevoke() throws Exception {
+    logoutAndLoginAs(owner);
+    StructuredDocument withFields = recordMgr.getRecordWithFields(e1.getId(), owner).asStrucDoc();
+    mvcUtils.doAutosaveAndSaveMVC(withFields.getFields().get(0), E1_TEXT, owner, mockMvc);
+    logoutAndLoginAs(reader);
     String byId = "/journal/ajax/retrieveEntryById/{nb}/" + e1.getId();
-    assertEquals(e1.getId(), journalEntryId(byId));
+    MvcResult primed = journalRequest(byId);
+    assertEquals(e1.getId(), getFromJsonResponseBody(primed, JournalEntry.class).getId());
+    assertThat(primed.getResponse().getContentAsString()).contains(E1_TEXT);
+
     revokeAsOwner(e1Share);
-    assertNotEquals(e1.getId(), journalEntryIdOrNull(byId));
+
+    MvcResult first = journalRequest(byId);
+    assertThat(first.getResponse().getContentAsString()).doesNotContain(E1_TEXT);
+    if (first.getResolvedException() != null) {
+      NullPointerException notFound =
+          assertInstanceOf(NullPointerException.class, first.getResolvedException());
+      StackTraceElement thrownAt = notFound.getStackTrace()[0];
+      assertEquals(JournalController.class.getName(), thrownAt.getClassName());
+      assertEquals("retrieveEntryByRecordIdOrPosition", thrownAt.getMethodName());
+    } else {
+      assertEquals(e0.getId(), getFromJsonResponseBody(first, JournalEntry.class).getId());
+    }
+  }
+
+  @Test
+  public void firstRoleCheckAfterPiRevokeSeesTheDemotion() throws Exception {
+    assertFirstRoleCheckAfterPiRevoke(true);
+  }
+
+  @Test
+  public void firstRoleCheckAfterPiRevokeAddsTheMissingUserRole() throws Exception {
+    assertFirstRoleCheckAfterPiRevoke(false);
+  }
+
+  /**
+   * A PI's subject caches its roles, then another user's {@code UserManager.revokeGlobalPiRole}
+   * commits. The subject's first role check afterwards must see the demotion and the user role.
+   */
+  private void assertFirstRoleCheckAfterPiRevoke(boolean hadUserRole) throws Exception {
+    User pi = createAndSaveUser(getRandomAlphabeticString("pi"), Constants.PI_ROLE);
+    if (!hadUserRole) {
+      User withoutUserRole = userMgr.getUserByUsername(pi.getUsername(), true);
+      assertTrue(withoutUserRole.removeRole(roleMgr.getRole(Constants.USER_ROLE)));
+      userMgr.save(withoutUserRole);
+    }
+    logoutAndLoginAs(pi);
+    Subject piSubject = SecurityUtils.getSubject();
+    assertTrue(piSubject.hasRole(Constants.PI_ROLE));
+    assertEquals(hadUserRole, piSubject.hasRole(Constants.USER_ROLE));
+
+    asUserOnOtherThread(
+        owner, () -> userMgr.revokeGlobalPiRole(userMgr.getUserByUsername(pi.getUsername(), true)));
+
+    assertFalse(piSubject.hasRole(Constants.PI_ROLE), "the first check kept the PI role");
+    assertTrue(piSubject.hasRole(Constants.USER_ROLE), "the first check lacks the user role");
   }
 
   @Test
