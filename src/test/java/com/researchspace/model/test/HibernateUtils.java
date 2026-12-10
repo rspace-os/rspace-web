@@ -67,6 +67,11 @@ public class HibernateUtils {
     settings.put(Environment.SHOW_SQL, System.getProperty("hibernate.show_sql", "false"));
     settings.put(Environment.CURRENT_SESSION_CONTEXT_CLASS, "thread");
     settings.put(Environment.HBM2DDL_AUTO, "create-drop");
+    // Off, as in the Spring test contexts: these tests do not exercise caching, and without
+    // ehcache.xml Hibernate warns for every cached entity.
+    settings.put(Environment.USE_SECOND_LEVEL_CACHE, "false");
+    settings.put(
+        Environment.CACHE_REGION_FACTORY, "org.hibernate.cache.internal.NoCachingRegionFactory");
     configuration.setProperties(settings);
     return configuration;
   }
