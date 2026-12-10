@@ -17,18 +17,13 @@ export const PREFERENCES: { [pref: string]: symbol } = {
   SYSADMIN_USERS_TABLE_COLUMNS: Symbol.for("SYSADMIN_USERS_TABLE_COLUMNS"),
 };
 
+type PreferenceEntry = { value: unknown; time: number };
+
 type UiPreferencesContextType = {
   uiPreferences: { [key in keyof typeof PREFERENCES]: unknown };
   setUiPreferences: React.Dispatch<React.SetStateAction<{ [key in keyof typeof PREFERENCES]: unknown } | null>>;
+  savePreference: (key: string, entry: PreferenceEntry) => Promise<void>;
 };
-
-const DEFAULT_UI_PREFERENCES_CONTEXT: UiPreferencesContextType = {
-  uiPreferences: mapValues(PREFERENCES, () => null),
-  setUiPreferences: () => {},
-};
-
-const UiPreferencesContext: React.Context<UiPreferencesContextType> =
-  React.createContext(DEFAULT_UI_PREFERENCES_CONTEXT);
 
 export async function fetchPreferences(): Promise<UiPreferencesContextType["uiPreferences"] | ""> {
   const { data } = await axios.get<UiPreferencesContextType["uiPreferences"] | "">(
@@ -36,6 +31,34 @@ export async function fetchPreferences(): Promise<UiPreferencesContextType["uiPr
   );
   return data;
 }
+
+/*
+ * The server stores all UI preferences as one JSON value, so saving one is a read-modify-write:
+ * the latest preferences are fetched (another tab may have changed them) and the whole value is
+ * written back.
+ */
+async function savePreference(key: string, entry: PreferenceEntry): Promise<void> {
+  const preferences = await fetchPreferences();
+  const formData = new FormData();
+  formData.append("preference", "UI_JSON_SETTINGS");
+  formData.append(
+    "value",
+    JSON.stringify({
+      ...(typeof preferences === "object" ? preferences : {}),
+      [key]: entry,
+    }),
+  );
+  await axios.post<unknown>("/userform/ajax/preference", formData);
+}
+
+const DEFAULT_UI_PREFERENCES_CONTEXT: UiPreferencesContextType = {
+  uiPreferences: mapValues(PREFERENCES, () => null),
+  setUiPreferences: () => {},
+  savePreference,
+};
+
+const UiPreferencesContext: React.Context<UiPreferencesContextType> =
+  React.createContext(DEFAULT_UI_PREFERENCES_CONTEXT);
 
 /**
  * This page-wide contexts fetches the UI Preferences and makes the current
@@ -48,6 +71,14 @@ export async function fetchPreferences(): Promise<UiPreferencesContextType["uiPr
  */
 export function UiPreferences({ children }: { children: React.ReactNode }): React.ReactNode {
   const [uiPreferences, setUiPreferences] = React.useState<UiPreferencesContextType["uiPreferences"] | null>(null);
+  // The tail of the save queue. Saves run one after another, as two overlapping read-modify-writes
+  // (such as the sort order and the sort field changed by one click) would each drop the other's change.
+  const lastSave = React.useRef<Promise<void>>(Promise.resolve());
+  const queueSave = (key: string, entry: PreferenceEntry): Promise<void> => {
+    const save = lastSave.current.then(() => savePreference(key, entry));
+    lastSave.current = save.catch(() => {});
+    return save;
+  };
 
   React.useEffect(() => {
     void fetchPreferences()
@@ -69,7 +100,7 @@ export function UiPreferences({ children }: { children: React.ReactNode }): Reac
    */
   if (!uiPreferences) return null;
   return (
-    <UiPreferencesContext.Provider value={{ uiPreferences, setUiPreferences }}>
+    <UiPreferencesContext.Provider value={{ uiPreferences, setUiPreferences, savePreference: queueSave }}>
       {children}
     </UiPreferencesContext.Provider>
   );
@@ -94,7 +125,7 @@ export default function useUiPreference<T>(
     defaultValue: T;
   },
 ): UseState<T> {
-  const { uiPreferences, setUiPreferences } = React.useContext(UiPreferencesContext);
+  const { uiPreferences, setUiPreferences, savePreference } = React.useContext(UiPreferencesContext);
   const key = Symbol.keyFor(preference);
   let v = opts.defaultValue;
   if (key && typeof uiPreferences[key] !== "undefined") {
@@ -119,24 +150,9 @@ export default function useUiPreference<T>(
       });
 
       if (!key) return;
-      void (async () => {
-        const preferences = await fetchPreferences();
-        const formData = new FormData();
-        formData.append("preference", "UI_JSON_SETTINGS");
-        formData.append(
-          "value",
-          JSON.stringify({
-            ...(typeof preferences === "object" ? preferences : {}),
-            [key]: {
-              value: newValue,
-              // we save the time so that we have the option of implementing an
-              // eviction polciy in the future
-              time: Date.now(),
-            },
-          }),
-        );
-        await axios.post<unknown>("/userform/ajax/preference", formData);
-      })();
+      // we save the time so that we have the option of implementing an
+      // eviction polciy in the future
+      void savePreference(key, { value: newValue, time: Date.now() });
     },
   ];
 }
