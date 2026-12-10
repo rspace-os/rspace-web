@@ -113,6 +113,8 @@
     <bean id="labGroupStorageAlertCheck" class="org.springframework.scheduling.quartz.MethodInvokingJobDetailFactoryBean">
         <property name="targetObject" ref="labGroupStorageAlertManager" />
         <property name="targetMethod" value="checkLabGroups" />
+        <!-- Prevent overlapping executions (e.g., cron run overlapping with threshold-triggered run) -->
+        <property name="concurrent" value="false" />
     </bean>
 
     <bean id="cronTrigger2" class="org.springframework.scheduling.quartz.CronTriggerFactoryBean">
