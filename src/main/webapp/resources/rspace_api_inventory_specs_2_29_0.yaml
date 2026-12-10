@@ -3998,11 +3998,21 @@ paths:
 
   '/identifiers/testPidinstConnection':
     get:
-      summary: Test connection settings saved for the DataCite PIDINST integration
+      summary: Test connection settings saved for a PIDINST integration
       description: >
-        Test connection settings saved for the DataCite PIDINST integration
+        Test connection settings saved for a PIDINST integration. With `provider`, only that
+        provider is tested, and the result is false when it is not configured and enabled.
+        Without it, the enabled provider is tested, falling back to DataCite.
       tags:
         - External Identifiers
+      parameters:
+        - name: provider
+          in: query
+          required: false
+          description: The PIDINST provider to test.
+          schema:
+            type: string
+            enum: [PIDINST_DATACITE, PIDINST_B2INST]
       responses:
         "200":
           description: boolean saying whether connection was successful
