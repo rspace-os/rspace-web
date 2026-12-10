@@ -11,6 +11,7 @@ import com.researchspace.api.v1.model.ApiSampleWithFullSubSamples;
 import com.researchspace.api.v1.model.ApiSubSample;
 import com.researchspace.core.util.MediaUtils;
 import com.researchspace.core.util.imageutils.ImageUtils;
+import com.researchspace.model.AccessControl;
 import com.researchspace.model.PaginationCriteria;
 import com.researchspace.model.User;
 import com.researchspace.model.core.GlobalIdentifier;
@@ -60,7 +61,7 @@ public class ContentInitializerForDevRunManager extends AbstractContentInitializ
 
   // default record/folder names
   public static final String EXAMPLE_EXPERIMENT_RECORD_NAME = "Experiment 1";
-  private static final String EXAMPLE_SELENIUM_RECORD_NAME = "Editable2";
+  static final String EXAMPLE_SELENIUM_RECORD_NAME = "Editable2";
   private static final String LAB_BOOK_FOLDER_NAME = "Lab Book";
   public static final String OTHER_DATA_FOLDER_NAME = "Other Data";
   public static final String EXAMPLE_BASIC_SAMPLE_NAME = "Basic Sample";
@@ -140,10 +141,10 @@ public class ContentInitializerForDevRunManager extends AbstractContentInitializ
     if (formDao.getBasicDocumentForm() == null) {
       addStandardForms(u);
     }
-    // Any current form with the name counts, whoever owns it, as run's Experiment check does.
+    // Only shared forms count: a user's private form with a built-in's name mustn't block it.
     Set<String> names =
         formDao.getAll().stream()
-            .filter(RSForm::isCurrent)
+            .filter(f -> f.isCurrent() && isWorldReadable(f))
             .map(RSForm::getName)
             .collect(Collectors.toSet());
     for (IBuiltinContent builtin : newBuiltInForms()) {
@@ -433,11 +434,22 @@ public class ContentInitializerForDevRunManager extends AbstractContentInitializ
     }
   }
 
+  private static boolean isWorldReadable(RSForm form) {
+    return AccessControl.isAllowed(
+        form.getAccessControl().getWorldPermissionType(), PermissionType.READ);
+  }
+
+  /** Prefers the shared form; legacy run may have only a user's form with this name. */
   private RSForm getCurrentFormByName(List<RSForm> forms, String name) {
-    RSForm form =
+    List<RSForm> current =
         forms.stream()
             .filter(f -> f.getName().equals(name) && f.isCurrent())
+            .collect(Collectors.toList());
+    RSForm form =
+        current.stream()
+            .filter(ContentInitializerForDevRunManager::isWorldReadable)
             .findFirst()
+            .or(() -> current.stream().findFirst())
             .orElseThrow(
                 () ->
                     new IllegalStateException(

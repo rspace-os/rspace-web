@@ -2,6 +2,7 @@ package com.researchspace.service.impl;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.researchspace.dao.FormDao;
@@ -10,6 +11,7 @@ import com.researchspace.model.User;
 import com.researchspace.model.field.Field;
 import com.researchspace.model.field.FieldType;
 import com.researchspace.model.inventory.SampleTemplate;
+import com.researchspace.model.permissions.PermissionType;
 import com.researchspace.model.record.BaseRecord;
 import com.researchspace.model.record.RSForm;
 import com.researchspace.model.record.StructuredDocument;
@@ -175,6 +177,42 @@ public class ContentInitializerBuiltInsIT extends RealTransactionSpringTestBase 
 
       assertAllRequiredContentExists(user);
       assertEquals(1, currentFormCount("Selenium"));
+    } finally {
+      restoreForms("Selenium", hidden);
+    }
+  }
+
+  @Test
+  public void userFormWithBuiltInNameNeitherBlocksNorReplacesSharedForm() throws Exception {
+    initNewUser();
+    // An existing database with no shared Selenium form, where a user has a private one.
+    List<Long> hidden = hideCurrentForms("Selenium");
+    User formOwner = createAndSaveUser(getRandomAlphabeticString("formOwner"));
+    Long privateFormId =
+        doInTransaction(
+            () -> {
+              RSForm form =
+                  recordFactory.createFormForSeleniumTests("Selenium", "private", formOwner);
+              formDaoBean.save(form);
+              return form.getId();
+            });
+    try {
+      User user = initNewUser();
+
+      doInTransaction(
+          () -> {
+            RSForm used =
+                folderDao.getChildren(folderDao.getRootRecordForUser(user)).stream()
+                    .filter(
+                        r ->
+                            ContentInitializerForDevRunManager.EXAMPLE_SELENIUM_RECORD_NAME.equals(
+                                r.getName()))
+                    .map(r -> ((StructuredDocument) r).getForm())
+                    .findFirst()
+                    .orElseThrow();
+            assertNotEquals(privateFormId, used.getId());
+            assertEquals(PermissionType.READ, used.getAccessControl().getWorldPermissionType());
+          });
     } finally {
       restoreForms("Selenium", hidden);
     }
