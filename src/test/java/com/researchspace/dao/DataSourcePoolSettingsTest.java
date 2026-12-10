@@ -23,6 +23,7 @@ class DataSourcePoolSettingsTest {
     assertTrue(
         dataSource.getTimeBetweenEvictionRunsMillis() > 0,
         "testWhileIdle only runs when the evictor runs");
+    assertEquals(-1, dataSource.getNumTestsPerEvictionRun(), "every idle connection, every run");
     assertTrue(dataSource.getValidationQueryTimeout() > 0);
   }
 
