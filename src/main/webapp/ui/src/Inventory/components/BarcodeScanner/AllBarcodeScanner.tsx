@@ -8,7 +8,7 @@ import type { Barcode, BarcodeFormat } from "../../../util/barcode";
 import BarcodeScannerSkeleton, { type BarcodeInput } from "./BarcodeScannerSkeleton";
 
 // scan once per second
-const SCAN_INTERVAL = 1000;
+export const SCAN_INTERVAL = 1000;
 
 const supportedFormats: Array<BarcodeFormat> = [
   "aztec",
@@ -41,12 +41,14 @@ declare global {
 }
 
 type AllBarcodeScannerArgs = {
+  open: boolean;
   onClose: () => void;
   onScan: (scannedBarcodeInput: BarcodeInput) => void;
   cameraErrorMessage?: string;
 };
 
 export default function AllBarcodeScanner({
+  open,
   onClose,
   onScan,
   cameraErrorMessage,
@@ -60,78 +62,82 @@ export default function AllBarcodeScanner({
 
   const videoElem = useRef<HTMLVideoElement | null>(null);
 
-  let barcodeDetector: BarcodeDetector;
-  let detectionInterval: number;
-  let stream: MediaStream;
-
-  /* check for API support in browser, init browser's BarcodeDetector */
-  if ("BarcodeDetector" in window) {
-    barcodeDetector = new window.BarcodeDetector({
-      formats: supportedFormats,
-    });
-  }
-
-  async function startScanner(videoEl: HTMLVideoElement) {
-    try {
-      /* start video detector / stream */
-      stream = await navigator.mediaDevices?.getUserMedia({
-        video: {
-          facingMode: { ideal: "environment" },
-        },
-        audio: false,
-      });
-      if (videoEl) {
-        /* assign stream as media source object */
-        videoEl.srcObject = stream;
-        await videoEl.play();
-      }
-
-      /* check (browser) support (also done in parent conditional) */
-      if (barcodeDetector) {
-        detectionInterval = window.setInterval(() => {
-          void (async () => {
-            if (!videoEl) throw new TypeError("videoEl must not be null");
-            const barcodes: Array<Barcode> = await barcodeDetector.detect(videoEl);
-            if (barcodes.length <= 0) return;
-            const format: BarcodeFormat = barcodes[0].format;
-            const rawValue: string = barcodes[0].rawValue;
-            const detectedBarcode = { format, rawValue };
-            setBarcode(detectedBarcode);
-          })();
-        }, SCAN_INTERVAL);
-      } else {
-        throw new Error("Barcode Detector API not supported");
-      }
-    } catch (e) {
-      if (e instanceof Error)
-        uiStore.addAlert(
-          mkAlert({
-            title: t("barcodeScanner.startError.title"),
-            message: e instanceof DOMException ? t("barcodeScanner.startError.cameraPermission") : e.message,
-            variant: "error",
-            isInfinite: true,
-          }),
-        );
-      setError(true);
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  function stopScanner() {
-    clearInterval(detectionInterval);
-    /* stop stream (tracks) */
-    stream?.getTracks().forEach((track) => {
-      track.stop();
-    });
-  }
-
   useEffect(() => {
     const videoEl = videoElem.current;
-    if (!videoEl) return;
+    if (!open || !videoEl) return;
+    let cancelled = false;
+    let detectionInterval: number | undefined;
+    let stream: MediaStream | undefined;
+
+    function stopStream(s: MediaStream | undefined) {
+      s?.getTracks().forEach((track) => {
+        track.stop();
+      });
+    }
+
+    async function startScanner(el: HTMLVideoElement) {
+      try {
+        /* check for API support in browser, init browser's BarcodeDetector */
+        const barcodeDetector =
+          "BarcodeDetector" in window ? new window.BarcodeDetector({ formats: supportedFormats }) : null;
+
+        /* start video detector / stream */
+        const newStream = await navigator.mediaDevices?.getUserMedia({
+          video: {
+            facingMode: { ideal: "environment" },
+          },
+          audio: false,
+        });
+        if (cancelled) {
+          stopStream(newStream);
+          return;
+        }
+        stream = newStream;
+        /* assign stream as media source object */
+        el.srcObject = newStream;
+        await el.play();
+        if (cancelled) return;
+
+        /* check (browser) support (also done in parent conditional) */
+        if (!barcodeDetector) throw new Error("Barcode Detector API not supported");
+        detectionInterval = window.setInterval(() => {
+          if (cancelled) return;
+          void (async () => {
+            let barcodes: Array<Barcode>;
+            try {
+              barcodes = await barcodeDetector.detect(el);
+            } catch {
+              return;
+            }
+            if (cancelled || barcodes.length <= 0) return;
+            const { format, rawValue } = barcodes[0];
+            setBarcode({ format, rawValue });
+          })();
+        }, SCAN_INTERVAL);
+      } catch (e) {
+        if (cancelled) return;
+        if (e instanceof Error)
+          uiStore.addAlert(
+            mkAlert({
+              title: t("barcodeScanner.startError.title"),
+              message: e instanceof DOMException ? t("barcodeScanner.startError.cameraPermission") : e.message,
+              variant: "error",
+              isInfinite: true,
+            }),
+          );
+        setError(true);
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    }
+
     void startScanner(videoEl);
-    if (videoEl) return () => stopScanner();
-  }, [videoElem]);
+    return () => {
+      cancelled = true;
+      clearInterval(detectionInterval);
+      stopStream(stream);
+    };
+  }, [open]);
 
   return (
     <BarcodeScannerSkeleton

@@ -8,12 +8,18 @@ import useStores from "../../../stores/use-stores";
 import BarcodeScannerSkeleton, { type BarcodeInput } from "./BarcodeScannerSkeleton";
 
 type QrCodeScannerArgs = {
+  open: boolean;
   onClose: () => void;
   onScan: (scannedBarcodeInput: BarcodeInput) => void;
   cameraErrorMessage?: string;
 };
 
-export default function QrCodeScanner({ onClose, onScan, cameraErrorMessage }: QrCodeScannerArgs): React.ReactNode {
+export default function QrCodeScanner({
+  open,
+  onClose,
+  onScan,
+  cameraErrorMessage,
+}: QrCodeScannerArgs): React.ReactNode {
   const { uiStore } = useStores();
   const { t } = useTranslation("inventory");
   const [loading, setLoading] = useState<boolean>(true);
@@ -22,43 +28,54 @@ export default function QrCodeScanner({ onClose, onScan, cameraErrorMessage }: Q
 
   const videoElem = useRef<HTMLVideoElement | null>(null);
 
-  let qrScanner: QrScanner | undefined;
-
-  async function startScanner(videoEl: HTMLVideoElement) {
-    try {
-      qrScanner = new QrScanner(
-        videoEl,
-        (result) => {
-          setBarcode({ format: "qr_code", rawValue: result.data });
-        },
-        {
-          onDecodeError: () => {},
-        },
-      );
-      await qrScanner.start();
-    } catch (e) {
-      if (typeof e === "string")
-        uiStore.addAlert(
-          mkAlert({
-            title: t("barcodeScanner.startError.title"),
-            message: e === "Camera not found." ? t("barcodeScanner.startError.cameraReset") : e,
-            variant: "error",
-            isInfinite: true,
-          }),
-        );
-      setError(true);
-    } finally {
-      setLoading(false);
-    }
-  }
-
   useEffect(() => {
     const videoEl = videoElem.current;
-    if (videoEl) {
-      void startScanner(videoEl);
-      return () => qrScanner?.stop();
+    if (!open || !videoEl) return;
+    let cancelled = false;
+    let qrScanner: QrScanner | undefined;
+
+    async function startScanner(el: HTMLVideoElement) {
+      try {
+        /*
+         * Construct one microtask later so a StrictMode effect replay cancels
+         * this run before it creates a scanner: qr-scanner stops the element's
+         * stream 300ms after destroy(), which would stop the replay's camera.
+         */
+        await Promise.resolve();
+        if (cancelled) return;
+        qrScanner = new QrScanner(
+          el,
+          (result) => {
+            if (!cancelled) setBarcode({ format: "qr_code", rawValue: result.data });
+          },
+          {
+            onDecodeError: () => {},
+          },
+        );
+        await qrScanner.start();
+      } catch (e) {
+        if (cancelled) return;
+        if (typeof e === "string")
+          uiStore.addAlert(
+            mkAlert({
+              title: t("barcodeScanner.startError.title"),
+              message: e === "Camera not found." ? t("barcodeScanner.startError.cameraReset") : e,
+              variant: "error",
+              isInfinite: true,
+            }),
+          );
+        setError(true);
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
     }
-  }, []);
+
+    void startScanner(videoEl);
+    return () => {
+      cancelled = true;
+      qrScanner?.destroy();
+    };
+  }, [open]);
 
   return (
     <BarcodeScannerSkeleton
