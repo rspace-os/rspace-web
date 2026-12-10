@@ -337,8 +337,7 @@ class MediaManagerImplTest {
 
     mediaManager.withStagedCopy(
         new ByteArrayInputStream(content),
-        "test_",
-        ".png",
+        "png",
         file -> {
           staged.set(file);
           assertArrayEquals(content, Files.readAllBytes(file.toPath()));
@@ -358,13 +357,19 @@ class MediaManagerImplTest {
         () ->
             mediaManager.withStagedCopy(
                 in,
-                "test_",
-                ".png",
+                "png",
                 file -> {
                   staged.set(file);
                   throw new IOException("processing failed");
                 }));
 
     assertFalse(staged.get().exists());
+  }
+
+  @Test
+  void stagingSuffixUsesOnlyKnownImageExtensions() {
+    assertEquals(".png", MediaManagerImpl.stagingSuffix("PNG"));
+    assertEquals(".tmp", MediaManagerImpl.stagingSuffix("png/../../x"));
+    assertEquals(".tmp", MediaManagerImpl.stagingSuffix(null));
   }
 }
