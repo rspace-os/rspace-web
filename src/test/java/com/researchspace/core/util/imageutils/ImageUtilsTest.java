@@ -12,6 +12,7 @@ import static java.io.File.createTempFile;
 import static org.apache.commons.io.FileUtils.getTempDirectory;
 import static org.apache.commons.io.FileUtils.openInputStream;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -361,5 +362,34 @@ public class ImageUtilsTest {
 
     assertEquals("png", ImageUtils.getExtensionFromBase64DataImage(exampleImage));
     assertThat(ImageUtils.getImageBytesFromBase64DataImage(exampleImage)).hasSize(83667);
+  }
+
+  @Test
+  public void decodeBase64DataImageReturnsExtensionAndBytes() throws IOException {
+    byte[] pngBytes =
+        Base64.decodeBase64(RSpaceCoreTestUtils.getResourceAsByteArray("Picture1.b64"));
+    String base64 = Base64.encodeBase64String(pngBytes);
+
+    ImageUtils.DecodedDataImage png =
+        ImageUtils.decodeBase64DataImage("data:image/png;base64," + base64);
+    assertEquals("png", png.extension());
+    assertArrayEquals(pngBytes, png.bytes());
+
+    ImageUtils.DecodedDataImage jpg =
+        ImageUtils.decodeBase64DataImage("data:image/jpeg;base64," + base64);
+    assertEquals("jpg", jpg.extension());
+    assertArrayEquals(Base64.decodeBase64(base64), jpg.bytes());
+  }
+
+  @Test
+  public void extraCommaKeepsSecondTokenRule() throws IOException {
+    byte[] pngBytes =
+        Base64.decodeBase64(RSpaceCoreTestUtils.getResourceAsByteArray("Picture1.b64"));
+    String withTrailing =
+        "data:image/png;base64," + Base64.encodeBase64String(pngBytes) + ",trailing";
+
+    assertArrayEquals(pngBytes, ImageUtils.getImageBytesFromBase64DataImage(withTrailing));
+    assertArrayEquals(pngBytes, ImageUtils.decodeBase64DataImage(withTrailing).bytes());
+    assertEquals("png", ImageUtils.getExtensionFromBase64DataImage(withTrailing));
   }
 }
