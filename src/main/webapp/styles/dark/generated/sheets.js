@@ -56,5 +56,7 @@ window.RS_DARK_SHEETS = [
   "scripts/externalTinymcePlugins/protocols_io/css/protocols_io.css",
   "scripts/externalTinymcePlugins/toolbar/styles/main.css",
   "scripts/externalTinymcePlugins/tools/css/dilution-calc.css",
-  "scripts/externalTinymcePlugins/tools/css/master-mix.css"
+  "scripts/externalTinymcePlugins/tools/css/master-mix.css",
+  "styles/glyphicons-new.css",
+  "styles/labtools.css"
 ];
