@@ -84,14 +84,14 @@
     	
     	$('body').on('click', '.replyMsgLink', function (e){
     		e.preventDefault();
-    		if (_replyMessageTooLong()) {
+    		var link$= $(this);
+    		var tr$ = link$.closest('tr');
+    		if (_replyMessageTooLong(tr$)) {
     		    return;
     		}
 
-    		var link$= $(this);
     		// progress indicator
 		link$.parent().append("<p>" + RS.msg("legacyjs.messaging.updating") + "</p>");
-    		var tr$ = link$.closest('tr');
     		var id = getNotificnIDArrayFromRows (tr$);
     		var postData = {
 				messageOrRequestId:id[0],
@@ -107,7 +107,8 @@
 				function (xhr) {
 					link$.siblings(":last").remove();
 					if (xhr.data != 'Success') {
-						apprise(RS.msg("legacyjs.messaging.replyFailed"));
+						apprise(xhr.errorMsg ? getValidationErrorString(xhr.errorMsg, null, true)
+							: RS.msg("legacyjs.messaging.replyFailed"));
 					} else {
 						tr$.find('.repliedMsg').show('fade');
 					}
@@ -120,11 +121,11 @@
     	// handles status update of request
     	$('body').on("click", '.updateReplyLink', function (event) {
     		event.preventDefault();
-            if (_replyMessageTooLong()) {
-                return;
-            }
             var link$= $(this);
     		var tr$ = link$.closest('tr');
+            if (_replyMessageTooLong(tr$)) {
+                return;
+            }
     		tr$.find('.temp').remove();
     		var id = getNotificnIDArrayFromRows (tr$);
     		var curStatus=tr$.find('.currentStatus').val();
@@ -160,6 +161,8 @@
     					} else if (isYesNo && status=='REJECTED') {
     						RS.defaultConfirm(RS.msg("legacyjs.messaging.requestDeclined"));
     					}
+				    } else if (xhr.errorMsg) {
+				        apprise(getValidationErrorString(xhr.errorMsg, null, true));
 				    }
 				}
     		);
@@ -209,8 +212,8 @@
 		    }).get();
     }
 
-    function _replyMessageTooLong() {
-        var messageLength = $('.replyMessageArea').val().length;
+    function _replyMessageTooLong(row$) {
+        var messageLength = row$.find('.replyMessageArea').val().length;
         if (messageLength > 2000) {
             apprise(RS.msg("legacyjs.messaging.replyMessageTooLong", messageLength));
             return true;

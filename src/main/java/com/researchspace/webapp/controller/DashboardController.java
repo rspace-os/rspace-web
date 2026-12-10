@@ -160,6 +160,10 @@ public class DashboardController extends BaseController {
       @RequestParam("messageOrRequestId") Long messageOrRequestId,
       @RequestParam("status") String status,
       @RequestParam(value = "optionalMessage", required = false) String optionalMessage) {
+    ErrorList tooLong = messageTooLong(optionalMessage);
+    if (tooLong != null) {
+      return new AjaxReturnObject<>(null, tooLong);
+    }
     reqStatusUpdateMgr.updateStatus(
         principal.getName(),
         CommunicationStatus.valueOf(status),
@@ -206,6 +210,10 @@ public class DashboardController extends BaseController {
       Principal principal,
       @RequestParam("messageOrRequestId") Long messageOrRequestId,
       @RequestParam(value = "message") String message) {
+    ErrorList tooLong = messageTooLong(message);
+    if (tooLong != null) {
+      return new AjaxReturnObject<>(null, tooLong);
+    }
     try {
       reqStatusUpdateMgr.replyToMessage(principal.getName(), messageOrRequestId, message);
     } catch (Exception e) {
@@ -214,6 +222,17 @@ public class DashboardController extends BaseController {
       return new AjaxReturnObject<>(null, el);
     }
     return new AjaxReturnObject<>("Success", null);
+  }
+
+  /** Rejects text the message column would otherwise cut short. */
+  private ErrorList messageTooLong(String message) {
+    if (message == null || message.length() <= Communication.MESSAGE_COLUMN_LENGTH) {
+      return null;
+    }
+    return ErrorList.of(
+        getText(
+            "dashboard.errors.messageTooLong",
+            new Object[] {message.length(), Communication.MESSAGE_COLUMN_LENGTH}));
   }
 
   /**

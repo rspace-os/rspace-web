@@ -4,11 +4,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.researchspace.model.User;
+import com.researchspace.model.comms.Communication;
 import com.researchspace.model.comms.MessageOrRequest;
 import com.researchspace.model.comms.NotificationType;
 import com.researchspace.model.record.Folder;
@@ -281,6 +283,46 @@ public class DashboardControllerMVCIT extends MVCTestBase {
     assertThat((List<?>) pastEnd.get("messages")).hasSize(1);
     assertThat((String) pastEnd.get("sentRequestListingUrl"))
         .startsWith("/dashboard/ajax/listMyRequests?pageNumber=1&");
+  }
+
+  @Test
+  public void repliesOverTheMessageLimitAreRejected() throws Exception {
+    User sender = createInitAndLoginAnyUser();
+    User recipient = createInitAndLoginAnyUser();
+    logoutAndLoginAs(sender);
+    Long messageId = sendSimpleMessage(sender, "hello", recipient).getId();
+    logoutAndLoginAs(recipient);
+    String tooLong = "a".repeat(Communication.MESSAGE_COLUMN_LENGTH + 1);
+
+    mockMvc
+        .perform(
+            post("/dashboard/ajax/messageReply")
+                .principal(recipient::getUsername)
+                .param("messageOrRequestId", messageId + "")
+                .param("message", tooLong))
+        .andExpect(jsonPath("$.data").doesNotExist())
+        .andExpect(jsonPath("$.errorMsg.errorMessages[0]").isNotEmpty());
+    mockMvc
+        .perform(
+            post("/dashboard/ajax/messageStatus")
+                .principal(recipient::getUsername)
+                .param("messageOrRequestId", messageId + "")
+                .param("status", "COMPLETED")
+                .param("optionalMessage", tooLong))
+        .andExpect(jsonPath("$.data").doesNotExist())
+        .andExpect(jsonPath("$.errorMsg.errorMessages[0]").isNotEmpty());
+
+    assertEquals(0L, getModel("/dashboard/ajax/allMessages", sender).get("receivedMessageTotal"));
+    assertEquals(
+        1L, getModel("/dashboard/ajax/allMessages", recipient).get("receivedMessageTotal"));
+
+    mockMvc
+        .perform(
+            post("/dashboard/ajax/messageReply")
+                .principal(recipient::getUsername)
+                .param("messageOrRequestId", messageId + "")
+                .param("message", tooLong.substring(1)))
+        .andExpect(jsonPath("$.data").value("Success"));
   }
 
   /**
