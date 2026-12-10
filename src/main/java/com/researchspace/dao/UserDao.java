@@ -33,7 +33,9 @@ public interface UserDao extends GenericDao<User, Long> {
 
   /**
    * Updates only the login lockout fields, and {@code lastLogin} when it is not null, provided the
-   * lockout fields still hold the values in {@code before}.
+   * lockout fields still hold the values in {@code before}. The update increments the account's
+   * version, so a save from an older snapshot fails its optimistic lock check, and sets the new
+   * version on {@code after}.
    *
    * @return whether the row was updated
    */

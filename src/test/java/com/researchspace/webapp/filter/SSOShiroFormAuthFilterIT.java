@@ -82,7 +82,8 @@ public class SSOShiroFormAuthFilterIT extends RealTransactionSpringTestBase {
     assertTrue(filter.isAccessAllowed(req, resp, null));
     assertTrue(hasRemoteUserUsernameSet());
 
-    // can login using usernameAlias
+    // can login using usernameAlias; reload, as the login above advanced the account version
+    user = userMgr.get(user.getId());
     user.setUsernameAlias(getRandomName(10));
     userMgr.saveUser(user);
     logoutAndResetMockRequestResponse();

@@ -112,9 +112,13 @@ class LoginBookkeepingTest {
 
   @Test
   void successKeepsAnUnexpiredLock() {
-    when(users.readLoginState("user")).thenReturn(state(4, true, 0));
+    User before = state(4, true, 0);
+    when(users.readLoginState("user")).thenReturn(before);
     when(users.updateLoginState(any(), any(), any())).thenReturn(true);
-    assertTrue(bookkeeping.recordSuccess("user").isAccountLocked());
+    User saved = bookkeeping.recordSuccess("user");
+    assertTrue(saved.isAccountLocked());
+    assertEquals(before.getLoginFailure(), saved.getLoginFailure());
+    assertEquals(4, saved.getNumConsecutiveLoginFailures());
   }
 
   @Test

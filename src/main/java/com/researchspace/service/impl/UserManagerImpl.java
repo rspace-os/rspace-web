@@ -112,6 +112,7 @@ public class UserManagerImpl extends GenericManagerImpl<User, Long> implements U
     subject.setLoginFailure(state.getLoginFailure());
     subject.setNumConsecutiveLoginFailures(state.getNumConsecutiveLoginFailures());
     subject.setAccountLocked(state.isAccountLocked());
+    subject.setVersion(state.getVersion());
   }
 
   @Override
