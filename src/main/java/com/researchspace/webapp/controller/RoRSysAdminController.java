@@ -6,15 +6,22 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.researchspace.api.v1.model.ValidRoR;
 import com.researchspace.model.User;
 import com.researchspace.service.RoRService;
+import jakarta.validation.ConstraintViolation;
+import jakarta.validation.ConstraintViolationException;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ProblemDetail;
+import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseBody;
+import org.springframework.web.client.HttpClientErrorException;
 
 /** Controller for managing RoR identfiers, restricted to Sysadmin. */
 @Controller
@@ -57,6 +64,29 @@ public class RoRSysAdminController extends BaseController {
     User subject = userManager.getAuthenticatedUserInSession();
     roRService.updateSystemRoRValue("", subject);
     return new AjaxReturnObject<>(true, null);
+  }
+
+  /** A malformed ROR ID is a client error, not a server failure. */
+  @ExceptionHandler(ConstraintViolationException.class)
+  public ResponseEntity<ProblemDetail> handleInvalidRoR(ConstraintViolationException e) {
+    String detail =
+        e.getConstraintViolations().stream()
+            .map(ConstraintViolation::getMessage)
+            .findFirst()
+            .orElse(e.getMessage());
+    log.warn("Rejected ROR ID: {}", detail);
+    return problem(HttpStatus.BAD_REQUEST, detail);
+  }
+
+  /** The ROR registry has no organisation with a well-formed ID. */
+  @ExceptionHandler(HttpClientErrorException.NotFound.class)
+  public ResponseEntity<ProblemDetail> handleUnknownRoR(HttpClientErrorException.NotFound e) {
+    log.warn("ROR registry did not find the ROR ID: {}", e.getMessage());
+    return problem(HttpStatus.NOT_FOUND, null);
+  }
+
+  private static ResponseEntity<ProblemDetail> problem(HttpStatus status, String detail) {
+    return ResponseEntity.status(status).body(ProblemDetail.forStatusAndDetail(status, detail));
   }
 
   private void assertIsSysAdmin() {
