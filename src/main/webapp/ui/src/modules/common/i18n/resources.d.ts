@@ -10348,6 +10348,7 @@ export default interface Resources {
         "fieldTypeImmutable": "Field [{0}] is a {1} field, and a saved field cannot change its type to {2}",
         "fieldTypeUnknown": "Field [{0}] has an unknown type [{1}]",
         "fieldUpdateUnauthorized": "Unauthorised attempt to update a form field",
+        "fieldsChangedConcurrently": "This form was changed by another save at the same time. Reload the form and make your changes again.",
         "hasDocumentsCreated": "Form {0} has been used to create documents, and cannot be deleted.",
         "infoUnauthorized": "Unauthorized attempt to get form info",
         "notBeingEdited": "Form [{0}] is not open for editing; save fields to its draft instead",

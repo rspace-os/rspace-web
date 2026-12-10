@@ -32,10 +32,13 @@ public class FieldDisplayRuleDTO {
 
   private String sourceFieldKey;
 
-  /** One of {@code IS_ANY_OF}, {@code IS_NONE_OF}, {@code HAS_VALUE}, {@code HAS_NO_VALUE}. */
+  /** The name of a {@link ConditionOperator}. */
   private String operator;
 
-  /** Option values; required for IS_ANY_OF and IS_NONE_OF, empty otherwise. */
+  /**
+   * Option values for IS_ANY_OF and IS_NONE_OF, none for HAS_VALUE and HAS_NO_VALUE, and the one
+   * text or number compared for the other operators.
+   */
   private List<String> values = new ArrayList<>();
 
   /**
