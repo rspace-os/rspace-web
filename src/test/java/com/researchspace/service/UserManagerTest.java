@@ -1001,7 +1001,8 @@ public class UserManagerTest extends SpringTransactionalTest {
   }
 
   private List<UserBasicInfo> runAsCandidates(User subject, String term) {
-    return userMgr.searchRunAsCandidates(reload(subject), term, AUTOCOMPLETE_LIMIT);
+    return userMgr.searchRunAsCandidates(
+        reload(subject), subject.getUsername(), term, AUTOCOMPLETE_LIMIT);
   }
 
   /** Same users and fields as before; the order changed, so terms match at most 11 users. */
@@ -1048,7 +1049,9 @@ public class UserManagerTest extends SpringTransactionalTest {
         IllegalArgumentException thrown =
             assertThrows(
                 IllegalArgumentException.class,
-                () -> userMgr.searchRunAsCandidates(fresh, term, AUTOCOMPLETE_LIMIT));
+                () ->
+                    userMgr.searchRunAsCandidates(
+                        fresh, fresh.getUsername(), term, AUTOCOMPLETE_LIMIT));
         assertEquals(expected, thrown.getMessage());
       }
     }
@@ -1074,10 +1077,34 @@ public class UserManagerTest extends SpringTransactionalTest {
       IllegalArgumentException after =
           assertThrows(
               IllegalArgumentException.class,
-              () -> userMgr.searchRunAsCandidates(sessionAdmin, term, AUTOCOMPLETE_LIMIT));
+              () ->
+                  userMgr.searchRunAsCandidates(
+                      sessionAdmin, sessionAdmin.getUsername(), term, AUTOCOMPLETE_LIMIT));
       assertEquals("User must be an admin", after.getMessage());
       assertEquals(before.getMessage(), after.getMessage());
     }
+  }
+
+  @Test
+  public void runAsCandidatesCommunityComesFromPrincipalNotSessionUser() {
+    ScopeFixture fx = new ScopeFixture();
+    User otherAdmin = createAndSaveAdminUser();
+    User otherPi = fixtureUser("pi", "otherpi" + fx.key, Constants.PI_ROLE);
+    User otherMember = fixtureUser("othermember" + fx.key);
+    Group otherGroup = labGroup(otherPi, otherMember);
+    Community otherCommunity =
+        createAndSaveCommunity(otherAdmin, getRandomAlphabeticString("mfxo"));
+    logoutAndLoginAs(otherAdmin);
+    communityMgr.addGroupToCommunity(otherGroup.getId(), otherCommunity.getId(), otherAdmin);
+    flushDatabaseState();
+
+    // session user fx.admin, request principal otherAdmin, as after a run-as switch
+    List<UserBasicInfo> found =
+        userMgr.searchRunAsCandidates(
+            reload(fx.admin), otherAdmin.getUsername(), fx.key, AUTOCOMPLETE_LIMIT);
+    assertThat(found)
+        .extracting(UserBasicInfo::getUsername)
+        .containsExactlyInAnyOrder(otherPi.getUsername(), otherMember.getUsername());
   }
 
   @Test
@@ -1105,7 +1132,9 @@ public class UserManagerTest extends SpringTransactionalTest {
 
   private Work measureRunAs(User subject, String term) {
     return measure(
-        subject, fresh -> userMgr.searchRunAsCandidates(fresh, term, AUTOCOMPLETE_LIMIT));
+        subject,
+        fresh ->
+            userMgr.searchRunAsCandidates(fresh, fresh.getUsername(), term, AUTOCOMPLETE_LIMIT));
   }
 
   private void assertRunAsWork(Work work, int statements, int results) {

@@ -863,10 +863,11 @@ public class SysAdminController extends BaseController {
   @GetMapping("/ajax/listRunAsUsers")
   @ResponseBody
   public AjaxReturnObject<List<UserBasicInfo>> getAllUsers(
-      @RequestParam(value = "term") String term) {
+      Principal principal, @RequestParam(value = "term") String term) {
     User subject = userManager.getAuthenticatedUserInSession();
     return new AjaxReturnObject<>(
-        userManager.searchRunAsCandidates(subject, term, AUTOCOMPLETE_LIMIT), null);
+        userManager.searchRunAsCandidates(subject, principal.getName(), term, AUTOCOMPLETE_LIMIT),
+        null);
   }
 
   /**
