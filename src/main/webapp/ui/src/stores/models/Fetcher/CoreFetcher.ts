@@ -167,6 +167,8 @@ export default class CoreFetcher {
    */
   permalinkNotFound: Permalink | null = null;
   factory: Factory;
+  /** Counts calls to `search`, so that a response to a superseded search is ignored. */
+  private latestSearch = 0;
 
   constructor(
     factory: Factory,
@@ -316,6 +318,8 @@ export default class CoreFetcher {
   }
 
   async search(_params: CoreFetcherArgs | null = null, storeResults: (results: Array<InventoryRecord>) => void) {
+    const thisSearch = ++this.latestSearch;
+    const isSuperseded = () => thisSearch !== this.latestSearch;
     this.setLoading(true);
 
     let params = _params ?? this.generateParams();
@@ -348,6 +352,7 @@ export default class CoreFetcher {
             ? `${params.permalink.id}/versions/${params.permalink.version}`
             : params.permalink.id;
         const { data } = await ApiService.get<Record<string, unknown> & { globalId: GlobalId }>(endpoint, slug);
+        if (isSuperseded()) return;
         runInAction(() => {
           this.count = 1;
         });
@@ -399,6 +404,7 @@ export default class CoreFetcher {
             data.templates as Array<Record<string, unknown> & { globalId: GlobalId }>,
           ],
         ])();
+        if (isSuperseded()) return;
         runInAction(() => {
           this.count = data.totalHits || records.length;
         });
@@ -434,12 +440,15 @@ export default class CoreFetcher {
             },
             storeResults,
           );
+          // The retry is now the latest search and has set the loading state itself.
+          return;
         }
       }
       if (this.endpoint !== endpoint)
         console.warn("search.endpoint has changed during fetching, which may result in buggy behaviour.");
       this.setLoading(false);
     } catch (error) {
+      if (isSuperseded()) return;
       this.resetSearch();
       const notFound = Parsers.objectPath(["response", "status"], error).flatMap(Parsers.isNumber).orElse(null) === 404;
       if (params.permalink && notFound) {
