@@ -1275,6 +1275,44 @@ public class RecordManagerTest extends SpringTransactionalTest {
     assertThat(internalLinkDao.getLinksFromRecordContent(doc.getId())).isEmpty();
   }
 
+  @Test
+  public void autosaveOfUnchangedContentStillLogsAndStampsTheDraft() {
+    StructuredDocument target = createBasicDocumentInRootFolderWithText(user, "target");
+    StructuredDocument doc = createDocumentWithTextFields(1);
+    Field field = doc.getFields().get(0);
+    addInternalLinkToField(field, target);
+    String content = field.getFieldData() + " edited";
+    flushDatabaseState();
+    clearSessionAndEvictAll();
+    long logRowsBefore = autosaveLogRowCount(field.getId());
+
+    recordMgr.saveTemporaryDocument(field.getId(), user, content);
+    flushDatabaseState();
+    clearSessionAndEvictAll();
+    Long firstSaveTime = fieldDao.get(field.getId()).getTempField().getModificationDate();
+
+    recordMgr.saveTemporaryDocument(field.getId(), user, content);
+    flushDatabaseState();
+    clearSessionAndEvictAll();
+
+    assertEquals(logRowsBefore + 2, autosaveLogRowCount(field.getId()));
+    StructuredDocument reloaded = recordMgr.get(doc.getId()).asStrucDoc();
+    Long secondSaveTime = reloaded.getFields().get(0).getTempField().getModificationDate();
+    assertEquals(reloaded.getTempRecord().getModificationDate(), secondSaveTime);
+    assertTrue(secondSaveTime >= firstSaveTime);
+    assertThat(internalLinkDao.getLinksFromRecordContent(doc.getId())).hasSize(1);
+  }
+
+  private long autosaveLogRowCount(Long fieldId) {
+    return ((Number)
+            sessionFactory
+                .getCurrentSession()
+                .createNativeQuery("select count(*) from FieldAutosaveLog where fieldId = :fieldId")
+                .setParameter("fieldId", fieldId)
+                .uniqueResult())
+        .longValue();
+  }
+
   private record AutosaveCost(long statements, long fieldsLoaded) {}
 
   private AutosaveCost autosaveCost(Long fieldId, String data) {
