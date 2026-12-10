@@ -24,12 +24,9 @@ type RORDataV2 = {
   country: { country_name: string };
   links: Array<Link>;
   names: Array<Name>;
-  exceptionMessage?: string;
 };
 
-type RoRApiResponse = RORDataV2;
-
-type RSpaceApiResponse = { data: { exceptionMessage?: string } };
+type RorError = { message: string; severity: "error" | "warning" };
 
 const RSPACE_ROR_FORWARD_SLASH_DELIM = "__rspacror_forsl__";
 const INVALID_ROR_EXAMPLES = ["https://ror.org/02mhbdp94", "ror.org/02mhbdp94", "02mhbdp94"] as const;
@@ -59,10 +56,17 @@ function RoRIntegration(): React.ReactNode {
   const { t } = useTranslation("system");
   const [ror, setRor] = useState<string>("");
   const [candidateRor, setCandidateRor] = useState<string>("");
-  const [rorDetails, setRorDetails] = useState<RoRApiResponse | null>(null);
-  const [errorMessage, setErrorMessage] = useState<string>("");
-  const handleNetworkError = (e: Error) => {
-    setErrorMessage(e.message ? e.message : t("errors.networkProblem"));
+  const [rorDetails, setRorDetails] = useState<RORDataV2 | null>(null);
+  const [error, setError] = useState<RorError | null>(null);
+  const handleRequestError = (e: unknown, rorId?: string) => {
+    if (rorId && axios.isAxiosError(e) && e.response?.status === 400) {
+      setError({ message: t("ror.invalidRor", { rorId }), severity: "error" });
+    } else if (rorId && axios.isAxiosError(e) && e.response?.status === 404) {
+      setError({ message: t("ror.notFound", { rorId }), severity: "warning" });
+    } else {
+      const message = e instanceof Error && e.message ? e.message : t("errors.networkProblem");
+      setError({ message, severity: "warning" });
+    }
   };
 
   useEffect(() => {
@@ -71,66 +75,47 @@ function RoRIntegration(): React.ReactNode {
         const response: { data: string } = await axios.get("/system/ror/existingGlobalRoRID");
         setRor(response.data);
       } catch (e) {
-        if (e instanceof Error) handleNetworkError(e);
+        handleRequestError(e);
       }
     };
 
     void fetchExistingRor();
   }, []);
 
-  const parseRorError = (rorErrorMessage: string): string => {
-    if (rorErrorMessage.includes("errors")) {
-      //error from ROR API
-      return rorErrorMessage.substring(rorErrorMessage.indexOf("errors") + 10, rorErrorMessage.length - 6);
-    }
-    return rorErrorMessage; //RSpace error message
-  };
-
   const updateRor = async () => {
     const updatedRoR = candidateRor.replaceAll("/", RSPACE_ROR_FORWARD_SLASH_DELIM);
     try {
-      const response: RSpaceApiResponse = await axios.post(`/system/ror/rorForID/${updatedRoR}`);
-      if (response.data.exceptionMessage) {
-        const message: string = response.data.exceptionMessage;
-        setErrorMessage(parseRorError(message));
-      } else {
-        setErrorMessage("");
-        setRor(candidateRor);
-      }
+      await axios.post(`/system/ror/rorForID/${updatedRoR}`);
+      setError(null);
+      setRor(candidateRor);
     } catch (e) {
-      if (e instanceof Error) handleNetworkError(e);
+      handleRequestError(e);
     }
   };
   const deleteRor = async () => {
     try {
-      const response: RSpaceApiResponse = await axios.delete("/system/ror/rorForID/");
-      if (response.data.exceptionMessage) {
-        setErrorMessage(parseRorError(response.data.exceptionMessage));
-      } else {
-        setErrorMessage("");
-        setRor("");
-        setCandidateRor("");
-        setRorDetails(null);
-      }
+      await axios.delete("/system/ror/rorForID/");
+      setError(null);
+      setRor("");
+      setCandidateRor("");
+      setRorDetails(null);
     } catch (e) {
-      if (e instanceof Error) handleNetworkError(e);
+      handleRequestError(e);
     }
   };
 
-  const fetchDetails = async (rorID: string) => {
+  /** The effects below abort the lookup for a superseded ID, so a late reply cannot overwrite a newer one. */
+  const fetchDetails = async (rorID: string, signal: AbortSignal) => {
     if (rorID) {
       const searchTerm = rorID.replaceAll("/", RSPACE_ROR_FORWARD_SLASH_DELIM);
       try {
-        const response: { data: RoRApiResponse } = await axios.get(`/system/ror/rorForID/${searchTerm}`);
-        if (response.data.exceptionMessage) {
-          setErrorMessage(parseRorError(response.data.exceptionMessage));
-          setRorDetails(null);
-        } else {
-          setErrorMessage("");
-          setRorDetails(response.data);
-        }
+        const response: { data: RORDataV2 } = await axios.get(`/system/ror/rorForID/${searchTerm}`, { signal });
+        setError(null);
+        setRorDetails(response.data);
       } catch (e) {
-        if (e instanceof Error) handleNetworkError(e);
+        if (axios.isCancel(e)) return;
+        setRorDetails(null);
+        handleRequestError(e, rorID);
       }
     } else {
       setRorDetails(null);
@@ -141,17 +126,21 @@ function RoRIntegration(): React.ReactNode {
       setCandidateRor(searchTerm.trim());
     } else {
       //clear search term and reset candidateRor
-      setErrorMessage("");
+      setError(null);
       setCandidateRor(ror);
     }
   };
 
   useEffect(() => {
-    void fetchDetails(ror);
+    const controller = new AbortController();
+    void fetchDetails(ror, controller.signal);
+    return () => controller.abort();
   }, [ror]);
 
   useEffect(() => {
-    void fetchDetails(candidateRor);
+    const controller = new AbortController();
+    void fetchDetails(candidateRor, controller.signal);
+    return () => controller.abort();
   }, [candidateRor]);
 
   const getDisplayName = (): string | null => {
@@ -160,13 +149,6 @@ function RoRIntegration(): React.ReactNode {
     }
     return null;
   };
-  const getSeverity = (errorMessage: string): "error" | "warning" => {
-    if (errorMessage.includes("valid")) {
-      return "error";
-    }
-    return "warning";
-  };
-
   const rorMatchesCandidateRor = (): boolean => {
     if (ror && candidateRor) {
       return ror.includes(candidateRor) || candidateRor.includes(ror);
@@ -175,8 +157,8 @@ function RoRIntegration(): React.ReactNode {
     }
   };
 
-  const showLinkAction = Boolean(candidateRor) && !rorMatchesCandidateRor() && !errorMessage;
-  const showUnlinkAction = (rorMatchesCandidateRor() || (Boolean(ror) && !candidateRor)) && !errorMessage;
+  const showLinkAction = Boolean(candidateRor) && !rorMatchesCandidateRor() && !error;
+  const showUnlinkAction = (rorMatchesCandidateRor() || (Boolean(ror) && !candidateRor)) && !error;
 
   return (
     <StyledEngineProvider injectFirst enableCssLayer>
@@ -252,8 +234,8 @@ function RoRIntegration(): React.ReactNode {
             </RorDetails>
           </>
         )}
-        {errorMessage && <Alert severity={getSeverity(errorMessage)}>{errorMessage}</Alert>}
-        {errorMessage && getSeverity(errorMessage) === "error" && (
+        {error && <Alert severity={error.severity}>{error.message}</Alert>}
+        {error?.severity === "error" && (
           <RorHelpText>
             {t("ror.invalidFormatHelp")}
             <RorErrorHelpText>{INVALID_ROR_EXAMPLES[0]}</RorErrorHelpText>
