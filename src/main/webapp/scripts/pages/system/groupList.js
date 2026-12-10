@@ -75,8 +75,10 @@ $(document).ready(function () {
       if (result.errorMsg) {
         apprise(getValidationErrorString(result.errorMsg));
       } else if (result.data) {
-        RS.confirm(RS.msg("legacyjs.system.groupList.storageAlertSaved", result.data), 'success', 5000);
+        $('#storageAlertThresholdMb').val(result.data);
+        RS.confirm(RS.msg("legacyjs.system.groupList.storageAlertSaved", Number(result.data)), 'success', 5000);
       } else {
+        $('#storageAlertThresholdMb').val('');
         RS.confirm(RS.msg("legacyjs.system.groupList.storageAlertRemoved"), 'success', 5000);
       }
     });

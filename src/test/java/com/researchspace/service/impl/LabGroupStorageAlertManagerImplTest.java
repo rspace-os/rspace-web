@@ -179,7 +179,7 @@ class LabGroupStorageAlertManagerImplTest {
     manager.checkLabGroups();
 
     verify(communicationManager).notify(any(), isNull(), any(), message.capture());
-    assertThat(message.getValue()).contains("(PI: Ada Smith, Zoe Young)");
+    assertThat(message.getValue()).contains("(PI: Ada Smith and Zoe Young)");
   }
 
   @Test
@@ -195,7 +195,7 @@ class LabGroupStorageAlertManagerImplTest {
     manager.checkLabGroups();
 
     verify(communicationManager).notify(any(), isNull(), any(), message.capture());
-    assertThat(message.getValue()).contains("(PI: alice Young, Bob Smith)");
+    assertThat(message.getValue()).contains("(PI: alice Young and Bob Smith)");
   }
 
   @Test

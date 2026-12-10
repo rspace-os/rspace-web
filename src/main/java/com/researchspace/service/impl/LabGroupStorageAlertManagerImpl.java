@@ -1,9 +1,10 @@
 package com.researchspace.service.impl;
 
-import static java.util.stream.Collectors.joining;
+import static java.util.stream.Collectors.toList;
 import static java.util.stream.Collectors.toSet;
 
 import com.researchspace.Constants;
+import com.researchspace.core.util.ListFormatUtils;
 import com.researchspace.dao.DatabaseUsageByGroupGroupByResult;
 import com.researchspace.dao.FileMetadataDao;
 import com.researchspace.dao.GroupDao;
@@ -131,8 +132,8 @@ public class LabGroupStorageAlertManagerImpl implements LabGroupStorageAlertMana
     evaluate(getThresholdMb());
   }
 
-  // ponytail: no lock; a threshold save racing the scheduled run could alert a group twice.
-  // Add a lock if that is ever seen.
+  // No lock: a threshold save racing the scheduled run, or a Group saved whole from a copy
+  // loaded before the run set its flag, could alert a group twice. Add one if that is ever seen.
   private void evaluate(Optional<Long> thresholdMb) {
     Set<Long> reported = new HashSet<>(groupDao.getStorageAlertSentGroupIds());
     Map<Long, Double> atOrAbove = new HashMap<>();
@@ -179,11 +180,13 @@ public class LabGroupStorageAlertManagerImpl implements LabGroupStorageAlertMana
             .format(clock.instant());
     for (Group group : groupDao.getGroups(toReport)) {
       String pis =
-          group.getPiusers().stream()
-              .map(User::getFullName)
-              .sorted(String.CASE_INSENSITIVE_ORDER)
-              .map(StringEscapeUtils::escapeHtml4)
-              .collect(joining(", "));
+          ListFormatUtils.formatList(
+              group.getPiusers().stream()
+                  .map(User::getFullName)
+                  .sorted(String.CASE_INSENSITIVE_ORDER)
+                  .map(StringEscapeUtils::escapeHtml4)
+                  .collect(toList()),
+              locale);
       Object[] args = {
         StringEscapeUtils.escapeHtml4(group.getDisplayName()),
         pis,

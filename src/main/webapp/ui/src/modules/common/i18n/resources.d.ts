@@ -8268,7 +8268,7 @@ export default interface Resources {
           "savingStorageAlertAction": "Saving the storage alert threshold",
           "searchingGroupsAction": "Searching groups list",
           "storageAlertRemoved": "Storage alert switched off",
-          "storageAlertSaved": "Storage alert threshold set to {0} MB"
+          "storageAlertSaved": "Storage alert threshold set to {0, number} MB"
         },
         "ldap": {
           "allUsersHaveSid": "all users have non-empty SID assigned.",
