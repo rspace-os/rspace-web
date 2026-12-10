@@ -4,8 +4,8 @@ import com.researchspace.dao.DMPDao;
 import com.researchspace.dao.GenericDaoHibernate;
 import com.researchspace.model.User;
 import com.researchspace.model.dmps.DMPUser;
+import jakarta.persistence.LockModeType;
 import java.util.List;
-import java.util.Optional;
 import org.springframework.stereotype.Repository;
 
 @Repository
@@ -34,12 +34,23 @@ public class DMPDaoHibernate extends GenericDaoHibernate<DMPUser, Long> implemen
   }
 
   @Override
-  public Optional<DMPUser> findByDmpId(String dmpId, User subject) {
+  public List<DMPUser> findAllByDmpId(String dmpId, User subject) {
     return getSession()
-        .createQuery("from DMPUser du where du.user = :user and du.dmpId =:dmpId", DMPUser.class)
+        .createQuery(
+            "from DMPUser du where du.user = :user and du.dmpId = :dmpId order by du.id desc",
+            DMPUser.class)
         .setParameter("user", subject)
         .setParameter("dmpId", dmpId)
-        .uniqueResultOptional();
+        .list();
+  }
+
+  @Override
+  public void lockPlansOf(User user) {
+    getSession()
+        .createQuery("from User u where u.id = :id", User.class)
+        .setParameter("id", user.getId())
+        .setLockMode(LockModeType.PESSIMISTIC_WRITE)
+        .uniqueResult();
   }
 
   @Override

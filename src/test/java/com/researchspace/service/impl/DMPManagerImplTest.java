@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -19,11 +20,11 @@ import com.researchspace.model.dmps.DmpDto;
 import com.researchspace.service.dmp.DmpSourceDetector;
 import com.researchspace.testutils.TestFactory;
 import java.util.List;
-import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -113,7 +114,7 @@ class DMPManagerImplTest {
   @Test
   void reimportedUnknownPlanWhoseFileIsFromThePlatformAdoptsIt() {
     DMPUser plan = plan(1L, DMPSource.UNKNOWN);
-    when(dmpDao.findByDmpId("id1", user)).thenReturn(Optional.of(plan));
+    when(dmpDao.findAllByDmpId("id1", user)).thenReturn(List.of(plan));
     when(detector.detect(plan)).thenReturn(DMPSource.DMP_TOOL);
 
     assertTrue(manager.hasPlanAdoptingConfirmedSource("id1", user, DMPSource.DMP_TOOL));
@@ -124,7 +125,7 @@ class DMPManagerImplTest {
   @Test
   void reimportedUnknownPlanWhoseFileIsFromAnotherPlatformIsLeftUnknown() {
     DMPUser plan = plan(1L, DMPSource.UNKNOWN);
-    when(dmpDao.findByDmpId("id1", user)).thenReturn(Optional.of(plan));
+    when(dmpDao.findAllByDmpId("id1", user)).thenReturn(List.of(plan));
     when(detector.detect(plan)).thenReturn(DMPSource.DMP_ONLINE);
 
     assertTrue(manager.hasPlanAdoptingConfirmedSource("id1", user, DMPSource.DMP_TOOL));
@@ -135,7 +136,7 @@ class DMPManagerImplTest {
   @Test
   void reimportedPlanWithKnownSourceIsNotDetected() {
     DMPUser plan = plan(1L, DMPSource.ARGOS);
-    when(dmpDao.findByDmpId("id1", user)).thenReturn(Optional.of(plan));
+    when(dmpDao.findAllByDmpId("id1", user)).thenReturn(List.of(plan));
 
     assertTrue(manager.hasPlanAdoptingConfirmedSource("id1", user, DMPSource.DMP_TOOL));
     assertEquals(DMPSource.ARGOS, plan.getSource());
@@ -145,10 +146,23 @@ class DMPManagerImplTest {
 
   @Test
   void noPlanWithTheIdIsReported() {
-    when(dmpDao.findByDmpId("id1", user)).thenReturn(Optional.empty());
+    when(dmpDao.findAllByDmpId("id1", user)).thenReturn(List.of());
 
     assertFalse(manager.hasPlanAdoptingConfirmedSource("id1", user, DMPSource.DMP_TOOL));
     verifyNoInteractions(detector);
+  }
+
+  @Test
+  void importLocksTheUsersPlansBeforeLookingThemUp() {
+    when(dmpDao.findAllByDmpId("id1", user)).thenReturn(List.of());
+    when(dmpDao.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+
+    manager.saveImportedPlan(
+        user, new DmpDto("id1", "title", DMPSource.DMP_ONLINE, null, null), null, List.of());
+
+    InOrder order = inOrder(dmpDao);
+    order.verify(dmpDao).lockPlansOf(user);
+    order.verify(dmpDao).findAllByDmpId("id1", user);
   }
 
   private void givenPlans(DMPUser... plans) {

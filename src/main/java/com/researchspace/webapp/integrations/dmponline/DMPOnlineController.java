@@ -8,7 +8,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.researchspace.model.EcatDocumentFile;
 import com.researchspace.model.User;
 import com.researchspace.model.dmps.DMPSource;
-import com.researchspace.model.dmps.DMPUser;
 import com.researchspace.model.dmps.DmpDto;
 import com.researchspace.model.field.ErrorList;
 import com.researchspace.model.oauth.UserConnection;
@@ -290,28 +289,21 @@ public class DMPOnlineController extends BaseOAuth2Controller {
     InputStream is = new ByteArrayInputStream(json.getBytes());
     EcatDocumentFile file = mediaManager.saveNewDMP(filename, is, user, null);
 
-    Optional<DMPUser> dmpUser = dmpManager.findByDmpId(id, user);
     DMP currentDmp = dmpList.getItems().get(0).getDmp();
-    if (dmpUser.isEmpty()) {
-      dmpUser =
-          Optional.of(
-              new DMPUser(
-                  user,
-                  new DmpDto(
-                      currentDmp.getId() + "",
-                      currentDmp.getTitle(),
-                      DMPSource.DMP_ONLINE,
-                      currentDmp.getDoiLink(),
-                      currentDmp.getDmpLink())));
-    } else {
-      dmpUser.get().adoptSourceIfUnknown(DMPSource.DMP_ONLINE);
-    }
-    if (file != null) {
-      dmpUser.get().setDmpDownloadFile(file);
-    } else {
+    if (file == null) {
       log.warn("Unexpected null DMP File - did download work?");
     }
-    dmpManager.save(dmpUser.get());
+    dmpManager.saveImportedPlan(
+        user,
+        new DmpDto(
+            currentDmp.getId() + "",
+            currentDmp.getTitle(),
+            DMPSource.DMP_ONLINE,
+            currentDmp.getDoiLink(),
+            currentDmp.getDmpLink()),
+        file,
+        // imports before 7ef01f9b8b saved the plan URL as its id
+        List.of(id));
 
     return new AjaxReturnObject(currentDmp, null);
   }

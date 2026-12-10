@@ -1,13 +1,16 @@
 package com.researchspace.service.impl;
 
 import com.researchspace.dao.DMPDao;
+import com.researchspace.model.EcatDocumentFile;
 import com.researchspace.model.User;
 import com.researchspace.model.dmps.DMPSource;
 import com.researchspace.model.dmps.DMPUser;
+import com.researchspace.model.dmps.DmpDto;
 import com.researchspace.service.DMPManager;
 import com.researchspace.service.dmp.DmpSourceDetector;
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.Stream;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -73,12 +76,12 @@ public class DMPManagerImpl extends GenericManagerImpl<DMPUser, Long> implements
 
   @Override
   public Optional<DMPUser> findByDmpId(String dmpId, User user) {
-    return dmpDao.findByDmpId(dmpId, user);
+    return dmpDao.findAllByDmpId(dmpId, user).stream().findFirst();
   }
 
   @Override
   public boolean hasPlanAdoptingConfirmedSource(String dmpId, User user, DMPSource platform) {
-    Optional<DMPUser> existing = dmpDao.findByDmpId(dmpId, user);
+    Optional<DMPUser> existing = findByDmpId(dmpId, user);
     existing
         .filter(plan -> !plan.hasKnownSource())
         .filter(plan -> sourceDetector.detect(plan) == platform)
@@ -88,6 +91,24 @@ public class DMPManagerImpl extends GenericManagerImpl<DMPUser, Long> implements
               dmpDao.save(plan);
             });
     return existing.isPresent();
+  }
+
+  @Override
+  public DMPUser saveImportedPlan(
+      User user, DmpDto imported, EcatDocumentFile file, List<String> formerIds) {
+    dmpDao.lockPlansOf(user);
+    Optional<DMPUser> existing =
+        Stream.concat(Stream.of(imported.getDmpId()), formerIds.stream())
+            .map(id -> findByDmpId(id, user))
+            .flatMap(Optional::stream)
+            .findFirst();
+    DMPUser plan = existing.orElseGet(() -> new DMPUser(user, imported));
+    plan.setDmpId(imported.getDmpId());
+    plan.adoptSourceIfUnknown(imported.getSource());
+    if (file != null) {
+      plan.setDmpDownloadFile(file);
+    }
+    return dmpDao.save(plan);
   }
 
   @Override
