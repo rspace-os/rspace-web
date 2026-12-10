@@ -442,11 +442,11 @@ public class PdfWordExportManagerImpl extends AbstractExporter implements PdfWor
       tempExportFiles.add(tempExportFile);
       return exportInputHtml.getIgsnInventoryLinkedItems();
     } catch (AuthorizationException ex) {
-      log.warn(ex.toString());
+      log.warn("Export of record {} failed", sid, ex);
       throw new ExportFailureException(
           "Unauthorized attempt by :" + user.getUsername() + " to export record with id " + sid);
     } catch (Exception ex) {
-      log.warn(ex.toString());
+      log.warn("Export of record {} failed", sid, ex);
       throw new ExportFailureException(
           "Exception when processing record with id [" + sid + "]: " + ex.getMessage());
     }

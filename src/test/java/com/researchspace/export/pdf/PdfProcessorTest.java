@@ -3,7 +3,13 @@ package com.researchspace.export.pdf;
 import static com.researchspace.testutils.RSpaceTestUtils.loadTextResourceFromPdfDir;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.same;
 import static org.mockito.Mockito.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.lowagie.text.pdf.PdfReader;
@@ -12,9 +18,19 @@ import com.researchspace.model.User;
 import com.researchspace.model.record.StructuredDocument;
 import com.researchspace.service.UserExternalIdResolver;
 import com.researchspace.testutils.TestRunnerController;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
-import java.util.*;
+import java.util.Collections;
+import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+import javax.imageio.ImageIO;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -32,7 +48,7 @@ public class PdfProcessorTest {
 
   @Mock private HTMLUnicodeFontProcesser htmlUnicodeFontProcesser;
 
-  @Mock private HtmlImageResolver htmlImageResolver;
+  @Mock private ImageRetrieverHelper imageRetrieverHelper;
 
   @Mock private PdfHtmlGenerator pdfHtmlGenerator;
 
@@ -143,6 +159,93 @@ public class PdfProcessorTest {
     // config has start page as page 3 i.e. next doc would begin at page 4, since the config
     // property to restart the page number on each doc is set to false
     assertEquals(3, config.getStartPage());
+  }
+
+  // RSDEV-2089: export A must keep its own config even when export B renders while A is mid-way
+  @Test
+  public void concurrentExportsEachUseTheirOwnConfig() throws Exception {
+    String srcA1 = "/image/getImage/1-1/1";
+    String srcA2 = "/image/getImage/1-2/1";
+    String htmlA = htmlWithImages(srcA1, srcA2);
+    String htmlB = htmlWithImages("/image/getImage/1-3/1", "/image/getImage/1-4/1");
+    ExportToFileConfig configA = configNamed("export A");
+    ExportToFileConfig configB = configNamed("export B");
+    ExportProcessorInput inputA = inputFor(htmlA);
+    ExportProcessorInput inputB = inputFor(htmlB);
+    when(pdfHtmlGenerator.prepareHtml(any(), any(), same(configA))).thenReturn(htmlA);
+    when(pdfHtmlGenerator.prepareHtml(any(), any(), same(configB))).thenReturn(htmlB);
+
+    byte[] png = png();
+    CountDownLatch aEntered = new CountDownLatch(1);
+    CountDownLatch bDone = new CountDownLatch(1);
+    AtomicBoolean firstLookupOfA = new AtomicBoolean(true);
+    when(imageRetrieverHelper.getImageBytesFromImgSrc(anyString(), any()))
+        .thenAnswer(
+            inv -> {
+              if (srcA1.equals(inv.getArgument(0)) && firstLookupOfA.getAndSet(false)) {
+                aEntered.countDown();
+                assertTrue(bDone.await(10, TimeUnit.SECONDS), "export B did not finish");
+              }
+              return png;
+            });
+
+    ExecutorService executor = Executors.newFixedThreadPool(2);
+    try {
+      Future<?> exportA =
+          executor.submit(
+              () -> {
+                pdfProcessor.makeExport(createTempPdfFile(), inputA, document, configA);
+                return null;
+              });
+      assertTrue(aEntered.await(10, TimeUnit.SECONDS), "export A did not reach its first image");
+      Future<?> exportB =
+          executor.submit(
+              () -> {
+                try {
+                  pdfProcessor.makeExport(createTempPdfFile(), inputB, document, configB);
+                } finally {
+                  bDone.countDown();
+                }
+                return null;
+              });
+      exportB.get(30, TimeUnit.SECONDS);
+      exportA.get(30, TimeUnit.SECONDS);
+    } finally {
+      executor.shutdownNow();
+    }
+
+    verify(imageRetrieverHelper).getImageBytesFromImgSrc(eq(srcA2), same(configA));
+    verify(imageRetrieverHelper, never()).getImageBytesFromImgSrc(eq(srcA2), same(configB));
+  }
+
+  private ExportToFileConfig configNamed(String exportName) {
+    ExportToFileConfig exportConfig = new ExportToFileConfig();
+    exportConfig.setExporter(config.getExporter());
+    exportConfig.setExportName(exportName);
+    return exportConfig;
+  }
+
+  private static ExportProcessorInput inputFor(String html) {
+    return new ExportProcessorInput(
+        html,
+        Collections.emptyList(),
+        new RevisionInfo(),
+        Collections.emptyList(),
+        Collections.emptySet());
+  }
+
+  private static String htmlWithImages(String src1, String src2) {
+    return "<html><head></head><body><p>Images</p><img src=\""
+        + src1
+        + "\" /><img src=\""
+        + src2
+        + "\" /></body></html>";
+  }
+
+  private static byte[] png() throws IOException {
+    ByteArrayOutputStream out = new ByteArrayOutputStream();
+    ImageIO.write(new BufferedImage(2, 2, BufferedImage.TYPE_INT_RGB), "png", out);
+    return out.toByteArray();
   }
 
   private String readPdfContent(File outFile) throws IOException {

@@ -9,7 +9,6 @@ import javax.imageio.ImageIO;
 import javax.xml.parsers.DocumentBuilderFactory;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.w3c.dom.Element;
@@ -26,14 +25,11 @@ class HtmlImageResolverTest {
   @Mock private LayoutContext layoutContext;
   @Mock private BlockBox blockBox;
 
-  @InjectMocks private HtmlImageResolver resolver;
-
   // RSDEV-1014: chemistry images exported with width="90%" overflowed the PDF page
   @Test
   void scalesRetrievedImageToCssWidthKeepingAspectRatio() throws Exception {
     ExportToFileConfig config = new ExportToFileConfig();
-    resolver.setExportConfig(config);
-    resolver.setDotsPerPixel(1);
+    HtmlImageResolver resolver = new HtmlImageResolver(imageRetrieverHelper, null, 1, config);
     when(blockBox.getElement()).thenReturn(imgElement());
     when(imageRetrieverHelper.getImageBytesFromImgSrc(SRC, config)).thenReturn(png(400, 200));
 
