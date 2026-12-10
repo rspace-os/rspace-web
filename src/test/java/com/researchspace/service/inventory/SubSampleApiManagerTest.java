@@ -74,6 +74,7 @@ import java.util.function.ToLongFunction;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
+import org.hibernate.Hibernate;
 import org.hibernate.stat.Statistics;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -179,6 +180,23 @@ public class SubSampleApiManagerTest extends SpringTransactionalTest {
         .isLessThanOrEqualTo(tenSamples.outOfScopeFetches() - fiveSamples.outOfScopeFetches());
   }
 
+  @Test
+  public void subSampleListSkipsFilesOfDeletedAttachmentFields() throws IOException {
+    Long sampleId = createComplexSampleForUser(testUser).getId();
+    attachGalleryFile(sampleId);
+    InventoryAttachmentField attachmentField = attachmentFieldOf(sampleId);
+    attachmentField.setDeleted(true);
+    Long fieldId = attachmentField.getId();
+    sessionFactory.getCurrentSession().flush();
+    clearSessionAndEvictAll();
+
+    subSampleApiMgr.getSubSamplesForUser(null, null, null, testUser);
+
+    InventoryAttachmentField deletedField =
+        sessionFactory.getCurrentSession().get(InventoryAttachmentField.class, fieldId);
+    assertFalse(Hibernate.isInitialized(deletedField.getFiles()));
+  }
+
   /**
    * Adds complex samples (one subsample each, with a link field, a link extra field and a Gallery
    * file in the attachment field) until the user has {@code totalSamples}, then lists the
@@ -243,13 +261,16 @@ public class SubSampleApiManagerTest extends SpringTransactionalTest {
   }
 
   private void attachGalleryFile(Long sampleId) throws IOException {
+    addGalleryFileToInventoryItem(attachmentFieldOf(sampleId).getOid(), testUser);
+  }
+
+  private InventoryAttachmentField attachmentFieldOf(Long sampleId) {
     Sample sample = sessionFactory.getCurrentSession().get(Sample.class, sampleId);
-    InventoryEntityField attachmentField =
-        sample.getActiveFields().stream()
-            .filter(InventoryAttachmentField.class::isInstance)
-            .findFirst()
-            .orElseThrow();
-    addGalleryFileToInventoryItem(attachmentField.getOid(), testUser);
+    return sample.getActiveFields().stream()
+        .filter(InventoryAttachmentField.class::isInstance)
+        .map(InventoryAttachmentField.class::cast)
+        .findFirst()
+        .orElseThrow();
   }
 
   private InventoryLink newLink() {

@@ -114,7 +114,8 @@ public class SubSampleDaoHibernateImpl extends InventoryDaoHibernate<SubSample, 
    * join a field's eager to-one associations, so each query joins them itself (template field,
    * choice and radio definitions, link); otherwise each would cost one select. Attachment fields'
    * file lists are loaded in a third query, joining each file's Gallery media file and its file
-   * properties (the image ones are EcatImage's) for the same reason. The template fields' own eager
+   * properties (the image ones are EcatImage's) for the same reason. Deleted attachment fields are
+   * skipped there, as the listing only serialises active fields. The template fields' own eager
    * to-ones (the template field's sample, and choice or radio definitions once the template has
    * moved on) still cost one select per distinct template, not per sample.
    */
@@ -150,7 +151,7 @@ public class SubSampleDaoHibernateImpl extends InventoryDaoHibernate<SubSample, 
                 + " left join fetch m.fileProperty"
                 + " left join fetch m.workingImageFP"
                 + " left join fetch m.thumbnailImageFP"
-                + " where f.sample.id in :ids",
+                + " where f.sample.id in :ids and f.deleted = false",
             InventoryAttachmentField.class)
         .setParameter("ids", sampleIds)
         .list();
