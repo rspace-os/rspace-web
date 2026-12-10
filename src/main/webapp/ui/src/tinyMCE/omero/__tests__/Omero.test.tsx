@@ -5,7 +5,13 @@ import type React from "react";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import axios from "@/common/axios";
 import Omero, { getOrder, getOrderBy } from "../../omero/Omero";
-import { getDatasets, getOmeroData, OMERO_DATA_TYPE_PROJECTS, OMERO_DATA_TYPE_SCREENS } from "../../omero/OmeroClient";
+import {
+  getDatasets,
+  getImages,
+  getOmeroData,
+  OMERO_DATA_TYPE_PROJECTS,
+  OMERO_DATA_TYPE_SCREENS,
+} from "../../omero/OmeroClient";
 import { Order } from "../Enums";
 import type { OmeroDataList } from "../OmeroTypes";
 import AcquisitionsForPlate422 from "./json/acquisitionForPlate422.json";
@@ -62,7 +68,7 @@ vi.mock("../../omero/OmeroClient", async () => {
       return ProjectsAndScreensList.data;
     }),
     getDatasets: vi.fn(async () => DataSetsForProject51.data),
-    getImages: async () => ThumbnailsForDS51.data,
+    getImages: vi.fn(async () => ThumbnailsForDS51.data),
     getPlates: async (id: number) => (id === 3 ? PlatesForScreen3.data : PlatesForScreen102.data),
     getPlateAcquisitions: async (id: number) =>
       id === 2551 ? AcquisitionsForPlate2551.data : AcquisitionsForPlate422.data,
@@ -820,7 +826,11 @@ describe("Renders page with results data", () => {
 });
 
 // The dialog mutates the items it is given and the other tests share the fixtures, so copy them before any test runs.
-const pristine = structuredClone({ projects: ProjectsAndScreensList.data });
+const pristine = structuredClone({
+  projects: ProjectsAndScreensList.data,
+  datasets: DataSetsForProject51.data,
+  images: ThumbnailsForDS51.data,
+});
 const fresh = (data: unknown): OmeroDataList => structuredClone(data) as OmeroDataList;
 
 const openProject51 = async (user: ReturnType<typeof userEvent.setup>, datasets: OmeroDataList) => {
@@ -852,5 +862,23 @@ describe("regressions", () => {
     getWrapper({ omero_web_url: "http://localhost:8080" });
     expect(await screen.findByRole("alert")).toMatchTextContent("common:integrationErrors.unknownRelogin");
     expect(screen.queryByText("workspace:tinymce.omero.loadingData")).not.toBeInTheDocument();
+  }, 9999);
+
+  test("filtering after clicking a grid thumbnail hides non-matching rows (RSDEV-1946)", async () => {
+    const user = userEvent.setup();
+    await openProject51(user, fresh(pristine.datasets));
+    const getImagesMock = vi.mocked(getImages);
+    getImagesMock.mockResolvedValueOnce(fresh(pristine.images));
+    await user.click(await screen.findByTestId("dataset_show_grid_51", undefined, { timeout: 5500 }));
+    await user.click(await screen.findByTestId("image_img_1884837", undefined, { timeout: 5500 }));
+    await screen.findByTestId("image_name_display_1884837", undefined, { timeout: 5500 });
+    await waitForLoadingToFinish();
+
+    await user.type(screen.getByRole("textbox"), "no-such-omero-item{Enter}");
+
+    await waitFor(() => {
+      expect(screen.queryByTestId("project_name_display_51")).not.toBeInTheDocument();
+    });
+    expect(screen.queryByTestId("image_name_display_1884837")).not.toBeInTheDocument();
   }, 9999);
 });
