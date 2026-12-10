@@ -1116,11 +1116,16 @@ export function useGalleryListing({
     tag: "loading" as const,
   });
   React.useEffect(() => {
+    // Aborted when the listing changes, so an older folder's path cannot replace the current one.
+    const controller = new AbortController();
     if (listingOf.tag === "folder") {
       void (async () => {
         try {
           const client = await api;
-          const response = await client.get<unknown>(`folders/${listingOf.folderId}?includePathToRootFolder=true`);
+          const response = await client.get<unknown>(`folders/${listingOf.folderId}?includePathToRootFolder=true`, {
+            signal: controller.signal,
+          });
+          if (controller.signal.aborted) return;
           const data = Parsers.isObject(response.data).flatMap(Parsers.isNotNull);
           setDirectSection(
             data
@@ -1181,6 +1186,7 @@ export function useGalleryListing({
             ],
           });
         } catch (e) {
+          if (controller.signal.aborted) return;
           setLoading(false);
           setErrorState(true);
           console.error(e);
@@ -1194,11 +1200,14 @@ export function useGalleryListing({
         }
       })();
     }
+    return () => controller.abort();
   }, [listingOf, api]);
   const section = listingOf.tag === "section" ? { tag: "success" as const, value: listingOf.section } : directSection;
   const path = listingOf.tag === "section" ? { tag: "success" as const, value: listingOf.path } : directFolderPath;
 
   const [page, setPage] = React.useState<number>(0);
+  // The current listing request, shared with Load More so that a superseded listing cancels its pages too.
+  const listingRequest = React.useRef(new AbortController());
   const [totalPages, setTotalPages] = React.useState<number>(0);
   const [totalHits, setTotalHits] = React.useState<number>(0);
   const [parentId, setParentId] = React.useState<Result<Id>>(Result.Error([new Error("Parent Id is not yet known")]));
@@ -1395,13 +1404,14 @@ export function useGalleryListing({
       });
   }
 
-  async function getFilestores(): Promise<void> {
+  async function getFilestores(signal?: AbortSignal): Promise<void> {
     selection.clear();
     clearAndSetGalleryListing([]);
     setLoading(true);
     try {
       const client = await api;
-      const { data } = await client.get<unknown>("gallery/filestores");
+      const { data } = await client.get<unknown>("gallery/filestores", { signal });
+      if (signal?.aborted) return;
       Parsers.isArray(data)
         .flatMap((array) =>
           Result.all(
@@ -1468,6 +1478,7 @@ export function useGalleryListing({
 
       setTotalPages(1);
     } catch (e) {
+      if (signal?.aborted) return;
       setErrorState(true);
       addAlert(
         mkAlert({
@@ -1478,13 +1489,13 @@ export function useGalleryListing({
       );
       console.error(e);
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) setLoading(false);
     }
   }
 
   async function getRemoteFiles(
     pa: ReadonlyArray<GalleryFile>,
-    { isRefresh = false }: { isRefresh?: boolean } = {},
+    { isRefresh = false, signal }: { isRefresh?: boolean; signal?: AbortSignal } = {},
   ): Promise<void> {
     // On a refresh we keep the current listing and selection visible and use the soft `refreshing`
     // flag, matching the local-files refresh. A fresh navigation blanks the grid and shows loading.
@@ -1513,7 +1524,9 @@ export function useGalleryListing({
             .map((file) => file.pathAsString())
             .orElse("/"),
         )}`,
+        { signal },
       );
+      if (signal?.aborted) return;
       Parsers.isObject(data)
         .flatMap(Parsers.isNotNull)
         .flatMap(Parsers.getValueWithKey("content"))
@@ -1573,6 +1586,7 @@ export function useGalleryListing({
 
       setTotalPages(1);
     } catch (e) {
+      if (signal?.aborted) return;
       console.error(e);
       if (
         Parsers.objectPath(["response", "status"], e)
@@ -1589,13 +1603,14 @@ export function useGalleryListing({
           )
           .orElse(false)
       ) {
-        if (
-          await login({
-            filesystemName: filestore.filesystemName,
-            filesystemId: filestore.filesystemId,
-          })
-        ) {
-          await getRemoteFiles(pa, { isRefresh });
+        const loggedIn = await login({
+          filesystemName: filestore.filesystemName,
+          filesystemId: filestore.filesystemId,
+        });
+        // The user may have navigated away while the login dialog was open.
+        if (signal?.aborted) return;
+        if (loggedIn) {
+          await getRemoteFiles(pa, { isRefresh, signal });
         } else {
           setErrorState(true);
         }
@@ -1622,19 +1637,20 @@ export function useGalleryListing({
     } finally {
       if (isRefresh) {
         setRefreshing(false);
-      } else {
+      } else if (!signal?.aborted) {
+        // An aborted request leaves the loading state to the request that replaced it.
         setLoading(false);
       }
     }
   }
 
-  async function getGalleryFiles(p: ReadonlyArray<GalleryFile>, s: GallerySection): Promise<void> {
+  async function getGalleryFiles(p: ReadonlyArray<GalleryFile>, s: GallerySection, signal: AbortSignal): Promise<void> {
     setErrorState(false);
     if (s === "NetworkFiles" && p.length === 0) {
-      return getFilestores();
+      return getFilestores(signal);
     }
     if (s === "NetworkFiles") {
-      return getRemoteFiles(p);
+      return getRemoteFiles(p, { signal });
     }
     selection.clear();
     clearAndSetGalleryListing([]);
@@ -1659,7 +1675,9 @@ export function useGalleryListing({
           orderBy,
           foldersOnly: foldersOnly !== null && foldersOnly ? "true" : "false",
         }),
+        signal,
       });
+      if (signal.aborted) return;
 
       setParentId(
         Parsers.isObject(data)
@@ -1677,6 +1695,7 @@ export function useGalleryListing({
 
       clearAndSetGalleryListing(parseGalleryFiles(data, token, p));
     } catch (e) {
+      if (signal.aborted) return;
       console.error(e);
       setErrorState(true);
       if (e instanceof Error) {
@@ -1689,11 +1708,12 @@ export function useGalleryListing({
         );
       }
     } finally {
-      setLoading(false);
+      if (!signal.aborted) setLoading(false);
     }
   }
 
   async function loadMore(): Promise<void> {
+    const { signal } = listingRequest.current;
     setPage(page + 1);
     try {
       const token = await getToken();
@@ -1709,20 +1729,27 @@ export function useGalleryListing({
           orderBy,
           foldersOnly: foldersOnly !== null && foldersOnly ? "true" : "false",
         }),
+        signal,
       });
+      if (signal.aborted) return;
 
       setGalleryListing([...galleryListing, ...parseGalleryFiles(data, token, p)]);
     } catch (e) {
+      if (signal.aborted) return;
       console.error(e);
     }
   }
 
   React.useEffect(() => {
+    // Aborted when the listing parameters change, so an older response cannot replace a newer listing.
+    const controller = new AbortController();
+    listingRequest.current = controller;
     Result.lift2<ReadonlyArray<GalleryFile>, GallerySection, void>((p, s) => {
       setPage(0);
       setTotalPages(0);
-      void getGalleryFiles(p, s);
+      void getGalleryFiles(p, s, controller.signal);
     })(FetchingData.getSuccessValue(path), FetchingData.getSuccessValue(section));
+    return () => controller.abort();
   }, [searchTerm, sortOrder, orderBy, listingOf, directFolderPath]);
 
   if (loading)
@@ -1755,14 +1782,16 @@ export function useGalleryListing({
     refreshListing: async () => {
       const pa = FetchingData.getSuccessValue(path).elseThrow();
       const s = FetchingData.getSuccessValue(section).elseThrow();
+      // A refresh belongs to the listing it started in, so navigating away cancels it.
+      const { signal } = listingRequest.current;
       let newTotalHits: null | number = null;
       if (s === GALLERY_SECTION.NETWORKFILES) {
         if (pa.length === 0) {
-          return getFilestores();
+          return getFilestores(signal);
         }
         // Browsing inside a filestore: re-fetch the current folder's contents so newly created
         // (or moved/deleted) items appear without the user navigating away and back.
-        return getRemoteFiles(pa, { isRefresh: true });
+        return getRemoteFiles(pa, { isRefresh: true, signal });
       }
       try {
         const token = await getToken();
@@ -1781,8 +1810,10 @@ export function useGalleryListing({
                     orderBy,
                     foldersOnly: foldersOnly !== null && foldersOnly ? "true" : "false",
                   }),
+                  signal,
                 })
                 .then(({ data }) => {
+                  if (signal.aborted) return [];
                   Parsers.objectPath(["exceptionMessage"], data)
                     .flatMap(Parsers.isString)
                     .do((exceptionMessage) => {
@@ -1809,6 +1840,7 @@ export function useGalleryListing({
             ),
           )
         ).flat();
+        if (signal.aborted) return;
         clearAndSetGalleryListing(newFiles);
         if (newTotalHits !== null) setTotalHits(newTotalHits);
 
@@ -1829,7 +1861,7 @@ export function useGalleryListing({
         const newFilesIds = new Set(newFiles.map(({ id }) => id));
         if (selection.asSet().some((f) => !newFilesIds.has(f.id))) selection.clear();
       } catch (e) {
-        if (!(e instanceof Error)) {
+        if (signal.aborted || !(e instanceof Error)) {
           return;
         }
         /*
