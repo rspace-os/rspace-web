@@ -103,6 +103,7 @@ import java.util.Date;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Supplier;
@@ -641,7 +642,9 @@ public class RecordManagerImpl implements RecordManager {
   }
 
   private StructuredDocument saveTempRecord(Long recordId, User user) {
-    StructuredDocument record = (StructuredDocument) getRecordWithFields(recordId, user);
+    // Autosave edits one field, so leave the document's other fields unloaded.
+    StructuredDocument record = get(recordId).asStrucDoc();
+    assertPermissions(recordId, user, false, record);
     StructuredDocument tempRecord = tempRecordOf(record);
     if (tempRecord == null) {
       tempRecord = record.copyNoFields();
@@ -671,8 +674,11 @@ public class RecordManagerImpl implements RecordManager {
     }
     logAutosaveStageTime(sw, "temp field saving: retrieving field", temp.getId());
 
-    fieldContentSynchroniser.syncFieldWithEntitiesOnautosave(
-        permanentField, temp, newFieldData, subject);
+    // Unchanged content has no linked-element changes; skip parsing and looking them up.
+    if (!Objects.equals(newFieldData, temp.getFieldData())) {
+      fieldContentSynchroniser.syncFieldWithEntitiesOnautosave(
+          permanentField, temp, newFieldData, subject);
+    }
     logAutosaveStageTime(sw, "temp field saving: syncing field with entities", temp.getId());
 
     temp.setFieldData(newFieldData);
