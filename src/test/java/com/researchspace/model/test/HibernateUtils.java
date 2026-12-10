@@ -59,7 +59,9 @@ public class HibernateUtils {
 
     settings.put(Environment.DIALECT, "org.hibernate.dialect.MySQLDialect");
     settings.put(Environment.MAX_FETCH_DEPTH, "2");
-    settings.put(Environment.SHOW_SQL, "true");
+    // Off by default: with it on, one test class printed over 10 MB of SQL, which broke the CI
+    // test report. Pass -Dhibernate.show_sql=true to see the statements.
+    settings.put(Environment.SHOW_SQL, System.getProperty("hibernate.show_sql", "false"));
     settings.put(Environment.CURRENT_SESSION_CONTEXT_CLASS, "thread");
     settings.put(Environment.HBM2DDL_AUTO, "create-drop");
     configuration.setProperties(settings);
