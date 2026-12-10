@@ -7,6 +7,7 @@ import com.researchspace.api.v1.controller.APIRequestThrottlingInterceptor;
 import com.researchspace.api.v1.controller.InventoryExportApiController;
 import com.researchspace.api.v1.controller.InventoryFilesApiController;
 import com.researchspace.api.v1.controller.InventoryImportApiController;
+import com.researchspace.core.util.jsonserialisers.IntegralNumberModule;
 import com.researchspace.webapp.integrations.wopi.WopiAuthorisationInterceptor;
 import com.researchspace.webapp.integrations.wopi.WopiProofKeyValidationInterceptor;
 import java.nio.charset.Charset;
@@ -225,7 +226,8 @@ public class WebConfig extends WebMvcConfigurationSupport {
         jacksonConverter.setPrettyPrint(true);
         jacksonConverter
             .getObjectMapper()
-            .configure(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS, true);
+            .configure(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS, true)
+            .registerModule(new IntegralNumberModule());
       }
       // and string response bodies to be UTF8
       if (converter instanceof StringHttpMessageConverter) {
