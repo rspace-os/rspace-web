@@ -362,10 +362,11 @@ var sketchDialog = {
     if (!doc || !doc.sa) {
       return false;
     }
-    // node ids are numbers; Zwibbler's getters throw for the string keys
-    return Object.keys(doc.sa).map(Number).some(function (id) {
-      return context.getNodeType(id) === "ImageNode" &&
-        sketchDialog.droppedImageUrls.has(context.getNodeProperty(id, "url")) &&
+    // reads the nodes directly: the public getters mark each node for layout again
+    return Object.keys(doc.sa).some(function (id) {
+      var node = doc.sa[id];
+      return node.type() === "ImageNode" &&
+        sketchDialog.droppedImageUrls.has(node.ma("url")) &&
         !sketchDialog.nodeImageReady(id);
     });
   },
