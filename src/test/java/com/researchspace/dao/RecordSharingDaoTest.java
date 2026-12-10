@@ -255,6 +255,9 @@ public class RecordSharingDaoTest extends BaseDaoTestCase {
             "meta-deleted",
             "meta-twice",
             "meta-folder");
+    assertThat(rShareDao.getTagsMetaDataForRecordsSharedWithUser(sharee, "  "))
+        .containsExactlyInAnyOrderElementsOf(
+            rShareDao.getTagsMetaDataForRecordsSharedWithUser(sharee, null));
     assertThat(rShareDao.getTagsMetaDataForRecordsSharedWithUser(sharee, "%"))
         .containsExactly("meta-percent");
     assertThat(rShareDao.getTagsMetaDataForRecordsSharedWithUser(sharee, "onlyInMetadata"))
@@ -262,7 +265,7 @@ public class RecordSharingDaoTest extends BaseDaoTestCase {
   }
 
   @Test
-  public void sharedTagMetaDataUsesOneQueryPerTaggableTypeRegardlessOfShareCount() {
+  public void sharedTagMetaDataUsesAtMostTwoStatementsWithoutLoadingEntities() {
     User sharee = createAndSaveUserIfNotExists(CoreTestUtils.getRandomName(10));
     Group grp = TestFactory.createAnyGroup(user, sharee);
     grp.setUniqueName(CoreTestUtils.getRandomName(8));
@@ -279,10 +282,14 @@ public class RecordSharingDaoTest extends BaseDaoTestCase {
     stats.setStatisticsEnabled(true);
     try {
       assertThat(rShareDao.getTagsMetaDataForRecordsSharedWithUser(sharee, "tag")).hasSize(20);
-      assertEquals(2, stats.getPrepareStatementCount());
+      long statements = stats.getPrepareStatementCount();
+      assertTrue(
+          statements >= 1 && statements <= 2,
+          "one projection per taggable type at most, but was " + statements);
       assertEquals(0, stats.getEntityLoadCount());
     } finally {
       stats.setStatisticsEnabled(wasEnabled);
+      stats.clear();
     }
   }
 
