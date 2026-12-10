@@ -165,6 +165,14 @@ public class NfsManagerImpl implements NfsManager {
   }
 
   @Override
+  public void disableNfsFileSystem(Long id) {
+    if (!nfsDao.disableNfsFileSystem(id)) {
+      throw new IllegalArgumentException(
+          messages.getMessage("netFileStores.errors.fileSystemNotFound", new Object[] {id}));
+    }
+  }
+
+  @Override
   public boolean deleteNfsFileSystem(Long id) {
     return nfsDao.deleteNfsFileSystem(id);
   }

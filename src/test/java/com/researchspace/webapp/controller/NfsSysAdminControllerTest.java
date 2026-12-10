@@ -178,4 +178,19 @@ public class NfsSysAdminControllerTest {
     assertThrows(AuthorizationException.class, () -> nfsSystemCtrller.deleteFileSystem(12L));
     verify(netFilesMgr, never()).deleteNfsFileSystem(Mockito.anyLong());
   }
+
+  @Test
+  public void disableFileSystemSendsOnlyTheId() {
+    assertTrue(nfsSystemCtrller.disableFileSystem(12L));
+    verify(netFilesMgr).disableNfsFileSystem(12L);
+    verify(netFilesMgr, never()).saveNfsFileSystem(Mockito.any());
+  }
+
+  @Test
+  public void disableFileSystemFailsForNonSysadmin() {
+    when(userMgr.getAuthenticatedUserInSession()).thenReturn(otherUser);
+
+    assertThrows(AuthorizationException.class, () -> nfsSystemCtrller.disableFileSystem(12L));
+    verify(netFilesMgr, never()).disableNfsFileSystem(Mockito.anyLong());
+  }
 }

@@ -8298,8 +8298,12 @@ export default interface Resources {
         "netFileSystem": {
           "confirmDeleteFileSystem": "Delete File System ''{0}''?",
           "deleting": "Deleting...",
-          "fileSystemDeleteFailed": "The File System ''{0}'' couldn''t be deleted.<br><br>That could happen if users already created some File Stores for this File System.",
+          "disableAction": "Disable",
+          "disableInsteadOfDelete": "Disable it instead to stop users from browsing it or adding File Stores to it. Existing links in documents are kept.",
+          "disablingFileSystemAction": "Couldn't disable File System",
+          "fileSystemDeleteFailed": "The File System ''{0}'' can''t be deleted because File Stores were created on it. Deleted File Stores still count: documents can still link to files through them.",
           "fileSystemDeleted": "File System deleted",
+          "fileSystemDisabled": "File System disabled",
           "fileSystemSaved": "File System saved",
           "gettingFileSystemsPageAction": "Getting File Systems page",
           "irodsHostLabel": "iRODS Host",

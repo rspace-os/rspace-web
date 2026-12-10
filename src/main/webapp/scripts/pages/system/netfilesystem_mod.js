@@ -88,8 +88,7 @@ function deleteFileSystem() {
                 if (result) {
                     $().toastmessage('showSuccessToast', RS.msg("legacyjs.system.netFileSystem.fileSystemDeleted"));
                 } else {
-                    apprise(RS.msg("legacyjs.system.netFileSystem.fileSystemDeleteFailed", RS.escapeHtml(name)));
-                    RS.focusAppriseDialog();
+                    explainBlockedDeletion(getFileSystemFromArray(id), name);
                 }
                 
                 loadNetFileSystemsList();
@@ -103,6 +102,45 @@ function deleteFileSystem() {
         }
     );
     RS.focusAppriseDialog();
+}
+
+// File stores are only soft-deleted, so links in documents still resolve through them;
+// a file system with any file store therefore can't be deleted, only disabled. Disable sends
+// only the id, so settings another sysadmin saved since the list loaded are kept.
+function explainBlockedDeletion(fileSystem, name) {
+    var message = RS.msg("legacyjs.system.netFileSystem.fileSystemDeleteFailed", RS.escapeHtml(name));
+    if (!fileSystem || fileSystem.disabled) {
+        apprise(message);
+        RS.focusAppriseDialog();
+        return;
+    }
+    apprise(
+        message + "<br><br>" + RS.msg("legacyjs.system.netFileSystem.disableInsteadOfDelete"),
+        {
+            confirm: true,
+            textOk: RS.msg("legacyjs.system.netFileSystem.disableAction"),
+            textCancel: RS.msg("legacyjs.common.close")
+        },
+        function () { disableFileSystem(fileSystem); }
+    );
+    RS.focusAppriseDialog();
+}
+
+function disableFileSystem(fileSystem) {
+    RS.blockPage(RS.msg("legacyjs.system.common.saving"));
+    var jqxhr = $.post("/system/netfilesystem/disable", { fileSystemId : fileSystem.id });
+    jqxhr.done(function () {
+        $().toastmessage('showSuccessToast', RS.msg("legacyjs.system.netFileSystem.fileSystemDisabled"));
+        loadNetFileSystemsList();
+    });
+    jqxhr.fail(function () {
+        RS.ajaxFailed(RS.msg("legacyjs.system.netFileSystem.disablingFileSystemAction"), false, jqxhr);
+        // another sysadmin may have deleted it meanwhile
+        loadNetFileSystemsList();
+    });
+    jqxhr.always(function () {
+        RS.unblockPage();
+    });
 }
 
 function addNewFileSystem() {

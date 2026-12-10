@@ -121,6 +121,14 @@ public class NfsSysAdminController extends BaseController {
     return unknown;
   }
 
+  @PostMapping("/disable")
+  @ResponseBody
+  public Boolean disableFileSystem(@RequestParam("fileSystemId") Long id) {
+    assertIsSysAdmin();
+    nfsManager.disableNfsFileSystem(id);
+    return true;
+  }
+
   @PostMapping("/delete")
   @ResponseBody
   public Boolean deleteFileSystem(@RequestParam("fileSystemId") Long id) {
