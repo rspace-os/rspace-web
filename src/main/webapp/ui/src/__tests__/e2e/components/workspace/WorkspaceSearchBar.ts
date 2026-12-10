@@ -36,6 +36,7 @@ export class WorkspaceSearchBar {
   readonly isDefaultMessage: Locator;
   readonly defaultSearchButton: Locator;
   readonly clearDefaultSearchButton: Locator;
+  readonly defaultSearchMenuButton: Locator;
 
   constructor(private readonly page: Page) {
     this.searchInput = page.getByRole("textbox", { name: "Search" });
@@ -47,6 +48,7 @@ export class WorkspaceSearchBar {
     this.isDefaultMessage = page.getByText("This is your default search", { exact: true });
     this.defaultSearchButton = page.getByRole("button", { name: "Default search", exact: true });
     this.clearDefaultSearchButton = page.getByRole("button", { name: "Clear default search", exact: true });
+    this.defaultSearchMenuButton = page.getByRole("button", { name: "Default search options", exact: true });
   }
 
   /** Opens a Workspace URL that holds a search, and waits for its results. */
@@ -70,6 +72,13 @@ export class WorkspaceSearchBar {
 
   async removeDefaultSearch(): Promise<void> {
     await this.clearDefaultSearchButton.click();
+    await this.defaultSearchButton.waitFor({ state: "hidden" });
+  }
+
+  /** Clears the default from the menu beside the Default search button, which works with any listing shown. */
+  async clearDefaultSearchFromMenu(): Promise<void> {
+    await this.defaultSearchMenuButton.click();
+    await this.page.getByRole("menuitem", { name: "Clear default search", exact: true }).click();
     await this.defaultSearchButton.waitFor({ state: "hidden" });
   }
 

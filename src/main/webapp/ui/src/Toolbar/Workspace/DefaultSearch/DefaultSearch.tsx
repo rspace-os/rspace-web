@@ -1,7 +1,10 @@
 import { faBookmark } from "@fortawesome/free-solid-svg-icons/faBookmark";
+import { faCaretDown } from "@fortawesome/free-solid-svg-icons/faCaretDown";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import Box from "@mui/material/Box";
 import IconButton from "@mui/material/IconButton";
+import Menu from "@mui/material/Menu";
+import MenuItem from "@mui/material/MenuItem";
 import Tooltip from "@mui/material/Tooltip";
 import { visuallyHidden } from "@mui/utils";
 import React from "react";
@@ -102,6 +105,7 @@ function DefaultSearchControls({
   const runButtonRef = React.useRef<HTMLButtonElement>(null);
   const [announcement, setAnnouncement] = React.useState("");
   const [focusAfterStore, setFocusAfterStore] = React.useState<"run" | "search" | null>(null);
+  const [menuAnchor, setMenuAnchor] = React.useState<HTMLElement | null>(null);
 
   React.useEffect(() => {
     if (focusAfterStore === "run") runButtonRef.current?.focus();
@@ -252,17 +256,42 @@ function DefaultSearchControls({
   }
 
   const runButton = stored !== null && (
-    <Tooltip title={summarise(stored)} enterDelay={300} describeChild>
+    <>
+      <Tooltip title={summarise(stored)} enterDelay={300} describeChild>
+        <IconButton
+          ref={runButtonRef}
+          disabled={saving}
+          color="inherit"
+          aria-label={t("toolbar.defaultSearch.run")}
+          onClick={() => void run()}
+        >
+          <FontAwesomeIcon icon={faBookmark} />
+        </IconButton>
+      </Tooltip>
       <IconButton
-        ref={runButtonRef}
-        disabled={saving}
         color="inherit"
-        aria-label={t("toolbar.defaultSearch.run")}
-        onClick={() => void run()}
+        size="small"
+        disabled={saving}
+        aria-label={t("toolbar.defaultSearch.options")}
+        aria-haspopup="menu"
+        aria-controls={menuAnchor ? "defaultSearchMenu" : undefined}
+        aria-expanded={menuAnchor ? "true" : undefined}
+        onClick={(e) => setMenuAnchor(e.currentTarget)}
+        sx={{ ml: -0.75 }}
       >
-        <FontAwesomeIcon icon={faBookmark} />
+        <FontAwesomeIcon icon={faCaretDown} />
       </IconButton>
-    </Tooltip>
+      <Menu id="defaultSearchMenu" anchorEl={menuAnchor} open={menuAnchor !== null} onClose={() => setMenuAnchor(null)}>
+        <MenuItem
+          onClick={() => {
+            setMenuAnchor(null);
+            void remove();
+          }}
+        >
+          {t("toolbar.defaultSearch.remove")}
+        </MenuItem>
+      </Menu>
+    </>
   );
 
   return (

@@ -11659,6 +11659,7 @@ export default interface Resources {
         "isDefault": "This is your default search",
         "linkFailedReason": "This search link could not be run: {reason}",
         "linkNetworkError": "Could not run the search. Check your connection and reload.",
+        "options": "Default search options",
         "remove": "Clear default search",
         "removeConfirm": "Remove",
         "removeFailed": "Could not remove default search",

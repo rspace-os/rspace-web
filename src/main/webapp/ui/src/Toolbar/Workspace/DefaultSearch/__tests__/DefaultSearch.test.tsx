@@ -513,6 +513,36 @@ describe("DefaultSearch", () => {
     expect(await screen.findByRole("button", { name: "workspace:toolbar.defaultSearch.save" })).toBeVisible();
   });
 
+  test("the Default search menu clears a default whose search is not shown", async () => {
+    const user = userEvent.setup();
+    const searchBox = document.createElement("input");
+    searchBox.id = SEARCH_INPUT_ID;
+    searchBox.setAttribute("aria-label", "search");
+    document.body.appendChild(searchBox);
+    onTestFinished(() => searchBox.remove());
+    givenStoredPreferences({ [KEY]: { value: ZEBRAFISH } });
+    givenWorkspace({ searchMode: false });
+    const { baseElement } = render(<DefaultSearch />);
+
+    await user.click(await screen.findByRole("button", { name: "workspace:toolbar.defaultSearch.options" }));
+    const clearItem = await screen.findByRole("menuitem", { name: "workspace:toolbar.defaultSearch.remove" });
+    await expectAccessible(baseElement);
+    await user.click(clearItem);
+
+    await vi.waitFor(() => expect(runButton()).not.toBeInTheDocument());
+    expect(screen.queryByRole("button", { name: "workspace:toolbar.defaultSearch.options" })).not.toBeInTheDocument();
+    await vi.waitFor(() => expect(searchBox).toHaveFocus());
+    expect(savedPreferences[0][KEY].value).toBeNull();
+  });
+
+  test("with no default there is no Default search menu", async () => {
+    givenStoredPreferences({});
+    givenWorkspace({});
+    render(<DefaultSearch />);
+    await screen.findByRole("button", { name: "workspace:toolbar.defaultSearch.save" });
+    expect(screen.queryByRole("button", { name: "workspace:toolbar.defaultSearch.options" })).not.toBeInTheDocument();
+  });
+
   test("a search that is not the default offers no way to clear the default", async () => {
     givenStoredPreferences({ [KEY]: { value: BKMKTAG } });
     givenWorkspace({});

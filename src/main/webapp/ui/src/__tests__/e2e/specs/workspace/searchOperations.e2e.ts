@@ -216,6 +216,24 @@ test.describe(`Workspace search operations`, () => {
     });
   });
 
+  test(`As a user, I can clear my default search from its menu while a folder is shown`, async ({
+    pageWorkspace,
+    clientDocuments,
+  }) => {
+    const docName = uniqueName("e2e-search-default-menu");
+    await clientDocuments.create({ name: docName });
+    await pageWorkspace.searchBar.openSearchUrl(`/workspace?options%5B%5D=name&terms%5B%5D=${docName}`);
+    await pageWorkspace.searchBar.saveDefaultButton.click();
+    await expect(pageWorkspace.searchBar.isDefaultMessage).toBeVisible();
+    await pageWorkspace.open();
+
+    await pageWorkspace.searchBar.clearDefaultSearchFromMenu();
+
+    await expect(pageWorkspace.searchBar.defaultSearchMenuButton).toHaveCount(0);
+    await pageWorkspace.open();
+    await expect(pageWorkspace.searchBar.defaultSearchButton).toHaveCount(0);
+  });
+
   test(`As a user, a search with quotes survives returning from a document twice`, async ({
     page,
     pageWorkspace,
