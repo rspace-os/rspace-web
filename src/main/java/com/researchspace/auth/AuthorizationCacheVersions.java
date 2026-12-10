@@ -52,8 +52,8 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
  *       also evicts any shared entry this transaction put for that user earlier, which covers a
  *       check that ran between a write and its notification.
  *   <li>A change can also name groups. Each load records the groups it read, and an entry is
- *       current only if its stamp is also at least the last publication for each of those groups.
- *       A group change therefore reaches a member who joined after the writer resolved the group's
+ *       current only if its stamp is also at least the last publication for each of those groups. A
+ *       group change therefore reaches a member who joined after the writer resolved the group's
  *       members, without the two writes having to serialise.
  * </ul>
  *
