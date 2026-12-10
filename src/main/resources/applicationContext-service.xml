@@ -106,6 +106,11 @@
         <property name="targetObject" ref="analyticsManager" />
         <property name="targetMethod" value="uploadUsersDiskUsage" />
     </bean>
+    <bean id="purgeOldAutosaveLogs" class="org.springframework.scheduling.quartz.MethodInvokingJobDetailFactoryBean">
+        <property name="targetObject" ref="autosaveLogPurgeJob" />
+        <property name="targetMethod" value="purgeExpiredAutosaveLogs" />
+        <property name="concurrent" value="false" />
+    </bean>
     <bean id="licenseServerPoll" class="org.springframework.scheduling.quartz.MethodInvokingJobDetailFactoryBean">
         <property name="targetObject" ref="licenseService" />
         <property name="targetMethod" value="forceRefreshLicense" />
@@ -126,6 +131,11 @@
         <!-- should be at 4am every Saturday -->
         <property name="cronExpression" value="0 0 4 ? * 7" />
     </bean>
+    <bean id="purgeOldAutosaveLogsTrigger" class="org.springframework.scheduling.quartz.CronTriggerFactoryBean">
+        <property name="jobDetail" ref="purgeOldAutosaveLogs" />
+        <!-- hourly at 45 minutes past; each run handles a bounded batch of id ranges -->
+        <property name="cronExpression" value="0 45 * * * ?" />
+    </bean>
      <bean id="licensePollTrigger" class="org.springframework.scheduling.quartz.CronTriggerFactoryBean">
         <property name="jobDetail" ref="licenseServerPoll" />
         <!-- should be at 4am  -->
@@ -138,6 +148,7 @@
                 <ref bean="cronTrigger2" />
                 <ref bean="cronTrigger3" />
                 <ref bean="nightlyFileUsageAnalyticsTrigger" />
+                <ref bean="purgeOldAutosaveLogsTrigger" />
                 <ref bean="licensePollTrigger" />
             </list>
         </property>
