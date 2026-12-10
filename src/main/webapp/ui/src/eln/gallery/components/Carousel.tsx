@@ -379,6 +379,14 @@ export default function Carousel({ listing }: CarouselArgs): React.ReactNode {
 
   React.useEffect(() => {
     if (listing.tag !== "list") return;
+    /*
+     * A file selected inside a tree view folder is not in this listing, and
+     * the folder's listing released its download when it unmounted. Deselect
+     * it, so that an action does not download it again with nothing left to
+     * release that download when the picker closes.
+     */
+    const listedKeys = new Set(listing.list.map((file) => file.key));
+    for (const file of selection.asSet().filter((f) => !listedKeys.has(f.key))) selection.remove(file);
     // when enter Carousel view, focus on already selected file
     selection.asSet().only.do((selectedFile) => {
       setVisibleIndex(indexOfFile(listing.list, selectedFile));
