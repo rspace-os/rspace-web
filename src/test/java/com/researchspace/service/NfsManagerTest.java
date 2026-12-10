@@ -56,6 +56,43 @@ public class NfsManagerTest extends SpringTransactionalTest {
   }
 
   @Test
+  public void disableKeepsSettingsSavedByAnotherSysadmin() {
+    String name = "disable-" + System.nanoTime();
+    testFileSystem.setName(name);
+    testFileSystem.setReadAllowlist("user1a");
+    nfsMgr.saveNfsFileSystem(testFileSystem);
+    Long id = findFileSystemByName(name).getId();
+
+    NfsFileSystem secondAdminEdit = createAnyNfsFileSystem();
+    secondAdminEdit.setId(id);
+    secondAdminEdit.setName(name);
+    secondAdminEdit.setUrl("changed.researchspace.com:22");
+    secondAdminEdit.setReadAllowlist("user2b");
+    nfsMgr.saveNfsFileSystem(secondAdminEdit);
+
+    nfsMgr.disableNfsFileSystem(id);
+    sessionFactory.getCurrentSession().flush();
+    sessionFactory.getCurrentSession().clear();
+
+    NfsFileSystem reloaded = findFileSystemByName(name);
+    assertTrue(reloaded.isDisabled());
+    assertEquals("changed.researchspace.com:22", reloaded.getUrl());
+    assertEquals("user2b", reloaded.getReadAllowlist());
+  }
+
+  @Test
+  public void disableUnknownFileSystemThrows() {
+    assertThrows(IllegalArgumentException.class, () -> nfsMgr.disableNfsFileSystem(-12345L));
+  }
+
+  private NfsFileSystem findFileSystemByName(String name) {
+    return nfsMgr.getFileSystems().stream()
+        .filter(fs -> name.equals(fs.getName()))
+        .findFirst()
+        .orElseThrow();
+  }
+
+  @Test
   public void testSaveDeleteFilestore() {
 
     User user = userManager.getUserByUsername(USER);
