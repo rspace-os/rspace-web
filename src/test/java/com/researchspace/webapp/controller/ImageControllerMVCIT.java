@@ -133,6 +133,8 @@ public class ImageControllerMVCIT extends MVCTestBase {
             .perform(
                 get("/image/getImage/{id}/{unused}", "1234-" + id, "1234")
                     .principal(new MockPrincipal(testUser.getUsername())))
+            .andExpect(status().isOk())
+            .andExpect(headerContains("Cache-Control", "no-store"))
             .andReturn()
             .getResponse()
             .getContentAsByteArray();
