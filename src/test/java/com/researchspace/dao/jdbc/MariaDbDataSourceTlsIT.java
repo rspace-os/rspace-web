@@ -4,8 +4,10 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.OutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.security.KeyStore;
 import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -57,6 +59,46 @@ class MariaDbDataSourceTlsIT {
   void requireSslInPropertiesStillEncrypts() throws SQLException {
     try (MariaDbDataSource ds = dataSource(url(withTls, "jdbc:mysql:"), "requireSSL=true")) {
       assertTrue(encrypted(ds));
+    }
+  }
+
+  @Test
+  void certificateCheckIsKeptWhenFlagsAreSplitAcrossUrlAndProperties() throws Exception {
+    // Without a trust store, Connector/J pins the server's self-signed certificate through the
+    // password instead, so give it a trust store that trusts nothing: verify-ca must refuse the
+    // server, while trust (the control) ignores the store and connects.
+    Path trustStore = Files.createTempFile("empty-trust", ".p12");
+    try (OutputStream out = Files.newOutputStream(trustStore)) {
+      KeyStore empty = KeyStore.getInstance("PKCS12");
+      empty.load(null, null);
+      empty.store(out, "changeit".toCharArray());
+    }
+    String store =
+        "trustCertificateKeyStoreUrl="
+            + trustStore.toUri()
+            + ";trustCertificateKeyStorePassword=changeit;trustCertificateKeyStoreType=PKCS12";
+    String legacyUrl = url(withTls, "jdbc:mysql:") + "?useSSL=true";
+    try (MariaDbDataSource verify = dataSource(legacyUrl, "verifyServerCertificate=true;" + store);
+        MariaDbDataSource control = dataSource(legacyUrl, "requireSSL=true;" + store)) {
+      assertThrows(SQLException.class, verify::getConnection);
+      assertTrue(encrypted(control));
+    } finally {
+      Files.delete(trustStore);
+    }
+  }
+
+  @Test
+  void explicitPreferredWinsOverLegacyFlags() throws SQLException {
+    try (MariaDbDataSource ds =
+        dataSource(url(withTls, "jdbc:mysql:") + "?sslMode=PREFERRED&useSSL=false", "")) {
+      assertTrue(encrypted(ds));
+    }
+  }
+
+  @Test
+  void useSslAloneFallsBackToPlaintextLikeMysqlPreferred() throws SQLException {
+    try (MariaDbDataSource ds = dataSource(url(withoutTls, "jdbc:mysql:") + "?useSSL=true", "")) {
+      assertFalse(encrypted(ds));
     }
   }
 
