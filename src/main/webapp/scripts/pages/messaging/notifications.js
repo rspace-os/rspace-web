@@ -19,25 +19,6 @@
   */
 $(document).ready(function() {
 
-  function decrementNotificationsBadge() {
-    const badge = $('#notificationsBadge');
-    if (badge.length > 0) {
-        let count = parseInt(badge.text(), 10);
-        if (count > 0) {
-            count--;
-            badge.text(count);
-            if (count === 0) {
-                badge.hide();
-            }
-        }
-    }
-  }
-  function clearNotificationsBadge() {
-    const badge = $('#notificationsBadge');
-    badge.text('0');
-    badge.hide();
-  }
-  
 	//handles the accept/reject form in a toast message
 	$(document).on('submit', '.specialMsgUpdate', function (e){
 		var form$= $(this);
@@ -119,14 +100,14 @@ $(document).ready(function() {
 	// deletes all records from page
 	$('body').on("click", '#deleteAllOnPageLink', function(event) {
 		var contentDiv$=$(this).closest('.notificationList');
-		var rows$ = $("tr.notificationRow");
+		var rows$ = contentDiv$.find("tr.notificationRow");
 
 		var notificnIds= getNotificnIDArrayFromRows(rows$);
 		var data ={id:notificnIds, refresh:true};
 		$.post(createURL('/dashboard/ajax/markAsRead'), data, function (xhr) {
 			contentDiv$.html(xhr);
 			unescapeMessageContent();
-      clearNotificationsBadge();
+			syncMessagingBadge(contentDiv$);
 		}).fail(function() {
 			RS.ajaxFailed(RS.msg("legacyjs.messaging.actionMarkingNotificationsRead"), false, jxqr);
 		});
@@ -140,7 +121,8 @@ $(document).ready(function() {
 		var url = createURL('/dashboard/ajax/markAllAsRead');
 		$.post(url, data, function (xhr) {
 			contentDiv$.html(xhr);
-      clearNotificationsBadge();
+			unescapeMessageContent();
+			syncMessagingBadge(contentDiv$);
 		});
 	});
 
@@ -153,15 +135,17 @@ $(document).ready(function() {
 			id:notificnIds,
 			refresh:false
 		};
-		$.post(createURL('/dashboard/ajax/markAsRead'), postData, function (xhr) { });
+		var markAsRead = $.post(createURL('/dashboard/ajax/markAsRead'), postData);
 		tr$.hide("fade", function () {
-			if( $('tr.notificationRow').filter(":visible").size() == 0 ){
-				contentDiv$.html(RS.msg("legacyjs.messaging.noNewNotifications"));
-			}
 			// if we've deleted some, pagination links will hold notifications that
 			// are now deleted.
 			RS.webResultCache.clearAll();
-      decrementNotificationsBadge();
+			decrementMessagingBadge('notificationsBadge');
+			if (contentDiv$.find('tr.notificationRow').filter(":visible").size() == 0) {
+				markAsRead.done(function () {
+					reloadMessagingListing(contentDiv$, unescapeMessageContent);
+				});
+			}
 		});
 	});
 
@@ -344,6 +328,39 @@ function doPoll() {
 		if (_hasUnseenSpecialMessages(pollResult)) {
 			_displaySpecialMessages();
 		}
+	});
+}
+
+// Sets a Messaging page badge from the total in the listing fragment (see *_ajax.jsp).
+// Pages without the badge, such as the workspace dialogs, are left unchanged.
+function syncMessagingBadge(container$) {
+	var listing$ = container$.find('.messagingListing');
+	if (listing$.length === 0) {
+		return;
+	}
+	var total = Number(listing$.data('total'));
+	$('#' + listing$.data('badgeId')).text(total).toggle(total > 0);
+}
+
+function decrementMessagingBadge(badgeId) {
+	var badge$ = $('#' + badgeId);
+	var count = parseInt(badge$.text(), 10);
+	if (count > 0) {
+		badge$.text(count - 1).toggle(count - 1 > 0);
+	}
+}
+
+// Reloads the page of the listing the user is on, so the next items replace the cleared ones.
+function reloadMessagingListing(container$, afterRender) {
+	var url = container$.find('.messagingListing').data('listingUrl');
+	RS.webResultCache.clearAll();
+	var jqxhr = $.get(createURL(url), function (html) {
+		container$.html(html);
+		afterRender();
+		syncMessagingBadge(container$);
+	});
+	jqxhr.fail(function () {
+		RS.ajaxFailed(RS.msg("legacyjs.messaging.actionReloadingList"), false, jqxhr);
 	});
 }
 
