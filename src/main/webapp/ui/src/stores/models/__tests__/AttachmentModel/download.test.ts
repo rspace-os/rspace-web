@@ -32,6 +32,18 @@ const existingAttachment = (name: string = "foo.txt") =>
     () => {},
   );
 
+const originalUrlMethods = {
+  createObjectURL: Object.getOwnPropertyDescriptor(URL, "createObjectURL"),
+  revokeObjectURL: Object.getOwnPropertyDescriptor(URL, "revokeObjectURL"),
+};
+
+const restoreUrlMethods = () => {
+  for (const [name, descriptor] of Object.entries(originalUrlMethods)) {
+    if (descriptor) Object.defineProperty(URL, name, descriptor);
+    else Reflect.deleteProperty(URL, name);
+  }
+};
+
 let createObjectURL: ReturnType<typeof vi.fn<(blob: Blob) => string>>;
 let revokeObjectURL: ReturnType<typeof vi.fn<(url: string) => void>>;
 
@@ -40,13 +52,14 @@ beforeEach(() => {
   let next = 1;
   createObjectURL = vi.fn<(blob: Blob) => string>(() => `blob:${next++}`);
   revokeObjectURL = vi.fn<(url: string) => void>();
-  window.URL.createObjectURL = createObjectURL;
-  window.URL.revokeObjectURL = revokeObjectURL;
+  Object.defineProperty(URL, "createObjectURL", { configurable: true, writable: true, value: createObjectURL });
+  Object.defineProperty(URL, "revokeObjectURL", { configurable: true, writable: true, value: revokeObjectURL });
 });
 
 afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();
+  restoreUrlMethods();
 });
 
 describe("download", () => {
