@@ -4,6 +4,7 @@ import com.researchspace.dao.GenericDaoHibernate;
 import com.researchspace.dao.SystemPropertyDao;
 import com.researchspace.model.system.SystemProperty;
 import com.researchspace.model.system.SystemPropertyValue;
+import java.util.Collection;
 import java.util.List;
 import org.hibernate.Session;
 import org.springframework.stereotype.Repository;
@@ -58,6 +59,20 @@ public class SystemPropertyDaoImpl extends GenericDaoHibernate<SystemPropertyVal
               .uniqueResult();
     }
     return result;
+  }
+
+  @Override
+  public List<String> findByPropertyNameAndCommunityIds(
+      String systemPropertyName, Collection<Long> communityIds) {
+    return getSession()
+        .createQuery(
+            "select spv.value from SystemPropertyValue spv where"
+                + " spv.property.descriptor.name=:systemPropertyName and"
+                + " spv.community.id in (:communityIds)",
+            String.class)
+        .setParameter("systemPropertyName", systemPropertyName)
+        .setParameterList("communityIds", communityIds)
+        .list();
   }
 
   @Override

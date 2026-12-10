@@ -17,6 +17,7 @@ import com.researchspace.model.record.IllegalAddChildOperation;
 import com.researchspace.testutils.SpringTransactionalTest;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -160,5 +161,43 @@ public class CommunityDaoTest extends SpringTransactionalTest {
     createAndSaveCommunity(admin, "id1");
     hasCommunity = communityDao.hasCommunity(admin);
     assertTrue(hasCommunity);
+  }
+
+  @Test
+  public void nonDefaultCommunityIdsIncludeLabGroupAndAdminCommunitiesOnly() throws Exception {
+    User admin = createAndSaveAdminUser();
+    logoutAndLoginAs(admin);
+    Community memberCommunity = createAndSaveCommunity(admin, getRandomAlphabeticString("m"));
+    User communityAdmin = createAndSaveAdminUser();
+    Community adminOnlyCommunity =
+        createAndSaveCommunity(communityAdmin, getRandomAlphabeticString("a"));
+
+    User pi = createAndSaveAPi();
+    User member = createAndSaveRandomUser();
+    User defaultOnly = createAndSaveRandomUser();
+    initialiseContentWithEmptyContent(pi, member, defaultOnly);
+    Group movedGroup = createGroupForUsers(pi, pi.getUsername(), "", pi, member);
+    moveToCommunity(movedGroup, memberCommunity);
+    createGroupForUsers(pi, pi.getUsername(), "", pi, defaultOnly);
+
+    assertEquals(
+        Set.of(memberCommunity.getId()),
+        communityDao.getNonDefaultCommunityIdsForUser(member.getId()));
+    assertEquals(
+        Set.of(memberCommunity.getId()), communityDao.getNonDefaultCommunityIdsForUser(pi.getId()));
+    assertEquals(
+        Set.of(adminOnlyCommunity.getId()),
+        communityDao.getNonDefaultCommunityIdsForUser(communityAdmin.getId()));
+    assertThat(communityDao.getNonDefaultCommunityIdsForUser(defaultOnly.getId())).isEmpty();
+  }
+
+  private void moveToCommunity(Group group, Community community) {
+    Community defaultCommunity = communityDao.get(Community.DEFAULT_COMMUNITY_ID);
+    defaultCommunity.removeLabGroup(group);
+    communityDao.save(defaultCommunity);
+    Community target = communityDao.get(community.getId());
+    target.addLabGroup(group);
+    communityDao.save(target);
+    flushDatabaseState();
   }
 }
