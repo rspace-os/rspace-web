@@ -1,4 +1,4 @@
-import { cleanup, render } from "@testing-library/react";
+import { act, cleanup, render } from "@testing-library/react";
 import { HttpResponse, http } from "msw/http";
 import { afterEach, beforeEach, describe, expect, type MockInstance, test, vi } from "vitest";
 import { worker } from "@/__tests__/browserMocks";
@@ -19,6 +19,10 @@ const editor = {
     if (eventName === "galaxy-used") galaxyUsedHandlers.delete(handler);
   },
 };
+const clickGalaxyToolbarButton = () =>
+  act(() => {
+    for (const handler of galaxyUsedHandlers) handler();
+  });
 
 const attachment = (id: string): AttachedRecords => {
   const html = document.createElement("span");
@@ -47,6 +51,7 @@ const uploadHandler = http.post("/apps/galaxy/setUpDataInGalaxyFor", ({ request 
 
 const galaxy = new GalaxyPage();
 let postMessageSpy: MockInstance<Window["postMessage"]>;
+const mceActions = () => postMessageSpy.mock.calls.map(([message]) => (message as { mceAction: string }).mceAction);
 
 beforeEach(() => {
   uploadRequests.length = 0;
@@ -70,5 +75,17 @@ describe("Galaxy dialog", () => {
     await expect.element(galaxy.server("galaxy eu server")).toBeChecked();
     await expect.element(galaxy.server("galaxy us server")).not.toBeChecked();
     expect(localStorage.getItem("galaxyServerChoice")).toBe(JSON.stringify("galaxy eu server"));
+  });
+
+  test("Select all uploads every attachment", async () => {
+    render(<Galaxy fieldId="1" recordId="2" attachedFileInfo={[attachment("first"), attachment("second")]} />);
+    await expect.element(galaxy.server("galaxy eu server")).toBeVisible();
+
+    await galaxy.selectAll();
+    await expect.poll(() => mceActions().at(-1)).toBe("data-selected");
+    await clickGalaxyToolbarButton();
+
+    await expect.element(galaxy.historyLink).toBeVisible();
+    expect(uploadRequests.map((url) => url.searchParams.get("selectedAttachmentIds"))).toEqual(["first,second"]);
   });
 });
