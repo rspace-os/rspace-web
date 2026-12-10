@@ -1,8 +1,12 @@
 /*
  * Loads the external Lighthouse help widget the first time someone asks for
  * help, once per page however many help buttons the page renders, and shares
- * its loading state with all of them.
+ * its loading state with all of them. The live chat settings are also fetched
+ * and Intercom booted once per page, so every help button sees one outcome.
  */
+
+import { Intercom } from "@intercom/messenger-js-sdk";
+import axios from "@/common/axios";
 
 declare global {
   interface Window {
@@ -37,6 +41,10 @@ declare global {
 
 export const LIGHTHOUSE_SCRIPT_ORIGIN = "https://lighthouse.helpdocs.io";
 
+export const SUPPORT_EMAIL_URL = "mailto:support@researchspace.com";
+
+const LIVECHAT_REQUEST_TIMEOUT_MS = 60 * 60 * 1000;
+
 /**
  * How long to wait for the widget to report that it is ready before falling
  * back to the documentation site. A blocked script fails straight away, so
@@ -51,10 +59,13 @@ let status: LighthouseStatus = "idle";
 let loading: Promise<void> | null = null;
 const subscribers = new Set<() => void>();
 
+let livechatRequested = false;
+let livechatDecision: boolean | null = null;
 let decideLivechat: (enabled: boolean) => void = () => {};
 let livechatEnabled: Promise<boolean> = new Promise((resolve) => {
   decideLivechat = resolve;
 });
+let offerSupportEmail: (() => void) | null = null;
 
 function setStatus(next: LighthouseStatus): void {
   status = next;
@@ -74,14 +85,61 @@ export function getLighthouseStatus(): LighthouseStatus {
   return status;
 }
 
-/**
- * Records whether the Intercom live chat is available, once the livechat
- * properties request has answered (false if it failed). The first answer on
- * the page wins. Until then the widget waits before wiring up Intercom or
- * routing its contact page.
- */
-export function setLivechatEnabled(enabled: boolean): void {
+function setLivechatEnabled(enabled: boolean): void {
+  livechatDecision = enabled;
   decideLivechat(enabled);
+}
+
+/**
+ * Fetches the live chat settings and boots Intercom when live chat is enabled,
+ * on the first call only; later calls on the same page do nothing. Until the
+ * answer arrives (false if the request fails) the widget waits before wiring
+ * up Intercom or routing its contact page.
+ */
+export function loadLivechatSettings(): void {
+  if (livechatRequested) return;
+  livechatRequested = true;
+  void (async () => {
+    try {
+      const {
+        data: { livechatEnabled: enabled, livechatServerKey, livechatUserId },
+      } = await axios.get<{
+        livechatEnabled: boolean;
+        livechatServerKey: string;
+        livechatUserId: string;
+      }>("/session/ajax/livechatProperties", { timeout: LIVECHAT_REQUEST_TIMEOUT_MS });
+      if (enabled) {
+        Intercom({
+          app_id: livechatServerKey,
+          user_id: livechatUserId,
+          hide_default_launcher: true,
+        });
+      }
+      setLivechatEnabled(Boolean(enabled));
+    } catch (e) {
+      console.warn("Could not load the live chat settings; contact requests will offer an email", e);
+      setLivechatEnabled(false);
+    }
+  })();
+}
+
+/**
+ * Sets what happens when someone opens the widget's contact page while the
+ * live chat answer is still pending and it then turns out to be unavailable.
+ * By then opening an email would no longer count as a user action, so the
+ * help button that last opened the widget offers an email link instead. The
+ * handler is replaced by each opener.
+ */
+export function setSupportEmailOffer(handler: () => void): void {
+  offerSupportEmail = handler;
+}
+
+/**
+ * Clears the support email offer if it is still the given handler, for a help
+ * button that unmounts.
+ */
+export function clearSupportEmailOffer(handler: () => void): void {
+  if (offerSupportEmail === handler) offerSupportEmail = null;
 }
 
 function wireUpIntercom(): void {
@@ -144,16 +202,24 @@ function startLoading(i18n: Window["hdlh"]["i18n"]): Promise<void> {
       },
       onNavigate({ page }) {
         if (page !== "contact") return;
+        /*
+         * Analytics is disabled on many deployments due to GDPR and other
+         * data privacy concerns of many customers. When this is the case, we
+         * disable the intercom functionality that handles personal
+         * identifiable information, such as the contact-us form.
+         */
+        if (livechatDecision !== null) {
+          if (!livechatDecision) {
+            window.open(SUPPORT_EMAIL_URL, "_blank");
+            window.Lighthouse.hide();
+          }
+          return;
+        }
         void livechatEnabled.then((enabled) => {
           if (enabled) return;
-          /*
-           * Analytics is disabled on many deployments due to GDPR and other
-           * data privacy concerns of many customers. When this is the case, we
-           * disable the intercom functionality that handles personal
-           * identifiable information, such as the contact-us form.
-           */
-          window.open("mailto:support@researchspace.com", "_blank");
           window.Lighthouse.hide();
+          if (offerSupportEmail) offerSupportEmail();
+          else window.open(SUPPORT_EMAIL_URL, "_blank");
         });
       },
     };
@@ -191,6 +257,9 @@ export function loadLighthouse(i18n: Window["hdlh"]["i18n"]): Promise<void> {
 export function resetLighthouseForTests(): void {
   loading = null;
   status = "idle";
+  livechatRequested = false;
+  livechatDecision = null;
+  offerSupportEmail = null;
   livechatEnabled = new Promise((resolve) => {
     decideLivechat = resolve;
   });

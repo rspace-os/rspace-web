@@ -1,4 +1,4 @@
-import { Intercom } from "@intercom/messenger-js-sdk";
+import EmailIcon from "@mui/icons-material/Email";
 import HelpIcon from "@mui/icons-material/Help";
 import Box from "@mui/material/Box";
 import CircularProgress from "@mui/material/CircularProgress";
@@ -9,19 +9,19 @@ import MenuItem from "@mui/material/MenuItem";
 import { observer } from "mobx-react-lite";
 import React, { useContext, useEffect, useId, useRef, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
-import axios from "@/common/axios";
 import useUiNavigationData from "@/components/AppBar/useUiNavigationData";
 import {
+  clearSupportEmailOffer,
   getLighthouseStatus,
   loadLighthouse,
-  setLivechatEnabled,
+  loadLivechatSettings,
+  SUPPORT_EMAIL_URL,
+  setSupportEmailOffer,
   subscribeToLighthouse,
 } from "@/components/Help/lighthouse";
 import IconButtonWithTooltip from "@/components/IconButtonWithTooltip";
 import AnalyticsContext from "../../stores/contexts/Analytics";
 import { Menu } from "../DialogBoundary";
-
-const ONE_MINUTE_IN_MS = 60 * 60 * 1000;
 
 // Fallback destination when the external Lighthouse help widget fails to load.
 const RSPACE_DOCS_URL = "https://researchspace.helpdocs.io";
@@ -32,12 +32,6 @@ const RSPACE_DOCS_URL = "https://researchspace.helpdocs.io";
 function HelpDocs() {
   const { t } = useTranslation("common");
   const uiNavigationData = useUiNavigationData();
-  const api = useRef(
-    axios.create({
-      baseURL: "/session/ajax",
-      timeout: ONE_MINUTE_IN_MS,
-    }),
-  );
   const analyticsContext = useContext(AnalyticsContext);
   const { trackEvent } = analyticsContext;
 
@@ -50,33 +44,32 @@ function HelpDocs() {
 
   const [anchorEl, setAnchorEl] = React.useState<null | HTMLElement>(null);
   const open = Boolean(anchorEl);
+  /*
+   * Fixed when the menu opens, so a widget that becomes ready while the menu
+   * is open does not replace a link the user may already be focused on.
+   */
+  const [docsAsLink, setDocsAsLink] = React.useState(false);
+  const [offersEmail, setOffersEmail] = React.useState(false);
 
   const hasExtraHelpLinks = uiNavigationData.tag === "success" && uiNavigationData.value.extraHelpLinks.length > 0;
   const showsMenu = hasExtraHelpLinks || lighthouseFailed;
 
+  const openMenu = (anchor: HTMLElement | null, { offerEmail }: { offerEmail: boolean }) => {
+    setDocsAsLink(getLighthouseStatus() === "failed");
+    setOffersEmail(offerEmail);
+    setAnchorEl(anchor);
+  };
+
+  const offerSupportEmail = useRef(() => {
+    openMenu(helpButton.current, { offerEmail: true });
+  });
+
   useEffect(() => {
-    void (async () => {
-      try {
-        const {
-          data: { livechatEnabled, livechatServerKey, livechatUserId },
-        } = await api.current.get<{
-          livechatEnabled: boolean;
-          livechatServerKey: string;
-          livechatUserId: string;
-        }>("/livechatProperties");
-        if (livechatEnabled) {
-          Intercom({
-            app_id: livechatServerKey,
-            user_id: livechatUserId,
-            hide_default_launcher: true,
-          });
-        }
-        setLivechatEnabled(Boolean(livechatEnabled));
-      } catch (e) {
-        console.warn("Could not load the live chat settings; contact requests will open an email", e);
-        setLivechatEnabled(false);
-      }
-    })();
+    loadLivechatSettings();
+    const handler = offerSupportEmail.current;
+    return () => {
+      clearSupportEmailOffer(handler);
+    };
   }, []);
 
   /*
@@ -94,12 +87,13 @@ function HelpDocs() {
         view_all: t("helpDocs.viewAllArticles"),
         suggested_articles: t("helpDocs.suggestedArticles"),
       });
+      setSupportEmailOffer(offerSupportEmail.current);
       // To show Lighthouse panel, Lighthouse button must be shown first
       window.Lighthouse.showButton();
       window.Lighthouse.show();
     } catch (e) {
       console.warn("Falling back to the documentation site", e);
-      setAnchorEl(helpButton.current);
+      openMenu(helpButton.current, { offerEmail: false });
     }
   };
 
@@ -111,7 +105,7 @@ function HelpDocs() {
       return;
     }
 
-    setAnchorEl(event.currentTarget);
+    openMenu(event.currentTarget, { offerEmail: false });
   };
 
   const handleMenuClose = () => {
@@ -165,6 +159,14 @@ function HelpDocs() {
           horizontal: "left",
         }}
       >
+        {offersEmail && (
+          <MenuItem component="a" href={SUPPORT_EMAIL_URL} target="_blank" rel="noreferrer" onClick={handleMenuClose}>
+            <ListItemIcon>
+              <EmailIcon />
+            </ListItemIcon>
+            <ListItemText>{t("helpDocs.emailSupport")}</ListItemText>
+          </MenuItem>
+        )}
         {hasExtraHelpLinks &&
           uiNavigationData.value.extraHelpLinks.map(({ label, url }) => (
             <MenuItem key={`${label}${url}`} component="a" href={url} rel="noreferrer">
@@ -173,7 +175,7 @@ function HelpDocs() {
             </MenuItem>
           ))}
         {hasExtraHelpLinks && <Divider />}
-        {lighthouseFailed ? (
+        {docsAsLink ? (
           <MenuItem component="a" href={RSPACE_DOCS_URL} target="_blank" rel="noreferrer" onClick={handleMenuClose}>
             {documentationLabel}
           </MenuItem>
