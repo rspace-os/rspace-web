@@ -1,20 +1,17 @@
-import { afterEach, beforeEach, describe, expect, test } from "vitest";
+import { beforeEach, describe, expect, test } from "vitest";
 import "@/__tests__/__mocks__/matchMedia";
 import "@/__tests__/__mocks__/useOauthToken";
 import "@/__tests__/__mocks__/useWhoAmI";
 import "@/__tests__/__mocks__/useWebSocketNotifications";
 import { render, screen, waitFor } from "@testing-library/react";
-import MockAdapter from "axios-mock-adapter";
-import { stubAppChrome } from "@/__tests__/helpers/appChrome";
-import axios from "@/common/axios";
+import { HttpResponse, http } from "msw/http";
+import { uiNavigationData } from "@/__tests__/helpers/appChrome";
+import { server } from "@/__tests__/mswServer";
 import { SimplePageWithAppBar } from "../index.story";
 import useUiNavigationData from "../useUiNavigationData";
 
-const mockAxios = new MockAdapter(axios);
-
-function navigationDataRequests(): number {
-  return mockAxios.history.get.filter(({ url }) => url === "/api/v1/userDetails/uiNavigationData").length;
-}
+let navigationDataRequests = 0;
+let respondToNavigationData: Promise<void> = Promise.resolve();
 
 async function waitForLoaded() {
   await waitFor(() => {
@@ -37,13 +34,16 @@ function UserDetails() {
 
 describe("useUiNavigationData", () => {
   beforeEach(() => {
-    mockAxios.reset();
-    stubAppChrome(mockAxios);
-    mockAxios.onAny().reply(200, {});
-  });
-
-  afterEach(() => {
-    mockAxios.reset();
+    navigationDataRequests = 0;
+    respondToNavigationData = Promise.resolve();
+    server.use(
+      http.get("/api/v1/userDetails/uiNavigationData", async () => {
+        navigationDataRequests += 1;
+        await respondToNavigationData;
+        return HttpResponse.json(uiNavigationData());
+      }),
+      http.get("/session/ajax/livechatProperties", () => HttpResponse.json({ livechatEnabled: false })),
+    );
   });
 
   test("A page app bar, a dialog app bar and their help buttons share one request", async () => {
@@ -55,7 +55,7 @@ describe("useUiNavigationData", () => {
     );
     await waitForLoaded();
 
-    expect(navigationDataRequests()).toBe(1);
+    expect(navigationDataRequests).toBe(1);
   });
 
   test("A component mounted after the user details change shows the new values without another request", async () => {
@@ -70,6 +70,28 @@ describe("useUiNavigationData", () => {
     expect(await screen.findByText("Renamed User")).toBeInTheDocument();
     expect(screen.getByText("renamed@example.com")).toBeInTheDocument();
     expect(screen.getByText("0000-0002-1825-0097")).toBeInTheDocument();
-    expect(navigationDataRequests()).toBe(1);
+    expect(navigationDataRequests).toBe(1);
+  });
+
+  test("A rename while the request is in flight is not overwritten by the response", async () => {
+    let respond = () => {};
+    respondToNavigationData = new Promise((resolve) => {
+      respond = resolve;
+    });
+    render(<UserDetails />);
+    await waitFor(() => {
+      expect(navigationDataRequests).toBe(1);
+    });
+
+    window.dispatchEvent(new CustomEvent("USER_RENAME", { detail: { fullName: "Renamed User" } }));
+    respond();
+    expect(await screen.findByText("Renamed User")).toBeInTheDocument();
+
+    render(<UserDetails />);
+    await waitFor(() => {
+      expect(screen.getAllByText("Renamed User")).toHaveLength(2);
+    });
+    expect(screen.queryByText("user user")).not.toBeInTheDocument();
+    expect(navigationDataRequests).toBe(1);
   });
 });
