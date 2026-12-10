@@ -29,7 +29,6 @@ import com.researchspace.service.IconImageManager;
 import com.researchspace.service.MediaManager;
 import jakarta.servlet.http.HttpServletResponse;
 import java.awt.image.BufferedImage;
-import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
@@ -40,6 +39,7 @@ import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Function;
 import java.util.function.Supplier;
 import javax.imageio.ImageIO;
 import org.apache.commons.io.FileUtils;
@@ -47,6 +47,7 @@ import org.apache.commons.io.IOUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.http.CacheControl;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -184,7 +185,8 @@ public class ImageController extends BaseController {
       @PathVariable("unused") String unused,
       @RequestParam(value = "revision", required = false) Integer revision,
       @RequestParam(value = "fullImage", required = false, defaultValue = "false")
-          Boolean fullImage)
+          Boolean fullImage,
+      HttpServletResponse response)
       throws IOException {
 
     User user = userManager.getAuthenticatedUserInSession();
@@ -196,9 +198,10 @@ public class ImageController extends BaseController {
         ecatImageAnnotationManager.getByParentIdAndImageId(parentId, imageId, user);
 
     if (ecatImageAnnotation == null) {
-      return returnImageBytes(imageId, fullImage, false, user);
+      return returnImageBytes(imageId, fullImage, false, user, response, true);
     }
-    return returnImageAnnotationBytes(ecatImageAnnotation, revision, fullImage, user);
+    return returnImageAnnotationBytes(
+        ecatImageAnnotation, revision, fullImage, user, response, true);
   }
 
   /**
@@ -225,11 +228,21 @@ public class ImageController extends BaseController {
     User user = userManager.getAuthenticatedUserInSession();
     EcatImageAnnotation ecatImageAnnotation = ecatImageAnnotationManager.get(id, user);
     new ResponseUtil().setCacheTimeInBrowser(3600 * 24 * 7, new Date(), response);
-    return returnImageAnnotationBytes(ecatImageAnnotation, revision, fullImage, user);
+    return returnImageAnnotationBytes(
+        ecatImageAnnotation, revision, fullImage, user, response, false);
   }
 
+  /**
+   * @param preventCaching whether an image streamed from the file store is sent with {@code
+   *     Cache-Control: no-store}; false keeps a cache policy the caller already set
+   */
   private ResponseEntity<byte[]> returnImageAnnotationBytes(
-      EcatImageAnnotation ecatImageAnnotation, Integer revision, Boolean fullImage, User user)
+      EcatImageAnnotation ecatImageAnnotation,
+      Integer revision,
+      Boolean fullImage,
+      User user,
+      HttpServletResponse response,
+      boolean preventCaching)
       throws IOException {
     // we check current for permissions since  envers does not load up enough object graph to check
     // permissions
@@ -250,7 +263,8 @@ public class ImageController extends BaseController {
         // else we just return the image ( currently cannot be altered
         // so is the same in
         // all versions, so we may as well return the current one.
-        return returnImageBytes(ecatImageAnnotation.getImageId(), fullImage, false, user);
+        return returnImageBytes(
+            ecatImageAnnotation.getImageId(), fullImage, false, user, response, preventCaching);
       }
     }
 
@@ -276,37 +290,120 @@ public class ImageController extends BaseController {
     return new ResponseEntity<>(data, headers, HttpStatus.OK);
   }
 
+  /**
+   * Sends the image. File-backed images are copied from the file store to the response without
+   * being read into memory, and the handler then returns {@code null}; legacy blob-backed images
+   * are returned as a byte array.
+   */
   private ResponseEntity<byte[]> returnImageBytes(
-      long id, boolean returnFullImage, boolean convertTiff, User subject) throws IOException {
-    EcatImage ecatImage = recordManager.getEcatImage(id, true);
+      long id,
+      boolean returnFullImage,
+      boolean convertTiff,
+      User subject,
+      HttpServletResponse response,
+      boolean preventCaching)
+      throws IOException {
+    EcatImage ecatImage = recordManager.getEcatImage(id, false);
     assertAuthorisation(subject, ecatImage, PermissionType.READ);
 
     String imgExtension = ecatImage.getExtension();
-    byte[] data = null;
     final HttpHeaders headers = new HttpHeaders();
     MediaType responseContentType = ResponseHeaders.getContentTypeForImageExtension(imgExtension);
     if (ImageUtils.isTiff(imgExtension) && convertTiff && returnFullImage) {
       Optional<byte[]> tiffFileBytes = getTiffFileBytes(ecatImage);
       if (tiffFileBytes.isPresent()) {
-        data = tiffFileBytes.get();
-        responseContentType = MediaType.IMAGE_PNG;
+        ResponseHeaders.setContentTypeAndPreventSniffing(headers, MediaType.IMAGE_PNG);
+        return new ResponseEntity<>(tiffFileBytes.get(), headers, HttpStatus.OK);
+      }
+    } else if (returnFullImage) {
+      Optional<InputStream> original = openImageFile(ecatImage.getFileProperty());
+      if (original.isPresent()) {
+        return streamImage(original.get(), responseContentType, response, preventCaching);
       }
     } else {
-      try (InputStream is = getInputStreamForImageBytes(ecatImage, returnFullImage)) {
-        if (is != null) {
-          log.info("Loading picture {}", id);
-          data = IOUtils.toByteArray(is);
-        }
+      // working image if possible, else thumbnail
+      Optional<InputStream> working = openImageFile(ecatImage.getWorkingImageFP());
+      if (working.isPresent()) {
+        return streamImage(working.get(), responseContentType, response, preventCaching);
+      }
+      if (ecatImage.getWorkingImage() != null) {
+        return blobResponse(id, EcatImage::getWorkingImage, responseContentType, preventCaching);
+      }
+      Optional<InputStream> thumbnail = openImageFile(ecatImage.getThumbnailImageFP());
+      if (thumbnail.isPresent()) {
+        return streamImage(thumbnail.get(), responseContentType, response, preventCaching);
+      }
+      if (ecatImage.getImageThumbnailed() != null) {
+        return blobResponse(
+            id, EcatImage::getImageThumbnailed, responseContentType, preventCaching);
       }
     }
 
-    if (data == null) {
-      log.error("Could not retrieve image bytes for image {}", ecatImage.getId());
+    log.error("Could not retrieve image bytes for image {}", ecatImage.getId());
+    return createEmptyByte500Response(headers);
+  }
+
+  /**
+   * Opens a stored image file through the file store, which also recovers legacy file names with
+   * mis-encoded characters. A missing property or any failure to open means "not available", so the
+   * caller moves on to its next source.
+   */
+  private Optional<InputStream> openImageFile(FileProperty fileProperty) {
+    if (fileProperty == null) {
+      return Optional.empty();
+    }
+    try {
+      return fileStore.retrieve(fileProperty).map(InputStream.class::cast);
+    } catch (RuntimeException e) {
+      log.warn("Could not open image file {}", fileProperty.getId(), e);
+      return Optional.empty();
+    }
+  }
+
+  /**
+   * Copies the opened image to the response and closes it, whether or not the copy succeeds.
+   * Writing here rather than handing the stream to Spring means no conditional-request shortcut can
+   * skip the close.
+   *
+   * @return {@code null}, which tells Spring the response is complete
+   */
+  private ResponseEntity<byte[]> streamImage(
+      InputStream image,
+      MediaType contentType,
+      HttpServletResponse response,
+      boolean preventCaching)
+      throws IOException {
+    try (InputStream in = image) {
+      response.setStatus(HttpStatus.OK.value());
+      ResponseHeaders.setContentTypeAndPreventSniffing(response, contentType.toString());
+      if (preventCaching) {
+        response.setHeader(HttpHeaders.CACHE_CONTROL, CacheControl.noStore().getHeaderValue());
+      }
+      in.transferTo(response.getOutputStream());
+    }
+    return null;
+  }
+
+  /**
+   * Reloads the image with its blob bytes, so the lazy blob is read inside the manager's
+   * transaction, and returns the blob chosen by {@code blob}.
+   *
+   * @param preventCaching whether the response is sent with {@code Cache-Control: no-store}; false
+   *     keeps a cache policy the caller already set
+   */
+  private ResponseEntity<byte[]> blobResponse(
+      long id, Function<EcatImage, ImageBlob> blob, MediaType contentType, boolean preventCaching) {
+    final HttpHeaders headers = new HttpHeaders();
+    ResponseHeaders.setContentTypeAndPreventSniffing(headers, contentType);
+    if (preventCaching) {
+      headers.setCacheControl(CacheControl.noStore());
+    }
+    ImageBlob imageBlob = blob.apply(recordManager.getEcatImage(id, true));
+    if (imageBlob == null) {
+      log.error("Image blob for image {} is no longer available", id);
       return createEmptyByte500Response(headers);
     }
-
-    ResponseHeaders.setContentTypeAndPreventSniffing(headers, responseContentType);
-    return new ResponseEntity<>(data, headers, HttpStatus.CREATED);
+    return new ResponseEntity<>(imageBlob.getData(), headers, HttpStatus.OK);
   }
 
   private Optional<byte[]> getTiffFileBytes(EcatImage ecatImage) throws IOException {
@@ -323,28 +420,6 @@ public class ImageController extends BaseController {
     return resultOpt;
   }
 
-  private InputStream getInputStreamForImageBytes(EcatImage ecatImage, boolean returnFullImage) {
-    InputStream is = null;
-    if (returnFullImage) {
-      is = fileStore.retrieve(ecatImage.getFileProperty()).orElse(null);
-    } else {
-      // get working image if possible, else thumbnail.
-      if (ecatImage.getWorkingImageFP() != null) {
-        is = fileStore.retrieve(ecatImage.getWorkingImageFP()).orElse(null);
-      }
-      if (is == null && ecatImage.getWorkingImage() != null) {
-        is = new ByteArrayInputStream(ecatImage.getWorkingImage().getData());
-      }
-      if (is == null && ecatImage.getThumbnailImageFP() != null) {
-        is = fileStore.retrieve(ecatImage.getThumbnailImageFP()).orElse(null);
-      }
-      if (is == null && ecatImage.getImageThumbnailed() != null) {
-        is = new ByteArrayInputStream(ecatImage.getImageThumbnailed().getData());
-      }
-    }
-    return is;
-  }
-
   /**
    * @param idComposed parentId-imageId
    * @param unused - is just a timestamp, it is trick to refresh the picture on Firefox after adding
@@ -354,43 +429,38 @@ public class ImageController extends BaseController {
    */
   @GetMapping("/getImageToAnnotate/{id}/{unused}")
   public ResponseEntity<byte[]> getImageToAnnotate(
-      @PathVariable("id") String idComposed, @PathVariable("unused") String unused)
+      @PathVariable("id") String idComposed,
+      @PathVariable("unused") String unused,
+      HttpServletResponse response)
       throws IOException {
 
     validateComposedId(idComposed);
     long id = Long.parseLong(idComposed.split("-")[1]);
 
-    final HttpHeaders headers = new HttpHeaders();
-    ResponseHeaders.setContentTypeAndPreventSniffing(headers, MediaType.IMAGE_PNG);
-
-    EcatImage ecatImage = recordManager.getEcatImage(id, true);
+    EcatImage ecatImage = recordManager.getEcatImage(id, false);
     User subject = userManager.getAuthenticatedUserInSession();
     assertAuthorisation(subject, ecatImage, PermissionType.READ);
 
-    try (InputStream is = getInputStream(ecatImage)) {
-      if (is == null) {
-        log.error("Could not retrieve image bytes for image {}", ecatImage.getId());
-        return createEmptyByte500Response(headers);
-      }
-      byte[] data = IOUtils.toByteArray(is);
-      return new ResponseEntity<>(data, headers, HttpStatus.CREATED);
+    // only one source is tried: the working file, else the working blob, else the original file
+    Optional<InputStream> image;
+    if (ecatImage.getWorkingImageFP() != null) {
+      image = openImageFile(ecatImage.getWorkingImageFP());
+    } else if (ecatImage.getWorkingImage() != null) {
+      return blobResponse(id, EcatImage::getWorkingImage, MediaType.IMAGE_PNG, true);
+    } else {
+      image = openImageFile(ecatImage.getFileProperty());
     }
+    if (image.isPresent()) {
+      return streamImage(image.get(), MediaType.IMAGE_PNG, response, true);
+    }
+    log.error("Could not retrieve image bytes for image {}", ecatImage.getId());
+    final HttpHeaders headers = new HttpHeaders();
+    ResponseHeaders.setContentTypeAndPreventSniffing(headers, MediaType.IMAGE_PNG);
+    return createEmptyByte500Response(headers);
   }
 
   private ResponseEntity<byte[]> createEmptyByte500Response(final HttpHeaders headers) {
     return new ResponseEntity<>(new byte[0], headers, HttpStatus.INTERNAL_SERVER_ERROR);
-  }
-
-  private InputStream getInputStream(EcatImage ecatImage) {
-    InputStream is = null;
-    if (ecatImage.getWorkingImageFP() != null) {
-      is = fileStore.retrieve(ecatImage.getWorkingImageFP()).orElse(null);
-    } else if (ecatImage.getWorkingImage() != null) {
-      is = new ByteArrayInputStream(ecatImage.getWorkingImage().getData());
-    } else {
-      is = fileStore.retrieve(ecatImage.getFileProperty()).orElse(null);
-    }
-    return is;
   }
 
   /**
