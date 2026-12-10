@@ -169,6 +169,16 @@ describe("getGroupById", () => {
     await expect(getGroupById("32768", { token })).rejects.toThrow();
   });
 
+  test("should fetch different group IDs correctly", async () => {
+    const groupId = "12345";
+    const requests = mockGroupResponse(() => HttpResponse.json({ ...mockGroupInfo, id: 12345, globalId: "GR12345" }));
+
+    await getGroupById(groupId, { token });
+
+    expect(requests).toHaveLength(1);
+    expect(new URL(requests[0].url).pathname).toBe(`${API_BASE_URL}/groups/${groupId}`);
+  });
+
   test("should handle empty string in error message", async () => {
     const errorWithEmptyMessage: RestApiError = {
       status: "BAD_REQUEST",
