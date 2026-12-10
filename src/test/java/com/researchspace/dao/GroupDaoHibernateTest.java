@@ -201,4 +201,27 @@ public class GroupDaoHibernateTest extends SpringTransactionalTest {
         .findFirst()
         .isPresent();
   }
+
+  @Test
+  public void idsOfGroupsMissingSharedFoldersSkipsGroupsWithFolders() {
+    User pi = createAndSaveUserIfNotExists("u1", Constants.PI_ROLE);
+    Group missingSnippets = createGroup(getRandomAlphabeticString("snip"), pi);
+    Group missingGroupFolder = createGroup(getRandomAlphabeticString("folder"), pi);
+    missingGroupFolder.setSharedSnippetGroupFolderId(1L);
+    missingGroupFolder.setGroupFolderWanted(true);
+    grpDao.save(missingGroupFolder);
+    Group complete = createGroup(getRandomAlphabeticString("done"), pi);
+    complete.setSharedSnippetGroupFolderId(2L);
+    complete.setGroupFolderWanted(true);
+    complete.setGroupFolderCreated();
+    grpDao.save(complete);
+    Group noGroupFolderWanted = createGroup(getRandomAlphabeticString("nowant"), pi);
+    noGroupFolderWanted.setSharedSnippetGroupFolderId(3L);
+    noGroupFolderWanted.setGroupFolderWanted(false);
+    grpDao.save(noGroupFolderWanted);
+
+    assertThat(grpDao.getIdsOfGroupsMissingSharedFolders())
+        .contains(missingSnippets.getId(), missingGroupFolder.getId())
+        .doesNotContain(complete.getId(), noGroupFolderWanted.getId());
+  }
 }
