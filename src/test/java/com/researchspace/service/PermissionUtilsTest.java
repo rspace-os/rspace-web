@@ -122,7 +122,8 @@ public class PermissionUtilsTest {
     boolean isPermitted = false;
     String uname;
 
-    public void refreshCache() {
+    @Override
+    protected void clearSubjectCache() {
       refreshed = true;
     }
 

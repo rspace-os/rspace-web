@@ -342,6 +342,8 @@ public class UserManagerImpl extends GenericManagerImpl<User, Long> implements U
   @Override
   public void addPermission(ConstraintBasedPermission permission, String username) {
     User u = getUserByUsername(username, true);
+    // record before the change, so no check in this transaction shares it (RSDEV-2023)
+    permissnUtils.notifyUserOrGroupToRefreshCache(u);
     u.addPermission(permission);
     dao.save(u);
     permissnUtils.refreshCache();
@@ -350,6 +352,8 @@ public class UserManagerImpl extends GenericManagerImpl<User, Long> implements U
   @Override
   public void removePermission(ConstraintBasedPermission permission, String username) {
     User u = getUserByUsername(username);
+    // record before the change, so no check in this transaction shares it (RSDEV-2023)
+    permissnUtils.notifyUserOrGroupToRefreshCache(u);
     u.removePermission(permission);
     dao.save(u);
     permissnUtils.refreshCache();
