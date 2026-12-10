@@ -44,6 +44,7 @@ export default class UiStore {
   dialogVisiblePanel: "left" | "right" = "left";
   confirmPageNavigation: boolean = false;
   confirmationDialogProps: ConfirmationDialogProps | null = null;
+  private settleConfirmation: ((confirmed: boolean) => void) | null = null;
   // @ts-expect-error It is set by the constructor's call to updateViewportSize
   viewportSize: (typeof breakpoints)[keyof typeof breakpoints];
   dirty: boolean = false;
@@ -241,28 +242,29 @@ export default class UiStore {
   ): Promise<boolean> {
     if (!this.confirmationDialogProps) {
       return new Promise((resolve) => {
+        // Settles only while this dialog is still the open one, so a late onConfirm cannot close a newer dialog.
+        const settle = action((confirmed: boolean) => {
+          if (this.settleConfirmation !== settle) return;
+          this.settleConfirmation = null;
+          this.confirmationDialogProps = null;
+          resolve(confirmed);
+        });
+        this.settleConfirmation = settle;
         this.confirmationDialogProps = {
           title,
           message,
           yesLabel,
           noLabel,
           yes: action(() => {
-            const returnYes = action(() => {
-              this.closeConfirmationDialog();
-              resolve(true);
-            });
             if (onConfirm) {
               if (this.confirmationDialogProps)
                 this.confirmationDialogProps = { ...this.confirmationDialogProps, confirmationSpinner: true };
-              void onConfirm().then(returnYes);
+              void onConfirm().then(() => settle(true));
             } else {
-              returnYes();
+              settle(true);
             }
           }),
-          no: () => {
-            this.closeConfirmationDialog();
-            resolve(false);
-          },
+          no: () => settle(false),
           confirmationSpinner: false,
         };
       });
@@ -300,7 +302,10 @@ export default class UiStore {
     return Promise.resolve(true);
   }
 
+  /**
+   * Closes the open confirmation dialog, settling its promise with false.
+   */
   closeConfirmationDialog() {
-    this.confirmationDialogProps = null;
+    this.settleConfirmation?.(false);
   }
 }
