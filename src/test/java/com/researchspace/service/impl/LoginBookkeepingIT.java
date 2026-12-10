@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.researchspace.dao.UserDao;
@@ -22,6 +23,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -124,6 +126,21 @@ class LoginBookkeepingIT extends RealTransactionSpringTestBase {
     User saved = userMgr.get(user.getId());
     assertEquals("Edited", saved.getFirstName());
     assertNotNull(saved.getLastLogin());
+  }
+
+  @Test
+  void accountSaveFromASnapshotOlderThanTheLoginConflicts() {
+    User user = createInitAndLoginAnyUser();
+    User stale = userMgr.get(user.getId());
+    User subject = userMgr.get(user.getId());
+
+    userMgr.recordLoginSuccess(subject);
+
+    stale.setFirstName("Stale");
+    assertThrows(OptimisticLockingFailureException.class, () -> userMgr.save(stale));
+    subject.setFirstName("Current");
+    userMgr.save(subject);
+    assertEquals("Current", userMgr.get(user.getId()).getFirstName());
   }
 
   @Test

@@ -221,7 +221,7 @@ public class UserDaoHibernate extends GenericDaoHibernate<User, Long> implements
     MutationQuery update =
         getSession()
             .createMutationQuery(
-                "update User u set u.numConsecutiveLoginFailures = :count,"
+                "update versioned User u set u.numConsecutiveLoginFailures = :count,"
                     + " u.loginFailure = :timestamp, u.accountLocked = :locked"
                     + (lastLogin == null ? "" : ", u.lastLogin = :lastLogin")
                     + " where u.id = :id and u.numConsecutiveLoginFailures = :oldCount"
@@ -239,7 +239,16 @@ public class UserDaoHibernate extends GenericDaoHibernate<User, Long> implements
     if (lastLogin != null) {
       update.setParameter("lastLogin", lastLogin);
     }
-    return update.executeUpdate() == 1;
+    if (update.executeUpdate() != 1) {
+      return false;
+    }
+    // The update holds the row lock, so this is the version it wrote.
+    after.setVersion(
+        getSession()
+            .createQuery("select u.version from User u where u.id = :id", Integer.class)
+            .setParameter("id", before.getId())
+            .getSingleResult());
+    return true;
   }
 
   /** Constructor that sets the entity to User.class. */
