@@ -133,21 +133,18 @@ function updateRichTextViewModeContent(textFieldId, newHtml) {
   updateInternalLinks($viewModeNode.find('a.linkedRecord'));
   updateEmbedIframes($viewModeNode.find('div.embedIframeDiv'));
   addImagePreviewToChems($viewModeNode.find('img.chem'));
-  updateMediaFileThumbnails();
-  reloadPhotoswipeImageArray();
+  updateMediaFileThumbnails($viewModeNode);
   applyCodeSampleHighlights($viewModeNode);
-  addDownloadButtonToTables($('.textFieldViewModeDiv table'));
+  addDownloadButtonToTables($viewModeNode.find('table'));
   toggleMobilePhotoField(false, textFieldId);
   // Tell React that a new document was placed into the dom
   document.dispatchEvent(new CustomEvent('document-placed', {'detail': textFieldId}));
 }
 
-// find images on the page and use them to populate PhotoSwipe Gallery
-function reloadPhotoswipeImageArray() {
-  document.addEventListener('images-replaced', function (e) {
-    populatePhotoswipeImageArray($("img.imageDropped, img.sketch, img.chem"));
-  });
-}
+// Registered once, before any field is placed: placing a field can fire images-replaced synchronously.
+document.addEventListener('images-replaced', function () {
+  populatePhotoswipeImageArray($("img.imageDropped, img.sketch, img.chem"));
+});
 
 function toggleMobilePhotoField(toggleFlag, textFieldId) {
   if (window.matchMedia("(pointer: coarse)").matches) {
