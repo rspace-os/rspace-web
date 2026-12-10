@@ -1,18 +1,24 @@
 package com.researchspace.service.impl;
 
+import static com.researchspace.core.testutil.CoreTestUtils.getRandomName;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.researchspace.dao.FormDao;
+import com.researchspace.dao.SampleDao;
+import com.researchspace.model.Group;
 import com.researchspace.model.PaginationCriteria;
 import com.researchspace.model.User;
+import com.researchspace.model.field.DateFieldForm;
 import com.researchspace.model.field.Field;
 import com.researchspace.model.field.FieldType;
+import com.researchspace.model.inventory.Sample;
 import com.researchspace.model.inventory.SampleTemplate;
 import com.researchspace.model.permissions.PermissionType;
 import com.researchspace.model.record.BaseRecord;
+import com.researchspace.model.record.FormState;
 import com.researchspace.model.record.RSForm;
 import com.researchspace.model.record.StructuredDocument;
 import com.researchspace.service.InitializedContent;
@@ -53,7 +59,8 @@ public class ContentInitializerBuiltInsIT extends RealTransactionSpringTestBase 
   private FormDao formDaoBean;
 
   @BeforeEach
-  public void lookUpBeans() {
+  public void setUp() throws Exception {
+    super.setUp();
     formDaoBean = getBeanOfClass(FormDao.class);
   }
 
@@ -187,16 +194,16 @@ public class ContentInitializerBuiltInsIT extends RealTransactionSpringTestBase 
     initNewUser();
     // An existing database with no shared Selenium form, where a user has a private one.
     List<Long> hidden = hideCurrentForms("Selenium");
-    User formOwner = createAndSaveUser(getRandomAlphabeticString("formOwner"));
-    Long privateFormId =
-        doInTransaction(
-            () -> {
-              RSForm form =
-                  recordFactory.createFormForSeleniumTests("Selenium", "private", formOwner);
-              formDaoBean.save(form);
-              return form.getId();
-            });
     try {
+      User formOwner = createAndSaveUser(getRandomAlphabeticString("formOwner"));
+      Long privateFormId =
+          doInTransaction(
+              () -> {
+                RSForm form =
+                    recordFactory.createFormForSeleniumTests("Selenium", "private", formOwner);
+                formDaoBean.save(form);
+                return form.getId();
+              });
       User user = initNewUser();
 
       doInTransaction(
@@ -263,6 +270,106 @@ public class ContentInitializerBuiltInsIT extends RealTransactionSpringTestBase 
     } finally {
       restoreForms("Experiment", hidden);
     }
+  }
+
+  @Test
+  public void sharedExperimentFormWithoutTextFieldsStillGetsDemoTemplate() throws Exception {
+    initNewUser();
+    List<Long> hidden = hideCurrentForms("Experiment");
+    try {
+      User formOwner = createAndSaveUser(getRandomAlphabeticString("dateOnly"));
+      doInTransaction(
+          () -> {
+            RSForm form = new RSForm("Experiment", "date only", formOwner);
+            form.addFieldForm(new DateFieldForm("Date"));
+            form.setPublishingState(FormState.PUBLISHED);
+            form.setCurrent(true);
+            form.getAccessControl().setWorldPermissionType(PermissionType.READ);
+            formDaoBean.save(form);
+          });
+      User user = initNewUser();
+
+      doInTransaction(
+          () ->
+              assertThat(
+                      folderDao.getChildren(folderDao.getTemplateFolderForUser(user)).stream()
+                          .map(BaseRecord::getName))
+                  .contains("DemoTemplate"));
+    } finally {
+      restoreForms("Experiment", hidden);
+    }
+  }
+
+  @Test
+  public void inventoryExamplesUseSharedTemplateNotGroupMembersTemplate() throws Exception {
+    initNewUser();
+    User groupMember = createAndSaveUser(getRandomAlphabeticString("groupTemplate"));
+    String defaultOwner = doInTransaction(() -> sampleTemplateDao.getDefaultTemplatesOwner());
+    List<Long> replaced = new ArrayList<>();
+    try {
+      // The group member's template is older than the shared copy startup recreates below.
+      doInTransaction(
+          () ->
+              sampleTemplateDao.persistSampleTemplate(
+                  recordFactory.createSampleTemplate("Complex Sample Template", groupMember)));
+      replaced.addAll(
+          doInTransaction(
+              () -> {
+                List<SampleTemplate> shared =
+                    liveRunTemplates().stream()
+                        .filter(t -> "Complex Sample Template".equals(t.getName()))
+                        .filter(t -> defaultOwner.equals(t.getOwner().getUsername()))
+                        .collect(Collectors.toList());
+                shared.forEach(t -> t.setRecordDeleted(true));
+                shared.forEach(sampleTemplateDao::save);
+                return shared.stream().map(SampleTemplate::getId).collect(Collectors.toList());
+              }));
+      startSharedBuiltIns();
+      User user = createAndSaveUser(getRandomAlphabeticString("seedGroup"));
+      createGroupWithoutSharedFolders(groupMember, user);
+      logoutAndLoginAs(user);
+      ContentInitializerForDevRunManager initializer = newInitializer();
+      doInTransaction(() -> initializer.init(user.getId()));
+
+      doInTransaction(
+          () -> {
+            List<Sample> samples =
+                getBeanOfClass(SampleDao.class)
+                    .findSamplesByName(
+                        ContentInitializerForDevRunManager.EXAMPLE_COMPLEX_SAMPLE_NAME, user);
+            assertThat(samples).hasSize(1);
+            assertEquals(defaultOwner, samples.get(0).getSTemplate().getOwner().getUsername());
+          });
+    } finally {
+      // Leave the shared test DB with the original shared template only.
+      doInTransaction(
+          () -> {
+            for (SampleTemplate template : liveRunTemplates()) {
+              if ("Complex Sample Template".equals(template.getName())) {
+                template.setRecordDeleted(true);
+                sampleTemplateDao.save(template);
+              }
+            }
+            replaced.forEach(
+                id -> {
+                  SampleTemplate managed = sampleTemplateDao.get(id);
+                  managed.setRecordDeleted(false);
+                  sampleTemplateDao.save(managed);
+                });
+          });
+    }
+  }
+
+  /** A lab group without its shared folders, so members needn't have been seeded yet. */
+  private void createGroupWithoutSharedFolders(User... members) {
+    openTransaction();
+    Group grp = new Group(getRandomName(10), piUser);
+    grp.setDisplayName(grp.getUniqueName());
+    perFactory.createDefaultGlobalGroupPermissions(grp).forEach(grp::addPermission);
+    permissionUtils.refreshCache();
+    grp = grpMgr.saveGroup(grp, piUser);
+    grpMgr.addMembersToGroup(grp.getId(), List.of(members), piUser.getUsername(), null, piUser);
+    commitTransaction();
   }
 
   private List<SampleTemplate> liveRunTemplates() {

@@ -269,8 +269,11 @@ public class ContentInitializerForDevRunManager extends AbstractContentInitializ
       addChild(projectFolder, lab2, u);
       contentInitialiserUtils.delayForUniqueCreationTime();
 
-      // Only one field include: the first text field, which holds the example text.
-      List<Long> fieldIds = List.of(structuredDocument2.getTextFields().get(0).getId());
+      // Only one field include: the first text field holds the example text; field 0 if none.
+      List<Field> textFields = structuredDocument2.getTextFields();
+      Field demoField =
+          textFields.isEmpty() ? structuredDocument2.getFields().get(0) : textFields.get(0);
+      List<Long> fieldIds = List.of(demoField.getId());
       recordMgr.createTemplateFromDocument(
           structuredDocument2.getId(), fieldIds, u, "DemoTemplate");
 
@@ -320,16 +323,22 @@ public class ContentInitializerForDevRunManager extends AbstractContentInitializ
     PaginationCriteria<SampleTemplate> allTemplatesPagCrit =
         PaginationCriteria.createDefaultForClass(SampleTemplate.class);
     allTemplatesPagCrit.setResultsPerPage(Integer.MAX_VALUE);
+    // With the flag on, startup ensures the default owner's copy; another user's must not win.
+    String ownedBy = addProductionBuiltIns ? sampleTemplateDao.getDefaultTemplatesOwner() : null;
     Optional<SampleTemplate> complexTemplateOpt =
         sampleTemplateDao
-            .getTemplatesForUser(allTemplatesPagCrit, null, null, u)
+            .getTemplatesForUser(allTemplatesPagCrit, ownedBy, null, u)
             .getResults()
             .stream()
             .filter(st -> st.getName().contentEquals(COMPLEX_SAMPLE_TEMPLATE_NAME))
             .findFirst();
 
     if (complexTemplateOpt.isEmpty()) {
-      throw new IllegalStateException("complex sample template not found for user " + u.getId());
+      throw new IllegalStateException(
+          "complex sample template not found for user "
+              + u.getId()
+              + ". With rs.dev.seedData=true, startup creates it; check the"
+              + " SampleTemplateAppInitialiser startup log.");
     }
     SampleTemplate complexSampleTemplate = complexTemplateOpt.get();
     ApiSampleWithFullSubSamples complexSample = new ApiSampleWithFullSubSamples();
