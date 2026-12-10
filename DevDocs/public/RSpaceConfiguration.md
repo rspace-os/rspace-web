@@ -763,7 +763,8 @@ Rolled request (`httpRequests.log`), API request (`ApiRequests.txt`), error (`er
 slow request (`SlowRequests.txt`) and failed email (`emailErrors.txt`) logs are compressed with gzip, for example `httpRequests.log.1.gz`.
 Read or search them with `zcat`, `zless` or `zgrep` instead of `cat`, `less` or `grep`.
 Rolled audit trail files (`RSLogs.txt.1`, `RSLogs.txt.2` ...) stay as plain text, since audit trail search reads them.
-No rolled log files are deleted. If your server uses its own `log4j2.xml`, it keeps its own behaviour.
+Compression does not change retention: each log keeps up to 100,000 rolled files, and once that window is full
+each rollover deletes the oldest rolled file, as before. If your server uses its own `log4j2.xml`, it keeps its own behaviour.
 
 After upgrading to a version that compresses rolled logs, plain rolled files from before the upgrade (for example `httpRequests.log.1` to `httpRequests.log.N`)
 stay as they are and are not compressed. New rolled files continue the numbering after the highest existing number, as `.N+1.gz`, `.N+2.gz` and so on,
