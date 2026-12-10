@@ -586,7 +586,7 @@ public class InventoryImportApiControllerMVCIT extends API_MVC_InventoryTestBase
     SamplesApiController spiedController = Mockito.spy(samplesController);
     Mockito.doThrow(new IllegalArgumentException("mocked create sample exception"))
         .when(spiedController)
-        .createNewSample(Mockito.any(), Mockito.any(), Mockito.any());
+        .createNewSample(Mockito.any(), Mockito.any(), Mockito.any(), Mockito.any());
     importApiMgr.setSamplesController(spiedController);
 
     // try importing same csv content, but with samples controller throwing exception on sample

@@ -34,6 +34,7 @@ import com.researchspace.api.v1.model.ApiSampleWithFullSubSamples;
 import com.researchspace.api.v1.model.ApiSubSample;
 import com.researchspace.apiutils.ApiError;
 import com.researchspace.core.util.DateUtil;
+import com.researchspace.dao.ContainerDao;
 import com.researchspace.model.User;
 import com.researchspace.model.core.GlobalIdentifier;
 import com.researchspace.model.inventory.Container;
@@ -61,8 +62,10 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.TimeZone;
+import java.util.stream.Stream;
 import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -82,6 +85,7 @@ public class InventoryImportManagerImpl implements InventoryImportManager {
   @Autowired private InstrumentsApiController instrumentsController;
   @Autowired private SubSampleApiPutValidator subSampleApiPutValidator;
   @Autowired private ContainerApiManager containerManager;
+  @Autowired private ContainerDao containerDao;
   @Autowired private SampleApiManager sampleManager;
   @Autowired private SubSampleApiManager subSampleManager;
   @Autowired private InstrumentEntityApiManager instrumentApiMgr;
@@ -782,16 +786,34 @@ public class InventoryImportManagerImpl implements InventoryImportManager {
         sampleCsvResult.copyWithTemplateResultAndImportIdsOnly();
     importResult.setSampleResult(sampleImportResult);
 
+    // A move into the workbench is a no-op that returns the creation location, whose id is set
+    // only if a later flush ran before the move. Imports with a workbench destination keep the
+    // per-sample lookup, and its flush, so their response is unchanged.
+    boolean lookUpWorkbenchPerSample =
+        hasWorkbenchDestination(csvResult, importResult.getCurrentUser());
     int sampleCount = 0;
+    Container workbench = null;
     for (ApiInventoryBulkOperationRecordResult toImport : sampleCsvResult.getResults()) {
       ApiSampleWithFullSubSamples sampleToImport =
           (ApiSampleWithFullSubSamples) toImport.getRecord();
       try {
         // try saving a sample
         BindException errors = new BindException(sampleToImport, "sample");
-        ApiSampleWithFullSubSamples importedSample =
-            samplesController.createNewSample(
-                sampleToImport, errors, importResult.getCurrentUser());
+        ApiSampleWithFullSubSamples importedSample;
+        if (lookUpWorkbenchPerSample) {
+          importedSample =
+              samplesController.createNewSample(
+                  sampleToImport, errors, importResult.getCurrentUser());
+        } else {
+          // Looked up once: the lookup query flushes the session, and doing it for every sample
+          // made each row flush and dirty-check everything created so far (RSDEV-2049).
+          if (workbench == null) {
+            workbench = containerDao.getWorkbenchForUser(importResult.getCurrentUser());
+          }
+          importedSample =
+              samplesController.createNewSample(
+                  sampleToImport, errors, importResult.getCurrentUser(), workbench);
+        }
         assignIdentifier(importResult.getCurrentUser(), sampleToImport, importedSample);
         sampleImportResult.addSuccessResult(importedSample);
         if (importedSample.getSubSamplesCount() > 0) {
@@ -816,6 +838,19 @@ public class InventoryImportManagerImpl implements InventoryImportManager {
     }
 
     moveDefaultSubSamplesIntoSampleRequestedContainer(csvResult, importResult);
+  }
+
+  /**
+   * The workbench can be named by its BE or IC global id. Prevalidation has already loaded every
+   * parent container, so this lookup reads the session and runs no query or flush.
+   */
+  private boolean hasWorkbenchDestination(ApiInventoryImportResult csvResult, User user) {
+    return Stream.of(csvResult.getSampleResult(), csvResult.getSubSampleResult())
+        .filter(Objects::nonNull)
+        .flatMap(result -> result.getResultNumberToParentContainerGlobalIdMap().values().stream())
+        .filter(Objects::nonNull)
+        .anyMatch(
+            globalId -> containerManager.getContainerById(globalId.getDbId(), user).isWorkbench());
   }
 
   private void moveDefaultSubSamplesIntoSampleRequestedContainer(
