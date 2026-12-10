@@ -1686,7 +1686,14 @@ RS.openInNewWindow = function (url) {
 RS.openOauthAuthorizationWindow = function (url, redirect_uri, successElemSelector, onSuccess) {
   var newWindowPromise = RS.openInNewWindow(url);
   newWindowPromise.done(function (authWindow) {
+    var maxPolls = 600; // ten minutes at one poll a second
+    var polls = 0;
     var pollTimer = window.setInterval(function () {
+      polls++;
+      if (authWindow.closed || polls > maxPolls) {
+        window.clearInterval(pollTimer);
+        return;
+      }
       try {
         // trying to check content will throw Single Origin Policy error until redirects are done and user is back on RSpace page
         var url = authWindow.document.URL;
