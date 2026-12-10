@@ -15,6 +15,7 @@ import com.researchspace.api.v1.model.ApiSubSample;
 import com.researchspace.api.v1.model.ApiTargetLocation;
 import com.researchspace.model.PaginationCriteria;
 import com.researchspace.model.User;
+import com.researchspace.model.inventory.Container;
 import com.researchspace.model.inventory.Sample;
 import com.researchspace.model.inventory.SampleEntity;
 import com.researchspace.model.inventory.SampleTemplate;
@@ -108,7 +109,30 @@ public class SamplesApiController extends BaseApiInventoryController implements 
       BindingResult errors,
       @RequestAttribute(name = "user") User user)
       throws BindException {
+    prepareNewSample(apiSample, errors, user);
+    ApiSampleWithFullSubSamples result = sampleApiMgr.createNewApiSample(apiSample, user);
+    buildAndAddInventoryRecordLinks(result);
+    return result;
+  }
 
+  /**
+   * As {@link #createNewSample(ApiSampleWithFullSubSamples, BindingResult, User)}, placing new
+   * subsamples in {@code workbench}, the user's workbench already loaded in this transaction (see
+   * {@link com.researchspace.service.inventory.SampleApiManager#createNewApiSample(
+   * ApiSampleWithFullSubSamples, User, Container)}).
+   */
+  public ApiSampleWithFullSubSamples createNewSample(
+      ApiSampleWithFullSubSamples apiSample, BindingResult errors, User user, Container workbench)
+      throws BindException {
+    prepareNewSample(apiSample, errors, user);
+    ApiSampleWithFullSubSamples result =
+        sampleApiMgr.createNewApiSample(apiSample, user, workbench);
+    buildAndAddInventoryRecordLinks(result);
+    return result;
+  }
+
+  private void prepareNewSample(
+      ApiSampleWithFullSubSamples apiSample, BindingResult errors, User user) throws BindException {
     assertNotSampleTemplate(apiSample.isTemplate());
     validateCreateSampleInput(apiSample, errors, user);
 
@@ -132,11 +156,6 @@ public class SamplesApiController extends BaseApiInventoryController implements 
       }
       apiSample.setSubSamples(newSubSamples);
     }
-
-    ApiSampleWithFullSubSamples result = sampleApiMgr.createNewApiSample(apiSample, user);
-    buildAndAddInventoryRecordLinks(result);
-
-    return result;
   }
 
   private void assertNotSampleTemplate(boolean sampleTemplateFlag) {

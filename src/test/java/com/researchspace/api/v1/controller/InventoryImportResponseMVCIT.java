@@ -1,5 +1,6 @@
 package com.researchspace.api.v1.controller;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.Mockito.when;
@@ -286,6 +287,25 @@ public class InventoryImportResponseMVCIT extends API_MVC_InventoryTestBase {
     MvcResult result = postImport(null, samplesWithIdentifierSettings(), samples, null, null, null);
     assertMatchesGolden("default-subsample-move-failure", result);
     assertNothingPersisted(containerA, containerB, workbenchCountBefore);
+  }
+
+  /** Each sample row used to look the workbench up with a query that flushed the session. */
+  @Test
+  public void sampleImportDoesNotFlushOncePerRow() throws Exception {
+    int rows = 30;
+    StringBuilder samples =
+        new StringBuilder("Name,Description,Import id,Parent import id,Parent global id\n");
+    for (int i = 0; i < rows; i++) {
+      samples.append("S").append(i).append(",row,s").append(i).append(",,\n");
+    }
+    MvcResult result =
+        postImportWithStatistics(null, samplesSettings(false), samples.toString(), null);
+    assertNull(result.getResolvedException());
+    assertEquals(200, result.getResponse().getStatus());
+    JsonNode body = new ObjectMapper().readTree(result.getResponse().getContentAsString());
+    assertEquals("COMPLETED", body.get("status").asText());
+    assertEquals(rows, body.get("sampleResults").get("successCount").asInt());
+    assertThat(sessionFactory.getStatistics().getFlushCount()).isLessThan(rows / 3);
   }
 
   private ApiContainer createListContainerRefusingSamples() {
