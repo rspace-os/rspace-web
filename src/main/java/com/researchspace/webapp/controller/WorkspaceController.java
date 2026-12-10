@@ -37,6 +37,7 @@ import com.researchspace.model.dto.SharingResult;
 import com.researchspace.model.dto.UserPublicInfo;
 import com.researchspace.model.dtos.NotebookCreationResult;
 import com.researchspace.model.dtos.RecordTagData;
+import com.researchspace.model.dtos.SearchOperator;
 import com.researchspace.model.dtos.ShareConfigCommand;
 import com.researchspace.model.dtos.ShareConfigElement;
 import com.researchspace.model.dtos.WorkspaceFilters;
@@ -113,6 +114,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
+import org.springframework.validation.BindingResult;
+import org.springframework.validation.FieldError;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -195,8 +198,17 @@ public class WorkspaceController extends BaseController {
       HttpServletRequest request,
       HttpSession session,
       HttpServletResponse response,
-      WorkspaceSettings workspaceSettings)
+      WorkspaceSettings linkSettings,
+      BindingResult linkBinding)
       throws IOException {
+    if (linkBinding.hasErrors()) {
+      log.warn(
+          "Unreadable Workspace settings in request, using defaults: {}",
+          linkBinding.getFieldErrors().stream()
+              .map(FieldError::getField)
+              .collect(Collectors.joining(", ")));
+    }
+    WorkspaceSettings workspaceSettings = settingsFromLink(linkSettings, linkBinding);
 
     User user = getUserByUsername(principal.getName());
     setAllowPublishOwnDocumentsByRoleAsPIOrByGroupPermission(model, user);
@@ -238,6 +250,36 @@ public class WorkspaceController extends BaseController {
     relist(workspaceSettings, settingsKey, model, request, session, response, user, rootRecord);
     setPublicationAllowed(model, principal.getName());
     return new ModelAndView(ROOT_URL_VIEW);
+  }
+
+  private static final Set<String> WORKSPACE_ORDER_BY_FIELDS =
+      Set.of(
+          SearchUtils.ORDER_BY_NAME,
+          SearchUtils.BASE_RECORD_ORDER_BY_LAST_MODIFIED,
+          SearchUtils.BASE_RECORD_ORDER_BY_CREATED);
+
+  /**
+   * The settings a Workspace link asked for, or the default settings when any of its values could
+   * not be read. An empty operator or sort order, or an unknown sort field, falls back to its
+   * default.
+   */
+  static WorkspaceSettings settingsFromLink(
+      WorkspaceSettings linkSettings, BindingResult linkBinding) {
+    if (linkBinding.hasErrors()) {
+      return new WorkspaceSettings();
+    }
+    WorkspaceSettings settings = linkSettings;
+    if (settings.getOperator() == null) {
+      settings.setOperator(SearchOperator.AND);
+    }
+    if (settings.getSortOrder() == null) {
+      settings.setSortOrder(SortOrder.DESC);
+    }
+    if (settings.getOrderBy() != null
+        && !WORKSPACE_ORDER_BY_FIELDS.contains(settings.getOrderBy())) {
+      settings.setOrderBy(null);
+    }
+    return settings;
   }
 
   private void setAllowPublishOwnDocumentsByRoleAsPIOrByGroupPermission(Model model, User user) {

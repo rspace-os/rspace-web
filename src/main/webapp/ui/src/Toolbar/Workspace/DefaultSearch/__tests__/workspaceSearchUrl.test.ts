@@ -117,14 +117,19 @@ describe("parseSearchQuery", () => {
     ["options with no terms", "?options[]=name"],
     ["an unknown option", "?options[]=chemical&terms[]=x"],
     ["an empty term", "?options[]=name&terms[]="],
+    ["a cut-off operator", "?options[]=name&terms[]=x&operator=AN"],
+    ["an empty operator", "?options[]=name&terms[]=x&operator="],
+    ["an unknown sort order", "?options[]=name&terms[]=x&sortOrder=up"],
+    ["an empty sort order", "?options[]=name&terms[]=x&sortOrder="],
+    ["an unreadable advanced flag", "?options[]=name&terms[]=x&advancedSearch=yes"],
+    ["an unreadable filter", "?options[]=name&terms[]=x&sharedFilter=1"],
+    ["an unknown sort field", "?options[]=name&terms[]=x&orderBy=nam"],
   ])("%s is invalid", (_, search) => {
     expect(parseSearchQuery(search)).toEqual({ kind: "invalid" });
   });
 
-  test("unparseable operator, sort order and flags fall back to the defaults", () => {
-    expect(
-      parseSearchQuery("?options[]=name&terms[]=x&operator=XOR&sortOrder=up&advancedSearch=yes&sharedFilter=1"),
-    ).toEqual({
+  test("absent operator, sort order, flags and sort field fall back to the defaults", () => {
+    expect(parseSearchQuery("?options[]=name&terms[]=x")).toEqual({
       kind: "search",
       state: { ...baseSettings, terms: ["x"] },
     });

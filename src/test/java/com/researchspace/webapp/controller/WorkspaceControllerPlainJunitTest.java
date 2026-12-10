@@ -2,11 +2,13 @@ package com.researchspace.webapp.controller;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import com.researchspace.core.util.SortOrder;
 import com.researchspace.model.User;
 import com.researchspace.model.dtos.IControllerInputValidator;
 import com.researchspace.model.dtos.SearchOperator;
@@ -25,6 +27,7 @@ import com.researchspace.testutils.TestFactory;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import org.apache.commons.lang3.RandomStringUtils;
 import org.junit.jupiter.api.BeforeEach;
@@ -33,9 +36,12 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.beans.MutablePropertyValues;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.mock.web.MockHttpSession;
+import org.springframework.validation.BindingResult;
+import org.springframework.validation.DataBinder;
 
 @ExtendWith(MockitoExtension.class)
 public class WorkspaceControllerPlainJunitTest {
@@ -126,6 +132,56 @@ public class WorkspaceControllerPlainJunitTest {
     assertThat(stored.getSrchTerms()).isEmpty();
     assertNewFolderViewAndPaging(stored);
     verifyNoInteractions(inputValidator);
+  }
+
+  @Test
+  void aLinkWithAnUnreadableValueFallsBackToTheDefaultSettings() {
+    BindingResult link = bindLink(Map.of("operator", "AN", "sharedFilter", "true"));
+
+    WorkspaceSettings settings = settingsFromLink(link);
+
+    assertEquals(SearchOperator.AND, settings.getOperator());
+    assertEquals(SortOrder.DESC, settings.getSortOrder());
+    assertThat(settings.isSharedFilter()).isFalse();
+  }
+
+  @Test
+  void aLinkWithAnEmptyOperatorOrSortOrderUsesTheDefaults() {
+    BindingResult link =
+        bindLink(Map.of("operator", "", "sortOrder", "", "favoritesFilter", "true"));
+
+    WorkspaceSettings settings = settingsFromLink(link);
+
+    assertEquals(SearchOperator.AND, settings.getOperator());
+    assertEquals(SortOrder.DESC, settings.getSortOrder());
+    assertTrue(settings.isFavoritesFilter());
+  }
+
+  @Test
+  void aLinkWithAnUnknownSortFieldIsSortedByDefault() {
+    BindingResult link = bindLink(Map.of("orderBy", "nam", "sortOrder", "ASC"));
+
+    WorkspaceSettings settings = settingsFromLink(link);
+
+    assertNull(settings.getOrderBy());
+    assertEquals(SortOrder.ASC, settings.getSortOrder());
+  }
+
+  @Test
+  void aLinkWithAKnownSortFieldKeepsIt() {
+    BindingResult link = bindLink(Map.of("orderBy", "name"));
+
+    assertEquals("name", settingsFromLink(link).getOrderBy());
+  }
+
+  private static WorkspaceSettings settingsFromLink(BindingResult link) {
+    return WorkspaceController.settingsFromLink((WorkspaceSettings) link.getTarget(), link);
+  }
+
+  private BindingResult bindLink(Map<String, String> params) {
+    DataBinder binder = new DataBinder(new WorkspaceSettings(), "workspaceSettings");
+    binder.bind(new MutablePropertyValues(params));
+    return binder.getBindingResult();
   }
 
   private MockHttpSession sessionWithPreviousSearch() {

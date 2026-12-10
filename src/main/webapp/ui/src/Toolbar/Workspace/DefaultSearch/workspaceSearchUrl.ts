@@ -25,6 +25,9 @@ const SEARCH_OPTIONS = [
 // The server reports this sort field, descending, on a restored search even when none was chosen
 const SERVER_DEFAULT_ORDER_BY = "modificationDateMillis";
 
+// The sort fields the Workspace listing offers
+const ORDER_BY_FIELDS = ["name", SERVER_DEFAULT_ORDER_BY, "creationDateMillis"];
+
 export type SearchOption = (typeof SEARCH_OPTIONS)[number];
 
 export type WorkspaceSearchState = {
@@ -116,6 +119,17 @@ export function parseSearchQuery(search: string): ParsedSearchQuery {
   }
   const operator = params.get("operator");
   const sortOrder = params.get("sortOrder");
+  const orderBy = params.get("orderBy");
+  const isAbsentOrOneOf = (value: string | null, allowed: ReadonlyArray<string>) =>
+    value === null || allowed.includes(value);
+  if (
+    !isAbsentOrOneOf(operator, ["AND", "OR"]) ||
+    !isAbsentOrOneOf(sortOrder, ["ASC", "DESC"]) ||
+    !isAbsentOrOneOf(orderBy, ORDER_BY_FIELDS) ||
+    !["advancedSearch", ...FILTER_KEYS].every((key) => isAbsentOrOneOf(params.get(key), ["true", "false"]))
+  ) {
+    return { kind: "invalid" };
+  }
   return {
     kind: "search",
     state: {
@@ -127,7 +141,7 @@ export function parseSearchQuery(search: string): ParsedSearchQuery {
         FilterKey,
         boolean
       >),
-      orderBy: params.get("orderBy"),
+      orderBy,
       sortOrder: sortOrder === "ASC" ? "ASC" : "DESC",
     },
   };
