@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.researchspace.api.v1.model.ApiField.ApiFieldType;
 import com.researchspace.api.v1.model.ApiInstrument;
@@ -128,6 +129,26 @@ public class InventoryImportApiControllerInstrumentMVCIT extends API_MVC_Invento
         (ApiInstrument) instrumentResult.getResults().get(0).getRecord();
     assertEquals("Microscope-A", firstInstrument.getName());
     assertEquals(createdTemplate.getId(), firstInstrument.getTemplateId());
+  }
+
+  @Test
+  public void importSettingsWithFractionalTemplateIdAreRejected() throws Exception {
+    ApiInstrumentTemplate template = createBasicInstrumentTemplateForUser(anyUser, "fraction-tmpl");
+    String csv = "Name,text\nMicroscope-X,val-x\n";
+    String settingsJson =
+        "{ \"instrumentSettings\": { \"fieldMappings\": { \"Name\": \"name\" },"
+            + " \"templateId\": "
+            + template.getId()
+            + ".5 } }";
+
+    mockMvc
+        .perform(
+            multipart(createUrl(API_VERSION.ONE, "/import/importFiles"))
+                .file(csvFile("instrumentsFile", "instruments.csv", csv))
+                .contentType(MediaType.MULTIPART_FORM_DATA)
+                .param("importSettings", settingsJson)
+                .header("apiKey", apiKey))
+        .andExpect(status().isBadRequest());
   }
 
   @Test

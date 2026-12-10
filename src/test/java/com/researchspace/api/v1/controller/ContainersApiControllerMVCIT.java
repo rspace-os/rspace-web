@@ -385,6 +385,32 @@ public class ContainersApiControllerMVCIT extends API_MVC_InventoryTestBase {
   }
 
   @Test
+  public void fractionalGridSizeIsRejectedButIntegralFloatIsAccepted() throws Exception {
+    User anyUser = createInitAndLoginAnyUser();
+    String apiKey = createNewApiKeyForUser(anyUser);
+    String gridJsonFormat =
+        "{ \"name\": \"float grid\", \"cType\": \"GRID\", \"gridLayout\": { \"rowsNumber\":"
+            + " %s, \"columnsNumber\": %s } }";
+
+    this.mockMvc
+        .perform(
+            createBuilderForPostWithJSONBody(
+                apiKey, "/containers", anyUser, String.format(gridJsonFormat, "2.9", "3.7")))
+        .andExpect(status().isBadRequest());
+
+    MvcResult result =
+        this.mockMvc
+            .perform(
+                createBuilderForPostWithJSONBody(
+                    apiKey, "/containers", anyUser, String.format(gridJsonFormat, "2.0", "3.0")))
+            .andExpect(status().isCreated())
+            .andReturn();
+    ApiContainer gridContainer = getFromJsonResponseBody(result, ApiContainer.class);
+    assertEquals(2, gridContainer.getGridLayout().getRowsNumber());
+    assertEquals(3, gridContainer.getGridLayout().getColumnsNumber());
+  }
+
+  @Test
   public void containerCreationErrors() throws Exception {
 
     User anyUser = createInitAndLoginAnyUser();
