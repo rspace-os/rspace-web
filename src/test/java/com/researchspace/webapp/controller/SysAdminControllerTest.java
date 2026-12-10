@@ -109,9 +109,10 @@ public class SysAdminControllerTest {
     sysadmin = TestFactory.createAnyUserWithRole("sys", SYSADMIN_ROLE);
     List<UserBasicInfo> candidates = List.of(TestFactory.createAnyUser("user1").toBasicInfo());
     when(userManager.getAuthenticatedUserInSession()).thenReturn(sysadmin);
-    when(userManager.searchRunAsCandidates(sysadmin, "abc", 11)).thenReturn(candidates);
+    when(userManager.searchRunAsCandidates(sysadmin, "principal", "abc", 11))
+        .thenReturn(candidates);
 
-    assertEquals(candidates, ctrller.getAllUsers("abc").getData());
+    assertEquals(candidates, ctrller.getAllUsers(() -> "principal", "abc").getData());
     verify(userManager, never()).getAll();
     verify(userManager, never()).searchUsers(any());
   }
