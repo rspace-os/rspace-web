@@ -36,6 +36,8 @@ import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -108,7 +110,11 @@ public class FigshareRSpaceRepository implements IRepository, RepositoryConfigur
     ArticlePostBuilder articleBuilder = ArticlePost.builder();
     articleBuilder.title(metadata.getTitle()).description(metadata.getDescription());
     for (IDepositor author : metadata.getAuthors()) {
-      Author figAuthor = new Author(author.getUniqueName(), null);
+      String name = author.getUniqueName() == null ? "" : author.getUniqueName().trim();
+      if (name.isEmpty()) {
+        continue;
+      }
+      Author figAuthor = toFigshareAuthor(name);
       log.info("Submitting author details: {}", figAuthor);
       articleBuilder.author(figAuthor);
     }
@@ -165,6 +171,16 @@ public class FigshareRSpaceRepository implements IRepository, RepositoryConfigur
     }
   }
 
+  /** Figshare needs a last name: the last word is the last name, anything before it the first. */
+  private static Author toFigshareAuthor(String name) {
+    String trimmed = name.trim();
+    int lastSpace = trimmed.lastIndexOf(' ');
+    if (lastSpace < 0) {
+      return new Author(null, trimmed);
+    }
+    return new Author(trimmed.substring(0, lastSpace).trim(), trimmed.substring(lastSpace + 1));
+  }
+
   private FigshareLicense getDefaultLicense() {
     try {
       return new FigshareLicense(new URL(Figshare.DEFAULT_LICENSE_URL), "CC BY", 1, true);
@@ -190,7 +206,19 @@ public class FigshareRSpaceRepository implements IRepository, RepositoryConfigur
       log.info("New article will be at URL {}", link);
 
       if (metadata.isPublish()) {
-        FigshareResponse<Location> published = figshare.publishArticle(articleId.getId());
+        FigshareResponse<Location> published;
+        try {
+          published = figshare.publishArticle(articleId.getId());
+        } catch (RestClientException e) {
+          // the item and its files are already on Figshare, so report the deposit with its link
+          log.warn("Figshare deposit succeeded but publishing failed: {}", e.getMessage());
+          return new RepositoryOperationResult(
+              true,
+              messages.getMessage(
+                  "repository.deposit.publishFailed",
+                  new Object[] {DepositFailureReason.of(messages, e)}),
+              link);
+        }
         if (published.hasError()) {
           feedbackMsg =
               messages.getMessage(
@@ -352,7 +380,16 @@ public class FigshareRSpaceRepository implements IRepository, RepositoryConfigur
   }
 
   public void setCategories(List<FigshareCategory> categories) {
-    this.categories = sortedCopy(categories, comparing(FigshareCategory::getTitle));
+    // Figshare refuses a parent category on an item (it flags them is_selectable: false, which
+    // the client's model does not carry), so a category is treated as a parent when another
+    // category names it as parent. A custom file listing a selectable parent with its children
+    // would lose that parent.
+    Set<Long> parentIds =
+        categories.stream().map(FigshareCategory::getParentId).collect(Collectors.toSet());
+    this.categories =
+        sortedCopy(
+            categories.stream().filter(c -> !parentIds.contains(c.getId())).toList(),
+            comparing(FigshareCategory::getTitle));
   }
 
   private static <T> List<T> sortedCopy(List<T> items, Comparator<? super T> order) {
