@@ -462,7 +462,7 @@ test.describe(`Workspace search operations`, () => {
     await page.goto(`/workspace?options%5B%5D=name&terms%5B%5D=${docName}`);
     // jQuery may run its ready handlers just after the load event; the jQuery blockUI
     // overlay has no role or label, so wait for it by its class.
-    await page.locator("#record_list_frame > .blockOverlay").waitFor();
+    await page.locator(".rs-working-area > .blockOverlay").waitFor();
     await expect(
       pageWorkspace.table.row("Examples").getByRole("link", { name: "Examples", exact: true }).click({ timeout: 1000 }),
     ).rejects.toThrow();
@@ -511,7 +511,7 @@ test.describe(`Workspace search operations`, () => {
     // The toolbar sends the search once the page, including its folder links, is set up
     await searchStarted;
     // The jQuery blockUI overlay has no role or label, so it is found by its class
-    const overlay = page.locator("#record_list_frame > .blockOverlay");
+    const overlay = page.locator(".rs-working-area > .blockOverlay");
     await overlay.waitFor();
     await page.route("**/workspace/ajax/view/**", (route) => route.fulfill({ status: 500 }));
     const folderFailed = page.waitForResponse((response) => response.url().includes("/workspace/ajax/view/"));
@@ -548,7 +548,7 @@ test.describe(`Workspace search operations`, () => {
 
     await page.goto(`/workspace?options%5B%5D=name&terms%5B%5D=${docName}`);
     // The jQuery blockUI overlay has no role or label, so it is found by its class
-    const overlay = page.locator("#record_list_frame > .blockOverlay");
+    const overlay = page.locator(".rs-working-area > .blockOverlay");
     await overlay.waitFor();
     await searchStarted;
     await page.clock.fastForward(15_000);
@@ -556,6 +556,12 @@ test.describe(`Workspace search operations`, () => {
     await page.clock.runFor(1_000);
     await expect(overlay).toBeVisible();
     await expect(page.getByText("Loading records")).toHaveCount(1);
+    const listingArea = await page.locator(".rs-working-area").boundingBox();
+    const message = await page.locator(".rs-working-area > .blockMsg").boundingBox();
+    if (!listingArea || !message) throw new Error("The listing area and its loading message should be shown");
+    expect(message.y).toBeGreaterThanOrEqual(listingArea.y);
+    expect(message.y + message.height).toBeLessThanOrEqual(listingArea.y + listingArea.height);
+    expect(message.x).toBeGreaterThan(listingArea.x);
 
     releaseSearch();
     await expect(pageWorkspace.table.row(docName)).toBeVisible();

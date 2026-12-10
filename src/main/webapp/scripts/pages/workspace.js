@@ -472,17 +472,26 @@ function getAndDisplayWorkspaceResults(url, data, onLoad = result => {
       RS.ajaxFailed(RS.msg("legacyjs.workspace.main.displaySettingsAction"), true, jqxhr);
     }
   }).always(function () {
-    if (requestId === listingRequestId) {
+    // A search link's wait lasts until its results are drawn
+    if (requestId === listingRequestId && !searchLinkPending) {
       RS.unblockPage($('.rs-working-area'));
     }
   });
 }
 
 // A search link's results replace the listing, so the listing is blocked
-// from page load until that search has finished or failed. The frame is
-// blocked because .rs-working-area has no height for the overlay to cover.
+// from page load until that search has finished or failed.
 var searchLinkPending = false;
 var searchLinkTimeout;
+var $searchLinkBlocked;
+
+// The page is still hidden when the wait starts, so blockUI cannot measure it to
+// centre the message; CSS centres it instead.
+var searchLinkOverlayOptions = {
+  centerX: false,
+  centerY: false,
+  css: { top: '50%', left: '50%', transform: 'translate(-50%, -50%)' }
+};
 
 function startSearchLinkWait() {
   var params = new URLSearchParams(window.location.search);
@@ -490,7 +499,11 @@ function startSearchLinkWait() {
     return;
   }
   searchLinkPending = true;
-  RS.blockPage(RS.msg("legacyjs.workspace.main.loadingRecords"), false, $('#record_list_frame'));
+  // An empty folder hides the listing area, so the frame is covered instead
+  var $listing = $('.rs-working-area');
+  $searchLinkBlocked = $listing.find('#file_table tbody tr').length > 0 ? $listing : $('#record_list_frame');
+  RS.blockPage(RS.msg("legacyjs.workspace.main.loadingRecords"), false, $searchLinkBlocked,
+      searchLinkOverlayOptions);
   // Never leave the page blocked, for example if the toolbar fails to load
   searchLinkTimeout = setTimeout(endSearchLinkWait, 15000);
 }
@@ -506,7 +519,7 @@ function endSearchLinkWait() {
   }
   searchLinkPending = false;
   clearTimeout(searchLinkTimeout);
-  RS.unblockPage($('#record_list_frame'));
+  RS.unblockPage($searchLinkBlocked);
 }
 
 function displayOrderIcon() {

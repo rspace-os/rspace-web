@@ -564,12 +564,13 @@ RS.blockingProgressBar = (function () {
 
 /**
  * Alternative page blocker that takes an option to show a cancel button with id 'blockUICancel'.
- * Blocks whole page by default, or just a passed $element
+ * Blocks whole page by default, or just a passed $element. Optional overlayOptions are merged
+ * into the blockUI settings.
  */
-RS.blockPage = function (message, showCancelButton, $element) {
+RS.blockPage = function (message, showCancelButton, $element, overlayOptions) {
   var temp = $('#blockUIContentTemplate').html();
   var html = Mustache.render(temp, message);
-  var blockSettings = { message: html };
+  var blockSettings = $.extend({ message: html }, overlayOptions);
 
   if ($element) {
     $element.block(blockSettings);
