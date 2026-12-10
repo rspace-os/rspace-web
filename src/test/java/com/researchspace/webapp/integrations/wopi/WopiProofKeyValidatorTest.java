@@ -2,6 +2,7 @@ package com.researchspace.webapp.integrations.wopi;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
 
 import com.researchspace.webapp.integrations.wopi.WopiDiscoveryServiceHandler.WopiPublicKeys;
 import java.time.Duration;
@@ -15,7 +16,27 @@ public class WopiProofKeyValidatorTest {
   /*
    * Signed requests and discovery keys from Microsoft's proof key sample tests
    * (github.com/microsoft/Office-Online-Test-Tools-and-Documentation,
-   * samples/java/ProofKeyTester.java, MIT licence).
+   * samples/java/ProofKeyTester.java), used under the MIT License:
+   *
+   * Copyright (c) 2015 Microsoft
+   *
+   * Permission is hereby granted, free of charge, to any person obtaining a copy
+   * of this software and associated documentation files (the "Software"), to deal
+   * in the Software without restriction, including without limitation the rights
+   * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+   * copies of the Software, and to permit persons to whom the Software is
+   * furnished to do so, subject to the following conditions:
+   *
+   * The above copyright notice and this permission notice shall be included in all
+   * copies or substantial portions of the Software.
+   *
+   * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+   * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+   * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+   * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+   * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+   * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+   * SOFTWARE.
    */
   private static final String MODULUS =
       "0HOWUPFFgmSYHbLZZzdWO/HUOr8YNfx5NAl7GUytooHZ7B9QxQKTJpj0NIJ4XEskQW8e4dLzRrPbNOOJ+KpWHttXz8HoQXkkZV/gYNxaNHJ8/pRXGMZzfVM5vchhx/2C7ULPTrpBsSpmfWQ6ShaVoQzfThFUd0MsBvIN7HVtqzPx9jbSV04wAqyNjcro7F3iu9w7AEsMejHbFlWoN+J05dP5ixryF7+2U5RVmjMt7/dYUdCoiXvCMt2CaVr0XEG6udHU4iDKVKZjmUBc7cTWRzhqEL7lZ1yQfylp38Nd2xxVJ0sSU7OkC1bBDlePcYGaF3JjJgsmp/H5BNnlW9gSxQ==";
@@ -147,9 +168,18 @@ public class WopiProofKeyValidatorTest {
         "PROOF, OLD, -1"
       })
   public void rejectsMissingOrMalformedHeaders(String proof, String old, String timestamp) {
-    WopiProofKeyValidator validator = validatorIgnoringTimestamp(keys(MODULUS, OLD_MODULUS));
+    // Both signatures are valid for request 1, and reaching the timestamp check fails the test, so
+    // each row passes only if the header check itself rejects the request.
+    WopiProofKeyValidator validator =
+        new WopiProofKeyValidator() {
+          @Override
+          protected boolean verifyRequestTimestamp(String timestampHeader) {
+            return fail("headers should be rejected before the timestamp check");
+          }
+        };
+    validator.setPublicKeys(keys(MODULUS, OLD_MODULUS));
     String proofHeader = proof.equals("PROOF") ? PROOF_1 : proof;
-    String oldHeader = old.equals("OLD") ? PROOF_3 : old;
+    String oldHeader = old.equals("OLD") ? PROOF_1 : old;
     assertFalse(validator.verifyWopiRequest(TOKEN_1, URL_1, proofHeader, oldHeader, timestamp));
   }
 

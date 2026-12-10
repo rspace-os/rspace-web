@@ -9,6 +9,7 @@ import static org.mockito.Mockito.when;
 import com.researchspace.dao.UserConnectionDao;
 import com.researchspace.model.oauth.UserConnection;
 import com.researchspace.service.impl.UserConnectionManagerImpl;
+import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -26,6 +27,34 @@ public class UserConnectionManagerTest {
 
   @Mock UserConnectionDao connectionDao;
   @InjectMocks UserConnectionManagerImpl userConnMgr;
+
+  @Test
+  public void testFindByUserNameProviderName() {
+    Optional<UserConnection> result = Optional.ofNullable(createUserConnection(USERNAME));
+    when(connectionDao.findByUserNameProviderName(USERNAME, PROVIDER_NAME)).thenReturn(result);
+
+    assertEquals(result, userConnMgr.findByUserNameProviderName(USERNAME, PROVIDER_NAME));
+    verify(connectionDao).findByUserNameProviderName(USERNAME, PROVIDER_NAME);
+  }
+
+  @Test
+  public void testFindMaxRankByUserNameProviderName() {
+    Optional<Integer> result = Optional.of(2);
+    when(connectionDao.findMaxRankByUserNameProviderName(USERNAME, PROVIDER_NAME))
+        .thenReturn(result);
+
+    assertEquals(result, userConnMgr.findMaxRankByUserNameProviderName(USERNAME, PROVIDER_NAME));
+    verify(connectionDao).findMaxRankByUserNameProviderName(USERNAME, PROVIDER_NAME);
+  }
+
+  @Test
+  public void testFindListByUserNameProviderName() {
+    List<UserConnection> result = List.of(createUserConnection(USERNAME));
+    when(connectionDao.findListByUserNameProviderName(USERNAME, PROVIDER_NAME)).thenReturn(result);
+
+    assertEquals(result, userConnMgr.findListByUserNameProviderName(USERNAME, PROVIDER_NAME));
+    verify(connectionDao).findListByUserNameProviderName(USERNAME, PROVIDER_NAME);
+  }
 
   @Test
   public void testFindByUserNameProviderNameAndDiscriminant() {
@@ -47,6 +76,15 @@ public class UserConnectionManagerTest {
     assertEquals(
         result, userConnMgr.deleteByUserAndProvider(USERNAME, PROVIDER_NAME, PROVIDER_USER_ID));
     verify(connectionDao).deleteByUserAndProvider(USERNAME, PROVIDER_NAME, PROVIDER_USER_ID);
+  }
+
+  @Test
+  public void testDeleteByUserNameProviderName() {
+    int result = 0;
+    when(connectionDao.deleteByUserAndProvider(USERNAME, PROVIDER_NAME)).thenReturn(result);
+
+    assertEquals(result, userConnMgr.deleteByUserAndProvider(USERNAME, PROVIDER_NAME));
+    verify(connectionDao).deleteByUserAndProvider(USERNAME, PROVIDER_NAME);
   }
 
   @Test
