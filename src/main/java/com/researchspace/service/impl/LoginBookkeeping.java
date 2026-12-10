@@ -78,8 +78,11 @@ public class LoginBookkeeping {
 
   private void applySuccess(User user) {
     policy.handleLockoutOnSuccess(user);
-    user.setLoginFailure(null);
-    user.setNumConsecutiveLoginFailures((byte) 0);
+    // An unexpired lock needs its timestamp and counter to expire.
+    if (!user.isAccountLocked()) {
+      user.setLoginFailure(null);
+      user.setNumConsecutiveLoginFailures((byte) 0);
+    }
     user.setLastLogin(new Date());
   }
 

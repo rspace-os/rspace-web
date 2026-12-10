@@ -23,7 +23,7 @@ import org.springframework.orm.ObjectRetrievalFailureException;
 public interface UserManager extends GenericManager<User, Long> {
   /**
    * Records a successful login in its own transaction, updating only the login fields, and copies
-   * the persisted login state onto {@code subject}.
+   * the persisted login state and the new account version onto {@code subject}.
    */
   void recordLoginSuccess(User subject);
 
