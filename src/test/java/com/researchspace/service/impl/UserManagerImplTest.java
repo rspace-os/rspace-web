@@ -111,8 +111,8 @@ public class UserManagerImplTest extends BaseManagerMockTestCase {
   @Test
   public void revokeGlobalPiRoleNotifiesBeforeTheChangeAndKeepsTheUserRole() {
     User pi = TestFactory.createAnyUserWithRole("pi", Role.PI_ROLE.getName());
+    pi.addRole(Role.USER_ROLE);
     when(roleDao.getRoleByName(Constants.PI_ROLE)).thenReturn(Role.PI_ROLE);
-    when(roleDao.getRoleByName(Constants.USER_ROLE)).thenReturn(Role.USER_ROLE);
     when(userDao.save(pi)).thenReturn(pi);
     List<Boolean> wasPiWhenNotified = new ArrayList<>();
     Mockito.doAnswer(invocation -> wasPiWhenNotified.add(pi.hasRole(Role.PI_ROLE)))
