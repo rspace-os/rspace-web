@@ -2,6 +2,7 @@ package com.researchspace.dao;
 
 import com.researchspace.model.FieldAttachment;
 import com.researchspace.model.field.Field;
+import java.time.Instant;
 import java.util.List;
 
 public interface FieldDao extends GenericDao<Field, Long> {
@@ -35,4 +36,22 @@ public interface FieldDao extends GenericDao<Field, Long> {
    * @param permanentField
    */
   int logAutosave(Field temp, Field permanentField);
+
+  /**
+   * @return the lowest {@code FieldAutosaveLog} id, or {@code null} if the table is empty
+   */
+  Long getLowestAutosaveLogId();
+
+  /**
+   * @return the highest {@code FieldAutosaveLog} id, or {@code null} if the table is empty
+   */
+  Long getHighestAutosaveLogId();
+
+  /**
+   * Deletes {@code FieldAutosaveLog} rows with {@code fromId <= id < toIdExclusive} created before
+   * {@code cutoff}.
+   *
+   * @return the number of rows deleted
+   */
+  int deleteAutosaveLogsCreatedBefore(long fromId, long toIdExclusive, Instant cutoff);
 }
