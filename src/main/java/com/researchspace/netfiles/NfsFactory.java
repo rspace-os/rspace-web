@@ -17,6 +17,7 @@ import com.researchspace.netfiles.sftp.SftpClient;
 import com.researchspace.service.aws.S3Utilities;
 import com.researchspace.service.aws.impl.S3UtilitiesFactory;
 import java.util.EnumSet;
+import java.util.List;
 import java.util.Set;
 import java.util.function.UnaryOperator;
 import java.util.stream.Collectors;
@@ -228,10 +229,10 @@ public class NfsFactory {
    * The leading-slash spellings of an absolute path (a filestore's path followed by an item's path)
    * that the file system's client opens as the same file as the path's own spelling. SMBJ can strip
    * a first folder named like the share, or glue the folder the server URL names after the share to
-   * a path without a separator, and iRODS reads a path starting with the home as it is and puts the
-   * home in front of any other, so both are asked; jcifs puts a slash in front of any path, and
-   * hands downloads to SMBJ when so configured. Elsewhere, as on SFTP, a path starting with a slash
-   * is read apart from one without.
+   * a path without a separator, so it is asked; iRODS reads every path from the root or the home
+   * whatever its leading slashes; jcifs puts a slash in front of any path, and hands downloads to
+   * SMBJ when so configured. Elsewhere, as on SFTP, a path starting with a slash is read apart from
+   * one without.
    */
   public Set<LeadingSlashes> spellingsOfTheSameFile(NfsFileSystem fileSystem, String absolutePath) {
     if (NfsClientType.SMBJ.equals(fileSystem.getClientType())) {
@@ -247,18 +248,31 @@ public class NfsFactory {
           : EnumSet.allOf(LeadingSlashes.class);
     }
     if (NfsClientType.IRODS.equals(fileSystem.getClientType())) {
-      String home =
-          StringUtils.defaultString(fileSystem.getClientOption(NfsFileSystemOption.IRODS_HOME_DIR));
-      // iRODS reads a run of slashes as one
-      return spellingsOpening(
-          absolutePath,
-          path ->
-              StringUtils.removeEnd(
-                  JargonFacade.absoluteIrodsPath(path, home).replaceAll("/+", "/"), "/"));
+      return EnumSet.allOf(LeadingSlashes.class);
     }
     return LeadingSlashes.of(absolutePath) == LeadingSlashes.NONE
         ? EnumSet.of(LeadingSlashes.NONE)
         : EnumSet.of(LeadingSlashes.ONE, LeadingSlashes.MORE);
+  }
+
+  /**
+   * The absolute paths that the file system's client opens as the same file as {@code
+   * absolutePath}, the path itself included, so a lookup finds links made through any filestore.
+   * iRODS reads a path within the home and the same path written from the home as one object.
+   */
+  public static List<String> pathsOfTheSameFile(NfsFileSystem fileSystem, String absolutePath) {
+    if (NfsClientType.IRODS.equals(fileSystem.getClientType())) {
+      String home =
+          StringUtils.stripEnd(
+              StringUtils.defaultString(
+                  fileSystem.getClientOption(NfsFileSystemOption.IRODS_HOME_DIR)),
+              "/");
+      String resolved = JargonFacade.absoluteIrodsPath(absolutePath, home);
+      return home.isEmpty()
+          ? List.of(resolved)
+          : List.of(resolved, StringUtils.removeStart(resolved, home));
+    }
+    return List.of(absolutePath);
   }
 
   /** The spellings that {@code opened} maps to what the path's own spelling maps to. */
