@@ -449,6 +449,9 @@ function Omero({ omero_web_url }: OmeroArgs): React.ReactNode {
     parent?: OmeroItem,
     shouldSort: boolean = true,
   ): Array<OmeroItem> => {
+    if (items.length === 0) {
+      return [];
+    }
     let displayData: Array<OmeroItem> = [];
     const omeroConnectionKey = items[0].omeroConnectionKey;
     formatDataForDisplay(items, parentPaths, omeroConnectionKey, parent, shouldSort).forEach((item) => {
