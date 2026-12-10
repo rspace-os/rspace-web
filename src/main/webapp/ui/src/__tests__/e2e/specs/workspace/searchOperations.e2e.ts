@@ -377,6 +377,11 @@ test.describe(`Workspace search operations`, () => {
     await pageWorkspace.createFolder(folderName);
     await expect(pageWorkspace.table.row(folderName)).toBeVisible();
     await expect(page).toHaveURL(/\/workspace$/);
+    const sorted = page.waitForResponse((res) => new URL(res.url()).pathname.includes("/workspace/ajax/"));
+    await pageWorkspace.table.sortBy("Name");
+    const sortResponse = await sorted;
+    expect(new URL(sortResponse.url()).pathname).toContain("/workspace/ajax/view/");
+    expect(sortResponse.status()).toBe(200);
     await page.reload();
 
     await expect(pageWorkspace.table.row(folderName)).toBeVisible();

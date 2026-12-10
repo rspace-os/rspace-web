@@ -434,9 +434,10 @@ var paginationEventHandler = function (source, e) {
  **/
 function getAndDisplayWorkspaceResults(url, data, onLoad = result => {
 }, onFail) {
-  // Listing a folder ends any search, so that its criteria do not reach the address bar or the saved settings
-  if (url.indexOf('/workspace/ajax/view/') > -1 && (workspaceSettings.searchMode ||
-      (workspaceSettings.options || []).length > 0 || (workspaceSettings.terms || []).length > 0)) {
+  // Listing a folder ends any search, so that its criteria do not reach the address bar or the saved settings,
+  // and the listing's sorting and paging use the folder's own URL
+  if (url.indexOf('/workspace/ajax/view/') > -1) {
+    workspaceSettings.url = url;
     workspaceSettings.options = [];
     workspaceSettings.terms = [];
     workspaceSettings.searchMode = false;
