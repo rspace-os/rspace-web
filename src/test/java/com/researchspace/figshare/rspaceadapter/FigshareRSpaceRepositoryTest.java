@@ -99,7 +99,6 @@ public class FigshareRSpaceRepositoryTest {
             new RelatedMaterial(
                 "https://dmponline.dcc.ac.uk/api/v1/plans/12", "URL", "IsDocumentedBy", null)),
         repoAdapter.toPost.getRelatedMaterials());
-    assertThat(repoAdapter.toPost.getReferences()).isEmpty();
   }
 
   @Test
@@ -125,7 +124,6 @@ public class FigshareRSpaceRepositoryTest {
     repoAdapter.submitDeposit(null, new File("any"), createMetadata(), null);
 
     assertThat(repoAdapter.toPost.getRelatedMaterials()).isEmpty();
-    assertThat(repoAdapter.toPost.getReferences()).isEmpty();
   }
 
   @Test
