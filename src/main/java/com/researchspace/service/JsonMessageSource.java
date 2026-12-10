@@ -5,11 +5,13 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.ibm.icu.text.MessageFormat;
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Map.Entry;
+import java.util.WeakHashMap;
 import java.util.regex.Pattern;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -34,10 +36,14 @@ public class JsonMessageSource extends AbstractMessageSource {
 
   private static final Locale DEFAULT_LOCALE = Locale.forLanguageTag("en-US");
 
-  private final ObjectMapper objectMapper = new ObjectMapper();
-  private final ResourcePatternResolver resolver = new PathMatchingResourcePatternResolver();
+  // Phrases parsed once per class loader: the files are classpath resources, so every instance
+  // built with the same loader would read the same keys. Spring contexts, the validator and many
+  // unit tests each create their own instance.
+  private static final Map<ClassLoader, Map<String, Map<String, String>>> PHRASES_BY_LOADER =
+      Collections.synchronizedMap(new WeakHashMap<>());
 
-  private final Map<String, Map<String, String>> messagesByLocale = load();
+  private final Map<String, Map<String, String>> messagesByLocale =
+      phrasesFor(new PathMatchingResourcePatternResolver());
 
   @Override
   protected java.text.MessageFormat resolveCode(String code, Locale locale) {
@@ -104,7 +110,12 @@ public class JsonMessageSource extends AbstractMessageSource {
     return messagesByLocale.getOrDefault(locale.toLanguageTag(), Map.of());
   }
 
-  private Map<String, Map<String, String>> load() {
+  private static Map<String, Map<String, String>> phrasesFor(ResourcePatternResolver resolver) {
+    return PHRASES_BY_LOADER.computeIfAbsent(resolver.getClassLoader(), loader -> load(resolver));
+  }
+
+  private static Map<String, Map<String, String>> load(ResourcePatternResolver resolver) {
+    ObjectMapper objectMapper = new ObjectMapper();
     Map<String, Map<String, String>> result = new HashMap<>();
     try {
       Resource[] resources = resolver.getResources(RESOURCE_PATTERN);
@@ -128,10 +139,11 @@ public class JsonMessageSource extends AbstractMessageSource {
         "Loaded JSON phrases for locales {} ({} keys total)",
         result.keySet(),
         result.values().stream().mapToInt(Map::size).sum());
-    return result;
+    result.replaceAll((locale, phrases) -> Collections.unmodifiableMap(phrases));
+    return Collections.unmodifiableMap(result);
   }
 
-  private String localeOf(Resource resource) {
+  private static String localeOf(Resource resource) {
     try {
       String path = resource.getURL().getPath();
       String[] segments = path.split("/");
@@ -145,7 +157,7 @@ public class JsonMessageSource extends AbstractMessageSource {
     }
   }
 
-  private String prefixFor(Resource resource) {
+  private static String prefixFor(Resource resource) {
     String filename = resource.getFilename();
     if (filename == null || filename.startsWith("server.")) {
       return "";
@@ -154,7 +166,7 @@ public class JsonMessageSource extends AbstractMessageSource {
     return (extension == -1 ? filename : filename.substring(0, extension)) + ":";
   }
 
-  private void flatten(String prefix, JsonNode node, Map<String, String> target) {
+  private static void flatten(String prefix, JsonNode node, Map<String, String> target) {
     if (node.isObject()) {
       Iterator<Entry<String, JsonNode>> fields = node.fields();
       while (fields.hasNext()) {
