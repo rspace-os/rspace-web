@@ -274,7 +274,7 @@ public class FigshareRSpaceRepositoryTest {
   @Test
   @DisplayName("Authors without a name are not sent")
   void authorsWithoutANameAreNotSent() {
-    assertThat(postedAuthors(" ", null, "Ada Lovelace"))
+    assertThat(postedAuthors(" ", null, "\u0001", " \u0001 ", "Ada Lovelace"))
         .containsExactly(new Author("Ada", "Lovelace"));
   }
 

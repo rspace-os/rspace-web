@@ -110,8 +110,8 @@ public class FigshareRSpaceRepository implements IRepository, RepositoryConfigur
     ArticlePostBuilder articleBuilder = ArticlePost.builder();
     articleBuilder.title(metadata.getTitle()).description(metadata.getDescription());
     for (IDepositor author : metadata.getAuthors()) {
-      String name = author.getUniqueName();
-      if (name == null || name.isBlank()) {
+      String name = author.getUniqueName() == null ? "" : author.getUniqueName().trim();
+      if (name.isEmpty()) {
         continue;
       }
       Author figAuthor = toFigshareAuthor(name);
