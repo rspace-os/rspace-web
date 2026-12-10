@@ -6,8 +6,8 @@ describe("mergeLegacyCatalogues", () => {
 
   test("gives a locale without its own legacy catalogue the English phrases", () => {
     expect(mergeLegacyCatalogues({ "en-US": english, "de-DE": undefined })["de-DE"]).toEqual({
-      "legacyjs.cancel": "Cancel",
-      "legacyjs.save": "Save",
+      messages: { "legacyjs.cancel": "Cancel", "legacyjs.save": "Save" },
+      phraseLocales: { "legacyjs.cancel": "en-US", "legacyjs.save": "en-US" },
     });
   });
 
@@ -18,6 +18,9 @@ describe("mergeLegacyCatalogues", () => {
         fr: { legacyjs: { cancel: "Annuler" } },
         "fr-CA": { legacyjs: { save: "Enregistrer" } },
       })["fr-CA"],
-    ).toEqual({ "legacyjs.cancel": "Annuler", "legacyjs.save": "Enregistrer" });
+    ).toEqual({
+      messages: { "legacyjs.cancel": "Annuler", "legacyjs.save": "Enregistrer" },
+      phraseLocales: { "legacyjs.cancel": "fr" },
+    });
   });
 });
