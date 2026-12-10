@@ -21,7 +21,6 @@ import SearchIcon from "@mui/icons-material/Search";
 import SwapVertIcon from "@mui/icons-material/SwapVert";
 import ViewCarouselIcon from "@mui/icons-material/ViewCarousel";
 import GridIcon from "@mui/icons-material/ViewCompact";
-import Avatar from "@mui/material/Avatar";
 import Badge, { badgeClasses } from "@mui/material/Badge";
 import Box from "@mui/material/Box";
 import Breadcrumbs, { breadcrumbsClasses } from "@mui/material/Breadcrumbs";
@@ -72,7 +71,7 @@ import {
 } from "../common";
 import usePrimaryAction from "../primaryActionHooks";
 import { type Destination, folderDestination, rootDestination, useGalleryActions } from "../useGalleryActions";
-import { type GalleryFile, type Id, idToString } from "../useGalleryListing";
+import { type GalleryFile, type GalleryListing, type Id, idToString } from "../useGalleryListing";
 import { useGallerySelection } from "../useGallerySelection";
 import ActionsMenu from "./ActionsMenu";
 import { useAsposePreview } from "./CallableAsposePreview";
@@ -81,8 +80,9 @@ import { usePdfPreview } from "./CallablePdfPreview";
 import { useSnapGenePreview } from "./CallableSnapGenePreview";
 import { useSnippetPreview } from "./CallableSnippetPreview";
 import Carousel from "./Carousel";
+import GalleryThumbnail from "./GalleryThumbnail";
 import { InfoPanelForLargeViewports, InfoPanelForSmallViewports } from "./InfoPanel";
-import LoadMoreButton from "./LoadMoreButton";
+import LoadMoreButton, { focusIsOnShowEarlierItems } from "./LoadMoreButton";
 import { useFolderOpen } from "./OpenFolderProvider";
 import PlaceholderLabel from "./PlaceholderLabel";
 import TreeView from "./TreeView";
@@ -666,8 +666,9 @@ const FileCard = observer(
                     flexGrow: 1,
                   }}
                 >
-                  <Avatar
+                  <GalleryThumbnail
                     src={file.thumbnailUrl}
+                    fallback={<BrokenImageIcon fontSize="inherit" />}
                     variant="rounded"
                     sx={{
                       width: "auto",
@@ -677,14 +678,7 @@ const FileCard = observer(
                       backgroundColor: "transparent",
                       pointerEvents: "none",
                     }}
-                    slotProps={{
-                      img: {
-                        role: "presentation",
-                      },
-                    }}
-                  >
-                    <BrokenImageIcon fontSize="inherit" />
-                  </Avatar>
+                  />
                 </Grid>
                 <Grid
                   container
@@ -788,347 +782,367 @@ const FileCard = observer(
   ),
 );
 FileCard.displayName = "FileCard";
-const GridView = observer(
-  ({
-    listing,
-  }: {
-    listing:
-      | {
-          tag: "empty";
-          reason: string;
-          refreshing: boolean;
-        }
-      | {
-          tag: "list";
-          list: ReadonlyArray<GalleryFile>;
-          totalHits: number;
-          loadMore: Optional<() => Promise<void>>;
-          refreshing: boolean;
-        };
-  }) => {
-    const theme = useTheme();
-    const { t } = useTranslation("gallery");
-    const dndContext = useDndContext();
-    const selection = useGallerySelection();
-    const { openImagePreview } = useImagePreview();
-    const { openPdfPreview } = usePdfPreview();
-    const { openAsposePreview } = useAsposePreview();
-    const { openSnapGenePreview } = useSnapGenePreview();
-    const { openFolder } = useFolderOpen();
-    const { openSnippetPreview } = useSnippetPreview();
-    const primaryAction = usePrimaryAction();
-    const viewportDimensions = useViewportDimensions();
-    const cardWidth = {
-      xs: 6,
-      sm: 4,
-      md: 4,
-      lg: 3,
-      xl: 2,
-    };
-    const cols = 12 / cardWidth[viewportDimensions.viewportSize];
+const GridView = observer(({ listing }: { listing: GalleryListing }) => {
+  const theme = useTheme();
+  const { t } = useTranslation("gallery");
+  const dndContext = useDndContext();
+  const selection = useGallerySelection();
+  const { openImagePreview } = useImagePreview();
+  const { openPdfPreview } = usePdfPreview();
+  const { openAsposePreview } = useAsposePreview();
+  const { openSnapGenePreview } = useSnapGenePreview();
+  const { openFolder } = useFolderOpen();
+  const { openSnippetPreview } = useSnippetPreview();
+  const primaryAction = usePrimaryAction();
+  const viewportDimensions = useViewportDimensions();
+  const cardWidth = {
+    xs: 6,
+    sm: 4,
+    md: 4,
+    lg: 3,
+    xl: 2,
+  };
+  const cols = 12 / cardWidth[viewportDimensions.viewportSize];
 
-    /*
-     * This coordinate specifies the roving tab-index.
-     * When user tabs to the grid, initially the first card has focus.  They
-     * can then use the arrow keys, as implemented below, to move that focus.
-     * If they then tab away from the table and back again, the last card they
-     * had focussed is remembered and returned to.
-     */
-    const [tabIndexCoord, setTabIndexCoord] = React.useState({
-      x: 0,
-      y: 0,
-    });
+  /*
+   * This coordinate specifies the roving tab-index.
+   * When user tabs to the grid, initially the first card has focus.  They
+   * can then use the arrow keys, as implemented below, to move that focus.
+   * If they then tab away from the table and back again, the last card they
+   * had focussed is remembered and returned to.
+   */
+  const [tabIndexCoord, setTabIndexCoord] = React.useState({
+    x: 0,
+    y: 0,
+  });
 
-    /*
-     * the ref of the card that has focus, if the grid has focus, otherwise the
-     * ref of the card that would have focus if the grid had focus
-     */
-    const focusFileCardRef = React.useRef<HTMLDivElement | null>(null);
+  /*
+   * the ref of the card that has focus, if the grid has focus, otherwise the
+   * ref of the card that would have focus if the grid had focus
+   */
+  const focusFileCardRef = React.useRef<HTMLDivElement | null>(null);
 
-    /*
-     * When tabIndexCoord changes, perhaps because an arrow key has been
-     * tapped, we want to set focus to the card that should have focus.
-     * focusFileCardRef.current is automatically set to the card that should
-     * have focus when it is rendered, so we just need to call focus() on it.
-     */
-    const [gridHasFocus, setGridHasFocus] = React.useState(false);
-    React.useEffect(() => {
-      if (gridHasFocus) focusFileCardRef.current?.focus();
-    }, [tabIndexCoord]);
+  /*
+   * When tabIndexCoord changes, perhaps because an arrow key has been
+   * tapped, we want to set focus to the card that should have focus.
+   * focusFileCardRef.current is automatically set to the card that should
+   * have focus when it is rendered, so we just need to call focus() on it.
+   */
+  const [gridHasFocus, setGridHasFocus] = React.useState(false);
+  React.useEffect(() => {
+    if (gridHasFocus) focusFileCardRef.current?.focus();
+  }, [tabIndexCoord]);
 
-    /*
-     * This variable stores the Id of the last file that was focussed -- either
-     * by tapping or by moving the focus with the arrow keys -- without shift
-     * being held down. It forms the corner point of a selected region of
-     * files; the opposite corner being defined by the file that is focussed
-     * whilst shift is held.
-     *
-     * We use an Id, rather than a reference to the GalleryFile or the
-     * coordinates in the grid, because if the listing is refreshed after an
-     * action has been performed, the selection is maintained because it too is
-     * based on Ids (see ../useGallerySelection) and thus expanding the
-     * selection with shift should continue from that existing selection.
-     *
-     * It is null when this component is initially mounted but as soon as the
-     * user has focussed any file (without shift being held) it holds the Id of
-     * that last focussed file. Even if the selection is cleared with the
-     * escape key or the only selected files deleted, this variable maintains
-     * that Id.
-     */
-    const [shiftOriginFileId, setShiftOriginFileId] = React.useState<null | Id>(null);
-    if (listing.tag === "empty")
-      return (
-        <div key={listing.reason}>
-          <Fade in={true} timeout={window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 300}>
-            <div>
-              <PlaceholderLabel>
-                {listing.refreshing ? t("mainPanel.refreshing") : (listing.reason ?? t("mainPanel.noFolders"))}
-              </PlaceholderLabel>
-            </div>
-          </Fade>
-        </div>
-      );
+  /*
+   * Where the listing stood when Show earlier items was pressed. Once the
+   * earlier page is prepended, the roving tab stop is moved in the same render:
+   * down by the number of items added if the user is in the grid, so the same
+   * card keeps it, otherwise to the new first card. The effect then focuses that
+   * card if focus was left with the button.
+   */
+  const [prependFrom, setPrependFrom] = React.useState<{
+    firstItemIndex: number;
+    length: number;
+    tabStopMoved?: true;
+  } | null>(null);
+  const prepended =
+    prependFrom !== null && listing.tag === "list" && listing.firstItemIndex < prependFrom.firstItemIndex;
+  if (prepended && !prependFrom.tabStopMoved) {
+    const position = gridHasFocus
+      ? tabIndexCoord.y * cols + tabIndexCoord.x + listing.list.length - prependFrom.length
+      : 0;
+    setTabIndexCoord({ x: position % cols, y: Math.floor(position / cols) });
+    setPrependFrom({ ...prependFrom, tabStopMoved: true });
+  }
+  React.useEffect(() => {
+    if (!prepended) return;
+    if (!gridHasFocus && focusIsOnShowEarlierItems()) focusFileCardRef.current?.focus();
+    setPrependFrom(null);
+  }, [prepended]);
+
+  /*
+   * This variable stores the Id of the last file that was focussed -- either
+   * by tapping or by moving the focus with the arrow keys -- without shift
+   * being held down. It forms the corner point of a selected region of
+   * files; the opposite corner being defined by the file that is focussed
+   * whilst shift is held.
+   *
+   * We use an Id, rather than a reference to the GalleryFile or the
+   * coordinates in the grid, because if the listing is refreshed after an
+   * action has been performed, the selection is maintained because it too is
+   * based on Ids (see ../useGallerySelection) and thus expanding the
+   * selection with shift should continue from that existing selection.
+   *
+   * It is null when this component is initially mounted but as soon as the
+   * user has focussed any file (without shift being held) it holds the Id of
+   * that last focussed file. Even if the selection is cleared with the
+   * escape key or the only selected files deleted, this variable maintains
+   * that Id.
+   */
+  const [shiftOriginFileId, setShiftOriginFileId] = React.useState<null | Id>(null);
+  if (listing.tag === "empty")
     return (
-      <>
-        <Box
-          role="grid"
-          aria-label={t("mainPanel.gridViewLabel")}
-          aria-multiselectable="true"
-          sx={{
-            display: "grid",
-            gridTemplateColumns: `repeat(${cols}, 1fr)`,
-            gap: theme.spacing(2),
-            width: "100%",
-          }}
-          onKeyDown={(e) => {
-            if (dndContext.active) return;
-            if (e.key === "Escape") {
-              selection.clear();
-              return;
-            }
-            const newCoord: {
-              [key: string]: ({ x, y }: { x: number; y: number }) => {
-                x: number;
-                y: number;
-              };
-            } = {
-              ArrowRight: ({ x, y }) => ({
-                x: Math.min(x + 1, cols),
-                y,
-              }),
-              ArrowLeft: ({ x, y }) => ({
-                x: Math.max(x - 1, 0),
-                y,
-              }),
-              ArrowDown: ({ x, y }) => ({
-                x,
-                y: Math.min(y + 1, Math.floor(listing.list.length / cols)),
-              }),
-              ArrowUp: ({ x, y }) => ({
-                x,
-                y: Math.max(y - 1, 0),
-              }),
-            };
-            if (!(e.key in newCoord)) return;
-            e.preventDefault();
-            const { x, y } = newCoord[e.key](tabIndexCoord);
-
-            /*
-             * This check prevents the user from moving passed the end of the
-             * last row if it doesn't fill a complete row or down in a column
-             * that doesn't have `listing.list.length / cols` rows
-             */
-            if (y * cols + (x + 1) > listing.list.length) return;
-            let origin = {
-              x,
-              y,
-            };
-            if (e.shiftKey) {
-              if (shiftOriginFileId !== null) {
-                const indexOfShiftOriginFile = listing.list.findIndex((f) => f.id === shiftOriginFileId);
-                const shiftOriginX = indexOfShiftOriginFile % cols;
-                const shiftOriginY = Math.floor(indexOfShiftOriginFile / cols);
-                origin = {
-                  x: shiftOriginX,
-                  y: shiftOriginY,
-                };
-              } else {
-                origin = tabIndexCoord;
-              }
-            }
-            const left = Math.min(x, origin.x);
-            const right = Math.max(x, origin.x);
-            const top = Math.min(y, origin.y);
-            const bottom = Math.max(y, origin.y);
-            selection.clear();
-            listing.list.forEach((file, i) => {
-              const fileX = i % cols;
-              const fileY = Math.floor(i / cols);
-              if (fileX >= left && fileX <= right && fileY >= top && fileY <= bottom) selection.append(file);
-            });
-            setShiftOriginFileId(
-              e.shiftKey ? (shiftOriginFileId ?? listing.list[y * cols + x].id) : listing.list[y * cols + x].id,
-            );
-            setTabIndexCoord({
-              x,
-              y,
-            });
-          }}
-          onFocus={() => {
-            /*
-             * This is so that when the grid first receives tab focus, and thus
-             * no files have been selected, the file card with a tabIndex of 0 is
-             * selected. This way, the selected styling acts as a focus ring.
-             * Pressing the escape key will clear the selection so when the grid
-             * regains focus this will then run again
-             */
-            const { x, y } = tabIndexCoord;
-            if (selection.isEmpty) selection.append(listing.list[y * cols + x]);
-          }}
-        >
-          {chunk(listing.list, cols).map((files: Array<GalleryFile>, y: number) => (
-            <Box
-              role="row"
-              key={y}
-              sx={{
-                display: "contents",
-              }}
-            >
-              {files.map((file: GalleryFile, x: number) => (
-                <FileCard
-                  ref={x === tabIndexCoord.x && y === tabIndexCoord.y ? focusFileCardRef : null}
-                  onFocus={() => {
-                    setGridHasFocus(true);
-                  }}
-                  onBlur={() => {
-                    setGridHasFocus(false);
-                  }}
-                  selected={selection.includes(file)}
-                  file={file}
-                  key={file.key}
-                  index={y * cols + x}
-                  tabIndex={x === tabIndexCoord.x && y === tabIndexCoord.y ? 0 : -1}
-                  onClick={(e) => {
-                    if (e.shiftKey) {
-                      if (shiftOriginFileId === null) return;
-                      const indexOfShiftOriginFile = listing.list.findIndex((f) => f.id === shiftOriginFileId);
-                      /*
-                       * if shiftOriginFileId is an Id of a file that has been
-                       * deleted then it will no longer be in the listing, will not
-                       * be visible and this code should act as if no file has been
-                       * focussed
-                       */
-                      if (indexOfShiftOriginFile === -1) return;
-                      const tappedCoord = {
-                        x,
-                        y,
-                      };
-                      const shiftOriginX = indexOfShiftOriginFile % cols;
-                      const shiftOriginY = Math.floor(indexOfShiftOriginFile / cols);
-                      const toSelect = listing.list.filter((_file, i) => {
-                        const coord = {
-                          x: i % cols,
-                          y: Math.floor(i / cols),
-                        };
-                        return (
-                          coord.x >= Math.min(tappedCoord.x, shiftOriginX) &&
-                          coord.x <= Math.max(tappedCoord.x, shiftOriginX) &&
-                          coord.y >= Math.min(tappedCoord.y, shiftOriginY) &&
-                          coord.y <= Math.max(tappedCoord.y, shiftOriginY)
-                        );
-                      });
-                      selection.clear();
-                      toSelect.forEach((f) => {
-                        selection.append(f);
-                      });
-                      setTabIndexCoord({
-                        x,
-                        y,
-                      });
-                    } else if (e.ctrlKey || e.metaKey) {
-                      if (selection.includes(file)) {
-                        selection.remove(file);
-                      } else {
-                        selection.append(file);
-                      }
-                      setTabIndexCoord({
-                        x,
-                        y,
-                      });
-                    } else {
-                      // on double click, try and figure out what the user would want
-                      // to do with a file of this type based on what services are
-                      // configured
-                      if (e.detail > 1) {
-                        primaryAction(file).do((action) => {
-                          if (action.tag === "open") {
-                            openFolder(file);
-                            return;
-                          }
-                          if (action.tag === "image") {
-                            void action.downloadHref().then((downloadHref) => {
-                              openImagePreview(downloadHref, {
-                                caption: action.caption,
-                              });
-                            });
-                            return;
-                          }
-                          if (action.tag === "collabora") {
-                            window.open(action.url);
-                            return;
-                          }
-                          if (action.tag === "officeonline") {
-                            window.open(action.url);
-                            return;
-                          }
-                          if (action.tag === "pdf") {
-                            void action.downloadHref().then((downloadHref) => {
-                              openPdfPreview(downloadHref);
-                            });
-                            return;
-                          }
-                          if (action.tag === "aspose") {
-                            void openAsposePreview(file);
-                          }
-                          if (action.tag === "snapgene") {
-                            void openSnapGenePreview(file);
-                          }
-                          if (action.tag === "snippet") {
-                            void openSnippetPreview(file);
-                          }
-                        });
-                        return;
-                      }
-                      selection.clear();
-                      selection.append(file);
-                      setShiftOriginFileId(file.id);
-                      setTabIndexCoord({
-                        x,
-                        y,
-                      });
-                    }
-                  }}
-                />
-              ))}
-            </Box>
-          ))}
-        </Box>
-        {listing.loadMore
-          .map((loadMore) => (
-            <Box
-              key={null}
-              sx={{
-                mt: 1,
-              }}
-            >
-              <LoadMoreButton onClick={loadMore} />
-            </Box>
-          ))
-          .orElse(null)}
-      </>
+      <div key={listing.reason}>
+        <Fade in={true} timeout={window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 300}>
+          <div>
+            <PlaceholderLabel>
+              {listing.refreshing ? t("mainPanel.refreshing") : (listing.reason ?? t("mainPanel.noFolders"))}
+            </PlaceholderLabel>
+          </div>
+        </Fade>
+      </div>
     );
-  },
-);
+  return (
+    <>
+      {listing.loadPrevious
+        .map((loadPrevious) => (
+          <LoadMoreButton
+            earlier
+            onClick={() => {
+              setPrependFrom({ firstItemIndex: listing.firstItemIndex, length: listing.list.length });
+              return loadPrevious();
+            }}
+          />
+        ))
+        .orElse(null)}
+      <Box
+        role="grid"
+        aria-label={t("mainPanel.gridViewLabel")}
+        aria-multiselectable="true"
+        sx={{
+          display: "grid",
+          gridTemplateColumns: `repeat(${cols}, 1fr)`,
+          gap: theme.spacing(2),
+          width: "100%",
+        }}
+        onKeyDown={(e) => {
+          if (dndContext.active) return;
+          if (e.key === "Escape") {
+            selection.clear();
+            return;
+          }
+          const newCoord: {
+            [key: string]: ({ x, y }: { x: number; y: number }) => {
+              x: number;
+              y: number;
+            };
+          } = {
+            ArrowRight: ({ x, y }) => ({
+              x: Math.min(x + 1, cols),
+              y,
+            }),
+            ArrowLeft: ({ x, y }) => ({
+              x: Math.max(x - 1, 0),
+              y,
+            }),
+            ArrowDown: ({ x, y }) => ({
+              x,
+              y: Math.min(y + 1, Math.floor(listing.list.length / cols)),
+            }),
+            ArrowUp: ({ x, y }) => ({
+              x,
+              y: Math.max(y - 1, 0),
+            }),
+          };
+          if (!(e.key in newCoord)) return;
+          e.preventDefault();
+          const { x, y } = newCoord[e.key](tabIndexCoord);
+
+          /*
+           * This check prevents the user from moving passed the end of the
+           * last row if it doesn't fill a complete row or down in a column
+           * that doesn't have `listing.list.length / cols` rows
+           */
+          if (y * cols + (x + 1) > listing.list.length) return;
+          let origin = {
+            x,
+            y,
+          };
+          if (e.shiftKey) {
+            if (shiftOriginFileId !== null) {
+              const indexOfShiftOriginFile = listing.list.findIndex((f) => f.id === shiftOriginFileId);
+              const shiftOriginX = indexOfShiftOriginFile % cols;
+              const shiftOriginY = Math.floor(indexOfShiftOriginFile / cols);
+              origin = {
+                x: shiftOriginX,
+                y: shiftOriginY,
+              };
+            } else {
+              origin = tabIndexCoord;
+            }
+          }
+          const left = Math.min(x, origin.x);
+          const right = Math.max(x, origin.x);
+          const top = Math.min(y, origin.y);
+          const bottom = Math.max(y, origin.y);
+          selection.clear();
+          listing.list.forEach((file, i) => {
+            const fileX = i % cols;
+            const fileY = Math.floor(i / cols);
+            if (fileX >= left && fileX <= right && fileY >= top && fileY <= bottom) selection.append(file);
+          });
+          setShiftOriginFileId(
+            e.shiftKey ? (shiftOriginFileId ?? listing.list[y * cols + x].id) : listing.list[y * cols + x].id,
+          );
+          setTabIndexCoord({
+            x,
+            y,
+          });
+        }}
+        onFocus={() => {
+          /*
+           * This is so that when the grid first receives tab focus, and thus
+           * no files have been selected, the file card with a tabIndex of 0 is
+           * selected. This way, the selected styling acts as a focus ring.
+           * Pressing the escape key will clear the selection so when the grid
+           * regains focus this will then run again
+           */
+          const { x, y } = tabIndexCoord;
+          if (selection.isEmpty) selection.append(listing.list[y * cols + x]);
+        }}
+      >
+        {chunk(listing.list, cols).map((files: Array<GalleryFile>, y: number) => (
+          <Box
+            role="row"
+            key={y}
+            sx={{
+              display: "contents",
+            }}
+          >
+            {files.map((file: GalleryFile, x: number) => (
+              <FileCard
+                ref={x === tabIndexCoord.x && y === tabIndexCoord.y ? focusFileCardRef : null}
+                onFocus={() => {
+                  setGridHasFocus(true);
+                }}
+                onBlur={() => {
+                  setGridHasFocus(false);
+                }}
+                selected={selection.includes(file)}
+                file={file}
+                key={file.key}
+                index={y * cols + x}
+                tabIndex={x === tabIndexCoord.x && y === tabIndexCoord.y ? 0 : -1}
+                onClick={(e) => {
+                  if (e.shiftKey) {
+                    if (shiftOriginFileId === null) return;
+                    const indexOfShiftOriginFile = listing.list.findIndex((f) => f.id === shiftOriginFileId);
+                    /*
+                     * if shiftOriginFileId is an Id of a file that has been
+                     * deleted then it will no longer be in the listing, will not
+                     * be visible and this code should act as if no file has been
+                     * focussed
+                     */
+                    if (indexOfShiftOriginFile === -1) return;
+                    const tappedCoord = {
+                      x,
+                      y,
+                    };
+                    const shiftOriginX = indexOfShiftOriginFile % cols;
+                    const shiftOriginY = Math.floor(indexOfShiftOriginFile / cols);
+                    const toSelect = listing.list.filter((_file, i) => {
+                      const coord = {
+                        x: i % cols,
+                        y: Math.floor(i / cols),
+                      };
+                      return (
+                        coord.x >= Math.min(tappedCoord.x, shiftOriginX) &&
+                        coord.x <= Math.max(tappedCoord.x, shiftOriginX) &&
+                        coord.y >= Math.min(tappedCoord.y, shiftOriginY) &&
+                        coord.y <= Math.max(tappedCoord.y, shiftOriginY)
+                      );
+                    });
+                    selection.clear();
+                    toSelect.forEach((f) => {
+                      selection.append(f);
+                    });
+                    setTabIndexCoord({
+                      x,
+                      y,
+                    });
+                  } else if (e.ctrlKey || e.metaKey) {
+                    if (selection.includes(file)) {
+                      selection.remove(file);
+                    } else {
+                      selection.append(file);
+                    }
+                    setTabIndexCoord({
+                      x,
+                      y,
+                    });
+                  } else {
+                    // on double click, try and figure out what the user would want
+                    // to do with a file of this type based on what services are
+                    // configured
+                    if (e.detail > 1) {
+                      primaryAction(file).do((action) => {
+                        if (action.tag === "open") {
+                          openFolder(file);
+                          return;
+                        }
+                        if (action.tag === "image") {
+                          void action.downloadHref().then((downloadHref) => {
+                            openImagePreview(downloadHref, {
+                              caption: action.caption,
+                            });
+                          });
+                          return;
+                        }
+                        if (action.tag === "collabora") {
+                          window.open(action.url);
+                          return;
+                        }
+                        if (action.tag === "officeonline") {
+                          window.open(action.url);
+                          return;
+                        }
+                        if (action.tag === "pdf") {
+                          void action.downloadHref().then((downloadHref) => {
+                            openPdfPreview(downloadHref);
+                          });
+                          return;
+                        }
+                        if (action.tag === "aspose") {
+                          void openAsposePreview(file);
+                        }
+                        if (action.tag === "snapgene") {
+                          void openSnapGenePreview(file);
+                        }
+                        if (action.tag === "snippet") {
+                          void openSnippetPreview(file);
+                        }
+                      });
+                      return;
+                    }
+                    selection.clear();
+                    selection.append(file);
+                    setShiftOriginFileId(file.id);
+                    setTabIndexCoord({
+                      x,
+                      y,
+                    });
+                  }
+                }}
+              />
+            ))}
+          </Box>
+        ))}
+      </Box>
+      {listing.loadMore
+        .map((loadMore) => (
+          <Box
+            key={null}
+            sx={{
+              mt: 1,
+            }}
+          >
+            <LoadMoreButton onClick={loadMore} />
+          </Box>
+        ))
+        .orElse(null)}
+    </>
+  );
+});
 const PathAndSearch = observer(
   ({
     appliedSearchTerm,
@@ -1266,20 +1280,7 @@ type GalleryMainPanelArgs = {
   selectedSection: GallerySection | null;
   path: ReadonlyArray<GalleryFile> | null;
   setSelectedSection: (section: GallerySection) => void;
-  galleryListing: FetchingData.Fetched<
-    | {
-        tag: "empty";
-        reason: string;
-        refreshing: boolean;
-      }
-    | {
-        tag: "list";
-        list: ReadonlyArray<GalleryFile>;
-        totalHits: number;
-        loadMore: Optional<() => Promise<void>>;
-        refreshing: boolean;
-      }
-  >;
+  galleryListing: FetchingData.Fetched<GalleryListing>;
   folderId: FetchingData.Fetched<Id>;
   refreshListing: () => Promise<void>;
   sortOrder: "DESC" | "ASC";

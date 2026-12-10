@@ -6,7 +6,6 @@ import useOauthToken from "../../hooks/auth/useOauthToken";
 import AlertContext, { mkAlert } from "../../stores/contexts/Alert";
 import * as FetchingData from "../../util/fetchingData";
 import { filenameExceptExtension, justFilenameExtension } from "../../util/files";
-import { incrementForever, take } from "../../util/iterators";
 import { Optional } from "../../util/optional";
 import * as Parsers from "../../util/parsers";
 import Result from "../../util/result";
@@ -965,6 +964,18 @@ export function asWritableS3Filestore(candidate: GalleryFile | undefined): Files
     : null;
 }
 
+export type GalleryListing =
+  | { tag: "empty"; reason: string; refreshing: boolean }
+  | {
+      tag: "list";
+      totalHits: number;
+      list: ReadonlyArray<GalleryFile>;
+      loadMore: Optional<() => Promise<void>>;
+      loadPrevious: Optional<() => Promise<void>>;
+      firstItemIndex: number;
+      refreshing: boolean;
+    };
+
 /**
  * Hook that gets a listing of Gallery files, for displaying in the UI.
  */
@@ -975,6 +986,7 @@ export function useGalleryListing({
   orderBy,
   foldersOnly,
   withoutCreateMenu,
+  pageContaining,
 }: {
   /**
    * The location within the Gallery that this listing should show. A location
@@ -1017,17 +1029,16 @@ export function useGalleryListing({
    * section, so an empty Filestores section points to the Gallery's menu instead.
    */
   withoutCreateMenu?: boolean;
+
+  /**
+   * The id of a record whose page the listing should open on, such as the item
+   * a Gallery link names. Each load of the first page sends it until a response
+   * that carried it succeeds; after that, reloads start at the first page until
+   * a different id is passed.
+   */
+  pageContaining?: number;
 }): {
-  galleryListing: FetchingData.Fetched<
-    | { tag: "empty"; reason: string; refreshing: boolean }
-    | {
-        tag: "list";
-        totalHits: number;
-        list: ReadonlyArray<GalleryFile>;
-        loadMore: Optional<() => Promise<void>>;
-        refreshing: boolean;
-      }
-  >;
+  galleryListing: FetchingData.Fetched<GalleryListing>;
   refreshListing: () => Promise<void>;
   path: FetchingData.Fetched<ReadonlyArray<GalleryFile>>;
   folderId: FetchingData.Fetched<Id>;
@@ -1198,7 +1209,21 @@ export function useGalleryListing({
   const section = listingOf.tag === "section" ? { tag: "success" as const, value: listingOf.section } : directSection;
   const path = listingOf.tag === "section" ? { tag: "success" as const, value: listingOf.path } : directFolderPath;
 
-  const [page, setPage] = React.useState<number>(0);
+  const [page, setPage] = React.useState(0);
+  const [firstPage, setFirstPage] = React.useState(0);
+  const [pageSize, setPageSize] = React.useState(0);
+  const [jumpedTo, setJumpedTo] = React.useState<number>();
+  const [reloadCount, setReloadCount] = React.useState(0);
+  const [refreshRequest, setRefreshRequest] = React.useState(0);
+  const [handledRefreshRequest, setHandledRefreshRequest] = React.useState(0);
+  const unusedJump = foldersOnly || jumpedTo === pageContaining ? undefined : pageContaining;
+  /*
+   * The next page asked for. Nothing beyond the first page is fetched while
+   * the listing (re)loads: starting a reload drops any page still on its way,
+   * and a request made around the reload waits for the new first page, then
+   * goes ahead only if the new listing has that page.
+   */
+  const [requestedPage, setRequestedPage] = React.useState<number | null>(null);
   const [totalPages, setTotalPages] = React.useState<number>(0);
   const [totalHits, setTotalHits] = React.useState<number>(0);
   const [parentId, setParentId] = React.useState<Result<Id>>(Result.Error([new Error("Parent Id is not yet known")]));
@@ -1395,13 +1420,14 @@ export function useGalleryListing({
       });
   }
 
-  async function getFilestores(): Promise<void> {
+  async function getFilestores(isSuperseded = () => false): Promise<void> {
     selection.clear();
     clearAndSetGalleryListing([]);
     setLoading(true);
     try {
       const client = await api;
       const { data } = await client.get<unknown>("gallery/filestores");
+      if (isSuperseded()) return;
       Parsers.isArray(data)
         .flatMap((array) =>
           Result.all(
@@ -1468,6 +1494,7 @@ export function useGalleryListing({
 
       setTotalPages(1);
     } catch (e) {
+      if (isSuperseded()) return;
       setErrorState(true);
       addAlert(
         mkAlert({
@@ -1478,13 +1505,13 @@ export function useGalleryListing({
       );
       console.error(e);
     } finally {
-      setLoading(false);
+      if (!isSuperseded()) setLoading(false);
     }
   }
 
   async function getRemoteFiles(
     pa: ReadonlyArray<GalleryFile>,
-    { isRefresh = false }: { isRefresh?: boolean } = {},
+    { isRefresh = false, isSuperseded = () => false }: { isRefresh?: boolean; isSuperseded?: () => boolean } = {},
   ): Promise<void> {
     // On a refresh we keep the current listing and selection visible and use the soft `refreshing`
     // flag, matching the local-files refresh. A fresh navigation blanks the grid and shows loading.
@@ -1514,6 +1541,7 @@ export function useGalleryListing({
             .orElse("/"),
         )}`,
       );
+      if (isSuperseded()) return;
       Parsers.isObject(data)
         .flatMap(Parsers.isNotNull)
         .flatMap(Parsers.getValueWithKey("content"))
@@ -1573,6 +1601,7 @@ export function useGalleryListing({
 
       setTotalPages(1);
     } catch (e) {
+      if (isSuperseded()) return;
       console.error(e);
       if (
         Parsers.objectPath(["response", "status"], e)
@@ -1589,13 +1618,13 @@ export function useGalleryListing({
           )
           .orElse(false)
       ) {
-        if (
-          await login({
-            filesystemName: filestore.filesystemName,
-            filesystemId: filestore.filesystemId,
-          })
-        ) {
-          await getRemoteFiles(pa, { isRefresh });
+        const loggedIn = await login({
+          filesystemName: filestore.filesystemName,
+          filesystemId: filestore.filesystemId,
+        });
+        if (isSuperseded()) return;
+        if (loggedIn) {
+          await getRemoteFiles(pa, { isRefresh, isSuperseded });
         } else {
           setErrorState(true);
         }
@@ -1622,19 +1651,53 @@ export function useGalleryListing({
     } finally {
       if (isRefresh) {
         setRefreshing(false);
-      } else {
+      } else if (!isSuperseded()) {
         setLoading(false);
       }
     }
   }
 
-  async function getGalleryFiles(p: ReadonlyArray<GalleryFile>, s: GallerySection): Promise<void> {
+  /*
+   * A listing of a specific folder at the root of a section has an empty path,
+   * so the folder's own id is needed; "0" would list the user's own section root.
+   */
+  function listingFolderId(p: ReadonlyArray<GalleryFile>): string {
+    if (p.length > 0) return idToString(p[p.length - 1].id).elseThrow();
+    return listingOf.tag === "folder" ? `${listingOf.folderId}` : "0";
+  }
+
+  function listingParams(p: ReadonlyArray<GalleryFile>, s: GallerySection, pageNumber: number): URLSearchParams {
+    return new URLSearchParams({
+      mediatype: s,
+      currentFolderId: listingFolderId(p),
+      name: searchTerm,
+      pageNumber: `${pageNumber}`,
+      sortOrder,
+      orderBy,
+      foldersOnly: foldersOnly ? "true" : "false",
+    });
+  }
+
+  function throwListingError(data: unknown) {
+    Parsers.objectPath(["exceptionMessage"], data)
+      .flatMap(Parsers.isString)
+      .do((message) => {
+        throw new Error(message);
+      });
+  }
+
+  async function getGalleryFiles(
+    p: ReadonlyArray<GalleryFile>,
+    s: GallerySection,
+    isSuperseded: () => boolean,
+  ): Promise<void> {
     setErrorState(false);
+    setRequestedPage(null);
     if (s === "NetworkFiles" && p.length === 0) {
-      return getFilestores();
+      return getFilestores(isSuperseded);
     }
     if (s === "NetworkFiles") {
-      return getRemoteFiles(p);
+      return getRemoteFiles(p, { isSuperseded });
     }
     selection.clear();
     clearAndSetGalleryListing([]);
@@ -1642,24 +1705,20 @@ export function useGalleryListing({
     try {
       const token = await getToken();
 
-      let currentFolderId = "0";
-      if (p.length > 0) {
-        currentFolderId = idToString(p[p.length - 1].id).elseThrow();
-      } else if (listingOf.tag === "folder") {
-        currentFolderId = `${listingOf.folderId}`;
-      }
+      const params = listingParams(p, s, 0);
+      if (unusedJump !== undefined) params.set("pageContaining", `${unusedJump}`);
+      const { data } = await axios.get<unknown>(`/gallery/getUploadedFiles`, { params });
+      if (isSuperseded()) return;
 
-      const { data } = await axios.get<unknown>(`/gallery/getUploadedFiles`, {
-        params: new URLSearchParams({
-          mediatype: s,
-          currentFolderId,
-          name: searchTerm,
-          pageNumber: "0",
-          sortOrder,
-          orderBy,
-          foldersOnly: foldersOnly !== null && foldersOnly ? "true" : "false",
-        }),
-      });
+      throwListingError(data);
+      const files = parseGalleryFiles(data, token, p);
+      const returnedPage = Parsers.objectPath(["data", "items", "pageNumber"], data)
+        .flatMap(Parsers.isNumber)
+        .orElse(0);
+      setPage(returnedPage);
+      setFirstPage(returnedPage);
+      setPageSize(Parsers.objectPath(["data", "items", "hitsPerPage"], data).flatMap(Parsers.isNumber).orElse(0));
+      if (unusedJump !== undefined) setJumpedTo(unusedJump);
 
       setParentId(
         Parsers.isObject(data)
@@ -1675,8 +1734,9 @@ export function useGalleryListing({
 
       setTotalHits(Parsers.objectPath(["data", "items", "totalHits"], data).flatMap(Parsers.isNumber).orElse(1));
 
-      clearAndSetGalleryListing(parseGalleryFiles(data, token, p));
+      clearAndSetGalleryListing(files);
     } catch (e) {
+      if (isSuperseded()) return;
       console.error(e);
       setErrorState(true);
       if (e instanceof Error) {
@@ -1689,41 +1749,192 @@ export function useGalleryListing({
         );
       }
     } finally {
-      setLoading(false);
+      if (!isSuperseded()) setLoading(false);
     }
   }
 
-  async function loadMore(): Promise<void> {
-    setPage(page + 1);
-    try {
-      const token = await getToken();
-      const s = FetchingData.getSuccessValue(section).elseThrow();
-      const p = FetchingData.getSuccessValue(path).elseThrow();
-      const { data } = await axios.get<unknown>(`/gallery/getUploadedFiles`, {
-        params: new URLSearchParams({
-          mediatype: s,
-          currentFolderId: p.length > 0 ? idToString(p[p.length - 1].id).elseThrow() : "0",
-          name: searchTerm,
-          pageNumber: `${page + 1}`,
-          sortOrder,
-          orderBy,
-          foldersOnly: foldersOnly !== null && foldersOnly ? "true" : "false",
-        }),
-      });
-
-      setGalleryListing([...galleryListing, ...parseGalleryFiles(data, token, p)]);
-    } catch (e) {
-      console.error(e);
-    }
+  /*
+   * Load more and Show earlier items only ask for a page next to the ones
+   * shown; the effect below fetches it, so asking again for a page on its way
+   * changes nothing. A request is cleared once its page is added, when it
+   * fails, so the button can ask again, and when the settled listing no longer
+   * has that page next to it, so no later refresh can fetch it unasked. It
+   * waits while the listing loads or refreshes: a refresh cancels a page on its
+   * way and the request is retried once the refreshed bounds have settled. The
+   * effect follows whether the page is in range rather than the page count, so
+   * a refresh that changes the count does not restart a page already on its
+   * way.
+   */
+  function loadMore(): Promise<void> {
+    setRequestedPage(page + 1);
+    return Promise.resolve();
   }
+
+  function loadPrevious(): Promise<void> {
+    setRequestedPage(firstPage - 1);
+    return Promise.resolve();
+  }
+
+  const requestedPageInRange = requestedPage !== null && requestedPage >= 0 && requestedPage < totalPages;
+  React.useEffect(() => {
+    if (loading || refreshing || requestedPage === null) return;
+    const prepending = requestedPage === firstPage - 1;
+    if (!requestedPageInRange || (!prepending && requestedPage !== page + 1)) {
+      setRequestedPage(null);
+      return;
+    }
+    let superseded = false;
+    void (async () => {
+      try {
+        const token = await getToken();
+        const s = FetchingData.getSuccessValue(section).elseThrow();
+        const p = FetchingData.getSuccessValue(path).elseThrow();
+        const { data } = await axios.get<unknown>(`/gallery/getUploadedFiles`, {
+          params: listingParams(p, s, requestedPage),
+        });
+        if (superseded) return;
+        throwListingError(data);
+        const files = parseGalleryFiles(data, token, p);
+        if (prepending) {
+          setGalleryListing((listing) => [...files, ...listing]);
+          setFirstPage(requestedPage);
+        } else {
+          setGalleryListing((listing) => [...listing, ...files]);
+          setPage(requestedPage);
+        }
+        setRequestedPage(null);
+      } catch (e) {
+        console.error(e);
+        if (superseded) return;
+        setRequestedPage(null);
+        if (e instanceof Error) {
+          addAlert(
+            mkAlert({
+              variant: "error",
+              title: t("listing.alerts.retrieveGalleryFilesFailed"),
+              message: e.message,
+            }),
+          );
+        }
+      }
+    })();
+    return () => {
+      superseded = true;
+    };
+  }, [requestedPage, firstPage, page, loading, refreshing, requestedPageInRange]);
 
   React.useEffect(() => {
+    let superseded = false;
+    setRefreshing(false);
+    setHandledRefreshRequest(refreshRequest);
     Result.lift2<ReadonlyArray<GalleryFile>, GallerySection, void>((p, s) => {
       setPage(0);
+      setFirstPage(0);
       setTotalPages(0);
-      void getGalleryFiles(p, s);
+      void getGalleryFiles(p, s, () => superseded);
     })(FetchingData.getSuccessValue(path), FetchingData.getSuccessValue(section));
-  }, [searchTerm, sortOrder, orderBy, listingOf, directFolderPath]);
+    return () => {
+      superseded = true;
+    };
+  }, [searchTerm, sortOrder, orderBy, listingOf, directFolderPath, reloadCount]);
+
+  /*
+   * A refresh re-fetches the pages shown, firstPage..page, as they are when it
+   * runs rather than when it was asked for: refreshListing only records the
+   * request, so an action that finishes after a sort, a search or another page
+   * refreshes the listing as it is then. A reload, or a newer request, cancels
+   * a refresh on its way through the cleanup. The handled request is read but
+   * is not a dependency, so marking it does not cancel the refresh just
+   * started. A request made while the listing loads waits and then runs once,
+   * since the action behind it may have finished after the load's response.
+   */
+  React.useEffect(() => {
+    if (loading || refreshRequest === handledRefreshRequest) return;
+    setHandledRefreshRequest(refreshRequest);
+    if (FetchingData.getSuccessValue(section).orElse(null) === GALLERY_SECTION.NETWORKFILES) return;
+
+    let superseded = false;
+    setRefreshing(true);
+    void (async () => {
+      try {
+        const pa = FetchingData.getSuccessValue(path).elseThrow();
+        const s = FetchingData.getSuccessValue(section).elseThrow();
+        const token = await getToken();
+        if (superseded) return;
+        const responses = await Promise.all(
+          Array.from({ length: page - firstPage + 1 }, (_, index) =>
+            axios.get<unknown>(`/gallery/getUploadedFiles`, {
+              params: listingParams(pa, s, firstPage + index),
+            }),
+          ),
+        );
+        if (superseded) return;
+
+        for (const { data } of responses) throwListingError(data);
+        const firstResponse = responses[0].data;
+        const newTotalPages = Parsers.objectPath(["data", "items", "totalPages"], firstResponse)
+          .flatMap(Parsers.isNumber)
+          .orElse(1);
+        if (firstPage > 0 && firstPage >= newTotalPages) {
+          setReloadCount((n) => n + 1);
+          return;
+        }
+
+        const lastPage = Math.max(firstPage, Math.min(page, newTotalPages - 1));
+        const newFiles = responses
+          .slice(0, lastPage - firstPage + 1)
+          .flatMap(({ data }) => parseGalleryFiles(data, token, pa));
+        clearAndSetGalleryListing(newFiles);
+        setFirstPage(firstPage);
+        setPage(lastPage);
+        setTotalPages(newTotalPages);
+        Parsers.objectPath(["data", "items", "totalHits"], firstResponse).flatMap(Parsers.isNumber).do(setTotalHits);
+
+        /*
+         * If some of the selected files are no longer included in the listing
+         * then we clear the selection as it would be quite confusing to allow
+         * the user to operate on files they can no longer see. An obvious
+         * example is that the user has just performed a delete action but other
+         * such scenarios include when duplicating the last file in a page; the
+         * selected one will become the first file of the next page that the user
+         * needs to load by tapping the "Load More" button.
+         *
+         * This has the downside of losing the selection when the user is using
+         * tree view as if the selected file is within another folder then this
+         * logic will not find the whole selection in the root listing and
+         * clear the selection.
+         */
+        const newFilesIds = new Set(newFiles.map(({ id }) => id));
+        if (selection.asSet().some((f) => !newFilesIds.has(f.id))) selection.clear();
+      } catch (e) {
+        if (superseded || !(e instanceof Error)) return;
+        /*
+         * This error is thrown when the user tries to open a folder that has
+         * just been deleted. We don't want to show an alert for this as the
+         * tree node will be removed as soon as the parent folder is done
+         * refreshing itself. We could avoid this by only refreshing folders
+         * once the parent is done refreshing, propagating the refresh
+         * downwards, but that would make the refreshing of deep folder
+         * hierarchies substantially slower.
+         */
+        if (/open a deleted folder/.test(e.message)) return;
+
+        addAlert(
+          mkAlert({
+            variant: "error",
+            title: t("listing.alerts.refreshFailed"),
+            message: e.message,
+          }),
+        );
+      } finally {
+        if (!superseded) setRefreshing(false);
+      }
+    })();
+    return () => {
+      superseded = true;
+      setRefreshing(false);
+    };
+  }, [refreshRequest, loading]);
 
   if (loading)
     return {
@@ -1744,6 +1955,8 @@ export function useGalleryListing({
               list: galleryListing,
               totalHits,
               loadMore: page + 1 < totalPages ? Optional.present(loadMore) : Optional.empty(),
+              loadPrevious: firstPage > 0 ? Optional.present(loadPrevious) : Optional.empty(),
+              firstItemIndex: firstPage * pageSize,
               refreshing,
             }
           : { tag: "empty", reason: emptyReason(), refreshing },
@@ -1755,7 +1968,6 @@ export function useGalleryListing({
     refreshListing: async () => {
       const pa = FetchingData.getSuccessValue(path).elseThrow();
       const s = FetchingData.getSuccessValue(section).elseThrow();
-      let newTotalHits: null | number = null;
       if (s === GALLERY_SECTION.NETWORKFILES) {
         if (pa.length === 0) {
           return getFilestores();
@@ -1764,95 +1976,11 @@ export function useGalleryListing({
         // (or moved/deleted) items appear without the user navigating away and back.
         return getRemoteFiles(pa, { isRefresh: true });
       }
-      try {
-        const token = await getToken();
-        setRefreshing(true);
-        const newFiles = (
-          await Promise.all(
-            [...take(incrementForever(), page + 1)].map((p) =>
-              axios
-                .get<unknown>(`/gallery/getUploadedFiles`, {
-                  params: new URLSearchParams({
-                    mediatype: s,
-                    currentFolderId: pa.length > 0 ? idToString(pa[pa.length - 1].id).elseThrow() : "0",
-                    name: searchTerm,
-                    pageNumber: `${p}`,
-                    sortOrder,
-                    orderBy,
-                    foldersOnly: foldersOnly !== null && foldersOnly ? "true" : "false",
-                  }),
-                })
-                .then(({ data }) => {
-                  Parsers.objectPath(["exceptionMessage"], data)
-                    .flatMap(Parsers.isString)
-                    .do((exceptionMessage) => {
-                      throw new Error(exceptionMessage);
-                    });
-                  Parsers.objectPath(["data", "items", "totalHits"], data)
-                    .flatMap(Parsers.isNumber)
-                    .do((th) => {
-                      newTotalHits ??= th;
-                    });
-                  const newTotalPages = Parsers.objectPath(["data", "items", "totalPages"], data)
-                    .flatMap(Parsers.isNumber)
-                    .orElse(1);
-                  setTotalPages(newTotalPages);
-                  /*
-                   * After deleting some files, the number of pages may have
-                   * decreased and we don't want to keep making unnecessary
-                   * requests for empty pages.
-                   */
-                  setPage(Math.min(page, newTotalPages - 1));
-
-                  return parseGalleryFiles(data, token, pa);
-                }),
-            ),
-          )
-        ).flat();
-        clearAndSetGalleryListing(newFiles);
-        if (newTotalHits !== null) setTotalHits(newTotalHits);
-
-        /*
-         * If some of the selected files are no longer included in the listing
-         * then we clear the selection as it would be quite confusing to allow
-         * the user to operate on files they can no longer see. An obvious
-         * example is that the user has just performed a delete action but other
-         * such scenarios include when duplicating the last file in a page; the
-         * selected one will become the first file of the next page that the user
-         * needs to load by tapping the "Load More" button.
-         *
-         * This has the downside of losing the selection when the user is using
-         * tree view as if the selected file is within another folder then this
-         * logic will not find the whole selection in the root listing and
-         * clear the selection.
-         */
-        const newFilesIds = new Set(newFiles.map(({ id }) => id));
-        if (selection.asSet().some((f) => !newFilesIds.has(f.id))) selection.clear();
-      } catch (e) {
-        if (!(e instanceof Error)) {
-          return;
-        }
-        /*
-         * This error is thrown when the user tries to open a folder that has
-         * just been deleted. We don't want to show an alert for this as the
-         * tree node will be removed as soon as the parent folder is done
-         * refreshing itself. We could avoid this by only refreshing folders
-         * once the parent is done refreshing, propagating the refresh
-         * downwards, but that would make the refreshing of deep folder
-         * hierarchies substantially slower.
-         */
-        if (/open a deleted folder/.test(e.message)) return;
-
-        addAlert(
-          mkAlert({
-            variant: "error",
-            title: t("listing.alerts.refreshFailed"),
-            message: e.message,
-          }),
-        );
-      } finally {
-        setRefreshing(false);
+      if (unusedJump !== undefined) {
+        setReloadCount((n) => n + 1);
+        return;
       }
+      setRefreshRequest((n) => n + 1);
     },
     selectedSection: section,
   };

@@ -1,8 +1,8 @@
 import { useDndContext, useDraggable, useDroppable } from "@dnd-kit/core";
 import FileIcon from "@mui/icons-material/InsertDriveFile";
-import Avatar from "@mui/material/Avatar";
 import Box from "@mui/material/Box";
 import Fade from "@mui/material/Fade";
+import { useSimpleTreeViewApiRef } from "@mui/x-tree-view/hooks";
 import { SimpleTreeView } from "@mui/x-tree-view/SimpleTreeView";
 import { TreeItem, treeItemClasses } from "@mui/x-tree-view/TreeItem";
 import { runInAction } from "mobx";
@@ -15,18 +15,18 @@ import AlertContext, { mkAlert } from "../../../stores/contexts/Alert";
 import AnalyticsContext from "../../../stores/contexts/Analytics";
 import * as FetchingData from "../../../util/fetchingData";
 import * as MapUtils from "../../../util/MapUtils";
-import type { Optional } from "../../../util/optional";
 import { type GallerySection, SELECTED_OR_FOCUS_BORDER } from "../common";
 import usePrimaryAction from "../primaryActionHooks";
 import { folderDestination, useGalleryActions } from "../useGalleryActions";
-import { type GalleryFile, useGalleryListing } from "../useGalleryListing";
+import { type GalleryFile, type GalleryListing, useGalleryListing } from "../useGalleryListing";
 import { GallerySelection, useGallerySelection } from "../useGallerySelection";
 import { useAsposePreview } from "./CallableAsposePreview";
 import { useImagePreview } from "./CallableImagePreview";
 import { usePdfPreview } from "./CallablePdfPreview";
 import { useSnapGenePreview } from "./CallableSnapGenePreview";
 import { useSnippetPreview } from "./CallableSnippetPreview";
-import LoadMoreButton from "./LoadMoreButton";
+import GalleryThumbnail from "./GalleryThumbnail";
+import LoadMoreButton, { focusIsOnShowEarlierItems } from "./LoadMoreButton";
 import { useFolderOpen } from "./OpenFolderProvider";
 import PlaceholderLabel from "./PlaceholderLabel";
 
@@ -306,8 +306,9 @@ const CustomTreeItem = observer(
                 userSelect: "none",
               }}
             >
-              <Avatar
+              <GalleryThumbnail
                 src={file.thumbnailUrl}
+                fallback={<FileIcon fontSize="inherit" />}
                 variant="rounded"
                 sx={{
                   width: "24px",
@@ -317,14 +318,7 @@ const CustomTreeItem = observer(
                   margin: "2px 12px 2px 8px",
                   background: "white",
                 }}
-                slotProps={{
-                  img: {
-                    role: "presentation",
-                  },
-                }}
-              >
-                <FileIcon fontSize="inherit" />
-              </Avatar>
+              />
               {file.name}
             </Box>
           }
@@ -412,19 +406,7 @@ type TreeViewArgs = {
    * whole FetchingData object so that it can display the loading and error
    * states and doesn't lose the expanded state when the listing is refreshed.
    */
-  listing:
-    | {
-        tag: "empty";
-        reason: string;
-        refreshing: boolean;
-      }
-    | {
-        tag: "list";
-        list: ReadonlyArray<GalleryFile>;
-        totalHits: number;
-        loadMore: Optional<() => Promise<void>>;
-        refreshing: boolean;
-      };
+  listing: GalleryListing;
   path: ReadonlyArray<GalleryFile>;
   selectedSection: GallerySection;
   refreshListing: () => Promise<void>;
@@ -449,6 +431,17 @@ const TreeView = ({
   const { t } = useTranslation("gallery");
   const selection = useGallerySelection();
   const [expandedItems, setExpandedItems] = React.useState<Array<string>>([]);
+
+  const apiRef = useSimpleTreeViewApiRef();
+  const [prependFrom, setPrependFrom] = React.useState<number | null>(null);
+  const firstItemIndex = listing.tag === "list" ? listing.firstItemIndex : null;
+  const firstVisibleItem =
+    listing.tag === "list" ? listing.list.find((file) => filter(file) !== "hide")?.treeViewItemId : undefined;
+  React.useEffect(() => {
+    if (listing.refreshing || prependFrom === null || firstItemIndex === null || firstItemIndex >= prependFrom) return;
+    if (firstVisibleItem && focusIsOnShowEarlierItems()) apiRef.current?.focusItem(null, firstVisibleItem);
+    setPrependFrom(null);
+  }, [apiRef, firstItemIndex, firstVisibleItem, listing.refreshing, prependFrom]);
 
   /*
    * Maps the item id used by the tree nodes to the actual file object. This is
@@ -491,8 +484,9 @@ const TreeView = ({
       </div>
     );
   }
-  return (
+  const tree = (
     <SimpleTreeView
+      apiRef={apiRef}
       aria-label={t("treeView.filesLabel")}
       expandedItems={expandedItems}
       onExpandedItemsChange={(_event, nodeIds) => {
@@ -599,6 +593,22 @@ const TreeView = ({
       </GallerySelection>
       {listing.loadMore.map((loadMore) => <LoadMoreButton key={null} onClick={loadMore} />).orElse(null)}
     </SimpleTreeView>
+  );
+  return (
+    <>
+      {listing.loadPrevious
+        .map((loadPrevious) => (
+          <LoadMoreButton
+            earlier
+            onClick={() => {
+              setPrependFrom(listing.firstItemIndex);
+              return loadPrevious();
+            }}
+          />
+        ))
+        .orElse(null)}
+      {tree}
+    </>
   );
 };
 
