@@ -13,6 +13,18 @@ vi.mock("../../../../common/InvApiService", () => ({
 }));
 
 describe("DefaultValueField", () => {
+  it("shows a loaded number beyond double precision as stored, not as parsed", () => {
+    const field = makeMockField({ type: "number", content: "9007199254740993" });
+
+    render(
+      <ThemeProvider theme={materialTheme}>
+        <DefaultValueField field={field} editing />
+      </ThemeProvider>,
+    );
+
+    expect(screen.getByRole("spinbutton")).toHaveAttribute("value", "9007199254740993");
+  });
+
   describe("link fields' allowed relationship types explanation text", () => {
     it("shows the sample explanation by default", () => {
       const field = makeMockField({ type: "link", allowedRelationTypes: [] });
