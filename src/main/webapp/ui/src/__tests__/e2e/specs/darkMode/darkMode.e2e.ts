@@ -235,19 +235,37 @@ test.describe("Dark mode", { tag: tags.DARK_MODE }, () => {
     });
 
     test("As a user, the Lab Tools dialog gets screen-only dark styles on its first theme switch", async ({
+      page,
       pageWorkspace,
-      componentColorModeMenu,
+      componentTinyMcePluginDialog,
       secondTab,
     }) => {
+      const cors = { "Access-Control-Allow-Origin": "*" };
+      await page.route("**/tools/categories", (route) => route.fulfill({ headers: cors, json: ["calculator"] }));
+      await page.route("**/tools/category/calculator", (route) =>
+        route.fulfill({
+          headers: cors,
+          json: [{ name: "Dilution", description: "Calculate a dilution", uiUrl: "dilution" }],
+        }),
+      );
       await pageWorkspace.open();
-      await secondTab.page.goto("/scripts/externalTinymcePlugins/tools/rspaceTools.htm");
-      await expectLightMode(secondTab.page);
+      await pageWorkspace.createBasicDocument();
+      const frame = await componentTinyMcePluginDialog.openUrl(
+        "Lab Tools",
+        "/scripts/externalTinymcePlugins/tools/rspaceTools.htm",
+      );
+      await expectLightMode(frame);
+      await frame.getByRole("button", { name: "calculator" }).click();
+      const label = frame.getByText("Calculate a dilution", { exact: true });
+      await expect(label).toBeVisible();
 
-      await componentColorModeMenu.choose("dark");
-      await expectDarkMode(secondTab.page);
-      const labToolsDark = secondTab.page.locator('link[href*="/styles/dark/generated/styles/labtools.css"]');
+      await secondTab.page.goto("/workspace");
+      await secondTab.colorModeMenu.choose("dark");
+      await expectDarkMode(frame);
+      const labToolsDark = frame.locator('link[href*="/styles/dark/generated/styles/labtools.css"]');
       await expect(labToolsDark).toHaveAttribute("media", "screen");
-      await expect(secondTab.page.locator('link[data-dark-mode-sheet]:not([media="screen"])')).toHaveCount(0);
+      await expect(frame.locator('link[data-dark-mode-sheet]:not([media="screen"])')).toHaveCount(0);
+      expect(await textContrast(label)).toBeGreaterThanOrEqual(4.5);
     });
   });
 
