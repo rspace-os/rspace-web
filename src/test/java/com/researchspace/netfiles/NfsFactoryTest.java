@@ -31,7 +31,6 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mockito;
-import org.springframework.test.util.ReflectionTestUtils;
 
 public class NfsFactoryTest {
 
@@ -179,47 +178,24 @@ public class NfsFactoryTest {
 
   @ParameterizedTest
   @CsvSource({
-    "smb://host, report.txt, NONE ONE MORE",
-    "smb://host/share, /report.txt, NONE ONE MORE",
-    "smb://host/share/, //report.txt, NONE ONE MORE",
-    "smb://host/share/project/, report.txt, NONE ONE MORE",
-    // the folder after the share is glued to a path without a separator
-    "smb://host/share/project, report.txt, NONE",
-    "smb://host/share/project, /report.txt, ONE MORE",
-    "smb://host/share/project, //report.txt, ONE MORE",
-    // a first folder named like the share is read as the share, unless two slashes precede it
-    "smb://host, /share/project/report.txt, NONE ONE",
-    "smb://host/share, share/project/report.txt, NONE ONE",
-    "smb://host/share/, //share/project/report.txt, MORE",
-    "smb://host, //share/project/report.txt, MORE"
+    "SMBJ, smb://host/share/project, report.txt",
+    "SMBJ, smb://host/share/, //share/project/report.txt",
+    "SMBJ, smb://host, /share/project/report.txt",
+    "SAMBA, smb://host/share/project, report.txt"
   })
-  public void smbjMatchesTheSpellingsItOpensAsOneFile(
-      String url, String path, String expectedSpellings) {
-    testFileSystem.setClientType(NfsClientType.SMBJ);
+  public void smbOpensEverySpellingAsOneFile(NfsClientType clientType, String url, String path) {
+    testFileSystem.setClientType(clientType);
     testFileSystem.setClientOption(NfsFileSystemOption.SAMBA_SHARE_NAME, "share");
     testFileSystem.setUrl(url);
 
     assertEquals(
-        spellings(expectedSpellings), factory.spellingsOfTheSameFile(testFileSystem, path));
+        EnumSet.allOf(LeadingSlashes.class), factory.spellingsOfTheSameFile(testFileSystem, path));
   }
 
   private static Set<LeadingSlashes> spellings(String names) {
     return Arrays.stream(names.split(" "))
         .map(LeadingSlashes::valueOf)
         .collect(Collectors.toCollection(() -> EnumSet.noneOf(LeadingSlashes.class)));
-  }
-
-  @Test
-  public void jcifsOpensEverySpellingAsOneFileUnlessItHandsDownloadsToSmbj() {
-    testFileSystem.setClientType(NfsClientType.SAMBA);
-    testFileSystem.setUrl("smb://host/share/project");
-    assertEquals(
-        spellings("NONE ONE MORE"),
-        factory.spellingsOfTheSameFile(testFileSystem, "share/report.txt"));
-
-    ReflectionTestUtils.setField(factory, "smbjDownload", true);
-    ReflectionTestUtils.setField(factory, "smbjShareName", "share");
-    assertEquals(spellings("NONE"), factory.spellingsOfTheSameFile(testFileSystem, "report.txt"));
   }
 
   @ParameterizedTest

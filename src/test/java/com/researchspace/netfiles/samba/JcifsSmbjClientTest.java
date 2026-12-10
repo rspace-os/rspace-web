@@ -31,9 +31,7 @@ public class JcifsSmbjClientTest {
         "\\snapped\\replicated\\Rspace", manchesterClient.getSmbjClient().getAfterShareNamePath());
     assertEquals(
         "snapped\\replicated\\Rspace\\Nigel_Goddard_Test\\small.txt",
-        manchesterClient
-            .getSmbjClient()
-            .getRemotePathWithoutShareName("/Nigel_Goddard_Test/small.txt"));
+        manchesterClient.getSmbjClient().pathOnShare("/Nigel_Goddard_Test/small.txt"));
 
     String pangolinURL = "smb://pangolin.researchspace.com";
     String pangolinShareName = "/samba-folder";
@@ -43,13 +41,17 @@ public class JcifsSmbjClientTest {
     assertEquals("pangolin.researchspace.com", pangolinClient.getSmbjClient().getSambaHost());
     assertEquals("samba-folder", pangolinClient.getSmbjClient().getShareName());
     assertEquals("", pangolinClient.getSmbjClient().getAfterShareNamePath());
-    assertEquals(
-        "Fig4.jpg",
-        pangolinClient.getSmbjClient().getRemotePathWithoutShareName("/samba-folder/Fig4.jpg"));
+    assertEquals("Fig4.jpg", pangolinClient.getSmbjClient().pathOnShare("/samba-folder/Fig4.jpg"));
     assertEquals(
         "another\\Fig3.jpg",
-        pangolinClient
-            .getSmbjClient()
-            .getRemotePathWithoutShareName("/samba-folder/another/Fig3.jpg"));
+        pangolinClient.getSmbjClient().pathOnShare("/samba-folder/another/Fig3.jpg"));
+  }
+
+  @Test
+  public void aPathJcifsListsIsReadBelowTheServerUrlFolderAfterASeparator() {
+    JcifsSmbjClient client = new JcifsSmbjClient("", "", "", "smb://samba/share/project", "share");
+
+    assertEquals("project\\report.txt", client.getSmbjClient().pathOnShare("report.txt"));
+    assertEquals("project\\report.txt", client.getSmbjClient().pathOnShare("/report.txt"));
   }
 }
