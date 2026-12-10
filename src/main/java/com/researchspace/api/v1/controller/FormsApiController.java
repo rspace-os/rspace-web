@@ -85,7 +85,7 @@ public class FormsApiController extends BaseApiController implements FormsApi {
       BindingResult errors,
       @RequestAttribute(name = "user") User user)
       throws BindException {
-
+    throwBindExceptionIfErrors(errors);
     PaginationCriteria<RSForm> internalPgCrit =
         getPaginationCriteriaForApiSearch(pgCrit, RSForm.class);
     FormSearchCriteria srchConfig = configureFormSearch(apiSrchConfig);
