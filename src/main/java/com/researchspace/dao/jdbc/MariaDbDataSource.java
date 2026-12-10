@@ -2,6 +2,7 @@ package com.researchspace.dao.jdbc;
 
 import java.sql.Connection;
 import java.sql.SQLException;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -10,9 +11,6 @@ import javax.sql.DataSource;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.dbcp2.BasicDataSource;
 import org.mariadb.jdbc.Driver;
-import org.springframework.util.LinkedMultiValueMap;
-import org.springframework.util.MultiValueMap;
-import org.springframework.web.util.UriComponentsBuilder;
 
 /**
  * Connection pool for the MariaDB Connector/J driver that keeps the connection behaviour of the
@@ -29,8 +27,9 @@ import org.springframework.web.util.UriComponentsBuilder;
  *       it was with MySQL Connector/J.
  * </ul>
  *
- * Options are read from both the URL and <code>jdbc.connectionProperties</code>; URL options win in
- * the driver, so legacy options in the URL are rewritten in the URL.
+ * Options are read from both the URL and <code>jdbc.connectionProperties</code> and resolved the
+ * way MySQL Connector/J resolved them. The result is written back where the option was found, so
+ * the MariaDB driver, which lets URL options override properties, sees no conflicting copy.
  *
  * <p>Kept out of {@code com.researchspace.dao} itself, whose public methods {@code
  * ServiceLoggerAspct} advises: the pool would be replaced by a JDK proxy.
@@ -41,9 +40,10 @@ public class MariaDbDataSource extends BasicDataSource {
   static final String MARIADB_DRIVER = "org.mariadb.jdbc.Driver";
   private static final String MYSQL_SCHEME = "jdbc:mysql:";
   private static final String MARIADB_SCHEME = "jdbc:mariadb:";
-  private static final String JDBC_PREFIX = "jdbc:";
   private static final List<String> TLS_OPTIONS =
-      List.of("sslMode", "useSSL", "useSsl", "requireSSL");
+      List.of("sslMode", "useSSL", "requireSSL", "verifyServerCertificate");
+  private static final String LOCAL_INFILE = "allowLocalInfile";
+  private static final String MYSQL_LOCAL_INFILE = "allowLoadLocalInfile";
   private static final String NO_SERVER_TLS = "ssl not enabled in the server";
 
   // BasicDataSource keeps its connection properties package-private, so track them here
@@ -126,30 +126,26 @@ public class MariaDbDataSource extends BasicDataSource {
   }
 
   private void resolveOptions() throws SQLException {
-    Map<String, String> urlOptions = queryOptions(getUrl());
-    Map<String, String> propertyOptions = new LinkedHashMap<>();
-    configured
-        .stringPropertyNames()
-        .forEach(k -> propertyOptions.put(k, configured.getProperty(k)));
+    UrlQuery url = UrlQuery.parse(getUrl());
+    Map<String, String> properties = new LinkedHashMap<>();
+    configured.stringPropertyNames().forEach(k -> properties.put(k, configured.getProperty(k)));
 
-    if (translateLegacyOptions(urlOptions)) {
-      super.setUrl(withQuery(getUrl(), urlOptions));
-    }
-    translateLegacyOptions(propertyOptions);
-    if (!urlOptions.containsKey("allowLocalInfile")
-        && !propertyOptions.containsKey("allowLocalInfile")) {
-      propertyOptions.put("allowLocalInfile", "false");
+    String sslMode = translateLegacyOptions(url, properties);
+
+    String resolvedUrl = url.toUrl();
+    if (!resolvedUrl.equals(getUrl())) {
+      super.setUrl(resolvedUrl);
     }
     configured.stringPropertyNames().stream()
-        .filter(k -> !propertyOptions.containsKey(k))
+        .filter(k -> !properties.containsKey(k))
         .forEach(this::removeConnectionProperty);
-    propertyOptions.forEach(this::addConnectionProperty);
+    properties.forEach(this::addConnectionProperty);
 
-    if (!hasTlsOption(urlOptions) && !hasTlsOption(propertyOptions)) {
-      String sslMode = preferTls();
+    if (sslMode == null) {
+      sslMode = preferTls();
       addConnectionProperty("sslMode", sslMode);
       log.info(
-          "No database TLS option set; using sslMode={} because the server {}."
+          "No database TLS mode set; using sslMode={} because the server {}."
               + " Set sslMode explicitly to choose.",
           sslMode,
           "trust".equals(sslMode) ? "offers TLS" : "does not offer TLS");
@@ -157,45 +153,111 @@ public class MariaDbDataSource extends BasicDataSource {
   }
 
   /**
-   * Rewrites MySQL Connector/J options in one option source to their MariaDB Connector/J
-   * equivalents, keeping the MySQL behaviour.
+   * Rewrites MySQL Connector/J options in the URL query and connection properties to MariaDB
+   * Connector/J options with the same meaning, and turns off loading local files unless it is
+   * configured.
    *
-   * @return whether any option changed
+   * @return the <code>sslMode</code> now set, or null if none is: MySQL's <code>PREFERRED</code>,
+   *     which MariaDB Connector/J does not have
    */
-  static boolean translateLegacyOptions(Map<String, String> options) {
-    boolean changed = false;
-    String loadLocal = options.remove("allowLoadLocalInfile");
-    if (loadLocal != null) {
-      options.putIfAbsent("allowLocalInfile", loadLocal);
-      changed = true;
-    }
-    // MariaDB has no PREFERRED mode; dropping it means "encrypt when the server offers TLS"
-    if ("PREFERRED".equalsIgnoreCase(options.get("sslMode"))) {
-      options.remove("sslMode");
-      changed = true;
-    }
-    String useSsl = options.containsKey("useSSL") ? options.get("useSSL") : options.get("useSsl");
-    boolean requiredByLegacyOption =
-        "true".equalsIgnoreCase(useSsl)
-            || (useSsl == null && "true".equalsIgnoreCase(options.get("requireSSL")));
-    if (requiredByLegacyOption) {
-      // MySQL: encrypted, certificate checked only with verifyServerCertificate=true. MariaDB
-      // reads useSSL=true as verify-full and ignores requireSSL.
-      boolean verifyCa = "true".equalsIgnoreCase(options.get("verifyServerCertificate"));
-      options.putIfAbsent("sslMode", verifyCa ? "verify-ca" : "trust");
-      List.of("useSSL", "useSsl", "requireSSL", "verifyServerCertificate").forEach(options::remove);
-      changed = true;
-    }
-    if (changed) {
+  static String translateLegacyOptions(UrlQuery url, Map<String, String> properties)
+      throws SQLException {
+    boolean legacy =
+        url.has(MYSQL_LOCAL_INFILE)
+            || find(properties, MYSQL_LOCAL_INFILE) != null
+            || TLS_OPTIONS.stream()
+                .filter(k -> !"sslMode".equals(k))
+                .anyMatch(k -> url.has(k) || find(properties, k) != null)
+            || "PREFERRED".equalsIgnoreCase(mysqlValue(url, properties, "sslMode"));
+    if (legacy) {
       log.warn(
           "Database connection options use MySQL Connector/J names or values;"
               + " update them as described in Migrating-RSpace-to-MariaDB-Connector-J.md.");
     }
-    return changed;
+
+    String localInfile =
+        url.has(LOCAL_INFILE) || find(properties, LOCAL_INFILE) != null
+            ? null
+            : String.valueOf(
+                mysqlBoolean(
+                    MYSQL_LOCAL_INFILE, mysqlValue(url, properties, MYSQL_LOCAL_INFILE), false));
+    replace(url, properties, List.of(MYSQL_LOCAL_INFILE), LOCAL_INFILE, localInfile);
+
+    String sslMode = mysqlSslMode(url, properties);
+    replace(url, properties, TLS_OPTIONS, "sslMode", sslMode);
+    return sslMode;
   }
 
-  static boolean hasTlsOption(Map<String, String> options) {
-    return TLS_OPTIONS.stream().anyMatch(options::containsKey);
+  /**
+   * The TLS mode MySQL Connector/J 8 would use, as a MariaDB <code>sslMode</code>; null for <code>
+   * PREFERRED</code>. An explicit <code>sslMode</code> wins over the legacy flags, and MySQL names
+   * such as <code>REQUIRED</code> are aliases in MariaDB Connector/J.
+   */
+  private static String mysqlSslMode(UrlQuery url, Map<String, String> properties)
+      throws SQLException {
+    String sslMode = mysqlValue(url, properties, "sslMode");
+    if (sslMode != null) {
+      return "PREFERRED".equalsIgnoreCase(sslMode) ? null : sslMode;
+    }
+    String useSsl = mysqlValue(url, properties, "useSSL");
+    String verify = mysqlValue(url, properties, "verifyServerCertificate");
+    String require = mysqlValue(url, properties, "requireSSL");
+    if (!mysqlBoolean("useSSL", useSsl, true)) {
+      return "disable";
+    }
+    if (mysqlBoolean("verifyServerCertificate", verify, false)) {
+      return "verify-ca";
+    }
+    if (mysqlBoolean("requireSSL", require, false)) {
+      return "trust";
+    }
+    return null;
+  }
+
+  /** MySQL Connector/J lets connection properties override URL options. */
+  private static String mysqlValue(UrlQuery url, Map<String, String> properties, String key) {
+    String fromProperties = find(properties, key);
+    return fromProperties != null ? properties.get(fromProperties) : url.last(key);
+  }
+
+  private static boolean mysqlBoolean(String key, String value, boolean unset) throws SQLException {
+    if (value == null) {
+      return unset;
+    }
+    switch (value.toLowerCase()) {
+      case "true":
+      case "yes":
+        return true;
+      case "false":
+      case "no":
+        return false;
+      default:
+        throw new SQLException(
+            "Database option " + key + " must be true, false, yes or no, not '" + value + "'");
+    }
+  }
+
+  /**
+   * Removes the given options from both sources and sets <code>key=value</code> (unless value is
+   * null) in the URL if it had any of them, otherwise in the properties.
+   */
+  private static void replace(
+      UrlQuery url, Map<String, String> properties, List<String> keys, String key, String value) {
+    boolean inUrl = url.replace(keys, key, value);
+    for (String k : keys) {
+      String found;
+      while ((found = find(properties, k)) != null) {
+        properties.remove(found);
+      }
+    }
+    if (value != null && !inUrl) {
+      properties.put(key, value);
+    }
+  }
+
+  /** Both drivers match option names case-insensitively. */
+  private static String find(Map<String, String> properties, String key) {
+    return properties.keySet().stream().filter(key::equalsIgnoreCase).findFirst().orElse(null);
   }
 
   /** Opens one connection with TLS; falls back to plaintext only if the server has no TLS. */
@@ -222,24 +284,77 @@ public class MariaDbDataSource extends BasicDataSource {
     }
   }
 
-  private static Map<String, String> queryOptions(String url) {
-    Map<String, String> options = new LinkedHashMap<>();
-    if (url != null && url.startsWith(JDBC_PREFIX)) {
-      UriComponentsBuilder.fromUriString(url.substring(JDBC_PREFIX.length()))
-          .build()
-          .getQueryParams()
-          .forEach((k, v) -> options.put(k, v.isEmpty() ? null : v.get(0)));
-    }
-    return options;
-  }
+  /**
+   * The options of a JDBC URL, split the way MariaDB Connector/J splits them: after the first
+   * <code>?</code>, on <code>&amp;</code> and the first <code>=</code>, without decoding, the last
+   * of a repeated option winning. A JDBC URL is not a URI (<code>replication:</code> URLs, host
+   * lists), so the part before the options is kept as written, as are options left unchanged.
+   */
+  static final class UrlQuery {
+    private final String base;
+    private final List<String> options = new ArrayList<>();
 
-  private static String withQuery(String url, Map<String, String> options) {
-    MultiValueMap<String, String> params = new LinkedMultiValueMap<>();
-    options.forEach(params::add);
-    return JDBC_PREFIX
-        + UriComponentsBuilder.fromUriString(url.substring(JDBC_PREFIX.length()))
-            .replaceQueryParams(params)
-            .build()
-            .toUriString();
+    private UrlQuery(String base) {
+      this.base = base;
+    }
+
+    static UrlQuery parse(String url) {
+      int start = url == null ? -1 : url.indexOf('?');
+      if (start < 0) {
+        return new UrlQuery(url);
+      }
+      UrlQuery query = new UrlQuery(url.substring(0, start));
+      for (String option : url.substring(start + 1).split("&")) {
+        if (!option.isEmpty()) {
+          query.options.add(option);
+        }
+      }
+      return query;
+    }
+
+    boolean has(String key) {
+      return options.stream().anyMatch(o -> key.equalsIgnoreCase(name(o)));
+    }
+
+    String last(String key) {
+      String value = null;
+      for (String option : options) {
+        if (key.equalsIgnoreCase(name(option))) {
+          int eq = option.indexOf('=');
+          value = eq < 0 ? "" : option.substring(eq + 1);
+        }
+      }
+      return value;
+    }
+
+    /**
+     * Removes the given options; if there were any, puts <code>key=value</code> (unless value is
+     * null) where the first one was.
+     *
+     * @return whether the URL had any of the options
+     */
+    boolean replace(List<String> keys, String key, String value) {
+      int first = -1;
+      for (int i = options.size() - 1; i >= 0; i--) {
+        String name = name(options.get(i));
+        if (keys.stream().anyMatch(name::equalsIgnoreCase)) {
+          options.remove(i);
+          first = i;
+        }
+      }
+      if (first >= 0 && value != null) {
+        options.add(first, key + "=" + value);
+      }
+      return first >= 0;
+    }
+
+    String toUrl() {
+      return options.isEmpty() ? base : base + "?" + String.join("&", options);
+    }
+
+    private static String name(String option) {
+      int eq = option.indexOf('=');
+      return eq < 0 ? option : option.substring(0, eq);
+    }
   }
 }
