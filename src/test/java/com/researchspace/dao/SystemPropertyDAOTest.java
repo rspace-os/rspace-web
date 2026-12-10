@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import com.researchspace.model.Community;
 import com.researchspace.model.PropertyDescriptor;
@@ -69,6 +70,43 @@ public class SystemPropertyDAOTest extends SpringTransactionalTest {
         .containsExactlyInAnyOrder("ALLOWED", "DENIED");
     assertThat(dao.findByPropertyNameAndCommunityIds("unknown", List.of(allowing.getId())))
         .isEmpty();
+  }
+
+  @Test
+  public void findByPropertyNameAndCommunityIdsReturnsOneValuePerCommunity() {
+    String property = "box.available";
+    SystemProperty sysprop = dao.findPropertyByPropertyName(property);
+    User admin = createAndSaveAdminUser();
+    Community first = saveCommunity(admin);
+    Community second = saveCommunity(admin);
+    dao.save(new SystemPropertyValue(sysprop, "ALLOWED", first));
+    dao.save(new SystemPropertyValue(sysprop, "ALLOWED", second));
+
+    assertThat(
+            dao.findByPropertyNameAndCommunityIds(property, List.of(first.getId(), second.getId())))
+        .containsExactly("ALLOWED", "ALLOWED");
+  }
+
+  @Test
+  public void duplicateValuesForOneCommunityFailAsTheSingleCommunityLookupDoes() {
+    String property = "box.available";
+    SystemProperty sysprop = dao.findPropertyByPropertyName(property);
+    User admin = createAndSaveAdminUser();
+    Community community = saveCommunity(admin);
+    Community other = saveCommunity(admin);
+    dao.save(new SystemPropertyValue(sysprop, "ALLOWED", community));
+    dao.save(new SystemPropertyValue(sysprop, "ALLOWED", community));
+    List<Long> communityIds = List.of(community.getId(), other.getId());
+
+    RuntimeException singleLookupFailure =
+        assertThrows(
+            RuntimeException.class,
+            () -> dao.findByPropertyNameAndCommunity(property, community.getId()));
+    RuntimeException batchLookupFailure =
+        assertThrows(
+            RuntimeException.class,
+            () -> dao.findByPropertyNameAndCommunityIds(property, communityIds));
+    assertEquals(singleLookupFailure.getClass(), batchLookupFailure.getClass());
   }
 
   private Community saveCommunity(User admin) {
