@@ -1,12 +1,10 @@
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import MockAdapter from "axios-mock-adapter";
+import { HttpResponse, http } from "msw";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
-import axios from "@/common/axios";
+import { server } from "@/__tests__/mswServer";
 import RoRIntegration from "../../system-ror/RoRIntegration";
 import "../RoRIntegrationEntrypoint";
-import invalidRoR from "./json/invalidRor.json";
-import rorNotFound from "./json/rorNotFound.json";
 import rorUpdateSucess from "./json/rorUpdateSuccess.json";
 import v2ROR from "./json/v2Ror.json";
 
@@ -14,28 +12,27 @@ type HTMLElementWithRorRoot = HTMLElement & {
   rorRoot?: { unmount: () => void };
 };
 
-const mockAxios = new MockAdapter(axios);
+const ROR_FOR_ID = "/system/ror/rorForID/https:__rspacror_forsl____rspacror_forsl__ror.org__rspacror_forsl__";
 const getWrapper = () => {
   return render(<RoRIntegration />);
 };
 const setupRoRMocks = (existingGlobalRoRID = "") => {
-  mockAxios
-    .onGet("/system/ror/rorForID/https:__rspacror_forsl____rspacror_forsl__ror.org__rspacror_forsl__02mhbdp94")
-    .reply(200, v2ROR);
-  mockAxios
-    .onGet("/system/ror/rorForID/https:__rspacror_forsl____rspacror_forsl__ror.org__rspacror_forsl__02mhbdp941")
-    .reply(200, invalidRoR);
-  mockAxios
-    .onGet("/system/ror/rorForID/https:__rspacror_forsl____rspacror_forsl__ror.org__rspacror_forsl__02mhbdp92")
-    .reply(200, rorNotFound);
-  mockAxios
-    .onPost("/system/ror/rorForID/https:__rspacror_forsl____rspacror_forsl__ror.org__rspacror_forsl__02mhbdp94")
-    .reply(200, rorUpdateSucess);
-  mockAxios.onDelete("/system/ror/rorForID/").reply(200, rorUpdateSucess);
-  mockAxios.onGet("/system/ror/existingGlobalRoRID").reply(200, existingGlobalRoRID);
+  server.use(
+    http.get(`${ROR_FOR_ID}02mhbdp94`, () => HttpResponse.json(v2ROR)),
+    // The server answers 400 for a malformed ID and 404 for one the registry does not know.
+    http.get(`${ROR_FOR_ID}02mhbdp941`, () =>
+      HttpResponse.json(
+        { status: 400, title: "Bad Request", detail: "https://ror.org/02mhbdp941 is not a valid ROR" },
+        { status: 400 },
+      ),
+    ),
+    http.get(`${ROR_FOR_ID}02mhbdp92`, () => HttpResponse.json({ status: 404, title: "Not Found" }, { status: 404 })),
+    http.post(`${ROR_FOR_ID}02mhbdp94`, () => HttpResponse.json(rorUpdateSucess)),
+    http.delete("/system/ror/rorForID/", () => HttpResponse.json(rorUpdateSucess)),
+    http.get("/system/ror/existingGlobalRoRID", () => HttpResponse.text(existingGlobalRoRID)),
+  );
 };
 beforeEach(() => {
-  mockAxios.resetHandlers();
   setupRoRMocks();
 });
 
@@ -92,7 +89,6 @@ describe("Renders page with ROR data", () => {
     expect(screen.queryByText("A ROR ID is linked to this RSpace Instance.")).not.toBeInTheDocument();
   });
   test("displays page with no searchbar, and with Unlink button when RoR is linked", async () => {
-    mockAxios.resetHandlers();
     setupRoRMocks("https://ror.org/02mhbdp94");
     setUpComponent();
     await screen.findByText("system:ror.heading");
@@ -121,7 +117,8 @@ describe("Renders page with ROR data", () => {
     await screen.findByText("system:ror.heading");
     await screen.findByRole("textbox");
     await searchForRoRDetails(user, "https://ror.org/02mhbdp941");
-    await screen.findByText("https://ror.org/02mhbdp941 is not a valid ROR");
+    await screen.findByText("system:ror.invalidRor");
+    expect(screen.getByText("system:ror.invalidFormatHelp", { exact: false })).toBeInTheDocument();
   });
 
   test("displays error when ROR details not found", async () => {
@@ -130,6 +127,42 @@ describe("Renders page with ROR data", () => {
     await screen.findByText("system:ror.heading");
     await screen.findByRole("textbox");
     await searchForRoRDetails(user, "https://ror.org/02mhbdp92");
-    await screen.findByText("ROR ID 'https://ror.org/02mhbdp92' does not exist");
+    await screen.findByText("system:ror.notFound");
+    expect(screen.queryByText("system:ror.invalidFormatHelp", { exact: false })).not.toBeInTheDocument();
+  });
+
+  test("keeps a newer ROR's details when the previous lookup's 404 arrives late", async () => {
+    const user = userEvent.setup();
+    let releaseNotFound!: () => void;
+    const notFoundReleased = new Promise<void>((resolve) => {
+      releaseNotFound = resolve;
+    });
+    let notFoundReplied!: () => void;
+    const notFoundSent = new Promise<void>((resolve) => {
+      notFoundReplied = resolve;
+    });
+    server.use(
+      http.get(`${ROR_FOR_ID}02mhbdp92`, async () => {
+        await notFoundReleased;
+        notFoundReplied();
+        return HttpResponse.json({ status: 404, title: "Not Found" }, { status: 404 });
+      }),
+    );
+    setUpComponent();
+    await screen.findByText("system:ror.heading");
+
+    await searchForRoRDetails(user, "https://ror.org/02mhbdp92");
+    await user.clear(screen.getByRole("textbox", { name: "system:ror.searchTooltip" }));
+    await searchForRoRDetails(user);
+    await assertRoRDetailsText();
+
+    releaseNotFound();
+    await notFoundSent;
+    // Give the late 404 time to reach the component; nothing on the page should change.
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    expect(screen.queryByText("system:ror.notFound")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "system:ror.linkButton" })).toBeInTheDocument();
+    expect(screen.getByText("Universidad de Los Andes")).toBeInTheDocument();
   });
 });
