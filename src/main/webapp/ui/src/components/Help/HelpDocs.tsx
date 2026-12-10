@@ -1,16 +1,22 @@
 import { Intercom } from "@intercom/messenger-js-sdk";
 import HelpIcon from "@mui/icons-material/Help";
 import Box from "@mui/material/Box";
+import CircularProgress from "@mui/material/CircularProgress";
 import Divider from "@mui/material/Divider";
 import ListItemIcon from "@mui/material/ListItemIcon";
 import ListItemText from "@mui/material/ListItemText";
 import MenuItem from "@mui/material/MenuItem";
 import { observer } from "mobx-react-lite";
-import React, { useContext, useEffect, useId, useRef, useState } from "react";
+import React, { useContext, useEffect, useId, useRef, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
 import axios from "@/common/axios";
 import useUiNavigationData from "@/components/AppBar/useUiNavigationData";
-import { loadLighthouse } from "@/components/Help/lighthouse";
+import {
+  getLighthouseStatus,
+  loadLighthouse,
+  setLivechatEnabled,
+  subscribeToLighthouse,
+} from "@/components/Help/lighthouse";
 import IconButtonWithTooltip from "@/components/IconButtonWithTooltip";
 import AnalyticsContext from "../../stores/contexts/Analytics";
 import { Menu } from "../DialogBoundary";
@@ -38,8 +44,8 @@ function HelpDocs() {
   const menuId = useId();
   const menuOpenButtonId = useId();
 
-  const [livechatEnabled, setLivechatEnabled] = useState(false);
-  const [lighthouseFailed, setLighthouseFailed] = useState(false);
+  const lighthouseStatus = useSyncExternalStore(subscribeToLighthouse, getLighthouseStatus);
+  const lighthouseFailed = lighthouseStatus === "failed";
   const helpButton = useRef<HTMLElement | null>(null);
 
   const [anchorEl, setAnchorEl] = React.useState<null | HTMLElement>(null);
@@ -50,20 +56,25 @@ function HelpDocs() {
 
   useEffect(() => {
     void (async () => {
-      const {
-        data: { livechatEnabled, livechatServerKey, livechatUserId },
-      } = await api.current.get<{
-        livechatEnabled: boolean;
-        livechatServerKey: string;
-        livechatUserId: string;
-      }>("/livechatProperties");
-      if (livechatEnabled) {
-        Intercom({
-          app_id: livechatServerKey,
-          user_id: livechatUserId,
-          hide_default_launcher: true,
-        });
-        setLivechatEnabled(true);
+      try {
+        const {
+          data: { livechatEnabled, livechatServerKey, livechatUserId },
+        } = await api.current.get<{
+          livechatEnabled: boolean;
+          livechatServerKey: string;
+          livechatUserId: string;
+        }>("/livechatProperties");
+        if (livechatEnabled) {
+          Intercom({
+            app_id: livechatServerKey,
+            user_id: livechatUserId,
+            hide_default_launcher: true,
+          });
+        }
+        setLivechatEnabled(Boolean(livechatEnabled));
+      } catch (e) {
+        console.warn("Could not load the live chat settings; contact requests will open an email", e);
+        setLivechatEnabled(false);
       }
     })();
   }, []);
@@ -78,26 +89,23 @@ function HelpDocs() {
     trackEvent("NeedHelpClicked");
     try {
       await loadLighthouse({
-        livechatEnabled,
-        i18n: {
-          contact_button: t("helpDocs.chatWithUs"),
-          search_placeholder: t("helpDocs.searchPlaceholder"),
-          view_all: t("helpDocs.viewAllArticles"),
-          suggested_articles: t("helpDocs.suggestedArticles"),
-        },
+        contact_button: t("helpDocs.chatWithUs"),
+        search_placeholder: t("helpDocs.searchPlaceholder"),
+        view_all: t("helpDocs.viewAllArticles"),
+        suggested_articles: t("helpDocs.suggestedArticles"),
       });
       // To show Lighthouse panel, Lighthouse button must be shown first
       window.Lighthouse.showButton();
       window.Lighthouse.show();
     } catch (e) {
       console.warn("Falling back to the documentation site", e);
-      setLighthouseFailed(true);
       setAnchorEl(helpButton.current);
     }
   };
 
   const handleMenuButtonClick = (event: React.MouseEvent<HTMLElement>) => {
     helpButton.current = event.currentTarget;
+    if (lighthouseStatus === "loading") return;
     if (!showsMenu) {
       void showLighthouse();
       return;
@@ -135,7 +143,8 @@ function HelpDocs() {
         id={menuOpenButtonId}
         size="small"
         onClick={handleMenuButtonClick}
-        icon={<HelpIcon />}
+        icon={lighthouseStatus === "loading" ? <CircularProgress size={24} color="inherit" /> : <HelpIcon />}
+        aria-busy={lighthouseStatus === "loading"}
         title={t("helpDocs.openHelp")}
         aria-controls={open ? menuId : undefined}
         aria-haspopup={showsMenu ? "menu" : undefined}

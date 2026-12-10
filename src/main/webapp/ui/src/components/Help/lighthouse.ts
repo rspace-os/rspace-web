@@ -1,6 +1,7 @@
 /*
  * Loads the external Lighthouse help widget the first time someone asks for
- * help, once per page however many help buttons the page renders.
+ * help, once per page however many help buttons the page renders, and shares
+ * its loading state with all of them.
  */
 
 declare global {
@@ -29,7 +30,7 @@ declare global {
       onShow: () => void;
       onLoad: () => void;
       onHide: () => void;
-      onNavigate?: ({ page }: { page: string }) => void;
+      onNavigate: ({ page }: { page: string }) => void;
     };
   }
 }
@@ -38,21 +39,50 @@ export const LIGHTHOUSE_SCRIPT_ORIGIN = "https://lighthouse.helpdocs.io";
 
 /**
  * How long to wait for the widget to report that it is ready before falling
- * back to the documentation site.
+ * back to the documentation site. A blocked script fails straight away, so
+ * this only covers a load that hangs. A widget that becomes ready later is
+ * still used from the next Help click.
  */
-export const LIGHTHOUSE_LOAD_TIMEOUT_MS = 10_000;
+export const LIGHTHOUSE_LOAD_TIMEOUT_MS = 5_000;
 
-export type LighthouseOptions = {
-  i18n: Window["hdlh"]["i18n"];
-  /**
-   * Whether the Intercom live chat is available. Unless it is, the widget's
-   * contact page opens an email to support instead.
-   */
-  livechatEnabled: boolean;
-};
+export type LighthouseStatus = "idle" | "loading" | "ready" | "failed";
 
+let status: LighthouseStatus = "idle";
 let loading: Promise<void> | null = null;
-let ready = false;
+const subscribers = new Set<() => void>();
+
+let decideLivechat: (enabled: boolean) => void = () => {};
+let livechatEnabled: Promise<boolean> = new Promise((resolve) => {
+  decideLivechat = resolve;
+});
+
+function setStatus(next: LighthouseStatus): void {
+  status = next;
+  for (const subscriber of subscribers) subscriber();
+}
+
+/** For `useSyncExternalStore`: notifies when the widget's status changes. */
+export function subscribeToLighthouse(onChange: () => void): () => void {
+  subscribers.add(onChange);
+  return () => {
+    subscribers.delete(onChange);
+  };
+}
+
+/** For `useSyncExternalStore`: the widget's current status on this page. */
+export function getLighthouseStatus(): LighthouseStatus {
+  return status;
+}
+
+/**
+ * Records whether the Intercom live chat is available, once the livechat
+ * properties request has answered (false if it failed). The first answer on
+ * the page wins. Until then the widget waits before wiring up Intercom or
+ * routing its contact page.
+ */
+export function setLivechatEnabled(enabled: boolean): void {
+  decideLivechat(enabled);
+}
 
 function wireUpIntercom(): void {
   try {
@@ -76,9 +106,10 @@ function wireUpIntercom(): void {
   }
 }
 
-function startLoading({ i18n, livechatEnabled }: LighthouseOptions): Promise<void> {
+function startLoading(i18n: Window["hdlh"]["i18n"]): Promise<void> {
   return new Promise<void>((resolve, reject) => {
     const timeout = setTimeout(() => {
+      setStatus("failed");
       reject(new Error("The help widget did not load in time"));
     }, LIGHTHOUSE_LOAD_TIMEOUT_MS);
 
@@ -92,9 +123,11 @@ function startLoading({ i18n, livechatEnabled }: LighthouseOptions): Promise<voi
       suggestions: ["article:pfsj1e1u7j", "article:xw0ds8tee1", "article:bzgr8ea9e3", "article:dagfzhl3yw"],
       i18n,
       onReady() {
-        wireUpIntercom();
-        ready = true;
         clearTimeout(timeout);
+        void livechatEnabled.then((enabled) => {
+          if (enabled) wireUpIntercom();
+        });
+        setStatus("ready");
         resolve();
       },
       onShow() {
@@ -109,26 +142,28 @@ function startLoading({ i18n, livechatEnabled }: LighthouseOptions): Promise<voi
       onHide() {
         window.Lighthouse.hideButton();
       },
-    };
-    if (!livechatEnabled) {
-      /*
-       * Analytics is disabled on many deployments due to GDPR and other data
-       * privacy concerns of many customers. When this is the case, we disable
-       * the intercom functionality that handles personal identifiable
-       * information, such as the contact-us form.
-       */
-      window.hdlh.onNavigate = ({ page }: { page: string }) => {
+      onNavigate({ page }) {
         if (page !== "contact") return;
-        window.open("mailto:support@researchspace.com", "_blank");
-        window.Lighthouse.hide();
-      };
-    }
+        void livechatEnabled.then((enabled) => {
+          if (enabled) return;
+          /*
+           * Analytics is disabled on many deployments due to GDPR and other
+           * data privacy concerns of many customers. When this is the case, we
+           * disable the intercom functionality that handles personal
+           * identifiable information, such as the contact-us form.
+           */
+          window.open("mailto:support@researchspace.com", "_blank");
+          window.Lighthouse.hide();
+        });
+      },
+    };
 
     const script = document.createElement("script");
     script.async = true;
     script.src = `${LIGHTHOUSE_SCRIPT_ORIGIN}/load?t=${Date.now()}`;
     script.addEventListener("error", () => {
       clearTimeout(timeout);
+      setStatus("failed");
       reject(new Error("The help widget could not be loaded"));
     });
     document.head.appendChild(script);
@@ -140,17 +175,23 @@ function startLoading({ i18n, livechatEnabled }: LighthouseOptions): Promise<voi
  * injected on the first call only; later calls share its outcome, except that
  * a widget which becomes ready after the timeout is used from then on.
  */
-export function loadLighthouse(options: LighthouseOptions): Promise<void> {
-  if (ready) return Promise.resolve();
-  loading ??= startLoading(options);
+export function loadLighthouse(i18n: Window["hdlh"]["i18n"]): Promise<void> {
+  if (status === "ready") return Promise.resolve();
+  if (!loading) {
+    loading = startLoading(i18n);
+    setStatus("loading");
+  }
   return loading;
 }
 
 /**
  * Forgets the module state so each test starts with a page that has not
- * loaded the widget.
+ * loaded the widget or heard about live chat.
  */
 export function resetLighthouseForTests(): void {
   loading = null;
-  ready = false;
+  status = "idle";
+  livechatEnabled = new Promise((resolve) => {
+    decideLivechat = resolve;
+  });
 }
