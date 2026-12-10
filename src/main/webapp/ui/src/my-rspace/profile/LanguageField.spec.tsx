@@ -19,6 +19,12 @@ import { mountLanguagePreference } from "./LanguagePreferenceEntrypoint";
 
 const field = () => page.getByRole("combobox", { name: "Language" });
 
+/** Opens the short list's menu and picks the language with this name. */
+async function pick(name: string) {
+  await field().click();
+  await page.getByRole("option", { name }).click();
+}
+
 let root: Root | undefined;
 let container: HTMLElement;
 let reloads = 0;
@@ -57,7 +63,7 @@ describe("My Profile Language field", () => {
     const queryClient = newQueryClient();
     render(<MuiLanguageMenuStory queryClient={queryClient} />);
     mount(queryClient);
-    await expect.element(field()).toHaveValue("automatic");
+    await expect.element(field()).toHaveTextContent("Automatic: English (United States)");
 
     const menu = new LanguageMenuPage(/^Account Menu/);
     await menu.accountMenuButton.click();
@@ -101,31 +107,54 @@ describe("My Profile Language field", () => {
     const saved: unknown[] = [];
     worker.use(...languagePreferenceHandlers({ onSave: (body) => saved.push(body) }));
     mount();
-    await expect.element(field()).toHaveValue("automatic");
-    // An option holds text only, so it shows just the name that its lang describes.
-    expect(
-      [...field().element().querySelectorAll("option")].map((option) => [option.text, option.getAttribute("lang")]),
-    ).toEqual([
-      ["Automatic: English (United States)", null],
-      ...[ENGLISH, GERMAN, FRENCH].map(({ nativeName, tag }) => [nativeName, tag]),
-    ]);
+    await expect.element(field()).toHaveTextContent("Automatic: English (United States)");
+    await field().click();
+    const options = page.getByRole("option");
+    await expect
+      .poll(() => options.elements().map((option) => option.textContent))
+      .toEqual([
+        "Automatic: English (United States)",
+        ...[ENGLISH, GERMAN, FRENCH].map(({ nativeName }) => nativeName),
+      ]);
+    await expect
+      .element(page.getByRole("option", { name: GERMAN.nativeName }).getByText(GERMAN.nativeName))
+      .toHaveAttribute("lang", GERMAN.tag);
+    // the menu fades in, and its text fails colour contrast until it has
+    const menuPaper = page.getByRole("listbox").element().parentElement;
+    await expect.poll(() => menuPaper && getComputedStyle(menuPaper).opacity).toBe("1");
     await expectNoAxeViolations();
 
-    await userEvent.selectOptions(field(), "de-DE");
+    await page.getByRole("option", { name: GERMAN.nativeName }).click();
 
     await expect.poll(() => saved).toEqual([{ language: "de-DE" }]);
     await expect.poll(() => reloads).toBe(1);
   });
 
+  test("saves nothing while arrow keys move through the closed list", async () => {
+    const saved: unknown[] = [];
+    worker.use(...languagePreferenceHandlers({ onSave: (body) => saved.push(body) }));
+    mount();
+    await expect.element(field()).toHaveTextContent("Automatic: English (United States)");
+
+    field().element().focus();
+    await userEvent.keyboard("{ArrowDown}");
+
+    await expect.element(page.getByRole("listbox")).toBeVisible();
+    await userEvent.keyboard("{ArrowDown}{Escape}");
+    await expect.element(page.getByRole("listbox")).not.toBeInTheDocument();
+    expect(saved).toEqual([]);
+    expect(reloads).toBe(0);
+  });
+
   test("keeps the page when the saved choice does not change its language", async () => {
     worker.use(...languagePreferenceHandlers());
     mount();
-    await expect.element(field()).toHaveValue("automatic");
+    await expect.element(field()).toHaveTextContent("Automatic: English (United States)");
 
-    await userEvent.selectOptions(field(), "en-US");
+    await pick(ENGLISH.nativeName);
 
-    await expect.element(field()).toHaveValue("en-US");
-    await expect.element(field()).toBeEnabled();
+    await expect.element(field()).toHaveTextContent(ENGLISH.nativeName);
+    await expect.element(field()).not.toHaveAttribute("aria-disabled");
     expect(reloads).toBe(0);
   });
 
@@ -156,9 +185,9 @@ describe("My Profile Language field", () => {
   test("reports a failed save next to the field", async () => {
     worker.use(...languagePreferenceHandlers({ failSave: true }));
     mount();
-    await expect.element(field()).toHaveValue("automatic");
+    await expect.element(field()).toHaveTextContent("Automatic: English (United States)");
 
-    await userEvent.selectOptions(field(), "fr-CA");
+    await pick(FRENCH.nativeName);
 
     await expect.element(page.getByRole("alert")).toMatchTextContent(/^Your language was not changed\./);
     expect(reloads).toBe(0);

@@ -1,5 +1,6 @@
 import Autocomplete from "@mui/material/Autocomplete";
 import Box from "@mui/material/Box";
+import MenuItem from "@mui/material/MenuItem";
 import TextField from "@mui/material/TextField";
 import { useId } from "react";
 import { useTranslation } from "react-i18next";
@@ -74,38 +75,39 @@ function LanguageSearch({ preference, id }: { preference: LanguagePreference; id
   );
 }
 
+/**
+ * A short list. Not a native select: Chromium fires `change` for each arrow key on a closed one, which would save and
+ * reload on the way to the person's choice; this one opens its menu on arrow keys and saves only what is picked.
+ */
 function LanguageSelect({ preference, id }: { preference: LanguagePreference; id: string }) {
   const { t } = useTranslation("common");
   const { save, isSaving } = useLanguageChoice();
   const inLanguage = pageLanguage();
   const current = currentChoice(preference);
   return (
-    <>
-      <label htmlFor={id} className="prefsGroupLabel">
-        {t("language.menu.label")}
-      </label>
-      <select
-        id={id}
-        className="form-control"
-        value={current}
-        disabled={isSaving}
-        onChange={(event) => {
-          if (event.target.value !== current) save(event.target.value);
-        }}
-      >
-        <option value={AUTOMATIC}>
-          {t("language.automaticWithLanguage", {
-            language: findLanguage(preference, preference.automaticLanguage).nativeName,
-          })}
-        </option>
-        {/* An option holds text only, so it carries just the name its `lang` describes. */}
-        {orderLanguages(preference, inLanguage).map((language) => (
-          <option key={language.tag} value={language.tag} lang={language.tag}>
-            {language.nativeName}
-          </option>
-        ))}
-      </select>
-    </>
+    <TextField
+      id={id}
+      select
+      label={t("language.menu.label")}
+      size="small"
+      fullWidth
+      value={current}
+      disabled={isSaving}
+      onChange={(event) => {
+        if (event.target.value !== current) save(event.target.value);
+      }}
+    >
+      <MenuItem value={AUTOMATIC}>
+        {t("language.automaticWithLanguage", {
+          language: findLanguage(preference, preference.automaticLanguage).nativeName,
+        })}
+      </MenuItem>
+      {orderLanguages(preference, inLanguage).map((language) => (
+        <MenuItem key={language.tag} value={language.tag}>
+          <NativeName language={language} />
+        </MenuItem>
+      ))}
+    </TextField>
   );
 }
 
