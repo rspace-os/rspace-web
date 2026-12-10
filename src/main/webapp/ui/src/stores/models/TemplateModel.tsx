@@ -36,7 +36,7 @@ export type TemplateAttrs = Omit<SampleAttrs, "quantity"> & {
   id: Id;
   iconId: number | null;
   defaultUnitId: number | null;
-  historicalVersion: boolean;
+  historicalVersion: boolean | null;
   version: number;
   samplesToUpdateCount: number;
   quantity: null;

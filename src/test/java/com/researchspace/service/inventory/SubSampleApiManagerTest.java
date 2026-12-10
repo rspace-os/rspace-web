@@ -792,33 +792,33 @@ public class SubSampleApiManagerTest extends SpringTransactionalTest {
     ApiSampleWithFullSubSamples createdSample =
         sampleApiMgr.createNewApiSample(newSample, testUser);
     assertNotNull(createdSample);
-    assertFalse(createdSample.isDeleted());
+    assertFalse(createdSample.getDeleted());
     assertNull(createdSample.getDeletedDate());
     assertEquals("3 ml", createdSample.getQuantity().toQuantityInfo().toPlainString());
     assertThat(createdSample.getSubSamples()).hasSize(3);
     ApiSubSample createdSubSample1 = createdSample.getSubSamples().get(0);
     assertNotNull(createdSubSample1.getId());
-    assertFalse(createdSubSample1.isDeleted());
+    assertFalse(createdSubSample1.getDeleted());
     assertNull(createdSubSample1.getDeletedDate());
     ApiSubSample createdSubSample2 = createdSample.getSubSamples().get(1);
     assertNotNull(createdSubSample2.getId());
-    assertFalse(createdSubSample2.isDeleted());
+    assertFalse(createdSubSample2.getDeleted());
     assertNull(createdSubSample2.getDeletedDate());
     ApiSubSample createdSubSample3 = createdSample.getSubSamples().get(2);
     assertNotNull(createdSubSample3.getId());
-    assertFalse(createdSubSample3.isDeleted());
+    assertFalse(createdSubSample3.getDeleted());
     assertNull(createdSubSample3.getDeletedDate());
 
     // delete one of the subsamples explicitly
     subSampleApiMgr.markSubSampleAsDeleted(createdSubSample1.getId(), testUser, false);
     ApiSubSample reloadedSubSample1 =
         subSampleApiMgr.getApiSubSampleById(createdSubSample1.getId(), testUser);
-    assertTrue(reloadedSubSample1.isDeleted());
+    assertTrue(reloadedSubSample1.getDeleted());
     assertNotNull(reloadedSubSample1.getDeletedDate());
 
     ApiSample sampleWithDeletedSubSamples =
         sampleApiMgr.getApiSampleById(createdSample.getId(), testUser);
-    assertFalse(sampleWithDeletedSubSamples.isDeleted());
+    assertFalse(sampleWithDeletedSubSamples.getDeleted());
     assertThat(sampleWithDeletedSubSamples.getSubSamples()).hasSize(2);
     assertEquals(
         createdSubSample2.getId(), sampleWithDeletedSubSamples.getSubSamples().get(0).getId());
@@ -828,22 +828,22 @@ public class SubSampleApiManagerTest extends SpringTransactionalTest {
     // delete sample - active subsamples are marked deleted, but are still listed
     ApiSample deletedSample =
         sampleApiMgr.markSampleAsDeleted(createdSample.getId(), false, testUser);
-    assertTrue(deletedSample.isDeleted());
+    assertTrue(deletedSample.getDeleted());
     assertThat(deletedSample.getSubSamples()).hasSize(2);
-    assertTrue(deletedSample.getSubSamples().get(0).isDeleted());
-    assertTrue(deletedSample.getSubSamples().get(0).isDeletedOnSampleDeletion());
-    assertTrue(deletedSample.getSubSamples().get(1).isDeleted());
-    assertTrue(deletedSample.getSubSamples().get(1).isDeletedOnSampleDeletion());
+    assertTrue(deletedSample.getSubSamples().get(0).getDeleted());
+    assertTrue(deletedSample.getSubSamples().get(0).getDeletedOnSampleDeletion());
+    assertTrue(deletedSample.getSubSamples().get(1).getDeleted());
+    assertTrue(deletedSample.getSubSamples().get(1).getDeletedOnSampleDeletion());
 
     // undelete one of the subsamples
     ApiSubSample restoredSubSample1 =
         subSampleApiMgr.restoreDeletedSubSample(createdSubSample1.getId(), testUser, false);
-    assertFalse(restoredSubSample1.isDeleted());
+    assertFalse(restoredSubSample1.getDeleted());
     assertNull(restoredSubSample1.getDeletedDate());
     assertTrue(restoredSubSample1.getParentContainer().isWorkbench());
     // should also undelete parent sample
     sampleWithDeletedSubSamples = sampleApiMgr.getApiSampleById(createdSample.getId(), testUser);
-    assertFalse(sampleWithDeletedSubSamples.isDeleted());
+    assertFalse(sampleWithDeletedSubSamples.getDeleted());
     // but just the subsample marked for undeletion, not other subsamples
     assertThat(sampleWithDeletedSubSamples.getSubSamples()).hasSize(1);
     assertEquals(
@@ -854,15 +854,15 @@ public class SubSampleApiManagerTest extends SpringTransactionalTest {
     // other subsamples stay deleted
     ApiSubSample reloadedSubSample2 =
         subSampleApiMgr.getApiSubSampleById(createdSubSample2.getId(), testUser);
-    assertTrue(reloadedSubSample2.isDeleted());
+    assertTrue(reloadedSubSample2.getDeleted());
     assertNotNull(reloadedSubSample2.getDeletedDate());
     // but 'deleted on sample deletion' flag is reset now when sample was restored
-    assertFalse(reloadedSubSample2.isDeletedOnSampleDeletion());
+    assertFalse(reloadedSubSample2.getDeletedOnSampleDeletion());
 
     // delete the only undeleted subsample
     subSampleApiMgr.markSubSampleAsDeleted(createdSubSample1.getId(), testUser, false);
     sampleWithDeletedSubSamples = sampleApiMgr.getApiSampleById(createdSample.getId(), testUser);
-    assertFalse(sampleWithDeletedSubSamples.isDeleted());
+    assertFalse(sampleWithDeletedSubSamples.getDeleted());
     assertThat(sampleWithDeletedSubSamples.getSubSamples()).isEmpty();
     assertNotNull(
         sampleWithDeletedSubSamples
@@ -886,23 +886,23 @@ public class SubSampleApiManagerTest extends SpringTransactionalTest {
 
     ApiSubSample retrievedSubSample =
         subSampleApiMgr.getApiSubSampleById(basicSubSample.getId(), testUser);
-    assertFalse(retrievedSubSample.isDeleted());
+    assertFalse(retrievedSubSample.getDeleted());
     assertNull(retrievedSubSample.getDeletedDate());
-    assertFalse(retrievedSubSample.isDeletedOnSampleDeletion());
+    assertFalse(retrievedSubSample.getDeletedOnSampleDeletion());
 
     // mark sample deleted
     sampleApiMgr.markSampleAsDeleted(basicSample.getId(), false, testUser);
 
     // retrieve sample
     ApiSample deletedSample = sampleApiMgr.getApiSampleById(basicSample.getId(), testUser);
-    assertTrue(deletedSample.isDeleted());
+    assertTrue(deletedSample.getDeleted());
 
     // subsample still present on sample listing
     assertThat(deletedSample.getSubSamples()).hasSize(1);
     ApiSubSampleInfo subSampleOfDeletedSample = deletedSample.getSubSamples().get(0);
-    assertTrue(subSampleOfDeletedSample.isDeleted());
+    assertTrue(subSampleOfDeletedSample.getDeleted());
     assertNotNull(subSampleOfDeletedSample.getDeletedDate());
-    assertTrue(subSampleOfDeletedSample.isDeletedOnSampleDeletion());
+    assertTrue(subSampleOfDeletedSample.getDeletedOnSampleDeletion());
 
     // but subsample is not listed on general listing
     currentSubSampleCount =
@@ -918,9 +918,9 @@ public class SubSampleApiManagerTest extends SpringTransactionalTest {
 
     // can be queried directly though
     retrievedSubSample = subSampleApiMgr.getApiSubSampleById(basicSubSample.getId(), testUser);
-    assertTrue(retrievedSubSample.isDeleted());
+    assertTrue(retrievedSubSample.getDeleted());
     assertNotNull(retrievedSubSample.getDeletedDate());
-    assertTrue(retrievedSubSample.isDeletedOnSampleDeletion());
+    assertTrue(retrievedSubSample.getDeletedOnSampleDeletion());
 
     // sysadmin can search subsamples too
     User sysadmin = logoutAndLoginAsSysAdmin();
