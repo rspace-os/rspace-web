@@ -10,10 +10,12 @@ import VisualContainerIllustration from "../../assets/graphics/RecordTypeGraphic
 import { allAreValid, IsInvalid, IsValid, type ValidationResult } from "../../components/ValidatingSubmitButton";
 import ContentsChips from "../../Inventory/Container/Content/ContentsChips";
 import { selectColor } from "../../util/colors";
+import { getErrorMessage } from "../../util/error";
 import * as Parsers from "../../util/parsers";
 import RsSet from "../../util/set";
 import type { _LINK, BlobUrl, Point, URL } from "../../util/types";
 import { match } from "../../util/Util";
+import { mkAlert } from "../contexts/Alert";
 import type { BarcodeAttrs } from "../definitions/Barcode";
 import { type GlobalId, type Id, inventoryRecordTypeLabels } from "../definitions/BaseRecord";
 import { type Container, cTypeToDefaultSearchView, type Location } from "../definitions/Container";
@@ -614,7 +616,18 @@ export default class ContainerModel
       await super.fetchAdditionalInfo(silent, queryParameters);
     }
     if (this.cType === "IMAGE") {
-      this.loadImageInBackground("locationsImage", { showLoading: true });
+      this.loadImageInBackground("locationsImage", {
+        showLoading: true,
+        onFailure: (error) => {
+          getRootStore().uiStore.addAlert(
+            mkAlert({
+              title: i18n.t("inventory:container.fields.locationsImage.loadFailed"),
+              message: getErrorMessage(error, i18n.t("inventory:errors.unknownReason")),
+              variant: "error",
+            }),
+          );
+        },
+      });
     }
   }
 

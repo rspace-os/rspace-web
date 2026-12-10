@@ -1651,9 +1651,13 @@ export default class InventoryBaseRecord
   /**
    * Starts loading an image without waiting for it; a failure is logged once per request.
    * With showLoading, the loading flag is raised unless the image for the current link is
-   * already on screen, so a same-link refresh does not flicker it.
+   * already on screen, so a same-link refresh does not flicker it. onFailure runs once per
+   * failed request, and only while that request is still the latest for the field.
    */
-  loadImageInBackground(name: ImageName, { showLoading = false }: { showLoading?: boolean } = {}): void {
+  loadImageInBackground(
+    name: ImageName,
+    { showLoading = false, onFailure }: { showLoading?: boolean; onFailure?: (error: unknown) => void } = {},
+  ): void {
     if (showLoading) {
       const link = this._links[name];
       this.setImageLoading(name, Boolean(link) && this.appliedImageLink[name] !== link);
@@ -1664,6 +1668,7 @@ export default class InventoryBaseRecord
     request.handled = true;
     void request.promise.catch((error: unknown) => {
       console.warn(`Could not load ${name} for ${this.globalId ?? "UNKNOWN"}`, error);
+      if (onFailure && this.imageRequests[name] === request) onFailure(error);
     });
   }
 
