@@ -274,14 +274,18 @@ group membership must say so in the same transaction, preferably before
 the change:
 
 - `IPermissionUtils.notifyUserOrGroupToRefreshCache(userOrGroup)` for the
-  affected user, or every current member of a group. Members who leave a
-  group must be notified individually.
+  affected user, or a group. For a group the change is recorded for the
+  group itself as well as its current members, so a user who joins while
+  the change is in progress is also reloaded. Members who leave a group
+  must be notified individually.
 - `IPermissionUtils.refreshCache()` when the affected user is the current
   subject.
 
 `AuthorizationCacheVersions` then keeps the change private to the writing
 transaction (which sees its own change) and publishes it when the
-transaction commits or rolls back. The affected users' next permission
+transaction commits or rolls back. Keep the change and its notification in
+one transactional service call: a notification made outside the
+transaction that saves the change is published before the change commits. The affected users' next permission
 check, in any request and any realm, reloads their authorisation info. A
 change that is not reported this way is only seen once the cached entry
 expires (121 s after it was loaded). See the `AuthorizationCacheVersions`

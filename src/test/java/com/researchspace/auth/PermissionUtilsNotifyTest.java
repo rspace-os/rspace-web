@@ -2,6 +2,7 @@ package com.researchspace.auth;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.researchspace.model.Group;
@@ -94,6 +95,19 @@ class PermissionUtilsNotifyTest {
   }
 
   @Test
+  void groupNotificationIsRecordedForTheGroupToo() {
+    Group group = new Group();
+    group.setId(42L);
+    group.addMember(reader, RoleInGroup.DEFAULT);
+    tx.executeWithoutResult(
+        s -> {
+          permissionUtils.notifyUserOrGroupToRefreshCache(group);
+          assertTrue(versions.currentTx().changedGroups.contains(42L));
+        });
+    assertTrue(versions.publishedGroupVersion(42L) > 0);
+  }
+
+  @Test
   void flagConsumedBeforeCommitIsRaisedAgainOnPublication() {
     tx.executeWithoutResult(
         s -> {
@@ -104,7 +118,7 @@ class PermissionUtilsNotifyTest {
     assertTrue(permissionUtils.refreshCacheIfNotified());
   }
 
-  /** Astra r2 finding 4: a notification that lands while the flag is being consumed is kept. */
+  /** A notification that lands while the flag is being consumed is kept. */
   @Test
   void notificationDuringRefreshIsNotLost() {
     permissionUtils.onClear =
@@ -123,7 +137,7 @@ class PermissionUtilsNotifyTest {
     tx.executeWithoutResult(
         s -> {
           permissionUtils.refreshCache();
-          assertTrue(versions.currentTx().hasChanged("reader"));
+          assertTrue(versions.currentTx().changedUsers.contains("reader"));
         });
     assertEquals(1, permissionUtils.clears);
     assertEquals(List.of(Set.of("reader")), publications);
@@ -136,7 +150,7 @@ class PermissionUtilsNotifyTest {
     tx.executeWithoutResult(
         s -> {
           assertTrue(permissionUtils.refreshCacheIfNotified());
-          assertFalse(versions.currentTx().hasChanged("reader"));
+          assertNull(versions.currentTx().changedUsers);
         });
     assertEquals(1, permissionUtils.clears);
     assertTrue(publications.isEmpty());

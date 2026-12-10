@@ -16,7 +16,6 @@ import org.apache.shiro.authc.AuthenticationException;
 import org.apache.shiro.authc.AuthenticationInfo;
 import org.apache.shiro.authc.AuthenticationToken;
 import org.apache.shiro.authz.AuthorizationInfo;
-import org.apache.shiro.authz.SimpleAuthorizationInfo;
 import org.apache.shiro.cache.Cache;
 import org.apache.shiro.cache.CacheManager;
 import org.apache.shiro.realm.AuthorizingRealm;
@@ -107,7 +106,7 @@ public class RSpaceRealm extends AuthorizingRealm {
     log.info("Reloading authorisation info for {} from realm {}", username, getName());
     User user = userMgr.getUserByUsername(username, true);
 
-    SimpleAuthorizationInfo info = new SimpleAuthorizationInfo();
+    UserAuthorizationInfo info = new UserAuthorizationInfo();
     for (Role role : user.getRoles()) {
       info.addRole(role.getName());
       info.addObjectPermissions(role.getPermissions());
@@ -122,6 +121,7 @@ public class RSpaceRealm extends AuthorizingRealm {
                 .collect(Collectors.toList()),
             ","));
     info.addObjectPermissions(user.getAllPermissions(false, true));
+    user.getUserGroups().forEach(ug -> info.addGroupId(ug.getGroup().getId()));
     long membershipCount = groupMgr.countByUserId(user.getId());
     log.debug("Counted {} usergroups for {}", membershipCount, username);
     if (user.getUserGroups().size() != membershipCount) {
@@ -131,6 +131,7 @@ public class RSpaceRealm extends AuthorizingRealm {
           membershipCount);
       log.info("Adding in extra permissions");
       for (UserGroup ug : groupMgr.findByUserId(user.getId())) {
+        info.addGroupId(ug.getGroup().getId());
         info.addObjectPermissions(ug.getPermissions());
         info.addObjectPermissions(ug.getGroup().getPermissions());
       }

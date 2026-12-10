@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.researchspace.model.User;
@@ -40,8 +41,10 @@ import org.junit.jupiter.api.Test;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.TransactionExecution;
 import org.springframework.transaction.TransactionExecutionListener;
+import org.springframework.transaction.TransactionSystemException;
 import org.springframework.transaction.support.AbstractPlatformTransactionManager;
 import org.springframework.transaction.support.DefaultTransactionStatus;
+import org.springframework.transaction.support.ResourceHolderSupport;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -170,6 +173,7 @@ class RSpaceRealmVersionTest {
     volatile CountDownLatch readDone;
     volatile CountDownLatch resume;
     volatile Runnable afterEachRead;
+    final Map<String, Long> groupOf = new ConcurrentHashMap<>();
 
     TestRealm(Db db) {
       this.db = db;
@@ -191,7 +195,8 @@ class RSpaceRealmVersionTest {
       if (hook != null) {
         hook.run();
       }
-      SimpleAuthorizationInfo info = new SimpleAuthorizationInfo();
+      UserAuthorizationInfo info = new UserAuthorizationInfo();
+      info.addGroupId(groupOf.get(username));
       if (has) {
         info.addStringPermission(PERM);
         info.addObjectPermission(RECORD_READ);
@@ -304,18 +309,18 @@ class RSpaceRealmVersionTest {
     assertTrue(check("alice"));
     changeCommitted("alice", false);
     CountDownLatch start = new CountDownLatch(1);
-    Future<?>[] readers = new Future<?>[4];
-    for (int i = 0; i < readers.length; i++) {
-      readers[i] =
+    List<Future<Boolean>> readers = new ArrayList<>();
+    for (int i = 0; i < 4; i++) {
+      readers.add(
           pool.submit(
               () -> {
                 await(start);
                 return check("alice");
-              });
+              }));
     }
     start.countDown();
-    for (Future<?> f : readers) {
-      assertEquals(false, f.get(10, TimeUnit.SECONDS));
+    for (Future<Boolean> f : readers) {
+      assertFalse(f.get(10, TimeUnit.SECONDS));
     }
   }
 
@@ -327,17 +332,20 @@ class RSpaceRealmVersionTest {
     realm.readDone = readDone;
     realm.resume = resume;
     Future<Boolean> inFlight = pool.submit(() -> check("alice"));
-    await(readDone);
-    db.write("alice", false);
-    versions.recordChange(List.of("alice")); // no transaction: published at once
-    assertFalse(check("alice"));
-    resume.countDown();
+    try {
+      await(readDone);
+      db.write("alice", false);
+      versions.recordChange(List.of("alice")); // no transaction: published at once
+      assertFalse(check("alice"));
+    } finally {
+      resume.countDown();
+    }
     // its stamp predates the publication, so it retries and returns the current entry
     assertFalse(inFlight.get(10, TimeUnit.SECONDS));
     assertFalse(check("alice"));
   }
 
-  /** Fable r2 finding 1 ordering: read, revoke commits, first check, next transaction. */
+  /** A snapshot is taken, a revoke commits, then the first check and the next transaction run. */
   @Test
   void snapshotTakenBeforeRevokeIsNeverSharedAsFresh() throws Exception {
     db.write("alice", true);
@@ -355,7 +363,7 @@ class RSpaceRealmVersionTest {
             });
     assertEquals(1, realm.loads.get());
     assertFalse(check("alice"));
-    assertFalse(Boolean.TRUE.equals(tx().execute(s -> check("alice"))));
+    assertFalse(tx().execute(s -> check("alice")));
   }
 
   @Test
@@ -392,10 +400,13 @@ class RSpaceRealmVersionTest {
                           await(othersChecked);
                           return own;
                         }));
-    await(written);
-    assertFalse(check("alice"));
-    assertFalse(Boolean.TRUE.equals(tx().execute(s -> check("alice"))));
-    othersChecked.countDown();
+    try {
+      await(written);
+      assertFalse(check("alice"));
+      assertFalse(tx().execute(s -> check("alice")));
+    } finally {
+      othersChecked.countDown();
+    }
     assertTrue(writer.get(10, TimeUnit.SECONDS));
     assertTrue(check("alice"));
   }
@@ -444,14 +455,14 @@ class RSpaceRealmVersionTest {
                   .executeWithoutResult(
                       inner -> {
                         assertNotSame(outerState, versions.currentTx());
-                        assertFalse(versions.currentTx().hasChanged("bob"));
+                        assertNull(versions.currentTx().changedUsers);
                         db.write("carol", true);
                         versions.recordChange(List.of("carol"));
                       });
               // inner published on its own completion, outer's change still pending
               assertTrue(versions.publishedVersion("carol") > 0);
               assertEquals(0, versions.publishedVersion("bob"));
-              assertEquals(outerState, versions.currentTx());
+              assertSame(outerState, versions.currentTx());
             });
     assertEquals(2, begins.get());
     assertTrue(versions.publishedVersion("bob") > versions.publishedVersion("carol"));
@@ -506,25 +517,31 @@ class RSpaceRealmVersionTest {
     assertEquals(AuthorizationCacheVersions.MAX_LOADS + 1, realm.loads.get());
   }
 
-  /** Fable r3 finding 2: a reader keeps working while changes for it are published in a loop. */
+  /** A reader keeps working while changes for it are published in a loop. */
   @Test
   void burstOfPublicationsNeverFailsAChangeAndEndsCurrent() throws Exception {
     db.write("alice", true);
     CountDownLatch done = new CountDownLatch(1);
+    CountDownLatch published = new CountDownLatch(1);
     Future<?> publisher =
         pool.submit(
             () -> {
               while (done.getCount() > 0) {
                 versions.recordChange(List.of("alice"));
+                published.countDown();
               }
             });
-    for (int i = 0; i < 2_000; i++) {
-      assertTrue(check("alice"));
+    try {
+      await(published);
+      for (int i = 0; i < 2_000; i++) {
+        assertTrue(check("alice"));
+      }
+      db.write("alice", false);
+      versions.recordChange(List.of("alice"));
+    } finally {
+      done.countDown();
+      publisher.get(10, TimeUnit.SECONDS);
     }
-    db.write("alice", false);
-    versions.recordChange(List.of("alice"));
-    done.countDown();
-    publisher.get(10, TimeUnit.SECONDS);
     assertFalse(check("alice"));
   }
 
@@ -539,7 +556,7 @@ class RSpaceRealmVersionTest {
     assertFalse(other.isPermitted(principals("alice", "other"), PERM));
   }
 
-  /** Fable r3 finding 3: a check between a write and its notification is evicted on notify. */
+  /** A check between a write and its notification is evicted when the change is recorded. */
   @Test
   void checkBetweenWriteAndNotifyIsEvictedWhenTheChangeIsRecorded() throws Exception {
     db.write("alice", false);
@@ -569,15 +586,46 @@ class RSpaceRealmVersionTest {
   }
 
   /**
-   * Fable r3 finding 1: a synchronization that runs after ours in {@code afterCompletion} (as
-   * {@code @TransactionalEventListener} does) can look up and record changes. The change is
-   * published at once, what it loads is not shared, nothing stays bound, and the next transaction
-   * on the thread begins normally.
+   * A synchronization that runs in {@code afterCommit} (commit callbacks such as the one {@code
+   * CommunicationManagerImpl} registers) sees the transaction's changes published and a completed
+   * state: its load is neither shared nor kept, and its own change publishes at once.
    */
   @Test
-  void lookupsAndChangesInTheCompletionPhase() {
+  void lookupsAndChangesInTheAfterCommitPhase() {
     db.write("alice", true);
-    List<Boolean> seen = new ArrayList<>();
+    List<Object> seen = new ArrayList<>();
+    tx().executeWithoutResult(
+            s -> {
+              versions.recordChange(List.of("carol"));
+              TransactionSynchronizationManager.registerSynchronization(
+                  new TransactionSynchronization() {
+                    @Override
+                    public void afterCommit() {
+                      seen.add(versions.currentTx().completed);
+                      seen.add(versions.publishedVersion("carol") > 0);
+                      seen.add(check("alice"));
+                      versions.recordChange(List.of("bob"));
+                      seen.add(versions.publishedVersion("bob") > 0);
+                      seen.add(versions.currentTx().privateInfos == null);
+                    }
+                  });
+            });
+    // asserted here: Spring catches and logs whatever a completion callback throws
+    assertEquals(List.of(true, true, true, true, true), seen);
+    assertTrue(TransactionSynchronizationManager.getResourceMap().isEmpty());
+    assertTrue(check("alice"));
+    assertEquals(2, realm.loads.get(), "the after-commit load was shared");
+  }
+
+  /**
+   * A synchronization that runs after ours in {@code afterCompletion} (as {@code
+   * @TransactionalEventListener} does) finds no state: the change is already published, its load
+   * is not shared, its own change publishes at once, and the next transaction begins normally.
+   */
+  @Test
+  void lookupsAndChangesInTheAfterCompletionPhase() {
+    db.write("alice", true);
+    List<Object> seen = new ArrayList<>();
     tx().executeWithoutResult(
             s -> {
               versions.recordChange(List.of("carol"));
@@ -585,56 +633,136 @@ class RSpaceRealmVersionTest {
                   new TransactionSynchronization() {
                     @Override
                     public void afterCompletion(int status) {
-                      assertTrue(versions.currentTx().completed);
-                      assertTrue(versions.publishedVersion("carol") > 0);
+                      seen.add(versions.currentTx() == null);
+                      seen.add(versions.publishedVersion("carol") > 0);
                       seen.add(check("alice"));
                       versions.recordChange(List.of("bob"));
                     }
                   });
             });
-    assertEquals(List.of(true), seen);
+    assertEquals(List.of(true, true, true), seen);
     assertTrue(versions.publishedVersion("bob") > versions.publishedVersion("carol"));
     assertTrue(TransactionSynchronizationManager.getResourceMap().isEmpty());
     assertTrue(check("alice"));
     assertEquals(2, realm.loads.get(), "the completion-phase load was shared");
     long published = versions.publishedVersion("bob");
+    List<Object> next = new ArrayList<>();
     tx().executeWithoutResult(
             s -> {
-              assertFalse(versions.currentTx().completed);
-              assertTrue(versions.currentTx().beginEpoch >= published);
+              next.add(versions.currentTx().completed);
+              next.add(versions.currentTx().beginEpoch >= published);
             });
+    assertEquals(List.of(false, true), next);
   }
 
-  /** A REQUIRES_NEW begun in the completion phase gets its own state; the completed one returns. */
+  /** A REQUIRES_NEW begun in the completion phase gets its own state, and nothing stays bound. */
   @Test
-  void transactionBegunInTheCompletionPhaseRestoresTheCompletedState() {
+  void transactionBegunInTheCompletionPhaseGetsItsOwnState() {
+    List<Object> seen = new ArrayList<>();
     tx().executeWithoutResult(
             s ->
                 TransactionSynchronizationManager.registerSynchronization(
                     new TransactionSynchronization() {
                       @Override
                       public void afterCompletion(int status) {
-                        AuthorizationCacheVersions.TxState completed = versions.currentTx();
                         requiresNew()
                             .executeWithoutResult(
                                 inner -> {
-                                  assertNotSame(completed, versions.currentTx());
-                                  assertFalse(versions.currentTx().completed);
+                                  seen.add(versions.currentTx().beginKnown);
+                                  seen.add(versions.currentTx().completed);
                                   versions.recordChange(List.of("dave"));
                                 });
-                        assertTrue(versions.publishedVersion("dave") > 0);
-                        assertSame(completed, versions.currentTx());
+                        seen.add(versions.publishedVersion("dave") > 0);
                       }
                     }));
+    assertEquals(List.of(true, false, true), seen);
     assertEquals(2, begins.get());
     assertTrue(TransactionSynchronizationManager.getResourceMap().isEmpty());
+  }
+
+  /**
+   * A commit that fails before {@code doCommit} skips the listener's {@code afterCommit}, but
+   * {@code afterCompletion} still runs: the change is published and nothing stays bound.
+   */
+  @Test
+  void commitFailingBeforeDoCommitLeavesNothingBound() {
+    long before = versions.epoch();
+    assertThrows(
+        TransactionSystemException.class,
+        () ->
+            tx().executeWithoutResult(
+                    s -> {
+                      versions.recordChange(List.of("erin"));
+                      TransactionSynchronizationManager.registerSynchronization(
+                          new TransactionSynchronization() {
+                            @Override
+                            public void beforeCommit(boolean readOnly) {
+                              throw new TransactionSystemException("before commit");
+                            }
+                          });
+                    }));
+    assertTrue(TransactionSynchronizationManager.getResourceMap().isEmpty());
+    assertTrue(versions.publishedVersion("erin") > before);
+    assertNull(versions.currentTx());
+  }
+
+  /**
+   * A revoke that resolved a group's members before another user joined still reaches that user:
+   * the change is recorded for the group, and the joiner's entry was loaded with the group.
+   */
+  @Test
+  void groupChangeReachesAMemberWhoJoinedAfterMembersWereResolved() throws Exception {
+    long groupId = 7L;
+    CountDownLatch resolved = new CountDownLatch(1);
+    CountDownLatch joined = new CountDownLatch(1);
+    Future<?> revoke =
+        pool.submit(
+            () ->
+                tx().executeWithoutResult(
+                        s -> {
+                          // members resolved now: alice is not one of them yet
+                          versions.recordChange(List.of("bob"), List.of(groupId));
+                          resolved.countDown();
+                          await(joined);
+                          db.write("alice", false); // the group's grant is removed
+                        }));
+    try {
+      await(resolved);
+      // alice joins in her own committed transaction, then reads the group's grant
+      realm.groupOf.put("alice", groupId);
+      db.write("alice", true);
+      versions.recordChange(List.of("alice"));
+      assertTrue(check("alice"));
+    } finally {
+      joined.countDown();
+    }
+    revoke.get(10, TimeUnit.SECONDS);
+    assertTrue(versions.publishedGroupVersion(groupId) > versions.publishedVersion("alice"));
+    assertFalse(check("alice"));
+    assertEquals(2, realm.loads.get());
+  }
+
+  /** Inside the writing transaction, a shared entry built from a changed group is not served. */
+  @Test
+  void writerDoesNotServeASharedEntryBuiltFromAGroupItChanged() {
+    realm.groupOf.put("alice", 7L);
+    db.write("alice", true);
+    assertTrue(check("alice"));
+    List<Boolean> seen = new ArrayList<>();
+    tx().executeWithoutResult(
+            s -> {
+              versions.recordChange(List.of(), List.of(7L));
+              db.write("alice", false);
+              seen.add(check("alice"));
+            });
+    assertEquals(List.of(false), seen);
   }
 
   @Test
   void beginNeverThrowsOnALeftoverState() {
     TransactionSynchronizationManager.bindResource(
         AuthorizationCacheVersions.class.getName() + ".txState",
-        new AuthorizationCacheVersions.TxState(0, true, null, null));
+        new AuthorizationCacheVersions.TxState(0, true, null));
     try {
       assertDoesNotThrow(
           () -> tx().executeWithoutResult(s -> assertTrue(versions.currentTx().beginEpoch >= 0)));
@@ -649,13 +777,47 @@ class RSpaceRealmVersionTest {
   void stateLeftBoundOutsideATransactionIsDiscarded() {
     TransactionSynchronizationManager.bindResource(
         AuthorizationCacheVersions.class.getName() + ".txState",
-        new AuthorizationCacheVersions.TxState(0, true, null, null));
+        new AuthorizationCacheVersions.TxState(0, true, null));
     assertNull(versions.currentTx());
     assertTrue(TransactionSynchronizationManager.getResourceMap().isEmpty());
   }
 
+  /** A completed transaction's session left bound without the transaction flags is not shared. */
+  @Test
+  void loadWithASessionBoundButNoTransactionIsNotShared() {
+    Object key = new Object();
+    TransactionSynchronizationManager.bindResource(key, new ResourceHolderSupport() {});
+    try {
+      db.write("alice", true);
+      assertTrue(check("alice"));
+      assertTrue(check("alice"));
+      assertEquals(2, realm.loads.get());
+    } finally {
+      TransactionSynchronizationManager.unbindResource(key);
+    }
+    assertTrue(check("alice"));
+    assertTrue(check("alice"));
+    assertEquals(3, realm.loads.get());
+  }
+
+  /** A completed state left bound (its afterCompletion never ran) is not served outside one. */
+  @Test
+  void completedStateLeftBoundOutsideATransactionIsDiscarded() throws Exception {
+    db.write("alice", true);
+    AuthorizationCacheVersions.TxState completed =
+        new AuthorizationCacheVersions.TxState(0, true, null);
+    completed.complete();
+    TransactionSynchronizationManager.bindResource(
+        AuthorizationCacheVersions.class.getName() + ".txState", completed);
+    assertNull(versions.currentTx());
+    assertTrue(TransactionSynchronizationManager.getResourceMap().isEmpty());
+    assertTrue(check("alice"));
+    changeCommitted("alice", false);
+    assertFalse(check("alice"));
+  }
+
   /**
-   * Fable r1 finding 1 and Astra r3 finding 4: {@code PermissionUtils.filter} drops an item whose
+   * {@code PermissionUtils.filter} drops an item whose
    * grant was revoked once the change is published. The other item has no grant and no ACL entry
    * for the reader, so the realm's answer is the final decision.
    */

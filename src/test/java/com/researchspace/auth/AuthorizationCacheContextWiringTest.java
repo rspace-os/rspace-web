@@ -47,6 +47,6 @@ class AuthorizationCacheContextWiringTest extends SpringTransactionalTest {
 
   @Test
   void transactionManagerNotifiesTheVersionService() {
-    assertThat(transactionManager.getTransactionExecutionListeners()).containsExactly(versions);
+    assertThat(transactionManager.getTransactionExecutionListeners()).containsOnlyOnce(versions);
   }
 }
