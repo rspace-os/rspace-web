@@ -363,7 +363,7 @@ class RSpaceRealmVersionTest {
             });
     assertEquals(1, realm.loads.get());
     assertFalse(check("alice"));
-    assertFalse(tx().execute(s -> check("alice")));
+    assertFalse(tx().<Boolean>execute(s -> check("alice")));
   }
 
   @Test
@@ -403,7 +403,7 @@ class RSpaceRealmVersionTest {
     try {
       await(written);
       assertFalse(check("alice"));
-      assertFalse(tx().execute(s -> check("alice")));
+      assertFalse(tx().<Boolean>execute(s -> check("alice")));
     } finally {
       othersChecked.countDown();
     }
