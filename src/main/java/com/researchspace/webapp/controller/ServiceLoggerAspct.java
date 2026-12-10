@@ -79,8 +79,11 @@ public class ServiceLoggerAspct {
     long start = System.currentTimeMillis();
 
     String methodName = jp.getSignature().getName();
-    String methodInfoStringForLogging = methodInfo(jp, methodName);
-    log.debug(methodInfoStringForLogging);
+    String methodInfoStringForLogging = null;
+    if (log.isDebugEnabled()) {
+      methodInfoStringForLogging = methodInfo(jp, methodName);
+      log.debug(methodInfoStringForLogging);
+    }
 
     Object rc = jp.proceed();
     long elapsedTime = System.currentTimeMillis() - start;
@@ -89,6 +92,9 @@ public class ServiceLoggerAspct {
         "ServiceLogger.profile(): Method [{}] execution time: {} ms.", methodName, elapsedTime);
 
     if (elapsedTime > slowTransactionTimeThreshold) {
+      if (methodInfoStringForLogging == null) {
+        methodInfoStringForLogging = methodInfo(jp, methodName);
+      }
       log.warn(
           "Execution time longer than {} ms ({} ms). {}",
           slowTransactionTimeThreshold,
