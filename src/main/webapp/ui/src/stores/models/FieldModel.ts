@@ -416,8 +416,16 @@ export default class FieldModel implements Field {
     if (!condition.isOk) return condition;
     // a hidden field keeps its value, and the server still checks a changed value's format (RPD-339)
     if (this.owner.isFieldHidden?.(this)) {
-      if (!this.error) return IsValid();
       const source = this.nearestShownSource;
+      // the link editor keeps an unapplied edit while hidden, and saving must not drop it unnoticed
+      if (this.type === "link" && this.linkEditInProgress) {
+        return IsInvalid(
+          source
+            ? i18n.t("inventory:fields.hiddenLinkEditInProgressWithSource", { field: this.name, source: source.name })
+            : i18n.t("inventory:fields.hiddenLinkEditInProgress", { field: this.name }),
+        );
+      }
+      if (!this.error) return IsValid();
       return IsInvalid(
         source
           ? i18n.t("inventory:fields.hiddenFieldInvalidWithSource", { field: this.name, source: source.name })
