@@ -80,17 +80,20 @@ public final class LegacyFormFieldDTOs {
   }
 
   /**
-   * Prepares a legacy DTO read from JSON for validation. Radio and choice DTOs carry the name twice
-   * (their validators check {@code fieldName}, the copy into the field uses {@code name}), so
-   * whichever is blank is filled from the other. Absent yes/no flags mean no.
+   * Prepares a legacy DTO read from JSON for validation. Radio and choice DTOs carry the name
+   * twice: their validators check {@code fieldName}, but the copy into the field persists {@code
+   * name}. So both are set to the name that will be persisted ({@code name}, or {@code fieldName}
+   * when {@code name} is blank), and the validator checks that one. Absent yes/no flags mean no.
    */
   public static void normalise(Object source) {
     if (source instanceof RadioFieldDTO<?> radio) {
-      radio.setFieldName(firstNonBlank(radio.getFieldName(), radio.getName()));
-      radio.setName(firstNonBlank(radio.getName(), radio.getFieldName()));
+      String name = firstNonBlank(radio.getName(), radio.getFieldName());
+      radio.setName(name);
+      radio.setFieldName(name);
     } else if (source instanceof ChoiceFieldDTO<?> choice) {
-      choice.setFieldName(firstNonBlank(choice.getFieldName(), choice.getName()));
-      choice.setName(firstNonBlank(choice.getName(), choice.getFieldName()));
+      String name = firstNonBlank(choice.getName(), choice.getFieldName());
+      choice.setName(name);
+      choice.setFieldName(name);
       choice.setMultipleChoice(firstNonBlank(choice.getMultipleChoice(), "no"));
     }
   }
