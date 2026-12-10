@@ -5,15 +5,19 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.researchspace.dao.FieldFormDao;
 import com.researchspace.model.dtos.AbstractFormFieldDTO;
+import com.researchspace.model.dtos.DateFieldDTO;
 import com.researchspace.model.dtos.FormFieldSaveItem;
 import com.researchspace.model.dtos.FormFieldSource;
 import com.researchspace.model.dtos.LegacyFormFieldDTOs;
+import com.researchspace.model.dtos.TimeFieldDTO;
 import com.researchspace.model.field.ChoiceFieldForm;
+import com.researchspace.model.field.DateFieldForm;
 import com.researchspace.model.field.ElnFieldRules;
 import com.researchspace.model.field.FieldForm;
 import com.researchspace.model.field.FieldType;
 import com.researchspace.model.field.FieldUtils;
 import com.researchspace.model.field.RadioFieldForm;
+import com.researchspace.model.field.TimeFieldForm;
 import com.researchspace.model.field.rule.FieldDisplayRule;
 import com.researchspace.model.field.rule.FieldDisplayRuleValidator;
 import com.researchspace.model.field.rule.FieldDisplayRuleValidator.RuleError;
@@ -22,8 +26,10 @@ import com.researchspace.model.field.rule.FieldSnapshot;
 import com.researchspace.model.record.AbstractForm;
 import com.researchspace.service.FormFieldsValidationException;
 import com.researchspace.service.MessageSourceUtils;
+import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.Date;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -55,6 +61,9 @@ public class FormFieldListSaver {
   /** Legacy validator errors on options; re-checked here only for new or changed options. */
   private static final Set<String> OPTION_PROPERTIES = Set.of("radioValues", "choiceValues");
 
+  /** MariaDB's "record has changed since last read" and "deadlock found". */
+  private static final Set<Integer> CONCURRENT_CHANGE_ERRORS = Set.of(1020, 1213);
+
   private static final Set<String> OPTION_FORMAT_CODES =
       Set.of("form.choiceOptions.invalidFormat", "errors.maxLength");
 
@@ -80,7 +89,8 @@ public class FormFieldListSaver {
    * @param copiedFieldIds ids of draft fields copied from the published version; omitting one is an
    *     error, not a deletion
    * @return the form's active fields, in their new order
-   * @throws FormFieldsValidationException if anything in the save is invalid
+   * @throws FormFieldsValidationException if anything in the save is invalid, or another save
+   *     changed the form's fields after this transaction read them
    */
   public List<FieldForm> apply(
       AbstractForm form, List<FormFieldSaveItem> items, Set<Long> copiedFieldIds) {
@@ -91,6 +101,7 @@ public class FormFieldListSaver {
         activeById.put(field.getId(), field);
       }
     }
+    assertUnchangedSinceRead(form, activeById);
     Set<String> keysInForm = new HashSet<>(fieldFormDao.getFieldKeysForForm(form.getId()));
     Set<String> newKeys = new HashSet<>();
     Set<Long> keptIds = new HashSet<>();
@@ -205,7 +216,10 @@ public class FormFieldListSaver {
             ElnFieldRules.allowedOptions(field),
             settingsFingerprint(field),
             field.getModificationDate());
+    AbstractFormFieldDTO<?> shownBefore = LegacyFormFieldDTOs.fromFieldForm(field);
+    long[] instantsBefore = instantsOf(field);
     copySettings(source, field);
+    keepUnchangedInstants(field, shownBefore, instantsBefore, source);
     return plan;
   }
 
@@ -337,7 +351,9 @@ public class FormFieldListSaver {
         field.setModificationDate(now);
         field.setForm(form);
         field = fieldFormDao.save(field);
-        form.addFieldForm(field);
+        // Not addFieldForm: its duplicate check uses FieldForm.equals (type, position and
+        // modification time), which matches a field deleted at the same position in this save.
+        form.getFieldForms().add(field);
       } else {
         field.setModificationDate(
             plan.settingsBefore().equals(settingsFingerprint(field)) ? plan.modifiedBefore() : now);
@@ -379,6 +395,101 @@ public class FormFieldListSaver {
   private static <F extends FieldForm> void copySettings(
       FormFieldSource<F> source, FieldForm field) {
     source.copyValuesIntoFieldForm((F) field);
+  }
+
+  /**
+   * Serializes whole-list saves of a form and rejects a stale one. The save locks the form's row,
+   * so a concurrent save of the same form waits until this one commits, and then compares the
+   * active fields it read with the latest committed rows. Without this, two saves that each read
+   * the form before the other committed could each pass validation and together commit an invalid
+   * rule graph, such as a cycle. MariaDB 11.6+ (innodb_snapshot_isolation) refuses the lock itself
+   * when the row changed after this transaction's first read (error 1020); that is the same case.
+   */
+  private void assertUnchangedSinceRead(AbstractForm form, Map<Long, FieldForm> activeById) {
+    Map<Long, Long> stored;
+    try {
+      stored = fieldFormDao.lockFormAndReadActiveFieldVersions(form);
+    } catch (RuntimeException e) {
+      if (isConcurrentChange(e)) {
+        log.warn("Form {} was saved concurrently: {}", form.getId(), e.getMessage());
+        throw changedConcurrently();
+      }
+      throw e;
+    }
+    Map<Long, Long> read = new HashMap<>();
+    activeById.forEach((id, field) -> read.put(id, field.getModificationDate()));
+    if (!stored.equals(read)) {
+      log.warn("Form {} changed after this save read it; rejecting the save", form.getId());
+      throw changedConcurrently();
+    }
+  }
+
+  private FormFieldsValidationException changedConcurrently() {
+    return new FormFieldsValidationException(
+        List.of(messages.getMessage("form.errors.fieldsChangedConcurrently")));
+  }
+
+  /** MariaDB's "record has changed since last read" (1020) or "deadlock found" (1213). */
+  private static boolean isConcurrentChange(Throwable error) {
+    for (Throwable t = error; t != null; t = t.getCause()) {
+      if (t instanceof SQLException sql && CONCURRENT_CHANGE_ERRORS.contains(sql.getErrorCode())) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /** A date or time field's default, minimum and maximum as stored; null for other fields. */
+  private static long[] instantsOf(FieldForm field) {
+    if (field instanceof DateFieldForm date) {
+      return new long[] {date.getDefaultDate(), date.getMinValue(), date.getMaxValue()};
+    }
+    if (field instanceof TimeFieldForm time) {
+      return new long[] {time.getDefaultTime(), time.getMinTime(), time.getMaxTime()};
+    }
+    return null;
+  }
+
+  /**
+   * The editor shows date and time settings as text in the field's format (a day, or a time of
+   * day), and parsing that text back would move an instant stored through the forms API, for
+   * example a minimum at noon to midnight. A setting whose text and format the save left unchanged
+   * keeps its stored instant.
+   */
+  private static void keepUnchangedInstants(
+      FieldForm field, AbstractFormFieldDTO<?> shownBefore, long[] stored, Object source) {
+    if (field instanceof DateFieldForm date
+        && shownBefore instanceof DateFieldDTO<?> before
+        && source instanceof DateFieldDTO<?> after
+        && sameText(before.getDateFormat(), after.getDateFormat())) {
+      if (sameText(before.getDefaultValue(), after.getDefaultValue())) {
+        date.setDefaultDate(stored[0]);
+      }
+      if (sameText(before.getMinValue(), after.getMinValue())) {
+        date.setMinValue(stored[1]);
+      }
+      if (sameText(before.getMaxValue(), after.getMaxValue())) {
+        date.setMaxValue(stored[2]);
+      }
+    } else if (field instanceof TimeFieldForm time
+        && shownBefore instanceof TimeFieldDTO<?> before
+        && source instanceof TimeFieldDTO<?> after
+        && sameText(before.getTimeFormat(), after.getTimeFormat())) {
+      if (sameText(before.getDefaultValue(), after.getDefaultValue())) {
+        time.setDefaultTime(stored[0]);
+      }
+      if (sameText(before.getMinValue(), after.getMinValue())) {
+        time.setMinTime(stored[1]);
+      }
+      if (sameText(before.getMaxValue(), after.getMaxValue())) {
+        time.setMaxTime(stored[2]);
+      }
+    }
+  }
+
+  /** Equal text, with null read as empty. */
+  private static boolean sameText(String first, String second) {
+    return StringUtils.defaultString(first).equals(StringUtils.defaultString(second));
   }
 
   private static String label(FormFieldSaveItem item, int index) {

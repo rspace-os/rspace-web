@@ -519,6 +519,11 @@ describe("Template fields with a number source", () => {
     expect(sample.isFieldHidden(sample.fields[1])).toBe(false);
   });
 
+  it("shows a loaded number beyond double precision as stored, not as parsed", () => {
+    renderSampleFields(weightFields("9007199254740993"));
+    expect(screen.getByRole("spinbutton", { name: "Weight" })).toHaveAttribute("value", "9007199254740993");
+  });
+
   it("reads loaded numbers, and typed text that is not a number, from the record's current content", () => {
     const sample = makeMockSample({ fields: weightFields("2.5") });
     expect(sample.isFieldHidden(sample.fields[1])).toBe(false);

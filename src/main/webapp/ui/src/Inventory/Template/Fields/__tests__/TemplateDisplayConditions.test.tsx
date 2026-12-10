@@ -765,6 +765,37 @@ describe("Display condition drafts across saves and edit sessions", () => {
     expect(template.globalId).toBe("IT9");
   });
 
+  it("sends one create for two Retry alerts used at once, and none once the template exists", async () => {
+    const template = newGmoTemplate();
+    renderEditor(template);
+    const refused = {
+      response: { status: 400, data: { data: { validationErrors: [{ field: "name", message: "Taken" }] } } },
+    };
+    post.mockRejectedValueOnce(refused).mockRejectedValueOnce(refused);
+    for (let attempt = 0; attempt < 2; attempt++) {
+      await act(async () => {
+        await template.create().catch(() => {});
+      });
+    }
+    const [firstRetry, secondRetry] = (addAlert.mock.calls as Array<[{ retryFunction?: () => Promise<void> }]>)
+      .map(([alert]) => alert.retryFunction)
+      .filter((retry) => retry !== undefined);
+    const created = Promise.withResolvers<{ data: unknown }>();
+    post.mockReturnValueOnce(created.promise);
+
+    await act(async () => {
+      const retries = Promise.all([firstRetry(), secondRetry()]);
+      created.resolve({ data: { ...templateAttrs({ id: 9, globalId: "IT9" }), attachments: [] } });
+      await retries;
+    });
+    await act(async () => {
+      await firstRetry();
+    });
+
+    expect(post).toHaveBeenCalledTimes(3);
+    expect(template.globalId).toBe("IT9");
+  });
+
   it("drops a draft when the template's fields are replaced by new models with the same keys", async () => {
     const user = userEvent.setup();
     const template = savedGmoTemplate();

@@ -6061,9 +6061,10 @@ components:
       type: object
       nullable: true
       description: |
-        Shows the field only when another radio or choice field of the same template meets a
-        condition; null when the field is always shown. A hidden field keeps its value, which is
-        still returned by the API, and a mandatory field is only required while it is shown.
+        Shows the field only when another field of the same template meets a condition; null when
+        the field is always shown. The source can be a radio, choice, plain text (`string`) or
+        number field. A hidden field keeps its value, which is still returned by the API, and a
+        mandatory field is only required while it is shown.
 
         Rules are written on template fields and copied to samples and instruments when they are
         created or updated to the latest template version. When updating a template field, omit
@@ -6080,7 +6081,7 @@ components:
       properties:
         sourceFieldKey:
           type: string
-          description: The `fieldKey` of the radio or choice field the condition reads.
+          description: The `fieldKey` of the radio, choice, plain text or number field the condition reads.
         operator:
           type: string
           enum:
@@ -6088,15 +6089,37 @@ components:
             - IS_NONE_OF
             - HAS_VALUE
             - HAS_NO_VALUE
+            - EQUALS
+            - NOT_EQUALS
+            - CONTAINS
+            - LESS_THAN
+            - AT_MOST
+            - GREATER_THAN
+            - AT_LEAST
           description: |
-            `IS_ANY_OF`: at least one selected option is in `values`. `IS_NONE_OF`: no selected
-            option is in `values` (true when nothing is selected). `HAS_VALUE`: at least one option
-            is selected. `HAS_NO_VALUE`: nothing is selected.
+            Each operator applies to some source types only; any other combination is rejected.
+
+            - Radio and choice sources: `IS_ANY_OF` (at least one selected option is in `values`),
+              `IS_NONE_OF` (no selected option is in `values`; true when nothing is selected),
+              `HAS_VALUE` (an option is selected) and `HAS_NO_VALUE` (nothing is selected).
+            - Plain text sources: `HAS_VALUE` and `HAS_NO_VALUE` (whether the text is blank),
+              `EQUALS`, `NOT_EQUALS` and `CONTAINS`. Text is compared ignoring case and leading or
+              trailing whitespace. `NOT_EQUALS` is true for blank text.
+            - Number sources: `HAS_VALUE` and `HAS_NO_VALUE`, `EQUALS`, `NOT_EQUALS`, `LESS_THAN`,
+              `AT_MOST` (less than or equal), `GREATER_THAN` and `AT_LEAST` (greater than or
+              equal). A blank value, or one that is not a number, fails every comparison except
+              `NOT_EQUALS`.
         values:
           type: array
+          maxItems: 1000
           description: |
-            Options of the source field. Required and non-empty for `IS_ANY_OF` and `IS_NONE_OF`;
-            must be absent for `HAS_VALUE` and `HAS_NO_VALUE`.
+            - `IS_ANY_OF` and `IS_NONE_OF`: options of the source field, at least one and no
+              duplicates.
+            - `HAS_VALUE` and `HAS_NO_VALUE`: must be absent or empty.
+            - Every other operator: exactly one value to compare with, not blank. For a number
+              source it must be a number, such as `5`, `-1.5` or `1e3`.
+
+            The stored rule must not exceed 32768 characters.
           items:
             type: string
       example:
