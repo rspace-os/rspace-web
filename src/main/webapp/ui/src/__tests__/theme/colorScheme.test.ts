@@ -73,6 +73,7 @@ function resetPage() {
   window.localStorage.clear();
   delete (window as Window & { rsDarkMode?: unknown }).rsDarkMode;
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
   vi.resetModules();
   document.documentElement.className = "";
 }
@@ -366,6 +367,26 @@ describe("AMOLED", () => {
 
     expect(document.documentElement).toHaveClass("dark");
     expect(document.documentElement).toHaveClass("amoled");
+  });
+
+  it("waits for legacy dark stylesheets when the system preference changes", async () => {
+    store("system", "dark");
+    const { initColorMode } = await loadOnDarkModePage();
+    const preference = Object.assign(new EventTarget(), { matches: false });
+    vi.stubGlobal("matchMedia", () => preference);
+    initColorMode();
+    const pending: Array<() => void> = [];
+    (window as Window & { rsDarkMode?: unknown }).rsDarkMode = {
+      whenReady: (_mode: string, callback: () => void) => pending.push(callback),
+    };
+
+    preference.matches = true;
+    preference.dispatchEvent(new Event("change"));
+    expect(document.documentElement).toHaveClass("light");
+    expect(pending).toHaveLength(1);
+    for (const callback of pending) callback();
+
+    expect(document.documentElement).toHaveClass("dark");
   });
 
   it("shows the latest choice even when an earlier one finishes loading later", async () => {
