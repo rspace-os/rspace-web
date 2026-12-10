@@ -716,29 +716,13 @@ function TagsComboboxContent<
               return;
             }
 
+            const isAllowedOption = (tag: InternalTag) => isAllowed(checkInternalTag(tag, { enforceOntologies }));
+
             // focus next allowed tag; do nothing if there are no more
             if (key === "ArrowDown") {
-              let newIndex = keyboardFocusIndex ?? -1;
-              do {
-                newIndex++;
-                if (
-                  newIndex === tags.length - 1 &&
-                  !isAllowed(
-                    checkInternalTag(sortedOptions[newIndex], {
-                      enforceOntologies,
-                    }),
-                  )
-                ) {
-                  newIndex = keyboardFocusIndex ?? 0;
-                  break;
-                }
-              } while (
-                !isAllowed(
-                  checkInternalTag(sortedOptions[newIndex], {
-                    enforceOntologies,
-                  }),
-                )
-              );
+              const after = keyboardFocusIndex ?? -1;
+              const newIndex = sortedOptions.findIndex((tag, i) => i > after && isAllowedOption(tag));
+              if (newIndex === -1) return;
               setKeyboardFocusIndex(newIndex);
               listRef.current?.scrollToRow({ index: newIndex });
               return;
@@ -746,27 +730,9 @@ function TagsComboboxContent<
 
             // focus previous allowed tag; do nothing if on first allowed
             if (key === "ArrowUp") {
-              let newIndex = keyboardFocusIndex ?? tags.length;
-              do {
-                newIndex--;
-                if (
-                  newIndex === 0 &&
-                  !isAllowed(
-                    checkInternalTag(sortedOptions[newIndex], {
-                      enforceOntologies,
-                    }),
-                  )
-                ) {
-                  newIndex = keyboardFocusIndex ?? 0;
-                  break;
-                }
-              } while (
-                !isAllowed(
-                  checkInternalTag(sortedOptions[newIndex], {
-                    enforceOntologies,
-                  }),
-                )
-              );
+              const before = keyboardFocusIndex ?? sortedOptions.length;
+              const newIndex = sortedOptions.findLastIndex((tag, i) => i < before && isAllowedOption(tag));
+              if (newIndex === -1) return;
               setKeyboardFocusIndex(newIndex);
               listRef.current?.scrollToRow({ index: newIndex });
               return;

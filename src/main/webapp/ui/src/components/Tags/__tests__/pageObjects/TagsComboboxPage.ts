@@ -39,6 +39,11 @@ export class TagsComboboxPage {
     input.dispatchEvent(new Event("input", { bubbles: true }));
   }
 
+  /** Dispatch a keydown on the filter input, synchronously for the same reason as `filter`. */
+  pressKey(key: string): void {
+    this.filterInput.element().dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true }));
+  }
+
   /**
    * Scroll the virtualised list to the bottom and notify react-window. react-window
    * recomputes its rendered range (and fires onRowsRendered) on the container's
