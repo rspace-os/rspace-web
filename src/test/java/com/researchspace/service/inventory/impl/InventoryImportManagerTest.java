@@ -33,6 +33,7 @@ import com.researchspace.api.v1.model.ApiSampleTemplatePost;
 import com.researchspace.api.v1.model.ApiSampleWithFullSubSamples;
 import com.researchspace.api.v1.model.ApiSubSample;
 import com.researchspace.api.v1.model.ApiTagInfo;
+import com.researchspace.dao.ContainerDao;
 import com.researchspace.dao.DigitalObjectIdentifierDao;
 import com.researchspace.model.User;
 import com.researchspace.model.inventory.Container;
@@ -81,6 +82,7 @@ public class InventoryImportManagerTest extends SpringTransactionalTest {
   @Autowired private SamplesApiController samplesController;
   @Autowired private ContainersApiController containersController;
   @Autowired private ContainerApiManager containerManager;
+  @Autowired private ContainerDao containerDao;
   @Autowired private SampleApiManager sampleManager;
   @Autowired private SubSampleApiManager subSampleManager;
   @Autowired private InventoryBulkOperationHandler bulkOperationHandler;
@@ -110,6 +112,7 @@ public class InventoryImportManagerTest extends SpringTransactionalTest {
     importMgr.setSamplesController(samplesController);
     importMgr.setContainersController(containersController);
     importMgr.setContainerManager(containerManager);
+    importMgr.setContainerDao(containerDao);
     importMgr.setSampleManager(sampleManager);
     importMgr.setSubSampleManager(subSampleManager);
     importMgr.setBulkOperationHandler(bulkOperationHandler);
@@ -571,7 +574,7 @@ public class InventoryImportManagerTest extends SpringTransactionalTest {
     SamplesApiController spiedController = Mockito.spy(samplesController);
     Mockito.doThrow(new IllegalArgumentException("mocked create sample exception"))
         .when(spiedController)
-        .createNewSample(Mockito.any(), Mockito.any(), Mockito.any());
+        .createNewSample(Mockito.any(), Mockito.any(), Mockito.any(), Mockito.any());
     importMgr.setSamplesController(spiedController);
 
     // csv file with two columns and two samples
