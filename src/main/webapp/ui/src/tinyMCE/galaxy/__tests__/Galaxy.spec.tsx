@@ -1,0 +1,74 @@
+import { cleanup, render } from "@testing-library/react";
+import { HttpResponse, http } from "msw/http";
+import { afterEach, beforeEach, describe, expect, type MockInstance, test, vi } from "vitest";
+import { worker } from "@/__tests__/browserMocks";
+import Galaxy, { type AttachedRecords } from "../Galaxy";
+import { GalaxyPage } from "./pageObjects/GalaxyPage";
+
+/*
+ * Galaxy runs in a TinyMCE dialog iframe and talks to the editor in its parent
+ * window. The test iframe's parent stands in for that window.
+ */
+type EditorHost = { tinymce?: { activeEditor: typeof editor } };
+const galaxyUsedHandlers = new Set<() => void>();
+const editor = {
+  on: (eventName: string, handler: () => void) => {
+    if (eventName === "galaxy-used") galaxyUsedHandlers.add(handler);
+  },
+  off: (eventName: string, handler: () => void) => {
+    if (eventName === "galaxy-used") galaxyUsedHandlers.delete(handler);
+  },
+};
+
+const attachment = (id: string): AttachedRecords => {
+  const html = document.createElement("span");
+  html.textContent = `${id}.txt`;
+  return { id, html };
+};
+
+// numeric keys come first in object order, so the US server is listed first
+const integrationInfoHandler = http.get("/integration/integrationInfo", () =>
+  HttpResponse.json({
+    data: {
+      options: {
+        GALAXY_CONFIGURED_SERVERS: [],
+        "7": { GALAXY_ALIAS: "galaxy us server", GALAXY_URL: "https://usegalaxy.org" },
+        "8": { GALAXY_ALIAS: "galaxy eu server", GALAXY_URL: "https://usegalaxy.eu" },
+      },
+    },
+  }),
+);
+
+const uploadRequests: Array<URL> = [];
+const uploadHandler = http.post("/apps/galaxy/setUpDataInGalaxyFor", ({ request }) => {
+  uploadRequests.push(new URL(request.url));
+  return HttpResponse.json({ id: "history1", name: "Uploaded history" });
+});
+
+const galaxy = new GalaxyPage();
+let postMessageSpy: MockInstance<Window["postMessage"]>;
+
+beforeEach(() => {
+  uploadRequests.length = 0;
+  galaxyUsedHandlers.clear();
+  (window.parent as unknown as EditorHost).tinymce = { activeEditor: editor };
+  postMessageSpy = vi.spyOn(window.parent, "postMessage");
+  worker.use(integrationInfoHandler, uploadHandler);
+});
+
+afterEach(() => {
+  cleanup();
+  postMessageSpy.mockRestore();
+  delete (window.parent as unknown as EditorHost).tinymce;
+});
+
+describe("Galaxy dialog", () => {
+  test("keeps the saved server choice when it is not the first server", async () => {
+    localStorage.setItem("galaxyServerChoice", JSON.stringify("galaxy eu server"));
+    render(<Galaxy fieldId="1" recordId="2" attachedFileInfo={[attachment("first")]} />);
+
+    await expect.element(galaxy.server("galaxy eu server")).toBeChecked();
+    await expect.element(galaxy.server("galaxy us server")).not.toBeChecked();
+    expect(localStorage.getItem("galaxyServerChoice")).toBe(JSON.stringify("galaxy eu server"));
+  });
+});

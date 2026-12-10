@@ -121,7 +121,7 @@ function Galaxy({ fieldId, recordId, attachedFileInfo }: GalaxyArgs) {
           );
         }
         //could happen if properties for galaxy are changed and dont match any value in local storage or the default value given for localstorage of 'eu server'
-        if (!getGalaxyUrl()) {
+        if (!authenticatedServers.some((server) => server.GALAXY_ALIAS === targetAlias)) {
           setTargetAlias(authenticatedServers[0].GALAXY_ALIAS);
         }
       } catch (error) {
