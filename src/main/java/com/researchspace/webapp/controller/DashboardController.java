@@ -28,6 +28,7 @@ import java.util.Date;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Function;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -53,6 +54,12 @@ public class DashboardController extends BaseController {
         PaginationCriteria.createDefaultForClass(CommunicationTarget.class);
     doMessageListingAndPrepareView(model, principal, pgCrit);
     doNotificationListingAndPrepareView(model, principal, pgCrit);
+    PaginationCriteria<MessageOrRequest> sentPgCrit =
+        PaginationCriteria.createDefaultForClass(MessageOrRequest.class);
+    configurePaginationForMoR(sentPgCrit);
+    model.addAttribute(
+        "sentRequestTotal",
+        commService.getSentRequests(principal.getName(), sentPgCrit).getTotalHits());
     User user = getUserByUsername(principal.getName());
     setPublicationAllowed(model, user);
     return "dashboard/dashboard";
@@ -264,17 +271,18 @@ public class DashboardController extends BaseController {
     configurePagination(pgCrit);
     Date timeOfListing = new Date();
     ISearchResults<Notification> notificns =
-        commService.getNewNotificationsForUser(principal.getName(), pgCrit);
+        lastPageIfPastEnd(
+            pgCrit, crit -> commService.getNewNotificationsForUser(principal.getName(), crit));
+    DefaultURLPaginator paginator =
+        new DefaultURLPaginator("/dashboard/ajax/listNotifications", pgCrit);
     List<PaginationObject> paginationList =
         PaginationUtil.generatePagination(
-            notificns.getTotalPages(),
-            notificns.getPageNumber(),
-            new DefaultURLPaginator("/dashboard/ajax/listNotifications", pgCrit),
-            "ntfcn_pagelink");
+            notificns.getTotalPages(), notificns.getPageNumber(), paginator, "ntfcn_pagelink");
 
     model.addAttribute("paginationList", paginationList);
     model.addAttribute("notificationList", notificns.getResults());
     model.addAttribute("notificationTotal", notificns.getTotalHits());
+    model.addAttribute("notificationListingUrl", paginator.generateURL(notificns.getPageNumber()));
     // this is a timestamp on the search; any subsequent request from the
     // client to delete all notifications will only delete those earlier
     // than this date,
@@ -299,19 +307,20 @@ public class DashboardController extends BaseController {
   private void doMessageListingAndPrepareView(
       Model model, Principal principal, PaginationCriteria<CommunicationTarget> pgCrit) {
 
-    ISearchResults<MessageOrRequest> messages = getMessages(principal, pgCrit, null);
+    ISearchResults<MessageOrRequest> messages =
+        lastPageIfPastEnd(pgCrit, crit -> getMessages(principal, crit, null));
     Date timeOfListing = new Date();
 
+    DefaultURLPaginator paginator = new DefaultURLPaginator("/dashboard/ajax/allMessages", pgCrit);
     List<PaginationObject> paginationList =
         PaginationUtil.generatePagination(
-            messages.getTotalPages(),
-            messages.getPageNumber(),
-            new DefaultURLPaginator("/dashboard/ajax/allMessages", pgCrit),
-            "mor_pagelink");
+            messages.getTotalPages(), messages.getPageNumber(), paginator, "mor_pagelink");
 
     model.addAttribute("paginationList", paginationList);
     model.addAttribute("messages", messages.getResults());
     model.addAttribute("receivedMessageTotal", messages.getTotalHits());
+    model.addAttribute(
+        "receivedMessageListingUrl", paginator.generateURL(messages.getPageNumber()));
     model.addAttribute("JOIN_LABGROUP_REQUEST", MessageType.REQUEST_JOIN_LAB_GROUP);
     model.addAttribute("JOIN_PROJECT_GROUP_REQUEST", MessageType.REQUEST_JOIN_PROJECT_GROUP);
     // this is a timestamp on the search; any subsequent request from the
@@ -374,20 +383,38 @@ public class DashboardController extends BaseController {
     configurePaginationForMoR(pgCrit);
     Date timeOfListing = new Date();
     ISearchResults<MessageOrRequest> messages =
-        commService.getSentRequests(principal.getName(), pgCrit);
+        lastPageIfPastEnd(pgCrit, crit -> commService.getSentRequests(principal.getName(), crit));
+    DefaultURLPaginator paginator =
+        new DefaultURLPaginator("/dashboard/ajax/listMyRequests", pgCrit);
     List<PaginationObject> paginationList =
         PaginationUtil.generatePagination(
-            messages.getTotalPages(),
-            messages.getPageNumber(),
-            new DefaultURLPaginator("/dashboard/ajax/listMyRequests", pgCrit));
+            messages.getTotalPages(), messages.getPageNumber(), paginator);
 
     model.addAttribute("paginationList", paginationList);
     model.addAttribute("messages", messages.getResults());
+    model.addAttribute("sentRequestTotal", messages.getTotalHits());
+    model.addAttribute("sentRequestListingUrl", paginator.generateURL(messages.getPageNumber()));
     // this is a timestamp on the search; any subsequent request from the
     // client to delete all notifications will only delete those earlier
     // than this date.
     model.addAttribute("timeOfListing", timeOfListing.getTime());
     model.addAttribute("user", principal.getName());
+  }
+
+  /**
+   * Runs the listing query, and runs it again for the last page when the requested page is now past
+   * the end, e.g. after the user cleared every row of the last page and the listing reloads.
+   */
+  private <T, R> ISearchResults<R> lastPageIfPastEnd(
+      PaginationCriteria<T> pgCrit, Function<PaginationCriteria<T>, ISearchResults<R>> query) {
+    ISearchResults<R> results = query.apply(pgCrit);
+    if (results.getResults().isEmpty()
+        && results.getTotalHits() > 0
+        && pgCrit.getPageNumber() > 0) {
+      pgCrit.setPageNumber((long) results.getTotalPages() - 1);
+      results = query.apply(pgCrit);
+    }
+    return results;
   }
 
   private void configurePagination(PaginationCriteria<CommunicationTarget> pgCrit) {

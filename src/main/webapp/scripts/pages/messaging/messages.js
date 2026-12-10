@@ -20,20 +20,6 @@
 	*
   */
     $(document).ready(function (){
-      
-      function decrementMessagesBadge() {
-        const badge = $('#messagesBadge');
-        if (badge.length > 0) {
-            let count = parseInt(badge.text(), 10);
-            if (count > 0) {
-                count--;
-                badge.text(count);
-                if (count === 0) {
-                    badge.hide();
-                }
-            }
-        }
-      }
 
     	// handles order-by pagination
     	$('body').on("click", '.morOrderBy', function(event) {
@@ -87,11 +73,11 @@
     		$.post(createURL('/dashboard/ajax/messageStatus'), postData,
 				function (xhr) {
 					tr$.hide("fade", function () {
-						if( $('tr.notificationRow').filter(":visible").size() == 0 ){
-		contentDiv$.html(RS.msg("legacyjs.messaging.noActiveMessages"));
-        	  }  
+						if (contentDiv$.find('tr.notificationRow').filter(":visible").size() == 0) {
+							reloadMessagingListing(contentDiv$, renderMessageListHtml);
+						}
 					});
-          decrementMessagesBadge();
+					decrementMessagingBadge('messagesBadge');
 				}
     		);
     	});

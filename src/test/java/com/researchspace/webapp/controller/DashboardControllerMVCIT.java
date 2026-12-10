@@ -2,6 +2,7 @@ package com.researchspace.webapp.controller;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
@@ -19,6 +20,7 @@ import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.web.servlet.ModelAndView;
 
 public class DashboardControllerMVCIT extends MVCTestBase {
 
@@ -230,6 +232,89 @@ public class DashboardControllerMVCIT extends MVCTestBase {
     assertEquals(11L, model.get("receivedMessageTotal"));
     assertThat((List<?>) model.get("notificationList")).hasSize(10);
     assertThat((List<?>) model.get("messages")).hasSize(10);
+  }
+
+  @Test
+  public void listingsPastTheLastPageShowTheLastPage() throws Exception {
+    User sender = createInitAndLoginAnyUser();
+    User recipient = createInitAndLoginAnyUser();
+    logoutAndLoginAs(sender);
+    for (int i = 0; i < 11; i++) {
+      communicationMgr.doCreateNotification(
+          NotificationType.PROCESS_COMPLETED,
+          sender.getUsername(),
+          null,
+          Set.of(recipient),
+          "n",
+          "n");
+      sendSimpleMessage(sender, "m", recipient);
+    }
+    logoutAndLoginAs(recipient);
+
+    Map<String, Object> notifications =
+        getModel("/dashboard/ajax/listNotifications?pageNumber=2", recipient);
+    assertThat((List<?>) notifications.get("notificationList")).hasSize(1);
+    assertThat((String) notifications.get("notificationListingUrl"))
+        .startsWith("/dashboard/ajax/listNotifications?pageNumber=1&");
+
+    Map<String, Object> messages = getModel("/dashboard/ajax/allMessages?pageNumber=2", recipient);
+    assertThat((List<?>) messages.get("messages")).hasSize(1);
+    assertThat((String) messages.get("receivedMessageListingUrl"))
+        .startsWith("/dashboard/ajax/allMessages?pageNumber=1&");
+  }
+
+  @Test
+  public void sentRequestTotalCountsAllPages() throws Exception {
+    User sender = createInitAndLoginAnyUser();
+    User target = createInitAndLoginAnyUser();
+    logoutAndLoginAs(sender);
+    Folder rootFolder = folderMgr.getRootRecordForUser(sender, sender);
+    for (int i = 0; i < 11; i++) {
+      StructuredDocument doc = createDocumentInFolder(rootFolder, createAnyForm(sender), sender);
+      sendSharedRecordRequest(sender, doc, "read", target);
+    }
+
+    assertEquals(11L, getModel("/dashboard", sender).get("sentRequestTotal"));
+
+    Map<String, Object> pastEnd = getModel("/dashboard/ajax/listMyRequests?pageNumber=2", sender);
+    assertEquals(11L, pastEnd.get("sentRequestTotal"));
+    assertThat((List<?>) pastEnd.get("messages")).hasSize(1);
+    assertThat((String) pastEnd.get("sentRequestListingUrl"))
+        .startsWith("/dashboard/ajax/listMyRequests?pageNumber=1&");
+  }
+
+  /**
+   * The request's orderBy would go into each listing URL (data-listing-url). Unknown sort keys are
+   * rejected before the listing is built, so a hostile value never reaches the page.
+   */
+  @Test
+  public void listingsRejectHostileOrderBy() throws Exception {
+    User user = createInitAndLoginAnyUser();
+    logoutAndLoginAs(user);
+    String orderBy = "x\"><img src=y onerror=alert(1)>";
+    Map<String, String> urlAttributes =
+        Map.of(
+            "/dashboard/ajax/listNotifications", "notificationListingUrl",
+            "/dashboard/ajax/allMessages", "receivedMessageListingUrl",
+            "/dashboard/ajax/listMyRequests", "sentRequestListingUrl");
+    for (Map.Entry<String, String> listing : urlAttributes.entrySet()) {
+      ModelAndView mav =
+          mockMvc
+              .perform(get(listing.getKey()).param("orderBy", orderBy).principal(user::getUsername))
+              .andReturn()
+              .getModelAndView();
+      assertEquals(ControllerExceptionHandler.NON_AJAX_ERROR_VIEW_NAME, mav.getViewName());
+      assertNull(mav.getModel().get(listing.getValue()));
+    }
+  }
+
+  private Map<String, Object> getModel(String url, User user) throws Exception {
+    return mockMvc
+        .perform(get(url).principal(user::getUsername))
+        .andExpect(status().isOk())
+        .andReturn()
+        .getModelAndView()
+        .getModel();
   }
 
   private void assertNResults(MvcResult result, int expectedResults) {

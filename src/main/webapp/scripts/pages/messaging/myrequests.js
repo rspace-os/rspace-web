@@ -52,10 +52,11 @@
     		$.post(createURL('/dashboard/ajax/cancelRequest'), postData,
 				function (xhr) {
 					tr$.hide("fade", function () {
-						if( $('tr.myrequestRow').filter(":visible").size() == 0 ) {
-					contentDiv$.html(RS.msg("legacyjs.messaging.noRequestsSent"));
-			          	}
+						if (contentDiv$.find('tr.myrequestRow').filter(":visible").size() == 0) {
+							reloadMessagingListing(contentDiv$, function () {});
+						}
 					});
+					decrementMessagingBadge('sentRequestsBadge');
 				}
     		);
     	});
