@@ -1,7 +1,7 @@
 <%@ include file="/common/taglibs.jsp"%>
 
 <script>
-  var onlyDocuments = ${param.onlyDocuments};
+  var onlyDocuments = ${param.onlyDocuments eq 'true'};
 </script>
 
 <div class="bootstrap-custom-flat">

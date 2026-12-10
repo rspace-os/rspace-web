@@ -286,7 +286,6 @@ function disableInputs() {
   $("#structuredDocument :radio").attr('disabled', true);
   $("#structuredDocument :checkbox[class!='alwaysActive']").attr('disabled', 'disabled');
   $("#structuredDocument :text").attr('disabled', 'disabled');
-  $("#structuredDocument :password").attr('disabled', 'disabled');
 }
 
 function initNonEditableTinyMCE() {
@@ -831,18 +830,30 @@ function fieldFormValidation(field) {
   } else if (field == "Choice") {
     $('.deleteChoice').click(function () {
       $(this).parent().remove();
+      syncChoiceDefaultInputType();
     });
     $("#choiceFields").sortable();
+    $("input[name=fieldMultipleAllowed]").change(syncChoiceDefaultInputType);
+    $("#choiceFields").on("change", "input[name=fieldSelectedChoices]", syncChoiceDefaultInputType);
+    $("#clearChoiceDefault").click(function () {
+      $("input[name=fieldSelectedChoices]").prop("checked", false);
+    });
+    var openedDefaults = tickedChoiceDefaults();
+    legacyChoiceDefaults = isSingleChoiceSelected() && openedDefaults.length > 1 ? openedDefaults : [];
+    syncChoiceDefaultInputType();
     $('#addChoice').click(function () {
       var choiceName = $("#addChoiceName").val();
       if ("" !== choiceName) {
-        $('#choiceFields').append("<li><input type=\"checkbox\" name=\"fieldSelectedChoices\" value=\"" +
-          choiceName + "\"> <input type=\"hidden\" name=\"fieldChoices\" value=\"" + RS.escapeHtml(choiceName) + "\"> " +
-          RS.escapeHtml(choiceName) + " <a href=\"#\" style=\"font-weight:bold;\" class=\"deleteChoice\">" + RS.msg("legacyjs.workspace.form.deleteLink") + "</a></li>");
+        var escapedName = RS.escapeHtml(choiceName);
+        $('#choiceFields').append("<li><label style=\"font-weight: normal;\"><input type=\"" + choiceDefaultInputType() +
+          "\" name=\"fieldSelectedChoices\" value=\"" +
+          escapedName + "\"> <input type=\"hidden\" name=\"fieldChoices\" value=\"" + escapedName + "\"> " +
+          escapedName + "</label> <a href=\"#\" style=\"font-weight:bold;\" class=\"deleteChoice\">" + RS.msg("legacyjs.workspace.form.deleteLink") + "</a></li>");
         $("#addChoiceName").val("");
         $("#addChoiceName").focus();
         $('.deleteChoice').click(function () {
           $(this).parent().remove();
+          syncChoiceDefaultInputType();
         });
         $("#choiceFields").sortable();
       }
@@ -870,6 +881,57 @@ function fieldFormValidation(field) {
       validateNumberField($("#field_defaultvalue"));
     });
   }
+}
+
+/*
+ * Defaults of a single-selection field that already held several when the field
+ * editor opened. Saving may keep them (or some of them), so an unrelated edit
+ * such as a rename still saves; only a newly ticked default is a new conflict.
+ */
+var legacyChoiceDefaults = [];
+
+function tickedChoiceDefaults() {
+  return $("input[name=fieldSelectedChoices]:checked").map(function () {
+    return $(this).val();
+  }).get();
+}
+
+function hasNewSingleChoiceDefaultConflict() {
+  var ticked = tickedChoiceDefaults();
+  if (!isSingleChoiceSelected() || ticked.length <= 1) {
+    return false;
+  }
+  // Each legacy default covers one tick, so a duplicate option can't add another.
+  var unmatched = legacyChoiceDefaults.slice();
+  return ticked.some(function (value) {
+    var index = unmatched.indexOf(value);
+    if (index === -1) {
+      return true;
+    }
+    unmatched.splice(index, 1);
+    return false;
+  });
+}
+
+function isSingleChoiceSelected() {
+  return $("input[name=fieldMultipleAllowed]:checked").val() !== "yes";
+}
+
+/*
+ * Default selectors are radios for a single-selection Choice field. They stay
+ * checkboxes while more than one default is ticked, so the author chooses which
+ * one to keep instead of the browser dropping one. This is the live, unsaved
+ * version of ChoiceFieldForm.isShownAsCheckboxes, which renders the dialog.
+ */
+function choiceDefaultInputType() {
+  var tickedDefaults = $("input[name=fieldSelectedChoices]:checked").length;
+  return isSingleChoiceSelected() && tickedDefaults <= 1 ? "radio" : "checkbox";
+}
+
+function syncChoiceDefaultInputType() {
+  var type = choiceDefaultInputType();
+  $("input[name=fieldSelectedChoices]").prop("type", type);
+  $("#clearChoiceDefault").toggle(type === "radio");
 }
 
 function validateNumberField(field) {
@@ -1034,16 +1096,11 @@ function editNumberCode(data) {
  */
 function collectDataFromStringEditor() {
   var defaultV = $("#field_defaultvaluestring").val();
-  var ifPasswordV = $("input[name='fieldIfPassword']:checked").val();
   var fieldName = $("#field_name").val();
-  if (ifPasswordV === undefined) {
-    ifPasswordV = "no";
-  }
   const isMandatory = $("#mandatoryCheckbox").prop('checked');
 
   var dataField = {
     defaultValue: defaultV,
-    ifPassword: ifPasswordV,
     name: fieldName,
     fieldId: fieldId,
     mandatory: isMandatory,
@@ -1081,31 +1138,7 @@ function editStringCode(data) {
   const mandatoryAsterisk = data.mandatory ? " <span style=\"color: red\">*</span>" : "";
   $(fieldCode).find("td[name='fieldName']").text(data.name);
   $(fieldCode).find("td[name='fieldName']").append(mandatoryAsterisk);
-  var password = $(fieldCode).find("input[name='isPassword']").val();
-
-  if (password != data.ifPassword) {
-
-    var passwordInput = $(fieldCode).find("input[name='fieldData']");
-    $(passwordInput).hide();
-    var old_id = $(passwordInput).attr("id");
-    $(passwordInput).attr("id", "Password_hidden");
-    var new_input = document.createElement("input");
-    new_input.setAttribute("id", old_id); // Assign old hidden input ID to
-    // new input
-    new_input.setAttribute("name", "fieldData");
-    if (data.ifPassword) {
-      new_input.setAttribute("type", "password"); // Set proper type
-    } else {
-      new_input.setAttribute("type", "text"); // Set proper type
-    }
-
-    new_input.value = data.defaultStringValue; // Transfer the value to new input
-    $("#Password_hidden").after(new_input);
-    $("#Password_hidden").remove();
-
-  }
   $(fieldCode).find("input[name='fieldData']").val(data.defaultStringValue);
-  $(fieldCode).find("input[name='isPassword']").val(data.ifPassword);
 }
 
 function saveEditedStringField(fieldId) {
@@ -1399,6 +1432,7 @@ function editChoiceCode(data) {
   $(ulChoice).hide();
   $(ulChoice).attr("id", "ulChoice_hidden");
 
+  var inputType = data.shownAsCheckboxes ? "checkbox" : "radio";
   var newCode = "<ul id=\"choiceFieldsFinal\">";
   var isSelected = false;
   $.each(data.choiceOptionAsList, function (i, val) {
@@ -1409,15 +1443,12 @@ function editChoiceCode(data) {
       }
     });
 
-    if (isSelected) {
-      newCode = newCode + "<li><input id=\"" + data.id + "\"   type=\"checkbox\" name=\"fieldSelectedChoicesFinal_" +
-        data.id + "\"  value=\"" + val + "\" checked><input type=\"hidden\" name=\"fieldChoicesFinal_" +
-        data.id + "\" value=\"" + val + "\">" + RS.escapeHtml(val) + "</li>";
-    } else {
-      newCode = newCode + "<li><input id=\"" + data.id + "\"  type=\"checkbox\" name=\"fieldSelectedChoicesFinal_" +
-        data.id + "\"  value=\"" + val + "\"><input type=\"hidden\" name=\"fieldChoicesFinal_" + data.id +
-        "\" value=\"" + val + "\">" + RS.escapeHtml(val) + "</li>";
-    }
+    var inputId = "choice_" + data.id + "_" + i;
+    var escapedVal = RS.escapeHtml(val);
+    newCode = newCode + "<li><label for=\"" + inputId + "\" style=\"font-weight: normal;\"><input id=\"" + inputId +
+      "\" type=\"" + inputType + "\" name=\"fieldSelectedChoicesFinal_" + data.id + "\"  value=\"" + escapedVal + "\"" +
+      (isSelected ? " checked" : "") + "><input type=\"hidden\" name=\"fieldChoicesFinal_" + data.id +
+      "\" value=\"" + escapedVal + "\">" + escapedVal + "</label></li>";
   });
 
   newCode = newCode + "<input type=\"hidden\" name=\"wasChanged\" value=\"false\"/> <input type=\"hidden\" name=\"fieldId\" value=\"" + data.id + "\"/> </ul>";
@@ -1655,6 +1686,10 @@ function fieldFormValid(field) {
       if ($("#choiceFields").children().length === 0) {
         isValid = addError("#addChoiceName",
           RS.msg("legacyjs.workspace.form.noChoicesAdded"));
+      }
+      if (hasNewSingleChoiceDefaultConflict()) {
+        isValid = addError("#choiceFields",
+          RS.msg("legacyjs.workspace.form.singleChoiceMultipleDefaults"));
       }
     }
     if (fieldType == "Radio") {

@@ -1,12 +1,15 @@
 package com.researchspace.archive;
 
 import com.researchspace.core.util.version.SemanticVersion;
+import com.researchspace.model.repository.PlanReference;
 import java.util.Collections;
+import java.util.List;
 import java.util.Map;
 import java.util.Map.Entry;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.UUID;
+import org.apache.commons.lang3.StringUtils;
 
 /** Holds information as key:value pairs for the archive manifest file */
 public class ArchiveManifest {
@@ -48,6 +51,27 @@ public class ArchiveManifest {
    */
   public void addItem(String name, String value) {
     keyToValue.put(name, value);
+  }
+
+  /**
+   * Adds identifier, platform and title lines for each plan, numbered from 1 in list order. A
+   * missing identifier or unknown platform has no line.
+   *
+   * @param plans the plans ticked in the export dialog
+   */
+  public void addLinkedPlans(List<PlanReference> plans) {
+    for (int i = 0; i < plans.size(); i++) {
+      PlanReference plan = plans.get(i);
+      String prefix = "DMP " + (i + 1) + " ";
+      if (plan.hasIdentifier()) {
+        addItem(prefix + "identifier", plan.identifier());
+      }
+      if (StringUtils.isNotBlank(plan.platformName())) {
+        addItem(prefix + "platform", plan.platformName());
+      }
+      // the manifest is read line by line
+      addItem(prefix + "title", StringUtils.defaultString(plan.title()).replaceAll("\\R", " "));
+    }
   }
 
   /**

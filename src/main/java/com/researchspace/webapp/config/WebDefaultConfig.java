@@ -6,6 +6,7 @@ import com.researchspace.auth.TimezoneAdjusterImpl;
 import com.researchspace.properties.PropertyHolder;
 import com.researchspace.webapp.controller.*;
 import com.researchspace.webapp.filter.OriginRefererCheckingInterceptor;
+import com.researchspace.webapp.filter.PublishingDisabledInterceptor;
 import com.researchspace.webapp.integrations.wopi.WopiProofKeyValidationInterceptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Bean;
@@ -53,6 +54,11 @@ public class WebDefaultConfig {
   @Bean
   OriginRefererCheckingInterceptor originRefererCheckingInterceptor() {
     return new OriginRefererCheckingInterceptor();
+  }
+
+  @Bean
+  PublishingDisabledInterceptor publishingDisabledInterceptor() {
+    return new PublishingDisabledInterceptor();
   }
 
   @Bean

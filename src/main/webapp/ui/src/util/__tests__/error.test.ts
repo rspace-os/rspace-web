@@ -84,11 +84,11 @@ describe("getErrorMessage", () => {
     };
     expect(getErrorMessage(error, "fallback")).toBe("fallback");
   });
-  test("should handle object that looks like Error but isn't", () => {
-    const error = {
-      message: "fake error message",
-    };
-    expect(getErrorMessage(error, "fallback")).toBe("fallback");
+  test("extracts a string message from an object", () => {
+    expect(getErrorMessage({ message: "Request failed" }, "fallback")).toBe("Request failed");
+  });
+  test("returns the fallback for a non-string message", () => {
+    expect(getErrorMessage({ message: 123 }, "fallback")).toBe("fallback");
   });
 });
 

@@ -16,17 +16,18 @@ import type React from "react";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import GlobalId from "@/components/GlobalId";
-import UserDetails from "@/components/UserDetails";
 import { helpDocsArticleUrl } from "@/modules/common/i18n/TransRichText";
 import LinkableRecordFromGlobalId from "@/stores/models/LinkableRecordFromGlobalId";
 import { paginationOptions } from "@/util/table";
 import { isoToLocale } from "@/util/Util";
 import HelpLinkIcon from "../../components/HelpLinkIcon";
+import { RightPanelToggle } from "../components/Layout/Layout2x1";
 import FilterDropdown, { type FilterOption } from "./FilterDropdown";
 import { useSampleRequestsListQuery } from "./queries";
 import RequestsSearchbar from "./RequestsSearchbar";
 import RequestsStatusChip, { requestStatusLabel } from "./RequestsStatusChip";
 import RequestsTableHead, { type AdjustableColumnKey, type ColumnKey, type SortDirection } from "./RequestsTableHead";
+import RequestUserChip from "./RequestUserChip";
 import {
   type ApiSampleRequestListItem,
   type RequestsFilter,
@@ -123,15 +124,6 @@ function AdjustableRequestCell({
   }
 }
 
-function RequesterCell({ requester }: { requester: ApiSampleRequestListItem["requester"] }): React.ReactNode {
-  const { t } = useTranslation(["inventory", "common"]);
-  return requester.firstName === null && requester.lastName === null ? (
-    userDisplayName(requester, t)
-  ) : (
-    <UserDetails userId={requester.id} fullName={userDisplayName(requester, t)} position={["bottom", "right"]} />
-  );
-}
-
 export default function RequestsList({
   selectedRequestId,
   onSelect,
@@ -190,6 +182,7 @@ export default function RequestsList({
           }}
         />
         <HelpLinkIcon link={helpDocsArticleUrl("sampleRequests")} title={t("requestsManagement.helpTitle")} />
+        <RightPanelToggle />
       </Stack>
       <Grid container direction="row" spacing={1} sx={{ pt: 1 }}>
         <FilterDropdown
@@ -291,7 +284,7 @@ export default function RequestsList({
                         <GlobalId record={new LinkableRecordFromGlobalId(request.sample.globalId)} onClick={() => {}} />
                       </TableCell>
                       <TableCell>
-                        <RequesterCell requester={request.requester} />
+                        <RequestUserChip person={request.requester} />
                       </TableCell>
                       <AdjustableRequestCell request={request} column={adjustableColumn} />
                     </TableRow>

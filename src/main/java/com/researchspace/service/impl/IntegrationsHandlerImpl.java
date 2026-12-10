@@ -9,6 +9,7 @@ import static com.researchspace.service.raid.impl.RaIDServiceClientAdapterImpl.R
 import static com.researchspace.service.raid.impl.RaIDServiceClientAdapterImpl.RAID_OAUTH_CONNECTED;
 import static com.researchspace.webapp.integrations.dsw.DSWClient.DSW_ALIAS;
 import static com.researchspace.webapp.integrations.dsw.DSWClient.DSW_APIKEY;
+import static com.researchspace.webapp.integrations.dsw.DSWClient.DSW_URL;
 import static com.researchspace.webapp.integrations.pyrat.PyratClient.PYRAT_ALIAS;
 import static com.researchspace.webapp.integrations.pyrat.PyratClient.PYRAT_APIKEY;
 import static com.researchspace.webapp.integrations.pyrat.PyratClient.PYRAT_CONFIGURED_SERVERS;
@@ -100,7 +101,6 @@ public class IntegrationsHandlerImpl implements IntegrationsHandler {
           "DATAVERSE_URL",
           "DSW_ALIAS",
           "DSW_URL",
-          "EGNYTE_DOMAIN",
           "GALAXY_ALIAS",
           "GALAXY_URL",
           "GITHUB_REPOSITORY_FULL_NAME",
@@ -552,9 +552,6 @@ public class IntegrationsHandlerImpl implements IntegrationsHandler {
 
   private void saveConfigOptionsForAppsWithSingleOptionSet(User user, IntegrationInfo newInfo) {
     switch (newInfo.getName()) {
-      case EGNYTE_APP_NAME:
-        saveAppConfigWithSingleOptionSet(user, newInfo, EGNYTE_APP_NAME, EGNYTE_DOMAIN_SETTING);
-        break;
       case ZENODO_APP_NAME:
         saveNewUserConnectionForSingleOptionApp(
             (String) newInfo.getOptions().get(ZENODO_USER_TOKEN), user, ZENODO_APP_NAME);
@@ -661,20 +658,6 @@ public class IntegrationsHandlerImpl implements IntegrationsHandler {
     userConnManager.deleteByUserAndProvider(user.getUsername(), appName, aliasDiscriminant);
   }
 
-  private void saveAppConfigWithSingleOptionSet(
-      User user, IntegrationInfo newInfo, String appName, String optionName) {
-    // enabling or disabling posts no options, and must not create a set holding null
-    if (!newInfo.getOptions().containsKey(optionName)) {
-      return;
-    }
-    String currentId = getIntegration(user, appName).retrieveFirstOptionsId();
-    Long optionIdToSave = currentId == null ? null : Long.valueOf(currentId);
-
-    Map<String, String> newOptions = new HashMap<>();
-    newOptions.put(optionName, (String) newInfo.getOptions().get(optionName));
-    saveAppOptions(optionIdToSave, newOptions, appName, false, user);
-  }
-
   private void savePreferenceAppOptions(Preference prefApp, User user, IntegrationInfo newInfo) {
     if (!MapUtils.isEmpty(newInfo.getOptions())) {
       if (Preference.BOX.equals(prefApp)) {
@@ -716,6 +699,9 @@ public class IntegrationsHandlerImpl implements IntegrationsHandler {
       options = safeMap;
     } else {
       options = originalOptions;
+    }
+    if (DSW_APP_NAME.equals(appName)) {
+      options = withNormalisedDswUrl(options);
     }
     if (GITHUB_APP_NAME.equals(appName) && optionsId == null) {
       String accessToken = GitHubPendingToken.get(user.getUsername());
@@ -768,6 +754,23 @@ public class IntegrationsHandlerImpl implements IntegrationsHandler {
     }
     saveConfigOptionsForAppsWithMultipleOptionSet(
         user, optionsId, appName, originalOptions, existingAlias);
+  }
+
+  // Slash plus the ASCII whitespace that MariaDB's [:space:] matches in the changelog clean-up.
+  private static final String DSW_URL_TRAILING_CHARS = "/ \t\n\r\f\u000B";
+
+  /**
+   * DSWClient appends paths that start with a slash, so the stored URL is trimmed and has trailing
+   * slashes removed. changeLog-rsdev-1657.xml applies the same clean-up to existing rows.
+   */
+  static Map<String, String> withNormalisedDswUrl(Map<String, String> options) {
+    String url = options.get(DSW_URL);
+    if (url == null) {
+      return options;
+    }
+    Map<String, String> normalised = new HashMap<>(options);
+    normalised.put(DSW_URL, StringUtils.stripEnd(url.strip(), DSW_URL_TRAILING_CHARS));
+    return normalised;
   }
 
   private void saveConfigSetCredential(
@@ -863,7 +866,6 @@ public class IntegrationsHandlerImpl implements IntegrationsHandler {
     switch (integrationName) {
       case CLUSTERMARKET_APP_NAME:
       case OMERO_APP_NAME:
-      case EGNYTE_APP_NAME:
       case PROTOCOLS_IO_APP_NAME:
       case DMPTOOL_APP_NAME:
       case DMPASSISTANT_APP_NAME:

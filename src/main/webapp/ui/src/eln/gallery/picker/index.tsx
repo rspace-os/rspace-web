@@ -33,6 +33,7 @@ import OpenFolderProvider from "../components/OpenFolderProvider";
 import Sidebar from "../components/Sidebar";
 import { type GalleryFile, useGalleryListing } from "../useGalleryListing";
 import { GallerySelection, useGallerySelection } from "../useGallerySelection";
+import usePickerSection from "./usePickerSection";
 
 const Picker = observer(
   ({
@@ -40,11 +41,13 @@ const Picker = observer(
     onClose,
     onSubmit,
     validateSelection,
+    onlySection,
   }: {
     open: boolean;
     onClose: () => void;
     onSubmit: (selection: RsSet<GalleryFile>) => void;
     validateSelection: (file: GalleryFile) => Result<null>;
+    onlySection?: GallerySection;
   }) => {
     const sidebarId = React.useId();
     const viewport = useViewportDimensions();
@@ -67,12 +70,7 @@ const Picker = observer(
     const [sortOrder, setSortOrder] = useUiPreference<"DESC" | "ASC">(PREFERENCES.GALLERY_SORT_ORDER, {
       defaultValue: "DESC",
     });
-    const [selectedSection, setSelectedSection] = useUiPreference<GallerySection>(
-      PREFERENCES.GALLERY_PICKER_INITIAL_SECTION,
-      {
-        defaultValue: "Chemistry",
-      },
-    );
+    const [selectedSection, setSelectedSection] = usePickerSection(onlySection);
     const [largerViewportSidebarOpenState, setLargerViewportSidebarOpenState] = useUiPreference<boolean>(
       PREFERENCES.GALLERY_SIDEBAR_OPEN,
       {
@@ -108,6 +106,7 @@ const Picker = observer(
       searchTerm: appliedSearchTerm,
       orderBy,
       sortOrder,
+      withoutCreateMenu: onlySection !== undefined,
     });
     return (
       <CallableImagePreview>
@@ -188,6 +187,7 @@ const Picker = observer(
                         path={path}
                         refreshListing={refreshListing}
                         id={sidebarId}
+                        onlySection={onlySection}
                       />
                       <Box
                         sx={{
@@ -257,19 +257,28 @@ export default function Wrapper({
   onSubmit,
   onlyAllowSingleSelection,
   validateSelection = () => Result.Ok(null),
+  onlySection,
 }: {
   open: boolean;
   onClose: () => void;
   onSubmit: (selection: RsSet<GalleryFile>) => void;
   onlyAllowSingleSelection?: boolean;
   validateSelection?: (file: GalleryFile) => Result<null>;
+  /** Shows this section alone, with no Create menu, and leaves the section the user last chose alone. */
+  onlySection?: GallerySection;
 }): React.ReactNode {
   return (
     <ThemeProvider theme={createAccentedTheme(ACCENT_COLOR)}>
       <FilestoreLoginProvider>
         <GallerySelection onlyAllowSingleSelection={onlyAllowSingleSelection}>
           <DisableDragAndDropByDefault>
-            <Picker open={open} onClose={onClose} onSubmit={onSubmit} validateSelection={validateSelection} />
+            <Picker
+              open={open}
+              onClose={onClose}
+              onSubmit={onSubmit}
+              validateSelection={validateSelection}
+              onlySection={onlySection}
+            />
           </DisableDragAndDropByDefault>
         </GallerySelection>
       </FilestoreLoginProvider>

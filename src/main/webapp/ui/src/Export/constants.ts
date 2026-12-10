@@ -1,6 +1,6 @@
 import type { ExportSelection } from "@/Export/common";
 import type { ArchiveType } from "@/Export/FormatChoice";
-import { DEFAULT_REPO_CONFIG, type Repo } from "@/Export/repositories/common";
+import { DEFAULT_REPOSITORY_FORM, type Repo } from "@/Export/repositories/common";
 
 export type ExportConfig = {
   archiveType: string;
@@ -27,7 +27,7 @@ export const DEFAULT_STATE = {
     allVersions: false,
     repoData: [] as Array<Repo>,
   },
-  repositoryConfig: DEFAULT_REPO_CONFIG,
+  repositoryForm: DEFAULT_REPOSITORY_FORM,
   nfsConfig: {
     excludedFileExtensions: "",
     includeNfsFiles: false,

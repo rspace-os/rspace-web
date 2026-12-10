@@ -97,6 +97,10 @@ public class PropertyHolder implements IMutablePropertyHolder {
   @Getter
   private Map<String, String> uiFooterUrls;
 
+  @Value("${ui.updateBanner.enabled:false}")
+  @Getter
+  private boolean updateBannerEnabled;
+
   @Value("${ui.bannerImage.loggedOutUrl}")
   @Getter
   private String bannerImageLoggedOutLink;
@@ -139,6 +143,9 @@ public class PropertyHolder implements IMutablePropertyHolder {
 
   @Value("${user.signup.captcha.site.key}")
   private String signupCaptchaSiteKey;
+
+  @Value("${google.signin.client.id}")
+  private String googleSigninClientId;
 
   @Value("${profile.email.editable}")
   private String profileEmailEditable;
@@ -190,9 +197,6 @@ public class PropertyHolder implements IMutablePropertyHolder {
 
   @Value("${importArchiveFromServer.folder:}")
   private String importArchiveFromServerFolder;
-
-  @Value("${rs.filestore}")
-  private String fileStoreType;
 
   @Value("${sysadmin.limitedIpAddresses.enabled}")
   private String whiteListedIpsEnabled;
@@ -719,6 +723,11 @@ public class PropertyHolder implements IMutablePropertyHolder {
   }
 
   @Override
+  public String getGoogleSigninClientId() {
+    return googleSigninClientId;
+  }
+
+  @Override
   public boolean isProfileEmailEditable() {
     return Boolean.parseBoolean(profileEmailEditable);
   }
@@ -807,15 +816,6 @@ public class PropertyHolder implements IMutablePropertyHolder {
   @Override
   public void setImportArchiveFromServerFolder(String folder) {
     this.importArchiveFromServerFolder = folder;
-  }
-
-  @Override
-  public String getFileStoreType() {
-    return fileStoreType;
-  }
-
-  public void setFileStoreType(String fileStoreType) {
-    this.fileStoreType = fileStoreType;
   }
 
   @Override

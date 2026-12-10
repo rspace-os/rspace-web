@@ -469,7 +469,7 @@ public class SysadminApiController extends BaseApiController implements Sysadmin
       }
     }
 
-    group = grpStrategy.createAndSaveGroup(group, group.getOwner(), usersToAdd);
+    group = grpStrategy.saveNewGroup(group, group.getOwner(), usersToAdd);
     return new ApiGroupInfo(group);
   }
 

@@ -9,13 +9,14 @@ import MockAdapter from "axios-mock-adapter";
 
 import { stubAppChrome, type VisibleTabs } from "@/__tests__/helpers/appChrome";
 import axios from "@/common/axios";
+import useWebSocketNotifications from "@/hooks/websockets/useWebSocketNotifications";
 import { SimplePageWithAppBar } from "./index.story";
 
 const mockAxios = new MockAdapter(axios);
 
-function stubEndpoints(visibleTabs?: Partial<VisibleTabs>) {
+function stubEndpoints(visibleTabs?: Partial<VisibleTabs>, updateBannerVersion?: string) {
   mockAxios.reset();
-  stubAppChrome(mockAxios, { visibleTabs });
+  stubAppChrome(mockAxios, { visibleTabs, updateBannerVersion });
   // Any other request the bootstrap fires (e.g. whoami when not mocked) should
   // resolve cleanly rather than reject and produce console noise.
   mockAxios.onAny().reply(200, {});
@@ -86,6 +87,27 @@ describe("App Bar", () => {
     });
   });
 
+  describe("Notification badge", () => {
+    const hook = vi.mocked(useWebSocketNotifications);
+
+    afterEach(() => {
+      hook.mockReset();
+    });
+
+    test("Counts notifications and messages but not special messages", async () => {
+      hook.mockReturnValue({
+        notificationCount: 2,
+        messageCount: 1,
+        specialMessageCount: 1,
+        connectionStatus: "connected",
+      });
+      render(<SimplePageWithAppBar variant="page" currentPage="Test Page" />);
+      const counter = await screen.findByRole("status", { name: "common:appBar.notificationsAndMessages" });
+      expect(counter).toHaveTextContent("3");
+      expect(counter).not.toHaveTextContent("4");
+    });
+  });
+
   test("On dialog variant, the heading is always shown", async () => {
     render(<SimplePageWithAppBar variant="dialog" currentPage="Test Page" />);
     const heading = await screen.findByRole("heading", { level: 2 });
@@ -107,6 +129,25 @@ describe("App Bar", () => {
       name: "common:appBar.logOut",
     });
     expect(logoutOption).toBeVisible();
+  });
+
+  describe("Update banner", () => {
+    const CLOSE_BANNER = "common:appBar.updateBanner.close";
+
+    test("Shows when the server sends a version", async () => {
+      stubEndpoints({}, "v2.30.0");
+      render(<SimplePageWithAppBar variant="page" />);
+
+      expect(await screen.findByRole("button", { name: CLOSE_BANNER })).toBeVisible();
+    });
+
+    test("Inventory shows no banner", async () => {
+      stubEndpoints({}, "v2.30.0");
+      render(<SimplePageWithAppBar variant="page" currentPage="inventory" />);
+      await waitForLoaded();
+
+      expect(screen.queryByRole("button", { name: CLOSE_BANNER })).not.toBeInTheDocument();
+    });
   });
 
   /*

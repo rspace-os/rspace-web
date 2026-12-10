@@ -5,9 +5,14 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import org.jsoup.Jsoup;
+import org.jsoup.nodes.Attribute;
+import org.jsoup.nodes.Element;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 public class HTMLCleanerTest {
 
@@ -80,5 +85,20 @@ public class HTMLCleanerTest {
 
     taggedhttps = rtu.cleanHTMLStrict(httpsLink, false);
     assertThat(taggedhttps).as(taggedhttps).doesNotContain(EXPECTED);
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"", "see "})
+  public void linkifiedUrlCannotAddAttributes(String prefix) {
+    String msg =
+        prefix + "http://x.org/'onmouseover='alert(1)'style='position:fixed;inset:0' please";
+    String cleaned = rtu.cleanHTMLStrict(msg, true);
+
+    for (Element el : Jsoup.parseBodyFragment(cleaned).body().select("*")) {
+      for (Attribute attr : el.attributes()) {
+        assertFalse(attr.getKey().startsWith("on"), cleaned);
+        assertFalse(attr.getKey().equals("style"), cleaned);
+      }
+    }
   }
 }

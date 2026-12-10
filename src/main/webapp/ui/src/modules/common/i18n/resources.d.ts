@@ -231,6 +231,10 @@ export default interface Resources {
           "testValid": "Connection details are valid."
         },
         "configuredLabel": "Configured Dataverse with name {name}",
+        "deleteConfirm": {
+          "message": "Delete the Dataverse configuration \"{name}\"?",
+          "title": "Delete Dataverse configuration?"
+        },
         "description": "Explore, analyse, and share data through an open-source research data repository software.",
         "errorGettingConfigs": "There was an error getting the configured Dataverses.",
         "fields": {
@@ -369,20 +373,6 @@ export default interface Resources {
           "test": "Click on Test to ensure your credentials are correct."
         },
         "usage": "You can import projects from Data Stewardship Wizard or FAIR Wizard into RSpace, and associate them as Data Management Plans with repository exports."
-      },
-      "egnyte": {
-        "description": "Collaborate, sync and share your files with a security-focused enterprise solution.",
-        "fields": {
-          "domainUrl": "Egnyte Domain URL"
-        },
-        "helpLink": "Cloud Storage integrations docs",
-        "name": "Egnyte",
-        "setup": {
-          "instructions": "<ol><li>Provide your Egnyte domain URL and Save.</li><li>Enable the integration.</li><li>When editing a document, click on the Egnyte icon in the text editor toolbar.</li></ol>",
-          "provideDomain": "Provide your Egnyte domain URL and Save.",
-          "toolbar": "When editing a document, click on the Egnyte icon in the text editor toolbar."
-        },
-        "usage": "You can include files from Egnyte in your RSpace documents. Files are embedded as links to the Egnyte location of that file."
       },
       "fieldmark": {
         "description": "Collect structured, geospatial sample and fieldwork data while offline, for easy importing into Inventory.",
@@ -924,6 +914,10 @@ export default interface Resources {
           "subheader": "Notebooks and documents",
           "title": "Workspace"
         }
+      },
+      "updateBanner": {
+        "close": "Close update banner",
+        "message": "Your server has been recently updated to RSpace {version}. Check out the new features <helpDocs docLink=\"changelog\">outlined in our changelog</helpDocs>."
       }
     },
     "confirmationDialog": {
@@ -1979,6 +1973,7 @@ export default interface Resources {
       },
       "empty": {
         "addFilestore": "Add a filestore in the Create menu.",
+        "addFilestoreInGallery": "To add a filestore, open the Gallery and choose Create > Add a Filestore.",
         "errorLoadingFiles": "Error loading files.",
         "folder": "The folder \"{folderName}\" is empty.",
         "folderSearch": "Nothing in the folder \"{folderName}\" matches the search term \"{searchTerm}\".",
@@ -2117,7 +2112,8 @@ export default interface Resources {
     },
     "referencingInventoryItems": {
       "loadFailed": "Error loading related inventory items.",
-      "noRows": "No related inventory items"
+      "noRows": "No related inventory items",
+      "privateItems": "{count, plural, one {# private item belonging to {ownerFullName}} other {# private items belonging to {ownerFullName}}}"
     },
     "s3": {
       "errors": {
@@ -2798,7 +2794,7 @@ export default interface Resources {
       "accessPermissions": {
         "addGroup": "Add group",
         "editFirst": "You need to be in Edit mode to edit permissions.",
-        "explanation": "Specify who will have full view and edit access to this item using the options below. See the documentation for information on <helpDocs docLink=\"permissions\">access permissions</helpDocs>, including under what circumstances some infomation may be more widely shared.",
+        "explanation": "Specify who will have full view and edit access to this item using the options below. See the documentation for information on <helpDocs docLink=\"permissions\">access permissions</helpDocs>, including under what circumstances some information may be more widely shared.",
         "explicitAccess": {
           "description": "Accessible to only those who are in a lab or collaboration group that is listed in the table below, which can be any group in the system.",
           "title": "Explicit access list"
@@ -2960,7 +2956,7 @@ export default interface Resources {
           "fieldBeingEdited": "The field \"{name}\" is being edited. Update or cancel the edit before saving.",
           "invalidFieldType": "Invalid field type.",
           "linkRelationAndTargetRequired": "Link fields require a relation type and target.",
-          "linkTargetRequired": "The link field \"{name}\" needs its Target Global ID set. Set a target or cancel the edit.",
+          "linkTargetRequired": "The link field \"{name}\" needs a target. Set one or cancel the edit.",
           "nameTooLong": "Name must be no longer than 255 characters.",
           "newFieldBeingAdded": "A new field is being added. Apply or discard it before saving.",
           "textContentMustBeString": "The content of textual extra fields must be a string."
@@ -3224,8 +3220,10 @@ export default interface Resources {
         "download": "Download",
         "editor": {
           "browseEln": "Browse ELN",
+          "browseFilestores": "Browse filestores",
           "browseInventory": "Browse Inventory",
           "latest": "Latest",
+          "onlyFilestoreItems": "Choose a file or folder inside a filestore.",
           "pinVersion": "Pin version",
           "pinVersionFor": "Pin version for {globalId}",
           "pinnedVersion": "Pinned to v{version}",
@@ -3251,6 +3249,8 @@ export default interface Resources {
           "workspaceTreeLabel": "Workspace tree"
         },
         "field": {
+          "filestoreItemLabel": "{filestore}: {path}",
+          "filestoreTarget": "Filestore item {target}",
           "label": "Link field",
           "namedLabel": "Link field {name}"
         },
@@ -4528,8 +4528,8 @@ export default interface Resources {
             "subsamplesTransferred": "{count, plural, =2 {Both subsamples will be transferred to {requester}} other {All # subsamples will be transferred to {requester}}}"
           },
           "heading": "Hand over {sampleName} to {requester}",
-          "newSampleHint": "The new sample {sampleName} has now been created and is currently in your own Inventory. If you Cancel the transfer now it will remain in your Inventory until it has been transferred manually.",
-          "warning": "<strong>You will no longer own this sample.</strong> Only {requester} or their PI can transfer it back.",
+          "newSampleHint": "The new sample <sampleName></sampleName> has now been created and is currently in your own Inventory. If you Cancel the transfer now it will remain in your Inventory until it has been transferred manually.",
+          "warning": "<strong>You will no longer own this sample.</strong> Only <requester></requester> or their PI can transfer it back.",
           "whatWillHappen": "What will happen:"
         },
         "transferSampleButton": "Transfer Sample",
@@ -4871,6 +4871,7 @@ export default interface Resources {
         "basket": "Basket: {basket}",
         "benchOwner": "Bench Owner: {owner}",
         "contentsOf": "Contents of: {globalId}",
+        "globalId": "Global ID: {globalId}",
         "owner": "Owner: {owner}",
         "requestable": "Requestable only",
         "status": "Status: {status}",
@@ -5618,10 +5619,16 @@ export default interface Resources {
       },
       "dmp": {
         "errors": {
-          "bothArgosAndDmpToolEnabled": "DMPTool and Argos cannot both be enabled",
           "import": "Couldn't import DMP",
           "invalidLicenseUrl": "{0} is not a valid URL",
           "list": "Couldn't list DMPs"
+        },
+        "platformName": {
+          "argos": "Argos",
+          "dmpAssistant": "DMP Assistant",
+          "dmpOnline": "DMPonline",
+          "dmpTool": "DMPTool",
+          "dsw": "DSW / FAIR Wizard"
         }
       },
       "dmpAssistant": {
@@ -5645,8 +5652,10 @@ export default interface Resources {
           "downloadFile": "Couldn''t download DMP file for id: {0}",
           "getDetails": "Couldn''t get details of DMP with id: {0}",
           "loadUnavailable": "Unable to load your DMPs. For more information visit {0}",
-          "noAccessToken": "Access token isn't enabled - user must connect in Apps page",
-          "updateDoi": "Couldn''t update DMP with DOI: {0}"
+          "noAccessToken": "Access token isn't enabled - user must connect in Apps page.",
+          "relatedIdentifierRefused": "DMPTool refused the update (error {0}).",
+          "relatedIdentifierUnauthorised": "DMPTool refused the update because RSpace is no longer authorised. Reconnect DMPTool on the Apps page.",
+          "relatedIdentifierUnreachable": "DMPTool could not be reached."
         },
         "update": {
           "success": "DMP updated"
@@ -5657,15 +5666,9 @@ export default interface Resources {
           "credentials": "Cannot access the server using the supplied API key",
           "project": "Error retrieving DSW project",
           "projects": "Error getting DSW projects",
-          "serverUrl": "Cannot access the specified server URL"
-        }
-      },
-      "egnyte": {
-        "errors": {
-          "authenticationFailed": "Couldn't authenticate with provided credentials.",
-          "credentialsRequired": "Egnyte username and password must be provided.",
-          "invalidAccessToken": "Received un-workable Egnyte access token for provided credentials.",
-          "invalidDomainUrl": "Egnyte Domain URL must be an http:// or https:// address."
+          "redirect": "The saved DSW URL redirects to a different address. Check it, for example http instead of https.",
+          "serverUrl": "Cannot access the specified server URL",
+          "versionCheck": "Could not check the version of the DSW server at the saved URL. Check the URL, or try again later."
         }
       },
       "errors": {
@@ -5733,6 +5736,11 @@ export default interface Resources {
           "notConfigured": "ownCloud cannot be enabled because it has not been fully configured for this deployment. A server URL and OAuth credentials (client id and secret) are required. Please contact your System Administrator."
         }
       },
+      "protocolsio": {
+        "errors": {
+          "disabled": "protocols.io is not enabled."
+        }
+      },
       "raid": {
         "errors": {
           "associateGroup": "Not able to associate RAiD to group: {0}",
@@ -5785,15 +5793,6 @@ export default interface Resources {
         "closeWindowNotice": "You may now close this window.",
         "defaultTitle": "RSpace connection result",
         "title": "Connected"
-      },
-      "egnyte": {
-        "connectionSetup": {
-          "credentialsPrompt": "Please provide your Egnyte credential so RSpace can access your account.",
-          "passwordPlaceholder": "Egnyte Password",
-          "skipConfigLink": "Skip Egnyte configuration, go to Workspace",
-          "title": "Connect to Egnyte",
-          "usernamePlaceholder": "Egnyte Username"
-        }
       },
       "msoffice": {
         "officeView": {
@@ -5870,8 +5869,22 @@ export default interface Resources {
     },
     "repository": {
       "connection": {
+        "checkSettings": "Test connection failed - please check settings.",
         "failed": "Failed! {0}",
+        "failedWithReason": "Test connection failed - {0}",
+        "ok": "Test connection OK!",
         "success": "Success! {0}"
+      },
+      "deposit": {
+        "failed": "Deposit to {0} failed: {1}",
+        "figshareArticleNotCreated": "Deposit to Figshare failed: Figshare could not create the article.",
+        "publishFailed": "Deposit succeeded, but publishing failed: {0}",
+        "published": "Deposit succeeded and the item was published.",
+        "submitFailed": "Submitting the deposit failed: {0}",
+        "succeeded": "Deposit succeeded.",
+        "unexplainedError": "an unexpected error occurred. Ask your administrator to check the server log.",
+        "uploaded": "Export uploaded to {0} successfully.",
+        "uploadedPlanLinksNotAdded": "Export uploaded to {0} successfully, but {1, plural, one {# plan link} other {# plan links}} could not be added to the dataset. You can add {1, plural, one {it} other {them}} to the dataset by hand."
       },
       "errors": {
         "appConfigElementSetNotFound": "No app config element set found for app {0}",
@@ -5938,6 +5951,7 @@ export default interface Resources {
           "changeGroupMemberRole": "Unauthorized attempt by {0} to change the role of user {1} in group {2}",
           "changeGroupPiEditPermission": "Unauthorized attempt by {0} to change {1}''s edit-all-work permission in group {2}",
           "changePiEditAllSetting": "Unauthorized attempt by {0} to change the PI edit-all-work setting in group {1}",
+          "changeSharePermission": "Unauthorized attempt by {0} to change share permission [{1}]",
           "changeUserEnabledState": "Unauthorized attempt by {0} to change a user''s enabled state",
           "createFolderIn": "Unauthorized attempt by {0} to create a folder in [{1}]",
           "createGroupWithoutCommunity": "Unauthorized attempt by {0} to create a group. Please ask to be assigned to a community.",
@@ -5982,6 +5996,9 @@ export default interface Resources {
           "viewComments": "Unauthorized attempt by {0} to view comments"
         },
         "formIconUpdate": "Unauthorized attempt to update form icon",
+        "inventoryOauthToken": {
+          "loginRequired": "Inventory access tokens are only available to signed-in RSpace users."
+        },
         "maintenanceSysadminOnly": "Only sysadmin can manage scheduled maintenances",
         "signing": "Only the record owner can sign the record.",
         "sysadminApiOnly": "Only sysadmin can use this API",
@@ -6033,6 +6050,7 @@ export default interface Resources {
       "invalidChars": "{0} is not an allowed character for {1}",
       "invalidDateFormat": "Invalid date format used.",
       "invalidDateFormattingString": "Invalid date formatting String used.",
+      "invalidFormFields": "Your request could not be processed. Please submit it using the form.",
       "invalidOrderByClause": "Invalid order by clause {0} - should be one of {1}",
       "invalidPassword": "Password must be between {0} and {1} characters. Numbers, letters, spaces and these special characters are allowed: !\"#$%&'()*+,-./:;<=>?@[]^_`'{'|'}'~",
       "invalidRole": "{0} is not a valid role name - must be one of {1}",
@@ -6560,7 +6578,7 @@ export default interface Resources {
         },
         "defaultWelcome": {
           "access": "You can access the application at <a href=\"{0}/workspace\">RSpace</a>.",
-          "browserAdvice": "We support recent versions of Chrome, Safari and Firefox.<br>We do not support Edge or Internet Explorer.",
+          "browserAdvice": "We support recent versions of Chrome, Firefox, Safari and Microsoft Edge.<br>We do not support Internet Explorer or legacy versions of Microsoft Edge.",
           "contact": "For any help, comments, or questions, contact <a href=\"mailto:support@researchspace.com\">support@researchspace.com</a>.",
           "groupMember": "You are part of the Lab Group ''{0}'', and can share documents, send messages, and collaborate with other members of the group.",
           "guidanceHeading": "Guidance",
@@ -6696,6 +6714,24 @@ export default interface Resources {
   "server.email.notifications": {
     "email": {
       "notification": {
+        "dmpUpdateCompleteNotification": {
+          "doiLink": "The DOI link for this deposit is <a href=\"{0}\">{0}</a>.",
+          "failedNoValue": "The plan could not be updated. {0}",
+          "identifierLink": "The persistent link for this deposit is <a href=\"{0}\">{0}</a>.",
+          "intro": "RSpace tried to add your deposit on \"{0}\" to {1, plural, one {the plan you selected} other {the plans you selected}}.",
+          "notConnected": "{0} is not connected, so the plan was not updated.",
+          "notSupported": "RSpace cannot yet update plans on {0}, so the plan was not updated.",
+          "nothingToSend": "{0} returned no link that RSpace could add to the plan, so nothing was added.",
+          "planHeading": "{0} ({1})",
+          "plansNotFound": "{0, plural, one {A plan you selected no longer exists, so it was not updated.} other {# plans you selected no longer exist, so they were not updated.}}",
+          "platformOff": "{0} is switched off, so the plan was not updated.",
+          "repositoryLink": "You can open your deposit on {0} at <a href=\"{1}\">{1}</a>.",
+          "unexpectedError": "An unexpected error occurred.",
+          "unknownSource": "RSpace does not know which service this plan came from, so it was not updated.",
+          "updateFailed": "RSpace could not update {1, plural, one {the plan you selected} other {the plans you selected}} after your deposit on \"{0}\". You can add the deposit to {1, plural, one {it} other {them}} by hand.",
+          "valueFailed": "<a href=\"{0}\">{0}</a> could not be added. {1} You can add this link to the plan by hand.",
+          "valueWritten": "<a href=\"{0}\">{0}</a> was added to the plan."
+        },
         "exportCompleteNotification": {
           "archiveSummary": "{0, plural, =0 {No records were exported.} one {The archive includes # record.} other {The archive includes # records.}}",
           "archiveSummaryWithNfs": "{0, plural, =0 {No records were exported} one {The archive includes # record} other {The archive includes # records}}{1, plural, =0 {. No filestore links were included} one { and # linked filestore item} other { and # linked filestore items}}{2, plural, =0 {.} one {.<br/><br/># filestore link was not included.} other {.<br/><br/># filestore links were not included.}}",
@@ -6768,6 +6804,7 @@ export default interface Resources {
         "extractionEntryCountExceeded": "The archive could not be imported because it contains more than {0} files and folders.",
         "extractionExpandedSizeExceeded": "The archive could not be imported because its contents expand to more than {0} MB.",
         "extractionInsufficientDiskSpace": "The archive could not be imported because extracting it would leave the server with less than {0} MB of free disk space.",
+        "fileOutsideArchive": "The archive could not be imported because folder {0} refers to a file outside the archive.",
         "invalidDocumentFolder": "{0} folder does not contain a valid document.",
         "itemFailed": "Archive item {0} could not be imported: {1}",
         "missingDocumentXml": "Missing XML file for document: {0}",
@@ -6884,7 +6921,9 @@ export default interface Resources {
           "line": "{0} on {1}: {2}"
         },
         "errors": {
-          "exportFolderUnavailable": "Could not obtain the PDF export folder."
+          "exportFolderUnavailable": "Could not obtain the PDF export folder.",
+          "generationFailed": "Export could not be generated",
+          "noContent": "Export cancelled because the selection contains no data"
         },
         "exporterNameWithOrcid": "{0} - Orcid ID {1}",
         "footer": {
@@ -7030,6 +7069,7 @@ export default interface Resources {
         "download": "Couldn't retrieve the file, please try again or contact your System Admin",
         "fileStoreNotFound": "Could not find file store with id: {0}",
         "fileSystemNotActive": "No active filesystem for id: {0}",
+        "fileSystemNotFound": "File system {0} no longer exists. It may have been deleted; reload the page to see the current list.",
         "filestoreNameNotUnique": "User already has a filestore named ''{0}'' - filestore name must be unique",
         "invalidNamePathFormat": "Wrong format of namePath: {0}",
         "invalidUrl": "Invalid connection URL. Try connecting to another Filestore or contact your System Admin",
@@ -7462,8 +7502,10 @@ export default interface Resources {
             "defaultRelationTypeNotPermitted": "Field ''{1}'' has a default link using relation type ''{0}'', so that type cannot be removed from its allowed relationship types. Change or remove the default link first.",
             "selfLinkForbidden": "An item cannot link to itself: ''{0}''."
           },
+          "linkFilestoreTargetOnTemplate": "The default link of a template cannot target a filestore item.",
           "linkRelationTypeInvalid": "Relation type ''{0}'' is not in the DataCite controlled vocabulary.",
           "linkRelationTypeNotPermitted": "Relation type ''{0}'' is not permitted for field ''{1}''.",
+          "linkTargetAmbiguous": "A link names either a Global ID or a filestore item, not both.",
           "linkTargetKindUnsupported": "Link target must be an Inventory item (sample, subsample, container or instrument) or an ELN document, notebook or gallery file; ''{0}'' is not supported.",
           "linkTargetNotFound": "Link target ''{0}'' could not be found or you do not have permission to read it.",
           "linkTargetVersionNotFound": "Link target ''{0}'' has no version {1}.",
@@ -7526,6 +7568,7 @@ export default interface Resources {
         },
         "imageTooLarge": "Image cannot be larger than 10MB",
         "import": {
+          "csvColumnsMatchingSameTemplateField": "CSV columns {0} match the same template field \"{1}\". Each template field can be filled from only one column.",
           "csvLineUnexpectedColumnCount": "Unexpected CSV line field count: expected {0, plural, one {# value} other {# values}}, but found {1, plural, one {# value} other {# values}}.",
           "databaseError": "The database refused the import and nothing was imported. Check the rows for values longer than their fields allow, then try again.",
           "fieldMappingsMissingName": "'fieldMappings' property must be provided and contain at least a mapping for 'name' field",
@@ -7998,15 +8041,6 @@ export default interface Resources {
         "showingForSearchTerm": "Showing {0} for search term ''{1}''.",
         "userSearchPlaceholder": "Type a user's name, email or username"
       },
-      "egnyte": {
-        "authenticationAction": "Egnyte authentication",
-        "connectedSuccessfully": "Egnyte connected successfully",
-        "connectingToFilestore": "Connecting to Egnyte filestore...",
-        "connectionSavedOpeningWorkspace": "Egnyte connection details saved. Opening the Workspace...",
-        "notConfiguredToast": "Connection to your Egnyte account is not configured correctly, please fix it on <a href=\"/egnyte/egnyteConnectionSetup\">connection setup page</a>",
-        "skipConfirm": "Are you sure you want to skip Egnyte account configuration? The files uploaded to RSpace will not be saved in Egnyte.",
-        "skipConfirmOk": "Skip"
-      },
       "errors": {
         "required": "{0} is a required field."
       },
@@ -8356,11 +8390,6 @@ export default interface Resources {
           "confirmYes": "Yes, cancel",
           "message": "Please confirm that you wish to cancel - the changes you made won't be saved."
         },
-        "egnyte": {
-          "authError": "Egnyte authorization could not be verified. Please try connecting to Egnyte again.",
-          "configMissing": "Egnyte is not configured properly on this RSpace instance. Please contact your System Admin",
-          "domainMissing": "Egnyte Domain URL is not set, please go to Apps page and set it up."
-        },
         "googleDrive": {
           "authorizationIncomplete": "Google Drive authorization was not completed. Try again, keep the Google sign-in window open, and approve access when prompted.",
           "pickerTitle": "Select a file from Google Drive",
@@ -8459,7 +8488,6 @@ export default interface Resources {
         "actionChangeVerificationPasswordProcess": "Change verification password process",
         "actionCreatingApiKey": "Creating a new API key",
         "actionEditProfileProcess": "Edit profile process",
-        "actionRemovingEgnyteToken": "Removing Egnyte token",
         "actionSetVerificationPasswordProcess": "Set verification password process",
         "apiKeyDeleted": "Key deleted",
         "apiKeyNotDeleted": "Key was not deleted, please try again or ask support",
@@ -8671,6 +8699,7 @@ export default interface Resources {
           "savingFormAction": "Saving form",
           "savingFormBlock": "Saving form...",
           "savingFormTagsAction": "Saving form tags",
+          "singleChoiceMultipleDefaults": "A single-selection field can have only one default option. Untick the options you do not want as defaults.",
           "submitButton": "Submit",
           "unpublishingFormAction": "Unpublishing form",
           "updatingFormAction": "Updating form",
@@ -8946,9 +8975,8 @@ export default interface Resources {
       "wrongLinkNotice": "We are sorry, it appears you have the wrong link or the link you have is to a document which is no longer published."
     },
     "publishIsDisabled": {
-      "disabledNotice": "Sorry - Admin has disabled all public documents.",
-      "heading": "Public Documents are disabled",
-      "recordLabel": "Publication disabled"
+      "disabledNotice": "Sorry, this published content is no longer available.",
+      "heading": "Published content is not available"
     },
     "remindUsernameEmailSent": {
       "sentNotice": "Your username has been sent to {0}.",
@@ -9011,11 +9039,12 @@ export default interface Resources {
       "accountCreatedLoginBusy": "Your account has been created, but the server is busy and could not sign you in automatically. Please sign in now using the same method you just used to sign up.",
       "browserWarning": {
         "chrome": "Chrome",
+        "edge": "Microsoft Edge",
         "firefox": "Firefox",
         "heading": "Browser upgrade recommended to use RSpace",
         "iconAlt": "Icon by Martin Leblanc",
-        "notice1": "It looks like you are using a Microsoft browser - sorry, we don't support either Internet Explorer or Edge. Some RSpace features will not work properly with these browsers.",
-        "notice2": "We do fully support Chrome, Firefox and Safari. You can use the links below to install one of these browsers if you don't already have it.",
+        "notice1": "It looks like you are using Internet Explorer or a legacy version of Microsoft Edge, which RSpace does not support. Some RSpace features will not work properly in these browsers.",
+        "notice2": "We support recent versions of Chrome, Firefox, Safari and Microsoft Edge. Use the links below to get a supported browser.",
         "safari": "Safari"
       },
       "community": {
@@ -9585,7 +9614,6 @@ export default interface Resources {
           "dropboxLinkingEnabled": "Enables linking to Dropbox in text field editor. Relevant only if 'dropbox.available' is 'true'",
           "dryadAvailable": "Makes Dryad integration available. User can create new dryad submissionand attach RSpace exports or documents to that submission.",
           "dswAvailable": "Makes DSW integration available.",
-          "egnyteAvailable": "Makes Egnyte integration available to the users. After enabling the integration, users can link to Egnyte in text field editor",
           "fieldmarkAvailable": "Makes Fieldmark integration available.",
           "galaxyAvailable": "Makes Galaxy integration available.",
           "githubAvailable": "Makes Github integration available. After enabling, user can add links to files in Github repositories.",
@@ -10084,6 +10112,7 @@ export default interface Resources {
       "stoichiometry": {
         "copyMoleculeFailed": "Problem saving molecule from SMILES during stoichiometry copy",
         "deleteFailed": "Error deleting stoichiometry with id {0}",
+        "idMismatch": "Stoichiometry id {0} in the request body does not match stoichiometryId {1}",
         "moleculeInfoUnavailable": "Couldn't retrieve molecule info for provided structure",
         "moleculeNotFound": "Molecule ID {0} not found in existing stoichiometry molecules.",
         "recordIdRequired": "recordId must be provided",
@@ -10116,7 +10145,6 @@ export default interface Resources {
       "navigation": {
         "errors": {
           "notAParent": "Folder {0} is not a parent of {1}",
-          "pathNotAccessible": "The record named ''{0}'' does not exist in the path, or cannot be accessed. {1}",
           "sharedContextUndetermined": "Cannot infer shared context for Notebook with ID=[{0}], as \"grandParentId\" param is not set"
         }
       }
@@ -10232,6 +10260,7 @@ export default interface Resources {
         "resultsFieldValue": ""
       },
       "field": {
+        "clearSelection": "Clear selection",
         "lastModifiedLabel": "Last modified:",
         "picklistSuffix": "(Picklist)",
         "saveAndViewTitle": "Save and View"
@@ -10240,6 +10269,7 @@ export default interface Resources {
         "addNew": "Add New",
         "checked": "Checked",
         "checkedValue": "checked",
+        "clearDefault": "Clear default",
         "dateFormat": "Date Format",
         "decimalPlaces": "Decimal Places",
         "defaultDate": "Default Date",
@@ -10248,7 +10278,6 @@ export default interface Resources {
         "deleteOption": "(Delete)",
         "displayAsPicklist": "Display as a picklist?",
         "dragToSortHint": "(Or drag to sort by hand)",
-        "isPassword": "Is Password",
         "maxValue": "Max Value",
         "minValue": "Min Value",
         "multiple": "Multiple",
@@ -10673,12 +10702,6 @@ export default interface Resources {
       },
       "cameraViewLabel": "Camera view:",
       "chooseFileAriaLabel": "Choose a file",
-      "egnyte": {
-        "connectedNotice": "Your RSpace account is connected to Egnyte filestore.",
-        "disconnectButton": "Disconnect",
-        "notConfiguredNotice": "There is a problem with your connection to Egnyte filestore, please <a href=\"/egnyte/egnyteConnectionSetup\">re-authenticate</a>.",
-        "setupHeading": "Egnyte filestore setup"
-      },
       "lastLoginLabel": "Last Login:",
       "otherProfileHeading": "User Profile",
       "ownProfileHeading": "My Profile",
@@ -11048,6 +11071,111 @@ export default interface Resources {
       }
     }
   },
+  "valibot": {
+    "base64": "Invalid Base64: Received {received}",
+    "bic": "Invalid BIC: Received {received}",
+    "bytes": "Invalid bytes: Expected {expected} but received {received}",
+    "check": "Invalid input: Received {received}",
+    "checkAsync": "Invalid input: Received {received}",
+    "checkItems": "Invalid item: Received {received}",
+    "checkItemsAsync": "Invalid item: Received {received}",
+    "codePoints": "Invalid code points: Expected {expected} but received {received}",
+    "creditCard": "Invalid credit card: Received {received}",
+    "cuid2": "Invalid Cuid2: Received {received}",
+    "decimal": "Invalid decimal: Received {received}",
+    "digits": "Invalid digits: Received {received}",
+    "domain": "Invalid domain: Received {received}",
+    "email": "Invalid email: Received {received}",
+    "emoji": "Invalid emoji: Received {received}",
+    "empty": "Invalid length: Expected {expected} but received {received}",
+    "endsWith": "Invalid end: Expected {expected} but received {received}",
+    "entries": "Invalid entries: Expected {expected} but received {received}",
+    "everyItem": "Invalid item: Received {received}",
+    "excludes": "Invalid content: Expected {expected} but received {received}",
+    "finite": "Invalid finite: Received {received}",
+    "graphemes": "Invalid graphemes: Expected {expected} but received {received}",
+    "gtValue": "Invalid value: Expected {expected} but received {received}",
+    "guard": "Invalid input: Received {received}",
+    "hash": "Invalid hash: Received {received}",
+    "hexColor": "Invalid hex color: Received {received}",
+    "hexadecimal": "Invalid hexadecimal: Received {received}",
+    "imei": "Invalid IMEI: Received {received}",
+    "includes": "Invalid content: Expected {expected} but received {received}",
+    "integer": "Invalid integer: Received {received}",
+    "ip": "Invalid IP: Received {received}",
+    "ipv4": "Invalid IPv4: Received {received}",
+    "ipv6": "Invalid IPv6: Received {received}",
+    "isbn": "Invalid ISBN: Received {received}",
+    "isoDate": "Invalid date: Received {received}",
+    "isoDateTime": "Invalid date-time: Received {received}",
+    "isoDateTimeSecond": "Invalid date-time-second: Received {received}",
+    "isoTime": "Invalid time: Received {received}",
+    "isoTimeSecond": "Invalid time-second: Received {received}",
+    "isoTimestamp": "Invalid timestamp: Received {received}",
+    "isoWeek": "Invalid week: Received {received}",
+    "isrc": "Invalid ISRC: Received {received}",
+    "jwsCompact": "Invalid JWS compact: Received {received}",
+    "ksuid": "Invalid KSUID: Received {received}",
+    "length": "Invalid length: Expected {expected} but received {received}",
+    "ltValue": "Invalid value: Expected {expected} but received {received}",
+    "mac": "Invalid MAC: Received {received}",
+    "mac48": "Invalid 48-bit MAC: Received {received}",
+    "mac64": "Invalid 64-bit MAC: Received {received}",
+    "maxBytes": "Invalid bytes: Expected {expected} but received {received}",
+    "maxCodePoints": "Invalid code points: Expected {expected} but received {received}",
+    "maxEntries": "Invalid entries: Expected {expected} but received {received}",
+    "maxGraphemes": "Invalid graphemes: Expected {expected} but received {received}",
+    "maxLength": "Invalid length: Expected {expected} but received {received}",
+    "maxSize": "Invalid size: Expected {expected} but received {received}",
+    "maxValue": "Invalid value: Expected {expected} but received {received}",
+    "maxWords": "Invalid words: Expected {expected} but received {received}",
+    "mimeType": "Invalid MIME type: Expected {expected} but received {received}",
+    "minBytes": "Invalid bytes: Expected {expected} but received {received}",
+    "minCodePoints": "Invalid code points: Expected {expected} but received {received}",
+    "minEntries": "Invalid entries: Expected {expected} but received {received}",
+    "minGraphemes": "Invalid graphemes: Expected {expected} but received {received}",
+    "minLength": "Invalid length: Expected {expected} but received {received}",
+    "minSize": "Invalid size: Expected {expected} but received {received}",
+    "minValue": "Invalid value: Expected {expected} but received {received}",
+    "minWords": "Invalid words: Expected {expected} but received {received}",
+    "multipleOf": "Invalid multiple: Expected {expected} but received {received}",
+    "nanoid": "Invalid Nano ID: Received {received}",
+    "nonEmpty": "Invalid length: Expected {expected} but received {received}",
+    "notBytes": "Invalid bytes: Expected {expected} but received {received}",
+    "notCodePoints": "Invalid code points: Expected {expected} but received {received}",
+    "notEntries": "Invalid entries: Expected {expected} but received {received}",
+    "notGraphemes": "Invalid graphemes: Expected {expected} but received {received}",
+    "notLength": "Invalid length: Expected {expected} but received {received}",
+    "notSize": "Invalid size: Expected {expected} but received {received}",
+    "notValue": "Invalid value: Expected {expected} but received {received}",
+    "notValues": "Invalid value: Expected {expected} but received {received}",
+    "notWords": "Invalid words: Expected {expected} but received {received}",
+    "octal": "Invalid octal: Received {received}",
+    "parseBoolean": "Invalid boolean: Expected {expected} but received {received}",
+    "parseJson": "Invalid JSON: Received {received}",
+    "partialCheck": "Invalid input: Received {received}",
+    "rawCheck": "Invalid input: Received {received}",
+    "rawTransform": "Invalid input: Received {received}",
+    "regex": "Invalid format: Expected {expected} but received {received}",
+    "rfcEmail": "Invalid email: Received {received}",
+    "safeInteger": "Invalid safe integer: Received {received}",
+    "schema": "Invalid type: Expected {expected} but received {received}",
+    "size": "Invalid size: Expected {expected} but received {received}",
+    "slug": "Invalid slug: Received {received}",
+    "someItem": "Invalid item: Received {received}",
+    "startsWith": "Invalid start: Expected {expected} but received {received}",
+    "stringifyJson": "Invalid JSON: Received {received}",
+    "toBigint": "Invalid bigint: Received {received}",
+    "toDate": "Invalid date: Received {received}",
+    "toNumber": "Invalid number: Received {received}",
+    "toString": "Invalid string: Received {received}",
+    "ulid": "Invalid ULID: Received {received}",
+    "url": "Invalid URL: Received {received}",
+    "uuid": "Invalid UUID: Received {received}",
+    "value": "Invalid value: Expected {expected} but received {received}",
+    "values": "Invalid value: Expected {expected} but received {received}",
+    "words": "Invalid words: Expected {expected} but received {received}"
+  },
   "workspace": {
     "export": {
       "dialog": {
@@ -11246,7 +11374,12 @@ export default interface Resources {
         },
         "dmp": {
           "associateLabel": "Associate export with a Data Management Plans (DMPs)",
-          "zenodoLimit": "Only one DMP can be associated with an export to Zenodo."
+          "warning": {
+            "notConnected": "{platform} is not connected, so this plan will not be updated.",
+            "notSupported": "RSpace cannot yet update plans on {platform}, so this plan will not be updated.",
+            "platformOff": "{platform} is switched off, so this plan will not be updated.",
+            "unknownSource": "RSpace does not know which service this plan came from, so it will not be updated."
+          }
         },
         "dryad": {
           "abstract": "Add an abstract",

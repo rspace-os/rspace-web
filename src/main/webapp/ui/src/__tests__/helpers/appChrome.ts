@@ -26,7 +26,7 @@ const STUB_JWT =
  * Default body for `/api/v1/userDetails/uiNavigationData`. Exported so tests
  * that mock that endpoint themselves can reuse the standard shape.
  */
-export function uiNavigationData(visibleTabs: Partial<VisibleTabs> = {}) {
+export function uiNavigationData(visibleTabs: Partial<VisibleTabs> = {}, updateBannerVersion: string | null = null) {
   return {
     bannerImgSrc: "/public/banner",
     visibleTabs: { ...defaultVisibleTabs, ...visibleTabs },
@@ -41,22 +41,29 @@ export function uiNavigationData(visibleTabs: Partial<VisibleTabs> = {}) {
     },
     operatedAs: false,
     nextMaintenance: null,
+    updateBannerVersion,
   };
 }
 
 /**
  * Stubs the bootstrap axios calls the rspace app chrome (AppBar + HelpDocs)
  * fires on mount: oauth token, livechat properties, ui navigation data, and the
- * banner image. Pass `visibleTabs` to override individual tab visibility.
+ * banner image. Pass `visibleTabs` to override individual tab visibility, and
+ * `updateBannerVersion` to show the update banner.
  *
  * If the test also needs to suppress unhandled-rejection noise from any other
  * bootstrap calls, register `mockAxios.onAny().reply(200, {})` AFTER your own
  * test-specific handlers. `axios-mock-adapter` matches handlers in registration
  * order, so a catch-all registered first would intercept your specific stubs.
  */
-export function stubAppChrome(mockAxios: MockAdapter, options: { visibleTabs?: Partial<VisibleTabs> } = {}): void {
+export function stubAppChrome(
+  mockAxios: MockAdapter,
+  options: { visibleTabs?: Partial<VisibleTabs>; updateBannerVersion?: string } = {},
+): void {
   mockAxios.onGet("/userform/ajax/inventoryOauthToken").reply(200, { data: STUB_JWT });
   mockAxios.onGet("/session/ajax/livechatProperties").reply(200, { livechatEnabled: false });
-  mockAxios.onGet("/api/v1/userDetails/uiNavigationData").reply(200, uiNavigationData(options.visibleTabs));
+  mockAxios
+    .onGet("/api/v1/userDetails/uiNavigationData")
+    .reply(200, uiNavigationData(options.visibleTabs, options.updateBannerVersion));
   mockAxios.onGet("/public/banner").reply(200, "fake image data");
 }

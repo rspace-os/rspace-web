@@ -48,7 +48,7 @@
                 /slack/callbacks/** = anon, ssl[8443]
                 /msteams/domainConfig = anon
                 /msteams/rspaceAuthentication = anon
-                # monitoring has its own login outwith RSpace account defined in web.xml.
+                # monitoring has its own login, outside RSpace accounts: javamelody.authorized-users (see RSpaceMonitoringFilter).
                 /monitoring/** = anon
                 /admin/** = authc, ssl[8443]
                 /signup/** = anon, ssl[8443]

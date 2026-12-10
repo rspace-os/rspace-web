@@ -293,6 +293,8 @@ So we edit this file and set the following;
 (Adjust java_home variable to be that of the installed java jdk)
 PLEASE NOTE: "/PATH/TO/FILESTORAGE" should be the server path to your filestore eg. /data/rspace-filestore 
 
+Monitoring (JavaMelody, at `/monitoring`) is off by default. To turn it on, set `javamelody.disabled=false` and a login in `javamelody.authorized-users`. You can add both as `-D` options to `CATALINA_OPTS`, but `<Parameter>` entries in Tomcat's `context.xml` keep the password out of the process list. See the Monitoring section of the RSpace configuration notes.
+
 The `-XX:+HeapDumpOnOutOfMemoryError` and `-XX:HeapDumpPath` are optional arguments that  set a  path to a folder that a heap dump can be written to in the event of an OutOfMemory error.
 This is very useful for error diagnosis. A suitable folder would be writable by Tomcat, for example the folder holding the error logs.
 

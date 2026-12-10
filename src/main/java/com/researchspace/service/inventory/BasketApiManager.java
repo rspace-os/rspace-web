@@ -10,7 +10,13 @@ import com.researchspace.model.User;
 import com.researchspace.model.inventory.InventoryRecord;
 import java.util.List;
 
-/** To deal with inventory export requests. */
+/**
+ * Inventory baskets: each user's own lists of inventory items.
+ *
+ * <p>Methods that take a basket id act only on a basket owned by {@code user}. A basket that does
+ * not exist, or belongs to anyone else (sysadmins included), throws {@link
+ * jakarta.ws.rs.NotFoundException}.
+ */
 public interface BasketApiManager {
 
   List<ApiBasketInfo> getBasketsForUser(User user);

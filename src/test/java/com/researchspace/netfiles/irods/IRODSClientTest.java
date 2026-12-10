@@ -2,8 +2,10 @@ package com.researchspace.netfiles.irods;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.mockito.MockitoAnnotations.openMocks;
@@ -292,5 +294,23 @@ class IRODSClientTest {
     testCollection.setCollectionParentName(IRODS_HOME_DIR);
 
     return testCollection;
+  }
+
+  @Test
+  void isFolderAsksJargonAboutTheItemItself() throws JargonException, NfsException {
+    String collection = IRODS_HOME_DIR + "/test";
+    when(jargonFacade.isCollection(collection, irodsAccount)).thenReturn(true);
+
+    assertTrue(subjectUnderTest.isFolder(new NfsTarget(collection)));
+    assertFalse(subjectUnderTest.isFolder(new NfsTarget(IRODS_HOME_DIR + "/coffee.jpg")));
+  }
+
+  @Test
+  void isFolderThrowsNfsExceptionFromJargonException() throws JargonException {
+    when(jargonFacade.isCollection(IRODS_HOME_DIR, irodsAccount))
+        .thenThrow(new JargonException("Error from Jargon"));
+
+    assertThrows(
+        NfsException.class, () -> subjectUnderTest.isFolder(new NfsTarget(IRODS_HOME_DIR)));
   }
 }

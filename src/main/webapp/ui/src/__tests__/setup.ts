@@ -1,4 +1,5 @@
-import { TextDecoder, TextEncoder } from "node:util";
+import "./__mocks__/webStreams";
+import "./__mocks__/resizeObserver";
 import { setup, toBeAccessible } from "@sa11y/vitest";
 // Use the bare matchers entry point: the /vitest entry's module augmentation
 // conflicts with the jest-dom types bundled in @vitest/browser under TS 7.
@@ -8,43 +9,16 @@ import { afterAll, afterEach, beforeAll, expect } from "vitest";
 import { throwOnIcuFormatError } from "@/__tests__/helpers/createTestI18n";
 import { silenceProcessOutput } from "@/__tests__/helpers/silenceConsole";
 import { server } from "@/__tests__/mswServer";
+import { deploymentPropertyQueryClient } from "@/hooks/api/deploymentPropertyQueryClient";
 import i18n from "@/modules/common/i18n";
 
-await i18n.loadNamespaces([
-  "about",
-  "admin",
-  "apps",
-  "common",
-  "dashboard",
-  "gallery",
-  "groups",
-  "inventory",
-  "public",
-  "system",
-  "workspace",
-]);
+// Only real-translation fixtures load the other English catalogues.
+await i18n.loadNamespaces("common");
 // Component tests assert the translation identifier, not the English copy.
 i18n.options.appendNamespaceToCIMode = true;
 await i18n.changeLanguage("cimode");
 // modules/common/i18n/index.ts keeps i18next-icu's silent default; this bites only suites that call setupRealAppI18n.
 i18n.services.i18nFormat.options.parseErrorHandler = throwOnIcuFormatError;
-
-function createStorageMock() {
-  const storage = new Map<string, string>();
-
-  return {
-    getItem: (key: string) => storage.get(key) ?? null,
-    setItem: (key: string, value: string) => {
-      storage.set(key, String(value));
-    },
-    removeItem: (key: string) => {
-      storage.delete(key);
-    },
-    clear: () => {
-      storage.clear();
-    },
-  };
-}
 
 setup();
 
@@ -81,6 +55,7 @@ beforeAll(() => server.listen({ onUnhandledFrame: "error" }));
 
 afterEach(() => {
   cleanup();
+  deploymentPropertyQueryClient.clear();
   globalThis.localStorage?.clear?.();
   globalThis.sessionStorage?.clear?.();
   server.resetHandlers();
@@ -91,38 +66,6 @@ afterAll(() => {
   server.close();
   restoreStderr();
 });
-
-/*
- * Polyfill for TextEncoder and TextDecoder in Vitest tests.
- *
- * These classes are available in browsers but not in Node.js by default.
- * Some dependencies (such as MUI, emotion, or others) may require TextEncoder/TextDecoder
- * for encoding/decoding text, even in test environments.
- * This ensures tests that rely on these APIs do not fail with "ReferenceError: TextEncoder is not defined".
- */
-if (typeof globalThis.TextEncoder !== "function") {
-  globalThis.TextEncoder = TextEncoder;
-}
-if (typeof globalThis.TextDecoder !== "function") {
-  // @ts-expect-error Only needed for mocking
-  globalThis.TextDecoder = TextDecoder;
-}
-
-if (typeof globalThis.localStorage !== "object") {
-  Object.defineProperty(globalThis, "localStorage", {
-    configurable: true,
-    writable: true,
-    value: createStorageMock(),
-  });
-}
-
-if (typeof globalThis.sessionStorage !== "object") {
-  Object.defineProperty(globalThis, "sessionStorage", {
-    configurable: true,
-    writable: true,
-    value: createStorageMock(),
-  });
-}
 
 /*
  * Polyfill for IntersectionObserver in jsdom. Some components (e.g.
@@ -147,7 +90,7 @@ if (typeof globalThis.IntersectionObserver !== "function") {
 
 /*
  * Polyfill for DOMMatrix in Vitest tests. jsdom does not implement it, but
- * pdfjs-dist v5 (pulled in by react-pdf) references DOMMatrix at module-load
+ * pdfjs-dist (pulled in by react-pdf) references DOMMatrix at module-load
  * time, so importing any component that uses react-pdf (e.g. the gallery
  * Carousel / PDF preview) throws "DOMMatrix is not defined". A minimal,
  * chainable stub is enough for tests that import these components without

@@ -1,6 +1,7 @@
 package com.researchspace.service;
 
 import static com.researchspace.model.PaginationCriteria.createDefaultForClass;
+import static com.researchspace.model.preference.Preference.NOTIFICATION_DOCUMENT_EDITED_PREF;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -16,6 +17,7 @@ import com.researchspace.model.RecordGroupSharing;
 import com.researchspace.model.User;
 import com.researchspace.model.comms.CommunicationTarget;
 import com.researchspace.model.comms.Notification;
+import com.researchspace.model.comms.NotificationType;
 import com.researchspace.model.dtos.ShareConfigElement;
 import com.researchspace.model.field.ErrorList;
 import com.researchspace.model.field.Field;
@@ -32,6 +34,7 @@ import com.researchspace.testutils.RealTransactionSpringTestBase;
 import com.researchspace.testutils.SpringTransactionalTest;
 import com.researchspace.testutils.TestGroup;
 import java.io.FileNotFoundException;
+import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -261,6 +264,45 @@ public class RecordSharingManagerIT extends RealTransactionSpringTestBase {
     shareRecordWithGroup(u1, g1.getGroup(), doc1);
     assertEquals(3, getNewNotificationCount(g1.u2()));
     assertEquals(3, getNewNotificationCount(g1.u3()));
+  }
+
+  @Test
+  public void recordNotificationsDoNotStoreRecordNameAsMarkup() throws Exception {
+    TestGroup g1 = createTestGroup(2);
+    setUpMessagePreferences(g1);
+    User u1 = g1.u1();
+    User u2 = g1.u2();
+    userMgr.setPreference(NOTIFICATION_DOCUMENT_EDITED_PREF, "true", u2.getUsername());
+    logoutAndLoginAs(u1);
+    StructuredDocument doc = createBasicDocumentInRootFolderWithText(u1, "any");
+    recordMgr.renameRecord("<img src=x onerror=alert(1)>", doc.getId(), u1);
+
+    shareRecordWithGroup(u1, g1.getGroup(), doc);
+    recordMgr.requestRecordEdit(doc.getId(), u1, anySessionTracker());
+    recordMgr.saveStructuredDocument(doc.getId(), u1.getUsername(), true, null);
+    unshareRecordORNotebookWithGroup(u1, doc, g1.getGroup(), "read");
+    recordDeletionMgr.deleteRecord(null, doc.getId(), u1);
+
+    List<Notification> received = new ArrayList<>(newNotifications(u2));
+    received.addAll(newNotifications(g1.getPi()));
+    assertThat(received)
+        .extracting(Notification::getNotificationType)
+        .contains(
+            NotificationType.NOTIFICATION_DOCUMENT_SHARED,
+            NotificationType.NOTIFICATION_DOCUMENT_EDITED,
+            NotificationType.NOTIFICATION_DOCUMENT_UNSHARED,
+            NotificationType.NOTIFICATION_DOCUMENT_DELETED);
+    assertThat(received)
+        .extracting(Notification::getNotificationMessage)
+        .allSatisfy(
+            msg -> assertThat(msg).doesNotContain("<img").contains("&lt;img src=x onerror="));
+  }
+
+  private List<Notification> newNotifications(User user) {
+    return communicationMgr
+        .getNewNotificationsForUser(
+            user.getUsername(), createDefaultForClass(CommunicationTarget.class))
+        .getResults();
   }
 
   @Test

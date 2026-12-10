@@ -1,12 +1,12 @@
 #*
 Template for messaging a user that a document was witnessed ( or not ).
 Arguments:
-- user - the User who witnessed/declined to witness the document
-- document -  the document being witnessed ( or not )
+- userFullName, userEmail - the HTML-escaped name and email of the user who witnessed/declined
+- recordName - the HTML-escaped name of the document being witnessed ( or not )
 - status - the MessageStatus
 - msg - MessageSourceUtils for i18n phrase lookup
 *#
-$msg.format("email.recordWitnessed.response", [${status}, ${user.fullName}, ${user.email}, ${record.name}])
+$msg.format("email.recordWitnessed.response", [${status}, ${userFullName}, ${userEmail}, ${recordName}])
 <p/>
 <p>
 $msg.getMessage("email.common.dontReply")

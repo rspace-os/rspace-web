@@ -9,10 +9,11 @@
     <distributable/>
 
     <context-param>
-        <!-- will use the "RUN" profile configuration for running test web 
-            app or set to 'prod' for deployment. -->
+        <!-- Fail safe: a server started without -Dspring.profiles.active gets the
+            production wiring. Pass -Dspring.profiles.active=run only to compare against
+            the legacy wiring. -->
         <param-name>spring.profiles.default</param-name>
-        <param-value>run</param-value>
+        <param-value>prod</param-value>
     </context-param>
   
     <!-- Fallback locale if no bundles found for browser's preferred locale -->
@@ -103,7 +104,7 @@
 
     <filter>
         <filter-name>sitemesh</filter-name>
-        <filter-class>com.researchspace.webapp.filter.FullPathSiteMeshFilter</filter-class>
+        <filter-class>com.researchspace.webapp.filter.ErrorPageSiteMeshFilter</filter-class>
         <async-supported>true</async-supported>
     </filter>
     <filter>
@@ -117,8 +118,13 @@
     </filter>
     <filter>
         <filter-name>javamelody</filter-name>
-        <filter-class>net.bull.javamelody.MonitoringFilter</filter-class>
+        <filter-class>com.researchspace.webapp.filter.RSpaceMonitoringFilter</filter-class>
         <async-supported>true</async-supported>
+        <!-- Off unless an admin sets javamelody.disabled=false and javamelody.authorized-users. -->
+        <init-param>
+            <param-name>disabled</param-name>
+            <param-value>true</param-value>
+        </init-param>
            <init-param>
             <param-name>storage-directory</param-name>
             <param-value>${jmelody.dir}</param-value>
@@ -131,10 +137,10 @@
          <param-name>monitoring-path</param-name>
          <param-value>/monitoring</param-value>
         </init-param>
-         <init-param>
-		  <param-name>authorized-users</param-name>
-		  <param-value>rs_monitoring:Np4kqEXuGXPKxkcGLR70dTPZcaZ</param-value>
-	     </init-param>
+        <init-param>
+         <param-name>system-actions-enabled</param-name>
+         <param-value>false</param-value>
+        </init-param>
          <init-param>
          <param-name>displayed-counters</param-name>
          <param-value>http,error,log</param-value>
@@ -184,8 +190,10 @@
     <filter-mapping>
         <filter-name>sitemesh</filter-name>
         <url-pattern>/*</url-pattern>
+        <!-- No FORWARD: SiteMesh decides on the incoming URL only, as SiteMesh 2 did. SiteMesh 3
+             does not mark an excluded request as handled, so on the rewrite filter's forward to
+             /app/* it would decide again, on a path that misses exact excludes. -->
         <dispatcher>REQUEST</dispatcher>
-        <dispatcher>FORWARD</dispatcher>
         <!-- ERROR so container error pages (403.jsp/404.jsp) are decorated, as they were under
              SiteMesh 2's <page:applyDecorator> (which SiteMesh 3 has no JSP-tag equivalent for). -->
         <dispatcher>ERROR</dispatcher>

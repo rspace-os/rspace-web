@@ -1,13 +1,20 @@
 import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
 import { DataGrid, useGridApiRef } from "@mui/x-data-grid";
+import type { UseQueryResult } from "@tanstack/react-query";
 import React from "react";
 import { useTranslation } from "react-i18next";
+import type { PrivateLinkedRecordsByOwner } from "@/modules/workspace/schema";
 import GlobalId from "../../../components/GlobalId";
 import AnalyticsContext from "../../../stores/contexts/Analytics";
 import { DataGridColumn } from "../../../util/table";
-import { type Document, useLinkedDocumentsQuery } from "../queries";
-import type { GalleryFile } from "../useGalleryListing";
+import {
+  type Document,
+  type LinkedDocuments,
+  useFilestoreLinkedDocumentsQuery,
+  useLinkedDocumentsQuery,
+} from "../queries";
+import type { GalleryFile, RemoteFile } from "../useGalleryListing";
 
 /**
  * This table lists all of the ELN documents that reference the passed
@@ -21,9 +28,24 @@ import type { GalleryFile } from "../useGalleryListing";
  * @param file The GalleryFile that can be referenced by ELN documents.
  */
 export function LinkedDocumentsPanel({ file }: { file: GalleryFile }): React.ReactNode {
+  const linkedDocuments = useLinkedDocumentsQuery(file);
+  return <LinkedDocumentsGrid key={file.key} linkedDocuments={linkedDocuments} />;
+}
+
+export function FilestoreLinkedDocumentsPanel({ file }: { file: RemoteFile }): React.ReactNode {
+  const linkedDocuments = useFilestoreLinkedDocumentsQuery(file);
+  return <LinkedDocumentsGrid key={file.key} linkedDocuments={linkedDocuments} />;
+}
+
+// both panels key this grid by the selected file: the Info panel keeps it mounted across
+// selections, so without the key another file would open on the page the last one was left on
+function LinkedDocumentsGrid({
+  linkedDocuments,
+}: {
+  linkedDocuments: UseQueryResult<LinkedDocuments>;
+}): React.ReactNode {
   const { t } = useTranslation("gallery");
   const apiRef = useGridApiRef();
-  const linkedDocuments = useLinkedDocumentsQuery(file);
   const documents = linkedDocuments.data?.documents ?? [];
   const privateByOwner = linkedDocuments.data?.privateByOwner ?? [];
   const { trackEvent } = React.useContext(AnalyticsContext);
@@ -71,12 +93,12 @@ export function LinkedDocumentsPanel({ file }: { file: GalleryFile }): React.Rea
         }}
         density="compact"
         disableColumnFilter
-        hideFooter
+        // the free DataGrid shows 100 rows per page, so the pager appears only past that; a
+        // single page size keeps a smaller one from hiding rows behind the hidden footer
+        hideFooter={documents.length <= 100}
+        pageSizeOptions={[100]}
         autoHeight
         apiRef={apiRef}
-        slots={{
-          pagination: null,
-        }}
         localeText={{
           // when only private placeholders exist the per-owner counts below explain the
           // empty grid, so "No Linked Documents" would contradict them
@@ -92,16 +114,30 @@ export function LinkedDocumentsPanel({ file }: { file: GalleryFile }): React.Rea
           ml: 2,
         }}
       />
-      {privateByOwner.map((p) => (
-        // splitLinkedRecords buckets a row with no owner name under "", so fall back to a
-        // named unknown-owner string rather than rendering a dangling "belonging to "
-        <Typography key={p.ownerFullName || "unknownOwner"} variant="body2" sx={{ ml: 2, mt: 0.5 }}>
-          {t("linkedDocumentsPanel.privateDocs", {
-            count: p.count,
-            ownerFullName: p.ownerFullName || t("linkedDocumentsPanel.unknownOwner"),
-          })}
-        </Typography>
-      ))}
+      <PrivateRecordsByOwner privateByOwner={privateByOwner} messageKey="linkedDocumentsPanel.privateDocs" />
     </Box>
   );
+}
+
+/**
+ * The per-owner counts under an Info panel grid of the linking records the viewer cannot read.
+ */
+export function PrivateRecordsByOwner({
+  privateByOwner,
+  messageKey,
+}: {
+  privateByOwner: ReadonlyArray<PrivateLinkedRecordsByOwner>;
+  messageKey: "linkedDocumentsPanel.privateDocs" | "referencingInventoryItems.privateItems";
+}): React.ReactNode {
+  const { t } = useTranslation("gallery");
+  return privateByOwner.map((p) => (
+    // a private row with no owner name is bucketed under "", so fall back to a
+    // named unknown-owner string rather than rendering a dangling "belonging to "
+    <Typography key={p.ownerFullName || "unknownOwner"} variant="body2" sx={{ ml: 2, mt: 0.5 }}>
+      {t(messageKey, {
+        count: p.count,
+        ownerFullName: p.ownerFullName || t("linkedDocumentsPanel.unknownOwner"),
+      })}
+    </Typography>
+  ));
 }

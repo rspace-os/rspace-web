@@ -2,10 +2,11 @@
 Template for messaging the response to a lab group invitation.
 Arguments:
 - status - A MessageStatus enum
-- user - A user object.
+- userFullName - the full name of the user who responded, HTML-escaped.
+- groupType, groupName - the group type and HTML-escaped group name.
 - msg - MessageSourceUtils for i18n phrase lookup
 *#
-$msg.format("email.groupInvitation.response", [${status}, ${user.fullName}, ${groupType}, ${groupName}])
+$msg.format("email.groupInvitation.response", [${status}, ${userFullName}, ${groupType}, ${groupName}])
 <p/>
 <p>
 $msg.getMessage("email.common.dontReply")

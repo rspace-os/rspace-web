@@ -2,9 +2,11 @@ package com.researchspace.service.impl;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 
 import com.researchspace.auth.PermissionUtils;
@@ -30,9 +32,11 @@ import com.researchspace.model.record.StructuredDocument;
 import com.researchspace.service.BaseRecordManager;
 import com.researchspace.service.CommunicationManager;
 import com.researchspace.service.DocumentSharedStateCalculator;
+import com.researchspace.service.MessageSourceUtils;
 import com.researchspace.testutils.TestFactory;
 import java.util.List;
 import java.util.Optional;
+import org.apache.shiro.authz.AuthorizationException;
 import org.apache.shiro.authz.Permission;
 import org.apache.shiro.subject.Subject;
 import org.junit.jupiter.api.BeforeEach;
@@ -60,6 +64,7 @@ public class RecordSharingManagerImplTest { // } extends SpringTransactionalTest
   @Mock GroupDao grpDao;
   @Mock DocumentSharedStateCalculator docSharedStatusCalculator;
   @Mock CommunicationManager commMgr;
+  @Mock MessageSourceUtils messages;
 
   private Long docId01 = 75567L;
   private Long docId02 = 74205L;
@@ -87,6 +92,7 @@ public class RecordSharingManagerImplTest { // } extends SpringTransactionalTest
     ConstraintBasedPermission cbp =
         perFactory.createIdPermission(PermissionDomain.RECORD, PermissionType.READ, record.getId());
     when(groupshareRecordDao.get(anyLong())).thenReturn(rgs);
+    when(permissnUtils.isPermitted(eq(record), eq(PermissionType.SHARE), any())).thenReturn(true);
     when(permissnUtils.findBy(any(), any(), any(), any())).thenReturn(cbp);
     when(permissnUtils.createFromString(anyString()))
         .thenAnswer(
@@ -112,6 +118,31 @@ public class RecordSharingManagerImplTest { // } extends SpringTransactionalTest
     assertEquals(
         "Test user=RECORD:WRITE:",
         rgs.getShared().getSharingACL().getAclElements().get(0).getAsString());
+  }
+
+  @Test
+  public void updatePermissionRequiresSharePermissionOnSharedRecord() {
+    User other = TestFactory.createAnyUser("other");
+    when(groupshareRecordDao.get(1L)).thenReturn(rgs);
+    when(permissnUtils.findBy(any(), any(), any(), any()))
+        .thenReturn(
+            perFactory.createIdPermission(PermissionDomain.RECORD, PermissionType.READ, docId01));
+    when(userDao.getUserByUsername("other")).thenReturn(other);
+    when(permissnUtils.isPermitted(record, PermissionType.SHARE, other)).thenReturn(false);
+    when(messages.getMessage(
+            "errors.authorization.failure.changeSharePermission", new Object[] {"other", docId01}))
+        .thenReturn("refused");
+    u.addPermission("RECORD:READ:id=" + docId01);
+
+    AuthorizationException e =
+        assertThrows(
+            AuthorizationException.class,
+            () -> recordSharingManager.updatePermissionForRecord(1L, "WRITE", "other"));
+    assertEquals("refused", e.getMessage());
+
+    ConstraintBasedPermission unchanged =
+        (ConstraintBasedPermission) u.getPermissions().iterator().next();
+    assertEquals(PermissionType.READ, unchanged.getActions().iterator().next());
   }
 
   @Test
