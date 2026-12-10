@@ -159,6 +159,19 @@ public class ImageControllerTest extends JakartaValidatorTest {
         .thenReturn(true);
   }
 
+  /**
+   * Readable image with only a working blob: loaded without its bytes first, with them on reload.
+   */
+  private EcatImage givenReadableBlobOnlyImage() {
+    EcatImage withoutBytes = TestFactory.createEcatImage(IMAGE_ID);
+    withoutBytes.setWorkingImage(new ImageBlob(new byte[0]));
+    givenReadableImage(withoutBytes);
+    EcatImage withBytes = TestFactory.createEcatImage(IMAGE_ID);
+    withBytes.setWorkingImage(new ImageBlob(WORKING_BYTES));
+    when(recordMgr.getEcatImage(IMAGE_ID, true)).thenReturn(withBytes);
+    return withoutBytes;
+  }
+
   private CloseTrackingStream fileStream(String name, byte[] content) throws IOException {
     Path file = tempDir.resolve(name);
     Files.write(file, content);
@@ -258,24 +271,51 @@ public class ImageControllerTest extends JakartaValidatorTest {
 
   @Test
   public void blobOnlyImageLoadsBytesOnlyAfterSelection() throws IOException {
-    EcatImage withoutBytes = TestFactory.createEcatImage(IMAGE_ID);
-    withoutBytes.setWorkingImage(new ImageBlob(new byte[0]));
-    givenReadableImage(withoutBytes);
-    EcatImage withBytes = TestFactory.createEcatImage(IMAGE_ID);
-    withBytes.setWorkingImage(new ImageBlob(WORKING_BYTES));
-    when(recordMgr.getEcatImage(IMAGE_ID, true)).thenReturn(withBytes);
+    EcatImage withoutBytes = givenReadableBlobOnlyImage();
+    MockHttpServletResponse response = new MockHttpServletResponse();
 
-    ResponseEntity<byte[]> result =
-        imgController.getImage(COMPOSED_ID, "x", null, false, new MockHttpServletResponse());
+    ResponseEntity<byte[]> result = imgController.getImage(COMPOSED_ID, "x", null, false, response);
 
     assertEquals(HttpStatus.OK, result.getStatusCode());
     assertArrayEquals(WORKING_BYTES, result.getBody());
+    assertThat(result.getHeaders().get("Cache-Control")).containsExactly("no-store");
+    assertThat(response.getHeaders("Cache-Control")).isEmpty();
     InOrder order = inOrder(recordMgr, permissionUtils);
     order.verify(recordMgr).getEcatImage(IMAGE_ID, false);
     order
         .verify(permissionUtils)
         .isRecordAccessPermitted(anyUser, withoutBytes, PermissionType.READ);
     order.verify(recordMgr).getEcatImage(IMAGE_ID, true);
+  }
+
+  @Test
+  public void blobOnlyImageToAnnotateIsSentWithNoStore() throws IOException {
+    givenReadableBlobOnlyImage();
+    MockHttpServletResponse response = new MockHttpServletResponse();
+
+    ResponseEntity<byte[]> result = imgController.getImageToAnnotate(COMPOSED_ID, "x", response);
+
+    assertEquals(HttpStatus.OK, result.getStatusCode());
+    assertArrayEquals(WORKING_BYTES, result.getBody());
+    assertThat(result.getHeaders().get("Cache-Control")).containsExactly("no-store");
+    assertThat(response.getHeaders("Cache-Control")).isEmpty();
+  }
+
+  @Test
+  public void annotationRevisionFallbackToBlobKeepsCachePolicy() throws IOException {
+    EcatImageAnnotation annotation = TestFactory.createImageAnnoatation(1L, 3L);
+    annotation.setImageId(IMAGE_ID);
+    when(ecatImageAnnotationManager.get(3L, anyUser)).thenReturn(annotation);
+    when(auditManager.getLinkableElementForRevision(EcatImageAnnotation.class, 3L, 5))
+        .thenReturn(null);
+    givenReadableBlobOnlyImage();
+    MockHttpServletResponse response = new MockHttpServletResponse();
+
+    ResponseEntity<byte[]> result = imgController.getAnnotation(3L, "x", 5, false, response);
+
+    assertArrayEquals(WORKING_BYTES, result.getBody());
+    assertNull(result.getHeaders().getCacheControl());
+    assertThat(response.getHeaders("Cache-Control")).containsExactly("max-age=604800");
   }
 
   @Test
