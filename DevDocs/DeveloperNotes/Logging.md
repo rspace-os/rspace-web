@@ -7,6 +7,11 @@ This file describes how and where logging is performed in RSpace.
 We use log4j2 implementation behind slf4j interface, whose configuration
 is in `src/main/resources/log4j2.xml`
 
+Rolled files are gzipped (`filePattern` ends in `.gz`), except the audit trail
+(`RSLogs.txt.N`), which audit search reads as plain text. Nothing deletes
+rolled files. `log4j2-dev.xml`, used by tests and the dev stack, does not
+compress.
+
 ## Built-in logging
 
 Several mechanisms are in place to automatically log certain events
