@@ -38,6 +38,8 @@ const DEFAULT_ORDER = Order.asc;
 const DEFAULT_ORDERBY = "name";
 export const getOrder = (): string => (localStorage.getItem(ORDER_KEY) || DEFAULT_ORDER).replace(/['"]+/g, "");
 export const getOrderBy = (): string => (localStorage.getItem(ORDER_BY_KEY) || DEFAULT_ORDERBY).replace(/['"]+/g, "");
+type RequestError = { message: string; response?: { status: number; data: string } };
+
 function Omero({ omero_web_url }: OmeroArgs): React.ReactNode {
   const { t } = useTranslation("workspace");
   const visibleHeaderCells = useMemo<Array<Cell<string>>>(
@@ -73,7 +75,7 @@ function Omero({ omero_web_url }: OmeroArgs): React.ReactNode {
       void addGridOfThumbnailsToItem(latestPlateAcquisition, 0);
     }
   }, [latestPlateAcquisition]);
-  function handleRequestError(error: { message: string; response?: { status: number; data: string } }) {
+  function handleRequestError(error: RequestError) {
     if (error.message === "Network Error") {
       setErrorReason(ErrorReason.NetworkError);
     } else if (error.message.startsWith("timeout")) {
@@ -86,32 +88,34 @@ function Omero({ omero_web_url }: OmeroArgs): React.ReactNode {
       } else if (error.response.status === 400) {
         setErrorMessage(error.response.data);
         setErrorReason(ErrorReason.BadRequest);
+      } else {
+        setErrorReason(ErrorReason.UNKNOWN);
       }
     } else {
       setErrorReason(ErrorReason.UNKNOWN);
     }
   }
 
+  // shows the loading indicator while `load` runs, and the error view if it fails
+  const whileLoading = async (load: () => Promise<void>) => {
+    setFetchDone(false);
+    try {
+      await load();
+    } catch (error) {
+      handleRequestError(error as RequestError);
+    } finally {
+      setFetchDone(true);
+    }
+  };
+
   const fetchOmeroData = async () => {
     setSelectedItemIds([]);
-    setFetchDone(false);
     setItems([]);
     setOrder(DEFAULT_ORDER);
     setOrderBy(DEFAULT_ORDERBY);
-    try {
-      const projectsList: Array<OmeroItem> = await getOmeroData(dataTypeChoice);
-      if (projectsList.length !== 0) {
-        setItems(addDataToDisplayList(projectsList));
-      }
-      setFetchDone(true);
-    } catch (error) {
-      handleRequestError(
-        error as {
-          message: string;
-          response?: { status: number; data: string };
-        },
-      );
-    }
+    await whileLoading(async () => {
+      setItems(addDataToDisplayList(await getOmeroData(dataTypeChoice)));
+    });
   };
 
   const hideChildren = (item: OmeroItem, onlyImageGridDetails: boolean = false) => {
@@ -312,83 +316,83 @@ function Omero({ omero_web_url }: OmeroArgs): React.ReactNode {
       setLatestGridOfThumbnails(item.imageGridDetails);
     } else {
       showHideChildren(item, true, true);
-      setFetchDone(false);
-      let clickInProgress = false;
-      item.gridShown = true;
-      let images: Array<OmeroItem> = [];
-      let rows = 0;
-      let columns = 0;
-      if (item.type === "plateAcquisition") {
-        images = await getWells(item.id, item.parentId, false, gridIndex);
-        rows = item.rows;
-        columns = item.columns;
-      } else if (item.type === "dataset") {
-        images = await getImages(item.id, false);
-        rows = Math.ceil(images.length / 10);
-        columns = Math.min(images.length, 10);
-      }
-      if (!item.imageGridDetails) {
-        item.imageGridDetails = [];
-      }
-      if (!item.imageGridDetails[gridIndex]) {
-        item.imageGridDetails[gridIndex] = [];
-      }
-      item.gridOfImages = images;
-      const gridOfImages = item.imageGridDetails[gridIndex];
-      for (let rowpos: number = 0; rowpos < rows; rowpos++) {
-        gridOfImages[rowpos] = [];
-        for (let colpos = 0; colpos < columns; colpos++) {
-          gridOfImages[rowpos][colpos] = makeEmptyThumbNail();
+      await whileLoading(async () => {
+        let clickInProgress = false;
+        item.gridShown = true;
+        let images: Array<OmeroItem> = [];
+        let rows = 0;
+        let columns = 0;
+        if (item.type === "plateAcquisition") {
+          images = await getWells(item.id, item.parentId, false, gridIndex);
+          rows = item.rows;
+          columns = item.columns;
+        } else if (item.type === "dataset") {
+          images = await getImages(item.id, false);
+          rows = Math.ceil(images.length / 10);
+          columns = Math.min(images.length, 10);
         }
-      }
-      images.forEach((dataValue, pos) => {
-        let underlyingImage: OmeroItem;
-        let row: number, column: number;
-        if (dataValue.type === "well") {
-          underlyingImage = dataValue.children[0].children[0];
-          row = dataValue.row;
-          column = dataValue.column;
-        } else {
-          underlyingImage = dataValue;
-          row = Math.floor(pos / 10);
-          column = pos % 10;
+        if (!item.imageGridDetails) {
+          item.imageGridDetails = [];
         }
-        const onClick = async (
-          event: React.MouseEvent<HTMLImageElement> | React.KeyboardEvent<HTMLImageElement>,
-        ): Promise<void> => {
-          event.preventDefault();
-          if (clickInProgress) {
-            return;
+        if (!item.imageGridDetails[gridIndex]) {
+          item.imageGridDetails[gridIndex] = [];
+        }
+        item.gridOfImages = images;
+        const gridOfImages = item.imageGridDetails[gridIndex];
+        for (let rowpos: number = 0; rowpos < rows; rowpos++) {
+          gridOfImages[rowpos] = [];
+          for (let colpos = 0; colpos < columns; colpos++) {
+            gridOfImages[rowpos][colpos] = makeEmptyThumbNail();
           }
-          clickInProgress = true;
-          greyOutClickedThumbnails(images);
-          underlyingImage.currentclicked = true;
-          dataValue.imageSrc = event.currentTarget;
-          gridOfImages[row][column] = makeThumbNail(underlyingImage, item.omeroConnectionKey);
-          underlyingImage.currentclicked = false;
-          await addGridItemToDisplayedChildren(item, dataValue);
-          event.currentTarget.style.cssText = "opacity: 1; border: 4px solid blue;padding:0px";
-          clickInProgress = false;
-        };
-        const thumbnail = makeThumbNail(underlyingImage, item.omeroConnectionKey, onClick);
-        gridOfImages[row][column] = thumbnail;
+        }
+        images.forEach((dataValue, pos) => {
+          let underlyingImage: OmeroItem;
+          let row: number, column: number;
+          if (dataValue.type === "well") {
+            underlyingImage = dataValue.children[0].children[0];
+            row = dataValue.row;
+            column = dataValue.column;
+          } else {
+            underlyingImage = dataValue;
+            row = Math.floor(pos / 10);
+            column = pos % 10;
+          }
+          const onClick = async (
+            event: React.MouseEvent<HTMLImageElement> | React.KeyboardEvent<HTMLImageElement>,
+          ): Promise<void> => {
+            event.preventDefault();
+            if (clickInProgress) {
+              return;
+            }
+            clickInProgress = true;
+            greyOutClickedThumbnails(images);
+            underlyingImage.currentclicked = true;
+            dataValue.imageSrc = event.currentTarget;
+            gridOfImages[row][column] = makeThumbNail(underlyingImage, item.omeroConnectionKey);
+            underlyingImage.currentclicked = false;
+            await addGridItemToDisplayedChildren(item, dataValue);
+            event.currentTarget.style.cssText = "opacity: 1; border: 4px solid blue;padding:0px";
+            clickInProgress = false;
+          };
+          const thumbnail = makeThumbNail(underlyingImage, item.omeroConnectionKey, onClick);
+          gridOfImages[row][column] = thumbnail;
+        });
       });
-      setFetchDone(true);
       setLatestGridOfThumbnails(item.imageGridDetails);
     }
   };
 
   const addDetailsToItem = async (item: OmeroItem) => {
     if (item.fetchNew || !item.annotations || item.annotations.length === 0) {
-      setFetchDone(false);
-      if (item.type === "image") {
-        await addimageDatailsToImage(item);
-      }
-      const annotations = await getAnnotations(item.id, item.type);
-      item.annotations = makeListEntries(annotations, item);
-      addDataToItemDataDescriptionArray(annotations, item);
-      setFetchDone(true);
-      refreshItems();
+      await whileLoading(async () => {
+        if (item.type === "image") {
+          await addimageDatailsToImage(item);
+        }
+        const annotations = await getAnnotations(item.id, item.type);
+        item.annotations = makeListEntries(annotations, item);
+        addDataToItemDataDescriptionArray(annotations, item);
+        refreshItems();
+      });
     }
   };
 
@@ -398,26 +402,25 @@ function Omero({ omero_web_url }: OmeroArgs): React.ReactNode {
       showChildren(item);
     } else {
       item.fetchNew = false;
-      setFetchDone(false);
-      let children: Array<OmeroItem>;
-      if (item.type === "dataset") {
-        children = await getImages(item.id, item.fetchLarge === true);
-      } else if (item.type === "project") {
-        children = await getDatasets(item.id);
-      } else if (item.type === "screen") {
-        children = await getPlates(item.id);
-      } else if (item.type === "plate") {
-        children = await getPlateAcquisitions(item.id);
-      } else {
-        children = [];
-      }
-      item.children = children;
-      const newItems = addChildrenToDisplayList(item.id, children, items, item.type);
-      await setItems([...newItems]);
-      setFetchDone(true);
-      if (item.type === "plate" && children.length === 1) {
-        setLatestPlateAcquisition(children[0]);
-      }
+      await whileLoading(async () => {
+        let children: Array<OmeroItem>;
+        if (item.type === "dataset") {
+          children = await getImages(item.id, item.fetchLarge === true);
+        } else if (item.type === "project") {
+          children = await getDatasets(item.id);
+        } else if (item.type === "screen") {
+          children = await getPlates(item.id);
+        } else if (item.type === "plate") {
+          children = await getPlateAcquisitions(item.id);
+        } else {
+          children = [];
+        }
+        item.children = children;
+        setItems(addChildrenToDisplayList(item.id, children, items, item.type));
+        if (item.type === "plate" && children.length === 1) {
+          setLatestPlateAcquisition(children[0]);
+        }
+      });
     }
   };
 
