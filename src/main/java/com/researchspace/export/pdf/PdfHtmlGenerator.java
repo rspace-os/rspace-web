@@ -9,8 +9,10 @@ import com.researchspace.model.record.StructuredDocument;
 import com.researchspace.service.LocaleBoundMessages;
 import com.researchspace.service.MessageSourceUtils;
 import com.researchspace.service.UserLocaleService;
-import java.text.SimpleDateFormat;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -48,7 +50,9 @@ public class PdfHtmlGenerator {
 
   public static final int MAX_TITLE_WIDTH = 50;
 
-  public final SimpleDateFormat simpleDateFmt = new SimpleDateFormat("yyyy-MM-dd");
+  /** Immutable, so safe to share between concurrent exports (SimpleDateFormat is not). */
+  public static final DateTimeFormatter DATE_FMT =
+      DateTimeFormatter.ofPattern("yyyy-MM-dd").withZone(ZoneId.systemDefault());
 
   @Autowired
   public PdfHtmlGenerator(VelocityEngine velocityEngine, HTMLUnicodeFontProcesser fontProcessor) {
@@ -89,12 +93,14 @@ public class PdfHtmlGenerator {
     if (format == DATE_FOOTER_PREF.NEW) {
       return messages.getMessage(
           "export.pdf.footer.createDate",
-          new Object[] {simpleDateFmt.format(doc.getCreationDate())},
+          new Object[] {DATE_FMT.format(Instant.ofEpochMilli(doc.getCreationDate().getTime()))},
           locale);
     } else if (format == DATE_FOOTER_PREF.UPD) {
       return messages.getMessage(
           "export.pdf.footer.lastUpdated",
-          new Object[] {simpleDateFmt.format(doc.getModificationDateAsDate())},
+          new Object[] {
+            DATE_FMT.format(Instant.ofEpochMilli(doc.getModificationDateAsDate().getTime()))
+          },
           locale);
     } else {
       return messages.getMessage(

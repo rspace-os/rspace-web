@@ -16,6 +16,7 @@ import com.researchspace.service.MessageSourceUtils;
 import com.researchspace.service.UserLocaleService;
 import com.researchspace.testutils.RSpaceTestUtils;
 import com.researchspace.testutils.TestFactory;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Collections;
 import java.util.List;
@@ -398,7 +399,8 @@ public class PdfHtmlGeneratorTest {
             Collections.emptySet());
 
     String processedHtml = pdfHtmlGenerator.prepareHtml(input, doc, config);
-    String createDate = pdfHtmlGenerator.simpleDateFmt.format(doc.getCreationDate());
+    String createDate =
+        PdfHtmlGenerator.DATE_FMT.format(Instant.ofEpochMilli(doc.getCreationDate().getTime()));
 
     Assertions.assertTrue(
         htmlElementContains(
@@ -419,7 +421,8 @@ public class PdfHtmlGeneratorTest {
 
     String processedHtml = pdfHtmlGenerator.prepareHtml(input, doc, config);
 
-    String modificationDate = pdfHtmlGenerator.simpleDateFmt.format(doc.getModificationDate());
+    String modificationDate =
+        PdfHtmlGenerator.DATE_FMT.format(Instant.ofEpochMilli(doc.getModificationDate()));
 
     Assertions.assertTrue(
         htmlElementContains(

@@ -54,6 +54,13 @@ public class HTMLUnicodeFontProcesser implements UnaryOperator<String> {
   }
 
   void processElement(Element el) {
+    // jsoup 1.23.2 shares one static child list between all childless elements: text(String)
+    // clears it and textNodes() streams it, so concurrent exports can throw a
+    // ConcurrentModificationException. Skip childless elements here and use appendText below.
+    // Remove once jsoup is 1.24.1 or later (RSDEV-2092).
+    if (el.childNodeSize() == 0) {
+      return;
+    }
     String style = el.attr("style");
 
     List<TextNode> textNodes = el.textNodes();
@@ -110,7 +117,7 @@ public class HTMLUnicodeFontProcesser implements UnaryOperator<String> {
       if (!StringUtils.isEmpty(toReplace)) {
         el.attr("style", toReplace);
       }
-      el.text(str2Font.getKey());
+      el.appendText(str2Font.getKey());
       els.add(el);
     }
     return els;

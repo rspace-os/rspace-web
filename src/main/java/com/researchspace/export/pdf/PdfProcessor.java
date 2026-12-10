@@ -35,7 +35,7 @@ public class PdfProcessor extends AbstractExportProcessor implements ExportProce
 
   private final UserExternalIdResolver externalIdResolver;
   private final HTMLUnicodeFontProcesser htmlUnicodeFontProcesser;
-  private final HtmlImageResolver imageResolver;
+  private final ImageRetrieverHelper imageRetrieverHelper;
   private final PdfHtmlGenerator pdfHtmlGenerator;
   private final MessageSourceUtils messages;
   private final UserLocaleService userLocaleService;
@@ -44,13 +44,13 @@ public class PdfProcessor extends AbstractExportProcessor implements ExportProce
   public PdfProcessor(
       UserExternalIdResolver idResolver,
       HTMLUnicodeFontProcesser fontProcessor,
-      HtmlImageResolver imageResolver,
+      ImageRetrieverHelper imageRetrieverHelper,
       PdfHtmlGenerator pdfHtmlGenerator,
       MessageSourceUtils messages,
       UserLocaleService userLocaleService) {
     this.externalIdResolver = idResolver;
     this.htmlUnicodeFontProcesser = fontProcessor;
-    this.imageResolver = imageResolver;
+    this.imageRetrieverHelper = imageRetrieverHelper;
     this.pdfHtmlGenerator = pdfHtmlGenerator;
     this.messages = messages;
     this.userLocaleService = userLocaleService;
@@ -118,13 +118,14 @@ public class PdfProcessor extends AbstractExportProcessor implements ExportProce
     String html = pdfHtmlGenerator.prepareHtml(documentData, strucDoc, config);
 
     ITextRenderer renderer = new ITextRenderer();
-    imageResolver.setReplacedElementFactory(
-        renderer.getSharedContext().getReplacedElementFactory());
-    imageResolver.setDotsPerPixel(renderer.getSharedContext().getDotsPerPixel());
-    imageResolver.setExportConfig(config);
-    renderer.getSharedContext().setReplacedElementFactory(imageResolver);
-    registerAdditionalFonts(renderer.getFontResolver());
     SharedContext sharedContext = renderer.getSharedContext();
+    sharedContext.setReplacedElementFactory(
+        new HtmlImageResolver(
+            imageRetrieverHelper,
+            sharedContext.getReplacedElementFactory(),
+            sharedContext.getDotsPerPixel(),
+            config));
+    registerAdditionalFonts(renderer.getFontResolver());
     sharedContext.setPrint(true);
     sharedContext.setInteractive(false);
     renderer.setDocumentFromString(html);

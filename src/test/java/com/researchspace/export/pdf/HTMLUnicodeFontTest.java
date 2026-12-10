@@ -3,6 +3,12 @@ package com.researchspace.export.pdf;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.*;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import org.jsoup.nodes.Element;
 import org.jsoup.parser.Tag;
 import org.junit.jupiter.api.BeforeEach;
@@ -42,6 +48,30 @@ public class HTMLUnicodeFontTest {
         .contains("<span style=\"font: oblique 300 12px/30px unifont, serif;\">\u060e</span>");
     assertThat(p.apply("<p style=\"font: oblique 300 12em Georgia Sans, serif;\">\u060e</p>"))
         .contains("<span style=\"font: oblique 300 12em unifont, serif;\">\u060e</span>");
+  }
+
+  @Test
+  void concurrentApplyOnSeparateDocuments() throws Exception {
+    HTMLUnicodeFontProcesser processer = createHtmlUnicodeFontProcesser();
+    String html = "<p>" + "<span>text</span><br/>".repeat(2000) + "</p>";
+    ExecutorService executor = Executors.newFixedThreadPool(2);
+    try {
+      List<Future<?>> runs = new ArrayList<>();
+      for (int t = 0; t < 2; t++) {
+        runs.add(
+            executor.submit(
+                () -> {
+                  for (int i = 0; i < 300; i++) {
+                    processer.apply(html);
+                  }
+                }));
+      }
+      for (Future<?> run : runs) {
+        run.get(120, TimeUnit.SECONDS);
+      }
+    } finally {
+      executor.shutdownNow();
+    }
   }
 
   String ascii = "a"; // basic ascii
