@@ -84,6 +84,8 @@ export interface Field extends BaseRecord {
   readonly paramsForNewRecord: object;
   readonly hasContent: boolean;
   readonly renderContentAsString: string;
+  /** The content, except that a loaded number reads as the server sent it until it is edited. */
+  readonly exactContent: string | number | Date;
 
   validate(): ValidationResult;
   setAttributesDirty(attributes: Record<string, unknown>): void;

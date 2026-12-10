@@ -28,17 +28,20 @@ export type RuleReadableField = {
   options?: ReadonlyArray<{ value: string }>;
   selectedOptions?: ReadonlyArray<string> | null;
   content?: unknown;
+  /** The content without precision lost to parsing, where the model keeps it. */
+  exactContent?: unknown;
 };
 
 /**
  * The value a text or number rule reads, or null for a field of another kind.
- * While editing, a number field holds the string typed; loaded content was
- * read through `parseFloat`, so it is compared as `String(content)`.
+ * While editing, a number field holds the string typed; a loaded number is read
+ * as the server sent it (`exactContent`), which the server compares exactly.
  */
 export function ruleSourceValue(field: RuleReadableField): string | null {
   const kind = sourceKindOfType(field.type);
   if (kind !== "TEXT" && kind !== "NUMBER") return null;
-  return field.content === null || field.content === undefined ? "" : String(field.content);
+  const content = field.exactContent !== undefined ? field.exactContent : field.content;
+  return content === null || content === undefined ? "" : String(content);
 }
 
 export function fieldSnapshot(field: RuleReadableField): FieldSnapshot {
