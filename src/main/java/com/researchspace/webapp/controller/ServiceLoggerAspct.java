@@ -93,7 +93,7 @@ public class ServiceLoggerAspct {
 
     if (elapsedTime > slowTransactionTimeThreshold) {
       if (methodInfoStringForLogging == null) {
-        methodInfoStringForLogging = methodInfo(jp, methodName);
+        methodInfoStringForLogging = methodInfoAfterCall(jp, methodName);
       }
       log.warn(
           "Execution time longer than {} ms ({} ms). {}",
@@ -102,6 +102,20 @@ public class ServiceLoggerAspct {
           methodInfoStringForLogging);
     }
     return rc;
+  }
+
+  /*
+   * Runs after the service call has completed, possibly inside transaction advice, so a failure
+   * while formatting arguments must not fail the call.
+   */
+  private String methodInfoAfterCall(ProceedingJoinPoint jp, String methodName) {
+    try {
+      return methodInfo(jp, methodName);
+    } catch (RuntimeException e) {
+      log.warn("Could not format the arguments of method [{}] for logging", methodName, e);
+      return String.format(
+          "In method [%s] in class [%s]", methodName, jp.getSignature().getDeclaringTypeName());
+    }
   }
 
   protected String methodInfo(ProceedingJoinPoint jp, String methodName) {
