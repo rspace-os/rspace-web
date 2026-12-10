@@ -29,6 +29,17 @@ describe("Inventory bookable filter", () => {
     expect(fetcher.resultType).toBe("ALL");
   });
 
+  test.each([true, false])("offers the All type filter when bookable=%s is the only filter", (bookable) => {
+    const search = new Search({ factory: mockFactory(), fetcherParams: { resultType: "INSTRUMENT", bookable } });
+    expect(search.fetcher.allTypesAllowed).toBe(true);
+    expect(search.allowedTypeFilters.has("ALL")).toBe(true);
+
+    search.fetcher.setBookable(null);
+
+    expect(search.fetcher.allTypesAllowed).toBe(false);
+    expect(search.allowedTypeFilters.has("ALL")).toBe(false);
+  });
+
   test("resets observed pagination inside an action when changing filters", () => {
     const search = new Search({ factory: mockFactory(), fetcherParams: { pageNumber: 2 } });
     runInAction(() => {
