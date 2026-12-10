@@ -363,10 +363,11 @@ public class UserManagerImpl extends GenericManagerImpl<User, Long> implements U
   public User revokeGlobalPiRole(User user) {
     // record before the change, so no check in this transaction shares it (RSDEV-2023)
     permissnUtils.notifyUserOrGroupToRefreshCache(user);
-    user.removeRole(roleDao.getRoleByName(Constants.PI_ROLE));
+    // add the user role first: removeRole keeps a user's only role
     if (!user.hasRole(Role.USER_ROLE)) {
       user.addRole(roleDao.getRoleByName(Constants.USER_ROLE));
     }
+    user.removeRole(roleDao.getRoleByName(Constants.PI_ROLE));
     return dao.save(user);
   }
 
