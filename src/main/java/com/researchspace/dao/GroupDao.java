@@ -55,4 +55,10 @@ public interface GroupDao extends GenericDao<Group, Long> {
    * @return a
    */
   List<Group> getGroups(Collection<Long> groupIds);
+
+  /**
+   * Gets the ids of groups that still need a shared snippets folder, or a wanted group folder that
+   * was never created.
+   */
+  List<Long> getIdsOfGroupsMissingSharedFolders();
 }
