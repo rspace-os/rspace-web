@@ -137,6 +137,17 @@ public interface FileMetadataDao extends GenericDao<FileProperty, Long> {
    */
   FileStoreRoot getCurrentFileStoreRoot(boolean external);
 
+  /**
+   * Strict variant of {@link #getCurrentFileStoreRoot(boolean)} for integrity checks. Runtime
+   * callers keep using the lenient method.
+   *
+   * @param external <code>true</code> for the external root, <code>false</code> for the local one
+   * @return the current root, or <code>null</code> if none is current
+   * @throws org.springframework.dao.IncorrectResultSizeDataAccessException if more than one root is
+   *     current
+   */
+  FileStoreRoot getUniqueCurrentFileStoreRoot(boolean external);
+
   boolean doesUserOwnDocWithHash(User user, String contentsHash);
 
   FileProperty getImageFileByHash(String contentsHash);
