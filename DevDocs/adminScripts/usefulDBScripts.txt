@@ -36,7 +36,7 @@ select substr(fileUri, length(FileStoreRoot)+1) from xxxfp inner join xxxroot on
 ### find the field for document and confirm it's the problematic one
 SELECT id, tempField_id, substring(rtfData, 1, 100) FROM Field where structuredDocument_id = <doc_id>;
 
-### check the autosave table to see if there is good autosave there (could be already deleted; an hourly job deletes rows older than 90 days)
+### check the autosave table to see if there is good autosave there (could be already deleted; rows older than 90 days are eligible for deletion by an hourly job)
 SELECT id, fieldId, substring(fieldData, 1, 100) from FieldAutosaveLog 
     where fieldId = (SELECT id FROM Field where structuredDocument_id = <doc_id>)
     
