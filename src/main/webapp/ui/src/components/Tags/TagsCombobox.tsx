@@ -393,8 +393,14 @@ function TagsComboboxContent<
   const [error, setError] = useState(false);
   const [keyboardFocusIndex, setKeyboardFocusIndex] = useState<number | null>(null);
   const listRef = useRef<ListImperativeAPI | null>(null);
+  // The request in flight, so that a newer request or a new filter can abort it before it lands.
+  const pendingRequest = useRef<AbortController | null>(null);
 
-  const loadPage = ({
+  /*
+   * Resolves to null when the request is aborted, so that only the latest
+   * request updates the list.
+   */
+  const loadPage = async ({
     pos,
     tagFilter,
   }: {
@@ -403,39 +409,46 @@ function TagsComboboxContent<
   }): Promise<{
     tags: Array<InternalTag>;
     lastPage: boolean;
-  }> => {
+  } | null> => {
+    pendingRequest.current?.abort();
+    const request = new AbortController();
+    pendingRequest.current = request;
     setIsNextPageLoading(true);
     setError(false);
     const query = new URLSearchParams({ pos: String(pos), tagFilter });
-    return fetch(`/workspace/editor/structuredDocument/userTagsAndOntologies?${query.toString()}`)
-      .then((response) => response.json())
-      .then(({ data }: { data: Array<string> }) => {
-        const alreadySelectedTagValues = value.map((v) => v.value);
-        return {
-          lastPage: data.includes(SMALL_DATASET_SIGNAL) || data.includes(FINAL_DATA_SIGNAL),
-          tags: parseEncodedTags(data).map(
-            (tag: Tag): InternalTag => ({
-              ...tag,
-              selected: alreadySelectedTagValues.has(tag.value),
-            }),
-          ),
-        };
-      })
-      .catch(() => {
-        setError(true);
-        return {
-          tags: [] as Array<InternalTag>,
-          lastPage: true,
-        };
-      })
-      .finally(() => {
-        setIsNextPageLoading(false);
+    try {
+      const response = await fetch(`/workspace/editor/structuredDocument/userTagsAndOntologies?${query.toString()}`, {
+        signal: request.signal,
       });
+      const { data } = (await response.json()) as { data: Array<string> };
+      if (request.signal.aborted) return null;
+      const alreadySelectedTagValues = value.map((v) => v.value);
+      return {
+        lastPage: data.includes(SMALL_DATASET_SIGNAL) || data.includes(FINAL_DATA_SIGNAL),
+        tags: parseEncodedTags(data).map(
+          (tag: Tag): InternalTag => ({
+            ...tag,
+            selected: alreadySelectedTagValues.has(tag.value),
+          }),
+        ),
+      };
+    } catch {
+      if (request.signal.aborted) return null;
+      setError(true);
+      return {
+        tags: [],
+        lastPage: true,
+      };
+    } finally {
+      if (!request.signal.aborted) setIsNextPageLoading(false);
+    }
   };
 
   const loadNextPage = () => {
     if (reachedEnd) return;
-    void loadPage({ pos: page, tagFilter: filter }).then(({ lastPage, tags: newPageOfTags }) => {
+    void loadPage({ pos: page, tagFilter: filter }).then((result) => {
+      if (!result) return;
+      const { lastPage, tags: newPageOfTags } = result;
       setReachedEnd(lastPage);
       // Page 0 starts a new listing (a new filter resets `page`), so replace rather than append.
       setTags(page === 0 ? newPageOfTags : [...tags, ...newPageOfTags]);
@@ -493,6 +506,8 @@ function TagsComboboxContent<
       setPage(0);
       setReachedEnd(false);
       if (reason === "input") {
+        // The debounced request for the new filter replaces this one.
+        pendingRequest.current?.abort();
         setFilter(newInputValue);
       }
     },
@@ -578,14 +593,22 @@ function TagsComboboxContent<
    * debounce fires, an earlier request may already have advanced them.
    */
   const loadFirstPage = useEffectEvent((tagFilter: string) => {
-    void loadPage({ pos: 0, tagFilter }).then(({ lastPage, tags: newPageOfTags }) => {
+    void loadPage({ pos: 0, tagFilter }).then((result) => {
+      if (!result) return;
+      const { lastPage, tags: newPageOfTags } = result;
       setTags(newPageOfTags);
       setPage(1);
       setReachedEnd(lastPage);
     });
   });
   const debouncedLoadFirstPage = useMemo(() => debounce((tagFilter: string) => loadFirstPage(tagFilter), 300), []);
-  useEffect(() => () => debouncedLoadFirstPage.cancel(), [debouncedLoadFirstPage]);
+  useEffect(
+    () => () => {
+      debouncedLoadFirstPage.cancel();
+      pendingRequest.current?.abort();
+    },
+    [debouncedLoadFirstPage],
+  );
 
   useEffect(() => {
     debouncedLoadFirstPage(filter);

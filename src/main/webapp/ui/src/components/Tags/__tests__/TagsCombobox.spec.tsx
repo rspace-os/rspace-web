@@ -131,3 +131,84 @@ describe("TagsCombobox (ontologies, paginated)", () => {
     expect(onSelection).toHaveBeenCalledWith(expect.objectContaining({ value: "tag-003" }));
   });
 });
+
+/*
+ * The old filter's request is delayed (keyed `${tagFilter}@${pos}`) so that its
+ * response lands after the new filter's suggestions are shown.
+ */
+describe("TagsCombobox with a slow response for an earlier filter", () => {
+  const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+  const shownValues = () =>
+    [...document.querySelectorAll("[role=option]")].map((o) => o.getAttribute("data-tag-value") ?? "");
+
+  async function openWithDelays(delays: Record<string, number>) {
+    const requestedFilters: Array<string> = [];
+    const respondedKeys: Array<string> = [];
+    worker.use(
+      ontologyTagsHandler({
+        allTags: makeTags(100),
+        pageSize: 40,
+        requestedPositions,
+        requestedFilters,
+        delays,
+        respondedKeys,
+      }),
+    );
+    render(<AddTag onSelection={vi.fn()} value={[]} enforceOntologies={false} />);
+    await pageObj.open();
+    await expect.element(pageObj.option("tag-000")).toBeVisible();
+    const wasRequested = (tagFilter: string, pos: number) =>
+      requestedFilters.some((f, i) => f === tagFilter && requestedPositions[i] === pos);
+    return { wasRequested, respondedKeys };
+  }
+
+  async function requestNextPageOf(
+    tagFilter: string,
+    { wasRequested, respondedKeys }: Awaited<ReturnType<typeof openWithDelays>>,
+  ) {
+    pageObj.filter(tagFilter);
+    await expect.poll(() => respondedKeys).toContain(`${tagFilter}@0`);
+    await sleep(100);
+    await pageObj.scrollListToBottom();
+    await expect.poll(() => wasRequested(tagFilter, 1)).toBe(true);
+  }
+
+  function expectOnlySuggestionsFor(tagFilter: string) {
+    const shown = shownValues();
+    expect(shown.length).toBeGreaterThan(0);
+    expect(shown.filter((v) => !v.includes(tagFilter))).toEqual([]);
+  }
+
+  test("keeps the new filter's suggestions when the old filter's next page answers last", async () => {
+    const requests = await openWithDelays({ "tag-0@1": 1500 });
+    await requestNextPageOf("tag-0", requests);
+
+    pageObj.filter("tag-01");
+    await expect.element(pageObj.option("tag-010")).toBeVisible();
+    await sleep(2000);
+
+    expectOnlySuggestionsFor("tag-01");
+  });
+
+  test("keeps the new filter's suggestions when the old filter's first page answers last", async () => {
+    const { wasRequested } = await openWithDelays({ "tag-0@0": 1500 });
+    pageObj.filter("tag-0");
+    await expect.poll(() => wasRequested("tag-0", 0)).toBe(true);
+
+    pageObj.filter("tag-01");
+    await expect.element(pageObj.option("tag-010")).toBeVisible();
+    await sleep(2000);
+
+    expectOnlySuggestionsFor("tag-01");
+  });
+
+  test("shows the new filter's suggestions when the old filter's next page answers first", async () => {
+    const requests = await openWithDelays({ "tag-0@1": 200, "tag-01@0": 800 });
+    await requestNextPageOf("tag-0", requests);
+
+    pageObj.filter("tag-01");
+    await sleep(2000);
+
+    expectOnlySuggestionsFor("tag-01");
+  });
+});
