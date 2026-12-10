@@ -107,6 +107,20 @@ public class FormsApiControllerMVCIT extends API_MVC_TestBase {
   }
 
   @Test
+  public void formSearchRejectsInvalidScopeAndQuery() throws Exception {
+    for (String[] param : new String[][] {{"scope", "everyone"}, {"query", "a"}}) {
+      MvcResult result =
+          mockMvc
+              .perform(
+                  createBuilderForGet(API_VERSION.ONE, apiKeyAnyUser, "/forms", anyUser)
+                      .param(param[0], param[1]))
+              .andExpect(status().isBadRequest())
+              .andReturn();
+      assertInstanceOf(BindException.class, result.getResolvedException());
+    }
+  }
+
+  @Test
   public void testGetFormByIdAndDelete() throws Exception {
     // create a new form
     FormTemplatesCommon.FormPost formPost = FormTemplatesCommonTest.createValidFormPost();
