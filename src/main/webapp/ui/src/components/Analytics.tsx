@@ -194,7 +194,11 @@ function setUpAnalyticsOnce(): Promise<AnalyticsSetup> {
         analyticsServerKey: string;
         analyticsUserId: string;
       }>("/analyticsProperties");
-      if (!analyticsEnabled) return "disabled";
+      if (!analyticsEnabled) {
+        // Drop events queued by RS.trackEvent and ignore later ones: the cached result never drains them.
+        window.analytics = { track: () => {} };
+        return "disabled";
+      }
       if (analyticsServerType === "posthog") {
         posthog.init(analyticsServerKey, { api_host: analyticsServerHost });
         const analytics = window.analytics;

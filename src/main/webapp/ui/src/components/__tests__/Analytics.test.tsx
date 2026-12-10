@@ -114,8 +114,16 @@ it("replays legacy events queued before initialization and captures subsequent e
   expect(posthog.capture).toHaveBeenCalledTimes(2);
 });
 
-it("keeps analytics unavailable when disabled", async () => {
+it("keeps analytics unavailable when disabled and stops queueing legacy events", async () => {
   server.use(http.get("/session/ajax/analyticsProperties", () => HttpResponse.json({ analyticsEnabled: false })));
+  const queue: Array<[string, Record<string, unknown> | undefined]> = [];
+  window.analytics = {
+    _queue: queue,
+    track: (event, properties) => {
+      queue.push([event, properties]);
+    },
+  };
+  window.analytics.track("Before init", { queued: true });
   const { Analytics, Status } = await loadAnalytics();
   render(
     <Analytics>
@@ -124,6 +132,10 @@ it("keeps analytics unavailable when disabled", async () => {
   );
   expect(await screen.findByRole("button", { name: "false" })).toBeInTheDocument();
   expect(posthog.init).not.toHaveBeenCalled();
+  window.analytics.track("After init", { queued: false });
+  expect(queue).toEqual([["Before init", { queued: true }]]);
+  expect(window.analytics).not.toHaveProperty("_queue");
+  expect(posthog.capture).not.toHaveBeenCalled();
 });
 
 it("handles a failed properties request and lets a later mount retry", async () => {
@@ -136,6 +148,14 @@ it("handles a failed properties request and lets a later mount retry", async () 
         : HttpResponse.json({ analyticsEnabled: true, analyticsServerType: "posthog", analyticsServerKey: "test-key" });
     }),
   );
+  const queue: Array<[string, Record<string, unknown> | undefined]> = [];
+  window.analytics = {
+    _queue: queue,
+    track: (event, properties) => {
+      queue.push([event, properties]);
+    },
+  };
+  window.analytics.track("Before failure", { queued: true });
   const { Analytics, Status, AnalyticsContext, context } = await loadAnalytics();
   render(
     <AnalyticsContext.Provider value={context}>
@@ -153,6 +173,7 @@ it("handles a failed properties request and lets a later mount retry", async () 
   await screen.findByRole("button", { name: "true" });
   expect(requests).toBe(2);
   expect(posthog.init).toHaveBeenCalledTimes(1);
+  expect(posthog.capture).toHaveBeenCalledExactlyOnceWith("Before failure", { queued: true });
 });
 
 it("replays legacy events through Segment and loads its script once across mounts", async () => {

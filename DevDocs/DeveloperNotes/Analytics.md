@@ -15,7 +15,9 @@ setup replaces the queue with a capture bridge and replays pending events.
 Segment setup saves the queued events, removes the legacy object stub so the
 Segment snippet can install its array queue, then replays events through
 Segment's `track`. Existing Segment snippets and loaded SDKs retain their
-normal behavior.
+normal behavior. When the server reports analytics as disabled, setup replaces
+the queue with a no-op, dropping pending events and ignoring later calls. A
+failed properties request keeps the queue so a retry can still deliver it.
 
 The global ready handler in `global.js` skips its setup when `currentUser` is
 undefined. The public structured document page and the Omero, Clustermarket and
@@ -31,7 +33,9 @@ opened dialog in Analytics. It also
 loads `PreviewInfo`, which wraps stoichiometry previews in Analytics when those
 previews render. The Omero, Clustermarket, and Galaxy TinyMCE tracking calls live
 in each `plugin.min.js` and run in the editor page, where Analytics initializes,
-rather than in the dialog iframe.
+rather than in the dialog iframe. Each of those dialog entrypoints also wraps its
+UI in Analytics, so opening a dialog records its own pageview, as the removed
+`segment.js` did.
 
 HelpDocs fetches `/session/ajax/livechatProperties` independently to configure
 help and live chat.
