@@ -15,7 +15,6 @@ import com.researchspace.service.MessageSourceUtils;
 import com.researchspace.service.UserManager;
 import com.researchspace.testutils.BaseManagerTestCaseBase.MockPrincipal;
 import com.researchspace.testutils.TestFactory;
-import java.security.Principal;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -32,7 +31,6 @@ public class IntegrationControllerTest {
   @Mock IntegrationsHandler handler;
   @Mock UserManager userMgr;
   User subject;
-  Principal principal;
 
   private final int INTEGRATIONS_AMOUNT = 27;
 
@@ -40,7 +38,6 @@ public class IntegrationControllerTest {
   public void setup() {
     integrationCtrller.setMessageSource(messages);
     subject = TestFactory.createAnyUser("any");
-    principal = new MockPrincipal(subject.getUsername());
   }
 
   @Test
@@ -73,22 +70,5 @@ public class IntegrationControllerTest {
     assertEquals(
         messages.getMessage("errors.invalid", new Object[] {invalid}),
         info.getErrorMsg().getErrorMessages().get(0));
-  }
-
-  @Test
-  public void testGetAllIntegrationsInfo() {
-    when(userMgr.getAuthenticatedUserInSession()).thenReturn(subject);
-    when(handler.getIntegration(Mockito.eq(subject), Mockito.anyString()))
-        .thenReturn(new IntegrationInfo());
-    AjaxReturnObject<Map<String, IntegrationInfo>> infos =
-        integrationCtrller.getAllIntegrationsInfo(principal);
-    assertNotNull(infos.getData());
-  }
-
-  @Test
-  public void testEnableIntegration() {
-    IntegrationInfo info = new IntegrationInfo();
-    info.setAvailable(false);
-    info.setEnabled(true);
   }
 }

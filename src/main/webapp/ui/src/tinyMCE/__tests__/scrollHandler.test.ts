@@ -51,10 +51,6 @@ describe("tinymceRS_scrollHandler", () => {
       );
   }
 
-  it("initialises on the page", () => {
-    expect(scrollHandler).toBeDefined();
-  });
-
   it("finds the top-level view mode element for paragraph, table and attachment selections", () => {
     const $viewModeHtml = buildViewModeHtml();
 

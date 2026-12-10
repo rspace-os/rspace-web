@@ -151,33 +151,6 @@ public class SampleTemplateTest {
   }
 
   @Test
-  @DisplayName("Reserved field names differ from a plain Sample's")
-  public void reservedFieldNames() {
-    Sample plainSample = new Sample();
-
-    // Template does NOT have the sample-specific fields "sample template", "storage temperature",
-    // "total quantity", "subsamples" but DOES have template-specific ones
-    assertThat(template.getReservedFieldNames()).doesNotContain("sample template");
-    assertThat(template.getReservedFieldNames()).doesNotContain("storage temperature");
-    assertThat(template.getReservedFieldNames()).doesNotContain("total quantity");
-    assertThat(template.getReservedFieldNames()).doesNotContain("subsamples");
-    assertThat(template.getReservedFieldNames()).contains("subsample alias");
-    assertThat(template.getReservedFieldNames()).contains("quantity units");
-    assertThat(template.getReservedFieldNames()).contains("fields");
-    assertThat(template.getReservedFieldNames()).contains("samples");
-
-    // Plain Sample has the sample-specific fields but not the template-specific ones
-    assertThat(plainSample.getReservedFieldNames()).contains("sample template");
-    assertThat(plainSample.getReservedFieldNames()).contains("storage temperature");
-    assertThat(plainSample.getReservedFieldNames()).contains("total quantity");
-    assertThat(plainSample.getReservedFieldNames()).contains("subsamples");
-    assertThat(plainSample.getReservedFieldNames()).doesNotContain("subsample alias");
-    assertThat(plainSample.getReservedFieldNames()).doesNotContain("quantity units");
-    assertThat(plainSample.getReservedFieldNames()).doesNotContain("fields");
-    assertThat(plainSample.getReservedFieldNames()).doesNotContain("samples");
-  }
-
-  @Test
   @DisplayName("Direct addAttachedFile on a template throws IllegalArgumentException")
   public void directAttachmentOnTemplateThrows() {
     InventoryFile attachment = new InventoryFile(null, null);

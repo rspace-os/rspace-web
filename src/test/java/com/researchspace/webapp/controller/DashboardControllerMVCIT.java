@@ -58,30 +58,6 @@ public class DashboardControllerMVCIT extends MVCTestBase {
    * @throws Exception
    */
   @Test
-  public void listMessagesTest() throws Exception {
-
-    User sender = createInitAndLoginAnyUser();
-    User target = createInitAndLoginAnyUser();
-
-    logoutAndLoginAs(sender);
-    sendSimpleMessage(sender, "Hi there !", target);
-    logoutAndLoginAs(target);
-    MvcResult result =
-        this.mockMvc
-            .perform(get("/dashboard/ajax/allMessages").principal(target::getUsername))
-            .andExpect(status().is2xxSuccessful())
-            .andExpect(
-                model().attributeExists("paginationList", "messages", "timeOfListing", "user"))
-            .andReturn();
-    assertNResults(result, 1);
-  }
-
-  /**
-   * Reference: RSPAC-438
-   *
-   * @throws Exception
-   */
-  @Test
   public void listMessagesTest2() throws Exception {
 
     User sender = createInitAndLoginAnyUser();

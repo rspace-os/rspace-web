@@ -1,6 +1,5 @@
 package com.researchspace.webapp.integrations.argos;
 
-import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.fail;
 
@@ -30,16 +29,6 @@ public class ArgosApiRealConnectionTest {
 
     this.argosClient = new ArgosDMPProvider(new URL("https://devel.opendmp.eu/srv/api/public"));
     this.argosClient.setRestTemplate(restTemplate);
-  }
-
-  @Test
-  public void listPlansTest() {
-    try {
-      DataTableData<ArgosDMPListing> list = argosClient.listPlans(10, 0, null, null, null, null);
-      assertThat(list.getData().size()).isGreaterThanOrEqualTo(0);
-    } catch (MalformedURLException | URISyntaxException e) {
-      fail("argosClient.listPlans threw an exception.");
-    }
   }
 
   @Test

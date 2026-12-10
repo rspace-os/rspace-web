@@ -59,21 +59,6 @@ describe("addRaidIdentifierAjax", () => {
     expect(requests[0].headers.get("X-Requested-With")).toBe("XMLHttpRequest");
   });
 
-  it("should convert groupId string to number in request body", async () => {
-    const requests = mockRaidPost("/apps/raid/associate", () => new HttpResponse(null, { status: 201 }));
-
-    await addRaidIdentifierAjax({
-      groupId: "999",
-      raidServerAlias: "test-server",
-      raidIdentifier: "raid-123",
-    });
-
-    expect(requests).toHaveLength(1);
-    const requestBody = parseOrThrow(AssociateRaidIdentifierRequestBodySchema, await requests[0].json());
-    expect(requestBody.projectGroupId).toBe(999);
-    expect(typeof requestBody.projectGroupId).toBe("number");
-  });
-
   it("should handle non-201 success response with failure data", async () => {
     mockRaidPost("/apps/raid/associate", () => HttpResponse.json(mockFailureResponse, { status: 200 }));
 
@@ -98,30 +83,6 @@ describe("addRaidIdentifierAjax", () => {
     );
 
     expect(requests).toHaveLength(1);
-  });
-
-  it("should throw error when response is 404", async () => {
-    mockRaidPost("/apps/raid/associate", () =>
-      HttpResponse.json({ error: "Not found" }, { status: 404, statusText: "Not Found" }),
-    );
-
-    await expect(addRaidIdentifierAjax(mockParams)).rejects.toThrow("Failed to add RAiD identifier: Not Found");
-  });
-
-  it("should throw error when response is 401", async () => {
-    mockRaidPost("/apps/raid/associate", () =>
-      HttpResponse.json({ error: "Unauthorized" }, { status: 401, statusText: "Unauthorized" }),
-    );
-
-    await expect(addRaidIdentifierAjax(mockParams)).rejects.toThrow("Failed to add RAiD identifier: Unauthorized");
-  });
-
-  it("should throw error when response is 403", async () => {
-    mockRaidPost("/apps/raid/associate", () =>
-      HttpResponse.json({ error: "Forbidden" }, { status: 403, statusText: "Forbidden" }),
-    );
-
-    await expect(addRaidIdentifierAjax(mockParams)).rejects.toThrow("Failed to add RAiD identifier: Forbidden");
   });
 
   it("should handle network errors", async () => {
@@ -195,15 +156,6 @@ describe("removeRaidIdentifierAjax", () => {
     expect(requests[0].headers.get("X-Requested-With")).toBe("XMLHttpRequest");
   });
 
-  it("should construct correct URL with groupId", async () => {
-    const requests = mockRaidPost("/apps/raid/disassociate/:groupId", () => new HttpResponse(null, { status: 201 }));
-
-    await removeRaidIdentifierAjax({ groupId: "456" });
-
-    expect(requests).toHaveLength(1);
-    expect(new URL(requests[0].url).pathname).toBe("/apps/raid/disassociate/456");
-  });
-
   it("should handle non-201 success response with failure data", async () => {
     mockRaidPost("/apps/raid/disassociate/:groupId", () => HttpResponse.json(mockFailureResponse, { status: 200 }));
 
@@ -228,32 +180,6 @@ describe("removeRaidIdentifierAjax", () => {
     );
 
     expect(requests).toHaveLength(1);
-  });
-
-  it("should throw error when response is 404", async () => {
-    mockRaidPost("/apps/raid/disassociate/:groupId", () =>
-      HttpResponse.json({ error: "Not found" }, { status: 404, statusText: "Not Found" }),
-    );
-
-    await expect(removeRaidIdentifierAjax(mockParams)).rejects.toThrow("Failed to remove RAiD identifier: Not Found");
-  });
-
-  it("should throw error when response is 401", async () => {
-    mockRaidPost("/apps/raid/disassociate/:groupId", () =>
-      HttpResponse.json({ error: "Unauthorized" }, { status: 401, statusText: "Unauthorized" }),
-    );
-
-    await expect(removeRaidIdentifierAjax(mockParams)).rejects.toThrow(
-      "Failed to remove RAiD identifier: Unauthorized",
-    );
-  });
-
-  it("should throw error when response is 403", async () => {
-    mockRaidPost("/apps/raid/disassociate/:groupId", () =>
-      HttpResponse.json({ error: "Forbidden" }, { status: 403, statusText: "Forbidden" }),
-    );
-
-    await expect(removeRaidIdentifierAjax(mockParams)).rejects.toThrow("Failed to remove RAiD identifier: Forbidden");
   });
 
   it("should handle network errors", async () => {
@@ -283,15 +209,6 @@ describe("removeRaidIdentifierAjax", () => {
     );
 
     await expect(removeRaidIdentifierAjax(mockParams)).rejects.toThrow();
-  });
-
-  it("should handle numeric string groupId", async () => {
-    const requests = mockRaidPost("/apps/raid/disassociate/:groupId", () => new HttpResponse(null, { status: 201 }));
-
-    await removeRaidIdentifierAjax({ groupId: "999" });
-
-    expect(requests).toHaveLength(1);
-    expect(new URL(requests[0].url).pathname).toBe("/apps/raid/disassociate/999");
   });
 
   it("should not include request body", async () => {

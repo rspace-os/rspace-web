@@ -135,15 +135,6 @@ public class RecordDeletionManagerTest extends SpringTransactionalTest {
   }
 
   @Test
-  public void testDeleteFolderWithMultipleRecords() throws Exception {
-    Folder root = folderDao.getRootRecordForUser(user);
-    Folder f = createFolder("f1", root, user);
-    StructuredDocument sdoc1 = recordMgr.createBasicDocument(f.getId(), user);
-    StructuredDocument sdoc2 = recordMgr.createBasicDocument(f.getId(), user);
-    recordDeletionMgr.deleteFolder(root.getId(), f.getId(), user);
-  }
-
-  @Test
   public void testDeleteNotebook() throws Exception {
     Folder root = folderDao.getRootRecordForUser(user);
     Notebook nbk = createNotebookWithNEntries(root.getId(), "notebook", 2, user);

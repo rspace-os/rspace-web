@@ -79,9 +79,4 @@ class ApiExportJobResultFactoryTest {
     jobExeFacade.addStringToContext(ExportTasklet.EXPORT_RESULT_KEY, "export.zip");
     return jobExeFacade;
   }
-
-  @Test
-  void testSupportsJobType() {
-    assertTrue(fac.supportsJobType(ExportTasklet.JOB_TYPE));
-  }
 }

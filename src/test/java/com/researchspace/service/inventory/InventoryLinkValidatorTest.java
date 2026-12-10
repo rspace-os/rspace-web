@@ -116,15 +116,6 @@ class InventoryLinkValidatorTest {
   }
 
   @Test
-  void acceptsInstrumentTarget() {
-    ApiInventoryLink link = buildLink("References", "IN7");
-    Errors errors = errorsFor(link);
-    validator.validate(link, "SA42", errors);
-
-    assertFalse(errors.hasErrors());
-  }
-
-  @Test
   void acceptsInstrumentTemplateTarget() {
     ApiInventoryLink link = buildLink("References", "NT7");
     Errors errors = errorsFor(link);

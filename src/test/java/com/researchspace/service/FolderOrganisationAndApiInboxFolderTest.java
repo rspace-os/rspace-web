@@ -269,13 +269,6 @@ public class FolderOrganisationAndApiInboxFolderTest {
   }
 
   @Test
-  public void testFolderStructure() {
-    User user = TestFactory.createAnyUser("any");
-    UserFolderSetup setup = FolderTestUtils.createDefaultFolderStructure(user);
-    setup.getTemplateFolder();
-  }
-
-  @Test
   public void testGetOwnerParent() throws InterruptedException, IllegalAddChildOperation {
     User anyuser = TestFactory.createAnyUser("any");
     User otheruser = TestFactory.createAnyUser("other");

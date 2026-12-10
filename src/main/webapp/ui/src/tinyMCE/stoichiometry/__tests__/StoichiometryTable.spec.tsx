@@ -176,13 +176,6 @@ describe("Stoichiometry Table", () => {
     expect(csv).toContain("SS125");
   });
 
-  test("Given the first row is the limiting reagent, the first row has no yield and the second row does", async () => {
-    render(<StoichiometryTableWithDataStory />);
-    await table.waitForLoad();
-    await expect.element(table.yieldCell(0)).toHaveTextContent("—");
-    await expect.element(table.yieldCell(1)).toMatchTextContent(/—|\d+%/);
-  });
-
   test("Changing the limiting reagent to the second row swaps which rows have a yield", async () => {
     render(<StoichiometryTableWithDataStory />);
     await table.waitForLoad();

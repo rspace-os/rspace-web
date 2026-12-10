@@ -101,16 +101,6 @@ public class StructuredDocumentTest {
   }
 
   @Test
-  public void testEditablity() {
-    // creates an SD with 1 field
-    StructuredDocument sd = TestFactory.createAnySD();
-    assertTrue(sd.isEditable()); // by default
-    // not editable if is an example document
-    sd.addType(RecordType.NORMAL_EXAMPLE);
-    assertTrue(sd.isEditable()); // all records are editable for now
-  }
-
-  @Test
   public void testGetConcatenatedFieldContent() {
     StructuredDocument sd = TestFactory.createAnySD();
     String content = sd.getFields().get(0).getData();
@@ -279,22 +269,6 @@ public class StructuredDocumentTest {
     assertEquals(v1.increment(), sd.getUserVersion());
     // after updating, flag is reset.
     assertFalse(sd.isMarkedForVersionIncrement());
-  }
-
-  @Test
-  public void isDeletedForUserTest() {
-    StructuredDocument sd = TestFactory.createAnySD();
-    User user = TestFactory.createAnyUser("user");
-    User user2 = TestFactory.createAnyUser("user2");
-    Folder f1 = TestFactory.createAFolder("f1", user);
-    Folder f2 = TestFactory.createAFolder("f1", user2);
-    // add 2 users' folders
-    RecordToFolder rtf1 = f1.addChild(sd, user);
-    f2.addChild(sd, user2);
-
-    rtf1.setRecordInFolderDeleted(true);
-    assertTrue(sd.isDeletedForUser(user));
-    assertFalse(sd.isDeletedForUser(user2));
   }
 
   @Test

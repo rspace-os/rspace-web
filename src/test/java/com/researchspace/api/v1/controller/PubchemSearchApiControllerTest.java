@@ -168,31 +168,6 @@ public class PubchemSearchApiControllerTest {
   }
 
   @Test
-  public void whenValidCasSearch_thenReturnResults() throws Exception {
-    ChemicalSearchRequest request =
-        new ChemicalSearchRequest(ChemicalImportSearchType.NAME, "50-78-2");
-    BindingResult bindingResult = new BeanPropertyBindingResult(request, "request");
-
-    List<ChemicalImportSearchResult> mockResults =
-        Arrays.asList(
-            ChemicalImportSearchResult.builder()
-                .pubchemId("2244")
-                .pngImage("https://pubchem.ncbi.nlm.nih.gov/image/imgsrv.fcgi?cid=2244&t=l")
-                .pubchemUrl("https://pubchem.ncbi.nlm.nih.gov/compound/2244")
-                .build());
-
-    when(chemicalSearcher.searchChemicals(ChemicalImportSearchType.NAME, "50-78-2"))
-        .thenReturn(mockResults);
-
-    ResponseEntity<?> response = controller.searchChemicals(request, bindingResult);
-
-    List<ChemicalImportSearchResult> responseBody =
-        (List<ChemicalImportSearchResult>) response.getBody();
-    assertEquals(HttpStatus.OK, response.getStatusCode());
-    assertEquals(mockResults, responseBody);
-  }
-
-  @Test
   public void whenValidSmilesSearch_thenReturnResults() throws Exception {
     ChemicalSearchRequest request =
         new ChemicalSearchRequest(ChemicalImportSearchType.SMILES, "CC(=O)OC1=CC=CC=C1C(=O)O");

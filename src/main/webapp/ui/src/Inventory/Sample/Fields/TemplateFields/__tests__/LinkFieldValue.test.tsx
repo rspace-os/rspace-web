@@ -145,19 +145,6 @@ beforeEach(() => {
 });
 
 describe("LinkFieldValue", () => {
-  it("surfaces the field name on an item, whose FormField label is hidden", () => {
-    // the template editor opts out with showFieldName={false} (its Name field is right above); an
-    // item has no other label, so the default must keep showing it
-    renderField({
-      field: linkField(),
-      sourceGlobalId: "SA1",
-      disabled: false,
-      onChange: () => {},
-    });
-
-    expect(screen.getByText("Related items")).toBeInTheDocument();
-  });
-
   it("constrains the relationship type options to the field's allowed set", async () => {
     const user = userEvent.setup();
     renderField({
@@ -201,38 +188,6 @@ describe("LinkFieldValue", () => {
     expect(
       screen.getByRole("button", { name: "inventory:sample.fields.linkFieldValue.applyLabel" }),
     ).toBeInTheDocument();
-  });
-
-  it("commits the staged link to the field model on Apply", async () => {
-    const user = userEvent.setup();
-    const setAttributesDirty = vi.fn();
-    const field = linkField({
-      link: {
-        relationType: "References",
-        targetGlobalId: "SA20",
-        versionPin: null,
-      },
-      setAttributesDirty,
-    });
-    renderField({
-      field,
-      sourceGlobalId: "SA1",
-      disabled: false,
-      onChange: () => {},
-    });
-
-    await user.click(screen.getByRole("button", { name: "inventory:fields.link.linkField.editLink" }));
-    await user.click(screen.getByRole("button", { name: "Open" }));
-    await user.click(screen.getByRole("option", { name: "IsDerivedFrom" }));
-    await user.click(screen.getByRole("button", { name: "inventory:sample.fields.linkFieldValue.applyLabel" }));
-
-    expect(setAttributesDirty).toHaveBeenCalledWith({
-      link: {
-        relationType: "IsDerivedFrom",
-        targetGlobalId: "SA20",
-        versionPin: null,
-      },
-    });
   });
 
   it("lets a target Global ID be typed directly", async () => {

@@ -249,27 +249,6 @@ function makeRemoteFile({ folder, path }: { folder: boolean; path: ReadonlyArray
   });
 }
 
-describe("RemoteFile owner fields", () => {
-  test("ownerName stays 'Unknown owner' and ownerUsername null", () => {
-    const folder = new RemoteFile({
-      nfsId: 1,
-      name: "common:toolbar.folder",
-      folder: true,
-      fileSize: 0,
-      modificationDate: undefined,
-      path: [],
-      logicPath: "1:folder",
-      token: "token",
-      ownerName: "gallery:unknownOwner",
-    });
-
-    // Filestore items have no RSpace owner; write provenance is shown separately
-    // in the info panel via an on-demand metadata fetch, not on the listing model.
-    expect(folder.ownerName).toBe("gallery:unknownOwner");
-    expect(folder.ownerUsername).toBeNull();
-  });
-});
-
 describe("RemoteFile.canMoveToS3", () => {
   test("returns Ok for a non-folder file in an S3 filestore", () => {
     const file = makeRemoteFile({

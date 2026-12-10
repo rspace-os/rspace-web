@@ -15,11 +15,6 @@ public class DBDataIntegrityCheckerTest extends SpringTransactionalTest {
   IApplicationInitialisor integrityChecker;
 
   @Test
-  public void testOnAppStartup() {
-    integrityChecker.onAppStartup(applicationContext);
-  }
-
-  @Test
   public void testTooManyNotebookParents() throws InterruptedException {
     User u = createAndSaveRandomUser();
     initialiseContentWithExampleContent(u);

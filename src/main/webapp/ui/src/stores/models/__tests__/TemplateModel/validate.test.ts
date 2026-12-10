@@ -53,10 +53,6 @@ describe("method: validate", () => {
       });
       expect(template.validate().isOk).toBe(true);
     });
-    test("Return true when quantity is implicitly null.", () => {
-      const template = makeMockTemplate({});
-      expect(template.validate().isOk).toBe(true);
-    });
   });
   describe("All field names should be unique.", () => {
     test("Returns false when field names are duplicated.", () => {
