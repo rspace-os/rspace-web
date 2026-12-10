@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { GlobeIcon, UsersIcon } from "lucide-react";
+import { UsersIcon } from "lucide-react";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { ResourceGranteeDirectoryEntry } from "@/modules/common/api/v2/generated/models/resourceGranteeDirectoryEntry";
@@ -15,7 +15,7 @@ import {
 } from "@/modules/common/ui/combobox";
 import { Label } from "@/modules/common/ui/label";
 import { userInitials } from "@/modules/common/ui/user-badge";
-import { type AccessResource, searchResourceGrantees } from "./resourceAccess";
+import type { AccessResource } from "./resourceAccess";
 
 const MINIMUM_QUERY = 2;
 
@@ -46,9 +46,10 @@ export function GranteePicker({
   const query = input.trim();
 
   // Plain useQuery: results load under the open search input once the term is long enough.
+  const params = { q: query, limit: 20 };
   const directory = useQuery({
-    queryKey: resource.grantees.queryKey(resourceId, { q: query, limit: 20 }),
-    queryFn: ({ signal }) => searchResourceGrantees(resource, resourceId, query, signal),
+    queryKey: resource.grantees.queryKey(resourceId, params),
+    queryFn: ({ signal }) => resource.grantees.request(resourceId, params, { signal }).then(({ docs }) => docs),
     enabled: query.length >= MINIMUM_QUERY,
   });
 
@@ -89,10 +90,8 @@ export function GranteePicker({
                   <Avatar size="sm" aria-hidden="true">
                     <AvatarFallback>{userInitials(entry.name, i18n.resolvedLanguage ?? i18n.language)}</AvatarFallback>
                   </Avatar>
-                ) : entry.kind === "GROUP" ? (
-                  <UsersIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
                 ) : (
-                  <GlobeIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                  <UsersIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
                 )}
                 <span className="min-w-0">
                   <span className="flex flex-wrap items-center gap-1.5">
