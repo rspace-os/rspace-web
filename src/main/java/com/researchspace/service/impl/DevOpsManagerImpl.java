@@ -244,14 +244,18 @@ public class DevOpsManagerImpl implements DevOpsManager {
   /*
    * An ACL entry names a user, or a group optionally restricted to roles ("group[PI]").
    * RecordSharingACL#isPermitted matches groups by prefix, so members of every group whose unique
-   * name starts the entry can read the document, whatever the role restriction.
+   * name starts the entry can read the document, whatever the role restriction. The database
+   * compares names ignoring case but the ACL does not, so each match is rechecked exactly.
    */
   private Optional<Set<User>> resolveReaders(String userOrGroupName) {
     Set<User> readers = new LinkedHashSet<>();
-    userDao.getOptionalUserByUsername(userOrGroupName).ifPresent(readers::add);
+    userDao
+        .getOptionalUserByUsername(userOrGroupName)
+        .filter(user -> userOrGroupName.equals(user.getUsername()))
+        .ifPresent(readers::add);
     for (int end = 1; end <= userOrGroupName.length(); end++) {
       Group group = groupDao.getByUniqueName(userOrGroupName.substring(0, end));
-      if (group != null) {
+      if (group != null && userOrGroupName.startsWith(group.getUniqueName())) {
         readers.addAll(group.getMembers());
       }
     }

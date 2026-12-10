@@ -316,6 +316,30 @@ public class SysAdminDevOpsControllerMVCIT extends MVCTestBase {
   }
 
   @Test
+  public void repairsWhenAGroupMatchesTheAclEntryOnlyIgnoringCase() throws Exception {
+    Group caseVariantGroup = groupOf(other);
+    // the database finds this group for a prefix of the sharee's name, but the ACL's prefix match
+    // is case-sensitive, so its members cannot read the document
+    User sharee =
+        createAndSaveUser(swapCase(caseVariantGroup.getUniqueName()) + "x", Constants.PI_ROLE);
+    initUsers(sharee);
+    logoutAndLoginAs(sharee);
+    createGroupForUsers(sharee, sharee.getUsername(), "", sharee, owner);
+    EcatImage image = newImage(owner);
+    Field field = fieldWithAnnotatedImage(image);
+    shareRecordWithUser(owner, field.getStructuredDocument(), sharee);
+    logoutAndLoginAsSysAdmin();
+
+    assertEquals(
+        Outcome.REPAIRED,
+        single(devOpsManager.relinkAnnotatedImagesInField(field.getId()), field).outcome());
+    assertThat(links(field, image)).singleElement().matches(link -> !link.isDeleted());
+    logoutAndLoginAs(other);
+    assertThrows(
+        AuthorizationException.class, () -> baseRecordMgr.retrieveMediaFile(other, image.getId()));
+  }
+
+  @Test
   public void skipsAnotherUsersImageNotLinkedFromAnotherRecordOfTheOwner() throws Exception {
     groupOf(owner, other);
     EcatImage othersImage = newImage(other);
@@ -421,6 +445,15 @@ public class SysAdminDevOpsControllerMVCIT extends MVCTestBase {
       MvcResult refused = mockMvc.perform(request.principal(owner::getUsername)).andReturn();
       assertInstanceOf(AuthorizationException.class, refused.getResolvedException());
     }
+  }
+
+  private static String swapCase(String name) {
+    StringBuilder swapped = new StringBuilder(name.length());
+    for (char c : name.toCharArray()) {
+      swapped.append(
+          Character.isUpperCase(c) ? Character.toLowerCase(c) : Character.toUpperCase(c));
+    }
+    return swapped.toString();
   }
 
   private static void await(CountDownLatch latch) {
