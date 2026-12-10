@@ -431,6 +431,28 @@ describe("CreateDialog", () => {
         "4",
       );
     });
+    test.each(["0", "101"])("A count of %s disables Next", async (count) => {
+      const user = userEvent.setup();
+      const sample = makeMockSample({});
+      vi.spyOn(sample, "fetchAdditionalInfo").mockImplementation(() => Promise.resolve());
+      render(
+        <ThemeProvider theme={materialTheme}>
+          <CreateDialog existingRecord={sample} open={true} onClose={() => {}} />
+        </ThemeProvider>,
+      );
+      await user.click(
+        await screen.findByRole("radio", {
+          name: "inventory:sample.createOptions.newSubsamples.label",
+        }),
+      );
+      const countField = screen.getByRole("spinbutton", {
+        name: "inventory:sample.createOptions.newSubsamples.countLabel",
+      });
+      await user.clear(countField);
+      await user.type(countField, count);
+
+      expect(nextButton()).toBeDisabled();
+    });
     test("Clearing the quantity field disables the submit button", async () => {
       const user = userEvent.setup();
       const sample = makeMockSample({});
