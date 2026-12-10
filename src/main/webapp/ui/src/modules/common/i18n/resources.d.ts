@@ -10393,6 +10393,7 @@ export default interface Resources {
       "field": {
         "clearSelection": "Clear selection",
         "lastModifiedLabel": "Last modified:",
+        "picklistPlaceholder": "Select an option",
         "picklistSuffix": "(Picklist)",
         "saveAndViewTitle": "Save and View"
       },
