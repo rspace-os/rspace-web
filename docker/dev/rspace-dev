@@ -281,7 +281,7 @@ cmd_up() {
 
 cmd_down()    { compose down; }
 cmd_build()   { compose build; }
-cmd_ps()      { compose ps; print_urls; }
+cmd_ps()      { compose ps --all; print_urls; }
 cmd_logs()    { compose logs -f "${1:-app}"; }
 # NOT `compose restart`: that restarts the SAME container with the env baked in
 # at creation time, so a container created by the first `up` / `reset-db` (which
