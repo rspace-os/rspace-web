@@ -34,6 +34,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.IOException;
+import java.nio.file.Files;
 import java.security.Principal;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -43,6 +44,8 @@ import org.apache.shiro.authz.AuthorizationException;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.DisabledOnOs;
+import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -210,6 +213,8 @@ public class NfsControllerTest extends SpringTransactionalTest {
 
     controller.downloadNfsFile(request, response);
     assertEquals("application/octet-stream", response.getContentType());
+    assertEquals(
+        "attachment; filename=\"testDownloadFileName\"", response.getHeader("Content-Disposition"));
     assertEquals(testDownloadFileContent, response.getContentAsString());
 
     assertFalse(tempFile.exists(), "after download file should be deleted");
@@ -322,5 +327,19 @@ public class NfsControllerTest extends SpringTransactionalTest {
 
     when(nfsManagerMock.checkIfUserLoggedIn(TEST_FILE_SYSTEM_ID, nfsClients, testUser))
         .thenReturn(true);
+  }
+
+  @Test
+  @DisabledOnOs(value = OS.WINDOWS, disabledReason = "Windows file names cannot hold \" or \\")
+  public void downloadEscapesQuotesAndBackslashesInTheFileName() throws IOException {
+    File file =
+        Files.writeString(Files.createTempDirectory("nfsDownload").resolve("a\\b\"c.txt"), "x")
+            .toFile();
+    request.getSession().setAttribute(NfsController.SESSION_NFS_DOWNLOAD_PATH, file.getPath());
+
+    controller.downloadNfsFile(request, response);
+
+    assertEquals(
+        "attachment; filename=\"a\\\\b\\\"c.txt\"", response.getHeader("Content-Disposition"));
   }
 }
