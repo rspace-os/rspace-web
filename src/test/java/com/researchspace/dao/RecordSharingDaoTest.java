@@ -269,7 +269,7 @@ public class RecordSharingDaoTest extends BaseDaoTestCase {
   }
 
   @Test
-  public void sharedTagMetaDataUsesAtMostTwoStatementsWithoutLoadingEntities() {
+  public void sharedTagMetaDataUsesAtMostThreeStatementsWithoutLoadingEntities() {
     User sharee = createAndSaveUserIfNotExists(CoreTestUtils.getRandomName(10));
     Group grp = TestFactory.createAnyGroup(user, sharee);
     grp.setUniqueName(CoreTestUtils.getRandomName(8));
@@ -288,8 +288,9 @@ public class RecordSharingDaoTest extends BaseDaoTestCase {
       assertThat(rShareDao.getTagsMetaDataForRecordsSharedWithUser(sharee, "tag")).hasSize(20);
       long statements = stats.getPrepareStatementCount();
       assertTrue(
-          statements >= 1 && statements <= 2,
-          "one projection per taggable type at most, but was " + statements);
+          statements >= 1 && statements <= 3,
+          "one sharee id lookup and one projection per taggable type at most, but was "
+              + statements);
       assertEquals(0, stats.getEntityLoadCount());
     } finally {
       stats.setStatisticsEnabled(wasEnabled);
