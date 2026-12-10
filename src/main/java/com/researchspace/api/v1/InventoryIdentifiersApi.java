@@ -7,6 +7,7 @@ package com.researchspace.api.v1;
 import com.researchspace.api.v1.controller.InventoryIdentifiersApiController.ApiInventoryIdentifierPost;
 import com.researchspace.api.v1.model.ApiInventoryDOI;
 import com.researchspace.model.User;
+import com.researchspace.model.inventory.DigitalObjectIdentifier.IdentifierType;
 import java.util.List;
 import javax.naming.InvalidNameException;
 import org.springframework.http.HttpStatus;
@@ -71,9 +72,16 @@ public interface InventoryIdentifiersApi {
   @GetMapping(value = "/testIgsnConnection")
   boolean testIgsnConnection(User user);
 
-  /** Test the connection to the DataCite PIDINST identifier service. */
+  /**
+   * Test the connection to a PIDINST identifier service.
+   *
+   * @param provider the provider to test, {@code PIDINST_DATACITE} or {@code PIDINST_B2INST}. When
+   *     it is given, the result is {@code false} if that provider is not configured and enabled.
+   *     When it is omitted, the enabled provider is tested, falling back to DataCite.
+   * @throws IllegalArgumentException if {@code provider} is not a PIDINST provider
+   */
   @GetMapping(value = "/testPidinstConnection")
-  boolean testPidinstConnection(User user);
+  boolean testPidinstConnection(IdentifierType provider, User user);
 
   /**
    * Returns whether PIDINST identifier registration is configured and enabled for the current user.

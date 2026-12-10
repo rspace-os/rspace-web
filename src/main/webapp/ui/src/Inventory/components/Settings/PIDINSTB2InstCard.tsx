@@ -182,7 +182,10 @@ export default function PIDINSTB2InstCard({
           variant="outlined"
           sx={{ minWidth: "max-content" }}
           onClick={() => {
-            ApiService.get<boolean>("/identifiers/testPidinstConnection")
+            ApiService.query<boolean>(
+              "/identifiers/testPidinstConnection",
+              new URLSearchParams({ provider: "PIDINST_B2INST" }),
+            )
               .then(({ data }) => {
                 setLastTestResult(data ? { response: "success" } : { response: "failed", message: "" });
               })
