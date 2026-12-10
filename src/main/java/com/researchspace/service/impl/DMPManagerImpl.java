@@ -10,6 +10,7 @@ import com.researchspace.service.DMPManager;
 import com.researchspace.service.dmp.DmpSourceDetector;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Consumer;
 import java.util.stream.Stream;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -75,36 +76,76 @@ public class DMPManagerImpl extends GenericManagerImpl<DMPUser, Long> implements
   }
 
   @Override
-  public Optional<DMPUser> findByDmpId(String dmpId, User user) {
-    return dmpDao.findAllByDmpId(dmpId, user).stream().findFirst();
+  public boolean hasPlanAdoptingConfirmedSource(String dmpId, User user, DMPSource platform) {
+    Optional<PlanMatch> match = findPlanFrom(dmpId, user, platform);
+    match
+        .filter(found -> found.confirmed() && !found.plan().hasKnownSource())
+        .ifPresent(
+            found -> {
+              found.plan().adoptSourceIfUnknown(platform);
+              dmpDao.save(found.plan());
+            });
+    return match.isPresent();
   }
 
+  /**
+   * The newest plan from {@code platform}; failing that, the newest plan with no recorded source
+   * whose stored file does not show it came from another platform.
+   */
+  private Optional<PlanMatch> findPlanFrom(String dmpId, User user, DMPSource platform) {
+    List<DMPUser> plans = dmpDao.findAllByDmpId(dmpId, user);
+    Optional<PlanMatch> fromPlatform =
+        plans.stream()
+            .filter(plan -> plan.getSource() == platform)
+            .findFirst()
+            .map(plan -> new PlanMatch(plan, true));
+    if (fromPlatform.isPresent()) {
+      return fromPlatform;
+    }
+    for (DMPUser plan : plans) {
+      if (plan.hasKnownSource()) {
+        continue;
+      }
+      DMPSource detected = sourceDetector.detect(plan);
+      if (detected == platform || detected == DMPSource.UNKNOWN) {
+        return Optional.of(new PlanMatch(plan, detected == platform));
+      }
+    }
+    return Optional.empty();
+  }
+
+  /** A plan found for an import, and whether its platform is recorded or shown by its file. */
+  private record PlanMatch(DMPUser plan, boolean confirmed) {}
+
   @Override
-  public boolean hasPlanAdoptingConfirmedSource(String dmpId, User user, DMPSource platform) {
-    Optional<DMPUser> existing = findByDmpId(dmpId, user);
-    existing
-        .filter(plan -> !plan.hasKnownSource())
-        .filter(plan -> sourceDetector.detect(plan) == platform)
-        .ifPresent(
-            plan -> {
-              plan.adoptSourceIfUnknown(platform);
-              dmpDao.save(plan);
-            });
-    return existing.isPresent();
+  public DMPUser saveImportedPlan(User user, DmpDto imported, EcatDocumentFile file) {
+    return saveImportedPlan(user, imported, file, List.of(), plan -> {});
   }
 
   @Override
   public DMPUser saveImportedPlan(
-      User user, DmpDto imported, EcatDocumentFile file, List<String> formerIds) {
+      User user,
+      DmpDto imported,
+      EcatDocumentFile file,
+      List<String> formerIds,
+      Consumer<DMPUser> updateExisting) {
+    DMPSource platform = imported.getSource();
     dmpDao.lockPlansOf(user);
     Optional<DMPUser> existing =
         Stream.concat(Stream.of(imported.getDmpId()), formerIds.stream())
-            .map(id -> findByDmpId(id, user))
+            .map(id -> findPlanFrom(id, user, platform))
             .flatMap(Optional::stream)
-            .findFirst();
-    DMPUser plan = existing.orElseGet(() -> new DMPUser(user, imported));
-    plan.setDmpId(imported.getDmpId());
-    plan.adoptSourceIfUnknown(imported.getSource());
+            .findFirst()
+            .map(PlanMatch::plan);
+    DMPUser plan;
+    if (existing.isPresent()) {
+      plan = existing.get();
+      plan.setDmpId(imported.getDmpId());
+      plan.adoptSourceIfUnknown(platform);
+      updateExisting.accept(plan);
+    } else {
+      plan = new DMPUser(user, imported);
+    }
     if (file != null) {
       plan.setDmpDownloadFile(file);
     }

@@ -16,7 +16,6 @@ import java.io.InputStream;
 import java.net.MalformedURLException;
 import java.net.URISyntaxException;
 import java.net.URL;
-import java.util.Optional;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 
@@ -55,25 +54,13 @@ public abstract class AbstractDMPToolDMPProvider implements DMPToolDMPProvider {
   }
 
   private DMPUser saveNewDMP(DMPToolDMP dmp, String title, User user, EcatDocumentFile dmpJson) {
-    Optional<DMPUser> dmpUser = dmpManager.findByDmpId(dmp.getId() + "", user);
-    if (dmpUser.isEmpty()) {
-      dmpUser =
-          Optional.of(
-              new DMPUser(
-                  user,
-                  new DmpDto(
-                      dmp.getId() + "",
-                      title,
-                      DMPSource.DMP_TOOL,
-                      dmp.getDoiLink(),
-                      dmp.getDmpLink())));
-    }
-    if (dmpJson != null) {
-      dmpUser.get().setDmpDownloadFile(dmpJson);
-    } else {
+    if (dmpJson == null) {
       log.warn("Unexpected null DMP Json - did download work?");
     }
-    return dmpManager.save(dmpUser.get());
+    return dmpManager.saveImportedPlan(
+        user,
+        new DmpDto(dmp.getId() + "", title, DMPSource.DMP_TOOL, dmp.getDoiLink(), dmp.getDmpLink()),
+        dmpJson);
   }
 
   abstract String getJson(DMPToolDMP dmp, String accessToken)

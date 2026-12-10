@@ -22,7 +22,6 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.researchspace.model.User;
-import com.researchspace.model.dmps.DMPUser;
 import com.researchspace.model.oauth.UserConnection;
 import com.researchspace.properties.IPropertyHolder;
 import com.researchspace.service.DMPManager;
@@ -476,7 +475,7 @@ class DMPAssistantControllerTest {
     // a missing gallery document must fail the batch, not report success
     assertNull(result.getData());
     assertNotNull(result.getError());
-    verify(dmpManager, never()).save(any(DMPUser.class));
+    verify(dmpManager, never()).saveImportedPlan(any(), any(), any());
   }
 
   @Test

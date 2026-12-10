@@ -303,7 +303,8 @@ public class DMPOnlineController extends BaseOAuth2Controller {
             currentDmp.getDmpLink()),
         file,
         // imports before 7ef01f9b8b saved the plan URL as its id
-        List.of(id));
+        List.of(id),
+        plan -> {});
 
     return new AjaxReturnObject(currentDmp, null);
   }
