@@ -1,6 +1,8 @@
+import { ThemeProvider } from "@mui/material/styles";
 import { cleanup, render } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, onTestFinished, test, vi } from "vitest";
 import { worker } from "@/__tests__/browserMocks";
+import materialTheme from "@/theme";
 import AddTag from "../AddTag";
 import { makeTags, ontologyTagsHandler } from "./mocks/tagsComboboxMocks";
 import { TagsComboboxPage } from "./pageObjects/TagsComboboxPage";
@@ -101,6 +103,31 @@ describe("TagsCombobox (ontologies, paginated)", () => {
     pageObj.filter("50% A&B #1");
 
     await expect.poll(() => requestedFilters).toContain("50% A&B #1");
+  });
+
+  test.each([
+    { suggestions: "one suggestion", filter: "tag-049", focused: "tag-049" },
+    { suggestions: "no suggestions", filter: "no-such-tag", focused: null },
+  ])("arrow keys stop at the ends of the list ($suggestions)", async ({ filter, focused }) => {
+    const errors: Array<unknown> = [];
+    const onError = (event: ErrorEvent) => errors.push(event.error);
+    window.addEventListener("error", onError);
+    onTestFinished(() => window.removeEventListener("error", onError));
+    // The app theme styles the keyboard-focused option.
+    render(
+      <ThemeProvider theme={materialTheme}>
+        <AddTag onSelection={vi.fn()} value={[]} enforceOntologies={false} />
+      </ThemeProvider>,
+    );
+    await pageObj.open();
+    await expect.element(pageObj.option("tag-000")).toBeVisible();
+    pageObj.filter(filter);
+    await expect.element(pageObj.option("tag-000")).not.toBeInTheDocument();
+
+    for (const key of ["ArrowDown", "ArrowDown", "ArrowUp", "ArrowUp"]) pageObj.pressKey(key);
+
+    if (focused) await expect.element(pageObj.option(focused)).toHaveAttribute("aria-selected", "true");
+    expect(errors).toEqual([]);
   });
 
   test("loads the next page when scrolled near the end (List.onRowsRendered)", async () => {
