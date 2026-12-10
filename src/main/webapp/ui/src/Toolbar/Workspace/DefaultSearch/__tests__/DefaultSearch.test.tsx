@@ -348,6 +348,40 @@ describe("DefaultSearch", () => {
     expect(runButton()).toBeVisible();
   });
 
+  test("a check started while a save is in flight does not undo the save", async () => {
+    const user = userEvent.setup();
+    const pending: { finishSaving?: () => void; finishCheck?: () => void } = {};
+    server.use(
+      http.get("/userform/ajax/preference", () => {
+        if (!pending.finishSaving) return HttpResponse.json({});
+        return new Promise<Response>((resolve) => {
+          pending.finishCheck = () => resolve(HttpResponse.json({}));
+        });
+      }),
+      http.post(
+        "/userform/ajax/preference",
+        () =>
+          new Promise<Response>((resolve) => {
+            pending.finishSaving = () => resolve(HttpResponse.json({}));
+          }),
+      ),
+    );
+    givenWorkspace({});
+    render(<DefaultSearch />);
+
+    await user.click(await screen.findByRole("button", { name: "workspace:toolbar.defaultSearch.save" }));
+    await vi.waitFor(() => expect(pending.finishSaving).toBeDefined());
+    window.dispatchEvent(new Event("focus"));
+    await vi.waitFor(() => expect(pending.finishCheck).toBeDefined());
+    pending.finishSaving?.();
+    expect(await screen.findByText("workspace:toolbar.defaultSearch.isDefault")).toBeVisible();
+    pending.finishCheck?.();
+
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(screen.getByText("workspace:toolbar.defaultSearch.isDefault")).toBeVisible();
+    expect(runButton()).toBeVisible();
+  });
+
   test("an older check that answers last does not replace a newer one", async () => {
     const release = givenHeldRead(
       1,

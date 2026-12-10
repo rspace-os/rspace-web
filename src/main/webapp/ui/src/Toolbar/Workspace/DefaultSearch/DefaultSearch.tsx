@@ -139,6 +139,8 @@ function DefaultSearchControls({
     setSaving(true);
     try {
       await setStored(query);
+      // A refresh started during the save may have read the old default
+      latestCheck.current++;
       setShown(query);
       setAnnouncement(query === null ? t("toolbar.defaultSearch.removed") : t("toolbar.defaultSearch.saved"));
       setFocusAfterStore(query === null ? "search" : "run");
