@@ -501,7 +501,7 @@ public class ExportControllerTest {
     defaultCfg.setExportName("xxx");
 
     Mockito.when(principal.getName()).thenReturn("user1a");
-    Mockito.when(mockUserMgr.getUserByUsername("user1a")).thenReturn(user);
+    Mockito.when(mockUserMgr.getUserByUsername("user1a", true)).thenReturn(user);
 
     ResponseEntity<String> rst =
         exportController.export(
@@ -525,6 +525,7 @@ public class ExportControllerTest {
   @Test
   public void testExportPdfAllUserRecords() throws Exception {
     Mockito.when(principal.getName()).thenReturn("user1a");
+    Mockito.when(mockUserMgr.getUserByUsername("user1a", true)).thenReturn(user);
     Mockito.when(mockUserMgr.getUserByUsername("user1a")).thenReturn(user);
     Mockito.when(bindingResult.hasErrors()).thenReturn(false);
 
@@ -553,7 +554,7 @@ public class ExportControllerTest {
     final User exporter = TestFactory.createAnyUser("exporter");
 
     when(principal.getName()).thenReturn("exporter");
-    when(mockUserMgr.getUserByUsername("exporter")).thenReturn(exporter);
+    when(mockUserMgr.getUserByUsername("exporter", true)).thenReturn(exporter);
     when(mockUserMgr.getUserByUsername("other_user")).thenReturn(other);
     when(bindingResult.hasErrors()).thenReturn(false);
     Mockito.doThrow(new AuthorizationException("auth_error"))
@@ -577,7 +578,7 @@ public class ExportControllerTest {
     group.setLabAdminViewAll(user, true);
 
     when(principal.getName()).thenReturn("user1a");
-    when(mockUserMgr.getUserByUsername("user1a")).thenReturn(user);
+    when(mockUserMgr.getUserByUsername("user1a", true)).thenReturn(user);
     when(groupManager.getGroup(1L)).thenReturn(group);
     when(grpPermUtils.userCanExportGroup(user, group)).thenReturn(true);
 
@@ -830,7 +831,7 @@ public class ExportControllerTest {
     // wrong app
     UserAppConfig slackCfg = setupMockAppCfg(appSetId, App.APP_SLACK);
     when(appCfgMgr.getByAppName(App.APP_DATAVERSE, user)).thenReturn(slackCfg);
-    when(mockUserMgr.getUserByUsername("user1a")).thenReturn(user);
+    when(mockUserMgr.getUserByUsername("user1a", true)).thenReturn(user);
     when(principal.getName()).thenReturn("user1a");
     when(properties.getServerUrl()).thenReturn("http://www.rspace.com");
 
@@ -861,7 +862,7 @@ public class ExportControllerTest {
     stubArchiveProcessCanStart();
     final Long appSetId = 1L;
     UserAppConfig othersCfg = setupMockAppCfg(appSetId, App.APP_DATAVERSE);
-    when(mockUserMgr.getUserByUsername("user1a")).thenReturn(user);
+    when(mockUserMgr.getUserByUsername("user1a", true)).thenReturn(user);
     when(principal.getName()).thenReturn("user1a");
     when(properties.getServerUrl()).thenReturn("http://www.rspace.com");
     doThrow(new AuthorizationException())
@@ -925,7 +926,7 @@ public class ExportControllerTest {
   public void archiveExportWithEmptyOrMissingRepositorySettingsDoesNotResolvePlans()
       throws Exception {
     stubArchiveProcessCanStart();
-    when(mockUserMgr.getUserByUsername("user1a")).thenReturn(user);
+    when(mockUserMgr.getUserByUsername("user1a", true)).thenReturn(user);
     when(principal.getName()).thenReturn("user1a");
     when(properties.getServerUrl()).thenReturn("http://www.rspace.com");
     ExportArchiveDialogConfigDTO empty =
@@ -946,7 +947,7 @@ public class ExportControllerTest {
   private void givenExporterCanDepositToDataverse() {
     UserAppConfig uac = setupMockAppCfg(1L, App.APP_DATAVERSE);
     when(appCfgMgr.getByAppName(App.APP_DATAVERSE, user)).thenReturn(uac);
-    when(mockUserMgr.getUserByUsername("user1a")).thenReturn(user);
+    when(mockUserMgr.getUserByUsername("user1a", true)).thenReturn(user);
     when(principal.getName()).thenReturn("user1a");
   }
 
