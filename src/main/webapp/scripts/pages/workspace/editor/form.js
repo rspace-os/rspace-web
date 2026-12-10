@@ -367,8 +367,8 @@ function saveForm() {
       }, function (success) {
         if (success.data !== null) {
           formSaveIncomplete = false;
+          // still blocked until the page goes: nothing done now would be saved or warned about
           leavingFormEditor = true;
-          RS.unblockPage();
           window.location.assign(createURL(LISTFORMS_BY_MODFICATIONDATE_DESC));
           return;
         }
@@ -408,16 +408,17 @@ function updateForm() {
       lockToken: editLockToken,
       fieldsRevision: revision
     }, function (data) {
-      RS.unblockPage();
       if (data.data !== null) {
         formSaveIncomplete = false;
+        // still blocked until the page goes: nothing done now would be saved or warned about
         leavingFormEditor = true;
-        $('#noMessages').html(RS.msg("legacyjs.workspace.form.formUpdatedMessage"));
+        RS.blockPage(RS.msg("legacyjs.workspace.form.formUpdatedMessage"));
         setTimeout(function () {
           window.location = createURL(LISTFORMS_BY_MODFICATIONDATE_DESC);
         }, 1000);
         return;
       }
+      RS.unblockPage();
       if (data.errorMsg !== null) {
         apprise(RS.msg("legacyjs.workspace.form.fieldErrors", getValidationErrorString(data.errorMsg)));
       }
@@ -451,12 +452,13 @@ function abandonUpdateForm() {
     var jqxhr = $.post(createURL("/workspace/editor/form/ajax/abandonUpdateForm"), {
       templateId: recordId
     }, function (data) {
-      RS.unblockPage();
       if (data.data !== null) {
+        // still blocked until the page goes: nothing done now would be saved or warned about
         leavingFormEditor = true;
         window.location = createURL(LISTFORMS_BY_MODFICATIONDATE_DESC);
         return;
       }
+      RS.unblockPage();
       if (data.errorMsg !== null) {
         apprise(RS.msg("legacyjs.workspace.form.fieldErrors", getValidationErrorString(data.errorMsg)));
       }

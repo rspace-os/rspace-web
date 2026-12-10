@@ -80,8 +80,9 @@ const asSelection = (value: string): Array<string> => (value === "" ? [] : [valu
  * Radio data as the server reads it: any non-empty stored value is selected,
  * even one that is no longer an option. The page's controls take over once
  * they say more: a checked radio, or a picklist the user has picked from (a
- * picklist rendered with data has no empty option, so it shows an option even
- * after its data is cleared).
+ * picklist rendered with an answer that is an option has no empty option, so
+ * it shows an option even after its data is cleared; any other picklist shows
+ * an empty placeholder until the user picks).
  */
 function radioSelection(element: HTMLElement, storedValue: string): Array<string> {
   const checked = element.querySelector<HTMLInputElement>('input[type="radio"]:checked');

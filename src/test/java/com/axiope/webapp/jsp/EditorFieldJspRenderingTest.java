@@ -14,12 +14,15 @@ import com.researchspace.model.field.RadioField;
 import com.researchspace.model.field.RadioFieldForm;
 import com.researchspace.model.field.StringField;
 import com.researchspace.model.field.StringFieldForm;
+import jakarta.el.ELContext;
 import jakarta.el.ELProcessor;
+import jakarta.el.ELResolver;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayDeque;
 import java.util.Deque;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.regex.Matcher;
@@ -67,6 +70,39 @@ class EditorFieldJspRenderingTest {
   }
 
   @Test
+  void picklistWhoseAnswerIsNoLongerAnOptionShowsTheSelectedPlaceholder() {
+    RadioFieldForm form = pickListForm("fieldRadios=Yes&fieldRadios=No&fieldRadios=Retired");
+    RadioField field = new RadioField(form);
+    field.setId(11L);
+    field.setFieldData("Retired");
+    // the form's author then removes the answer from its options
+    form.setRadioOption("fieldRadios=Yes&fieldRadios=No");
+
+    Document page = render("pickListField.jsp", field);
+    Element select = page.selectFirst("select.formPickList");
+
+    assertNotNull(select);
+    assertFalse(select.attr("data-placeholder").isBlank());
+    Elements selected = select.select("option[selected]");
+    assertEquals(1, selected.size());
+    assertEquals("", selected.first().val());
+    assertEquals("Retired", page.selectFirst("tr.field").attr("data-field-value"));
+  }
+
+  @Test
+  void picklistAnswerWithMarkupCharactersMatchesItsOption() {
+    Element select =
+        renderPickList("<5 mg", "fieldRadios=<5 mg&fieldRadios=>5 mg")
+            .selectFirst("select.formPickList");
+
+    assertNotNull(select);
+    assertFalse(select.hasAttr("data-placeholder"));
+    Elements selected = select.select("option[selected]");
+    assertEquals(1, selected.size());
+    assertEquals("<5 mg", selected.first().val());
+  }
+
+  @Test
   void choiceRowCarriesItsStoredDataForDisplayRules() {
     ChoiceFieldForm form = new ChoiceFieldForm("Controls");
     form.setChoiceOptions("fieldChoices=Gloves&fieldChoices=Goggles");
@@ -102,22 +138,69 @@ class EditorFieldJspRenderingTest {
   }
 
   private static Document renderPickList(String fieldData) {
-    RadioFieldForm form = new RadioFieldForm("Hazard?");
-    form.setRadioOption("fieldRadios=Yes&fieldRadios=No");
-    form.setShowAsPickList(true);
-    RadioField field = new RadioField(form);
+    return renderPickList(fieldData, "fieldRadios=Yes&fieldRadios=No");
+  }
+
+  private static Document renderPickList(String fieldData, String options) {
+    RadioField field = new RadioField(pickListForm(options));
     field.setId(11L);
     field.setFieldData(fieldData);
     return render("pickListField.jsp", field);
   }
 
+  private static RadioFieldForm pickListForm(String options) {
+    RadioFieldForm form = new RadioFieldForm("Hazard?");
+    form.setRadioOption(options);
+    form.setShowAsPickList(true);
+    return form;
+  }
+
   private static Document render(String jsp, Field field) {
     ELProcessor el = new ELProcessor();
-    // as EscapeXmlELResolverListener registers it, so String values are escaped as on the page
+    // As on the page: EscapeXmlELResolverListener registers the escaping resolver, and page and
+    // request attributes resolve after it, so every String value is escaped, loop variables too.
+    PageScope scope = new PageScope();
     el.getELManager().addELResolver(new EscapeXmlELResolver());
-    el.defineBean("field", field);
-    String html = new Renderer(el).render(preprocess(read(INCLUDE_DIR.resolve(jsp))));
+    el.getELManager().addELResolver(scope);
+    scope.put("field", field);
+    String html = new Renderer(el, scope).render(preprocess(read(INCLUDE_DIR.resolve(jsp))));
     return Jsoup.parse("<table>" + html + "</table>");
+  }
+
+  /** The JSP's scoped attributes, resolved last, as Jasper's ScopedAttributeELResolver is. */
+  private static final class PageScope extends ELResolver {
+    private final Map<String, Object> attributes = new HashMap<>();
+
+    void put(String name, Object value) {
+      attributes.put(name, value);
+    }
+
+    @Override
+    public Object getValue(ELContext context, Object base, Object property) {
+      if (base != null || !(property instanceof String name) || !attributes.containsKey(name)) {
+        return null;
+      }
+      context.setPropertyResolved(base, property);
+      return attributes.get(name);
+    }
+
+    @Override
+    public Class<?> getType(ELContext context, Object base, Object property) {
+      return null;
+    }
+
+    @Override
+    public void setValue(ELContext context, Object base, Object property, Object value) {}
+
+    @Override
+    public boolean isReadOnly(ELContext context, Object base, Object property) {
+      return true;
+    }
+
+    @Override
+    public Class<?> getCommonPropertyType(ELContext context, Object base) {
+      return base == null ? String.class : null;
+    }
   }
 
   /** Inlines local includes and replaces the message and asset tags with their keys. */
@@ -153,9 +236,11 @@ class EditorFieldJspRenderingTest {
     private static final Pattern EXPRESSION = Pattern.compile("\\$\\{([^}]*)}");
 
     private final ELProcessor el;
+    private final PageScope scope;
 
-    Renderer(ELProcessor el) {
+    Renderer(ELProcessor el, PageScope scope) {
       this.el = el;
+      this.scope = scope;
     }
 
     String render(String source) {
@@ -170,7 +255,7 @@ class EditorFieldJspRenderingTest {
         String name = tag.group(2);
         Map<String, String> attributes = attributes(tag.group(3));
         if (name.equals("set")) {
-          el.defineBean(attributes.get("var"), evaluateAttribute(attributes.get("value")));
+          scope.put(attributes.get("var"), evaluateAttribute(attributes.get("value")));
           position = tag.end();
           continue;
         }
@@ -185,9 +270,9 @@ class EditorFieldJspRenderingTest {
           Object items = evaluateAttribute(attributes.get("items"));
           int index = 0;
           for (Object item : (Iterable<?>) items) {
-            el.defineBean(attributes.get("var"), item);
+            scope.put(attributes.get("var"), item);
             if (attributes.containsKey("varStatus")) {
-              el.defineBean(attributes.get("varStatus"), Map.of("index", index));
+              scope.put(attributes.get("varStatus"), Map.of("index", index));
             }
             index++;
             out.append(render(body));
