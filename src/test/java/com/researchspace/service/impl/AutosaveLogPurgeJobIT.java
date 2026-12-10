@@ -11,6 +11,7 @@ import com.researchspace.testutils.RealTransactionSpringTestBase;
 import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
@@ -25,7 +26,9 @@ class AutosaveLogPurgeJobIT extends RealTransactionSpringTestBase {
   private @Autowired AutosaveLogManager autosaveLogManager;
   private @Autowired JdbcTemplate jdbcTemplate;
 
-  private final MutableClock clock = new MutableClock(Instant.now());
+  // creationDate is a whole-second datetime, so the clock is aligned to a whole second
+  private final MutableClock clock =
+      new MutableClock(Instant.now().truncatedTo(ChronoUnit.SECONDS));
   private long fieldId;
 
   @BeforeEach
@@ -98,8 +101,25 @@ class AutosaveLogPurgeJobIT extends RealTransactionSpringTestBase {
     assertThat(remainingIds(List.of(agedEightyNineDaysId))).isEmpty();
   }
 
+  @Test
+  void rowExactlyAtTheCutoffIsKeptAndOneSecondOlderIsDeleted() {
+    Instant cutoff = clock.instant().minus(AutosaveLogPurgeJob.RETENTION);
+    long oneSecondBeforeCutoffId = insertCreatedAt(cutoff.minusSeconds(1), 1).get(0);
+    long atCutoffId = insertCreatedAt(cutoff, 1).get(0);
+    AutosaveLogPurgeJob job =
+        new AutosaveLogPurgeJob(autosaveLogManager, clock, RANGE_SIZE, 1000, n -> {});
+
+    assertEquals(1, job.purgeExpiredAutosaveLogs());
+    assertThat(remainingIds(List.of(oneSecondBeforeCutoffId, atCutoffId)))
+        .containsExactly(atCutoffId);
+  }
+
   private List<Long> insertAgedDays(int days, int count) {
-    Timestamp created = Timestamp.from(clock.instant().minus(Duration.ofDays(days)));
+    return insertCreatedAt(clock.instant().minus(Duration.ofDays(days)), count);
+  }
+
+  private List<Long> insertCreatedAt(Instant createdAt, int count) {
+    Timestamp created = Timestamp.from(createdAt);
     List<Object[]> rows = new ArrayList<>();
     for (int i = 0; i < count; i++) {
       rows.add(new Object[] {fieldId, created, "<p>autosave</p>", fieldId});
