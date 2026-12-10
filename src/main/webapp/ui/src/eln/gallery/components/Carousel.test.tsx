@@ -14,10 +14,12 @@ import { ACCENT_COLOR } from "@/assets/branding/rspace/gallery";
 import { LandmarksProvider } from "@/components/LandmarksContext";
 import * as FetchingData from "@/util/fetchingData";
 import { Optional } from "@/util/optional";
-import { Filestore, RemoteFile, useGalleryListing } from "../useGalleryListing";
+import { HistoricalGalleryFile } from "../historicalGalleryFile";
+import { Filestore, type GalleryFile, RemoteFile, useGalleryListing } from "../useGalleryListing";
 import { GallerySelection } from "../useGallerySelection";
 import Carousel from "./Carousel";
 import { CarouselOpenedOnFifthFile, OfficeDocumentCarousel, SimpleCarousel } from "./Carousel.story";
+import { galleryFile } from "./VersionHistoryDialog.story";
 
 // pdf.js cannot load documents under jsdom; expose the loaded URL instead.
 vi.mock("react-pdf", () => ({
@@ -124,6 +126,20 @@ function RefreshableCarousel() {
             ) : null,
           )
           .orElse(null)}
+      </LandmarksProvider>
+    </ThemeProvider>
+  );
+}
+
+function carouselOf(list: ReadonlyArray<GalleryFile>) {
+  return (
+    <ThemeProvider theme={createAccentedTheme(ACCENT_COLOR)}>
+      <LandmarksProvider>
+        <GallerySelection>
+          <Carousel
+            listing={{ tag: "list", list, totalHits: list.length, loadMore: Optional.empty(), refreshing: false }}
+          />
+        </GallerySelection>
       </LandmarksProvider>
     </ThemeProvider>
   );
@@ -328,6 +344,27 @@ describe("Carousel", () => {
     expect(conversions).toEqual(["1"]);
   });
 
+  test("A past version shows its thumbnail even when the live file's conversion is cached", async () => {
+    stubEndpoints({ asposeEnabled: true });
+    const live = galleryFile({ id: 1, name: "protocol.docx", extension: "docx", version: 1 });
+    const { rerender } = renderCarousel(carouselOf([live]));
+    await screen.findByRole("document", { name: "/Streamfile/direct/1?fileName=converted1.pdf" });
+
+    // the pinned version shares the live file's id and version, and so its conversion's cache key
+    const pinned = new HistoricalGalleryFile({
+      file: live,
+      version: 1,
+      size: 918,
+      modificationDate: new Date("2026-06-11T09:30:00Z"),
+      name: live.name,
+      description: null,
+    });
+    rerender(carouselOf([pinned]));
+
+    expect(await screen.findByRole("img", PREVIEW)).toBeInTheDocument();
+    expect(screen.queryByRole("document")).not.toBeInTheDocument();
+  });
+
   test("Refreshing the listing while a preview downloads leaves it showing a live URL, downloaded once", async () => {
     const revokeObjectURL = vi.spyOn(URL, "revokeObjectURL");
     let releaseDownloads = () => {};
@@ -388,26 +425,15 @@ describe("Carousel", () => {
         token: "",
         ownerName: "gallery:unknownOwner",
       });
-    const carouselOf = (file: RemoteFile) => (
-      <ThemeProvider theme={createAccentedTheme(ACCENT_COLOR)}>
-        <LandmarksProvider>
-          <GallerySelection>
-            <Carousel
-              listing={{ tag: "list", list: [file], totalHits: 1, loadMore: Optional.empty(), refreshing: false }}
-            />
-          </GallerySelection>
-        </LandmarksProvider>
-      </ThemeProvider>
-    );
     const previous = remoteImage("2026-01-01T00:00:00Z");
-    const { rerender } = renderCarousel(carouselOf(previous));
+    const { rerender } = renderCarousel(carouselOf([previous]));
     await waitForPreviewsToLoad("1 / 1", 1);
     const firstSrc = screen.getByRole("img", PREVIEW).getAttribute("src");
 
     const next = remoteImage("2026-02-01T00:00:00Z");
     expect(next.takeOverDownloadOf(previous)).toBe(false);
     previous.deconstructor();
-    rerender(carouselOf(next));
+    rerender(carouselOf([next]));
 
     await waitFor(() => {
       expect(screen.getByRole("img", PREVIEW)).not.toHaveAttribute("src", firstSrc);
