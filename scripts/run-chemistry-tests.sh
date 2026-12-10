@@ -26,8 +26,9 @@ fi
 
 # integrationTests runs the integration test tasks only (no unit tests), as Maven's
 # integration-test -DskipUnitTests=true did; --continue lets every task report.
-# Unset: compile and test on the JDK running Gradle.
-java_version="${TOOLCHAIN_JAVA_VERSION:-${MAVEN_TOOLCHAIN_JAVA_VERSION:-}}"
+# Unset: compile and test on the JDK running Gradle. MAVEN_TOOLCHAIN_JAVA_VERSION wins when set,
+# as in the Jenkinsfile.
+java_version="${MAVEN_TOOLCHAIN_JAVA_VERSION:-${TOOLCHAIN_JAVA_VERSION:-}}"
 ./gradlew --continue clean integrationTests -Denvironment=drop-recreate-db \
   -DincludedTestGroups=chemistry -DexcludedTestGroups= \
   -Dchemistry.provider=indigo -Dchemistry.service.url="${CHEMISTRY_URL}" \

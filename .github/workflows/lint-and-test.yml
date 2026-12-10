@@ -91,6 +91,7 @@ jobs:
     if: |
       (github.event_name == 'push' && github.ref_name == 'main') ||
       inputs.fast_java_tests ||
+      inputs.full_java_tests ||
       needs.changed-files.outputs.java == 'true'
     steps:
       - uses: actions/checkout@v7.0.1
