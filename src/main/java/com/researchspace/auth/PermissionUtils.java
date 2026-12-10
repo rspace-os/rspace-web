@@ -120,18 +120,20 @@ public class PermissionUtils implements IPermissionUtils {
 
   /**
    * Flags the users at once, for the reload helpers, and records the change so that it is published
-   * when the transaction completes (at once without a transaction). Group members are resolved
-   * here, inside the writing transaction.
+   * when the transaction completes (at once without a transaction). For a group, the change is
+   * recorded for the group as well as for the members resolved here, so a member who joins
+   * concurrently is also invalidated.
    */
   public void notifyUserOrGroupToRefreshCache(AbstractUserOrGroupImpl userOrGroup) {
     List<String> usernames =
         userOrGroup.isGroup()
             ? userOrGroup.asGroup().getMembers().stream().map(User::getUsername).toList()
             : List.of(userOrGroup.asUser().getUsername());
+    Long groupId = userOrGroup.isGroup() ? userOrGroup.asGroup().getId() : null;
     log.info("Notifying users {} to refresh permissions cache", usernames);
     usersToNotify.addAll(usernames);
     if (cacheVersions != null) {
-      cacheVersions.recordChange(usernames);
+      cacheVersions.recordChange(usernames, groupId == null ? List.of() : List.of(groupId));
     }
   }
 
