@@ -71,7 +71,7 @@ public class InventoryVersionsApiMVCIT extends API_MVC_InventoryTestBase {
             .andReturn();
     ApiSample sampleV1 = getFromJsonResponseBody(result, ApiSample.class);
     assertEquals("version one name", sampleV1.getName());
-    assertTrue(sampleV1.isHistoricalVersion());
+    assertTrue(sampleV1.getHistoricalVersion());
     assertEquals(Long.valueOf(1L), sampleV1.getVersion());
     assertNotNull(sampleV1.getRevisionId());
     assertEquals("SA" + createdSample.getId() + "v1", sampleV1.getGlobalId());
@@ -92,7 +92,7 @@ public class InventoryVersionsApiMVCIT extends API_MVC_InventoryTestBase {
             .andReturn();
     ApiSample sampleV2 = getFromJsonResponseBody(result, ApiSample.class);
     assertEquals("version two name", sampleV2.getName());
-    assertEquals(false, sampleV2.isHistoricalVersion());
+    assertEquals(false, sampleV2.getHistoricalVersion());
 
     // a version that never existed is a clean 404
     this.mockMvc
@@ -134,7 +134,7 @@ public class InventoryVersionsApiMVCIT extends API_MVC_InventoryTestBase {
             .andReturn();
     ApiSubSample subSampleV1 = getFromJsonResponseBody(result, ApiSubSample.class);
     assertEquals("mySubSample", subSampleV1.getName());
-    assertTrue(subSampleV1.isHistoricalVersion());
+    assertTrue(subSampleV1.getHistoricalVersion());
     assertEquals(Long.valueOf(1L), subSampleV1.getVersion());
     assertEquals("SS" + subSampleId + "v1", subSampleV1.getGlobalId());
     assertThat(subSampleV1.getPermittedActions()).contains(ApiInventoryRecordPermittedAction.READ);
@@ -151,7 +151,7 @@ public class InventoryVersionsApiMVCIT extends API_MVC_InventoryTestBase {
             .andReturn();
     ApiSubSample subSampleV2 = getFromJsonResponseBody(result, ApiSubSample.class);
     assertEquals("subsample renamed", subSampleV2.getName());
-    assertEquals(false, subSampleV2.isHistoricalVersion());
+    assertEquals(false, subSampleV2.getHistoricalVersion());
 
     this.mockMvc
         .perform(
@@ -247,7 +247,7 @@ public class InventoryVersionsApiMVCIT extends API_MVC_InventoryTestBase {
             .andReturn();
     ApiContainer containerV1 = getFromJsonResponseBody(result, ApiContainer.class);
     assertEquals("version one container", containerV1.getName());
-    assertTrue(containerV1.isHistoricalVersion());
+    assertTrue(containerV1.getHistoricalVersion());
     assertEquals("IC" + container.getId() + "v1", containerV1.getGlobalId());
     assertNull(containerV1.getLocations());
     assertThat(containerV1.getPermittedActions()).contains(ApiInventoryRecordPermittedAction.READ);
@@ -265,7 +265,7 @@ public class InventoryVersionsApiMVCIT extends API_MVC_InventoryTestBase {
             .andReturn();
     ApiContainer containerV2 = getFromJsonResponseBody(result, ApiContainer.class);
     assertEquals("version two container", containerV2.getName());
-    assertEquals(false, containerV2.isHistoricalVersion());
+    assertEquals(false, containerV2.getHistoricalVersion());
     assertNotNull(containerV2.getLocations());
 
     // a revision before this container existed is a clean 404, not a 200 null body.
@@ -320,7 +320,7 @@ public class InventoryVersionsApiMVCIT extends API_MVC_InventoryTestBase {
             .andReturn();
     ApiInstrument instrumentV1 = getFromJsonResponseBody(result, ApiInstrument.class);
     assertEquals("version one instrument", instrumentV1.getName());
-    assertTrue(instrumentV1.isHistoricalVersion());
+    assertTrue(instrumentV1.getHistoricalVersion());
     assertEquals("IN" + instrument.getId() + "v1", instrumentV1.getGlobalId());
     assertThat(instrumentV1.getPermittedActions()).contains(ApiInventoryRecordPermittedAction.READ);
 
@@ -337,7 +337,7 @@ public class InventoryVersionsApiMVCIT extends API_MVC_InventoryTestBase {
             .andReturn();
     ApiInstrument instrumentV2 = getFromJsonResponseBody(result, ApiInstrument.class);
     assertEquals("version two instrument", instrumentV2.getName());
-    assertEquals(false, instrumentV2.isHistoricalVersion());
+    assertEquals(false, instrumentV2.getHistoricalVersion());
 
     // a version that never existed is a clean 404
     this.mockMvc

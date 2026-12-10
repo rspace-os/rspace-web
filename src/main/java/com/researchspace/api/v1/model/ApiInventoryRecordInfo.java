@@ -71,7 +71,7 @@ public abstract class ApiInventoryRecordInfo extends IdentifiableNameableApiObje
   private String modifiedByFullName;
 
   @JsonProperty("deleted")
-  private boolean deleted;
+  private Boolean deleted;
 
   @EqualsAndHashCode.Exclude
   @JsonProperty("deletedDate")

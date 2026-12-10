@@ -47,7 +47,7 @@ export type InstrumentTemplateAttrs = {
   permittedActions: Array<Action>;
   tags: string | null;
   version?: number;
-  historicalVersion?: boolean;
+  historicalVersion?: boolean | null;
   instrumentsToUpdateCount?: number;
   iconId?: string;
   newBase64Image?: string;
@@ -56,7 +56,7 @@ export type InstrumentTemplateAttrs = {
   created: string | null;
   lastModified: string | null;
   modifiedByFullName: string | null;
-  deleted: boolean;
+  deleted: boolean | null;
   attachments: Array<AttachmentJson>;
   barcodes: Array<BarcodeAttrs>;
   identifiers: Array<IdentifierAttrs>;

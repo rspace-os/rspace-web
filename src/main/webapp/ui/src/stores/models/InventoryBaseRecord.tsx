@@ -152,7 +152,7 @@ type ResultAttrs = {
   created: string;
   modifiedByFullName: string;
   owner: PersonAttrs | null;
-  deleted: boolean;
+  deleted: boolean | null;
   permittedActions: Array<Action>;
   attachments: Array<AttachmentJson>;
   iconId: number | null;
@@ -162,7 +162,7 @@ type ResultAttrs = {
   barcodes: Array<PersistedBarcodeAttrs>;
   identifiers: Array<IdentifierAttrs>;
   version?: number | null;
-  historicalVersion?: boolean;
+  historicalVersion?: boolean | null;
 };
 
 /**
@@ -394,7 +394,7 @@ export default class InventoryBaseRecord
     this.created = params.created;
     this.modifiedByFullName = params.modifiedByFullName;
     this.owner = params.owner ? factory.newPerson(params.owner) : null;
-    this.deleted = params.deleted;
+    this.deleted = params.deleted ?? false;
     this.permittedActions = new Set(params.permittedActions);
     this.attachments = (params.attachments ?? []).map((a) =>
       newExistingAttachment(a, this.permalinkURL, () => this.setAttributesDirty({})),

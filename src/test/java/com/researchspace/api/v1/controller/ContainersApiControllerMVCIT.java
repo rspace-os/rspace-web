@@ -751,7 +751,7 @@ public class ContainersApiControllerMVCIT extends API_MVC_InventoryTestBase {
             .andReturn();
     ApiContainer retrievedSubContainer = getFromJsonResponseBody(result, ApiContainer.class);
     assertNotNull(retrievedSubContainer);
-    assertTrue(retrievedSubContainer.isDeleted());
+    assertTrue(retrievedSubContainer.getDeleted());
     assertNotNull(retrievedSubContainer.getDeletedDate());
 
     // when subcontainer is deleted, it should be removed from parent container
@@ -819,7 +819,7 @@ public class ContainersApiControllerMVCIT extends API_MVC_InventoryTestBase {
             .andReturn();
     apiContainer = getFromJsonResponseBody(retrieveResult, ApiContainer.class);
     assertNotNull(apiContainer);
-    assertTrue(apiContainer.isDeleted());
+    assertTrue(apiContainer.getDeleted());
     assertNotNull(retrievedSubContainer.getDeletedDate());
     assertEquals(0, apiContainer.getContentSummary().getTotalCount());
 
@@ -847,7 +847,7 @@ public class ContainersApiControllerMVCIT extends API_MVC_InventoryTestBase {
             .andReturn();
     apiContainer = getFromJsonResponseBody(result, ApiContainer.class);
     assertNotNull(apiContainer);
-    assertFalse(apiContainer.isDeleted());
+    assertFalse(apiContainer.getDeleted());
     assertEquals(workbench.getId(), apiContainer.getParentContainer().getId());
   }
 

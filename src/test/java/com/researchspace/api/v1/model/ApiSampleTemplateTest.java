@@ -38,7 +38,7 @@ public class ApiSampleTemplateTest extends SpringTransactionalTest {
     templateWithJustLimitedViewProperties.setAttachments(null);
     templateWithJustLimitedViewProperties.setLinks(retrievedTemplate.getLinks());
     // ApiSampleInfo-level properties
-    templateWithJustLimitedViewProperties.setTemplate(retrievedTemplate.isTemplate());
+    templateWithJustLimitedViewProperties.setTemplate(retrievedTemplate.getTemplate());
     templateWithJustLimitedViewProperties.setTemplateId(retrievedTemplate.getTemplateId());
     templateWithJustLimitedViewProperties.setTemplateVersion(
         retrievedTemplate.getTemplateVersion());

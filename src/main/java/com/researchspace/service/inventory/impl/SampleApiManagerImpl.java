@@ -603,7 +603,7 @@ public class SampleApiManagerImpl extends InventoryApiManagerImpl<SampleEntity>
     }
     setOtherFieldsForOutgoingApiInventoryRecord(apiSample, sample, user);
     populateSharingPermissions(apiSample.getSharedWith(), sample);
-    if (!apiSample.isTemplate()) {
+    if (!Boolean.TRUE.equals(apiSample.getTemplate())) {
       List<ApiSubSampleInfo> apiSubSamples = apiSample.getSubSamples();
       if (apiSubSamples != null) {
         for (int i = 0; i < apiSubSamples.size(); i++) {

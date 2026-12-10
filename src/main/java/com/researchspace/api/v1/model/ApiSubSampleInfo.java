@@ -79,13 +79,13 @@ public class ApiSubSampleInfo extends ApiInventoryRecordInfo {
   private Long version;
 
   @JsonProperty("historicalVersion")
-  private boolean historicalVersion;
+  private Boolean historicalVersion;
 
   @JsonProperty("deletedOnSampleDeletion")
-  private boolean deletedOnSampleDeletion;
+  private Boolean deletedOnSampleDeletion;
 
   @JsonProperty("storedInContainer")
-  private boolean storedInContainer;
+  private Boolean storedInContainer;
 
   /** default constructor used by jackson deserializer */
   public ApiSubSampleInfo() {
@@ -111,6 +111,7 @@ public class ApiSubSampleInfo extends ApiInventoryRecordInfo {
     setDeletedOnSampleDeletion(subSample.isDeletedOnSampleDeletion());
     setStoredInContainer(subSample.isStoredInContainer());
     setVersion(subSample.getVersion());
+    setHistoricalVersion(false);
   }
 
   protected void addImageLinksFromParentSample(
@@ -146,6 +147,7 @@ public class ApiSubSampleInfo extends ApiInventoryRecordInfo {
     ApiSubSampleInfo publicViewCopy = (ApiSubSampleInfo) apiInvRecCopy;
     publicViewCopy.setParentContainers(getParentContainers());
     publicViewCopy.setParentLocation(getParentLocation());
+    publicViewCopy.setStoredInContainer(getStoredInContainer());
   }
 
   @Override

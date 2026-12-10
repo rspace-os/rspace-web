@@ -84,7 +84,9 @@ public class ApiSampleWithFullSubSamples extends ApiSampleWithoutSubSamples {
     for (SubSample subSample : sample.getActiveSubSamples()) {
       subSamples.add(new ApiSubSample(subSample));
     }
-    canBeDeleted = subSamples.stream().noneMatch(ApiSubSample::isStoredInContainer);
+    canBeDeleted =
+        subSamples.stream()
+            .noneMatch(subSample -> Boolean.TRUE.equals(subSample.getStoredInContainer()));
   }
 
   /** to simplify creation of a valid sample (must have name). */

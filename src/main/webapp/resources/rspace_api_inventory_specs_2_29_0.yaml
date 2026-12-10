@@ -4892,7 +4892,8 @@ components:
               description: Version number
             historicalVersion:
               type: boolean
-              description: Whether object represents a historical, or latest, version of the sample
+              nullable: true
+              description: Whether object represents a historical, or latest, version of the sample. Null in limited and public views, which do not include it.
             sampleSource:
               type: string
               description: The source of the sample, must be one of allowed values.
@@ -5007,7 +5008,8 @@ components:
           description: Full name of the last person modifying the item.
         deleted:
           type: boolean
-          description: Whether item is deleted or not.
+          nullable: true
+          description: Whether item is deleted or not. Null in limited and public views, which do not include it.
         deletedDate:
           type: string
           format: date-time
@@ -5115,8 +5117,9 @@ components:
               description: Version number
             historicalVersion:
               type: boolean
+              nullable: true
               description: Whether object represents a historical, or latest, version of the
-                sample
+                sample. Null in limited and public views, which do not include it.
             subSampleAlias:
               description: Alias to use for describing a single or multiple subsamples of this
                 sample
@@ -5714,7 +5717,8 @@ components:
           description: Full name of the last person modifying the item.
         deleted:
           type: boolean
-          description: Whether item is deleted or not.
+          nullable: true
+          description: Whether item is deleted or not. Null in limited and public views, which do not include it.
         deletedDate:
           type: string
           format: date-time
@@ -5791,7 +5795,8 @@ components:
           description: Version number
         historicalVersion:
           type: boolean
-          description: Whether object represents a historical, or latest, version of the container
+          nullable: true
+          description: Whether object represents a historical, or latest, version of the container. Null in limited and public views, which do not include it.
         locationsCount:
           type: number
           description: Number of defined locations in the container
