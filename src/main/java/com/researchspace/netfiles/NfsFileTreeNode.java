@@ -16,7 +16,7 @@ public class NfsFileTreeNode {
   @Getter private final List<NfsFileTreeNode> nodes = new ArrayList<>();
   @Getter @Setter private NfsFileTreeOrderType orderType;
   @Getter @Setter private String nodePath; /* a path to be saved as user folder */
-  @Getter private String logicPath; /* nfsFileStoreId:relativePath */
+  @Getter @Setter private String logicPath; /* nfsFileStoreId:relativePath */
   @Getter @Setter private String fileDate; /* modification date, to displayed in JSP tree-view UI */
   @Getter @Setter private Long modificationDateMillis; /* used by API */
   @Getter @Setter private String fileSize = "0"; /* file size as human-readable string */
