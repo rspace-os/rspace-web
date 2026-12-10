@@ -5876,6 +5876,7 @@ export default interface Resources {
         "success": "Success! {0}"
       },
       "deposit": {
+        "dataverseRejectedWithoutReason": "Dataverse refused the request without giving a reason. Check that the API key is valid and can add datasets to the dataverse.",
         "failed": "Deposit to {0} failed: {1}",
         "figshareArticleNotCreated": "Deposit to Figshare failed: Figshare could not create the article.",
         "publishFailed": "Deposit succeeded, but publishing failed: {0}",
