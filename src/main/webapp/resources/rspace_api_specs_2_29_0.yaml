@@ -1890,10 +1890,10 @@ paths:
         filesystem; on filesystems with per-user logins only through the caller's own
         filestores, since two logins can see different files at one path, and only where the
         filesystem's client reads the item's full path and the link's (each the filestore's own
-        path followed by the item's path) as the same file by their leading slashes: SFTP, iRODS
-        and SMB under a server URL's folder can read a full path with a leading slash apart from
-        one without, SMBJ reads a first folder named like the share as the share, and iRODS a full
-        path starting with the account's home as it is, unless two slashes precede it.
+        path followed by the item's path) as the same file by their leading slashes: SFTP can
+        read a full path with a leading slash apart from one without, while SMB and iRODS read
+        every spelling as the same file, and iRODS also matches a full path written with or
+        without the account's home.
         `remotePath` is taken as sent, except that a missing leading slash is added under a
         non-empty filestore path that does not end with one. Documents the caller cannot read
         are returned as placeholders with `type` and `ownerFullName` only.
