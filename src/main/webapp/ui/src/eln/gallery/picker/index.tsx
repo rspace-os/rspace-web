@@ -101,7 +101,14 @@ const Picker = observer(
       }),
       [selectedSection, path],
     );
-    const { galleryListing, folderId, refreshListing } = useGalleryListing({
+    /*
+     * Each opening of the picker gets its own number, so that previews still
+     * loading when the picker closes do not open afterwards, even if the
+     * picker has been opened again by then.
+     */
+    const [opening, setOpening] = React.useState({ open, number: 0 });
+    if (opening.open !== open) setOpening({ open, number: opening.number + 1 });
+    const { galleryListing, folderId, refreshListing, releaseDownloads } = useGalleryListing({
       listingOf,
       searchTerm: appliedSearchTerm,
       orderBy,
@@ -109,8 +116,8 @@ const Picker = observer(
       withoutCreateMenu: onlySection !== undefined,
     });
     return (
-      <CallableImagePreview>
-        <CallablePdfPreview>
+      <CallableImagePreview scope={opening.number}>
+        <CallablePdfPreview scope={opening.number}>
           <CallableAsposePreview>
             <CallableSnippetPreview>
               <OpenFolderProvider setPath={setPath}>
@@ -144,6 +151,8 @@ const Picker = observer(
                       "aria-label": t("appBar.sections.gallery.title"),
                     },
                     transition: {
+                      // the TinyMCE plugin closes the picker without unmounting it
+                      onExited: releaseDownloads,
                       timeout: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 300,
                       easing: "ease-in-out",
                       style: {
