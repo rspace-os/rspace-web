@@ -10,7 +10,6 @@ import com.hierynomus.protocol.commons.EnumWithValue;
 import com.hierynomus.smbj.SMBClient;
 import com.hierynomus.smbj.SmbConfig;
 import com.hierynomus.smbj.auth.AuthenticationContext;
-import com.hierynomus.smbj.common.SmbPath;
 import com.hierynomus.smbj.connection.Connection;
 import com.hierynomus.smbj.session.Session;
 import com.hierynomus.smbj.share.DiskShare;
@@ -43,6 +42,14 @@ public class SmbjClient extends NfsAbstractClient implements NfsClient {
 
   private static final long serialVersionUID = -362934103902354196L;
   private boolean sambaNameMustMatchPath = false;
+
+  /**
+   * True when the paths this client receives were listed by jcifs, which reads them relative to the
+   * server URL; false when they were listed by this client, which reads them from the share root.
+   */
+  private boolean pathsRelativeToServerUrl;
+
+  private boolean serverUrlNamesShare;
 
   @Getter private String sambaHost;
   @Getter private String shareName;
@@ -80,16 +87,51 @@ public class SmbjClient extends NfsAbstractClient implements NfsClient {
       String shareName,
       boolean withDfsEnabled,
       boolean sambaNameMustMatchPath) {
+    this(
+        username,
+        password,
+        domain,
+        serverUrl,
+        shareName,
+        withDfsEnabled,
+        sambaNameMustMatchPath,
+        false);
+  }
+
+  /** A client that downloads the paths jcifs lists, which are relative to the server URL. */
+  static SmbjClient forJcifsListedPaths(
+      String username, String password, String domain, String serverUrl, String shareName) {
+    return new SmbjClient(username, password, domain, serverUrl, shareName, false, false, true);
+  }
+
+  private SmbjClient(
+      String username,
+      String password,
+      String domain,
+      String serverUrl,
+      String shareName,
+      boolean withDfsEnabled,
+      boolean sambaNameMustMatchPath,
+      boolean pathsRelativeToServerUrl) {
     super(username);
 
     log.info("SmbjClient initialising...");
     try {
       URL serverURL = SambaUtils.parseSambaUrl(serverUrl);
       sambaHost = serverURL.getHost();
-      this.shareName = shareName == null ? "" : removeLeadingPathSeparator(shareName);
+      this.shareName = StringUtils.removeStart(StringUtils.defaultString(shareName), "/");
       this.withDfsEnabled = withDfsEnabled;
-      afterShareNamePath = calculateAfterShareNamePath(serverURL.getPath(), this.shareName);
+      String urlPath = StringUtils.removeStart(StringUtils.defaultString(serverURL.getPath()), "/");
+      serverUrlNamesShare =
+          !this.shareName.isEmpty()
+              && (urlPath.equals(this.shareName)
+                  || urlPath.startsWith(this.shareName + SMBJ_PATH_SEPARATOR));
+      String afterShare =
+          serverUrlNamesShare ? urlPath.substring(this.shareName.length()) : urlPath;
+      afterShareNamePath =
+          StringUtils.stripEnd(changeCannonicalPathToFilenamePath(afterShare), "\\");
       this.sambaNameMustMatchPath = sambaNameMustMatchPath;
+      this.pathsRelativeToServerUrl = pathsRelativeToServerUrl;
     } catch (MalformedURLException e) {
       log.error("couldn't parse SMB serverUrl: {}", serverUrl, e);
     }
@@ -118,7 +160,7 @@ public class SmbjClient extends NfsAbstractClient implements NfsClient {
       throw new IllegalStateException("user not logged into smbj system");
     }
 
-    String path = removeLeadingPathSeparator(sanitisePath(target));
+    String path = pathOnShare(target);
     try {
       DiskShare share = getConnectedDiskShare();
       share.folderExists(path);
@@ -136,7 +178,7 @@ public class SmbjClient extends NfsAbstractClient implements NfsClient {
     NfsFileTreeOrderType order = NfsFileTreeOrderType.parseOrderTypeString(nfsorder);
     rootNode.setOrderType(order);
 
-    String path = removeLeadingPathSeparator(sanitisePath(target));
+    String path = pathOnShare(target);
     try {
       DiskShare share = getConnectedDiskShare();
       FileAllInformation rootFileInfo = share.getFileInformation(path);
@@ -206,7 +248,7 @@ public class SmbjClient extends NfsAbstractClient implements NfsClient {
     NfsFileDetails nfsFileDetails = null;
     try {
       DiskShare share = getConnectedDiskShare();
-      String remotePath = getRemotePathWithoutShareName(nfsTarget.getPath());
+      String remotePath = pathOnShare(nfsTarget.getPath());
       FileAllInformation smbjFileInfo = share.getFileInformation(remotePath);
       String fileName = getFileNameFromSmbjFileInfo(smbjFileInfo, remotePath);
       nfsFileDetails = new NfsFileDetails(fileName);
@@ -241,7 +283,7 @@ public class SmbjClient extends NfsAbstractClient implements NfsClient {
     NfsFolderDetails folderDetails = null;
     try {
       DiskShare share = getConnectedDiskShare();
-      String remotePath = getRemotePathWithoutShareName(nfsTarget.getPath());
+      String remotePath = pathOnShare(nfsTarget.getPath());
       FileAllInformation smbjFileInfo = share.getFileInformation(remotePath);
       String fileName = getFileNameFromSmbjFileInfo(smbjFileInfo, remotePath);
       folderDetails = new NfsFolderDetails(fileName);
@@ -279,7 +321,7 @@ public class SmbjClient extends NfsAbstractClient implements NfsClient {
   public NfsFileDetails queryNfsFileForDownload(NfsTarget target) throws IOException {
     try {
       DiskShare share = getConnectedDiskShare();
-      String remotePath = getRemotePathWithoutShareName(target.getPath());
+      String remotePath = pathOnShare(target.getPath());
       String fileName = remotePath.substring(remotePath.lastIndexOf("\\") + 1);
       log.debug("retrieving file info of {} from remote path {} ", fileName, remotePath);
 
@@ -304,7 +346,7 @@ public class SmbjClient extends NfsAbstractClient implements NfsClient {
   public boolean isFolder(NfsTarget nfsTarget) throws IOException {
     try {
       return getConnectedDiskShare()
-          .getFileInformation(getRemotePathWithoutShareName(nfsTarget.getPath()))
+          .getFileInformation(pathOnShare(nfsTarget.getPath()))
           .getStandardInformation()
           .isDirectory();
     } catch (SMBApiException sae) {
@@ -363,36 +405,6 @@ public class SmbjClient extends NfsAbstractClient implements NfsClient {
 
   private static final String SMBJ_PATH_SEPARATOR = "/";
 
-  /**
-   * The path on the share that this client opens for a filesystem path, as SMBJ sends it, with runs
-   * of separators collapsed as the server reads them; null for a URL that cannot be parsed.
-   */
-  public static String pathOnShare(String serverUrl, String shareName, String path) {
-    try {
-      String share =
-          shareName == null ? "" : StringUtils.removeStart(shareName, SMBJ_PATH_SEPARATOR);
-      String afterShareName =
-          calculateAfterShareNamePath(SambaUtils.parseSambaUrl(serverUrl).getPath(), share);
-      String sent =
-          new SmbPath("", share, remotePathWithoutShareName(share, afterShareName, path)).getPath();
-      return StringUtils.removeEnd(sent == null ? "" : sent.replaceAll("\\\\+", "\\\\"), "\\");
-    } catch (MalformedURLException e) {
-      log.warn("couldn't parse SMB serverUrl: {}", serverUrl, e);
-      return null;
-    }
-  }
-
-  private static String calculateAfterShareNamePath(String serverPath, String shareName) {
-    String path = serverPath;
-    if (path != null && !StringUtils.isEmpty(shareName)) {
-      int shareNameIndexOf = path.indexOf(shareName);
-      if (shareNameIndexOf == 0 || shareNameIndexOf == 1) {
-        path = serverPath.substring(shareName.length() + shareNameIndexOf);
-      }
-    }
-    return changeCannonicalPathToFilenamePath(path);
-  }
-
   protected String getParentPathFromFullPath(String fpath, String name) {
     if (StringUtils.isEmpty(fpath)) {
       return "";
@@ -407,28 +419,25 @@ public class SmbjClient extends NfsAbstractClient implements NfsClient {
     return parentPath;
   }
 
-  protected String getRemotePathWithoutShareName(String fpath) {
-    return remotePathWithoutShareName(shareName, afterShareNamePath, fpath);
-  }
-
-  private static String remotePathWithoutShareName(
-      String shareName, String afterShareNamePath, String fpath) {
-    /*
-     * path passed from file tree navigation (SambaClient) may have different
-     * format, depending on serverURL. it may be absolute path (including share
-     * name) if serverURL is just a hostname, or be relative path if serverURL
-     * contains path part
-     */
-    String path = changeCannonicalPathToFilenamePath(fpath);
-    if (path.startsWith(shareName + afterShareNamePath)) {
-      path = path.substring(shareName.length()); // removing share bit
-    } else if (path.startsWith("\\" + shareName + afterShareNamePath)) {
-      path = path.substring(("\\" + shareName).length()); // removing share bit
-    } else {
-      path = afterShareNamePath + path;
+  /**
+   * The path on the connected share that a filesystem path names; browsing, downloads and lookups
+   * all resolve paths here, so every listed item opens. Leading separators are ignored, as SMB
+   * paths are always relative to the share. Paths that jcifs listed are relative to the server URL,
+   * so the folder the URL names after the share goes in front of them. Where the URL names no
+   * share, a path that jcifs listed starts with the share, as can links made then, so a first
+   * folder named exactly like the share is read as the share.
+   */
+  protected String pathOnShare(String fpath) {
+    String path = StringUtils.stripStart(changeCannonicalPathToFilenamePath(fpath), "\\");
+    if (!serverUrlNamesShare && !shareName.isEmpty()) {
+      if (path.equals(shareName)) {
+        path = "";
+      } else if (path.startsWith(shareName + "\\")) {
+        path = path.substring(shareName.length() + 1);
+      }
     }
-    if (path.startsWith("\\")) {
-      path = path.substring(1);
+    if (pathsRelativeToServerUrl) {
+      path = StringUtils.stripStart(afterShareNamePath + "\\" + path, "\\");
     }
     return path;
   }
@@ -463,16 +472,5 @@ public class SmbjClient extends NfsAbstractClient implements NfsClient {
 
   private String changeFilenamePathToCanonicalPath(String filename) {
     return filename == null ? "" : filename.replaceAll("\\\\", SMBJ_PATH_SEPARATOR);
-  }
-
-  private String removeLeadingPathSeparator(String path) {
-    if (path != null && path.startsWith(SMBJ_PATH_SEPARATOR)) {
-      return path.substring(SMBJ_PATH_SEPARATOR.length());
-    }
-    return path;
-  }
-
-  private String sanitisePath(String target) {
-    return StringUtils.isEmpty(target) ? "" : target;
   }
 }
