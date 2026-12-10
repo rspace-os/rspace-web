@@ -1,20 +1,16 @@
 package com.researchspace.service.impl;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.mockito.ArgumentMatchers.anyLong;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.inOrder;
-import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 import com.researchspace.service.AutosaveLogManager;
-import java.time.Clock;
+import com.researchspace.testutils.MutableClock;
 import java.time.Duration;
 import java.time.Instant;
-import java.time.ZoneId;
-import java.time.ZoneOffset;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InOrder;
@@ -24,33 +20,6 @@ import org.springframework.dao.CannotAcquireLockException;
 
 @ExtendWith(MockitoExtension.class)
 class AutosaveLogPurgeJobTest {
-
-  static final class MutableClock extends Clock {
-    private Instant now;
-
-    MutableClock(Instant now) {
-      this.now = now;
-    }
-
-    void advance(Duration duration) {
-      now = now.plus(duration);
-    }
-
-    @Override
-    public ZoneId getZone() {
-      return ZoneOffset.UTC;
-    }
-
-    @Override
-    public Clock withZone(ZoneId zone) {
-      return this;
-    }
-
-    @Override
-    public Instant instant() {
-      return now;
-    }
-  }
 
   private static final Instant NOW = Instant.parse("2026-12-10T12:00:00Z");
   private static final Instant CUTOFF = NOW.minus(Duration.ofDays(90));
@@ -68,8 +37,8 @@ class AutosaveLogPurgeJobTest {
 
     assertEquals(0, job(100).purgeExpiredAutosaveLogs());
 
-    verify(manager, never()).getHighestAutosaveLogId();
-    verify(manager, never()).deleteAutosaveLogsCreatedBefore(anyLong(), anyLong(), eq(CUTOFF));
+    verify(manager).getLowestAutosaveLogId();
+    verifyNoMoreInteractions(manager);
   }
 
   @Test
@@ -134,5 +103,38 @@ class AutosaveLogPurgeJobTest {
 
     verify(manager, times(2)).deleteAutosaveLogsCreatedBefore(11, 16, CUTOFF);
     verify(manager, times(1)).getLowestAutosaveLogId();
+  }
+
+  @Test
+  void newSweepWaitsTwentyFourHoursAfterThePreviousSweepStarted() {
+    when(manager.getLowestAutosaveLogId()).thenReturn(1L, 3L);
+    when(manager.getHighestAutosaveLogId()).thenReturn(5L, 9L);
+    AutosaveLogPurgeJob job = job(100);
+
+    job.purgeExpiredAutosaveLogs();
+    clock.advance(Duration.ofHours(23));
+    assertEquals(0, job.purgeExpiredAutosaveLogs());
+    clock.advance(Duration.ofHours(1));
+    job.purgeExpiredAutosaveLogs();
+
+    Instant laterCutoff = CUTOFF.plus(Duration.ofHours(24));
+    InOrder order = inOrder(manager);
+    order.verify(manager).deleteAutosaveLogsCreatedBefore(1, 6, CUTOFF);
+    order.verify(manager).deleteAutosaveLogsCreatedBefore(3, 10, laterCutoff);
+    verify(manager, times(2)).getLowestAutosaveLogId();
+    verify(manager, times(2)).getHighestAutosaveLogId();
+  }
+
+  @Test
+  void failureToStartASweepIsRetriedByTheNextRun() {
+    when(manager.getLowestAutosaveLogId())
+        .thenThrow(new CannotAcquireLockException("lock wait timeout"))
+        .thenReturn(1L);
+    when(manager.getHighestAutosaveLogId()).thenReturn(5L);
+    when(manager.deleteAutosaveLogsCreatedBefore(1, 6, CUTOFF)).thenReturn(2);
+    AutosaveLogPurgeJob job = job(100);
+
+    assertEquals(0, job.purgeExpiredAutosaveLogs());
+    assertEquals(2, job.purgeExpiredAutosaveLogs());
   }
 }

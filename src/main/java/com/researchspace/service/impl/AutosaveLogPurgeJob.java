@@ -16,9 +16,10 @@ import org.springframework.stereotype.Component;
  * cutoff and its high-water id (the highest id when it started) and ends at that id, so rows
  * written during the sweep are left for the next one. Ids and creation dates do not rise together,
  * so a sweep never stops early on a recent row, and an empty range still advances the cursor. A run
- * processes at most {@code maxRangesPerRun} ranges and the next run resumes where it stopped; the
- * run after a completed sweep, or the first run after a restart, starts a new sweep from the lowest
- * id.
+ * processes at most {@code maxRangesPerRun} ranges and the next run resumes where it stopped. A new
+ * sweep starts from the lowest id no sooner than {@link #MIN_INTERVAL_BETWEEN_SWEEPS} after the
+ * previous one started, so the hourly trigger only resumes capped sweeps. The start time is kept in
+ * memory: the first run after a restart may start a sweep at once.
  */
 @Slf4j
 @Component("autosaveLogPurgeJob")
@@ -26,8 +27,9 @@ public class AutosaveLogPurgeJob {
 
   public static final Duration RETENTION = Duration.ofDays(90);
   static final int RANGE_SIZE = 10_000;
-  static final int MAX_RANGES_PER_RUN = 500;
+  static final int MAX_RANGES_PER_RUN = 100;
   static final Duration PAUSE_BETWEEN_RANGES = Duration.ofMillis(100);
+  static final Duration MIN_INTERVAL_BETWEEN_SWEEPS = Duration.ofHours(24);
 
   interface Pause {
     void after(long nextId) throws InterruptedException;
@@ -45,6 +47,7 @@ public class AutosaveLogPurgeJob {
   private final int maxRangesPerRun;
   private final Pause pause;
   private Sweep sweep;
+  private Instant lastSweepStart;
 
   @Autowired
   public AutosaveLogPurgeJob(AutosaveLogManager autosaveLogManager) {
@@ -75,15 +78,19 @@ public class AutosaveLogPurgeJob {
    * @return the number of rows deleted in this run
    */
   public synchronized int purgeExpiredAutosaveLogs() {
-    if (sweep == null) {
-      sweep = startSweep();
-      if (sweep == null) {
-        return 0;
-      }
-    }
     int deleted = 0;
     int ranges = 0;
     try {
+      if (sweep == null) {
+        if (lastSweepStart != null
+            && clock.instant().isBefore(lastSweepStart.plus(MIN_INTERVAL_BETWEEN_SWEEPS))) {
+          return 0;
+        }
+        sweep = startSweep();
+        if (sweep == null) {
+          return 0;
+        }
+      }
       while (!sweep.isComplete() && ranges < maxRangesPerRun) {
         long toIdExclusive = Math.min(sweep.nextId() + rangeSize, sweep.highWaterId() + 1);
         deleted +=
@@ -99,6 +106,10 @@ public class AutosaveLogPurgeJob {
       Thread.currentThread().interrupt();
       log.warn("Autosave log purge interrupted at id {}", sweep.nextId(), e);
     } catch (RuntimeException e) {
+      if (sweep == null) {
+        log.warn("Autosave log purge could not start a sweep; the next run retries it", e);
+        return deleted;
+      }
       log.warn("Autosave log purge failed at id {}; the next run retries it", sweep.nextId(), e);
     }
     log.info(
@@ -122,6 +133,8 @@ public class AutosaveLogPurgeJob {
     if (highWaterId == null) {
       return null;
     }
-    return new Sweep(clock.instant().minus(RETENTION), highWaterId, lowestId);
+    Instant now = clock.instant();
+    lastSweepStart = now;
+    return new Sweep(now.minus(RETENTION), highWaterId, lowestId);
   }
 }
