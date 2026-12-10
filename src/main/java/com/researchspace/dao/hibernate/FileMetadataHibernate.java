@@ -349,6 +349,16 @@ public class FileMetadataHibernate extends GenericDaoHibernate<FileProperty, Lon
   }
 
   @Override
+  public FileStoreRoot getUniqueCurrentFileStoreRoot(boolean external) {
+    return getSession()
+        .createQuery(
+            "from FileStoreRoot where current=:current and external=:external", FileStoreRoot.class)
+        .setParameter("current", true)
+        .setParameter("external", external)
+        .uniqueResult();
+  }
+
+  @Override
   public boolean doesUserOwnDocWithHash(User user, String contentsHash) {
     // SampleEntity spans samples and sample templates, both of which can use the image
     long sampleHits =

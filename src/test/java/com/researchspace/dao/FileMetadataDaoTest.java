@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.researchspace.core.util.ISearchResults;
@@ -28,6 +29,7 @@ import org.hibernate.Session;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.IncorrectResultSizeDataAccessException;
 
 public class FileMetadataDaoTest extends SpringTransactionalTest {
 
@@ -199,6 +201,24 @@ public class FileMetadataDaoTest extends SpringTransactionalTest {
     assertEquals(archived, filedao.findByFileStorePath(base + "/archive/file_store"));
     assertEquals(noTrailingSlash, filedao.findByFileStorePath(base + "/other_store/"));
     assertNull(filedao.findByFileStorePath(base.replace("file_store", "file%store") + "/"));
+  }
+
+  @Test
+  public void uniqueCurrentFileStoreRootRejectsTwoCurrentInternalRoots() {
+    filedao.resetCurrentFileStoreRoot(false);
+    FileStoreRoot first = new FileStoreRoot("file:/" + getRandomName(10) + "/file_store/");
+    first.setCurrent(true);
+    filedao.saveFileStoreRoot(first);
+    assertEquals(first, filedao.getUniqueCurrentFileStoreRoot(false));
+
+    FileStoreRoot second = new FileStoreRoot("file:/" + getRandomName(10) + "/file_store/");
+    second.setCurrent(true);
+    filedao.saveFileStoreRoot(second);
+
+    assertThrows(
+        IncorrectResultSizeDataAccessException.class,
+        () -> filedao.getUniqueCurrentFileStoreRoot(false));
+    assertNotNull(filedao.getCurrentFileStoreRoot(false));
   }
 
   private FileProperty setupFileProperty(User u1, int fileSize) {
