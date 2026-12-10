@@ -41,6 +41,11 @@
     <bean id="transactionManager"
         class="org.springframework.orm.hibernate5.HibernateTransactionManager">
         <property name="sessionFactory" ref="sessionFactory" />
+        <!-- RSDEV-2023: dates each transaction's begin for the Shiro authorisation cache.
+             Required; asserted by AuthorizationCacheWiringTest. -->
+        <property name="transactionExecutionListeners">
+            <list><ref bean="authorizationCacheVersions"/></list>
+        </property>
     </bean>
 
     <tx:advice id="txAdvice">
