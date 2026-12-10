@@ -379,7 +379,7 @@ export default class InstrumentModel
                     hour12: false,
                   })
                 : fm.content != null
-                  ? String(fm.content)
+                  ? String(fm.exactContent)
                   : null,
             selectedOptions: [...(fm.selectedOptions ?? [])],
             definition: fm.options.length > 0 ? { options: fm.options.map((o) => o.value) } : null,

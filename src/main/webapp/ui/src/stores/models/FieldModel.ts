@@ -134,9 +134,15 @@ export default class FieldModel implements Field {
   displayRule: FieldDisplayRule | null = null;
   /** The rule the field had when loaded, so a save sends the rule only when this edit changed it. */
   private readonly loadedRule: FieldDisplayRule | null;
+  /**
+   * A loaded number as the server sent it, until the content changes. `parseFloat`
+   * rounds a number beyond double precision, which the server compares exactly.
+   */
+  private loadedNumberText: string | null = null;
 
   constructor(_params: FieldModelAttrs, owner: InventoryBaseRecord) {
-    makeObservable(this, {
+    makeObservable<this, "loadedNumberText">(this, {
+      loadedNumberText: observable,
       id: observable,
       globalId: observable,
       type: observable,
@@ -234,10 +240,13 @@ export default class FieldModel implements Field {
       params.options = (params.options as Array<OptionValue>).map(formatOption);
     }
 
+    let loadedNumberText: string | null = null;
     if (params.type === "number") {
       if (Number.isNaN(params.content as number)) params.content = "";
       if (params.content !== "") {
+        const loaded = params.content;
         params.content = parseFloat(params.content as string);
+        if (typeof loaded === "string" && !Number.isNaN(params.content)) loadedNumberText = loaded;
       }
     }
 
@@ -263,6 +272,7 @@ export default class FieldModel implements Field {
     // attrs built from API JSON carry the rule unparsed whatever their type says, so it is parsed here
     this.displayRule = parseRule(_params.displayRule as unknown);
     this.loadedRule = this.displayRule;
+    this.loadedNumberText = loadedNumberText;
     this.error = false;
   }
 
@@ -274,7 +284,13 @@ export default class FieldModel implements Field {
 
   // biome-ignore lint/complexity/noBannedTypes: initial biome migration
   setAttributes(attrs: {}) {
+    if ("content" in attrs) this.loadedNumberText = null;
     Object.assign(this, attrs);
+  }
+
+  /** The content, except that a loaded number reads as the server sent it until it is edited. */
+  get exactContent(): string | number | Date {
+    return this.loadedNumberText ?? this.content;
   }
 
   setEditing(editing: boolean) {
@@ -475,6 +491,7 @@ export default class FieldModel implements Field {
   }
 
   get renderContentAsString(): string {
+    if (this.loadedNumberText !== null) return this.loadedNumberText;
     if (hasOptions(this.type)) return formatList(this.selectedOptions ?? [], i18n.resolvedLanguage ?? i18n.language);
     if (this.type === "time" && this.content instanceof Date) return formatTime(this.content);
     return this.content.toString() ?? "";
@@ -526,6 +543,9 @@ export default class FieldModel implements Field {
       case "time":
         if (this.content instanceof Date) ret.content = formatTime(this.content);
         ret.content = ret.content ?? "";
+        break;
+      case "number":
+        if (this.loadedNumberText !== null) ret.content = this.loadedNumberText;
         break;
       case "date":
         // a date the picker could not read is held as an invalid Date, which is never sent
