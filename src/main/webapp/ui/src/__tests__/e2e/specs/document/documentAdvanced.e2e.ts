@@ -125,6 +125,128 @@ test.describe("Document editor menus and history", () => {
   });
 });
 
+test.describe("Document comments", () => {
+  test("As a user, adding a comment keeps later editor requests asynchronous", async ({ page, pageWorkspace }) => {
+    await pageWorkspace.open();
+    const editor = await pageWorkspace.createBasicDocument();
+    await (await editor.getField("", 0)).insertComment("first comment");
+    const view = await editor.saveAndView();
+    await page.route(
+      "**/structuredDocument/addComment",
+      (route) => route.fulfill({ json: { data: null, errorMsg: { errorMessages: ["rejected"] } } }),
+      { times: 1 },
+    );
+
+    await (await view.getFieldViewContent("", 0)).locator(".commentIcon").click();
+    const dialog = page.getByRole("dialog", { name: "Comments" });
+    await dialog.getByRole("textbox").fill("second comment");
+    await Promise.all([
+      page.waitForResponse("**/structuredDocument/addComment"),
+      dialog.getByRole("button", { name: "Save", exact: true }).click(),
+    ]);
+
+    await expect(dialog).toBeVisible();
+    const async = await page.evaluate(
+      () => (window as unknown as { $: { ajaxSettings: { async?: boolean } } }).$.ajaxSettings.async,
+    );
+    expect(async, "a rejected comment must not leave jQuery synchronous").toBe(true);
+  });
+
+  test("As a user, I can reply to an existing comment from the editor", async ({ pageWorkspace }) => {
+    await pageWorkspace.open();
+    const editor = await pageWorkspace.createBasicDocument();
+    const field = await editor.getField("", 0);
+    await field.insertComment("first comment");
+
+    const { dialog, content } = await field.openExistingComment();
+    await expect(content.getByRole("cell", { name: "first comment", exact: true })).toBeVisible();
+    await content.getByRole("textbox", { name: /Enter a new comment/ }).fill("a reply");
+    await dialog.getByRole("button", { name: "Add comment", exact: true }).click();
+    await dialog.waitFor({ state: "hidden" });
+
+    const reopened = await field.openExistingComment();
+    await expect(reopened.content.getByRole("cell", { name: "a reply", exact: true })).toBeVisible();
+    await expect(field.commentIcon).toHaveCount(1);
+  });
+
+  test("As a user, cancelling the comment dialog during a slow save inserts no comment marker", async ({
+    page,
+    pageWorkspace,
+  }) => {
+    const pageErrors: Array<Error> = [];
+    page.on("pageerror", (error) => pageErrors.push(error));
+    await pageWorkspace.open();
+    const editor = await pageWorkspace.createBasicDocument();
+    const field = await editor.getField("", 0);
+    let markSaveSent = () => {};
+    const saveSent = new Promise<void>((resolve) => {
+      markSaveSent = resolve;
+    });
+    let releaseSave = () => {};
+    const saveReleased = new Promise<void>((resolve) => {
+      releaseSave = resolve;
+    });
+    await page.route("**/structuredDocument/insertComment", async (route) => {
+      markSaveSent();
+      await saveReleased;
+      // closing the dialog may already have aborted the request
+      await route.fulfill({ json: { data: 1, errorMsg: null } }).catch(() => {});
+    });
+    const isInsert = (request: { url(): string }) => request.url().includes("/structuredDocument/insertComment");
+    const settled = Promise.race([
+      page.waitForEvent("requestfailed", isInsert),
+      page.waitForEvent("requestfinished", isInsert),
+    ]).catch(() => {});
+
+    const dialog = await field.openNewComment("cancelled comment");
+    await dialog.getByRole("button", { name: "Add comment", exact: true }).click();
+    await saveSent;
+    await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+    await page.getByRole("button", { name: "Yes, cancel", exact: true }).click();
+    await dialog.waitFor({ state: "hidden" });
+    releaseSave();
+    await settled;
+
+    await expect(field.commentIcon).toHaveCount(0);
+    expect(pageErrors).toEqual([]);
+  });
+});
+
+test.describe("Document sketches", () => {
+  test("As a user, a reopened sketch loads its drawing before I insert it again", async ({ page, pageWorkspace }) => {
+    await pageWorkspace.open();
+    const editor = await pageWorkspace.createBasicDocument();
+    const field = await editor.getField("", 0);
+
+    const dialog = await field.openSketch();
+    const canvas = dialog.locator("iframe").contentFrame();
+    // Zwibbler's tools are unlabelled images; the title is their only name
+    await canvas.getByTitle("Rectangle tool").click();
+    const box = await canvas.locator("#image-editorSketch canvas").first().boundingBox();
+    if (!box) {
+      throw new Error("The sketch canvas has no size");
+    }
+    await page.mouse.move(box.x + 100, box.y + 100);
+    await page.mouse.down();
+    await page.mouse.move(box.x + 200, box.y + 180, { steps: 5 });
+    await page.mouse.up();
+    const first = await field.insertSketch(dialog);
+    expect(first.get("annotations")).toContain("PathNode");
+
+    const [annotations] = await Promise.all([
+      page.waitForResponse((res) => res.url().includes("/image/ajax/loadSketchImageAnnotations")),
+      field.openSketch(),
+    ]);
+    expect(annotations.ok()).toBe(true);
+    const second = await field.insertSketch(dialog);
+
+    // without the loaded drawing the second save would store an empty sketch over the first
+    expect(second.get("annotations")).toContain("PathNode");
+    expect(second.get("sketchId")).toBe(await field.sketchImage.getAttribute("id"));
+    await expect(field.sketchImage).toHaveCount(1);
+  });
+});
+
 dynamicUserTest.describe("Choice fields", () => {
   dynamicUserTest(
     "As a user, a single-selection Choice field shows radio buttons, and a field holding several values keeps them all",

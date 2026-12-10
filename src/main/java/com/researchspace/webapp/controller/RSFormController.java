@@ -125,9 +125,12 @@ public class RSFormController extends BaseController {
   }
 
   /**
-   * @param formId
-   * @return
+   * Releases the caller's edit lock on a form. The form editor sends this once when it is left.
+   *
+   * @param formId the id that was locked, which for a published form is not the temporary copy's id
+   * @return true, whether or not a lock was held
    */
+  @ResponseBody
   @PostMapping("/unlockform")
   public AjaxReturnObject<Boolean> unlockForm(
       @RequestParam("id") long formId, Principal principal) {
@@ -424,6 +427,10 @@ public class RSFormController extends BaseController {
 
     // we have at least read permission
     populateModelForEditing(model, form);
+    // the lock is on the requested id, not on the temporary copy made for a published form
+    if (EditStatus.EDIT_MODE.equals(form.getEditStatus())) {
+      model.addAttribute("lockedFormId", formId);
+    }
     return new ModelAndView("workspace/editor/form");
   }
 

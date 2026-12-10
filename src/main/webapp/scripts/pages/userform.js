@@ -24,12 +24,20 @@ function initUploadImageDialog(){
           stopVideoStream();
         },
         [RS.msg("legacyjs.userForm.upload")]: function (e){
+          // one upload at a time; the button stays disabled after a success while the page reloads
+          var $uploadButton = $(e.target).closest("button");
+          $uploadButton.prop("disabled", true);
 
           var cfg = {
             postParamName:"imageFile",
             postURL:"/userform/profileImage/upload",
             "onloadSuccess":function (json){
                 window.location.reload();
+            },
+            onComplete: function (ok) {
+              if (!ok) {
+                $uploadButton.prop("disabled", false);
+              }
             }
           };
           
@@ -37,6 +45,7 @@ function initUploadImageDialog(){
           if (photoTabActive && photoSnapped) {
             var canvas = document.getElementById('profileImageVideoCanvas');
             canvas.toBlob(function(blob) {
+              // a null blob is refused as nothing selected, which re-enables the button
               cfg.fileBlob = blob;
               cfg.filename = 'from_camera.png';
               RS.submitIconUpload(cfg);

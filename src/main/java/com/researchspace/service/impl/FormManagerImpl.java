@@ -92,13 +92,6 @@ public class FormManagerImpl extends AbstractFormManagerImpl<RSForm> implements 
     return formDao.getCurrentSystemFormByName(name);
   }
 
-  @Override
-  public RSForm save(RSForm form, User user) {
-    form = super.save(form, user);
-    formTracker.unlockRecord(form, user, SessionAttributeUtils::getSessionId);
-    return form;
-  }
-
   @RequiresPermissions("FORM:CREATE")
   @Override
   public RSForm create(User user) {

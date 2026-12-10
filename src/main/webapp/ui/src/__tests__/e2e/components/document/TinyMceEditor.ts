@@ -78,6 +78,67 @@ export class TinyMceEditor {
     await this.page.getByRole("menu").waitFor({ state: "hidden" });
   }
 
+  get commentIcon(): Locator {
+    return this.frame.locator("img.commentIcon");
+  }
+
+  /** Opens Insert > Comment and types the comment; the caller decides whether to add it. */
+  async openNewComment(text: string): Promise<Locator> {
+    await this.openMenu("Insert");
+    await this.menuItem("Comment").click();
+    const dialog = this.page.getByRole("dialog", { name: "Comments" });
+    await dialog.waitFor({ state: "visible" });
+    await dialog
+      .locator("iframe")
+      .contentFrame()
+      .getByRole("textbox", { name: /Enter a new comment/ })
+      .fill(text);
+    return dialog;
+  }
+
+  async insertComment(text: string): Promise<void> {
+    const dialog = await this.openNewComment(text);
+    await dialog.getByRole("button", { name: "Add comment", exact: true }).click();
+    await dialog.waitFor({ state: "hidden" });
+    await this.commentIcon.waitFor({ state: "visible" });
+  }
+
+  /** Opens the comment thread of the existing comment marker; returns the dialog's frame. */
+  async openExistingComment(): Promise<{ dialog: Locator; content: FrameLocator }> {
+    await this.commentIcon.dblclick();
+    const dialog = this.page.getByRole("dialog", { name: "Comments" });
+    await dialog.waitFor({ state: "visible" });
+    return { dialog, content: dialog.locator("iframe").contentFrame() };
+  }
+
+  get sketchImage(): Locator {
+    return this.frame.locator("img.sketch");
+  }
+
+  /** Opens Insert > Sketch, or the existing sketch when there is one; returns the dialog. */
+  async openSketch(): Promise<Locator> {
+    if ((await this.sketchImage.count()) > 0) {
+      await this.sketchImage.dblclick();
+    } else {
+      await this.openMenu("Insert");
+      await this.menuItem("Sketch").click();
+    }
+    const dialog = this.page.getByRole("dialog", { name: "Sketch" });
+    await dialog.waitFor({ state: "visible" });
+    return dialog;
+  }
+
+  /** Inserts the sketch dialog's drawing and returns the annotations it saved. */
+  async insertSketch(dialog: Locator): Promise<URLSearchParams> {
+    const [request] = await Promise.all([
+      this.page.waitForRequest((req) => req.url().includes("/image/ajax/saveSketch")),
+      dialog.getByRole("button", { name: "Insert", exact: true }).click(),
+    ]);
+    await dialog.waitFor({ state: "hidden" });
+    await this.sketchImage.waitFor({ state: "visible" });
+    return new URLSearchParams(request.postData() ?? "");
+  }
+
   async openMolarityCalculator(): Promise<Page> {
     await this.openMenu("Online Tools");
     await this.page.getByRole("menuitem", { name: "Sigma-Aldrich.com", exact: true }).hover();

@@ -43,32 +43,35 @@ var mathjaxDialog = {
 			mathId: mathId
 		};
 
+		// a second Insert while the requests are in flight must not save the equation twice
+		if (mathjaxDialog.insertInProgress) {
+			return;
+		}
+		mathjaxDialog.insertInProgress = true;
+		var onFailure = function () {
+			mathjaxDialog.insertInProgress = false;
+			tinymceDialogUtils.showErrorAlert(tinymceDialogUtils.msg("legacyjs.tinymce.mathjax.insertFailed"));
+		};
+
 		var prefix = tinymceDialogUtils.getContextPath();
-		$.ajaxSetup({ async: false }); // to wait until server give a response
-		var jqxhr = $.post(prefix.concat("/svg"), formdata);
-		jqxhr.done(function (data) {
-			console.log("saved equation as: " + data);
-			var json = {
-				id: data,
-				equation: equation,
-				svgWidth: $svg.attr("width"),
-				svgHeight: $svg.attr("height")
-			};
-			$.get("/fieldTemplates/ajax/equationLink", function (htmlTemplate) {
+		// fetch the template before saving, so a failed fetch leaves no saved equation behind
+		$.get("/fieldTemplates/ajax/equationLink").done(function (htmlTemplate) {
+			$.post(prefix.concat("/svg"), formdata).done(function (data) {
+				console.log("saved equation as: " + data);
+				var json = {
+					id: data,
+					equation: equation,
+					svgWidth: $svg.attr("width"),
+					svgHeight: $svg.attr("height")
+				};
 				var html = Mustache.render(htmlTemplate, json);
 				if (html != "") {
 					ed.execCommand('mceInsertContent', false, html);
 				}
-			});
-			// close mathjax dialog
-			ed.windowManager.close();
-		});
-		jqxhr.always(function () {
-			$.ajaxSetup({ async: true });
-		});
-		jqxhr.fail(function () {
-			tinymceDialogUtils.showErrorAlert(tinymceDialogUtils.msg("legacyjs.tinymce.mathjax.insertFailed"));
-		});
+				// close mathjax dialog
+				ed.windowManager.close();
+			}).fail(onFailure);
+		}).fail(onFailure);
 	}
 };
 
