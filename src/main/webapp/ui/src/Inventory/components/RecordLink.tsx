@@ -5,7 +5,7 @@ import { observer } from "mobx-react-lite";
 import { type MouseEvent, useContext } from "react";
 import { useTranslation } from "react-i18next";
 import type { InventoryRecord } from "@/stores/definitions/InventoryRecord";
-import { modeGrey } from "@/util/colors";
+import { focusRingColor, modeGrey } from "@/util/colors";
 import RecordTypeIcon from "../../components/RecordTypeIcon";
 import NavigateContext from "../../stores/contexts/Navigate";
 import useStores from "../../stores/use-stores";
@@ -62,7 +62,7 @@ const interactiveChipSx =
       backgroundColor: modeGrey(theme, 300),
     },
     "&:focus-visible": {
-      outline: `2px solid ${theme.palette.primary.main}`,
+      outline: `2px solid ${focusRingColor(theme)}`,
     },
     "&:active": {
       boxShadow: theme.shadows[1],
