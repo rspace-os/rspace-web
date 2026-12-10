@@ -9817,6 +9817,7 @@ export default interface Resources {
       "removeGroupLinkLabel": "Remove group",
       "settings": {
         "errors": {
+          "invalidValue": "This value is not valid for this setting.",
           "systemDenied": "System setting was set to DENIED by system admin and cannot be overridden."
         }
       }

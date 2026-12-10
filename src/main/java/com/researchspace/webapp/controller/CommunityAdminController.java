@@ -15,6 +15,7 @@ import com.researchspace.model.audittrail.GenericEvent;
 import com.researchspace.model.field.ErrorList;
 import com.researchspace.model.permissions.PermissionType;
 import com.researchspace.model.preference.HierarchicalPermission;
+import com.researchspace.model.preference.SettingsType;
 import com.researchspace.model.system.SystemProperty;
 import com.researchspace.model.system.SystemPropertyValue;
 import com.researchspace.model.views.ServiceOperationResult;
@@ -25,6 +26,8 @@ import com.researchspace.service.SystemPropertyPermissionManager;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import org.apache.commons.lang3.EnumUtils;
+import org.apache.commons.lang3.StringUtils;
 import org.apache.shiro.authz.AuthorizationException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.support.DefaultMessageSourceResolvable;
@@ -345,6 +348,16 @@ public class CommunityAdminController extends BaseController {
     User subject = userManager.getAuthenticatedUserInSession();
     assertUserCanEditCommunity(subject, communityService.get(communityId));
 
+    SystemProperty systemProperty =
+        systemPropertyManager.listSystemPropertyDefinitions().stream()
+            .filter(sp -> sp.getName().equals(propertyName))
+            .findFirst()
+            .get();
+    if (!isValidSettingValue(systemProperty, newValue)) {
+      return new AjaxReturnObject<>(
+          null, ErrorList.of(getText("community.settings.errors.invalidValue")));
+    }
+
     SystemPropertyValue systemPropertyValueBySysAdmin =
         systemPropertyManager.findByName(valueOfPropertyName(propertyName));
     // If system admin denies something, the setting cannot be overridden
@@ -359,11 +372,6 @@ public class CommunityAdminController extends BaseController {
     SystemPropertyValue systemPropertyValue =
         systemPropertyManager.findByNameAndCommunity(propertyName, communityId);
     if (systemPropertyValue == null) {
-      SystemProperty systemProperty =
-          systemPropertyManager.listSystemPropertyDefinitions().stream()
-              .filter(sp -> sp.getName().equals(propertyName))
-              .findFirst()
-              .get();
       Community community = communityService.get(communityId);
       systemPropertyValue = new SystemPropertyValue(systemProperty, newValue, community);
     }
@@ -372,6 +380,15 @@ public class CommunityAdminController extends BaseController {
     systemPropertyValue = systemPropertyManager.save(systemPropertyValue, subject);
 
     return new AjaxReturnObject<>(systemPropertyValue.getValue(), null);
+  }
+
+  /** Permission settings take a {@link HierarchicalPermission} name; no setting takes a blank. */
+  private boolean isValidSettingValue(SystemProperty systemProperty, String newValue) {
+    if (StringUtils.isBlank(newValue)) {
+      return false;
+    }
+    return systemProperty.getType() != SettingsType.ENUM
+        || EnumUtils.isValidEnum(HierarchicalPermission.class, newValue);
   }
 
   private void assertUserCanEditCommunity(User user, Community community) {
