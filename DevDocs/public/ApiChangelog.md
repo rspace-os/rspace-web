@@ -158,8 +158,9 @@ String fields; Inventory string fields). See
 - **Instrument Landing page.** On POST `/api/inventory/v1/instruments`, a blank Landing page
   field is accepted even when the template marks it mandatory, as the UI already did. On PUT,
   a Landing page that was already blank may stay blank, even when the update reveals it through
-  a display rule, and deleting the identifier whose public link filled the Landing page clears
-  it without a mandatory error. Blanking a filled, shown, mandatory Landing page by sending
+  a display rule. Deleting the identifier whose public link filled the Landing page, with
+  DELETE `/api/inventory/v1/identifiers/{id}` or a delete request in the PUT's `identifiers`,
+  clears it without a mandatory error. Blanking a filled, shown, mandatory Landing page by sending
   empty `content` is still rejected.
 - **PIDINST import.** POST `/api/inventory/v1/instruments/importPidinst` now fills radio and
   choice fields with the template's default selection (they were left blank before), and does
