@@ -1,5 +1,6 @@
 package com.researchspace.model.test;
 
+import com.researchspace.dao.hibernate.RSpaceMariaDBDialect;
 import com.researchspace.search.impl.RSpaceLuceneAnalysisConfigurer;
 import java.util.Properties;
 import org.hibernate.SessionFactory;
@@ -57,7 +58,9 @@ public class HibernateUtils {
         "hibernate.search.backend.analysis.configurer",
         RSpaceLuceneAnalysisConfigurer.class.getName());
 
-    settings.put(Environment.DIALECT, "org.hibernate.dialect.MySQLDialect");
+    // The dialect the app runs with. Unlike MySQLDialect it drops constraints with IF EXISTS, so
+    // create-drop on an empty schema does not log a failed DDL statement for every foreign key.
+    settings.put(Environment.DIALECT, RSpaceMariaDBDialect.class.getName());
     settings.put(Environment.MAX_FETCH_DEPTH, "2");
     // Off by default: with it on, one test class printed over 10 MB of SQL, which broke the CI
     // test report. Pass -Dhibernate.show_sql=true to see the statements.
