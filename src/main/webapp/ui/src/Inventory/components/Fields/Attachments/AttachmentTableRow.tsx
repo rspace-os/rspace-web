@@ -141,8 +141,12 @@ const SetAsPreviewImage = <
 
   const setAsPreviewImage = async () => {
     try {
-      await attachment.setImageLink();
-      await storeImage(attachment.imageLink, await attachment.getFile());
+      const url = await attachment.createImageUrl();
+      try {
+        await storeImage(url, await attachment.getFile());
+      } finally {
+        URL.revokeObjectURL(url);
+      }
     } catch (e) {
       uiStore.addAlert(
         mkAlert({

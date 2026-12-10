@@ -60,6 +60,14 @@ export interface Attachment extends Record {
    */
   setImageLink(): Promise<void>;
 
+  /**
+   * Creates a new object URL of the image that a preview of the attached
+   * file shows: the rendered image for chemical files, otherwise the file
+   * itself. The caller owns the URL and MUST revoke it with
+   * `URL.revokeObjectURL` once done; it is not stored in imageLink.
+   */
+  createImageUrl(): Promise<URL>;
+
   /*
    * This method gives the UI the ability to indicate that it is done with a
    * the download link to the file. Implementations of this interface MAY
