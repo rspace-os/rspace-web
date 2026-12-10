@@ -2,7 +2,10 @@ import { faVial } from "@fortawesome/free-solid-svg-icons/faVial";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import Badge from "@mui/material/Badge";
 import Box from "@mui/material/Box";
+import CircularProgress from "@mui/material/CircularProgress";
 import ClickAwayListener from "@mui/material/ClickAwayListener";
+import Dialog from "@mui/material/Dialog";
+import DialogContent from "@mui/material/DialogContent";
 import Fab from "@mui/material/Fab";
 import Grow from "@mui/material/Grow";
 import MenuItem from "@mui/material/MenuItem";
@@ -37,6 +40,23 @@ const prefetchMaterialsDialog = () => {
 };
 
 /**
+ * A modal placeholder while the dialog's code loads. Being modal, it keeps the opener that started the load in charge:
+ * the openers of other fields share the current list and cannot be used until the dialog is shown or fails to load.
+ */
+function MaterialsDialogLoading() {
+  const { t } = useTranslation("inventory");
+  const labelId = React.useId();
+  return (
+    <Dialog open aria-labelledby={labelId}>
+      <DialogContent sx={{ display: "flex", alignItems: "center", gap: 2 }}>
+        <CircularProgress size={24} aria-labelledby={labelId} />
+        <Typography id={labelId}>{t("materialsListing.launcher.loadingDialog")}</Typography>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/**
  * The dialog pulls in the Inventory picker and exporter, so it is fetched when the user first points at an opener
  * and rendered only once it has been opened.
  */
@@ -47,7 +67,7 @@ function LazyMaterialsDialog({ open, setOpen }: { open: boolean; setOpen: (value
   return (
     <ThemeProvider theme={createAccentedTheme(INVENTORY_COLOR)}>
       <ErrorBoundary topOfViewport>
-        <Suspense fallback={null}>
+        <Suspense fallback={<MaterialsDialogLoading />}>
           <MaterialsDialog open={open} setOpen={setOpen} />
         </Suspense>
       </ErrorBoundary>

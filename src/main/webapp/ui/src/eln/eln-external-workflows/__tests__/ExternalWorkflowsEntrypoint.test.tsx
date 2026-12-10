@@ -3,12 +3,18 @@ import { HttpResponse, http } from "msw/http";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { server } from "@/__tests__/mswServer";
 
-// A plain counter: Vitest resets mock functions before each test.
-const mountModule = vi.hoisted(() => ({ evaluations: 0 }));
+// Plain counters: Vitest resets mock functions before each test.
+const mountModule = vi.hoisted(() => ({ evaluations: 0, mounts: 0 }));
 
 vi.mock("../mountExternalWorkflows", async (importOriginal) => {
   mountModule.evaluations += 1;
-  return importOriginal();
+  const { mountExternalWorkflows } = await importOriginal<typeof import("../mountExternalWorkflows")>();
+  return {
+    mountExternalWorkflows: (...args: Parameters<typeof mountExternalWorkflows>) => {
+      mountModule.mounts += 1;
+      mountExternalWorkflows(...args);
+    },
+  };
 });
 
 afterEach(() => {
@@ -36,5 +42,21 @@ describe("ExternalWorkflowsEntrypoint", () => {
     expect(await screen.findByRole("button", { name: "apps:externalWorkflows.showWorkflowsLabel" })).toBeVisible();
     expect(mountModule.evaluations).toBe(1);
     expect(wrapper).toHaveStyle({ position: "relative" });
+  });
+
+  test("Skips a notebook entry that was replaced before the workflow UI loaded", async () => {
+    await import("../ExternalWorkflowsEntrypoint");
+    const mountsBefore = mountModule.mounts;
+
+    const wrapper = document.createElement("div");
+    wrapper.className = "ext-workflows-textfield";
+    wrapper.setAttribute("data-field-id", "8");
+    document.body.append(wrapper);
+    window.dispatchEvent(new CustomEvent("extWorkFlows-init"));
+    wrapper.remove();
+
+    await vi.waitFor(() => expect(mountModule.mounts).toBe(mountsBefore + 1));
+    expect(wrapper).toBeEmptyDOMElement();
+    expect(wrapper.style.position).toBe("");
   });
 });

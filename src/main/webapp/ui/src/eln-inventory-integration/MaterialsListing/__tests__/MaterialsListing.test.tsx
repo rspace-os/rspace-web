@@ -1,21 +1,27 @@
 import "@/__tests__/__mocks__/matchMedia";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { observable } from "mobx";
 import type React from "react";
 import { describe, expect, test, vi } from "vitest";
 
 // Plain counters: Vitest resets mock functions before each test, which would hide an eager import.
-const dialogModule = { evaluations: 0, renders: 0 };
+const dialogModule: { evaluations: number; renders: number; listFieldId: number | null } = {
+  evaluations: 0,
+  renders: 0,
+  listFieldId: null,
+};
 
-function mockDialogModule() {
-  vi.doMock("../MaterialsDialog", () => {
+function mockDialogModule(loaded: Promise<void>) {
+  vi.doMock("../MaterialsDialog", async () => {
     dialogModule.evaluations += 1;
+    await loaded;
     return {
       default: ({ open, setOpen }: { open: boolean; setOpen: (value: boolean) => void }) => {
         dialogModule.renders += 1;
         return open ? (
           <div role="dialog" aria-label="List of Materials">
+            {`Field ${dialogModule.listFieldId}`}
             <button type="button" aria-label="Close" onClick={() => setOpen(false)} />
           </div>
         ) : null;
@@ -32,11 +38,18 @@ const FIELD_ID = 5;
  * Each test imports a fresh module graph with a fresh dialog mock (vi.resetModules keeps cached mock factories), so
  * the dialog module counts from zero whatever ran before.
  */
-async function setup({ failFieldFetch = false }: { failFieldFetch?: boolean } = {}) {
+async function setup({
+  failFieldFetch = false,
+  dialogLoaded = Promise.resolve(),
+}: {
+  failFieldFetch?: boolean;
+  dialogLoaded?: Promise<void>;
+} = {}) {
   vi.resetModules();
-  mockDialogModule();
+  mockDialogModule(dialogLoaded);
   dialogModule.evaluations = 0;
   dialogModule.renders = 0;
+  dialogModule.listFieldId = null;
   // The fresh graph re-initialises the shared i18next instance, so restore the setup file's identifier mode.
   const { default: i18n } = await import("@/modules/common/i18n");
   await i18n.loadNamespaces("common");
@@ -77,7 +90,9 @@ async function setup({ failFieldFetch = false }: { failFieldFetch?: boolean } = 
         return Promise.resolve();
       },
       setCurrentList: () => {},
-      newListOfMaterials: () => {},
+      newListOfMaterials: (fieldId: number) => {
+        dialogModule.listFieldId = fieldId;
+      },
     }),
   });
   const renderWithStores = (ui: React.ReactElement) =>
@@ -152,5 +167,33 @@ describe("NewMaterialsListing", () => {
 
     await user.click(screen.getByRole("button", { name: "Close" }));
     expect(dialog).not.toBeInTheDocument();
+  });
+
+  test("While the dialog first loads, other fields cannot open it on their own list", async () => {
+    const user = userEvent.setup();
+    let finishLoading = () => {};
+    const dialogLoaded = new Promise<void>((resolve) => {
+      finishLoading = resolve;
+    });
+    const { NewMaterialsListing, renderWithStores } = await setup({ dialogLoaded });
+    renderWithStores(
+      <>
+        <NewMaterialsListing elnFieldId={String(FIELD_ID)} />
+        <NewMaterialsListing elnFieldId={String(FIELD_ID + 1)} />
+      </>,
+    );
+    const [firstOpener] = screen.getAllByRole("button", { name: "inventory:materialsListing.launcher.newList" });
+
+    await user.click(firstOpener);
+    const loading = await screen.findByRole("dialog", { name: "inventory:materialsListing.launcher.loadingDialog" });
+    await vi.waitFor(() => expect(loading).toContainElement(document.activeElement as HTMLElement));
+    expect(
+      screen.queryByRole("button", { name: "inventory:materialsListing.launcher.newList" }),
+    ).not.toBeInTheDocument();
+
+    finishLoading();
+    const dialog = await screen.findByRole("dialog", { name: "List of Materials" });
+    expect(screen.getAllByRole("dialog")).toEqual([dialog]);
+    expect(within(dialog).getByText(`Field ${FIELD_ID}`)).toBeInTheDocument();
   });
 });

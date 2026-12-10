@@ -20,6 +20,8 @@ function getExternalWorkflowRoot(container: Element): Root {
  */
 export function mountExternalWorkflows(wrapperDivs: Iterable<HTMLElement>, isForNotebookPage: boolean): void {
   for (const wrapperDiv of wrapperDivs) {
+    // Showing another notebook entry while the module loaded replaces the markup that was scanned.
+    if (!wrapperDiv.isConnected) continue;
     const fieldId = wrapperDiv.getAttribute("data-field-id");
     if (isForNotebookPage) {
       wrapperDiv.style.position = "relative";
