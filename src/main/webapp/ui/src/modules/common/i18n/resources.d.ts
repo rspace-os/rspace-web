@@ -6346,6 +6346,7 @@ export default interface Resources {
       },
       "errors": {
         "invalidSession": "No valid session",
+        "messageTooLong": "The message is too long ({0}/{1} characters).",
         "replySaveFailed": "Could not save message reply, this has been logged"
       },
       "message": {
