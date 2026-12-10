@@ -50,8 +50,10 @@ async function setup({
   dialogModule.evaluations = 0;
   dialogModule.renders = 0;
   dialogModule.listFieldId = null;
-  // The fresh graph re-initialises the shared i18next instance, so restore the setup file's identifier mode.
+  // The fresh graph re-initialises the shared i18next instance, so restore the setup file's identifier mode once that
+  // init has switched to English; switching earlier loses the race and the test renders English text.
   const { default: i18n } = await import("@/modules/common/i18n");
+  if (i18n.isInitializing) await new Promise((resolve) => i18n.on("initialized", resolve));
   await i18n.loadNamespaces("common");
   i18n.options.appendNamespaceToCIMode = true;
   await i18n.changeLanguage("cimode");
