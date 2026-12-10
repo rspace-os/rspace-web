@@ -3,13 +3,22 @@ import "@/__tests__/__mocks__/useOauthToken";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import MockAdapter from "axios-mock-adapter";
+import { HttpResponse, http } from "msw/http";
+import { server } from "@/__tests__/mswServer";
 import axios from "@/common/axios";
 import Alerts from "../../../components/Alerts/Alerts";
 import RsSet from "../../../util/set";
 import { rootDestination, useGalleryActions } from "../useGalleryActions";
 import { Description, dummyId, LocalGalleryFile } from "../useGalleryListing";
 
+// Tests below install Axios mock adapters; restoring the original lets the download test use MSW.
+const originalAdapter = axios.defaults.adapter;
+
 describe("useGalleryActions", () => {
+  afterEach(() => {
+    axios.defaults.adapter = originalAdapter;
+  });
+
   describe("duplicateFiles", () => {
     function TestingDuplicateComponent() {
       const { duplicateFiles } = useGalleryActions();
@@ -400,8 +409,13 @@ describe("useGalleryActions", () => {
 
     test("saves through a URL of its own, which releasing the listing does not revoke", async () => {
       vi.useFakeTimers({ shouldAdvanceTime: true });
-      const mockAxios = new MockAdapter(axios);
-      mockAxios.onGet("/api/v1/files/12/file").reply(200, new Blob(["content"]));
+      let requests = 0;
+      server.use(
+        http.get("/api/v1/files/12/file", () => {
+          requests++;
+          return new HttpResponse(new Blob(["content"]));
+        }),
+      );
       const revokeObjectURL = vi.spyOn(URL, "revokeObjectURL");
       const clicked: Array<string> = [];
       vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) {
@@ -426,8 +440,7 @@ describe("useGalleryActions", () => {
       expect(revokeObjectURL).not.toHaveBeenCalledWith(downloadUrl);
       vi.advanceTimersByTime(40_000);
       expect(revokeObjectURL).toHaveBeenCalledWith(downloadUrl);
-      expect(mockAxios.history.get).toHaveLength(1);
-      mockAxios.restore();
+      expect(requests).toBe(1);
     });
   });
 });
