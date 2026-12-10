@@ -9,7 +9,7 @@
       <Policies>
         <SizeBasedTriggeringPolicy size="${RSRequest.log.maxFileSize}"/>
       </Policies>
-      <!--      keep 100_000 files so that logs aren't removed by default-->
+      <!-- keeps up to 100,000 rolled files; once the index window is full, each rollover deletes the oldest -->
       <DefaultRolloverStrategy max="100000"/>
     </RollingFile>
 
@@ -20,7 +20,7 @@
       <Policies>
         <SizeBasedTriggeringPolicy size="${RSRequest.log.maxFileSize}"/>
       </Policies>
-      <!--      keep 100_000 files so that logs aren't removed by default-->
+      <!-- keeps up to 100,000 rolled files; once the index window is full, each rollover deletes the oldest -->
       <DefaultRolloverStrategy max="100000"/>
     </RollingFile>
 
@@ -32,7 +32,7 @@
       <Policies>
         <SizeBasedTriggeringPolicy size="${RSRequest.log.maxFileSize}"/>
       </Policies>
-      <!--      keep 100_000 files so that logs aren't removed by default-->
+      <!-- keeps up to 100,000 rolled files; once the index window is full, each rollover deletes the oldest -->
       <DefaultRolloverStrategy max="100000"/>
     </RollingFile>
 
@@ -43,7 +43,7 @@
       <Policies>
         <SizeBasedTriggeringPolicy size="${RSRequest.log.maxFileSize}"/>
       </Policies>
-      <!--      keep 100_000 files so that logs aren't removed by default-->
+      <!-- keeps up to 100,000 rolled files; once the index window is full, each rollover deletes the oldest -->
       <DefaultRolloverStrategy max="100000"/>
     </RollingFile>
 
@@ -54,7 +54,7 @@
       <Policies>
         <SizeBasedTriggeringPolicy size="${RSRequest.log.maxFileSize}"/>
       </Policies>
-      <!--      keep 100_000 files so that logs aren't removed by default-->
+      <!-- keeps up to 100,000 rolled files; once the index window is full, each rollover deletes the oldest -->
       <DefaultRolloverStrategy max="100000"/>
     </RollingFile>
 
@@ -65,7 +65,7 @@
       <Policies>
         <SizeBasedTriggeringPolicy size="${RSRequest.log.maxFileSize}"/>
       </Policies>
-      <!--      keep 100_000 files so that logs aren't removed by default-->
+      <!-- keeps up to 100,000 rolled files; once the index window is full, each rollover deletes the oldest -->
       <DefaultRolloverStrategy max="100000"/>
     </RollingFile>
 
@@ -76,7 +76,7 @@
       <Policies>
         <SizeBasedTriggeringPolicy size="${RSRequest.log.maxFileSize}"/>
       </Policies>
-      <!--      keep 100_000 files so that logs aren't removed by default-->
+      <!-- keeps up to 100,000 rolled files; once the index window is full, each rollover deletes the oldest -->
       <DefaultRolloverStrategy max="100000"/>
     </RollingFile>
   </Appenders>
