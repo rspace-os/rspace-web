@@ -67,6 +67,32 @@ class EditorFieldJspRenderingTest {
   }
 
   @Test
+  void picklistWhoseAnswerIsNoLongerAnOptionShowsTheSelectedPlaceholder() {
+    Document page = renderPickList("Retired");
+    Element select = page.selectFirst("select.formPickList");
+
+    assertNotNull(select);
+    assertFalse(select.attr("data-placeholder").isBlank());
+    Elements selected = select.select("option[selected]");
+    assertEquals(1, selected.size());
+    assertEquals("", selected.first().val());
+    assertEquals("Retired", page.selectFirst("tr.field").attr("data-field-value"));
+  }
+
+  @Test
+  void picklistAnswerWithMarkupCharactersMatchesItsOption() {
+    Element select =
+        renderPickList("<5 mg", "fieldRadios=<5 mg&fieldRadios=>5 mg")
+            .selectFirst("select.formPickList");
+
+    assertNotNull(select);
+    assertFalse(select.hasAttr("data-placeholder"));
+    Elements selected = select.select("option[selected]");
+    assertEquals(1, selected.size());
+    assertEquals("<5 mg", selected.first().val());
+  }
+
+  @Test
   void choiceRowCarriesItsStoredDataForDisplayRules() {
     ChoiceFieldForm form = new ChoiceFieldForm("Controls");
     form.setChoiceOptions("fieldChoices=Gloves&fieldChoices=Goggles");
@@ -102,8 +128,12 @@ class EditorFieldJspRenderingTest {
   }
 
   private static Document renderPickList(String fieldData) {
+    return renderPickList(fieldData, "fieldRadios=Yes&fieldRadios=No");
+  }
+
+  private static Document renderPickList(String fieldData, String options) {
     RadioFieldForm form = new RadioFieldForm("Hazard?");
-    form.setRadioOption("fieldRadios=Yes&fieldRadios=No");
+    form.setRadioOption(options);
     form.setShowAsPickList(true);
     RadioField field = new RadioField(form);
     field.setId(11L);
