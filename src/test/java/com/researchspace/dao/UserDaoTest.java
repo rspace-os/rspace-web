@@ -1,5 +1,6 @@
 package com.researchspace.dao;
 
+import static com.researchspace.core.testutil.CoreTestUtils.getRandomName;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -10,6 +11,7 @@ import com.researchspace.model.Community;
 import com.researchspace.model.Group;
 import com.researchspace.model.ImageBlob;
 import com.researchspace.model.PaginationCriteria;
+import com.researchspace.model.RecordGroupSharing;
 import com.researchspace.model.Role;
 import com.researchspace.model.RoleInGroup;
 import com.researchspace.model.TokenBasedVerification;
@@ -17,6 +19,7 @@ import com.researchspace.model.TokenBasedVerificationType;
 import com.researchspace.model.User;
 import com.researchspace.model.UserPreference;
 import com.researchspace.model.UserProfile;
+import com.researchspace.model.dto.UserBasicInfo;
 import com.researchspace.model.dtos.UserRoleView;
 import com.researchspace.model.dtos.UserSearchCriteria;
 import com.researchspace.model.preference.Preference;
@@ -1003,5 +1006,114 @@ public class UserDaoTest extends BaseDaoTestCase {
         "utf8mb4_unicode_ci",
         collation,
         "usernameLockKey hardcodes this collation; change both together");
+  }
+
+  // run-as autocomplete scopes (RSDEV-2087)
+
+  private static final int AUTOCOMPLETE_LIMIT = 11;
+
+  /**
+   * {@code count} users whose last names are {@code key} plus a, b, c..., saved in reverse name
+   * order; every fourth one from b is disabled. Returned in ascending last name order.
+   */
+  private List<User> usersNamed(String key, int count) {
+    List<User> users = new ArrayList<>();
+    for (int i = count - 1; i >= 0; i--) {
+      User user = createAndSaveUserIfNotExists(getRandomAlphabeticString("rau"));
+      user.setFirstName("first");
+      user.setLastName(key + (char) ('a' + i));
+      user.setEnabled(i % 4 != 1);
+      users.add(0, userDao.save(user));
+    }
+    return users;
+  }
+
+  private static List<String> usernames(List<User> users) {
+    return users.stream().map(User::getUsername).collect(Collectors.toList());
+  }
+
+  private static List<String> infoUsernames(List<UserBasicInfo> infos) {
+    return infos.stream().map(UserBasicInfo::getUsername).collect(Collectors.toList());
+  }
+
+  private Group labGroup(User pi, List<User> members) {
+    Group group = createGroup(getRandomAlphabeticString("rag"), pi);
+    group.addMember(pi, RoleInGroup.PI);
+    members.forEach(member -> group.addMember(member, RoleInGroup.DEFAULT));
+    return grpdao.save(group);
+  }
+
+  /** A community of two lab groups: {@code members}, and one of them again in the second group. */
+  private Community communityOf(List<User> members) {
+    User admin = createAndSaveAdminUser();
+    Group first = labGroup(createAndSaveAPi(), members);
+    Group second = labGroup(createAndSaveAPi(), List.of(members.get(0)));
+    Community community = createAndSaveCommunity(admin, getRandomAlphabeticString("rac"));
+    logoutAndLoginAs(admin);
+    communityMgr.addGroupToCommunity(first.getId(), community.getId(), admin);
+    communityMgr.addGroupToCommunity(second.getId(), community.getId(), admin);
+    flushDatabaseState();
+    return community;
+  }
+
+  @Test
+  public void searchUserInfoInScopeAllAnyStatusIncludesDisabledAndAnonymous() {
+    String key = getRandomName(10).toLowerCase();
+    List<User> users = usersNamed(key, 13);
+    flushDatabaseState();
+
+    List<UserBasicInfo> page =
+        userDao.searchUserInfoInScope(UserSearchScope.allAnyStatus(), key, AUTOCOMPLETE_LIMIT);
+    assertEquals(usernames(users.subList(0, AUTOCOMPLETE_LIMIT)), infoUsernames(page));
+    assertFalse(users.get(1).isEnabled());
+
+    List<UserBasicInfo> everyone =
+        userDao.searchUserInfoInScope(UserSearchScope.allAnyStatus(), null, Integer.MAX_VALUE);
+    assertThat(infoUsernames(everyone))
+        .contains(RecordGroupSharing.ANONYMOUS_USER)
+        .containsAll(usernames(users))
+        .doesNotHaveDuplicates();
+  }
+
+  @Test
+  public void searchUserInfoInScopeCommunityAnyStatus() {
+    String key = getRandomName(10).toLowerCase();
+    List<User> members = usersNamed(key, 13);
+    // sorts before every member, but is in a group outside the community
+    User outsider = createAndSaveUserIfNotExists(getRandomAlphabeticString("rao"));
+    outsider.setLastName(key + "0");
+    labGroup(createAndSaveAPi(), List.of(userDao.save(outsider)));
+    Community community = communityOf(members);
+
+    UserSearchScope scope = UserSearchScope.communityAnyStatus(community.getId());
+    assertEquals(
+        usernames(members.subList(0, AUTOCOMPLETE_LIMIT)),
+        infoUsernames(userDao.searchUserInfoInScope(scope, key, AUTOCOMPLETE_LIMIT)));
+    // members.get(0) is in both groups and appears once; disabled members are kept
+    assertEquals(
+        usernames(members),
+        infoUsernames(userDao.searchUserInfoInScope(scope, key, Integer.MAX_VALUE)));
+  }
+
+  @Test
+  public void emptyTermInBothNewScopesReturnsFirstPageIncludingDisabled() {
+    String key = getRandomName(10).toLowerCase();
+    List<User> members = usersNamed(key, 13);
+    UserSearchScope community = UserSearchScope.communityAnyStatus(communityOf(members).getId());
+    UserSearchScope all = UserSearchScope.allAnyStatus();
+    List<UserBasicInfo> everyone = userDao.searchUserInfoInScope(all, null, Integer.MAX_VALUE);
+    List<String> communityMembers =
+        infoUsernames(userDao.searchUserInfoInScope(community, null, Integer.MAX_VALUE));
+    assertThat(communityMembers).containsAll(usernames(members)).doesNotHaveDuplicates();
+
+    for (String term : Arrays.asList(null, "")) {
+      assertEquals(
+          infoUsernames(everyone.subList(0, AUTOCOMPLETE_LIMIT)),
+          infoUsernames(userDao.searchUserInfoInScope(all, term, AUTOCOMPLETE_LIMIT)));
+      List<UserBasicInfo> communityPage =
+          userDao.searchUserInfoInScope(community, term, AUTOCOMPLETE_LIMIT);
+      assertEquals(communityMembers.subList(0, AUTOCOMPLETE_LIMIT), infoUsernames(communityPage));
+      assertThat(infoUsernames(communityPage)).contains(members.get(1).getUsername());
+    }
   }
 }

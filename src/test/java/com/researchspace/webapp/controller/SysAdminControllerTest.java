@@ -6,6 +6,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -18,6 +20,7 @@ import com.researchspace.model.Community;
 import com.researchspace.model.Group;
 import com.researchspace.model.PaginationCriteria;
 import com.researchspace.model.User;
+import com.researchspace.model.dto.UserBasicInfo;
 import com.researchspace.model.dtos.IControllerInputValidator;
 import com.researchspace.model.dtos.UserRoleChangeCmnd;
 import com.researchspace.model.views.GroupListResult;
@@ -99,6 +102,18 @@ public class SysAdminControllerTest {
     assertEquals(
         "errors.reauthentication.busy", errors.getFieldError("sysadminPassword").getCode());
     Mockito.verifyNoInteractions(userRoleHandler);
+  }
+
+  @Test
+  public void listRunAsUsersAsksForElevenCandidates() {
+    sysadmin = TestFactory.createAnyUserWithRole("sys", SYSADMIN_ROLE);
+    List<UserBasicInfo> candidates = List.of(TestFactory.createAnyUser("user1").toBasicInfo());
+    when(userManager.getAuthenticatedUserInSession()).thenReturn(sysadmin);
+    when(userManager.searchRunAsCandidates(sysadmin, "abc", 11)).thenReturn(candidates);
+
+    assertEquals(candidates, ctrller.getAllUsers("abc").getData());
+    verify(userManager, never()).getAll();
+    verify(userManager, never()).searchUsers(any());
   }
 
   @Test
