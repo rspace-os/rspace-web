@@ -1,5 +1,6 @@
 import Skeleton from "@mui/material/Skeleton";
 import { createRoot, type Root } from "react-dom/client";
+import { onDomReady } from "@/util/domReady";
 import I18nRoot from "../../modules/common/i18n/I18nRoot";
 import type { ToolbarUpdate } from "../types";
 import StructuredDocumentToolbar, { type StructuredDocumentToolbarProps } from "./Toolbar";
@@ -50,11 +51,11 @@ window.renderToolbar = (newProps?: ToolbarUpdate) => {
 };
 
 /*
- * By waiting on window load event, we give the jQuery parts of the code an
- * opportunity to set up event handlers for the ReactToolbarMounted event
- * dispatched in the toolbar's componentDidMount.
+ * Mounting at DOM ready, after the jQuery ready handlers have registered their
+ * ReactToolbarMounted listeners (see domReady), rather than waiting for every
+ * image to load.
  */
-window.addEventListener("load", () => {
+onDomReady(() => {
   const domContainer = document.getElementById("toolbar2");
   window.renderToolbar({
     canSign: domContainer?.getAttribute("data-can-sign") === "true",
