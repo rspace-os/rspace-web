@@ -306,6 +306,15 @@ public abstract class InventoryEntityField
   }
 
   /**
+   * The options this choice/radio field would hold if {@link #setSelectedOptions} stored {@code
+   * selectedOptions}, for judging a request before it is applied. As given here; a radio field
+   * reads a lone blank option as no selection, as it stores it.
+   */
+  public List<String> selectedOptionsAsStored(List<String> selectedOptions) {
+    return selectedOptions;
+  }
+
+  /**
    * Convenient method for setting selected options of choice/radio field. (only implemented by
    * these classes)
    */

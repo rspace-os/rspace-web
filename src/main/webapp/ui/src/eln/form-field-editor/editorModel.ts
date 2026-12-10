@@ -67,6 +67,16 @@ type Bounded = {
    * author enters a new value, so a save never clears them silently.
    */
   readonly unread: Readonly<Partial<Record<BoundName, string>>>;
+  /**
+   * The bounds as the server stored them, in the format they were read in. A
+   * bound goes back as stored while that format and its value are unchanged,
+   * so a save does not drop what the editor's inputs cannot show (the seconds
+   * of `HH:mm:ss`) or rewrite text the editor would write differently.
+   */
+  readonly storedBounds?: {
+    readonly format: string;
+    readonly bounds: Readonly<Partial<Record<BoundName, { readonly text: string; readonly value: string }>>>;
+  };
 };
 
 /**
@@ -181,24 +191,39 @@ function convert(value: string, from: string, to: string): string | null {
 
 const BOUNDS: ReadonlyArray<BoundName> = ["min", "max", "defaultValue"];
 
-/** Server bounds in the editor's ISO form, keeping any the editor cannot read. */
-function readBounds(stored: Record<BoundName, string>, format: string, iso: string): Bounded {
-  const bounded = { min: "", max: "", defaultValue: "", unread: {} as Partial<Record<BoundName, string>> };
+/** Server bounds in the editor's ISO form, keeping any the editor cannot read and the text of those it can. */
+function readBounds(texts: Record<BoundName, string>, format: string, iso: string): Bounded {
+  const unread: Partial<Record<BoundName, string>> = {};
+  const bounds: Partial<Record<BoundName, { text: string; value: string }>> = {};
+  const values = { min: "", max: "", defaultValue: "" };
   for (const bound of BOUNDS) {
-    const converted = convert(stored[bound], format, iso);
-    if (converted === null) bounded.unread[bound] = stored[bound];
-    else bounded[bound] = converted;
+    const converted = convert(texts[bound], format, iso);
+    if (converted === null) unread[bound] = texts[bound];
+    else {
+      values[bound] = converted;
+      if (converted !== "") bounds[bound] = { text: texts[bound], value: converted };
+    }
   }
-  return bounded;
+  return { ...values, unread, storedBounds: { format, bounds } };
 }
 
-/** Bounds in the field's format; an unread value goes back as it came while its input is empty. */
+/**
+ * Bounds in the field's format. A value still as it was read goes back as
+ * stored, and an unread value as it came while its input is empty.
+ */
 function writeBounds(
   field: Bounded & { format: string },
   iso: string,
 ): { minValue: string; maxValue: string; defaultValue: string } {
+  const asStored = (bound: BoundName) => {
+    const stored = field.storedBounds?.format === field.format ? field.storedBounds.bounds[bound] : undefined;
+    return stored !== undefined && stored.value === field[bound] ? stored.text : undefined;
+  };
   const write = (bound: BoundName) =>
-    (field[bound] === "" ? field.unread[bound] : convert(field[bound], iso, field.format)) ?? field.unread[bound] ?? "";
+    asStored(bound) ??
+    (field[bound] === "" ? field.unread[bound] : convert(field[bound], iso, field.format)) ??
+    field.unread[bound] ??
+    "";
   return { minValue: write("min"), maxValue: write("max"), defaultValue: write("defaultValue") };
 }
 
@@ -501,6 +526,9 @@ export function adoptSavedIds(
       const unchanged = before?.type === "Choice" && sameValues(before.defaults, field.defaults);
       return { ...field, ...ids, stored: match.stored, defaults: unchanged ? match.defaults : field.defaults };
     }
+    if ((field.type === "Date" && match.type === "Date") || (field.type === "Time" && match.type === "Time")) {
+      return { ...field, ...ids, storedBounds: match.storedBounds };
+    }
     return { ...field, ...ids };
   });
 }
@@ -508,14 +536,36 @@ export function adoptSavedIds(
 /** What a save would send; two equal signatures mean nothing to save. */
 export const saveSignature = (fields: ReadonlyArray<EditorField>): string => JSON.stringify(fields.map(toSaveItem));
 
+const NUMBER_SETTINGS = ["decimalPlaces", "minNumberValue", "maxNumberValue", "defaultNumberValue"] as const;
+
+/** A number setting by its value, as the server reads it: it writes `5` back as `5.0`. */
+const byValue = (text: string) => (text.trim() === "" || Number.isNaN(Number(text)) ? text : String(Number(text)));
+
+/**
+ * A field as the server would hold it, whatever its id: numbers by value, and
+ * dates and times as the editor reads them, since the server's text for a
+ * date may differ from the editor's.
+ */
+function heldAs(field: EditorField): FormFieldSaveItem {
+  const item = toSaveItem(
+    field.type === "Date" || field.type === "Time" ? { ...field, storedBounds: undefined } : field,
+  );
+  if (field.type !== "Number") return { ...item, id: null };
+  const source = { ...item.source };
+  for (const setting of NUMBER_SETTINGS) {
+    const text = source[setting];
+    if (typeof text === "string") source[setting] = byValue(text);
+  }
+  return { ...item, id: null, source };
+}
+
 /**
  * Whether two field lists hold the same fields, whatever their ids: what a
  * save sent, with no ids for new fields, and what the server then holds.
  */
 export const sameFields = (a: ReadonlyArray<EditorField>, b: ReadonlyArray<EditorField>): boolean => {
-  const withoutIds = (fields: ReadonlyArray<EditorField>) =>
-    JSON.stringify(fields.map((field) => ({ ...toSaveItem(field), id: null })));
-  return withoutIds(a) === withoutIds(b);
+  const held = (fields: ReadonlyArray<EditorField>) => JSON.stringify(fields.map(heldAs));
+  return held(a) === held(b);
 };
 
 /* Client checks, before anything is sent. The server checks everything again. */
