@@ -193,6 +193,20 @@ public class S3NfsClientTest {
   }
 
   @Test
+  public void createFileTree_whitespaceTopLevelFolder_keepsFolderInChildPaths() throws IOException {
+    NfsFileStore rootFileStore = new NfsFileStore();
+    rootFileStore.setId(1L);
+    rootFileStore.setPath("/");
+    when(s3Utilities.listFolderContents(" "))
+        .thenReturn(List.of(new S3FolderContentItem("root-blank.dat", false, 1L, Instant.now())));
+
+    NfsFileTreeNode child = client.createFileTree("/ /", null, rootFileStore).getNodes().get(0);
+
+    assertEquals(" /root-blank.dat", child.getNodePath());
+    assertEquals("1: /root-blank.dat", child.getLogicPath());
+  }
+
+  @Test
   public void createFileTree_doesNotFetchPerItemMetadata() throws IOException {
     // Listing must be a single ListObjectsV2 (no per-item HeadObject); audit metadata is fetched
     // lazily via getAuditMetadata when the info panel opens.
