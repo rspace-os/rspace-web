@@ -534,12 +534,14 @@ export default class SampleModel
     this.setEditable(FIELDS, false);
   }
 
+  /**
+   * Takes both bounds as given, null included, so a template without a range
+   * clears the range of the template chosen before it.
+   */
   overrideTemp(
     min: { numericValue: number; unitId: number } | null,
     max: { numericValue: number; unitId: number } | null,
   ) {
-    if (!min || !max) return;
-
     this.setAttributes({
       storageTempMin: min,
       storageTempMax: max,
