@@ -3,6 +3,11 @@ package com.researchspace.core.util;
 import static jakarta.xml.bind.DatatypeConverter.printBase64Binary;
 
 import com.google.common.io.BaseEncoding;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.HexFormat;
+import java.util.Objects;
 import org.apache.shiro.crypto.RandomNumberGenerator;
 import org.apache.shiro.crypto.SecureRandomNumberGenerator;
 import org.apache.shiro.crypto.hash.Sha256Hash;
@@ -13,6 +18,18 @@ public class CryptoUtils {
   private static BCryptPasswordEncoder bCryptEncoder = new BCryptPasswordEncoder();
   private static final int KEY_LENGTH = 192;
 
+  /** ASCII decimal form of each signed byte value, indexed by {@code b + 128}. */
+  private static final byte[][] SIGNED_BYTE_DECIMALS = new byte[256][];
+
+  private static final int DIGEST_BUFFER_SIZE = 8192;
+
+  static {
+    for (int b = Byte.MIN_VALUE; b <= Byte.MAX_VALUE; b++) {
+      SIGNED_BYTE_DECIMALS[b - Byte.MIN_VALUE] =
+          Integer.toString(b).getBytes(StandardCharsets.US_ASCII);
+    }
+  }
+
   /**
    * Hash data with SHA-256 and return the hash in hex
    *
@@ -21,6 +38,46 @@ public class CryptoUtils {
    */
   public static String hashWithSha256inHex(String plainText) {
     return new Sha256Hash(plainText).toHex();
+  }
+
+  /**
+   * Hash the text {@code Arrays.toString(bytes)} with SHA-256 without building that string.
+   *
+   * <p>Must stay equal to {@code hashWithSha256inHex(Arrays.toString(bytes))}: stored Inventory
+   * thumbnail {@code contentsHash} values were computed that way, and images are deduplicated by
+   * them.
+   *
+   * @param bytes data to hash, not null
+   * @return 64 character long lower-case hex hash
+   */
+  public static String sha256HexOfArraysToString(byte[] bytes) {
+    Objects.requireNonNull(bytes, "bytes");
+    MessageDigest digest;
+    try {
+      digest = MessageDigest.getInstance("SHA-256");
+    } catch (NoSuchAlgorithmException e) {
+      throw new IllegalStateException("SHA-256 is not available", e);
+    }
+    byte[] buffer = new byte[DIGEST_BUFFER_SIZE];
+    int length = 0;
+    buffer[length++] = '[';
+    for (int i = 0; i < bytes.length; i++) {
+      // longest entry: ", -128" (6 bytes), plus room for the closing bracket
+      if (length > DIGEST_BUFFER_SIZE - 7) {
+        digest.update(buffer, 0, length);
+        length = 0;
+      }
+      if (i > 0) {
+        buffer[length++] = ',';
+        buffer[length++] = ' ';
+      }
+      byte[] decimal = SIGNED_BYTE_DECIMALS[bytes[i] - Byte.MIN_VALUE];
+      System.arraycopy(decimal, 0, buffer, length, decimal.length);
+      length += decimal.length;
+    }
+    buffer[length++] = ']';
+    digest.update(buffer, 0, length);
+    return HexFormat.of().formatHex(digest.digest());
   }
 
   /**
