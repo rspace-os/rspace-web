@@ -43,9 +43,11 @@
 		<property name="timeBetweenEvictionRunsMillis" value="30000" /><!-- 30 seconds -->
 		<property name="minEvictableIdleTimeMillis" value="600000" /><!-- 10 minutes -->
 		<!-- validate idle connections in the evictor instead of a round trip on every borrow;
-		 after a database restart the first borrow of a dead connection can fail -->
+		 each run tests every idle connection, so dead ones are gone within one run. Until
+		 then, after a database blip or a server-side kill, a borrow of a dead connection can fail -->
 		<property name="testOnBorrow" value="false" />
 		<property name="testWhileIdle" value="true" />
+		<property name="numTestsPerEvictionRun" value="-1" /><!-- all idle connections -->
 		<property name="validationQueryTimeout" value="5" /><!-- seconds -->
 		<property name="initialSize" value ="5"/>
 		<property name="maxWaitMillis" value="3000" />
