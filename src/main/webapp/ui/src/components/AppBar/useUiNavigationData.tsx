@@ -123,10 +123,54 @@ function parseUiNavigationData(data: unknown): UiNavigationData {
     .elseThrow();
 }
 
+/*
+ * User-detail changes announced before the first response arrives. They are
+ * applied to that response so that it does not overwrite them.
+ */
+let pendingUserDetails: Partial<UiNavigationData["userDetails"]> = {};
+
 function updateUserDetails(change: Partial<UiNavigationData["userDetails"]>): void {
+  if (!uiNavigationDataQueryClient.getQueryData(uiNavigationDataQueryKey)) {
+    pendingUserDetails = { ...pendingUserDetails, ...change };
+    return;
+  }
   uiNavigationDataQueryClient.setQueryData<UiNavigationData>(uiNavigationDataQueryKey, (uiData) =>
     uiData ? { ...uiData, userDetails: { ...uiData.userDetails, ...change } } : uiData,
   );
+}
+
+let listeningForUserDetailChanges = false;
+
+function listenForUserDetailChanges(): void {
+  if (listeningForUserDetailChanges) return;
+  listeningForUserDetailChanges = true;
+  window.addEventListener("USER_RENAME", (event) => {
+    updateUserDetails({ fullName: (event as UserRenameEvent).detail.fullName });
+  });
+  window.addEventListener("USER_SET_ORCID", (event) => {
+    updateUserDetails({ orcidId: (event as UserSetOrcidEvent).detail.orcidId });
+  });
+  window.addEventListener("USER_SET_EMAIL", (event) => {
+    updateUserDetails({ email: (event as UserSetEmailEvent).detail.email });
+  });
+}
+
+async function fetchUiNavigationData(getToken: () => Promise<string>): Promise<UiNavigationData> {
+  try {
+    const token = await getToken();
+    const { data } = await axios.get<unknown>("/api/v1/userDetails/uiNavigationData", {
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+    });
+    const uiData = parseUiNavigationData(data);
+    return { ...uiData, userDetails: { ...uiData.userDetails, ...pendingUserDetails } };
+  } catch (e) {
+    console.error(e);
+    throw e;
+  } finally {
+    pendingUserDetails = {};
+  }
 }
 
 /**
@@ -137,48 +181,18 @@ function updateUserDetails(change: Partial<UiNavigationData["userDetails"]>): vo
  * component and React island on the page through
  * `uiNavigationDataQueryClient`. The USER_RENAME, USER_SET_ORCID, and
  * USER_SET_EMAIL window events update that shared copy, so components mounted
- * after such an event see the new value without another request.
+ * after such an event see the new value without another request. The
+ * listeners are added once, by the first component to use this hook.
  */
 export default function useUiNavigationData(): FetchingData.Fetched<UiNavigationData> {
   const { getToken } = useOauthToken();
 
-  React.useEffect(() => {
-    const handleUserRename = (event: Event): void => {
-      updateUserDetails({ fullName: (event as UserRenameEvent).detail.fullName });
-    };
-    const handleUserSetOrcid = (event: Event): void => {
-      updateUserDetails({ orcidId: (event as UserSetOrcidEvent).detail.orcidId });
-    };
-    const handleUserSetEmail = (event: Event): void => {
-      updateUserDetails({ email: (event as UserSetEmailEvent).detail.email });
-    };
-    window.addEventListener("USER_RENAME", handleUserRename);
-    window.addEventListener("USER_SET_ORCID", handleUserSetOrcid);
-    window.addEventListener("USER_SET_EMAIL", handleUserSetEmail);
-    return () => {
-      window.removeEventListener("USER_RENAME", handleUserRename);
-      window.removeEventListener("USER_SET_ORCID", handleUserSetOrcid);
-      window.removeEventListener("USER_SET_EMAIL", handleUserSetEmail);
-    };
-  }, []);
+  React.useEffect(listenForUserDetailChanges, []);
 
   const query = useQuery(
     {
       queryKey: uiNavigationDataQueryKey,
-      queryFn: async () => {
-        try {
-          const token = await getToken();
-          const { data } = await axios.get<unknown>("/api/v1/userDetails/uiNavigationData", {
-            headers: {
-              Authorization: `Bearer ${token}`,
-            },
-          });
-          return parseUiNavigationData(data);
-        } catch (e) {
-          console.error(e);
-          throw e;
-        }
-      },
+      queryFn: () => fetchUiNavigationData(getToken),
       staleTime: Infinity,
       gcTime: Infinity,
       retry: false,
