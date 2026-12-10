@@ -246,6 +246,28 @@ public interface UserManager extends GenericManager<User, Long> {
   List<UserBasicInfo> searchViewableUsers(User subject, String term, int maxResults);
 
   /**
+   * Users a sysadmin or community admin may operate as, for the run-as autocomplete. A sysadmin
+   * gets every user, enabled or not, the anonymous user included. A community admin gets the
+   * members, enabled or not, of the first community administered by {@code principalName}, after
+   * that user's admin role is checked again in the database. The role path comes from {@code
+   * subject}, and the role check and community from {@code principalName}, because run-as switches
+   * the request principal without replacing the session user. Anyone else gets no users. Users
+   * match {@code term} with the same database matching as {@link #searchUsers(String)}, ordered by
+   * last name, first name and username ascending. Reads no {@link User} entities.
+   *
+   * @param subject the user in the session
+   * @param principalName the name of the request principal
+   * @param term a search term; null or empty means no term filter
+   * @param maxResults the maximum number of users to return
+   * @return basic information on at most {@code maxResults} users
+   * @throws IllegalArgumentException for a non-empty term that is blank or shorter than 3
+   *     characters, for any caller (same message as {@link #searchUsers(String)}), or for a
+   *     community admin whose admin role was removed in the database
+   */
+  List<UserBasicInfo> searchRunAsCandidates(
+      User subject, String principalName, String term, int maxResults);
+
+  /**
    * Boolean test for whether a user with the specified username exists in the DB.
    *
    * @param username
