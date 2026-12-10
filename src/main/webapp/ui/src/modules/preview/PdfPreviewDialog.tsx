@@ -1,8 +1,8 @@
-import { ThemeProvider } from "@mui/material/styles";
 import StyledEngineProvider from "@mui/styled-engine/StyledEngineProvider";
 import React from "react";
 import Alerts from "@/components/Alerts/Alerts";
 import ErrorBoundary from "@/components/ErrorBoundary";
+import RSpaceThemeProvider from "@/components/RSpaceThemeProvider";
 import { CallableAsposePreview, useAsposePreview } from "@/eln/gallery/components/CallableAsposePreview";
 import { CallablePdfPreview, usePdfPreview } from "@/eln/gallery/components/CallablePdfPreview";
 import materialTheme from "@/theme";
@@ -66,7 +66,7 @@ export function PdfPreviewDialogFromGlobalEvent(): React.ReactNode {
 export function PdfPreviewDialogWrapper(): React.ReactNode {
   return (
     <StyledEngineProvider injectFirst enableCssLayer>
-      <ThemeProvider theme={materialTheme}>
+      <RSpaceThemeProvider theme={materialTheme}>
         <ErrorBoundary topOfViewport>
           <Alerts>
             <CallablePdfPreview>
@@ -76,7 +76,7 @@ export function PdfPreviewDialogWrapper(): React.ReactNode {
             </CallablePdfPreview>
           </Alerts>
         </ErrorBoundary>
-      </ThemeProvider>
+      </RSpaceThemeProvider>
     </StyledEngineProvider>
   );
 }

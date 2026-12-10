@@ -14,7 +14,6 @@ import FormHelperText from "@mui/material/FormHelperText";
 import FormLabel from "@mui/material/FormLabel";
 import Link from "@mui/material/Link";
 import Stack from "@mui/material/Stack";
-import { ThemeProvider } from "@mui/material/styles";
 import TextField from "@mui/material/TextField";
 import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
@@ -25,6 +24,7 @@ import React from "react";
 import { useTranslation } from "react-i18next";
 import axios from "@/common/axios";
 import { useConfirm } from "@/components/ConfirmProvider";
+import RSpaceThemeProvider from "@/components/RSpaceThemeProvider";
 import useOauthToken from "@/hooks/auth/useOauthToken";
 import { formatList } from "@/modules/common/i18n/listFormat";
 import TransRichText, { helpDocsArticleUrl } from "@/modules/common/i18n/TransRichText";
@@ -514,7 +514,7 @@ export default function PidinstImportDialog({ open, onClose, onImported }: Pidin
         : IsInvalid(t("pidinstImport.validation.alreadyLinkedNoAccess"));
 
   return (
-    <ThemeProvider theme={createAccentedTheme(INSTRUMENT_ACCENT_COLOR)}>
+    <RSpaceThemeProvider theme={createAccentedTheme(INSTRUMENT_ACCENT_COLOR)}>
       <Dialog open={open} onClose={handleClose} maxWidth="lg" fullWidth fullScreen={isViewportSmall}>
         <AppBar
           variant="dialog"
@@ -812,6 +812,6 @@ export default function PidinstImportDialog({ open, onClose, onImported }: Pidin
           </Stack>
         </DialogActions>
       </Dialog>
-    </ThemeProvider>
+    </RSpaceThemeProvider>
   );
 }

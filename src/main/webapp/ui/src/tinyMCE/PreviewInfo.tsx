@@ -3,7 +3,6 @@ import Box from "@mui/material/Box";
 import CssBaseline from "@mui/material/CssBaseline";
 import Skeleton from "@mui/material/Skeleton";
 import Stack from "@mui/material/Stack";
-import { ThemeProvider } from "@mui/material/styles";
 import StyledEngineProvider from "@mui/styled-engine/StyledEngineProvider";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type React from "react";
@@ -13,6 +12,7 @@ import { ACCENT_COLOR } from "@/assets/branding/chemistry";
 import Alerts from "@/components/Alerts/Alerts";
 import Analytics from "@/components/Analytics";
 import ErrorBoundary from "@/components/ErrorBoundary";
+import RSpaceThemeProvider from "@/components/RSpaceThemeProvider";
 import createAccentedTheme from "../accentedTheme";
 import { useIntegrationIsAllowedAndEnabled } from "../hooks/api/integrationHelpers";
 import * as FetchingData from "../util/fetchingData";
@@ -104,7 +104,7 @@ function PreviewInfoFrame({ children, isTableOnly = false }: { children: React.R
     <QueryClientProvider client={queryClient}>
       <StyledEngineProvider injectFirst enableCssLayer>
         <CssBaseline />
-        <ThemeProvider theme={theme}>
+        <RSpaceThemeProvider theme={theme}>
           <Box
             component="span"
             data-stoichiometry-preview={isTableOnly ? "true" : undefined}
@@ -120,7 +120,7 @@ function PreviewInfoFrame({ children, isTableOnly = false }: { children: React.R
               {children}
             </Stack>
           </Box>
-        </ThemeProvider>
+        </RSpaceThemeProvider>
       </StyledEngineProvider>
     </QueryClientProvider>
   );

@@ -1,9 +1,9 @@
-import { ThemeProvider } from "@mui/material/styles";
 import StyledEngineProvider from "@mui/styled-engine/StyledEngineProvider";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { observer } from "mobx-react-lite";
 import type React from "react";
 import { useEffect, useState } from "react";
+import RSpaceThemeProvider from "@/components/RSpaceThemeProvider";
 import createAccentedTheme from "./accentedTheme";
 import { ACCENT_COLOR as INVENTORY_COLOR } from "./assets/branding/rspace/inventory";
 import Analytics from "./components/Analytics";
@@ -50,13 +50,13 @@ export function App(): React.ReactNode {
           <>
             <GoogleLoginProvider />
             <StyledEngineProvider injectFirst enableCssLayer>
-              <ThemeProvider theme={createAccentedTheme(INVENTORY_COLOR)}>
+              <RSpaceThemeProvider theme={createAccentedTheme(INVENTORY_COLOR)}>
                 <QueryClientProvider client={queryClient}>
                   <Analytics>
                     <Router />
                   </Analytics>
                 </QueryClientProvider>
-              </ThemeProvider>
+              </RSpaceThemeProvider>
             </StyledEngineProvider>
           </>
         ) : (

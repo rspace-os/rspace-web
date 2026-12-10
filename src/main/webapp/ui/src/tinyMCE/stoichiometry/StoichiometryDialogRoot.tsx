@@ -1,11 +1,11 @@
 import CssBaseline from "@mui/material/CssBaseline";
-import { ThemeProvider } from "@mui/material/styles";
 import StyledEngineProvider from "@mui/styled-engine/StyledEngineProvider";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ACCENT_COLOR } from "@/assets/branding/chemistry";
 import Alerts from "@/components/Alerts/Alerts";
 import Analytics from "@/components/Analytics";
 import ErrorBoundary from "@/components/ErrorBoundary";
+import RSpaceThemeProvider from "@/components/RSpaceThemeProvider";
 import { createStoichiometryTheme } from "@/tinyMCE/stoichiometry/theme";
 import createAccentedTheme from "../../accentedTheme";
 import ConfirmProvider from "../../components/ConfirmProvider";
@@ -24,7 +24,7 @@ const StoichiometryDialogRoot = (props: StandaloneDialogInnerProps) => {
   return (
     <StyledEngineProvider injectFirst enableCssLayer>
       <CssBaseline />
-      <ThemeProvider theme={theme}>
+      <RSpaceThemeProvider theme={theme}>
         <Analytics>
           <ErrorBoundary>
             <Alerts>
@@ -36,7 +36,7 @@ const StoichiometryDialogRoot = (props: StandaloneDialogInnerProps) => {
             </Alerts>
           </ErrorBoundary>
         </Analytics>
-      </ThemeProvider>
+      </RSpaceThemeProvider>
     </StyledEngineProvider>
   );
 };

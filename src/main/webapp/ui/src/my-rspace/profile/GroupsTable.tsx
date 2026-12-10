@@ -1,5 +1,4 @@
 import Box from "@mui/material/Box";
-import { ThemeProvider } from "@mui/material/styles";
 import Table from "@mui/material/Table";
 import TableBody from "@mui/material/TableBody";
 import TableCell from "@mui/material/TableCell";
@@ -10,6 +9,7 @@ import React, { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import axios from "@/common/axios";
 import Alerts from "@/components/Alerts/Alerts";
+import RSpaceThemeProvider from "@/components/RSpaceThemeProvider";
 import EnhancedTableHead from "../../components/EnhancedTableHead";
 
 import materialTheme from "../../theme";
@@ -90,7 +90,7 @@ export default function GroupsTable(props: any) {
 
   return (
     <StyledEngineProvider injectFirst enableCssLayer>
-      <ThemeProvider theme={materialTheme}>
+      <RSpaceThemeProvider theme={materialTheme}>
         <Alerts>
           <Box sx={{ width: "690px", padding: "0px 15px" }}>
             <Box className="api-menu__header" sx={{ marginTop: "15px", display: "flex" }}>
@@ -147,7 +147,7 @@ export default function GroupsTable(props: any) {
             )}
           </Box>
         </Alerts>
-      </ThemeProvider>
+      </RSpaceThemeProvider>
     </StyledEngineProvider>
   );
 }
