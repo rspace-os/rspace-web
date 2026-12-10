@@ -80,7 +80,8 @@ public class DMPOnlineControllerTest extends SpringTransactionalTest {
 
   private User testUser;
   private MockPrincipal principal;
-  private UserConnectionId userConnectionId;
+  private static final String OTHER_USERNAME = "otherDmpUser";
+  private static final String PLAN_URL = "https://dmponline.dmptest.dcc.ac.uk/api/v2/plans/3001";
 
   @Mock private RestTemplate restTemplate;
 
@@ -95,14 +96,12 @@ public class DMPOnlineControllerTest extends SpringTransactionalTest {
 
     logoutAndLoginAs(testUser);
     principal = new MockPrincipal(testUser.getUsername());
-
-    userConnectionId =
-        new UserConnectionId(testUser.getUsername(), DMPONLINE_APP_NAME, PROVIDER_USER_ID);
   }
 
   @AfterEach
   public void tearDownConnection() {
     userConnectionManager.deleteByUserAndProvider(testUser.getUsername(), DMPONLINE_APP_NAME);
+    userConnectionManager.deleteByUserAndProvider(OTHER_USERNAME, DMPONLINE_APP_NAME);
   }
 
   @Test
@@ -277,12 +276,60 @@ public class DMPOnlineControllerTest extends SpringTransactionalTest {
   }
 
   @Test
-  public void reimportSetsSourceOfUnknownPlanAndKeepsKnownSource() throws Exception {
-    String unknownPlanUrl = "https://dmponline.dmptest.dcc.ac.uk/api/v2/plans/101";
-    String knownPlanUrl = "https://dmponline.dmptest.dcc.ac.uk/api/v2/plans/102";
-    DMPUser unknownPlan = savePlan(unknownPlanUrl, DMPSource.UNKNOWN);
-    DMPUser knownPlan = savePlan(knownPlanUrl, DMPSource.DMP_TOOL);
-    createExistingUserConnection();
+  public void reimportUpdatesThePlanInsteadOfAddingACopy() throws Exception {
+    importPlans(testUser, PLAN_URL);
+    Long firstId = dmpManager.findByDmpId("3001", testUser).get().getId();
+
+    importPlans(testUser, PLAN_URL);
+
+    assertThat(dmpManager.findDMPsForUser(testUser))
+        .extracting(DMPUser::getId)
+        .containsExactly(firstId);
+  }
+
+  @Test
+  public void twoUsersImportingThePlanEachGetTheirOwnCopy() throws Exception {
+    User other = createAndSaveUserIfNotExists(OTHER_USERNAME);
+    initialiseContentWithEmptyContent(other);
+
+    importPlans(testUser, PLAN_URL);
+    importPlans(other, PLAN_URL);
+    importPlans(testUser, PLAN_URL);
+
+    assertThat(dmpManager.findDMPsForUser(testUser)).hasSize(1);
+    assertThat(dmpManager.findDMPsForUser(other)).hasSize(1);
+  }
+
+  @Test
+  public void reimportUpdatesPlanSavedWithItsUrlAsId() throws Exception {
+    DMPUser legacy = savePlan(PLAN_URL, DMPSource.UNKNOWN);
+
+    importPlans(testUser, PLAN_URL);
+
+    assertThat(dmpManager.findDMPsForUser(testUser))
+        .extracting(DMPUser::getId)
+        .containsExactly(legacy.getId());
+    assertEquals("3001", legacy.getDmpId());
+    assertEquals(DMPSource.DMP_ONLINE, legacy.getSource());
+  }
+
+  @Test
+  public void reimportKeepsKnownSource() throws Exception {
+    DMPUser known = savePlan("3001", DMPSource.DMP_TOOL);
+
+    importPlans(testUser, PLAN_URL);
+
+    assertThat(dmpManager.findDMPsForUser(testUser))
+        .extracting(DMPUser::getId)
+        .containsExactly(known.getId());
+    assertEquals(DMPSource.DMP_TOOL, known.getSource());
+  }
+
+  private void importPlans(User user, String... planUrls) throws Exception {
+    logoutAndLoginAs(user);
+    if (dmpOnlineController.getExistingUserConnection(user.getUsername()).isEmpty()) {
+      createExistingUserConnection(user);
+    }
     AccessToken connectionInfo = new AccessToken();
     connectionInfo.setExpiresIn(299L);
     when(restTemplate.exchange(
@@ -294,26 +341,20 @@ public class DMPOnlineControllerTest extends SpringTransactionalTest {
     DMPOnlineProvider realProvider =
         (DMPOnlineProvider) ReflectionTestUtils.getField(dmpOnlineController, "dmpOnlineProvider");
     DMPOnlineProvider provider = mock(DMPOnlineProvider.class);
-    when(provider.getPlanByUrlId(eq(unknownPlanUrl), anyString()))
-        .thenReturn(planList(unknownPlanUrl));
-    when(provider.getPlanByUrlId(eq(knownPlanUrl), anyString())).thenReturn(planList(knownPlanUrl));
+    when(provider.getPlanByUrlId(anyString(), anyString()))
+        .thenAnswer(invocation -> planList(invocation.getArgument(0)));
     ReflectionTestUtils.setField(dmpOnlineController, "dmpOnlineProvider", provider);
     try {
-      dmpOnlineController.importDmp(
-          unknownPlanUrl, "plan.json", new BindingAwareModelMap(), principal);
-      dmpOnlineController.importDmp(
-          knownPlanUrl, "plan.json", new BindingAwareModelMap(), principal);
+      for (String planUrl : planUrls) {
+        dmpOnlineController.importDmp(
+            planUrl,
+            "plan.json",
+            new BindingAwareModelMap(),
+            new MockPrincipal(user.getUsername()));
+      }
     } finally {
       ReflectionTestUtils.setField(dmpOnlineController, "dmpOnlineProvider", realProvider);
     }
-
-    assertEquals(
-        DMPSource.DMP_ONLINE, dmpManager.findByDmpId(unknownPlanUrl, testUser).get().getSource());
-    assertEquals(
-        DMPSource.DMP_TOOL, dmpManager.findByDmpId(knownPlanUrl, testUser).get().getSource());
-    assertEquals(
-        unknownPlan.getId(), dmpManager.findByDmpId(unknownPlanUrl, testUser).get().getId());
-    assertEquals(knownPlan.getId(), dmpManager.findByDmpId(knownPlanUrl, testUser).get().getId());
   }
 
   private DMPUser savePlan(String planUrl, DMPSource source) {
@@ -361,8 +402,13 @@ public class DMPOnlineControllerTest extends SpringTransactionalTest {
   }
 
   private UserConnection createExistingUserConnection() {
+    return createExistingUserConnection(testUser);
+  }
+
+  private UserConnection createExistingUserConnection(User user) {
     UserConnection actualConnection = new UserConnection();
-    actualConnection.setId(userConnectionId);
+    actualConnection.setId(
+        new UserConnectionId(user.getUsername(), DMPONLINE_APP_NAME, PROVIDER_USER_ID));
     actualConnection.setAccessToken("ACCESS_TOKEN");
     actualConnection.setRefreshToken("REFRESH_TOKEN");
     actualConnection.setExpireTime(299L);
