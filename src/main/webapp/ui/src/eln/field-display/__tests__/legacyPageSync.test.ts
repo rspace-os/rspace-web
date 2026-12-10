@@ -86,13 +86,15 @@ beforeAll(() => {
  * while it includes Gloves.
  */
 async function renderPage(storedAnswer: string) {
+  // as pickListField.jsp renders it, unless the stored answer is an option
+  const placeholder = storedAnswer !== "Yes" && storedAnswer !== "No";
   document.body.innerHTML = `
     <input type="hidden" id="lastModificationRecord" value="0">
     <table>
       <tr id="field_11" name="picklist" class="field" data-field-id="11" data-field-key="${HAZARD_KEY}"
           data-field-type="RADIO" data-field-name="Hazard?" data-field-value="${storedAnswer}">
-        <td><select id="11" class="formPickList 11"${storedAnswer === "" ? ' data-placeholder="Select an option"' : ""}>
-          ${storedAnswer === "" ? '<option value="" selected></option>' : ""}
+        <td><select id="11" class="formPickList 11"${placeholder ? ' data-placeholder="Select an option"' : ""}>
+          ${placeholder ? '<option value="" selected></option>' : ""}
           <option class="radioLi 11" value="Yes"${storedAnswer === "Yes" ? " selected" : ""}>Yes</option>
           <option class="radioLi 11" value="No"${storedAnswer === "No" ? " selected" : ""}>No</option>
         </select><input type="hidden" name="fieldId" value="11"><p id="radioText_11">${storedAnswer}</p></td>
@@ -199,25 +201,32 @@ describe("reloading field data from the server (_updateFields)", () => {
   });
 });
 
-describe("picking from an empty picklist with select2", () => {
-  test("shows the placeholder, offers only the options, and picking the first reveals its dependent", async () => {
-    await renderPage("");
-    const $select = legacy.$("#11") as JQuery & { select2: (method?: "open") => JQuery };
-    // stands in for the JSP's inline onchange, which jsdom cannot run (see above)
-    $select.on("change", (event) => legacy.checkAndMarkField(event.target));
-    // as pickListField.jsp initialises it
-    $select.select2();
-    expect(document.querySelector(".select2-selection__rendered")).toHaveTextContent("Select an option");
+describe("picking from a picklist without an answer among its options, with select2", () => {
+  test.each([
+    ["no stored answer", ""],
+    ["a stored answer no longer offered", "Retired"],
+  ])(
+    "with %s, shows the placeholder, offers only the options, and picking the first reveals its dependent",
+    async (_, storedAnswer) => {
+      await renderPage(storedAnswer);
+      expect(permitRow()).not.toBeVisible();
+      const $select = legacy.$("#11") as JQuery & { select2: (method?: "open") => JQuery };
+      // stands in for the JSP's inline onchange, which jsdom cannot run (see above)
+      $select.on("change", (event) => legacy.checkAndMarkField(event.target));
+      // as pickListField.jsp initialises it
+      $select.select2();
+      expect(document.querySelector(".select2-selection__rendered")).toHaveTextContent("Select an option");
 
-    $select.select2("open");
-    const offered = Array.from(document.querySelectorAll(".select2-results__option"));
-    expect(offered.map((option) => option.textContent)).toEqual(["Yes", "No"]);
-    legacy.$(offered[0]).trigger("mouseup");
+      $select.select2("open");
+      const offered = Array.from(document.querySelectorAll(".select2-results__option"));
+      expect(offered.map((option) => option.textContent)).toEqual(["Yes", "No"]);
+      legacy.$(offered[0]).trigger("mouseup");
 
-    expect(pickList()).toHaveValue("Yes");
-    expect(document.querySelector(".select2-selection__rendered")).toHaveTextContent("Yes");
-    expect(permitRow()).toBeVisible();
-  });
+      expect(pickList()).toHaveValue("Yes");
+      expect(document.querySelector(".select2-selection__rendered")).toHaveTextContent("Yes");
+      expect(permitRow()).toBeVisible();
+    },
+  );
 });
 
 describe("autosaving a picklist (_autosavePickList)", () => {
