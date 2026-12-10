@@ -136,7 +136,8 @@ function DefaultValueField({ field, editing, recordTypeName = "sample" }: Defaul
   const fieldValue = match<void, () => unknown>([
     [() => field.type === "radio", () => field.selectedOptions?.at(0) ?? null],
     [() => field.type === "choice", () => field.selectedOptions ?? []],
-    [() => true, () => field.content],
+    // a loaded number as the server sent it, which parsing could round
+    [() => true, () => field.exactContent],
   ])()();
 
   // Create props object based on field type

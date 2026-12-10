@@ -1019,7 +1019,26 @@ export default class InventoryBaseRecord
     }
   }
 
+  /** The create request in flight, which Save and every validation alert's Retry share. */
+  private creating: Promise<void> | null = null;
+
+  /**
+   * Creates the record. Save and each validation alert's Retry all call this,
+   * so a call while a create is in flight joins it rather than sending another
+   * POST, and a call once the record exists does nothing.
+   */
   async create(): Promise<void> {
+    if (this.creating) return this.creating;
+    if (this.globalId !== null) return;
+    this.creating = this.createOnce();
+    try {
+      await this.creating;
+    } finally {
+      this.creating = null;
+    }
+  }
+
+  private async createOnce(): Promise<void> {
     this.setLoading(true);
     const { uiStore, trackingStore, searchStore, peopleStore } = getRootStore();
 

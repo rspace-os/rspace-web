@@ -3053,6 +3053,8 @@ export default interface Resources {
       },
       "hiddenFieldInvalid": "{field} is hidden but holds a value that cannot be saved. Show it again by changing the answer it depends on, then correct or clear it.",
       "hiddenFieldInvalidWithSource": "The field \"{field}\" is hidden but holds a value that cannot be saved. Change \"{source}\" to show it, then correct or clear it.",
+      "hiddenLinkEditInProgress": "The link field \"{field}\" is hidden while its link is being edited. Show it again by changing the answer it depends on, then apply or discard the edit.",
+      "hiddenLinkEditInProgressWithSource": "The link field \"{field}\" is hidden while its link is being edited. Change \"{source}\" to show it, then apply or discard the edit.",
       "identifiers": {
         "assignDialog": {
           "alreadyAssigned": "The selected IGSN ID is already assigned to another item.",
