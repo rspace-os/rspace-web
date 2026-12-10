@@ -13,7 +13,7 @@ import { ThemeProvider } from "@mui/material/styles";
 import Typography from "@mui/material/Typography";
 import StyledEngineProvider from "@mui/styled-engine/StyledEngineProvider";
 import { observer } from "mobx-react-lite";
-import React, { useEffect, useState } from "react";
+import React, { Suspense, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import createAccentedTheme from "../../accentedTheme";
 import { ACCENT_COLOR as INVENTORY_COLOR } from "../../assets/branding/rspace/inventory";
@@ -22,10 +22,32 @@ import AnalyticsContext from "../../stores/contexts/Analytics";
 import type { ElnFieldId } from "../../stores/models/MaterialsModel";
 import useStores from "../../stores/use-stores";
 import materialTheme from "../../theme";
-import MaterialsDialog from "./MaterialsDialog";
 import PrintedMaterialsListing from "./PrintedMaterialsListing";
 
 export const FAB_SIZE = 48;
+
+const loadMaterialsDialog = () => import("./MaterialsDialog");
+const MaterialsDialog = React.lazy(loadMaterialsDialog);
+const prefetchMaterialsDialog = () => {
+  void loadMaterialsDialog();
+};
+
+/**
+ * The dialog pulls in the Inventory picker and exporter, so it is fetched when the user first points at an opener
+ * and rendered only once it has been opened.
+ */
+function LazyMaterialsDialog({ open, setOpen }: { open: boolean; setOpen: (value: boolean) => void }) {
+  const [opened, setOpened] = useState(open);
+  if (open && !opened) setOpened(true);
+  if (!opened) return null;
+  return (
+    <ThemeProvider theme={createAccentedTheme(INVENTORY_COLOR)}>
+      <Suspense fallback={null}>
+        <MaterialsDialog open={open} setOpen={setOpen} />
+      </Suspense>
+    </ThemeProvider>
+  );
+}
 
 const itemTextSx = {
   whiteSpace: "nowrap",
@@ -79,6 +101,8 @@ const MaterialsLauncher = observer(
                   setShowMenu(true);
                   setAnchorEl(currentTarget);
                 }}
+                onMouseEnter={prefetchMaterialsDialog}
+                onFocus={prefetchMaterialsDialog}
                 size="medium"
                 // zIndex 1 so it appears above the TinyMCE Editor's header
                 sx={{ position: "sticky", top: FAB_SIZE, zIndex: 1, pointerEvents: "auto" }}
@@ -143,9 +167,7 @@ const MaterialsLauncher = observer(
             </>
           )}
 
-          <ThemeProvider theme={createAccentedTheme(INVENTORY_COLOR)}>
-            <MaterialsDialog open={showDialog} setOpen={setShowDialog} />
-          </ThemeProvider>
+          <LazyMaterialsDialog open={showDialog} setOpen={setShowDialog} />
         </Box>
       </>
     );
@@ -216,6 +238,8 @@ export const NewMaterialsListing = observer(({ elnFieldId }: NewMaterialsListing
                   float: "right",
                   marginRight: "8px",
                 }}
+                onMouseEnter={prefetchMaterialsDialog}
+                onFocus={prefetchMaterialsDialog}
                 onClick={({ currentTarget }) => {
                   trackEvent("user:create:list_of_materials");
                   setShowDialog(true);
@@ -225,9 +249,7 @@ export const NewMaterialsListing = observer(({ elnFieldId }: NewMaterialsListing
               >
                 {t("materialsListing.launcher.newList")}
               </button>
-              <ThemeProvider theme={createAccentedTheme(INVENTORY_COLOR)}>
-                <MaterialsDialog open={showDialog} setOpen={setShowDialog} />
-              </ThemeProvider>
+              <LazyMaterialsDialog open={showDialog} setOpen={setShowDialog} />
             </div>
           </AlwaysNewWindowNavigationContext>
         </ThemeProvider>
