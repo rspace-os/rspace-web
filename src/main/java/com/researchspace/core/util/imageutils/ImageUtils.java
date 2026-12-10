@@ -473,9 +473,8 @@ public class ImageUtils {
    * @return png/jpg extension and the decoded image bytes
    */
   public static DecodedDataImage decodeBase64DataImage(String base64WebImage) {
-    validateIsBase64WebImageString(base64WebImage);
-    return new DecodedDataImage(
-        extensionOf(base64WebImage), Base64.decodeBase64(dataPart(base64WebImage)));
+    String imageData = validateIsBase64WebImageString(base64WebImage);
+    return new DecodedDataImage(extensionOf(base64WebImage), Base64.decodeBase64(imageData));
   }
 
   /**
@@ -495,8 +494,7 @@ public class ImageUtils {
    * @param base64WebImage
    */
   public static byte[] getImageBytesFromBase64DataImage(String base64WebImage) {
-    validateIsBase64WebImageString(base64WebImage);
-    return Base64.decodeBase64(dataPart(base64WebImage));
+    return Base64.decodeBase64(validateIsBase64WebImageString(base64WebImage));
   }
 
   private static String extensionOf(String base64WebImage) {
@@ -514,7 +512,8 @@ public class ImageUtils {
     return base64WebImage.substring(start, end < 0 ? base64WebImage.length() : end);
   }
 
-  private static void validateIsBase64WebImageString(String base64WebImage) {
+  /** Validates a base64 data image string and returns its payload (see {@link #dataPart}). */
+  private static String validateIsBase64WebImageString(String base64WebImage) {
     if (base64WebImage == null) {
       throw new LocalizedNullPointerException("validation.imageData.required");
     }
@@ -528,6 +527,7 @@ public class ImageUtils {
     if (imageData.isEmpty() || !Base64.isBase64(imageData)) {
       throw new LocalizedIllegalArgumentException("validation.imageData.invalidEncoding");
     }
+    return imageData;
   }
 
   /**
