@@ -2,6 +2,7 @@ package com.researchspace.webapp.controller;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -68,6 +69,7 @@ public class ServiceLoggerAspectTest {
     logger.setLevel(Level.INFO);
     ReflectionTestUtils.setField(aspect, "slowTransactionTimeThreshold", 60_000);
     givenServiceCall();
+    when(serviceCall.proceed()).thenReturn("result");
 
     assertEquals("result", aspect.doAccessCheckAndProfile(serviceCall));
 
@@ -83,6 +85,12 @@ public class ServiceLoggerAspectTest {
     CountingArg arg = new CountingArg();
     givenServiceCall();
     givenArgumentsAreFormatted(arg);
+    when(serviceCall.proceed())
+        .thenAnswer(
+            invocation -> {
+              assertEquals(0, arg.toStringCalls);
+              return "result";
+            });
 
     aspect.doAccessCheckAndProfile(serviceCall);
 
@@ -96,12 +104,32 @@ public class ServiceLoggerAspectTest {
   }
 
   @Test
+  public void slowCallAtInfoReturnsTheResultWhenArgumentsCannotBeFormatted() throws Throwable {
+    logger.setLevel(Level.INFO);
+    ReflectionTestUtils.setField(aspect, "slowTransactionTimeThreshold", -1);
+    givenServiceCall();
+    givenArgumentsAreFormatted(new ThrowingArg());
+    when(serviceCall.proceed()).thenReturn("result");
+
+    assertEquals("result", aspect.doAccessCheckAndProfile(serviceCall));
+
+    assertEquals(2, logs.events.size());
+    assertEquals(Level.WARN, logs.events.get(0).getLevel());
+    assertInstanceOf(IllegalStateException.class, logs.events.get(0).getThrown());
+    assertThat(logs.events.get(1).getMessage().getFormattedMessage())
+        .matches(
+            "Execution time longer than -1 ms \\(\\d+ ms\\)\\. In method \\[toString\\] in class"
+                + " \\[java\\.lang\\.Object\\]");
+  }
+
+  @Test
   public void debugLevelReusesTheMethodInfoForTheSlowCallWarning() throws Throwable {
     logger.setLevel(Level.DEBUG);
     ReflectionTestUtils.setField(aspect, "slowTransactionTimeThreshold", -1);
     CountingArg arg = new CountingArg();
     givenServiceCall();
     givenArgumentsAreFormatted(arg);
+    when(serviceCall.proceed()).thenReturn("result");
 
     aspect.doAccessCheckAndProfile(serviceCall);
 
@@ -117,7 +145,6 @@ public class ServiceLoggerAspectTest {
   private void givenServiceCall() throws Throwable {
     when(serviceCall.getSignature()).thenReturn(serviceSignature);
     when(serviceSignature.getName()).thenReturn("toString");
-    when(serviceCall.proceed()).thenReturn("result");
   }
 
   private void givenArgumentsAreFormatted(Object... args) throws Exception {
@@ -136,6 +163,13 @@ public class ServiceLoggerAspectTest {
     }
   }
 
+  private static class ThrowingArg {
+    @Override
+    public String toString() {
+      throw new IllegalStateException("lazy collection not initialised");
+    }
+  }
+
   private static class EventCapture extends AbstractAppender {
     final List<LogEvent> events = new ArrayList<>();
 
@@ -145,7 +179,9 @@ public class ServiceLoggerAspectTest {
 
     @Override
     public void append(LogEvent event) {
-      events.add(event.toImmutable());
+      if (ServiceLoggerAspct.class.getName().equals(event.getLoggerName())) {
+        events.add(event.toImmutable());
+      }
     }
   }
 
