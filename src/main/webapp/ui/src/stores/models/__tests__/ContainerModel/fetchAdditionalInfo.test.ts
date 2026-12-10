@@ -1,6 +1,6 @@
 import { reaction } from "mobx";
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import { blobUrlOf, images, resetImageMocks, server } from "../InventoryBaseRecord/imageMocking";
+import { blobUrlOf, images, mockRootStore, resetImageMocks, server } from "../InventoryBaseRecord/imageMocking";
 import { containerAttrs, makeMockContainer } from "./mocking";
 
 vi.mock("../../../../common/InvApiService", async () => ({
@@ -84,6 +84,40 @@ describe("fetchAdditionalInfo", () => {
     expect(container.locationsImage).toBeNull();
     await images.resolve("/L2");
     expect(container.locationsImage).toBe(blobUrlOf("/L2"));
+  });
+
+  test("a failed locations image ends loading and shows one error alert", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const container = makeMockContainer({ cType: "IMAGE" });
+    server.record = imageContainer([locationsImage("/L")]);
+    await container.fetchAdditionalInfo();
+    await container.fetchAdditionalInfo();
+
+    await images.reject("/L");
+
+    expect(container.loading).toBe(false);
+    expect(container.locationsImageLoading).toBe(false);
+    expect(container.locationsImage).toBeNull();
+    expect(mockRootStore.uiStore.addAlert).toHaveBeenCalledTimes(1);
+    expect(mockRootStore.uiStore.addAlert).toHaveBeenCalledWith(
+      expect.objectContaining({ variant: "error", title: "inventory:container.fields.locationsImage.loadFailed" }),
+    );
+    warn.mockRestore();
+  });
+
+  test("a locations image failure after the link changed shows no alert", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const container = makeMockContainer({ cType: "IMAGE" });
+    server.record = imageContainer([locationsImage("/L")]);
+    await container.fetchAdditionalInfo();
+    server.record = imageContainer([locationsImage("/L2")]);
+    await container.fetchAdditionalInfo();
+
+    await images.reject("/L");
+
+    expect(mockRootStore.uiStore.addAlert).not.toHaveBeenCalled();
+    expect(container.locationsImageLoading).toBe(true);
+    warn.mockRestore();
   });
 
   test("an IMAGE container without a locations image link is not left loading", async () => {

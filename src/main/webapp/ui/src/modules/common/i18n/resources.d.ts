@@ -2536,6 +2536,7 @@ export default interface Resources {
           "explanation": "See the documentation for information on <helpDocs docLink=\"editLocationsInVisualContainers\">choosing an image and marking locations</helpDocs>.",
           "instructions": "Tap on the image to add a location marker.<br/>Tap and hold on a marker, and then drag to adjust the marked location.",
           "label": "Locations Image",
+          "loadFailed": "Could not load the locations image.",
           "noMarkers": "No marked locations yet; click on the image to add a location marker.",
           "setPreviewImage": "Set preview image too?",
           "warningNoImage": "Visual containers require an image to add locations to. Click on 'Add Image' (above) to provide one.",
