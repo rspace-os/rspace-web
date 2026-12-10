@@ -46,6 +46,7 @@ import lombok.Getter;
 import lombok.Setter;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Validate;
+import org.hibernate.annotations.BatchSize;
 import org.hibernate.envers.Audited;
 import org.hibernate.envers.RelationTargetAuditMode;
 import org.hibernate.search.mapper.pojo.automaticindexing.ReindexOnUpdate;
@@ -316,6 +317,7 @@ public abstract class SampleEntity extends InventoryRecord
    */
   @OneToMany(mappedBy = "sample", cascade = CascadeType.ALL, orphanRemoval = true)
   @OrderBy(value = "columnIndex")
+  @BatchSize(size = 20)
   protected List<InventoryEntityField> getFields() {
     return fields;
   }
@@ -514,6 +516,7 @@ public abstract class SampleEntity extends InventoryRecord
   @OneToMany(mappedBy = "sample", cascade = CascadeType.ALL, orphanRemoval = true)
   @OrderBy(value = "id")
   @Override
+  @BatchSize(size = 20)
   protected List<ExtraField> getExtraFields() {
     return extraFields;
   }
@@ -521,7 +524,7 @@ public abstract class SampleEntity extends InventoryRecord
   protected void setExtraFields(List<ExtraField> extraFields) {
     this.extraFields = extraFields;
     // Unlike Container, SubSample and InstrumentEntity, don't refresh here: that would load the bag
-    // per sample during hydration, before the subsample list's batch prefetch can run.
+    // per sample during hydration, before all samples are available for batch fetching.
     clearActiveExtraFieldsCache();
   }
 

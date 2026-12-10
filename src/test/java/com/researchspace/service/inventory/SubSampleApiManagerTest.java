@@ -53,6 +53,7 @@ import com.researchspace.model.inventory.InventoryFile;
 import com.researchspace.model.inventory.Sample;
 import com.researchspace.model.inventory.SampleEntity;
 import com.researchspace.model.inventory.SubSample;
+import com.researchspace.model.inventory.field.ExtraField;
 import com.researchspace.model.inventory.field.ExtraLinkField;
 import com.researchspace.model.inventory.field.InventoryAttachmentField;
 import com.researchspace.model.inventory.field.InventoryChoiceFieldDef;
@@ -167,10 +168,10 @@ public class SubSampleApiManagerTest extends SpringTransactionalTest {
     ListingCounts tenSamples = listSubSamplesAfterAddingComplexSamples(5, 10);
 
     for (ListingCounts counts : List.of(fiveSamples, tenSamples)) {
-      assertEquals(0, counts.fetches(SampleEntity.class, "fields"));
-      assertEquals(0, counts.fetches(SampleEntity.class, "extraFields"));
-      assertEquals(0, counts.fetches(InventoryAttachmentField.class, "files"));
-      // the fields' eager to-ones come in with the field queries, not one select each
+      assertEquals(1, counts.fetches(SampleEntity.class, "fields"));
+      assertEquals(1, counts.fetches(SampleEntity.class, "extraFields"));
+      assertEquals(1, counts.fetches(InventoryAttachmentField.class, "files"));
+      // Each collection uses one batch for either page size, including eager to-ones.
       assertEquals(0, counts.fetches(InventoryEntityField.class));
       assertEquals(0, counts.fetches(InventoryLink.class));
       assertEquals(0, counts.fetches(InventoryChoiceFieldDef.class));
@@ -232,6 +233,7 @@ public class SubSampleApiManagerTest extends SpringTransactionalTest {
           .allSatisfy(
               ss -> {
                 ApiSampleWithoutSubSamples sample = ss.getSampleInfo();
+                assertParentSampleBagsHaveNoDuplicateElements(sample.getId());
                 assertThat(sample.getFields())
                     .hasSize(fieldCount)
                     .anySatisfy(f -> assertNotNull(f.getLink()))
@@ -252,6 +254,22 @@ public class SubSampleApiManagerTest extends SpringTransactionalTest {
       return new ListingCounts(stats);
     } finally {
       stats.setStatisticsEnabled(statsWereEnabled);
+    }
+  }
+
+  private void assertParentSampleBagsHaveNoDuplicateElements(Long sampleId) {
+    Sample sample = sessionFactory.getCurrentSession().get(Sample.class, sampleId);
+    assertThat(sample.getActiveFields())
+        .extracting(InventoryEntityField::getId)
+        .doesNotHaveDuplicates();
+    assertThat(sample.getActiveExtraFields()).extracting(ExtraField::getId).doesNotHaveDuplicates();
+    for (InventoryEntityField field : sample.getActiveFields()) {
+      if (field instanceof InventoryAttachmentField attachmentField) {
+        assertThat(attachmentField.getFiles())
+            .extracting(InventoryFile::getId)
+            .doesNotHaveDuplicates()
+            .hasSize(2);
+      }
     }
   }
 
