@@ -221,6 +221,31 @@ describe("form.js toolbar", () => {
     expect(editor.save).toHaveBeenCalledTimes(3);
   });
 
+  test("keeps the editor blocked after an update until the page goes, so nothing is edited unsaved", async () => {
+    fakeEditor(() => Promise.resolve(7));
+    serveForm({ current: 7 });
+    const { RS } = window as unknown as { RS: { blockPage: (message: string) => void; unblockPage: () => void } };
+    const blockPage = vi.spyOn(RS, "blockPage");
+    const unblockPage = vi.spyOn(RS, "unblockPage");
+    // holds back the redirect a second after the update, which jsdom cannot follow
+    const realSetTimeout = globalThis.setTimeout;
+    const redirect = vi
+      .spyOn(globalThis, "setTimeout")
+      .mockImplementation(((handler: () => void, delay?: number) =>
+        delay === 1000 ? 0 : realSetTimeout(handler, delay)) as typeof setTimeout);
+    onTestFinished(() => {
+      blockPage.mockRestore();
+      unblockPage.mockRestore();
+      redirect.mockRestore();
+    });
+
+    legacy.$("#update").trigger("click");
+
+    await vi.waitFor(() => expect(blockPage).toHaveBeenLastCalledWith("legacyjs.workspace.form.formUpdatedMessage"));
+    expect(redirect).toHaveBeenCalledWith(expect.any(Function), 1000);
+    expect(unblockPage).not.toHaveBeenCalled();
+  });
+
   test.each([
     ["the editor's bundle did not load", () => Object.assign(window, { formFieldEditor: undefined })],
     [

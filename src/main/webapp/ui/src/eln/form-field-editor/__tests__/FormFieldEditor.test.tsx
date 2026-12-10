@@ -365,6 +365,29 @@ describe("FormFieldEditor", () => {
     expect(posts.versions).toEqual(["0", "1"]);
   });
 
+  it("treats a save whose response was lost as done when the server holds its numbers in its own form", async () => {
+    const user = userEvent.setup();
+    const weight = saved(3, "Number", { name: "Weight", defaultNumberValue: "" });
+    // the first attempt was saved, but its response never arrived; the retry finds version 1
+    const posts = serveFields([weight], () =>
+      HttpResponse.json({ data: null, errorMsg: { errorMessages: ["changed elsewhere"] } }, { status: 409 }),
+    );
+    const { handle } = await renderEditor();
+    // the server writes the default back as a double
+    server.use(
+      http.get(FIELDS_URL, () =>
+        fieldList([{ ...weight, source: { ...weight.source, defaultNumberValue: "5.0" } }], 1),
+      ),
+    );
+
+    await user.type(within(card("Weight")).getByRole("textbox", { name: "Default value" }), "5");
+    await handle.current?.save();
+
+    expect(posts).toHaveLength(1);
+    expect(handle.current?.isDirty()).toBe(false);
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
   it("follows an earlier save whose response was lost when the author has edited since", async () => {
     const user = userEvent.setup();
     let held: ReadonlyArray<FormFieldSaveItem> = [];
