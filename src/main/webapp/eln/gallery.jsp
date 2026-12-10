@@ -9,7 +9,7 @@
     />
     <title><spring:message code="gallery:pageTitle"/></title>
     <rst:viteClient />
-    <rst:bundle bundle="gallery" />
+    <rst:bundle bundle="gallery" namespaces="gallery,about,inventory" />
     <style>
       html, body, #app, #app > div, #app > div > div {
         height: 100%;
