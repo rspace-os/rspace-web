@@ -347,22 +347,38 @@ var sketchDialog = {
   },
 
   /*
-   * Gallery images dropped but not yet drawn, as functions that are true
-   * while their node is still in the sketch, so Insert can wait for them.
+   * URLs of Gallery images dropped into the sketch whose download has not
+   * failed, so Insert can wait for every node showing one of them.
    */
-  pendingImageLoads: new Set(),
+  droppedImageUrls: new Set(),
 
   /*
-   * Resolves once every dropped Gallery image still in the sketch has been
-   * drawn, including any dropped while waiting, or after 15s so a stalled
-   * download cannot block Insert for good. Undone or deleted images do not
+   * True while a node in the sketch shows a dropped Gallery image without
+   * its pixels. It checks every node, so copies made by Duplicate, paste,
+   * undo or redo count as well as the dropped node.
+   */
+  hasUndrawnDroppedImage: function () {
+    var doc = context.ja && context.ja.view && context.ja.view.ia;
+    if (!doc || !doc.sa) {
+      return false;
+    }
+    // node ids are numbers; Zwibbler's getters throw for the string keys
+    return Object.keys(doc.sa).map(Number).some(function (id) {
+      return context.getNodeType(id) === "ImageNode" &&
+        sketchDialog.droppedImageUrls.has(context.getNodeProperty(id, "url")) &&
+        !sketchDialog.nodeImageReady(id);
+    });
+  },
+
+  /*
+   * Resolves once every node showing a dropped Gallery image has been
+   * drawn, including any added while waiting, or after 15s so a stalled
+   * download cannot block Insert for good. Undone or deleted nodes do not
    * count.
    */
   whenImagesDrawn: function () {
     return sketchDialog.pollUntil(function () {
-      return !Array.from(sketchDialog.pendingImageLoads).some(function (isInSketch) {
-        return isInSketch();
-      });
+      return !sketchDialog.hasUndrawnDroppedImage();
     }, 15000);
   },
 
@@ -477,7 +493,7 @@ var sketchDialog = {
           context.getNodeProperty(id, "url") === imageUrl;
       };
       // then centre it on the drop point; irreversible keeps adding it one undo step
-      sketchDialog.pendingImageLoads.add(isThisNode);
+      sketchDialog.droppedImageUrls.add(imageUrl);
       sketchDialog.loadImage(imageUrl).then(function (image) {
         return sketchDialog.whenPointerUp().then(function () {
           return image;
@@ -487,17 +503,17 @@ var sketchDialog = {
           context.beginTransaction();
           context.translateNode(id, -image.naturalWidth / 2, -image.naturalHeight / 2);
           context.commitIrreversibleTransaction();
-          return sketchDialog.pollUntil(function () {
-            return !isThisNode() || sketchDialog.nodeImageReady(id);
-          }, 5000);
         }
+      }, function (error) {
+        // nodes with an image that cannot load are never drawn, so do not wait for them
+        sketchDialog.droppedImageUrls.delete(imageUrl);
+        console.error(error);
       }).catch(function (error) {
         console.error(error);
       }).finally(function () {
         if (sketchDialog.pendingCentring[id] === token) {
           delete sketchDialog.pendingCentring[id];
         }
-        sketchDialog.pendingImageLoads.delete(isThisNode);
       });
       /** 
        * After adding gallery image to the sketch, the system will show the template 

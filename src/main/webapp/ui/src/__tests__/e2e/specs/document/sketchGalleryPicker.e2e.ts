@@ -49,6 +49,24 @@ function imageSize(page: Page, url: string) {
   }, url);
 }
 
+/** The RGBA value of the pixel at (x, y) in the image at src. */
+function pixelAt(page: Page, src: string, x: number, y: number) {
+  return page.evaluate(
+    async (point) => {
+      const image = new Image();
+      image.src = point.src;
+      await image.decode();
+      const canvas = document.createElement("canvas");
+      canvas.width = image.naturalWidth;
+      canvas.height = image.naturalHeight;
+      const context = canvas.getContext("2d");
+      context?.drawImage(image, 0, 0);
+      return Array.from(context?.getImageData(point.x, point.y, 1, 1).data ?? []);
+    },
+    { src, x, y },
+  );
+}
+
 async function clickTile(sketch: SketchDialogComponent, tile: Locator) {
   await sketch.openGalleryTab();
   await tile.click();
@@ -149,20 +167,7 @@ test.describe("Sketch tool Gallery picker", () => {
     // The saved picture is rendered on Insert, so it must show the dropped image, not an empty box. The fixture is
     // solid grey; the background copy covers 0..width, so this point, inside the drop, is grey only if it was drawn.
     const png = new URLSearchParams(saveRequests[0]).get("image") ?? "";
-    const pixel = await page.evaluate(
-      async ({ src, x, y }) => {
-        const image = new Image();
-        image.src = src;
-        await image.decode();
-        const canvas = document.createElement("canvas");
-        canvas.width = image.naturalWidth;
-        canvas.height = image.naturalHeight;
-        const context = canvas.getContext("2d");
-        context?.drawImage(image, 0, 0);
-        return Array.from(context?.getImageData(x, y, 1, 1).data ?? []);
-      },
-      { src: png, x: 300 + width / 2 - 10, y: 300 + height / 2 - 10 },
-    );
+    const pixel = await pixelAt(page, png, 300 + width / 2 - 10, 300 + height / 2 - 10);
     expect(pixel).toEqual([200, 200, 200, 255]);
   });
 
@@ -209,6 +214,52 @@ test.describe("Sketch tool Gallery picker", () => {
       release();
     }
   });
+
+  for (const [copiedWith, copyKeys] of [
+    ["Duplicate", ["Control+d"]],
+    ["copy and paste", ["Control+c", "Control+v"]],
+  ] as const) {
+    test(`As a user, Insert waits for a copy of a downloading Gallery image made with ${copiedWith}`, async ({
+      page,
+      pageWorkspace,
+    }) => {
+      const { sketch, tile, viewerUrl } = await openGalleryPicker(pageWorkspace);
+      const release = await holdRequests(page, viewerUrl);
+      try {
+        await clickTile(sketch, tile);
+        // Select the 100 x 20 placeholder by moving it (a click starts cropping).
+        await sketch.drag({ x: 350, y: 310 }, { x: 360, y: 310 });
+        const [original] = await sketch.imageNodes(viewerUrl);
+        for (const keys of copyKeys) await page.keyboard.press(keys);
+        await expect.poll(async () => (await sketch.imageNodes(viewerUrl)).length).toBe(2);
+        await sketch.deleteNode(original.id);
+        const copies = await sketch.imageNodes(viewerUrl);
+        expect(copies).toHaveLength(1);
+        expect(copies[0].id).not.toBe(original.id);
+
+        const saves: string[] = [];
+        page.on("request", (request) => {
+          if (isSave(request.url())) saves.push(request.url());
+        });
+        await sketch.insertButton.click();
+        // There is no event for "not sent"; give a premature save time to show up.
+        await page.waitForTimeout(1000);
+        expect(saves).toEqual([]);
+
+        const saved = page.waitForResponse((response) => isSave(response.url()));
+        release();
+        const params = new URLSearchParams((await saved).request().postData() ?? "");
+        await page.unroute(`**${viewerUrl}`);
+        const [copied] = imageNodesIn(params.get("annotations") ?? "", viewerUrl);
+        const { width, height } = await imageSize(page, viewerUrl);
+        // The background copy covers 0..width, so this corner of the copy is grey only if the copy was drawn.
+        const pixel = await pixelAt(page, params.get("image") ?? "", copied.x + width - 10, copied.y + height - 10);
+        expect(pixel).toEqual([200, 200, 200, 255]);
+      } finally {
+        release();
+      }
+    });
+  }
 
   test("As a user, Insert saves a resized Gallery image as soon as it is drawn", async ({ page, pageWorkspace }) => {
     const { sketch, tile, viewerUrl } = await openGalleryPicker(pageWorkspace);

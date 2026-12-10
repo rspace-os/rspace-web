@@ -5,6 +5,7 @@ export type SketchImageNode = { id: number; url: string; x: number; y: number; s
 type Zwibbler = {
   save(format: string): string;
   undo(): void;
+  deleteNode(id: number): void;
   beginTransaction(): void;
   createNode(type: string, properties: Record<string, unknown>): number;
   translateNode(id: number, x: number, y: number): void;
@@ -83,6 +84,12 @@ export class SketchDialogComponent {
     await this.iframe.evaluate((iframe: HTMLIFrameElement) => {
       (iframe.contentWindow as unknown as { context: Zwibbler }).context.undo();
     });
+  }
+
+  async deleteNode(id: number): Promise<void> {
+    await this.iframe.evaluate((iframe: HTMLIFrameElement, nodeId) => {
+      (iframe.contentWindow as unknown as { context: Zwibbler }).context.deleteNode(nodeId);
+    }, id);
   }
 
   /** Adds an image node with its top-left at (x, y), as a drawing tool would; returns its id. */
