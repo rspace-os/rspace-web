@@ -128,6 +128,19 @@ public class UserManagerImplTest extends BaseManagerMockTestCase {
   }
 
   @Test
+  public void revokeGlobalPiRoleAddsTheUserRoleToAPiWithoutIt() {
+    User pi = TestFactory.createAnyUserWithRole("pi", Role.PI_ROLE.getName());
+    when(roleDao.getRoleByName(Constants.PI_ROLE)).thenReturn(Role.PI_ROLE);
+    when(roleDao.getRoleByName(Constants.USER_ROLE)).thenReturn(Role.USER_ROLE);
+    when(userDao.save(pi)).thenReturn(pi);
+
+    userManager.revokeGlobalPiRole(pi);
+
+    assertFalse(pi.hasRole(Role.PI_ROLE));
+    assertTrue(pi.hasRole(Role.USER_ROLE));
+  }
+
+  @Test
   public void testGetUser() throws Exception {
     final User testData = new User("1");
     testData.getRoles().add(Role.USER_ROLE);
