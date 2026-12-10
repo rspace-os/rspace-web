@@ -8,6 +8,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.researchspace.admin.service.GroupUsageInfo;
 import com.researchspace.admin.service.SysadminGroupManager;
@@ -31,6 +33,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.ui.ExtendedModelMap;
 import org.springframework.ui.Model;
 
@@ -51,6 +54,16 @@ class SysadminGroupsControllerTest {
     assertThrows(AuthorizationException.class, () -> controller.setStorageAlertThreshold("100"));
 
     verifyNoInteractions(storageAlertManager);
+  }
+
+  @Test
+  void requestWithoutTheThresholdIsRejectedAndChangesNothing() throws Exception {
+    MockMvcBuilders.standaloneSetup(controller)
+        .build()
+        .perform(post("/system/groups/ajax/storageAlertThreshold"))
+        .andExpect(status().isBadRequest());
+
+    verifyNoInteractions(userManager, storageAlertManager);
   }
 
   @Test

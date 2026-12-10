@@ -68,8 +68,7 @@ public class SysadminGroupsController extends BaseController {
   @PostMapping("/ajax/storageAlertThreshold")
   @ResponseBody
   public AjaxReturnObject<String> setStorageAlertThreshold(
-      @RequestParam(value = "thresholdMb", required = false, defaultValue = "")
-          String thresholdMb) {
+      @RequestParam("thresholdMb") String thresholdMb) {
     User subject = userManager.getAuthenticatedUserInSession();
     assertUserIsSysAdmin(subject);
     try {
