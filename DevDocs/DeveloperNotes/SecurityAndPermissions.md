@@ -285,11 +285,19 @@ the change:
 transaction (which sees its own change) and publishes it when the
 transaction commits or rolls back. Keep the change and its notification in
 one transactional service call: a notification made outside the
-transaction that saves the change is published before the change commits. The affected users' next permission
-check, in any request and any realm, reloads their authorisation info. A
-change that is not reported this way is only seen once the cached entry
-expires (121 s after it was loaded). See the `AuthorizationCacheVersions`
-Javadoc for the exact rules and their limits (single JVM only).
+transaction that saves the change is published before the change commits.
+The affected users' next permission check, in any request and any realm,
+reloads their authorisation info. A change that is not reported this way
+is only seen once the cached entry expires (121 s after it was loaded).
+See the `AuthorizationCacheVersions` Javadoc for the exact rules and their
+limits (single JVM only).
+
+When Shiro denies a record permission, `PermissionUtils.checkPermissions`
+falls back to the record ACL, which reads the group memberships of the
+`User` it is given. A `User` taken from the HTTP session keeps the groups
+it was loaded with, so after a group membership change it can still grant
+access through that fallback. Export therefore loads the exporter with
+`UserManager.getUserByUsername(name, true)`.
 
 `refreshCacheIfNotified()` still tells the `getUserWithRefreshedPermissions`
 helpers to reload their `User`; permission checks no longer depend on it.
