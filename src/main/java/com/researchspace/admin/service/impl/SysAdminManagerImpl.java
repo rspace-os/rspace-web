@@ -6,14 +6,26 @@ import com.researchspace.admin.service.UserPublicInfoForUsageInfo;
 import com.researchspace.admin.service.UserUsageInfo;
 import com.researchspace.core.util.ISearchResults;
 import com.researchspace.core.util.SearchResultsImpl;
-import com.researchspace.dao.*;
+import com.researchspace.core.util.SortOrder;
+import com.researchspace.dao.CommunityDao;
+import com.researchspace.dao.DatabaseUsageByUserGroupByResult;
+import com.researchspace.dao.FileMetadataDao;
+import com.researchspace.dao.RecordDao;
+import com.researchspace.dao.UserDao;
 import com.researchspace.model.Community;
 import com.researchspace.model.PaginationCriteria;
 import com.researchspace.model.Role;
 import com.researchspace.model.User;
+import com.researchspace.model.dtos.UserSearchCriteria;
 import com.researchspace.model.sort.UserSort;
 import java.io.IOException;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -35,14 +47,9 @@ public class SysAdminManagerImpl extends AbstractSysadminMgr implements SysAdmin
     checkArgs(sysadmin, pgCrit);
 
     Community communityToLimitTo = null;
-    ISearchResults<User> commUsers = null;
     if (!sysadmin.hasRole(Role.SYSTEM_ROLE)) {
       communityToLimitTo = getCommunityForAdmin(sysadmin, communityToLimitTo);
       if (communityToLimitTo == null) {
-        return getEmptyUserUsageResults(pgCrit);
-      }
-      commUsers = getAllUsersInCommunity(communityToLimitTo);
-      if (commUsers.getHits() == 0) {
         return getEmptyUserUsageResults(pgCrit);
       }
     }
@@ -72,17 +79,20 @@ public class SysAdminManagerImpl extends AbstractSysadminMgr implements SysAdmin
       return createSearchResults(uui, userDBList);
     }
 
+    if (communityToLimitTo != null) {
+      return getUsageSortedPage(
+          userDao.listUsersInCommunity(communityToLimitTo.getId(), allResultsLike(pgCrit)), pgCrit);
+    }
+    if (hasFilters(pgCrit)) {
+      return getUsageSortedPage(userDao.searchUsers(allResultsLike(pgCrit)), pgCrit);
+    }
+
+    // Unfiltered sysadmin listing: the database sorts and pages the usage of every owner.
     if (sort == UserSort.FILE_USAGE) {
       // we need to get ordered paginated list by fileusage, then get user information for each user
-      Map<String, DatabaseUsageByUserGroupByResult> fileUsage;
-      long totalUsersWithFiles;
-      if (communityToLimitTo != null) {
-        totalUsersWithFiles = commUsers.getTotalHits();
-        fileUsage = fileDao.getTotalFileUsageForUsers(commUsers.getResults(), pgCrit);
-      } else {
-        totalUsersWithFiles = fileDao.getCountOfUsersWithFilesInFileSystem();
-        fileUsage = fileDao.getTotalFileUsageForAllUsers(pgCrit);
-      }
+      long totalUsersWithFiles = fileDao.getCountOfUsersWithFilesInFileSystem();
+      Map<String, DatabaseUsageByUserGroupByResult> fileUsage =
+          fileDao.getTotalFileUsageForAllUsers(pgCrit);
 
       List<User> users = getUsersInOrder(fileUsage.keySet());
       Map<String, DatabaseUsageByUserGroupByResult> recordCounts =
@@ -97,15 +107,9 @@ public class SysAdminManagerImpl extends AbstractSysadminMgr implements SysAdmin
     }
 
     // sort == UserSort.RECORD_COUNT
-    Map<String, DatabaseUsageByUserGroupByResult> recordCount;
-    long totalUsersWithRecords;
-    if (communityToLimitTo != null) {
-      recordCount = recordDao.getTotalRecordsForUsers(commUsers.getResults(), pgCrit);
-      totalUsersWithRecords = commUsers.getTotalHits();
-    } else {
-      recordCount = recordDao.getTotalRecordsForUsers(pgCrit);
-      totalUsersWithRecords = recordDao.getCountOfUsersWithRecords();
-    }
+    Map<String, DatabaseUsageByUserGroupByResult> recordCount =
+        recordDao.getTotalRecordsForUsers(pgCrit);
+    long totalUsersWithRecords = recordDao.getCountOfUsersWithRecords();
     List<User> users = getUsersInOrder(recordCount.keySet());
     Map<String, DatabaseUsageByUserGroupByResult> fileUsage =
         fileDao.getTotalFileUsageForUsers(users, pgCrit);
@@ -118,11 +122,57 @@ public class SysAdminManagerImpl extends AbstractSysadminMgr implements SysAdmin
         uui, pgCrit.getPageNumber().intValue(), totalUsersWithRecords, pgCrit.getResultsPerPage());
   }
 
-  private ISearchResults<User> getAllUsersInCommunity(Community comm) {
-    PaginationCriteria<User> pgCritTemp = new PaginationCriteria<>();
-    pgCritTemp.setGetAllResults();
-    ISearchResults<User> commUsers = userDao.listUsersInCommunity(comm.getId(), pgCritTemp);
-    return commUsers;
+  /**
+   * Sorts the given users by the requested usage figure and returns the requested page. The total
+   * is the number of users, so it matches the filtered list whatever the sort.
+   */
+  private ISearchResults<UserUsageInfo> getUsageSortedPage(
+      ISearchResults<User> filteredUsers, PaginationCriteria<User> pgCrit) {
+    List<User> users = filteredUsers.getResults();
+    if (users.isEmpty()) {
+      return getEmptyUserUsageResults(pgCrit);
+    }
+    PaginationCriteria<User> unpaged = allResultsLike(pgCrit);
+    Map<String, DatabaseUsageByUserGroupByResult> fileUsage =
+        fileDao.getTotalFileUsageForUsers(users, unpaged);
+    Map<String, DatabaseUsageByUserGroupByResult> recordCounts =
+        recordDao.getTotalRecordsForUsers(users, unpaged);
+
+    Comparator<UserUsageInfo> byUsage =
+        UserSort.fromRequest(pgCrit.getOrderBy()) == UserSort.FILE_USAGE
+            ? Comparator.comparing(UserUsageInfo::getFileUsage)
+            : Comparator.comparing(UserUsageInfo::getRecordCount);
+    if (pgCrit.getSortOrder() != SortOrder.ASC) {
+      byUsage = byUsage.reversed();
+    }
+    List<UserUsageInfo> page =
+        users.stream()
+            .map(
+                user ->
+                    setUserUsageInfoProperties(
+                        user,
+                        fileUsage.get(user.getUsername()),
+                        recordCounts.get(user.getUsername())))
+            .sorted(byUsage.thenComparing(info -> info.getUserInfo().getUsername()))
+            .skip(pgCrit.getFirstResultIndex())
+            .limit(pgCrit.getResultsPerPage())
+            .collect(Collectors.toList());
+    return new SearchResultsImpl<>(
+        page, pgCrit.getPageNumber().intValue(), users.size(), pgCrit.getResultsPerPage());
+  }
+
+  /** A copy of the request's search filters and sort order, without paging or a column sort. */
+  private PaginationCriteria<User> allResultsLike(PaginationCriteria<User> pgCrit) {
+    PaginationCriteria<User> allResults = new PaginationCriteria<>(User.class);
+    allResults.setGetAllResults();
+    allResults.setSearchCriteria(pgCrit.getSearchCriteria());
+    allResults.setSortOrder(pgCrit.getSortOrder() != null ? pgCrit.getSortOrder() : SortOrder.DESC);
+    return allResults;
+  }
+
+  private boolean hasFilters(PaginationCriteria<User> pgCrit) {
+    return pgCrit.getSearchCriteria() instanceof UserSearchCriteria searchCriteria
+        && searchCriteria.hasFilters();
   }
 
   private SearchResultsImpl<UserUsageInfo> getEmptyUserUsageResults(
