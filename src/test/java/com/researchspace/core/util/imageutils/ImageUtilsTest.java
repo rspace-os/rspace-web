@@ -378,7 +378,7 @@ public class ImageUtilsTest {
     ImageUtils.DecodedDataImage jpg =
         ImageUtils.decodeBase64DataImage("data:image/jpeg;base64," + base64);
     assertEquals("jpg", jpg.extension());
-    assertArrayEquals(Base64.decodeBase64(base64), jpg.bytes());
+    assertArrayEquals(pngBytes, jpg.bytes());
   }
 
   @Test
