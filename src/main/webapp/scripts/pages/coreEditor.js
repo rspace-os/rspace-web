@@ -637,11 +637,13 @@ function _retrieveQueriedMediaFileBasicInfos() {
   return jqxhr;
 }
 
-function updateMediaFileThumbnails() {
+/* $scope is optional; without it every image on the page is processed */
+function updateMediaFileThumbnails($scope) {
   // mark image links for latest version retrieval
   console.log('refreshing image links');
 
-  $('img.imageDropped').each(function () {
+  var $images = $scope ? $scope.find('img.imageDropped') : $('img.imageDropped');
+  $images.each(function () {
     var $imageThumbnail = $(this);
     var imageId = getImageIdFrom$Img($imageThumbnail);
     var revision = $imageThumbnail.data('rsrevision');
