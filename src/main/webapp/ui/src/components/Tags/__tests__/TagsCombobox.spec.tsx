@@ -91,6 +91,18 @@ describe("TagsCombobox (ontologies, paginated)", () => {
     await expect.element(pageObj.option("tag-000")).not.toBeInTheDocument();
   });
 
+  test("sends the filter with URL syntax characters as typed", async () => {
+    const requestedFilters: Array<string> = [];
+    worker.use(ontologyTagsHandler({ allTags: makeTags(50), pageSize: 40, requestedPositions, requestedFilters }));
+    render(<AddTag onSelection={vi.fn()} value={[]} enforceOntologies={false} />);
+    await pageObj.open();
+    await expect.element(pageObj.option("tag-000")).toBeVisible();
+
+    pageObj.filter("50% A&B #1");
+
+    await expect.poll(() => requestedFilters).toContain("50% A&B #1");
+  });
+
   test("loads the next page when scrolled near the end (List.onRowsRendered)", async () => {
     render(<AddTag onSelection={vi.fn()} value={[]} enforceOntologies={false} />);
     await pageObj.open();
