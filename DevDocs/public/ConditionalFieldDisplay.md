@@ -257,14 +257,15 @@ Use this part for the Inventory templates article.
     create the instrument, even if the template makes it mandatory. When you update an
     instrument, a mandatory field that was already empty when the instrument was loaded may stay
     empty, unless a rule hid it then and it is now shown. The Landing page may stay empty even
-    then. Removing the identifier that filled the Landing page also empties it, without error;
-    emptying a filled, shown, mandatory Landing page yourself is refused.
+    then. Emptying a filled, shown, mandatory Landing page yourself is refused.
+  - Deleting an instrument's identifier is a separate action from Save: use **Delete** on the
+    identifier while viewing the instrument, not while editing it. If the identifier filled the
+    Landing page with its address, deleting it empties the Landing page too, even when the
+    Landing page is mandatory.
   - Instrument **Save** now checks the instrument's template fields in the browser before
-    sending anything, as sample Save already did: mandatory fields that are shown, and the
-    format of dates, URIs and other values. Before, the server found these problems only after
-    Save. The checks match the server's, except that the browser does not know about removing
-    the Landing page's identifier in the same save, so it can ask for a Landing page the server
-    would let you leave empty. It never accepts one the server would refuse.
+    sending anything, as sample Save already did, with the same checks the server makes for a
+    save: mandatory fields that are shown, and the format of dates, URIs and other values.
+    Before, the server found these problems only after Save.
   - Samples and instruments: **Save** stays disabled while a hidden field's input has an
     error, such as an unfinished number or an impossible date. The message names the field and, usually, the field
     whose answer shows it: 'The field "{field}" is hidden but holds a value that cannot be
