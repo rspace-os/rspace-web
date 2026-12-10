@@ -41,10 +41,23 @@ export type RSpaceError = { message: string; response?: RSpaceErrorResponse };
 
 function Galaxy({ fieldId, recordId, attachedFileInfo }: GalaxyArgs) {
   const { t } = useTranslation("workspace");
-  // biome-ignore lint/suspicious/noExplicitAny: initial biome migration
-  (parent as any).tinymce.activeEditor?.on("galaxy-used", () => {
-    setDoUpload(true);
-  });
+  // subscribes to the TinyMCE editor, an external event source, once per dialog
+  useEffect(() => {
+    const editor = parent.tinymce.activeEditor;
+    const onGalaxyUsed = () => {
+      setDoUpload(true);
+      // lets the document page show the field's Galaxy workflows
+      parent.dispatchEvent(new CustomEvent("galaxy-used", { detail: { fieldId: editor?.id } }));
+    };
+    const stopListening = () => editor?.off("galaxy-used", onGalaxyUsed);
+    editor?.on("galaxy-used", onGalaxyUsed);
+    // TinyMCE closes the dialog by removing its iframe, which does not unmount this component
+    window.addEventListener("pagehide", stopListening);
+    return () => {
+      stopListening();
+      window.removeEventListener("pagehide", stopListening);
+    };
+  }, []);
 
   const sendDataToGalaxy = async () => {
     setHistoryId(null);

@@ -1,6 +1,6 @@
 import { act, cleanup, render } from "@testing-library/react";
 import { HttpResponse, http } from "msw/http";
-import { afterEach, beforeEach, describe, expect, type MockInstance, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, type MockInstance, onTestFinished, test, vi } from "vitest";
 import { worker } from "@/__tests__/browserMocks";
 import Galaxy, { type AttachedRecords } from "../Galaxy";
 import { GalaxyPage } from "./pageObjects/GalaxyPage";
@@ -12,6 +12,7 @@ import { GalaxyPage } from "./pageObjects/GalaxyPage";
 type EditorHost = { tinymce?: { activeEditor: typeof editor } };
 const galaxyUsedHandlers = new Set<() => void>();
 const editor = {
+  id: "rtf_1",
   on: (eventName: string, handler: () => void) => {
     if (eventName === "galaxy-used") galaxyUsedHandlers.add(handler);
   },
@@ -99,5 +100,23 @@ describe("Galaxy dialog", () => {
     await expect.element(galaxy.errorAlert).toBeVisible();
     await expect.element(galaxy.uploadProgress).not.toBeInTheDocument();
     expect(mceActions()).toEqual(expect.arrayContaining(["uploading-complete", "enableClose"]));
+  });
+
+  test("listens for the toolbar button once and stops when the dialog closes", async () => {
+    const pageNotifications: Array<unknown> = [];
+    const notePageNotification = (event: Event) => pageNotifications.push((event as CustomEvent).detail);
+    window.parent.addEventListener("galaxy-used", notePageNotification);
+    onTestFinished(() => window.parent.removeEventListener("galaxy-used", notePageNotification));
+    render(<Galaxy fieldId="1" recordId="2" attachedFileInfo={[attachment("first")]} />);
+    await expect.element(galaxy.server("galaxy eu server")).toBeVisible();
+    await galaxy.selectFirstRow();
+    await expect.poll(() => mceActions().at(-1)).toBe("data-selected");
+
+    expect(galaxyUsedHandlers.size).toBe(1);
+    await clickGalaxyToolbarButton();
+    expect(pageNotifications).toEqual([{ fieldId: "rtf_1" }]);
+
+    window.dispatchEvent(new PageTransitionEvent("pagehide"));
+    expect(galaxyUsedHandlers.size).toBe(0);
   });
 });

@@ -8,19 +8,18 @@ import Galaxy, { type AttachedRecords } from "../Galaxy";
 
 const mockAxios = new MockAdapter(axios);
 // simulating the actual events fired in plugin.min.js code for galaxy upload button
+const galaxyUsedHandlers = new Set<() => void>();
 const activeEditorMock = {
-  storedEventName: "",
-  storedFunction: () => {},
-  // eslint-disable-next-line @typescript-eslint/no-empty-object-type
-  // biome-ignore lint/complexity/noBannedTypes: initial biome migration
-  on: function (eventName: string, targetFunction: () => {}) {
-    this.storedEventName = eventName;
-    this.storedFunction = targetFunction;
+  on: (eventName: string, handler: () => void) => {
+    if (eventName === "galaxy-used") galaxyUsedHandlers.add(handler);
+  },
+  off: (eventName: string, handler: () => void) => {
+    if (eventName === "galaxy-used") galaxyUsedHandlers.delete(handler);
   },
   // eslint-disable-next-line @typescript-eslint/require-await
-  handleEvent: async function (eventName: string) {
-    if (eventName === this.storedEventName) {
-      this.storedFunction();
+  handleEvent: async (eventName: string) => {
+    if (eventName === "galaxy-used") {
+      for (const handler of galaxyUsedHandlers) handler();
     }
   },
 };
