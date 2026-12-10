@@ -269,7 +269,7 @@ public class RecordSharingDaoTest extends BaseDaoTestCase {
   }
 
   @Test
-  public void sharedTagMetaDataUsesAtMostThreeStatementsWithoutLoadingEntities() {
+  public void sharedTagMetaDataUsesThreeStatementsWithoutLoadingEntities() {
     User sharee = createAndSaveUserIfNotExists(CoreTestUtils.getRandomName(10));
     Group grp = TestFactory.createAnyGroup(user, sharee);
     grp.setUniqueName(CoreTestUtils.getRandomName(8));
@@ -286,11 +286,10 @@ public class RecordSharingDaoTest extends BaseDaoTestCase {
     stats.setStatisticsEnabled(true);
     try {
       assertThat(rShareDao.getTagsMetaDataForRecordsSharedWithUser(sharee, "tag")).hasSize(20);
-      long statements = stats.getPrepareStatementCount();
-      assertTrue(
-          statements >= 1 && statements <= 3,
-          "one sharee id lookup and one projection per taggable type at most, but was "
-              + statements);
+      assertEquals(
+          3,
+          stats.getPrepareStatementCount(),
+          "one sharee id lookup and one projection per taggable type");
       assertEquals(0, stats.getEntityLoadCount());
     } finally {
       stats.setStatisticsEnabled(wasEnabled);
@@ -310,8 +309,7 @@ public class RecordSharingDaoTest extends BaseDaoTestCase {
     Record viaGroup = saveAndShare(user, grp);
     saveAndShare(user, other);
     saveAndShare(sharee, grp);
-    Record orphaned = saveAndShare(user, other);
-    orphanShareesOf(orphaned);
+    pointSharesAtUnknownSharee(saveAndShare(user, other));
     flush();
 
     assertThat(rShareDao.getSharedRecordsWithUser(sharee))
@@ -345,7 +343,7 @@ public class RecordSharingDaoTest extends BaseDaoTestCase {
     StructuredDocument viaGroup = shareOntology(ontologyForm, user, grp, "group");
     shareOntology(ontologyForm, user, other, "other");
     shareOntology(ontologyForm, sharee, grp, "own");
-    orphanShareesOf(shareOntology(ontologyForm, user, other, "orphan"));
+    pointSharesAtUnknownSharee(shareOntology(ontologyForm, user, other, "unknown sharee"));
     flush();
 
     assertThat(rShareDao.getTextDataFromOntologiesSharedWithUser(sharee))
@@ -374,8 +372,11 @@ public class RecordSharingDaoTest extends BaseDaoTestCase {
     return doc;
   }
 
-  /** sharee_id has no foreign key, so a share can outlive its user or group. */
-  private void orphanShareesOf(Record shared) {
+  /**
+   * Points the shares of {@code shared} at an id no user or group has (sharee_id has no foreign
+   * key). Documents that such shares are not returned; not a check against the old join.
+   */
+  private void pointSharesAtUnknownSharee(Record shared) {
     flush();
     sessionFactory
         .getCurrentSession()
