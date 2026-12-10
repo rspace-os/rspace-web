@@ -104,7 +104,7 @@ public class WorkspaceControllerPlainJunitTest {
     when(inputValidator.validateAndGetErrorList(any(), any()))
         .thenReturn(ErrorList.of("search term too short"));
 
-    saveSettings(new String[] {"global"}, new String[] {"*abc"}, session);
+    saveSettings(new String[] {"name"}, new String[] {"*abc"}, session);
 
     WorkspaceListingConfig stored = (WorkspaceListingConfig) session.getAttribute(SETTINGS_KEY);
     assertThat(stored.getSrchOptions()).containsExactly("global");
