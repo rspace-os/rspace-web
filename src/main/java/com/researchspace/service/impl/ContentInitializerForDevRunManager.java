@@ -87,6 +87,10 @@ public class ContentInitializerForDevRunManager extends AbstractContentInitializ
 
   @Override
   protected void addCustomForms(User u) {
+    if (addProductionBuiltIns) {
+      ensureForms(u);
+      return;
+    }
     List<RSForm> forms = formDao.getAll();
     boolean alreadyCreated =
         forms.stream().filter(t -> t.getName().equals(EXPERIMENT_FORM_NAME)).findAny().isPresent();
@@ -119,23 +123,23 @@ public class ContentInitializerForDevRunManager extends AbstractContentInitializ
   }
 
   /**
-   * Adds each missing form: run's Experiment and Selenium, then the production built-ins. Returns
-   * all forms, including the ones it created.
+   * Adds each missing form: the production built-ins first, so Experiment is the production form,
+   * then run's Experiment and Selenium. Returns all forms, including the ones it created.
    */
   private List<RSForm> ensureForms(User u) {
     List<RSForm> forms = new ArrayList<>(formDao.getAll());
     Set<String> names =
         forms.stream().filter(RSForm::isCurrent).map(RSForm::getName).collect(Collectors.toSet());
+    for (IBuiltinContent builtin : newBuiltInForms()) {
+      if (names.add(builtin.getBuiltinName())) {
+        forms.add(createBuiltInForm(builtin, u));
+      }
+    }
     if (names.add(EXPERIMENT_FORM_NAME)) {
       forms.add(createExperimentForm(u));
     }
     if (names.add(SELENIUM_FORM_NAME)) {
       forms.add(createSeleniumForm(u));
-    }
-    for (IBuiltinContent builtin : newBuiltInForms()) {
-      if (names.add(builtin.getBuiltinName())) {
-        forms.add(createBuiltInForm(builtin, u));
-      }
     }
     return forms;
   }
@@ -255,8 +259,8 @@ public class ContentInitializerForDevRunManager extends AbstractContentInitializ
       addChild(projectFolder, lab2, u);
       contentInitialiserUtils.delayForUniqueCreationTime();
 
-      // Only one field include.
-      List<Long> fieldIds = List.of(structuredDocument2.getFields().get(0).getId());
+      // Only one field include: the first text field, which holds the example text.
+      List<Long> fieldIds = List.of(structuredDocument2.getTextFields().get(0).getId());
       recordMgr.createTemplateFromDocument(
           structuredDocument2.getId(), fieldIds, u, "DemoTemplate");
 

@@ -5,9 +5,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.researchspace.dao.FormDao;
 import com.researchspace.model.PaginationCriteria;
 import com.researchspace.model.User;
+import com.researchspace.model.field.Field;
+import com.researchspace.model.field.FieldType;
 import com.researchspace.model.inventory.SampleTemplate;
 import com.researchspace.model.record.BaseRecord;
 import com.researchspace.model.record.RSForm;
+import com.researchspace.model.record.StructuredDocument;
 import com.researchspace.testutils.RealTransactionSpringTestBase;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -145,6 +148,62 @@ public class ContentInitializerBuiltInsIT extends RealTransactionSpringTestBase 
             hidden.forEach(
                 f -> {
                   RSForm managed = formDaoBean.get(f.getId());
+                  managed.setCurrent(true);
+                  formDaoBean.save(managed);
+                });
+          });
+    }
+  }
+
+  private List<RSForm> currentForms(String name) {
+    return formDaoBean.getAll().stream()
+        .filter(f -> f.isCurrent() && name.equals(f.getName()))
+        .collect(Collectors.toList());
+  }
+
+  @Test
+  public void dbWithoutExperimentGetsProductionExperimentAndFilledDemoTemplate() throws Exception {
+    initNewUser();
+    // Simulates a fresh DB: no Experiment form yet.
+    List<Long> hidden =
+        doInTransaction(
+            () -> {
+              List<RSForm> experiment = currentForms("Experiment");
+              experiment.forEach(f -> f.setCurrent(false));
+              experiment.forEach(formDaoBean::save);
+              return experiment.stream().map(RSForm::getId).collect(Collectors.toList());
+            });
+    try {
+      User user = initNewUser();
+
+      doInTransaction(
+          () -> {
+            List<RSForm> experiment = currentForms("Experiment");
+            assertThat(experiment).hasSize(1);
+            assertThat(experiment.get(0).getFieldForms().stream().map(f -> f.getType()))
+                .contains(FieldType.DATE);
+            StructuredDocument demo =
+                folderDao.getChildren(folderDao.getTemplateFolderForUser(user)).stream()
+                    .filter(r -> "DemoTemplate".equals(r.getName()))
+                    .map(r -> (StructuredDocument) r)
+                    .findFirst()
+                    .orElseThrow();
+            assertThat(demo.getTextFields().stream().map(Field::getFieldData))
+                .anyMatch(data -> data != null && !data.isBlank());
+          });
+    } finally {
+      // Leave the shared test DB with only the original Experiment form current.
+      doInTransaction(
+          () -> {
+            currentForms("Experiment")
+                .forEach(
+                    f -> {
+                      f.setCurrent(false);
+                      formDaoBean.save(f);
+                    });
+            hidden.forEach(
+                id -> {
+                  RSForm managed = formDaoBean.get(id);
                   managed.setCurrent(true);
                   formDaoBean.save(managed);
                 });
