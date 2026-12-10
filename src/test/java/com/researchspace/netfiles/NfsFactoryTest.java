@@ -22,12 +22,14 @@ import com.researchspace.service.aws.S3Utilities;
 import com.researchspace.service.aws.impl.S3UtilitiesFactory;
 import java.util.Arrays;
 import java.util.EnumSet;
+import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mockito;
 import org.springframework.test.util.ReflectionTestUtils;
 
@@ -221,20 +223,37 @@ public class NfsFactoryTest {
   }
 
   @ParameterizedTest
-  @CsvSource({
-    "report.txt, NONE",
-    "/report.txt, ONE MORE",
-    // a path starting with the home is read as it is, unless two slashes precede it
-    "/tempZone/home/alice/report.txt, ONE",
-    "//tempZone/home/alice/report.txt, MORE"
-  })
-  public void iRodsMatchesTheSpellingsItOpensAsOneObject(String path, String expectedSpellings) {
+  @ValueSource(strings = {"report.txt", "/report.txt", "//tempZone/home/alice/report.txt"})
+  public void iRodsOpensEverySpellingAsOneObject(String path) {
     testFileSystem.setClientType(NfsClientType.IRODS);
     testFileSystem.setUrl("irods.example.com");
     testFileSystem.setClientOption(NfsFileSystemOption.IRODS_HOME_DIR, "/tempZone/home/alice");
 
     assertEquals(
-        spellings(expectedSpellings), factory.spellingsOfTheSameFile(testFileSystem, path));
+        EnumSet.allOf(LeadingSlashes.class), factory.spellingsOfTheSameFile(testFileSystem, path));
+  }
+
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "playwright-test/clip.flv",
+        "//playwright-test/clip.flv",
+        "tempZone/home/alice/playwright-test/clip.flv",
+        "/tempZone/home/alice/playwright-test/clip.flv"
+      })
+  public void iRodsMatchesAPathWithAndWithoutTheHome(String path) {
+    testFileSystem.setClientType(NfsClientType.IRODS);
+    testFileSystem.setClientOption(NfsFileSystemOption.IRODS_HOME_DIR, "/tempZone/home/alice/");
+
+    assertEquals(
+        List.of("/tempZone/home/alice/playwright-test/clip.flv", "/playwright-test/clip.flv"),
+        NfsFactory.pathsOfTheSameFile(testFileSystem, path));
+  }
+
+  @Test
+  public void elsewhereOnlyThePathItselfIsMatched() {
+    testFileSystem.setClientType(NfsClientType.SFTP);
+    assertEquals(List.of("/a/b.txt"), NfsFactory.pathsOfTheSameFile(testFileSystem, "/a/b.txt"));
   }
 
   @Test

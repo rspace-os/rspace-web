@@ -20,6 +20,7 @@ import com.researchspace.netfiles.NfsClient;
 import com.researchspace.netfiles.NfsFactory;
 import com.researchspace.netfiles.WritableNfsClient;
 import com.researchspace.netfiles.WriteAttribution;
+import com.researchspace.netfiles.irods.JargonFacade;
 import com.researchspace.properties.IPropertyHolder;
 import com.researchspace.service.BaseRecordManager;
 import com.researchspace.service.ExternalStorageManager;
@@ -452,21 +453,18 @@ public class FilestoreWriteManagerImpl implements FilestoreWriteManager {
   }
 
   /**
-   * Resolves an absolute path on the filestore's underlying filesystem. iRODS filestores require
-   * the {@code IRODS_HOME_DIR} prefix to be applied; other backends use the filestore's stored path
-   * verbatim.
+   * Resolves an absolute path on the filestore's underlying filesystem. iRODS filestores read their
+   * path as browsing and downloads do ({@link JargonFacade#absoluteIrodsPath}); other backends use
+   * the filestore's stored path verbatim.
    */
   private String resolveAbsoluteFilestorePath(NfsFileStore filestore) {
     String filestorePath = filestore.getPath() == null ? "" : filestore.getPath();
     String irodsHome =
         filestore.getFileSystem().getClientOption(NfsFileSystemOption.IRODS_HOME_DIR);
-    if (StringUtils.isBlank(irodsHome) || filestorePath.startsWith(irodsHome)) {
+    if (StringUtils.isBlank(irodsHome)) {
       return filestorePath;
     }
-    if (StringUtils.endsWith(irodsHome, "/") && StringUtils.startsWith(filestorePath, "/")) {
-      return StringUtils.stripEnd(irodsHome, "/") + filestorePath;
-    }
-    return irodsHome + filestorePath;
+    return JargonFacade.absoluteIrodsPath(filestorePath, irodsHome);
   }
 
   /** Inlined equivalent of {@code BaseApiController.throwBindExceptionIfErrors}. */
