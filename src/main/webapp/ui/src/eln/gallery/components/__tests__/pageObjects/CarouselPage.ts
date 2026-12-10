@@ -26,6 +26,20 @@ export class CarouselPage {
     return this.pdfDocuments()[documentIndex]?.querySelectorAll(".react-pdf__Page").length ?? 0;
   }
 
+  /** The page numbers of the react-pdf pages mounted in the nth mounted PDF preview. */
+  mountedPageNumbers(documentIndex: number): Array<number> {
+    return Array.from(
+      this.pdfDocuments()[documentIndex]?.querySelectorAll<HTMLElement>(".react-pdf__Page") ?? [],
+      (pageElement) => Number(pageElement.dataset.pageNumber),
+    );
+  }
+
+  /** Scrolls whichever ancestors scroll the nth mounted PDF preview until its last page slot is in view. */
+  scrollToLastPage(documentIndex: number): void {
+    const slots = this.pdfDocuments()[documentIndex]?.querySelectorAll("[data-page-slot]");
+    slots?.item(slots.length - 1).scrollIntoView();
+  }
+
   /**
    * Gives IntersectionObserver time to deliver its initial callbacks and React
    * time to commit any pages they mount, before asserting that none did.
