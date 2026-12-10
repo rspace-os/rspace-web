@@ -14,17 +14,20 @@ type PageSize = { width: number; height: number };
 const FALLBACK_PAGE_SIZE: PageSize = { width: 612, height: 792 };
 
 /*
- * Pages within a viewport of the scroll container's visible area are mounted,
- * so the next page is usually painted before it scrolls into view.
+ * The closest ancestor that clips the pages and scrolls them. An ancestor that
+ * is set to scroll but has grown to fit the pages clips nothing, so the search
+ * carries on past it. When no ancestor overflows, as with a short document,
+ * the closest scrollable one is used.
  */
-const ROOT_MARGIN = "100% 0px";
-
 function findScrollContainer(element: HTMLElement): HTMLElement | null {
+  let closestScrollable: HTMLElement | null = null;
   for (let node = element.parentElement; node; node = node.parentElement) {
     const { overflowY } = window.getComputedStyle(node);
-    if (overflowY === "auto" || overflowY === "scroll") return node;
+    if (overflowY !== "auto" && overflowY !== "scroll") continue;
+    if (node.scrollHeight > node.clientHeight) return node;
+    closestScrollable ??= node;
   }
-  return null;
+  return closestScrollable;
 }
 
 type WindowedPdfDocumentProps = {
@@ -48,29 +51,59 @@ function WindowedPages({ file, scale, width }: WindowedPdfDocumentProps): React.
   React.useEffect(() => {
     const container = pagesRef.current;
     if (!container) return;
-    const pageNumberBySlot = new Map<Element, number>();
-    const observer = new IntersectionObserver(
-      (entries) => {
-        setNearbyPages((previous) => {
-          const next = new Set(previous);
-          for (const entry of entries) {
-            const pageNumber = pageNumberBySlot.get(entry.target);
-            if (pageNumber === undefined) continue;
-            if (entry.isIntersecting) next.add(pageNumber);
-            else next.delete(pageNumber);
-          }
-          // keeps the same set when membership is unchanged, so the slots do not re-render
-          if (next.size === previous.size && [...next].every((pageNumber) => previous.has(pageNumber))) return previous;
-          return next;
-        });
-      },
-      { root: findScrollContainer(container), rootMargin: ROOT_MARGIN },
-    );
-    Array.from(container.children).forEach((slot, index) => {
-      pageNumberBySlot.set(slot, index + 1);
-      observer.observe(slot);
-    });
-    return () => observer.disconnect();
+    const slots = Array.from(container.children);
+    const pageNumberBySlot = new Map(slots.map((slot, index) => [slot, index + 1]));
+
+    function updateNearbyPages(entries: Array<IntersectionObserverEntry>) {
+      setNearbyPages((previous) => {
+        const next = new Set(previous);
+        for (const entry of entries) {
+          const pageNumber = pageNumberBySlot.get(entry.target);
+          if (pageNumber === undefined) continue;
+          if (entry.isIntersecting) next.add(pageNumber);
+          else next.delete(pageNumber);
+        }
+        // keeps the same set when membership is unchanged, so the slots do not re-render
+        if (next.size === previous.size && [...next].every((pageNumber) => previous.has(pageNumber))) return previous;
+        return next;
+      });
+    }
+
+    /*
+     * Pages within one scroll container height above or below its visible
+     * area are mounted, so the next page is usually painted before it scrolls
+     * into view. The margin is in pixels because rootMargin resolves
+     * percentages against the root's width, even for the top and bottom.
+     * Zooming, resizing and showing a hidden preview can change which
+     * ancestor scrolls and how tall it is, so both are checked again whenever
+     * the pages or that ancestor resize.
+     */
+    let intersectionObserver: IntersectionObserver | null = null;
+    let observedRoot: HTMLElement | null = null;
+    let observedHeight = 0;
+    const observeFromScrollContainer = () => {
+      const root = findScrollContainer(container);
+      const height = root?.clientHeight ?? window.innerHeight;
+      if (intersectionObserver && root === observedRoot && height === observedHeight) return;
+      if (root !== observedRoot) {
+        if (observedRoot) resizeObserver.unobserve(observedRoot);
+        if (root) resizeObserver.observe(root);
+      }
+      observedRoot = root;
+      observedHeight = height;
+      intersectionObserver?.disconnect();
+      intersectionObserver = new IntersectionObserver(updateNearbyPages, { root, rootMargin: `${height}px 0px` });
+      for (const slot of slots) intersectionObserver.observe(slot);
+    };
+    const resizeObserver = new ResizeObserver(observeFromScrollContainer);
+    resizeObserver.observe(container);
+    observeFromScrollContainer();
+    window.addEventListener("resize", observeFromScrollContainer);
+    return () => {
+      window.removeEventListener("resize", observeFromScrollContainer);
+      resizeObserver.disconnect();
+      intersectionObserver?.disconnect();
+    };
   }, [numPages]);
 
   const recordPageSize: PageProps["onLoadSuccess"] = ({ pageNumber, originalWidth, originalHeight }) => {
@@ -138,14 +171,10 @@ function WindowedPages({ file, scale, width }: WindowedPdfDocumentProps): React.
 
 /**
  * Renders a PDF as a vertical stack of pages, but only mounts the pages that
- * are in or near the visible area of the closest scrollable ancestor. Every
+ * are in or near the visible area of the ancestor that scrolls them. Every
  * other page is an empty placeholder of the same size, so the scroll height
  * matches the full document and scrolling does not jump as pages mount and
  * unmount.
- *
- * The closest scrollable ancestor must have a constrained height. If it grows
- * to fit its content instead, every page counts as visible and all of them
- * mount, losing the windowing.
  */
 export default function WindowedPdfDocument(props: WindowedPdfDocumentProps): React.ReactNode {
   // Remount on a new file so page sizes and visibility do not carry over.

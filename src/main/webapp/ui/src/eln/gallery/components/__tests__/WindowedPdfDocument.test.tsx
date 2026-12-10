@@ -82,6 +82,35 @@ class ControllableIntersectionObserver {
   }
 }
 
+class ControllableResizeObserver {
+  static latest: ControllableResizeObserver | null = null;
+
+  constructor(private readonly callback: ResizeObserverCallback) {
+    ControllableResizeObserver.latest = this;
+  }
+
+  observe(): void {}
+
+  unobserve(): void {}
+
+  disconnect(): void {}
+
+  report(): void {
+    act(() => {
+      this.callback([], this as unknown as ResizeObserver);
+    });
+  }
+}
+
+// jsdom does no layout, so a test sets the sizes that decide which ancestor scrolls.
+function setScrollSize(
+  element: HTMLElement,
+  { clientHeight, scrollHeight }: { clientHeight: number; scrollHeight: number },
+) {
+  Object.defineProperty(element, "clientHeight", { configurable: true, value: clientHeight });
+  Object.defineProperty(element, "scrollHeight", { configurable: true, value: scrollHeight });
+}
+
 async function observerForAllPages(): Promise<ControllableIntersectionObserver> {
   await waitFor(() => expect(ControllableIntersectionObserver.latest?.targets).toHaveLength(PAGE_COUNT));
   return ControllableIntersectionObserver.latest as ControllableIntersectionObserver;
@@ -93,7 +122,9 @@ function renderedPages(): Array<HTMLElement> {
 
 beforeEach(() => {
   ControllableIntersectionObserver.latest = null;
+  ControllableResizeObserver.latest = null;
   vi.stubGlobal("IntersectionObserver", ControllableIntersectionObserver);
+  vi.stubGlobal("ResizeObserver", ControllableResizeObserver);
 });
 
 afterEach(() => {
@@ -146,6 +177,37 @@ describe("WindowedPdfDocument", () => {
     const observer = await observerForAllPages();
 
     expect(observer.options.root).toBe(screen.getByRole("region", { name: "viewer" }));
+  });
+
+  test("measures nearness against an outer scroll container when the closer one grows to fit the pages", async () => {
+    render(
+      <section aria-label="listing" style={{ overflowY: "auto" }}>
+        <section aria-label="preview" style={{ overflowY: "auto" }}>
+          <WindowedPdfDocument file="/long.pdf" scale={1} />
+        </section>
+      </section>,
+    );
+    await observerForAllPages();
+    setScrollSize(screen.getByRole("region", { name: "preview" }), { clientHeight: 160_000, scrollHeight: 160_000 });
+    setScrollSize(screen.getByRole("region", { name: "listing" }), { clientHeight: 500, scrollHeight: 160_000 });
+
+    ControllableResizeObserver.latest?.report();
+
+    expect(ControllableIntersectionObserver.latest?.options.root).toBe(screen.getByRole("region", { name: "listing" }));
+  });
+
+  test("mounts pages within one scroll container height, measured in pixels", async () => {
+    render(
+      <section aria-label="viewer" style={{ overflowY: "auto" }}>
+        <WindowedPdfDocument file="/long.pdf" scale={1} />
+      </section>,
+    );
+    await observerForAllPages();
+    setScrollSize(screen.getByRole("region", { name: "viewer" }), { clientHeight: 450, scrollHeight: 160_000 });
+
+    ControllableResizeObserver.latest?.report();
+
+    expect(ControllableIntersectionObserver.latest?.options.rootMargin).toBe("450px 0px");
   });
 
   test("reserves the size of unmounted pages from the first page, scaled by zoom", async () => {
