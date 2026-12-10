@@ -7,7 +7,7 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import MockAdapter from "axios-mock-adapter";
 import { I18nextProvider } from "react-i18next";
-import { stubAppChrome, type VisibleTabs } from "@/__tests__/helpers/appChrome";
+import { stubAppChrome, uiNavigationData, type VisibleTabs } from "@/__tests__/helpers/appChrome";
 import { createTestI18n } from "@/__tests__/helpers/createTestI18n";
 import axios from "@/common/axios";
 import useWebSocketNotifications from "@/hooks/websockets/useWebSocketNotifications";
@@ -125,6 +125,25 @@ describe("App Bar", () => {
     );
     const account = await screen.findByRole("button", { name: "Account Menu user user (u)" });
     expect(account).toHaveTextContent("u");
+  });
+
+  test("account name omits the initial when the avatar shows a profile photo", async () => {
+    const body = uiNavigationData();
+    mockAxios.reset();
+    stubAppChrome(mockAxios);
+    // replaces the handler stubAppChrome registered for the same URL
+    mockAxios.onGet("/api/v1/userDetails/uiNavigationData").reply(200, {
+      ...body,
+      userDetails: { ...body.userDetails, profileImgSrc: "/public/profile" },
+    });
+    mockAxios.onAny().reply(200, {});
+    const i18n = await createTestI18n({ common }, "common");
+    render(
+      <I18nextProvider i18n={i18n}>
+        <SimplePageWithAppBar variant="page" />
+      </I18nextProvider>,
+    );
+    expect(await screen.findByRole("button", { name: "Account Menu user user" })).toBeInTheDocument();
   });
 
   test("When the user avatar is clicked, a menu should appear with profile and logout options", async () => {

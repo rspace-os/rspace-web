@@ -874,7 +874,8 @@ export default interface Resources {
     "appBar": {
       "aboutRSpace": "About RSpace",
       "accountMenu": "Account Menu",
-      "accountMenuAccessible": "{label} {name} ({initials})",
+      "accountMenuAccessible": "Account Menu {name} ({initials})",
+      "accountMenuNamed": "Account Menu {name}",
       "apps": "Apps",
       "brandingAlt": "branding",
       "closeSidebar": "close sidebar",

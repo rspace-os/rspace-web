@@ -209,9 +209,11 @@ const StyledAvatar = ({
 const DynamicAvatar = ({
   uiNavigationData,
   size,
+  onImageError,
 }: {
   uiNavigationData: FetchingData.Fetched<UiNavigationData>;
   size?: "small";
+  onImageError?: (src: string) => void;
 }) => {
   return FetchingData.match(uiNavigationData, {
     loading: () => (
@@ -252,6 +254,7 @@ const DynamicAvatar = ({
           {...(profileImgSrc !== null
             ? {
                 src: profileImgSrc,
+                slotProps: { img: { onError: () => onImageError?.(profileImgSrc) } },
               }
             : {})}
         >
@@ -356,6 +359,7 @@ function GalleryAppBar({
     setAppMenuAnchorEl(null);
   }
   const [accountMenuAnchorEl, setAccountMenuAnchorEl] = React.useState<null | HTMLElement>(null);
+  const [failedProfileImgSrc, setFailedProfileImgSrc] = React.useState<string | null>(null);
   const [aboutDialogOpen, setAboutDialogOpen] = React.useState(false);
   const leftClipId = React.useId();
   const rightClipId = React.useId();
@@ -675,17 +679,25 @@ function GalleryAppBar({
                 onClick={(event) => {
                   setAccountMenuAnchorEl(event.currentTarget);
                 }}
-                icon={<DynamicAvatar uiNavigationData={uiNavigationData} size="small" />}
+                icon={
+                  <DynamicAvatar
+                    uiNavigationData={uiNavigationData}
+                    size="small"
+                    onImageError={setFailedProfileImgSrc}
+                  />
+                }
                 title={t("appBar.accountMenu")}
                 ariaLabel={FetchingData.match(uiNavigationData, {
                   loading: () => t("appBar.accountMenu"),
                   error: () => t("appBar.accountMenu"),
-                  success: ({ userDetails: { fullName } }) =>
-                    t("appBar.accountMenuAccessible", {
-                      label: t("appBar.accountMenu"),
-                      name: fullName,
-                      initials: fullName[0],
-                    }),
+                  // Announce the initial only when the avatar shows it as a letter.
+                  success: ({ operatedAs, userDetails: { fullName, profileImgSrc } }) =>
+                    !operatedAs && (profileImgSrc === null || profileImgSrc === failedProfileImgSrc)
+                      ? t("appBar.accountMenuAccessible", {
+                          name: fullName,
+                          initials: fullName[0],
+                        })
+                      : t("appBar.accountMenuNamed", { name: fullName }),
                 })}
                 id="account-menu-button"
                 aria-haspopup="menu"
