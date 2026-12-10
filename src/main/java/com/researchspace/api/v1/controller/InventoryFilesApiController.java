@@ -4,6 +4,7 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.researchspace.api.v1.InventoryFilesApi;
 import com.researchspace.api.v1.model.ApiInventoryFile;
+import com.researchspace.core.util.jsonserialisers.IntegralNumberModule;
 import com.researchspace.files.service.FileStore;
 import com.researchspace.model.FileProperty;
 import com.researchspace.model.User;
@@ -95,7 +96,9 @@ public class InventoryFilesApiController extends BaseApiInventoryController
     @Override
     public ApiInventoryFilePost convert(String source) {
       try {
-        return new ObjectMapper().readValue(source, ApiInventoryFilePost.class);
+        return new ObjectMapper()
+            .registerModule(new IntegralNumberModule())
+            .readValue(source, ApiInventoryFilePost.class);
       } catch (IOException e) {
         throw new RuntimeException(e);
       }
@@ -111,7 +114,9 @@ public class InventoryFilesApiController extends BaseApiInventoryController
     @Override
     public ApiInventoryFileImageRequest convert(String source) {
       try {
-        return new ObjectMapper().readValue(source, ApiInventoryFileImageRequest.class);
+        return new ObjectMapper()
+            .registerModule(new IntegralNumberModule())
+            .readValue(source, ApiInventoryFileImageRequest.class);
       } catch (IOException e) {
         throw new RuntimeException(e);
       }
