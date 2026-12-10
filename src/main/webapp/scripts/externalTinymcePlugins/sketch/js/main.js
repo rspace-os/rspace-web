@@ -133,11 +133,7 @@ var sketchDialog = {
 
     $("#delete-template").on("click", function (e) {
       $(this).prop("disabled", true);
-      $("input[type=checkbox][name=template-input]:checked").each(function () {
-        var templateIndex = $(this).attr('id').split('-')[1];
-        $("#div-" + templateIndex).remove();
-        localStorage.removeItem("template-" + templateIndex);
-      });
+      sketchDialog.deleteSelectedTemplates();
     });
 
     $('input[type=radio][name=template-radio-item]').on('change', function () {
@@ -174,10 +170,22 @@ var sketchDialog = {
       });
     });
 
+    sketchDialog.loadTemplates();
+  },
+
+  loadTemplates: function () {
     sketchDialog.listTemplates(function (templates, error) {
       for (var i = 0; i < templates.length; i++) {
-        sketchDialog.addTemplate(templates[i], i);
+        sketchDialog.addTemplate(templates[i].data, templates[i].index);
       }
+    });
+  },
+
+  deleteSelectedTemplates: function () {
+    $("input[type=checkbox][name=template-input]:checked").each(function () {
+      var templateIndex = $(this).attr('id').split('-')[1];
+      $("#div-" + templateIndex).remove();
+      localStorage.removeItem("template-" + templateIndex);
     });
   },
 
@@ -192,13 +200,17 @@ var sketchDialog = {
 	 * 
 	 */
   calculateNextIndex: function () {
-    var templateKeys = [];
-    for (var key in localStorage) {
-      if (key.indexOf("template") !== -1) {
-        templateKeys.push(key);
+    var nextIndex = 0;
+    for (var i = 0; i < localStorage.length; i++) {
+      var key = localStorage.key(i);
+      if (key.indexOf("template-") === 0) {
+        var index = parseInt(key.substring("template-".length), 10);
+        if (index >= nextIndex) {
+          nextIndex = index + 1;
+        }
       }
     }
-    return templateKeys.length === 0 ? 0 : (parseInt(templateKeys[templateKeys.length - 1].split('-')[1]) + 1);
+    return nextIndex;
   },
 
   addImageAsBackgroundNode: function (src) {
@@ -387,15 +399,17 @@ var sketchDialog = {
 	 *
 	 * doneFn: a function to call when done. 
 	 *
-	 * In the successful case, the first parameter is the list of templates and the second is null.
+	 * In the successful case, the first parameter is the list of templates, each
+	 * {index, data} with the index of its storage key, and the second is null.
 	 *
 	 * Otherwise, make the second parameter an error message.
 	 */
   listTemplates: function (doneFn) {
     var templates = [];
     for (var i = 0; i < localStorage.length; i++) {
-      if (localStorage.key(i).indexOf("template-") === 0) {
-        templates.push(localStorage.getItem(localStorage.key(i)));
+      var key = localStorage.key(i);
+      if (key.indexOf("template-") === 0) {
+        templates.push({ index: key.substring("template-".length), data: localStorage.getItem(key) });
       }
     }
     // console.log(templates);
