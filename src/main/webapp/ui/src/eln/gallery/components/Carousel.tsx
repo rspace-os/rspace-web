@@ -266,11 +266,13 @@ const Preview = React.memo(function Preview({
       });
   }, [fileVersion]);
 
-  // conversion is expensive, so only the visible file is converted; aspose.enabled may load late
-  const asposePdf = useAsposePdfQuery(file, {
-    enabled:
-      visible && canPreviewAsImage(file).isError && canPreviewAsPdf(file).isError && canPreviewWithAspose(file).isOk,
-  });
+  // aspose.enabled may load late
+  const asposeEligible =
+    canPreviewAsImage(file).isError && canPreviewAsPdf(file).isError && canPreviewWithAspose(file).isOk;
+  // conversion is expensive, so only the visible file is converted
+  const asposeQuery = useAsposePdfQuery(file, { enabled: visible && asposeEligible });
+  // a disabled query still returns cached data, which a pinned version sharing the live file's key must not show
+  const asposePdf = asposeEligible ? asposeQuery : { isLoading: false, data: undefined };
 
   function onDocumentLoadSuccess({ numPages: nextNumPages }: { numPages: number }): void {
     setNumPages(nextNumPages);
