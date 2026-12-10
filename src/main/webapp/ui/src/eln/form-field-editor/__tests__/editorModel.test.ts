@@ -10,6 +10,7 @@ import {
   newField,
   removeOption,
   renameOption,
+  sameFields,
   toSaveItem,
 } from "../editorModel";
 import type { FormFieldEditorItem } from "../formFieldsApi";
@@ -90,6 +91,17 @@ describe("fromServer and toSaveItem", () => {
 
     expect(field).toMatchObject({ min: "09:00", max: "17:30", defaultValue: "" });
     expect(toSaveItem(field).source).toEqual({ name: "Field", mandatory: true, ...source });
+  });
+
+  it("send a stored time with seconds back unchanged until its value or format changes", () => {
+    // the time inputs show HH:mm, so the seconds would be lost on the way through them
+    const source = { timeFormat: "HH:mm:ss", minValue: "14:30:45", maxValue: "", defaultValue: "" };
+    const field = fromServer(item("Time", source));
+
+    expect(field).toMatchObject({ min: "14:30" });
+    expect(toSaveItem(field).source).toEqual({ name: "Field", mandatory: true, ...source });
+    expect(toSaveItem({ ...field, min: "15:00" } as EditorField).source).toMatchObject({ minValue: "15:00:00" });
+    expect(toSaveItem({ ...field, format: "HH:mm" } as EditorField).source).toMatchObject({ minValue: "14:30" });
   });
 
   it("keep a stored date the editor cannot read, and send it back unchanged", () => {
@@ -292,5 +304,16 @@ describe("fieldProblems", () => {
     expect(fieldProblems({ ...date, max: "2026-01-01", defaultValue: "2026-02-01" })).toEqual({
       defaultValue: "aboveMax",
     });
+  });
+});
+
+describe("sameFields", () => {
+  it("matches number settings the server writes back in its own form, and no others", () => {
+    const number = (defaultNumberValue: string, minNumberValue: string) =>
+      fromServer(item("Number", { minNumberValue, maxNumberValue: "", decimalPlaces: "2", defaultNumberValue }));
+
+    expect(sameFields([number("5", "1")], [number("5.0", "1.0")])).toBe(true);
+    expect(sameFields([number("5", "1")], [number("6.0", "1.0")])).toBe(false);
+    expect(sameFields([number("5", "")], [number("5.0", "0.0")])).toBe(false);
   });
 });
