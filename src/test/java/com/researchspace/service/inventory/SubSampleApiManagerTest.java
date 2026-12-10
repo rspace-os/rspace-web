@@ -49,6 +49,7 @@ import com.researchspace.model.events.InventoryDeleteEvent;
 import com.researchspace.model.events.InventoryEditingEvent;
 import com.researchspace.model.events.InventoryMoveEvent;
 import com.researchspace.model.inventory.ContainerLocation;
+import com.researchspace.model.inventory.InventoryFile;
 import com.researchspace.model.inventory.Sample;
 import com.researchspace.model.inventory.SampleEntity;
 import com.researchspace.model.inventory.SubSample;
@@ -68,6 +69,7 @@ import java.io.IOException;
 import java.math.BigDecimal;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.ToLongFunction;
@@ -160,7 +162,7 @@ public class SubSampleApiManagerTest extends SpringTransactionalTest {
   }
 
   @Test
-  public void subSampleListLoadsParentSampleFieldsInFixedStatements() throws IOException {
+  public void subSampleListLoadsParentSampleFieldsInFixedStatements() throws Exception {
     ListingCounts fiveSamples = listSubSamplesAfterAddingComplexSamples(5, 5);
     ListingCounts tenSamples = listSubSamplesAfterAddingComplexSamples(5, 10);
 
@@ -198,17 +200,18 @@ public class SubSampleApiManagerTest extends SpringTransactionalTest {
   }
 
   /**
-   * Adds complex samples (one subsample each, with a link field, a link extra field and a Gallery
-   * file in the attachment field) until the user has {@code totalSamples}, then lists the
-   * subsamples with Hibernate statistics on.
+   * Adds complex samples (one subsample each, with a link field and a link extra field) until the
+   * user has {@code totalSamples}, then lists the subsamples with Hibernate statistics on. Each
+   * sample's attachment field held a file that was then replaced; the current file is, in turn, an
+   * upload with no Gallery link, a Gallery document or a Gallery image.
    */
   private ListingCounts listSubSamplesAfterAddingComplexSamples(int toAdd, int totalSamples)
-      throws IOException {
+      throws Exception {
     int fieldCount = findComplexSampleTemplate(testUser).getActiveFields().size() + 1;
     for (int i = 0; i < toAdd; i++) {
       Long sampleId = createComplexSampleForUser(testUser).getId();
       addLinkFields(sampleId);
-      attachGalleryFile(sampleId);
+      attachReplacedFile(sampleId, totalSamples - toAdd + i);
     }
     sessionFactory.getCurrentSession().flush();
     clearSessionAndEvictAll();
@@ -235,8 +238,12 @@ public class SubSampleApiManagerTest extends SpringTransactionalTest {
                     .anySatisfy(f -> assertNotNull(f.getDefinition()))
                     .anySatisfy(
                         f -> {
+                          InventoryFile expected = currentAttachments.get(sample.getId());
                           assertNotNull(f.getAttachment());
-                          assertNotNull(f.getAttachment().getMediaFileGlobalId());
+                          assertEquals(expected.getId(), f.getAttachment().getId());
+                          assertEquals(
+                              expected.getMediaFileGlobalIdentifier(),
+                              f.getAttachment().getMediaFileGlobalId());
                         });
                 assertThat(sample.getExtraFields())
                     .hasSize(2)
@@ -262,6 +269,23 @@ public class SubSampleApiManagerTest extends SpringTransactionalTest {
 
   private void attachGalleryFile(Long sampleId) throws IOException {
     addGalleryFileToInventoryItem(attachmentFieldOf(sampleId).getOid(), testUser);
+  }
+
+  /** Current attachment of each sample added by {@link #attachReplacedFile}, by sample id. */
+  private final Map<Long, InventoryFile> currentAttachments = new HashMap<>();
+
+  private void attachReplacedFile(Long sampleId, int shape) throws Exception {
+    GlobalIdentifier fieldOid = attachmentFieldOf(sampleId).getOid();
+    addGalleryFileToInventoryItem(fieldOid, testUser);
+    InventoryFile current =
+        switch (shape % 3) {
+          case 0 -> addFileAttachmentToInventoryItem(fieldOid, testUser);
+          case 1 ->
+              inventoryFileApiMgr.attachGalleryFileToInventoryRecord(
+                  fieldOid, addDocumentToGallery(testUser).getOid(), testUser);
+          default -> addGalleryFileToInventoryItem(fieldOid, testUser);
+        };
+    currentAttachments.put(sampleId, current);
   }
 
   private InventoryAttachmentField attachmentFieldOf(Long sampleId) {
