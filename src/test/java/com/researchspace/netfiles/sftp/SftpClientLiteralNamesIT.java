@@ -3,12 +3,15 @@ package com.researchspace.netfiles.sftp;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.params.provider.Arguments.arguments;
 
+import com.jcraft.jsch.ChannelSftp;
+import com.jcraft.jsch.SftpException;
 import com.researchspace.netfiles.NfsException;
 import com.researchspace.netfiles.NfsFileDetails;
 import com.researchspace.netfiles.NfsFileTreeNode;
@@ -18,17 +21,26 @@ import com.researchspace.netfiles.NfsTarget;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
 import java.util.stream.Stream;
+import org.apache.sshd.common.config.keys.KeyUtils;
+import org.apache.sshd.common.config.keys.PublicKeyEntry;
+import org.apache.sshd.common.file.virtualfs.VirtualFileSystemFactory;
+import org.apache.sshd.server.SshServer;
+import org.apache.sshd.server.keyprovider.SimpleGeneratorHostKeyProvider;
+import org.apache.sshd.sftp.server.SftpSubsystemFactory;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
-import org.testcontainers.containers.GenericContainer;
 
 /** JSch reads *, ? and \ in a path as a pattern, so these names need a real server to prove. */
 class SftpClientLiteralNamesIT {
@@ -36,61 +48,66 @@ class SftpClientLiteralNamesIT {
   private static final String USER = "tester";
   private static final String PASSWORD = "testerpass";
 
-  private static final String SEED =
-      """
-      set -e
-      cd /home/tester/up
-      mkdir -p case1 case2 case5 case6 case7 case8 case11 case12 plain/sub
-      mkdir -p 'case3/data?' 'case4/data?' case4/data1 'case9/d*r' case9/dxr 'case10/d\\r'
-      printf literal-star > 'case1/a*b'
-      printf literal-star > 'case2/a*b'
-      printf sibling > case2/axb
-      printf backslash > 'case5/a\\b'
-      printf plain > case5/ab
-      printf only-sibling > case6/axb
-      printf backslash-alone > 'case7/a\\b'
-      printf literal-question > 'case8/a?b'
-      printf sibling > case8/axb
-      printf trailing-backslash > 'case11/end\\'
-      printf backslash-star > 'case12/a\\*b'
-      printf plain-file > plain/file.txt
-      for d in 'case3/data?' 'case4/data?' 'case9/d*r' 'case10/d\\r' plain/sub; do
-        printf inner > "$d/inner.txt"
-      done
-      printf other > case4/data1/other.txt
-      printf other > case9/dxr/other.txt
-      chown -R 1001:1001 .
-      """;
+  @TempDir static Path root;
 
-  private static GenericContainer<?> server;
+  private static SshServer server;
   private static String hostKey;
 
   private SftpClient client;
 
   @BeforeAll
   static void startServer() throws Exception {
-    server =
-        new GenericContainer<>("atmoz/sftp:alpine")
-            .withCommand(USER + ":" + PASSWORD + ":1001:1001:up")
-            .withExposedPorts(22);
+    seed(root.resolve("up"));
+    SimpleGeneratorHostKeyProvider hostKeys = new SimpleGeneratorHostKeyProvider();
+    hostKeys.setAlgorithm(KeyUtils.EC_ALGORITHM);
+    server = SshServer.setUpDefaultServer();
+    server.setHost("localhost");
+    server.setPort(0);
+    server.setKeyPairProvider(hostKeys);
+    server.setPasswordAuthenticator(
+        (user, password, session) -> USER.equals(user) && PASSWORD.equals(password));
+    server.setSubsystemFactories(List.of(new SftpSubsystemFactory()));
+    server.setFileSystemFactory(new VirtualFileSystemFactory(root));
     server.start();
-    assertEquals(0, server.execInContainer("sh", "-c", SEED).getExitCode());
-    hostKey =
-        server
-            .execInContainer("cut", "-d", " ", "-f2", "/etc/ssh/ssh_host_ed25519_key.pub")
-            .getStdout()
-            .trim();
+    String publicKey =
+        PublicKeyEntry.toString(hostKeys.loadKeys(null).iterator().next().getPublic());
+    hostKey = publicKey.split(" ")[1];
+  }
+
+  private static void seed(Path up) throws IOException {
+    write(up.resolve("case1/a*b"), "literal-star");
+    write(up.resolve("case2/a*b"), "literal-star");
+    write(up.resolve("case2/axb"), "sibling");
+    write(up.resolve("case4/data1/other.txt"), "other");
+    write(up.resolve("case5/a\\b"), "backslash");
+    write(up.resolve("case5/ab"), "plain");
+    write(up.resolve("case6/axb"), "only-sibling");
+    write(up.resolve("case7/a\\b"), "backslash-alone");
+    write(up.resolve("case8/a?b"), "literal-question");
+    write(up.resolve("case8/axb"), "sibling");
+    write(up.resolve("case9/dxr/other.txt"), "other");
+    write(up.resolve("case11/end\\"), "trailing-backslash");
+    write(up.resolve("case12/a\\*b"), "backslash-star");
+    write(up.resolve("plain/file.txt"), "plain-file");
+    for (String folder :
+        List.of("case3/data?", "case4/data?", "case9/d*r", "case10/d\\r", "plain/sub")) {
+      write(up.resolve(folder).resolve("inner.txt"), "inner");
+    }
+  }
+
+  private static void write(Path file, String content) throws IOException {
+    Files.createDirectories(file.getParent());
+    Files.writeString(file, content);
   }
 
   @AfterAll
-  static void stopServer() {
+  static void stopServer() throws IOException {
     server.stop();
   }
 
   @BeforeEach
   void logIn() {
-    String serverUrl = server.getHost() + ":" + server.getMappedPort(22);
-    client = new SftpClient(USER, PASSWORD, serverUrl, hostKey);
+    client = new SftpClient(USER, PASSWORD, "localhost:" + server.getPort(), hostKey);
   }
 
   @AfterEach
@@ -130,7 +147,10 @@ class SftpClientLiteralNamesIT {
   void aRemovedFileIsNotFoundDespiteAMatchingSibling() {
     NfsTarget removed = new NfsTarget("/up/case6/a*b");
 
-    assertThrows(NfsException.class, () -> client.queryNfsFileForDownload(removed));
+    NfsException notFound =
+        assertThrows(NfsException.class, () -> client.queryNfsFileForDownload(removed));
+    SftpException cause = assertInstanceOf(SftpException.class, notFound.getCause());
+    assertEquals(ChannelSftp.SSH_FX_NO_SUCH_FILE, cause.id);
     assertNull(client.queryForNfsFile(removed));
   }
 
