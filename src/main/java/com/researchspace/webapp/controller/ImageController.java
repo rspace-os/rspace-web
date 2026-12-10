@@ -320,14 +320,15 @@ public class ImageController extends BaseController {
         return streamImage(working.get(), responseContentType, response, preventCaching);
       }
       if (ecatImage.getWorkingImage() != null) {
-        return blobResponse(id, EcatImage::getWorkingImage, responseContentType);
+        return blobResponse(id, EcatImage::getWorkingImage, responseContentType, preventCaching);
       }
       Optional<InputStream> thumbnail = openImageFile(ecatImage.getThumbnailImageFP());
       if (thumbnail.isPresent()) {
         return streamImage(thumbnail.get(), responseContentType, response, preventCaching);
       }
       if (ecatImage.getImageThumbnailed() != null) {
-        return blobResponse(id, EcatImage::getImageThumbnailed, responseContentType);
+        return blobResponse(
+            id, EcatImage::getImageThumbnailed, responseContentType, preventCaching);
       }
     }
 
@@ -379,11 +380,17 @@ public class ImageController extends BaseController {
   /**
    * Reloads the image with its blob bytes, so the lazy blob is read inside the manager's
    * transaction, and returns the blob chosen by {@code blob}.
+   *
+   * @param preventCaching whether the response is sent with {@code Cache-Control: no-store}; false
+   *     keeps a cache policy the caller already set
    */
   private ResponseEntity<byte[]> blobResponse(
-      long id, Function<EcatImage, ImageBlob> blob, MediaType contentType) {
+      long id, Function<EcatImage, ImageBlob> blob, MediaType contentType, boolean preventCaching) {
     final HttpHeaders headers = new HttpHeaders();
     ResponseHeaders.setContentTypeAndPreventSniffing(headers, contentType);
+    if (preventCaching) {
+      headers.setCacheControl(CacheControl.noStore());
+    }
     ImageBlob imageBlob = blob.apply(recordManager.getEcatImage(id, true));
     if (imageBlob == null) {
       log.error("Image blob for image {} is no longer available", id);
