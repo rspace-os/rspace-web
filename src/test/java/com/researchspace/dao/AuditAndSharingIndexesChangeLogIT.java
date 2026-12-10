@@ -7,10 +7,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import com.researchspace.testutils.RealTransactionSpringTestBase;
 import java.sql.Connection;
-import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.List;
-import java.util.stream.Collectors;
 import liquibase.change.core.RawSQLChange;
 import liquibase.changelog.ChangeLogParameters;
 import liquibase.changelog.ChangeSet;
@@ -92,19 +90,22 @@ class AuditAndSharingIndexesChangeLogIT extends RealTransactionSpringTestBase {
   }
 
   @Test
-  void missingTableOrColumnFailsInsteadOfBeingMarkedRan() throws Exception {
+  void missingTableOrColumnFailsInsteadOfBeingMarkedRan() {
     JdbcTemplate jdbc = new JdbcTemplate(dataSource);
     assertThrows(
         MigrationFailedException.class,
         () -> runOnFixture(null, "SubSampleNote_AUD", "Rsdev2040MissingTable"));
-    assertThrows(
-        MigrationFailedException.class,
-        () ->
-            runOnFixture(
-                "create table " + FIXTURE + " (id bigint, REV int, primary key (id, REV))",
-                "SubSampleNote_AUD",
-                FIXTURE));
-    jdbc.execute("drop table if exists " + FIXTURE);
+    try {
+      assertThrows(
+          MigrationFailedException.class,
+          () ->
+              runOnFixture(
+                  "create table " + FIXTURE + " (id bigint, REV int, primary key (id, REV))",
+                  "SubSampleNote_AUD",
+                  FIXTURE));
+    } finally {
+      jdbc.execute("drop table if exists " + FIXTURE);
+    }
   }
 
   /** Runs the changeset for {@code table} against {@code target}, created by {@code ddl}. */
@@ -147,7 +148,7 @@ class AuditAndSharingIndexesChangeLogIT extends RealTransactionSpringTestBase {
   }
 
   /** Each index on {@code table} as its comma-separated columns in key order. */
-  private static List<String> indexesOn(JdbcTemplate jdbc, String table) throws SQLException {
+  private static List<String> indexesOn(JdbcTemplate jdbc, String table) {
     List<String> indexes =
         jdbc.queryForList(
             "select group_concat(column_name order by seq_in_index) from"
@@ -156,6 +157,6 @@ class AuditAndSharingIndexesChangeLogIT extends RealTransactionSpringTestBase {
             String.class,
             table);
     assertFalse(indexes.isEmpty(), table);
-    return indexes.stream().collect(Collectors.toList());
+    return indexes;
   }
 }
