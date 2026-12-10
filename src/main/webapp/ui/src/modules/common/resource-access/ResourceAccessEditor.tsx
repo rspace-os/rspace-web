@@ -35,7 +35,7 @@ import {
 import type { AccessDocument, ResourceAccessAssignment } from "./domain";
 import { accessDocument } from "./domain";
 import { GranteePicker } from "./GranteePicker";
-import type { AccessMutationFactories, AccessResource } from "./resourceAccess";
+import type { AccessMutationFactories, AccessReplacementVariables, AccessResource } from "./resourceAccess";
 
 /** The server's cap on user and group assignments per resource; the audience row does not count. */
 const NAMED_ASSIGNMENT_LIMIT = 100;
@@ -194,16 +194,11 @@ function ResourceAccessEditorSession({
   });
   const save = useMutation({
     ...saveOptions,
-    mutationFn: ({
-      id,
-      data,
-      headers,
-    }: {
-      id: number;
-      data: { assignments: { granteeKey: string; role: string }[] };
-      headers: { "If-Match": string };
-    }) => resource.replaceAccess(id, data, headers).then(accessDocument),
+    mutationFn: ({ id, data, headers }: AccessReplacementVariables) =>
+      resource.replaceAccess(id, data, headers).then(accessDocument),
   });
+  // Recovery merges into the draft captured when it started, so the draft stays frozen until the merge lands.
+  const busy = save.isPending || recovery === "refreshing";
 
   const leaveOptions = mutationOptions.leaveAccess(queryClient, {
     mutation: {
@@ -338,6 +333,7 @@ function ResourceAccessEditorSession({
     return (
       <RoleMenu
         row={row}
+        label={roleLabel(row.assignment.role)}
         roles={rolesFor(row)}
         // A row staged for removal keeps its role visible but frozen until it is restored.
         disabled={row.status === "removed" || !row.assignment.grantee.available}
@@ -361,7 +357,7 @@ function ResourceAccessEditorSession({
 
   return (
     <TooltipProvider>
-      <fieldset disabled={save.isPending} className="min-w-0 space-y-4 overflow-x-clip">
+      <fieldset disabled={busy} className="min-w-0 space-y-4 overflow-x-clip">
         <DirtyNavigationGuard dirty={dirty} />
         {inherited ? (
           <Alert>
@@ -492,7 +488,7 @@ function ResourceAccessEditorSession({
               type="button"
               variant="outline"
               className="rounded-sm"
-              disabled={!dirty || save.isPending}
+              disabled={!dirty || busy}
               onClick={() => {
                 setEditing(startedFrom(access.data));
                 setAnnouncement(t("resourceAccess.cancelled"));
