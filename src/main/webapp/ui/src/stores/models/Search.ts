@@ -88,7 +88,10 @@ export const getViewGroup = (view: SearchView): "dynamic" | "cache" | "static" =
     [() => true, "static"],
   ])(view);
 
-const prepareRecordsForBulkApi = (records: Array<InventoryRecord>, opts?: { forceDelete?: boolean }) =>
+const prepareRecordsForBulkApi = (
+  records: Array<InventoryRecord>,
+  opts?: { forceDelete?: boolean; owner?: { username: Username } },
+) =>
   records.map((record) => ({
     id: record.id,
     type: record.type,
@@ -916,14 +919,7 @@ export default class Search implements SearchInterface {
   }
 
   async transferRecords(username: Username, records: Array<InventoryRecord>): Promise<void> {
-    const { peopleStore } = getRootStore();
     this.setProcessingContextActions(true);
-
-    const newOwner = await peopleStore.getUser(username);
-    records.forEach((r) => {
-      if (newOwner) r.owner = newOwner;
-    });
-
     try {
       const { data } = await showToastWhilstPending(
         i18n.t("inventory:search.actions.transfer.inProgress"),
@@ -933,7 +929,7 @@ export default class Search implements SearchInterface {
             record: Record<string, unknown> & { globalId: GlobalId };
           }>;
           errorCount: number;
-        }>(prepareRecordsForBulkApi(records), "CHANGE_OWNER", true),
+        }>(prepareRecordsForBulkApi(records, { owner: { username } }), "CHANGE_OWNER", true),
       );
 
       const factory = this.factory.newFactory();
