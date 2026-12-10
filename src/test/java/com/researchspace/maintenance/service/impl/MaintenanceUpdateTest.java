@@ -55,4 +55,14 @@ class MaintenanceUpdateTest {
         () -> manager.updateScheduledMaintenance(patch, admin));
     verify(dao, never()).save(any());
   }
+
+  @Test
+  void noMaintenancePlaceholderIsNeverSaved() {
+    when(admin.hasRole(Role.SYSTEM_ROLE)).thenReturn(true);
+
+    assertThrows(
+        IllegalArgumentException.class,
+        () -> manager.saveScheduledMaintenance(ScheduledMaintenance.NULL, admin));
+    verify(dao, never()).save(any());
+  }
 }
