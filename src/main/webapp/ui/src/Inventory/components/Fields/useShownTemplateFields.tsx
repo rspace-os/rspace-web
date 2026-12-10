@@ -32,7 +32,9 @@ type Settled = { session: string; typed: string };
  * state. They leave the page, except that one whose value is invalid stays
  * mounted but hidden, so the text the user typed, which a number input or a
  * date or time picker holds only in itself, is there to correct or clear when
- * the field is shown again; it counts as an error again once shown.
+ * the field is shown again; it counts as an error again once shown. A link
+ * field with an edit not yet applied stays mounted but hidden in the same way,
+ * because its editor holds that edit only in itself.
  *
  * Only what is rendered and announced waits: the record's own `isFieldHidden`,
  * which saving and mandatory checks read, always follows the current values.
@@ -48,7 +50,7 @@ type Settled = { session: string; typed: string };
  *    visibility at once; the pending update is dropped, as it is on unmount.
  *
  * Hosts render `renderedFields`, wrapping each with `wrapField`, which tracks
- * focus and hides the fields kept for their invalid text, and report errors
+ * focus and hides the fields kept for their invalid text or unapplied link edit, and report errors
  * through the returned `onErrorStateChange`. A field that the
  * values hide but focus keeps on screen is not mandatory and reports no error;
  * `hiddenByValues` tells hosts which fields those are.
@@ -125,7 +127,9 @@ export default function useShownTemplateFields(
 
   const renderedHidden = settledHidden.filter((field) => field !== focused);
   const shownFields = fields.filter((field) => !renderedHidden.includes(field));
-  const renderedFields = fields.filter((field) => !renderedHidden.includes(field) || field.error);
+  const renderedFields = fields.filter(
+    (field) => !renderedHidden.includes(field) || field.error || field.linkEditInProgress,
+  );
   const hiddenNames = renderedHidden.map((field) => field.name);
   // the values say these are hidden even while they are still on screen, so they no longer count as errors
   const errorFreeNames = [...new Set([...hidden.map((field) => field.name), ...hiddenNames])];

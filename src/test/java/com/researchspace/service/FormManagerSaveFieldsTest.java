@@ -13,11 +13,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.researchspace.api.v1.controller.FormTemplatesCommon.AttachmentFieldPost;
 import com.researchspace.api.v1.controller.FormTemplatesCommon.ChoiceFieldPost;
+import com.researchspace.api.v1.controller.FormTemplatesCommon.DateFieldPost;
 import com.researchspace.api.v1.controller.FormTemplatesCommon.FormFieldPost;
 import com.researchspace.api.v1.controller.FormTemplatesCommon.NumberFieldPost;
 import com.researchspace.api.v1.controller.FormTemplatesCommon.RadioFieldPost;
 import com.researchspace.api.v1.controller.FormTemplatesCommon.ReferenceFieldPost;
 import com.researchspace.api.v1.controller.FormTemplatesCommon.StringFieldPost;
+import com.researchspace.api.v1.controller.FormTemplatesCommon.TimeFieldPost;
 import com.researchspace.api.v1.controller.FormTemplatesCommon.UriFieldPost;
 import com.researchspace.model.User;
 import com.researchspace.model.dtos.AbstractFormFieldDTO;
@@ -35,12 +37,14 @@ import com.researchspace.model.dtos.StringFieldDTO;
 import com.researchspace.model.dtos.TextFieldDTO;
 import com.researchspace.model.dtos.TimeFieldDTO;
 import com.researchspace.model.dtos.UriFieldDTO;
+import com.researchspace.model.field.DateFieldForm;
 import com.researchspace.model.field.ErrorList;
 import com.researchspace.model.field.Field;
 import com.researchspace.model.field.FieldForm;
 import com.researchspace.model.field.FieldType;
 import com.researchspace.model.field.RadioFieldForm;
 import com.researchspace.model.field.StringFieldForm;
+import com.researchspace.model.field.TimeFieldForm;
 import com.researchspace.model.field.rule.ConditionOperator;
 import com.researchspace.model.field.rule.FieldDisplayRule;
 import com.researchspace.model.record.CopyIndependentFormAndFieldFormPolicy;
@@ -50,7 +54,10 @@ import com.researchspace.model.record.StructuredDocument;
 import com.researchspace.service.impl.RecordEditorTracker;
 import com.researchspace.session.UserSessionTracker;
 import com.researchspace.testutils.SpringTransactionalTest;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.List;
 import java.util.UUID;
 import org.apache.shiro.authz.AuthorizationException;
@@ -641,6 +648,75 @@ public class FormManagerSaveFieldsTest extends SpringTransactionalTest {
         recordMgr.createNewStructuredDocument(
             folderMgr.getRootFolderForUser(user).getId(), form.getId(), user);
     assertFalse(doc.isAllFieldsValid());
+  }
+
+  @Test
+  public void aNewFieldReplacingADeletedFieldOfTheSameTypeIsReturned() {
+    RSForm form = formWith(string("old"));
+
+    // the deleted and the new field share type, position and modification time
+    RSForm saved =
+        formMgr.saveFields(form.getId(), List.of(item(null, null, null, string("new"))), user);
+
+    assertThat(activeFields(saved)).extracting(FieldForm::getName).containsExactly("new");
+  }
+
+  @Test
+  public void conflictingRadioAndChoiceNamesAreValidatedAsPersisted() {
+    RSForm form = formMgr.create(user);
+    String tooLong = "n".repeat(AbstractFormFieldDTO.MAX_NAME_LENGTH + 1);
+    RadioFieldDTO<RadioFieldForm> radio = radio("valid", YES_NO);
+    radio.setName(tooLong);
+    ChoiceFieldDTO<?> choice =
+        new ChoiceFieldDTO<>("fieldChoices=a&fieldChoices=b", "no", "", "valid", false);
+    choice.setName(tooLong);
+
+    for (AbstractFormFieldDTO<?> source : List.of(radio, choice)) {
+      FormFieldsValidationException e =
+          assertThrows(
+              FormFieldsValidationException.class,
+              () ->
+                  formMgr.saveFields(form.getId(), List.of(item(null, null, null, source)), user));
+      assertThat(e.getErrors())
+          .anySatisfy(msg -> assertThat(msg).contains("cannot be greater than 50 characters"));
+    }
+  }
+
+  @Test
+  public void aRuleOnlyEditorSaveKeepsDateAndTimeInstantsStoredThroughTheApi() {
+    long noon =
+        LocalDate.of(2024, 3, 21)
+            .atTime(12, 0)
+            .atZone(ZoneId.systemDefault())
+            .toInstant()
+            .toEpochMilli();
+    DateFieldPost date = apiField(new DateFieldPost(), "date");
+    date.setMin(new Date(noon));
+    date.setDefaultValue(new Date(noon + 3_600_000));
+    TimeFieldPost time = apiField(new TimeFieldPost(), "time");
+    // a time of day on a later day, as the API stores the raw value
+    long timeValue = 3 * 86_400_000L + 37_800_000L + 12_345L;
+    time.setDefaultValue(timeValue);
+    RSForm form = formMgr.createForm(definition(radioPost("GMO?", newKey()), date, time), user);
+    List<FormFieldSaveItem> edited = current(form);
+    String gmoKey = edited.get(0).getFieldKey();
+    edited.get(1).setDisplayRule(showWhen(gmoKey, "Yes"));
+
+    RSForm saved = formMgr.saveFields(form.getId(), edited, user);
+
+    DateFieldForm savedDate = (DateFieldForm) activeFields(saved).get(1);
+    assertEquals(noon, savedDate.getMinValue());
+    assertEquals(noon + 3_600_000, savedDate.getDefaultDate());
+    assertEquals(0, savedDate.getMaxValue());
+    assertEquals(timeValue, ((TimeFieldForm) activeFields(saved).get(2)).getDefaultTime());
+
+    // a setting the editor changes is still read from its text
+    List<FormFieldSaveItem> changed = current(saved);
+    ((DateFieldDTO<?>) changed.get(1).getSource()).setMinValue("2024-03-01");
+    saved = formMgr.saveFields(form.getId(), changed, user);
+    assertEquals(
+        LocalDate.of(2024, 3, 1).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli(),
+        ((DateFieldForm) activeFields(saved).get(1)).getMinValue());
   }
 
   private StructuredDocument saveDocumentField(StructuredDocument doc, Field field, String data)

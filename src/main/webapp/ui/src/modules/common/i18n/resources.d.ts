@@ -3053,6 +3053,8 @@ export default interface Resources {
       },
       "hiddenFieldInvalid": "{field} is hidden but holds a value that cannot be saved. Show it again by changing the answer it depends on, then correct or clear it.",
       "hiddenFieldInvalidWithSource": "The field \"{field}\" is hidden but holds a value that cannot be saved. Change \"{source}\" to show it, then correct or clear it.",
+      "hiddenLinkEditInProgress": "The link field \"{field}\" is hidden while its link is being edited. Show it again by changing the answer it depends on, then apply or discard the edit.",
+      "hiddenLinkEditInProgressWithSource": "The link field \"{field}\" is hidden while its link is being edited. Change \"{source}\" to show it, then apply or discard the edit.",
       "identifiers": {
         "assignDialog": {
           "alreadyAssigned": "The selected IGSN ID is already assigned to another item.",
@@ -10350,6 +10352,7 @@ export default interface Resources {
         "fieldTypeImmutable": "Field [{0}] is a {1} field, and a saved field cannot change its type to {2}",
         "fieldTypeUnknown": "Field [{0}] has an unknown type [{1}]",
         "fieldUpdateUnauthorized": "Unauthorised attempt to update a form field",
+        "fieldsChangedConcurrently": "This form was changed by another save at the same time. Reload the form and make your changes again.",
         "fieldsChangedElsewhere": "This form's fields were changed elsewhere, for example in another tab. Reload to see the latest fields; this save was not applied.",
         "hasDocumentsCreated": "Form {0} has been used to create documents, and cannot be deleted.",
         "infoUnauthorized": "Unauthorized attempt to get form info",
