@@ -154,6 +154,9 @@ class SystemPropertyPermissionManagerImplTest {
     }
 
     assertEquals(expected, manager.isPropertyAllowed(group, PUBLISHING));
+    if (communityId != null && systemWide.equals(DENIED)) {
+      verify(syspropdao, never()).findByPropertyNameAndCommunity(PUBLISHING, communityId);
+    }
   }
 
   @Test
