@@ -44,6 +44,8 @@ import org.apache.shiro.authz.AuthorizationException;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.DisabledOnOs;
+import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -328,6 +330,7 @@ public class NfsControllerTest extends SpringTransactionalTest {
   }
 
   @Test
+  @DisabledOnOs(value = OS.WINDOWS, disabledReason = "Windows file names cannot hold \" or \\")
   public void downloadEscapesQuotesAndBackslashesInTheFileName() throws IOException {
     File file =
         Files.writeString(Files.createTempDirectory("nfsDownload").resolve("a\\b\"c.txt"), "x")

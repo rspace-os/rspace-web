@@ -82,6 +82,8 @@ import java.util.Set;
 import org.apache.shiro.authz.AuthorizationException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.DisabledOnOs;
+import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -1159,6 +1161,7 @@ class GalleryFilestoresApiControllerWriteOpsTest {
   }
 
   @Test
+  @DisabledOnOs(value = OS.WINDOWS, disabledReason = "Windows file names cannot hold \" or \\")
   void downloadEscapesQuotesAndBackslashesInTheFileName(@TempDir Path dir) throws IOException {
     WritableNfsClient client = setupS3FilestoreWithClient(1L);
     File downloaded = Files.writeString(dir.resolve("a\\b\"c.txt"), "x").toFile();

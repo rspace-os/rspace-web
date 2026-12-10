@@ -385,7 +385,8 @@ public class SftpClient extends NfsAbstractClient implements NfsClient {
 
   /**
    * JSch reads an unescaped * or ? in the last part of a path as a wildcard and drops every
-   * backslash, so each is escaped for the path to name exactly one item.
+   * backslash in any part, so all three are escaped in every part for the path to name exactly one
+   * item.
    */
   static String literalPath(String path) {
     return path.replaceAll("[\\\\*?]", "\\\\$0");
