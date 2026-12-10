@@ -6806,7 +6806,11 @@ export default interface Resources {
         "extractionInsufficientDiskSpace": "The archive could not be imported because extracting it would leave the server with less than {0} MB of free disk space.",
         "fileOutsideArchive": "The archive could not be imported because folder {0} refers to a file outside the archive.",
         "invalidDocumentFolder": "{0} folder does not contain a valid document.",
-        "itemFailed": "Archive item {0} could not be imported: {1}",
+        "itemFailed": "Archive item {0} could not be imported: {1} (error ID {2})",
+        "itemFailedReason": {
+          "invalidData": "it holds a value the database cannot store, such as text longer than the field allows",
+          "unexpected": "an unexpected error occurred"
+        },
         "missingDocumentXml": "Missing XML file for document: {0}",
         "missingFormXml": "Missing XML file for form: {0}",
         "validationFailed": "Validation of archive was not successful"
@@ -10445,6 +10449,7 @@ export default interface Resources {
           "another": {
             "label": "Import another archive"
           },
+          "counts": "Documents imported: {0}. Items that could not be imported: {1}.",
           "header": "Archive Import Report",
           "title": "Import Report",
           "workspace": {

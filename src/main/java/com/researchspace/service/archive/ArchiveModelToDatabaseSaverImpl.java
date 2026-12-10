@@ -18,6 +18,7 @@ import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.transaction.PlatformTransactionManager;
 
 /** Defines methods for saving a parsed archive to the database. */
 public class ArchiveModelToDatabaseSaverImpl implements ArchiveModelToDatabaseSaver {
@@ -28,6 +29,7 @@ public class ArchiveModelToDatabaseSaverImpl implements ArchiveModelToDatabaseSa
   @Autowired private FieldManager fieldManager;
 
   @Autowired private RichTextUpdater richTextUpdater;
+  @Autowired private PlatformTransactionManager transactionManager;
 
   private static final Logger log = LoggerFactory.getLogger(ArchiveModelToDatabaseSaverImpl.class);
 
@@ -61,7 +63,10 @@ public class ArchiveModelToDatabaseSaverImpl implements ArchiveModelToDatabaseSa
       report.setComplete(true);
       return;
     }
-    resetLinkedDocument(importer, linkRecord);
+    // the documents may have been saved in their own transactions, so this needs its own
+    ImportTransactions.inOwnTransactionWithoutResult(
+        transactionManager,
+        () -> resetLinkedDocument(userMgr.getUserByUsername(iconfig.getUser()), linkRecord));
     report.setComplete(true);
   }
 

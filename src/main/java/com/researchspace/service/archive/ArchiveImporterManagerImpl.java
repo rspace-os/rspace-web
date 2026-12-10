@@ -8,7 +8,14 @@ import java.io.File;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.transaction.PlatformTransactionManager;
 
+/**
+ * Imports an archive. {@code importArchive} runs with SUPPORTS propagation (see {@code
+ * applicationContext-service.xml}): it joins a caller's transaction, and otherwise leaves the
+ * transactions to the steps, so each imported document and Gallery item can commit or roll back on
+ * its own.
+ */
 public class ArchiveImporterManagerImpl implements ArchiveImporterManager {
 
   private static final Logger log = LoggerFactory.getLogger(ArchiveImporterManagerImpl.class);
@@ -16,6 +23,7 @@ public class ArchiveImporterManagerImpl implements ArchiveImporterManager {
   private @Autowired IArchiveParser archiveParser;
   private @Autowired ArchiveModelToDatabaseSaver databaseSaver;
   private @Autowired MessageSourceUtils messages;
+  private @Autowired PlatformTransactionManager transactionManager;
 
   @Override
   public ImportArchiveReport importArchive(
@@ -25,7 +33,9 @@ public class ArchiveImporterManagerImpl implements ArchiveImporterManager {
       ImportStrategy importStrategy) {
     ImportArchiveReport report = new ImportArchiveReport();
     try {
-      IArchiveModel archiveModel = archiveParser.loadArchive(zipFile, report, iconfig);
+      IArchiveModel archiveModel =
+          ImportTransactions.inOwnTransaction(
+              transactionManager, () -> archiveParser.loadArchive(zipFile, report, iconfig));
       if (!report.isValidationSuccessful()) {
         report
             .getErrorList()

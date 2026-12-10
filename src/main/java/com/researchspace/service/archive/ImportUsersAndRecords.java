@@ -23,9 +23,23 @@ public class ImportUsersAndRecords extends AbstractImporterStrategyImpl implemen
       RecordContext context,
       ProgressMonitor monitor)
       throws Exception {
-    userImporter.createUsers(archiveModel, iconfig, importingUser, report);
     insertRecordsToDatabase(
         importingUser, archiveModel, iconfig, linkRecord, report, context, monitor);
+  }
+
+  @Override
+  void importUsers(
+      IArchiveModel archiveModel,
+      ArchivalImportConfig iconfig,
+      User importingUser,
+      ImportArchiveReport report) {
+    try {
+      userImporter.createUsers(archiveModel, iconfig, importingUser, report);
+    } catch (RuntimeException e) {
+      throw e;
+    } catch (Exception e) {
+      throw new ImportFailureException(e);
+    }
   }
 
   @Override
