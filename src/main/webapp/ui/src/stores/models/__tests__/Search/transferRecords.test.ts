@@ -1,4 +1,5 @@
-import { beforeEach, describe, expect, test, vi } from "vitest";
+import { beforeEach, describe, expect, onTestFinished, test, vi } from "vitest";
+import { silenceConsole } from "@/__tests__/helpers/silenceConsole";
 import i18n from "@/modules/common/i18n";
 import InvApiService from "../../../../common/InvApiService";
 import { mockIGSNAttrs } from "../../../../Inventory/components/Fields/Identifiers/__tests__/mocking";
@@ -7,7 +8,10 @@ import AlwaysNewFactory from "../../Factory/AlwaysNewFactory";
 import Search from "../../Search";
 import { instrumentAttrs, makeMockInstrument } from "../InstrumentModel/mocking";
 
-const { mockAddAlert } = vi.hoisted(() => ({ mockAddAlert: vi.fn() }));
+const { mockAddAlert, mockGetUser } = vi.hoisted(() => ({
+  mockAddAlert: vi.fn(),
+  mockGetUser: vi.fn().mockResolvedValue(null),
+}));
 
 vi.mock("../../../../common/InvApiService", () => ({
   default: {
@@ -21,7 +25,7 @@ vi.mock("../../../stores/getRootStore", () => ({
   default: () => ({
     authStore: { isSynchronizing: false },
     trackingStore: { trackEvent: vi.fn() },
-    peopleStore: { getUser: vi.fn().mockResolvedValue(null), currentUser: null },
+    peopleStore: { getUser: mockGetUser, currentUser: null },
     uiStore: {
       addAlert: mockAddAlert,
       removeAlert: vi.fn(),
@@ -201,4 +205,41 @@ describe("Search.transferRecords surfaces the external PIDINST update outcome", 
 
     expect(mockAddAlert.mock.calls.map(([alert]) => alert.variant)).toEqual(["notice", "success"]);
   });
+});
+
+describe("Search.transferRecords when the transfer fails", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  /*
+   * A people lookup is not needed to send the new owner's username. These cover the lookup that
+   * used to run first: its result was written onto the records, and its failure left the actions busy.
+   */
+  test.each([
+    { lookup: "resolves", getUser: () => Promise.resolve({ username: "newowner" }) },
+    { lookup: "fails", getUser: () => Promise.reject(new Error("Service unavailable")) },
+  ])(
+    "sends the new owner without changing the records, then reports the error and frees the actions (people lookup $lookup)",
+    async ({ getUser }) => {
+      onTestFinished(silenceConsole(["error"], ["Could not perform transfer."]));
+      mockGetUser.mockImplementationOnce(getUser);
+      const bulk = InvApiService.bulk;
+      vi.mocked(bulk).mockRejectedValueOnce(new Error("Service unavailable"));
+      const search = new Search({ factory: new AlwaysNewFactory() });
+      const instrument = makeMockInstrument({ id: 1, globalId: "IN1", templateId: null });
+      const ownerBefore = instrument.owner;
+
+      await search.transferRecords("newowner", [instrument]);
+
+      expect(bulk).toHaveBeenCalledWith(
+        [expect.objectContaining({ id: 1, owner: { username: "newowner" } })],
+        "CHANGE_OWNER",
+        true,
+      );
+      expect(instrument.owner).toBe(ownerBefore);
+      expect(search.processingContextActions).toBe(false);
+      expect(mockAddAlert).toHaveBeenCalledWith(expect.objectContaining({ variant: "error" }));
+    },
+  );
 });
