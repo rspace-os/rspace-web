@@ -23,6 +23,7 @@ import com.researchspace.model.record.Snippet;
 import com.researchspace.model.record.StructuredDocument;
 import com.researchspace.model.views.FolderRecordPair;
 import com.researchspace.model.views.NotebookEntryLookup;
+import com.researchspace.model.views.NotebookPositionLookup;
 import com.researchspace.model.views.RSpaceDocView;
 import com.researchspace.model.views.RecordCopyResult;
 import com.researchspace.model.views.RecordTypeFilter;
@@ -434,7 +435,7 @@ public interface RecordManager {
    * Builds the list of entries readable by the user from notebook entry ids that the caller has
    * already fetched with {@link #getDescendantRecordIdsExcludeFolders(Long)}, keeping their order.
    * Does not check that the ids belong to a notebook or are not deleted; pass only ids from that
-   * query.
+   * query. Loads entries in batches; an id whose row no longer exists is skipped.
    *
    * @param user the viewer
    * @param notebookEntryIds ordered entry ids of one notebook
@@ -455,6 +456,43 @@ public interface RecordManager {
    *     notebook entries; {@link NotebookEntryLookup#NONE} when the user can read no entry
    */
   NotebookEntryLookup findNotebookEntryById(User user, Long notebookId, Long recordId);
+
+  /**
+   * Finds the notebook entry at an index among the entries the user can read. Loads entries in
+   * batches and stops at the batch holding the requested entry; every walked entry up to it is
+   * READ-checked. Entries whose row no longer exists are skipped but keep their index.
+   *
+   * <ul>
+   *   <li>{@code readableIndex >= 0}: the entry and its index among all notebook entries; without a
+   *       match, {@code entry} is {@code null} and {@code readableSeen} is the total readable
+   *       count.
+   *   <li>{@code readableIndex < 0}, {@code countAllOnMiss} false: no entry; walks only to the
+   *       first readable entry, so {@code readableSeen} is 0 or 1.
+   *   <li>{@code readableIndex < 0}, {@code countAllOnMiss} true: no entry; {@code readableSeen} is
+   *       the total readable count.
+   * </ul>
+   *
+   * @param user the viewer
+   * @param notebookId the notebook id
+   * @param readableIndex the index among the entries the user can read
+   * @param countAllOnMiss whether a negative index counts all readable entries
+   * @return the lookup result; never {@code null}
+   */
+  NotebookPositionLookup findNotebookEntryAtReadableIndex(
+      User user, Long notebookId, int readableIndex, boolean countAllOnMiss);
+
+  /**
+   * Loads stored notebook entry ids for display, keeping their order. Rechecks each id against the
+   * notebook first: entries no longer in the notebook (moved, link removed), soft-deleted, made
+   * temporary, gone, or no longer readable by the user are dropped, so the result can be shorter
+   * than {@code ids}. Costs one membership query and batched entry selects.
+   *
+   * @param user the viewer
+   * @param notebookId the notebook id
+   * @param ids entry ids stored from an earlier walk of this notebook
+   * @return the entries still in the notebook and readable, in the order of {@code ids}
+   */
+  List<Record> getLoadableNotebookEntriesByIds(User user, Long notebookId, List<Long> ids);
 
   /**
    * Unlocks the edit lock on a record
