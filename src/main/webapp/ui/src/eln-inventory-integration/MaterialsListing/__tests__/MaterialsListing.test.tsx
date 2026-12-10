@@ -4,32 +4,58 @@ import userEvent from "@testing-library/user-event";
 import { observable } from "mobx";
 import type React from "react";
 import { describe, expect, test, vi } from "vitest";
-import { ListOfMaterials } from "../../../stores/models/MaterialsModel";
-import { makeMockRootStore } from "../../../stores/stores/__tests__/RootStore/mocking";
-import { storesContext } from "../../../stores/stores-context";
-import { MaterialsListing, NewMaterialsListing } from "../MaterialsListing";
 
 // Plain counters: Vitest resets mock functions before each test, which would hide an eager import.
-const dialogModule = vi.hoisted(() => ({ evaluations: 0, renders: 0 }));
+const dialogModule = { evaluations: 0, renders: 0 };
 
-vi.mock("../MaterialsDialog", () => {
-  dialogModule.evaluations += 1;
-  return {
-    default: ({ open, setOpen }: { open: boolean; setOpen: (value: boolean) => void }) => {
-      dialogModule.renders += 1;
-      return open ? (
-        <div role="dialog" aria-label="List of Materials">
-          <button type="button" aria-label="Close" onClick={() => setOpen(false)} />
-        </div>
-      ) : null;
-    },
-  };
-});
+function mockDialogModule() {
+  vi.doMock("../MaterialsDialog", () => {
+    dialogModule.evaluations += 1;
+    return {
+      default: ({ open, setOpen }: { open: boolean; setOpen: (value: boolean) => void }) => {
+        dialogModule.renders += 1;
+        return open ? (
+          <div role="dialog" aria-label="List of Materials">
+            <button type="button" aria-label="Close" onClick={() => setOpen(false)} />
+          </div>
+        ) : null;
+      },
+    };
+  });
+}
+
 vi.mock("../../../common/InvApiService", () => ({ default: { get: () => Promise.resolve({ data: true }) } }));
 
 const FIELD_ID = 5;
 
-function makeRootStore() {
+/*
+ * Each test imports a fresh module graph with a fresh dialog mock (vi.resetModules keeps cached mock factories), so
+ * the dialog module counts from zero whatever ran before.
+ */
+async function setup({ failFieldFetch = false }: { failFieldFetch?: boolean } = {}) {
+  vi.resetModules();
+  mockDialogModule();
+  dialogModule.evaluations = 0;
+  dialogModule.renders = 0;
+  // The fresh graph re-initialises the shared i18next instance, so restore the setup file's identifier mode.
+  const { default: i18n } = await import("@/modules/common/i18n");
+  await i18n.loadNamespaces("common");
+  i18n.options.appendNamespaceToCIMode = true;
+  await i18n.changeLanguage("cimode");
+  const [
+    { MaterialsListing, NewMaterialsListing },
+    { ListOfMaterials },
+    { makeMockRootStore },
+    { storesContext },
+    { mkAlert },
+  ] = await Promise.all([
+    import("../MaterialsListing"),
+    import("../../../stores/models/MaterialsModel"),
+    import("../../../stores/stores/__tests__/RootStore/mocking"),
+    import("../../../stores/stores-context"),
+    import("../../../stores/contexts/Alert"),
+  ]);
+
   const list = new ListOfMaterials({
     id: 1,
     name: "List 1",
@@ -37,26 +63,32 @@ function makeRootStore() {
     elnFieldId: FIELD_ID,
     materials: [],
   });
-  return makeMockRootStore({
+  const uiStore = { addAlert: (_alert: unknown) => {}, removeAlert: (_alert: unknown) => {} };
+  const rootStore = makeMockRootStore({
+    uiStore,
     materialsStore: observable({
       canEdit: true,
-      fieldLists: new Map([[FIELD_ID, [list]]]),
+      fieldLists: new Map(failFieldFetch ? [] : [[FIELD_ID, [list]]]),
       setup: () => Promise.resolve(),
-      getFieldMaterialsListings: () => Promise.resolve(),
-      setCurrentList: vi.fn(),
-      newListOfMaterials: vi.fn(),
+      getFieldMaterialsListings: () => {
+        if (failFieldFetch) {
+          uiStore.addAlert(mkAlert({ title: "Could not fetch the lists", message: "Server error", variant: "error" }));
+        }
+        return Promise.resolve();
+      },
+      setCurrentList: () => {},
+      newListOfMaterials: () => {},
     }),
   });
-}
-
-function renderWithStores(ui: React.ReactElement) {
-  return render(<storesContext.Provider value={makeRootStore()}>{ui}</storesContext.Provider>);
+  const renderWithStores = (ui: React.ReactElement) =>
+    render(<storesContext.Provider value={rootStore}>{ui}</storesContext.Provider>);
+  return { MaterialsListing, NewMaterialsListing, renderWithStores };
 }
 
 describe("MaterialsListing", () => {
-  // Runs first: the mocked dialog module is evaluated at most once per file.
   test("A closed listing does not request the dialog module until its opener is hovered", async () => {
     const user = userEvent.setup();
+    const { MaterialsListing, renderWithStores } = await setup();
     renderWithStores(<MaterialsListing elnFieldId={String(FIELD_ID)} canEdit={true} fabRightPadding={0} />);
 
     const opener = await screen.findByRole("button", {
@@ -69,8 +101,24 @@ describe("MaterialsListing", () => {
     expect(dialogModule.renders).toBe(0);
   });
 
+  test("Focusing the opener prefetches the dialog module", async () => {
+    const user = userEvent.setup();
+    const { MaterialsListing, renderWithStores } = await setup();
+    renderWithStores(<MaterialsListing elnFieldId={String(FIELD_ID)} canEdit={true} fabRightPadding={0} />);
+
+    const opener = await screen.findByRole("button", {
+      name: "inventory:materialsListing.launcher.showAssociatedLists",
+    });
+    expect(dialogModule.evaluations).toBe(0);
+
+    await user.tab();
+    expect(opener).toHaveFocus();
+    await vi.waitFor(() => expect(dialogModule.evaluations).toBe(1));
+  });
+
   test("Choosing a list opens the dialog", async () => {
     const user = userEvent.setup();
+    const { MaterialsListing, renderWithStores } = await setup();
     renderWithStores(<MaterialsListing elnFieldId={String(FIELD_ID)} canEdit={true} fabRightPadding={0} />);
 
     await user.click(
@@ -82,14 +130,22 @@ describe("MaterialsListing", () => {
 
     expect(await screen.findByRole("dialog", { name: "List of Materials" })).toBeInTheDocument();
   });
+
+  test("A failed fetch of the field's lists shows an alert without loading the dialog", async () => {
+    const { MaterialsListing, renderWithStores } = await setup({ failFieldFetch: true });
+    renderWithStores(<MaterialsListing elnFieldId={String(FIELD_ID)} canEdit={true} fabRightPadding={0} />);
+
+    expect(await screen.findByText("Could not fetch the lists")).toBeInTheDocument();
+    expect(dialogModule.evaluations).toBe(0);
+  });
 });
 
 describe("NewMaterialsListing", () => {
   test("The dialog is rendered only after the first open and can be closed", async () => {
     const user = userEvent.setup();
-    const rendersBefore = dialogModule.renders;
+    const { NewMaterialsListing, renderWithStores } = await setup();
     renderWithStores(<NewMaterialsListing elnFieldId={String(FIELD_ID)} />);
-    expect(dialogModule.renders).toBe(rendersBefore);
+    expect(dialogModule.renders).toBe(0);
 
     await user.click(screen.getByRole("button", { name: "inventory:materialsListing.launcher.newList" }));
     const dialog = await screen.findByRole("dialog", { name: "List of Materials" });
