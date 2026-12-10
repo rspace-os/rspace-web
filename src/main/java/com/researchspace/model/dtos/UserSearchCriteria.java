@@ -6,6 +6,8 @@ import com.researchspace.core.util.UISearchTerm;
 import java.time.LocalDate;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
+import org.apache.commons.lang3.ArrayUtils;
+import org.apache.commons.lang3.StringUtils;
 
 @Data
 @EqualsAndHashCode(
@@ -44,6 +46,22 @@ public class UserSearchCriteria extends FilterCriteria {
    */
   public void setAllFields(String allFields) {
     this.allFields = StringAbbreviationUtils.abbreviate(allFields, MAX_SEARCH_LENGTH);
+  }
+
+  /**
+   * Whether any filter is set, so a listing is narrower than all users.
+   *
+   * @return <code>true</code> if a search term, tag, date or flag restricts the listing
+   */
+  public boolean hasFilters() {
+    return StringUtils.isNotBlank(allFields)
+        || ArrayUtils.isNotEmpty(tags)
+        || onlyEnabled
+        || onlyPublicProfiles
+        || withoutBackdoorSysadmins
+        || tempAccountsOnly
+        || creationDateEarlierThan != null
+        || lastLoginEarlierThan != null;
   }
 
   @Override
