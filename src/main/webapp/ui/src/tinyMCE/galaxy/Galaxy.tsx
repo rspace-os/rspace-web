@@ -8,7 +8,7 @@ import RadioGroup from "@mui/material/RadioGroup";
 import Stack from "@mui/material/Stack";
 import { ThemeProvider } from "@mui/material/styles";
 import StyledEngineProvider from "@mui/styled-engine/StyledEngineProvider";
-import { DataGrid, type GridRowId, type GridRowSelectionModel } from "@mui/x-data-grid";
+import { createRowSelectionManager, DataGrid, type GridRowId, type GridRowSelectionModel } from "@mui/x-data-grid";
 import DOMPurify from "dompurify";
 import React, { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -142,12 +142,14 @@ function Galaxy({ fieldId, recordId, attachedFileInfo }: GalaxyArgs) {
     return targetServer ? targetServer.GALAXY_URL : "";
   };
 
+  // "Select all" gives an exclude model, so resolve the selection against the rows
+  const getSelectedAttachmentIds = (): Array<GridRowId> => {
+    const selection = createRowSelectionManager(selectedAttachmentIds);
+    return attachedFiles.map(({ id }) => id).filter((id) => selection.has(id));
+  };
+
   const setUpGalaxyData = async () => {
-    const selectedIds: GridRowId[] = [];
-    if (selectedAttachmentIds.type === "include") {
-      // biome-ignore lint/suspicious/useIterableCallbackReturn: initial biome migration
-      selectedAttachmentIds.ids.forEach((id) => selectedIds.push(id));
-    }
+    const selectedIds = getSelectedAttachmentIds();
     return axios.post("/apps/galaxy/setUpDataInGalaxyFor", null, {
       params: {
         targetAlias,
@@ -177,11 +179,7 @@ function Galaxy({ fieldId, recordId, attachedFileInfo }: GalaxyArgs) {
     doTheUpload();
   }, [doUpload]);
   useEffect(() => {
-    const selectedIds: GridRowId[] = [];
-    if (selectedAttachmentIds.type === "include") {
-      // biome-ignore lint/suspicious/useIterableCallbackReturn: initial biome migration
-      selectedAttachmentIds.ids.forEach((id) => selectedIds.push(id));
-    }
+    const selectedIds = getSelectedAttachmentIds();
     window.parent.postMessage(
       {
         mceAction: selectedIds.length === 0 || servers.length === 0 ? "no-data-selected" : "data-selected",
