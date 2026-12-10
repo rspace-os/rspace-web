@@ -842,4 +842,15 @@ describe("regressions", () => {
       "workspace:tinymce.omero.hideChildren",
     );
   }, 9999);
+
+  test("a failed projects request shows an error instead of loading forever (RSDEV-1945)", async () => {
+    const getOmeroDataMock = vi.mocked(getOmeroData);
+    getOmeroDataMock.mockRejectedValueOnce({
+      message: "Request failed with status code 500",
+      response: { status: 500, data: "" },
+    });
+    getWrapper({ omero_web_url: "http://localhost:8080" });
+    expect(await screen.findByRole("alert")).toMatchTextContent("common:integrationErrors.unknownRelogin");
+    expect(screen.queryByText("workspace:tinymce.omero.loadingData")).not.toBeInTheDocument();
+  }, 9999);
 });
