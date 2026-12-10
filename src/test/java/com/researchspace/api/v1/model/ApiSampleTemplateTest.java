@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 
 import com.researchspace.model.User;
 import com.researchspace.testutils.SpringTransactionalTest;
+import java.util.ArrayList;
 import org.junit.jupiter.api.Test;
 
 public class ApiSampleTemplateTest extends SpringTransactionalTest {
@@ -85,6 +86,8 @@ public class ApiSampleTemplateTest extends SpringTransactionalTest {
         retrievedTemplate.getPermittedActions());
     templateWithJustGlobalViewProperties.setLinks(retrievedTemplate.getLinks());
     // lists explicitly nullified
+    // a view that leaves the tags out shows none
+    templateWithJustGlobalViewProperties.setTags(new ArrayList<>());
     templateWithJustGlobalViewProperties.setAttachments(null);
     templateWithJustGlobalViewProperties.setBarcodes(null);
     templateWithJustGlobalViewProperties.setFields(null);

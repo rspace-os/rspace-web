@@ -5337,8 +5337,12 @@ components:
         sampleId: 12
         numSubSamples: 1
     TagList:
-      description: List of the tag information objects
+      description: >-
+        List of the tag information objects. In a create or update request, an omitted or
+        `null` list leaves the item's tags unchanged (none for a new item), and an empty list
+        removes all tags.
       type: array
+      nullable: true
       items:
         $ref: "#/components/schemas/ApiTagInfo"
     FieldmarkApiImportRequest:

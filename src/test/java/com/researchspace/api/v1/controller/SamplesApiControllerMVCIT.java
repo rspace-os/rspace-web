@@ -23,6 +23,7 @@ import com.researchspace.api.v1.model.ApiSampleSearchResult;
 import com.researchspace.api.v1.model.ApiSampleWithFullSubSamples;
 import com.researchspace.api.v1.model.ApiSubSample;
 import com.researchspace.api.v1.model.ApiSubSampleInfo;
+import com.researchspace.api.v1.model.ApiTagInfo;
 import com.researchspace.apiutils.ApiError;
 import com.researchspace.model.EcatDocumentFile;
 import com.researchspace.model.User;
@@ -496,6 +497,51 @@ public class SamplesApiControllerMVCIT extends API_MVC_InventoryTestBase {
     putSampleExpectOK(anyUser, apiKey, complexSample.getId(), resetToNullExpiryDate);
     updatedSample = sampleApiMgr.getApiSampleById(complexSample.getId(), anyUser);
     assertNull(updatedSample.getExpiryDate());
+  }
+
+  @Test
+  public void omittedOrNullTagsLeaveTagsUnchanged() throws Exception {
+    User anyUser = createInitAndLoginAnyUser();
+    String apiKey = createNewApiKeyForUser(anyUser);
+
+    for (String postJson :
+        List.of("{\"name\": \"no tags\"}", "{\"name\": \"null tags\", \"tags\": null}")) {
+      MvcResult result =
+          mockMvc
+              .perform(createBuilderForPostWithJSONBody(apiKey, "/samples", anyUser, postJson))
+              .andExpect(status().isCreated())
+              .andReturn();
+      ApiSampleWithFullSubSamples created =
+          mvcUtils.getFromJsonResponseBody(result, ApiSampleWithFullSubSamples.class);
+      assertThat(created.getTags()).isEmpty();
+    }
+
+    String taggedJson =
+        "{\"name\": \"tagged\", \"tags\": [{\"value\": \"keep1\"}, {\"value\": \"keep2\"}]}";
+    MvcResult result =
+        mockMvc
+            .perform(createBuilderForPostWithJSONBody(apiKey, "/samples", anyUser, taggedJson))
+            .andExpect(status().isCreated())
+            .andReturn();
+    ApiSampleWithFullSubSamples tagged =
+        mvcUtils.getFromJsonResponseBody(result, ApiSampleWithFullSubSamples.class);
+    assertThat(tagged.getTags()).extracting(ApiTagInfo::getValue).containsExactly("keep1", "keep2");
+    Long sampleId = tagged.getId();
+
+    putSampleExpectOK(anyUser, apiKey, sampleId, "{\"description\": \"tags omitted\"}");
+    assertThat(sampleApiMgr.getApiSampleById(sampleId, anyUser).getTags())
+        .extracting(ApiTagInfo::getValue)
+        .containsExactly("keep1", "keep2");
+
+    putSampleExpectOK(anyUser, apiKey, sampleId, "{\"description\": \"x\", \"tags\": null}");
+    ApiSample afterNullTags = sampleApiMgr.getApiSampleById(sampleId, anyUser);
+    assertEquals("x", afterNullTags.getDescription());
+    assertThat(afterNullTags.getTags())
+        .extracting(ApiTagInfo::getValue)
+        .containsExactly("keep1", "keep2");
+
+    putSampleExpectOK(anyUser, apiKey, sampleId, "{\"tags\": []}");
+    assertThat(sampleApiMgr.getApiSampleById(sampleId, anyUser).getTags()).isEmpty();
   }
 
   private MvcResult putSampleExpectOK(User anyUser, String apiKey, Long sampleId, String sampleJson)

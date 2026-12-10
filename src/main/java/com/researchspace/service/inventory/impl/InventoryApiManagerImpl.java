@@ -387,7 +387,7 @@ public abstract class InventoryApiManagerImpl<T extends InventoryRecord>
   }
 
   protected void updateOntologyOnRecordChanges(ApiInventoryRecordInfo affected, User user) {
-    if (!affected.getTags().isEmpty()) {
+    if (!CollectionUtils.isEmpty(affected.getTags())) {
       documentTagManager.updateUserOntologyDocument(user);
     }
   }

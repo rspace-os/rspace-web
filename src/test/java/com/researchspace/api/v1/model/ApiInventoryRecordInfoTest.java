@@ -38,6 +38,7 @@ public class ApiInventoryRecordInfoTest {
 
   @Test
   public void testCreateApiTagInfoList() {
+    testee.setApiTagInfo("");
     assertThat(testee.getTags()).isEmpty();
     testee.setApiTagInfo("A local ontology Tag");
     assertThat(testee.getTags()).hasSize(1);
