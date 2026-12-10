@@ -87,6 +87,30 @@ describe("HelpDocs", () => {
     Reflect.deleteProperty(window, "Intercom");
   });
 
+  test("A page and a dialog help button share one live chat settings request and Intercom boot", async () => {
+    let livechatRequests = 0;
+    serveAppChrome({
+      livechat: () => {
+        livechatRequests += 1;
+        return HttpResponse.json({ livechatEnabled: true, livechatServerKey: "key", livechatUserId: "user1a" });
+      },
+    });
+    const boot = vi.mocked(Intercom);
+    boot.mockClear();
+    render(
+      <>
+        <SimplePageWithAppBar variant="page" currentPage="Workspace" />
+        <SimplePageWithAppBar variant="dialog" currentPage="Some dialog" />
+      </>,
+    );
+
+    await waitFor(() => {
+      expect(boot).toHaveBeenCalledTimes(1);
+    });
+    expect(screen.getAllByRole("button", { name: "common:helpDocs.openHelp" })).toHaveLength(2);
+    expect(livechatRequests).toBe(1);
+  });
+
   test("Does not load the help widget before help is requested", async () => {
     let livechatRequested = false;
     serveAppChrome({
@@ -154,12 +178,20 @@ describe("HelpDocs", () => {
       vi.advanceTimersByTime(LIGHTHOUSE_LOAD_TIMEOUT_MS);
     });
     await expectDocumentationLink();
-    await user.keyboard("{Escape}");
+    const documentation = screen.getByRole("menuitem", { name: /common:helpDocs.documentation/ });
+    await waitFor(() => {
+      expect(documentation).toHaveFocus();
+    });
 
     const lighthouse = stubLighthouse();
     act(() => {
       window.hdlh.onReady();
     });
+    expect(documentation).toHaveAttribute("href", "https://researchspace.helpdocs.io");
+    expect(documentation).toHaveFocus();
+    expect(lighthouse.show).not.toHaveBeenCalled();
+
+    await user.keyboard("{Escape}");
     await user.click(helpButton());
 
     await waitFor(() => {
@@ -169,47 +201,20 @@ describe("HelpDocs", () => {
   });
 
   describe("Live chat", () => {
-    let respondToLivechat: (enabled: boolean) => void = () => {};
+    let respondToLivechat: (response: Response) => void = () => {};
 
     beforeEach(() => {
-      const livechatEnabled = new Promise<boolean>((resolve) => {
+      const livechatResponse = new Promise<Response>((resolve) => {
         respondToLivechat = resolve;
       });
-      serveAppChrome({
-        livechat: async () =>
-          HttpResponse.json({
-            livechatEnabled: await livechatEnabled,
-            livechatServerKey: "key",
-            livechatUserId: "user1a",
-          }),
-      });
+      serveAppChrome({ livechat: () => livechatResponse });
     });
 
-    test("Help clicked before live chat is known still hands the contact page to Intercom once it is", async () => {
-      const open = vi.spyOn(window, "open").mockReturnValue(null);
-      onTestFinished(() => {
-        open.mockRestore();
-      });
-      const user = userEvent.setup();
-      render(<SimplePageWithAppBar />);
+    function livechatSettings(enabled: boolean) {
+      return HttpResponse.json({ livechatEnabled: enabled, livechatServerKey: "key", livechatUserId: "user1a" });
+    }
 
-      await user.click(helpButton());
-      stubLighthouse();
-      act(() => {
-        window.hdlh.onReady();
-      });
-      window.hdlh.onNavigate({ page: "contact" });
-      respondToLivechat(true);
-
-      await waitFor(() => {
-        expect(window.Intercom).toHaveBeenCalledWith("onShow", expect.any(Function));
-      });
-      expect(window.Intercom).toHaveBeenCalledWith("onHide", expect.any(Function));
-      expect(vi.mocked(Intercom)).toHaveBeenCalledWith(expect.objectContaining({ app_id: "key" }));
-      expect(open).not.toHaveBeenCalled();
-    });
-
-    test("Help clicked before live chat is known opens an email once live chat proves disabled", async () => {
+    async function openContactPageBeforeLivechatIsKnown() {
       const open = vi.spyOn(window, "open").mockReturnValue(null);
       onTestFinished(() => {
         open.mockRestore();
@@ -222,13 +227,40 @@ describe("HelpDocs", () => {
       act(() => {
         window.hdlh.onReady();
       });
+      await waitFor(() => {
+        expect(lighthouse.show).toHaveBeenCalled();
+      });
       window.hdlh.onNavigate({ page: "contact" });
-      respondToLivechat(false);
+      return { open, lighthouse };
+    }
+
+    test("Help clicked before live chat is known still hands the contact page to Intercom once it is", async () => {
+      const { open } = await openContactPageBeforeLivechatIsKnown();
+      respondToLivechat(livechatSettings(true));
 
       await waitFor(() => {
-        expect(open).toHaveBeenCalledWith("mailto:support@researchspace.com", "_blank");
+        expect(window.Intercom).toHaveBeenCalledWith("onShow", expect.any(Function));
+      });
+      expect(window.Intercom).toHaveBeenCalledWith("onHide", expect.any(Function));
+      expect(vi.mocked(Intercom)).toHaveBeenCalledWith(expect.objectContaining({ app_id: "key" }));
+      expect(open).not.toHaveBeenCalled();
+    });
+
+    test.each([
+      ["disabled", () => livechatSettings(false)],
+      ["unavailable", () => new HttpResponse(null, { status: 500 })],
+    ])("A contact page opened before live chat proves %s offers an email link", async (_, response) => {
+      onTestFinished(silenceConsole(["warn"], ["Could not load the live chat settings"]));
+      const { open, lighthouse } = await openContactPageBeforeLivechatIsKnown();
+      respondToLivechat(response());
+
+      const email = await screen.findByRole("menuitem", { name: /common:helpDocs.emailSupport/ });
+      expect(email).toHaveAttribute("href", "mailto:support@researchspace.com");
+      await waitFor(() => {
+        expect(email).toHaveFocus();
       });
       expect(lighthouse.hide).toHaveBeenCalled();
+      expect(open).not.toHaveBeenCalled();
     });
   });
 
