@@ -6,6 +6,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import * as React from "react";
 import { createRoot } from "react-dom/client";
 import { createMuiCssLayerCache } from "@/components/MuiCssLayerProvider";
+import { onDomReady } from "@/util/domReady";
 import { color, currentPageKey } from "@/util/pageBranding";
 import createAccentedTheme from "../accentedTheme";
 import Analytics from "../components/Analytics";
@@ -15,7 +16,7 @@ import ErrorBoundary from "../components/ErrorBoundary";
 
 const queryClient = new QueryClient();
 
-window.addEventListener("load", () => {
+onDomReady(() => {
   /*
    * We append the app bar to the body to be outside of the wide margins on
    * many pages

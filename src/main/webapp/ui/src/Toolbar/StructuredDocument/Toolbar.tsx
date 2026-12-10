@@ -20,6 +20,7 @@ import i18n from "../../modules/common/i18n";
 import AnalyticsContext from "../../stores/contexts/Analytics";
 import materialTheme from "../../theme";
 import PrintButton from "../components/PrintButton";
+import { dispatchToolbarMounted } from "../dispatchToolbarMounted";
 import SocialActions from "../ToolbarSocial";
 import type { ToolbarConditionalRender, ToolbarEventHandlers } from "../types";
 import SaveMenu from "./ToolbarSaveMenu";
@@ -259,16 +260,14 @@ class StructuredDocumentToolbar extends React.Component<
     /*
      * This event tells the jQuery parts of the code that they can assume that
      * the DOM nodes managed by React have now been added to the DOM. The
-     * setTimout of 0ms gives the save menu, a child componet of this toolbar,
+     * setTimeout of 0ms gives the save menu, a child componet of this toolbar,
      * the opportunity to render its invisible menu into the DOM as there is
      * some code listening for this ReactToolbarMounted that accesses the DOM
      * nodes within the save menu. Ultimately we should refactor the code so
      * that these event handles are passed as props rather than having outside
      * code attach event handlers to DOM nodes managed by React.
      */
-    setTimeout(() => {
-      window.dispatchEvent(new CustomEvent("ReactToolbarMounted"));
-    }, 0);
+    dispatchToolbarMounted();
   }
 
   render() {
