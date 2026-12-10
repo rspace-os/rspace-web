@@ -18,9 +18,9 @@ import com.researchspace.service.Broadcaster;
 import com.researchspace.service.CommunicationManager;
 import com.researchspace.service.GlobalInitManager;
 import com.researchspace.service.IApplicationInitialisor;
-import com.researchspace.service.IContentInitializer;
 import com.researchspace.service.IMediaFactory;
 import com.researchspace.service.RemoteLicenseService;
+import com.researchspace.service.impl.AbstractContentInitializer;
 import com.researchspace.service.impl.CommunicationManagerImpl;
 import com.researchspace.service.impl.ContentInitializerForDevRunManager;
 import com.researchspace.service.impl.DeveloperGroupSetup;
@@ -80,7 +80,7 @@ public class ProductionConfig extends BaseConfig {
 
   /** Chooses the example content new users get; the built-ins unless rs.dev.seedData is true. */
   @Bean(name = "contentInitializer")
-  public IContentInitializer contentInitializer() {
+  public AbstractContentInitializer contentInitializer() {
     if (!seedDevData) {
       return new ProdContentInitializerManager();
     }

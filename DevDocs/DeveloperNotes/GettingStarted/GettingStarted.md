@@ -448,19 +448,22 @@ when you pass no profile. Properties in `deployments/dev/deployment.properties`
 set the development differences, for example `email.enabled`,
 `license.server.active`, `aspose.enabled`, `rs.dev.groupcreation` and
 `rs.dev.seedData`. Set `rs.dev.seedData=true` and restart the app to give new
-users the run example content. The system keeps the production built-in forms
-and sample templates as well. You can set it before or after the first user is
-created. It changes only users that RSpace seeds after the restart. To compare
-against the legacy `run` wiring, pass `-Dspring.profiles.active=run` instead.
+users dev example content. RSpace creates missing shared forms and sample
+templates at startup, before it accepts user requests. You can set it before or
+after the first user is created. It changes only users that RSpace seeds after
+the restart. To compare against the legacy `run` wiring, pass
+`-Dspring.profiles.active=run` instead.
 
 If your local database was created while the app ran with `run` (the old
 default), you can keep it after switching to `prod` by starting the app with
 `-Denvironment=keepdbintact`. Accounts and logins work, but each new user gets
 one example document (Experiment) instead of four. That's because `run` never
 created the Lab Protocol, RT-PCR and ELISA forms. To add them, start the app
-once with `rs.dev.seedData=true` and create a new user. Going the other way
-doesn't work: if `prod` created your database, starting the app with `run` makes
-account creation fail.
+once with `rs.dev.seedData=true` and create a new user. Your Experiment form
+keeps no Date field, because the flag adds missing forms but doesn't upgrade
+existing ones. Only a fresh database created under `prod` gets the production
+Experiment form with its Date field. Going the other way doesn't work. If `prod`
+created your database, starting the app with `run` makes account creation fail.
 
 `-Denvironment=drop-recreate-db` deletes the database and creates a new one. Use
 it only on a database you can lose, for example to get every example or to

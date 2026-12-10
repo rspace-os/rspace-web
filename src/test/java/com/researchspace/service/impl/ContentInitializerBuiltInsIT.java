@@ -1,6 +1,8 @@
 package com.researchspace.service.impl;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.researchspace.dao.FormDao;
 import com.researchspace.model.PaginationCriteria;
@@ -11,11 +13,20 @@ import com.researchspace.model.inventory.SampleTemplate;
 import com.researchspace.model.record.BaseRecord;
 import com.researchspace.model.record.RSForm;
 import com.researchspace.model.record.StructuredDocument;
+import com.researchspace.service.InitializedContent;
 import com.researchspace.testutils.RealTransactionSpringTestBase;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
+import org.apache.shiro.SecurityUtils;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /** Checks the run initialiser when rs.dev.seedData adds the production built-ins. */
 public class ContentInitializerBuiltInsIT extends RealTransactionSpringTestBase {
@@ -30,6 +41,10 @@ public class ContentInitializerBuiltInsIT extends RealTransactionSpringTestBase 
           "Bacteria",
           "FFPE tissue",
           "Synthetic Wax");
+
+  /** The required templates plus the base Sample template. */
+  private static final int TEMPLATE_COUNT = REQUIRED_TEMPLATES.size() + 1;
+
   private static final List<String> RUN_TEMPLATES =
       List.of("Complex Sample Template", "ComplexTemplate2");
 
@@ -49,11 +64,18 @@ public class ContentInitializerBuiltInsIT extends RealTransactionSpringTestBase 
   }
 
   private User initNewUser() throws Exception {
+    startSharedBuiltIns();
     User user = createAndSaveUser(getRandomAlphabeticString("seed"));
     logoutAndLoginAs(user);
     ContentInitializerForDevRunManager initializer = newInitializer();
     doInTransaction(() -> initializer.init(user.getId()));
     return user;
+  }
+
+  private void startSharedBuiltIns() throws Exception {
+    User admin = logoutAndLoginAsSysAdmin();
+    ContentInitializerForDevRunManager initializer = newInitializer();
+    doInTransaction(() -> initializer.initializeSharedBuiltIns(admin));
   }
 
   private List<String> currentFormNames() throws Exception {
@@ -101,78 +123,87 @@ public class ContentInitializerBuiltInsIT extends RealTransactionSpringTestBase 
             ContentInitializerForDevRunManager.OTHER_DATA_FOLDER_NAME);
   }
 
-  @Test
-  public void secondUserCreatesNoDuplicateFormsOrTemplates() throws Exception {
-    User first = initNewUser();
-    List<String> formsBefore = currentFormNames();
-    List<String> templatesBefore = templateNames(first);
-
-    User second = initNewUser();
-
-    assertThat(currentFormNames()).containsExactlyInAnyOrderElementsOf(formsBefore);
-    assertThat(templateNames(second)).containsExactlyInAnyOrderElementsOf(templatesBefore);
-    assertAllRequiredContentExists(second);
-  }
-
-  @Test
-  public void formMissingFromExistingDbIsCreatedWithoutSecondExperiment() throws Exception {
-    initNewUser();
-    // Simulates a DB made under prod: no current Selenium form, which run's examples need.
-    List<RSForm> hidden =
-        doInTransaction(
-            () -> {
-              List<RSForm> selenium =
-                  formDaoBean.getAll().stream()
-                      .filter(f -> f.isCurrent() && "Selenium".equals(f.getName()))
-                      .collect(Collectors.toList());
-              selenium.forEach(f -> f.setCurrent(false));
-              selenium.forEach(formDaoBean::save);
-              return selenium;
-            });
-    try {
-      User user = initNewUser();
-
-      assertAllRequiredContentExists(user);
-      assertThat(currentFormNames().stream().filter("Selenium"::equals)).hasSize(1);
-    } finally {
-      // Leave the shared test DB with one current Selenium form, as other tests expect.
-      doInTransaction(
-          () -> {
-            formDaoBean.getAll().stream()
-                .filter(f -> f.isCurrent() && "Selenium".equals(f.getName()))
-                .forEach(
-                    f -> {
-                      f.setCurrent(false);
-                      formDaoBean.save(f);
-                    });
-            hidden.forEach(
-                f -> {
-                  RSForm managed = formDaoBean.get(f.getId());
-                  managed.setCurrent(true);
-                  formDaoBean.save(managed);
-                });
-          });
-    }
-  }
-
   private List<RSForm> currentForms(String name) {
     return formDaoBean.getAll().stream()
         .filter(f -> f.isCurrent() && name.equals(f.getName()))
         .collect(Collectors.toList());
   }
 
+  private long currentFormCount(String name) throws Exception {
+    return currentFormNames().stream().filter(name::equals).count();
+  }
+
+  /** Makes the current forms with this name non-current, as if the database never had them. */
+  private List<Long> hideCurrentForms(String name) throws Exception {
+    return doInTransaction(
+        () -> {
+          List<RSForm> forms = currentForms(name);
+          forms.forEach(f -> f.setCurrent(false));
+          forms.forEach(formDaoBean::save);
+          return forms.stream().map(RSForm::getId).collect(Collectors.toList());
+        });
+  }
+
+  /** Makes the hidden forms the only current ones again, as other tests in the database expect. */
+  private void restoreForms(String name, List<Long> hidden) throws Exception {
+    doInTransaction(
+        () -> {
+          currentForms(name)
+              .forEach(
+                  f -> {
+                    f.setCurrent(false);
+                    formDaoBean.save(f);
+                  });
+          hidden.forEach(
+              id -> {
+                RSForm managed = formDaoBean.get(id);
+                managed.setCurrent(true);
+                formDaoBean.save(managed);
+              });
+        });
+  }
+
+  @Test
+  public void startupCreatesFormMissingFromExistingDbWithoutSecondExperiment() throws Exception {
+    initNewUser();
+    // A database created under prod has no Selenium form, which run's examples need.
+    List<Long> hidden = hideCurrentForms("Selenium");
+    try {
+      startSharedBuiltIns();
+      assertEquals(1, currentFormCount("Selenium"));
+      User user = initNewUser();
+
+      assertAllRequiredContentExists(user);
+      assertEquals(1, currentFormCount("Selenium"));
+    } finally {
+      restoreForms("Selenium", hidden);
+    }
+  }
+
+  @Test
+  public void startupCreatesBasicDocumentBeforeConcurrentFirstUsersAreSeeded() throws Exception {
+    initNewUser();
+    // A fresh database that seeds no user at startup has no Basic Document form yet.
+    List<Long> hidden = hideCurrentForms("Basic Document");
+    try {
+      startSharedBuiltIns();
+      assertEquals(1, currentFormCount("Basic Document"));
+
+      seedConcurrently(
+          createAndSaveUser(getRandomAlphabeticString("seedFirst")),
+          createAndSaveUser(getRandomAlphabeticString("seedSecond")));
+
+      assertEquals(1, currentFormCount("Basic Document"));
+    } finally {
+      restoreForms("Basic Document", hidden);
+    }
+  }
+
   @Test
   public void dbWithoutExperimentGetsProductionExperimentAndFilledDemoTemplate() throws Exception {
     initNewUser();
     // Simulates a fresh DB: no Experiment form yet.
-    List<Long> hidden =
-        doInTransaction(
-            () -> {
-              List<RSForm> experiment = currentForms("Experiment");
-              experiment.forEach(f -> f.setCurrent(false));
-              experiment.forEach(formDaoBean::save);
-              return experiment.stream().map(RSForm::getId).collect(Collectors.toList());
-            });
+    List<Long> hidden = hideCurrentForms("Experiment");
     try {
       User user = initNewUser();
 
@@ -192,22 +223,7 @@ public class ContentInitializerBuiltInsIT extends RealTransactionSpringTestBase 
                 .anyMatch(data -> data != null && !data.isBlank());
           });
     } finally {
-      // Leave the shared test DB with only the original Experiment form current.
-      doInTransaction(
-          () -> {
-            currentForms("Experiment")
-                .forEach(
-                    f -> {
-                      f.setCurrent(false);
-                      formDaoBean.save(f);
-                    });
-            hidden.forEach(
-                id -> {
-                  RSForm managed = formDaoBean.get(id);
-                  managed.setCurrent(true);
-                  formDaoBean.save(managed);
-                });
-          });
+      restoreForms("Experiment", hidden);
     }
   }
 
@@ -218,9 +234,60 @@ public class ContentInitializerBuiltInsIT extends RealTransactionSpringTestBase 
   }
 
   @Test
-  public void runTemplatesMissingFromExistingDbAreCreatedOnceForEveryone() throws Exception {
+  public void startupDoesNotMistakeSysadminVisiblePersonalTemplateForSharedTemplate()
+      throws Exception {
     initNewUser();
-    // Simulates a DB made under prod: no run templates.
+    User personalOwner = createAndSaveUser(getRandomAlphabeticString("personalTemplate"));
+    String defaultOwner = doInTransaction(() -> sampleTemplateDao.getDefaultTemplatesOwner());
+    Long originalId =
+        doInTransaction(
+            () -> {
+              SampleTemplate template =
+                  liveRunTemplates().stream()
+                      .filter(t -> "ComplexTemplate2".equals(t.getName()))
+                      .findFirst()
+                      .orElseThrow();
+              template.setOwner(personalOwner);
+              sampleTemplateDao.save(template);
+              return template.getId();
+            });
+    try {
+      startSharedBuiltIns();
+      doInTransaction(
+          () -> {
+            assertEquals(
+                personalOwner.getId(), sampleTemplateDao.get(originalId).getOwner().getId());
+            assertThat(
+                    liveRunTemplates().stream()
+                        .filter(t -> "ComplexTemplate2".equals(t.getName()))
+                        .map(t -> t.getOwner().getUsername()))
+                .containsExactlyInAnyOrder(defaultOwner, personalOwner.getUsername());
+          });
+      User newUser = initNewUser();
+      assertEquals(TEMPLATE_COUNT, templateNames(newUser).size());
+    } finally {
+      doInTransaction(
+          () -> {
+            User owner = userMgr.getUserByUsername(defaultOwner);
+            for (SampleTemplate template : liveRunTemplates()) {
+              if ("ComplexTemplate2".equals(template.getName())) {
+                if (template.getId().equals(originalId)) {
+                  template.setOwner(owner);
+                } else {
+                  template.setRecordDeleted(true);
+                }
+                sampleTemplateDao.save(template);
+              }
+            }
+          });
+    }
+  }
+
+  @Test
+  public void startupCompletesSharedBuiltInsBeforeConcurrentUsersAreSeeded() throws Exception {
+    initNewUser();
+    // A database created under prod has no Selenium form and no run templates.
+    List<Long> hiddenSelenium = hideCurrentForms("Selenium");
     List<Long> hidden =
         doInTransaction(
             () -> {
@@ -230,8 +297,12 @@ public class ContentInitializerBuiltInsIT extends RealTransactionSpringTestBase 
               return run.stream().map(SampleTemplate::getId).collect(Collectors.toList());
             });
     try {
-      User first = initNewUser();
-      User second = initNewUser();
+      startSharedBuiltIns();
+      User first = createAndSaveUser(getRandomAlphabeticString("seedFirst"));
+      User second = createAndSaveUser(getRandomAlphabeticString("seedSecond"));
+      assertEquals(TEMPLATE_COUNT, templateNames(first).size());
+      List<String> formsBefore = currentFormNames();
+      assertEquals(1, currentFormCount("Selenium"));
 
       List<String> owners =
           doInTransaction(
@@ -246,6 +317,11 @@ public class ContentInitializerBuiltInsIT extends RealTransactionSpringTestBase 
               });
       String defaultOwner = doInTransaction(() -> sampleTemplateDao.getDefaultTemplatesOwner());
       assertThat(owners).containsExactly(defaultOwner);
+      startSharedBuiltIns();
+      seedConcurrently(first, second);
+      assertEquals(TEMPLATE_COUNT, templateNames(first).size());
+      assertEquals(TEMPLATE_COUNT, templateNames(second).size());
+      assertThat(currentFormNames()).containsExactlyInAnyOrderElementsOf(formsBefore);
       assertThat(templateNames(first)).containsAll(RUN_TEMPLATES);
       assertThat(templateNames(second)).containsAll(RUN_TEMPLATES);
     } finally {
@@ -266,6 +342,39 @@ public class ContentInitializerBuiltInsIT extends RealTransactionSpringTestBase 
                   sampleTemplateDao.save(managed);
                 });
           });
+      restoreForms("Selenium", hiddenSelenium);
+    }
+  }
+
+  private void seedConcurrently(User... users) throws Exception {
+    ContentInitializerForDevRunManager initializer = newInitializer();
+    TransactionTemplate transaction = new TransactionTemplate(getTxMger());
+    CountDownLatch ready = new CountDownLatch(users.length);
+    CountDownLatch start = new CountDownLatch(1);
+    var executor = Executors.newFixedThreadPool(users.length);
+    try {
+      List<Future<InitializedContent>> results = new ArrayList<>();
+      for (User user : users) {
+        results.add(
+            executor.submit(
+                SecurityUtils.getSubject()
+                    .associateWith(
+                        (Callable<InitializedContent>)
+                            () -> {
+                              ready.countDown();
+                              assertTrue(start.await(10, TimeUnit.SECONDS));
+                              return transaction.execute(status -> initializer.init(user.getId()));
+                            })));
+      }
+      assertTrue(ready.await(10, TimeUnit.SECONDS));
+      start.countDown();
+      for (Future<InitializedContent> result : results) {
+        assertTrue(result.get(60, TimeUnit.SECONDS).getUser().isContentInitialized());
+      }
+    } finally {
+      start.countDown();
+      executor.shutdownNow();
+      assertTrue(executor.awaitTermination(10, TimeUnit.SECONDS));
     }
   }
 }

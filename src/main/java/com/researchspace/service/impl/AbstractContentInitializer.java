@@ -191,7 +191,7 @@ public abstract class AbstractContentInitializer
    *
    * @param user who will be set as form creator
    */
-  private void addStandardForms(User user) {
+  protected void addStandardForms(User user) {
     RSForm basicDocument = recordFactory.createBasicDocumentForm(user);
     basicDocument.getAccessControl().setWorldPermissionType(PermissionType.READ);
     formDao.save(basicDocument);

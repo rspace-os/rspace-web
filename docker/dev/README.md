@@ -36,7 +36,10 @@ On first run `rspace-dev` also creates the git-ignored
 `src/main/resources/deployments/dev/deployment.properties` from the checked-in
 `deployment.properties.example`, since Spring will not start without it. Edit the copy to add your
 local credentials or to set flags, then run `rspace-dev restart`. For example,
-`rs.dev.seedData=true` gives new users the run example content.
+`rs.dev.seedData=true` gives new users dev example content. It defaults to
+`false`. With it on, RSpace creates missing shared forms and sample templates
+at startup, before it accepts user requests. Existing users' content doesn't
+change, and the shared built-ins stay after you turn the flag off.
 
 ## Prerequisites
 

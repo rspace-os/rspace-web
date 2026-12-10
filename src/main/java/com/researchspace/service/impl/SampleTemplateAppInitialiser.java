@@ -9,7 +9,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationContext;
 
-/** Creates a default set of SampleTemplates if they don't already exist. */
+/** Creates missing shared forms and sample templates before the app accepts user requests. */
 public class SampleTemplateAppInitialiser extends AbstractAppInitializor {
 
   @Autowired private SampleTemplateInitializer sampleTemplateCreator;
@@ -40,7 +40,12 @@ public class SampleTemplateAppInitialiser extends AbstractAppInitializor {
           performAuthenticatedAction(
               subject,
               new UserAction(
-                  admin -> sampleTemplateCreator.createSampleTemplates(admin), sysAdmin, log));
+                  admin -> {
+                    sampleTemplateCreator.initializeSharedBuiltIns(admin);
+                    return null;
+                  },
+                  sysAdmin,
+                  log));
       if (rc.equals(Boolean.FALSE)) {
         log.error("Fatal error creating sample templates");
       }
