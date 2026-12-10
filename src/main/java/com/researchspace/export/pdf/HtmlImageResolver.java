@@ -4,8 +4,6 @@ import com.lowagie.text.BadElementException;
 import com.lowagie.text.Image;
 import java.io.IOException;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.stereotype.Service;
 import org.w3c.dom.Element;
 import org.xhtmlrenderer.extend.FSImage;
 import org.xhtmlrenderer.extend.ReplacedElement;
@@ -21,28 +19,30 @@ import org.xhtmlrenderer.simple.extend.FormSubmissionListener;
  * When an img tag such as <img src="a/path/img.png"> is encountered, replace with the bytes of the
  * image at "a/path/img.png"
  */
-@Service
 @Slf4j
 public class HtmlImageResolver implements ReplacedElementFactory {
 
-  private @Autowired ImageRetrieverHelper imageRetrieverHelper;
+  private final ImageRetrieverHelper imageRetrieverHelper;
 
-  private ReplacedElementFactory superFactory;
+  private final ReplacedElementFactory superFactory;
 
-  private ExportToFileConfig exportConfig;
+  private final int dotsPerPixel;
 
-  private int dotsPerPixel;
+  private final ExportToFileConfig exportConfig;
 
-  public void setDotsPerPixel(int dotsPerPixel) {
-    this.dotsPerPixel = dotsPerPixel;
-  }
-
-  public void setExportConfig(ExportToFileConfig exportConfig) {
-    this.exportConfig = exportConfig;
-  }
-
-  public void setReplacedElementFactory(ReplacedElementFactory superFactory) {
+  /**
+   * One resolver per rendered document: the export config, the renderer's own factory and its
+   * resolution belong to that document, so concurrent exports never share them.
+   */
+  public HtmlImageResolver(
+      ImageRetrieverHelper imageRetrieverHelper,
+      ReplacedElementFactory superFactory,
+      int dotsPerPixel,
+      ExportToFileConfig exportConfig) {
+    this.imageRetrieverHelper = imageRetrieverHelper;
     this.superFactory = superFactory;
+    this.dotsPerPixel = dotsPerPixel;
+    this.exportConfig = exportConfig;
   }
 
   @Override
