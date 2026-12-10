@@ -12,6 +12,9 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.lowagie.text.pdf.PRStream;
+import com.lowagie.text.pdf.PdfDictionary;
+import com.lowagie.text.pdf.PdfName;
 import com.lowagie.text.pdf.PdfReader;
 import com.lowagie.text.pdf.parser.PdfTextExtractor;
 import com.researchspace.model.User;
@@ -22,23 +25,26 @@ import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
+import java.io.InputStream;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 import javax.imageio.ImageIO;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 @ExtendWith(MockitoExtension.class)
@@ -53,6 +59,10 @@ public class PdfProcessorTest {
   @Mock private PdfHtmlGenerator pdfHtmlGenerator;
 
   @Mock private HTMLUnicodeFontProcesser fontProcesser;
+
+  // a spy, not a mock: @InjectMocks then passes the real PdfFontFiles, whose file paths the
+  // font tests rely on
+  @Spy private PdfFontFiles pdfFontFiles = new PdfFontFiles();
 
   @InjectMocks private PdfProcessor pdfProcessor;
 
@@ -82,11 +92,11 @@ public class PdfProcessorTest {
   /*
   The characters in these strings require unifont (for chinese), noto sans (for greek)
   and noto sans math fonts to be registered with the pdf processor, so we test that when these
-  strings are present in the input, they also appear in the output pdf
+  strings are present in the input, they also appear in the output pdf, and that each of the three
+  fonts is embedded as a subset with its font file, so a silent fallback to a standard font fails
    */
-  @ParameterizedTest
-  @ValueSource(strings = {"一些测试文本", "κάποιο δοκιμαστικό κείμενο", "∑∆∏πφ"})
-  public void outputNonAsciiCharactersTest(String nonAscii) throws Exception {
+  @Test
+  public void outputNonAsciiCharactersTest() throws Exception {
     String htmlWithNonAsciiAlphabet = loadTextResourceFromPdfDir("DocWithNonStandardChars.html");
     exportProcessorInput =
         new ExportProcessorInput(
@@ -101,7 +111,54 @@ public class PdfProcessorTest {
     pdfProcessor.makeExport(outputFile, exportProcessorInput, document, config);
     String output = readPdfContent(outputFile);
 
-    assertThat(output).contains(nonAscii);
+    assertThat(output).contains("一些测试文本", "κάποιο δοκιμαστικό κείμενο", "∑∆∏πφ");
+    Map<String, Integer> fontFileSizes = embeddedTrueTypeFontFileSizes(outputFile);
+    for (String font : List.of("UnifontMedium", "NotoSans", "NotoSansMath-Regular")) {
+      assertThat(fontFileSizes)
+          .as("embedded font file for %s", font)
+          .anySatisfy(
+              (name, size) -> {
+                assertThat(name).endsWith("+" + font);
+                assertThat(size).isPositive();
+              });
+    }
+  }
+
+  // RSDEV-2066: fonts are registered by file path, so OpenPDF does not re-read them per document
+  @Test
+  public void fontsAreNotReadFromTheClasspathPerDocument() throws Exception {
+    String html = loadTextResourceFromPdfDir("DocWithNonStandardChars.html");
+    when(pdfHtmlGenerator.prepareHtml(any(), any(), any())).thenReturn(html);
+    Thread thread = Thread.currentThread();
+    ClassLoader original = thread.getContextClassLoader();
+    FontReadCountingClassLoader countingLoader = new FontReadCountingClassLoader(original);
+    thread.setContextClassLoader(countingLoader);
+    try {
+      pdfProcessor.makeExport(createTempPdfFile(), inputFor(html), document, config);
+      countingLoader.fontReads.set(0);
+
+      pdfProcessor.makeExport(createTempPdfFile(), inputFor(html), document, config);
+
+      assertEquals(0, countingLoader.fontReads.get());
+    } finally {
+      thread.setContextClassLoader(original);
+    }
+  }
+
+  private static class FontReadCountingClassLoader extends ClassLoader {
+    private final AtomicInteger fontReads = new AtomicInteger();
+
+    FontReadCountingClassLoader(ClassLoader parent) {
+      super(parent);
+    }
+
+    @Override
+    public InputStream getResourceAsStream(String name) {
+      if (name.endsWith(".ttf")) {
+        fontReads.incrementAndGet();
+      }
+      return super.getResourceAsStream(name);
+    }
   }
 
   @Test
@@ -256,6 +313,31 @@ public class PdfProcessorTest {
       content.append(textExtractor.getTextFromPage(i));
     }
     return content.toString();
+  }
+
+  // base font name -> length of the /FontFile2 stream in its descriptor, per TrueType CID font
+  private static Map<String, Integer> embeddedTrueTypeFontFileSizes(File pdf) throws IOException {
+    PdfReader reader = new PdfReader(pdf.getAbsolutePath());
+    try {
+      Map<String, Integer> sizes = new HashMap<>();
+      for (int i = 1; i < reader.getXrefSize(); i++) {
+        if (reader.getPdfObject(i) instanceof PdfDictionary dict
+            && PdfName.FONT.equals(dict.getAsName(PdfName.TYPE))
+            && PdfName.CIDFONTTYPE2.equals(dict.getAsName(PdfName.SUBTYPE))) {
+          PdfDictionary descriptor = dict.getAsDict(PdfName.FONTDESCRIPTOR);
+          int size =
+              descriptor != null
+                      && PdfReader.getPdfObject(descriptor.get(PdfName.FONTFILE2))
+                          instanceof PRStream stream
+                  ? PdfReader.getStreamBytesRaw(stream).length
+                  : 0;
+          sizes.put(PdfName.decodeName(dict.getAsName(PdfName.BASEFONT).toString()), size);
+        }
+      }
+      return sizes;
+    } finally {
+      reader.close();
+    }
   }
 
   private File createTempPdfFile() throws IOException {

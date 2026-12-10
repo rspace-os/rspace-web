@@ -39,6 +39,7 @@ public class PdfProcessor extends AbstractExportProcessor implements ExportProce
   private final PdfHtmlGenerator pdfHtmlGenerator;
   private final MessageSourceUtils messages;
   private final UserLocaleService userLocaleService;
+  private final PdfFontFiles pdfFontFiles;
 
   @Autowired
   public PdfProcessor(
@@ -47,13 +48,15 @@ public class PdfProcessor extends AbstractExportProcessor implements ExportProce
       ImageRetrieverHelper imageRetrieverHelper,
       PdfHtmlGenerator pdfHtmlGenerator,
       MessageSourceUtils messages,
-      UserLocaleService userLocaleService) {
+      UserLocaleService userLocaleService,
+      PdfFontFiles pdfFontFiles) {
     this.externalIdResolver = idResolver;
     this.htmlUnicodeFontProcesser = fontProcessor;
     this.imageRetrieverHelper = imageRetrieverHelper;
     this.pdfHtmlGenerator = pdfHtmlGenerator;
     this.messages = messages;
     this.userLocaleService = userLocaleService;
+    this.pdfFontFiles = pdfFontFiles;
     // suppress verbose logging from the flying saucer PDF library where INFO level
     // org.xhtmlrenderer log statements show in our logs as WARNING due to mismatch between
     // java.util.logging and log4j
@@ -140,27 +143,14 @@ public class PdfProcessor extends AbstractExportProcessor implements ExportProce
   Additional fonts are registered to print non-ascii characters.
    */
   private void registerAdditionalFonts(ITextFontResolver fontResolver) {
-    String fontFileLocation = "fonts";
-    try {
-      fontResolver.addFont(
-          fontFileLocation + "/NotoSans-Regular.ttf", "noto sans", "Identity-H", true, null);
-    } catch (DocumentException | IOException e) {
-      log.warn("Unable to register font.", e);
-    }
+    registerFont(fontResolver, PdfFontFiles.NOTO_SANS, "noto sans");
+    registerFont(fontResolver, PdfFontFiles.NOTO_SANS_MATH, "noto sans math");
+    registerFont(fontResolver, PdfFontFiles.UNIFONT, "unifont");
+  }
 
+  private void registerFont(ITextFontResolver fontResolver, String fontFileName, String family) {
     try {
-      fontResolver.addFont(
-          fontFileLocation + "/NotoSansMath-Regular.ttf",
-          "noto sans math",
-          "Identity-H",
-          true,
-          null);
-    } catch (DocumentException | IOException e) {
-      log.warn("Unable to register font.", e);
-    }
-
-    try {
-      fontResolver.addFont(fontFileLocation + "/unifont.ttf", "unifont", "Identity-H", true, null);
+      fontResolver.addFont(pdfFontFiles.location(fontFileName), family, "Identity-H", true, null);
     } catch (DocumentException | IOException e) {
       log.warn("Unable to register font.", e);
     }
