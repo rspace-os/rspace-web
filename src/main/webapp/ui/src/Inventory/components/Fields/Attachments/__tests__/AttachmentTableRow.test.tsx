@@ -44,15 +44,19 @@ const renderRow = () => {
   );
 };
 
+const originalRevokeObjectURL = Object.getOwnPropertyDescriptor(URL, "revokeObjectURL");
+
 let revokeObjectURL: ReturnType<typeof vi.fn<(url: string) => void>>;
 
 beforeEach(() => {
   revokeObjectURL = vi.fn<(url: string) => void>();
-  window.URL.revokeObjectURL = revokeObjectURL;
+  Object.defineProperty(URL, "revokeObjectURL", { configurable: true, writable: true, value: revokeObjectURL });
 });
 
 afterEach(() => {
   vi.clearAllMocks();
+  if (originalRevokeObjectURL) Object.defineProperty(URL, "revokeObjectURL", originalRevokeObjectURL);
+  else Reflect.deleteProperty(URL, "revokeObjectURL");
 });
 
 describe("AttachmentTableRow", () => {

@@ -3,7 +3,7 @@ import i18n from "@/modules/common/i18n";
 import { getErrorMessage } from "@/util/error";
 import ElnApiService from "../../common/ElnApiService";
 import ApiService from "../../common/InvApiService";
-import { type GalleryFile, type Id as GalleryFileId, idToString } from "../../eln/gallery/useGalleryListing";
+import type { GalleryFile } from "../../eln/gallery/useGalleryListing";
 import type { RecordDetails } from "../../stores/definitions/Record";
 import { justFilenameExtension } from "../../util/files";
 import type { _LINK, URL as Url } from "../../util/types";
@@ -67,7 +67,7 @@ type FromUpload = CommonAttrs & {
  */
 type FromGallery = CommonAttrs & {
   galleryId: string;
-  fileId: GalleryFileId;
+  fileId: number;
 };
 
 /**
@@ -719,7 +719,7 @@ export class NewGalleryAttachment implements Attachment {
   removed: boolean = false;
   onRemoveCallback: (attachment: Attachment) => void;
   permalinkURL: Url | null;
-  fileId: GalleryFileId;
+  fileId: number;
 
   /*
    * Dummy values to satisfy Attachment interface
@@ -772,11 +772,7 @@ export class NewGalleryAttachment implements Attachment {
   }
 
   async download(): Promise<void> {
-    const { data } = await ElnApiService.query<Blob>(
-      `files/${idToString(this.fileId).elseThrow()}/file`,
-      new URLSearchParams(),
-      true,
-    );
+    const { data } = await ElnApiService.query<Blob>(`files/${this.fileId}/file`, new URLSearchParams(), true);
     saveBlob(data, this.name);
     getRootStore().trackingStore.trackEvent("DownloadAttachment");
   }
@@ -854,6 +850,7 @@ export const newGalleryAttachment = (
   onRemoveCallback: (attachment: Attachment) => void,
 ): NewGalleryAttachment => {
   if (!file.globalId) throw new Error("Cannot attach a file that does not have a Global Id");
+  if (file.id === null) throw new Error("Cannot attach a file that does not have an id");
   return new NewGalleryAttachment(
     {
       id: null,
