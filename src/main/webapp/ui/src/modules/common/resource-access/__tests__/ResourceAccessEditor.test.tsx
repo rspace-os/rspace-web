@@ -307,6 +307,55 @@ describe("ResourceAccessEditor", () => {
     expect(action.ownerDocument.getElementById(describedBy ?? "")).toHaveTextContent("common:resourceAccess.lastOwner");
   });
 
+  it("labels Owner rows for a caller who may manage assignments but not Owners", async () => {
+    server.use(
+      http.get("/api/v2/test-resources/9/access", () => {
+        const managerOnly = document(3, [owner, second], "user:12");
+        managerOnly.caller.capabilities.canManageOwners = false;
+        return HttpResponse.json(managerOnly);
+      }),
+    );
+    editor();
+    await screen.findByRole("table");
+
+    // The menu offers only assignable roles, but the locked Owner row still names its role.
+    expect(table().getByText("Ada Owner").closest("tr")).toMatchTextContent("Steward");
+    expect(table().queryByText("common:resourceAccess.unknownRole")).not.toBeInTheDocument();
+  });
+
+  it("freezes the draft while a retried conflict refresh loads", async () => {
+    let getCount = 0;
+    let finishRetry: (() => void) | undefined;
+    const retryGate = new Promise<void>((resolve) => {
+      finishRetry = resolve;
+    });
+    server.use(
+      http.get("/api/v2/test-resources/9/access", async () => {
+        getCount += 1;
+        if (getCount === 2) return new HttpResponse(null, { status: 500 });
+        if (getCount > 2) await retryGate;
+        return HttpResponse.json(document(getCount > 2 ? 4 : 3, [owner, second]));
+      }),
+      http.put("/api/v2/test-resources/9/access", () => new HttpResponse(null, { status: 412 })),
+    );
+    const user = userEvent.setup();
+    editor();
+    await screen.findByRole("table");
+    await user.click(row("Bob Steward").getByRole("button", { name: "common:resourceAccess.removeNamed" }));
+    await user.click(screen.getByRole("button", { name: "common:resourceAccess.saveChanges" }));
+
+    await user.click(await screen.findByRole("button", { name: "common:resourceAccess.retryLatest" }));
+    await screen.findByText("common:resourceAccess.refreshingLatest");
+    // Edits or a Cancel here would be overwritten by the merge of the draft captured when the retry started.
+    expect(row("Bob Steward").getByRole("button", { name: "common:resourceAccess.restoreNamed" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "common:actions.cancel" })).toBeDisabled();
+
+    finishRetry?.();
+    await screen.findByText("common:resourceAccess.conflictMerged");
+    expect(row("Bob Steward").getByRole("button", { name: "common:resourceAccess.restoreNamed" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "common:actions.cancel" })).toBeEnabled();
+  });
+
   it("lets a caller who may only leave do so, without needing manage rights", async () => {
     let leaveRequest: Request | undefined;
     let left = false;

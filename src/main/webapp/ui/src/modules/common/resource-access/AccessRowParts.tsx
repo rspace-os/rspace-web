@@ -109,12 +109,15 @@ export function GranteeIdentity({ row, stagedLabel }: { row: AccessRow; stagedLa
  */
 export function RoleMenu({
   row,
+  label,
   roles,
   disabled,
   lockReason,
   onChange,
 }: {
   row: AccessRow;
+  /** The current role's label, from the full role list: `roles` holds only the roles the caller may assign. */
+  label: string;
   roles: readonly ResourceAccessRole[];
   disabled: boolean;
   lockReason: string | null;
@@ -122,8 +125,6 @@ export function RoleMenu({
 }) {
   const { t } = useTranslation("common");
   const name = row.assignment.grantee.name;
-  const current = roles.find(({ key }) => key === row.assignment.role);
-  const label = current?.label ?? t("resourceAccess.unknownRole");
 
   if (lockReason !== null) {
     return (
