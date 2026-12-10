@@ -8,6 +8,7 @@ import static org.springframework.test.web.client.match.MockRestRequestMatchers.
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withStatus;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.researchspace.figshare.impl.FigshareTemplate;
 import com.researchspace.figshare.impl.FileOperationsImpl;
 import com.researchspace.figshare.impl.LoggingResponseErrorHandler;
@@ -35,19 +36,18 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.BufferingClientHttpRequestFactory;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
+import org.springframework.mock.http.client.MockClientHttpRequest;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestTemplate;
 
 /**
- * Integration tests for FigshareRSpaceRepository using MockRestServiceServer.
- *
- * <p>These tests reproduce a past bug: the adapter's submitDeposit flow calls figshare-client-java
- * POST endpoints that were missing Content-Type: application/json, causing the Figshare API to
- * reject requests and close the connection with "java.io.IOException: stream is closed".
+ * Runs FigshareRSpaceRepository with the real figshare-client-java against a MockRestServiceServer:
+ * the requests a deposit sends and how the adapter handles Figshare's replies.
  */
 public class FigshareRSpaceRepositoryMockServerTest {
 
-  private static final String BASE_URL = "https://api.figshare.com/v2";
+  private static final ObjectMapper JSON = new ObjectMapper();
+  private static final String BASE_URL = "https://api.figshare.com/v3";
   private static final long ARTICLE_ID = 12345L;
   private static final long FILE_ID = 67890L;
   private static final String UPLOAD_TOKEN = "test-upload-token";
@@ -93,9 +93,8 @@ public class FigshareRSpaceRepositoryMockServerTest {
   }
 
   /**
-   * The POST to /account/articles must include Content-Type: application/json. Before the fix in
-   * figshare-client-java 0.7.1 this header was absent and Figshare rejected the request, closing
-   * the connection and causing IOException: stream is closed on the client.
+   * The create POSTs must send Content-Type: application/json: without it Figshare rejects the
+   * request and closes the connection.
    */
   @Test
   @DisplayName(
@@ -113,19 +112,56 @@ public class FigshareRSpaceRepositoryMockServerTest {
         repo.submitDeposit(mockDepositor(), tempFile, testMetadata(), null);
 
     assertTrue(result.isSucceeded());
+    assertEquals("https://figshare.com/s/abc123", result.getUrl().toString());
+    mockServer.verify();
+  }
+
+  @Test
+  @DisplayName("A refused private link falls back to the item's private URL")
+  void privateLinkRefusedFallsBackToPrivateUrl() {
+    expectCreateArticle();
+    mockServer
+        .expect(requestTo(BASE_URL + "/account/items/" + ARTICLE_ID + "/private_links"))
+        .andExpect(method(HttpMethod.POST))
+        .andRespond(
+            withStatus(HttpStatus.FORBIDDEN)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body("{\"message\": \"Insufficient permissions\", \"code\": \"Forbidden\"}"));
+    mockServer
+        .expect(requestTo(BASE_URL + "/account/items/" + ARTICLE_ID))
+        .andExpect(method(HttpMethod.GET))
+        .andRespond(
+            withStatus(HttpStatus.OK)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(
+                    "{\"url_private_html\": \"https://figshare.com/account/articles/"
+                        + ARTICLE_ID
+                        + "\", \"url_public_html\": \"https://figshare.com/articles/dataset/_/"
+                        + ARTICLE_ID
+                        + "\", \"fields\": {\"title\": \"Test deposit\"}}"));
+    expectCreateFile();
+    expectGetFileUploadInfo();
+    expectGetUploadProcess();
+    expectUploadPart();
+    expectMarkFileUploadComplete();
+
+    RepositoryOperationResult result =
+        repo.submitDeposit(mockDepositor(), tempFile, testMetadata(), null);
+
+    assertTrue(result.isSucceeded());
+    assertEquals("https://figshare.com/account/articles/" + ARTICLE_ID, result.getUrl().toString());
     mockServer.verify();
   }
 
   /**
-   * Before figshare-client-java 0.7.1 the client's error handler closed the response stream, so a
-   * 500 surfaced as "IOException: stream is closed". The client now logs the 500 and returns no
-   * article location; the deposit must then fail rather than throw.
+   * The client throws on a 500 with Figshare's own error message; the deposit fails and shows that
+   * message instead of throwing.
    */
   @Test
   @DisplayName("500 response on article creation fails the deposit")
   void serverErrorOnArticleCreationFailsTheDeposit() {
     mockServer
-        .expect(requestTo(BASE_URL + "/account/articles"))
+        .expect(requestTo(BASE_URL + "/account/items"))
         .andExpect(method(HttpMethod.POST))
         .andRespond(
             withStatus(HttpStatus.INTERNAL_SERVER_ERROR)
@@ -136,8 +172,26 @@ public class FigshareRSpaceRepositoryMockServerTest {
         repo.submitDeposit(mockDepositor(), tempFile, testMetadata(), null);
 
     assertFalse(result.isSucceeded());
-    assertEquals(
-        "Deposit to Figshare failed: Figshare could not create the article.", result.getMessage());
+    assertEquals("Deposit to Figshare failed: Internal Server Error", result.getMessage());
+    mockServer.verify();
+  }
+
+  @Test
+  @DisplayName("A refused article creation shows Figshare's own message")
+  void refusedArticleCreationShowsFigsharesMessage() {
+    mockServer
+        .expect(requestTo(BASE_URL + "/account/items"))
+        .andExpect(method(HttpMethod.POST))
+        .andRespond(
+            withStatus(HttpStatus.UNPROCESSABLE_ENTITY)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body("{\"message\": \"Item type not available\", \"code\": \"InvalidItemType\"}"));
+
+    RepositoryOperationResult result =
+        repo.submitDeposit(mockDepositor(), tempFile, testMetadata(), null);
+
+    assertFalse(result.isSucceeded());
+    assertEquals("Deposit to Figshare failed: Item type not available", result.getMessage());
     mockServer.verify();
   }
 
@@ -145,28 +199,45 @@ public class FigshareRSpaceRepositoryMockServerTest {
 
   private void expectCreateArticle() {
     mockServer
-        .expect(requestTo(BASE_URL + "/account/articles"))
+        .expect(requestTo(BASE_URL + "/account/items"))
         .andExpect(method(HttpMethod.POST))
         .andExpect(content().contentType(MediaType.APPLICATION_JSON))
+        .andExpect(
+            request ->
+                assertEquals(
+                    JSON.readTree(
+                        "{\"item_type_id\":3,\"fields\":{"
+                            + "\"title\":\"Test deposit\",\"description\":\"Test description\","
+                            + "\"authors\":[{\"type\":1,\"last_name\":\"testuser\"}],"
+                            + "\"categories\":[{\"id\":25219}],"
+                            + "\"keywords\":[\"RSpace\"],"
+                            + "\"licence\":{\"id\":1}}}"),
+                    JSON.readTree(((MockClientHttpRequest) request).getBodyAsString())))
         .andRespond(
             withStatus(HttpStatus.CREATED)
                 .contentType(MediaType.APPLICATION_JSON)
-                .body("{\"location\": \"" + BASE_URL + "/account/articles/" + ARTICLE_ID + "\"}"));
+                .body("{\"location\": \"" + BASE_URL + "/account/items/" + ARTICLE_ID + "\"}"));
   }
 
   private void expectCreatePrivateLink() {
     mockServer
-        .expect(requestTo(BASE_URL + "/account/articles/" + ARTICLE_ID + "/private_links"))
+        .expect(requestTo(BASE_URL + "/account/items/" + ARTICLE_ID + "/private_links"))
         .andExpect(method(HttpMethod.POST))
         .andRespond(
             withStatus(HttpStatus.CREATED)
                 .contentType(MediaType.APPLICATION_JSON)
-                .body("{\"location\": \"https://figshare.com/s/abc123\"}"));
+                .body(
+                    "{\"location\": \""
+                        + BASE_URL
+                        + "/account/items/"
+                        + ARTICLE_ID
+                        + "/private_links/999\", \"html_location\":"
+                        + " \"https://figshare.com/s/abc123\", \"token\": \"abc123\"}"));
   }
 
   private void expectCreateFile() {
     mockServer
-        .expect(requestTo(BASE_URL + "/account/articles/" + ARTICLE_ID + "/files"))
+        .expect(requestTo(BASE_URL + "/account/items/" + ARTICLE_ID + "/files"))
         .andExpect(method(HttpMethod.POST))
         .andExpect(content().contentType(MediaType.APPLICATION_JSON))
         .andRespond(
@@ -175,7 +246,7 @@ public class FigshareRSpaceRepositoryMockServerTest {
                 .body(
                     "{\"location\": \""
                         + BASE_URL
-                        + "/account/articles/"
+                        + "/account/items/"
                         + ARTICLE_ID
                         + "/files/"
                         + FILE_ID
@@ -184,7 +255,7 @@ public class FigshareRSpaceRepositoryMockServerTest {
 
   private void expectGetFileUploadInfo() {
     mockServer
-        .expect(requestTo(BASE_URL + "/account/articles/" + ARTICLE_ID + "/files/" + FILE_ID))
+        .expect(requestTo(BASE_URL + "/account/items/" + ARTICLE_ID + "/files/" + FILE_ID))
         .andExpect(method(HttpMethod.GET))
         .andRespond(
             withStatus(HttpStatus.OK)
@@ -226,7 +297,7 @@ public class FigshareRSpaceRepositoryMockServerTest {
 
   private void expectMarkFileUploadComplete() {
     mockServer
-        .expect(requestTo(BASE_URL + "/account/articles/" + ARTICLE_ID + "/files/" + FILE_ID))
+        .expect(requestTo(BASE_URL + "/account/items/" + ARTICLE_ID + "/files/" + FILE_ID))
         .andExpect(method(HttpMethod.POST))
         .andRespond(withStatus(HttpStatus.ACCEPTED).body(""));
   }

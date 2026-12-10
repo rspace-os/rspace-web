@@ -60,11 +60,11 @@ import org.springframework.web.client.RestTemplate;
  */
 class FigshareRSpaceRepositoryExportDepositTest {
 
-  private static final String API = "https://api.figshare.com/v2";
-  private static final String ARTICLE = API + "/account/articles/12345";
+  private static final String API = "https://api.figshare.com/v3";
+  private static final String ARTICLE = API + "/account/items/12345";
   private static final String FILE = ARTICLE + "/files/67890";
   private static final String UPLOAD_URL = "https://fup.figshare.com/upload/upload-token";
-  private static final String PUBLISHED = "https://api.figshare.com/v2/articles/12345";
+  private static final String PUBLISHED = API + "/items/12345";
 
   private static final File EXPORT = new File("src/test/resources/HTMLExportWithAttachments.zip");
 
@@ -119,7 +119,7 @@ class FigshareRSpaceRepositoryExportDepositTest {
   @Test
   void exportZipIsUploadedWholeAndFileByFileThenPublished() throws IOException {
     int fileCount = EXPECTED_UPLOADS.size();
-    expect(once(), HttpMethod.POST, API + "/account/articles")
+    expect(once(), HttpMethod.POST, API + "/account/items")
         .andRespond(json(HttpStatus.CREATED, "{\"location\": \"" + ARTICLE + "\"}"));
     expect(once(), HttpMethod.POST, ARTICLE + "/private_links")
         .andRespond(json(HttpStatus.CREATED, "{\"location\": \"https://figshare.com/s/abc123\"}"));

@@ -6,6 +6,8 @@ You can find our official changelog at https://documentation.researchspace.com/a
 
 # Unreleased
 
+- RSDEV-1998 export to Figshare uses version 3 of the Figshare API, which Figshare now requires. A failed export shows Figshare's own error message. Users whose export fails after the upgrade should disconnect and reconnect Figshare on the Apps page. Institutions whose Figshare portal has not yet been moved by Figshare to its new item-type metadata cannot export until Figshare has migrated them. Figshare subjects that have sub-categories are no longer offered, because Figshare does not accept them.
+
 # 2.29.0 2026-12-08
 
 ### Server
