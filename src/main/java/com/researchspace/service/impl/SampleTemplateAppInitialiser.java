@@ -28,7 +28,7 @@ public class SampleTemplateAppInitialiser extends AbstractAppInitializor {
       return;
     }
 
-    log.info("creating default inventory templates...");
+    log.info("creating default sample templates and built-in forms...");
     final Subject subject = getSubject();
     try {
       GlobalInitSysadminAuthenticationToken sysAdminToken =
@@ -47,12 +47,12 @@ public class SampleTemplateAppInitialiser extends AbstractAppInitializor {
                   sysAdmin,
                   log));
       if (rc.equals(Boolean.FALSE)) {
-        log.error("Fatal error creating sample templates");
+        log.error("Fatal error creating default sample templates or built-in forms");
       }
     } finally {
       subject.logout();
     }
-    log.info("default inventory templates creation complete");
+    log.info("default sample templates and built-in forms creation complete");
   }
 
   Subject getSubject() {
