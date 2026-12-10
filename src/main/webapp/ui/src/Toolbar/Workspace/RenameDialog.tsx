@@ -4,12 +4,12 @@ import DialogContent from "@mui/material/DialogContent";
 import DialogContentText from "@mui/material/DialogContentText";
 import DialogTitle from "@mui/material/DialogTitle";
 import Portal from "@mui/material/Portal";
-import { ThemeProvider } from "@mui/material/styles";
 import TextField from "@mui/material/TextField";
 import React from "react";
 import { useTranslation } from "react-i18next";
 import createAccentedTheme from "@/accentedTheme";
 import axios from "@/common/axios";
+import RSpaceThemeProvider from "@/components/RSpaceThemeProvider";
 import ValidatingSubmitButton from "@/components/ValidatingSubmitButton";
 import TransRichText from "@/modules/common/i18n/TransRichText";
 import AnalyticsContext from "@/stores/contexts/Analytics";
@@ -25,13 +25,13 @@ export default function Wrapper(): React.ReactNode {
   return (
     <Analytics>
       <ErrorBoundary topOfViewport>
-        <ThemeProvider theme={createAccentedTheme(ACCENT_COLOR)}>
+        <RSpaceThemeProvider theme={createAccentedTheme(ACCENT_COLOR)}>
           <Portal>
             <Alerts>
               <RenameDialog />
             </Alerts>
           </Portal>
-        </ThemeProvider>
+        </RSpaceThemeProvider>
       </ErrorBoundary>
     </Analytics>
   );

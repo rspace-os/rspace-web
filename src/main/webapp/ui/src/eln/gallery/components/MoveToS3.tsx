@@ -14,10 +14,10 @@ import ListItemText from "@mui/material/ListItemText";
 import Menu from "@mui/material/Menu";
 import MenuItem from "@mui/material/MenuItem";
 import Stack from "@mui/material/Stack";
-import { ThemeProvider } from "@mui/material/styles";
 import Typography from "@mui/material/Typography";
 import React from "react";
 import { useTranslation } from "react-i18next";
+import RSpaceThemeProvider from "@/components/RSpaceThemeProvider";
 import createAccentedTheme from "../../../accentedTheme";
 import { ACCENT_COLOR } from "../../../assets/branding/s3";
 import AppBar from "../../../components/AppBar";
@@ -268,8 +268,8 @@ const accentTheme = Object.freeze(createAccentedTheme(ACCENT_COLOR));
  */
 export default function Wrapper(props: WrapperArgs): React.ReactNode {
   return (
-    <ThemeProvider theme={accentTheme}>
+    <RSpaceThemeProvider theme={accentTheme}>
       <MoveCopyDialog {...props} />
-    </ThemeProvider>
+    </RSpaceThemeProvider>
   );
 }

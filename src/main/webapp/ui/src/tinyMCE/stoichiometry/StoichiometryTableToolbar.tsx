@@ -9,7 +9,6 @@ import CircularProgress from "@mui/material/CircularProgress";
 import Menu from "@mui/material/Menu";
 import MenuItem from "@mui/material/MenuItem";
 import { paperClasses } from "@mui/material/Paper";
-import { ThemeProvider } from "@mui/material/styles";
 import Tooltip from "@mui/material/Tooltip";
 import { ColumnsPanelTrigger, type GridSlotProps, Toolbar, useGridApiContext } from "@mui/x-data-grid";
 import React from "react";
@@ -21,6 +20,7 @@ import { ACCENT_COLOR as PUBCHEM_ACCENT_COLOR } from "@/assets/branding/pubchem"
 import { ACCENT_COLOR as GALLERY_COLOR } from "@/assets/branding/rspace/gallery";
 import AccentMenuItem from "@/components/AccentMenuItem";
 import { LandmarksProvider } from "@/components/LandmarksContext";
+import RSpaceThemeProvider from "@/components/RSpaceThemeProvider";
 import type { InventoryQuantityQueryResult } from "@/modules/inventory/queries";
 import CompoundSearchDialog from "@/tinyMCE/pubchem/CompoundSearchDialog";
 import StoichiometryAddReagentDialog from "@/tinyMCE/stoichiometry/StoichiometryAddReagentDialog";
@@ -196,7 +196,7 @@ const StoichiometryTableToolbar = ({
               setInventoryUpdateDialogOpen(false);
             }}
           />
-          <ThemeProvider theme={createAccentedTheme(PUBCHEM_ACCENT_COLOR)}>
+          <RSpaceThemeProvider theme={createAccentedTheme(PUBCHEM_ACCENT_COLOR)}>
             <CompoundSearchDialog
               open={pubchemDialogOpen}
               onClose={() => {
@@ -215,7 +215,7 @@ const StoichiometryTableToolbar = ({
               showPubChemInfo
               allowMultipleSelection
             />
-          </ThemeProvider>
+          </RSpaceThemeProvider>
           {galleryDialogOpen && (
             <MemoryRouter>
               <LandmarksProvider>

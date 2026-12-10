@@ -9,7 +9,6 @@ import DialogContentText from "@mui/material/DialogContentText";
 import DialogTitle from "@mui/material/DialogTitle";
 import Grid from "@mui/material/Grid";
 import IconButton from "@mui/material/IconButton";
-import { ThemeProvider } from "@mui/material/styles";
 import TextField from "@mui/material/TextField";
 import Tooltip from "@mui/material/Tooltip";
 import StyledEngineProvider from "@mui/styled-engine/StyledEngineProvider";
@@ -17,6 +16,7 @@ import React, { useContext } from "react";
 import { useTranslation } from "react-i18next";
 import axios from "@/common/axios";
 import SecretField from "@/components/Inputs/SecretField";
+import RSpaceThemeProvider from "@/components/RSpaceThemeProvider";
 import AlertContext, { mkAlert } from "@/stores/contexts/Alert";
 import { getErrorMessage } from "@/util/error";
 import materialTheme from "../../theme";
@@ -133,7 +133,7 @@ export default function OAuthDialog(props: any) {
 
   return (
     <StyledEngineProvider injectFirst enableCssLayer>
-      <ThemeProvider theme={materialTheme}>
+      <RSpaceThemeProvider theme={materialTheme}>
         <Tooltip title={t("profile.oauth.dialog.addNewApp")} enterDelay={100}>
           <IconButton color="inherit" onClick={handleClickOpen}>
             <FontAwesomeIcon icon={faPlus} size="xs" />
@@ -211,7 +211,7 @@ export default function OAuthDialog(props: any) {
             )}
           </DialogActions>
         </Dialog>
-      </ThemeProvider>
+      </RSpaceThemeProvider>
     </StyledEngineProvider>
   );
 }

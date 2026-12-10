@@ -1,6 +1,6 @@
 import Box from "@mui/material/Box";
-import { ThemeProvider } from "@mui/material/styles";
 import StyledEngineProvider from "@mui/styled-engine/StyledEngineProvider";
+import RSpaceThemeProvider from "@/components/RSpaceThemeProvider";
 import BaseToolbar from "../components/BaseToolbar";
 import TreeSort from "../components/TreeSort";
 import i18n from "../modules/common/i18n";
@@ -59,9 +59,9 @@ export default function FileTreeToolbar() {
 
   return (
     <StyledEngineProvider injectFirst enableCssLayer>
-      <ThemeProvider theme={materialTheme}>
+      <RSpaceThemeProvider theme={materialTheme}>
         <BaseToolbar content={content()} />
-      </ThemeProvider>
+      </RSpaceThemeProvider>
     </StyledEngineProvider>
   );
 }

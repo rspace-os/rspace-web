@@ -1,9 +1,9 @@
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
-import { ThemeProvider } from "@mui/material/styles";
 import StyledEngineProvider from "@mui/styled-engine/StyledEngineProvider";
 import React from "react";
 import Alerts from "@/components/Alerts/Alerts";
+import RSpaceThemeProvider from "@/components/RSpaceThemeProvider";
 import i18n from "../../../modules/common/i18n";
 import materialTheme from "../../../theme";
 import GroupAutoshareManager from "./Autoshare/GroupAutoshareManager";
@@ -48,7 +48,7 @@ class MyLabGroups extends React.Component<any, any> {
   render() {
     return (
       <StyledEngineProvider injectFirst enableCssLayer>
-        <ThemeProvider theme={materialTheme}>
+        <RSpaceThemeProvider theme={materialTheme}>
           <Alerts>
             <Box sx={{ display: "flex", width: "100%", alignItems: "center" }}>
               <h3>{i18n.t("profile.groups.members")}</h3>
@@ -137,7 +137,7 @@ class MyLabGroups extends React.Component<any, any> {
               groupType={this.state.groupType}
             />
           </Alerts>
-        </ThemeProvider>
+        </RSpaceThemeProvider>
       </StyledEngineProvider>
     );
   }

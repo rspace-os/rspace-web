@@ -1,12 +1,12 @@
 import Button from "@mui/material/Button";
 import FormHelperText from "@mui/material/FormHelperText";
 import Grid from "@mui/material/Grid";
-import { ThemeProvider } from "@mui/material/styles";
 import { observer } from "mobx-react-lite";
 import type React from "react";
 import { useTranslation } from "react-i18next";
 import createAccentedTheme from "@/accentedTheme";
 import { HeadingContext } from "@/components/DynamicHeadingLevel";
+import RSpaceThemeProvider from "@/components/RSpaceThemeProvider";
 import TransRichText from "@/modules/common/i18n/TransRichText";
 import { color, currentPageKey } from "@/util/pageBranding";
 import InputWrapper from "../../components/Inputs/InputWrapper";
@@ -44,7 +44,7 @@ function Tags<Fields extends { tags: Array<Tag> }, FieldOwner extends HasEditabl
    * subheadings and derive the accented theme from the current page.
    */
   return (
-    <ThemeProvider theme={createAccentedTheme(color(currentPageKey()))}>
+    <RSpaceThemeProvider theme={createAccentedTheme(color(currentPageKey()))}>
       <HeadingContext level={4}>
         <InputWrapper
           error={false}
@@ -117,7 +117,7 @@ function Tags<Fields extends { tags: Array<Tag> }, FieldOwner extends HasEditabl
           />
         </InputWrapper>
       </HeadingContext>
-    </ThemeProvider>
+    </RSpaceThemeProvider>
   );
 }
 
