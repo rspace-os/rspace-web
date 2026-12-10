@@ -68,4 +68,35 @@ describe("UiStore confirmation dialog", () => {
     await expect(confirmation).resolves.toBe(false);
     expect(store.confirmationDialogProps).toBeNull();
   });
+
+  it("settles the open dialog with false when it is closed from outside", async () => {
+    const store = new UiStore({} as RootStore);
+    const confirmation = store.confirm("Session expiring", "Continue editing?");
+
+    store.closeConfirmationDialog();
+
+    await expect(confirmation).resolves.toBe(false);
+    expect(store.confirmationDialogProps).toBeNull();
+  });
+
+  it("does not let a closed dialog's late confirmation close a newer dialog", async () => {
+    const store = new UiStore({} as RootStore);
+    let finishOperation!: () => void;
+    const operation = new Promise<void>((resolve) => {
+      finishOperation = resolve;
+    });
+    const first = store.confirm("Discard changes", "Leave this record?", "Leave", "Cancel", () => operation);
+    store.confirmationDialogProps?.yes();
+    store.closeConfirmationDialog();
+    const second = store.confirm("Session expired", "Your edit session has expired.");
+    const secondProps = store.confirmationDialogProps;
+
+    finishOperation();
+    await operation;
+
+    await expect(first).resolves.toBe(false);
+    expect(store.confirmationDialogProps).toBe(secondProps);
+    secondProps?.yes();
+    await expect(second).resolves.toBe(true);
+  });
 });
