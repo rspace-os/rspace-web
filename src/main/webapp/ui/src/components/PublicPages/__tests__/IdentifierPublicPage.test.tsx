@@ -11,7 +11,7 @@ import { newGeoLocation } from "../../../stores/definitions/GeoLocation";
 import IdentifierPublicPage, { IdentifierDataGrid } from "../IdentifierPublicPage";
 
 vi.mock("../../../Inventory/components/Fields/Identifiers/MapViewer", () => {
-  const MockMapViewer = () => <div data-testid="map-viewer" />;
+  const MockMapViewer = () => <figure aria-label="Map" />;
   MockMapViewer.displayName = "MockMapViewer";
   return { default: MockMapViewer };
 });
@@ -57,7 +57,7 @@ describe("IdentifierPublicPage", () => {
 
     render(<IdentifierPublicPage publicId={"1"} />);
 
-    expect(await screen.findAllByTestId("map-viewer")).toHaveLength(1);
+    expect(await screen.findAllByRole("figure", { name: "Map" })).toHaveLength(1);
   });
 
   describe("Description", () => {
