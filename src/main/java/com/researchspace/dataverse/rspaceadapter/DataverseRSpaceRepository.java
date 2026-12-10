@@ -18,6 +18,7 @@ import com.researchspace.dataverse.entities.facade.DatasetFacade;
 import com.researchspace.dataverse.entities.facade.DatasetFacade.DatasetFacadeBuilder;
 import com.researchspace.dataverse.entities.facade.DatasetKeyword;
 import com.researchspace.dataverse.entities.facade.License;
+import com.researchspace.dataverse.http.AbstractOpsImplV1;
 import com.researchspace.dataverse.http.FileUploadMetadata;
 import com.researchspace.repository.spi.ControlledVocabularyTerm;
 import com.researchspace.repository.spi.ExternalId;
@@ -98,8 +99,30 @@ public class DataverseRSpaceRepository implements IRepository {
 
     URL draftUrl = null;
     try {
-      Identifier createdDs =
-          dvAPI.getDataverseOperations().createDataset(facade, cfg.getRepositoryName());
+      Identifier createdDs;
+      try {
+        createdDs = dvAPI.getDataverseOperations().createDataset(facade, cfg.getRepositoryName());
+      } catch (NullPointerException e) {
+        if (!isErrorReplyWithoutBody(e)) {
+          throw e;
+        }
+        if (e.getStackTrace().length == 0) {
+          log.warn(
+              "NullPointerException from the create-dataset request with no stack trace, assumed to"
+                  + " be Dataverse's error reply without a body");
+        } else {
+          log.warn("Dataverse answered the create-dataset request with an error and no body", e);
+        }
+        return new RepositoryOperationResult(
+            false,
+            messages.getMessage(
+                "repository.deposit.failed",
+                new Object[] {
+                  "Dataverse",
+                  messages.getMessage("repository.deposit.dataverseRejectedWithoutReason")
+                }),
+            null);
+      }
       Dataset ds = dvAPI.getDatasetOperations().getDataset(createdDs);
       draftUrl = createWebUrl(ds.getPersistentUrl(), repoCfg, ds.getProtocol());
       doUpload(toDeposit, ds);
@@ -115,6 +138,21 @@ public class DataverseRSpaceRepository implements IRepository {
       log.error("Couldn't perform file upload {}", e.getMessage());
       return depositFailed(e, draftUrl);
     }
+  }
+
+  /**
+   * dataverse-client-java 3.0.0 reads the message from the error reply's body without a null check,
+   * so an error status with an empty body, such as the 401 for a rejected API key, surfaces as a
+   * NullPointerException from createDataset, the first call a deposit makes, and the status is only
+   * in the client's log line. The caller catches only around that call. When the NPE has a stack
+   * trace, its top frame must also be the client's handleError; when the JVM omitted the trace (a
+   * preallocated NPE under OmitStackTraceInFastThrow), the narrow catch is the only evidence.
+   */
+  private static boolean isErrorReplyWithoutBody(NullPointerException e) {
+    StackTraceElement[] trace = e.getStackTrace();
+    return trace.length == 0
+        || (AbstractOpsImplV1.class.getName().equals(trace[0].getClassName())
+            && "handleError".equals(trace[0].getMethodName()));
   }
 
   private RepositoryOperationResult depositFailed(Exception e, URL draftUrl) {
