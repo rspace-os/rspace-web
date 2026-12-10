@@ -24,6 +24,7 @@ if (!RS.i18n || !RS.formatIcuMessage || !RS.formatList) {
   try {
     if (window.parent && window.parent !== window && window.parent.RS) {
       parentI18n = window.parent.RS.i18n || {};
+      RS.i18nPhraseLocales = RS.i18nPhraseLocales || window.parent.RS.i18nPhraseLocales;
       RS.formatIcuMessage = RS.formatIcuMessage || window.parent.RS.formatIcuMessage;
       RS.formatList = RS.formatList || window.parent.RS.formatList;
     }
@@ -43,7 +44,8 @@ RS.msg = function (key, ...args) {
   if (pattern == null) {
     return key;
   }
-  return RS.formatIcuMessage(pattern, args);
+  // a phrase borrowed from another catalogue keeps its own language's plural rules
+  return RS.formatIcuMessage(pattern, args, RS.i18nPhraseLocales && RS.i18nPhraseLocales[key]);
 };
 
 // Appends the shared cache-busting token to a URL. RS.cacheVersion is set inline

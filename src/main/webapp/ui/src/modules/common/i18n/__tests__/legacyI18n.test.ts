@@ -3,7 +3,7 @@ import legacyMessages from "../locales/en-US/server.legacyJs.json";
 
 // The entry exports nothing, so import it for its side effects and read the same `window.RS`
 // surface the legacy scripts use. The Vite plugin prepends FormatJS here as it does in the browser.
-let formatIcuMessage: (pattern: string, args: Array<string | number>) => string;
+let formatIcuMessage: (pattern: string, args: Array<string | number>, patternLocale?: string) => string;
 
 beforeAll(async () => {
   await import("../legacyI18n");
@@ -22,6 +22,13 @@ describe("legacy ICU messages", () => {
   test("formats plurals", () => {
     const message = "{0, plural, =0 {No files} one {# file} other {# files}}";
     expect(formatIcuMessage(message, [2])).toBe("2 files");
+  });
+
+  test("uses the plural rules of the language a borrowed phrase is written in", () => {
+    const english = "{0, plural, one {Document published.} other {# documents published.}}";
+    // Russian counts 21 as "one"; an English phrase shown on a Russian page must not
+    expect(formatIcuMessage(english, [21], "ru")).toBe("Document published.");
+    expect(formatIcuMessage(english, [21], "en-US")).toBe("21 documents published.");
   });
 
   test("preserves literal HTML", () => {
