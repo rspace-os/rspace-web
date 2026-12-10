@@ -44,27 +44,39 @@ public class RecordGroupSharingDaoHibernateImpl
       " from RecordGroupSharing rgs"
           + " join rgs.shared shared"
           + " join shared.owner owner"
-          + " join rgs.sharee sharee"
           + " where owner.id <> :userId"
-          + " and (sharee.id = :userId"
-          + " or sharee.id in (select ug.group.id from UserGroup ug join ug.user u"
-          + " where u.id = :userId))";
+          + " and rgs.sharee.id in (:shareeIds)";
 
   private static final String SHARED_ONTOLOGIES_BASE =
       " from RecordGroupSharing rgs"
           + " join rgs.shared shared"
           + " join shared.owner owner"
-          + " join rgs.sharee sharee"
           + " join shared.fields field"
           + " join shared.form form"
           + " join form.owner sdowner"
           + " where owner.id <> :userId"
-          + " and (sharee.id = :userId"
-          + " or sharee.id in (select ug.group.id from UserGroup ug join ug.user u"
-          + " where u.id = :userId))"
+          + " and rgs.sharee.id in (:shareeIds)"
           + " and shared.deleted = false"
           + " and form.editInfo.name = :ontologyFormName"
           + " and sdowner.username = :sysadminUser";
+
+  /**
+   * The ids a record can be shared with for {@code user} to see it: the user's own and those of the
+   * groups they belong to. Resolved first so that the shared-with-user queries filter on a list of
+   * constants, which MariaDB reads from the sharee_id index; an "own id or group-id subquery"
+   * predicate makes it scan every share instead.
+   */
+  private List<Long> shareeIdsFor(User user) {
+    List<Long> ids =
+        new ArrayList<>(
+            getSession()
+                .createQuery(
+                    "select ug.group.id from UserGroup ug where ug.user.id = :userId", Long.class)
+                .setParameter("userId", user.getId())
+                .list());
+    ids.add(user.getId());
+    return ids;
+  }
 
   public RecordGroupSharingDaoHibernateImpl() {
     super(RecordGroupSharing.class);
@@ -166,6 +178,7 @@ public class RecordGroupSharingDaoHibernateImpl
     return getSession()
         .createQuery("select distinct shared" + SHARED_WITH_USER_BASE, BaseRecord.class)
         .setParameter("userId", user.getId())
+        .setParameterList("shareeIds", shareeIdsFor(user))
         .list();
   }
 
@@ -174,6 +187,7 @@ public class RecordGroupSharingDaoHibernateImpl
     return getSession()
         .createQuery("select distinct rgs.id" + SHARED_WITH_USER_BASE, Long.class)
         .setParameter("userId", user.getId())
+        .setParameterList("shareeIds", shareeIdsFor(user))
         .list();
   }
 
@@ -184,6 +198,7 @@ public class RecordGroupSharingDaoHibernateImpl
             "select distinct shared" + SHARED_WITH_USER_BASE + " and shared.type like :template",
             BaseRecord.class)
         .setParameter("userId", user.getId())
+        .setParameterList("shareeIds", shareeIdsFor(user))
         .setParameter("template", "%" + RecordType.TEMPLATE.toString() + "%")
         .list();
   }
@@ -191,6 +206,7 @@ public class RecordGroupSharingDaoHibernateImpl
   @Override
   public List<String> getTagsMetaDataForRecordsSharedWithUser(User subject, String tagFilter) {
     List<String> result = new ArrayList<>();
+    List<Long> shareeIds = shareeIdsFor(subject);
     for (Class<? extends TaggableElnRecord> taggable :
         List.of(StructuredDocument.class, Folder.class)) {
       List<Object[]> tagAndMetaData =
@@ -203,6 +219,7 @@ public class RecordGroupSharingDaoHibernateImpl
                       + ")",
                   Object[].class)
               .setParameter("userId", subject.getId())
+              .setParameterList("shareeIds", shareeIds)
               .list();
       for (Object[] row : tagAndMetaData) {
         String docTag = (String) row[0];
@@ -220,6 +237,7 @@ public class RecordGroupSharingDaoHibernateImpl
     return getSession()
         .createQuery("select distinct field.rtfData" + SHARED_ONTOLOGIES_BASE, String.class)
         .setParameter("userId", subject.getId())
+        .setParameterList("shareeIds", shareeIdsFor(subject))
         .setParameter("ontologyFormName", CustomFormAppInitialiser.ONTOLOGY_FORM_NAME)
         .setParameter("sysadminUser", "sysadmin1")
         .list();
@@ -235,6 +253,7 @@ public class RecordGroupSharingDaoHibernateImpl
                 + " and shared.id in (:sharedIds)",
             String.class)
         .setParameter("userId", subject.getId())
+        .setParameterList("shareeIds", shareeIdsFor(subject))
         .setParameter("ontologyFormName", CustomFormAppInitialiser.ONTOLOGY_FORM_NAME)
         .setParameter("sysadminUser", "sysadmin1")
         .setParameterList("sharedIds", ontologyIDsSharedWithAGroup)
@@ -246,6 +265,7 @@ public class RecordGroupSharingDaoHibernateImpl
     return getSession()
         .createQuery("select distinct shared" + SHARED_ONTOLOGIES_BASE, BaseRecord.class)
         .setParameter("userId", subject.getId())
+        .setParameterList("shareeIds", shareeIdsFor(subject))
         .setParameter("ontologyFormName", CustomFormAppInitialiser.ONTOLOGY_FORM_NAME)
         .setParameter("sysadminUser", "sysadmin1")
         .list();
