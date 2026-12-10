@@ -365,13 +365,15 @@ function Omero({ omero_web_url }: OmeroArgs): React.ReactNode {
               return;
             }
             clickInProgress = true;
+            // React clears currentTarget once the handler yields at the await below
+            const thumbnailElement = event.currentTarget;
             greyOutClickedThumbnails(images);
             underlyingImage.currentclicked = true;
-            dataValue.imageSrc = event.currentTarget;
+            dataValue.imageSrc = thumbnailElement;
             gridOfImages[row][column] = makeThumbNail(underlyingImage, item.omeroConnectionKey);
             underlyingImage.currentclicked = false;
             await addGridItemToDisplayedChildren(item, dataValue);
-            event.currentTarget.style.cssText = "opacity: 1; border: 4px solid blue;padding:0px";
+            thumbnailElement.style.cssText = "opacity: 1; border: 4px solid blue;padding:0px";
             clickInProgress = false;
           };
           const thumbnail = makeThumbNail(underlyingImage, item.omeroConnectionKey, onClick);
@@ -577,17 +579,19 @@ function Omero({ omero_web_url }: OmeroArgs): React.ReactNode {
     return image;
   };
   //return true if item has a string property that includes 'term' - also recursively checks items object
-  //properties for a match but ignores item's `children` field, as they are separately displayed as their own table rows
-  const doesItemHaveMatchingValue = (item: unknown, term: string): boolean => {
-    if (!item || typeof item !== "object") {
+  //properties for a match but ignores item's `children` field, as they are separately displayed as their own table rows.
+  //DOM nodes (a clicked thumbnail's `imageSrc`) and objects already visited are skipped, as their references are cyclic.
+  const doesItemHaveMatchingValue = (item: unknown, term: string, visited = new WeakSet<object>()): boolean => {
+    if (!item || typeof item !== "object" || item instanceof Node || visited.has(item)) {
       return false;
     }
+    visited.add(item);
 
     let doesHaveMatch = false;
     for (const [key, value] of Object.entries(item)) {
       if (value && typeof value === "object") {
         if (key !== "children") {
-          if (doesItemHaveMatchingValue(value, term)) {
+          if (doesItemHaveMatchingValue(value, term, visited)) {
             doesHaveMatch = true;
             break;
           }
