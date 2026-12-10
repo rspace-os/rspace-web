@@ -155,6 +155,37 @@ test.describe("Notebook sharing and signing", () => {
     });
   });
 
+  test("A signed entry offers no Edit or Delete, even when the toolbar mounts after the entry has loaded", async ({
+    appUser,
+    page,
+    pageWorkspace,
+    pageNotebook,
+  }) => {
+    await pageWorkspace.open();
+    await pageWorkspace.createNotebook(uniqueName("e2e-sign-toolbar-nb"));
+    await pageNotebook.addEntryNamed("Signed entry");
+    await pageNotebook.sign(appUser.password);
+    await expect(pageNotebook.signedStatus.first()).toBeVisible();
+
+    await test.step("When the page reloads and the toolbar mounts only after the entry has loaded", async () => {
+      // The toolbar mounts on window load; holding the page's images until the entry request finishes forces that order.
+      const entryLoaded = page.waitForEvent("requestfinished", (request) =>
+        new URL(request.url()).pathname.startsWith("/journal/ajax/retrieveEntry"),
+      );
+      await page.route("**/*", async (route) => {
+        if (route.request().resourceType() === "image") await entryLoaded;
+        await route.continue();
+      });
+      await page.reload();
+      await pageNotebook.isLoaded();
+      await page.unrouteAll({ behavior: "ignoreErrors" });
+    });
+
+    await expect(pageNotebook.signedStatus.first()).toBeVisible();
+    await expect(pageNotebook.toolbar.editButton).toBeHidden();
+    await expect(pageNotebook.toolbar.actions.deleteButton).toBeHidden();
+  });
+
   test("A grouped user can share a document and a notebook with their group; the PI then sees them", async ({
     flowDocumentSession,
     appUser,
