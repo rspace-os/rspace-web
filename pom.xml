@@ -1758,6 +1758,12 @@
       <version>2.0.5</version>
       <scope>test</scope>
     </dependency>
+    <dependency> <!-- in-JVM SFTP server for SftpClientLiteralNamesIT -->
+      <groupId>org.apache.sshd</groupId>
+      <artifactId>sshd-sftp</artifactId>
+      <version>2.20.1</version>
+      <scope>test</scope>
+    </dependency>
     <dependency>
       <groupId>org.mockito</groupId>
       <artifactId>mockito-junit-jupiter</artifactId>
