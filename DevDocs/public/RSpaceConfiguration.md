@@ -198,6 +198,13 @@ There are several deployment properties relating to document preview generation.
 * **aspose.logLevel** The log level (default is INFO) e.g. aspose.logLevel=WARN
 * **aspose.jvmArgs**  Optional jvm args to pass to application. E.g. aspose.jvmArgs=-Xmx1024m
 
+##### Optional conversion queue settings
+
+* **docConverter.waitSeconds** How long, in seconds, a request waits for its conversion before it reports the converter as busy (default 30). The converter stops a conversion after 20 s, so keep this above 20. A request that gives up cancels its conversion, whether it is still queued or already running. A busy converter does not use up one of a document's thumbnail attempts.
+* **docConverter.taskExecutor.core** Number of conversions that normally run at once (default 2).
+* **docConverter.taskExecutor.queue** Number of conversions that can wait in the queue (default 250).
+* **docConverter.taskExecutor.max** Upper limit on conversions running at once (default 10). Threads above `core` only start when the queue is full, so while the queue is full up to `max` converter processes can run at once. A new conversion is rejected and reported as busy only when the queue is full and `max` conversions are already running.
+
 #### As a Docker service
 
 Please see https://researchspace.helpdocs.io/article/5k7qib0n3t-installation-of-rspace-add-on-services for details

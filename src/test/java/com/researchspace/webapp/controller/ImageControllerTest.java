@@ -1,6 +1,7 @@
 package com.researchspace.webapp.controller;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
@@ -133,5 +134,21 @@ public class ImageControllerTest extends JakartaValidatorTest {
     imgController.getDocThumbnail(revision.getId(), 2L);
     verifyNoInteractions(docConverter);
     verify(recordMgr, never()).save(Mockito.any(), Mockito.any());
+  }
+
+  @Test
+  public void transientFailureDoesNotCountAttemptOrYearCache() throws IOException {
+    EcatDocumentFile doc = setUpThumbnailMocks();
+    when(docConverter.supportsConversion(doc, "png")).thenReturn(true);
+    doc.setNumThumbnailConversionAttemptsMade((byte) 1);
+    when(docConverter.convert(Mockito.eq(doc), Mockito.eq("png"), Mockito.any(File.class)))
+        .thenReturn(ConversionResult.busy("busy"));
+    when(mediaFactory.getFileSuffixIcon(doc.getFileName())).thenReturn(new byte[] {1});
+
+    ResponseEntity<byte[]> resp = imgController.getDocThumbnail(doc.getId(), null);
+
+    assertEquals(1, doc.getNumThumbnailConversionAttemptsMade());
+    verify(recordMgr, never()).save(Mockito.any(), Mockito.any());
+    assertEquals("max-age=10", resp.getHeaders().getCacheControl());
   }
 }

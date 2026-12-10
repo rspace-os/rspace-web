@@ -21,10 +21,12 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.MessageSource;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.context.annotation.Profile;
+import org.springframework.context.support.MessageSourceAccessor;
 import org.springframework.core.env.Environment;
 import org.springframework.scheduling.annotation.EnableAsync;
 
@@ -43,6 +45,9 @@ public class DocConverterProdConfig {
 
   private static final String asposeAppPathProperty = "aspose.app";
 
+  // the Aspose app process watchdog is 20 s, so a shorter wait gives up on running jobs
+  private static final int MIN_RECOMMENDED_WAIT_SECONDS = 21;
+
   // this is needed to resolve properties set in tests.
   @Autowired Environment env;
 
@@ -57,6 +62,11 @@ public class DocConverterProdConfig {
 
   @Value("${aspose.enabled:true}")
   private boolean asposeEnabled;
+
+  @Value("${docConverter.waitSeconds:30}")
+  private int docConverterWaitSeconds;
+
+  @Autowired private MessageSource messageSource;
 
   @Value("${aspose.use.dummy.converter:false}")
   private boolean useDummyConverter;
@@ -123,8 +133,19 @@ public class DocConverterProdConfig {
     if (!asposeEnabled) {
       return nullService();
     }
-    AsyncDocumentConverterService invoker = new AsyncDocumentConverterService(asposeAppService());
-    return invoker;
+    if (docConverterWaitSeconds < MIN_RECOMMENDED_WAIT_SECONDS) {
+      log.warn(
+          "docConverter.waitSeconds={} is below {}: conversions that run to the 20 s converter"
+              + " timeout will be reported as busy",
+          docConverterWaitSeconds,
+          MIN_RECOMMENDED_WAIT_SECONDS);
+    }
+    MessageSourceAccessor messages = new MessageSourceAccessor(messageSource);
+    return new AsyncDocumentConverterService(
+        asposeAppService(),
+        docConverterWaitSeconds,
+        () -> messages.getMessage(AsyncDocumentConverterService.BUSY_MESSAGE_KEY),
+        () -> messages.getMessage(AsyncDocumentConverterService.FAILED_MESSAGE_KEY));
   }
 
   @Bean
