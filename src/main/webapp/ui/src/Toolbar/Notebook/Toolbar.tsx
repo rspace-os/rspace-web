@@ -9,10 +9,10 @@ import { faTrashAlt } from "@fortawesome/free-solid-svg-icons/faTrashAlt";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import Box from "@mui/material/Box";
 import IconButton from "@mui/material/IconButton";
-import { ThemeProvider } from "@mui/material/styles";
 import Tooltip from "@mui/material/Tooltip";
 import StyledEngineProvider from "@mui/styled-engine/StyledEngineProvider";
 import React from "react";
+import RSpaceThemeProvider from "@/components/RSpaceThemeProvider";
 import BaseToolbar from "../../components/BaseToolbar";
 import ShareDialog from "../../components/ShareDialog";
 import i18n from "../../modules/common/i18n";
@@ -159,9 +159,9 @@ class NotebookToolbar extends React.Component<NotebookToolbarProps, NotebookTool
   render() {
     return (
       <StyledEngineProvider injectFirst enableCssLayer>
-        <ThemeProvider theme={materialTheme}>
+        <RSpaceThemeProvider theme={materialTheme}>
           <BaseToolbar content={this.content()} />
-        </ThemeProvider>
+        </RSpaceThemeProvider>
       </StyledEngineProvider>
     );
   }

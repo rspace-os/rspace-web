@@ -1,13 +1,14 @@
 import Box from "@mui/material/Box";
 import CssBaseline from "@mui/material/CssBaseline";
 import Stack from "@mui/material/Stack";
-import { lighten, ThemeProvider } from "@mui/material/styles";
+import { lighten } from "@mui/material/styles";
 import StyledEngineProvider from "@mui/styled-engine/StyledEngineProvider";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import React from "react";
 import { useTranslation } from "react-i18next";
 import { Navigate, Route, Routes, useParams } from "react-router";
 import axios from "@/common/axios";
+import RSpaceThemeProvider from "@/components/RSpaceThemeProvider";
 import createAccentedTheme from "../../accentedTheme";
 import { ACCENT_COLOR } from "../../assets/branding/rspace/gallery";
 import Alerts from "../../components/Alerts/Alerts";
@@ -561,7 +562,7 @@ export function Gallery() {
         name="theme-color"
         content={`hsl(${ACCENT_COLOR.background.hue}, ${ACCENT_COLOR.background.saturation}%, ${ACCENT_COLOR.background.lightness}%)`}
       />
-      <ThemeProvider theme={createAccentedTheme(ACCENT_COLOR)}>
+      <RSpaceThemeProvider theme={createAccentedTheme(ACCENT_COLOR)}>
         {/* Inside the ThemeProvider so the page background follows the colour scheme. */}
         <CssBaseline />
         <Alerts>
@@ -620,7 +621,7 @@ export function Gallery() {
             </Analytics>
           </QueryClientProvider>
         </Alerts>
-      </ThemeProvider>
+      </RSpaceThemeProvider>
     </StyledEngineProvider>
   );
 }

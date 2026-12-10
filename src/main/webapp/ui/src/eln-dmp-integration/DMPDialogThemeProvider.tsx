@@ -1,6 +1,7 @@
-import { ThemeProvider, useTheme } from "@mui/material/styles";
+import { useTheme } from "@mui/material/styles";
 import React from "react";
 import createAccentedTheme, { type AccentColor } from "@/accentedTheme";
+import RSpaceThemeProvider from "@/components/RSpaceThemeProvider";
 
 export default function DMPDialogThemeProvider({
   accentColor,
@@ -18,5 +19,5 @@ export default function DMPDialogThemeProvider({
     };
   }, [accentColor, galleryTheme.zIndex.modal]);
 
-  return <ThemeProvider theme={dialogTheme}>{children}</ThemeProvider>;
+  return <RSpaceThemeProvider theme={dialogTheme}>{children}</RSpaceThemeProvider>;
 }

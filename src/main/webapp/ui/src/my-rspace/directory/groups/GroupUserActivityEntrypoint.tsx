@@ -1,6 +1,6 @@
-import { ThemeProvider } from "@mui/material/styles";
 import { createRoot } from "react-dom/client";
 import { MuiCssLayerProvider } from "@/components/MuiCssLayerProvider";
+import RSpaceThemeProvider from "@/components/RSpaceThemeProvider";
 import I18nRoot from "@/modules/common/i18n/I18nRoot";
 import GroupActivity from "@/my-rspace/directory/groups/GroupUserActivity";
 import materialTheme from "@/theme";
@@ -10,9 +10,9 @@ const root = createRoot(domContainer as HTMLElement);
 root.render(
   <I18nRoot namespaces={["common"]}>
     <MuiCssLayerProvider>
-      <ThemeProvider theme={materialTheme}>
+      <RSpaceThemeProvider theme={materialTheme}>
         <GroupActivity groupId={domContainer?.dataset.groupid as string} />
-      </ThemeProvider>
+      </RSpaceThemeProvider>
     </MuiCssLayerProvider>
   </I18nRoot>,
 );

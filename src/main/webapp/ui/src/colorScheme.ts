@@ -175,7 +175,33 @@ function notifyRoots(mode: ColorMode) {
 }
 
 /** Set by scripts/darkMode.js on pages that React does not render. */
-type LegacyDarkMode = { whenReady(mode: ColorMode, callback: () => void): void };
+type LegacyDarkMode = {
+  whenReady(mode: ColorMode, callback: () => void): void;
+  useReactSystemMode?(): void;
+};
+
+export function legacyDarkMode(): LegacyDarkMode | undefined {
+  return typeof window === "undefined" ? undefined : (window as Window & { rsDarkMode?: LegacyDarkMode }).rsDarkMode;
+}
+
+export function displayedColorMode(): Exclude<ColorMode, "system"> {
+  const { classList } = document.documentElement;
+  if (classList.contains("amoled")) return "amoled";
+  return classList.contains("dark") ? "dark" : "light";
+}
+
+/** The user's choice is distinct from the palette that is ready to display. */
+export function legacyColorModePreference(): ColorMode | undefined {
+  return legacyDarkMode() ? readMode() : undefined;
+}
+
+export function subscribeToAppliedMode(callback: () => void): () => void {
+  const listener = (event: StorageEvent) => {
+    if (dispatching && event.key === MUI_MODE_STORAGE_KEY) callback();
+  };
+  window.addEventListener("storage", listener);
+  return () => window.removeEventListener("storage", listener);
+}
 
 /** Counts mode choices, so a slow one cannot show itself after a later one. */
 let choice = 0;
@@ -209,7 +235,7 @@ function whenShowable(mode: ColorMode, callback: () => void) {
   const show = () => {
     if (thisChoice === choice && !printing) callback();
   };
-  const legacy = (window as Window & { rsDarkMode?: LegacyDarkMode }).rsDarkMode;
+  const legacy = legacyDarkMode();
   if (legacy) legacy.whenReady(mode, show);
   else show();
 }
@@ -253,8 +279,8 @@ function showModeWithoutSaving(mode: ColorMode) {
     if (!PRINT_BLOCKED_KEYS.includes(key)) setItem.call(this, key, value);
   };
   try {
-    flushSync(() => notifyRoots(mode));
     applyToDocument(mode);
+    flushSync(() => notifyRoots(mode));
   } finally {
     Storage.prototype.setItem = setItem;
   }
@@ -272,13 +298,25 @@ export function initColorMode(): void {
   resetStrayDarkScheme(readMode());
   guardMuiKeys();
   saveModeCookie(readMode());
-  applyToDocument(readMode());
+  const legacy = legacyDarkMode();
+  // The legacy script already chose the first visible palette, possibly
+  // while a newer preference is still waiting for its stylesheets.
+  if (legacy) {
+    legacy.useReactSystemMode?.();
+    applyToDocument(displayedColorMode());
+    whenShowable(readMode(), () => {
+      applyToDocument(readMode());
+      notifyRoots(readMode());
+    });
+  } else {
+    applyToDocument(readMode());
+  }
   if (typeof window.matchMedia === "function") {
     window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
       if (readMode() !== "system" || printing) return;
       whenShowable("system", () => {
         applyToDocument("system");
-        notifyRoots("system");
+        flushSync(() => notifyRoots("system"));
       });
     });
   }
@@ -309,7 +347,7 @@ export function initColorMode(): void {
     if (printing) return;
     printing = true;
     modeBeforePrint = readMode();
-    if (resolveColorMode() === "light") return;
+    if (displayedColorMode() === "light") return;
     noTransitions = document.createElement("style");
     noTransitions.textContent = "*, *::before, *::after { transition: none !important; }";
     document.head.appendChild(noTransitions);
@@ -319,17 +357,13 @@ export function initColorMode(): void {
     if (!printing) return;
     printing = false;
     const mode = readMode();
-    if (noTransitions) {
-      showModeWithoutSaving(mode);
-      noTransitions.remove();
-      noTransitions = null;
-    } else if (mode !== modeBeforePrint || mode === "system") {
-      // The page stayed light; a dark choice, or a system setting that
-      // turned dark meanwhile, may still need its stylesheets.
+    if (noTransitions || mode !== modeBeforePrint || mode === "system") {
       whenShowable(mode, () => {
         applyToDocument(mode);
         notifyRoots(mode);
       });
     }
+    noTransitions?.remove();
+    noTransitions = null;
   });
 }

@@ -5,11 +5,11 @@ import DialogActions from "@mui/material/DialogActions";
 import DialogContent from "@mui/material/DialogContent";
 import DialogContentText from "@mui/material/DialogContentText";
 import DialogTitle from "@mui/material/DialogTitle";
-import { ThemeProvider } from "@mui/material/styles";
 import Tooltip from "@mui/material/Tooltip";
 import React, { useContext, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import axios from "@/common/axios";
+import RSpaceThemeProvider from "@/components/RSpaceThemeProvider";
 import AlertContext, { mkAlert } from "@/stores/contexts/Alert";
 import materialTheme from "../../../theme";
 
@@ -129,7 +129,7 @@ function GroupOntologiesManager({ groupId, isCloud, canManageOntologies }: any) 
   }
 
   return (
-    <ThemeProvider theme={materialTheme}>
+    <RSpaceThemeProvider theme={materialTheme}>
       {loaded && !ontologiesEnforcedStatus && (
         <>
           <DisabledOntologiesButton mode="un-enforce" />
@@ -162,7 +162,7 @@ function GroupOntologiesManager({ groupId, isCloud, canManageOntologies }: any) 
           </Dialog>
         </>
       )}
-    </ThemeProvider>
+    </RSpaceThemeProvider>
   );
 }
 

@@ -3,7 +3,6 @@ import Divider from "@mui/material/Divider";
 import Grid from "@mui/material/Grid";
 import Skeleton from "@mui/material/Skeleton";
 import Stack from "@mui/material/Stack";
-import { ThemeProvider } from "@mui/material/styles";
 import Typography from "@mui/material/Typography";
 import { mapValues } from "es-toolkit";
 import { observable } from "mobx";
@@ -11,6 +10,7 @@ import { observer } from "mobx-react-lite";
 import type React from "react";
 import { useContext, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import RSpaceThemeProvider from "@/components/RSpaceThemeProvider";
 import TransRichText from "@/modules/common/i18n/TransRichText";
 import createAccentedTheme from "../../accentedTheme";
 import { ACCENT_COLOR } from "../../assets/branding/rspace/other";
@@ -151,7 +151,7 @@ function App(): React.ReactNode {
   return (
     <>
       <GoogleLoginProvider />
-      <ThemeProvider theme={createAccentedTheme(ACCENT_COLOR)}>
+      <RSpaceThemeProvider theme={createAccentedTheme(ACCENT_COLOR)}>
         <DialogBoundary>
           <AnalyticsContext.Provider
             value={{
@@ -232,7 +232,7 @@ function App(): React.ReactNode {
             </Box>
           </AnalyticsContext.Provider>
         </DialogBoundary>
-      </ThemeProvider>
+      </RSpaceThemeProvider>
     </>
   );
 }

@@ -20,7 +20,6 @@ import RadioGroup from "@mui/material/RadioGroup";
 import Select from "@mui/material/Select";
 import Stack from "@mui/material/Stack";
 import Switch from "@mui/material/Switch";
-import { ThemeProvider } from "@mui/material/styles";
 import Table from "@mui/material/Table";
 import TableBody from "@mui/material/TableBody";
 import TableCell from "@mui/material/TableCell";
@@ -30,6 +29,7 @@ import TableRow from "@mui/material/TableRow";
 import React from "react";
 import { useTranslation } from "react-i18next";
 import axios from "@/common/axios";
+import RSpaceThemeProvider from "@/components/RSpaceThemeProvider";
 import createAccentedTheme from "../../../accentedTheme";
 import { ACCENT_COLOR } from "../../../assets/branding/snapgene";
 import AppBar from "../../../components/AppBar";
@@ -698,7 +698,7 @@ export function CallableSnapGenePreview({ children }: { children: React.ReactNod
     <SnapGenePreviewContext.Provider value={{ setFile: openSnapGenePreview }}>
       {children}
       {file && (
-        <ThemeProvider theme={previewTheme}>
+        <RSpaceThemeProvider theme={previewTheme}>
           <Dialog
             open
             onClose={() => {
@@ -794,7 +794,7 @@ export function CallableSnapGenePreview({ children }: { children: React.ReactNod
               </Stack>
             </Stack>
           </Dialog>
-        </ThemeProvider>
+        </RSpaceThemeProvider>
       )}
     </SnapGenePreviewContext.Provider>
   );

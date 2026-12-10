@@ -1,9 +1,9 @@
-import { ThemeProvider } from "@mui/material/styles";
 import StyledEngineProvider from "@mui/styled-engine/StyledEngineProvider";
 import type React from "react";
 import Alerts from "@/components/Alerts/Alerts";
 import Analytics from "@/components/Analytics";
 import ErrorBoundary from "@/components/ErrorBoundary";
+import RSpaceThemeProvider from "@/components/RSpaceThemeProvider";
 import i18n from "@/modules/common/i18n";
 import I18nRoot from "@/modules/common/i18n/I18nRoot";
 import createAccentedTheme from "../../accentedTheme";
@@ -44,7 +44,7 @@ class PubchemPlugin {
       (claim ? dialog.open : dialog.update)(
         <I18nRoot namespaces={["common"]}>
           <StyledEngineProvider injectFirst enableCssLayer>
-            <ThemeProvider theme={createAccentedTheme(ACCENT_COLOR)}>
+            <RSpaceThemeProvider theme={createAccentedTheme(ACCENT_COLOR)}>
               <Analytics>
                 <ErrorBoundary>
                   <Alerts>
@@ -52,7 +52,7 @@ class PubchemPlugin {
                   </Alerts>
                 </ErrorBoundary>
               </Analytics>
-            </ThemeProvider>
+            </RSpaceThemeProvider>
           </StyledEngineProvider>
         </I18nRoot>,
       );

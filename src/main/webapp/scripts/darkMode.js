@@ -203,8 +203,13 @@
   /* Whether this script is dispatching storage events, which its own listener skips. */
   var dispatching = false;
 
+  var reactHandlesSystemMode = false;
+
   window.rsDarkMode = {
     whenReady: whenReady,
+    useReactSystemMode: function () {
+      reactHandlesSystemMode = true;
+    },
     /**
      * Stores and shows a mode chosen on this page, and tells the page's React
      * roots (scheme first, as colorScheme.ts does).
@@ -274,7 +279,7 @@
   // Not a new choice, so it must not cancel one still loading; it applies
   // only while the mode is still system.
   window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", function () {
-    if (storedMode() !== "system") return;
+    if (reactHandlesSystemMode || storedMode() !== "system") return;
     function show() {
       if (storedMode() === "system") setDark(isDark("system"), false);
     }
