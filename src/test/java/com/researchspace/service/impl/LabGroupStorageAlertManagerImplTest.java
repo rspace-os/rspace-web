@@ -59,6 +59,10 @@ import org.mockito.Captor;
 import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.cache.Cache;
+import org.springframework.cache.CacheManager;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 @ExtendWith(MockitoExtension.class)
 class LabGroupStorageAlertManagerImplTest {
@@ -74,6 +78,8 @@ class LabGroupStorageAlertManagerImplTest {
   @Mock UserDao userDao;
   @Mock CommunicationManager communicationManager;
   @Mock UserLocaleService userLocaleService;
+  @Mock CacheManager cacheManager;
+  @Mock Cache cache;
   @Captor ArgumentCaptor<NotificationConfig> config;
   @Captor ArgumentCaptor<String> message;
 
@@ -92,6 +98,7 @@ class LabGroupStorageAlertManagerImplTest {
             communicationManager,
             new MessageSourceUtils(new JsonMessageSource()),
             userLocaleService,
+            cacheManager,
             Clock.fixed(CHECKED_AT, ZoneOffset.UTC));
     sysadmin1 = sysadmin(Constants.SYSADMIN_UNAME);
     secondSysadmin = sysadmin("sysadmin2");
@@ -348,6 +355,38 @@ class LabGroupStorageAlertManagerImplTest {
     assertEquals(Optional.of(100L), manager.setThresholdMb(" 100 ", sysadmin1));
 
     verify(systemPropertyManager).save(THRESHOLD, "100", sysadmin1);
+  }
+
+  @Test
+  void aSavedThresholdIsEvictedFromTheCacheWhenTheSaveRollsBack() {
+    usageIs();
+    alreadyReported();
+    when(cacheManager.getCache(SystemPropertyValue.class.getName())).thenReturn(cache);
+
+    saveThenComplete("100", TransactionSynchronization.STATUS_ROLLED_BACK);
+
+    verify(cache).evict(THRESHOLD.getPropertyName());
+  }
+
+  @Test
+  void aSavedThresholdStaysCachedWhenTheSaveCommits() {
+    usageIs();
+    alreadyReported();
+
+    saveThenComplete("100", TransactionSynchronization.STATUS_COMMITTED);
+
+    verifyNoInteractions(cacheManager);
+  }
+
+  private void saveThenComplete(String thresholdMb, int status) {
+    TransactionSynchronizationManager.initSynchronization();
+    try {
+      manager.setThresholdMb(thresholdMb, sysadmin1);
+      TransactionSynchronizationManager.getSynchronizations()
+          .forEach(sync -> sync.afterCompletion(status));
+    } finally {
+      TransactionSynchronizationManager.clearSynchronization();
+    }
   }
 
   @Test

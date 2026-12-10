@@ -39,7 +39,10 @@ import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.text.StringEscapeUtils;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.cache.CacheManager;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 @Slf4j
 @Service("labGroupStorageAlertManager")
@@ -57,6 +60,7 @@ public class LabGroupStorageAlertManagerImpl implements LabGroupStorageAlertMana
   private final CommunicationManager communicationManager;
   private final MessageSourceUtils messages;
   private final UserLocaleService userLocaleService;
+  private final CacheManager cacheManager;
   private final Clock clock;
 
   @Autowired
@@ -67,7 +71,8 @@ public class LabGroupStorageAlertManagerImpl implements LabGroupStorageAlertMana
       UserDao userDao,
       CommunicationManager communicationManager,
       MessageSourceUtils messages,
-      UserLocaleService userLocaleService) {
+      UserLocaleService userLocaleService,
+      CacheManager cacheManager) {
     this(
         systemPropertyManager,
         fileMetadataDao,
@@ -76,6 +81,7 @@ public class LabGroupStorageAlertManagerImpl implements LabGroupStorageAlertMana
         communicationManager,
         messages,
         userLocaleService,
+        cacheManager,
         Clock.systemUTC());
   }
 
@@ -87,6 +93,7 @@ public class LabGroupStorageAlertManagerImpl implements LabGroupStorageAlertMana
       CommunicationManager communicationManager,
       MessageSourceUtils messages,
       UserLocaleService userLocaleService,
+      CacheManager cacheManager,
       Clock clock) {
     this.systemPropertyManager = systemPropertyManager;
     this.fileMetadataDao = fileMetadataDao;
@@ -95,6 +102,7 @@ public class LabGroupStorageAlertManagerImpl implements LabGroupStorageAlertMana
     this.communicationManager = communicationManager;
     this.messages = messages;
     this.userLocaleService = userLocaleService;
+    this.cacheManager = cacheManager;
     this.clock = clock;
   }
 
@@ -122,9 +130,28 @@ public class LabGroupStorageAlertManagerImpl implements LabGroupStorageAlertMana
     Optional<Long> thresholdMb =
         value.isEmpty() ? Optional.empty() : Optional.of(Long.valueOf(value));
     evaluate(thresholdMb);
-    // last: save updates a cache that a rollback of the evaluation would not undo
     systemPropertyManager.save(THRESHOLD, thresholdMb.map(String::valueOf).orElse(""), subject);
+    evictThresholdIfRolledBack();
     return thresholdMb;
+  }
+
+  // save() caches the new value at once, but the alert rows are only written at commit; if that
+  // fails, the cache would keep a threshold the database never stored.
+  private void evictThresholdIfRolledBack() {
+    if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+      return;
+    }
+    TransactionSynchronizationManager.registerSynchronization(
+        new TransactionSynchronization() {
+          @Override
+          public void afterCompletion(int status) {
+            if (status != STATUS_COMMITTED) {
+              cacheManager
+                  .getCache(SystemPropertyValue.class.getName())
+                  .evict(THRESHOLD.getPropertyName());
+            }
+          }
+        });
   }
 
   @Override
