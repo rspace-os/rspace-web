@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { makeAutoObservable } from "mobx";
 import { observer } from "mobx-react-lite";
 import { delay, HttpResponse, http } from "msw";
@@ -13,7 +13,11 @@ const ANALYTICS_PROPERTIES_URL = "/session/ajax/analyticsProperties";
 
 const Availability = observer(function Availability({ root }: { root: string }) {
   const { isAvailable } = useContext(AnalyticsContext);
-  return <div data-testid={root}>{String(isAvailable)}</div>;
+  return (
+    <div role="status" aria-label={root}>
+      {String(isAvailable)}
+    </div>
+  );
 });
 
 function renderRoot(root: string) {
@@ -24,6 +28,10 @@ function renderRoot(root: string) {
       </Analytics>
     </AnalyticsContext.Provider>,
   );
+}
+
+function availabilityOf(root: string) {
+  return within(screen.getByRole("status", { name: root }));
 }
 
 function countAnalyticsRequests(...replies: Array<() => Response | Promise<Response>>): { count: number } {
@@ -48,8 +56,8 @@ describe("Analytics", () => {
     renderRoot("first");
     renderRoot("second");
 
-    expect(await screen.findByText("false", { selector: "[data-testid='first']" })).toBeInTheDocument();
-    expect(await screen.findByText("false", { selector: "[data-testid='second']" })).toBeInTheDocument();
+    expect(await availabilityOf("first").findByText("false")).toBeInTheDocument();
+    expect(await availabilityOf("second").findByText("false")).toBeInTheDocument();
     expect(requests.count).toBe(1);
   });
 
@@ -63,11 +71,11 @@ describe("Analytics", () => {
 
       const { unmount } = renderRoot("failed");
       await vi.waitFor(() => expect(console.warn).toHaveBeenCalled());
-      expect(screen.getByTestId("failed")).toHaveTextContent("null");
+      expect(screen.getByRole("status", { name: "failed" })).toHaveTextContent("null");
       unmount();
 
       renderRoot("retried");
-      expect(await screen.findByText("false", { selector: "[data-testid='retried']" })).toBeInTheDocument();
+      expect(await availabilityOf("retried").findByText("false")).toBeInTheDocument();
       expect(requests.count).toBe(2);
     } finally {
       restoreConsole();
@@ -108,8 +116,8 @@ describe("Analytics", () => {
         renderRoot("first");
         renderRoot("second");
 
-        expect(await screen.findByText("true", { selector: "[data-testid='first']" })).toBeInTheDocument();
-        expect(await screen.findByText("true", { selector: "[data-testid='second']" })).toBeInTheDocument();
+        expect(await availabilityOf("first").findByText("true")).toBeInTheDocument();
+        expect(await availabilityOf("second").findByText("true")).toBeInTheDocument();
         expect(errorSpy).not.toHaveBeenCalledWith("Segment snippet included twice.");
       } finally {
         errorSpy.mockRestore();
