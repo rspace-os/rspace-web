@@ -1206,6 +1206,8 @@ export function useGalleryListing({
   const path = listingOf.tag === "section" ? { tag: "success" as const, value: listingOf.path } : directFolderPath;
 
   const [page, setPage] = React.useState<number>(0);
+  // A ref, not state: two clicks in one render must see the first click's flag.
+  const loadingMore = React.useRef(false);
   // The current listing request, shared with Load More so that a superseded listing cancels its pages too.
   const listingRequest = React.useRef(new AbortController());
   const [totalPages, setTotalPages] = React.useState<number>(0);
@@ -1713,8 +1715,9 @@ export function useGalleryListing({
   }
 
   async function loadMore(): Promise<void> {
+    if (loadingMore.current) return;
     const { signal } = listingRequest.current;
-    setPage(page + 1);
+    loadingMore.current = true;
     try {
       const token = await getToken();
       const s = FetchingData.getSuccessValue(section).elseThrow();
@@ -1734,9 +1737,20 @@ export function useGalleryListing({
       if (signal.aborted) return;
 
       setGalleryListing([...galleryListing, ...parseGalleryFiles(data, token, p)]);
+      // Advanced only once the page has loaded, so Load More stays available to retry a failure.
+      setPage(page + 1);
     } catch (e) {
       if (signal.aborted) return;
       console.error(e);
+      addAlert(
+        mkAlert({
+          variant: "error",
+          title: t("listing.alerts.retrieveGalleryFilesFailed"),
+          message: e instanceof Error ? e.message : t("errors.unknownError"),
+        }),
+      );
+    } finally {
+      loadingMore.current = false;
     }
   }
 

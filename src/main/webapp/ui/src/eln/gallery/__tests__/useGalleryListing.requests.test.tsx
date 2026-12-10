@@ -1,11 +1,12 @@
 import { beforeEach, describe, expect, onTestFinished, test, vi } from "vitest";
 import "@/__tests__/__mocks__/useOauthToken";
-import { render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { delay, HttpResponse, http } from "msw";
 import React from "react";
 import { silenceConsole } from "@/__tests__/helpers/silenceConsole";
 import { server } from "@/__tests__/mswServer";
+import AlertContext from "../../../stores/contexts/Alert";
 import * as FetchingData from "../../../util/fetchingData";
 import { Filestore, type GalleryFile, useGalleryListing } from "../useGalleryListing";
 
@@ -121,6 +122,41 @@ describe("useGalleryListing requests", () => {
     expect(screen.queryByText("first.png")).not.toBeInTheDocument();
   });
 
+  test("Load More can be retried after the next page fails, and the failure is reported", async () => {
+    let nextPageFails = true;
+    server.use(
+      http.get(LISTING, ({ request }) => {
+        if (new URL(request.url).searchParams.get("pageNumber") === "0") {
+          return HttpResponse.json(listingPage(["page0.png"], 2));
+        }
+        if (nextPageFails) return new HttpResponse(null, { status: 503 });
+        return HttpResponse.json(listingPage(["page1.png"], 2));
+      }),
+    );
+    const addAlert = vi.fn();
+    onTestFinished(silenceConsole(["error"], ["status code 503"]));
+    const user = userEvent.setup();
+
+    render(
+      <AlertContext.Provider value={{ addAlert, removeAlert: () => {} }}>
+        <Listing searchTerm="" />
+      </AlertContext.Provider>,
+    );
+    await user.click(await screen.findByRole("button", { name: "Load more" }));
+
+    await vi.waitFor(() => {
+      expect(addAlert).toHaveBeenCalledWith(
+        expect.objectContaining({ variant: "error", title: "gallery:listing.alerts.retrieveGalleryFilesFailed" }),
+      );
+    });
+    nextPageFails = false;
+    await user.click(screen.getByRole("button", { name: "Load more" }));
+
+    expect(await screen.findByText("page1.png")).toBeInTheDocument();
+    expect(screen.getByText("page0.png")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Load more" })).not.toBeInTheDocument();
+  });
+
   test("A refresh that finishes after navigating away does not replace the new listing", async () => {
     let holdRefresh = false;
     let releaseRefresh = (): void => {};
@@ -153,6 +189,28 @@ describe("useGalleryListing requests", () => {
 
     expect(screen.getByText("document.pdf")).toBeInTheDocument();
     expect(screen.queryByText("refreshed-image.png")).not.toBeInTheDocument();
+  });
+
+  test("Two Load More clicks in the same tick request the next page once", async () => {
+    const nextPageRequests: Array<string> = [];
+    server.use(
+      http.get(LISTING, async ({ request }) => {
+        const pageNumber = new URL(request.url).searchParams.get("pageNumber") ?? "0";
+        if (pageNumber === "0") return HttpResponse.json(listingPage(["page0.png"], 2));
+        nextPageRequests.push(pageNumber);
+        return HttpResponse.json(listingPage(["page1.png"], 2));
+      }),
+    );
+    render(<Listing searchTerm="" />);
+    const loadMore = await screen.findByRole("button", { name: "Load more" });
+
+    act(() => {
+      fireEvent.click(loadMore);
+      fireEvent.click(loadMore);
+    });
+
+    expect(await screen.findByText("page1.png")).toBeInTheDocument();
+    expect(nextPageRequests).toEqual(["1"]);
   });
 
   describe("A Network Files login that settles after navigating away leaves the new listing alone", () => {
