@@ -2543,10 +2543,18 @@ RS.getVersionIdFromGlobalId = function (globalId) {
 /* Returns URL to view a document */
 function getDocumentViewUrl(notebookId, recordId, grandParentId, withSettingsKey) {
   if (notebookId) {
-    return "/notebookEditor/" + notebookId +
-        (grandParentId ? "?grandParentId=" + grandParentId : "") +
-        (recordId ? "&initialRecordToDisplay=" + recordId : "") +
-        (withSettingsKey ? "&settingsKey=" + settingsKey : "");
+    var params = new URLSearchParams();
+    if (grandParentId) {
+      params.set("grandParentId", grandParentId);
+    }
+    if (recordId) {
+      params.set("initialRecordToDisplay", recordId);
+    }
+    if (withSettingsKey) {
+      params.set("settingsKey", settingsKey);
+    }
+    var query = params.toString();
+    return "/notebookEditor/" + notebookId + (query ? "?" + query : "");
   } else {
     return "/workspace/editor/structuredDocument/" + recordId +
       (withSettingsKey ? "?settingsKey=" + settingsKey : "");
