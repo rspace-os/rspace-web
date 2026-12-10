@@ -406,7 +406,8 @@ function TagsComboboxContent<
   }> => {
     setIsNextPageLoading(true);
     setError(false);
-    return fetch(`/workspace/editor/structuredDocument/userTagsAndOntologies?pos=${pos}&tagFilter=${tagFilter}`)
+    const query = new URLSearchParams({ pos: String(pos), tagFilter });
+    return fetch(`/workspace/editor/structuredDocument/userTagsAndOntologies?${query.toString()}`)
       .then((response) => response.json())
       .then(({ data }: { data: Array<string> }) => {
         const alreadySelectedTagValues = value.map((v) => v.value);
