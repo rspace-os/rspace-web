@@ -388,17 +388,21 @@ public class ContainerApiManagerTest extends SpringTransactionalTest {
     addUsersToGroup(pi, outer, outerMember);
     Group wildcard = createGroup(base + "_%", pi);
     addUsersToGroup(pi, wildcard, wildcardMember);
-    // matched by the unescaped pattern of the wildcard group's name
-    Group lookalike = createGroup(base + "Ax", pi);
+    // Each lookalike keeps one wildcard literal, so it matches the wildcard group's pattern
+    // if the escape of the other wildcard is removed.
+    Group underscoreLookalike = createGroup(base + "A%", pi);
+    Group percentLookalike = createGroup(base + "_x", pi);
 
     ApiContainer outerContainer = createBasicContainerForUser(owner, "outer", List.of(outer));
     moveContainerToTopLevel(outerContainer, owner);
     ApiContainer wildcardContainer =
         createBasicContainerForUser(owner, "wildcard", List.of(wildcard));
     moveContainerToTopLevel(wildcardContainer, owner);
-    ApiContainer lookalikeContainer =
-        createBasicContainerForUser(owner, "lookalike", List.of(lookalike));
-    moveContainerToTopLevel(lookalikeContainer, owner);
+    for (Group lookalike : List.of(underscoreLookalike, percentLookalike)) {
+      ApiContainer lookalikeContainer =
+          createBasicContainerForUser(owner, "lookalike", List.of(lookalike));
+      moveContainerToTopLevel(lookalikeContainer, owner);
+    }
 
     assertThat(topContainerGlobalIds(innerMember)).isEmpty();
     assertEquals(List.of(outerContainer.getGlobalId()), topContainerGlobalIds(outerMember));
