@@ -1102,7 +1102,7 @@ export default class InventoryBaseRecord
             )
               .mapError(() => new Error("Could not parse any validation errors"))
               .elseThrow(),
-            retryFunction: () => this.update().then(() => {}),
+            retryFunction: () => this.create().then(() => {}),
           });
           getRootStore().uiStore.addAlert(newAlert);
           getRootStore().searchStore.activeResult?.addScopedToast(newAlert);
