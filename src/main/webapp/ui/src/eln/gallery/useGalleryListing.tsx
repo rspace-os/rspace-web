@@ -113,15 +113,30 @@ export class Description {
  */
 export class SharedBlobDownload {
   private download: () => Promise<Blob>;
+  private file?: Promise<Blob>;
   private url?: Promise<UrlType>;
 
   constructor(download: () => Promise<Blob>) {
     this.download = download;
   }
 
+  /*
+   * The downloaded file itself, shared like `href`, for a caller that needs a
+   * URL that it owns: one that a later `revoke` cannot release under it.
+   */
+  blob(): Promise<Blob> {
+    if (this.file) return this.file;
+    const file = this.download();
+    this.file = file;
+    void file.catch(() => {
+      if (this.file === file) this.file = undefined;
+    });
+    return file;
+  }
+
   href(): Promise<UrlType> {
     if (this.url) return this.url;
-    const url = this.download().then((blob) => URL.createObjectURL(blob));
+    const url = this.blob().then((blob) => URL.createObjectURL(blob));
     this.url = url;
     void url.catch(() => {
       if (this.url === url) this.url = undefined;
@@ -143,6 +158,7 @@ export class SharedBlobDownload {
   revoke(): void {
     const url = this.url;
     this.url = undefined;
+    this.file = undefined;
     void url?.then(
       (u) => URL.revokeObjectURL(u),
       () => {},
@@ -226,6 +242,12 @@ export interface GalleryFile {
   pathAsString(): string;
 
   downloadHref?: () => Promise<UrlType>;
+
+  /*
+   * The file's content, for callers that save it through a URL they create and
+   * revoke themselves, so that releasing the listing cannot revoke it first.
+   */
+  downloadBlob?: () => Promise<Blob>;
 
   /*
    * These predicates should be false whenever the implementing class cannot
@@ -371,6 +393,7 @@ export class LocalGalleryFile implements GalleryFile {
   readonly version: number;
   readonly thumbnailId: number | null;
   downloadHref?: () => Promise<UrlType>;
+  downloadBlob?: () => Promise<Blob>;
   private blobDownload?: SharedBlobDownload;
   readonly originalImageId: string | null;
 
@@ -472,6 +495,7 @@ export class LocalGalleryFile implements GalleryFile {
       });
       this.blobDownload = blobDownload;
       this.downloadHref = () => blobDownload.href();
+      this.downloadBlob = () => blobDownload.blob();
     }
     this.originalImageId = originalImageId;
     this.metadata = metadata;
@@ -497,6 +521,7 @@ export class LocalGalleryFile implements GalleryFile {
     const shared = previous.blobDownload.sharedWith(this.blobDownload);
     this.blobDownload = shared;
     this.downloadHref = () => shared.href();
+    this.downloadBlob = () => shared.blob();
     return true;
   }
 
@@ -784,6 +809,7 @@ export class RemoteFile implements GalleryFile {
   readonly modificationDate: Date | undefined;
   readonly path: ReadonlyArray<GalleryFile>;
   downloadHref?: () => Promise<UrlType>;
+  downloadBlob?: () => Promise<Blob>;
   logicPath: string;
   remotePath: string;
   private blobDownload?: SharedBlobDownload;
@@ -845,6 +871,7 @@ export class RemoteFile implements GalleryFile {
       });
       this.blobDownload = blobDownload;
       this.downloadHref = () => blobDownload.href();
+      this.downloadBlob = () => blobDownload.blob();
       this.extension = justFilenameExtension(this.name);
     } else {
       this.extension = null;
@@ -872,6 +899,7 @@ export class RemoteFile implements GalleryFile {
     const shared = previous.blobDownload.sharedWith(this.blobDownload);
     this.blobDownload = shared;
     this.downloadHref = () => shared.href();
+    this.downloadBlob = () => shared.blob();
     return true;
   }
 
@@ -1119,6 +1147,13 @@ export function useGalleryListing({
   path: FetchingData.Fetched<ReadonlyArray<GalleryFile>>;
   folderId: FetchingData.Fetched<Id>;
   selectedSection: FetchingData.Fetched<GallerySection>;
+
+  /**
+   * Revokes the URLs that the listed files hold, for a listing that stays
+   * mounted while it is not shown, such as a closed picker. The listing also
+   * does this when it unmounts.
+   */
+  releaseDownloads: () => void;
 } {
   const { getToken } = useOauthToken();
   const { addAlert } = React.useContext(AlertContext);
@@ -1307,6 +1342,19 @@ export function useGalleryListing({
       return t("listing.empty.section", { section: gallerySectionCollectiveNoun[s] });
     })(FetchingData.getSuccessValue(path), FetchingData.getSuccessValue(section)).orElse(t("listing.empty.loading"));
   }
+
+  /*
+   * Releases the downloads of every listed file, including pages added by
+   * "Load more". A file downloads again the next time it is asked for.
+   */
+  const latestListing = React.useRef(galleryListing);
+  latestListing.current = galleryListing;
+  const releaseDownloads = React.useCallback(() => {
+    latestListing.current.forEach((file) => {
+      file.deconstructor();
+    });
+  }, []);
+  React.useEffect(() => releaseDownloads, [releaseDownloads]);
 
   function clearAndSetGalleryListing(list: ReadonlyArray<GalleryFile>) {
     const replacements = new Map(list.map((file) => [file.key, file]));
@@ -1824,6 +1872,7 @@ export function useGalleryListing({
       folderId: { tag: "loading" },
       refreshListing: () => Promise.resolve(),
       selectedSection: section,
+      releaseDownloads,
     };
 
   return {
@@ -1947,5 +1996,6 @@ export function useGalleryListing({
       }
     },
     selectedSection: section,
+    releaseDownloads,
   };
 }

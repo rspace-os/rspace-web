@@ -210,6 +210,81 @@ function FilestoresListing({ withoutCreateMenu }: { withoutCreateMenu?: boolean 
   });
 }
 
+// Opens the first listed file, as a preview does, and keeps the URL it gets.
+function OpenFirstFileWrapper({ onUrl }: { onUrl: (url: string) => void }) {
+  const listingOf = React.useMemo(() => ({ tag: "section" as const, section: "Images" as const, path: [] }), []);
+  const { galleryListing } = useGalleryListing({
+    listingOf,
+    searchTerm: "",
+    sortOrder: "DESC",
+    orderBy: "modificationDate",
+  });
+  return FetchingData.getSuccessValue(galleryListing)
+    .map((listing) =>
+      listing.tag === "list" ? (
+        <button type="button" onClick={() => void listing.list[0].downloadHref?.().then(onUrl)}>
+          {"Open first file"}
+        </button>
+      ) : null,
+    )
+    .orElse(null);
+}
+
+describe("useGalleryListing releasing downloads", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  test("revokes cached file URLs when the listing unmounts", async () => {
+    const revokeObjectURL = vi.spyOn(URL, "revokeObjectURL");
+    mockAxios.onGet("/gallery/getUploadedFiles").reply(200, page1);
+    mockAxios.onGet("/api/v1/files/445/file").reply(200, new Blob(["content"]));
+    const user = userEvent.setup();
+    const urls: Array<string> = [];
+    const { unmount } = render(<OpenFirstFileWrapper onUrl={(url) => urls.push(url)} />);
+    await user.click(await screen.findByRole("button", { name: "Open first file" }));
+    await waitFor(() => {
+      expect(urls).toHaveLength(1);
+    });
+
+    unmount();
+
+    await waitFor(() => {
+      expect(revokeObjectURL).toHaveBeenCalledWith(urls[0]);
+    });
+  });
+
+  test("revokes a URL that arrives after the listing unmounted", async () => {
+    const revokeObjectURL = vi.spyOn(URL, "revokeObjectURL");
+    const createObjectURL = vi.spyOn(URL, "createObjectURL");
+    let respond: () => void = () => {};
+    mockAxios.onGet("/gallery/getUploadedFiles").reply(200, page1);
+    mockAxios.onGet("/api/v1/files/445/file").reply(
+      () =>
+        new Promise((resolve) => {
+          respond = () => resolve([200, new Blob(["content"])]);
+        }),
+    );
+    const user = userEvent.setup();
+    const { unmount } = render(<OpenFirstFileWrapper onUrl={() => {}} />);
+    await user.click(await screen.findByRole("button", { name: "Open first file" }));
+    await waitFor(() => {
+      expect(mockAxios.history.get.some(({ url }) => url === "/api/v1/files/445/file")).toBe(true);
+    });
+
+    unmount();
+    respond();
+
+    await waitFor(() => {
+      expect(createObjectURL).toHaveBeenCalledTimes(1);
+    });
+    const url = createObjectURL.mock.results[0].value as string;
+    await waitFor(() => {
+      expect(revokeObjectURL).toHaveBeenCalledWith(url);
+    });
+  });
+});
+
 describe("an empty Filestores section", () => {
   test.each([
     ["points to the Create menu beside it", undefined, "gallery:listing.empty.addFilestore"],
