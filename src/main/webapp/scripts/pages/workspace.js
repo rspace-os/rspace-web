@@ -466,6 +466,8 @@ function getAndDisplayWorkspaceResults(url, data, onLoad = result => {
     if (requestId !== listingRequestId) {
       return;
     }
+    // Requests this one superseded will not clear their loading state, so this one does
+    endSearchLinkWait();
     if (onFail) {
       onFail(jqxhr);
     } else {

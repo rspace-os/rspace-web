@@ -527,6 +527,47 @@ test.describe(`Workspace search operations`, () => {
     await expect(pageWorkspace.table.row("Examples")).toBeVisible();
   });
 
+  test(`As a user, a filter that fails while a search link is loading leaves the listing usable`, async ({
+    page,
+    clientDocuments,
+  }) => {
+    const docName = uniqueName("e2e-search-link-failed-filter");
+    await clientDocuments.create({ name: docName });
+    let releaseSearch: () => void = () => {};
+    const searchHeld = new Promise<void>((resolve) => {
+      releaseSearch = resolve;
+    });
+    let searches = 0;
+    await page.route("**/workspace/ajax/search**", async (route) => {
+      if (searches++ > 0) {
+        await route.fulfill({ status: 500 });
+        return;
+      }
+      await searchHeld;
+      await route.continue();
+    });
+    const searchStarted = page.waitForRequest((request) => request.url().includes("/workspace/ajax/search"));
+
+    await page.goto(`/workspace?options%5B%5D=name&terms%5B%5D=${docName}`);
+    await searchStarted;
+    // The jQuery blockUI overlay has no role or label, so it is found by its class
+    const overlay = page.locator(".rs-working-area > .blockOverlay");
+    await overlay.waitFor();
+    const filterFailed = page.waitForResponse(
+      (response) => response.url().includes("/workspace/ajax/search") && response.status() === 500,
+    );
+    await page.getByRole("button", { name: "Favorites", exact: true }).click();
+    await filterFailed;
+
+    const searchResponse = page.waitForResponse(
+      (response) => response.url().includes("/workspace/ajax/search") && response.status() === 200,
+    );
+    releaseSearch();
+    await searchResponse;
+
+    await expect(overlay).toHaveCount(0);
+  });
+
   test(`As a user, the folder listing stays covered until a slow search link's results are shown`, async ({
     page,
     pageWorkspace,
