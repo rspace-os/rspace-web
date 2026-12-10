@@ -11,7 +11,13 @@ import ConfirmProvider, { useConfirm } from "@/components/ConfirmProvider";
 import useUiPreference, { fetchPreferences, PREFERENCES, UiPreferences } from "@/hooks/api/useUiPreference";
 import { formatList } from "@/modules/common/i18n/listFormat";
 import { getFilterLabels } from "../SimpleSearch/SimpleSearch";
-import { RECORD_LIST_SHOWN, SEARCH_INPUT_ID, VIEW_MODE_BUTTON_ID, workspaceSettings } from "./workspaceGlobals";
+import {
+  RECORD_LIST_SHOWN,
+  SEARCH_INPUT_ID,
+  showWarning,
+  VIEW_MODE_BUTTON_ID,
+  workspaceSettings,
+} from "./workspaceGlobals";
 import { parseSearchQuery, type SummaryLabels, summariseSearch, toSearchQuery } from "./workspaceSearchUrl";
 
 function currentSearchQuery(): string | null {
@@ -145,7 +151,7 @@ function DefaultSearchControls({
       setAnnouncement(query === null ? t("toolbar.defaultSearch.removed") : t("toolbar.defaultSearch.saved"));
       setFocusAfterStore(query === null ? "search" : "run");
     } catch {
-      setAnnouncement(query === null ? t("toolbar.defaultSearch.removeFailed") : t("toolbar.defaultSearch.saveFailed"));
+      showWarning(query === null ? t("toolbar.defaultSearch.removeFailed") : t("toolbar.defaultSearch.saveFailed"));
     } finally {
       setSaving(false);
     }
@@ -169,7 +175,7 @@ function DefaultSearchControls({
     try {
       return { latest: await readStoredDefault() };
     } catch {
-      setAnnouncement(failed);
+      showWarning(failed);
       return null;
     }
   };

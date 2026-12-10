@@ -15,3 +15,12 @@ export type WorkspaceSettings = WorkspaceSearchState & { searchMode: boolean };
 export function workspaceSettings(): WorkspaceSettings {
   return (window as unknown as { workspaceSettings: WorkspaceSettings }).workspaceSettings;
 }
+
+/** Shows a warning with the legacy page's message, which screen readers also announce. */
+export function showWarning(message: string): void {
+  (window as unknown as { RS: { confirm: (message: string, variant: string, duration: number) => void } }).RS.confirm(
+    message,
+    "warning",
+    5000,
+  );
+}

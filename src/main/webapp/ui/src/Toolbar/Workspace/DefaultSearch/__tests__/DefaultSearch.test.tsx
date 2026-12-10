@@ -51,6 +51,21 @@ function givenWorkspace(settings: Partial<typeof searchSettings>) {
   Object.assign(window, { workspaceSettings: { ...searchSettings, ...settings } });
 }
 
+/** The legacy page's warning message, which the component shows when saving or clearing fails. */
+function givenLegacyWarnings() {
+  const confirm = vi.fn();
+  Object.assign(window, { RS: { confirm } });
+  onTestFinished(() => {
+    delete (window as { RS?: unknown }).RS;
+  });
+  return confirm;
+}
+
+function expectWarning(confirm: ReturnType<typeof vi.fn>, message: string) {
+  expect(confirm).toHaveBeenCalledWith(message, "warning", 5000);
+  expect(screen.getByRole("status")).not.toHaveTextContent(message);
+}
+
 const runButton = () => screen.queryByRole("button", { name: "workspace:toolbar.defaultSearch.run" });
 const clearButton = () => screen.findByRole("button", { name: "workspace:toolbar.defaultSearch.remove" });
 
@@ -199,6 +214,7 @@ describe("DefaultSearch", () => {
 
   test("a save the server rejects keeps the old state and says it failed", async () => {
     const user = userEvent.setup();
+    const warnings = givenLegacyWarnings();
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     onTestFinished(() => warn.mockRestore());
     givenStoredPreferences({});
@@ -208,15 +224,14 @@ describe("DefaultSearch", () => {
 
     await user.click(await screen.findByRole("button", { name: "workspace:toolbar.defaultSearch.save" }));
 
-    await vi.waitFor(() =>
-      expect(screen.getByRole("status")).toHaveTextContent("workspace:toolbar.defaultSearch.saveFailed"),
-    );
+    await vi.waitFor(() => expectWarning(warnings, "workspace:toolbar.defaultSearch.saveFailed"));
     expect(screen.getByRole("button", { name: "workspace:toolbar.defaultSearch.save" })).toBeEnabled();
     expect(runButton()).not.toBeInTheDocument();
   });
 
   test("a remove the server rejects keeps the default and says it failed", async () => {
     const user = userEvent.setup();
+    const warnings = givenLegacyWarnings();
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     onTestFinished(() => warn.mockRestore());
     givenStoredPreferences({ [KEY]: { value: ZEBRAFISH } });
@@ -226,37 +241,33 @@ describe("DefaultSearch", () => {
 
     await user.click(await clearButton());
 
-    await vi.waitFor(() =>
-      expect(screen.getByRole("status")).toHaveTextContent("workspace:toolbar.defaultSearch.removeFailed"),
-    );
+    await vi.waitFor(() => expectWarning(warnings, "workspace:toolbar.defaultSearch.removeFailed"));
     expect(runButton()).toBeEnabled();
   });
 
   test("a save whose check of the stored default fails stores nothing and says it failed", async () => {
     const user = userEvent.setup();
+    const warnings = givenLegacyWarnings();
     givenStoredPreferences({}, FAILED_READ, { [KEY]: { value: BKMKTAG } });
     givenWorkspace({});
     render(<DefaultSearch />);
 
     await user.click(await screen.findByRole("button", { name: "workspace:toolbar.defaultSearch.save" }));
 
-    await vi.waitFor(() =>
-      expect(screen.getByRole("status")).toHaveTextContent("workspace:toolbar.defaultSearch.saveFailed"),
-    );
+    await vi.waitFor(() => expectWarning(warnings, "workspace:toolbar.defaultSearch.saveFailed"));
     expect(savedPreferences).toHaveLength(0);
   });
 
   test("a remove whose check of the stored default fails keeps it and says it failed", async () => {
     const user = userEvent.setup();
+    const warnings = givenLegacyWarnings();
     givenStoredPreferences({ [KEY]: { value: ZEBRAFISH } }, FAILED_READ, { [KEY]: { value: BKMKTAG } });
     givenWorkspace({});
     render(<DefaultSearch />);
 
     await user.click(await clearButton());
 
-    await vi.waitFor(() =>
-      expect(screen.getByRole("status")).toHaveTextContent("workspace:toolbar.defaultSearch.removeFailed"),
-    );
+    await vi.waitFor(() => expectWarning(warnings, "workspace:toolbar.defaultSearch.removeFailed"));
     expect(savedPreferences).toHaveLength(0);
     expect(runButton()).toBeEnabled();
   });
