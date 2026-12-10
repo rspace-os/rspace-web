@@ -2,6 +2,7 @@ package com.researchspace.service.impl;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.fail;
 import static org.mockito.ArgumentMatchers.any;
@@ -211,6 +212,18 @@ public class ExportImportTest {
     exportImpl.streamArchiveDownload("file.zip", response);
 
     assertEquals("fr-FR", response.getHeader(HttpHeaders.CONTENT_LANGUAGE));
+  }
+
+  @Test
+  public void aDownloadOfAnArchiveWithNoRecordedLanguageIsNotLabelled() throws IOException {
+    FileUtils.write(newFile(folder, "file.zip"), "some data", StandardCharsets.UTF_8);
+    when(properties.getExportFolderLocation()).thenReturn(folder.getAbsolutePath());
+    when(archiveManager.getArchiveLanguage("file.zip")).thenReturn(Optional.empty());
+    response.setHeader(HttpHeaders.CONTENT_LANGUAGE, "de-DE");
+
+    exportImpl.streamArchiveDownload("file.zip", response);
+
+    assertNull(response.getHeader(HttpHeaders.CONTENT_LANGUAGE));
   }
 
   private static File newFile(File parent, String child) throws IOException {
