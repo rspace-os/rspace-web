@@ -13,7 +13,6 @@ import com.researchspace.model.EcatDocumentFile;
 import com.researchspace.model.User;
 import com.researchspace.model.apps.AppConfigElementSet;
 import com.researchspace.model.dmps.DMPSource;
-import com.researchspace.model.dmps.DMPUser;
 import com.researchspace.model.dmps.DmpDto;
 import com.researchspace.service.DMPManager;
 import com.researchspace.service.MediaManager;
@@ -743,26 +742,21 @@ public class DSWClient {
           mediaManager.saveNewDMPWithDescription(
               projectName, is, cfg.getUserAppConfig().getUser(), null, projectDescription);
 
-      Optional<DMPUser> dmpUser =
-          dmpManager.findByDmpId(planUuid, cfg.getUserAppConfig().getUser());
-      if (dmpUser.isEmpty()) {
-        dmpUser =
-            Optional.of(
-                new DMPUser(
-                    cfg.getUserAppConfig().getUser(),
-                    new DmpDto(planUuid, projectName, DMPSource.DSW, null, dmpLink)));
-      } else {
-        // The link changes when the server is upgraded to 5.x, and the project may be renamed.
-        dmpUser.get().setDmpLink(dmpLink);
-        dmpUser.get().setTitle(projectName);
-      }
-      if (file != null) {
-        dmpUser.get().setDmpDownloadFile(file);
-      } else {
+      if (file == null) {
         log.warn("Unexpected null DSW project");
         throw new DSWProjectRetrievalException("DSW project " + planUuid + " was empty");
       }
-      dmpManager.save(dmpUser.get());
+      User owner = cfg.getUserAppConfig().getUser();
+      dmpManager.saveImportedPlan(
+          owner,
+          new DmpDto(planUuid, projectName, DMPSource.DSW, null, dmpLink),
+          file,
+          List.of(),
+          existing -> {
+            // The link changes when the server is upgraded to 5.x, and the project may be renamed.
+            existing.setDmpLink(dmpLink);
+            existing.setTitle(projectName);
+          });
     } catch (Exception e) {
       log.warn("Error attempting to save project with UUID " + planUuid, e);
       throw new DSWProjectRetrievalException(

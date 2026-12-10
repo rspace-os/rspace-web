@@ -278,7 +278,7 @@ public class DMPOnlineControllerTest extends SpringTransactionalTest {
   @Test
   public void reimportUpdatesThePlanInsteadOfAddingACopy() throws Exception {
     importPlans(testUser, PLAN_URL);
-    Long firstId = dmpManager.findByDmpId("3001", testUser).get().getId();
+    Long firstId = dmpManager.findDMPsForUser(testUser).get(0).getId();
 
     importPlans(testUser, PLAN_URL);
 
@@ -314,15 +314,16 @@ public class DMPOnlineControllerTest extends SpringTransactionalTest {
   }
 
   @Test
-  public void reimportKeepsKnownSource() throws Exception {
-    DMPUser known = savePlan("3001", DMPSource.DMP_TOOL);
+  public void planFromAnotherPlatformWithTheSameIdIsLeftAlone() throws Exception {
+    DMPUser dmpToolPlan = savePlan("3001", DMPSource.DMP_TOOL);
 
     importPlans(testUser, PLAN_URL);
 
     assertThat(dmpManager.findDMPsForUser(testUser))
-        .extracting(DMPUser::getId)
-        .containsExactly(known.getId());
-    assertEquals(DMPSource.DMP_TOOL, known.getSource());
+        .extracting(DMPUser::getSource)
+        .containsExactlyInAnyOrder(DMPSource.DMP_TOOL, DMPSource.DMP_ONLINE);
+    assertEquals(DMPSource.DMP_TOOL, dmpToolPlan.getSource());
+    assertNull(dmpToolPlan.getDmpDownloadFile());
   }
 
   private void importPlans(User user, String... planUrls) throws Exception {

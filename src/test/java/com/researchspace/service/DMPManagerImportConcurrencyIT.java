@@ -9,7 +9,6 @@ import com.researchspace.model.User;
 import com.researchspace.model.dmps.DMPSource;
 import com.researchspace.model.dmps.DmpDto;
 import com.researchspace.testutils.RealTransactionSpringTestBase;
-import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -43,13 +42,12 @@ class DMPManagerImportConcurrencyIT extends RealTransactionSpringTestBase {
                   new TransactionTemplate(transactionManager)
                       .executeWithoutResult(
                           status -> {
-                            dmpManager.saveImportedPlan(user, plan, null, List.of());
+                            dmpManager.saveImportedPlan(user, plan, null);
                             firstSaved.countDown();
                             awaitQuietly(finishFirst);
                           }));
       assertTrue(firstSaved.await(30, SECONDS));
-      Future<?> second =
-          threads.submit(() -> dmpManager.saveImportedPlan(user, plan, null, List.of()));
+      Future<?> second = threads.submit(() -> dmpManager.saveImportedPlan(user, plan, null));
 
       assertThrows(TimeoutException.class, () -> second.get(2, SECONDS));
       finishFirst.countDown();
