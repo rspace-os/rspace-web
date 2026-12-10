@@ -151,11 +151,20 @@ public class InventoryAuditApiManagerIT extends RealTransactionSpringTestBase {
   }
 
   @Test
-  public void sampleRevisionIncludesBarcodesIdentifiersAndAttachments() throws Exception {
+  public void sampleRevisionsKeepTheirOwnBarcodesIdentifiersAndAttachments() throws Exception {
     User anyUser = createInitAndLoginAnyUser();
     ApiSampleWithFullSubSamples newSample = new ApiSampleWithFullSubSamples("barcoded sample");
-    newSample.getBarcodes().add(new ApiBarcode("revision-barcode"));
+    newSample.getBarcodes().add(new ApiBarcode("first-barcode"));
     ApiSampleWithFullSubSamples sample = sampleApiMgr.createNewApiSample(newSample, anyUser);
+
+    ApiSample barcodeChange = new ApiSample();
+    barcodeChange.setId(sample.getId());
+    ApiBarcode addedBarcode = new ApiBarcode("second-barcode");
+    addedBarcode.setNewBarcodeRequest(true);
+    ApiBarcode removedBarcode = sample.getBarcodes().get(0);
+    removedBarcode.setDeleteBarcodeRequest(true);
+    barcodeChange.getBarcodes().addAll(List.of(addedBarcode, removedBarcode));
+    sampleApiMgr.updateApiSample(barcodeChange, anyUser);
     inventoryIdentifierApiMgr.setDataCiteConnector(new DataCiteConnectorDummy());
     try {
       inventoryIdentifierApiMgr.registerNewIdentifier(sample.getOid(), anyUser);
@@ -171,15 +180,25 @@ public class InventoryAuditApiManagerIT extends RealTransactionSpringTestBase {
     SampleEntity dbSample = sampleApiMgr.assertUserCanEditSample(sample.getId(), anyUser);
     List<ApiInventoryRecordRevision> revisions =
         inventoryAuditMgr.getInventoryRecordRevisions(dbSample).getRevisions();
-    long latestRevisionId = revisions.get(revisions.size() - 1).getRevisionId();
+    ApiSample firstRevision =
+        inventoryAuditMgr.getApiSampleRevision(sample.getId(), revisions.get(0).getRevisionId());
+    ApiSample latestRevision =
+        inventoryAuditMgr.getApiSampleRevision(
+            sample.getId(), revisions.get(revisions.size() - 1).getRevisionId());
 
-    ApiSample revision = inventoryAuditMgr.getApiSampleRevision(sample.getId(), latestRevisionId);
-    assertEquals("renamed barcoded sample", revision.getName());
-    assertThat(revision.getBarcodes())
+    assertEquals("barcoded sample", firstRevision.getName());
+    assertThat(firstRevision.getBarcodes())
         .extracting(ApiBarcode::getData)
-        .containsExactly("revision-barcode");
-    assertThat(revision.getIdentifiers()).hasSize(1);
-    assertThat(revision.getAttachments())
+        .containsExactly("first-barcode");
+    assertThat(firstRevision.getIdentifiers()).isEmpty();
+    assertThat(firstRevision.getAttachments()).isEmpty();
+
+    assertEquals("renamed barcoded sample", latestRevision.getName());
+    assertThat(latestRevision.getBarcodes())
+        .extracting(ApiBarcode::getData)
+        .containsExactly("second-barcode");
+    assertThat(latestRevision.getIdentifiers()).hasSize(1);
+    assertThat(latestRevision.getAttachments())
         .extracting(ApiInventoryFile::getName)
         .containsExactly("Picture1.png");
   }

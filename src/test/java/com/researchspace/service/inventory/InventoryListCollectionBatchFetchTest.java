@@ -4,6 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import com.axiope.search.InventorySearchConfig.InventorySearchDeletedOption;
+import com.axiope.search.InventorySearchConfig.InventorySearchType;
+import com.axiope.search.SearchManager;
 import com.researchspace.api.v1.model.ApiBarcode;
 import com.researchspace.api.v1.model.ApiContainer;
 import com.researchspace.api.v1.model.ApiInstrument;
@@ -30,9 +32,13 @@ import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.function.Supplier;
+import org.hibernate.search.mapper.orm.Search;
+import org.hibernate.search.mapper.orm.session.SearchSession;
 import org.hibernate.stat.Statistics;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 
 /**
  * Inventory list pages read the barcodes, identifiers and attachments of every listed record. These
@@ -44,8 +50,11 @@ class InventoryListCollectionBatchFetchTest extends SpringTransactionalTest {
   /** More than the batch size of 20, so each list role needs two batches. */
   private static final int RECORD_COUNT = 25;
 
+  private static final int SHORT_PAGE = 5;
+
   private static final List<String> LIST_COLLECTIONS = List.of("barcodes", "identifiers", "files");
 
+  private @Autowired SearchManager searchMgr;
   private User testUser;
   private Statistics stats;
 
@@ -55,13 +64,17 @@ class InventoryListCollectionBatchFetchTest extends SpringTransactionalTest {
     stats = sessionFactory.getStatistics();
   }
 
+  @AfterEach
+  void purgeContainerSearchIndex() {
+    SearchSession searchSession = Search.session(sessionFactory.getCurrentSession());
+    searchSession.workspace(Container.class).purge();
+    searchSession.workspace(Container.class).flush();
+    searchSession.workspace(Container.class).refresh();
+  }
+
   @Test
   void containerContentPageBatchesCollectionLoads() {
-    for (int i = 0; i < RECORD_COUNT; i++) {
-      ApiContainer container = new ApiContainer("c" + i, Container.ContainerType.LIST);
-      container.getBarcodes().add(new ApiBarcode("container-barcode-" + i));
-      containerApiMgr.createNewApiContainer(container, testUser);
-    }
+    createContainersWithBarcodes("c", RECORD_COUNT);
     Long workbenchId = containerApiMgr.getWorkbenchIdForUser(testUser);
 
     ApiInventorySearchResult result =
@@ -73,36 +86,56 @@ class InventoryListCollectionBatchFetchTest extends SpringTransactionalTest {
     assertThat(result.getRecords()).hasSize(RECORD_COUNT);
     assertThat(result.getRecords()).allSatisfy(r -> assertThat(r.getBarcodes()).hasSize(1));
     // the workbench loads before its contents, so its identifiers and files take a batch of their
-    // own; container barcodes load only when the page is converted, so the workbench's join a batch
+    // own; the page's container barcodes load in one query when the page is converted
     assertCollectionFetches(
-        Container.class, Map.of("barcodes", 2L, "identifiers", 3L, "files", 3L));
+        Container.class, Map.of("barcodes", 0L, "identifiers", 3L, "files", 3L));
+    assertEquals(RECORD_COUNT + 1, containerBarcodeLoads());
   }
 
   @Test
-  void containerContentShortPageLeavesOffPageBarcodesUnloaded() {
-    int containerCount = 45;
-    for (int i = 0; i < containerCount; i++) {
-      ApiContainer container = new ApiContainer("c" + i, Container.ContainerType.LIST);
-      container.getBarcodes().add(new ApiBarcode("container-barcode-" + i));
-      containerApiMgr.createNewApiContainer(container, testUser);
-    }
+  void containerContentShortPageLoadsOnlyShownBarcodes() {
+    createContainersWithBarcodes("c", 45);
     Long workbenchId = containerApiMgr.getWorkbenchIdForUser(testUser);
-    PaginationCriteria<InventoryRecord> shortPage =
-        PaginationCriteria.createDefaultForClass(InventoryRecord.class);
-    shortPage.setResultsPerPage(5);
 
     ApiInventorySearchResult result =
         countingCollectionLoads(
             () ->
                 containerApiMgr.searchForContentOfContainer(
-                    workbenchId, null, null, shortPage, testUser));
+                    workbenchId, null, null, shortPage(), testUser));
 
-    assertThat(result.getRecords()).hasSize(5);
+    assertThat(result.getRecords()).hasSize(SHORT_PAGE);
     assertThat(result.getRecords()).allSatisfy(r -> assertThat(r.getBarcodes()).hasSize(1));
-    // a batch may load off-page barcodes along with the page's, but not every container's
-    assertThat(
-            stats.getCollectionStatistics(Container.class.getName() + ".barcodes").getLoadCount())
-        .isLessThan(containerCount);
+    // the page's containers plus the workbench, shown as their parent
+    assertEquals(SHORT_PAGE + 1, containerBarcodeLoads());
+  }
+
+  @Test
+  void fullTextSearchShortPageLoadsOnlyShownBarcodes() {
+    // the search's owner filter reads the default sample templates' owner
+    initialiseContentWithExampleContent(testUser);
+    String searchTerm = getRandomAlphabeticString("batchsearch");
+    createContainersWithBarcodes(searchTerm, 45);
+    flushToSearchIndices();
+
+    ApiInventorySearchResult result =
+        countingCollectionLoads(
+            () ->
+                searchMgr.searchInventoryWithSimpleQuery(
+                    searchTerm,
+                    InventorySearchType.CONTAINER,
+                    null,
+                    null,
+                    null,
+                    shortPage(),
+                    testUser));
+
+    assertEquals(45, result.getTotalHits().intValue());
+    assertThat(result.getRecords()).hasSize(SHORT_PAGE);
+    assertThat(result.getRecords()).allSatisfy(r -> assertThat(r.getBarcodes()).hasSize(1));
+    assertEquals(SHORT_PAGE + 1, containerBarcodeLoads());
+    // all 45 hits load before paging and take three batches; the workbench takes one of its own
+    assertCollectionFetches(
+        Container.class, Map.of("barcodes", 0L, "identifiers", 4L, "files", 4L));
   }
 
   @Test
@@ -177,6 +210,25 @@ class InventoryListCollectionBatchFetchTest extends SpringTransactionalTest {
         .extracting(ApiInventoryRecordInfo::getBarcodes)
         .allSatisfy(barcodes -> assertThat(barcodes).hasSize(1));
     assertListCollectionsBatched(InstrumentEntity.class, 2);
+  }
+
+  private void createContainersWithBarcodes(String name, int count) {
+    for (int i = 0; i < count; i++) {
+      ApiContainer container = new ApiContainer(name, Container.ContainerType.LIST);
+      container.getBarcodes().add(new ApiBarcode("container-barcode-" + i));
+      containerApiMgr.createNewApiContainer(container, testUser);
+    }
+  }
+
+  private PaginationCriteria<InventoryRecord> shortPage() {
+    PaginationCriteria<InventoryRecord> pgCrit =
+        PaginationCriteria.createDefaultForClass(InventoryRecord.class);
+    pgCrit.setResultsPerPage(SHORT_PAGE);
+    return pgCrit;
+  }
+
+  private long containerBarcodeLoads() {
+    return stats.getCollectionStatistics(Container.class.getName() + ".barcodes").getLoadCount();
   }
 
   private PaginationCriteria<InventoryRecord> inventoryPage() {

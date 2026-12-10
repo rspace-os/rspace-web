@@ -543,10 +543,36 @@ public abstract class InventoryApiManagerImpl<T extends InventoryRecord>
         (long) dbRecords.size(), pgCrit.getPageNumber().intValue(), contentPage, user);
   }
 
+  /**
+   * The page's containers and the parent containers of every page record, whose barcodes the
+   * outgoing records include.
+   */
+  private static List<Container> containersShownOnPage(List<? extends InventoryRecord> records) {
+    List<Container> containers = new ArrayList<>();
+    for (InventoryRecord record : records) {
+      if (record instanceof Container) {
+        containers.add((Container) record);
+      }
+      if (record instanceof MovableInventoryRecord) {
+        MovableInventoryRecord movable = (MovableInventoryRecord) record;
+        for (Container parent = movable.getParentContainer();
+            parent != null;
+            parent = parent.getParentContainer()) {
+          containers.add(parent);
+        }
+        if (movable.getLastNonWorkbenchParent() != null) {
+          containers.add(movable.getLastNonWorkbenchParent());
+        }
+      }
+    }
+    return containers;
+  }
+
   @Override
   public ApiInventorySearchResult convertToApiInventorySearchResult(
       Long totalHits, Integer pageNumber, List<? extends InventoryRecord> dbRecords, User user) {
 
+    containerDao.loadBarcodes(containersShownOnPage(dbRecords));
     List<ApiInventoryRecordInfo> contentInfos = new ArrayList<>();
     for (InventoryRecord invRec : dbRecords) {
       ApiInventoryRecordInfo apiInvRec = ApiInventoryRecordInfo.fromInventoryRecord(invRec);
