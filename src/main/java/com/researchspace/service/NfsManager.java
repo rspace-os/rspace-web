@@ -60,6 +60,15 @@ public interface NfsManager {
 
   boolean deleteNfsFileSystem(Long id);
 
+  /**
+   * Disables a file system, changing nothing else, so settings another sysadmin saved meanwhile are
+   * kept.
+   *
+   * @throws IllegalArgumentException if no such file system exists, for example because another
+   *     sysadmin deleted it
+   */
+  void disableNfsFileSystem(Long id);
+
   /*
    * Methods for logging user in/out of file systems
    */
