@@ -60,3 +60,12 @@ export function modeGrey(
 ): string {
   return theme.palette.grey[theme.palette.mode === "dark" ? MIRRORED_GREY[shade] : shade];
 }
+
+/** Uses a readable foreground for focus on dark surfaces. */
+export function focusRingColor({
+  palette,
+}: {
+  palette: { mode: "light" | "dark"; primary: { main: string }; common: { white: string } };
+}): string {
+  return palette.mode === "dark" ? palette.common.white : palette.primary.main;
+}

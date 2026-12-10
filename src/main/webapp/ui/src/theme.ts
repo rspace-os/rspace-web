@@ -9,7 +9,7 @@ import {
 } from "@mui/material/styles";
 import { fontFamily } from "@/fonts";
 import { darkModeAvailable, initColorMode } from "./colorScheme";
-import { hslToHex } from "./util/colors";
+import { focusRingColor, hslToHex } from "./util/colors";
 
 /**
  * The RecordPalette type is used to define the colours used for each Inventory
@@ -526,7 +526,7 @@ export default createTheme({
         root: ({ theme }) => ({
           cursor: "default",
           "&:focus-visible": {
-            outline: `2px solid ${theme.palette.primary.main}`,
+            outline: `2px solid ${focusRingColor(theme)}`,
           },
         }),
       },
@@ -579,7 +579,7 @@ export default createTheme({
         root: ({ theme }) => ({
           cursor: "default",
           "&:focus-visible": {
-            outline: `2px solid ${theme.palette.primary.main}`,
+            outline: `2px solid ${focusRingColor(theme)}`,
             borderRadius: baseTheme.spacing(0.5),
           },
         }),

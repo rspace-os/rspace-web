@@ -4,7 +4,8 @@ import { ACCENT_COLOR as DSW } from "@/assets/branding/dsw";
 import { ACCENT_COLOR as GALLERY } from "@/assets/branding/rspace/gallery";
 import { ACCENT_COLOR as INVENTORY } from "@/assets/branding/rspace/inventory";
 import { ACCENT_COLOR as SYSADMIN } from "@/assets/branding/rspace/sysadmin";
-import { type HslColor, hslContrast } from "@/util/contrast";
+import { focusRingColor } from "@/util/colors";
+import { type HslColor, hslContrast, hslString } from "@/util/contrast";
 
 function parseHsl(css: string): HslColor {
   const match = /hsl\(([\d.]+)deg, ([\d.]+)%, ([\d.]+)%\)/.exec(css);
@@ -26,5 +27,15 @@ describe("darkTokens", () => {
     expect(ratio(t.backgroundContrastTextColor, t.mainBackground)).toBeGreaterThanOrEqual(4.49);
     expect(ratio(t.linkColor, t.secondaryBackground)).toBeGreaterThanOrEqual(4.49);
     expect(ratio(t.interactiveColor, t.secondaryBackground)).toBeGreaterThanOrEqual(2.99);
+    const white = hslString({ hue: 0, saturation: 0, lightness: 100 });
+    const focus = focusRingColor({
+      palette: { mode: "dark", primary: { main: t.mainAccentColor }, common: { white } },
+    });
+    expect(ratio(focus, t.secondaryBackground)).toBeGreaterThanOrEqual(3);
+    expect(ratio(focus, t.accentedBackground)).toBeGreaterThanOrEqual(3);
+    // The grid cell uses grey 800 (#424242) while focused.
+    expect(hslContrast(parseHsl(focus), { hue: 0, saturation: 0, lightness: (66 / 255) * 100 })).toBeGreaterThanOrEqual(
+      3,
+    );
   });
 });
