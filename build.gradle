@@ -399,7 +399,7 @@ dependencies {
   }
   implementation 'org.apache.httpcomponents:httpcore:4.4.16'
   implementation 'org.glassfish:jakarta.json:2.0.1'
-  implementation 'com.github.rspace-os:figshare-client-java:1.1.0'
+  implementation 'com.github.rspace-os:figshare-client-java:2.0.0'
   // releases that include the Content-Length fix for servers that reject chunked requests
   implementation 'com.github.rspace-os:dryad-java-client:1.0.0'
   implementation 'com.github.rspace-os:zenodo-java-client:1.0.0'
