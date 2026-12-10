@@ -96,8 +96,9 @@ export const getTypeOfField: (field: Field) => FieldType | null = match([
 const transitionMapping = {
   initial: new Set(["parsing", "submitting"]),
   //   clean state, the page has just loaded (or "clear file" button has been pressed)
-  parsing: new Set(["parsed", "parsingFailed"]),
-  //   selected file is sent to server for parsing; awaiting response
+  parsing: new Set(["parsed", "parsingFailed", "parsing"]),
+  //   selected file is sent to server for parsing; awaiting response. Choosing another file
+  //   meanwhile starts a new parse that supersedes this one.
   parsingFailed: new Set(["initial", "parsing"]),
   //   file could not be parsed, user must select a new file
   parsed: new Set(["initial", "nameSelected", "nameRequired", "parsing"]),
@@ -314,6 +315,9 @@ export default class Import {
   samplesFile: File | null = null;
   subSamplesFile: File | null = null;
   instrumentsFile: File | null = null;
+
+  /* Counts parseCsvFile calls, so a response can tell whether a newer parse has started. */
+  private latestParse = 0;
 
   /*
    * When parsing the CSV file, the server may suggest a different field name
@@ -733,6 +737,11 @@ export default class Import {
   async parseCsvFile(): Promise<void> {
     const state = this.state;
     state.transitionTo("parsing", () => ({}));
+    // A parse of a newer file supersedes this one, so its late response must not overwrite the
+    // newer mappings (RSDEV-1916).
+    this.latestParse += 1;
+    const thisParse = this.latestParse;
+    const superseded = () => thisParse !== this.latestParse;
 
     const fieldChangeHandler = (oldField: Field, newField: Field) => {
       if (oldField === Fields.name && newField !== Fields.name) {
@@ -781,6 +790,7 @@ export default class Import {
           radioOptionsForColumn?: { [column: string]: Array<string> };
           fieldMappings?: Record<string, string>;
         }>("/import/parseFile", params);
+        if (superseded()) return;
 
         if (this.isSamplesImport) {
           if (!(Boolean(data?.fieldNameForColumnName) && typeof data.fieldNameForColumnName === "object"))
@@ -916,6 +926,7 @@ export default class Import {
         if (this.nameFieldIsSelected) state.transitionTo("nameSelected");
       }
     } catch (error) {
+      if (superseded()) return;
       console.error("parsing failed", error);
       this.state.transitionTo("parsingFailed", () => ({
         fileErrorMessage: Parsers.objectPath(["response", "data", "message"], error)
