@@ -57,7 +57,7 @@ Every `-D<name>=<value>` on the Gradle command line is a build setting. It:
 - overrides the resource-filter property of the same name (see [Resource filtering](#resource-filtering));
 - is passed as a system property to every test JVM and to the Jetty JVM.
 
-So `-Dspring.profiles.active=run`, `-DRS_FILE_BASE=...` or `-Djdbc.server.db=rspace` reach both
+So `-Dspring.profiles.active=prod`, `-DRS_FILE_BASE=...` or `-Djdbc.server.db=rspace` reach both
 the filtered resources and the running code. A bare `-Dname` means `-Dname=true`. `-P<name>=<value>`
 also works for the switches below and for the names in `gradle/resource-filter.properties` (plus
 `jdbc.url`, `ssl.enabled` and `RS.devlogLevel`), but no other placeholder, and it is not passed to
@@ -89,7 +89,10 @@ Switches:
 
 The `generateReactDist`, `enableTestCoverage` and `spotlessStrict` switches are on whenever they
 are given, whatever their value; `generateStorybook` needs `=true`. An unknown
-`-Denvironment` value fails the build.
+`-Denvironment` value fails the build, and so do Maven's test-skipping switches `-DskipTests`,
+`-Dmaven.test.skip` and `-DskipUnitTests`, which Gradle would otherwise ignore: run `war` to package
+without tests, or `integrationTests` instead of `verify`. A `prodRelease` WAR build fails with the
+default `dev` timestamp, so pass `-Dtimestamp=now` or a fixed value.
 
 Settings that the Maven build named after Maven also accept their old names, so that existing
 commands and CI jobs keep working; the new name wins when both are given. The old names are
@@ -107,8 +110,8 @@ commands, scripts and CI jobs should use the new names:
 | `ignoreTestFailures` | `maven.test.failure.ignore` |
 
 Jenkins takes the toolchain version as `TOOLCHAIN_JAVA_VERSION`, as does
-`scripts/run-chemistry-tests.sh`. Both still accept the deprecated `MAVEN_TOOLCHAIN_JAVA_VERSION`. The script prefers the new name, but
-in Jenkins it overrides `TOOLCHAIN_JAVA_VERSION` when set, because the new parameter has a default.
+`scripts/run-chemistry-tests.sh`. Both still accept the deprecated `MAVEN_TOOLCHAIN_JAVA_VERSION`, which
+overrides `TOOLCHAIN_JAVA_VERSION` when set, because the Jenkins parameter for the new name has a default.
 
 The version is `<version>-<timestamp>`, with `<version>` set by the `version =` line in
 `build.gradle`; release commits bump it there, where they used to edit `pom.xml`. The fixed `dev`
@@ -209,7 +212,8 @@ runs:
 ./gradlew integrationTests --continue -DtestRetries=1 <same flags>
 ```
 
-The Hibernate model tests use `jdbc.server.url` for their scratch database too.
+The Hibernate model tests use `jdbc.server.url` for their scratch database too. They print their SQL
+statements only with `-Dhibernate.show_sql=true`.
 For a server on another port, change the port in `-Djdbc.url`, which the app and tests connect
 to, and add `-Djdbc.server.url=jdbc:mysql://localhost:<port>`, which `recreateDatabase` uses.
 
@@ -258,7 +262,7 @@ The Jetty jars stay in the `jetty` source set, so they never reach the WAR.
   flags Maven took from `MAVEN_OPTS`, for example:
 
   ```bash
-  ./gradlew jettyRun -Dspring.profiles.active=run ... \
+  ./gradlew jettyRun -Dspring.profiles.active=prod ... \
     -PjettyJvmArgs='-Xmx4g -agentlib:jdwp=transport=dt_socket,server=y,suspend=n,address=*:5005'
   ```
 
@@ -278,7 +282,7 @@ A typical development run:
 
 ```bash
 ./gradlew jettyRun -Denvironment=keepdbintact -DRS.devlogLevel=INFO \
-  -Dspring.profiles.active=run -DreactDevMode=true \
+  -Dspring.profiles.active=prod -DreactDevMode=true \
   -Dlog4j2.configurationFile=log4j2-dev.xml
 ```
 
@@ -359,7 +363,8 @@ the tests, plus `jacocoMergedReport`, which you run yourself:
 ## Database tasks
 
 - `recreateDatabase` drops and recreates the test database. Test tasks run it under
-  `-Denvironment=drop-recreate-db` or `drop-recreate-hibernate-db`.
+  `-Denvironment=drop-recreate-db` or `drop-recreate-hibernate-db`, and it fails without one of
+  them, so a bare `./gradlew recreateDatabase` resets nothing.
 - `./gradlew recreateDatabase -Denvironment=drop-recreate-hibernate-db` drops and recreates an
   empty `rspace_hib`, without the baseline schema. Nothing in the build generates a schema from
   the Hibernate mappings; see

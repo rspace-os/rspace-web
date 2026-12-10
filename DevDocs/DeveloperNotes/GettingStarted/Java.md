@@ -177,7 +177,7 @@ shows the old Maven version of this configuration:
 
 Jetty runs in its own JVM, so `MAVEN_OPTS`-style settings don't reach it: put the debug agent in
 `-PjettyJvmArgs` in the tool configuration's arguments, for example
-`jettyRun -Denvironment=keepdbintact -Dspring.profiles.active=run
+`jettyRun -Denvironment=keepdbintact -Dspring.profiles.active=prod
 -PjettyJvmArgs='-agentlib:jdwp=transport=dt_socket,server=y,suspend=y,address=4000'`.
 
 2. Create a new 'Debug' configuration of type 'External Java
