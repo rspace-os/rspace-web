@@ -1,3 +1,5 @@
+import { truncateIsoTimestamp } from "../../../stores/definitions/Units";
+
 const FILTER_KEYS = [
   "sharedFilter",
   "favoritesFilter",
@@ -78,7 +80,9 @@ const TERM_SEPARATORS = /<<>>|__rspactags_comma__/;
 
 function summariseTerm(option: string, term: string, labels: SummaryLabels): string {
   if (option === "created" || option === "lastModified") {
-    const [from, to] = term.split("; ").map((date) => (!date || date === "null" ? null : date.slice(0, 10)));
+    const [from, to] = term
+      .split("; ")
+      .map((date) => (!date || date === "null" ? null : truncateIsoTimestamp(date, "date").orElse(date)));
     return labels.dateRange(from ?? null, to ?? null);
   }
   return labels.list(term.split(TERM_SEPARATORS));

@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { parseSearchQuery, summariseSearch, toSearchQuery } from "../workspaceSearchUrl";
 
 const baseSettings = {
@@ -178,16 +178,44 @@ describe("summariseSearch", () => {
     ).toBe("Name: Zebrafish OR Tag(s): bkmktag");
   });
 
-  test("dates show as a range of days", () => {
+  // The search box stores the start and end of the chosen local days as universal time
+  const startOfDay = new Date(2024, 5, 4, 0, 0, 0).toISOString();
+  const endOfDay = new Date(2024, 5, 4, 23, 59, 59).toISOString();
+
+  test("dates show as a range of local days", () => {
     expect(
-      summariseSearch({ ...baseSettings, options: ["created"], terms: ["2024-01-01T00:00:00.000Z; null"] }, labels),
-    ).toBe("Creation date: 2024-01-01 to any");
+      summariseSearch({ ...baseSettings, options: ["created"], terms: [`${startOfDay}; ${endOfDay}`] }, labels),
+    ).toBe("Creation date: 2024-06-04 to 2024-06-04");
+  });
+
+  test("an open start shows an open range", () => {
+    expect(summariseSearch({ ...baseSettings, options: ["created"], terms: [`null; ${endOfDay}`] }, labels)).toBe(
+      "Creation date: any to 2024-06-04",
+    );
   });
 
   test("a date without an end shows an open range", () => {
-    expect(
-      summariseSearch({ ...baseSettings, options: ["created"], terms: ["2024-01-01T00:00:00.000Z"] }, labels),
-    ).toBe("Creation date: 2024-01-01 to any");
+    expect(summariseSearch({ ...baseSettings, options: ["created"], terms: [startOfDay] }, labels)).toBe(
+      "Creation date: 2024-06-04 to any",
+    );
+  });
+
+  describe("east of universal time", () => {
+    beforeEach(() => {
+      vi.stubEnv("TZ", "Australia/Sydney");
+    });
+    afterEach(() => {
+      vi.unstubAllEnvs();
+    });
+
+    test("a date range shows the days chosen in the search box", () => {
+      expect(
+        summariseSearch(
+          { ...baseSettings, options: ["created"], terms: ["2024-06-03T14:00:00.000Z; 2024-06-04T13:59:59.000Z"] },
+          labels,
+        ),
+      ).toBe("Creation date: 2024-06-04 to 2024-06-04");
+    });
   });
 
   test("owner and tag separators show as commas", () => {
