@@ -73,7 +73,7 @@ type Bounded = {
    * so a save does not drop what the editor's inputs cannot show (the seconds
    * of `HH:mm:ss`) or rewrite text the editor would write differently.
    */
-  readonly stored?: {
+  readonly storedBounds?: {
     readonly format: string;
     readonly bounds: Readonly<Partial<Record<BoundName, { readonly text: string; readonly value: string }>>>;
   };
@@ -194,17 +194,17 @@ const BOUNDS: ReadonlyArray<BoundName> = ["min", "max", "defaultValue"];
 /** Server bounds in the editor's ISO form, keeping any the editor cannot read and the text of those it can. */
 function readBounds(texts: Record<BoundName, string>, format: string, iso: string): Bounded {
   const unread: Partial<Record<BoundName, string>> = {};
-  const storedBounds: Partial<Record<BoundName, { text: string; value: string }>> = {};
+  const bounds: Partial<Record<BoundName, { text: string; value: string }>> = {};
   const values = { min: "", max: "", defaultValue: "" };
   for (const bound of BOUNDS) {
     const converted = convert(texts[bound], format, iso);
     if (converted === null) unread[bound] = texts[bound];
     else {
       values[bound] = converted;
-      if (converted !== "") storedBounds[bound] = { text: texts[bound], value: converted };
+      if (converted !== "") bounds[bound] = { text: texts[bound], value: converted };
     }
   }
-  return { ...values, unread, stored: { format, bounds: storedBounds } };
+  return { ...values, unread, storedBounds: { format, bounds } };
 }
 
 /**
@@ -216,7 +216,7 @@ function writeBounds(
   iso: string,
 ): { minValue: string; maxValue: string; defaultValue: string } {
   const asStored = (bound: BoundName) => {
-    const stored = field.stored?.format === field.format ? field.stored.bounds[bound] : undefined;
+    const stored = field.storedBounds?.format === field.format ? field.storedBounds.bounds[bound] : undefined;
     return stored !== undefined && stored.value === field[bound] ? stored.text : undefined;
   };
   const write = (bound: BoundName) =>
@@ -527,7 +527,7 @@ export function adoptSavedIds(
       return { ...field, ...ids, stored: match.stored, defaults: unchanged ? match.defaults : field.defaults };
     }
     if ((field.type === "Date" && match.type === "Date") || (field.type === "Time" && match.type === "Time")) {
-      return { ...field, ...ids, stored: match.stored };
+      return { ...field, ...ids, storedBounds: match.storedBounds };
     }
     return { ...field, ...ids };
   });
@@ -547,7 +547,9 @@ const byValue = (text: string) => (text.trim() === "" || Number.isNaN(Number(tex
  * date may differ from the editor's.
  */
 function heldAs(field: EditorField): FormFieldSaveItem {
-  const item = toSaveItem(field.type === "Date" || field.type === "Time" ? { ...field, stored: undefined } : field);
+  const item = toSaveItem(
+    field.type === "Date" || field.type === "Time" ? { ...field, storedBounds: undefined } : field,
+  );
   if (field.type !== "Number") return { ...item, id: null };
   const source = { ...item.source };
   for (const setting of NUMBER_SETTINGS) {
