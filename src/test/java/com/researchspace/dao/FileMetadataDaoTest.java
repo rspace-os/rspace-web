@@ -176,18 +176,29 @@ public class FileMetadataDaoTest extends SpringTransactionalTest {
     assertEquals(root, loaded.getRoot());
 
     assertNull(filedao.findByFileStorePath("xyz"));
-    assertEquals(root, filedao.findByFileStorePath("some/uri/path/"));
-    assertEquals(root, filedao.findByFileStorePath("file://some/uri/path/to/"));
+    assertNull(filedao.findByFileStorePath("file://some/uri/path/"));
+    assertEquals(root, filedao.findByFileStorePath("file://some/uri/path/to/file_store/"));
+    assertEquals(root, filedao.findByFileStorePath("file://some/uri/path/to/file_store"));
     assertTrue(root.isCurrent());
     filedao.resetCurrentFileStoreRoot(false);
     sessionFactory.getCurrentSession().evict(root);
-    root = filedao.findByFileStorePath("file://some/uri/path/to/");
+    root = filedao.findByFileStorePath("file://some/uri/path/to/file_store/");
     assertFalse(root.isCurrent());
+  }
 
-    // needs file prefix to be retrieved
-    root.setFileStoreRoot("no/file/prefix/file_store/");
-    root = filedao.saveFileStoreRoot(root);
-    assertEquals(null, filedao.findByFileStorePath("no/file/prefix"));
+  @Test
+  public void findByFileStorePathMatchesOnlyTheExactRoot() {
+    String base = "file:/" + getRandomName(10) + "/file_store";
+    FileStoreRoot current = filedao.saveFileStoreRoot(new FileStoreRoot(base + "/"));
+    FileStoreRoot archived =
+        filedao.saveFileStoreRoot(new FileStoreRoot(base + "/archive/file_store/"));
+    FileStoreRoot noTrailingSlash =
+        filedao.saveFileStoreRoot(new FileStoreRoot(base + "/other_store"));
+
+    assertEquals(current, filedao.findByFileStorePath(base + "/"));
+    assertEquals(archived, filedao.findByFileStorePath(base + "/archive/file_store"));
+    assertEquals(noTrailingSlash, filedao.findByFileStorePath(base + "/other_store/"));
+    assertNull(filedao.findByFileStorePath(base.replace("file_store", "file%store") + "/"));
   }
 
   private FileProperty setupFileProperty(User u1, int fileSize) {

@@ -307,16 +307,20 @@ public class FileMetadataHibernate extends GenericDaoHibernate<FileProperty, Lon
   }
 
   @Override
-  public FileStoreRoot findByFileStorePath(String fileStorePath) {
-    String likePath = "%" + fileStorePath.toLowerCase() + "%";
-    return getSession()
-        .createQuery(
-            "from FileStoreRoot where lower(fileStoreRoot) like :path "
-                + "and lower(fileStoreRoot) like :prefix",
-            FileStoreRoot.class)
-        .setParameter("path", likePath)
-        .setParameter("prefix", "file:%")
-        .uniqueResult();
+  public FileStoreRoot findByFileStorePath(String fileStoreRootUri) {
+    String withoutSlash = StringUtils.removeEnd(fileStoreRootUri, "/");
+    List<FileStoreRoot> matches =
+        getSession()
+            .createQuery(
+                "from FileStoreRoot where lower(fileStoreRoot) in (:withoutSlash, :withSlash)",
+                FileStoreRoot.class)
+            .setParameter("withoutSlash", withoutSlash.toLowerCase())
+            .setParameter("withSlash", withoutSlash.toLowerCase() + "/")
+            .list();
+    return matches.stream()
+        .filter(root -> StringUtils.removeEnd(root.getFileStoreRoot(), "/").equals(withoutSlash))
+        .findFirst()
+        .orElse(matches.isEmpty() ? null : matches.get(0));
   }
 
   public FileStoreRoot saveFileStoreRoot(FileStoreRoot root) {
