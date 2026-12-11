@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.fail;
 import com.researchspace.webapp.integrations.wopi.WopiDiscoveryServiceHandler.WopiPublicKeys;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Locale;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -132,7 +133,21 @@ public class WopiProofKeyValidatorTest {
   public void comparesRequestUrlCaseInsensitively() {
     WopiProofKeyValidator validator = validatorIgnoringTimestamp(keys(MODULUS, OLD_MODULUS));
     assertTrue(
-        validator.verifyWopiRequest(TOKEN_1, URL_1.toLowerCase(), PROOF_1, PROOF_3, TIMESTAMP_1));
+        validator.verifyWopiRequest(
+            TOKEN_1, URL_1.toLowerCase(Locale.ROOT), PROOF_1, PROOF_3, TIMESTAMP_1));
+  }
+
+  @Test
+  public void acceptsValidProofWhateverTheServerLocale() {
+    WopiProofKeyValidator validator = validatorIgnoringTimestamp(keys(MODULUS, OLD_MODULUS));
+    Locale serverLocale = Locale.getDefault();
+    try {
+      // Turkish upper-cases "i" to a dotted capital I, which would change the signed URL bytes.
+      Locale.setDefault(Locale.forLanguageTag("tr-TR"));
+      assertTrue(validator.verifyWopiRequest(TOKEN_1, URL_1, PROOF_1, PROOF_3, TIMESTAMP_1));
+    } finally {
+      Locale.setDefault(serverLocale);
+    }
   }
 
   @ParameterizedTest(name = "rejects a signed request with a changed {0}")
