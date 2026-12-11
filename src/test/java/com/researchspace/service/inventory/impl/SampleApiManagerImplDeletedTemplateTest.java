@@ -3,9 +3,11 @@ package com.researchspace.service.inventory.impl;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.researchspace.api.v1.model.ApiSampleWithFullSubSamples;
+import com.researchspace.dao.ContainerDao;
 import com.researchspace.dao.SampleTemplateDao;
 import com.researchspace.model.User;
 import com.researchspace.model.inventory.SampleTemplate;
@@ -26,6 +28,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 @ExtendWith(MockitoExtension.class)
 class SampleApiManagerImplDeletedTemplateTest {
 
+  @Mock private ContainerDao containerDao;
   @Mock private SampleTemplateDao sampleTemplateDao;
   @Mock private InventoryPermissionUtils invPermissions;
   @Mock private MessageSourceUtils messages;
@@ -54,5 +57,6 @@ class SampleApiManagerImplDeletedTemplateTest {
                 () -> sampleApiMgr.createNewApiSample(sampleFromTemplate(7L), user))
             .getMessage(),
         containsString("is in the trash"));
+    verify(containerDao).lockWorkbenchForUser(user);
   }
 }
