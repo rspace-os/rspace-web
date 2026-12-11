@@ -1,5 +1,8 @@
 
 function initUploadImageDialog(){
+  // a pending upload reloads the page when it succeeds, so the dialog stays open until it settles
+  // rather than let the user start profile edits that the reload would discard
+  var uploadInProgress = false;
   $(document).ready(function(){
     $('#uploadImageDialog').dialog({
       title: RS.msg("legacyjs.userForm.uploadImageDialogTitle"),
@@ -14,6 +17,9 @@ function initUploadImageDialog(){
       open: function() {
         initPhotoTakingArea();
       },
+      beforeClose: function() {
+        return !uploadInProgress;
+      },
       close: function() {
         stopVideoStream();
       },
@@ -26,7 +32,9 @@ function initUploadImageDialog(){
         [RS.msg("legacyjs.userForm.upload")]: function (e){
           // one upload at a time; the button stays disabled after a success while the page reloads
           var $uploadButton = $(e.target).closest("button");
-          $uploadButton.prop("disabled", true);
+          var $buttons = $uploadButton.closest(".ui-dialog-buttonpane").find("button");
+          $buttons.prop("disabled", true);
+          uploadInProgress = true;
 
           var cfg = {
             postParamName:"imageFile",
@@ -36,7 +44,8 @@ function initUploadImageDialog(){
             },
             onComplete: function (ok) {
               if (!ok) {
-                $uploadButton.prop("disabled", false);
+                uploadInProgress = false;
+                $buttons.prop("disabled", false);
               }
             }
           };

@@ -59,12 +59,15 @@ var commentsDialog = {
 		var typeComment = $commentText.attr("class");
 		// text typed after Save would be lost when the dialog closes, so keep it read-only until the
 		// requests settle; each opening loads a fresh dialog document, so it starts editable
+		// the plugin blocks the dialog while saving, so Cancel cannot drop a saved comment's marker
 		var saveFinished = function () {
 			commentsDialog.saveInProgress = false;
 			$commentText.prop("readOnly", false);
+			ed.fire('comments-save-end');
 		};
 		commentsDialog.saveInProgress = true;
 		$commentText.prop("readOnly", true);
+		ed.fire('comments-save-start');
 
 		//If is a newComment it should insert a new <img class="commentIcon" /> on the text
 		if (typeComment == "newComment") {
