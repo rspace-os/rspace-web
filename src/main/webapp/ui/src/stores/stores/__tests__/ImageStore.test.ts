@@ -1,7 +1,7 @@
 import { HttpResponse, http } from "msw/http";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { server } from "@/__tests__/mswServer";
-import ImageStore from "../ImageStore";
+import ImageStore, { type ImageLease } from "../ImageStore";
 import type { RootStore } from "../RootStore";
 import { fakeHolder, fakeObjectUrls, fakeWeakRefs, imageServer } from "./imageStoreTesting";
 
@@ -91,6 +91,25 @@ describe("ImageStore", () => {
       await load("/images/d");
 
       expect(urls.decodes(b)).toBe(false);
+    });
+
+    it("a request made while an entry's holders are told of its eviction gets a URL that stays valid", async () => {
+      images.serve("/images/a", 40);
+      images.serve("/images/b", 40);
+      images.serve("/images/c", 40);
+      const holderA = fakeHolder();
+      await load("/images/a", holderA);
+      await load("/images/b");
+      let reentrant: Promise<ImageLease> | undefined;
+      holderA.releaseEvictedImage = () => {
+        reentrant ??= store.acquireImage("/images/a");
+      };
+
+      await load("/images/c");
+      const lease = await reentrant;
+
+      expect(urls.decodes(lease?.blobUrl)).toBe(true);
+      lease?.release();
     });
 
     it("two distinct completions in one turn, older entries pinned, limit forces eviction", async () => {
