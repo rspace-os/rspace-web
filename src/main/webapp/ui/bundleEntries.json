@@ -21,6 +21,7 @@
   "ketcherViewer": "src/tinyMCE/ketcher/KetcherViewerEntrypoint.tsx",
   "labgroupsTable": "src/my-rspace/profile/GroupsTableEntrypoint.tsx",
   "languagePreference": "src/my-rspace/profile/LanguagePreferenceEntrypoint.tsx",
+  "languageSettings": "src/system-languages/LanguageSettingsEntrypoint.ts",
   "legacyI18n": "src/modules/common/i18n/legacyI18n.ts",
   "materialsListing": "src/eln-inventory-integration/MaterialsListing/MaterialsListingEntrypoint.tsx",
   "memberAutoshareStatusWrapper": "src/my-rspace/directory/groups/Autoshare/MemberAutoshareStatusWrapperEntrypoint.tsx",
