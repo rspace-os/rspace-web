@@ -772,7 +772,8 @@ function GalleryAppBar({
                           mt: 1,
                         }}
                       >
-                        <DynamicAvatar uiNavigationData={uiNavigationData} imageFailed={profileImgFailed} />
+                        {/* Loads the photo itself when the menu opens, so a photo that failed earlier can recover. */}
+                        <DynamicAvatar uiNavigationData={uiNavigationData} />
                       </ListItemIcon>
                       <Stack>
                         <ListItemText

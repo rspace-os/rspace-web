@@ -179,6 +179,46 @@ describe("App Bar", () => {
     }
   });
 
+  test("the account menu retries a profile photo that failed to load earlier", async () => {
+    const user = userEvent.setup();
+    let failing = true;
+    vi.stubGlobal(
+      "Image",
+      class {
+        onerror: (() => void) | null = null;
+        onload: (() => void) | null = null;
+        set src(_: string) {
+          setTimeout(() => (failing ? this.onerror?.() : this.onload?.()));
+        }
+      },
+    );
+    try {
+      const body = uiNavigationData();
+      mockAxios.reset();
+      stubAppChrome(mockAxios);
+      mockAxios.onGet("/api/v1/userDetails/uiNavigationData").reply(200, {
+        ...body,
+        userDetails: { ...body.userDetails, profileImgSrc: "/public/flaky" },
+      });
+      mockAxios.onAny().reply(200, {});
+      const i18n = await createTestI18n({ common }, "common");
+      render(
+        <I18nextProvider i18n={i18n}>
+          <SimplePageWithAppBar variant="page" />
+        </I18nextProvider>,
+      );
+      const account = await screen.findByRole("button", { name: "Account Menu user user (u)" });
+
+      failing = false;
+      await user.click(account);
+
+      const menu = await screen.findByRole("menu");
+      await waitFor(() => expect(menu.querySelector('img[src="/public/flaky"]')).toBeInTheDocument());
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   test("When the user avatar is clicked, a menu should appear with profile and logout options", async () => {
     const user = userEvent.setup();
     render(<SimplePageWithAppBar variant="page" currentPage="Test Page" />);
