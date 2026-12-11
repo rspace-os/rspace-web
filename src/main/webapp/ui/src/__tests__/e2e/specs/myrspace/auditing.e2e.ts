@@ -43,7 +43,7 @@ test.describe("Auditing (ELN)", () => {
 
     await pageAuditTrail.setDomains(["ELN"]);
     await pageAuditTrail.submitQuery();
-    expect(await pageAuditTrail.hitCount()).toBe(0);
+    await expect.poll(() => pageAuditTrail.hitCount()).toBe(0);
   });
 
   test("As a user, I can filter the audit trail by date range", async ({
