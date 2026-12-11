@@ -23,8 +23,9 @@ import org.slf4j.LoggerFactory;
 /**
  * Sets {@code Cache-Control} on Vite build output under {@code /ui/dist/}. Content-hashed files
  * (everything in {@code chunks/} and {@code assets/}, plus the entry files the Vite manifest marks
- * {@code isEntry}, and their source maps) are cached as immutable for a year. The manifest itself
- * is revalidated on every use. Other files, and files that do not exist, are left alone.
+ * {@code isEntry}) are cached as immutable for a year. The manifest and source maps are revalidated
+ * on every use: a map's URL comes from its asset's hash, but its mappings can change when only
+ * source line positions do. Other files, and files that do not exist, are left alone.
  *
  * <p>The header is only added to successful (2xx) and 304 responses. The servlet can still answer
  * an existing file with an error (Tomcat sends 412 for a failed precondition, 416 for a bad range),
@@ -85,16 +86,12 @@ public class StaticAssetCacheControlFilter extends HttpFilter {
       return null;
     }
     String relativePath = path.substring(DIST_PATH.length());
-    if (MANIFEST_RELATIVE_PATH.equals(relativePath)) {
+    if (MANIFEST_RELATIVE_PATH.equals(relativePath) || relativePath.endsWith(".map")) {
       return NO_CACHE;
     }
-    String assetPath =
-        relativePath.endsWith(".map")
-            ? relativePath.substring(0, relativePath.length() - ".map".length())
-            : relativePath;
-    if (assetPath.startsWith("chunks/")
-        || assetPath.startsWith("assets/")
-        || entryFiles.contains(assetPath)) {
+    if (relativePath.startsWith("chunks/")
+        || relativePath.startsWith("assets/")
+        || entryFiles.contains(relativePath)) {
       return IMMUTABLE;
     }
     return null;
