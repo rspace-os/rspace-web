@@ -25,6 +25,7 @@ cp src/main/webapp/ui/.env.example src/main/webapp/ui/.env
 | `HEADLESS` | `true` | Set `false` to watch browsers |
 | `E2E_BROWSER` | _(all)_ | Select `chromium`, `firefox`, `webkit`, `mobile`, or `api`, or a comma-separated list such as `mobile,api`. Cloud mode defaults to the three desktop browsers. |
 | `E2E_CLOUD` | `false` | Set `true` to select community UI specs against RSpace running with `deployment.cloud=true`. |
+| `E2E_CSP_ENFORCED` | `false` | Set `true` to run the CSP spec against RSpace running with `security.csp.mode=enforce`; it is skipped otherwise. |
 | `RSPACE_SYSADMIN_USERNAME` | `sysadmin1` | Sysadmin username |
 | `RSPACE_SYSADMIN_PASSWORD` | `sysWisc23!` | Sysadmin password |
 | `RSPACE_SYSADMIN_API_KEY` | `abcdefghijklmnop12` | Sysadmin API key |
