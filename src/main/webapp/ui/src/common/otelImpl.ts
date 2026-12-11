@@ -1,6 +1,17 @@
 // Keep this behind the dynamic import in ./otel so disabled telemetry loads no SDK code.
 
-import { type Attributes, context, createContextKey, metrics, propagation, type Span, trace } from "@opentelemetry/api";
+import {
+  type Attributes,
+  type Context,
+  context,
+  createContextKey,
+  metrics,
+  propagation,
+  type Span,
+  type TextMapSetter,
+  TraceFlags,
+  trace,
+} from "@opentelemetry/api";
 import { ZoneContextManager } from "@opentelemetry/context-zone";
 import { W3CTraceContextPropagator } from "@opentelemetry/core";
 import { AggregationTemporalityPreference, OTLPMetricExporter } from "@opentelemetry/exporter-metrics-otlp-http";
@@ -66,6 +77,16 @@ export function sanitizeSpanUrlAttributes(span: Span, fallbackUrl?: string): voi
   if (attributes?.["http.url"] !== undefined) span.setAttribute("http.url", sanitizedUrl);
 }
 
+// An unsampled traceparent makes the Java agent's parent-based sampler drop the server span, so
+// requests whose browser span was dropped carry no context and Java samples them itself.
+export class SampledTraceContextPropagator extends W3CTraceContextPropagator {
+  override inject(ctx: Context, carrier: unknown, setter: TextMapSetter): void {
+    const spanContext = trace.getSpanContext(ctx);
+    if (spanContext && (spanContext.traceFlags & TraceFlags.SAMPLED) === 0) return;
+    super.inject(ctx, carrier, setter);
+  }
+}
+
 export function setUiPage(page: string): void {
   uiPage = page;
 }
@@ -111,7 +132,7 @@ export function startOtel(config: OtelWebConfig): void {
   });
   // SDK 3.x providers have no register(); install the globals it used to set.
   context.setGlobalContextManager(new ZoneContextManager().enable());
-  propagation.setGlobalPropagator(new W3CTraceContextPropagator());
+  propagation.setGlobalPropagator(new SampledTraceContextPropagator());
   trace.setGlobalTracerProvider(tracerProvider);
 
   const meterProvider = new MeterProvider({

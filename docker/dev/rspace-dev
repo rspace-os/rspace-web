@@ -361,7 +361,16 @@ cmd_logs()    { compose logs -f "${1:-app}"; }
 # the launcher env and .env (so debug/hotswap/etc. knobs set in .env take effect).
 cmd_restart() {
   db_volume_exists || die "no database for this worktree yet — run '${0##*/} up' first"
+  start_observability
   RSPACE_DB_MODE="keepdbintact" compose up -d --force-recreate app apache
+}
+
+# Targeted `up app apache` starts only their dependencies, and the Collector is not one. Without
+# --force-recreate, a running Collector and Elastic stack are left as they are.
+start_observability() {
+  if observability_enabled; then
+    compose up -d otel-collector
+  fi
 }
 
 cmd_reload() {
@@ -387,6 +396,7 @@ cmd_reset_db() {
   echo "rspace-dev: recreating the database from scratch for this worktree ..."
   # No --no-deps: the app shares the frontend's network namespace, so Compose
   # must be able to start frontend (and db) if the stack is currently down.
+  start_observability
   RSPACE_DB_MODE="drop-recreate-db" compose up -d --force-recreate app apache
   print_urls
 }
