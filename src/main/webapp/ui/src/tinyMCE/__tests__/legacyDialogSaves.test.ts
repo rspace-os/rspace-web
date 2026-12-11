@@ -29,6 +29,10 @@ type Legacy = typeof globalThis & {
   commentsDialog: LegacyDialog;
   mathjaxDialog: LegacyDialog;
   sketchDialog: LegacyDialog;
+  snippetDialog: { init(): void; saveSnippet(ed: DialogEditor): void };
+  hotDialog: LegacyDialog;
+  Handsontable: unknown;
+  tinymce: unknown;
   RS: { msg: typeof legacyMsg; submitIconUpload(cfg: object): void } & Record<string, unknown>;
   AppContext_Glbal: string;
   recordId: string;
@@ -86,6 +90,7 @@ function runNow(init: () => void) {
 type DialogOptions = {
   buttons: Record<string, (this: HTMLElement, event: Event) => void>;
   open?: (this: HTMLElement) => void;
+  beforeClose?: (this: HTMLElement) => boolean;
   close?: (this: HTMLElement) => void;
 };
 
@@ -120,6 +125,9 @@ function fakeJQueryUiDialog() {
         opened.add(el);
         options.get(el)?.open?.call(el);
       } else if (arg === "close") {
+        if (options.get(el)?.beforeClose?.call(el) === false) {
+          return this;
+        }
         opened.delete(el);
         options.get(el)?.close?.call(el);
       }
@@ -164,6 +172,7 @@ function dialogEditor(node: Element = document.createElement("p")) {
     execCommand: vi.fn(),
     selection: { getNode: () => node },
     windowManager: { close: vi.fn() },
+    fire: vi.fn(),
   };
 }
 
@@ -253,12 +262,77 @@ describe("comment dialog", () => {
 
     legacy.commentsDialog.insert(ed);
     expect(commentText).toHaveAttribute("readonly");
+    expect(ed.fire).toHaveBeenLastCalledWith("comments-save-start");
 
     only("GET", "commentLink").deferred.reject();
     expect(commentText).not.toHaveAttribute("readonly");
+    expect(ed.fire).toHaveBeenLastCalledWith("comments-save-end");
 
     legacy.commentsDialog.insert(ed);
     expect(commentText).toHaveAttribute("readonly");
+  });
+});
+
+describe("comment dialog plugin", () => {
+  type UrlDialogConfig = { onAction(api: unknown, button: { name: string }): void; onClose(): void };
+
+  function openCommentsDialog() {
+    document.body.innerHTML = `
+      <div class="tox-dialog"><div class="tox-dialog__header"><button class="tox-button tox-button--icon" aria-label="Close"></button></div></div>`;
+    const handlers = new Map<string, Set<() => void>>();
+    const commands = new Map<string, () => void>();
+    let config: UrlDialogConfig | undefined;
+    const dialogApi = { block: vi.fn(), unblock: vi.fn() };
+    const editor = {
+      addCommand: (name: string, fn: () => void) => commands.set(name, fn),
+      execCommand: vi.fn((name: string) => commands.get(name)?.()),
+      fire: (name: string) => {
+        for (const handler of handlers.get(name) ?? []) handler();
+      },
+      on: (name: string, handler: () => void) => {
+        handlers.set(name, (handlers.get(name) ?? new Set()).add(handler));
+      },
+      off: (name: string, handler: () => void) => handlers.get(name)?.delete(handler),
+      ui: { registry: { addButton: vi.fn(), addMenuItem: vi.fn() } },
+      windowManager: {
+        openUrl: (c: UrlDialogConfig) => {
+          config = c;
+          return dialogApi;
+        },
+      },
+    };
+    legacy.tinymce = {
+      PluginManager: { add: (_name: string, init: (ed: unknown, url: string) => void) => init(editor, "") },
+    };
+    Object.assign(legacy.RS, { msg: legacyMsg, withCacheVersion: (url: string) => url });
+    loadScript("externalTinymcePlugins/comments/plugin.js");
+    editor.execCommand("cmdComments");
+    editor.execCommand.mockClear();
+    return { editor, dialogApi, config: config as UrlDialogConfig };
+  }
+
+  it("holds Cancel, Close and Escape while a save is pending, and releases them when it settles", () => {
+    const { editor, dialogApi, config } = openCommentsDialog();
+    const close = within(document.body).getByRole("button", { name: "Close" });
+    const pressEscape = () => {
+      const event = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true });
+      close.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+
+    editor.fire("comments-save-start");
+    expect(dialogApi.block).toHaveBeenCalledTimes(1);
+    expect(close).toBeDisabled();
+    expect(pressEscape()).toBe(true);
+    config.onAction(dialogApi, { name: "cancel" });
+    expect(editor.execCommand).not.toHaveBeenCalled();
+
+    editor.fire("comments-save-end");
+    expect(dialogApi.unblock).toHaveBeenCalledTimes(1);
+    expect(close).toBeEnabled();
+    expect(pressEscape()).toBe(false);
+    config.onAction(dialogApi, { name: "cancel" });
+    expect(editor.execCommand).toHaveBeenCalledWith("cmdConfirmCancel");
   });
 });
 
@@ -369,6 +443,83 @@ describe("equation dialog", () => {
     expect(ed.execCommand).toHaveBeenCalledTimes(1);
     expect(ed.windowManager.close).toHaveBeenCalledTimes(1);
     expect($.ajaxSettings.async).toBe(true);
+  });
+
+  it("locks the equation controls while inserting and inserts the size that was saved", () => {
+    document.body.innerHTML = `
+      <textarea id="latex">x^2</textarea>
+      <button id="previewBtn">Parse</button><button id="zoomInBtn">Zoom +</button><button id="zoomOutBtn">Zoom -</button>
+      <div id="preview"><svg width="2ex" height="1ex"></svg></div>`;
+    $("#preview").data("equation", "x^2");
+    loadScript("externalTinymcePlugins/mathjax/main.js");
+    const ed = dialogEditor();
+    legacy.mathjaxDialog.init(ed);
+    const zoomIn = within(document.body).getByRole("button", { name: "Zoom +" });
+
+    legacy.mathjaxDialog.insert(ed);
+    expect(within(document.body).getByRole("textbox")).toHaveAttribute("readonly");
+    expect(zoomIn).toBeDisabled();
+    only("GET", "equationLink").deferred.reject();
+    expect(within(document.body).getByRole("textbox")).not.toHaveAttribute("readonly");
+    expect(zoomIn).toBeEnabled();
+
+    legacy.mathjaxDialog.insert(ed);
+    $("#preview svg").attr("width", "3ex");
+    requests.filter((r) => r.url.includes("equationLink"))[1].deferred.resolve("<img/>");
+    only("POST", "/svg").deferred.resolve(7);
+
+    expect(legacy.Mustache.render).toHaveBeenCalledWith("<img/>", expect.objectContaining({ svgWidth: "2ex" }));
+  });
+});
+
+describe("snippet dialog", () => {
+  it("keeps the snippet name read-only while creating and editable again after a failure", () => {
+    document.body.innerHTML = `<input id="snippet_name" /><div id="snippet_content"></div>`;
+    legacy.tinymce = { activeEditor: { selection: { getContent: () => "<p>selected</p>" } } };
+    loadScript("externalTinymcePlugins/snip/main.js");
+    legacy.snippetDialog.init();
+    const name = within(document.body).getByRole("textbox");
+    $(name).val("my snippet");
+
+    legacy.snippetDialog.saveSnippet(dialogEditor());
+    expect(name).toHaveAttribute("readonly");
+    only("POST", "/snippet/create").deferred.reject();
+    expect(name).not.toHaveAttribute("readonly");
+  });
+});
+
+describe("calculation table dialog", () => {
+  it("makes the table read-only while inserting and editable again after a failure", () => {
+    document.body.innerHTML = `
+      <a id="addColumnLink" href="#">Add column</a><div id="hotTableDiv"></div><a id="addRowLink" href="#">Add row</a>`;
+    const hot = {
+      addHook: vi.fn(),
+      render: vi.fn(),
+      alter: vi.fn(),
+      deselectCell: vi.fn(),
+      updateSettings: vi.fn(),
+      getData: () => [[1]],
+      getColHeader: () => ["A"],
+      getRowHeader: () => 1,
+      plugin: { helper: { cellValue: () => 1 } },
+    };
+    legacy.Handsontable = vi.fn(function () {
+      return hot;
+    });
+    Object.assign(legacy.tinymceDialogUtils, { resizeDialogToContent: vi.fn() });
+    loadScript("externalTinymcePlugins/handsontable/main.js");
+    const ed = dialogEditor();
+    legacy.hotDialog.init(ed);
+
+    legacy.hotDialog.insert(ed);
+    expect(hot.updateSettings).toHaveBeenLastCalledWith({ readOnly: true, contextMenu: false });
+    within(document.body).getByRole("link", { name: "Add row" }).click();
+    expect(hot.alter).not.toHaveBeenCalled();
+
+    only("GET", "/fieldTemplates/ajax/calcTableLink").deferred.reject();
+    expect(hot.updateSettings).toHaveBeenLastCalledWith(expect.objectContaining({ readOnly: false }));
+    within(document.body).getByRole("link", { name: "Add row" }).click();
+    expect(hot.alter).toHaveBeenCalledWith("insert_row");
   });
 });
 
@@ -599,6 +750,21 @@ describe("RS.submitIconUpload", () => {
         legacyMsg("legacyjs.core.upload.nothingSelected"),
       );
       expect(uploadButton()).toBeEnabled();
+    });
+
+    it("the dialog stays open while an upload is pending and can close after a failure", () => {
+      const uploadDialog = $("#uploadImageDialog") as JQuery & { dialog(action: string): unknown };
+      uploadDialog.dialog("open");
+      chooseFile();
+
+      uploadButton().click();
+      uploadDialog.dialog("close");
+      expect(uploadDialog.dialog("isOpen")).toBe(true);
+      expect(within(document.body).getByRole("button", { name: legacyMsg("legacyjs.common.cancel") })).toBeDisabled();
+
+      respond(500, "");
+      uploadDialog.dialog("close");
+      expect(uploadDialog.dialog("isOpen")).toBe(false);
     });
   });
 

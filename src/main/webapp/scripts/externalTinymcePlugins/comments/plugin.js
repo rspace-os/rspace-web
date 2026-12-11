@@ -5,7 +5,44 @@
  */
 tinymce.PluginManager.add('comments', function (editor, url) {
 	editor.addCommand('cmdComments', function () {
-		editor.windowManager.openUrl({
+		// once a save starts, the dialog stays open until it settles, so a saved comment gets its marker
+		// the header Close button and Escape are held too, so no way out of the dialog drops the save
+		var saving = false;
+		var dialog;
+		var swallowEscape = function (e) {
+			if (e.key === 'Escape') {
+				e.preventDefault();
+				e.stopPropagation();
+			}
+		};
+		var setCloseHeld = function (held) {
+			var dialogElement = document.querySelector('.tox-dialog');
+			if (!dialogElement) {
+				return;
+			}
+			var closeButton = dialogElement.querySelector('.tox-dialog__header .tox-button--icon');
+			if (closeButton) {
+				closeButton.disabled = held;
+			}
+			if (held) {
+				dialogElement.addEventListener('keydown', swallowEscape, true);
+			} else {
+				dialogElement.removeEventListener('keydown', swallowEscape, true);
+			}
+		};
+		var onSaveStart = function () {
+			saving = true;
+			dialog.block(RS.msg("legacyjs.workspace.documentEdit.saving"));
+			setCloseHeld(true);
+		};
+		var onSaveEnd = function () {
+			saving = false;
+			setCloseHeld(false);
+			dialog.unblock();
+		};
+		editor.on('comments-save-start', onSaveStart);
+		editor.on('comments-save-end', onSaveEnd);
+		dialog = editor.windowManager.openUrl({
 			title: RS.msg("legacyjs.tinymce.comments.title"),
 			url: RS.withCacheVersion(url + '/iframe.html'),
 			width: 550,
@@ -24,11 +61,18 @@ tinymce.PluginManager.add('comments', function (editor, url) {
 				}
 			],
 			onAction: function(api, button) {
+				if (saving) {
+					return;
+				}
 				if(button.name === 'cancel') {
 					editor.execCommand("cmdConfirmCancel");
 				} else if(button.name == 'submit') {
 					editor.fire('comments-insert');
 				}
+			},
+			onClose: function () {
+				editor.off('comments-save-start', onSaveStart);
+				editor.off('comments-save-end', onSaveEnd);
 			}
 		});
 	});
