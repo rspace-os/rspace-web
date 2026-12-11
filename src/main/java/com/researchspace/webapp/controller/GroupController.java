@@ -404,7 +404,9 @@ public class GroupController extends BaseController {
       ErrorList el = ErrorList.of(getText("groups.edit.errors.missingProfileInfo"));
       return new AjaxReturnObject<>(null, el);
     }
-    grp.setProfileText(newProfile);
+    // Multipart encoding sends each line break as CRLF, but the editor counts it as one
+    // character, so store LF to keep text that fits the limit in the editor from being cut short.
+    grp.setProfileText(newProfile.replace("\r\n", "\n"));
     groupManager.saveGroup(grp, false, subject);
     model.addAttribute("group", grp);
     publisher.publishEvent(

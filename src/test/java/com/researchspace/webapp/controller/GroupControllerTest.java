@@ -4,6 +4,7 @@ import static org.apache.commons.lang3.RandomStringUtils.randomAlphabetic;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
@@ -101,6 +102,23 @@ public class GroupControllerTest {
         grpController.renameGroup(
             new ExtendedModelMap(), 1L, randomAlphabetic(BaseRecord.DEFAULT_VARCHAR_LENGTH));
     assertNull(response.getError());
+    verify(grpMgr).saveGroup(group, false, userPI);
+  }
+
+  @Test
+  public void editGroupProfileKeepsMultilineTextAtTheLimit() {
+    when(userMgr.getAuthenticatedUserInSession()).thenReturn(userPI);
+    when(grpMgr.getGroup(1L)).thenReturn(group);
+    // The editor counts LF; multipart encoding sends each line break as CRLF.
+    String typed = "first line\n" + randomAlphabetic(Group.getMaxProfileLength() - 11);
+    assertEquals(Group.getMaxProfileLength(), typed.length());
+
+    AjaxReturnObject<Boolean> response =
+        grpController.editGroupProfile(
+            new ExtendedModelMap(), 1L, typed.replace("\n", "\r\n"));
+
+    assertTrue(response.getData());
+    assertEquals(typed, group.getProfileText());
     verify(grpMgr).saveGroup(group, false, userPI);
   }
 
