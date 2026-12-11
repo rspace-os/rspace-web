@@ -35,7 +35,8 @@ $(document).ready(function () {
     if (owned[name]) ed.off(name, owned[name]);
     owned[name] = fn;
     ed.on(name, fn);
-    window.addEventListener('pagehide', function () {
+    window.addEventListener('pagehide', function (event) {
+      if (event.persisted) return;
       if (owned[name] === fn) {
         ed.off(name, fn);
         delete owned[name];
