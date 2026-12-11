@@ -401,6 +401,16 @@ const DescriptionField = observer(
     const { changeDescription } = useGalleryActions();
     const { t } = useTranslation(["gallery", "common"]);
     const [description, setDescription] = React.useState<string>(initialDescription);
+    /*
+     * A refresh can bring a new saved description for the same file. Adopt it
+     * unless the user has unsaved text, adjusting state during render as React
+     * recommends rather than in an effect.
+     */
+    const [savedDescription, setSavedDescription] = React.useState<string>(initialDescription);
+    if (savedDescription !== initialDescription) {
+      setSavedDescription(initialDescription);
+      if (description === savedDescription) setDescription(initialDescription);
+    }
     const prefersMoreContrast = window.matchMedia("(prefers-contrast: more)").matches;
 
     /*
@@ -632,15 +642,16 @@ const InfoPanelContent = observer(
                 {
                   label: t("infoPanel.labels.description"),
                   /*
-                   * Keyed so the field remounts when the description it started
-                   * from changes: it holds the pending edit in local state, which
-                   * a prop change alone would not reset. Without this, switching
-                   * the selected file, or moving between a pinned version and the
-                   * live item, leaves the previous text in an editable field.
+                   * Keyed so the field remounts with another file or version: it
+                   * holds the pending edit in local state, which a prop change
+                   * alone would not reset. Without this, switching the selected
+                   * file, or moving between a pinned version and the live item,
+                   * leaves the previous text in an editable field. A refresh of
+                   * the same file keeps the key, so a pending edit survives it.
                    */
                   value: (
                     <DescriptionField
-                      key={`${file.key}:${desc}`}
+                      key={`${file.key}:${file.pinnedVersion ?? "live"}`}
                       file={file}
                       description={desc}
                       minimalStyling={!smallViewport}

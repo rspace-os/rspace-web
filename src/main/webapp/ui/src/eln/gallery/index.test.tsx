@@ -207,6 +207,43 @@ function returnToTab() {
   document.dispatchEvent(new Event("visibilitychange"));
 }
 
+/** A one-page listing holding a single image with the given name. */
+function listingWithImage(name: string) {
+  return {
+    data: {
+      parentId: 1,
+      items: {
+        totalHits: 1,
+        totalPages: 1,
+        results: [
+          {
+            id: 7,
+            oid: { idString: "GL7" },
+            name,
+            ownerId: 1,
+            ownerFullName: "Test User",
+            ownerUsername: "testuser",
+            description: "",
+            creationDate: 1672531200,
+            modificationDate: 1672531200,
+            type: "Image",
+            systemFolder: false,
+            sharedFolder: false,
+            extension: "png",
+            thumbnailId: null,
+            size: 1,
+            version: 1,
+            originalImageOid: null,
+          },
+        ],
+      },
+    },
+    error: null,
+    success: true,
+    errorMsg: null,
+  };
+}
+
 /** The values of the InfoPanel's "Version" rows, one per InfoPanel layout. */
 function infoPanelVersions(): Array<string> {
   return screen
@@ -350,6 +387,36 @@ describe("Gallery", () => {
       expect(filestoreRequests()).toBe(1);
     });
 
+    test("A tab-return refresh that finishes after a section change leaves the new section's listing", async () => {
+      const user = userEvent.setup();
+      let releaseImagesRefresh = () => {};
+      const imagesRefreshReleased = new Promise<void>((resolve) => {
+        releaseImagesRefresh = resolve;
+      });
+      let imagesRequests = 0;
+      mockAxios.onGet("/gallery/getUploadedFiles").reply(async ({ params }) => {
+        if ((params as URLSearchParams).get("mediatype") === "Chemistry") {
+          return [200, listingWithImage("molecule.png")];
+        }
+        imagesRequests++;
+        if (imagesRequests > 1) await imagesRefreshReleased;
+        return [200, listingWithImage("photo.png")];
+      });
+      render(<GalleryStory urlSuffix="?mediaType=Images" />);
+      await screen.findByRole("gridcell", { name: /photo\.png/ });
+
+      returnToTab();
+      await waitFor(() => expect(getUploadedFilesMediaTypes()).toEqual(["Images", "Images"]));
+      await user.click(screen.getByRole("button", { name: "gallery:sections.chemistry" }));
+      await screen.findByRole("gridcell", { name: /molecule\.png/ });
+
+      releaseImagesRefresh();
+      // give the late Images response time to land
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      expect(screen.getByRole("gridcell", { name: /molecule\.png/ })).toBeInTheDocument();
+      expect(screen.queryByRole("gridcell", { name: /photo\.png/ })).not.toBeInTheDocument();
+    });
+
     test("Changing section should only make one request to the server", async () => {
       const user = userEvent.setup();
       render(<GalleryStory urlSuffix="?mediaType=Images" />);
@@ -465,7 +532,13 @@ describe("Gallery", () => {
     }
 
     /** A listing containing the pinned item, so it can be selected. */
-    function mockListingWithItem({ version = 3 }: { version?: number } = {}) {
+    function mockListingWithItem({
+      version = 3,
+      description = "A draft assay",
+    }: {
+      version?: number;
+      description?: string;
+    } = {}) {
       mockAxios.onGet("/gallery/getUploadedFiles").reply(200, {
         data: {
           parentId: 123,
@@ -480,7 +553,7 @@ describe("Gallery", () => {
                 ownerId: 1,
                 ownerFullName: "Test User",
                 ownerUsername: "testuser",
-                description: "A draft assay",
+                description,
                 creationDate: 1672531200,
                 modificationDate: 1672531200,
                 type: "Image",
@@ -519,6 +592,23 @@ describe("Gallery", () => {
       expect(screen.getAllByText("gallery:pinnedVersion.notice")).not.toHaveLength(0);
       await waitFor(() => expect(infoPanelVersions()).toContain("1"));
       expect(infoPanelVersions()).not.toContain("4");
+    });
+
+    test("on return to the tab, an unsaved description is kept and an untouched one takes the saved text", async () => {
+      const user = userEvent.setup();
+      mockListingWithItem();
+      render(<GalleryStory urlSuffix="/123" />);
+      await user.click(await screen.findByRole("gridcell", { name: /assay\.png/ }));
+      // one field per InfoPanel layout, desktop and mobile drawer alike
+      const [edited, untouched] = await screen.findAllByDisplayValue("A draft assay");
+      await user.clear(edited);
+      await user.type(edited, "My unsaved text");
+
+      mockListingWithItem({ description: "Saved in another tab" });
+      returnToTab();
+
+      await waitFor(() => expect(untouched).toHaveValue("Saved in another tab"));
+      expect(edited).toHaveValue("My unsaved text");
     });
 
     test("a new version saved in another tab shows in the tile and the info panel on return", async () => {
