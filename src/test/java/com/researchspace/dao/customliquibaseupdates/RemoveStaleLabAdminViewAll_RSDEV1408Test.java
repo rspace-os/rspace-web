@@ -53,9 +53,17 @@ class RemoveStaleLabAdminViewAll_RSDEV1408Test extends SpringTransactionalTest {
     setViewAllFlag(mixed, groupB);
     String departedName = departed.getUsername();
     addRawPermission(stuck, OWNER_READ + memberB.getUsername() + "," + departedName);
-    addRawPermission(
-        mixed,
-        OWNER_READ + memberA.getUsername() + "," + memberB.getUsername() + "," + departedName);
+    // piA is PI of groupA, where mixed still has view-all, which never covers a PI
+    String mixedStaleGrant =
+        OWNER_READ
+            + memberA.getUsername()
+            + ","
+            + piA.getUsername()
+            + ","
+            + memberB.getUsername()
+            + ","
+            + departedName;
+    addRawPermission(mixed, mixedStaleGrant);
     // an extra constraint makes it a different permission: never trimmed into a wider grant
     addRawPermission(
         mixed,
@@ -78,8 +86,7 @@ class RemoveStaleLabAdminViewAll_RSDEV1408Test extends SpringTransactionalTest {
     addRawPermission(onlyNonPi, OWNER_READ + memberB.getUsername());
     String legitAdminBefore = rawPermissions(legitAdmin);
     Set<String> mixedGrant = ownerReads(mixed);
-    mixedGrant.remove(
-        OWNER_READ + memberA.getUsername() + "," + memberB.getUsername() + "," + departedName);
+    mixedGrant.remove(mixedStaleGrant);
 
     runChange();
 
