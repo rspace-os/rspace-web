@@ -1,4 +1,16 @@
+import { pageLocation } from "@/modules/common/utils/pageLocation";
+
 const logoutKey = "rspace.logout";
+
+/**
+ * Leaves a page whose session has ended, unless a listener for
+ * "rspace:session-ended" cancels the event to keep unsaved work on screen.
+ * The signed-in page is replaced in history, so Back cannot restore it.
+ */
+export function leaveEndedSession(destination: "/login" | "/public/ssologout") {
+  const proceed = window.dispatchEvent(new CustomEvent("rspace:session-ended", { cancelable: true }));
+  if (proceed) pageLocation.replace(destination);
+}
 
 declare global {
   interface Window {
@@ -7,7 +19,11 @@ declare global {
 }
 
 export function startCrossTabLogout() {
-  if (window.rspaceCrossTabLogoutStarted || window.top !== window || location.pathname.startsWith("/public/")) {
+  if (
+    window.rspaceCrossTabLogoutStarted ||
+    !pageLocation.isTopFrame() ||
+    pageLocation.current()?.pathname.startsWith("/public/")
+  ) {
     return;
   }
   window.rspaceCrossTabLogoutStarted = true;
@@ -32,10 +48,7 @@ export function startCrossTabLogout() {
     } catch {
       // Storage may be unavailable. The session still ended on the server.
     }
-    const proceed = window.dispatchEvent(new CustomEvent("rspace:session-ended", { cancelable: true }));
-    if (proceed) {
-      location.assign(payload.mode === "sso" ? "/public/ssologout" : "/login");
-    }
+    leaveEndedSession(payload.mode === "sso" ? "/public/ssologout" : "/login");
   }
 
   function handleMarker(marker: string | null) {
