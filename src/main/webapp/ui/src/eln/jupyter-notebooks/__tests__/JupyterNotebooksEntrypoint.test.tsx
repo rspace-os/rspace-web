@@ -100,9 +100,9 @@ async function viewerSpies() {
   return { fetchNotebook: vi.mocked(viewer.fetchNotebook), renderNotebook: vi.mocked(viewer.renderNotebook) };
 }
 
-/** Loading ends, on every path, when the wrapper is no longer busy. */
+/** Loading ends, on every path, when nothing in the field is busy. */
 async function loadingEnded(field: HTMLElement) {
-  await waitFor(() => expect(field).not.toHaveAttribute("aria-busy"));
+  await waitFor(() => expect(field.querySelector("[aria-busy='true']")).toBeNull());
 }
 
 let entrypoint: typeof import("../JupyterNotebooksEntrypoint");
@@ -158,8 +158,8 @@ describe("JupyterNotebooksEntrypoint", () => {
     await waitFor(() => {
       const status = within(wrapper()).getByRole("status");
       expect(status).toHaveTextContent(workspaceEn.jupyterNotebooks.loading);
-      expect(status).not.toHaveAttribute("aria-busy");
-      expect(wrapper()).toHaveAttribute("aria-busy", "true");
+      expect(status.closest("[aria-busy='true']")).toBeNull();
+      expect(wrapper().querySelector("[aria-busy='true']")).not.toBeNull();
     });
     response.resolve();
     expect(await within(wrapper()).findByText("123.ipynb")).toBeInTheDocument();

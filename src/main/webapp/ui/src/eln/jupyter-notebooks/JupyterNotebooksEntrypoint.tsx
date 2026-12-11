@@ -139,19 +139,21 @@ function disposeDetachedWrappers() {
 
 async function loadNotebooks(wrapperDiv: HTMLElement, state: WrapperState) {
   state.status = "loading";
-  wrapperDiv.setAttribute("aria-busy", "true");
+  // The live region sits beside the busy container, not inside it, so the loading text is announced.
+  const status = document.createElement("div");
+  status.setAttribute("role", "status");
+  const content = document.createElement("div");
+  content.setAttribute("aria-busy", "true");
+  wrapperDiv.append(status, content);
   try {
-    await fillWrapper(wrapperDiv, state);
+    await fillContent(wrapperDiv, state, status, content);
   } finally {
-    wrapperDiv.removeAttribute("aria-busy");
+    content.removeAttribute("aria-busy");
   }
 }
 
-async function fillWrapper(wrapperDiv: HTMLElement, state: WrapperState) {
+async function fillContent(wrapperDiv: HTMLElement, state: WrapperState, status: HTMLElement, content: HTMLElement) {
   const isOwned = () => !state.disposed && wrapperDiv.isConnected;
-  const status = document.createElement("div");
-  status.setAttribute("role", "status");
-  wrapperDiv.append(status);
 
   let viewer: typeof import("./JupyterNotebookViewer");
   try {
@@ -167,6 +169,7 @@ async function fillWrapper(wrapperDiv: HTMLElement, state: WrapperState) {
     }
     console.warn("Failed to load the Jupyter notebook viewer", error);
     status.replaceWith(errorMessage());
+    content.remove();
     state.status = "idle";
     return;
   }
@@ -178,7 +181,7 @@ async function fillWrapper(wrapperDiv: HTMLElement, state: WrapperState) {
     state.fileIds.map(async (fileId) => {
       const rootDiv = document.createElement("div");
       rootDiv.id = `rootDiv_${fileId}`;
-      wrapperDiv.append(rootDiv);
+      content.append(rootDiv);
       try {
         const notebook = await viewer.fetchNotebook(fileId);
         if (isOwned() && rootDiv.isConnected) {
