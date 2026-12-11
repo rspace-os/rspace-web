@@ -156,6 +156,48 @@ describe("SpecifiedStorageTemperature", () => {
     expect(onSave).toHaveBeenLastCalledWith(range(-199, -100, FAHRENHEIT));
   });
 
+  test("Editing one bound between unit switches still restores the other as entered.", async () => {
+    const user = userEvent.setup();
+    const onSave = vi.fn<(temperatures: Temperatures) => void>();
+    render(<Harness initial={range(-199, -100, FAHRENHEIT)} onSave={onSave} />);
+
+    await switchUnit(user, "°C");
+    await user.clear(maxField());
+    await user.type(maxField(), "-70");
+    await switchUnit(user, "°F");
+
+    expect(minField()).toHaveValue("-199");
+    expect(onSave).toHaveBeenLastCalledWith(range(-199, -94, FAHRENHEIT));
+  });
+
+  test("A restored bound that would cross the edited one is converted from what is shown.", async () => {
+    const user = userEvent.setup();
+    const onSave = vi.fn<(temperatures: Temperatures) => void>();
+    render(<Harness initial={range(-199, -100, FAHRENHEIT)} onSave={onSave} />);
+
+    await switchUnit(user, "°C");
+    await user.clear(minField());
+    await user.paste("-73.333");
+    await switchUnit(user, "°F");
+
+    expect(onSave).toHaveBeenLastCalledWith(range(-99.999, -99.999, FAHRENHEIT));
+  });
+
+  test("An invalid value does not move the other bound, so correcting it clears every error.", async () => {
+    const user = userEvent.setup();
+    const onErrorStateChange = vi.fn<(hasError: boolean) => void>();
+    render(<Harness initial={range(-80.123, -70, CELSIUS)} onErrorStateChange={onErrorStateChange} />);
+
+    await user.clear(maxField());
+    await user.type(maxField(), "-80.1234");
+    await user.type(maxField(), "{Backspace}");
+
+    expect(minField()).toHaveValue("-80.123");
+    expect(minField()).not.toHaveAttribute("aria-invalid", "true");
+    expect(maxField()).not.toHaveAttribute("aria-invalid", "true");
+    expect(onErrorStateChange).toHaveBeenLastCalledWith(false);
+  });
+
   test("A unit switch after the record changes converts the new values.", async () => {
     const user = userEvent.setup();
     render(<Harness initial={range(-199, -100, FAHRENHEIT)} replacement={range(10, 20, CELSIUS)} />);

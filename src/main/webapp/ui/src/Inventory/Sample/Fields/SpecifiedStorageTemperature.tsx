@@ -117,11 +117,17 @@ function SpecifiedStorageTemperature({
   const [maxField, setMaxField] = useState<string>(asText(maxValue));
 
   /*
-   * Unit switches convert from the range the user last entered rather than from the previous
-   * conversion, so switching back restores the entered values exactly instead of accumulating
-   * 3-decimal rounding. It applies only while the props are still what this component last emitted.
+   * Unit switches convert each bound from the value the user last entered for it rather than from
+   * the previous conversion, so switching back restores it exactly instead of accumulating 3-decimal
+   * rounding. A bound keeps its source until it changes, and only while the props are still what
+   * this component last emitted.
    */
-  const source = useRef<TemperatureRange | null>(null);
+  const minSource = useRef<Temperature | null>(null);
+  const maxSource = useRef<Temperature | null>(null);
+  const forgetSources = (): void => {
+    minSource.current = null;
+    maxSource.current = null;
+  };
   const lastEmitted = useRef<TemperatureRange | null>(null);
 
   const reportErrorState = (range: TemperatureRange): void => {
@@ -139,7 +145,7 @@ function SpecifiedStorageTemperature({
     };
     if (!sameRange(lastEmitted.current, incoming)) {
       // A cancel or another record replaced the values, so the form's error state must follow them.
-      source.current = null;
+      forgetSources();
       if (!disabled) reportErrorState(incoming);
     }
     setMin(incoming.min);
@@ -166,7 +172,7 @@ function SpecifiedStorageTemperature({
   };
 
   const handleButtonPressed = (newMin: number, newMax: number): void => {
-    source.current = null;
+    forgetSources();
     setMin(newMin);
     setMax(newMax);
     setMinField(asText(newMin));
@@ -176,10 +182,18 @@ function SpecifiedStorageTemperature({
 
   const handleUnitIdChange = (event: SelectChangeEvent<number>) => {
     const newUnitId = event.target.value as TemperatureScale;
-    const from = source.current ?? { min, max, unitId };
-    source.current = from;
-    const minValueInNewUnit = temperatureFromTo(from.unitId, newUnitId, from.min);
-    const maxValueInNewUnit = temperatureFromTo(from.unitId, newUnitId, from.max);
+    const convert = (from: Temperature) => temperatureFromTo(from.unitId, newUnitId, from.numericValue);
+    let fromMin = minSource.current ?? { numericValue: min, unitId };
+    let fromMax = maxSource.current ?? { numericValue: max, unitId };
+    // Bounds restored from different sources can round past each other; convert what is shown instead.
+    if (convert(fromMin) > convert(fromMax)) {
+      fromMin = { numericValue: min, unitId };
+      fromMax = { numericValue: max, unitId };
+    }
+    minSource.current = fromMin;
+    maxSource.current = fromMax;
+    const minValueInNewUnit = convert(fromMin);
+    const maxValueInNewUnit = convert(fromMax);
     setMin(minValueInNewUnit);
     setMax(maxValueInNewUnit);
     setMinField(asText(minValueInNewUnit));
@@ -187,21 +201,24 @@ function SpecifiedStorageTemperature({
     emit({ min: minValueInNewUnit, max: maxValueInNewUnit, unitId: newUnitId });
   };
 
+  // The other bound follows only a valid value, so correcting the edited bound clears both errors.
   const handleMinFieldChange = (value: string) => {
-    source.current = null;
     setMinField(value);
     const newMin = parseTypedNumber(value);
-    const newMax = !Number.isNaN(newMin) && newMin > max ? newMin : max;
+    const newMax = isValidTemperature({ numericValue: newMin, unitId }) && newMin > max ? newMin : max;
+    minSource.current = null;
+    if (newMax !== max) maxSource.current = null;
     setMin(newMin);
     setMax(newMax);
     emit({ min: newMin, max: newMax, unitId });
   };
 
   const handleMaxFieldChange = (value: string) => {
-    source.current = null;
     setMaxField(value);
     const newMax = parseTypedNumber(value);
-    const newMin = !Number.isNaN(newMax) && newMax < min ? newMax : min;
+    const newMin = isValidTemperature({ numericValue: newMax, unitId }) && newMax < min ? newMax : min;
+    maxSource.current = null;
+    if (newMin !== min) minSource.current = null;
     setMax(newMax);
     setMin(newMin);
     emit({ min: newMin, max: newMax, unitId });
