@@ -17,8 +17,13 @@ export class FieldEditorDialogComponent {
     return this.root.getByRole("group", { name: "Edit field" });
   }
 
-  async selectType(type: FormFieldType): Promise<void> {
+  /** Chooses a type without waiting for its form to load. */
+  async chooseType(type: FormFieldType): Promise<void> {
     await this.root.getByRole("combobox", { name: "Field Type" }).selectOption(type);
+  }
+
+  async selectType(type: FormFieldType): Promise<void> {
+    await this.chooseType(type);
     await this.fieldGroup.waitFor({ state: "visible" });
   }
 
@@ -52,7 +57,7 @@ export class FieldEditorDialogComponent {
   }
 
   async insertTextDefaultTable(cellText: string): Promise<void> {
-    await this.fieldGroup.getByRole("button", { name: "Insert Table", exact: true }).click();
+    await this.insertTableButton.click();
     await this.page.getByRole("menuitem", { name: "Insert Table", exact: true }).hover();
     // The picker's cells share one "0x0" label until hovered; the first cell inserts a 1x1 table.
     await this.page.locator(".tox-insert-table-picker").getByRole("button").first().click();
@@ -60,13 +65,25 @@ export class FieldEditorDialogComponent {
     await this.page.keyboard.insertText(cellText);
   }
 
+  get textDefaultBody(): Locator {
+    return this.textDefaultEditor.locator("body");
+  }
+
+  get insertTableButton(): Locator {
+    return this.fieldGroup.getByRole("button", { name: "Insert Table", exact: true });
+  }
+
   textDefaultCell(text: string): Locator {
     return this.textDefaultEditor.getByRole("cell", { name: text, exact: true });
   }
 
   async appendToTextDefaultCell(cellText: string, suffix: string): Promise<void> {
-    await this.textDefaultCell(cellText).click();
-    await this.page.keyboard.press("End");
+    const cell = this.textDefaultCell(cellText);
+    const box = await cell.boundingBox();
+    if (!box) throw new Error(`Text default cell "${cellText}" is not visible`);
+    // Click past the end of the text, clear of the column resize handle: End leaves Firefox's caret
+    // before the last character of this text.
+    await cell.click({ position: { x: box.width - 10, y: box.height / 2 } });
     await this.page.keyboard.insertText(suffix);
   }
 
