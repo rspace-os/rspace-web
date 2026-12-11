@@ -13,6 +13,7 @@ import com.researchspace.api.v1.model.ApiSampleWithFullSubSamples;
 import com.researchspace.api.v1.model.ApiSampleWithoutSubSamples;
 import com.researchspace.model.PaginationCriteria;
 import com.researchspace.model.User;
+import com.researchspace.model.inventory.Container;
 import com.researchspace.model.inventory.InventoryRecord;
 import com.researchspace.model.inventory.Sample;
 import com.researchspace.model.inventory.SampleEntity;
@@ -158,6 +159,15 @@ public interface SampleApiManager extends InventoryApiManager<SampleEntity> {
    * @returns newly created sample
    */
   ApiSampleWithFullSubSamples createNewApiSample(ApiSampleWithFullSubSamples apiSample, User user);
+
+  /**
+   * As {@link #createNewApiSample(ApiSampleWithFullSubSamples, User)}, placing the new subsamples
+   * in {@code workbench}, which must be the user's workbench loaded in the current transaction. It
+   * skips the workbench lookup, whose query flushes the session, so a caller creating many samples
+   * in one transaction (CSV import) does not flush once per sample.
+   */
+  ApiSampleWithFullSubSamples createNewApiSample(
+      ApiSampleWithFullSubSamples apiSample, User user, Container workbench);
 
   /**
    * @returns ApiSample with a given id
