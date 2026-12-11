@@ -2,13 +2,17 @@ import { ThemeProvider } from "@mui/material/styles";
 import { treeItemClasses } from "@mui/x-tree-view/TreeItem";
 import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, test, vi } from "vitest";
+import { observable } from "mobx";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import SearchContext from "../../../../stores/contexts/Search";
 import { mockFactory } from "../../../../stores/definitions/__tests__/Factory/mocking";
 import { containerAttrs, makeMockContainer } from "../../../../stores/models/__tests__/ContainerModel/mocking";
 import type ContainerModel from "../../../../stores/models/ContainerModel";
 import Search from "../../../../stores/models/Search";
+import { makeMockRootStore } from "../../../../stores/stores/__tests__/RootStore/mocking";
+import { storesContext } from "../../../../stores/stores-context";
 import materialTheme from "../../../../theme";
+import Layout2x1 from "../../Layout/Layout2x1";
 import RecordTree from "../RecordTree";
 
 const { setVisiblePanel } = vi.hoisted(() => ({ setVisiblePanel: vi.fn() }));
@@ -60,6 +64,10 @@ describe("RecordTree", () => {
     setVisiblePanel.mockClear();
   });
 
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
   test("Space on a focused row selects it", async () => {
     const user = userEvent.setup();
     const container = containerWith([], "IC1");
@@ -101,6 +109,50 @@ describe("RecordTree", () => {
 
     expect(setVisiblePanel).toHaveBeenCalledWith("right");
     expect(setActiveResult).not.toHaveBeenCalled();
+  });
+
+  test.each([
+    ["moves focus to its details when they replace the tree", 500],
+    ["keeps focus on the row when the details are shown beside the tree", 1600],
+  ])("Enter on the already selected row %s", async (_, viewportWidth) => {
+    vi.stubGlobal("innerWidth", viewportWidth);
+    const user = userEvent.setup();
+    const container = containerWith([], "IC1");
+    const search = new Search({ factory: mockFactory() });
+    search.fetcher.setResults([container]);
+    search.activeResult = container;
+    const uiStore = observable({
+      visiblePanel: "left",
+      setVisiblePanel(panel: "left" | "right") {
+        this.visiblePanel = panel;
+      },
+    });
+    render(
+      <ThemeProvider theme={materialTheme}>
+        <storesContext.Provider value={makeMockRootStore({ uiStore })}>
+          <Layout2x1
+            colLeft={
+              <SearchContext.Provider value={{ search, differentSearchForSettingActiveResult: search }}>
+                <RecordTree />
+              </SearchContext.Provider>
+            }
+            colRight="details"
+          />
+        </storesContext.Provider>
+      </ThemeProvider>,
+    );
+
+    await user.tab();
+    const row = screen.getByRole("treeitem");
+    await user.keyboard("{Enter}");
+
+    expect(uiStore.visiblePanel).toBe("right");
+    if (viewportWidth === 500) {
+      expect(row).not.toBeVisible();
+      expect(screen.getByText("details")).toHaveFocus();
+    } else {
+      expect(row).toHaveFocus();
+    }
   });
 
   test.each([

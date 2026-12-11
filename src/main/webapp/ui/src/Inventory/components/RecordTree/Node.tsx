@@ -10,8 +10,8 @@ import { useTranslation } from "react-i18next";
 import RecordTypeIcon from "../../../components/RecordTypeIcon";
 import SearchContext from "../../../stores/contexts/Search";
 import type { InventoryRecord } from "../../../stores/definitions/InventoryRecord";
-import useStores from "../../../stores/use-stores";
 import { match } from "../../../util/Util";
+import { useShowRightPanel } from "../Layout/Layout2x1";
 import NameWithBadge from "../NameWithBadge";
 import NavigateToNode from "./NavigateToNode";
 
@@ -22,7 +22,7 @@ type TreeNodeArgs = {
 export default function TreeNode({ node }: TreeNodeArgs): React.ReactNode {
   const { t } = useTranslation("inventory");
   const { search } = useContext(SearchContext);
-  const { uiStore } = useStores();
+  const showRightPanel = useShowRightPanel();
   const theme = useTheme();
 
   useEffect(() => {
@@ -72,7 +72,7 @@ export default function TreeNode({ node }: TreeNodeArgs): React.ReactNode {
               return;
             }
             if ((event.key === " " || event.key === "Enter") && node.globalId === search.tree.selected) {
-              uiStore.setVisiblePanel("right");
+              showRightPanel();
             }
           }}
           label={
