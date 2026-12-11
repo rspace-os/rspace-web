@@ -1,13 +1,22 @@
 package com.researchspace.dao.hibernate;
 
+import static com.researchspace.core.testutil.CoreTestUtils.getRandomName;
+import static com.researchspace.testutils.SearchTestUtils.createSimpleCreationDateSearchCfg;
+import static com.researchspace.testutils.SearchTestUtils.createSimpleGeneralSearchCfg;
+import static java.util.stream.Collectors.toMap;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.AdditionalAnswers.delegatesTo;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 
 import com.axiope.search.IFullTextSearcher;
 import com.axiope.search.InventorySearchConfig;
 import com.axiope.search.InventorySearchConfig.InventorySearchType;
 import com.axiope.search.SearchConfig;
 import com.axiope.search.SearchConstants;
+import com.axiope.search.SearchManager;
 import com.axiope.search.SearchUtils;
 import com.axiope.search.WorkspaceSearchConfig;
 import com.researchspace.api.v1.model.ApiContainer;
@@ -21,26 +30,112 @@ import com.researchspace.core.util.SearchResultsImpl;
 import com.researchspace.core.util.SortOrder;
 import com.researchspace.core.util.TransformerUtils;
 import com.researchspace.dao.BaseDaoTestCase;
+import com.researchspace.dao.TextSearchDao;
+import com.researchspace.model.Group;
 import com.researchspace.model.IFieldLinkableElement;
 import com.researchspace.model.User;
 import com.researchspace.model.dtos.WorkspaceListingConfig;
 import com.researchspace.model.inventory.InventoryRecord;
 import com.researchspace.model.inventory.SampleEntity;
 import com.researchspace.model.record.BaseRecord;
+import com.researchspace.model.record.Folder;
+import com.researchspace.model.record.StructuredDocument;
 import com.researchspace.search.impl.LuceneSearchTermListFactory;
 import com.researchspace.search.impl.LuceneSrchCfg;
 import com.researchspace.testutils.SearchTestUtils;
 import com.researchspace.testutils.TestFactory;
 import java.io.IOException;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import org.hibernate.search.mapper.orm.Search;
+import org.hibernate.search.mapper.orm.scope.SearchScope;
+import org.hibernate.search.mapper.orm.session.SearchSession;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.test.util.AopTestUtils;
+import org.springframework.test.util.ReflectionTestUtils;
 
 public class FullTextSearcherTest extends BaseDaoTestCase {
 
   @Autowired private FullTextSearcherImpl fts;
   @Autowired private LuceneSearchTermListFactory termListFactory;
+  @Autowired private SearchManager searchManager;
+  @Autowired private TextSearchDao textSearchDao;
+
+  @Test
+  void communalFolderIsACandidateButMatchingPrivatePiDocumentIsExcluded() throws IOException {
+    User pi = createAndSaveAPi();
+    User member = createAndSaveRandomUser();
+    initialiseContentWithEmptyContent(pi, member);
+    Group group = createGroup("Candidate search " + getRandomName(8), pi);
+    addUsersToGroup(pi, group, member);
+    Folder sharedFolder = folderDao.getSharedFolderForGroup(group);
+    String searchTerm = sharedFolder.getName();
+
+    logoutAndLoginAs(pi);
+    StructuredDocument privateDocument = createBasicDocumentInRootFolderWithText(pi, "Private");
+    assertTrue(recordMgr.renameRecord(searchTerm, privateDocument.getId(), pi));
+    logoutAndLoginAs(member);
+    StructuredDocument memberDocument = createBasicDocumentInRootFolderWithText(member, "Mine");
+    assertTrue(recordMgr.renameRecord(searchTerm, memberDocument.getId(), member));
+    flushToSearchIndices();
+
+    LuceneSrchCfg config = workspaceSearchConfig(createSimpleGeneralSearchCfg(searchTerm), member);
+
+    assertThat(fts.getElnHibernateList(config))
+        .containsExactlyInAnyOrder(sharedFolder, memberDocument);
+  }
+
+  @Test
+  void communalFolderScoresTheSameAsOwnRecordsAtTheCandidateCap() throws IOException {
+    User pi = createAndSaveAPi();
+    User member = createAndSaveRandomUser();
+    initialiseContentWithEmptyContent(pi, member);
+    Group group = createGroup("Candidate score " + getRandomName(8), pi);
+    addUsersToGroup(pi, group, member);
+    Folder sharedFolder = folderDao.getSharedFolderForGroup(group);
+    logoutAndLoginAs(member);
+    StructuredDocument memberDocument = createBasicDocumentInRootFolderWithText(member, "Mine");
+    flushToSearchIndices();
+
+    // A creation-date range scores every match equally, so only eligibility could separate them.
+    String yesterday = Instant.now().minus(1, ChronoUnit.DAYS).toString();
+    LuceneSrchCfg config =
+        workspaceSearchConfig(createSimpleCreationDateSearchCfg(yesterday + ";"), member);
+    SearchSession session = Search.session(sessionFactory.getCurrentSession());
+    SearchScope<BaseRecord> scope = session.scope(List.of(Folder.class, StructuredDocument.class));
+    Map<Long, Float> scores =
+        session
+            .search(scope)
+            .select(f -> f.composite().from(f.id(Long.class), f.score()).as(Map::entry))
+            .where(new RSQueryBuilder().getSearchPredicate(scope, config))
+            .fetchAllHits()
+            .stream()
+            .collect(toMap(Map.Entry::getKey, Map.Entry::getValue));
+
+    assertThat(scores).containsKeys(sharedFolder.getId(), memberDocument.getId());
+    assertEquals(scores.get(memberDocument.getId()), scores.get(sharedFolder.getId()));
+  }
+
+  /** Captures the config Workspace search hands to the searcher, with the user's eligibility. */
+  private LuceneSrchCfg workspaceSearchConfig(WorkspaceListingConfig input, User user)
+      throws IOException {
+    SearchManager target = AopTestUtils.getUltimateTargetObject(searchManager);
+    TextSearchDao recordingDao = mock(TextSearchDao.class, delegatesTo(textSearchDao));
+    ReflectionTestUtils.setField(target, "textSearchDao", recordingDao);
+    try {
+      searchManager.searchWorkspaceRecords(input, user);
+    } finally {
+      ReflectionTestUtils.setField(target, "textSearchDao", textSearchDao);
+    }
+    ArgumentCaptor<SearchConfig> config = ArgumentCaptor.forClass(SearchConfig.class);
+    verify(recordingDao).getSearchedElnResults(config.capture());
+    return new LuceneSrchCfg(config.getValue(), termListFactory);
+  }
 
   @Test
   public void testRepaginationOfResults() {
