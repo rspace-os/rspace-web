@@ -503,6 +503,7 @@ public class RecordSharingManagerImpl implements RecordSharingManager {
                   ConstraintPermissionResolver.populatePermssion(
                       new ConstraintBasedPermission(), singleIdPermission);
               single.setIdConstraint(new IdConstraint(originalId));
+              single.setEnabled(p.isEnabled());
               userOrGroup.addPermission(single);
             }
           }
