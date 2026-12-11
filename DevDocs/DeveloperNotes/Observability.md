@@ -147,9 +147,11 @@ Set `max_request_body_size: 524288` under the browser receiver's
 `protocols.http` configuration, as in `docker/dev/otel/otel-collector-config.yaml`.
 Apache rejects oversized declared lengths with 413; the Collector also bounds
 chunked bodies and returns 400 when they exceed the limit. `LimitRequestBody`
-does not enforce this limit for proxied requests. The browser sends at most 128
-spans per trace export (about 215 KB of JSON for full-timing request spans) to
-stay under it. The proxy also drops `Set-Cookie` and `WWW-Authenticate` from
+does not enforce this limit for proxied requests. The browser exports traces
+every second, at most 32 spans at a time (about 54 KB of JSON for full-timing
+request spans). That keeps each body inside the 60 KB the exporter allows for
+`keepalive` requests, which are the only ones that survive the page closing, and
+far under the route's limit. The proxy also drops `Set-Cookie` and `WWW-Authenticate` from
 Collector responses, which share the RSpace origin.
 
 These method and content-type checks are not authentication. The public route
