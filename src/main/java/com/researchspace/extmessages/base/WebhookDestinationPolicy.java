@@ -20,6 +20,7 @@ import java.util.Objects;
 public final class WebhookDestinationPolicy {
 
   private static final String WILDCARD = "*.";
+  private static final int MAX_PORT = 65535;
 
   private record Origin(String scheme, String host, int port, boolean wildcard) {
     boolean matches(String otherScheme, String otherHost, int otherPort) {
@@ -41,9 +42,9 @@ public final class WebhookDestinationPolicy {
    *
    * @param propertyName the deployment property the value came from, named in errors
    * @param allowedOrigins comma-separated {@code scheme://host[:port]} entries; blank allows none
-   * @throws IllegalStateException if an entry has no host, has more than an origin (a path, query
-   *     or user info), or a wildcard covers a public suffix or an IP address, so the configuration
-   *     stops startup
+   * @throws IllegalStateException if an entry has no host, a scheme other than http or https, a
+   *     port outside 1-65535, more than an origin (a path, query or user info), or a wildcard
+   *     covering a public suffix or an IP address, so the configuration stops startup
    */
   public static WebhookDestinationPolicy parse(String propertyName, String allowedOrigins) {
     List<Origin> origins = new ArrayList<>();
@@ -86,8 +87,12 @@ public final class WebhookDestinationPolicy {
         || !(path == null || path.isEmpty() || "/".equals(path))) {
       throw invalid;
     }
-    // anything else malformed (scheme, port, host name) can never match a real URL: it fails closed
+    // the sender only speaks HTTP: any other scheme or port could match a URL it cannot send to
     String scheme = Objects.toString(uri.getScheme(), "").toLowerCase(Locale.ROOT);
+    if (defaultPort(scheme) == -1
+        || (uri.getPort() != -1 && (uri.getPort() < 1 || uri.getPort() > MAX_PORT))) {
+      throw invalid;
+    }
     String host = normaliseHost(uri.getHost());
     if (wildcard && !isWildcardableDomain(host)) {
       throw invalid;

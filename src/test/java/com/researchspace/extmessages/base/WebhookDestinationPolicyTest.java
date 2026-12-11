@@ -56,7 +56,10 @@ class WebhookDestinationPolicyTest {
         "https://hooks.slack.com/services/T",
         "https://hooks.slack.com?team=T",
         "https://hooks.slack.com#x",
-        "https://user@hooks.slack.com"
+        "https://user@hooks.slack.com",
+        "ftp://hooks.slack.com",
+        "https://hooks.slack.com:0",
+        "https://hooks.slack.com:65536"
       })
   void malformedEntryStopsStartup(String entry) {
     assertThrows(
