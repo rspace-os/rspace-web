@@ -18,6 +18,10 @@ public class OmeroJsonTestMother {
   public static String fakeLoginResponseJsonResource =
       "TestResources/omero_json_responses/fake_login_response.json";
   public static String fakeLoginResponseJson = makeDataJson(fakeLoginResponseJsonResource);
+  public static String fakeLoginResponseNoUserIdJsonResource =
+      "TestResources/omero_json_responses/fake_login_response_no_user_id.json";
+  public static String fakeLoginResponseNoUserIdJson =
+      makeDataJson(fakeLoginResponseNoUserIdJsonResource);
   public static String projectsJsonResource = "TestResources/omero_json_responses/projects.json";
   public static String projectsJson = makeDataJson(projectsJsonResource);
   public static String projectJsonResource = "TestResources/omero_json_responses/project.json";

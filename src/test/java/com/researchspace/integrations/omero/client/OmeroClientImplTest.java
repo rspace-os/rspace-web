@@ -3,6 +3,7 @@ package com.researchspace.integrations.omero.client;
 import static com.researchspace.webapp.integrations.omero.OmeroJsonTestMother.datasetJson;
 import static com.researchspace.webapp.integrations.omero.OmeroJsonTestMother.datasetsForProjectJson;
 import static com.researchspace.webapp.integrations.omero.OmeroJsonTestMother.fakeLoginResponseJson;
+import static com.researchspace.webapp.integrations.omero.OmeroJsonTestMother.fakeLoginResponseNoUserIdJson;
 import static com.researchspace.webapp.integrations.omero.OmeroJsonTestMother.imagesForDatasetJson;
 import static com.researchspace.webapp.integrations.omero.OmeroJsonTestMother.imagesThumbNailsJson;
 import static com.researchspace.webapp.integrations.omero.OmeroJsonTestMother.imagesThumbNailsRun422Part1Json;
@@ -22,6 +23,8 @@ import static com.researchspace.webapp.integrations.omero.OmeroJsonTestMother.ur
 import static com.researchspace.webapp.integrations.omero.OmeroJsonTestMother.versionJson;
 import static com.researchspace.webapp.integrations.omero.OmeroJsonTestMother.wellsForPlateJson;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import com.researchspace.integrations.omero.model.DataSetRSpaceView;
 import com.researchspace.integrations.omero.model.ImageRSpaceView;
@@ -32,19 +35,88 @@ import com.researchspace.integrations.omero.model.ProjectRSpaceView;
 import com.researchspace.integrations.omero.model.ScreenRSpaceView;
 import com.researchspace.integrations.omero.model.WellRSpaceView;
 import com.researchspace.testutils.StubHttpServer;
+import com.researchspace.webapp.integrations.omero.JSONClient;
+import jakarta.json.Json;
+import jakarta.json.JsonReader;
+import jakarta.json.JsonString;
+import jakarta.json.JsonValue;
 import java.io.IOException;
+import java.io.StringReader;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import lombok.SneakyThrows;
+import org.apache.http.HttpException;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.test.util.ReflectionTestUtils;
 
 public class OmeroClientImplTest {
+  private static final String CREDENTIALS = "public_,_public";
+  private static final String RENDER_LARGE_1884838 = "/webgateway/render_thumbnail/1884838/800/";
+  private static final String JPEG_URI = "data:image/jpeg;base64,YWJuYm5ibg==";
+
   private static StubHttpServer mockServer;
   private static String baseUrl;
-  private OmeroClientImpl omeroClient = new OmeroClientImpl();
+  private final MutableClock clock = new MutableClock();
+  private final AtomicInteger clientsClosed = new AtomicInteger();
+  private OmeroClientImpl omeroClient = newOmeroClient(10_000);
+
+  /** A clock tests can move forward. */
+  private static class MutableClock extends Clock {
+    private Instant now = Instant.parse("2026-01-01T00:00:00Z");
+
+    void advance(Duration duration) {
+      now = now.plus(duration);
+    }
+
+    @Override
+    public ZoneId getZone() {
+      return ZoneOffset.UTC;
+    }
+
+    @Override
+    public Clock withZone(ZoneId zone) {
+      return this;
+    }
+
+    @Override
+    public Instant instant() {
+      return now;
+    }
+  }
+
+  // counts close() on every JSONClient the client under test creates
+  private OmeroClientImpl newOmeroClient(int cacheSize) {
+    return new OmeroClientImpl(cacheSize, cacheSize, cacheSize, 5000, 60000, clock) {
+      @Override
+      JSONClient newJsonClient() {
+        return new JSONClient(baseUrl) {
+          @Override
+          public void close() {
+            clientsClosed.incrementAndGet();
+            super.close();
+          }
+        };
+      }
+    };
+  }
 
   @BeforeAll
   public static void startServer() throws IOException {
@@ -71,14 +143,43 @@ public class OmeroClientImplTest {
   @SneakyThrows
   @BeforeEach
   public void setUp() {
-    ReflectionTestUtils.setField(omeroClient, "omeroApiUrl", baseUrl);
-    ReflectionTestUtils.setField(omeroClient, "omeroServerName", "omero");
+    configure(omeroClient);
+    stubDiscovery();
+    mockServer.post("/api/v0/login/").respond(fakeLoginResponseJson);
+  }
+
+  private void configure(OmeroClientImpl client) {
+    ReflectionTestUtils.setField(client, "omeroApiUrl", baseUrl);
+    ReflectionTestUtils.setField(client, "omeroServerName", "omero");
+  }
+
+  /** Drops every stub, then stubs the calls made before login. */
+  private void stubDiscovery() {
     mockServer.reset();
     mockServer.get("/api").respond(withPort(versionJson));
     mockServer.get("/api/v0").respond(withPort(urlsJson));
     mockServer.get("/api/v0/servers/").respond(serversJson);
     mockServer.get("/api/v0/token/").respond(tokenJson);
-    mockServer.post("/api/v0/login/").respond(fakeLoginResponseJson);
+  }
+
+  private void stubDataset51() {
+    mockServer.get("/api/v0/m/datasets/51").respond(withPort(datasetJson));
+    mockServer
+        .get("/api/v0/m/datasets/51/images/")
+        .query("offset", "0")
+        .respond(imagesForDatasetJson);
+  }
+
+  private static Map<Long, String> expectedThumbnails() {
+    Map<Long, String> expected = new HashMap<>();
+    try (JsonReader reader = Json.createReader(new StringReader(imagesThumbNailsJson))) {
+      for (Map.Entry<String, JsonValue> entry : reader.readObject().entrySet()) {
+        if (entry.getValue() instanceof JsonString) {
+          expected.put(Long.parseLong(entry.getKey()), ((JsonString) entry.getValue()).getString());
+        }
+      }
+    }
+    return expected;
   }
 
   @SneakyThrows
@@ -90,7 +191,7 @@ public class OmeroClientImplTest {
         .query("offset", "0")
         .respond(projectsJson);
     List<? extends OmeroRSpaceView> projects =
-        omeroClient.getProjectsAndScreens("public_,_public", "Projects");
+        omeroClient.getProjectsAndScreens(CREDENTIALS, "Projects");
     assertEquals(113, projects.size());
     ProjectRSpaceView aProject = (ProjectRSpaceView) projects.get(0);
     assertEquals("idr0018-neff-histopathology/experimentA", aProject.getName());
@@ -111,7 +212,7 @@ public class OmeroClientImplTest {
         .query("offset", "0")
         .respond(screensJson);
     List<? extends OmeroRSpaceView> screens =
-        omeroClient.getProjectsAndScreens("public_,_public", "Screens");
+        omeroClient.getProjectsAndScreens(CREDENTIALS, "Screens");
     assertEquals(97, screens.size());
     ScreenRSpaceView aScreen = (ScreenRSpaceView) screens.get(0);
     assertEquals("idr0001-graml-sysgro/screenA", aScreen.getName());
@@ -137,7 +238,7 @@ public class OmeroClientImplTest {
         .query("id", "51")
         .query("page", "0")
         .respond(datasetsForProjectJson);
-    List<DataSetRSpaceView> datasets = omeroClient.getDataSets("public_,_public", 51L);
+    List<DataSetRSpaceView> datasets = omeroClient.getDataSets(CREDENTIALS, 51L);
     DataSetRSpaceView aDataSet = datasets.get(0);
     assertEquals("CDK5RAP2-C", aDataSet.getName());
     assertEquals("", aDataSet.getDescription());
@@ -153,7 +254,7 @@ public class OmeroClientImplTest {
         .query("id", "51")
         .query("page", "0")
         .respond(platesForScreenJson);
-    List<PlateRSpaceView> plates = omeroClient.getPlates("public_,_public", 51L);
+    List<PlateRSpaceView> plates = omeroClient.getPlates(CREDENTIALS, 51L);
     PlateRSpaceView aPlate = plates.get(0);
     assertEquals("DTT p1", aPlate.getName());
     assertEquals("", aPlate.getDescription());
@@ -171,8 +272,7 @@ public class OmeroClientImplTest {
         .query("offset", "0")
         .respond(plateAcquisitionsJson);
 
-    List<PlateAcquisitionRSpaceView> plates =
-        omeroClient.getPlateAcquisitions("public_,_public", 422L);
+    List<PlateAcquisitionRSpaceView> plates = omeroClient.getPlateAcquisitions(CREDENTIALS, 422L);
     PlateAcquisitionRSpaceView aPlateAcquisition = plates.get(0);
     assertEquals("Run 422", aPlateAcquisition.getName());
     assertEquals("", aPlateAcquisition.getDescription());
@@ -194,7 +294,7 @@ public class OmeroClientImplTest {
         .get("/webclient/api/annotations/")
         .query("screen", "102")
         .respond(screenAnnotationsJson);
-    List<String> annotations = omeroClient.getAnnotations("public_,_public", 102L, "screen");
+    List<String> annotations = omeroClient.getAnnotations(CREDENTIALS, 102L, "screen");
     assertEquals(18, annotations.size());
     List<String> expected =
         List.of(
@@ -240,7 +340,7 @@ public class OmeroClientImplTest {
             "1884830", "1884831", "1884832", "1884833", "1884834", "1884835", "1884836", "1884837",
             "1884838", "1884839")
         .respond(imagesThumbNailsJson);
-    List<ImageRSpaceView> images = omeroClient.getImages("public_,_public", 51L, false);
+    List<ImageRSpaceView> images = omeroClient.getImages(CREDENTIALS, 51L, false);
     ImageRSpaceView anImage = images.get(0);
     assertEquals("Centrin_PCNT_Cep215_20110506_Fri-1545_0_SIR_PRJ.dv", anImage.getName());
     assertEquals(
@@ -256,8 +356,11 @@ public class OmeroClientImplTest {
   public void testGetImage() {
     byte[] fakeRenderedImage = new String("abnbnbn").getBytes();
     mockServer.get("/api/v0/m/images/1884838").respond(singleImageJson);
-    mockServer.get("/webgateway/render_thumbnail/1884838/400/").respond(fakeRenderedImage);
-    ImageRSpaceView anImage = omeroClient.getImage("public_,_public", 1884838L, 51L, false);
+    mockServer
+        .get("/webgateway/render_thumbnail/1884838/400/")
+        .contentType("image/jpeg")
+        .respond(fakeRenderedImage);
+    ImageRSpaceView anImage = omeroClient.getImage(CREDENTIALS, 1884838L, 51L, false);
     assertEquals("siControl_N20_Cep215_I_20110411_Mon-1503_0_SIR_PRJ.dv", anImage.getName());
     assertEquals(1884838, anImage.getId().longValue());
     assertEquals("data:image/jpeg;base64,YWJuYm5ibg==", anImage.getBase64ThumbnailData());
@@ -279,7 +382,7 @@ public class OmeroClientImplTest {
         .get("/webclient/get_thumbnails/")
         .query("id", "179712")
         .respond(imagesThumbNailsRun422Part2Json);
-    List<WellRSpaceView> wells = omeroClient.getWells("public_,_public", 422L, 422L, false, 0);
+    List<WellRSpaceView> wells = omeroClient.getWells(CREDENTIALS, 422L, 422L, false, 0);
     WellRSpaceView aWell = wells.get(0);
     ImageRSpaceView wellImage = (ImageRSpaceView) aWell.getChildren().get(0).getChildren().get(0);
     assertEquals("plate1_1_013 [Well 1, Field 1 (Spot 1)]", wellImage.getName());
@@ -287,5 +390,259 @@ public class OmeroClientImplTest {
     assertEquals("0", aWell.getRow());
     assertEquals(67070, aWell.getId().longValue());
     assertEquals(96, wells.size());
+  }
+
+  private void stubImage1884838AndRender(String renderBody) {
+    mockServer.get("/api/v0/m/images/1884838").respond(singleImageJson);
+    mockServer
+        .get(RENDER_LARGE_1884838)
+        .once()
+        .contentType("image/jpeg")
+        .respond(renderBody.getBytes());
+  }
+
+  @Test
+  public void repeatLargeImageViewIsServedFromCache() {
+    stubImage1884838AndRender("abnbnbn");
+    ImageRSpaceView first = omeroClient.getImage(CREDENTIALS, 1884838L, 51L, true);
+    ImageRSpaceView second = omeroClient.getImage(CREDENTIALS, 1884838L, 51L, true);
+    assertEquals(JPEG_URI, first.getBase64ThumbnailData());
+    assertEquals(JPEG_URI, second.getBase64ThumbnailData());
+    assertEquals(1, mockServer.requestCount(RENDER_LARGE_1884838));
+  }
+
+  @Test
+  public void cachedThumbnailExpiresAfterOneHour() {
+    stubImage1884838AndRender("abnbnbn");
+    omeroClient.getImage(CREDENTIALS, 1884838L, 51L, true);
+    clock.advance(Duration.ofMinutes(61));
+    mockServer.get(RENDER_LARGE_1884838).contentType("image/jpeg").respond("newer");
+    ImageRSpaceView afterExpiry = omeroClient.getImage(CREDENTIALS, 1884838L, 51L, true);
+    assertEquals(2, mockServer.requestCount(RENDER_LARGE_1884838));
+    assertEquals("data:image/jpeg;base64,bmV3ZXI=", afterExpiry.getBase64ThumbnailData());
+  }
+
+  @Test
+  public void usersWithDifferentRenderingGetTheirOwnThumbnail() {
+    stubDiscovery();
+    // the stub cannot match on the POST body, so the logins are served in call order
+    mockServer.post("/api/v0/login/").once().respond(loginAs(2));
+    mockServer.post("/api/v0/login/").once().respond(loginAs(3));
+    mockServer.post("/api/v0/login/").once().respond(loginAs(2));
+    mockServer.post("/api/v0/login/").once().respond(loginAs(3));
+    stubImage1884838AndRender("abnbnbn");
+    mockServer.get(RENDER_LARGE_1884838).once().contentType("image/jpeg").respond("other");
+
+    assertEquals(JPEG_URI, getLargeImageThumbnail("user2_,_pw"));
+    assertEquals("data:image/jpeg;base64,b3RoZXI=", getLargeImageThumbnail("user3_,_pw"));
+    // both now come from the cache
+    assertEquals(JPEG_URI, getLargeImageThumbnail("user2_,_pw"));
+    assertEquals("data:image/jpeg;base64,b3RoZXI=", getLargeImageThumbnail("user3_,_pw"));
+    assertEquals(2, mockServer.requestCount(RENDER_LARGE_1884838));
+  }
+
+  private static String loginAs(long omeroUserId) {
+    return "{\"success\": true, \"eventContext\": {\"userId\": " + omeroUserId + "}}";
+  }
+
+  private String getLargeImageThumbnail(String credentials) {
+    return omeroClient.getImage(credentials, 1884838L, 51L, true).getBase64ThumbnailData();
+  }
+
+  @Test
+  public void revokedAccessAfterCacheHitThrowsWithoutThumbnailFetch() {
+    mockServer.get("/api/v0/m/images/1884838").once().respond(singleImageJson);
+    mockServer
+        .get(RENDER_LARGE_1884838)
+        .once()
+        .contentType("image/jpeg")
+        .respond("abnbnbn".getBytes());
+    omeroClient.getImage(CREDENTIALS, 1884838L, 51L, true);
+    mockServer
+        .get("/api/v0/m/images/1884838")
+        .status(404)
+        .respond("{\"message\": \"Image 1884838 not found\"}");
+
+    assertThrows(
+        IllegalArgumentException.class,
+        () -> omeroClient.getImage(CREDENTIALS, 1884838L, 51L, true));
+    assertEquals(1, mockServer.requestCount(RENDER_LARGE_1884838));
+  }
+
+  @Test
+  public void imageWithoutDataThrows() {
+    mockServer.get("/api/v0/m/images/1884838").respond("{}");
+    assertThrows(
+        IllegalArgumentException.class,
+        () -> omeroClient.getImage(CREDENTIALS, 1884838L, 51L, true));
+    assertEquals(0, mockServer.requestCount(RENDER_LARGE_1884838));
+  }
+
+  @ParameterizedTest
+  @CsvSource({"500,image/jpeg", "200,text/html", "200,application/json"})
+  public void unusableRenderIsNotCached(int status, String contentType) {
+    mockServer.get("/api/v0/m/images/1884838").respond(singleImageJson);
+    mockServer
+        .get(RENDER_LARGE_1884838)
+        .once()
+        .status(status)
+        .contentType(contentType)
+        .respond("<html>login</html>");
+    mockServer.get(RENDER_LARGE_1884838).contentType("image/jpeg").respond("abnbnbn".getBytes());
+
+    assertNull(getLargeImageThumbnail(CREDENTIALS));
+    assertEquals(JPEG_URI, getLargeImageThumbnail(CREDENTIALS));
+  }
+
+  @ParameterizedTest
+  @CsvSource({"500,application/json", "200,text/html"})
+  public void failedOrHtmlBatchIsNotCached(int status, String contentType) {
+    stubDataset51();
+    mockServer
+        .get("/webclient/get_thumbnails/")
+        .once()
+        .status(status)
+        .contentType(contentType)
+        .respond("<html>login</html>");
+    mockServer.get("/webclient/get_thumbnails/").respond(imagesThumbNailsJson);
+
+    assertNull(omeroClient.getImages(CREDENTIALS, 51L, false).get(0).getBase64ThumbnailData());
+    assertEquals(
+        expectedThumbnails().get(1884807L),
+        omeroClient.getImages(CREDENTIALS, 51L, false).get(0).getBase64ThumbnailData());
+  }
+
+  @Test
+  public void failedLoginThrowsAndCachesNothing() {
+    stubDiscovery();
+    mockServer.post("/api/v0/login/").status(403).respond("{}");
+    mockServer.get("/api/v0/m/images/1884838").respond(singleImageJson);
+    assertThrows(
+        IllegalStateException.class, () -> omeroClient.getImage(CREDENTIALS, 1884838L, 51L, true));
+    assertEquals(0, mockServer.requestCount("/api/v0/m/images/1884838"));
+    assertEquals(1, clientsClosed.get());
+  }
+
+  @Test
+  public void loginWithoutUserIdThrows() {
+    stubDiscovery();
+    mockServer.post("/api/v0/login/").respond(fakeLoginResponseNoUserIdJson);
+    assertThrows(
+        IllegalStateException.class, () -> omeroClient.getImage(CREDENTIALS, 1884838L, 51L, true));
+    assertEquals(1, clientsClosed.get());
+  }
+
+  @Test
+  public void clientClosedForUnknownServer() {
+    ReflectionTestUtils.setField(omeroClient, "omeroServerName", "not-configured");
+    assertThrows(
+        IllegalStateException.class,
+        () -> omeroClient.getProjectsAndScreens(CREDENTIALS, "Projects"));
+    assertEquals(1, clientsClosed.get());
+  }
+
+  @Test
+  public void clientClosedWhenACallFails() {
+    mockServer.get("/api/v0/m/projects/51").respond(projectJson);
+    mockServer.get("/webclient/api/datasets/").status(500).respond("{}");
+    assertThrows(HttpException.class, () -> omeroClient.getDataSets(CREDENTIALS, 51L));
+    assertEquals(1, clientsClosed.get());
+  }
+
+  @Test
+  public void clientClosedAfterNormalCall() {
+    mockServer
+        .get("/webclient/api/annotations/")
+        .query("screen", "102")
+        .respond(screenAnnotationsJson);
+    omeroClient.getAnnotations(CREDENTIALS, 102L, "screen");
+    assertEquals(1, clientsClosed.get());
+  }
+
+  @Test
+  public void concurrentListingsFillCacheWithoutErrors() throws Exception {
+    // smaller than the dataset, so threads evict each other's entries as they fill the cache
+    OmeroClientImpl smallCacheClient = newOmeroClient(20);
+    configure(smallCacheClient);
+    stubDataset51();
+    mockServer.get("/webclient/get_thumbnails/").respond(imagesThumbNailsJson);
+    Map<Long, String> expected = expectedThumbnails();
+
+    ExecutorService pool = Executors.newFixedThreadPool(8);
+    try {
+      List<Future<?>> results = new ArrayList<>();
+      for (int thread = 0; thread < 8; thread++) {
+        Callable<Void> listTwentyTimes =
+            () -> {
+              for (int i = 0; i < 20; i++) {
+                for (ImageRSpaceView image : smallCacheClient.getImages(CREDENTIALS, 51L, false)) {
+                  assertEquals(expected.get(image.getId()), image.getBase64ThumbnailData());
+                }
+              }
+              return null;
+            };
+        results.add(pool.submit(listTwentyTimes));
+      }
+      for (Future<?> result : results) {
+        result.get(2, TimeUnit.MINUTES);
+      }
+    } finally {
+      pool.shutdownNow();
+    }
+    assertEquals(160, clientsClosed.get());
+  }
+
+  @Test
+  public void loginMakesFiveCallsBeforeWork() {
+    mockServer
+        .get("/api/v0/m/projects/")
+        .query("childCount", "true")
+        .query("offset", "0")
+        .respond(projectsJson);
+    omeroClient.getProjectsAndScreens(CREDENTIALS, "Projects");
+    assertEquals(1, mockServer.requestCount("/api"));
+    assertEquals(1, mockServer.requestCount("/api/v0"));
+    assertEquals(1, mockServer.requestCount("/api/v0/servers/"));
+    assertEquals(1, mockServer.requestCount("/api/v0/token/"));
+    assertEquals(1, mockServer.requestCount("/api/v0/login/"));
+  }
+
+  @Test
+  public void repeatLargeDatasetViewMakesNoRenderCalls() {
+    List<String> paths = stubSixtyImageDataset();
+    omeroClient.getImages(CREDENTIALS, 51L, true);
+    assertEquals(67, totalRequests(paths)); // 5 discovery and login, dataset, listing, 60 renders
+    omeroClient.getImages(CREDENTIALS, 51L, true);
+    assertEquals(67 + 7, totalRequests(paths));
+  }
+
+  /** Dataset 51 listing 60 images, each with a large render; returns every path requested. */
+  private List<String> stubSixtyImageDataset() {
+    List<String> paths =
+        new ArrayList<>(
+            List.of(
+                "/api",
+                "/api/v0",
+                "/api/v0/servers/",
+                "/api/v0/token/",
+                "/api/v0/login/",
+                "/api/v0/m/datasets/51",
+                "/api/v0/m/datasets/51/images/"));
+    StringBuilder images = new StringBuilder();
+    for (int id = 1; id <= 60; id++) {
+      images.append(id == 1 ? "" : ",").append("{\"@id\": ").append(id).append("}");
+      String render = "/webgateway/render_thumbnail/" + id + "/800/";
+      mockServer.get(render).contentType("image/jpeg").respond("jpeg" + id);
+      paths.add(render);
+    }
+    mockServer.get("/api/v0/m/datasets/51").respond(withPort(datasetJson));
+    mockServer
+        .get("/api/v0/m/datasets/51/images/")
+        .respond("{\"data\": [" + images + "], \"meta\": {\"totalCount\": 60}}");
+    return paths;
+  }
+
+  private static int totalRequests(List<String> paths) {
+    return paths.stream().mapToInt(mockServer::requestCount).sum();
   }
 }
