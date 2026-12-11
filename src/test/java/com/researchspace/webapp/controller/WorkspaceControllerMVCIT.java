@@ -593,6 +593,39 @@ public class WorkspaceControllerMVCIT extends MVCTestBase {
     }
   }
 
+  @Test
+  public void shareWithAnonymousUserShouldBeRejectedWhenPublicSharingIsDisabled() throws Exception {
+    GroupSetUp gs = setUpDocumentGroupForPIUserAndShareRecord(false);
+    User anonymous = userMgr.getUserByUsername(RecordGroupSharing.ANONYMOUS_USER);
+    ShareConfigElement anonymousShare = new ShareConfigElement();
+    anonymousShare.setUserId(anonymous.getId());
+    anonymousShare.setOperation("read");
+    ShareConfigCommand shareConfigCommand =
+        new ShareConfigCommand(
+            new Long[] {gs.structuredDocument.getId()},
+            new ShareConfigElement[] {anonymousShare},
+            false);
+    String previousPublicSharingValue =
+        sysPropMgr.findByName(SystemPropertyName.PUBLIC_SHARING).getValue();
+    try {
+      sysPropMgr.save(
+          SystemPropertyName.PUBLIC_SHARING, HierarchicalPermission.DENIED, getSysAdminUser());
+      RSpaceTestUtils.logoutCurrUserAndLoginAs(piUser.getUsername(), TESTPASSWD);
+      AjaxReturnObject<SharingResult> result =
+          workspaceController.shareRecord(
+              shareConfigCommand, new MockPrincipal(piUser.getUsername()));
+
+      assertThat(result.getData().getSharedIds()).isEmpty();
+      assertThat(result.getErrorMsg().getErrorMessages())
+          .containsExactly(workspaceController.getText("publishIsDisabled.disabledNotice"));
+      assertThat(recShareMgr.getRecordSharingInfo(gs.structuredDocument.getId())).isEmpty();
+      assertThat(recordMgr.get(gs.structuredDocument.getId()).getSharingACL().getAcl())
+          .doesNotContain(RecordGroupSharing.ANONYMOUS_USER);
+    } finally {
+      restorePublicSharing(previousPublicSharingValue);
+    }
+  }
+
   private ShareConfigCommand createPublishCommand(Long recordId) {
     ShareConfigElement existingAnonymousShareConfig = new ShareConfigElement();
     existingAnonymousShareConfig.setPublicationSummary("summary");
