@@ -1,6 +1,10 @@
 package com.researchspace.webapp.integrations.omero;
 
 import static com.researchspace.service.IntegrationsHandler.OMERO_APP_NAME;
+import static com.researchspace.webapp.integrations.omero.OmeroJsonTestMother.serversJson;
+import static com.researchspace.webapp.integrations.omero.OmeroJsonTestMother.tokenJson;
+import static com.researchspace.webapp.integrations.omero.OmeroJsonTestMother.urlsJson;
+import static com.researchspace.webapp.integrations.omero.OmeroJsonTestMother.versionJson;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -19,16 +23,19 @@ import com.researchspace.service.JsonMessageSource;
 import com.researchspace.service.MessageSourceUtils;
 import com.researchspace.service.UserConnectionManager;
 import com.researchspace.service.UserManager;
+import com.researchspace.testutils.StubHttpServer;
 import com.researchspace.testutils.TestFactory;
 import com.researchspace.webapp.controller.IgnoreInLoggingInterceptor;
 import jakarta.json.Json;
 import jakarta.json.JsonObject;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
@@ -116,6 +123,46 @@ class OmeroAuthControllerTest {
     assertNothingStored();
     assertReportsFailure(mav, "rejected");
     verify(jsonClient).close();
+  }
+
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "{\"success\": true, \"eventContext\": {}}",
+        "{\"success\": false, \"eventContext\": {\"userId\": 2}}",
+        "{\"success\": true, \"eventContext\": {\"userId\": \"2\"}}"
+      })
+  void connectDoesNotStoreCredentialsForAnUnsuccessfulOrMalformedLogin(String loginResponse)
+      throws Exception {
+    StubHttpServer omero = new StubHttpServer();
+    try {
+      String port = String.valueOf(omero.getPort());
+      omero.get("/api").respond(versionJson.replace("__MOCKSERVER_PORT__", port));
+      omero.get("/api/v0").respond(urlsJson.replace("__MOCKSERVER_PORT__", port));
+      omero.get("/api/v0/servers/").respond(serversJson);
+      omero.get("/api/v0/token/").respond(tokenJson);
+      omero.post("/api/v0/login/").respond(loginResponse);
+      ReflectionTestUtils.setField(controller, "omeroServerName", "omero");
+      AtomicInteger closed = new AtomicInteger();
+      jsonClient =
+          new JSONClient(omero.getBaseUrl()) {
+            @Override
+            public void close() {
+              closed.incrementAndGet();
+              super.close();
+            }
+          };
+
+      ModelAndView mav = controller.connect(new OmeroUser("omerouser", "omeropassword"));
+
+      // the previous connection, if any, is left as it was
+      assertNothingStored();
+      assertReportsFailure(mav, "rejected");
+      assertEquals(1, closed.get());
+      assertEquals(1, omero.requestCount("/api/v0/login/"));
+    } finally {
+      omero.stop();
+    }
   }
 
   @Test

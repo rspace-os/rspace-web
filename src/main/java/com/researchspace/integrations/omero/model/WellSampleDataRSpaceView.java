@@ -30,9 +30,9 @@ public class WellSampleDataRSpaceView implements OmeroRSpaceView {
     JsonObject plateAcquisition = nullSafeGetObject(jsonWellSample, "PlateAcquisition");
     this.plateAcquisitionName =
         plateAcquisition != null ? nullSafeGetString(plateAcquisition, "Name") : "";
-    this.id = Long.valueOf(jsonWellSample.getInt("@id"));
+    this.id = jsonWellSample.getJsonNumber("@id").longValueExact();
     this.parentId = parentID;
-    Long imageID = Long.valueOf(jsonWellSample.getJsonObject("Image").getInt("@id"));
+    Long imageID = jsonWellSample.getJsonObject("Image").getJsonNumber("@id").longValueExact();
     JsonObject imageJson = fullImages.get(imageID);
     List<String> imageAnnotations =
         imagesAnnotationsMap.get(imageID) != null
@@ -51,12 +51,12 @@ public class WellSampleDataRSpaceView implements OmeroRSpaceView {
       JsonObject jsonWellSample, Map<Long, String> imageThumbnails, Long parentID) {
     this.name = nullSafeGetString(jsonWellSample, "Name");
     this.description = nullSafeGetString(jsonWellSample, "Description");
-    this.id = Long.valueOf(jsonWellSample.getInt("@id"));
+    this.id = jsonWellSample.getJsonNumber("@id").longValueExact();
     this.parentId = parentID;
     JsonObject plateAcquisition = nullSafeGetObject(jsonWellSample, "PlateAcquisition");
     this.plateAcquisitionName =
         plateAcquisition != null ? nullSafeGetString(plateAcquisition, "Name") : "";
-    Long imageID = Long.valueOf(jsonWellSample.getJsonObject("Image").getInt("@id"));
+    Long imageID = jsonWellSample.getJsonObject("Image").getJsonNumber("@id").longValueExact();
     imageRSpaceView =
         new ImageRSpaceView(
             jsonWellSample.getJsonObject("Image"),

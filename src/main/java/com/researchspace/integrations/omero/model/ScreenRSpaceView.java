@@ -20,7 +20,7 @@ public class ScreenRSpaceView implements OmeroRSpaceView {
   public ScreenRSpaceView(JsonObject jsonScreen, JSONClient jsonClient) {
     this.name = nullSafeGetString(jsonScreen, "Name");
     this.description = nullSafeGetString(jsonScreen, "Description");
-    this.id = Long.valueOf(jsonScreen.getInt("@id"));
+    this.id = jsonScreen.getJsonNumber("@id").longValueExact();
     this.childCounts = nullSafeGetInt(jsonScreen, "omero:childCount");
   }
 

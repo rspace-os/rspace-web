@@ -21,7 +21,7 @@ public class PlateRSpaceView implements OmeroRSpaceView {
   public PlateRSpaceView(JsonObject jsonPlate, JSONClient jsonClient, Long parentID) {
     this.name = nullSafeGetString(jsonPlate, "name");
     this.description = nullSafeGetString(jsonPlate, "Description");
-    this.id = Long.valueOf(jsonPlate.getInt("id"));
+    this.id = jsonPlate.getJsonNumber("id").longValueExact();
     this.parentId = parentID;
     this.childCounts = nullSafeGetInt(jsonPlate, "childCount");
   }

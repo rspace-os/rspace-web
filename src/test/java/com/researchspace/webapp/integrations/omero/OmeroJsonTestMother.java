@@ -2,8 +2,12 @@ package com.researchspace.webapp.integrations.omero;
 
 import static java.nio.file.Files.readString;
 
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayOutputStream;
 import java.net.URI;
 import java.nio.file.Path;
+import java.util.Base64;
+import javax.imageio.ImageIO;
 import lombok.SneakyThrows;
 
 public class OmeroJsonTestMother {
@@ -86,5 +90,23 @@ public class OmeroJsonTestMother {
     ClassLoader classLoader = OmeroJsonTestMother.class.getClassLoader();
     URI versionPath = classLoader.getResource(resource).toURI();
     return readString(Path.of(versionPath)).trim();
+  }
+
+  /** A real 2x2 JPEG of one colour, so different colours give different bytes. */
+  @SneakyThrows
+  public static byte[] tinyJpeg(int rgb) {
+    BufferedImage image = new BufferedImage(2, 2, BufferedImage.TYPE_INT_RGB);
+    for (int x = 0; x < 2; x++) {
+      for (int y = 0; y < 2; y++) {
+        image.setRGB(x, y, rgb);
+      }
+    }
+    ByteArrayOutputStream out = new ByteArrayOutputStream();
+    ImageIO.write(image, "jpg", out);
+    return out.toByteArray();
+  }
+
+  public static String jpegDataUri(byte[] jpeg) {
+    return JSONClient.JPEG_DATA_URI_PREFIX + Base64.getEncoder().encodeToString(jpeg);
   }
 }

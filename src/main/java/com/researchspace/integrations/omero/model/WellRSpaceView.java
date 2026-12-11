@@ -41,7 +41,7 @@ public class WellRSpaceView implements OmeroRSpaceView {
       Map<Long, List<String>> imagesAnnotationsMap) {
     this.name = nullSafeGetString(jsonWell, "Name");
     this.description = nullSafeGetString(jsonWell, "Description");
-    this.id = Long.valueOf(jsonWell.getInt("@id"));
+    this.id = jsonWell.getJsonNumber("@id").longValueExact();
     this.parentId = parentID;
     this.annotations = annotations;
     this.column = nullSafeGetNumberAsString(jsonWell, "Column");
@@ -61,7 +61,7 @@ public class WellRSpaceView implements OmeroRSpaceView {
       List<String> annotations) {
     this.name = nullSafeGetString(jsonWell, "Name");
     this.description = nullSafeGetString(jsonWell, "Description");
-    this.id = Long.valueOf(jsonWell.getInt("@id"));
+    this.id = jsonWell.getJsonNumber("@id").longValueExact();
     this.parentId = parentID;
     this.annotations = annotations;
     this.column = nullSafeGetNumberAsString(jsonWell, "Column");
