@@ -332,6 +332,21 @@ RS.tinymcePasteHandler = function() {
         return tinymce.activeEditor === editor && !editor.removed;
     }
 
+    /*
+     * The selection when the user pasted, or null if its nodes have since left the editor (for example,
+     * the content was replaced). A live Range follows edits around it, but would collapse to the
+     * nearest surviving node instead of failing, so the original boundary nodes are checked too.
+     */
+    function _keepPasteRange(editor) {
+        var range = editor.selection.getRng().cloneRange();
+        var start = range.startContainer;
+        var end = range.endContainer;
+        return function () {
+            var body = editor.getBody();
+            return body.contains(start) && body.contains(end) ? range : null;
+        };
+    }
+
     function _reportPasteNotInserted() {
         $().toastmessage('showToast', {
             text: RS.msg("legacyjs.ajax.failed", RS.msg("legacyjs.workspace.tinymcePaste.copyingContent"),
@@ -348,6 +363,8 @@ RS.tinymcePasteHandler = function() {
     function _pasteWithCopiedAttachments($html, $panels) {
         var editor = tinymce.activeEditor;
         var fieldId = getFieldIdFromTextFieldId(editor.id);
+        // The page blocker doesn't stop the selection moving inside the editor while the lookups run.
+        var getPasteRange = _keepPasteRange(editor);
         var $fragment = $('<div></div>', $html[0].ownerDocument).append($html);
 
         RS.blockPage(RS.msg("legacyjs.workspace.tinymcePaste.copyingElements"));
@@ -374,7 +391,9 @@ RS.tinymcePasteHandler = function() {
             });
         }).then(function (html) {
             RS.unblockPage();
-            if (_isStillActiveEditor(editor)) {
+            var pasteRange = _isStillActiveEditor(editor) ? getPasteRange() : null;
+            if (pasteRange) {
+                editor.selection.setRng(pasteRange);
                 editor.execCommand('mceInsertContent', false, html);
             } else {
                 _reportPasteNotInserted();

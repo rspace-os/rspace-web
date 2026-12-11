@@ -394,6 +394,47 @@ describe("tinymceRS_pasteHandler", () => {
       expect(inserted.innerHTML).toBe("foreign.pdfunknown.pdf");
     });
 
+    it("inserts at the paste position even if the selection moves while the lookup runs", async () => {
+      harness.editorBody.innerHTML = "<p>first second</p>";
+      const text = harness.editorBody.querySelector("p")?.firstChild as Text;
+      const pasteRange = document.createRange();
+      pasteRange.setStart(text, 5);
+      harness.activeEditor.selection.setRng(pasteRange);
+
+      expect(pasteHandler.processPastedContent("", copiedPanel("sample.pdf", download("/Streamfile/192")))).toBe(true);
+      const movedRange = document.createRange();
+      movedRange.setStart(text, 6);
+      movedRange.setEnd(text, 12);
+      harness.activeEditor.selection.setRng(movedRange);
+      respond("192");
+      await insertedContent();
+
+      const insertRange = harness.activeEditor.selection.getRng();
+      expect(insertRange.startContainer).toBe(text);
+      expect(insertRange.startOffset).toBe(5);
+      expect(insertRange.collapsed).toBe(true);
+    });
+
+    it("inserts nothing if the paste position was removed while the lookup ran", async () => {
+      const toastmessage = vi.fn();
+      Object.defineProperty(harness.$.fn, "toastmessage", { configurable: true, writable: true, value: toastmessage });
+      harness.editorBody.innerHTML = "<p>first</p>";
+      const pasteRange = document.createRange();
+      pasteRange.setStart(harness.editorBody.querySelector("p")?.firstChild as Text, 5);
+      harness.activeEditor.selection.setRng(pasteRange);
+
+      expect(pasteHandler.processPastedContent("", copiedPanel("sample.pdf", download("/Streamfile/192")))).toBe(true);
+      const detachedBody = document.createElement("div");
+      detachedBody.append(...harness.editorBody.childNodes);
+      harness.editorBody.innerHTML = "<p>replaced</p>";
+      respond("192");
+
+      await waitFor(() =>
+        expect(toastmessage).toHaveBeenCalledWith("showToast", expect.objectContaining({ type: "error" })),
+      );
+      expect(harness.execCommand).not.toHaveBeenCalled();
+    });
+
     it("inserts nothing if the receiving editor is no longer active", async () => {
       const toastmessage = vi.fn();
       Object.defineProperty(harness.$.fn, "toastmessage", { configurable: true, writable: true, value: toastmessage });

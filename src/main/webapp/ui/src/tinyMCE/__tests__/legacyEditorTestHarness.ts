@@ -31,6 +31,7 @@ export type LegacyEditorHarness = {
     id: string;
     execCommand: ReturnType<typeof vi.fn>;
     getBody: () => HTMLDivElement;
+    selection: { getRng: () => Range; setRng: (range: Range) => void };
   };
   editorBody: HTMLDivElement;
   execCommand: ReturnType<typeof vi.fn>;
@@ -129,10 +130,18 @@ export function bootstrapLegacyEditorHarness(): LegacyEditorHarness {
   const $ = getJQueryWindow().$;
   const execCommand = vi.fn();
   const editorBody = document.createElement("div");
+  let selectedRange = document.createRange();
+  selectedRange.setStart(editorBody, 0);
   const activeEditor = {
     id: "textFieldId_11",
     execCommand,
     getBody: () => editorBody,
+    selection: {
+      getRng: () => selectedRange,
+      setRng: (range: Range) => {
+        selectedRange = range;
+      },
+    },
   };
   const addFromGallery = vi.fn();
   const fileUpload = vi.fn();
