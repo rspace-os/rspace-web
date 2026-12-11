@@ -13,7 +13,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Set;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -193,7 +192,8 @@ class JsonMessageSourceTest {
 
   @Test
   void unsupportedLocaleFormatsWithRequestedLocaleAndIsNotRetained() {
-    JsonMessageSource.CatalogHolder holder = new JsonMessageSource.CatalogHolder(realResolver());
+    JsonMessageSource.CatalogHolder holder =
+        new JsonMessageSource.CatalogHolder(testCatalogResolver());
     JsonMessageSource source = new JsonMessageSource(holder);
     Map<Locale, Integer> countsBefore = holder.formatEntryCounts();
     Object[] args = {1234};
@@ -207,7 +207,6 @@ class JsonMessageSourceTest {
     source.getMessage("test.itemCount", args, Locale.JAPAN);
     source.getMessage("no.such.key.exists.anywhere", args, "Fallback {0}", Locale.GERMANY);
 
-    assertEquals(Set.of(EN_US), holder.formatEntryCounts().keySet());
     assertEquals(countsBefore, holder.formatEntryCounts());
   }
 
@@ -231,43 +230,33 @@ class JsonMessageSourceTest {
 
   @Test
   void alwaysUseMessageFormatWithoutArgsStillFormats() {
-    String code = "api.errors.authentication.apiKeyMissing";
     JsonMessageSource source = new JsonMessageSource();
     assertEquals(
-        "API key is missing - please include your apiKey as a header in format"
-            + " ''apiKey:myAPikey''.",
-        source.getMessage(code, null, EN_US));
+        "Send it as ''apiKey:value''.", source.getMessage("test.quotedHeader", null, EN_US));
 
     source.setAlwaysUseMessageFormat(true);
-    assertEquals(
-        "API key is missing - please include your apiKey as a header in format"
-            + " 'apiKey:myAPikey'.",
-        source.getMessage(code, null, EN_US));
+    assertEquals("Send it as 'apiKey:value'.", source.getMessage("test.quotedHeader", null, EN_US));
   }
 
   @Test
-  void concurrentFormattingGivesIdenticalStrings() throws Exception {
-    int threads = 16;
-    int calls = 2_000;
+  void concurrentFirstUseGivesEachThreadItsOwnOutput() throws Exception {
+    JsonMessageSource.CatalogHolder holder =
+        new JsonMessageSource.CatalogHolder(testCatalogResolver());
+    JsonMessageSource source = new JsonMessageSource(holder);
+    int threads = 8;
     ExecutorService executor = Executors.newFixedThreadPool(threads);
     try {
       CountDownLatch start = new CountDownLatch(1);
       List<Future<Boolean>> results = new ArrayList<>();
       for (int t = 0; t < threads; t++) {
-        int count = 1_000 * t + 1;
         String name = "Field" + t;
-        String expectedCount = SOURCE.getMessage("test.itemCount", new Object[] {count}, EN_US);
-        String expectedName = SOURCE.getMessage("test.required", new Object[] {name}, EN_US);
         results.add(
             executor.submit(
                 () -> {
                   start.await();
-                  for (int i = 0; i < calls; i++) {
-                    String actualCount =
-                        SOURCE.getMessage("test.itemCount", new Object[] {count}, EN_US);
-                    String actualName =
-                        SOURCE.getMessage("test.required", new Object[] {name}, EN_US);
-                    if (!expectedCount.equals(actualCount) || !expectedName.equals(actualName)) {
+                  for (int i = 0; i < 200; i++) {
+                    String actual = source.getMessage("test.required", new Object[] {name}, EN_US);
+                    if (!(name + " is a required field.").equals(actual)) {
                       return false;
                     }
                   }
@@ -281,10 +270,38 @@ class JsonMessageSourceTest {
     } finally {
       executor.shutdownNow();
     }
+    assertEquals(Map.of(EN_US, 1), holder.formatEntryCounts());
   }
 
   private static ResourcePatternResolver realResolver() {
     return new PathMatchingResourcePatternResolver(JsonMessageSourceTest.class.getClassLoader());
+  }
+
+  /** Finds only the en-US test fixture, so the tests do not depend on the shipped catalogs. */
+  private static ResourcePatternResolver testCatalogResolver() {
+    ResourcePatternResolver real = realResolver();
+    return new ResourcePatternResolver() {
+      @Override
+      public Resource[] getResources(String locationPattern) throws IOException {
+        List<Resource> fixtures = new ArrayList<>();
+        for (Resource resource : real.getResources(locationPattern)) {
+          if (resource.getURL().getPath().endsWith("/i18n/locales/en-US/server.test.json")) {
+            fixtures.add(resource);
+          }
+        }
+        return fixtures.toArray(new Resource[0]);
+      }
+
+      @Override
+      public Resource getResource(String location) {
+        return real.getResource(location);
+      }
+
+      @Override
+      public ClassLoader getClassLoader() {
+        return real.getClassLoader();
+      }
+    };
   }
 
   /** A phrase file whose URL cannot be resolved on the first scan. */

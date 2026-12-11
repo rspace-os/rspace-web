@@ -3,6 +3,7 @@
     "required": "{0} is a required field.",
     "itemCount": "{0, plural, one {# item} other {# items}}",
     "role": "{0, select, admin {Administrator} other {Regular user}}",
-    "recordId": "Id: {0}"
+    "recordId": "Id: {0}",
+    "quotedHeader": "Send it as ''apiKey:value''."
   }
 }
