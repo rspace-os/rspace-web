@@ -16,6 +16,5 @@
     <include relativeToChangelogFile="true"
       file="rsdev-894-prefix-bcrypt-verification-passwords.xml"/>
     <include relativeToChangelogFile="true" file="rsdev-1664-index-filestore-links.xml"/>
-    <include relativeToChangelogFile="true" file="rsdev-1636-remove-orphaned-acl-entries.xml"/>
 
 </databaseChangeLog>
