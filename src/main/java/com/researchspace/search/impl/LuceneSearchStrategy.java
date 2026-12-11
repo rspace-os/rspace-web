@@ -16,6 +16,8 @@ import org.apache.lucene.index.IndexNotFoundException;
 import org.apache.lucene.index.IndexReader;
 import org.apache.lucene.queryparser.classic.ParseException;
 import org.apache.lucene.queryparser.classic.QueryParser;
+import org.apache.lucene.search.BooleanClause;
+import org.apache.lucene.search.BooleanQuery;
 import org.apache.lucene.search.Explanation;
 import org.apache.lucene.search.IndexSearcher;
 import org.apache.lucene.search.Query;
@@ -49,6 +51,16 @@ public class LuceneSearchStrategy extends AttachmentSearchBase implements FileSe
   }
 
   public List<FileSearchResult> searchFiles(String searchStr, User subject) throws IOException {
+    return searchFilesMatchingAll(List.of(searchStr), subject);
+  }
+
+  /**
+   * Parses each search string as {@link #searchFiles(String, User)} does and requires all of them
+   * in one query, so the hit limit applies to files that match every string.
+   */
+  @Override
+  public List<FileSearchResult> searchFilesMatchingAll(List<String> searchStrs, User subject)
+      throws IOException {
     if (!isInitialized) {
       setIndexFolder();
     }
@@ -59,7 +71,16 @@ public class LuceneSearchStrategy extends AttachmentSearchBase implements FileSe
       Analyzer analyzer = new StandardAnalyzer();
       // allow parser AND/OR, default tokenize is OR
       QueryParser queryParser = new QueryParser(FileIndexer.FIELD_CONTENTS, analyzer);
-      Query query = queryParser.parse(QueryParser.escape(searchStr));
+      Query query;
+      if (searchStrs.size() == 1) {
+        query = queryParser.parse(QueryParser.escape(searchStrs.get(0)));
+      } else {
+        BooleanQuery.Builder allOf = new BooleanQuery.Builder();
+        for (String searchStr : searchStrs) {
+          allOf.add(queryParser.parse(QueryParser.escape(searchStr)), BooleanClause.Occur.MUST);
+        }
+        query = allOf.build();
+      }
 
       IndexSearcher luceneSearcher = new IndexSearcher(indexReader);
       TopDocs docs = luceneSearcher.search(query, defaultReturnDocs);
