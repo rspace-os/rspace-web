@@ -1,7 +1,6 @@
 package com.researchspace.dao;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.researchspace.testutils.WithSpringContext;
@@ -17,8 +16,9 @@ class DataSourcePoolSettingsTest {
   private @Autowired BasicDataSource dataSource;
 
   @Test
-  void validatesIdleConnectionsInsteadOfEveryBorrow() {
-    assertFalse(dataSource.getTestOnBorrow(), "a borrow must not cost a validation round trip");
+  void validatesConnectionsOnBorrowAndWhileIdle() {
+    assertTrue(
+        dataSource.getTestOnBorrow(), "a dead connection must never be handed out to a request");
     assertTrue(dataSource.getTestWhileIdle());
     assertTrue(
         dataSource.getTimeBetweenEvictionRunsMillis() > 0,
