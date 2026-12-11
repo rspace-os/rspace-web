@@ -1,0 +1,2849 @@
+{
+  "associatedRecords": {
+    "button": "Éléments d'Inventaire",
+    "empty": "Le document n'est lié à aucun élément d'Inventaire."
+  },
+  "barcodeScanner": {
+    "barcodeDetected": "Code-barres détecté : format {format}.",
+    "cameraError": "Impossible d'accéder à la caméra.",
+    "cameraErrorSearchBox": "Impossible d'accéder à la caméra. Vous pouvez aussi saisir les données encodées directement dans le champ de recherche.",
+    "heading": "Scanner un code-barres",
+    "helpTitle": "Informations sur l'utilisation des codes-barres.",
+    "loading": "Chargement du lecteur de codes-barres...",
+    "otherFormats": "Pour scanner d'autres formats, veuillez utiliser Chrome ou un navigateur basé sur Chromium.",
+    "scanError": {
+      "message": "Impossible de lancer la recherche. Le scan n'est pas terminé.",
+      "title": "Une erreur s'est produite."
+    },
+    "startError": {
+      "cameraPermission": "L'autorisation d'utiliser la caméra a été refusée. Veuillez réinitialiser l'autorisation de la caméra, puis réessayer.",
+      "cameraReset": "Si votre appareil dispose d'une caméra, veuillez réinitialiser l'autorisation de la caméra, puis réessayer.",
+      "title": "Impossible de démarrer la caméra avec le détecteur de codes-barres."
+    },
+    "supportedFormats": {
+      "all": "Tous les formats sont pris en charge.",
+      "qr": "Format QR pris en charge."
+    }
+  },
+  "baseRecord": {
+    "alerts": {
+      "attachmentsSaveFailed": "Impossible d'enregistrer les modifications des pièces jointes.",
+      "created": "{name} a été créé.",
+      "invalidFields": "Veuillez corriger les champs non valides, puis réessayer.",
+      "loadDetailsFailed": "Impossible de charger tous les détails de {globalId}.",
+      "lockCheckFailed": "Une erreur s'est produite lors de la vérification du verrou de « {name} ».",
+      "releaseLockFailed": "Échec de la libération du contrôle de {globalId}.",
+      "saveFailed": "Une erreur s'est produite et l'élément {recordType} n'a pas été enregistré.",
+      "updated": "{name} a été mis à jour."
+    },
+    "editSessionExpired": {
+      "body": "Une autre Personne Utilisatrice modifie peut-être cet élément. Veuillez copier les informations dont vous avez besoin, puis cliquer sur <strong>Annuler</strong>.",
+      "title": "Votre session de modification a expiré"
+    },
+    "editSessionExpiring": {
+      "body": "Cette session expirera dans une minute. Veuillez confirmer si vous souhaitez continuer la modification. Si vous annulez, vos modifications non enregistrées seront perdues.",
+      "title": "Votre session de modification va bientôt expirer"
+    },
+    "unsavedChanges": {
+      "message": "Il semble que vous ayez déjà commencé à modifier cet élément dans un autre onglet du navigateur ou sur un autre appareil. Nous vous conseillons d'annuler ou d'enregistrer d'abord ces modifications, sinon la modification ici risque de provoquer une erreur.",
+      "title": "Modifications non enregistrées ?"
+    },
+    "validation": {
+      "descriptionTooLong": "La description ne peut pas dépasser 2 000 caractères.",
+      "distinctFieldNames": "Tous les noms de champs doivent être différents.",
+      "editLockExpired": "Le verrou de modification a expiré. Veuillez actualiser la page.",
+      "nameRequired": "Le nom ne peut pas être vide.",
+      "nameSingleCharacter": "Le nom ne peut pas comporter un seul caractère.",
+      "nameTooLong": "Le nom ne peut pas dépasser 255 caractères.",
+      "nameWhitespace": "Le nom ne peut pas être composé uniquement d'espaces.",
+      "tooManyTags": "Trop d'étiquettes."
+    }
+  },
+  "baskets": {
+    "addDialog": {
+      "addButton": "Ajouter au Panier",
+      "chooseBasket": "Choisir un Panier",
+      "customName": "Nom personnalisé (facultatif)",
+      "customNameHelper": "Vous pouvez attribuer un nom unique au nouveau Panier.",
+      "customNamePlaceholder": "Saisissez un nom personnalisé pour le nouveau Panier",
+      "duplicateName": "Ce nom est déjà utilisé pour un autre Panier.",
+      "item": "{count, plural, one {Élément} other {Éléments}}",
+      "locationUnchanged": "Cette action ne modifiera pas l'emplacement ({itemString}).",
+      "nameTooLong": "Le nom ne doit pas dépasser 32 caractères.",
+      "title": "{count, plural, one {Ajout d'un élément au Panier} other {Ajout d'éléments au Panier}}"
+    },
+    "alerts": {
+      "addItemsFailed": "Erreur lors de l'ajout d'éléments au Panier.",
+      "contentsUnaffected": "Son contenu n'a pas été modifié.",
+      "created": "{name} a été créé.",
+      "createFailed": "Erreur lors de la création du Panier.",
+      "deleted": "{name} a été supprimé.",
+      "deleteFailed": "Erreur lors de la suppression du Panier.",
+      "detailsUpdated": "Détails du Panier mis à jour.",
+      "fetchFailed": "Erreur lors de la récupération des Paniers.",
+      "fetchOneFailed": "Erreur lors de la récupération du Panier.",
+      "getContentsFailed": "Erreur lors de la récupération du contenu du Panier.",
+      "itemsAdded": "{count, plural, one {Élément ajouté} other {Éléments ajoutés}} à {name}.",
+      "itemsAlreadyAdded": "Les éléments sélectionnés se trouvent déjà dans {name}. Aucun élément n'a été ajouté.",
+      "itemsRemoved": "{count, plural, one {Élément retiré} other {Éléments retirés}} de {name}.",
+      "removeItemsFailed": "Erreur lors du retrait d'éléments du Panier.",
+      "selectedItemsAdded": "Les éléments sélectionnés y ont été ajoutés.",
+      "updateDetailsFailed": "Erreur lors de la mise à jour des détails du Panier."
+    },
+    "delete": {
+      "body": "Vous êtes sur le point de supprimer {name}.<br />Le contenu du Panier ne sera pas modifié.",
+      "title": "Suppression du Panier"
+    },
+    "fallbackName": "Le Panier",
+    "newBasket": "Nouveau Panier",
+    "pending": {
+      "addItems": "{count, plural, one {Ajout de l'élément au Panier...} other {Ajout des éléments au Panier...}}",
+      "creating": "Création du Panier...",
+      "deleting": "Suppression du Panier...",
+      "removeItems": "{count, plural, one {Retrait de l'élément du Panier...} other {Retrait des éléments du Panier...}}",
+      "updateDetails": "Mise à jour des détails du Panier..."
+    }
+  },
+  "breadcrumbs": {
+    "label": "Fil d'Ariane"
+  },
+  "bulkAlerts": {
+    "error": {
+      "actionFailed": "Impossible d'effectuer l'action ({operation}).",
+      "cannotLocateTargetContainer": {
+        "help": "Veuillez réessayer. Si l'erreur persiste, contactez RSpace Support.",
+        "title": "Impossible de trouver le Contenant cible."
+      },
+      "containerNotEmpty": {
+        "help": "Supprimez d'abord son contenu.",
+        "title": "Le Contenant « {name} » n'est pas vide."
+      },
+      "refreshAndTryAgain": "Veuillez actualiser la page, puis réessayer.",
+      "sampleSubsamplesInContainers": {
+        "help": "Supprimez d'abord ces Sous-échantillons ou retirez-les de leur Contenant.",
+        "title": "L'Échantillon « {name} » comprend des Sous-échantillons qui se trouvent dans des Contenants."
+      }
+    },
+    "largeImageWarning": "Remarque : sur une connexion réseau lente, le chargement d'images volumineuses peut provoquer une erreur.",
+    "operations": {
+      "created": "création",
+      "duplicated": "duplication",
+      "moved": "déplacement",
+      "restored": "restauration",
+      "split": "division",
+      "transferred": "transfert",
+      "trashed": "mise à la corbeille",
+      "updated": "mise à jour"
+    },
+    "operationsForDetail": {
+      "created": "Créé",
+      "duplicated": "Dupliqué",
+      "moved": "Déplacé",
+      "restored": "Restauré",
+      "split": "Divisé",
+      "transferred": "Transféré",
+      "trashed": "Mis à la corbeille",
+      "updated": "Mis à jour"
+    },
+    "success": {
+      "detail": "{operation} : « {name} ».",
+      "items": "Éléments",
+      "message": "Opération réussie ({operation}) : {prefix}.",
+      "noChanges": "Aucune modification.",
+      "prefixSingleType": "{label}{count, plural, one {} other { (#)}}"
+    }
+  },
+  "container": {
+    "availableLocations": {
+      "unlimited": "Illimité"
+    },
+    "batch": {
+      "imageAlt": "Aspect des {count} Contenants",
+      "title": "{count} Contenants"
+    },
+    "content": {
+      "contextMenu": {
+        "allLocations": "Tous les emplacements",
+        "invert": "Inverser",
+        "mine": "Les miens",
+        "nothingSelected": "Aucune sélection.",
+        "notMine": "Pas les miens",
+        "siblingsOfSelectedSubsample": "Sous-échantillons frères du Sous-échantillon sélectionné",
+        "tooManySelected": "Trop d'éléments sélectionnés."
+      },
+      "dragAndDrop": {
+        "multipleItemsNotSupported": "Le glisser-déposer ne permet pas encore de déplacer plusieurs éléments à la fois."
+      },
+      "gridViewLabel": "Grille du contenu du Contenant",
+      "keyboard": {
+        "dragTips": "Appuyez sur Entrée pour déposer les éléments. Appuyez sur Échap pour annuler.",
+        "limitReached": "Limite de sélection atteinte : {count, plural, one {# emplacement déjà sélectionné} other {# emplacements déjà sélectionnés}}.",
+        "nothingToMove": "Rien à déplacer ici.",
+        "occupied": "Cet emplacement n'est pas vide.",
+        "selectionTips": "Utilisez les touches fléchées pour vous déplacer. Appuyez sur Espace pour sélectionner ou désélectionner un emplacement. Maintenez Maj enfoncée pour sélectionner une plage. Appuyez sur Échap pour effacer la sélection.",
+        "tips": "Maintenez Maj enfoncée pour étendre la sélection. Appuyez sur Espace pour passer en mode glisser-déposer. Appuyez sur Échap pour effacer la sélection."
+      },
+      "locationsAlert": "Les Contenants Visuels nécessitent une image sur laquelle des emplacements ont été ajoutés. Cliquez sur « Modifier » (ci-dessus) pour terminer la configuration du Contenant.",
+      "placeMarkers": {
+        "columns": {
+          "actions": "Actions",
+          "content": "Contenu",
+          "location": "Emplacement"
+        },
+        "emptyLocation": "Emplacement vide",
+        "emptyLocationHelper": "Cet emplacement peut être choisi comme destination lors d'un déplacement."
+      },
+      "previewAlt": "Aperçu de {name}",
+      "rowHeaderLabel": "Ligne",
+      "zoom": {
+        "ctrlTip": "Astuce : utilisez <kbd>Ctrl</kbd> et la touche <kbd>-</kbd> pour dézoomer la page et voir une plus grande partie de l'image.",
+        "macTip": "Astuce : utilisez <kbd>Commande</kbd> et la touche <kbd>-</kbd> pour dézoomer la page et voir une plus grande partie de l'image.",
+        "panelAdjuster": "Le <helpDocs docLink=\"panelAdjuster\">Réglage des panneaux</helpDocs> permet aussi de libérer de la place pour afficher l'image en entier."
+      }
+    },
+    "contextMenu": {
+      "contentsSelected": "Impossible de modifier ce Contenant tant que son contenu est sélectionné."
+    },
+    "createOptions": {
+      "location": {
+        "label": "Emplacement",
+        "listExplanation": "Aucun emplacement à sélectionner pour les Contenants Liste.",
+        "mustStoreTypes": "Doit pouvoir contenir au moins un type d'élément : Contenants, Sous-échantillons ou Instruments.",
+        "specificExplanation": "Indiquez un emplacement unique où placer le nouveau Contenant."
+      },
+      "newContainer": {
+        "cannotStore": "Ce Contenant ne peut pas contenir de Contenants.",
+        "explanation": "Le Contenant sera automatiquement ajouté à ce Contenant.",
+        "label": "Contenant"
+      },
+      "newInstrument": {
+        "cannotStore": "Ce Contenant ne peut pas contenir d'Instruments.",
+        "explanation": "L'Instrument sera automatiquement ajouté à ce Contenant.",
+        "label": "Instrument"
+      },
+      "newSample": {
+        "cannotStore": "Ce Contenant ne peut pas contenir de Sous-échantillons.",
+        "explanation": "Le Sous-échantillon sera automatiquement ajouté à ce Contenant.",
+        "label": "Échantillon"
+      },
+      "noEditPermission": "Vous n'avez pas l'autorisation de modifier le contenu de ce Contenant."
+    },
+    "fields": {
+      "canStore": {
+        "label": "Peut contenir",
+        "selectAtLeastOne": "Sélectionnez au moins une option."
+      },
+      "gridDimensions": {
+        "chooseCommonSize": "Choisir une taille courante",
+        "columns": "Colonnes",
+        "commonSizes": {
+          "custom": "Personnalisée",
+          "freezerBox100": "Boîte de congélation 100 places",
+          "freezerBox169": "Boîte de congélation 169 places",
+          "freezerBox196": "Boîte de congélation 196 places",
+          "freezerBox64": "Boîte de congélation 64 places",
+          "freezerBox81": "Boîte de congélation 81 places",
+          "wellPlate12": "Plaque 12 puits",
+          "wellPlate24": "Plaque 24 puits",
+          "wellPlate6": "Plaque 6 puits",
+          "wellPlate96": "Plaque 96 puits"
+        },
+        "error": "Doit être compris entre {min} et {max}.",
+        "label": "Dimensions de la grille",
+        "numColumnsInvalid": "Le nombre de colonnes n'est pas valide.",
+        "numRowsInvalid": "Le nombre de lignes n'est pas valide.",
+        "rows": "Lignes",
+        "specifyDimensions": "Ou indiquez les dimensions"
+      },
+      "gridLabels": {
+        "expandLabel": "Développer le groupe de commandes des dimensions de la grille",
+        "title": "Configurer les libellés de la grille"
+      },
+      "gridLayout": {
+        "columnLabels": "Libellés des colonnes",
+        "rowLabels": "Libellés des lignes"
+      },
+      "locationsImage": {
+        "alt": "Emplacements marqués de {name}",
+        "editLocations": "Modifier les emplacements",
+        "explanation": "Pour en savoir plus, consultez la documentation : <helpDocs docLink=\"editLocationsInVisualContainers\">Choisir une image et marquer des emplacements</helpDocs>.",
+        "instructions": "Appuyez sur l'image pour ajouter un marqueur d'emplacement.<br/>Maintenez le doigt sur un marqueur, puis faites-le glisser pour ajuster l'emplacement marqué.",
+        "label": "Image des emplacements",
+        "noMarkers": "Aucun emplacement marqué pour l'instant. Cliquez sur l'image pour ajouter un marqueur d'emplacement.",
+        "setPreviewImage": "Définir aussi comme image d'aperçu ?",
+        "warningNoImage": "Les Contenants Visuels nécessitent une image sur laquelle ajouter des emplacements. Cliquez sur « Ajouter une image » (ci-dessus) pour en fournir une.",
+        "warningNoMarkers": "Cliquez sur « Modifier les emplacements » pour ajouter des emplacements et commencer à utiliser le Contenant Visuel."
+      },
+      "locationsMarkersDialog": {
+        "compact": "Compact",
+        "detailed": "Détaillé",
+        "dialogTitle": "Modifier les emplacements",
+        "done": "Terminé",
+        "image": "Image"
+      },
+      "organization": {
+        "options": {
+          "grid": {
+            "explanation": "Contenant à deux dimensions, avec des lignes et des colonnes, par exemple une plaque à puits.",
+            "label": "Grille"
+          },
+          "list": {
+            "explanation": "Contenant générique pour stocker du contenu non ordonné.",
+            "label": "Liste"
+          },
+          "visual": {
+            "explanation": "Contenant indiquant les emplacements exacts sur une image de fond.",
+            "label": "Visuel"
+          }
+        },
+        "type": "Type"
+      }
+    },
+    "imageAlt": "Aspect de {name}",
+    "newImageAlt": "Aspect du nouveau Contenant",
+    "types": {
+      "bench": "Paillasse",
+      "grid": "Grille",
+      "list": "Liste",
+      "visual": "Visuel"
+    }
+  },
+  "contextMenu": {
+    "actionInProgress": "Action en cours",
+    "actions": {
+      "addToBasket": "Ajouter au Panier",
+      "makeTopLevel": "Placer au premier niveau",
+      "more": "Plus d'actions",
+      "printBarcode": "Imprimer le code-barres",
+      "removeFromThisBasket": "Retirer de ce Panier"
+    },
+    "create": {
+      "containerFull": "Ce Contenant n'a aucun emplacement libre.",
+      "noPermission": "Vous n'avez pas l'autorisation de créer de nouveaux éléments à partir de cet élément.",
+      "nothingSelected": "Aucune sélection.",
+      "singleItemOnly": "La création n'est possible qu'à partir d'un seul élément."
+    },
+    "createDialog": {
+      "change": "Modifier",
+      "columns": {
+        "defaultValue": "Valeur par défaut",
+        "field": "Champ"
+      },
+      "fields": {
+        "copies": "Copies",
+        "count": "Nombre"
+      },
+      "helpTitle": "Informations sur la création de nouveaux éléments.",
+      "itemType": "Type d'élément à créer",
+      "loadAdditionalInfoFailed": "Échec du chargement des informations supplémentaires : {message}",
+      "loading": "Chargement...",
+      "noFields": "Aucun champ.",
+      "noOptions": "Aucune option disponible.",
+      "title": "Créer de nouveaux éléments à partir de <strong>{name}</strong>"
+    },
+    "delete": {
+      "noPermission": "{count, plural, one {Vous n'avez pas l'autorisation de supprimer cet élément.} other {Vous n'avez pas l'autorisation de supprimer ces éléments.}}"
+    },
+    "duplicate": {
+      "noPermission": "{count, plural, one {Vous n'avez pas l'autorisation de dupliquer cet élément.} other {Vous n'avez pas l'autorisation de dupliquer ces éléments.}}"
+    },
+    "edit": {
+      "batchEdit": "Modification par lot",
+      "batchUnsupported": "Impossible de modifier par lot : {globalIds}.",
+      "beingEditedBy": "en cours de modification par {name}",
+      "cannotEditSome": "Impossible de modifier certains éléments sélectionnés.",
+      "cannotEditThis": "Impossible de modifier cet élément.",
+      "loadFailed": "Impossible de charger l'élément.",
+      "noPermission": "Vous n'avez pas l'autorisation de modifier.",
+      "nothingSelected": "Aucune sélection.",
+      "someoneEditingIt": "Quelqu'un le modifie déjà.",
+      "someoneEditingThem": "Quelqu'un les modifie déjà.",
+      "unsavedChanges": {
+        "error": "Modifications non enregistrées",
+        "message": "Veuillez enregistrer ou annuler vos modifications en cours avant de modifier un autre élément.",
+        "title": "Modifications non enregistrées"
+      }
+    },
+    "export": {
+      "noPermission": "{count, plural, one {Vous n'avez pas l'autorisation d'exporter cet élément.} other {Vous n'avez pas l'autorisation d'exporter ces éléments.}}"
+    },
+    "historicalVersion": "Impossible de modifier une version historique.",
+    "mixedStatusWarning": "Veuillez sélectionner uniquement des éléments « Actuels » ou « Dans la corbeille » pour afficher plus d'actions",
+    "move": {
+      "noPermission": "{count, plural, one {Vous n'avez pas l'autorisation de déplacer cet élément.} other {Vous n'avez pas l'autorisation de déplacer ces éléments.}}",
+      "templatesCannotBeMoved": "Les Modèles ne peuvent pas être déplacés."
+    },
+    "printBarcode": {
+      "noPermission": "{count, plural, one {Vous n'avez pas l'autorisation d'imprimer cet élément.} other {Vous n'avez pas l'autorisation d'imprimer ces éléments.}}",
+      "recordBeingEdited": "Impossible d'imprimer des codes-barres pendant la modification d'un élément.",
+      "templatesHaveNoBarcodes": "Les Modèles n'ont pas de codes-barres."
+    },
+    "restore": {
+      "noPermission": "{count, plural, one {Vous n'avez pas l'autorisation de restaurer cet élément.} other {Vous n'avez pas l'autorisation de restaurer ces éléments.}}"
+    },
+    "splitButton": {
+      "label": "Plus d'options de sélection",
+      "moreOptions": "Plus d'options de sélection"
+    },
+    "transfer": {
+      "dialog": {
+        "body": "Sélectionnez la personne à qui transférer la propriété. Cette action donne à la nouvelle personne propriétaire le contrôle total de l'élément. <strong>Seule la personne destinataire ou son PI peut annuler cette action.</strong>",
+        "recipientLabel": "Destinataire",
+        "recipientSearchHint": "Si la personne destinataire n'apparaît pas dans cette liste, essayez de rechercher son nom ou son identifiant.",
+        "title": "Transférer la propriété"
+      },
+      "disabled": {
+        "noPermission": "{count, plural, one {Vous n'avez pas l'autorisation de transférer cet élément.} other {Vous n'avez pas l'autorisation de transférer ces éléments.}}",
+        "subSamples": "Seuls des Échantillons entiers peuvent être transférés, pas des Sous-échantillons individuels."
+      }
+    }
+  },
+  "createNew": {
+    "csvImport": "Importer",
+    "fromCsv": "Depuis un CSV",
+    "fromCsvDescription": "Échantillons, Sous-échantillons, Contenants et Instruments",
+    "helpTitles": {
+      "container": "Informations sur la création de Contenants.",
+      "instrument": "Informations sur la création d'Instruments.",
+      "instrumentTemplate": "Informations sur la création de Modèles d'Instrument.",
+      "sample": "Informations sur la création d'Échantillons.",
+      "template": "Informations sur la création de Modèles."
+    },
+    "importPidinst": "Depuis le registre PIDINST",
+    "newContainer": "Nouveau Contenant",
+    "newInstrument": "Nouvel Instrument",
+    "newInstrumentTemplate": "Nouveau Modèle d'Instrument",
+    "newSample": "Nouvel Échantillon",
+    "newTemplate": "Nouveau Modèle d'Échantillon",
+    "thirdPartyImport": "Importation depuis un service tiers"
+  },
+  "createOptions": {
+    "common": {
+      "fieldDefaultValues": "Valeurs par défaut des champs",
+      "name": "Nom",
+      "templateNameExplanation": "Nom du nouveau Modèle. Au moins deux caractères."
+    }
+  },
+  "detailedListing": {
+    "card": {
+      "contentLabels": {
+        "contents": "Contenu",
+        "location": "Emplacement",
+        "owner": "Propriétaire",
+        "quantity": "Quantité",
+        "sample": "Échantillon",
+        "totalQuantity": "Quantité totale"
+      },
+      "modifiedBy": "Modifié <timeAgo></timeAgo> par {name}",
+      "requiredPermissions": "Vous n'avez pas l'autorisation de sélectionner cet élément."
+    },
+    "cardListLabel": "Liste des fiches d'Inventaire"
+  },
+  "errors": {
+    "expandForMoreDetails": "Développez pour plus de détails.",
+    "genericActionError": "Une erreur s'est produite lors du traitement de cette demande : {error}",
+    "unknownReason": "Raison inconnue."
+  },
+  "export": {
+    "dialog": {
+      "downloadCsv": "TÉLÉCHARGER LE CSV",
+      "downloadZip": "TÉLÉCHARGER LE ZIP",
+      "exportingAll": "Exportation de tous les éléments appartenant à la Personne Utilisatrice.",
+      "exportingContextMenu": "Exportation de la sélection : {types}.",
+      "exportingList": "Exportation de tous les éléments de la liste : {types}.",
+      "fileType": "Type de fichier",
+      "mode": "Mode d'exportation",
+      "modeAllData": "Toutes les données, {include} les champs personnalisés et les champs de Modèle.",
+      "modeExcluding": "en excluant",
+      "modeIncluding": "y compris",
+      "options": {
+        "compact": "Compact",
+        "containerContentExclude": "Exclure le contenu",
+        "containerContentInclude": "Inclure le contenu",
+        "csvFile": "Un seul fichier .CSV regroupant tous les éléments exportés.",
+        "full": "Complet",
+        "singleCsv": "CSV unique",
+        "subsamplesExclude": "Exclure les Sous-échantillons",
+        "subsamplesInclude": "Inclure les Sous-échantillons",
+        "zipBundle": "Un fichier .ZIP contenant un fichier .CSV par type d'élément.",
+        "zipFile": "Fichier ZIP"
+      },
+      "radioLabels": {
+        "containers": "Options d'exportation des Contenants",
+        "fileType": "Type de fichier",
+        "mode": "Mode d'exportation",
+        "samples": "Options d'exportation des Échantillons"
+      },
+      "title": "Options d'exportation"
+    },
+    "exporter": {
+      "containerContent": {
+        "exclude": "Contenants uniquement, sans leur contenu.",
+        "include": "Tout le contenu visible par la Personne Utilisatrice, y compris les éléments appartenant à d'autres Personnes Utilisatrices."
+      }
+    }
+  },
+  "fieldmarkImport": {
+    "appBarTitle": "Fieldmark",
+    "closeConfirm": {
+      "cancel": "Non, laisser ouvert",
+      "confirm": "Oui, fermer",
+      "message": "Voulez-vous vraiment fermer cette boîte de dialogue ? L'importation se poursuivra en arrière-plan, et une alerte s'affichera lorsqu'elle sera terminée.",
+      "title": "Importation en cours"
+    },
+    "columns": {
+      "description": "Description",
+      "id": "ID",
+      "isPublic": "Public",
+      "name": "Nom",
+      "projectLead": "Responsable du projet",
+      "status": "Statut"
+    },
+    "description": "Choisissez un notebook Fieldmark à importer dans l'Inventaire. Un Échantillon sera créé pour chaque enregistrement du notebook. Un nouveau Contenant Liste sera placé sur votre Paillasse, avec un seul Sous-échantillon pour chaque Échantillon.",
+    "descriptionLinks": "Pour en savoir plus, consultez <externalLink href=\"https://docs.fieldmark.au\">docs.fieldmark.au</externalLink> et la page <helpDocs docLink=\"fieldmark\">Documentation de l'intégration Fieldmark</helpDocs>.",
+    "fetchError": "Impossible de récupérer les notebooks depuis Fieldmark",
+    "fetchingNotebooks": "Récupération des notebooks depuis Fieldmark…",
+    "helpTitle": "Aide Fieldmark",
+    "igsnField": {
+      "helperText": "Sélectionnez un champ à utiliser comme IGSN ID pour les Échantillons importés, ou sélectionnez « Ne pas utiliser d'IGSN ID » pour importer sans IGSN ID",
+      "label": "Champ IGSN ID",
+      "loading": "Chargement des champs IGSN ID disponibles...",
+      "noIgsn": "Ne pas utiliser d'IGSN ID"
+    },
+    "igsnMessage": "RSpace peut associer des IGSN ID préenregistrés aux Échantillons importés par Fieldmark. Cette fonctionnalité nécessite l'activation de l'<helpDocs docLink=\"igsnIdentifiers\">intégration IGSN ID de DataCite</helpDocs>.",
+    "importError": "Impossible d'importer le notebook.",
+    "importNotebook": {
+      "message": "Importation du notebook « {name} » depuis Fieldmark.",
+      "title": "Importation du notebook"
+    },
+    "importSuccess": "Notebook importé.",
+    "noNotebooks": "Aucun notebook",
+    "noNotebookSelected": "Aucun notebook sélectionné.",
+    "selectRadioLabel": "Sélectionner le notebook : {name}",
+    "title": "Importer depuis Fieldmark"
+  },
+  "fields": {
+    "accessPermissions": {
+      "addGroup": "Ajouter un groupe",
+      "editFirst": "Vous devez être en mode Modification pour modifier les autorisations.",
+      "explanation": "Indiquez, à l'aide des options ci-dessous, qui aura un accès complet en lecture et en modification à cet élément. Pour en savoir plus, consultez la documentation : <helpDocs docLink=\"permissions\">Autorisations d'accès</helpDocs>, y compris les cas où certaines informations peuvent être partagées plus largement.",
+      "explicitAccess": {
+        "description": "Accessible uniquement aux membres d'un Groupe de Laboratoire ou de Collaboration figurant dans le tableau ci-dessous, qui peut contenir n'importe quel groupe du système.",
+        "title": "Liste d'accès explicite"
+      },
+      "groupName": "Nom du groupe",
+      "label": "Paramètre des autorisations d'accès",
+      "ownerGroups": {
+        "description": "Accessible uniquement aux membres d'un Groupe de Laboratoire ou de Collaboration dont fait partie la personne propriétaire. {tableNote}",
+        "tableNote": "Ce tableau liste les groupes dont la personne propriétaire est membre.",
+        "title": "Groupes de la personne propriétaire"
+      },
+      "ownerOnly": {
+        "description": "Accessible à la personne propriétaire de l'élément et à son PI.",
+        "title": "Propriétaire uniquement"
+      },
+      "ownershipControlRequired": "Seules la personne propriétaire de l'élément, ou les PI et Admins de Laboratoire de l'un de ses groupes pouvant modifier l'élément, peuvent changer ses autorisations d'accès."
+    },
+    "attachments": {
+      "actions": {
+        "browseGallery": "Parcourir la Galerie",
+        "upload": "Charger"
+      },
+      "alert": {
+        "body": "Vous pouvez joindre un fichier de n'importe quel type (par exemple une image, un document ou un fichier de chimie)",
+        "couldNotFetchImage": "Impossible de récupérer l'image.",
+        "settingPreviewImage": "Définition de l'image d'aperçu.",
+        "title": "Pièce jointe"
+      },
+      "columns": {
+        "actions": "Actions",
+        "name": "Nom"
+      },
+      "errors": {
+        "fetchChemicalFileFailed": "Échec de la récupération du fichier de chimie.",
+        "previewImageUnavailable": "L'image d'aperçu n'est pas disponible.",
+        "unableToSetPreviewImage": "Impossible de définir l'image d'aperçu."
+      },
+      "formField": {
+        "explanation": "Pour en savoir plus, consultez la documentation : <helpDocs docLink=\"attachments\">Ajouter des pièces jointes</helpDocs>."
+      },
+      "linkGalleryItems": "Lier des éléments existants de la Galerie.",
+      "noDescription": "Aucune description",
+      "noFileAttached": "Aucun fichier joint",
+      "summary": "Joignez des fichiers de n'importe quel type, par exemple des images, des documents ou des fichiers de chimie.",
+      "toggle": {
+        "hide": "Masquer la liste des pièces jointes",
+        "none": "Aucune pièce jointe",
+        "show": "Afficher la liste des pièces jointes"
+      },
+      "tooltips": {
+        "deleteAfterClicked": "La pièce jointe sera supprimée lors de l'enregistrement de cet élément.",
+        "editFirstRemove": "Cliquez sur Modifier pour retirer cette pièce jointe.",
+        "editFirstSetPreviewImage": "Cliquez sur Modifier pour définir cette image comme image d'aperçu.",
+        "loadingFile": "Chargement du fichier",
+        "loadingImage": "Chargement de l'image",
+        "preview3d": "Aperçu 3D",
+        "preview3dUnsupported": "L'aperçu 3D n'est pas pris en charge pour ce fichier.",
+        "previewImage": "Image d'aperçu",
+        "previewImageUnsupported": "L'aperçu d'image n'est pas pris en charge pour ce fichier.",
+        "saveFirst3dPreview": "Enregistrez cet élément avant d'afficher ce fichier en 3D.",
+        "saveFirstImagePreview": "Enregistrez cet élément avant d'afficher l'aperçu de cette image.",
+        "saveFirstSetPreviewImage": "Enregistrez cet élément avant de définir cette image comme image d'aperçu.",
+        "setAsPreviewImage": "Définir comme image d'aperçu"
+      },
+      "uploadFromDevice": "Charger un fichier depuis votre appareil.",
+      "validation": {
+        "missingGlobalId": "« {name} » n'a pas de Global ID RSpace",
+        "noFolders": "Les dossiers ne peuvent pas être joints aux éléments d'Inventaire.",
+        "noSnippets": "Les Extraits ne peuvent pas être joints aux éléments d'Inventaire."
+      },
+      "viewChemicalReadOnly": "Afficher le fichier de chimie"
+    },
+    "barcodes": {
+      "actions": {
+        "cannotDeleteGenerated": "Impossible de supprimer les codes-barres générés",
+        "deleteAfterClicked": "Le code-barres sera supprimé lors de l'enregistrement de cet élément.",
+        "previewQrCode": "Aperçu sous forme de code QR",
+        "previewUnsupported": "L'aperçu du code QR n'est pas pris en charge.",
+        "printAll": "Tout imprimer",
+        "printAllBarcodes": "Imprimer tous les codes-barres",
+        "printQrCode": "Imprimer le code QR",
+        "printUnsupported": "L'impression du code-barres n'est pas prise en charge, ou vous n'en avez pas l'autorisation.",
+        "removeNeedsEdit": "Cliquez d'abord sur Modifier pour retirer ce code-barres.",
+        "scan": "Scannez un code-barres à associer.",
+        "scanNeedsEdit": "Cliquez sur Modifier pour scanner un code-barres."
+      },
+      "alerts": {
+        "dataTooLong": "Les données sont trop longues.",
+        "unableToRetrieveBarcodeImage": "Impossible de récupérer l'image du code-barres.",
+        "unableToRetrieveBarcodeImages": "Impossible de récupérer les images des codes-barres.",
+        "unsupportedBarcode": "Code-barres non pris en charge"
+      },
+      "columns": {
+        "actions": "Actions",
+        "description": "Description"
+      },
+      "formField": {
+        "addingBarcodes": "Pour en savoir plus, consultez la documentation : <helpDocs docLink=\"barcodes\">Ajouter des codes-barres</helpDocs>."
+      },
+      "noDescription": "Aucune description",
+      "printContents": {
+        "barcodeAlt": "Code-barres",
+        "barcodeTitle": "Image du code-barres",
+        "item": "Élément :",
+        "location": "Emplacement :",
+        "printed": "Imprimé le :"
+      },
+      "scannedDescription": "{format} scanné : {value}",
+      "summary": "Scannez un code-barres existant et associez-le à cet élément.",
+      "toggle": {
+        "hide": "Masquer la liste des codes-barres",
+        "none": "Aucun code-barres",
+        "show": "Afficher la liste des codes-barres"
+      }
+    },
+    "description": {
+      "label": "Description",
+      "maxLength": "La description ne doit pas dépasser {max} caractères (balises HTML comprises)."
+    },
+    "extraFields": {
+      "addCustomField": "Ajouter un champ personnalisé.",
+      "addNewField": "Ajouter un champ",
+      "addOneFieldAtATime": "Vous ne pouvez créer qu'un champ à la fois.",
+      "deleteField": "Supprimer le champ",
+      "fields": {
+        "fieldName": "Nom du champ",
+        "fieldType": "Type de champ",
+        "relationType": "Type de relation"
+      },
+      "fieldSettings": "Paramètres du champ",
+      "fieldTypes": {
+        "link": "Lien",
+        "number": "Nombre",
+        "text": "Texte"
+      },
+      "groups": {
+        "editing": "Modification du champ supplémentaire nommé {name}",
+        "new": "Nouveau champ supplémentaire"
+      },
+      "link": {
+        "relationHelper": "Choisissez un type de relation DataCite",
+        "targetHelper": "Collez un Global ID, ou cliquez sur Parcourir",
+        "targetNotFound": "{globalId} n'existe pas, ou vous n'avez pas l'autorisation de le consulter."
+      },
+      "maxCharacters": "Ne doit pas dépasser {max} caractères.",
+      "noLinkSet": "Aucun lien défini",
+      "noMoreFields": "Aucun autre champ",
+      "updateField": {
+        "apply": "Appliquer",
+        "cancelLabel": "Annuler la mise à jour",
+        "discard": "Abandonner",
+        "update": "Mettre à jour",
+        "updateLabel": "Mettre à jour le champ"
+      },
+      "validation": {
+        "duplicateName": "Vous avez déjà un champ portant ce nom, ou ce nom n'est pas autorisé.",
+        "emptyName": "Le nom ne doit pas être vide.",
+        "fieldBeingEdited": "Le champ « {name} » est en cours de modification. Mettez à jour ou annulez la modification avant d'enregistrer.",
+        "invalidFieldType": "Type de champ non valide.",
+        "linkRelationAndTargetRequired": "Les champs de lien nécessitent un type de relation et une cible.",
+        "linkTargetRequired": "Le champ de lien « {name} » doit avoir une cible. Définissez-en une ou annulez la modification.",
+        "nameTooLong": "Le nom ne doit pas dépasser 255 caractères.",
+        "newFieldBeingAdded": "Un nouveau champ est en cours d'ajout. Appliquez-le ou abandonnez-le avant d'enregistrer.",
+        "textContentMustBeString": "Le contenu des champs supplémentaires de type texte doit être une chaîne de caractères."
+      },
+      "validNumber": "Doit être un nombre valide."
+    },
+    "identifiers": {
+      "assignDialog": {
+        "alreadyAssigned": "L'IGSN ID sélectionné est déjà attribué à un autre élément.",
+        "link": "Lier",
+        "noIgsnSelected": "Aucun IGSN ID sélectionné.",
+        "selectExisting": "Sélectionnez un IGSN ID existant à lier à cet élément.",
+        "title": "Lier un IGSN ID existant",
+        "undoWarning": "Une fois qu'un IGSN ID a été associé à un élément, il ne peut plus être associé à un autre élément d'Inventaire : il faudra créer un nouvel IGSN ID.",
+        "undoWarningFormatted": "<strong>Cette action est irréversible !</strong> Une fois qu'un IGSN ID a été associé à un élément, il ne peut plus être associé à un autre élément d'Inventaire : il faudra créer un nouvel IGSN ID."
+      },
+      "card": {
+        "createNew": "Créer un nouvel identifiant ({identifierLabel})",
+        "igsnId": "IGSN ID",
+        "linkExisting": "Lier un identifiant existant ({identifierLabel})",
+        "notCreatedYet": "Cet élément n'a pas encore été créé. Veuillez d'abord l'enregistrer.",
+        "pidinst": "PIDINST"
+      },
+      "formField": {
+        "explanation": "Pour en savoir plus, consultez la documentation : <helpDocs docLink=\"igsnIdentifiers\">Ajouter et publier des identifiants</helpDocs>.",
+        "pidinstExplanation": "Pour en savoir plus, consultez la documentation : <helpDocs docLink=\"pidinstIdentifiers\">Ajouter et publier des identifiants</helpDocs>."
+      },
+      "geoLocationField": {
+        "addValueToPublish": "Ajoutez une valeur pour permettre la publication.",
+        "alert": "Au moins un des quatre éléments doit être renseigné (Point, Lieu, Zone, Polygone). Les éléments Point, Zone et Polygone ne peuvent pas être renseignés partiellement.",
+        "box": {
+          "eastLongitude": "Longitude est",
+          "northLatitude": "Latitude nord",
+          "southLatitude": "Latitude sud",
+          "title": "Zone",
+          "westLongitude": "Longitude ouest"
+        },
+        "createEditPolygon": "Créer ou modifier un polygone de géolocalisation",
+        "description": "Description",
+        "hexagonIconLabel": "Polygone",
+        "latitudeRange": "Entre −90,0˚ et 90,0˚.",
+        "longitudeRange": "Entre −180,0˚ et 180,0˚.",
+        "map": {
+          "showBoxLabel": "Afficher la zone sur la carte",
+          "showPointLabel": "Afficher le point sur la carte",
+          "showPolygonLabel": "Afficher le polygone sur la carte"
+        },
+        "none": "Aucun",
+        "openPolygonDialog": "Ouvrir la boîte de dialogue du polygone",
+        "place": {
+          "placeholder": "Saisissez un lieu",
+          "title": "Lieu"
+        },
+        "point": {
+          "latitude": "Latitude",
+          "latitudePlaceholder": "Saisissez la latitude",
+          "longitude": "Longitude",
+          "longitudePlaceholder": "Saisissez la longitude",
+          "title": "Point"
+        },
+        "polygon": {
+          "complete": "Un polygone complet est actuellement défini.",
+          "createFirst": "Pour créer un polygone, cliquez d'abord sur Modifier.",
+          "incomplete": "Un polygone incomplet est actuellement défini.",
+          "modifyFirst": "Pour le modifier, cliquez d'abord sur Modifier.",
+          "noneYet": "Aucun polygone défini pour l'instant.",
+          "title": "Polygone",
+          "view": "Afficher le polygone"
+        }
+      },
+      "list": {
+        "deleteOrRetract": {
+          "delete": "Supprimer",
+          "retract": "Retirer"
+        },
+        "editFirst": "Pour mettre à jour des détails, cliquez d'abord sur Modifier.",
+        "headers": {
+          "identifier": "Identifiant",
+          "state": "État",
+          "type": "Type"
+        },
+        "hide": "Masquer",
+        "igsnDocLink": "Pour en savoir plus, consultez la documentation IGSN",
+        "pidinstDocLink": "Pour en savoir plus, consultez la documentation PIDINST",
+        "preview": "Aperçu",
+        "publishAwaitingReview": "Ce PID d'Instrument a été soumis à la communauté B2INST et attend l'examen d'une personne chargée de la curation.",
+        "refresh": "Actualiser",
+        "rorError": "Impossible de récupérer les données ROR.",
+        "show": "Afficher",
+        "stateInfo": {
+          "draft": "Cet IGSN ID est à l'état Brouillon (Draft). Les métadonnées peuvent être renseignées, mais aucune information n'est publique.",
+          "draftPidinst": "Ce PIDINST est à l'état Brouillon (Draft). Les métadonnées peuvent être renseignées, mais aucune information n'est publique.",
+          "findable": "Cet IGSN ID est à l'état Trouvable (Findable). L'IGSN ID est une URL citable qui redirige vers la <externalLink href=\"{link}\">page de destination RSpace</externalLink>. Les métadonnées sont publiques via la page de destination, DataCite Commons et les API DataCite.",
+          "findablePidinst": "Ce PIDINST est à l'état Trouvable (Findable). Le PIDINST est une URL citable qui redirige vers la <externalLink href=\"{link}\">page de destination RSpace</externalLink>. Les métadonnées sont publiques via la page de destination, DataCite Commons et les API DataCite.",
+          "linkedPidinst": "Ce PIDINST a été créé en dehors de RSpace et est lié à cet Instrument. Il est résolu par son propre registre, et non sur une page RSpace. RSpace ne le publie ni ne le met à jour.",
+          "pidinstAccepted": "Ce PIDINST ID est à l'état Accepté (Accepted). Le PIDINST ID est un Handle ePIC citable qui redirige vers la <externalLink href=\"{link}\">page de destination enregistrée</externalLink>. Les métadonnées sont publiques via cette page et l'enregistrement B2INST de l'Instrument.",
+          "pidinstCancelled": "La soumission a été annulée avant examen. Le PID de l'Instrument reste un brouillon. Vous pouvez supprimer cet identifiant et en enregistrer un nouveau.",
+          "pidinstCreated": "La demande d'examen a été créée, mais n'a pas encore été soumise à la communauté. Cliquez sur Publier pour la soumettre.",
+          "pidinstDeclined": "La communauté a refusé cette soumission. Le PID de l'Instrument reste un brouillon. Vous pouvez supprimer cet identifiant et en enregistrer un nouveau.",
+          "pidinstExpired": "La soumission a expiré avant d'avoir été examinée. Le PID de l'Instrument reste un brouillon. Vous pouvez supprimer cet identifiant et en enregistrer un nouveau.",
+          "pidinstSubmitted": "Soumis à la communauté B2INST pour examen. Une personne chargée de la curation décide si le PID de l'Instrument est publié.",
+          "registered": "Cet IGSN ID est à l'état Enregistré (Registered). Les métadonnées ne sont pas publiques via la <externalLink href=\"{link}\">page de destination RSpace</externalLink>, DataCite Commons ou l'API publique, mais sont disponibles via l'API Members.",
+          "registeredPidinst": "Ce PIDINST est à l'état Enregistré (Registered). Les métadonnées ne sont pas publiques via la <externalLink href=\"{link}\">page de destination RSpace</externalLink>, DataCite Commons ou l'API publique, mais sont disponibles via l'API Members."
+        },
+        "stateLabels": {
+          "accepted": "Accepté (Accepted)",
+          "cancelled": "Annulé (Cancelled)",
+          "created": "Créé (Created)",
+          "declined": "Refusé (Declined)",
+          "expired": "Expiré (Expired)",
+          "submitted": "Soumis (Submitted)"
+        },
+        "toggleId": {
+          "hide": "Masquer les détails de l'identifiant",
+          "label": "Afficher/masquer les détails de l'identifiant",
+          "show": "Afficher les détails de l'identifiant"
+        },
+        "tooltips": {
+          "deleteClosedReview": "Supprimer cet identifiant pour pouvoir en enregistrer un nouveau",
+          "deleteDraft": "Supprimer le brouillon",
+          "linkedReadOnly": "Ce PID a été créé en dehors de RSpace : RSpace ne peut donc pas le publier, le retirer ni l'actualiser. La suppression du lien se fait par l'API.",
+          "missingData": "Certaines données sont manquantes",
+          "notPublished": "Pas encore publié",
+          "pidinstNotRetractable": "Les PID d'Instrument B2INST ne peuvent être ni retirés ni supprimés une fois l'enregistrement envoyé pour examen par la communauté.",
+          "previewPage": "Aperçu de la page de destination",
+          "refresh": "Vérifier l'état actuel de l'examen par la communauté",
+          "retract": "Retirer"
+        }
+      },
+      "missingDetails": "Certains détails obligatoires sont manquants. Pour permettre la publication, veuillez les renseigner.",
+      "multipleInput": {
+        "addEditFirst": "Cliquez sur Modifier pour ajouter une autre valeur.",
+        "addNew": "Ajouter une autre valeur",
+        "duplicateValue": "Cette valeur est en double. Veuillez saisir une valeur unique.",
+        "enterNewValue": "Saisissez une valeur pour le nouvel élément {itemLabel}",
+        "enterValueFor": "Saisissez une valeur pour {fieldLabel}",
+        "enterValueOrRemove": "Saisissez une valeur (ou supprimez l'entrée)",
+        "removeEditFirst": "Cliquez sur Modifier pour supprimer cette valeur.",
+        "removeThis": "Supprimer cette valeur",
+        "valueRequired": "Une valeur est obligatoire"
+      },
+      "polygonCard": {
+        "addPointAfter": "Ajouter un point après celui-ci",
+        "configurationTitle": "Configuration du polygone",
+        "editorTitle": "Éditeur de polygone",
+        "enterPointLatitude": "Saisissez la latitude du point",
+        "enterPointLongitude": "Saisissez la longitude du point",
+        "helpTitle": "Aide sur les polygones",
+        "inPolygonPointDescription": "Facultatif : vous pouvez indiquer un point intérieur au polygone ci-dessous. Il n'est nécessaire que si le polygone couvre plus de la moitié de la surface de la Terre.",
+        "inPolygonPointLatitude": "Latitude du point intérieur au polygone",
+        "inPolygonPointLongitude": "Longitude du point intérieur au polygone",
+        "pointLatitude": "Latitude du point {pointNumber}",
+        "pointLongitude": "Longitude du point {pointNumber}",
+        "polygonDescription": "Vous pouvez ajouter un polygone à une géolocalisation associée à un IGSN ID. Un polygone est composé d'au moins 4 points formant une forme fermée. Le premier et le dernier point ont les mêmes coordonnées : modifier le premier point met automatiquement à jour le dernier.",
+        "polygonDescriptionPidinst": "Vous pouvez ajouter un polygone à une géolocalisation associée à un PIDINST ID. Un polygone est composé d'au moins 4 points formant une forme fermée. Le premier et le dernier point ont les mêmes coordonnées : modifier le premier point met automatiquement à jour le dernier.",
+        "removePoint": "Supprimer le point",
+        "state": {
+          "complete": "Polygone complet",
+          "empty": "Aucun polygone",
+          "incomplete": "Polygone incomplet"
+        }
+      },
+      "polygonDialog": {
+        "title": "Polygone de géolocalisation"
+      },
+      "publicPreviewDialog": {
+        "helpTitle": "Informations sur la gestion des identifiants.",
+        "missingDetails": "Certains détails obligatoires sont manquants. Pour permettre la publication, veuillez les renseigner.",
+        "title": "Vérifiez votre page avant de la publier"
+      },
+      "wrapper": {
+        "enterValue": "Saisissez une valeur pour {key}",
+        "fieldInvalid": "Pour publier l'identifiant, une valeur valide est obligatoire.",
+        "fieldLabel": "{label} :",
+        "inventoryFields": {
+          "alert": "Vous pouvez inclure des champs d'Inventaire sur la page de destination de l'élément, pour partager librement des métadonnées propres à votre domaine qui ne figurent pas dans le schéma IGSN. <strong>Avant de publier l'IGSN ID, veuillez vérifier que les champs ne contiennent aucune information sensible.</strong>",
+          "alertPidinst": "Vous pouvez inclure des champs d'Inventaire sur la page de destination de l'élément, pour partager librement des métadonnées propres à votre domaine qui ne figurent pas dans le schéma PIDINST. <strong>Avant de publier le PIDINST, veuillez vérifier que les champs ne contiennent aucune information sensible.</strong>",
+          "customFields": "Champs personnalisés",
+          "description": "Description",
+          "extraFields": "Champs supplémentaires",
+          "followingFields": "Les champs suivants seront inclus :",
+          "includeOnPage": "Inclure les champs d'Inventaire sur la page de destination",
+          "tags": "Étiquettes",
+          "title": "Champs d'Inventaire"
+        },
+        "none": "Aucun",
+        "recommended": {
+          "hide": "Masquer la section des champs recommandés",
+          "label": "Afficher/masquer la section des champs recommandés",
+          "show": "Afficher la section des champs recommandés",
+          "title": "Propriétés recommandées de l'identifiant"
+        },
+        "required": {
+          "title": "Propriétés obligatoires de l'identifiant"
+        }
+      }
+    },
+    "image": {
+      "explanation": "Appuyez pour afficher en pleine résolution, faites défiler pour quitter (ou pincez sur mobile)",
+      "label": "Image d'aperçu",
+      "tooManyToEdit": "L'image ne peut être modifiée que si {max} éléments au maximum sont sélectionnés."
+    },
+    "link": {
+      "documentSections": {
+        "linkedBy": {
+          "isLinkedBy": "Éléments liés à cet élément {recordTypeName} :",
+          "linkedByCount": "{count, plural, one {# document est lié à cet élément {recordTypeName}.} other {# documents sont liés à cet élément {recordTypeName}.}}",
+          "noLinks": "Aucun lien vers cet élément {recordTypeName}.",
+          "privateDocs": "{count, plural, one {# document privé appartenant à {ownerFullName}} other {# documents privés appartenant à {ownerFullName}}}",
+          "showLinked": "{count, plural, one {Afficher le document lié} other {Afficher les documents liés}}"
+        },
+        "meta": {
+          "createdFrom": "Créé à partir de",
+          "creationDate": "Date de création",
+          "formId": "ID du Formulaire",
+          "lastModified": "Dernière modification",
+          "owner": "Propriétaire",
+          "path": "Chemin",
+          "signatureStatus": "État de la signature",
+          "status": "Statut",
+          "tags": "Étiquettes",
+          "templateName": "Nom du Modèle",
+          "type": "Type",
+          "uniqueId": "ID unique",
+          "version": "Version"
+        },
+        "sharing": {
+          "access": {
+            "edit": "modification",
+            "read": "lecture",
+            "write": "écriture"
+          },
+          "implicitlyInNotebook": "implicitement : se trouve dans le Cahier partagé <internalLink to=\"/globalId/{nb}\">{nb}</internalLink> (partagé avec : {owner})",
+          "inPublishedNotebook": "Ce document se trouve dans un Cahier publié : <externalLink href=\"{publicLink}\">lien public</externalLink>",
+          "intoNotebook": "dans le Cahier <internalLink to=\"/globalId/{nb}\">{nb}</internalLink> (propriétaire : {owner})",
+          "isPublished": "Cet élément {recordTypeName} est publié : <externalLink href=\"{publicLink}\">lien public</externalLink>",
+          "isShared": "Cet élément {recordTypeName} est partagé :",
+          "notPublished": "Cet élément {recordTypeName} n'est pas publié.",
+          "notShared": "Cet élément {recordTypeName} n'est pas partagé.",
+          "title": "Partage",
+          "withGroup": "avec {group} (groupe) en {access}",
+          "withUser": "avec {user} (Personne Utilisatrice) en {access}"
+        },
+        "signatureLabels": {
+          "awaitingWitness": "signé, en attente de cosignature",
+          "signed": "signé",
+          "signedWitnessesDeclined": "signé, tous les témoins ont refusé",
+          "unsignable": "non signable",
+          "unsigned": "non signé",
+          "witnessed": "signé et cosigné"
+        },
+        "statusLabels": {
+          "canNeverEdit": "lecture seule",
+          "cannotEditNoPermission": "consultable",
+          "cannotEditOtherEditing": "modification en cours",
+          "cannotEditOtherEditingBy": "modification en cours par {currentEditor}",
+          "editMode": "en cours de modification par vous",
+          "viewMode": "consultable et modifiable"
+        },
+        "versionNote": "Les informations ci-dessous décrivent la <strong>version {pinnedVersion}</strong> du document {globalId}, qui n'est peut-être pas la dernière version."
+      },
+      "download": "Télécharger",
+      "editor": {
+        "browseEln": "Parcourir l'ELN",
+        "browseFilestores": "Parcourir les Serveurs de Fichiers",
+        "browseInventory": "Parcourir l'Inventaire",
+        "latest": "Dernière",
+        "onlyFilestoreItems": "Choisissez un fichier ou un dossier dans un Serveur de Fichiers.",
+        "pinnedVersion": "Épinglé à la v{version}",
+        "pinVersion": "Épingler une version",
+        "pinVersionFor": "Épingler une version pour {globalId}",
+        "target": "Cible",
+        "targetGlobalId": "Global ID cible",
+        "targetPlaceholder": "par exemple SA123",
+        "version": "Version"
+      },
+      "elnFolderBrowser": {
+        "failedToLoadContents": "Échec du chargement du contenu",
+        "failedToLoadWorkspace": "Échec du chargement de votre Bureau",
+        "loadMore": "Charger plus",
+        "nothingToBrowse": "Rien à parcourir ici."
+      },
+      "elnInfoDialog": {
+        "unavailable": "Cet élément n'est pas disponible, ou vous n'avez pas l'autorisation de le consulter.",
+        "versionUnavailable": "La version {versionPin} de {globalId} n'est plus disponible. <externalLink href=\"{latestLink}\">Afficher la dernière version</externalLink>."
+      },
+      "elnPicker": {
+        "choose": "Choisir",
+        "label": "Parcourir l'ELN pour choisir une cible de lien",
+        "title": "Parcourir l'ELN",
+        "workspaceTreeLabel": "Arborescence du Bureau"
+      },
+      "field": {
+        "filestoreItemLabel": "{filestore} : {path}",
+        "filestoreTarget": "Élément de Serveur de Fichiers {target}",
+        "label": "Champ de lien",
+        "namedLabel": "Champ de lien {name}"
+      },
+      "gallerySections": {
+        "labels": {
+          "caption": "Légende",
+          "creationDate": "Date de création",
+          "extension": "Extension",
+          "fileSize": "Taille du fichier",
+          "lastModified": "Dernière modification",
+          "originalImage": "Image d'origine",
+          "owner": "Propriétaire",
+          "type": "Type",
+          "uniqueId": "ID unique",
+          "version": "Version"
+        },
+        "noReferences": "Aucune référence à ce fichier.",
+        "preview": "Aperçu",
+        "referencedBy": "Ce fichier est référencé par :",
+        "showLinkedDocs": "Afficher les documents liés",
+        "uploadFailed": "Échec du chargement.",
+        "uploading": "Chargement...",
+        "uploadNewVersion": "Charger une nouvelle version"
+      },
+      "infoDialog": {
+        "label": "Informations sur {globalId}",
+        "versionNote": "Les informations ci-dessous décrivent la <strong>version {versionPin}</strong> de {globalId}, qui n'est peut-être pas la dernière version.",
+        "versionNotFound": "La version {versionPin} de {globalId} est introuvable. Elle n'a peut-être jamais existé, ou son historique a peut-être été supprimé."
+      },
+      "linkField": {
+        "editLink": "Modifier le lien",
+        "editToChangePinned": "Modifiez le lien pour changer la version épinglée",
+        "noAccess": "Aucun accès",
+        "noPermission": "Cet élément ne vous est pas accessible : il n'est peut-être pas partagé avec vous, ou n'existe plus",
+        "openLabel": "Ouvrir {globalId}",
+        "pinVersionLabel": "Épingler une version pour {globalId}",
+        "showInfoLabel": "Afficher les informations sur {globalId}",
+        "targetDeleted": "Cible supprimée",
+        "versionNotFound": "Version introuvable",
+        "versionNotFoundDetail": "La version {version} de cet élément est introuvable : elle n'a peut-être jamais existé, ou son historique a peut-être été supprimé"
+      },
+      "relatedInventoryItems": {
+        "attachment": "Pièce jointe",
+        "columns": {
+          "globalId": "Global ID",
+          "name": "Nom",
+          "relation": "Relation"
+        },
+        "loading": "Chargement...",
+        "none": "{recordType, select, document {Aucun élément d'Inventaire n'est lié à ce document.} notebook {Aucun élément d'Inventaire n'est lié à ce Cahier.} galleryFile {Aucun élément d'Inventaire n'est lié à ce fichier de la Galerie.} other {Aucun élément d'Inventaire n'est lié à cet élément.}}",
+        "row": "<globalId>{globalId}</globalId> : {name}{relationKind, select, attachment { <relation>(Pièce jointe)</relation>} relation { <relation>({relationType})</relation>} other {}}",
+        "title": "Éléments d'Inventaire associés"
+      },
+      "targetBrowser": {
+        "label": "Parcourir l'Inventaire pour choisir une cible de lien",
+        "title": "Parcourir l'Inventaire"
+      },
+      "targetValidation": {
+        "noVersionSuffix": "Saisissez le Global ID sans version. Pour épingler le lien à une version, utilisez l'icône d'horloge.",
+        "required": "Le Global ID cible est obligatoire.",
+        "selfLink": "Un élément ne peut pas être lié à lui-même.",
+        "supportedType": "La cible doit être un élément d'Inventaire, ou un document, un Cahier ou un fichier de la Galerie de l'ELN."
+      },
+      "versionLock": {
+        "cannotResolve": "Impossible de résoudre l'historique des versions de {globalId}.",
+        "label": "Historique des versions de {globalId}",
+        "lockToSelectedVersion": "Verrouiller sur la version sélectionnée",
+        "title": "Historique des versions",
+        "titleFor": "Historique des versions de {globalId}"
+      }
+    },
+    "location": {
+      "label": "Emplacement"
+    },
+    "name": {
+      "label": "Nom",
+      "maxLength": "Le nom ne doit pas dépasser {max} caractères.",
+      "minLength": "Le nom doit comporter au moins {min} caractères.",
+      "nonWhitespace": "Le nom doit contenir au moins un caractère autre qu'une espace.",
+      "suffix": {
+        "alphabeticalIndex": "Index alphabétique : A, B, C...",
+        "dateOfCreation": "Date de création",
+        "label": "Suffixe :",
+        "none": "Aucun",
+        "numericalIndex": "Index numérique : 1, 2, 3..."
+      }
+    },
+    "notes": {
+      "clear": "Effacer",
+      "createNote": "Créer la note",
+      "immutableNote": "Remarque : une fois créées, les notes ne peuvent être ni modifiées ni supprimées.",
+      "label": "Notes",
+      "newNote": "Nouvelle note",
+      "showFewer": "Afficher moins",
+      "showMore": "Afficher plus",
+      "validation": {
+        "empty": "La note ne peut pas être vide.",
+        "notEditable": "Les notes ne sont pas modifiables",
+        "tooLong": "La note ne peut pas dépasser {max} caractères."
+      }
+    },
+    "owner": {
+      "label": "Propriétaire",
+      "unknownOwner": "Propriétaire inconnu"
+    },
+    "quantity": {
+      "label": "Quantité",
+      "parentSampleOnly": "L'Échantillon parent n'a qu'un seul élément {alias}.",
+      "parentSampleOthers": "{count, plural, one {Il y a {count} autre {alias}.} other {Il y a {count} autres {plural}.}}",
+      "perAlias": "par {alias}",
+      "totalCalculated": "Le total est calculé à partir des quantités <internalLink>des {count} {plural}</internalLink>. Pour le modifier, modifiez individuellement les {plural}.",
+      "totalLabel": "Quantité totale",
+      "totalSingle": "Il n'y a qu'un seul élément {alias}.",
+      "validation": {
+        "positiveOrZero": "Doit être un nombre positif ou zéro."
+      }
+    },
+    "sample": {
+      "parentOnlyOne": "L'Échantillon parent n'a qu'un seul élément {alias}.",
+      "parentOthers": "{otherCount, plural, one {Il y a {otherCount} autre {noun}.} other {Il y a {otherCount} autres {noun}.}}"
+    },
+    "tags": {
+      "label": "Étiquettes",
+      "none": "Aucune",
+      "validation": {
+        "maxLength": "Les étiquettes ne doivent pas dépasser {max} caractères.",
+        "minLength": "Chaque étiquette doit comporter au moins {min} caractères."
+      }
+    },
+    "templateFields": {
+      "addField": "Ajouter un champ",
+      "alias": {
+        "custom": "Personnalisé",
+        "defaults": {
+          "aliquot": "Aliquote",
+          "component": "Composant",
+          "individual": "Individu",
+          "piece": "Pièce",
+          "portion": "Portion",
+          "section": "Section",
+          "subsample": "Sous-échantillon",
+          "unit": "Unité",
+          "volume": "Volume"
+        },
+        "explanation": "Nom des Sous-échantillons des Échantillons créés à partir de ce Modèle.",
+        "helperText": "Veuillez saisir au moins {min} caractères, et {max} au maximum",
+        "label": "Alias des Sous-échantillons",
+        "minimumPlaceholder": "2 caract. minimum",
+        "plural": "Pluriel",
+        "singular": "Singulier"
+      },
+      "customField": {
+        "defaultDescription": "Description par défaut",
+        "defaultValue": "Valeur par défaut",
+        "deleteField": "Supprimer le champ {fieldName}",
+        "deleteNewField": "Supprimer le nouveau champ",
+        "deleteOptions": {
+          "keep": "Conserver le champ dans les éléments existants ({recordType})",
+          "remove": "Retirer le champ des éléments existants ({recordType})"
+        },
+        "mandatory": "Obligatoire",
+        "name": "Nom",
+        "noMoreFields": "Aucun autre champ",
+        "type": "Type",
+        "validation": {
+          "duplicateName": "Vous avez déjà un champ portant ce nom, ou ce nom n'est pas autorisé",
+          "emptyName": "Le nom ne peut pas être vide",
+          "nameTooLong": "Le nom ne peut pas dépasser 50 caractères",
+          "optionsNotUnique": "Toutes les valeurs doivent être uniques.",
+          "optionsRequired": "Au moins une valeur est obligatoire."
+        },
+        "values": "Valeurs",
+        "valuesExplanation": "Ensemble des options disponibles. Les valeurs sélectionnées seront les valeurs par défaut lors de la création d'Échantillons."
+      },
+      "defaultValue": {
+        "addValue": "Ajouter une valeur",
+        "allowedRelationshipTypes": "Types de relation autorisés",
+        "allowedRelationshipTypesExplanation": "Types de relation DataCite que les liens peuvent utiliser sur les Échantillons créés à partir de ce Modèle. Laissez vide pour autoriser tous les types de relation.",
+        "allowedRelationshipTypesExplanationInstrument": "Types de relation DataCite que les liens peuvent utiliser sur les Instruments créés à partir de ce Modèle. Laissez vide pour autoriser tous les types de relation.",
+        "allRelationshipTypes": "Tous les types de relation",
+        "defaultLink": "Lien par défaut (facultatif)",
+        "defaultLinkExplanation": "Lien facultatif appliqué à chaque élément créé à partir de ce Modèle. Son type de relation doit faire partie des types autorisés ci-dessus. Les éléments peuvent ensuite le modifier ou le supprimer.",
+        "defaultLinkTarget": "Cible du lien par défaut",
+        "none": "Aucun"
+      },
+      "move": {
+        "down": "Descendre",
+        "label": "Déplacer",
+        "toBottom": "Tout en bas",
+        "toTop": "Tout en haut",
+        "up": "Monter"
+      },
+      "quantityUnits": {
+        "defaultScale": "Échelle par défaut",
+        "label": "Unités de quantité",
+        "mass": "Masse",
+        "unitless": "Sans unité",
+        "unitType": "Type d'unité",
+        "volume": "Volume"
+      }
+    }
+  },
+  "formSections": {
+    "accessPermissions": "Autorisations d'accès",
+    "attachments": "Pièces jointes",
+    "barcodes": "Codes-barres",
+    "batchEditingItemsTitle": "{label} (cliquez pour {open, select, true {fermer} other {développer}} la liste)",
+    "collapseAll": "Tout réduire",
+    "collapseSection": "Réduire la section",
+    "collapseSectionNamed": "Réduire la section {section}",
+    "containersBeingEdited": "Contenants en cours de modification",
+    "customFields": "Champs personnalisés",
+    "details": "Détails",
+    "expandAll": "Tout développer",
+    "expandSection": "Développer la section",
+    "expandSectionNamed": "Développer la section {section}",
+    "identifiers": "Identifiants",
+    "information": "Informations",
+    "itemsBeingEdited": "Éléments en cours de modification",
+    "locationsAndContent": "Emplacements et contenu",
+    "notes": "Notes",
+    "overview": "Vue d'ensemble",
+    "parentSample": "Échantillon parent",
+    "sampleFields": "Champs de l'Échantillon",
+    "samples": "Échantillons",
+    "samplesBeingEdited": "Échantillons en cours de modification"
+  },
+  "historicalVersion": {
+    "contentsNotShown": "Le contenu ne fait pas partie de l'instantané historique : il n'est donc pas affiché.",
+    "readOnlyWithLink": "Elle est en lecture seule. <internalLink to=\"{link}\">Afficher la dernière version</internalLink>",
+    "title": "Ceci est la version {version}."
+  },
+  "identifierConfirm": {
+    "create": {
+      "body": "Un IGSN ID à l'état <strong>Brouillon (Draft)</strong> va être créé. Aucune métadonnée ne sera rendue publique à ce stade.",
+      "bodyPidinst": "Un PIDINST à l'état <strong>Brouillon (Draft)</strong> va être créé. Aucune métadonnée ne sera rendue publique à ce stade.",
+      "title": "Vous êtes sur le point de créer un identifiant"
+    },
+    "delete": {
+      "body": "L'IGSN ID va être supprimé, et cet élément ne sera plus associé à aucun IGSN ID. Voulez-vous continuer ?",
+      "bodyPidinst": "Le PIDINST ID va être supprimé, et cet élément ne sera plus associé à aucun PIDINST ID. Voulez-vous continuer ?",
+      "title": "Vous êtes sur le point de supprimer cet identifiant"
+    },
+    "publish": {
+      "body": "Vous êtes sur le point de publier cet IGSN ID. Une fois publié, il renverra vers une page de destination publique, et ses métadonnées seront consultables dans DataCite Commons et par programmation via l'API DataCite.<br /><br /><strong>Veuillez vérifier que les métadonnées ne contiennent rien que vous ne souhaitez pas rendre public, car cette action ne peut pas être entièrement annulée.</strong><br /><br />Voulez-vous continuer ?",
+      "bodyPidinst": "Vous êtes sur le point de publier ce PIDINST ID. Une fois publié, il renverra vers une page de destination publique, et ses métadonnées seront consultables dans DataCite Commons et par programmation via l'API DataCite.<br /><br /><strong>Veuillez vérifier que les métadonnées ne contiennent rien que vous ne souhaitez pas rendre public, car cette action ne peut pas être entièrement annulée.</strong><br /><br />Voulez-vous continuer ?",
+      "bodyPidinstB2Inst": "Vous êtes sur le point de publier ce PIDINST ID. Une fois publié, il renverra vers une page de destination publique, et ses métadonnées seront consultables sur le site web B2INST et par programmation via l'API B2INST.<br /><br /><strong>Veuillez vérifier que les métadonnées ne contiennent rien que vous ne souhaitez pas rendre public, car cette action ne peut pas être entièrement annulée.</strong><br /><br />Voulez-vous continuer ?",
+      "title": "Vous êtes sur le point de publier cet identifiant"
+    },
+    "retract": {
+      "body": "L'IGSN ID va passer à l'état <strong>Enregistré (Registered)</strong>. Il sera retiré de DataCite Commons et de l'API DataCite, et la page de destination n'affichera plus aucune métadonnée.<br /><br /><strong>Les métadonnées resteront visibles par les autres membres de DataCite via l'API Members.</strong><br /><br />Voulez-vous continuer ?",
+      "bodyPidinst": "Le PIDINST ID va passer à l'état <strong>Enregistré (Registered)</strong>. Il sera retiré de DataCite Commons et de l'API DataCite, et la page de destination n'affichera plus aucune métadonnée.<br /><br /><strong>Les métadonnées resteront visibles par les autres membres de DataCite via l'API Members.</strong><br /><br />Voulez-vous continuer ?",
+      "bodyPidinstB2Inst": "Le PIDINST ID va passer à l'état <strong>Enregistré (Registered)</strong>. Il sera retiré de B2INST et de l'API B2INST, et la page de destination n'affichera plus aucune métadonnée.<br /><br /><strong>Les métadonnées resteront visibles par les autres membres de B2INST via l'API Members.</strong><br /><br />Voulez-vous continuer ?",
+      "title": "Vous êtes sur le point de retirer cet identifiant"
+    }
+  },
+  "identifierModel": {
+    "alerts": {
+      "doiRequired": "Le DOI doit être connu",
+      "externalUpdateFailed": "PID d'Instrument non mis à jour ({doi})",
+      "externalUpdateFailedMany": "{count, plural, one {# PID d'Instrument n'a pas été mis à jour} other {# PID d'Instrument n'ont pas été mis à jour}}",
+      "externalUpdateNotPossible": "PID d'Instrument laissé inchangé ({doi})",
+      "externalUpdateNotPossibleMany": "{count, plural, one {# PID d'Instrument a été laissé inchangé} other {# PID d'Instrument ont été laissés inchangés}}",
+      "published": "L'identifiant {doi} a été publié.",
+      "publishFailed": "Impossible de publier l'identifiant.",
+      "refreshed": "L'état de l'identifiant est désormais « {state} ».",
+      "refreshFailed": "Impossible d'actualiser l'état de l'identifiant",
+      "republishAfterRetractFailed": "L'identifiant a été retiré. Appuyez sur Publier pour réessayer.\n{reason}",
+      "republished": "L'identifiant {doi} a été republié.",
+      "republishFailed": "Impossible de republier l'identifiant.",
+      "retracted": "L'identifiant {doi} a été retiré.",
+      "retractFailed": "Impossible de retirer l'identifiant."
+    },
+    "creatorTypes": {
+      "organizational": "Organisation",
+      "personal": "Personne"
+    },
+    "dateTypes": {
+      "accepted": "Accepté",
+      "available": "Disponible",
+      "collected": "Collecté",
+      "copyrighted": "Protégé par le droit d'auteur",
+      "created": "Créé",
+      "issued": "Publié",
+      "other": "Autre",
+      "submitted": "Soumis",
+      "updated": "Mis à jour",
+      "valid": "Valide",
+      "withdrawn": "Retiré"
+    },
+    "descriptionTypes": {
+      "abstract": "Résumé",
+      "methods": "Méthodes"
+    }
+  },
+  "identifiers": {
+    "alerts": {
+      "assignError": "Impossible d'attribuer l'identifiant.",
+      "assignSuccess": "Identifiant attribué.",
+      "created": "Identifiant {doi} créé.",
+      "createFailed": "Impossible de créer l'identifiant.",
+      "deletedOne": "Identifiant supprimé.",
+      "deleteError": "Impossible de supprimer l'identifiant.",
+      "deleteOneFailed": "Impossible de supprimer un identifiant.",
+      "deletePartialFailure": "Certains identifiants n'ont pas pu être supprimés.",
+      "deleteSuccess": "Identifiants supprimés.",
+      "draftDeleted": "Brouillon d'identifiant supprimé.",
+      "draftDeleteFailed": "Impossible de supprimer le brouillon d'identifiant.",
+      "fetchError": "Impossible de récupérer les identifiants.",
+      "registerError": "Impossible d'enregistrer l'identifiant.",
+      "registerSuccess": "Identifiant enregistré."
+    }
+  },
+  "igsnManagement": {
+    "actions": {
+      "button": "Actions",
+      "delete": {
+        "subheader": "Ne supprime aucun élément lié.",
+        "title": "Supprimer"
+      },
+      "label": "Menu d'actions pour les IGSN ID sélectionnés",
+      "print": {
+        "subheader": "Imprimer les étiquettes de codes-barres des IGSN ID sélectionnés.",
+        "title": "Imprimer"
+      }
+    },
+    "browserTitle": "Gérer les IGSN ID | Inventaire RSpace",
+    "bulkRegister": {
+      "button": "Enregistrement groupé",
+      "createdMessage": "Des IGSN ID à l'état Brouillon (Draft) vont être créés.",
+      "dialogTitle": "Enregistrement groupé d'IGSN ID",
+      "numberLabel": "Nombre de nouveaux IGSN ID",
+      "register": "Enregistrer",
+      "summary": "Vous pouvez aussi enregistrer des IGSN ID en lot pour les utiliser plus tard, par exemple lors d'une campagne de terrain :"
+    },
+    "idsDescription": "L'intégration IGSN ID de RSpace permet aux équipes de recherche de créer, publier et mettre à jour les métadonnées des IGSN ID directement dans l'Inventaire. Les IGSN ID décrivent des échantillons matériels et des objets d'intérêt, et sont fournis via l'infrastructure DOI de DataCite. Pour en savoir plus, consultez la <helpDocs docLink=\"igsnIdentifiers\">documentation IGSN ID</helpDocs>.",
+    "landmark": "Contenu principal de la gestion des IGSN",
+    "manageDescription": "Pour accéder aux actions comme la modification des métadonnées et la publication, veuillez utiliser la section <cite>Identifiants</cite> de l'<strong>élément lié</strong>.",
+    "pageTitle": "Page de gestion des IGSN",
+    "registerDescription": "Vous pouvez enregistrer un IGSN ID et l'associer à un élément existant de l'Inventaire en sélectionnant <kbd>Créer un nouvel IGSN ID</kbd> sous son titre <cite>Identifiants</cite>.",
+    "sections": {
+      "ids": "IGSN ID",
+      "manage": "Gérer les IGSN ID",
+      "register": "Enregistrer des IGSN ID"
+    }
+  },
+  "igsnTable": {
+    "columns": {
+      "doi": "DOI",
+      "linkedItem": "Élément lié",
+      "state": "État"
+    },
+    "exportToCsv": "Exporter au format CSV",
+    "filters": {
+      "all": "Tous",
+      "hasLinkedItem": "A un élément lié",
+      "linkedItem": "Élément lié",
+      "linkedItemStates": {
+        "no": "Non",
+        "yes": "Oui"
+      },
+      "noLinkedItem": "Aucun élément lié",
+      "state": "État",
+      "stateOptions": {
+        "all": {
+          "subheader": "Afficher tous les IGSN ID",
+          "title": "Tous"
+        },
+        "draft": {
+          "subheader": "IGSN ID nouvellement créé, sans métadonnées publiques.",
+          "title": "Brouillon (Draft)"
+        },
+        "findable": {
+          "subheader": "IGSN ID publié et consultable, avec une page de destination publique.",
+          "title": "Trouvable (Findable)"
+        },
+        "registered": {
+          "subheader": "IGSN ID retiré de l'accès public.",
+          "title": "Enregistré (Registered)"
+        }
+      }
+    },
+    "noLinkedItem": "Aucun",
+    "noRows": "Aucun IGSN ID",
+    "scan": "Scanner",
+    "searchPlaceholder": "Rechercher des IGSN ID...",
+    "selectIgsn": "Sélectionner l'IGSN"
+  },
+  "import": {
+    "actions": {
+      "importSelected": "Importer : {types}"
+    },
+    "browserTitle": "Importer un CSV | Inventaire RSpace",
+    "cannotImport": {
+      "message": "Certains documents CSV ne peuvent pas être importés : vérifiez les paramètres {count, plural, one {de l'onglet concerné} other {des onglets concernés}} :"
+    },
+    "columnMapping": {
+      "columns": {
+        "convertTo": "Convertir en",
+        "foundCsvColumns": "Colonnes CSV trouvées"
+      },
+      "nameRequiredError": "Une colonne doit être associée à « Nom », car tous les éléments ({recordType}) doivent avoir un nom.",
+      "nameRequiredInfo": "Vous devez sélectionner une colonne à convertir en Nom des éléments ({recordType}).",
+      "noCsv": "La conversion des colonnes n'est disponible qu'après la sélection d'un fichier CSV.",
+      "parentContainerImportIdMissing": "RSpace ne trouve pas les valeurs « Parent Container Import Id » pour {label}. Veuillez vérifier que vous importez un <internalLink>CSV de Contenants</internalLink> avec une colonne convertie en « Import Id », ou désélectionnez la conversion « Parent Container Import Id ».",
+      "parentSampleImportIdMissing": "RSpace ne trouve pas les valeurs « Parent Sample Import Id » pour {label}. Veuillez vérifier que vous importez un <internalLink>CSV d'Échantillons</internalLink> avec une colonne convertie en « Import Id ».",
+      "parentSampleRequired": "Vous devez sélectionner une colonne qui fait référence à un Échantillon.",
+      "quantityConversion": "La conversion de quantité n'est pas définie. Tous les éléments importés ({recordType}) auront une quantité totale de 1 {unitLabel}.",
+      "selectMapping": "Sélectionner la correspondance pour {fieldName}",
+      "templateColumnNameMismatchItem": "« {csvColumnName} » ne correspond pas à « {templateFieldName} »",
+      "templateColumnNamesMismatch": "Les noms ne correspondent pas : {mismatches}.",
+      "templateColumnTypeMismatch": "Certaines données de certaines colonnes ne correspondent pas au type du champ de Modèle correspondant. Veuillez vérifier les valeurs de ces colonnes : {columns}.",
+      "templateCustomColumnCountMismatch": "Le nombre de colonnes personnalisées ({customCount}) ne correspond pas au nombre de champs du Modèle ({templateCount}).",
+      "templateMismatch": "Les colonnes du fichier CSV ne correspondent pas au Modèle sélectionné. Veuillez modifier les champs du Modèle ou le fichier CSV fourni.",
+      "templateNotSelected": "Aucun Modèle n'a été sélectionné.",
+      "templateRequiredValueMissing": "Certaines colonnes ont des données manquantes alors que le champ de Modèle correspondant exige une valeur. Dans le fichier CSV, veuillez renseigner chaque cellule de ces colonnes, ou modifier les champs du Modèle pour qu'ils n'exigent plus de valeur. Colonnes concernées : {columns}.",
+      "unconverted": "Vous avez sélectionné une ou plusieurs colonnes sans conversion. Leurs données ne seront pas utilisées."
+    },
+    "customDetails": "Détails personnalisés",
+    "customFieldName": "Nom du champ personnalisé",
+    "fields": {
+      "customFieldType": "Type de champ personnalisé",
+      "defaultTemplateName": "Nouveau Modèle",
+      "defaultTemplateNameFromFile": "Nouveau Modèle à partir de {fileName}",
+      "fieldNameValidation": "Vous avez déjà un champ portant ce nom, ou ce nom n'est pas autorisé.",
+      "templateName": "Nom du Modèle",
+      "templateNameValidation": "Le nom du Modèle est obligatoire."
+    },
+    "fieldSelect": {
+      "alreadyMapped": "Ce champ est déjà associé à une autre colonne.",
+      "customField": "Champ personnalisé (types variés)",
+      "incompatibleData": "Données incompatibles dans cette colonne."
+    },
+    "fieldTypeMenu": {
+      "options": "Options"
+    },
+    "file": {
+      "clearFileAndMappings": "Effacer le fichier et les correspondances",
+      "errorDetails": "Détails de l'erreur :",
+      "replaceCsvFile": "Remplacer le fichier CSV ({recordType})",
+      "selectCsvFile": "Sélectionner le fichier CSV ({recordType})",
+      "title": "Charger un fichier CSV"
+    },
+    "helpTitle": "Informations sur l'importation.",
+    "importDocumentation": "Documentation de l'importation",
+    "landmark": "Contenu principal de l'importation",
+    "records": {
+      "importedRecord": "« {name} » importé.",
+      "importing": "Importation des éléments...",
+      "invalidData": "Impossible d'importer des données non valides ({type}).",
+      "row": "Ligne {row}",
+      "success": "Importation réussie ({type})."
+    },
+    "sections": {
+      "columnConversion": "Paramètres de conversion des colonnes CSV",
+      "templateDetails": "Détails du Modèle"
+    },
+    "submit": {
+      "mayHaveCompleted": "Une erreur s'est produite, mais l'importation est peut-être terminée.",
+      "recordsNotImported": "Une erreur s'est produite et certains éléments n'ont pas été importés."
+    },
+    "templateDetails": {
+      "chooseExistingTemplate": "Choisir un Modèle existant.",
+      "createNewTemplate": "Créer un nouveau Modèle.",
+      "selectInstrumentTemplate": "Sélectionnez le Modèle à partir duquel créer ces Instruments importés.",
+      "selectTemplate": "Sélectionnez le Modèle à partir duquel créer ces Échantillons importés."
+    },
+    "title": "IMPORTATION"
+  },
+  "infoCard": {
+    "info": "Informations",
+    "noPermission": "Vous n'avez pas l'autorisation d'ouvrir cet élément.",
+    "setAsTarget": "Définir comme cible"
+  },
+  "instrument": {
+    "createOptions": {
+      "location": {
+        "label": "Emplacement",
+        "listExplanation": "Aucun emplacement à sélectionner pour les Contenants Liste.",
+        "specificExplanation": "Indiquez un emplacement unique où placer le nouvel Instrument."
+      },
+      "template": {
+        "explanation": "Créez un Modèle d'Instrument à partir de cet Instrument, pour créer facilement des Instruments similaires.",
+        "fieldDefaultsExplanation": "Tous les champs personnalisés de l'Instrument seront inclus dans le Modèle. Sélectionnez les champs qui doivent aussi conserver leur valeur actuelle comme valeur par défaut.",
+        "label": "Modèle d'Instrument"
+      }
+    },
+    "imageAlt": "Aspect de l'Instrument",
+    "templateFields": {
+      "invalid": "Non valide",
+      "mandatory": "Obligatoire",
+      "unknownFieldType": "Type de champ inconnu : {type}"
+    }
+  },
+  "instrumentTemplate": {
+    "alerts": {
+      "updateExistingInstruments": "Mettre à jour les Instruments existants ?",
+      "updateLatestFailed": "Échec de la mise à jour des Instruments vers la dernière version du Modèle."
+    },
+    "createOptions": {
+      "instrument": {
+        "explanation": "Créez un nouvel Instrument à partir de ce Modèle.",
+        "label": "Instrument"
+      }
+    },
+    "customFields": {
+      "addFieldTooltip": "Ajouter un champ",
+      "noCustomFields": "Aucun champ personnalisé"
+    },
+    "field": {
+      "explanation": "Si vous sélectionnez un Modèle d'Instrument ci-dessous, les métadonnées initiales et les champs personnalisés seront générés automatiquement.",
+      "fetchError": "Impossible de récupérer les détails du Modèle d'Instrument.",
+      "label": "Modèle d'Instrument",
+      "noTemplate": "Aucun Modèle",
+      "noTemplateTitle": "Aucun Modèle",
+      "unknownReason": "Raison inconnue.",
+      "version": "Version {version}"
+    },
+    "imageAlt": "Aspect du Modèle d'Instrument",
+    "newImageAlt": "Représentation visuelle du Modèle d'Instrument",
+    "updateInstrumentsConfirm": {
+      "body": "Tous vos Instruments créés à partir de ce Modèle seront mis à jour pour intégrer les modifications de structure apportées au Modèle depuis leur création ou leur dernière mise à jour, comme l'ajout, la suppression et le réordonnancement de champs, ou la modification des options disponibles dans les champs de choix et les boutons radio. <strong>Cette action est irréversible.</strong>",
+      "confirmButton": "Tout mettre à jour",
+      "helpTitle": "Informations sur la mise à jour des Instruments vers la dernière version du Modèle.",
+      "title": "Mettre à jour tous les Instruments vers la dernière version du Modèle ?"
+    }
+  },
+  "layout": {
+    "hideRightPanel": "Masquer le panneau de droite",
+    "initialScreen": {
+      "navigateTo": "Accéder à :"
+    },
+    "pageNotFound": {
+      "heading": "Page introuvable.",
+      "message": "La page est introuvable. Vous pouvez réessayer, utiliser le bouton « Retour » pour revenir à la page précédente et naviguer à partir de là, ou utiliser la barre latérale pour accéder à vos Échantillons et Contenants. Si le problème persiste, veuillez contacter une personne chargée de l'administration."
+    },
+    "showRightPanel": "Afficher le panneau de droite",
+    "sidebar": {
+      "exportData": "Exporter les données",
+      "igsnIds": "IGSN ID",
+      "itemsListLabel": "Lister les éléments d'Inventaire existants",
+      "myBench": "Ma Paillasse",
+      "navigationLabel": "Navigation de la barre latérale de l'Inventaire",
+      "otherActionsLabel": "Autres pages et actions",
+      "requests": "Demandes",
+      "settings": "Paramètres"
+    }
+  },
+  "limitedAccessAlert": {
+    "message": "Vous n'avez pas l'autorisation de voir {access, select, all {tous les détails} other {les détails}} de cet élément {whatLabel}.<br/>Pour obtenir un accès complet, veuillez contacter la personne propriétaire, {owner}."
+  },
+  "locations": {
+    "maxAllowed": "Une seule sélection autorisée",
+    "unknown": "Les emplacements du Contenant doivent être connus."
+  },
+  "materialsListing": {
+    "actions": {
+      "addItems": "Ajouter des éléments",
+      "closeQuantityEditor": "Fermer l'éditeur de quantités",
+      "deleteList": "Supprimer la liste",
+      "editQuantities": "Modifier les quantités",
+      "editTip": "Astuce : pour modifier un élément, cliquez sur son Global ID, puis sur le bouton Modifier dans le nouvel onglet.",
+      "export": "Exporter",
+      "move": {
+        "alreadyOnBench": "Tous les éléments sont déjà sur votre Paillasse.",
+        "confirmOnBench": {
+          "message": "Éléments concernés : <itemList/> Voulez-vous les déplacer sur votre Paillasse ?",
+          "title": "Certains éléments se trouvent dans des Contenants déjà présents sur votre Paillasse."
+        },
+        "none": "Rien à déplacer.",
+        "unsavedChanges": "Impossible de déplacer tant qu'il y a des modifications non enregistrées."
+      },
+      "moveAllToBench": "Tout déplacer sur ma Paillasse",
+      "viewInNewTab": "Afficher dans un nouvel onglet"
+    },
+    "alerts": {
+      "created": "{name} a été créée.",
+      "createFailed": "Une erreur s'est produite lors de la création de {name}",
+      "deleted": "{name} a été supprimée.",
+      "deleteFailed": "Une erreur s'est produite lors de la suppression de {name}",
+      "exportFailed": "Une erreur s'est produite lors de l'exportation de {name}",
+      "fetchEditPermissionFailed": "Impossible de récupérer l'autorisation de modification.",
+      "fetchFailed": "Impossible de récupérer les données de la Liste du Matériel.",
+      "updated": "{name} a été mise à jour.",
+      "updateFailed": "Une erreur s'est produite lors de la mise à jour de {name}"
+    },
+    "confirmDelete": {
+      "message": "Cette liste et les informations sur les quantités utilisées ne seront plus disponibles. Les éléments d'Inventaire ne seront pas modifiés par cette action.",
+      "title": "Voulez-vous vraiment supprimer cette liste ?"
+    },
+    "dialog": {
+      "creatingList": "Création de la liste...",
+      "emptyList": "Utilisez « Ajouter des éléments » pour ajouter du matériel à cette liste.",
+      "exportOptions": "Options d'exportation",
+      "helpTitle": "Informations sur l'utilisation des Listes du Matériel.",
+      "newTitle": "Nouvelle Liste du Matériel (Inventaire)",
+      "pickInventoryItems": "Choisir des éléments d'Inventaire",
+      "savingChanges": "Enregistrement des modifications...",
+      "title": "Liste du Matériel (Inventaire)",
+      "updatingList": "Mise à jour de la liste..."
+    },
+    "errors": {
+      "notEnoughLeft": "Quantité restante insuffisante : réduisez ou désélectionnez",
+      "positiveOrZero": "Saisissez une valeur positive ou zéro",
+      "unitCategoriesMustMatch": "Les catégories d'unités doivent correspondre"
+    },
+    "launcher": {
+      "newList": "Nouvelle Liste du Matériel",
+      "showAssociatedLists": "Afficher les Listes du Matériel associées à ce champ"
+    },
+    "metadata": {
+      "description": "Description",
+      "id": "ID",
+      "name": "Nom de la liste"
+    },
+    "pending": {
+      "deleting": "Suppression de {name}...",
+      "exporting": "Exportation de {name}..."
+    },
+    "table": {
+      "batchSelect": {
+        "all": "Tout",
+        "invert": "Inverser",
+        "none": "Aucun"
+      },
+      "columns": {
+        "additionalConsumedQuantity": "Quantité consommée supplémentaire",
+        "batchEdit": "Modification par lot",
+        "consumedQuantity": "Quantité consommée",
+        "globalId": "Global ID",
+        "inventoryQuantity": "Quantité en Inventaire",
+        "location": "Emplacement",
+        "name": "Nom",
+        "owner": "Propriétaire",
+        "updateInventoryQuantity": "Mettre à jour la quantité en Inventaire"
+      },
+      "linkedQuantities": "Quantités liées",
+      "removeFromList": "Retirer de la liste",
+      "subsamplesOnly": "Pour les Sous-échantillons uniquement"
+    }
+  },
+  "mixed": {
+    "batch": {
+      "imageAlt": "Aspect de tous les éléments",
+      "title": "{count} éléments"
+    }
+  },
+  "moreInfo": {
+    "closeSidebar": "Fermer le panneau d'informations",
+    "created": "Création",
+    "globalId": "Global ID",
+    "lastModified": "Dernière modification",
+    "linkedItems": {
+      "columns": {
+        "linkedVersion": "Version liée",
+        "name": "Nom",
+        "owner": "Propriétaire",
+        "relation": "Relation"
+      },
+      "documentsTable": "Documents contenant cet élément",
+      "inventoryLinksTable": "Éléments d'Inventaire liés à cet élément",
+      "latest": "Dernière",
+      "noDocuments": "Aucun document",
+      "noInventoryLinks": "Aucun lien d'Inventaire",
+      "show": "Afficher les éléments liés",
+      "title": "Éléments liés"
+    },
+    "linkedItemsHelp": {
+      "linkField": "Les autres éléments d'Inventaire liés à cet élément par un champ personnalisé de type Lien sont aussi listés ici.",
+      "listOfMaterials": "Si vous ajoutez cet élément à la <helpDocs docLink=\"listOfMaterials\">Liste du Matériel</helpDocs> d'un document, une entrée pour ce document s'ajoutera à ce panneau."
+    },
+    "updateInstruments": "Mettre à jour les Instruments",
+    "updateSamples": "Mettre à jour les Échantillons",
+    "versionHistory": {
+      "columns": {
+        "by": "Par",
+        "modified": "Modifié le",
+        "version": "Version{version, select, none {} other { {version}}}"
+      },
+      "current": "(actuelle)",
+      "loadFailed": "Impossible de charger l'historique des versions.",
+      "none": "Aucun historique des versions n'est encore disponible pour cet élément.",
+      "title": "Historique des versions",
+      "view": "Afficher l'historique des versions",
+      "viewing": "(affichée)"
+    }
+  },
+  "moveToTarget": {
+    "dragDropInstructions": "Sélectionnez une ou plusieurs cellules de la grille dans la section « Emplacements et contenu » du Contenant, puis maintenez le doigt appuyé pour passer en mode glisser-déposer.",
+    "dragDropTip": "Astuce : pour réorganiser le contenu des Contenants Grille, il suffit de faire glisser les éléments vers leurs nouveaux emplacements.",
+    "errors": {
+      "moveFailed": "Échec du déplacement."
+    },
+    "helpTitle": "Aide sur le déplacement",
+    "hideItems": "Masquer les éléments en cours de déplacement",
+    "loadingEllipsis": "Chargement...",
+    "messages": {
+      "benchSelected": "L'élément sera déplacé sur votre Paillasse.",
+      "canStoreOnly": "Ce Contenant ne peut contenir que : {types}.",
+      "containerSelected": "L'élément sera déplacé dans le Contenant sélectionné.",
+      "deletedDestination": "La destination sélectionnée a été supprimée.",
+      "movingIntoItself": "Un élément ne peut pas être déplacé dans lui-même.",
+      "noPermission": "Vous n'avez pas l'autorisation de déplacer des éléments vers cette destination.",
+      "notEnoughSpace": "Il n'y a pas assez de place dans cette destination.",
+      "selectionComplete": "Sélection terminée.",
+      "selectLocations": "Sélectionnez {count, plural, one {# emplacement} other {# emplacements}}. ({placed}/{total} placés)",
+      "selectMoreLocations": "Sélectionnez encore {count} {count, plural, one {emplacement} other {emplacements}}. ({placed}/{total} placés)",
+      "visualContainerNoImage": "Ce Contenant Visuel n'a pas d'image.",
+      "visualContainerNoLocations": "Ce Contenant Visuel n'a aucun emplacement."
+    },
+    "movingItem": "Déplacement de <name></name>",
+    "movingItems": "Déplacement de {count} éléments",
+    "myBench": "Ma Paillasse",
+    "nextItem": "Prochain élément à placer :",
+    "ownerBench": "Paillasse de {owner}",
+    "pickDestination": "Choisir la destination",
+    "selectedDestination": "Destination sélectionnée :",
+    "selectionHelp": {
+      "singleColumnBench": "Sélectionnez une destination dans la liste.",
+      "wideBench": "Sélectionnez une destination dans la liste ou l'arborescence."
+    },
+    "showItems": "Afficher les éléments en cours de déplacement"
+  },
+  "operations": {
+    "action": {
+      "process": "Traiter"
+    },
+    "aliquot": {
+      "description": "Prélever des aliquotes de volume égal. Même matériel ; le volume parent est diminué.",
+      "label": "Aliquoter",
+      "linkFieldName": "Dérivé de"
+    },
+    "confirm": {
+      "cardSubheader": "Nouvel Échantillon · via {operation}",
+      "cardSubheaderTerminal": "Sous-échantillon d'origine · via {operation}",
+      "labels": {
+        "amountTaken": "Quantité prélevée",
+        "amountTakenEach": "Quantité prélevée sur chaque Sous-échantillon",
+        "documentation": "Documenté par",
+        "linkBack": "Lié à",
+        "location": "Emplacement",
+        "originEmptied": "Volume d'origine",
+        "process": "Processus",
+        "storageTemp": "Température de stockage",
+        "subsamples": "Nouveaux Sous-échantillons",
+        "template": "Modèle"
+      },
+      "values": {
+        "amountTaken": "{amount} {unit}",
+        "emptied": "Sera mis à 0",
+        "originAmount": "{origin} : {amount}",
+        "placedIn": "{container} : {slots}",
+        "storageTemp": "{temp} °C",
+        "subsamples": "{count} × {amount} {unit} chacun",
+        "takeAll": "Tout (Sous-échantillons vidés)",
+        "workbench": "Votre Paillasse"
+      }
+    },
+    "cryopreserve": {
+      "cryomediumField": "Milieu de cryoconservation",
+      "description": "Congeler du matériel dans de nouveaux cryotubes à une température de stockage choisie.",
+      "label": "Cryoconserver",
+      "linkFieldName": "Congelé à partir de"
+    },
+    "derive": {
+      "description": "Extraire ou transformer du matériel en un nouvel Échantillon, en enregistrant une dérivation.",
+      "label": "Dériver",
+      "linkFieldName": "Dérivé de, par le processus : {processName}"
+    },
+    "destroy": {
+      "description": "Éliminer le Sous-échantillon : son volume est mis à zéro et la date d'élimination du jour est enregistrée.",
+      "disposedField": "Éliminé",
+      "label": "Détruire"
+    },
+    "documentation": {
+      "choose": "Choisir un document",
+      "description": "Vous pouvez lier cette opération à un document de l'ELN ou de la Galerie, comme un protocole (mode opératoire normalisé).",
+      "fieldName": "Documenté par",
+      "none": "Aucun document lié.",
+      "selected": "Document lié : {name}",
+      "trashed": "Le document mémorisé « {name} » est dans la corbeille."
+    },
+    "fields": {
+      "amountMode": "Quantité à prélever",
+      "amountModeAll": "Tout prélever",
+      "amountModeAllHelp": "Chaque Sous-échantillon sélectionné sera vidé (ramené à 0).",
+      "amountModePerSubsample": "Par Sous-échantillon",
+      "amountModeSame": "Même quantité",
+      "amountRequired": "Saisissez une quantité supérieure à zéro.",
+      "amountTaken": "Quantité prélevée sur l'original",
+      "amountTakenEach": "Quantité prélevée sur chacun",
+      "amountTakenExceedsOrigin": "Impossible de prélever plus que ce que contient l'original.",
+      "amountTooLarge": "Saisissez au maximum {max, number}.",
+      "count": "Nombre de nouveaux Sous-échantillons",
+      "countMin": "Saisissez un nombre entier supérieur ou égal à {min}.",
+      "countRange": "Saisissez un nombre entier compris entre {min} et {max}.",
+      "cryomedium": "Milieu de cryoconservation",
+      "eachAmount": "Quantité par nouveau Sous-échantillon",
+      "originAmountZero": "{count, plural, one {Le Sous-échantillon {names} a une quantité de 0.} other {Les Sous-échantillons {names} ont une quantité de 0.}}",
+      "originCategoryUnsupported": "La quantité de ce Sous-échantillon n'est pas une quantité mesurable (volume, masse ou nombre) : aucune opération ne peut donc y prélever.",
+      "processName": "Nom du processus",
+      "processNameRequired": "Saisissez d'abord un nom de processus.",
+      "rememberProcessValues": "Mémoriser les valeurs de ce processus : {name}",
+      "rememberProcessValuesHelp": "Réutilise le Modèle, les quantités et la documentation de ce processus la prochaine fois.",
+      "required": "Ce champ est obligatoire.",
+      "sampleName": "Nom du nouvel Échantillon",
+      "storageTemp": "Température de stockage",
+      "storageTempInvalid": "Saisissez une température supérieure ou égale à -273,15 °C, avec 3 décimales au maximum.",
+      "storageTempMax": "La température de stockage ne doit pas dépasser {max} °C.",
+      "storageTempMin": "La température de stockage doit être d'au moins {min} °C.",
+      "storageTempRequired": "Saisissez une température de stockage.",
+      "storageTempWhole": "Saisissez uniquement des degrés entiers.",
+      "temperatureUnit": "°C",
+      "tooLong": "{max} caractères au maximum.",
+      "unitFor": "Unité pour {field}",
+      "unitRequired": "Choisissez une unité."
+    },
+    "passage": {
+      "description": "Créer le passage suivant sous forme de nouvel Échantillon, numéroté à partir du numéro de passage du parent.",
+      "label": "Repiquer",
+      "linkFieldName": "Repiqué à partir de",
+      "numberField": "Numéro de passage"
+    },
+    "picker": {
+      "needsMultiple": "Sélectionnez au moins deux Sous-échantillons à regrouper.",
+      "sameCategory": "Sélectionnez des Sous-échantillons de même type de mesure à regrouper.",
+      "singleOnly": "Sélectionnez un seul Sous-échantillon pour cette opération.",
+      "tooManySelected": "Sélectionnez au maximum 100 Sous-échantillons pour cette opération."
+    },
+    "placement": {
+      "changeContainer": "Changer de Contenant",
+      "chosen": "Placement dans {container} ({globalId})",
+      "container": "Choisir un emplacement",
+      "description": "Choisissez où placer les nouveaux Sous-échantillons une fois créés.",
+      "failedAfterCreate": "Les nouveaux Sous-échantillons ont été créés sur votre Paillasse, mais n'ont pas pu être placés dans {container}.",
+      "rememberedUnavailable": "Le Contenant mémorisé « {container} » ne peut plus accueillir les nouveaux Sous-échantillons. Choisissez un autre emplacement, ou laissez-les sur votre Paillasse.",
+      "status": {
+        "cannotStoreSamples": "Ce Contenant ne peut pas contenir de Sous-échantillons. Choisissez un autre Contenant.",
+        "deleted": "Ce Contenant est dans la corbeille. Choisissez un autre Contenant.",
+        "image": "Les Contenants Image ne sont pas encore pris en charge. Choisissez un Contenant Grille ou Liste.",
+        "loading": "Chargement du Contenant…",
+        "noPermission": "Vous n'avez pas l'autorisation de placer des éléments dans ce Contenant. Choisissez un autre Contenant.",
+        "notEnoughSpace": "{count, plural, one {Ce Contenant n'a aucun emplacement libre.} other {Seuls {free} des # emplacements nécessaires sont libres.}} Choisissez un autre Contenant.",
+        "occupiedSlot": "Un emplacement sélectionné est déjà occupé. Désélectionnez-le.",
+        "ready": "Les nouveaux Sous-échantillons seront placés dans {container}.",
+        "selectSlots": "{count, plural, one {Sélectionnez encore # emplacement dans {container}.} other {Sélectionnez encore # emplacements dans {container}.}}",
+        "tooManySlots": "{count, plural, one {Désélectionnez # emplacement.} other {Désélectionnez # emplacements.}}",
+        "workbench": "Pour garder les nouveaux Sous-échantillons sur votre Paillasse, choisissez « Laisser sur ma Paillasse »."
+      },
+      "workbench": "Laisser sur ma Paillasse"
+    },
+    "pool": {
+      "description": "Combiner une quantité égale de plusieurs Sous-échantillons dans un nouvel Échantillon regroupé.",
+      "label": "Regrouper",
+      "linkFieldName": "Regroupé à partir de : {originName}"
+    },
+    "revive": {
+      "description": "Revitaliser du matériel congelé dans un nouvel Échantillon, enregistré comme variante de l'original.",
+      "label": "Revitaliser",
+      "linkFieldName": "Revitalisé à partir de"
+    },
+    "template": {
+      "checking": "Vérification du Modèle…",
+      "description": "Vous pouvez choisir un Modèle pour le nouvel Échantillon.",
+      "fromSample": "Utiliser le Modèle de l'Échantillon parent",
+      "loadingTemplates": "Chargement des Modèles…",
+      "lookupFailed": "Impossible de vérifier ce Modèle. Essayez de le choisir à nouveau.",
+      "mandatoryFieldsError": "{count, plural, one {Impossible d'utiliser ce Modèle : le champ obligatoire {fields} n'a pas de valeur par défaut. Choisissez un autre Modèle.} other {Impossible d'utiliser ce Modèle : les champs obligatoires {fields} n'ont pas de valeur par défaut. Choisissez un autre Modèle.}}",
+      "none": "Aucun Modèle",
+      "noTemplates": "Aucun Modèle trouvé",
+      "parentHasNoTemplate": "L'Échantillon parent n'a pas de Modèle : cette option n'est donc pas disponible. Choisissez un Modèle existant ou aucun Modèle.",
+      "pick": "Choisir un Modèle existant",
+      "poolHasNoParentTemplate": "Un regroupement a plusieurs Échantillons parents : choisissez donc un Modèle ou aucun Modèle.",
+      "rememberedDeleted": "Le Modèle mémorisé « {name} » est dans la corbeille et ne peut pas être utilisé. Choisissez un autre Modèle.",
+      "searchLabel": "Rechercher des Modèles",
+      "selectedLabel": "Modèle sélectionné : {name}",
+      "templateDeleted": "Le Modèle « {name} » est dans la corbeille et ne peut pas être utilisé. Choisissez un autre Modèle.",
+      "valueFromSample": "Issu de {name}",
+      "valueNone": "Aucun (Échantillon ponctuel)"
+    },
+    "wizard": {
+      "failed": "Impossible d'effectuer l'opération",
+      "fieldReason": "{label} : {reason}",
+      "headingWithProcess": "{operation} : {process}",
+      "inProgress": "Opération en cours…",
+      "lockExpired": "Votre session de modification de ces Sous-échantillons a expiré. Fermez l'assistant et recommencez.",
+      "notEnabled": "Les opérations ne sont pas activées sur cette instance RSpace.",
+      "originIndex": "{reason} (origine {index})",
+      "originsLocked": "Impossible de lancer cette opération",
+      "originsOpenElsewhere": "Ces Sous-échantillons sont ouverts en modification ailleurs, peut-être dans un autre onglet. Fermez cet éditeur, puis réessayez.",
+      "perform": "Effectuer",
+      "refreshFailed": "L'opération est terminée, mais l'affichage n'a pas pu être actualisé. Rechargez la page pour voir les modifications.",
+      "reviewEdit": "Vérifier / modifier",
+      "step": {
+        "amounts": "Quantités",
+        "confirm": "Confirmer",
+        "details": "Détails",
+        "documentation": "Documentation",
+        "placement": "Emplacement",
+        "template": "Modèle"
+      },
+      "title": "Traiter un Sous-échantillon"
+    }
+  },
+  "pageTitle": "Inventaire RSpace",
+  "pageTitleWithContext": "{pageContext} | Inventaire RSpace",
+  "peopleField": {
+    "errors": {
+      "couldNotGetGroupMembers": "Impossible de récupérer les membres du groupe."
+    },
+    "loading": "Chargement des personnes"
+  },
+  "permalink": {
+    "invalidId": "« {id} » n'est pas un ID valide pour un élément {recordType}.",
+    "invalidVersion": "Paramètre de version non valide"
+  },
+  "permalinkNotFound": {
+    "unversionedBody": "Il a peut-être été supprimé, ou vous n'avez pas l'autorisation de le consulter.",
+    "unversionedTitle": "L'élément {typeLabel} est introuvable.",
+    "versionedBody": "Cette version n'a peut-être jamais existé. <internalLink to=\"{link}\">Afficher la dernière version</internalLink>.",
+    "versionedTitle": "La version {version} de cet élément {typeLabel} est introuvable."
+  },
+  "person": {
+    "alerts": {
+      "exportFailed": "Échec de l'exportation des données."
+    },
+    "pending": {
+      "exportData": "Exportation des données de la Personne Utilisatrice..."
+    }
+  },
+  "pidinstImport": {
+    "appBarTitle": "PIDINST",
+    "closeConfirm": {
+      "cancel": "Continuer l'importation",
+      "confirm": "Fermer quand même",
+      "message": "Une importation est en cours. Fermer cette boîte de dialogue ne l'arrêtera pas, mais vous n'en verrez pas le résultat ici.",
+      "title": "Importation en cours"
+    },
+    "columns": {
+      "commissioned": "Mise en service",
+      "instrumentTypes": "Type d'Instrument",
+      "linkedTo": "Lié à",
+      "manufacturers": "Fabricant",
+      "model": "Modèle",
+      "name": "Nom",
+      "owners": "Propriétaire",
+      "pid": "PID",
+      "provider": "Registre",
+      "state": "État dans le registre"
+    },
+    "description": "Recherchez un enregistrement d'Instrument publié dans les registres publics DataCite et B2INST, par nom, fabricant ou propriétaire, ou collez son DOI ou son Handle. L'importation crée un Instrument à partir du Modèle « Instrument (PIDINST 1.0) », remplit ses champs à partir de l'enregistrement et associe le PID comme identifiant de l'Instrument. RSpace ne modifie jamais l'enregistrement dans le registre.",
+    "descriptionLinks": "Pour en savoir plus, consultez la page <helpDocs docLink=\"pidinstImport\">Documentation des identifiants PIDINST</helpDocs>.",
+    "helpTitle": "Aide PIDINST",
+    "importError": "Impossible d'importer l'Instrument.",
+    "importing": {
+      "message": "Importation de « {name} » depuis le registre de PID.",
+      "title": "Importation de l'Instrument"
+    },
+    "importSuccess": "Instrument importé.",
+    "linkedTo": {
+      "noAccess": "Aucun accès",
+      "noAccessDetail": "Un Instrument auquel vous n'avez pas accès"
+    },
+    "preview": {
+      "alreadyLinked": "Ce PID est déjà lié à un Instrument dans RSpace :",
+      "alreadyLinkedNoAccess": "Ce PID est déjà lié à un Instrument dans RSpace auquel vous n'avez pas accès.",
+      "alternateIdentifier": "Autre identifiant",
+      "calibration": "Étalonnage",
+      "commissioned": "Mise en service",
+      "decommissioned": "Mise hors service",
+      "description": "Description",
+      "instrumentTypes": "Types d'Instrument",
+      "landingPage": "Page de destination",
+      "manufacturers": "Fabricants",
+      "measuredVariables": "Variables mesurées",
+      "measurementTechnique": "Technique de mesure",
+      "model": "Modèle",
+      "owners": "Propriétaires",
+      "pid": "PID",
+      "providerRecord": "Enregistrement dans le registre",
+      "title": "Enregistrement sélectionné"
+    },
+    "providers": {
+      "b2inst": "B2INST",
+      "datacite": "DataCite"
+    },
+    "registries": {
+      "label": "Registres à interroger",
+      "validation": {
+        "none": "Cochez au moins un registre à interroger."
+      }
+    },
+    "results": {
+      "none": "Aucun enregistrement d'Instrument publié ne correspond à cette recherche.",
+      "pageSummary": "Affichage de {from} à {to} sur {total, plural, one {# enregistrement} other {# enregistrements}} ({breakdown}).",
+      "prompt": "Lancez une recherche pour lister les enregistrements d'Instruments publiés.",
+      "registryTotal": "{provider} : {total}"
+    },
+    "search": {
+      "label": "Rechercher dans les registres",
+      "placeholder": "Nom, fabricant, propriétaire, DOI ou Handle",
+      "searching": "Recherche dans les registres…",
+      "validation": {
+        "tooShort": "Saisissez au moins {min} caractères pour lancer la recherche."
+      }
+    },
+    "searchError": "Impossible d'interroger le registre de PID.",
+    "selectRadioLabel": "Sélectionner l'enregistrement : {name}",
+    "skipped": {
+      "message": "{count, plural, one {# entrée de l'enregistrement du registre n'a pas pu être liée} other {# entrées de l'enregistrement du registre n'ont pas pu être liées}} au nouvel Instrument. Chacune est listée ici avec la raison.",
+      "reasons": {
+        "notAnAddressHere": "Ce n'est pas l'adresse d'un élément de cette instance RSpace : <address/>",
+        "notAvailable": "L'élément vers lequel elle pointe ne vous est pas accessible : <address/>",
+        "otherServer": "Elle pointe vers un autre serveur ({host}) : <address/>"
+      },
+      "title": "Certaines entrées du registre n'ont pas été importées"
+    },
+    "title": "Importer un Instrument depuis PIDINST",
+    "validation": {
+      "alreadyLinked": "Ce PID est déjà lié à l'Instrument {globalId}.",
+      "alreadyLinkedNoAccess": "Ce PID est déjà lié à un Instrument dans RSpace auquel vous n'avez pas accès.",
+      "noSelection": "Sélectionnez un enregistrement à importer."
+    }
+  },
+  "print": {
+    "contents": {
+      "barcodeAlt": "Code-barres",
+      "barcodeTitle": "Image du code-barres",
+      "globalIdLabel": "GLOBAL ID RSPACE",
+      "igsnLabel": "IGSN ID",
+      "item": "Élément :",
+      "location": "Emplacement :",
+      "printed": "Imprimé le :"
+    },
+    "dialog": {
+      "loading": "Chargement...",
+      "nothingToPreview": "Rien à prévisualiser",
+      "previewLabelLayout": "Aperçu de la mise en page des étiquettes de codes-barres",
+      "printError": "Erreur d'impression.",
+      "printSelected": "Imprimer la sélection ({count})",
+      "resolveError": "Veuillez corriger l'erreur.",
+      "title": "Options d'impression",
+      "unableToRetrieveBarcodeImages": "Impossible de récupérer les images des codes-barres."
+    },
+    "options": {
+      "basic": "Basique",
+      "eachBarcodeOnce": "Chaque code-barres une fois",
+      "eachBarcodeTwice": "Chaque code-barres deux fois (carnet à souches)",
+      "full": "Complète",
+      "fullWidth": "Pleine largeur (4 cm).",
+      "globalId": "Global ID",
+      "halfWidth": "Demi-largeur (2 cm).",
+      "horizontalLayout": "Application d'une mise en page horizontale.",
+      "identifierType": "Type d'identifiant",
+      "igsnId": "IGSN ID",
+      "igsnMissing": "Certains éléments sélectionnés n'ont pas d'IGSN ID.",
+      "labelPrinter": "Imprimante d'étiquettes",
+      "labelPrinterAutoSize": "Pour les imprimantes d'étiquettes, la taille est définie automatiquement (pour correspondre à différentes tailles d'étiquettes).",
+      "labelPrinterCopies": "Pour les imprimantes d'étiquettes, le nombre de copies est fixé à 1 par élément.",
+      "labelPrinterHint": "Imprimer une étiquette par autocollant (imprimante Zebra).",
+      "labelShapeHint": "La forme de l'étiquette doit correspondre à la mise en page sélectionnée. Vous pourriez aussi rencontrer des problèmes avec Safari. Veuillez consulter la <helpDocs docLink=\"barcodesPrinting\">documentation</helpDocs> sur les codes-barres.",
+      "large": "Grande",
+      "printCopies": "Copies à imprimer",
+      "printerType": "Type d'imprimante",
+      "printLayout": "Mise en page",
+      "printSize": "Taille d'impression",
+      "small": "Petite",
+      "standardPrinter": "Imprimante standard",
+      "standardPrinterHint": "Imprimer plusieurs étiquettes par feuille (par exemple A4 / A3 / Lettre US)."
+    }
+  },
+  "publicIdentifierPage": {
+    "pageTitle": "Inventaire RSpace - Élément public"
+  },
+  "recordDetails": {
+    "labels": {
+      "contents": "Contenu",
+      "description": "Description",
+      "galleryFile": "Fichier de la Galerie",
+      "globalId": "Global ID",
+      "location": "Emplacement",
+      "modified": "Modifié",
+      "name": "Nom",
+      "owner": "Propriétaire",
+      "quantity": "Quantité",
+      "sample": "Échantillon",
+      "size": "Taille",
+      "tags": "Étiquettes",
+      "version": "Version"
+    },
+    "modifiedBy": "<timeAgo></timeAgo> par {user}"
+  },
+  "recordInfo": {
+    "barcodes": {
+      "model": {
+        "generatedByRspace": "Généré par RSpace :",
+        "generatedDescription": "Généré par RSpace : {data}"
+      }
+    }
+  },
+  "recordsTable": {
+    "columns": {
+      "globalId": "Global ID",
+      "name": "Nom"
+    }
+  },
+  "recordTree": {
+    "navigateToContainer": "Accéder au Contenant",
+    "thumbnailAlt": "Miniature de {name}"
+  },
+  "recordTypes": {
+    "attachment": {
+      "lower": "pièce jointe",
+      "plural": "Pièces jointes",
+      "singular": "Pièce jointe"
+    },
+    "basket": {
+      "lower": "Panier",
+      "plural": "Paniers",
+      "singular": "Panier"
+    },
+    "bench": {
+      "lower": "Paillasse",
+      "plural": "Paillasses",
+      "singular": "Paillasse"
+    },
+    "container": {
+      "lower": "Contenant",
+      "plural": "Contenants",
+      "singular": "Contenant"
+    },
+    "instrument": {
+      "lower": "Instrument",
+      "lowerPlural": "Instruments",
+      "plural": "Instruments",
+      "singular": "Instrument"
+    },
+    "instrumentTemplate": {
+      "lower": "Modèle d'Instrument",
+      "plural": "Modèles d'Instrument",
+      "singular": "Modèle d'Instrument"
+    },
+    "sample": {
+      "lower": "Échantillon",
+      "lowerPlural": "Échantillons",
+      "plural": "Échantillons",
+      "singular": "Échantillon"
+    },
+    "sampleTemplate": {
+      "lower": "Modèle d'Échantillon",
+      "plural": "Modèles d'Échantillon",
+      "singular": "Modèle d'Échantillon"
+    },
+    "subsample": {
+      "lower": "Sous-échantillon",
+      "plural": "Sous-échantillons",
+      "singular": "Sous-échantillon"
+    },
+    "template": {
+      "lower": "Modèle",
+      "plural": "Modèles",
+      "singular": "Modèle"
+    }
+  },
+  "requestsManagement": {
+    "browserTitle": "Demandes | Inventaire RSpace",
+    "chips": {
+      "requests": "Demandes : {value}",
+      "status": "Statut : {value}"
+    },
+    "columns": {
+      "id": "ID de la demande",
+      "requester": "Demandé par",
+      "sample": "Échantillon demandé",
+      "status": "Statut",
+      "submitted": "Date d'envoi"
+    },
+    "deepLinkError": "Cette demande est introuvable, ou vous n'avez pas l'autorisation de la consulter.",
+    "detail": {
+      "actionErrors": {
+        "approve": "Échec de l'approbation de la demande d'Échantillon",
+        "cancel": "Échec de l'annulation de la demande d'Échantillon",
+        "fulfil": "Échec du traitement de la demande d'Échantillon",
+        "prepareWizard": "Échec du chargement du Sous-échantillon sélectionné pour l'assistant d'opérations",
+        "reject": "Échec du refus de la demande d'Échantillon",
+        "transfer": "Échec du transfert de propriété de l'Échantillon"
+      },
+      "approveButton": "Approuver",
+      "approvedButton": "✓ Approuvée",
+      "cancelRequestHint": "Annulez cette demande si vous n'avez plus besoin de ce matériel.",
+      "chooseMethodDialog": {
+        "body": "Choisissez comment préparer l'Échantillon :",
+        "otherActiveRequestsWarning": "D'autres demandes portant sur cet Échantillon sont à l'état En attente ou Approuvée. Ces autres demandes seront clôturées automatiquement lors du transfert de cet Échantillon.",
+        "otherActiveRequestsWarningApproved": "D'autres demandes portant sur cet Échantillon sont à l'état Approuvée. Ces autres demandes seront clôturées automatiquement lors du transfert de cet Échantillon.",
+        "otherActiveRequestsWarningApprovedCombined": "D'autres demandes portant sur cet Échantillon sont également à l'état Approuvée. Ces autres demandes seront clôturées automatiquement lors du transfert de cet Échantillon.",
+        "otherActiveRequestsWarningCombined": "D'autres demandes portant sur cet Échantillon sont également à l'état En attente ou Approuvée. Ces autres demandes seront clôturées automatiquement lors du transfert de cet Échantillon.",
+        "otherActiveRequestsWarningPending": "D'autres demandes portant sur cet Échantillon sont à l'état En attente. Ces autres demandes seront clôturées automatiquement lors du transfert de cet Échantillon.",
+        "otherActiveRequestsWarningPendingCombined": "D'autres demandes portant sur cet Échantillon sont également à l'état En attente. Ces autres demandes seront clôturées automatiquement lors du transfert de cet Échantillon.",
+        "proceedButton": "Continuer",
+        "title": "Choisir l'Échantillon à préparer",
+        "transferOption": "Transférer l'Échantillon existant et tous ses Sous-échantillons",
+        "transferWarning": "Cet Échantillon a {count} Sous-échantillons. Le transfert de cet Échantillon transférera tous les Sous-échantillons à {requester}.",
+        "wizardOption": "Créer un nouvel Échantillon dérivé de l'Échantillon existant"
+      },
+      "fields": {
+        "additionalNotes": "Remarques de la personne demandeuse",
+        "approvedMessage": "Cette demande a été approuvée par {owner}. Le matériel demandé est en cours de préparation en vue de son transfert.",
+        "commentFromApprover": "Remarques supplémentaires",
+        "loadingLocations": "Chargement des emplacements…",
+        "locationColumn": "Emplacement",
+        "noComment": "Aucune remarque supplémentaire.",
+        "noNotes": "Aucune remarque.",
+        "noSubsamples": "Cet Échantillon n'a aucun Sous-échantillon.",
+        "notInContainer": "Pas dans un Contenant.",
+        "requester": "Demandé par",
+        "sampleLocation": "Emplacements de l'Échantillon",
+        "sampleLocationRestricted": "Vous n'avez pas l'autorisation de voir les emplacements des Sous-échantillons de cet Échantillon. Pour obtenir un accès complet, veuillez contacter la personne propriétaire, {owner}.",
+        "sampleLocationTooltip": "Les Échantillons sont localisés par leurs Sous-échantillons",
+        "sampleRequested": "Échantillon demandé",
+        "selectSubsampleGroupLabel": "Sélectionner un Sous-échantillon",
+        "selectSubsampleLabel": "Sélectionner {subsample}",
+        "status": "Statut",
+        "submitted": "Envoyée le",
+        "subsampleColumn": "Sous-échantillon",
+        "transferredSample": "Échantillon transféré"
+      },
+      "fulfilDialog": {
+        "fulfilButton": "Traiter",
+        "message": "Voulez-vous vraiment marquer cette demande comme traitée sans transférer de matériel ?",
+        "title": "Confirmer le traitement"
+      },
+      "history": {
+        "columns": {
+          "additionalNotes": "Remarques supplémentaires",
+          "date": "Date",
+          "status": "Statut",
+          "user": "Personne Utilisatrice"
+        },
+        "sectionTitle": "Historique de la demande"
+      },
+      "markAsFulfilledButton": "Marquer comme traitée",
+      "preparationHint": {
+        "approvedNoSelection": "Sélectionnez un Sous-échantillon dans la liste ci-dessous pour préparer l'Échantillon en vue de son transfert. Marquez la demande comme traitée si elle a été gérée en dehors de RSpace.",
+        "approvedReadyToTransfer": "Cet Échantillon peut maintenant être transféré à {requester}. Marquez la demande comme traitée si elle a été gérée en dehors de RSpace.",
+        "approvedSelected": "{subsample} peut maintenant être préparé en vue de son transfert à {requester}. Marquez la demande comme traitée si elle a été gérée en dehors de RSpace.",
+        "pending": "Approuvez la demande pour préparer un Sous-échantillon, ou sélectionnez un Sous-échantillon dans la liste ci-dessous pour préparer directement l'Échantillon en vue de son transfert.",
+        "pendingTransferOnly": "Approuvez la demande pour transférer un Échantillon, ou transférez directement l'Échantillon."
+      },
+      "prepareSampleButton": "Préparer l'Échantillon",
+      "rejectButton": "Refuser",
+      "rejectDialog": {
+        "reasonLabel": "Indiquez la raison du refus de cette demande.",
+        "rejectRequestButton": "Refuser la demande",
+        "title": "Confirmer le refus de la demande"
+      },
+      "sections": {
+        "approvalResult": "Statut de la demande",
+        "approveReject": "Actions",
+        "details": "Détails"
+      },
+      "statusHelp": {
+        "cancelled": "Clôturée par la personne demandeuse. Aucune action disponible.",
+        "fulfilled": "Clôturée. La personne demandeuse peut créer une nouvelle demande à partir de l'Échantillon.",
+        "rejected": "Clôturée. La raison de votre refus figure dans l'historique."
+      },
+      "title": "Demande {id} : {sampleName}",
+      "transferCancelledErrorMessage": "L'Échantillon {sampleName} n'a pas pu être transféré, car la demande a déjà été annulée.",
+      "transferCancelledWizardSampleErrorMessage": "Le nouvel Échantillon {sampleName} n'a pas pu être transféré, car la demande a été annulée. Ce nouvel Échantillon restera à l'endroit où il a été créé dans votre Inventaire.",
+      "transferDialog": {
+        "bullets": {
+          "newSampleMoved": "Le nouvel Échantillon et ses Sous-échantillons seront déplacés sur la Paillasse de {requester}",
+          "otherRequestsRejected": "{count, plural, one {La demande en cours portant sur cet Échantillon, envoyée par {names}, sera automatiquement refusée} other {Les demandes en cours portant sur cet Échantillon, envoyées par {names}, seront automatiquement refusées}}",
+          "requestFulfilled": "La demande {id} sera marquée comme traitée",
+          "subsamplesMoved": "Les Sous-échantillons actuellement sur votre Paillasse seront déplacés sur la Paillasse de {requester}",
+          "subsamplesTransferred": "{count, plural, =2 {Les deux Sous-échantillons seront transférés à {requester}} other {Les # Sous-échantillons seront transférés à {requester}}}"
+        },
+        "heading": "Remettre {sampleName} à {requester}",
+        "newSampleHint": "Le nouvel Échantillon <sampleName></sampleName> a été créé et se trouve actuellement dans votre propre Inventaire. Si vous annulez le transfert maintenant, il restera dans votre Inventaire jusqu'à ce qu'il soit transféré manuellement.",
+        "warning": "<strong>Vous ne serez plus propriétaire de cet Échantillon.</strong> Seuls <requester></requester> ou son PI peuvent le transférer à nouveau vers vous.",
+        "whatWillHappen": "Ce qui va se passer :"
+      },
+      "transferSampleButton": "Transférer l'Échantillon",
+      "transferSuccessMessage": "La demande {id} a été traitée, et l'Échantillon {sampleName} a été transféré à {requester}."
+    },
+    "feedback": "{count, plural, one {# demande d'Échantillon trouvée.} other {# demandes d'Échantillon trouvées.}}",
+    "filters": {
+      "requests": {
+        "all": "Toutes",
+        "received": "Reçues",
+        "sent": "Envoyées"
+      },
+      "status": {
+        "active": "Ouvertes",
+        "all": "Toutes",
+        "past": "Clôturées"
+      }
+    },
+    "helpTitle": "Informations sur les demandes d'Échantillon.",
+    "landmark": "Demandes",
+    "loadError": "Échec du chargement de vos demandes d'Échantillon.",
+    "noResults": "Aucune demande trouvée.",
+    "noSelection": "Sélectionnez une demande pour en voir les détails.",
+    "pageTitle": "Demandes",
+    "rowLabel": "Demande de {sampleGlobalId} par {requester}, {status}",
+    "status": {
+      "approved": "Approuvée",
+      "cancelled": "Annulée",
+      "fulfilled": "Traitée",
+      "pending": "En attente",
+      "rejected": "Refusée"
+    },
+    "userDeleted": "{username} (supprimé)"
+  },
+  "sample": {
+    "alerts": {
+      "updateToLatestFailed": "Échec de la mise à jour de l'Échantillon vers le dernier Modèle.",
+      "updateToLatestSuccess": "Échantillon mis à jour vers le dernier Modèle."
+    },
+    "batch": {
+      "imageAlt": "Aspect des {count} Échantillons",
+      "title": "{count} Échantillons"
+    },
+    "contextMenu": {
+      "subsamplesSelected": "Impossible de modifier cet Échantillon tant que ses Sous-échantillons sont sélectionnés."
+    },
+    "createOptions": {
+      "location": {
+        "label": "Emplacement",
+        "listExplanation": "Aucun emplacement à sélectionner pour les Contenants Liste.",
+        "specificExplanation": "Indiquez un emplacement unique où placer le nouveau Sous-échantillon."
+      },
+      "newSubsamples": {
+        "countExplanation": "Entre 1 et 100.",
+        "countLabel": "Nombre de nouveaux Sous-échantillons",
+        "explanation": "Des Sous-échantillons supplémentaires seront créés avec la quantité indiquée.",
+        "label": "Sous-échantillons, en en créant de nouveaux",
+        "quantityExplanation": "Quantité de départ de chaque nouveau Sous-échantillon. La quantité totale de l'Échantillon augmentera après la création des nouveaux Sous-échantillons.",
+        "quantityLabel": "Quantité par Sous-échantillon"
+      },
+      "noEditPermission": "Vous n'avez pas l'autorisation de modifier cet Échantillon.",
+      "split": {
+        "countExplanation": "Nombre total de Sous-échantillons souhaités, source comprise (entre 2 et 100)",
+        "countLabel": "Nombre de nouveaux Sous-échantillons",
+        "explanation": "Les Sous-échantillons seront créés en répartissant entre eux la quantité du Sous-échantillon existant.",
+        "label": "Sous-échantillons, en divisant le Sous-échantillon existant",
+        "tooManySubsamples": "Impossible de diviser un Échantillon qui a plus d'un Sous-échantillon. Ouvrez plutôt la boîte de dialogue de création depuis un Sous-échantillon."
+      },
+      "template": {
+        "explanation": "Créez un Modèle à partir de cet Échantillon, pour créer facilement des Échantillons similaires.",
+        "fieldDefaultsExplanation": "Tous les champs de l'Échantillon seront inclus dans le Modèle. Sélectionnez les champs qui doivent aussi conserver leur valeur actuelle comme valeur par défaut.",
+        "label": "Modèle"
+      }
+    },
+    "fields": {
+      "expiryDate": {
+        "expiredWarning": "Cet Échantillon est périmé.",
+        "label": "Date de péremption"
+      },
+      "linkFieldValue": {
+        "apply": "Appliquer",
+        "applyLabel": "Appliquer le lien",
+        "discard": "Abandonner",
+        "discardLabel": "Abandonner les modifications du lien",
+        "none": "Aucun",
+        "selectBothBeforeApplying": "Sélectionnez un type de relation et une cible avant d'appliquer."
+      },
+      "numberOfSubsamples": {
+        "count": "Nombre de {plural}",
+        "errorMessage": "Doit être un nombre entier compris entre {min} et {max}.",
+        "fixedExplanation": "Une fois l'Échantillon créé, vous pouvez créer d'autres Sous-échantillons et les déplacer dans le Contenant.",
+        "many": {
+          "explanation": "L'Échantillon est composé de <strong>plusieurs Sous-échantillons</strong>, qui représentent des objets physiques liés provenant de la même source. Les actions sur l'Échantillon s'appliquent à l'ensemble du groupe de Sous-échantillons.",
+          "heading": "Échantillon avec Sous-échantillons"
+        },
+        "singular": {
+          "explanation": "L'Échantillon est composé d'<strong>un seul Sous-échantillon</strong>, qui représente l'emplacement physique de l'Échantillon. Les actions sur l'Échantillon équivalent aux actions sur le Sous-échantillon.",
+          "heading": "Échantillon individuel"
+        },
+        "type": "Type"
+      },
+      "quantity": {
+        "label": "Quantité",
+        "perAlias": "Quantité par {alias}",
+        "templateUnitsExplanation": "Les unités de quantité peuvent aussi être modifiées dans les Modèles.",
+        "total": "{quantity} {unit} au total",
+        "totalLabel": "{quantity} au total",
+        "validation": "Doit être une valeur positive, avec 3 décimales au maximum, ou zéro."
+      },
+      "source": {
+        "label": "Source",
+        "options": {
+          "labCreated": "Produit au laboratoire",
+          "other": "Autre",
+          "vendorSupplied": "Fourni par un fournisseur"
+        }
+      },
+      "storageTemperature": {
+        "belowAbsoluteZero": "Une ou plusieurs valeurs sont inférieures au zéro absolu.",
+        "between": "Entre {min} et {max}.",
+        "invalidValues": "Valeurs non valides.",
+        "label": "Température de stockage",
+        "max": "Max",
+        "min": "Min",
+        "none": "Aucune",
+        "notSpecified": "La température de stockage de cet élément n'est pas indiquée pour l'instant.",
+        "presets": {
+          "ambient": "Ambiante",
+          "frozen": "Congelé",
+          "liquidNitrogen": "Azote liquide",
+          "refrigerated": "Réfrigéré",
+          "ultFrozen": "Ultracongelé (ULT)"
+        },
+        "specify": "Indiquer",
+        "unit": "Unité",
+        "unspecified": "Non indiquée"
+      },
+      "template": {
+        "alertExpand": "Développez pour sélectionner un Modèle.",
+        "alertSelect": "Sélectionnez un Modèle dans la liste ci-dessous.",
+        "couldNotFetchError": "Impossible de récupérer les détails du Modèle.",
+        "explanationCreate": "Pour en savoir plus, consultez la documentation : <helpDocs docLink=\"createTemplate\">Créer des Modèles personnalisés</helpDocs>.",
+        "explanationNew": "Si vous sélectionnez un Modèle d'Échantillon ci-dessous, les métadonnées initiales et les champs personnalisés seront générés automatiquement. <helpDocs docLink=\"createTemplate\">(En savoir plus sur les Modèles d'Échantillon)</helpDocs>",
+        "label": "Modèle d'Échantillon",
+        "noTemplate": "Aucun Modèle"
+      },
+      "unknownFieldType": "Type de champ inconnu : {type}"
+    },
+    "imageAlt": "Aspect de l'Échantillon",
+    "newImageAlt": "Aspect du nouvel Échantillon",
+    "permissionsExplanation": "Les paramètres d'autorisation d'un Échantillon s'appliquent à tous ses Sous-échantillons, et ne peuvent pas être définis pour des Sous-échantillons individuels.",
+    "requestMaterialSection": {
+      "actionErrors": {
+        "cancel": "Échec de l'annulation de la demande d'Échantillon",
+        "send": "Échec de l'envoi de la demande d'Échantillon"
+      },
+      "compactDescription": "{owner} examine chaque demande avant de produire du matériel.",
+      "compactTitle": "Demander cet Échantillon",
+      "dialogTitle": "Demander {sampleName}",
+      "notAvailableBody": "La personne propriétaire n'a pas rendu cet Échantillon disponible sur demande.",
+      "notAvailableHeader": "Non disponible sur demande",
+      "pendingDescription": "En attente de l'examen de votre demande par {owner}",
+      "pendingSentText": "Envoyée le {date} - en attente de {owner}",
+      "requestSampleButton": "Demander l'Échantillon",
+      "reviewText": "Demandez du matériel de cet Échantillon à {owner}. Chaque demande est examinée, et la personne propriétaire décide de ce qu'elle produit. Vous serez averti(e) dès que la demande sera approuvée ou refusée.",
+      "sendRequestButton": "Envoyer la demande",
+      "whatYouNeedHelperText": "par exemple 5 µg pour la transfection de cellules HEK293, à fournir avant le 25 sept.",
+      "whatYouNeedLabel": "Décrivez votre demande"
+    },
+    "requestsSection": {
+      "description": "Permettez à d'autres personnes de demander du matériel de cet Échantillon. Vous examinez chaque demande.",
+      "switchLabel": "Disponible sur demande",
+      "title": "Demandes d'Échantillon"
+    },
+    "subsamplesSection": {
+      "tapToPreview": "Appuyez sur l'un des éléments ({plural}) dans la section de recherche pour l'afficher ci-dessous.",
+      "title": "{count} {alias}"
+    }
+  },
+  "search": {
+    "actions": {
+      "cancel": {
+        "inProgress": "Annulation..."
+      },
+      "createInstrumentTemplate": {
+        "failed": "Échec de la création du Modèle d'Instrument.",
+        "success": "Modèle d'Instrument créé."
+      },
+      "createSubsamples": {
+        "failed": "Échec de la création des Sous-échantillons.",
+        "success": "Nouveaux Sous-échantillons créés."
+      },
+      "createTemplate": {
+        "failed": "Échec de la création du Modèle.",
+        "success": "Modèle créé."
+      },
+      "duplicate": {
+        "failed": "Échec de la duplication.",
+        "inProgress": "Duplication...",
+        "newBenchItems": "Les éléments nouvellement créés ({items}) sont placés sur votre Paillasse."
+      },
+      "export": {
+        "failed": "Échec de l'exportation des données.",
+        "inProgress": "Exportation..."
+      },
+      "restore": {
+        "failed": "Échec de la restauration.",
+        "inProgress": "Restauration..."
+      },
+      "split": {
+        "failed": "Échec de la division du Sous-échantillon.",
+        "inProgress": "Division...",
+        "newSubsamplesOnBench": "Les Sous-échantillons nouvellement créés sont placés sur votre Paillasse."
+      },
+      "transfer": {
+        "failed": "Échec du transfert.",
+        "inProgress": "Transfert...",
+        "movedToBench": "Les éléments ont été déplacés sur la Paillasse de {username}"
+      },
+      "trash": {
+        "emptySamplePrompt": "Mettre aussi l'Échantillon {name} à la corbeille ?",
+        "failed": "Échec de la mise à la corbeille.",
+        "inProgress": "Mise à la corbeille...",
+        "moveAllToTrash": "Tout mettre à la corbeille",
+        "samplesWithStoredSubsamples": {
+          "container": "(dans {name} {globalId})",
+          "detail": "Impossible de mettre « {name} » {container} à la corbeille",
+          "message": "Veuillez d'abord les mettre à la corbeille.",
+          "title": "Certains Échantillons n'ont pas pu être mis à la corbeille, car leurs Sous-échantillons se trouvent dans des Contenants."
+        }
+      },
+      "update": {
+        "failed": "Échec de la mise à jour."
+      }
+    },
+    "controls": {
+      "nameDialog": {
+        "duplicateName": "Ce nom est déjà utilisé. Veuillez le modifier.",
+        "helperText": "Veuillez saisir un nom unique de 32 caractères au maximum.",
+        "invalidLength": "Veuillez saisir entre 1 et 32 caractères.",
+        "name": "Nom"
+      },
+      "requestable": {
+        "label": "Disponible sur demande",
+        "no": "Tous les éléments",
+        "yes": "Disponibles sur demande uniquement"
+      },
+      "saveSearch": {
+        "defaultName": "Nouvelle recherche enregistrée",
+        "label": "Enregistrer la recherche"
+      },
+      "searchbar": {
+        "clearSearch": "Effacer la recherche",
+        "scanBarcode": "Scanner un code-barres",
+        "scanPlaceholder": "Rechercher ou scanner un code-barres",
+        "search": "Rechercher"
+      },
+      "sort": {
+        "ascending": "(A-Z)",
+        "cannotSortView": "Impossible de trier la vue {view}.",
+        "descending": "(Z-A)",
+        "sortBy": "Trier par",
+        "views": {
+          "grid": "Grille",
+          "image": "Image"
+        }
+      },
+      "status": {
+        "current": "Actuels",
+        "currentAndInTrash": "Actuels et dans la corbeille",
+        "inTrash": "Dans la corbeille"
+      },
+      "type": {
+        "all": "Tous",
+        "enterQueryFirst": "Saisissez d'abord une requête de recherche.",
+        "instrumentTemplatesNotInContainers": "Les Modèles d'Instrument ne peuvent pas se trouver dans des Contenants.",
+        "instrumentTemplatesNotOnBenches": "Les Modèles d'Instrument ne peuvent pas se trouver sur des Paillasses.",
+        "samplesNotInContainers": "Les Échantillons ne peuvent pas se trouver dans des Contenants.",
+        "samplesNotOnBenches": "Les Échantillons ne peuvent pas se trouver sur des Paillasses.",
+        "templatesNotInContainers": "Les Modèles ne peuvent pas se trouver dans des Contenants.",
+        "templatesNotOnBenches": "Les Modèles ne peuvent pas se trouver sur des Paillasses."
+      },
+      "view": {
+        "card": "Vue en fiches",
+        "changeView": "Changer de vue",
+        "grid": "Vue en grille",
+        "image": "Vue en image",
+        "list": "Vue en liste",
+        "tree": "Vue en arborescence"
+      }
+    },
+    "details": {
+      "loadingBatchEditing": "Chargement de la modification par lot"
+    },
+    "emptyListing": {
+      "alt": "Liste vide",
+      "body": "Rien ici pour l'instant.",
+      "title": "Vide ({recordType})"
+    },
+    "errors": {
+      "performSearchFailed": "Impossible d'effectuer la recherche.",
+      "searchFailed": "Échec de la recherche."
+    },
+    "feedback": {
+      "containerContents": "Contenu du Contenant trouvé : {count}.",
+      "errorGlobalId": "ERREUR",
+      "foundGlobalId": "{globalId} trouvé.",
+      "instruments": "Instruments trouvés : {count}.",
+      "instrumentsOfTemplate": "Instruments du Modèle trouvés : {count}.",
+      "instrumentTemplates": "Modèles d'Instrument trouvés : {count}.",
+      "itemsInBasket": "Éléments trouvés dans {basketName} : {count}.",
+      "itemsOnBench": "Éléments trouvés sur cette Paillasse : {count}.",
+      "label": "État de la recherche",
+      "loading": "Chargement...",
+      "results": "Résultats de recherche trouvés : {count}.",
+      "samples": "Échantillons trouvés : {count}.",
+      "samplesOfTemplate": "Échantillons du Modèle trouvés : {count}.",
+      "subsamples": "Sous-échantillons trouvés : {count}.",
+      "templates": "Modèles trouvés : {count}.",
+      "thisBasket": "ce Panier",
+      "topLevelContainers": "Contenants de premier niveau trouvés : {count}.",
+      "undetermined": "Les résultats ne peuvent pas être entièrement déterminés."
+    },
+    "helpTitle": "Informations sur la recherche dans l'Inventaire.",
+    "navigation": {
+      "label": "Recherche et navigation"
+    },
+    "noActiveResult": {
+      "body": "Commençons par découvrir le système.",
+      "guideLink": "Guide de démarrage",
+      "title": "Bienvenue dans l'Inventaire RSpace !"
+    },
+    "noResults": {
+      "luceneInfo": "Pour en savoir plus sur l'utilisation des requêtes Lucene, consultez la page <helpDocs docLink=\"luceneSyntax\">Recherche avancée</helpDocs> et la <externalLink href=\"https://lucene.apache.org/core/2_9_4/queryparsersyntax.html\">page Apache</externalLink> correspondante.",
+      "title": "Aucun résultat.",
+      "tryDifferentSearch": "Essayez un autre terme de recherche, ou utilisez la recherche avancée pour modifier les filtres."
+    },
+    "parameterChips": {
+      "basket": "Panier : {basket}",
+      "benchOwner": "Propriétaire de la Paillasse : {owner}",
+      "contentsOf": "Contenu de : {globalId}",
+      "globalId": "Global ID : {globalId}",
+      "owner": "Propriétaire : {owner}",
+      "requestable": "Disponibles sur demande uniquement",
+      "status": "Statut : {status}",
+      "type": "Type : {type}",
+      "unknown": "Inconnu"
+    },
+    "results": {
+      "selectResultItem": "Sélectionner {name}"
+    },
+    "resultsTable": {
+      "actionInProgress": "Action en cours",
+      "allRows": "{count} (tous)",
+      "label": "Résultats de recherche",
+      "select": "Sélectionner",
+      "selectAll": "Tout sélectionner",
+      "selection": {
+        "all": "Tous",
+        "current": "Actuels",
+        "inTrash": "Dans la corbeille",
+        "invert": "Inverser",
+        "mine": "Les miens",
+        "none": "Aucun",
+        "notMine": "Pas les miens"
+      }
+    },
+    "savedList": {
+      "deleteBasket": "Supprimer le Panier",
+      "deleteLabel": "supprimer l'élément enregistré",
+      "deleteSavedSearch": "Supprimer la recherche enregistrée",
+      "editLabel": "modifier l'élément enregistré",
+      "editName": "Modifier le nom",
+      "noBaskets": "Aucun Panier pour l'instant. Pour en créer un, sélectionnez des résultats, puis cliquez sur « Ajouter au Panier ».",
+      "noSavedSearches": "Aucune recherche enregistrée pour l'instant."
+    }
+  },
+  "settings": {
+    "alerts": {
+      "fetchFailed": "Impossible de récupérer les paramètres système.",
+      "updateFailed": "Impossible de mettre à jour les paramètres système.",
+      "updateSuccess": "Les paramètres système ont été mis à jour."
+    },
+    "datacite": {
+      "connectionFailed": "Échec de la connexion. {message}",
+      "connectionSucceeded": "Connexion réussie",
+      "detailsLabel": "Détails",
+      "fieldRequiredError": "Une valeur valide est obligatoire",
+      "formHelperText": "Vous pouvez associer des IGSN ID à des éléments d'Inventaire en vous connectant à <externalLink href=\"https://datacite.org/\">DataCite</externalLink> avec les identifiants de votre compte d'entrepôt.",
+      "formLabel": "Intégration IGSN de DataCite",
+      "helpTitle": "Aide DataCite",
+      "labels": {
+        "enabled": "Activé",
+        "password": "Mot de passe",
+        "repositoryPrefix": "Préfixe de l'entrepôt",
+        "serverUrl": "URL du serveur",
+        "username": "ID du compte d'entrepôt"
+      },
+      "placeholder": "Veuillez saisir une valeur pour {label}",
+      "serverOptions": {
+        "production": "Production",
+        "test": "Test"
+      },
+      "serverUrlLabel": "URL du serveur DataCite",
+      "statusOptions": {
+        "disabled": "Désactivé",
+        "enabled": "Activé"
+      },
+      "testConnection": "Tester la connexion"
+    },
+    "dialog": {
+      "error": "Erreur",
+      "title": "Configurer les registres d'identifiants"
+    },
+    "pidinst": {
+      "b2inst": {
+        "connectionFailed": "Échec de la connexion. {message}",
+        "connectionSucceeded": "Connexion réussie",
+        "detailsLabel": "Détails",
+        "enableLabel": "Activer PIDINST pour les Instruments via B2INST",
+        "fieldRequiredError": "Une valeur valide est obligatoire",
+        "formHelperText": "Vous pouvez associer des PIDINST ID à des Instruments en vous connectant à un serveur <externalLink href=\"https://docs.eudat.eu/b2inst/\">B2INST</externalLink>.",
+        "formLabel": "Intégration PIDINST de B2INST",
+        "helpTitle": "Aide PIDINST B2INST",
+        "labels": {
+          "enabled": "Activé",
+          "password": "Jeton",
+          "serverUrl": "URL du serveur",
+          "username": "ID de la communauté"
+        },
+        "placeholder": "Veuillez saisir une valeur pour {label}",
+        "testConnection": "Tester la connexion"
+      },
+      "conflictWarning": "Un seul fournisseur PIDINST peut être activé",
+      "datacite": {
+        "connectionFailed": "Échec de la connexion. {message}",
+        "connectionSucceeded": "Connexion réussie",
+        "detailsLabel": "Détails",
+        "enableLabel": "Activer PIDINST pour les Instruments via DataCite",
+        "fieldRequiredError": "Une valeur valide est obligatoire",
+        "formHelperText": "Vous pouvez associer des PIDINST ID à des Instruments en vous connectant à <externalLink href=\"https://datacite.org/\">DataCite</externalLink> avec les identifiants de votre compte d'entrepôt.",
+        "formLabel": "Intégration PIDINST de DataCite",
+        "helpTitle": "Aide PIDINST DataCite",
+        "labels": {
+          "enabled": "Activé",
+          "password": "Mot de passe",
+          "repositoryPrefix": "Préfixe de l'entrepôt",
+          "serverUrl": "URL du serveur",
+          "username": "ID du compte d'entrepôt"
+        },
+        "placeholder": "Veuillez saisir une valeur pour {label}",
+        "serverOptions": {
+          "production": "Production",
+          "test": "Test"
+        },
+        "serverUrlLabel": "URL du serveur DataCite",
+        "testConnection": "Tester la connexion"
+      },
+      "providerLabel": "Fournisseur",
+      "providerOptions": {
+        "b2inst": "B2INST",
+        "datacite": "DataCite"
+      },
+      "providerSelectLabel": "Choisissez le fournisseur de registre PIDINST à utiliser"
+    },
+    "tabs": {
+      "igsn": {
+        "connected": "DataCite connecté",
+        "notConnected": "Non connecté",
+        "samplesLabel": "- Échantillons",
+        "typeLabel": "IGSN"
+      },
+      "pidinst": {
+        "connected": "{provider} connecté",
+        "instrumentsLabel": "- Instruments",
+        "nothingConnected": "Aucune connexion",
+        "typeLabel": "PIDINST"
+      }
+    }
+  },
+  "sortProperties": {
+    "created": "Création",
+    "globalId": "Global ID",
+    "lastModified": "Dernière modification",
+    "name": "Nom",
+    "type": "Type"
+  },
+  "subsample": {
+    "alerts": {
+      "noteCreated": "Note créée.",
+      "noteCreateFailed": "Échec de la création de la note.",
+      "noteSaveFailed": "Impossible d'enregistrer la ou les nouvelles notes."
+    },
+    "batch": {
+      "imageAlt": "Aspect des {count} Sous-échantillons",
+      "itemsTableLabel": "Sous-échantillons en cours de modification",
+      "quantityMixedUnitsWarning": "La quantité ne peut pas être modifiée, car les Sous-échantillons utilisent des unités différentes.",
+      "title": "Modification par lot de {count} Sous-échantillons"
+    },
+    "createOptions": {
+      "noEditPermission": "Vous n'avez pas l'autorisation de modifier ce Sous-échantillon.",
+      "split": {
+        "countExplanation": "Nombre total de Sous-échantillons souhaités, source comprise (entre 2 et 100)",
+        "countLabel": "Nombre de nouveaux Sous-échantillons",
+        "explanation": "Les nouveaux Sous-échantillons seront créés en répartissant équitablement entre eux la quantité de ce Sous-échantillon.",
+        "label": "Sous-échantillon, par division"
+      }
+    },
+    "details": {
+      "imageAlt": "Aspect du Sous-échantillon {name}",
+      "label": "Détails du Sous-échantillon",
+      "none": "Aucun Sous-échantillon",
+      "seeFullDetails": "Voir tous les détails de <strong>{name}</strong>"
+    },
+    "imageAlt": "Aspect du Sous-échantillon",
+    "limitedAccessLabel": "Sous-échantillon, ou son Échantillon parent",
+    "sampleFieldsSection": {
+      "parentSampleExplanation": "Ces champs appartiennent à <recordLink></recordLink>, l'Échantillon parent de cet élément {alias}. Pour modifier ces champs, veuillez modifier directement l'Échantillon."
+    },
+    "validation": {
+      "quantityRequired": "La quantité doit être définie"
+    }
+  },
+  "tableColumns": {
+    "containerType": "Type de Contenant",
+    "contents": "Contenu",
+    "currentLocation": "Emplacement actuel",
+    "expiryDate": "Date de péremption",
+    "gridCoordinates": "Coordonnées dans la grille",
+    "lastMoved": "Dernier déplacement",
+    "numberOfEmptyLocations": "Nombre d'emplacements vides",
+    "owner": "Propriétaire",
+    "previousLocation": "Emplacement précédent",
+    "quantity": "Quantité",
+    "sample": "Échantillon",
+    "subsamplesCount": "Nombre de Sous-échantillons",
+    "tags": "Étiquettes",
+    "version": "Version"
+  },
+  "tables": {
+    "adjustableHeadCell": {
+      "columnOptions": "Options de la colonne"
+    }
+  },
+  "template": {
+    "alerts": {
+      "updateExistingSamples": "Mettre à jour les Échantillons existants ?",
+      "updateLatestFailed": "Échec de la mise à jour des Échantillons vers la dernière version du Modèle."
+    },
+    "contextMenu": {
+      "historicalVersion": "Impossible de modifier une version historique d'un Modèle."
+    },
+    "createOptions": {
+      "sample": {
+        "explanation": "Appuyer sur Créer ouvre le formulaire du nouvel Échantillon, prérempli avec ce Modèle.",
+        "label": "Échantillon"
+      }
+    },
+    "fields": {
+      "customField": {
+        "deleteField": "Le champ ({fieldType}) sera supprimé de ce Modèle.",
+        "deleteFieldOnUpdate": "Le champ sera aussi supprimé des éléments existants ({recordType}) créés avec ce Modèle, une fois ces éléments ({recordType}) mis à jour vers la dernière version du Modèle.",
+        "deleteFieldOnUpdateNot": "Le champ ne sera pas supprimé des éléments existants ({recordType}), même si ces éléments ({recordType}) sont mis à jour vers la dernière version du Modèle.",
+        "newSamplesExclusion": "Les nouveaux éléments ({recordType}) n'incluront pas ce champ."
+      },
+      "versionInfo": {
+        "latestVersion": "Dernière version :",
+        "update": "Mettre à jour",
+        "version": "Ceci est la version {version} du Modèle."
+      }
+    },
+    "imageAlt": "Représentation visuelle des Échantillons à créer à partir de ce Modèle",
+    "newImageAlt": "Représentation visuelle des Échantillons qui seront créés à partir de ce nouveau Modèle",
+    "permissionsExplanation": "Ce Modèle sera aussi accessible à toute personne ayant accès à un Échantillon créé à partir de lui.",
+    "summary": {
+      "noTemplate": "Aucun Modèle"
+    },
+    "updateSamplesConfirm": {
+      "body": "Tous vos Échantillons créés à partir de ce Modèle seront mis à jour pour intégrer les modifications de structure apportées au Modèle depuis leur création ou leur dernière mise à jour, comme l'ajout, la suppression et le réordonnancement de champs, ou la modification des options disponibles dans les champs de choix et les boutons radio. <strong>Cette action est irréversible.</strong>",
+      "confirmButton": "Tout mettre à jour",
+      "helpTitle": "Informations sur la mise à jour des Échantillons vers la dernière version du Modèle.",
+      "title": "Mettre à jour tous les Échantillons vers la dernière version du Modèle ?"
+    }
+  }
+}

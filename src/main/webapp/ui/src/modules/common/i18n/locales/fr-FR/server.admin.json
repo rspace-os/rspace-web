@@ -1,0 +1,380 @@
+{
+  "errors": {
+    "group": {
+      "memberCount": "Le groupe doit compter entre {min} et {max} membres",
+      "nameRequired": "Veuillez indiquer un nom pour le groupe"
+    },
+    "user": {
+      "role": {
+        "invalid": "Rôle inconnu : le rôle doit être « ROLE_USER » ou « ROLE_PI »"
+      },
+      "usernameRequired": "L'identifiant est obligatoire"
+    }
+  },
+  "admin": {
+    "title": "Administration ResearchSpace"
+  },
+  "passwordChange": {
+    "errors": {
+      "incorrectCurrentPassword": "Le mot de passe actuel est incorrect"
+    },
+    "success": "Mot de passe modifié"
+  },
+  "cloud": {
+    "createGroup": {
+      "labGroup": {
+        "controlledSharing": {
+          "cloud": "Par défaut, seuls vous et votre PI pouvez voir vos données.",
+          "label": "Partage contrôlé.",
+          "nonCloud": "En tant que PI, vous pouvez voir les données de tous les membres de votre groupe. Par défaut, les autres membres du groupe ne peuvent voir que leurs propres données.",
+          "shareInstructions": "Vous pouvez permettre à d'autres membres de votre laboratoire de voir ou de modifier un document ou un Cahier précis : sélectionnez-le dans le Bureau, puis cliquez sur PARTAGER. C'est VOUS qui décidez quand partager votre travail, avec qui, et quel niveau d'accès accorder aux autres Personnes Utilisatrices : « Lecture seule » ou « Modification »."
+        },
+        "intro": "Vous pouvez organiser vos collègues en Groupes de Laboratoire pour faciliter la collaboration et la supervision.",
+        "openSharing": "Partage ouvert. Votre groupe est peut-être « ouvert », et vous souhaitez que toutes les données soient partagées automatiquement entre ses membres. Les membres de votre groupe peuvent choisir cette option après avoir rejoint le groupe, en activant le partage automatique.",
+        "sharingOptionsIntro": "Il existe deux options de partage des données dans les Groupes de Laboratoire :",
+        "visibilityNote": "Votre travail n'est JAMAIS visible par d'autres personnes que les membres des groupes dont vous faites partie."
+      },
+      "projectGroup": {
+        "dataPrivate": "Toutes les données sont privées, sauf si elles sont explicitement partagées entre les membres du groupe.",
+        "heading": "Créer un Groupe de Projet",
+        "intro": "Vous pouvez organiser vos collègues en Groupes de Projet pour permettre le partage de données.",
+        "leave": "Tout membre du groupe peut le quitter, sauf la dernière personne ayant le rôle Propriétaire du Groupe.",
+        "noPi": "Un Groupe de Projet n'a pas de PI. Au moins une personne doit avoir le rôle Propriétaire du Groupe : par défaut, celle qui a créé le groupe.",
+        "ownerDelete": "Les Propriétaires du Groupe peuvent supprimer le groupe.",
+        "ownerInvite": "Les Propriétaires du Groupe peuvent inviter de nouveaux membres.",
+        "ownerPromote": "Les Propriétaires du Groupe peuvent attribuer ce rôle à d'autres Personnes Utilisatrices."
+      }
+    },
+    "createGroupSuccess": {
+      "hereLinkText": "ici"
+    }
+  },
+  "audit": {
+    "actions": {
+      "label": "Actions"
+    },
+    "activity": {
+      "filter": {
+        "lead": "Vous pouvez filtrer cet audit"
+      }
+    },
+    "communities": {
+      "label": "Communautés"
+    },
+    "date": {
+      "label": "Plage de dates"
+    },
+    "domains": {
+      "label": "Domaines d'activité"
+    },
+    "downloadReport": {
+      "button": {
+        "label": "Télécharger le rapport d'audit"
+      },
+      "limit": "(10 000 événements maximum par téléchargement)"
+    },
+    "errors": {
+      "listTooLong": "Les listes de Personnes Utilisatrices, de groupes et de Communautés ne doivent pas dépasser {max} caractères."
+    },
+    "filter": {
+      "communityPrompt": "Saisissez une Communauté à auditer",
+      "dateRangePrompt": "Plage de dates à auditer",
+      "from": "du",
+      "globalIdPrompt": "Saisissez le Global ID d'un document, d'un Cahier ou d'un élément d'Inventaire, par exemple SD12345",
+      "labGroupPrompt": "Saisissez un Groupe de Laboratoire à auditer",
+      "to": "au",
+      "usersPrompt": "Saisissez une ou plusieurs Personnes Utilisatrices à auditer"
+    },
+    "getReport": {
+      "button": {
+        "label": "Obtenir le rapport d'audit"
+      }
+    },
+    "heading": "Audit",
+    "scopeHeading": {
+      "community": "Audit : activité RSpace de ma Communauté",
+      "global": "Audit : activité RSpace globale",
+      "group": "Audit : activité RSpace de mon Groupe de Laboratoire",
+      "user": "Audit : mon activité RSpace"
+    },
+    "title": "Audit"
+  },
+  "dialogs": {
+    "changeEmail": {
+      "label": {
+        "confirm": "Confirmez la nouvelle adresse e-mail",
+        "new": "Nouvelle adresse e-mail",
+        "password": "Saisissez le mot de passe"
+      }
+    },
+    "changeFormIcon": {
+      "instruction": "Sélectionnez un fichier et affichez-le aux proportions de l'icône avant de l'envoyer"
+    },
+    "changePassword": {
+      "label": {
+        "confirm": "Confirmez le nouveau mot de passe",
+        "current": "Saisissez le mot de passe actuel",
+        "new": "Saisissez le nouveau mot de passe"
+      }
+    },
+    "changeVerificationPassword": {
+      "label": {
+        "confirm": "Confirmez le nouveau mot de passe de vérification",
+        "current": "Saisissez le mot de passe de vérification actuel",
+        "new": "Saisissez le nouveau mot de passe de vérification"
+      }
+    },
+    "setVerificationPassword": {
+      "label": {
+        "confirm": "Confirmez le mot de passe de vérification",
+        "new": "Saisissez le mot de passe de vérification"
+      }
+    },
+    "uploadImage": {
+      "instruction": "Veuillez charger une image de profil au format GIF, JPEG ou PNG"
+    },
+    "verificationPassword": {
+      "description": "Ce mot de passe ajoute un niveau de sécurité supplémentaire pour les actions sensibles, comme la modification de l'adresse e-mail ou la signature de documents. <strong>Il ne doit <em>pas</em> être identique à votre mot de passe d'authentification unique (SSO) ou Google.</strong>"
+    }
+  },
+  "directory": {
+    "cloud": {
+      "searchPrompt": "Veuillez rechercher des Personnes Utilisatrices à l'aide de la barre de recherche à droite de la page."
+    },
+    "labGroupList": {
+      "communityNameHeader": "Nom de la Communauté",
+      "nameHeader": "Nom du Groupe de Laboratoire"
+    },
+    "noResults": {
+      "emptySearchResults": "Aucune Personne Utilisatrice trouvée. Veuillez relancer la recherche."
+    },
+    "projectGroupList": {
+      "nameHeader": "Nom du Groupe de Projet"
+    },
+    "projectGroups": {
+      "title": "Groupes de Projet"
+    },
+    "search": {
+      "placeholder": "Par nom, adresse e-mail ou identifiant"
+    },
+    "title": "Annuaire",
+    "userList": {
+      "orcidLogoAlt": "Logo ORCID"
+    }
+  },
+  "form": {
+    "create": {
+      "fieldTypeSelect": "Sélectionner le type de champ"
+    }
+  },
+  "header": {
+    "runAs": {
+      "activeBanner": "Vous agissez actuellement en tant que {0}."
+    },
+    "switchToEnglish": "{0} in English"
+  },
+  "mainMenu": {
+    "heading": "Bienvenue !"
+  },
+  "menu": {
+    "admin": {
+      "audit": "Audit",
+      "inOut": "Exportation - Importation",
+      "listRecordSharing": "Documents Partagés",
+      "newGroup": "Créer un Groupe de Laboratoire",
+      "newProjectGroup": "Créer un Groupe de Projet",
+      "publicListRecordSharing": "Documents Publiés des Personnes Utilisatrices",
+      "trash": "Ressources supprimées",
+      "trashList": "Éléments supprimés"
+    },
+    "labGroup": "Mes Groupes de Laboratoire",
+    "profile": "Mon profil",
+    "publicListRecordSharing": {
+      "pi": "Documents Publiés de mon groupe",
+      "user": "Mes Documents Publiés"
+    },
+    "scrollButtons": {
+      "next": "Éléments de menu suivants",
+      "previous": "Éléments de menu précédents"
+    },
+    "templates": {
+      "create": "Créer un Formulaire",
+      "formEditor": "Éditeur de Formulaires",
+      "list": "Gérer les Formulaires"
+    },
+    "user": "Modifier le profil"
+  },
+  "table": {
+    "about": {
+      "header": "À propos"
+    },
+    "admins": {
+      "header": "Admins"
+    },
+    "created": {
+      "header": "Date de création"
+    },
+    "name": {
+      "header": "Nom"
+    }
+  },
+  "unknown": {
+    "group": {
+      "label": "&lt;groupe inconnu&gt;"
+    },
+    "user": {
+      "label": "&lt;Personne Utilisatrice inconnue&gt;"
+    }
+  },
+  "user": {
+    "actions": {
+      "label": "Gérer les rôles"
+    },
+    "affiliation": {
+      "label": "Affiliation"
+    },
+    "apiKey": {
+      "label": "Gérer la clé API"
+    },
+    "confirmPassword": "Confirmer le mot de passe",
+    "email": "E-mail",
+    "id": "ID",
+    "orcid": {
+      "label": "ORCID"
+    },
+    "remove": {
+      "label": "Retirer la Personne Utilisatrice"
+    },
+    "roles": "Rôles actuels",
+    "sid": "SID",
+    "signupSource": "Inscription via"
+  },
+  "userList": {
+    "heading": "Personnes Utilisatrices actuelles",
+    "title": "Liste des Personnes Utilisatrices"
+  },
+  "userDeletion": {
+    "errors": {
+      "exportBeforeDeletionFailed": "Impossible d'exporter le travail de la Personne Utilisatrice avant la suppression du compte. Suppression annulée",
+      "filestoreRemovalFailed": "Problème lors de la suppression du Serveur de Fichiers",
+      "nonTempUserTooNew": "Seuls les comptes créés il y a plus d'un an peuvent être supprimés",
+      "resourceListUnreadable": "Le fichier de liste des ressources est illisible",
+      "sysadminRequired": "Seules les Personnes Utilisatrices ayant le rôle Admin Système peuvent supprimer des ressources du Serveur de Fichiers",
+      "tempUserTooNew": "Seuls les comptes temporaires créés il y a plus d'un an peuvent être supprimés"
+    }
+  },
+  "userProfile": {
+    "apiKey": {
+      "errors": {
+        "notSet": "La clé API n'est pas définie",
+        "runAs": "La valeur de la clé API n'est pas accessible lorsque vous agissez en tant qu'une autre Personne Utilisatrice"
+      }
+    },
+    "heading": "Profil",
+    "image": {
+      "errors": {
+        "notAnImage": "RSpace n''a pas pu interpréter le fichier {0} comme une image"
+      }
+    },
+    "email": {
+      "errors": {
+        "alreadyRegistered": "Une Personne Utilisatrice est déjà inscrite avec cette adresse e-mail",
+        "confirmationMismatch": "La nouvelle adresse e-mail ne correspond pas à l'adresse de confirmation",
+        "incorrectPassword": "Le mot de passe actuel est incorrect",
+        "tooLong": "L''adresse e-mail est trop longue : elle doit comporter moins de {0} caractères",
+        "unchanged": "L'adresse e-mail indiquée est identique à votre adresse actuelle"
+      }
+    },
+    "message": {
+      "delivery": {
+        "label": "Mode de réception préféré"
+      },
+      "notify": {
+        "label": "M'avertir lorsque"
+      },
+      "title": "Préférences de messagerie et de notifications"
+    },
+    "messageSettingsChanged": {
+      "confirmation": "Préférences de messagerie mises à jour"
+    },
+    "otherPreferences": {
+      "hideProfile": {
+        "label": "Masquer mon profil dans les listes publiques"
+      },
+      "title": "Autres préférences"
+    },
+    "pageLinks": {
+      "changePassword": "Modifier le mot de passe",
+      "changeVerificationPassword": "Modifier le mot de passe de vérification",
+      "deleteOrcidId": "Supprimer l'ORCID iD",
+      "forgotVerificationPassword": "Réinitialiser le mot de passe de vérification",
+      "setOrcidId": "Définir l'ORCID iD",
+      "setVerificationPassword": "Définir le mot de passe de vérification",
+      "uploadImage": "Modifier l'image"
+    },
+    "preferences": {
+      "box": "Box",
+      "boxLinkType": "Type de lien Box",
+      "chemistry": "Chimie",
+      "defaultPdfPageSize": "Format de page PDF par défaut",
+      "deletedRecordsPerPage": "Nombre d'éléments supprimés par page",
+      "directoryResultsPerPage": "Nombre d'éléments de l'Annuaire par page",
+      "documentShared": "Un document est partagé avec moi",
+      "documentUnshared": "Le partage d'un document avec moi est annulé",
+      "dropbox": "Dropbox",
+      "ecat": "eCAT",
+      "ecatServer": "Serveur eCAT",
+      "formsPerPage": "Nombre de Formulaires par page",
+      "googleDrive": "Google Drive",
+      "guidedTours": "Afficher les visites guidées",
+      "initialWorkspaceView": "Ouverture initiale du Bureau en vue en liste ou en arborescence",
+      "mendeley": "Mendeley",
+      "notificationsByEmail": "Envoyer les notifications par e-mail",
+      "oneDrive": "OneDrive",
+      "piCanEditAllWork": "Le ou la PI peut modifier tout le travail du Groupe de Laboratoire",
+      "processCompleted": "Un processus en arrière-plan se termine",
+      "processFailed": "Un processus en arrière-plan échoue",
+      "requestsByEmail": "Envoyer les demandes par e-mail",
+      "requestStatusChanged": "Le statut d'une demande change",
+      "sharedDocumentDeleted": "Un document partagé est supprimé",
+      "sharedDocumentEdited": "Un document partagé est modifié",
+      "sharedRecordsPerPage": "Nombre d'éléments partagés par page",
+      "uiClientSettings": "Paramètres de l'interface côté client",
+      "uiJsonSettings": "Paramètres de l'interface côté client, au format JSON",
+      "updateButton": {
+        "label": "Mettre à jour les préférences"
+      },
+      "workspaceResultsPerPage": "Nombre d'éléments du Bureau par page"
+    },
+    "sectionLabel": {
+      "collaborationGroups": "Groupes de Collaboration :",
+      "labGroups": "Groupes de Laboratoire",
+      "projectGroups": "Groupes de Projet :"
+    },
+    "selfDeclarePi": {
+      "addPiRole": "Ajouter le rôle PI",
+      "canManage": "Vous pouvez gérer votre rôle PI.",
+      "errors": {
+        "alreadyPi": "Cette Personne Utilisatrice a déjà le rôle PI.",
+        "disabled": "L'autodéclaration du rôle PI n'est pas activée.",
+        "hasLabGroups": "Vous devez supprimer ou transférer tous vos Groupes de Laboratoire avant de pouvoir retirer votre rôle PI.",
+        "notAllowed": "Cette Personne Utilisatrice ne peut pas s'autodéclarer PI (isAllowedPiRole=false).",
+        "notPi": "Cette Personne Utilisatrice n'a pas le rôle PI."
+      },
+      "heading": "Gérer le rôle PI",
+      "isPi": "Vous avez le rôle PI.",
+      "notPi": "Vous êtes une Personne Utilisatrice standard, sans rôle PI.",
+      "removePiRole": "Retirer le rôle PI"
+    },
+    "title": "Paramètres de la Personne Utilisatrice"
+  },
+  "verificationPassword": {
+    "set": {
+      "errors": {
+        "alreadySet": "Le mot de passe de vérification a déjà été défini.",
+        "busy": "Le serveur est occupé et n'a pas pu définir votre mot de passe de vérification. Veuillez réessayer dans un instant."
+      },
+      "success": "Mot de passe de vérification défini"
+    }
+  }
+}

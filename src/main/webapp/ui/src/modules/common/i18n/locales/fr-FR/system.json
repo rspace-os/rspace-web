@@ -1,0 +1,173 @@
+{
+  "errors": {
+    "networkProblem": "Un problème est survenu. Veuillez réessayer plus tard"
+  },
+  "ror": {
+    "heading": "Intégration ROR (Research Organization Registry)",
+    "institutionalIdHeading": "ROR ID de l'établissement",
+    "introText": "En associant un <externalLink href=\"https://ror.org\">ROR ID</externalLink> à votre instance RSpace, vous reliez les productions de recherche créées dans RSpace à votre organisme de recherche. Toutes les productions de recherche dotées d'un DOI incluront automatiquement le ROR ID dans leurs métadonnées d'affiliation.",
+    "invalidFormatHelp": "Veuillez vérifier que le ROR ID respecte l'un des formats suivants :",
+    "linkButton": "Associer",
+    "linkHelpText": "ROR ID trouvé. Cliquez sur <strong>Associer</strong> pour l'associer à cette instance RSpace.",
+    "searchHelpText": "Vous pouvez rechercher dans le <externalLink href=\"https://ror.org/search\">registre ROR</externalLink> pour vérifier que vous ajoutez le bon ROR ID. Si votre établissement n'a pas de ROR ID, vous pouvez envoyer un <externalLink href=\"https://docs.google.com/forms/d/e/1FAIpQLSdJYaMTCwS7muuTa-B_CnAtCSkKzt19lkirAKG4u7umH9Nosg/viewform\">formulaire de demande de curation</externalLink>.",
+    "searchTooltip": "Rechercher dans le registre",
+    "statusLabel": "Statut :",
+    "unlinkButton": "Dissocier",
+    "unlinkHelpText": "Un ROR ID est associé à cette instance RSpace. Cliquez sur <strong>Dissocier</strong> pour supprimer l'association. Les DOI publiés ou mis à jour à l'avenir n'incluront plus le ROR ID."
+  },
+  "tags": {
+    "errorFetchingTags": "Erreur lors de la récupération des étiquettes",
+    "noMatchingSuggestions": "Aucune suggestion correspondante",
+    "tryAgain": "Veuillez réessayer.",
+    "typeTagInstead": "Saisissez plutôt l'étiquette.",
+    "useNewTagHint": "Saisissez du texte pour créer une nouvelle étiquette."
+  },
+  "usersPage": {
+    "actionsButton": "Actions",
+    "actionsLabel": "Menu d'actions pour les lignes sélectionnées",
+    "alerts": {
+      "accountDeleted": "Compte de la Personne Utilisatrice supprimé.",
+      "accountDeleteFailed": "Impossible de supprimer le compte de la Personne Utilisatrice.",
+      "accountDisabled": "Compte désactivé.",
+      "accountDisableFailed": "Impossible de désactiver le compte.",
+      "accountEnabled": "Compte activé.",
+      "accountEnableFailed": "Impossible d'activer le compte.",
+      "accountUnlocked": "Compte déverrouillé.",
+      "accountUnlockFailed": "Impossible de déverrouiller le compte.",
+      "piRoleGranted": "Rôle PI attribué à la Personne Utilisatrice.",
+      "piRoleGrantFailed": "Impossible d'attribuer le rôle PI à la Personne Utilisatrice.",
+      "piRoleRevoked": "Rôle PI retiré à la Personne Utilisatrice.",
+      "piRoleRevokeFailed": "Impossible de retirer le rôle PI à la Personne Utilisatrice.",
+      "tagsSaved": "Étiquettes enregistrées.",
+      "tagsSaveFailed": "Impossible d'enregistrer les étiquettes."
+    },
+    "aliasDialog": {
+      "description": "Les Admins Système peuvent définir un alias d'identifiant pour une Personne Utilisatrice, ce qui permet de se connecter avec l'identifiant ou avec son alias. L'alias n'est reconnu que lors de la connexion et ne remplace pas l'identifiant, qui reste l'identifiant principal de la Personne Utilisatrice dans RSpace.",
+      "errorTitle": "Impossible de définir l'alias d'identifiant.",
+      "field": "Alias d'identifiant",
+      "menuItem": "Définir un alias d'identifiant",
+      "onlyOneUser": "Vous ne pouvez définir l'alias que d'une seule Personne Utilisatrice à la fois.",
+      "submit": "Définir l'alias",
+      "success": "Alias d'identifiant défini.",
+      "title": "Définir un alias d'identifiant"
+    },
+    "billableUsers": "Personnes Utilisatrices facturables",
+    "billableUsersTooltip": "Personnes Utilisatrices et PI dont le compte est activé, hors Admins.",
+    "columns": {
+      "button": "Colonnes",
+      "creationDate": "Date de création",
+      "disabled": "Désactivé",
+      "documents": "Documents",
+      "email": "E-mail",
+      "enabled": "Activé",
+      "firstName": "Prénom",
+      "fullName": "Nom complet",
+      "groupMembership": "Appartenance aux groupes",
+      "lastLogin": "Dernière connexion",
+      "lastName": "Nom",
+      "locked": "Verrouillé",
+      "role": "Rôle",
+      "tags": "Étiquettes",
+      "usage": "Espace utilisé",
+      "username": "Identifiant",
+      "usernameAlias": "Alias d'identifiant"
+    },
+    "communityAdmins": "Admins de Communauté",
+    "deleteDialog": {
+      "confirmUsername": "Pour supprimer le compte de <strong>{fullName}</strong>, veuillez saisir son identifiant.",
+      "disabledByDeployment": "La propriété de déploiement « sysadmin.delete.user » est définie sur false.",
+      "formsAndTemplatesCheckFailed": "Impossible de vérifier si les Formulaires ou Modèles de cette Personne Utilisatrice sont utilisés par d'autres Personnes Utilisatrices. Ceux qui le sont vous seront transférés.",
+      "formsAndTemplatesNotice": "La Personne Utilisatrice que vous essayez de supprimer est <strong>propriétaire de Formulaires et/ou de Modèles utilisés par d'autres Personnes Utilisatrices.</strong> Pour garantir un accès continu à ces Formulaires et Modèles, le système <strong>transférera la propriété</strong> de ces fichiers à <strong>ce compte Admin Système</strong>. Les Formulaires et Modèles qui ne sont pas utilisés par d'autres personnes seront supprimés.",
+      "formsNotice": "La Personne Utilisatrice que vous essayez de supprimer est <strong>propriétaire de Formulaires utilisés par d'autres Personnes Utilisatrices.</strong> Pour garantir un accès continu à ces Formulaires, le système <strong>transférera la propriété</strong> des Formulaires à <strong>ce compte Admin Système</strong>. Les Formulaires qui ne sont pas utilisés par d'autres personnes seront supprimés.",
+      "irreversible": "La suppression d'une Personne Utilisatrice est irréversible, et tous ses documents seront supprimés.",
+      "onlyOneUser": "Vous ne pouvez supprimer qu'une seule Personne Utilisatrice à la fois.",
+      "title": "Confirmation de la suppression",
+      "transferAndDelete": "Transférer les Formulaires/Modèles et supprimer",
+      "usernameMismatch": "Les identifiants ne correspondent pas.",
+      "xmlArchive": "Une archive XML du travail de la Personne Utilisatrice sera créée et restera disponible sur le serveur pendant une courte période."
+    },
+    "enableDisable": {
+      "disable": "Désactiver",
+      "enable": "Activer",
+      "menuItem": "Activer / désactiver",
+      "onlyOneUser": "Vous ne pouvez activer ou désactiver qu'une seule Personne Utilisatrice à la fois."
+    },
+    "export": {
+      "allRows": "Exporter toutes les lignes au format CSV",
+      "allRowsFailed": "Impossible d'exporter toutes les lignes",
+      "allRowsInProgress": "Exportation de toutes les lignes",
+      "onlyOneUser": "Vous ne pouvez exporter le travail que d'une seule Personne Utilisatrice à la fois.",
+      "visibleRows": "{scope, select, selected {Exporter les lignes sélectionnées au format CSV} other {Exporter les lignes de cette page au format CSV}}",
+      "work": "Exporter le travail"
+    },
+    "filterLabel": "Filtrer les Personnes Utilisatrices",
+    "filtersActive": "{count, plural, one {# filtre actif} other {# filtres actifs}}",
+    "filtersButton": "Filtres",
+    "groupMembership": {
+      "count": "{count, plural, one {# groupe} other {# groupes}}",
+      "panelLabel": "Groupes",
+      "showList": "Afficher la liste des groupes",
+      "showListLabel": "{count} groupe(s). Afficher la liste des groupes."
+    },
+    "intro": "Vous pouvez rechercher, filtrer et étiqueter les comptes des Personnes Utilisatrices, et exporter des informations récapitulatives sur les Personnes Utilisatrices de ce serveur. Pour en savoir plus, consultez la page <helpDocs docLink=\"taggingUsers\">Documentation de l'étiquetage</helpDocs>.",
+    "loadingError": "Échec du chargement de la liste des Personnes Utilisatrices. Veuillez actualiser la page.",
+    "loadingListing": "Chargement de la liste des Personnes Utilisatrices.",
+    "piRoleDialog": {
+      "adminSelected": "La Personne Utilisatrice sélectionnée a un rôle Admin.",
+      "error": "ERREUR : {error}",
+      "grantAction": "Attribuer",
+      "grantMenuItem": "Attribuer le rôle PI",
+      "grantPrompt": "Pour attribuer le rôle PI à <strong>{fullName}</strong>, veuillez saisir à nouveau votre mot de passe.",
+      "grantTitle": "Attribuer le rôle PI à une Personne Utilisatrice",
+      "onlyOneUser": "Vous ne pouvez modifier qu'une seule Personne Utilisatrice à la fois.",
+      "password": "Mot de passe",
+      "revokeAction": "Retirer",
+      "revokeMenuItem": "Retirer le rôle PI",
+      "revokePrompt": "Pour retirer le rôle PI à <strong>{fullName}</strong>, veuillez saisir à nouveau votre mot de passe.",
+      "revokeTitle": "Retirer le rôle PI à une Personne Utilisatrice",
+      "setVerificationPassword": "Veuillez définir votre mot de passe de vérification dans Mon RSpace avant d'effectuer cette action."
+    },
+    "roleLabels": {
+      "admin": "Admin",
+      "pi": "PI",
+      "sysadmin": "Admin Système",
+      "user": "Personne Utilisatrice"
+    },
+    "search": {
+      "users": "Rechercher des Personnes Utilisatrices"
+    },
+    "selection": {
+      "moreThanOneSelected": "Plusieurs Personnes Utilisatrices sont sélectionnées",
+      "noneSelected": "Aucune Personne Utilisatrice sélectionnée",
+      "noSelection": "Aucune sélection",
+      "usersSelected": "{count, plural, one {# Personne Utilisatrice sélectionnée} other {# Personnes Utilisatrices sélectionnées}}"
+    },
+    "summary": {
+      "availableSeats": "Licences disponibles",
+      "communityAdmins": "Admins de Communauté",
+      "systemAdmins": "Admins Système"
+    },
+    "tableActionsLabel": "Actions du tableau des Personnes Utilisatrices",
+    "tableLabel": "Personnes Utilisatrices",
+    "tagDialog": {
+      "description": "Vous pouvez étiqueter les Personnes Utilisatrices pour les classer, et les filtrer par étiquette. Ces étiquettes ne sont visibles que par les Admins Système et les Admins de Communauté. Si vous avez sélectionné plusieurs Personnes Utilisatrices, seules les étiquettes communes sont affichées. <helpDocs docLink=\"taggingUsers\">En savoir plus sur l'étiquetage des Personnes Utilisatrices</helpDocs>.",
+      "menuItem": "Ajouter/retirer des étiquettes",
+      "title": "Étiquetage de {count} {count, plural, one {Personne Utilisatrice} other {Personnes Utilisatrices}}"
+    },
+    "tags": {
+      "count": "{count, plural, one {# étiquette} other {# étiquettes}}",
+      "filterSuggested": "Filtrer les étiquettes suggérées",
+      "panelLabel": "Étiquettes",
+      "showList": "Afficher la liste des étiquettes",
+      "showListLabel": "{count} étiquette(s). Afficher la liste des étiquettes."
+    },
+    "title": "Personnes Utilisatrices",
+    "totalUsers": "Total des Personnes Utilisatrices",
+    "totalUsersTooltip": "Toutes les Personnes Utilisatrices, y compris les Admins et les comptes désactivés.",
+    "unlock": {
+      "menuItem": "Déverrouiller",
+      "onlyLockedAccounts": "Seuls les comptes verrouillés peuvent être déverrouillés.",
+      "onlyOneUser": "Vous ne pouvez déverrouiller qu'une seule Personne Utilisatrice à la fois."
+    }
+  }
+}

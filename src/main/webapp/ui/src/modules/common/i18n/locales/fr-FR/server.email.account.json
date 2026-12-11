@@ -1,0 +1,80 @@
+{
+  "email": {
+    "account": {
+      "accountEnablementNotification": {
+        "disabled": "L''Admin Système RSpace a désactivé votre compte. Pour en savoir plus, veuillez contacter l''Admin Système RSpace à l''adresse <a href=\"mailto:{0}\">{0}</a>.",
+        "enabled": "L''Admin Système RSpace a activé votre compte. Vous pouvez maintenant <a href=\"{0}/workspace\">vous connecter à RSpace</a>.",
+        "subjectDisabled": "Compte RSpace désactivé",
+        "subjectEnabled": "Compte RSpace activé"
+      },
+      "activationRequest": {
+        "accept": "Pour <b>accepter</b> cette demande, veuillez cliquer <a href=\"{0}\">ici pour accepter</a>.",
+        "body": "Une nouvelle personne s''est inscrite sur l''installation {0}.",
+        "details": "Voici les informations :",
+        "email": "E-mail : {0}",
+        "fullName": "Nom complet : {0}",
+        "reject": "Pour <b>refuser</b> cette demande, veuillez cliquer <a href=\"{0}\">ici pour refuser</a>.",
+        "subject": "Demande d''inscription : {0}"
+      },
+      "defaultWelcome": {
+        "access": "Vous pouvez accéder à l''application ici : <a href=\"{0}/workspace\">RSpace</a>.",
+        "browserAdvice": "Nous prenons en charge les versions récentes de Chrome, Firefox, Safari et Microsoft Edge.<br>Nous ne prenons pas en charge Internet Explorer ni les anciennes versions de Microsoft Edge.",
+        "contact": "Pour toute demande d'aide, remarque ou question, écrivez à <a href=\"mailto:support@researchspace.com\">support@researchspace.com</a>.",
+        "groupMember": "Vous êtes membre du Groupe de Laboratoire « {0} » et pouvez partager des documents, envoyer des messages et collaborer avec les autres membres du groupe.",
+        "guidanceHeading": "Aide",
+        "guidanceIntro": "Voici quelques conseils pour bien démarrer avec RSpace.",
+        "guidanceVideo": "Pour commencer, vous pouvez regarder notre <a href=\"https://youtu.be/bhRExXIGxek&ab_channel=ResearchSpace\">vidéo de prise en main pour les équipes de recherche</a> (en anglais).",
+        "helpDocs": "Notre <a href=\"https://researchspace.helpdocs.io/\">documentation complète</a> est également disponible. Vous pouvez y accéder depuis RSpace avec le bouton <b>Ouvrir l'aide</b>, en bas à droite.",
+        "individualUser": "Vous n'êtes membre d'aucun groupe pour le moment.",
+        "intro": "Bienvenue sur RSpace ! Nous sommes ravis que vous utilisiez notre système et nous souhaitons que votre expérience soit la plus positive possible.",
+        "recommendModernBrowser": "RSpace utilise des technologies HTML modernes. Pour une expérience optimale, nous vous recommandons un navigateur récent :",
+        "subject": "Bienvenue sur RSpace"
+      },
+      "emailChangeConfirmation": {
+        "body": "Votre adresse e-mail RSpace a été mise à jour. La nouvelle adresse est {0}.",
+        "ifNotYou": "Si vous n'êtes pas à l'origine de ce changement d'adresse e-mail, veuillez contacter RSpace Support.",
+        "subject": "Mise à jour de l'adresse e-mail"
+      },
+      "emailChangeVerification": {
+        "body": "Veuillez utiliser le lien ci-dessous pour vérifier et activer votre nouvelle adresse e-mail dans RSpace.",
+        "subject": "Mise à jour de l'adresse e-mail"
+      },
+      "genericAccountActivation": {
+        "activated": "Votre compte est maintenant activé. Pour y accéder, ouvrez <a href=\"{0}\">{0}</a> dans votre navigateur.",
+        "subject": "Compte RSpace activé"
+      },
+      "genericAccountDenial": {
+        "denied": "Malheureusement, votre demande n'a pas été acceptée.",
+        "subject": "Compte RSpace refusé"
+      },
+      "genericAccountReview": {
+        "body": "Merci pour votre inscription sur RSpace.",
+        "contactSupport": "Pour en savoir plus, veuillez écrire à support@researchspace.com.",
+        "greeting": "Bonjour {0},"
+      },
+      "newUserAccountComplete": {
+        "body": "L''Admin Système RSpace a créé pour vous un compte avec le rôle {0, select, USER {Personne Utilisatrice} PI {PI} ADMIN {Admin de Communauté} SYSADMIN {Admin Système} other {{0}}}.<p>Pour vous connecter à votre serveur, ouvrez <a href=\"{1}/workspace\">RSpace</a>.</p><p>Votre <b>identifiant</b> pour ce compte est {2}.<br>L''Admin Système peut vous communiquer votre mot de passe de connexion si ce n''est pas déjà fait. Si votre serveur utilise une authentification unique (SSO) fournie par votre établissement, vos identifiants de connexion sont très probablement l''identifiant et le mot de passe que vous utilisez pour accéder aux autres systèmes de votre établissement.</p><p>Pour modifier les informations de votre profil, allez dans <b>Mon RSpace</b> &gt; <b>Mon profil</b>.</p><p>Pour consulter la documentation et les vidéos explicatives, utilisez le bouton <b>Ouvrir l''aide</b> dans RSpace ou consultez le <a href=\"https://researchspace.helpdocs.io/\">site d''aide RSpace</a>. Pour demander de l''aide à RSpace Support, sélectionnez <b>Discuter avec nous</b> dans l''interface d''aide.</p>",
+        "subject": "Compte RSpace créé"
+      },
+      "passwordResetComplete": {
+        "body": "Le {0, select, password {mot de passe} other {mot de passe de vérification}} du compte RSpace associé à cette adresse e-mail a été réinitialisé, par vous ou par une autre personne.",
+        "ifNotYou": "Si vous n''avez pas réinitialisé votre {0, select, password {mot de passe} other {mot de passe de vérification}} récemment, veuillez contacter RSpace Support.",
+        "subject": "Mot de passe RSpace modifié"
+      },
+      "passwordResetMessage": {
+        "body": "Une demande de réinitialisation du {0, select, password {mot de passe} other {mot de passe de vérification}} RSpace associé à cette adresse e-mail a été faite, par vous ou par une autre personne.",
+        "ifGenuine": "Si vous êtes à l''origine de cette demande et souhaitez changer votre {0, select, password {mot de passe} other {mot de passe de vérification}}, veuillez utiliser le lien ci-dessous pour le réinitialiser :",
+        "subject": "Demande de changement du mot de passe RSpace"
+      },
+      "usernameReminderMessage": {
+        "body": "Un rappel d'identifiant RSpace a été demandé pour cette adresse e-mail, par vous ou par une autre personne.",
+        "ifNotYou": "Si vous n'avez pas demandé de rappel d'identifiant, veuillez contacter RSpace Support.",
+        "subject": "Rappel de votre identifiant RSpace",
+        "username": "Votre identifiant est {0}<br>Vous pouvez <a href=\"{1}\">vous connecter à RSpace</a>."
+      },
+      "verificationPasswordResetComplete": {
+        "subject": "Mot de passe de vérification RSpace modifié"
+      }
+    }
+  }
+}
