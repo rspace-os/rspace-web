@@ -20,7 +20,7 @@ vi.mock("@/util/domReady", async (importOriginal) => {
   return {
     ...actual,
     domReady,
-    onDomReady: (callback: () => void) => actual.onDomReady(callback, domReady),
+    onDomReady: (callback: () => void, ready: Promise<void> = domReady) => actual.onDomReady(callback, ready),
   };
 });
 
