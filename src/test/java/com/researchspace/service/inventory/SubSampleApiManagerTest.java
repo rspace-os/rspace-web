@@ -24,6 +24,7 @@ import com.researchspace.api.v1.model.ApiExtraField;
 import com.researchspace.api.v1.model.ApiExtraField.ExtraFieldTypeEnum;
 import com.researchspace.api.v1.model.ApiInventoryEditLock;
 import com.researchspace.api.v1.model.ApiInventoryEditLock.ApiInventoryEditLockStatus;
+import com.researchspace.api.v1.model.ApiInventoryEntityField;
 import com.researchspace.api.v1.model.ApiInventoryRecordInfo;
 import com.researchspace.api.v1.model.ApiQuantityInfo;
 import com.researchspace.api.v1.model.ApiSample;
@@ -184,10 +185,14 @@ public class SubSampleApiManagerTest extends SpringTransactionalTest {
 
   @Test
   public void deletedAttachmentFieldsShareTheFilesBatchOfActiveOnes() throws IOException {
-    attachGalleryFile(createComplexSampleForUser(testUser).getId());
+    Long sampleWithActiveField = createComplexSampleForUser(testUser).getId();
+    attachGalleryFile(sampleWithActiveField);
+    Long activeFieldId = attachmentFieldOf(sampleWithActiveField).getId();
     Long sampleWithDeletedField = createComplexSampleForUser(testUser).getId();
     attachGalleryFile(sampleWithDeletedField);
-    attachmentFieldOf(sampleWithDeletedField).setDeleted(true);
+    InventoryAttachmentField deletedField = attachmentFieldOf(sampleWithDeletedField);
+    deletedField.setDeleted(true);
+    Long deletedFieldId = deletedField.getId();
     sessionFactory.getCurrentSession().flush();
     clearSessionAndEvictAll();
 
@@ -196,12 +201,20 @@ public class SubSampleApiManagerTest extends SpringTransactionalTest {
     stats.setStatisticsEnabled(true);
     stats.clear();
     try {
-      subSampleApiMgr.getSubSamplesForUser(null, null, null, testUser);
+      ApiSubSampleSearchResult result =
+          subSampleApiMgr.getSubSamplesForUser(null, null, null, testUser);
       ListingCounts counts = new ListingCounts(stats);
 
       // The batch also loads the deleted field's file history, but in the same statement.
       assertEquals(1, counts.fetches(InventoryAttachmentField.class, "files"));
       assertEquals(0, counts.fetchesOfSubtypes(EcatMediaFile.class));
+      assertThat(listedFieldsOf(result, sampleWithActiveField))
+          .filteredOn(f -> activeFieldId.equals(f.getId()))
+          .singleElement()
+          .satisfies(f -> assertNotNull(f.getAttachment()));
+      assertThat(listedFieldsOf(result, sampleWithDeletedField))
+          .isNotEmpty()
+          .noneMatch(f -> deletedFieldId.equals(f.getId()));
     } finally {
       stats.setStatisticsEnabled(statsWereEnabled);
     }
@@ -311,6 +324,16 @@ public class SubSampleApiManagerTest extends SpringTransactionalTest {
           default -> addGalleryFileToInventoryItem(fieldOid, testUser);
         };
     currentAttachments.put(sampleId, current);
+  }
+
+  private List<ApiInventoryEntityField> listedFieldsOf(
+      ApiSubSampleSearchResult result, Long sampleId) {
+    return result.getSubSamples().stream()
+        .filter(ss -> sampleId.equals(ss.getSampleInfo().getId()))
+        .findFirst()
+        .orElseThrow()
+        .getSampleInfo()
+        .getFields();
   }
 
   private InventoryAttachmentField attachmentFieldOf(Long sampleId) {
