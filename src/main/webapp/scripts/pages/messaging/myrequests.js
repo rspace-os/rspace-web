@@ -25,8 +25,12 @@
     	$('body').on("click", '.orderBy', function(event) {
     		var contentDiv$=$(this).closest('.myrequestList');
     		var orderBy = $(this).attr('id').split("_")[1];
+    		var ticket = startMessagingListingRequest(contentDiv$);
     		$.get(createURL('/dashboard/ajax/listMyRequests?orderBy='+orderBy+'&sortOrder='+'DESC'),
     				function (xhr) {
+    			if (!isCurrentMessagingListing(contentDiv$, ticket)) {
+    				return;
+    			}
     			contentDiv$.html(xhr);
     			syncMessagingBadge(contentDiv$);
     		});
@@ -36,8 +40,12 @@
     	$('body').on("click", '.page_link', function(event) {
     		var contentDiv$=$(this).closest('.myrequestList');
     		var link = $(this).attr('id').split("_")[1];
+    		var ticket = startMessagingListingRequest(contentDiv$);
     		$.get(createURL(link),
     				function (xhr) {
+    			if (!isCurrentMessagingListing(contentDiv$, ticket)) {
+    				return;
+    			}
     			contentDiv$.html(xhr);
     			syncMessagingBadge(contentDiv$);
     		});
@@ -53,6 +61,7 @@
     			};
     		$.post(createURL('/dashboard/ajax/cancelRequest'), postData,
 				function (xhr) {
+					completeMessagingChange(contentDiv$);
 					tr$.hide("fade", function () {
 						if (contentDiv$.find('tr.myrequestRow').filter(":visible").size() == 0) {
 							reloadMessagingListing(contentDiv$, function () {});
