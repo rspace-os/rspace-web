@@ -1,5 +1,5 @@
 import { HttpResponse, http } from "msw";
-import { afterEach, expect, test, vi } from "vitest";
+import { afterEach, expect, onTestFinished, test, vi } from "vitest";
 import { server } from "@/__tests__/mswServer";
 import axios from "@/common/axios";
 import { getStoredToken, saveStoredToken } from "@/modules/common/utils/auth";
@@ -12,9 +12,9 @@ afterEach(() => {
 });
 
 function stubLocation() {
-  const assign = vi.spyOn(pageLocation, "assign").mockImplementation(() => {});
+  const replace = vi.spyOn(pageLocation, "replace").mockImplementation(() => {});
   const reload = vi.spyOn(pageLocation, "reload").mockImplementation(() => {});
-  return { assign, reload };
+  return { replace, reload };
 }
 
 const jwtWithPayload = (payload: object) =>
@@ -250,7 +250,7 @@ test.each(clients)("%s does not replay a request after recovering a different id
 test.each(["missing", "empty"])(
   "a validated replacement for a token with a %s refresh hash reloads without replay",
   async (hashKind) => {
-    const { assign, reload } = stubLocation();
+    const { replace, reload } = stubLocation();
     const staleToken = hashKind === "missing" ? jwtWithoutRefreshTokenHash(1) : jwt("", 1);
     const freshToken = jwt("same-user", 2);
     saveStoredToken(staleToken);
@@ -281,12 +281,12 @@ test.each(["missing", "empty"])(
     expect(tokenRequests).toBe(1);
     expect(getStoredToken()).toBe(freshToken);
     expect(reload).toHaveBeenCalledOnce();
-    expect(assign).not.toHaveBeenCalled();
+    expect(replace).not.toHaveBeenCalled();
   },
 );
 
 test("a public document 401 clears its token and reloads without issuing a new one", async () => {
-  const { assign, reload } = stubLocation();
+  const { replace, reload } = stubLocation();
   const staleToken = jwt("public-user", 1);
   saveStoredToken(staleToken);
   const publicDocumentMarker = document.createElement("div");
@@ -314,7 +314,7 @@ test("a public document 401 clears its token and reloads without issuing a new o
   expect(tokenRequests).toBe(0);
   expect(getStoredToken()).toBeNull();
   expect(reload).toHaveBeenCalledOnce();
-  expect(assign).not.toHaveBeenCalled();
+  expect(replace).not.toHaveBeenCalled();
 });
 
 test.each(
@@ -357,7 +357,7 @@ test.each([
   ["default axios", "foreign API", "https://foreign.example/api/v1/unauthorized"],
 ] as const)("%s does not recover a 401 from %s", async (client, _label, url) => {
   const request = makeRequest(client);
-  const { assign, reload } = stubLocation();
+  const { replace, reload } = stubLocation();
   const staleToken = jwt("same-user", 1);
   saveStoredToken(staleToken);
   let recoveryRequests = 0;
@@ -378,12 +378,12 @@ test.each([
 
   expect(recoveryRequests).toBe(0);
   expect(getStoredToken()).toBe(staleToken);
-  expect(assign).not.toHaveBeenCalled();
+  expect(replace).not.toHaveBeenCalled();
   expect(reload).not.toHaveBeenCalled();
 });
 
 test("an unvalidated replacement token is not stored or replayed", async () => {
-  const { assign, reload } = stubLocation();
+  const { replace, reload } = stubLocation();
   const staleToken = jwt("same-user", 1);
   const unvalidatedToken = jwt("same-user", 2);
   saveStoredToken(staleToken);
@@ -415,7 +415,7 @@ test("an unvalidated replacement token is not stored or replayed", async () => {
   expect(tokenRequests).toBe(1);
   expect(getStoredToken()).toBe(staleToken);
   expect(reload).not.toHaveBeenCalled();
-  expect(assign).not.toHaveBeenCalled();
+  expect(replace).not.toHaveBeenCalled();
 });
 
 test.each(clients)("%s keeps a valid token on a permission-denied 401", async (client) => {
@@ -451,7 +451,7 @@ test.each([
   ["HTML", () => new HttpResponse("<html>login</html>", { headers: { "Content-Type": "text/html" } })],
   ["missing token", () => HttpResponse.json({})],
 ])("an expired session token issuance response (%s) navigates to login", async (_label, tokenResponse) => {
-  const { assign, reload } = stubLocation();
+  const { replace, reload } = stubLocation();
   const staleToken = jwt("same-user", 1);
   saveStoredToken(staleToken);
   server.use(
@@ -464,8 +464,31 @@ test.each([
     (await fetchWithUiToken("/api/v1/test-read", { headers: { Authorization: `Bearer ${staleToken}` } })).status,
   ).toBe(401);
 
-  expect(assign).toHaveBeenCalledOnce();
-  expect(assign).toHaveBeenCalledWith("/login");
+  expect(replace).toHaveBeenCalledOnce();
+  expect(replace).toHaveBeenCalledWith("/login");
+  expect(reload).not.toHaveBeenCalled();
+  expect(getStoredToken()).toBeNull();
+});
+
+test("a page that cancels the session-ended event keeps its content when recovery finds the session gone", async () => {
+  const { replace, reload } = stubLocation();
+  const keepPage = vi.fn((event: Event) => event.preventDefault());
+  window.addEventListener("rspace:session-ended", keepPage);
+  onTestFinished(() => window.removeEventListener("rspace:session-ended", keepPage));
+  const staleToken = jwt("same-user", 1);
+  saveStoredToken(staleToken);
+  server.use(
+    http.get("/api/v1/test-read", () => HttpResponse.json({}, { status: 401 })),
+    http.get("/api/v1/userDetails/whoami", () => HttpResponse.json({}, { status: 401 })),
+    http.get("/userform/ajax/inventoryOauthToken", () => HttpResponse.json({}, { status: 403 })),
+  );
+
+  expect(
+    (await fetchWithUiToken("/api/v1/test-read", { headers: { Authorization: `Bearer ${staleToken}` } })).status,
+  ).toBe(401);
+
+  expect(keepPage).toHaveBeenCalledOnce();
+  expect(replace).not.toHaveBeenCalled();
   expect(reload).not.toHaveBeenCalled();
   expect(getStoredToken()).toBeNull();
 });
@@ -477,7 +500,7 @@ test.each([
     () => new HttpResponse("<html>Bad Gateway</html>", { status: 502, headers: { "Content-Type": "text/html" } }),
   ],
 ])("a transient token issuance failure (%s) allows a later recovery retry", async (_label, failure) => {
-  const { assign, reload } = stubLocation();
+  const { replace, reload } = stubLocation();
   const staleToken = jwt("same-user", 1);
   const freshToken = jwt("same-user", 2);
   saveStoredToken(staleToken);
@@ -500,7 +523,7 @@ test.each([
   expect(
     (await fetchWithUiToken("/api/v1/test-read", { headers: { Authorization: `Bearer ${staleToken}` } })).status,
   ).toBe(401);
-  expect(assign).not.toHaveBeenCalled();
+  expect(replace).not.toHaveBeenCalled();
   expect(reload).not.toHaveBeenCalled();
   expect(getStoredToken()).toBe(staleToken);
 
