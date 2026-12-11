@@ -111,10 +111,10 @@ class createGroupStep3 extends React.Component<any, any> {
     const projectGroup = $("#projectGroup").length !== 0;
     const url =
       (selfService && !projectGroup ? `/selfServiceLabGroup/` : projectGroup ? /projectGroup/ : `/cloud/ajax/`) +
-      `searchPublicUserInfoList?term=${value}`;
+      "searchPublicUserInfoList";
 
     axios
-      .get(url)
+      .get(url, { params: { term: value } })
       .then((data) => {
         this.displayExistingUsers(data.data.data);
       })

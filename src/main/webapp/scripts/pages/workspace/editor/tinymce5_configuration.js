@@ -381,14 +381,15 @@ var tinymcesetup = {
 			var global_id = $('.rs-global-id a:not(.recordInfoIcon)').text();
 			var id = global_id.replace(/\D/g, '');
 			var name = $('#recordNameInHeader').text();
-			var userRole = "userRole=" + item.role;
-			var recipientnames = "&recipientnames=" + item.username;
-			var messageType = "&messageType=SIMPLE_MESSAGE";
-			var optionalMessage = "&optionalMessage=" + RS.msg("legacyjs.tinymce.mentionMessage", name, global_id);
-			var targetFinderPolicy = "&targetFinderPolicy=ALL";
-			var recordId = "&recordId=" + id;
-			var requestParams = userRole + recipientnames + messageType + optionalMessage + targetFinderPolicy + recordId;
-			var jqxhr = $.post('/messaging/ajax/createMention', requestParams);
+			// an object, so jQuery form-encodes each value: titles may contain &, =, + or #
+			var jqxhr = $.post('/messaging/ajax/createMention', {
+				userRole: item.role,
+				recipientnames: item.username,
+				messageType: "SIMPLE_MESSAGE",
+				optionalMessage: RS.msg("legacyjs.tinymce.mentionMessage", name, global_id),
+				targetFinderPolicy: "ALL",
+				recordId: id
+			});
 			jqxhr.fail(function () {
 				RS.ajaxFailed(RS.msg("legacyjs.messaging.actionSendingMessage"), false, jqxhr);
 			});
