@@ -8,6 +8,7 @@ var autoSaveFailureCount = 0;
 var autoSaveSkipCount = 0;
 var autosaveRequestTimeout = 30000; // will increase on failed autosaves
 var editSessionExpired = false;
+var editsCancelled = false; // set once Cancel has discarded the edits, so a waiting Save must not save them
 var chemistryAvailable = false;
 
 var unchangedContentCounter = 0;
@@ -962,6 +963,7 @@ function cancelAutosavedEdits() {
             var url = success.data;
             wasAutosaved = false;
             hasEditLock = false;
+            editsCancelled = true;
             RS.confirmAndNavigateTo(RS.msg("legacyjs.workspace.documentEdit.editsCancelled"), "success", 1000, url);
           }
         },
@@ -982,8 +984,11 @@ function prepareDocumentSave() {
   saveInProgress = true;
   // Let autosaves sent under the ended session fail first: a late failure would mark the
   // reacquired lock as expired, and the next Save would take a second lock.
+  // The page isn't blocked during that wait, so the user can confirm Cancel before the Save goes on.
   const ready = editSessionExpired
-    ? previousAutosaveSettled().then(() => requestEditStatus(editable, recordId, true))
+    ? previousAutosaveSettled().then(() =>
+        editsCancelled ? $.Deferred().reject().promise() : requestEditStatus(editable, recordId, true)
+      )
     : $.Deferred().resolve().promise();
 
   return ready.then(renameDocumentBeforeSaving).fail(function () {
