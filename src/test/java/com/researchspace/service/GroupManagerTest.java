@@ -784,6 +784,37 @@ public class GroupManagerTest extends SpringTransactionalTest {
     assertAdminRead(labAdmin, false, memberDoc);
   }
 
+  @Test
+  public void labAdminViewAllRevokedForMemberWhoBecamePiBeforeLabAdmin() throws Exception {
+    // RSDEV-1408: the grant made while the member was not PI outlived their promotion
+    User pi = createAndSaveAPi();
+    User labAdmin = createAndSaveAPi();
+    User member = createAndSaveAPi();
+    initialiseContentWithEmptyContent(pi, labAdmin, member);
+    Group grp = createGroup(getRandomAlphabeticString("grp"), pi);
+    grpMgr.addMembersToGroup(
+        grp.getId(),
+        Arrays.asList(pi, labAdmin, member),
+        pi.getUsername(),
+        labAdmin.getUsername(),
+        pi);
+    logoutAndLoginAs(member);
+    StructuredDocument memberDoc = createBasicDocumentInRootFolderWithText(member, "any");
+    logoutAndLoginAs(pi);
+    grpMgr.authorizeLabAdminToViewAll(labAdmin.getId(), pi, grp.getId(), true);
+    assertAdminRead(labAdmin, true, memberDoc);
+
+    User sysadmin = logoutAndLoginAsSysAdmin();
+    grpMgr.setNewPi(grp.getId(), member.getId(), sysadmin);
+    grpMgr.setNewPi(grp.getId(), labAdmin.getId(), sysadmin);
+    grpMgr.setNewPi(grp.getId(), pi.getId(), sysadmin);
+
+    assertEquals(
+        RoleInGroup.DEFAULT,
+        grpMgr.getGroup(grp.getId()).getUserGroupForUser(labAdmin).getRoleInGroup());
+    assertAdminRead(labAdmin, false, memberDoc);
+  }
+
   // RSPAC-1113
   @Test
   public void groupAdminCanSeeUserFolderAfterRemovingUserFromOneOfTwoGroups() {
