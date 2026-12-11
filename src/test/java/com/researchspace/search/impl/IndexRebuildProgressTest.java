@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import com.researchspace.core.testutil.StringAppenderForTestLogging;
+import java.io.IOException;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.core.Logger;
 import org.junit.jupiter.api.AfterEach;
@@ -63,5 +64,19 @@ class IndexRebuildProgressTest {
     capture.clearLog();
     progress.indexingCompleted(4);
     assertThat(capture.logContents).endsWith(", 6 of 10 indexed, 4 failed");
+  }
+
+  @Test
+  void abortedSummarySeparatesCommittedFromAdded() {
+    IndexRebuildProgress progress = new IndexRebuildProgress("Test index", "indexed", 10);
+    progress.documentsAdded(6);
+
+    progress.indexingAborted(1, 4, new IOException("disk full"));
+
+    assertThat(capture.logContents)
+        .startsWith("Test index: rebuild aborted after ")
+        .endsWith(
+            ", 6 of 10 added, 4 committed, 1 failed, 3 not attempted:"
+                + " java.io.IOException: disk full");
   }
 }
