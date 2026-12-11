@@ -25,9 +25,11 @@ import com.researchspace.model.permissions.IPermissionUtils;
 import com.researchspace.model.permissions.PermissionType;
 import com.researchspace.model.record.EditInfo;
 import com.researchspace.model.record.Record;
+import com.researchspace.service.chemistry.ChemistryClientException;
 import com.researchspace.service.exceptions.RecordCopyException;
 import com.researchspace.service.impl.DocumentCopyManagerImpl;
 import com.researchspace.testutils.RSpaceTestUtils;
+import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
 import java.net.URI;
@@ -43,6 +45,8 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 class DocumentCopyManagerTest {
 
@@ -118,21 +122,7 @@ class DocumentCopyManagerTest {
   @ParameterizedTest
   @ValueSource(booleans = {true, false})
   void copiesGalleryChemElementOfChemistryFile(boolean originalHasElement) throws IOException {
-    EcatChemistryFile chemFile = new EcatChemistryFile();
-    chemFile.setEditInfo(getNewEditInfo());
-    chemFile.setFileName("caffeine.smiles");
-    chemFile.setId(1L);
-    chemFile.setFileProperty(getNewFileProperty());
-    when(recordDao.get(anyLong())).thenReturn(chemFile);
-    when(recordDao.save(any(Record.class)))
-        .thenAnswer(
-            invocation -> {
-              Record saved = invocation.getArgument(0);
-              if (saved.getId() == null) {
-                saved.setId(2L);
-              }
-              return saved;
-            });
+    EcatChemistryFile chemFile = chemistryFileWhoseCopyGetsId2();
     RSChemElement originalElement =
         RSChemElement.builder().ecatChemFileId(1L).smilesString("C").build();
     when(rsChemElementManager.getRSChemElementsLinkedToFile(1L, user))
@@ -154,6 +144,58 @@ class DocumentCopyManagerTest {
     } else {
       verify(rsChemElementManager, never()).save(any(), any());
     }
+  }
+
+  @ParameterizedTest
+  @ValueSource(booleans = {true, false})
+  void removesTheCopiedFileOnlyIfTheCopyRollsBack(boolean rolledBack) throws IOException {
+    EcatChemistryFile chemFile = chemistryFileWhoseCopyGetsId2();
+    when(rsChemElementManager.getRSChemElementsLinkedToFile(1L, user))
+        .thenReturn(List.of(RSChemElement.builder().ecatChemFileId(1L).build()));
+    when(rsChemElementManager.save(any(), eq(user)))
+        .thenThrow(new ChemistryClientException("errors.chemistry.saveFailed"));
+    File written = new File("/filestore/copy.smiles");
+    TransactionSynchronizationManager.initSynchronization();
+    try (FileInputStream input = new FileInputStream(RSpaceTestUtils.getAnyAttachment())) {
+      when(fileStore.retrieve(any())).thenReturn(Optional.of(input));
+      when(fileStore.save(any(), any(), any(), any())).thenReturn(written.toURI());
+      assertThrows(
+          ChemistryClientException.class,
+          () -> documentCopyManager.copy(chemFile, "copy", user, null));
+      for (TransactionSynchronization sync :
+          TransactionSynchronizationManager.getSynchronizations()) {
+        sync.afterCompletion(
+            rolledBack
+                ? TransactionSynchronization.STATUS_ROLLED_BACK
+                : TransactionSynchronization.STATUS_COMMITTED);
+      }
+    } finally {
+      TransactionSynchronizationManager.clearSynchronization();
+    }
+    if (rolledBack) {
+      verify(fileStore).removeUserFilestoreFiles(List.of(written));
+    } else {
+      verify(fileStore, never()).removeUserFilestoreFiles(any());
+    }
+  }
+
+  private EcatChemistryFile chemistryFileWhoseCopyGetsId2() {
+    EcatChemistryFile chemFile = new EcatChemistryFile();
+    chemFile.setEditInfo(getNewEditInfo());
+    chemFile.setFileName("caffeine.smiles");
+    chemFile.setId(1L);
+    chemFile.setFileProperty(getNewFileProperty());
+    when(recordDao.get(anyLong())).thenReturn(chemFile);
+    when(recordDao.save(any(Record.class)))
+        .thenAnswer(
+            invocation -> {
+              Record saved = invocation.getArgument(0);
+              if (saved.getId() == null) {
+                saved.setId(2L);
+              }
+              return saved;
+            });
+    return chemFile;
   }
 
   private EcatImage getImageMediaFile() {
