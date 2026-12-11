@@ -100,6 +100,19 @@ public class DocumentTagManagerImplTest {
         .collect(Collectors.toList());
   }
 
+  /** An uploaded ontology file "V" holding {@link #numberedTerms}. */
+  private static String ontologyFileOfNumberedTerms(int count) {
+    return IntStream.range(0, count)
+        .mapToObj(
+            i ->
+                String.format(
+                    "__RSP_EXTONT_TAG_DELIM__term%06d__RSP_EXTONT_URL_DELIM__https://example.org/V",
+                    i))
+        .collect(
+            Collectors.joining(
+                "", "__RSP_EXTONT_NAME__V__RSP_EXTONT_TAG_DELIM____RSP_EXTONT_VERSION__1", ""));
+  }
+
   /** Suggestions for an empty filter when the user's records carry {@code recordTags}. */
   private List<String> suggestions(List<String> recordTags, int page) {
     when(recordDao.getTagsMetaDataForRecordsVisibleByUserOrPi(user, ""))
@@ -178,5 +191,26 @@ public class DocumentTagManagerImplTest {
     tags.add("plain only");
 
     assertThat(suggestions(tags, 0)).containsExactly(TOO_MANY_ONTOLOGY_RESULTS);
+  }
+
+  @Test
+  public void earlyCutoffIgnoresPlainOntologyEntriesThatATermReplaces() {
+    when(recordDao.getTextDataFromOntologiesOwnedByUser(user))
+        .thenReturn(
+            List.of(ontologyFileOfNumberedTerms(MAX_ONTOLOGY_RESULTS_SIZE), "<p>term000000</p>"));
+
+    assertThat(tagManager.getTagsPlusOntologiesForViewableDocuments(user, "", 0))
+        .hasSize(ONTOLOGY_RESULTS_PAGE_SIZE)
+        .doesNotContain(TOO_MANY_ONTOLOGY_RESULTS, "term000000");
+  }
+
+  @Test
+  public void earlyCutoffCountsPlainOntologyEntriesWithoutATerm() {
+    when(recordDao.getTextDataFromOntologiesOwnedByUser(user))
+        .thenReturn(
+            List.of(ontologyFileOfNumberedTerms(MAX_ONTOLOGY_RESULTS_SIZE), "<p>plain only</p>"));
+
+    assertThat(tagManager.getTagsPlusOntologiesForViewableDocuments(user, "", 0))
+        .containsExactly(TOO_MANY_ONTOLOGY_RESULTS);
   }
 }
