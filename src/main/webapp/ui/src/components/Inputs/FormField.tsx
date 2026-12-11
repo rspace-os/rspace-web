@@ -259,6 +259,14 @@ export type FormFieldArgs<T> = {
    * above the card is suppressed.
    */
   hideLabel?: boolean;
+
+  /**
+   * When true the label is hidden like `hideLabel`, and a disabled field names
+   * its group without rendering the label as a heading. Use this where an
+   * enclosing section heading already shows the same title, so a nested
+   * heading would repeat it.
+   */
+  labelRepeatsSectionHeading?: boolean;
 };
 
 const VISUALLY_HIDDEN: SxProps<Theme> = {
@@ -288,6 +296,7 @@ export default function FormField<T>({
   doNotAttachIdToLabel,
   sx,
   hideLabel,
+  labelRepeatsSectionHeading,
 }: FormFieldArgs<T>): React.ReactNode {
   const inputId = React.useId();
   const labelId = React.useId();
@@ -313,8 +322,7 @@ export default function FormField<T>({
       {...(typeof explanation !== "undefined" ? { "aria-describedby": explanationId } : {})}
       {...(asFieldset && !disabled ? { component: "fieldset" } : {})}
     >
-      {hideLabel && disabled ? (
-        // A hidden label only names the group; rendered as a heading it would repeat the visible section heading.
+      {labelRepeatsSectionHeading && disabled ? (
         <Box component="span" id={labelId} sx={VISUALLY_HIDDEN}>
           {label}
         </Box>
@@ -324,7 +332,7 @@ export default function FormField<T>({
           disabled={disabled}
           asFieldset={asFieldset}
           htmlFor={doNotAttachIdToLabel ? undefined : inputId}
-          sx={hideLabel ? VISUALLY_HIDDEN : undefined}
+          sx={hideLabel || labelRepeatsSectionHeading ? VISUALLY_HIDDEN : undefined}
         >
           {label}
         </FieldLabel>
