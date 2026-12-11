@@ -89,10 +89,23 @@ public class EcatMediaFactory implements IMediaFactory {
       String filename,
       ImportOverride override)
       throws IOException {
+    return generateEcatImage(user, fProp, imageFile, extension, filename, override, null);
+  }
+
+  @Override
+  public EcatImage generateEcatImage(
+      User user,
+      FileProperty fProp,
+      File imageFile,
+      String extension,
+      String filename,
+      ImportOverride override,
+      File tiffPreview)
+      throws IOException {
 
     Validate.notNull(imageFile, "image file can't be null");
     EcatImage ecatImage = createEcatImageWithCoreProperties(user, extension, filename, override);
-    updateEcatImageWithUploadedFileDetails(ecatImage, imageFile, fProp, extension);
+    updateEcatImageWithUploadedFileDetails(ecatImage, imageFile, fProp, extension, tiffPreview);
     return ecatImage;
   }
 
@@ -102,6 +115,16 @@ public class EcatMediaFactory implements IMediaFactory {
   @Override
   public void updateEcatImageWithUploadedFileDetails(
       EcatImage ecatImage, File imageFile, FileProperty originalImgFProp, String extension)
+      throws IOException {
+    updateEcatImageWithUploadedFileDetails(ecatImage, imageFile, originalImgFProp, extension, null);
+  }
+
+  private void updateEcatImageWithUploadedFileDetails(
+      EcatImage ecatImage,
+      File imageFile,
+      FileProperty originalImgFProp,
+      String extension,
+      File tiffPreview)
       throws IOException {
 
     try {
@@ -114,7 +137,8 @@ public class EcatMediaFactory implements IMediaFactory {
       ecatImage.setHeight(size.height);
       try (FileInputStream inputStream = new FileInputStream(imageFile)) {
         if (shouldCreateWorkingCopy(size)) {
-          generateWorkingImageAndThumbnail(extension, fileSize, ecatImage, inputStream);
+          generateWorkingImageAndThumbnail(
+              extension, fileSize, ecatImage, inputStream, tiffPreview);
         } else if (isTiffImage(extension)) { // small tiff
           convertTiffFile(imageFile, ecatImage, size);
         } else { // small, non-tiff other image that doesn't need resizing
@@ -194,7 +218,11 @@ public class EcatMediaFactory implements IMediaFactory {
   }
 
   private void generateWorkingImageAndThumbnail(
-      String extension, Long fileSize, EcatImage ecatImage, FileInputStream inputStream)
+      String extension,
+      Long fileSize,
+      EcatImage ecatImage,
+      FileInputStream inputStream,
+      File tiffPreview)
       throws IOException {
 
     // if we're not too big, we scale normally - this gives better results
@@ -220,10 +248,28 @@ public class EcatMediaFactory implements IMediaFactory {
     } else {
       // we're a very large tiff file, that we don't want to resize in
       // case of OOM errors.
-      // so we just use a placeholder
-      log.debug("large tiff ({}), using icon", fileSize);
-      BufferedImage tiffIcon = getResourceImage(TIFF_NO_PREVIEW_PNG);
-      createAndSetWorkingImageAndThumbnail(ecatImage, tiffIcon);
+      // so we use the supplied preview if there is one, else a placeholder
+      Optional<BufferedImage> preview = scalePreview(tiffPreview);
+      if (preview.isPresent()) {
+        log.debug("large tiff ({}), using supplied preview", fileSize);
+        createAndSetWorkingImageAndThumbnail(ecatImage, preview.get());
+      } else {
+        log.debug("large tiff ({}), using icon", fileSize);
+        BufferedImage tiffIcon = getResourceImage(TIFF_NO_PREVIEW_PNG);
+        createAndSetWorkingImageAndThumbnail(ecatImage, tiffIcon);
+      }
+    }
+  }
+
+  private Optional<BufferedImage> scalePreview(File tiffPreview) {
+    if (tiffPreview == null) {
+      return Optional.empty();
+    }
+    try (FileInputStream previewStream = new FileInputStream(tiffPreview)) {
+      return Optional.of(ImageUtils.scaleWithThumbnailator(previewStream, MAX_PAGE_DISPLAY_WIDTH));
+    } catch (IOException e) {
+      log.warn("Couldn't read TIFF preview {}, using icon", tiffPreview.getName(), e);
+      return Optional.empty();
     }
   }
 

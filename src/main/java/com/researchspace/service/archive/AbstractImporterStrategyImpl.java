@@ -610,18 +610,30 @@ abstract class AbstractImporterStrategyImpl {
                             FilenameUtils.getBaseName(fx.getName()))
                         + "."
                         + FilenameUtils.getExtension(fx.getName());
-                image =
-                    (EcatImage)
-                        mediaManager.saveMediaFile(
-                            fis,
-                            null,
-                            displayName,
-                            storedName,
-                            null,
-                            null,
-                            null,
-                            user,
-                            importOverride);
+                if (archivedTiff.isPresent()) {
+                  // Keep the archive's PNG preview for a TIFF too large to convert.
+                  File preview =
+                      linkedFile
+                          .filter(
+                              f -> "png".equalsIgnoreCase(FilenameUtils.getExtension(f.getName())))
+                          .orElse(null);
+                  image =
+                      mediaManager.saveNewTiffImage(
+                          displayName, storedName, fis, preview, user, importOverride);
+                } else {
+                  image =
+                      (EcatImage)
+                          mediaManager.saveMediaFile(
+                              fis,
+                              null,
+                              displayName,
+                              storedName,
+                              null,
+                              null,
+                              null,
+                              user,
+                              importOverride);
+                }
               } else {
                 image = mediaManager.saveNewImage(displayName, fis, user, null, importOverride);
               }

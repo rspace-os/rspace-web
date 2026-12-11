@@ -50,12 +50,15 @@ import com.researchspace.model.record.RSForm;
 import com.researchspace.model.record.StructuredDocument;
 import com.researchspace.properties.IMutablePropertyHolder;
 import com.researchspace.service.DMPManager;
+import com.researchspace.service.IMediaFactory;
 import com.researchspace.service.RaIDServiceManager;
 import com.researchspace.service.archive.ExportImport;
 import com.researchspace.service.archive.ImportArchiveReport;
 import com.researchspace.service.archive.ImportStrategy;
 import com.researchspace.service.archive.PostArchiveCompletion;
+import com.researchspace.service.impl.EcatMediaFactory;
 import com.researchspace.testutils.RSpaceTestUtils;
+import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.IOException;
@@ -85,6 +88,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.test.util.AopTestUtils;
 import org.springframework.test.web.servlet.MvcResult;
 
 public class ExportControllerMVCIT extends MVCTestBase {
@@ -93,6 +97,7 @@ public class ExportControllerMVCIT extends MVCTestBase {
   @Autowired private DMPManager dmpManager;
   @Autowired private IMutablePropertyHolder propertyHolder;
   @Autowired private ExportImport exportImportManager;
+  @Autowired private IMediaFactory mediaFactory;
 
   @Autowired
   @Qualifier("importUsersAndRecords")
@@ -275,6 +280,39 @@ public class ExportControllerMVCIT extends MVCTestBase {
   }
 
   @Test
+  void documentXmlRoundTripKeepsArchivedPreviewOfTiffTooLargeToConvert(@TempDir Path workDir)
+      throws Exception {
+    User user = createInitAndLoginAnyUser();
+    StructuredDocument source = createBasicDocumentInRootFolderWithText(user, "Large TIFF");
+    EcatImage tiff = addTiff(source, user, "large.tiff", "Picture2.tif");
+    EcatMediaFactory factory = AopTestUtils.getUltimateTargetObject(mediaFactory);
+    Long conversionLimit = factory.getMaxImageMemorySize();
+    ImportArchiveReport report;
+    factory.setMaxImageMemorySize(1L);
+    try {
+      report = roundTrip(user, workDir, source);
+    } finally {
+      factory.setMaxImageMemorySize(conversionLimit);
+    }
+
+    Elements images = documentImages(importedDocument(report));
+    assertThat(images).hasSize(1);
+    assertTiffImage(images.get(0), tiff.getName(), user);
+    // The working image is the 1800x1200 preview scaled to page width, not the small "no
+    // preview" placeholder.
+    byte[] working =
+        mockMvc
+            .perform(get("/image/getImage/{id}/1", images.get(0).id()).principal(user::getUsername))
+            .andExpect(status().isCreated())
+            .andReturn()
+            .getResponse()
+            .getContentAsByteArray();
+    BufferedImage displayed = ImageIO.read(new ByteArrayInputStream(working));
+    assertEquals(EcatImage.MAX_PAGE_DISPLAY_WIDTH, displayed.getWidth());
+    assertEquals(EcatImage.MAX_PAGE_DISPLAY_WIDTH * 2 / 3, displayed.getHeight());
+  }
+
+  @Test
   void mixedXmlSelectionReusesSelectedTiff(@TempDir Path workDir) throws Exception {
     User user = createInitAndLoginAnyUser();
     StructuredDocument source = createBasicDocumentInRootFolderWithText(user, "Selected TIFF");
@@ -295,7 +333,12 @@ public class ExportControllerMVCIT extends MVCTestBase {
 
   private EcatImage addTiff(StructuredDocument document, User user, String name)
       throws IOException {
-    try (var input = getTestResourceFileStream("Picture1.tiff")) {
+    return addTiff(document, user, name, "Picture1.tiff");
+  }
+
+  private EcatImage addTiff(StructuredDocument document, User user, String name, String resource)
+      throws IOException {
+    try (var input = getTestResourceFileStream(resource)) {
       EcatImage image = mediaMgr.saveNewImage(name, input, user, null);
       return addImageToField(document.getFields().get(0), user, image);
     }

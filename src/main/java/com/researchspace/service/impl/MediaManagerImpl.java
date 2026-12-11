@@ -240,6 +240,30 @@ public class MediaManagerImpl implements MediaManager {
   }
 
   @Override
+  public EcatImage saveNewTiffImage(
+      String displayName,
+      String originalFileName,
+      InputStream inputStream,
+      File tiffPreview,
+      User user,
+      ImportOverride override)
+      throws IOException {
+    return (EcatImage)
+        doSaveMediaFile(
+            inputStream,
+            null,
+            displayName,
+            originalFileName,
+            null,
+            null,
+            null,
+            user,
+            override,
+            null,
+            tiffPreview);
+  }
+
+  @Override
   public EcatDocumentFile saveNewDMP(
       String originalFileName, InputStream inputStream, User user, ImportOverride override)
       throws IOException {
@@ -254,7 +278,8 @@ public class MediaManagerImpl implements MediaManager {
             null,
             user,
             override,
-            MediaUtils.DMP_MEDIA_FLDER_NAME);
+            MediaUtils.DMP_MEDIA_FLDER_NAME,
+            null);
   }
 
   @Override
@@ -276,7 +301,8 @@ public class MediaManagerImpl implements MediaManager {
             description,
             user,
             override,
-            MediaUtils.DMP_MEDIA_FLDER_NAME);
+            MediaUtils.DMP_MEDIA_FLDER_NAME,
+            null);
   }
 
   @Override
@@ -344,6 +370,7 @@ public class MediaManagerImpl implements MediaManager {
         caption,
         user,
         override,
+        null,
         null);
   }
 
@@ -357,7 +384,8 @@ public class MediaManagerImpl implements MediaManager {
       String caption,
       User user,
       ImportOverride override,
-      String mediaFolderType)
+      String mediaFolderType,
+      File tiffPreview)
       throws IOException {
     // are we making new revision of file
     if (mediaFileId != null) {
@@ -376,7 +404,8 @@ public class MediaManagerImpl implements MediaManager {
           caption,
           user,
           override,
-          resolvedMediaFolderType);
+          resolvedMediaFolderType,
+          tiffPreview);
     }
   }
 
@@ -389,7 +418,8 @@ public class MediaManagerImpl implements MediaManager {
       String caption,
       User user,
       ImportOverride override,
-      String mediaFolderType)
+      String mediaFolderType,
+      File tiffPreview)
       throws IOException {
     inputStream =
         MediaFileContentValidator.verifyContentMatchesExtension(inputStream, originalFileName);
@@ -424,7 +454,7 @@ public class MediaManagerImpl implements MediaManager {
         }
         media =
             mediaFactory.generateEcatImage(
-                user, fp, tempFile, extension, originalFileName, override);
+                user, fp, tempFile, extension, originalFileName, override, tiffPreview);
         imageProcessor.transformImageBlobToFileProperty(originalFileName, user, (EcatImage) media);
       }
     } else {
