@@ -61,7 +61,7 @@ function getFormName () {
 							recordId:recordId,
 							newName:newName
 					};
-					$.post("${f:escapeJavaScript(postURL)}/rename",data,function (data){
+					$.post("${f:escapeJavaScript(postURL)}" + "/rename",data,function (data){
 						if(data.errorMsg != null) {
 							apprise(getValidationErrorString(data.errorMsg));
 						} else {
