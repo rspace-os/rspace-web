@@ -377,10 +377,9 @@ public class ImageController extends BaseController {
       ecatImageAnnotation = ecatImageAnnotationManager.get(sketchId, null);
       ecatImageCurrent = ecatImageAnnotation;
     } else {
-      ecatImageAnnotation =
-          auditManager
-              .getLinkableElementForRevision(EcatImageAnnotation.class, sketchId, revision)
-              .getEntity();
+      AuditedEntity<EcatImageAnnotation> audited =
+          auditManager.getLinkableElementForRevision(EcatImageAnnotation.class, sketchId, revision);
+      ecatImageAnnotation = audited == null ? null : audited.getEntity();
       // failover for case where there is no audit table pre 0.8
       if (ecatImageAnnotation == null) {
         ecatImageAnnotation = ecatImageAnnotationManager.get(sketchId, null);
