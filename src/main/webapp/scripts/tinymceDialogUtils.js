@@ -51,7 +51,9 @@ var tinymceDialogUtils = {
     owned[name] = fn;
     ed.on(name, fn);
     // Best effort: where pagehide does not fire on removal, the next open still replaces fn.
-    window.addEventListener('pagehide', function () {
+    window.addEventListener('pagehide', function (event) {
+      // a page kept in the back/forward cache may be restored with the dialog still open
+      if (event.persisted) return;
       if (owned[name] === fn) {
         ed.off(name, fn);
         delete owned[name];
