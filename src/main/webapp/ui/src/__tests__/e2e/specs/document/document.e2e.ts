@@ -401,6 +401,68 @@ test.describe("Document CRUD and editing", () => {
     });
   });
 
+  test("As a user, I can paste an attachment copied from view mode over text across two paragraphs", async ({
+    page,
+    pageWorkspace,
+    clientFiles,
+  }) => {
+    const fileName = `${alphaNumericUnique("e2ePastedAttachment")}.txt`;
+    const file = await clientFiles.uploadFile({
+      name: fileName,
+      mimeType: "text/plain",
+      buffer: Buffer.from("e2e file content"),
+    });
+    await pageWorkspace.open();
+    const editor = await pageWorkspace.createBasicDocument();
+    const field = await editor.getField("", 0);
+    await field.typeLines(["first paragraph", "second paragraph"]);
+
+    await test.step("When I paste a view-mode attachment panel over a selection spanning both paragraphs", async () => {
+      // The panel as Chromium copies it from view mode, with an absolute Download URL.
+      const html =
+        '<div class="attachmentDiv mceNonEditable"><div class="attachmentPanel previewableAttachmentPanel">' +
+        `<div class="attachmentThumbnailPanel"><img class="attachmentIcon"><label class="attachmentName">${fileName}</label></div>` +
+        '<div class="inlineActionsPanel"><a href="#" class="inlineActionLink viewActionLink">View</a>' +
+        `<a href="${new URL(`/Streamfile/${file.id}`, page.url()).href}" class="inlineActionLink downloadActionLink">Download</a>` +
+        '<a href="#" class="inlineActionLink infoActionLink">Info</a></div></div></div>';
+      await page.evaluate(
+        ({ editorId, html, text }) => {
+          type Editor = { focus: () => void; getBody: () => HTMLElement; getWin: () => typeof window } & {
+            selection: { setRng: (range: Range) => void };
+          };
+          const editor = (window as unknown as { tinymce: { get: (id: string) => Editor } }).tinymce.get(editorId);
+          editor.focus();
+          const [first, second] = Array.from(editor.getBody().querySelectorAll("p"), (p) => p.firstChild as Text);
+          const range = editor.getBody().ownerDocument.createRange();
+          range.setStart(first, "first ".length);
+          range.setEnd(second, "second ".length);
+          editor.selection.setRng(range);
+          const win = editor.getWin();
+          const clipboardData = new win.DataTransfer();
+          clipboardData.setData("text/html", html);
+          clipboardData.setData("text/plain", text);
+          editor
+            .getBody()
+            .dispatchEvent(new win.ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true }));
+        },
+        { editorId: field.editorId, html, text: `${fileName} View Download Info` },
+      );
+    });
+
+    await test.step("Then the attachment replaces the selected text", async () => {
+      // TinyMCE also copies the selected (non-editable) attachment into a hidden #sel-mce_* container.
+      const inDocument = ':not([id^="sel-mce"] *)';
+      const link = field.body.locator(`a.attachmentLinked${inDocument}`);
+      await expect(link).toHaveCount(1);
+      await expect(link).toHaveText(fileName);
+      await expect(link).toHaveAttribute("href", `/Streamfile/${file.id}`);
+      await expect(field.body.locator(`img.attachmentIcon${inDocument}`)).toHaveCount(1);
+      await expect(field.body).toContainText("first");
+      await expect(field.body).not.toContainText("first paragraph");
+      await expect(field.body).not.toContainText("second");
+    });
+  });
+
   test("As a user, I can save a document as a template and create a new document from it", async ({
     pageWorkspace,
     clientDocuments,
