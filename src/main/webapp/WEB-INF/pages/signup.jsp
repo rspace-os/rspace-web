@@ -250,7 +250,8 @@
           <div class="form-group col-lg-12 rs-field rs-google-signup-menu sign-up">
             <div id="g_id_onload"
                  data-client_id="${fn:escapeXml(applicationScope['RS_DEPLOY_PROPS']['googleSigninClientId'])}"
-                 data-callback="onSignUp">
+                 data-callback="onSignUp"
+                 data-auto_prompt="false">
             </div>
             <div class="g_id_signin" data-type="standard" 
                  data-text="signup_with" data-logo_alignment="center" data-width="340">
