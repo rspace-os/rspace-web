@@ -14,6 +14,7 @@ import static org.junit.jupiter.api.Assumptions.assumeFalse;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -79,6 +80,7 @@ import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.Principal;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
@@ -104,6 +106,7 @@ import org.springframework.validation.BindingResult;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import org.springframework.web.servlet.mvc.support.RedirectAttributesModelMap;
+import org.springframework.web.util.WebUtils;
 
 @ExtendWith(MockitoExtension.class)
 public class ExportControllerTest {
@@ -368,14 +371,43 @@ public class ExportControllerTest {
   }
 
   @Test
-  public void newerImportNotOverwritten() {
-    ImportArchiveReport legacy = new ImportArchiveReport();
-    ImportArchiveReportSummary newer = new ImportArchiveReport().toSummary();
-    session.setAttribute(LATEST_IMPORT_REPORT, newer);
+  public void importDuringLegacyConversionWins() throws Exception {
+    LockRecordingSession lockSession = new LockRecordingSession();
+    ImportArchiveReport legacy = Mockito.spy(new ImportArchiveReport());
+    lockSession.setAttribute(LATEST_IMPORT_REPORT, legacy);
+    lockSession.writesHoldingMutex.clear();
+    ImportArchiveReport newer = new ImportArchiveReport();
+    newer.getInfoList().addErrorMsg("newer import");
+    setUpImportSuccessFile(newer);
+    // another tab's import completes while this read is converting the legacy report
+    doAnswer(
+            invocation -> {
+              exportController.importArchive(oKfile, lockSession, redirectAttributesMap, principal);
+              return invocation.callRealMethod();
+            })
+        .when(legacy)
+        .toSummary();
 
-    exportController.replaceIfUnchanged(session, legacy, legacy.toSummary());
+    exportController.getLatestImportReport(lockSession);
 
-    assertSame(newer, session.getAttribute(LATEST_IMPORT_REPORT));
+    ImportArchiveReportSummary stored =
+        assertInstanceOf(
+            ImportArchiveReportSummary.class, lockSession.getAttribute(LATEST_IMPORT_REPORT));
+    assertEquals(List.of("newer import"), stored.getInfoList().getErrorMessages());
+    assertEquals(List.of(true), lockSession.writesHoldingMutex);
+  }
+
+  /** Records, for each write of the import report, whether the writer held the session mutex. */
+  private static final class LockRecordingSession extends MockHttpSession {
+    private final List<Boolean> writesHoldingMutex = new ArrayList<>();
+
+    @Override
+    public void setAttribute(String name, Object value) {
+      if (LATEST_IMPORT_REPORT.equals(name)) {
+        writesHoldingMutex.add(Thread.holdsLock(WebUtils.getSessionMutex(this)));
+      }
+      super.setAttribute(name, value);
+    }
   }
 
   @Test
