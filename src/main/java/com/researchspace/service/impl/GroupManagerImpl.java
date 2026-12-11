@@ -103,6 +103,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.orm.ObjectRetrievalFailureException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.validation.BindingResult;
 
 @Service("grpManager")
@@ -137,9 +140,19 @@ public class GroupManagerImpl implements GroupManager {
   private @Autowired RaIDDao raidDao;
 
   private @Autowired IContentInitialiserUtils contentUtils;
+  private TransactionTemplate committedReadTx;
 
   public GroupManagerImpl() {
     permFactory = new DefaultPermissionFactory();
+  }
+
+  @Autowired
+  void setTransactionManager(PlatformTransactionManager transactionManager) {
+    // its own short transaction, on a second pooled connection, so it reads committed rows
+    committedReadTx = new TransactionTemplate(transactionManager);
+    committedReadTx.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+    committedReadTx.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);
+    committedReadTx.setReadOnly(true);
   }
 
   @Override
@@ -195,7 +208,9 @@ public class GroupManagerImpl implements GroupManager {
       return group;
     }
     Optional<UserGroup> committedMembership =
-        groupDao.findMembershipForUpdate(groupId, userToAdd.getId());
+        isMembershipCommitted(groupId, userToAdd.getId())
+            ? groupDao.findMembershipForUpdate(groupId, userToAdd.getId())
+            : Optional.empty();
     if (committedMembership.isPresent()) {
       // committed by an add this one waited for, after this session loaded the memberships
       group.getUserGroups().add(committedMembership.get());
@@ -234,6 +249,17 @@ public class GroupManagerImpl implements GroupManager {
 
     notifyUserAddedToGroup(group, userToAdd);
     return group;
+  }
+
+  /*
+   * A locking read that misses takes a gap lock in uk_UserGroup_group_user, so two adds to
+   * different groups whose keys share a gap deadlock on their inserts. This read takes no locks,
+   * and sees rows committed after this transaction's snapshot. While the group row is locked, a
+   * miss means no add to this group can commit the row before this one does.
+   */
+  private boolean isMembershipCommitted(Long groupId, Long userId) {
+    return Boolean.TRUE.equals(
+        committedReadTx.execute(tx -> groupDao.hasMembership(groupId, userId)));
   }
 
   private void notifyUserAddedToGroup(Group group, User userToAdd) {
