@@ -487,6 +487,7 @@ RS.blockingProgressBar = (function () {
   var inFlight = null;
   var active = false;
   var lifecycle = 0;
+  var PROGRESS_REQUEST_TIMEOUT_MS = 30000;
 
   /*
    * Blocks the page, with optional cancel button showing (default is false).
@@ -573,15 +574,20 @@ RS.blockingProgressBar = (function () {
       return;
     }
     var requestLifecycle = lifecycle;
-    inFlight = $.get('/progress/' + my._progressType, function (progress) {
-      if (!active || requestLifecycle !== lifecycle) {
-        return;
-      }
-      $('#blockUICustomMsg').html();
-      RS.blockingProgressBar.showProgress(progress.percentComplete);
-      RS.blockingProgressBar.message(progress.description);
-      if (progress.done) {
-        RS.blockingProgressBar.message(RS.msg("legacyjs.core.progress.completed"));
+    inFlight = $.ajax({
+      url: '/progress/' + my._progressType,
+      // A stalled request must not hold the in-flight guard for later uploads.
+      timeout: PROGRESS_REQUEST_TIMEOUT_MS,
+      success: function (progress) {
+        if (!active || requestLifecycle !== lifecycle) {
+          return;
+        }
+        $('#blockUICustomMsg').html();
+        RS.blockingProgressBar.showProgress(progress.percentComplete);
+        RS.blockingProgressBar.message(progress.description);
+        if (progress.done) {
+          RS.blockingProgressBar.message(RS.msg("legacyjs.core.progress.completed"));
+        }
       }
     });
     inFlight.always(function () {
