@@ -557,10 +557,13 @@ public class WorkspaceController extends BaseController {
     return new ModelAndView(WORKSPACE_AJAX);
   }
 
+  // The name column holds DEFAULT_VARCHAR_LENGTH characters; count code points so a name that fits
+  // keeps every emoji, and a shortened one never ends in half of one.
   void fitNameToMaxSize(String[] newname, int indx) {
-    if (newname[indx].length() > BaseRecord.DEFAULT_VARCHAR_LENGTH) {
-      newname[indx] =
-          StringUtils.substring(newname[indx], 0, BaseRecord.DEFAULT_VARCHAR_LENGTH - 6) + "_Copy";
+    String name = newname[indx];
+    if (name.codePointCount(0, name.length()) > BaseRecord.DEFAULT_VARCHAR_LENGTH) {
+      int end = name.offsetByCodePoints(0, BaseRecord.DEFAULT_VARCHAR_LENGTH - 6);
+      newname[indx] = name.substring(0, end) + "_Copy";
     }
   }
 
