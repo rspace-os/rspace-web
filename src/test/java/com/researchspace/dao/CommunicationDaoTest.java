@@ -771,6 +771,35 @@ public class CommunicationDaoTest extends BaseDaoTestCase {
     }
   }
 
+  @Test
+  public void listingAgainInTheSameSessionDoesNotRefetchLoadedRecipients() {
+    User sender = createAndSaveRandomUser();
+    User firstMember = createAndSaveRandomUser();
+    User secondMember = createAndSaveRandomUser();
+    saveNMessages(1, sender, MessageType.SIMPLE_MESSAGE, firstMember, secondMember);
+    flushAndClear();
+    // as MessageArchiveDataHandler lists each group member's messages in one session
+    PaginationCriteria<CommunicationTarget> pc = getDefaultPgCrit();
+    pc.setGetAllResults();
+    dao.getAllSentAndReceivedSimpleMessagesForUser(firstMember, pc);
+
+    Statistics stats = sessionFactory.getStatistics();
+    boolean wasEnabled = stats.isStatisticsEnabled();
+    stats.setStatisticsEnabled(true);
+    stats.clear();
+    try {
+      List<MessageOrRequest> listed =
+          dao.getAllSentAndReceivedSimpleMessagesForUser(secondMember, pc).getResults();
+      assertThat(listed)
+          .singleElement()
+          .matches(mor -> Hibernate.isInitialized(mor.getRecipients()));
+      assertThat(stats.getQueries()).noneMatch(hql -> hql.contains("join fetch mor.recipients"));
+    } finally {
+      stats.clear();
+      stats.setStatisticsEnabled(wasEnabled);
+    }
+  }
+
   private <P> void assertStatementCountIndependentOfPageSize(
       Supplier<PaginationCriteria<P>> pgCritFactory,
       Function<PaginationCriteria<P>, ISearchResults<MessageOrRequest>> listing) {

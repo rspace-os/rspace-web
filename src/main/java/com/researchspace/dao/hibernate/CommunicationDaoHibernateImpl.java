@@ -390,6 +390,8 @@ public class CommunicationDaoHibernateImpl extends GenericDaoHibernate<Communica
     List<Long> nonGlobalIds =
         mors.stream()
             .filter(mor -> !MessageType.GLOBAL_MESSAGE.equals(mor.getMessageType()))
+            // a group export lists a shared message once per member in the same session
+            .filter(mor -> !Hibernate.isInitialized(mor.getRecipients()))
             .map(MessageOrRequest::getId)
             .toList();
     for (List<Long> batch : ListUtils.partition(nonGlobalIds, RECIPIENT_FETCH_BATCH_SIZE)) {
