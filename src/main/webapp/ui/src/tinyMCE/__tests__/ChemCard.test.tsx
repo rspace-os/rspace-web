@@ -1,6 +1,7 @@
 import { act, render, screen, waitFor } from "@testing-library/react";
 import { HttpResponse, http } from "msw/http";
 import { expect, test } from "vitest";
+import { silenceConsole } from "@/__tests__/helpers/silenceConsole";
 import { server } from "@/__tests__/mswServer";
 import axios from "@/common/axios";
 import ChemCard from "@/tinyMCE/ChemCard";
@@ -44,5 +45,39 @@ test("an obsolete response cannot replace the latest chemistry properties", asyn
   } finally {
     releaseOldResponse.resolve();
     axios.interceptors.response.eject(responseObserver);
+  }
+});
+
+test("a replaced image shows no properties from the previous image while loading or after a failure", async () => {
+  const releaseFailure = Promise.withResolvers<void>();
+  let requests = 0;
+  server.use(
+    http.get("/chemical/ajax/getInfo", async () => {
+      if (++requests === 1) {
+        return HttpResponse.json({
+          data: { reactants: [], products: [], molecules: [{ name: "Methane", formula: "CH4" }] },
+        });
+      }
+      await releaseFailure.promise;
+      return new HttpResponse(null, { status: 500 });
+    }),
+  );
+  const restoreConsole = silenceConsole(["warn"], ["Request failed"]);
+
+  try {
+    const { rerender } = render(<ChemCard item={{ id: "991001", src: "/preview?time=1" }} inline height={200} />);
+    expect(await screen.findByRole("cell", { name: "Methane" })).toBeVisible();
+
+    rerender(<ChemCard item={{ id: "991001", src: "/preview?time=2" }} inline height={200} />);
+    await waitFor(() => expect(requests).toBe(2));
+    expect(screen.queryByRole("cell", { name: "Methane" })).not.toBeInTheDocument();
+
+    await act(async () => {
+      releaseFailure.resolve();
+    });
+    expect(screen.queryByRole("cell", { name: "Methane" })).not.toBeInTheDocument();
+  } finally {
+    releaseFailure.resolve();
+    restoreConsole();
   }
 });
