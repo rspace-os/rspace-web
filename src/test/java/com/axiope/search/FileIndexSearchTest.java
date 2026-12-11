@@ -27,6 +27,7 @@ import org.apache.commons.io.FilenameUtils;
 import org.apache.commons.io.IOUtils;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.core.Logger;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
@@ -78,6 +79,11 @@ public class FileIndexSearchTest {
   @TempDir File dataFolder;
 
   @TempDir File indexFolder;
+
+  @AfterEach
+  void closeSearcher() {
+    searcher.close();
+  }
 
   @Test
   void testAccept() {
