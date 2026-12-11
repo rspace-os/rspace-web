@@ -1,4 +1,4 @@
-import { type FormStore, useField } from "@formisch/react";
+import { type FormStore, getDeepErrors, useField } from "@formisch/react";
 import type { Namespace } from "i18next";
 import { type ReactNode, useId } from "react";
 import { useTranslation } from "react-i18next";
@@ -21,6 +21,7 @@ export function FormField<
   TType extends ResolvedFieldConfig<TDocument>["type"] = ResolvedFieldConfig<TDocument>["type"],
 >({
   children,
+  deepErrors = false,
   disabled,
   explicitControlWiring = false,
   fieldConfig,
@@ -32,6 +33,8 @@ export function FormField<
   relationshipSources,
 }: {
   children: (props: ControlProps<TDocument, TType>) => ReactNode;
+  /** Also shows the errors reported below the field's path, for a value whose inner keys the schema validates. */
+  deepErrors?: boolean;
   disabled: boolean;
   /** For a control Base UI's field does not wire: the label targets `id`, and the control wires itself. */
   explicitControlWiring?: boolean;
@@ -54,7 +57,7 @@ export function FormField<
   const description =
     formConfig?.description ?? (formConfig?.descriptionKey ? keyText(formConfig.descriptionKey) : undefined);
   const descriptionId = description ? `${id}-description` : undefined;
-  const errors = fieldApi.errors ?? [];
+  const errors = (deepErrors ? getDeepErrors(form, { path }) : fieldApi.errors) ?? [];
   const invalid = errors.length > 0;
   const errorId = invalid ? `${id}-error` : undefined;
   const describedBy = [descriptionId, errorId].filter(Boolean).join(" ") || undefined;

@@ -53,6 +53,12 @@ A to-one relationship field keeps a `{ relationTo, value }` reference in the for
 `hasMany` field keeps an array of them, for static and remote options alike. The remote picker
 converts the IDs in those references to and from its global-ID selection string.
 
+Formisch stores a required reference object that starts empty as
+`{ relationTo: undefined, value: undefined }` and reports it on those inner keys, so the field
+shows the inner keys' type errors and a failed submit focuses the picker. For a translated
+message, bind a required to-one field as `v.nonOptional(v.optional(reference), message)`: the
+field then starts as `undefined`, and both an empty and a cleared picker report that message.
+
 Custom controls must forward change events and the Formisch field
 [focus and blur props](https://formisch.dev/react/api/useField/)
 so touched state and the configured validation mode work.
