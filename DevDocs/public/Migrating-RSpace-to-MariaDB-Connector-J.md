@@ -33,7 +33,9 @@ The driver class is set internally. If your `deployment.properties` still sets
 
 Check `jdbc.url` query parameters and `jdbc.connectionProperties`. RSpace translates the MySQL Connector/J options
 below so the connection behaves as before, logs a warning, and you can update them at your own pace.
-As before, an option in `jdbc.connectionProperties` overrides the same option in `jdbc.url`.
+For the TLS and local-file options below, an option in `jdbc.connectionProperties` overrides the same option in
+`jdbc.url`, as before, and option names must be spelt exactly as shown. For any other option set in both places,
+MariaDB Connector/J uses the `jdbc.url` value.
 
 | MySQL Connector/J setting | With MariaDB Connector/J in RSpace |
 |---|---|
@@ -46,6 +48,7 @@ As before, an option in `jdbc.connectionProperties` overrides the same option in
 | `sslMode` together with any of the above | `sslMode` wins and the older options are ignored, as before. |
 | `sslMode=DISABLED` / `REQUIRED` / `VERIFY_CA` / `VERIFY_IDENTITY` | Accepted, same meaning (`disable` / `trust` / `verify-ca` / `verify-full`). |
 | `allowLoadLocalInfile` | Translated to `allowLocalInfile`. Loading local files stays **off** unless you set it to `true`. |
+| Any of the above spelt in a different case, such as `sslmode` | Ignored, as before, with a warning. |
 | `serverTimezone=...` | **Ignored.** Use `connectionTimeZone=...` instead, or timestamps may be read in the wrong time zone. |
 | `characterEncoding`, `useUnicode` | Ignored, and safe to remove. The connection always uses `utf8mb4`. |
 | `connectionCollation=...` | Must be a `utf8mb4_*` collation, otherwise RSpace fails to start. |

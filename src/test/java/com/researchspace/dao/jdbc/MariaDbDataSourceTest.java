@@ -75,6 +75,20 @@ class MariaDbDataSourceTest {
   }
 
   @Test
+  void misspeltOptionsAreIgnoredAsInMysqlConnectorJ() throws SQLException {
+    Resolved resolved = resolve("?sslMode=VERIFY_IDENTITY", "sslmode=DISABLED");
+    assertEquals("VERIFY_IDENTITY", resolved.sslMode);
+    assertEquals(Map.of("allowLocalInfile", "false"), resolved.properties);
+  }
+
+  @Test
+  void legacyUrlOptionsAreTrimmedAsInMysqlConnectorJ() throws SQLException {
+    Resolved resolved = resolve("?useSSL=false &connectTimeout=1000 ", "");
+    assertEquals("disable", resolved.sslMode);
+    assertEquals(DB + "?sslMode=disable&connectTimeout=1000 ", resolved.url);
+  }
+
+  @Test
   void otherUrlFormsAndOptionsAreKeptAsWritten() throws SQLException {
     String url =
         "jdbc:mariadb:replication://h1,h2/rspace?connectTimeout=1&useSSL=false&connectTimeout=2";
