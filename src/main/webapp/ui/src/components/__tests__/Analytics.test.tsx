@@ -61,22 +61,50 @@ describe("Analytics", () => {
     expect(requests.count).toBe(1);
   });
 
-  test("retries after a failed settings request", async () => {
+  test("waiting roots recover together after a transient failure", async () => {
+    const requests = countAnalyticsRequests(
+      () => new HttpResponse(null, { status: 500 }),
+      () => HttpResponse.json({ analyticsEnabled: false }),
+    );
+
+    renderRoot("first");
+    renderRoot("second");
+
+    expect(await availabilityOf("first").findByText("false", {}, { timeout: 3000 })).toBeInTheDocument();
+    expect(await availabilityOf("second").findByText("false")).toBeInTheDocument();
+    expect(requests.count).toBe(2);
+  });
+
+  test("does not retry a client error", async () => {
     const restoreConsole = silenceConsole(["warn"], ["Could not load analytics settings"]);
     try {
-      const requests = countAnalyticsRequests(
-        () => new HttpResponse(null, { status: 500 }),
-        () => HttpResponse.json({ analyticsEnabled: false }),
+      const requests = countAnalyticsRequests(() => new HttpResponse(null, { status: 404 }));
+
+      renderRoot("failed");
+      await vi.waitFor(() => expect(console.warn).toHaveBeenCalled());
+      expect(requests.count).toBe(1);
+    } finally {
+      restoreConsole();
+    }
+  });
+
+  test("the next root retries once the retries are used up", async () => {
+    const restoreConsole = silenceConsole(["warn"], ["Could not load analytics settings"]);
+    try {
+      const failure = () => new HttpResponse(null, { status: 500 });
+      const requests = countAnalyticsRequests(failure, failure, failure, () =>
+        HttpResponse.json({ analyticsEnabled: false }),
       );
 
       const { unmount } = renderRoot("failed");
-      await vi.waitFor(() => expect(console.warn).toHaveBeenCalled());
+      await vi.waitFor(() => expect(console.warn).toHaveBeenCalled(), { timeout: 3000 });
       expect(screen.getByRole("status", { name: "failed" })).toHaveTextContent("null");
+      expect(requests.count).toBe(3);
       unmount();
 
       renderRoot("retried");
       expect(await availabilityOf("retried").findByText("false")).toBeInTheDocument();
-      expect(requests.count).toBe(2);
+      expect(requests.count).toBe(4);
     } finally {
       restoreConsole();
     }
