@@ -13,9 +13,11 @@ import java.awt.*;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
-import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Collections;
 import java.util.Iterator;
 import java.util.List;
@@ -46,6 +48,9 @@ public class ImageUtils {
       Collections.unmodifiableList(toList("tif", "tiff", "TIFF", "TIF"));
 
   private static final Logger log = LoggerFactory.getLogger(ImageUtils.class);
+
+  private static final String TEMP_TIFF_PREFIX = "rspace-tiff-";
+  private static final String TEMP_TIFF_SUFFIX = ".tif";
 
   private ImageUtils() {}
 
@@ -125,12 +130,21 @@ public class ImageUtils {
    */
   public static Optional<BufferedImage> getBufferedImageFromUploadedFile(IMultipartFile file)
       throws IOException {
+    return getBufferedImageFromUploadedFile(file, Path.of(System.getProperty("java.io.tmpdir")));
+  }
+
+  static Optional<BufferedImage> getBufferedImageFromUploadedFile(IMultipartFile file, Path tempDir)
+      throws IOException {
     String[] tempName = file.getOriginalFilename().split(Pattern.quote("."));
     String extensionType = tempName[tempName.length - 1];
     if (isTiff(extensionType)) {
-      File tempTiff = File.createTempFile("original", "tif");
-      file.transferTo(tempTiff);
-      return getBufferedImageFromTiffFile(tempTiff);
+      Path tempTiff = Files.createTempFile(tempDir, TEMP_TIFF_PREFIX, TEMP_TIFF_SUFFIX);
+      try {
+        file.transferTo(tempTiff.toFile());
+        return getBufferedImageFromTiffFile(tempTiff.toFile());
+      } finally {
+        deleteTempTiff(tempTiff);
+      }
     } else {
       return getBufferedImageFromInputImageStream(file.getInputStream());
     }
@@ -147,19 +161,46 @@ public class ImageUtils {
    */
   public static Optional<BufferedImage> getBufferedImageFromUploadedFile(
       String extensionType, InputStream stream) throws IOException {
+    return getBufferedImageFromUploadedFile(
+        extensionType, stream, Path.of(System.getProperty("java.io.tmpdir")));
+  }
 
+  static Optional<BufferedImage> getBufferedImageFromUploadedFile(
+      String extensionType, InputStream stream, Path tempDir) throws IOException {
     if (isTiff(extensionType)) {
-      File tempTiff = File.createTempFile("original", ".tif");
-      try (stream;
-          FileOutputStream fos = new FileOutputStream(tempTiff)) {
-        byte[] buff = new byte[1024];
-        while (stream.read(buff) != -1) {
-          fos.write(buff);
+      try (stream) {
+        Path tempTiff = copyToTempTiff(stream, tempDir);
+        try {
+          return getBufferedImageFromTiffFile(tempTiff.toFile());
+        } finally {
+          deleteTempTiff(tempTiff);
         }
       }
-      return getBufferedImageFromTiffFile(tempTiff);
     }
     return getBufferedImageFromInputImageStream(stream);
+  }
+
+  /**
+   * Copies a stream byte for byte into a new owner-only temp file in {@code tempDir}. The file is
+   * deleted if the copy fails; otherwise the caller deletes it.
+   */
+  static Path copyToTempTiff(InputStream in, Path tempDir) throws IOException {
+    Path tempTiff = Files.createTempFile(tempDir, TEMP_TIFF_PREFIX, TEMP_TIFF_SUFFIX);
+    try (OutputStream out = Files.newOutputStream(tempTiff)) {
+      in.transferTo(out);
+      return tempTiff;
+    } catch (IOException | RuntimeException e) {
+      deleteTempTiff(tempTiff);
+      throw e;
+    }
+  }
+
+  private static void deleteTempTiff(Path tempTiff) {
+    try {
+      Files.deleteIfExists(tempTiff);
+    } catch (IOException e) {
+      log.warn("Couldn't delete temporary TIFF copy {}: {}", tempTiff, e.getMessage());
+    }
   }
 
   /**
