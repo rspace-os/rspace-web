@@ -178,8 +178,9 @@ describe("GroupEditBar", () => {
     await user.click(screen.getByRole("checkbox", { name: /hideGroup/ }));
     await user.click(saveButton());
     expect(await screen.findByText(VALIDATION_MESSAGE)).toBeInTheDocument();
+    // the toast only means the description request finished; the hide request may still be pending
+    await waitFor(() => expect(saveButton()).toBeEnabled());
     expect(hidePosts).toEqual(["true"]);
-    expect(saveButton()).toBeInTheDocument();
 
     await user.click(screen.getByRole("checkbox", { name: /hideGroup/ }));
     await user.type(description(), "Fixed");
