@@ -4,9 +4,11 @@ import com.researchspace.core.util.ISearchResults;
 import com.researchspace.model.Group;
 import com.researchspace.model.PaginationCriteria;
 import com.researchspace.model.User;
+import com.researchspace.model.UserGroup;
 import com.researchspace.model.views.UserView;
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 
 public interface GroupDao extends GenericDao<Group, Long> {
 
@@ -73,12 +75,13 @@ public interface GroupDao extends GenericDao<Group, Long> {
   Group getForUpdate(Long id);
 
   /**
-   * Whether a membership row exists for this group and user. Uses a locking read, so it sees rows
-   * committed by a transaction this one waited for.
+   * Gets the membership row for this group and user. Uses a locking read, so it finds a row
+   * committed by a transaction this one waited for even when this transaction's snapshot predates
+   * it.
    *
    * @param groupId a group id
    * @param userId a user id
-   * @return <code>true</code> if the user has a membership row in the group
+   * @return the user's membership of the group, if there is one
    */
-  boolean hasMembership(Long groupId, Long userId);
+  Optional<UserGroup> findMembershipForUpdate(Long groupId, Long userId);
 }

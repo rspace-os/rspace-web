@@ -82,8 +82,14 @@ class GroupMembershipIT extends RealTransactionSpringTestBase {
                               // each add has seen "not a member" before any of them adds
                               assertFalse(grpMgr.getGroup(groupId).hasMember(user));
                               awaitBarrier(allHaveReadTheGroup);
-                              grpMgr.addUserToGroup(
-                                  user.getUsername(), groupId, RoleInGroup.DEFAULT);
+                              Group added =
+                                  grpMgr.addUserToGroup(
+                                      user.getUsername(), groupId, RoleInGroup.DEFAULT);
+                              // later steps in the same transaction see the membership
+                              assertTrue(added.hasMember(user), "returned group has the user");
+                              assertTrue(
+                                  userMgr.getUserByUsername(user.getUsername()).hasGroup(added),
+                                  "user has the group");
                             })));
       }
       List<Throwable> failures = new ArrayList<>();
