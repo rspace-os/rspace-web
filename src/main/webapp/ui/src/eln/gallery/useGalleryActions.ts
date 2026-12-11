@@ -198,7 +198,9 @@ export function useGalleryActions(): {
     });
 
     try {
-      const data = await Promise.all(
+      // allSettled, not all: callers refresh once this settles, and a rejection must not come
+      // before sibling uploads have finished saving.
+      const results = await Promise.allSettled(
         files.map((file) => {
           const formData = new FormData();
           formData.append("file", file);
@@ -212,6 +214,9 @@ export function useGalleryActions(): {
           });
         }),
       );
+      const failure = results.find((r): r is PromiseRejectedResult => r.status === "rejected");
+      if (failure) throw failure.reason;
+      const data = results.flatMap((r) => (r.status === "fulfilled" ? [r.value] : []));
 
       addAlert(
         Result.any(...data.map((d) => Parsers.objectPath(["data", "exceptionMessage"], d).flatMap(Parsers.isString)))
