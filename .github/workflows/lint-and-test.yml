@@ -37,6 +37,9 @@ permissions:
 env:
   RS_FILE_BASE: /tmp/${{ github.ref_name }}-filestore
   CI: "true"
+  # ponytail: shard count is a plain number, not a matrix-generating step;
+  # bump both this and vitest-tests' matrix.shard list together to rescale.
+  VITEST_SHARD_COUNT: 3
 
 jobs:
   changed-files:
@@ -240,10 +243,6 @@ jobs:
       contents: read
       checks: write
       pull-requests: write
-    env:
-      # ponytail: shard count is a plain number, not a matrix-generating step;
-      # bump both this and the matrix.shard list below together to rescale.
-      VITEST_SHARD_COUNT: 3
     strategy:
       fail-fast: false
       matrix:
@@ -349,6 +348,20 @@ jobs:
           path: src/main/webapp/ui/.vitest/blob
           pattern: vitest-blob-report-*
           merge-multiple: true
+
+      # A shard that fails before writing its blob would otherwise leave a
+      # partial merge that still succeeds and reads as full coverage.
+      - name: Check every shard uploaded a blob report
+        run: |
+          missing=0
+          for shard in $(seq 1 "$VITEST_SHARD_COUNT"); do
+            blob="src/main/webapp/ui/.vitest/blob/blob-$shard-$VITEST_SHARD_COUNT.json"
+            if [ ! -f "$blob" ]; then
+              echo "::error::Missing $blob; not publishing partial coverage."
+              missing=1
+            fi
+          done
+          exit "$missing"
 
       - name: Merge coverage report
         run: cd src/main/webapp/ui && npx vitest --merge-reports --reporter=default --coverage
