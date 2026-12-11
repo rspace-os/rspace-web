@@ -52,7 +52,7 @@ expect(screen.getByLabelText('Email')).toHaveValue('')
 
 ```tsx
 expect(screen.getByRole('checkbox')).toBeChecked()
-expect(screen.getByRole('radio', { name: /yes/i })).toBeChecked()
+expect(screen.getByRole('radio', { name: 'Yes' })).toBeChecked()
 ```
 
 Reference: [jest-dom - toHaveValue](https://github.com/testing-library/jest-dom#tohavevalue)
