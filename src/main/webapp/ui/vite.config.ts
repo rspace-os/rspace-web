@@ -422,12 +422,8 @@ export default defineConfig(async ({ mode }) => {
         junit: "./junit.xml",
       },
       coverage: {
-        // ponytail: istanbul over the default v8 provider — v8 coverage
-        // segfaults during `--merge-reports` on this vitest/vite combo
-        // (vitest-dev/vitest#10032, still open); istanbul is confirmed to
-        // avoid it. Revisit once that's fixed if istanbul's slower
-        // instrumentation becomes a bottleneck.
-        provider: "istanbul",
+        // Trying v8 in CI to reproduce vitest-dev/vitest#10032 (native crash in `--merge-reports`).
+        provider: "v8",
         reporter: ["text", "html", "lcov"],
       },
     },
