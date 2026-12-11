@@ -37,6 +37,11 @@ export default class MoveStore {
   submitting: "NO" | "MAKE-TOP" | "TO-OTHER" = "NO";
   selectedResults: Array<InventoryRecord & HasLocation> = [];
   search: Search | null = null;
+  /*
+   * Counts selection loads, so that one that a cancel or a newer move has
+   * superseded leaves the current move's state alone.
+   */
+  private selectionLoad = 0;
 
   constructor(rootStore: RootStore) {
     makeObservable(this, {
@@ -91,6 +96,10 @@ export default class MoveStore {
   async setIsMoving(val: boolean) {
     this.isMoving = val;
     this.setActivePane("left");
+    if (!this.isMoving) {
+      this.selectionLoad++;
+      this.loading = false;
+    }
 
     if (this.isMoving) {
       const search = new Search({
@@ -161,21 +170,31 @@ export default class MoveStore {
     }
   }
 
+  /**
+   * Resolves without changing anything, and without rejecting, if a cancel or
+   * a newer move supersedes this load before it finishes.
+   */
   async setSelectedResults(records: Array<InventoryRecord>): Promise<void> {
+    const thisLoad = ++this.selectionLoad;
+    const superseded = () => thisLoad !== this.selectionLoad;
     this.selectedResults = [];
     const unloadedSamples = records.filter(
       (record): record is SampleModel => record instanceof SampleModel && !record.subSamplesLoaded,
     );
+    this.loading = unloadedSamples.length > 0;
     if (unloadedSamples.length) {
-      this.loading = true;
       try {
         await Promise.all(unloadedSamples.map((sample) => sample.fetchWithSubSamples()));
+      } catch (error) {
+        if (superseded()) return;
+        throw error;
       } finally {
         runInAction(() => {
-          this.loading = false;
+          if (!superseded()) this.loading = false;
         });
       }
     }
+    if (superseded()) return;
     runInAction(() => {
       this.selectedResults = records.flatMap((record): Array<InventoryRecord & HasLocation> => {
         if (record instanceof SampleModel) return record.subSamples;
@@ -183,6 +202,12 @@ export default class MoveStore {
           return [record];
         throw new Error("Unknown type.");
       });
+      // a destination chosen while the selection loaded was limited to the empty selection
+      const destination = this.search?.activeResult;
+      if (destination instanceof ContainerModel) {
+        this.clearLocationsWithContentBeingMovedOut(destination);
+        destination.contentSearch.uiConfig.selectionLimit = this.selectedResults.length;
+      }
     });
   }
 
