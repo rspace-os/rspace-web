@@ -6,6 +6,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.researchspace.export.pdf.ImageRetrieverHelper.RetrievedImage;
 import com.researchspace.files.service.InternalFileStore;
 import com.researchspace.linkedelements.RichTextUpdater;
 import com.researchspace.model.EcatImage;
@@ -199,6 +200,32 @@ public class ImageRetrieverHelperTest {
         .thenThrow(AuthorizationException.class);
     assertThat(imgRetriever.getImageBytesFromImgSrc(annotationLink, config))
         .containsExactly(fallback);
+  }
+
+  @Test
+  public void flagsOnlyARetrievedOriginalAsTheOriginalOfAnExcludedAnnotation() throws IOException {
+    EcatImageAnnotation annotation = TestFactory.createImageAnnoatation(1L, 2L);
+    annotation.setData(getAnyPngImage());
+    EcatImage rawimg = TestFactory.createEcatImage(5L);
+    rawimg.setWorkingImage(new ImageBlob(getAnyPngImage()));
+    annotation.setImageId(rawimg.getId());
+    when(imageMgr.get(2L, config.getExporter())).thenReturn(annotation);
+    when(mediaMgr.getImage(rawimg.getId(), config.getExporter(), true)).thenReturn(rawimg);
+    setPermissionsToReturn(annotation, true);
+    String annotationLink = textupdater.generateAnnotatedImageElement(annotation, "1");
+
+    config.setAnnotations(false);
+    assertTrue(imgRetriever.retrieveImage(annotationLink, config).originalOfExcludedAnnotation());
+
+    config.setAnnotations(true);
+    assertFalse(imgRetriever.retrieveImage(annotationLink, config).originalOfExcludedAnnotation());
+
+    // the placeholder for an annotation that can't be read is not the original
+    config.setAnnotations(false);
+    setPermissionsToReturn(annotation, false);
+    RetrievedImage placeholder = imgRetriever.retrieveImage(annotationLink, config);
+    assertThat(placeholder.bytes()).containsExactly(fallback);
+    assertFalse(placeholder.originalOfExcludedAnnotation());
   }
 
   void setPermissionsToReturn(IFieldLinkableElement element, boolean allow) {

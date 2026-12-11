@@ -1,10 +1,9 @@
 package com.researchspace.export.pdf;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 
+import com.researchspace.export.pdf.ImageRetrieverHelper.RetrievedImage;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -42,7 +41,8 @@ class HtmlImageResolverTest {
     resolver.setExportConfig(config);
     resolver.setDotsPerPixel(1);
     when(blockBox.getElement()).thenReturn(img(SRC));
-    when(imageRetrieverHelper.getImageBytesFromImgSrc(SRC, config)).thenReturn(png(400, 200));
+    when(imageRetrieverHelper.retrieveImage(SRC, config))
+        .thenReturn(new RetrievedImage(png(400, 200), false));
 
     ReplacedElement replaced =
         resolver.createReplacedElement(layoutContext, blockBox, null, 100, -1);
@@ -51,29 +51,28 @@ class HtmlImageResolverTest {
     assertEquals(50, replaced.getIntrinsicHeight());
   }
 
-  @ParameterizedTest(name = "{0}, annotations={1}")
+  @ParameterizedTest(name = "originalOfExcludedAnnotation={0}")
   @CsvSource({
-    // excluded annotation: the square original keeps its proportions inside the wider canvas box
-    "/image/getAnnotation/5/1, false, 350, 350, 350, 350",
-    // the annotation itself and sketches keep filling the box, whatever their proportions
-    "/image/getAnnotation/5/1, true, 400, 400, 525, 350",
-    "/image/getImageSketch/5/1, false, 400, 400, 525, 350",
+    // the square original of an excluded annotation keeps its proportions inside the canvas box
+    "true, 350, 350, 350, 350",
+    // annotations, sketches and placeholders for unreadable images keep filling the box
+    "false, 400, 400, 525, 350",
   })
-  void fitsOnlyTheOriginalOfAnExcludedAnnotationInsideItsCanvasBox(
-      String src,
-      boolean annotations,
+  void fitsOnlyARetrievedOriginalOfAnExcludedAnnotationInsideItsCanvasBox(
+      boolean originalOfExcludedAnnotation,
       int retrievedWidth,
       int retrievedHeight,
       int expectedWidth,
       int expectedHeight)
       throws IOException, ParserConfigurationException {
+    String src = "/image/getAnnotation/5/1";
     ExportToFileConfig config = new ExportToFileConfig();
-    config.setAnnotations(annotations);
     resolver.setExportConfig(config);
     resolver.setDotsPerPixel(DOTS_PER_PIXEL);
     when(blockBox.getElement()).thenReturn(img(src));
-    when(imageRetrieverHelper.getImageBytesFromImgSrc(eq(src), any()))
-        .thenReturn(png(retrievedWidth, retrievedHeight));
+    when(imageRetrieverHelper.retrieveImage(src, config))
+        .thenReturn(
+            new RetrievedImage(png(retrievedWidth, retrievedHeight), originalOfExcludedAnnotation));
 
     ReplacedElement element =
         resolver.createReplacedElement(
