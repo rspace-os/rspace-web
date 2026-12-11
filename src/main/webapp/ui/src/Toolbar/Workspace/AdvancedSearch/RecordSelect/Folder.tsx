@@ -111,9 +111,11 @@ class Folder extends React.Component<any, any> {
         // biome-ignore lint/suspicious/noExplicitAny: initial biome migration
         [this.props.folder.globalId].concat(this.state.subfiles.map((file: any) => file.globalId)),
       );
-    } else if (this.props.selected && !this.state.loaded) {
-      // Children ticked in an earlier session are not listed yet, so clear them by their recorded parent.
-      this.props.updateSelected([], [this.props.folder.globalId], this.props.folder.globalId);
+    } else if (!this.state.loaded) {
+      // Children ticked in an earlier session are not listed yet, so replace or clear them by their recorded parent.
+      const id = this.props.folder.globalId;
+      if (this.props.selected) this.props.updateSelected([], [id], id);
+      else this.props.updateSelected(this.props.level === 1 ? [id] : [], [], id);
     } else if (this.props.level === 1 && !this.state.subfiles.length) {
       if (this.props.selected) this.props.updateSelected([], [this.props.folder.globalId]);
       else this.props.updateSelected([this.props.folder.globalId], []);
