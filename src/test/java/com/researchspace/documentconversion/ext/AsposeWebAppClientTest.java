@@ -16,6 +16,7 @@ import com.researchspace.apiutils.rest.utils.SimpleResilienceFacade;
 import com.researchspace.documentconversion.spi.ConversionResult;
 import com.researchspace.documentconversion.spi.ConvertibleFile;
 import com.sun.management.ThreadMXBean;
+import com.sun.net.httpserver.HttpServer;
 import io.github.resilience4j.circuitbreaker.CircuitBreaker;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -24,6 +25,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.lang.management.ManagementFactory;
+import java.net.InetSocketAddress;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -32,6 +34,10 @@ import java.nio.file.attribute.PosixFilePermission;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.util.Random;
 import java.util.Set;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
 import java.util.zip.CRC32;
 import java.util.zip.ZipEntry;
@@ -307,6 +313,52 @@ class AsposeWebAppClientTest {
         assertInstanceOf(SimpleClientHttpRequestFactory.class, template.getRequestFactory());
     assertEquals(5_000, ReflectionTestUtils.getField(factory, "connectTimeout"));
     assertEquals(120_000, ReflectionTestUtils.getField(factory, "readTimeout"));
+  }
+
+  /**
+   * Spring drains an open response body during cleanup, so without closing it a stalled download
+   * waits a second read timeout before the call returns.
+   */
+  @Test
+  void stalledDownloadReturnsAfterOneReadTimeout() throws Exception {
+    int readTimeoutMs = 1_000;
+    CountDownLatch release = new CountDownLatch(1);
+    HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+    ExecutorService executor = Executors.newCachedThreadPool();
+    server.setExecutor(executor);
+    server.createContext(
+        "/aspose/files",
+        exchange -> {
+          exchange.getRequestBody().readAllBytes();
+          exchange.sendResponseHeaders(200, 1024 * 1024);
+          exchange.getResponseBody().write(new byte[1024]);
+          exchange.getResponseBody().flush();
+          try {
+            release.await(30, TimeUnit.SECONDS);
+          } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+          }
+          exchange.close();
+        });
+    server.start();
+    try {
+      URI uri = URI.create("http://127.0.0.1:" + server.getAddress().getPort());
+      AsposeWebAppClient client =
+          new AsposeWebAppClient(uri, null, () -> "c1", 1_000, readTimeoutMs);
+      File outFile = Files.writeString(outDir.resolve("result.pdf"), "old pdf").toFile();
+
+      long start = System.nanoTime();
+      ConversionResult result = client.convert(input, "pdf", outFile);
+      long elapsedMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start);
+
+      assertFalse(result.isSuccessful());
+      assertEquals("old pdf", Files.readString(outFile.toPath()));
+      assertThat(elapsedMs).isLessThan(readTimeoutMs * 2L - 300);
+    } finally {
+      release.countDown();
+      server.stop(0);
+      executor.shutdownNow();
+    }
   }
 
   private AsposeWebAppClient client(RestTemplate template) {
