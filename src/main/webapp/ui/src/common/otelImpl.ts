@@ -36,9 +36,12 @@ const OTLP_EXPORT_URLS = /\/otlp\/v1\//;
 
 const METRIC_EXPORT_INTERVAL_MILLIS = 30_000;
 
-// The OTLP route rejects bodies over 512 KiB. A full-timing HTTP span serialises to about
-// 1.5 kB of JSON, so the SDK default of 512 spans per export would exceed it.
-export const MAX_SPANS_PER_EXPORT = 128;
+// Browsers send a request after the page is hidden only with `keepalive`, and the exporter uses
+// it only while in-flight bodies total under 60 KB. A full-timing HTTP span serialises to about
+// 1.7 kB of JSON, so a batch stays under that budget, and exporting every second keeps little
+// queued for the flush on page hide.
+export const MAX_SPANS_PER_EXPORT = 32;
+export const TRACE_EXPORT_DELAY_MILLIS = 1000;
 
 // Bucket edges include each metric's good / needs-improvement / poor thresholds.
 const WEB_VITAL_BUCKETS = {
@@ -127,6 +130,7 @@ export function startOtel(config: OtelWebConfig): void {
       new BatchSpanProcessor({
         exporter: new OTLPTraceExporter({ url: config.tracesUrl }),
         maxExportBatchSize: MAX_SPANS_PER_EXPORT,
+        scheduledDelayMillis: TRACE_EXPORT_DELAY_MILLIS,
       }),
     ],
   });
