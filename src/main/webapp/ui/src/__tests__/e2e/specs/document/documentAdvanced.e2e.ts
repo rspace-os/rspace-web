@@ -79,7 +79,7 @@ test.describe("Document editor menus and history", () => {
     await popup.close();
   });
 
-  test("As a user, I can follow a table's bottom-right link and download the table as CSV", async ({
+  test("As a user, I can follow a table's bottom-right link and download the table as CSV, and printing leaves out the CSV button", async ({
     page,
     context,
     clientDocuments,
@@ -111,6 +111,10 @@ test.describe("Document editor menus and history", () => {
     const [download] = await Promise.all([page.waitForEvent("download"), downloadButton.click()]);
     expect(await download.failure()).toBeNull();
     expect(download.suggestedFilename()).toMatch(/\.csv$/);
+
+    await page.emulateMedia({ media: "print" });
+    await expect(downloadButton).toBeHidden();
+    await expect(field.locator(".tableDownloadWrap")).toHaveCSS("padding-bottom", "0px");
   });
 
   test("As a user, each saved equation revision retains its original LaTeX, and an HTML payload never renders or executes", async ({
