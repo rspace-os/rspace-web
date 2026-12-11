@@ -8,6 +8,7 @@ import static com.researchspace.testutils.SearchTestUtils.createSimpleNameSearch
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -2469,9 +2470,12 @@ public class WorkspaceControllerMVCIT extends MVCTestBase {
 
   // "*abc" fails input validation; the form ID passes it but fails when the search runs.
   @ParameterizedTest
-  @ValueSource(strings = {"*abc", "FM425346143"})
-  public void testSearchSurvivesRepeatedWorkspaceSettingsSaves(String rejectedTerm)
-      throws Exception {
+  @CsvSource({
+    "*abc, java.lang.IllegalArgumentException",
+    "FM425346143, org.apache.shiro.authz.AuthorizationException"
+  })
+  public void testSearchSurvivesRepeatedWorkspaceSettingsSaves(
+      String rejectedTerm, Class<? extends Exception> rejection) throws Exception {
     User user = createInitAndLoginAnyUser();
     MockPrincipal principal = new MockPrincipal(user.getUsername());
     String searchTerm = getRandomName(25);
@@ -2503,7 +2507,7 @@ public class WorkspaceControllerMVCIT extends MVCTestBase {
                     .param("settingsKey", settingsKey)
                     .param("options[]", ALL_SEARCH_OPTION)
                     .param("terms[]", rejectedTerm))
-            .andExpect(result -> assertNotNull(result.getResolvedException()));
+            .andExpect(result -> assertInstanceOf(rejection, result.getResolvedException()));
         for (WorkspaceViewMode mode :
             new WorkspaceViewMode[] {WorkspaceViewMode.TREE_VIEW, WorkspaceViewMode.LIST_VIEW}) {
           mockMvc
