@@ -439,7 +439,12 @@ public class RecordSharingManagerImpl implements RecordSharingManager {
     ConstraintBasedPermission perm =
         permissnUtils.findBy(
             sharee.getPermissions(), PermissionDomain.RECORD, new IdConstraint(shared.getId()));
-    if (perm == null || perm.getActions().isEmpty()) {
+    // without the sharee's record permission, the record's access list may still grant the share
+    PermissionType operation =
+        perm != null && !perm.getActions().isEmpty()
+            ? perm.getActions().iterator().next()
+            : share.getPermType();
+    if (operation == null) {
       log.warn(
           "Share [{}] of record [{}] has no permission to revoke", share.getId(), shared.getId());
       return false;
@@ -449,8 +454,7 @@ public class RecordSharingManagerImpl implements RecordSharingManager {
       log.warn("Neither sharer nor owner may unshare record [{}]", shared.getId());
       return false;
     }
-    ShareConfigElement config =
-        new ShareConfigElement(share, perm.getActions().iterator().next().toString());
+    ShareConfigElement config = new ShareConfigElement(share, operation.toString());
     config.setAutoshare(!notifySharee);
     List<RecordGroupSharing> removed =
         unshareAndListRemoved(
