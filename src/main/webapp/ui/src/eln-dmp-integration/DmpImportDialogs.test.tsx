@@ -88,7 +88,16 @@ describe("DmpImportMenuSection", () => {
     server.use(
       http.get("/integration/allIntegrations", () => {
         requests += 1;
-        return argosAvailability(requests === 1);
+        if (requests === 1) return argosAvailability(true);
+        // The refresh also enables DMPTool, so its appearance shows that the refresh has been applied.
+        return HttpResponse.json({
+          ...allIntegrationsAreDisabled,
+          data: {
+            ...allIntegrationsAreDisabled.data,
+            ARGOS: { ...allIntegrationsAreDisabled.data.ARGOS, available: false, enabled: true },
+            DMPTOOL: { ...allIntegrationsAreDisabled.data.DMPTOOL, available: true, enabled: true },
+          },
+        });
       }),
     );
     renderCreateMenu();
@@ -101,10 +110,9 @@ describe("DmpImportMenuSection", () => {
     await user.keyboard("{Escape}");
     await user.click(screen.getByRole("button", { name: "CREATE" }));
 
-    await waitFor(() => expect(requests).toBe(2));
-    await waitFor(() =>
-      expect(screen.queryByRole("menuitem", { name: "apps:dmpIntegrations.argos" })).not.toBeInTheDocument(),
-    );
+    expect(await screen.findByRole("menuitem", { name: "apps:dmpIntegrations.dmptool" })).toBeVisible();
+    expect(requests).toBe(2);
+    expect(screen.queryByRole("menuitem", { name: "apps:dmpIntegrations.argos" })).not.toBeInTheDocument();
     expect(Date.now() - firstOpenedAt).toBeLessThan(60_000);
   });
 
