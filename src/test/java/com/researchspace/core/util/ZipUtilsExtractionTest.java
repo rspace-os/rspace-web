@@ -152,6 +152,17 @@ class ZipUtilsExtractionTest {
             "macOS metadata without its directory entry",
             new EntrySpec[] {dir("root/"), file("root/a.txt", OK), file("__MACOSX/._root", OK)}),
         Arguments.of(
+            "macOS metadata first",
+            new EntrySpec[] {
+              dir("__MACOSX/"),
+              file("__MACOSX/root/._a.txt", OK),
+              dir("root/"),
+              file("root/a.txt", OK)
+            }),
+        Arguments.of(
+            "macOS metadata first, no directory entries",
+            new EntrySpec[] {file("__MACOSX/root/._a.txt", OK), file("root/a.txt", OK)}),
+        Arguments.of(
             "no directory entries",
             new EntrySpec[] {file("root/sub/b.txt", OK), file("root/a.txt", OK)}),
         Arguments.of("./-prefixed names", new EntrySpec[] {file("./root/a.txt", OK)}),
