@@ -386,6 +386,13 @@ button.tableDownloadButton {
     pointer-events: auto; }
 }
 
+@media print {
+  .tableDownloadWrap {
+    padding-bottom: 0; }
+  .tableDownloadWrap > .tableDownloadButton {
+    display: none; }
+}
+
 div.imageDownloadButtonSmallMargin {
   margin: 0 0 5px -32px; }
 
