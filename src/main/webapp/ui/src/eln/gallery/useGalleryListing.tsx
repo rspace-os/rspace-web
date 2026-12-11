@@ -1871,6 +1871,41 @@ export function useGalleryListing({
         if (superseded) return;
 
         for (const { data } of responses) throwListingError(data);
+        const pages = responses.map(({ data }) => parseGalleryFiles(data, token, pa));
+
+        /*
+         * An edit can move the selected linked item out of the pages shown, as
+         * renaming it does under the default newest-first sort. Its page is
+         * then fetched by ID, as on opening the link, so it stays in view.
+         */
+        const linkedId = foldersOnly || searchTerm !== "" ? undefined : pageContaining;
+        if (
+          linkedId !== undefined &&
+          selection.asSet().some(({ id }) => id === linkedId) &&
+          !pages.some((files) => files.some(({ id }) => id === linkedId))
+        ) {
+          const params = listingParams(pa, s, 0);
+          params.set("pageContaining", `${linkedId}`);
+          const { data } = await axios.get<unknown>(`/gallery/getUploadedFiles`, { params });
+          if (superseded) return;
+          throwListingError(data);
+          const files = parseGalleryFiles(data, token, pa);
+          const linked = files.find(({ id }) => id === linkedId);
+          if (linked) {
+            const linkedPage = Parsers.objectPath(["data", "items", "pageNumber"], data)
+              .flatMap(Parsers.isNumber)
+              .orElse(0);
+            clearAndSetGalleryListing(files);
+            setFirstPage(linkedPage);
+            setPage(linkedPage);
+            Parsers.objectPath(["data", "items", "totalPages"], data).flatMap(Parsers.isNumber).do(setTotalPages);
+            Parsers.objectPath(["data", "items", "totalHits"], data).flatMap(Parsers.isNumber).do(setTotalHits);
+            selection.clear();
+            selection.append(linked);
+            return;
+          }
+        }
+
         const firstResponse = responses[0].data;
         const newTotalPages = Parsers.objectPath(["data", "items", "totalPages"], firstResponse)
           .flatMap(Parsers.isNumber)
@@ -1881,9 +1916,7 @@ export function useGalleryListing({
         }
 
         const lastPage = Math.max(firstPage, Math.min(page, newTotalPages - 1));
-        const newFiles = responses
-          .slice(0, lastPage - firstPage + 1)
-          .flatMap(({ data }) => parseGalleryFiles(data, token, pa));
+        const newFiles = pages.slice(0, lastPage - firstPage + 1).flat();
         clearAndSetGalleryListing(newFiles);
         setFirstPage(firstPage);
         setPage(lastPage);

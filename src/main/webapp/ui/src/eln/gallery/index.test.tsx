@@ -1063,6 +1063,27 @@ describe("Gallery", () => {
 
       expect(await screen.findByText("20 / 39")).toBeVisible();
     });
+
+    test("a saved carousel view opens on the linked item when it is not first on its page", async () => {
+      mockAxios
+        .onGet("/userform/ajax/preference?preference=UI_JSON_SETTINGS")
+        .reply(200, { GALLERY_VIEW_MODE: { value: "carousel" } });
+      mockPagedFolder({
+        pages: [
+          [listingEntry(1, "newest.png")],
+          [listingEntry(2, "neighbor.png"), listingEntry(LINKED_ITEM_ID, "linked.png")],
+        ],
+      });
+
+      render(<GalleryStory urlSuffix={`/item/${LINKED_ITEM_ID}`} />);
+
+      const counter = await screen.findByRole(
+        "status",
+        { name: "gallery:carousel.currentFileIndex" },
+        { timeout: 5_000 },
+      );
+      await waitFor(() => expect(counter).toHaveTextContent("21 / 21"));
+    });
   });
 
   describe("Sharing integration", () => {

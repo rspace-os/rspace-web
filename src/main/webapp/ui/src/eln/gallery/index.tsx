@@ -135,7 +135,12 @@ const WholePage = ({
   const { isViewportSmall } = useViewportDimensions();
 
   const selection = useGallerySelection();
-  React.useEffect(() => {
+  /*
+   * A layout effect, so the linked item is selected before the effects of the
+   * views below run: Carousel selects its first file when it finds the
+   * selection empty.
+   */
+  React.useLayoutEffect(() => {
     try {
       FetchingData.getSuccessValue(galleryListing).do((listing) => {
         if (listing.tag === "empty") return;
