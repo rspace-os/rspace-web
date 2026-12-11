@@ -70,17 +70,18 @@ public class AuditDaoHibernateEnversImpl implements AuditDao {
    * top-level deleted items are listed. The audit table is the source of truth for deleted folders
    * because {@link #updateDeletedFolderAsRestored(Long)} clears the flag on restore.
    *
-   * <p>The subquery must stay driven by the owner key ({@code BaseRecord_AUD} first), so that a
-   * folder with a long revision history is not probed once per trashed row. STRAIGHT_JOIN fixes
-   * that join order.
+   * <p>The subquery must start from {@code Folder_AUD}, as the Envers lookup it replaced did, and
+   * be evaluated once: starting from {@code BaseRecord_AUD} reads every revision of the user's
+   * documents, and starting from the edges probes a folder's whole revision history once per
+   * trashed row. STRAIGHT_JOIN fixes that join order.
    */
   private static final String DELETED_RECORDS_FROM_WHERE =
       " FROM RecordToFolder rtf JOIN BaseRecord br ON br.id = rtf.record_id"
           + " WHERE br.name LIKE :searchTerm AND rtf.recordInFolderDeleted = 1"
           + " AND rtf.userName = :username"
-          + " AND NOT EXISTS (SELECT 1 FROM BaseRecord_AUD fa"
-          + " STRAIGHT_JOIN Folder_AUD f ON f.id = fa.id AND f.REV = fa.REV"
-          + " STRAIGHT_JOIN RecordToFolder p ON p.folder_id = fa.id"
+          + " AND NOT EXISTS (SELECT 1 FROM Folder_AUD f"
+          + " STRAIGHT_JOIN BaseRecord_AUD fa ON fa.id = f.id AND fa.REV = f.REV"
+          + " STRAIGHT_JOIN RecordToFolder p ON p.folder_id = f.id"
           + " WHERE fa.owner_id = :userId AND fa.deleted = 1"
           + " AND p.recordInFolderDeleted = 1 AND p.record_id = rtf.record_id)";
 
