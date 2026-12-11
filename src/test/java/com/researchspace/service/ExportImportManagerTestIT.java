@@ -136,6 +136,7 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.Date;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
@@ -775,6 +776,67 @@ public class ExportImportManagerTestIT extends RealTransactionSpringTestBase {
     File zipFolder = extractZipArchive(result);
     // 3 index files + 1 exported
     assertThat(ArchiveTestUtils.getAllHTMLFilesInArchive(zipFolder)).hasSize(4);
+  }
+
+  @Test
+  public void selectedTemplateImportsIntoImportersTemplatesFolder() throws Exception {
+    User exporter = createInitAndLoginAnyUser();
+    StructuredDocument doc =
+        createBasicDocumentInRootFolderWithText(exporter, "selection document");
+    StructuredDocument template =
+        createTemplateFromDocumentAndAddtoTemplateFolder(doc.getId(), exporter);
+    ArchiveExportConfig cfg = createDefaultArchiveConfig(exporter, tempExportFolder);
+    cfg.setArchiveType(ArchiveExportConfig.XML);
+    ExportSelection selection =
+        ExportSelection.createRecordsExportSelection(
+            new Long[] {doc.getId(), template.getId()}, new String[] {"NORMAL", "NORMAL:TEMPLATE"});
+    ArchiveResult result =
+        exportImportMgr
+            .asyncExportSelectionToArchive(selection, cfg, exporter, anyURI(), standardPostExport)
+            .get();
+    ArchivalImportConfig parseConfig =
+        createDefaultArchiveImportConfig(exporter, tempImportFolder2);
+    IArchiveModel archive =
+        doInTransaction(
+            () ->
+                archiveParser.loadArchive(
+                    result.getExportFile(), new ImportArchiveReport(), parseConfig));
+    assertThat(
+            archive
+                .findCurrentDocArchiveByName(template.getName())
+                .get(0)
+                .getArchivalDocument()
+                .getType())
+        .contains("TEMPLATE");
+
+    User importer = createInitAndLoginAnyUser();
+    Long templateFolderId = folderMgr.getTemplateFolderForUser(importer).getId();
+    Long rootFolderId = getRootRecordForUser(importer).getId();
+    ImportArchiveReport report =
+        exportImportMgr.importArchive(
+            fileToMultipartfile(result.getExportFile().getName(), result.getExportFile()),
+            importer.getUsername(),
+            new ArchivalImportConfig(),
+            NULL_MONITOR,
+            importStrategy::doImport);
+    assertTrue(report.isSuccessful());
+    assertThat(report.getImportedRecords()).hasSize(2);
+    doInTransaction(
+        () -> {
+          sessionFactory.getCurrentSession().flush();
+          sessionFactory.getCurrentSession().clear();
+          Map<String, BaseRecord> persistedByName = new HashMap<>();
+          for (BaseRecord imported : report.getImportedRecords()) {
+            BaseRecord persisted = recordMgr.get(imported.getId());
+            persistedByName.put(persisted.getName(), persisted);
+          }
+          BaseRecord importedTemplate = persistedByName.get(template.getName());
+          assertTrue(importedTemplate.hasType(RecordType.TEMPLATE));
+          assertEquals(templateFolderId, importedTemplate.getParent().getId());
+          BaseRecord importedDoc = persistedByName.get(doc.getName());
+          assertFalse(importedDoc.hasType(RecordType.TEMPLATE));
+          assertEquals(rootFolderId, importedDoc.getParent().getId());
+        });
   }
 
   @Test
