@@ -29,8 +29,10 @@ import org.mariadb.jdbc.Driver;
  * </ul>
  *
  * Options are read from both the URL and <code>jdbc.connectionProperties</code> and resolved the
- * way MySQL Connector/J resolved them. The result is written back where the option was found, so
- * the MariaDB driver, which lets URL options override properties, sees no conflicting copy.
+ * way MySQL Connector/J resolved them. A <code>jdbc:mariadb:</code> URL was written for MariaDB
+ * Connector/J, so its native options (<code>sslMode</code>, <code>allowLocalInfile</code>) follow
+ * MariaDB's rules instead. The result is written back where the option was found, so the MariaDB
+ * driver, which lets URL options override properties, sees no conflicting copy.
  *
  * <p>Kept out of {@code com.researchspace.dao} itself, whose public methods {@code
  * ServiceLoggerAspct} advises: the pool would be replaced by a JDK proxy.
@@ -50,6 +52,7 @@ public class MariaDbDataSource extends BasicDataSource {
   // BasicDataSource keeps its connection properties package-private, so track them here
   private final Properties configured = new Properties();
   private volatile boolean optionsResolved;
+  private boolean mysqlUrl;
 
   /** Returns the URL with a deprecated <code>jdbc:mysql:</code> scheme replaced. */
   public static String toMariaDbScheme(String url) {
@@ -70,6 +73,7 @@ public class MariaDbDataSource extends BasicDataSource {
           MARIADB_SCHEME,
           MYSQL_SCHEME);
     }
+    mysqlUrl = url != null && url.startsWith(MYSQL_SCHEME);
     super.setUrl(toMariaDbScheme(url));
   }
 
@@ -131,7 +135,7 @@ public class MariaDbDataSource extends BasicDataSource {
     Map<String, String> properties = new LinkedHashMap<>();
     configured.stringPropertyNames().forEach(k -> properties.put(k, configured.getProperty(k)));
 
-    String sslMode = translateLegacyOptions(url, properties);
+    String sslMode = translateLegacyOptions(url, properties, mysqlUrl);
 
     String resolvedUrl = url.toUrl();
     if (!resolvedUrl.equals(getUrl())) {
@@ -158,35 +162,36 @@ public class MariaDbDataSource extends BasicDataSource {
    * Connector/J options with the same meaning, and turns off loading local files unless it is
    * configured.
    *
+   * @param mysqlUrl whether the URL had the <code>jdbc:mysql:</code> scheme
    * @return the <code>sslMode</code> now set, or null if none is: MySQL's <code>PREFERRED</code>,
    *     which MariaDB Connector/J does not have
    */
-  static String translateLegacyOptions(UrlQuery url, Map<String, String> properties)
-      throws SQLException {
+  static String translateLegacyOptions(
+      UrlQuery url, Map<String, String> properties, boolean mysqlUrl) throws SQLException {
     boolean legacy =
         url.has(MYSQL_LOCAL_INFILE)
             || find(properties, MYSQL_LOCAL_INFILE) != null
             || TLS_OPTIONS.stream()
                 .filter(k -> !"sslMode".equals(k))
                 .anyMatch(k -> url.has(k) || find(properties, k) != null)
-            || "PREFERRED".equalsIgnoreCase(mysqlValue(url, properties, "sslMode"));
+            || "PREFERRED".equalsIgnoreCase(sslModeValue(url, properties, mysqlUrl));
     if (legacy) {
       log.warn(
           "Database connection options use MySQL Connector/J names or values;"
               + " update them as described in Migrating-RSpace-to-MariaDB-Connector-J.md.");
     }
 
-    warnMisspelt(url, properties);
+    warnMisspelt(url, properties, mysqlUrl);
 
     String localInfile =
-        url.has(LOCAL_INFILE) || find(properties, LOCAL_INFILE) != null
+        url.hasMariaDb(LOCAL_INFILE) || find(properties, LOCAL_INFILE) != null
             ? null
             : String.valueOf(
                 mysqlBoolean(
                     MYSQL_LOCAL_INFILE, mysqlValue(url, properties, MYSQL_LOCAL_INFILE), false));
     replace(url, properties, List.of(MYSQL_LOCAL_INFILE), LOCAL_INFILE, localInfile);
 
-    String sslMode = mysqlSslMode(url, properties);
+    String sslMode = mysqlSslMode(url, properties, mysqlUrl);
     replace(url, properties, TLS_OPTIONS, "sslMode", sslMode);
     return sslMode;
   }
@@ -196,9 +201,9 @@ public class MariaDbDataSource extends BasicDataSource {
    * PREFERRED</code>. An explicit <code>sslMode</code> wins over the legacy flags, and MySQL names
    * such as <code>REQUIRED</code> are aliases in MariaDB Connector/J.
    */
-  private static String mysqlSslMode(UrlQuery url, Map<String, String> properties)
+  private static String mysqlSslMode(UrlQuery url, Map<String, String> properties, boolean mysqlUrl)
       throws SQLException {
-    String sslMode = mysqlValue(url, properties, "sslMode");
+    String sslMode = sslModeValue(url, properties, mysqlUrl);
     if (sslMode != null) {
       return "PREFERRED".equalsIgnoreCase(sslMode) ? null : sslMode;
     }
@@ -222,16 +227,35 @@ public class MariaDbDataSource extends BasicDataSource {
    * names exactly.
    */
   private static String mysqlValue(UrlQuery url, Map<String, String> properties, String key) {
-    return properties.containsKey(key) ? properties.get(key) : url.last(key);
+    return properties.containsKey(key) ? properties.get(key) : url.lastMysql(key);
+  }
+
+  /**
+   * <code>sslMode</code> as MySQL Connector/J read it, or for a <code>jdbc:mariadb:</code> URL as
+   * MariaDB Connector/J reads it: names matched case-insensitively, URL options winning.
+   */
+  private static String sslModeValue(
+      UrlQuery url, Map<String, String> properties, boolean mysqlUrl) {
+    if (mysqlUrl) {
+      return mysqlValue(url, properties, "sslMode");
+    }
+    String fromUrl = url.lastMariaDb("sslMode");
+    String fromProperties = find(properties, "sslMode");
+    return fromUrl != null
+        ? fromUrl
+        : fromProperties != null ? properties.get(fromProperties) : null;
   }
 
   /**
    * MySQL Connector/J ignored its TLS and local-file options unless spelt exactly; they are removed
    * with the others, so MariaDB Connector/J doesn't read them either.
    */
-  private static void warnMisspelt(UrlQuery url, Map<String, String> properties) {
+  private static void warnMisspelt(UrlQuery url, Map<String, String> properties, boolean mysqlUrl) {
     List<String> keys = new ArrayList<>(TLS_OPTIONS);
     keys.add(MYSQL_LOCAL_INFILE);
+    if (!mysqlUrl) {
+      keys.remove("sslMode");
+    }
     Stream.concat(url.names(), properties.keySet().stream())
         .filter(n -> keys.stream().anyMatch(k -> k.equalsIgnoreCase(n) && !k.equals(n)))
         .distinct()
@@ -343,8 +367,25 @@ public class MariaDbDataSource extends BasicDataSource {
       return options.stream().map(UrlQuery::name);
     }
 
+    /** Whether MariaDB Connector/J reads the option: untrimmed name, matched case-insensitively. */
+    boolean hasMariaDb(String key) {
+      return options.stream().anyMatch(o -> key.equalsIgnoreCase(rawName(o)));
+    }
+
+    /** The value of the last option MariaDB Connector/J reads as <code>key</code>. */
+    String lastMariaDb(String key) {
+      String value = null;
+      for (String option : options) {
+        if (key.equalsIgnoreCase(rawName(option))) {
+          int eq = option.indexOf('=');
+          value = eq < 0 ? "" : option.substring(eq + 1);
+        }
+      }
+      return value;
+    }
+
     /** The value of the last option named exactly <code>key</code>, trimmed as MySQL does. */
-    String last(String key) {
+    String lastMysql(String key) {
       String value = null;
       for (String option : options) {
         if (key.equals(name(option))) {
@@ -381,8 +422,12 @@ public class MariaDbDataSource extends BasicDataSource {
     }
 
     private static String name(String option) {
+      return rawName(option).trim();
+    }
+
+    private static String rawName(String option) {
       int eq = option.indexOf('=');
-      return (eq < 0 ? option : option.substring(0, eq)).trim();
+      return eq < 0 ? option : option.substring(0, eq);
     }
   }
 }
