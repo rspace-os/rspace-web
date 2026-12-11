@@ -486,8 +486,9 @@ minutes. It requires internet access.
 
 The setting persists as `RSPACE_OBSERVABILITY=true` in `.env` until
 `up --no-observability`, which also stops the four observability containers
-and keeps their data. `down` and `nuke` remove the optional containers; `nuke`
-also deletes their data.
+and keeps their data. While it is set, `restart` and `reset-db` also start the
+observability containers if they are stopped. `down` and `nuke` remove the
+optional containers; `nuke` also deletes their data.
 
 Only the trusted backend gRPC receiver is bound to loopback for host-run
 backends. Browser HTTP ingestion remains container-only and is exposed through

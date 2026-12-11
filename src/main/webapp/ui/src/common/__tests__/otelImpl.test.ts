@@ -1,8 +1,9 @@
-import type { Attributes, Span } from "@opentelemetry/api";
+import { type Attributes, defaultTextMapSetter, ROOT_CONTEXT, type Span, TraceFlags, trace } from "@opentelemetry/api";
 import { beforeEach, describe, expect, it } from "vitest";
 import { currentPageKey } from "../../util/pageBranding";
 import {
   MALFORMED_URL_SENTINEL,
+  SampledTraceContextPropagator,
   sanitizeSpanUrlAttributes,
   sanitizeUrl,
   setUiPage,
@@ -86,5 +87,26 @@ describe("web vital labels", () => {
 
     expect(webVitalAttributes()).toEqual({ "rspace.ui.page": "apps" });
     expect(JSON.stringify(webVitalAttributes())).not.toContain(MARKER);
+  });
+});
+
+describe("browser trace propagation", () => {
+  const injectFor = (traceFlags: TraceFlags) => {
+    const carrier: Record<string, string> = {};
+    const ctx = trace.setSpanContext(ROOT_CONTEXT, {
+      traceId: "0af7651916cd43dd8448eb211c80319c",
+      spanId: "b7ad6b7169203331",
+      traceFlags,
+    });
+    new SampledTraceContextPropagator().inject(ctx, carrier, defaultTextMapSetter);
+    return carrier;
+  };
+
+  it("sends sampled browser spans as the backend parent", () => {
+    expect(injectFor(TraceFlags.SAMPLED).traceparent).toBe("00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01");
+  });
+
+  it("leaves unsampled requests to the backend's own sampler", () => {
+    expect(injectFor(TraceFlags.NONE)).toEqual({});
   });
 });
