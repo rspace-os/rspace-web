@@ -348,21 +348,26 @@ function disableLastTextField() {
 
     dataText = tempDiv.innerHTML;
 
-    var lastTextTinyMCE = tinyMCE.get(lastTextFieldId);
-    if (lastTextTinyMCE && lastTextTinyMCE.isDirty()) {
-      dirtyFieldsMgr.markDirty(lastTextFieldId, dataText);
-    }
+    // TinyMCE is loaded only for users who can edit (structuredDocument.jsp)
+    if (typeof tinyMCE !== 'undefined') {
+      var lastTextTinyMCE = tinyMCE.get(lastTextFieldId);
+      if (lastTextTinyMCE && lastTextTinyMCE.isDirty()) {
+        dirtyFieldsMgr.markDirty(lastTextFieldId, dataText);
+      }
 
-    //If you add dataText before remove tinyMCE instance pictures don't showed.
-    tinyMCE.execCommand('mceRemoveControl', false, lastTextFieldId);
-    tinyMCE.remove("#" + lastTextFieldId);
+      //If you add dataText before remove tinyMCE instance pictures don't showed.
+      tinyMCE.execCommand('mceRemoveControl', false, lastTextFieldId);
+      tinyMCE.remove("#" + lastTextFieldId);
+    }
     showRichTextInViewMode(lastTextFieldId);
     $lastTextField.hide();
 
     var fieldId = getFieldIdFromTextFieldId(lastTextFieldId);
     $('#edit_' + fieldId).show();
     $('#stopEdit_' + fieldId).hide();
-    hideFieldHint($('#field-name-' + fieldId));
+    if (typeof hideFieldHint === 'function') {
+      hideFieldHint($('#field-name-' + fieldId));
+    }
 
     _informUserIfFieldContentTooWide();
     lastTextEdited = -1;
@@ -745,9 +750,14 @@ $(document).ready(function () {
     var data = { recordId: recordId };
     $.get(createURL('/workspace/editor/structuredDocument/getAutoSavedFields'),
       data, function (result) {
-        runAfterTinymceActiveEditorInitialized(function () {
+        // without TinyMCE (a user who cannot edit) there is no editor to wait for
+        if (typeof runAfterTinymceActiveEditorInitialized === 'function') {
+          runAfterTinymceActiveEditorInitialized(function () {
+            _updateAutosavedFields(result);
+          });
+        } else {
           _updateAutosavedFields(result);
-        });
+        }
       });
   }
 
@@ -829,7 +839,9 @@ $(document).ready(function () {
 
   initDragDropAreaHandling('.tox-edit-area',
     function (e) {
-      uploadGalleryFile(e.originalEvent, tinyMCE.activeEditor);
+      if (typeof tinyMCE !== 'undefined') {
+        uploadGalleryFile(e.originalEvent, tinyMCE.activeEditor);
+      }
     }
   );
 });

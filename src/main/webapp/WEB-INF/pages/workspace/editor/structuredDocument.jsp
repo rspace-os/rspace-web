@@ -8,9 +8,14 @@
 </script>
 
 <script src="<rst:assetUrl value='/scripts/tinymceDialogUtils.js'/>"></script>
-
-<!-- Load the legacy TinyMCE 5 runtime first, then preload Vite-managed helper bundles. -->
 <script src="<rst:assetUrl value='/scripts/tinymce/tinymce5109/dompurify.min.js'/>"></script>
+
+<%-- Editor-only scripts load only when this user can edit the document now or once
+     another user stops editing it (documentView.js canBeEditable()). --%>
+<c:set var="canBecomeEditable" scope="request"
+       value="${editStatus eq 'VIEW_MODE' or editStatus eq 'EDIT_MODE' or editStatus eq 'CANNOT_EDIT_OTHER_EDITING'}" />
+<c:if test="${canBecomeEditable}">
+<!-- Load the legacy TinyMCE 5 runtime first, then preload Vite-managed helper bundles. -->
 <script src="<rst:assetUrl value='/scripts/tinymce/tinymce5109/jquery.tinymce.min.js'/>"></script>
 <script src="<rst:assetUrl value='/scripts/tinymce/tinymce5109/tinymce.min.js'/>"></script>
 <rst:bundle bundle="tinymceGalleryUtils" />
@@ -31,6 +36,10 @@
 <script src="<rst:assetUrl value='/scripts/pages/workspace/editor/tinymce5_configuration.js'/>"></script>
 <script src="<rst:assetUrl value='/scripts/pages/workspace/editor/tinymceRS_pasteHandler.js'/>"></script>
 <script src="<rst:assetUrl value='/scripts/pages/workspace/editor/tinymceRS_scrollHandler.js'/>"></script>
+<%-- TinyMCE's codesample plugin uses the global Prism (codesample_global_prismjs). --%>
+<script src="<rst:assetUrl value='/scripts/tinymce/tinymce5109/plugins/codesample/js/prism.js'/>"></script>
+<script src="<rst:assetUrl value='/scripts/jwplayer.js'/>"></script>
+</c:if>
 
 <script src="<rst:assetUrl value='/scripts/bower_components/blueimp-file-upload/js/jquery.fileupload.js'/>"></script>
 <script src="<rst:assetUrl value='/scripts/bower_components/blueimp-file-upload/js/jquery.iframe-transport.js'/>"></script>
@@ -119,13 +128,15 @@
   <!-- React Scripts -->
   <rst:bundle bundle="structuredDocumentToolbar" />
   <rst:bundle bundle="fileTreeToolbar" />
-  <rst:bundle bundle="tinymceSidebarInfo" />
   <rst:bundle bundle="internalLink" />
   <rst:bundle bundle="materialsListing" />
   <rst:bundle bundle="externalWorkFlows" />
   <rst:bundle bundle="jupyterNotebooks" />
   <rst:bundle bundle="associatedInventoryRecords" />
+  <c:if test="${canBecomeEditable}">
+  <rst:bundle bundle="tinymceSidebarInfo" />
   <rst:bundle bundle="tinymceKetcher" />
+  </c:if>
   <rst:bundle bundle="ketcherViewer" />
 
   <!--End React Scripts -->
