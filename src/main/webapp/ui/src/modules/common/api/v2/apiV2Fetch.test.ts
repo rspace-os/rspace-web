@@ -165,7 +165,8 @@ describe("API v2 transport", () => {
     respond(() => new HttpResponse("{", { headers: { "Content-Type": "application/json" } }));
     const error = await apiV2Fetch("/resource", options()).catch((caught: unknown) => caught);
     expect(error).toMatchObject({ name: "ApiV2UnexpectedResponseError", reason: "malformedJson" });
-    expect(error).toHaveProperty("cause", expect.any(SyntaxError));
+    // Node's fetch raises its errors in another realm under the vmForks pool, so match them by name.
+    expect(error).toHaveProperty("cause", expect.objectContaining({ name: "SyntaxError" }));
   });
   it.each(["GET", "POST"])("recovers a 401 and replays only GET: %s", async (method) => {
     respond(unauthorized, () => HttpResponse.json({ id: 1 }));
@@ -224,7 +225,7 @@ describe("API v2 transport", () => {
     respond(() => HttpResponse.error());
     await expect(apiV2Fetch("/resource", options())).rejects.toMatchObject({
       name: "ApiV2NetworkError",
-      cause: expect.any(TypeError),
+      cause: expect.objectContaining({ name: "TypeError" }),
     });
     const dropped = new TypeError("network");
     nextFetch(async () => failingRead(HttpResponse.json({ id: 1 }), "json", () => dropped));
