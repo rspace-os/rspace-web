@@ -534,8 +534,7 @@ public class CommunicationManagerImpl implements CommunicationManager {
     }
     Set<User> toRemove = new HashSet<>();
     for (User u : toNotify) {
-      if (!config.isNotificationEventPreferenceOverride()
-          && !u.wantsNotificationFor(config.getNotificationType())) {
+      if (!u.wantsNotificationFor(config.getNotificationType())) {
         toRemove.add(u);
       }
     }

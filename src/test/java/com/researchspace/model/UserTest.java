@@ -146,6 +146,11 @@ public class UserTest {
   }
 
   @Test
+  public void storageAlertsNeedNoNotificationPreference() {
+    assertTrue(u1.wantsNotificationFor(NotificationType.LAB_GROUP_STORAGE_ALERT));
+  }
+
+  @Test
   public void testGetCollabGroups() {
     gp1.addMember(u1);
     assertThat(u1.getCollaborationGroups()).isEmpty();

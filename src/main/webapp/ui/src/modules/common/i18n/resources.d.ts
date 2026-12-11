@@ -9502,7 +9502,7 @@ export default interface Resources {
           },
           "help": "Every sysadmin is notified once when the file usage of a Lab Group reaches this size. Leave the field empty to switch the alert off.",
           "label": "Storage alert threshold (MB)",
-          "notification": "The members of Lab Group {0} (PI: {1}) are using {2} MB of file storage, which has reached the storage alert threshold of {3} MB. Checked on {4}."
+          "notification": "The members of Lab Group {0} (PI: {1}) are using {2} MB of file storage, which has reached the storage alert threshold of {3} MB. Checked on {4} UTC."
         }
       },
       "ldap": {

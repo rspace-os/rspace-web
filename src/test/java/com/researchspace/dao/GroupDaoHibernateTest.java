@@ -214,6 +214,21 @@ public class GroupDaoHibernateTest extends SpringTransactionalTest {
     assertThat(grpDao.getStorageAlertSentGroupIds()).doesNotContain(flagged.getId());
   }
 
+  @Test
+  public void savingAStaleGroupKeepsItsStorageAlertFlag() {
+    User pi = createAndSaveAPi();
+    initialiseContentWithEmptyContent(pi);
+    Group loadedBeforeTheAlert = createGroup(getRandomAlphabeticString("stale"), pi);
+    flushDatabaseState();
+
+    grpDao.setStorageAlertSent(Set.of(loadedBeforeTheAlert.getId()), true);
+    loadedBeforeTheAlert.setDisplayName(getRandomAlphabeticString("renamed"));
+    grpDao.save(loadedBeforeTheAlert);
+    flushDatabaseState();
+
+    assertThat(grpDao.getStorageAlertSentGroupIds()).contains(loadedBeforeTheAlert.getId());
+  }
+
   private boolean userViewHasUser(User user, List<UserView> users) {
     return users.stream()
         .filter(uv -> uv.getUniqueName().equals(user.getUsername()))

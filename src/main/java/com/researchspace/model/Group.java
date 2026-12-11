@@ -162,8 +162,10 @@ public class Group extends AbstractUserOrGroupImpl
 
   /**
    * True while sysadmins have been alerted about this Lab Group's storage usage and it has not
-   * dropped below the threshold since.
+   * dropped below the threshold since. Only GroupDao.setStorageAlertSent writes it, so saving a
+   * Group loaded before an alert run cannot reset it.
    */
+  @Column(insertable = false, updatable = false)
   public boolean isStorageAlertSent() {
     return storageAlertSent;
   }

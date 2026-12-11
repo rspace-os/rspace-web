@@ -28,6 +28,7 @@ import java.text.NumberFormat;
 import java.time.Clock;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
+import java.time.format.FormatStyle;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Locale;
@@ -39,6 +40,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.text.StringEscapeUtils;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.cache.Cache;
 import org.springframework.cache.CacheManager;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionSynchronization;
@@ -145,10 +147,12 @@ public class LabGroupStorageAlertManagerImpl implements LabGroupStorageAlertMana
         new TransactionSynchronization() {
           @Override
           public void afterCompletion(int status) {
-            if (status != STATUS_COMMITTED) {
-              cacheManager
-                  .getCache(SystemPropertyValue.class.getName())
-                  .evict(THRESHOLD.getPropertyName());
+            if (status == STATUS_COMMITTED) {
+              return;
+            }
+            Cache cache = cacheManager.getCache(SystemPropertyValue.class.getName());
+            if (cache != null) {
+              cache.evict(THRESHOLD.getPropertyName());
             }
           }
         });
@@ -159,8 +163,8 @@ public class LabGroupStorageAlertManagerImpl implements LabGroupStorageAlertMana
     evaluate(getThresholdMb());
   }
 
-  // No lock: a threshold save racing the scheduled run, or a Group saved whole from a copy
-  // loaded before the run set its flag, could alert a group twice. Add one if that is ever seen.
+  // No lock: a threshold save racing the scheduled run could alert a group twice. Add one if
+  // that is ever seen.
   private void evaluate(Optional<Long> thresholdMb) {
     Set<Long> reported = new HashSet<>(groupDao.getStorageAlertSentGroupIds());
     Map<Long, Double> atOrAbove = new HashMap<>();
@@ -202,7 +206,8 @@ public class LabGroupStorageAlertManagerImpl implements LabGroupStorageAlertMana
     mbFormat.setMaximumFractionDigits(1);
     String threshold = mbFormat.format(thresholdMb.orElseThrow());
     String checkedOn =
-        DateTimeFormatter.ofPattern("d MMM yyyy, HH:mm 'UTC'", locale)
+        DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT)
+            .withLocale(locale)
             .withZone(ZoneOffset.UTC)
             .format(clock.instant());
     for (Group group : groupDao.getGroups(toReport)) {
@@ -227,7 +232,6 @@ public class LabGroupStorageAlertManagerImpl implements LabGroupStorageAlertMana
               .broadcast(true)
               .policyOverride(CommunicationNotifyPolicy.ALWAYS_NOTIFY)
               .recordAuthorisationRequired(false)
-              .notificationEventPreferenceOverride(true)
               .includeOriginator(true)
               .notificationTargetsOverride(new HashSet<>(sysadmins))
               .build();
