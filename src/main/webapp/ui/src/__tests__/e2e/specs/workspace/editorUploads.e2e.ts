@@ -99,6 +99,11 @@ test.describe("Workspace editor uploads", () => {
       { pasteMode: "normal paste" },
       { pasteMode: "paste as text", plainTextMode: true },
       { pasteMode: "HTML delivered through the paste bin", htmlInPasteBin: true },
+      {
+        pasteMode: "paste as text and HTML delivered through the paste bin",
+        plainTextMode: true,
+        htmlInPasteBin: true,
+      },
     ]) {
       test(`As a user, I can paste an image copied from Windows Photos with ${pasteMode}`, async ({
         page,
