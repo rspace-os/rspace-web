@@ -28,6 +28,7 @@
     		$.get(createURL('/dashboard/ajax/listMyRequests?orderBy='+orderBy+'&sortOrder='+'DESC'),
     				function (xhr) {
     			contentDiv$.html(xhr);
+    			syncMessagingBadge(contentDiv$);
     		});
     	});
     	
@@ -38,6 +39,7 @@
     		$.get(createURL(link),
     				function (xhr) {
     			contentDiv$.html(xhr);
+    			syncMessagingBadge(contentDiv$);
     		});
     	});
     	

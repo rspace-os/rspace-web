@@ -69,6 +69,7 @@ $(document).ready(function() {
 				contentDiv$.html(xhr);
 				RS.webResultCache.put(url,xhr,30 * 1000);// 30 second cache
 				unescapeMessageContent();
+				syncMessagingBadge(contentDiv$);
 			});
 			jqxhr.fail(function() {
 				RS.ajaxFailed(RS.msg("legacyjs.messaging.actionListingNotifications"), false, jxqr);
@@ -91,6 +92,7 @@ $(document).ready(function() {
 				contentDiv$.html(xhr);
 				RS.webResultCache.put(url, xhr, 30 * 1000);
 				unescapeMessageContent();
+				syncMessagingBadge(contentDiv$);
 			}).fail(function() {
 				RS.ajaxFailed(RS.msg("legacyjs.messaging.actionListingNotifications"), false, jxqr);
 			});
@@ -333,6 +335,7 @@ function doPoll() {
 
 // Sets a Messaging page badge from the total in the listing fragment (see *_ajax.jsp).
 // Pages without the badge, such as the workspace dialogs, are left unchanged.
+// Call it only with a fresh response: a cached fragment holds an old total.
 function syncMessagingBadge(container$) {
 	var listing$ = container$.find('.messagingListing');
 	if (listing$.length === 0) {
