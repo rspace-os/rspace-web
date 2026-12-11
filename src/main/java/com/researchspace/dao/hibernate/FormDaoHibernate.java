@@ -566,6 +566,16 @@ public class FormDaoHibernate extends AbstractFormDaoImpl<RSForm> implements For
         .list();
   }
 
+  @Override
+  public boolean hasNewerVersion(Long formId) {
+    return getSession()
+            .createQuery(
+                "select count(f) from RSForm f where f.previousVersion.id = :id", Long.class)
+            .setParameter("id", formId)
+            .uniqueResult()
+        > 0;
+  }
+
   private Set<Long> traversePreviousVersions(List<RSForm> directlyUsedForms) {
     String sql =
         "select previousVersion.id from RSForm where id in :currentIds and previousVersion is not"
