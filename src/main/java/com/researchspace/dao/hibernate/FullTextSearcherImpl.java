@@ -339,19 +339,24 @@ public class FullTextSearcherImpl implements IFullTextSearcher {
    */
   private List<BaseRecord> getAttachmentList(
       LuceneSrchCfg config, String term, PaginationCriteria<?> criteria) throws IOException {
-    if (term.startsWith(SearchConstants.NATIVE_LUCENE_PREFIX)) {
-      term = term.substring(2);
-    }
-
     return fileSearcher
-        .searchContents(term, baseRecordCriteria(criteria), config.getAuthenticatedUser())
+        .searchContents(
+            withoutNativeLucenePrefix(term),
+            baseRecordCriteria(criteria),
+            config.getAuthenticatedUser())
         .getResults();
   }
 
+  private static String withoutNativeLucenePrefix(String term) {
+    return term.startsWith(SearchConstants.NATIVE_LUCENE_PREFIX)
+        ? term.substring(SearchConstants.NATIVE_LUCENE_PREFIX.length())
+        : term;
+  }
+
   /**
-   * Files matching every Text row and every other condition of an advanced AND search. Each row is
-   * searched across the first {@code maxResults} files, not one page, so the merged workspace
-   * results are paginated only after filtering.
+   * Files matching every Text row and every other condition of an advanced AND search. The Text
+   * rows are searched together across the first {@code maxResults} files, not one page, so the
+   * merged workspace results are paginated only after filtering.
    */
   private List<BaseRecord> getAttachmentsMatchingAllTerms(LuceneSrchCfg config) throws IOException {
     PaginationCriteria<?> page = config.getPaginationCriteria();
@@ -360,19 +365,14 @@ public class FullTextSearcherImpl implements IFullTextSearcher {
     candidates.setSortOrder(page.getSortOrder());
     candidates.setPageNumber(0L);
     candidates.setResultsPerPage(config.getMaxResults());
-    List<Term> textTerms = config.getTermList().get(FieldNames.FIELD_DATA);
+    List<String> textTerms =
+        config.getTermList().get(FieldNames.FIELD_DATA).stream()
+            .map(term -> withoutNativeLucenePrefix(term.text()))
+            .collect(Collectors.toList());
     List<BaseRecord> attachments =
-        new ArrayList<>(getAttachmentList(config, textTerms.get(0).text(), candidates));
-    for (Term textTerm : textTerms.subList(1, textTerms.size())) {
-      if (attachments.isEmpty()) {
-        return attachments;
-      }
-      Set<Long> matchingIds =
-          getAttachmentList(config, textTerm.text(), candidates).stream()
-              .map(BaseRecord::getId)
-              .collect(Collectors.toSet());
-      attachments.removeIf(file -> !matchingIds.contains(file.getId()));
-    }
+        fileSearcher
+            .searchContentsMatchingAll(textTerms, candidates, config.getAuthenticatedUser())
+            .getResults();
     List<Term> metadataTerms =
         config.getAllTerms().stream()
             .filter(term -> !FieldNames.FIELD_DATA.equals(term.field()))
