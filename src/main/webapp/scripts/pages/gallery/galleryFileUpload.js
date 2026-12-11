@@ -2,7 +2,6 @@
 
 var cancelRequested = false;
 var currFileJxQr = null;
-var fileCount = 0;
 var toCancel = [];
 var totalFiles = 0;
 var errorCount = 0;
@@ -27,6 +26,11 @@ function setUpFileUpload(config) {
   // Insertions returned by postDone (e.g. chemistry conversions) that have not settled yet
   var pendingInsertions = [];
   var transfersActive = false;
+  // Outcomes of this uploader's requests until the next stop, which overlapping drops share; the
+  // early reset when every file of the latest selection failed leaves them alone
+  var uploadedCount = 0;
+  var chemistryRejections = 0;
+  var otherFailures = 0;
 
   // Keeps the page blocked until every started insertion settles.
   function finishUploads() {
@@ -93,7 +97,13 @@ function setUpFileUpload(config) {
     formData: formData,
     // at end of all uploads
     stop: function (e) {
-      RS.confirm(RS.msg("legacyjs.gallery.filesUploaded", fileCount), "success", 4000);
+      // the chemistry rejection toasts already say that nothing was added
+      if (uploadedCount > 0 || otherFailures > 0 || chemistryRejections === 0) {
+        RS.confirm(RS.msg("legacyjs.gallery.filesUploaded", uploadedCount), "success", 4000);
+      }
+      uploadedCount = 0;
+      chemistryRejections = 0;
+      otherFailures = 0;
       postStop(e);
       finishUploads();
     },
@@ -104,12 +114,18 @@ function setUpFileUpload(config) {
         progressBar.message(
           RS.msg("legacyjs.gallery.uploaded", result.hasOwnProperty("name") ? result.name : result.fileName)
         );
-        fileCount++;
+        uploadedCount++;
       } else {
+        var chemistryRejected = data.result.chemistryRejected === true;
+        if (chemistryRejected) {
+          chemistryRejections++;
+        } else {
+          otherFailures++;
+        }
         RS.confirm(
           getValidationErrorString(data.result.errorMsg),
           "error",
-          6000
+          chemistryRejected ? 8000 : 6000
         );
         _hideProgressIfAllError(finishUploads);
       }
@@ -120,6 +136,7 @@ function setUpFileUpload(config) {
     },
     // on each fail
     fail: function (e, data) {
+      otherFailures++;
       _hideProgressIfAllError(finishUploads);
       if (data.textStatus === "abort") {
         console.info("File upload cancelled");
@@ -153,7 +170,6 @@ function _hideProgressIfAllError(onAllFailed) {
 
 function _resetFileUploader() {
   cancelRequested = false;
-  fileCount = 0;
   toCancel = [];
   errorCount = 0;
   totalFiles = 0;

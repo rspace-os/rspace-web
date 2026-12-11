@@ -32,6 +32,14 @@ public interface ChemistryProvider {
     return convertToDefaultFormat(chemicalInput);
   }
 
+  /**
+   * As {@link #convertToDefaultFormat(String, String)}, but gives up after a short timeout if the
+   * chemistry service doesn't connect or answer, throwing a {@link ChemistryClientException}.
+   */
+  default String convertToDefaultFormatWithTimeout(String chemicalInput, String inputFormat) {
+    return convertToDefaultFormat(chemicalInput, inputFormat);
+  }
+
   String convert(String chemical, String outputFormat);
 
   /*
@@ -61,15 +69,17 @@ public interface ChemistryProvider {
 
   /* This method could be moved to e.g. RSChemElementManager */
   default String convert(File file) throws IOException {
-    String extension = FilenameUtils.getExtension(file.getName());
-    String chemString;
+    return toChemString(
+        FileUtils.readFileToByteArray(file), FilenameUtils.getExtension(file.getName()));
+  }
+
+  /**
+   * The chemical string stored for a chemistry file's content, as {@link #convert(File)} reads it.
+   */
+  default String toChemString(byte[] content, String extension) {
     if (extension.equalsIgnoreCase("cdx")) {
-      chemString =
-          new String(
-              Base64.encodeBase64(FileUtils.readFileToByteArray(file)), StandardCharsets.UTF_8);
-    } else {
-      chemString = FileUtils.readFileToString(file, StandardCharsets.UTF_8);
+      return new String(Base64.encodeBase64(content), StandardCharsets.UTF_8);
     }
-    return chemString;
+    return new String(content, StandardCharsets.UTF_8);
   }
 }

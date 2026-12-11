@@ -7026,6 +7026,7 @@ export default interface Resources {
       },
       "errors": {
         "accessDenied": "Access denied",
+        "chemistryNotConvertible": "{0} was not added: {1}",
         "extensionChangeNotAllowed": "Cannot update .{0} file with .{1}",
         "fileLocked": "The file is currently locked and can't be updated",
         "folderNotInGallery": "Provided folder id doesn't point to a Gallery folder",
