@@ -1910,6 +1910,14 @@ export default class InventoryBaseRecord
     await this.setEditing(false);
   }
 
+  /**
+   * False while only the thumbnail stands in for the image, so a crop never
+   * starts from the thumbnail and replaces the full image with a smaller one.
+   */
+  get cropSourceReady(): boolean {
+    return this.image !== null;
+  }
+
   get fieldValues(): InventoryBaseRecordEditableFields & InventoryBaseRecordUneditableFields {
     return {
       name: this.name,

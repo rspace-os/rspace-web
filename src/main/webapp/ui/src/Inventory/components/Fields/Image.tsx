@@ -18,7 +18,11 @@ function Image<
     image: BlobUrl | null;
     newBase64Image: string | null;
   },
-  FieldOwner extends HasEditableFields<Fields> & { uploadGuard(): () => boolean; imageLoading?: boolean },
+  FieldOwner extends HasEditableFields<Fields> & {
+    uploadGuard(): () => boolean;
+    imageLoading?: boolean;
+    cropSourceReady?: boolean;
+  },
 >({ fieldOwner, alt }: { fieldOwner: FieldOwner; alt: string }): React.ReactNode {
   const { t } = useTranslation("inventory");
   const { search } = useContext(SearchContext);
@@ -67,6 +71,7 @@ function Image<
               })();
             }}
             uploadGuard={() => fieldOwner.uploadGuard()}
+            cropDisabled={fieldOwner.cropSourceReady === false}
             imageAsObjectURL={value}
             disabled={disabled}
             height={150}
