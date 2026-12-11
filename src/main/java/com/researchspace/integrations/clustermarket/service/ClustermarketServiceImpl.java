@@ -11,18 +11,20 @@ import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
-import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.concurrent.CompletionService;
+import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CancellationException;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executor;
-import java.util.concurrent.ExecutorCompletionService;
-import java.util.concurrent.Future;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BiFunction;
@@ -32,7 +34,9 @@ import java.util.stream.Collectors;
 import lombok.SneakyThrows;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 import org.springframework.stereotype.Service;
+import org.springframework.web.client.ResourceAccessException;
 
 /**
  * Fetches Clustermarket bookings and equipment, caching them in the database.
@@ -100,13 +104,13 @@ public class ClustermarketServiceImpl implements ClustermarketService {
             .collect(Collectors.toMap(ClustermarketData::getId, Function.identity()));
     List<JsonNode> resultsJson =
         dbResults.values().stream().map(this::toJsonNode).collect(Collectors.toList());
-    Set<Long> unmatchedIDs = new LinkedHashSet<>(longIDs);
-    unmatchedIDs.removeAll(dbResults.keySet());
+    List<Long> unmatchedIDs =
+        longIDs.stream().filter(id -> !dbResults.containsKey(id)).collect(Collectors.toList());
     if (unmatchedIDs.isEmpty()) {
       return resultsJson;
     }
     String accessToken = client.storedAccessToken(user);
-    FetchResult fetched = fetchAll(remoteCall, unmatchedIDs, accessToken);
+    FetchResult fetched = fetchAll(remoteCall, new LinkedHashSet<>(unmatchedIDs), accessToken);
     if (!fetched.rows.isEmpty()) {
       List<T> rows = new ArrayList<>();
       fetched.rows.forEach((id, json) -> rows.add(toRow.apply(id, json.toString())));
@@ -118,41 +122,72 @@ public class ClustermarketServiceImpl implements ClustermarketService {
     if (fetched.failure != null) {
       throw new RuntimeException(fetched.failure);
     }
-    resultsJson.addAll(fetched.rows.values());
+    // misses in request order, a repeated id repeated, as before the fetch ran in parallel
+    unmatchedIDs.forEach(id -> resultsJson.add(fetched.rows.get(id)));
     return resultsJson;
   }
 
   private static final class FetchResult {
-    /** Fetched rows in request order. */
-    private final Map<Long, JsonNode> rows = new LinkedHashMap<>();
+    private final Map<Long, JsonNode> rows = new HashMap<>();
 
     private Throwable failure;
+    private boolean stopSubmitting;
     private RejectedExecutionException rejection;
   }
 
-  private record Fetched(Long id, JsonNode json) {}
+  /**
+   * One HTTP call. Whether it completes, fails or is cancelled (also when the executor shuts down
+   * with it queued), it puts itself on the request's {@code completed} queue, so the request thread
+   * never waits for a call that will not run.
+   */
+  private static final class Fetch extends FutureTask<JsonNode> {
+    private final Long id;
+    private final BlockingQueue<Fetch> completed;
+
+    private Fetch(Long id, Callable<JsonNode> call, BlockingQueue<Fetch> completed) {
+      super(call);
+      this.id = id;
+      this.completed = completed;
+    }
+
+    @Override
+    protected void done() {
+      completed.add(this);
+    }
+  }
 
   /**
    * Runs at most {@link #MAX_POOL_SIZE} of this request's calls at once, submitting the next id as
-   * each one completes, so a large request never fills the shared queue with its own tasks. After
-   * the first failure no more ids are submitted; the calls already running are awaited.
+   * each one completes, so a large request never fills the shared queue with its own tasks. A call
+   * that fails with an HTTP error status does not stop the others: every id is attempted. After a
+   * transport failure (connection refused, connect or read timeout) or a cancelled call no more ids
+   * are submitted, and the calls already running are awaited.
    */
   private FetchResult fetchAll(
       BiFunction<String, String, JsonNode> remoteCall, Set<Long> ids, String accessToken) {
     FetchResult result = new FetchResult();
-    CompletionService<Fetched> completion = new ExecutorCompletionService<>(httpExecutor);
-    Set<Future<Fetched>> outstanding = new HashSet<>();
+    BlockingQueue<Fetch> completed = new LinkedBlockingQueue<>();
+    Set<Fetch> outstanding = new HashSet<>();
     Iterator<Long> next = ids.iterator();
     try {
-      while (outstanding.size() < MAX_POOL_SIZE && next.hasNext()) {
-        outstanding.add(submit(completion, remoteCall, next.next(), accessToken));
-      }
-      while (!outstanding.isEmpty()) {
-        Future<Fetched> done = completion.take();
-        outstanding.remove(done);
-        collect(done, result);
-        if (result.failure == null && next.hasNext()) {
-          outstanding.add(submit(completion, remoteCall, next.next(), accessToken));
+      while (true) {
+        while (outstanding.size() < MAX_POOL_SIZE && !result.stopSubmitting && next.hasNext()) {
+          Long id = next.next();
+          Fetch fetch = new Fetch(id, () -> fetchOne(remoteCall, id, accessToken), completed);
+          outstanding.add(fetch);
+          try {
+            httpExecutor.execute(fetch);
+          } catch (RejectedExecutionException e) {
+            outstanding.remove(fetch);
+            throw e;
+          }
+        }
+        if (outstanding.isEmpty()) {
+          break;
+        }
+        Fetch done = completed.take();
+        if (outstanding.remove(done)) {
+          collect(done, result);
         }
       }
     } catch (RejectedExecutionException e) {
@@ -169,34 +204,53 @@ public class ClustermarketServiceImpl implements ClustermarketService {
     return result;
   }
 
-  private Future<Fetched> submit(
-      CompletionService<Fetched> completion,
-      BiFunction<String, String, JsonNode> remoteCall,
-      Long id,
-      String accessToken) {
-    return completion.submit(() -> new Fetched(id, remoteCall.apply("" + id, accessToken)));
+  private static JsonNode fetchOne(
+      BiFunction<String, String, JsonNode> remoteCall, Long id, String accessToken) {
+    JsonNode json = remoteCall.apply("" + id, accessToken);
+    if (json == null) {
+      throw new IllegalStateException("Clustermarket returned an empty response for id " + id);
+    }
+    return json;
   }
 
-  private void collect(Future<Fetched> done, FetchResult result) throws InterruptedException {
+  /** Records a completed call; {@code done} must be done, so this never blocks. */
+  private static void collect(Fetch done, FetchResult result) {
     try {
-      Fetched fetched = done.get();
-      result.rows.put(fetched.id(), fetched.json());
+      result.rows.put(done.id, done.get());
     } catch (ExecutionException e) {
+      Throwable cause = e.getCause();
+      if (cause instanceof ResourceAccessException) {
+        result.stopSubmitting = true;
+      }
       if (result.failure == null) {
-        result.failure = e.getCause();
+        result.failure = cause;
+      }
+    } catch (CancellationException e) {
+      result.stopSubmitting = true;
+      if (result.failure == null) {
+        result.failure = e;
+      }
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+      if (result.failure == null) {
+        result.failure = e;
       }
     }
   }
 
-  /** Cancels unfinished calls and keeps the results of those that already completed. */
-  private void cancelAndCollect(Set<Future<Fetched>> outstanding, FetchResult result) {
-    for (Future<Fetched> future : outstanding) {
-      if (!future.cancel(true) && future.isDone()) {
-        try {
-          collect(future, result);
-        } catch (InterruptedException e) {
-          Thread.currentThread().interrupt();
+  /**
+   * Cancels unfinished calls, removing queued ones from the executor so they free their queue slot
+   * at once, and keeps the results of calls that already completed. A call already in a socket read
+   * is interrupted, but may run until its response or read timeout.
+   */
+  private void cancelAndCollect(Set<Fetch> outstanding, FetchResult result) {
+    for (Fetch fetch : outstanding) {
+      if (fetch.cancel(true)) {
+        if (httpExecutor instanceof ThreadPoolTaskExecutor pool) {
+          pool.getThreadPoolExecutor().remove(fetch);
         }
+      } else {
+        collect(fetch, result);
       }
     }
   }

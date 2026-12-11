@@ -83,9 +83,7 @@ class ClustermarketServiceIT extends RealTransactionSpringTestBase {
 
   @Test
   void noConnectionHeldDuringFetch() throws Exception {
-    Set<Thread> beforeWarmUp = httpThreads();
     clustermarketService.getBookingDetails(ids(101, 110), user);
-    int coldThreads = newThreads(beforeWarmUp).size();
     int baseline = activeConnections();
     Set<Thread> warm = httpThreads();
     stub.hold(10);
@@ -93,14 +91,8 @@ class ClustermarketServiceIT extends RealTransactionSpringTestBase {
         callers.submit(() -> clustermarketService.getBookingDetails(ids(1, 10), user));
     try {
       assertTrue(stub.entered.await(10, SECONDS));
-      int during = activeConnections();
-      int warmThreads = newThreads(warm).size();
-      System.out.printf(
-          "MEASURE noConnectionHeldDuringFetch: active connections baseline=%d during=%d;"
-              + " new %s threads cold=%d warm=%d%n",
-          baseline, during, HTTP_THREAD_PREFIX, coldThreads, warmThreads);
-      assertEquals(baseline, during);
-      assertEquals(0, warmThreads);
+      assertEquals(baseline, activeConnections());
+      assertEquals(0, newThreads(warm).size());
     } finally {
       stub.release();
     }

@@ -43,6 +43,7 @@ export default function ErrorView({
         !errorMessage.includes("invalid_grant") &&
         t("integrationErrors.tryAgainLater")}
       {errorReason === ErrorReason.UNKNOWN && t("integrationErrors.unknownRelogin")}
+      {errorReason === ErrorReason.Busy && errorMessage}
     </Alert>
   );
 }
