@@ -248,10 +248,13 @@ We also have to ensure the proxy module is enabled
     
     sudo a2enmod proxy && sudo a2enmod headers &&  sudo a2enmod remoteip && sudo a2enmod ssl
 
-and the HTTP/2 and compression modules. We recommend the event MPM, which is Ubuntu's default; the worker MPM also supports HTTP/2. Do not use the prefork MPM: Apache's HTTP/2 module does not support it and stays inactive under it, logging a warning, so clients keep using HTTP/1.1. If this server runs only RSpace and uses prefork, switch to the event MPM:
+and the HTTP/2 and compression modules. Every installation that uses the TLS vhost above needs them; without them Apache rejects `H2Push` and the compression directives and does not start:
+
+    sudo a2enmod http2 deflate brotli filter
+
+We recommend the event MPM, which is Ubuntu's default; the worker MPM also supports HTTP/2. Do not use the prefork MPM: Apache's HTTP/2 module does not support it and stays inactive under it, logging a warning, so clients keep using HTTP/1.1. If this server runs only RSpace and uses prefork, also switch to the event MPM:
 
     sudo a2dismod mpm_prefork; sudo a2enmod mpm_event
-    sudo a2enmod http2 deflate brotli filter
 
 Check the active MPM with `apachectl -V | grep -i mpm`. Do not install `libapache2-mod-php` on the RSpace server: it forces the prefork MPM. If other sites on this server need prefork, check them before switching.
 
