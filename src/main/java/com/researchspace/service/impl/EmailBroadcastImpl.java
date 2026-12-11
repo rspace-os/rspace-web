@@ -24,6 +24,7 @@ import jakarta.mail.internet.MailDateFormat;
 import jakarta.mail.internet.MimeBodyPart;
 import jakarta.mail.internet.MimeMessage;
 import jakarta.mail.internet.MimeMultipart;
+import java.io.IOException;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Date;
@@ -217,6 +218,11 @@ public class EmailBroadcastImpl implements EmailBroadcast {
         sendMailToAddresses(config);
         log.info("Message [{}] sent", id);
       } catch (AuthenticationFailedException e) {
+        if (causedByIoFailure(e)) {
+          // e.g. the server stalled during AUTH; the credentials were not rejected
+          emailErrorLog.warn("{}:{} - {}. Retrying", GENERAL_FAILURE_PREFIX, id, e.getMessage());
+          throw new MessagingException(e.getMessage(), e);
+        }
         emailErrorLog.error(
             "{}:{} -  {}. Not retrying", AUTHENTICATION_FAILURE_PREFIX, id, e.getMessage());
         throw e;
@@ -228,6 +234,15 @@ public class EmailBroadcastImpl implements EmailBroadcast {
         throw e2;
       }
     }
+  }
+
+  private static boolean causedByIoFailure(Throwable e) {
+    for (Throwable cause = e.getCause(); cause != null; cause = cause.getCause()) {
+      if (cause instanceof IOException) {
+        return true;
+      }
+    }
+    return false;
   }
 
   private void logEmailSendStart(String txt, String id) {
@@ -242,13 +257,26 @@ public class EmailBroadcastImpl implements EmailBroadcast {
     Session session = createSession(props);
 
     MimeMessage message = new MimeMessage(session);
-    try (Transport transport = configureMailTransport(session)) {
+    Transport transport = configureMailTransport(session);
+    try {
       setMessageContent(emailConfig, message);
       transport.sendMessage(message, message.getAllRecipients());
+    } finally {
+      closeTransport(transport);
     }
   }
 
-  private Transport configureMailTransport(Session session) throws MessagingException {
+  // A failed QUIT must not reach the retry, which would resend a message the server accepted.
+  private void closeTransport(Transport transport) {
+    try {
+      transport.close();
+    } catch (MessagingException e) {
+      log.warn("Could not close the SMTP connection cleanly: {}", e.getMessage());
+    }
+  }
+
+  // package-scoped for overriding in tests
+  Transport configureMailTransport(Session session) throws MessagingException {
     Transport transport = session.getTransport("smtp");
     transport.connect(emailHost, Integer.parseInt(port), emailAccount, password);
     return transport;

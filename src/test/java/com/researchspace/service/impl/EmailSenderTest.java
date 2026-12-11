@@ -4,6 +4,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
@@ -14,8 +17,12 @@ import io.github.resilience4j.ratelimiter.RateLimiterConfig;
 import io.github.resilience4j.ratelimiter.RequestNotPermitted;
 import io.github.resilience4j.retry.RetryConfig;
 import jakarta.mail.AuthenticationFailedException;
+import jakarta.mail.Message;
 import jakarta.mail.MessagingException;
 import jakarta.mail.SendFailedException;
+import jakarta.mail.Session;
+import jakarta.mail.Transport;
+import java.net.SocketTimeoutException;
 import java.time.Duration;
 import java.util.List;
 import java.util.stream.IntStream;
@@ -25,6 +32,7 @@ import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.slf4j.Logger;
+import org.springframework.test.util.ReflectionTestUtils;
 
 @ExtendWith(MockitoExtension.class)
 public class EmailSenderTest {
@@ -59,6 +67,50 @@ public class EmailSenderTest {
     // log error once, no retries
     Mockito.verify(logger, Mockito.times(1))
         .error(Mockito.anyString(), Mockito.anyString(), Mockito.any(), Mockito.any());
+  }
+
+  @Test
+  public void authTimeoutIsRetried() {
+    // Angus wraps a read timeout during AUTH in an AuthenticationFailedException
+    AuthenticationFailedException authTimeout =
+        new AuthenticationFailedException(
+            "", new MessagingException("Exception reading response", new SocketTimeoutException()));
+    FailingSenderStub emailSender = new FailingSenderStub(authTimeout);
+    emailSender.setErrorLog(logger);
+    emailSender.setRetryDelayMillis(RETRY_MILLIS);
+    emailSender.init();
+
+    emailSender.sendEmail(anyHtmlBody(), List.of("user@example.com"), new MessageOrRequest());
+
+    assertEquals(3, emailSender.attempts);
+  }
+
+  @Test
+  public void failedQuitAfterSendIsNotRetried() throws MessagingException {
+    Transport transport = mock(Transport.class);
+    doThrow(new MessagingException("QUIT timed out", new SocketTimeoutException()))
+        .when(transport)
+        .close();
+    EmailBroadcastImpl emailSender =
+        new EmailBroadcastImpl(5, 25) {
+          @Override
+          Transport configureMailTransport(Session session) {
+            return transport;
+          }
+        };
+    ReflectionTestUtils.setField(emailSender, "from", "rspace@example.com");
+    ReflectionTestUtils.setField(emailSender, "replyTo", "rspace@example.com");
+    ReflectionTestUtils.setField(emailSender, "port", "587");
+    ReflectionTestUtils.setField(emailSender, "emailAccount", "account");
+    ReflectionTestUtils.setField(emailSender, "password", "secret");
+    ReflectionTestUtils.setField(emailSender, "emailHost", "smtp.example.com");
+    emailSender.setErrorLog(logger);
+    emailSender.setRetryDelayMillis(RETRY_MILLIS);
+    emailSender.init();
+
+    emailSender.sendEmail(anyHtmlBody(), List.of("user@example.com"), null);
+
+    verify(transport, times(1)).sendMessage(any(Message.class), any());
   }
 
   @Test
@@ -111,6 +163,7 @@ public class EmailSenderTest {
 
   static class FailingSenderStub extends EmailBroadcastImpl {
     private final MessagingException failure;
+    int attempts;
 
     FailingSenderStub(MessagingException failure) {
       super(5, 25);
@@ -119,6 +172,7 @@ public class EmailSenderTest {
 
     @Override
     protected void sendMailToAddresses(EmailConfig config) throws MessagingException {
+      attempts++;
       throw failure;
     }
   }
