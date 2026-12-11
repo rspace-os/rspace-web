@@ -231,6 +231,7 @@ final class DataUriExtractor {
         .and(Sanitizers.FORMATTING)
         .and(Sanitizers.TABLES)
         .and(Sanitizers.IMAGES)
+        .and(Sanitizers.LINKS)
         .and(Sanitizers.STYLES)
         .and(convertedDocumentElements);
   }

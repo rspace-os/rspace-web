@@ -101,7 +101,7 @@ public class WordHTML2RspaceTest extends SpringTransactionalTest {
     HTMLContentProvider provider = new HTMLContentProvider(word2rspaceFolder, wordHtml);
 
     assertThrows(
-        IllegalArgumentException.class,
+        WordReplacementRefusedException.class,
         () -> creator.replace(target.getId(), provider, "different.docx", user));
   }
 

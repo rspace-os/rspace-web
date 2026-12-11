@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -142,17 +143,17 @@ class DataUriExtractorTest {
         StandardCharsets.UTF_8);
 
     var error =
-        assertThrows(
-            java.io.IOException.class, () -> new DataUriExtractor().extract(html, directory));
+        assertThrows(IOException.class, () -> new DataUriExtractor().extract(html, directory));
     assertEquals("conversion.input-invalid", error.getMessage());
   }
 
   @Test
-  void removesExternalLinksAndUnsafeCss() throws Exception {
+  void keepsWebLinksAndRemovesUnsafeLinksAndCss() throws Exception {
     Path html = directory.resolve("input.html");
     Files.writeString(
         html,
-        "<html><body><a href='https://example.test'>link</a>"
+        "<html><body><a href='https://example.test/paper'>the paper</a>"
+            + "<a href='javascript:alert(1)'>script</a>"
             + "<p style=\"color:red;background-image:url(https://example.test/a)\">text</p>"
             + "<iframe src='https://example.test'></iframe></body></html>",
         StandardCharsets.UTF_8);
@@ -160,7 +161,9 @@ class DataUriExtractorTest {
     new DataUriExtractor().extract(html, directory);
 
     String converted = Files.readString(html);
-    assertFalse(converted.contains("href="));
+    assertTrue(converted.contains("href=\"https://example.test/paper\""));
+    assertTrue(converted.contains("rel=\"nofollow\""));
+    assertFalse(converted.contains("javascript:"));
     assertFalse(converted.contains("iframe"));
     assertFalse(converted.contains("background-image"));
     assertTrue(converted.contains("color:red"));

@@ -155,7 +155,7 @@ public class DocumentImporterFromWord2HTML implements RSpaceDocumentCreator {
         user,
         messages.getMessage("workspace.word.import.updateAction"));
     if (!document.isBasicDocument()) {
-      throw new IllegalArgumentException(
+      throw new WordReplacementRefusedException(
           messages.getMessage("workspace.word.import.basicDocumentRequired"));
     }
     if (document.isSigned()
@@ -163,7 +163,7 @@ public class DocumentImporterFromWord2HTML implements RSpaceDocumentCreator {
         || document.isDeletedForUser(user)
         || document.isDeletedForUser(document.getOwner())
         || !document.isEditable()) {
-      throw new IllegalArgumentException(
+      throw new WordReplacementRefusedException(
           messages.getMessage("workspace.word.import.targetNotEditable"));
     }
     Document html = Jsoup.parse(provider.getTextFieldSource(), null, "");
