@@ -21,11 +21,19 @@ import com.researchspace.integrations.clustermarket.model.ClustermarketBooking;
 import com.researchspace.integrations.clustermarket.model.ClustermarketEquipment;
 import com.researchspace.model.User;
 import com.researchspace.testutils.TestFactory;
+import java.net.SocketTimeoutException;
 import java.sql.SQLIntegrityConstraintViolationException;
 import java.sql.SQLTransactionRollbackException;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.CancellationException;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executor;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -42,6 +50,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 import org.springframework.web.client.HttpClientErrorException;
+import org.springframework.web.client.ResourceAccessException;
 
 @ExtendWith(MockitoExtension.class)
 class ClustermarketServiceTest {
@@ -290,12 +299,13 @@ class ClustermarketServiceTest {
 
       assertInstanceOf(RejectedExecutionException.class, thrown.getCause());
       verify(cacheManager, never()).saveBookings(any());
+      // the cancelled call for id 1 left the queue while the other task still holds the thread
+      assertTrue(executor.getThreadPoolExecutor().getQueue().isEmpty());
     } finally {
       release.countDown();
       executor.getThreadPoolExecutor().shutdown();
     }
     assertTrue(executor.getThreadPoolExecutor().awaitTermination(10, TimeUnit.SECONDS));
-    // the queued call for id 1 was cancelled, so it did nothing once the thread was free
     verify(client, never()).getBookingDetails(anyString(), any());
   }
 
@@ -319,6 +329,131 @@ class ClustermarketServiceTest {
 
     assertEquals(List.of(List.of(booking(4))), savedBookings(1));
     verify(client, never()).getBookingDetails(eq("5"), any());
+  }
+
+  @Test
+  void executorShutdownWithQueuedCallEndsTheRequest() throws Exception {
+    ThreadPoolTaskExecutor executor = executor(1, 10);
+    CountDownLatch otherRequestBlocked = new CountDownLatch(1);
+    CountDownLatch release = new CountDownLatch(1);
+    ExecutorService caller = Executors.newSingleThreadExecutor();
+    try {
+      executor.execute(
+          () -> {
+            otherRequestBlocked.countDown();
+            awaitQuietly(release);
+          });
+      assertTrue(otherRequestBlocked.await(10, TimeUnit.SECONDS));
+      service = new ClustermarketServiceImpl(client, cacheManager, executor);
+      when(cacheManager.findBookings(List.of(1L))).thenReturn(List.of());
+      when(client.storedAccessToken(user)).thenReturn(TOKEN);
+      Future<List<JsonNode>> request = caller.submit(() -> service.getBookingDetails(ids(1), user));
+      long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+      while (executor.getThreadPoolExecutor().getQueue().isEmpty()) {
+        assertTrue(System.nanoTime() < deadline, "call for id 1 was never queued");
+        Thread.sleep(10);
+      }
+
+      executor.shutdown();
+
+      ExecutionException thrown =
+          assertThrows(ExecutionException.class, () -> request.get(10, TimeUnit.SECONDS));
+      assertInstanceOf(CancellationException.class, thrown.getCause().getCause());
+      verify(client, never()).getBookingDetails(anyString(), any());
+      verify(cacheManager, never()).saveBookings(any());
+    } finally {
+      release.countDown();
+      executor.shutdown();
+      caller.shutdownNow();
+    }
+  }
+
+  @Test
+  void httpErrorForOneIdStillFetchesEveryOtherId() {
+    long[] idValues = LongStream.rangeClosed(1, 12).toArray();
+    when(cacheManager.findBookings(LongStream.of(idValues).boxed().collect(Collectors.toList())))
+        .thenReturn(List.of());
+    when(client.storedAccessToken(user)).thenReturn(TOKEN);
+    HttpClientErrorException notFound = new HttpClientErrorException(HttpStatus.NOT_FOUND);
+    when(client.getBookingDetails("1", TOKEN)).thenThrow(notFound);
+    LongStream.rangeClosed(2, 12).forEach(this::stubBookingFetch);
+
+    RuntimeException thrown =
+        assertThrows(RuntimeException.class, () -> service.getBookingDetails(ids(idValues), user));
+
+    assertSame(notFound, thrown.getCause());
+    verify(client).getBookingDetails("11", TOKEN);
+    verify(client).getBookingDetails("12", TOKEN);
+    assertEquals(
+        List.of(
+            LongStream.rangeClosed(2, 12)
+                .mapToObj(ClustermarketServiceTest::booking)
+                .collect(Collectors.toList())),
+        savedBookings(1));
+  }
+
+  @Test
+  void transportFailureStopsSubmittingNewIds() {
+    long[] idValues = LongStream.rangeClosed(1, 12).toArray();
+    when(cacheManager.findBookings(LongStream.of(idValues).boxed().collect(Collectors.toList())))
+        .thenReturn(List.of());
+    when(client.storedAccessToken(user)).thenReturn(TOKEN);
+    ResourceAccessException timeout =
+        new ResourceAccessException("Read timed out", new SocketTimeoutException("Read timed out"));
+    when(client.getBookingDetails("1", TOKEN)).thenThrow(timeout);
+    LongStream.rangeClosed(2, 10).forEach(this::stubBookingFetch);
+
+    RuntimeException thrown =
+        assertThrows(RuntimeException.class, () -> service.getBookingDetails(ids(idValues), user));
+
+    assertSame(timeout, thrown.getCause());
+    verify(client, never()).getBookingDetails(eq("11"), any());
+    verify(client, never()).getBookingDetails(eq("12"), any());
+    assertEquals(
+        List.of(
+            LongStream.rangeClosed(2, 10)
+                .mapToObj(ClustermarketServiceTest::booking)
+                .collect(Collectors.toList())),
+        savedBookings(1));
+  }
+
+  @Test
+  void missesReturnInRequestOrderWhateverOrderTheyComplete() {
+    List<Runnable> pending = new ArrayList<>();
+    Executor completesInReverse =
+        command -> {
+          pending.add(command);
+          if (pending.size() == 3) {
+            Collections.reverse(pending);
+            pending.forEach(Runnable::run);
+          }
+        };
+    service = new ClustermarketServiceImpl(client, cacheManager, completesInReverse);
+    when(cacheManager.findBookings(List.of(3L, 1L, 2L, 1L))).thenReturn(List.of());
+    when(client.storedAccessToken(user)).thenReturn(TOKEN);
+    stubBookingFetch(3);
+    stubBookingFetch(1);
+    stubBookingFetch(2);
+
+    List<JsonNode> results = service.getBookingDetails(ids(3, 1, 2, 1), user);
+
+    assertEquals(List.of(node(3), node(1), node(2), node(1)), results);
+    verify(client, times(1)).getBookingDetails("1", TOKEN);
+    assertEquals(List.of(List.of(booking(1), booking(2), booking(3))), savedBookings(1));
+  }
+
+  @Test
+  void emptyResponseFailsOnlyItsOwnId() {
+    when(cacheManager.findBookings(List.of(4L, 5L))).thenReturn(List.of());
+    when(client.storedAccessToken(user)).thenReturn(TOKEN);
+    stubBookingFetch(4);
+    when(client.getBookingDetails("5", TOKEN)).thenReturn(null);
+
+    RuntimeException thrown =
+        assertThrows(RuntimeException.class, () -> service.getBookingDetails(ids(4, 5), user));
+
+    assertInstanceOf(IllegalStateException.class, thrown.getCause());
+    assertEquals(List.of(List.of(booking(4))), savedBookings(1));
   }
 
   @Test
