@@ -92,6 +92,7 @@ function _removeSelections() {
 const SESSION_PROBLEM_TYPES = [
   "https://researchspace.com/problems/session-ended",
   "https://researchspace.com/problems/editor-account-changed",
+  "https://researchspace.com/problems/edit-lock-missing",
 ];
 
 // Requests whose failures go through handleEditorSessionExpiry. They list RFC 9457 problem

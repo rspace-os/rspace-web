@@ -24,7 +24,9 @@ public enum SessionProblem {
   /** The request has no authenticated session. */
   SESSION_ENDED("session-ended", "Session ended"),
   /** The signed-in account is not the one that opened the editor. */
-  EDITOR_ACCOUNT_CHANGED("editor-account-changed", "Signed in as a different user");
+  EDITOR_ACCOUNT_CHANGED("editor-account-changed", "Signed in as a different user"),
+  /** The session does not hold the edit lock, for example after signing in again. */
+  EDIT_LOCK_MISSING("edit-lock-missing", "Edit lock not held");
 
   private static final HttpStatus STATUS = HttpStatus.FORBIDDEN;
 
