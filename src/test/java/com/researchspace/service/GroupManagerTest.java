@@ -815,6 +815,33 @@ public class GroupManagerTest extends SpringTransactionalTest {
     assertAdminRead(labAdmin, false, memberDoc);
   }
 
+  @Test
+  public void viewAllLabAdminCanReadFormerPiAfterPiSwap() throws Exception {
+    // RSDEV-1408: view-all never covers a PI, so the grant must follow them back to member
+    User pi = createAndSaveAPi();
+    User labAdmin = createAndSaveRandomUser();
+    User newPi = createAndSaveAPi();
+    initialiseContentWithEmptyContent(pi, labAdmin, newPi);
+    Group grp = createGroup(getRandomAlphabeticString("grp"), pi);
+    grpMgr.addMembersToGroup(
+        grp.getId(),
+        Arrays.asList(pi, labAdmin, newPi),
+        pi.getUsername(),
+        labAdmin.getUsername(),
+        pi);
+    logoutAndLoginAs(pi);
+    StructuredDocument piDoc = createBasicDocumentInRootFolderWithText(pi, "any");
+    grpMgr.authorizeLabAdminToViewAll(labAdmin.getId(), pi, grp.getId(), true);
+    assertAdminRead(labAdmin, false, piDoc);
+
+    User sysadmin = logoutAndLoginAsSysAdmin();
+    grpMgr.setNewPi(grp.getId(), newPi.getId(), sysadmin);
+
+    assertEquals(
+        RoleInGroup.DEFAULT, grpMgr.getGroup(grp.getId()).getUserGroupForUser(pi).getRoleInGroup());
+    assertAdminRead(labAdmin, true, piDoc);
+  }
+
   // RSPAC-1113
   @Test
   public void groupAdminCanSeeUserFolderAfterRemovingUserFromOneOfTwoGroups() {
