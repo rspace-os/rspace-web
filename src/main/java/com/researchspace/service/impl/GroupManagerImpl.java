@@ -154,6 +154,9 @@ public class GroupManagerImpl implements GroupManager {
     group = groupDao.save(group);
     // only add to community if it's not already ina community
     if (group.getCommunityId() != null && isNew) {
+      // Before the membership insert: its foreign-key check takes a shared lock on the community
+      // row, and a later move in the same transaction would upgrade it and can deadlock.
+      communityDao.lockMembershipChanges();
       Community comm = communityDao.get(group.getCommunityId());
       comm.addLabGroup(group);
       communityDao.save(comm);

@@ -25,6 +25,8 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import org.apache.shiro.SecurityUtils;
+import org.apache.shiro.subject.Subject;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -152,6 +154,66 @@ public class CommunityServiceManagerIT extends RealTransactionSpringTestBase {
   }
 
   @Test
+  public void overlappingTransactionsThatCreateAndMoveGroupsBothCommit() throws Exception {
+    User firstPi = createAndSaveUser(getRandomAlphabeticString("pi"), Constants.PI_ROLE);
+    User secondPi = createAndSaveUser(getRandomAlphabeticString("pi"), Constants.PI_ROLE);
+    User admin = createAndSaveUser(getRandomAlphabeticString("admin"), Constants.ADMIN_ROLE);
+    initUsers(firstPi, secondPi, admin);
+    Long firstCommunityId = createAndSaveCommunity(admin, getRandomAlphabeticString("c")).getId();
+    Long secondCommunityId = createAndSaveCommunity(admin, getRandomAlphabeticString("c")).getId();
+    User sysadmin = logoutAndLoginAsSysAdmin();
+    Subject shiroSubject = SecurityUtils.getSubject();
+
+    // As an XML import does: each transaction creates a group, flushes, then moves it. The first
+    // waits briefly for the second creation, which blocks on the first's lock once it is fixed.
+    CountDownLatch firstCreated = new CountDownLatch(1);
+    CountDownLatch secondCreated = new CountDownLatch(1);
+    ExecutorService pool = Executors.newFixedThreadPool(2);
+    try {
+      Future<Long> first =
+          pool.submit(
+              shiroSubject.associateWith(
+                  () ->
+                      createGroupAndMove(
+                          firstPi,
+                          firstCommunityId,
+                          sysadmin,
+                          () -> {
+                            firstCreated.countDown();
+                            awaitQuietly(secondCreated, 5);
+                          })));
+      assertTrue(firstCreated.await(30, TimeUnit.SECONDS));
+      Future<Long> second =
+          pool.submit(
+              shiroSubject.associateWith(
+                  () ->
+                      createGroupAndMove(
+                          secondPi, secondCommunityId, sysadmin, secondCreated::countDown)));
+
+      assertEquals(
+          firstCommunityId, grpMgr.getGroup(first.get(60, TimeUnit.SECONDS)).getCommunityId());
+      assertEquals(
+          secondCommunityId, grpMgr.getGroup(second.get(60, TimeUnit.SECONDS)).getCommunityId());
+    } finally {
+      pool.shutdownNow();
+    }
+  }
+
+  private Long createGroupAndMove(User pi, Long communityId, User subject, Runnable afterCreate) {
+    return new TransactionTemplate(getTxMger())
+        .execute(
+            tx -> {
+              Group grp = new Group(getRandomAlphabeticString("grp"), pi);
+              grp.setDisplayName(grp.getUniqueName());
+              grp = grpMgr.saveGroup(grp, pi);
+              sessionFactory.getCurrentSession().flush();
+              afterCreate.run();
+              communityMgr.addGroupToCommunity(grp.getId(), communityId, subject);
+              return grp.getId();
+            });
+  }
+
+  @Test
   public void communityListReadBeforeTheRemovalCommitsIsNotCachedAfterIt() throws Exception {
     TestGroup testGroup = createTestGroup(0);
     User admin = createAndSaveUser(getRandomAlphabeticString("admin"), Constants.ADMIN_ROLE);
@@ -193,8 +255,12 @@ public class CommunityServiceManagerIT extends RealTransactionSpringTestBase {
   }
 
   private static void awaitQuietly(CountDownLatch latch) {
+    awaitQuietly(latch, 30);
+  }
+
+  private static void awaitQuietly(CountDownLatch latch, int seconds) {
     try {
-      latch.await(30, TimeUnit.SECONDS);
+      latch.await(seconds, TimeUnit.SECONDS);
     } catch (InterruptedException e) {
       Thread.currentThread().interrupt();
     }
