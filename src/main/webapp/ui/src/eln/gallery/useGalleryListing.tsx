@@ -965,6 +965,15 @@ export function asWritableS3Filestore(candidate: GalleryFile | undefined): Files
     : null;
 }
 
+/** A listing failure that has already raised its own alert. */
+class AlreadyReportedError extends Error {}
+
+/**
+ * How many times paging to a linked item starts over because the folder
+ * changed between pages, before the load gives up.
+ */
+const MAX_PAGING_ATTEMPTS = 3;
+
 /**
  * Hook that gets a listing of Gallery files, for displaying in the UI.
  */
@@ -1697,36 +1706,52 @@ export function useGalleryListing({
               throw new Error(exceptionMessage);
             });
         }
+        const rows =
+          typeof target === "undefined"
+            ? null
+            : Parsers.objectPath(["data", "items", "results"], data).flatMap(Parsers.isArray).orElse(null);
+        if (typeof target !== "undefined" && rows === null) throw new Error(t("listing.alerts.processFailed"));
         const files = parseGalleryFiles(data, token, p);
-        if (typeof target !== "undefined") {
-          const rows = Parsers.objectPath(["data", "items", "results"], data).flatMap(Parsers.isArray).orElse(null);
-          if (rows === null || rows.length !== files.length) throw new Error(t("listing.alerts.processFailed"));
-        }
+        // parseGalleryFiles has already alerted about the rows it could not parse
+        if (rows !== null && rows.length !== files.length) throw new AlreadyReportedError();
         return { data, files };
       };
-
-      const { data, files: firstFiles } = await fetchPage(0);
-      if (superseded()) return;
-      const pageCount = Parsers.objectPath(["data", "items", "totalPages"], data).flatMap(Parsers.isNumber).orElse(1);
-      const files = [...firstFiles];
-      let lastPage = 0;
+      const totalHitsOf = (data: unknown) =>
+        Parsers.objectPath(["data", "items", "totalHits"], data).flatMap(Parsers.isNumber).orElse(null);
 
       /*
        * One sequential request per page, so a target deep in a large folder
        * delays the first render; a request for the page containing an id
-       * would avoid that.
+       * would avoid that. If the folder's hit count changes between pages, a
+       * row may have moved across an already-loaded page boundary, so paging
+       * starts over rather than report the target as missing.
        */
-      if (typeof target !== "undefined") {
-        let found = files.some(({ id }) => id === target);
+      const loadPages = async () => {
+        const { data, files: firstFiles } = await fetchPage(0);
+        if (superseded()) return null;
+        const pageCount = Parsers.objectPath(["data", "items", "totalPages"], data).flatMap(Parsers.isNumber).orElse(1);
+        const files = [...firstFiles];
+        let lastPage = 0;
+        let found = typeof target === "undefined" || files.some(({ id }) => id === target);
         while (!found && lastPage + 1 < pageCount) {
           lastPage++;
-          const { files: nextFiles } = await fetchPage(lastPage);
-          if (superseded()) return;
+          const { data: nextData, files: nextFiles } = await fetchPage(lastPage);
+          if (superseded()) return null;
+          if (totalHitsOf(nextData) !== totalHitsOf(data)) return "changed" as const;
           found = nextFiles.some(({ id }) => id === target);
           files.push(...nextFiles);
         }
-        setTargetNotListed(!found);
+        return { data, files, pageCount, lastPage, found };
+      };
+
+      let loaded = await loadPages();
+      for (let attempt = 1; loaded === "changed" && attempt < MAX_PAGING_ATTEMPTS; attempt++) {
+        loaded = await loadPages();
       }
+      if (loaded === null) return;
+      if (loaded === "changed") throw new Error(t("errors.tryRefreshing"));
+      const { data, files, pageCount, lastPage, found } = loaded;
+      if (typeof target !== "undefined") setTargetNotListed(!found);
 
       setParentId(
         Parsers.isObject(data)
@@ -1746,8 +1771,9 @@ export function useGalleryListing({
       clearAndSetGalleryListing(files);
     } catch (e) {
       if (superseded()) return;
-      console.error(e);
       setErrorState(true);
+      if (e instanceof AlreadyReportedError) return;
+      console.error(e);
       if (e instanceof Error) {
         addAlert(
           mkAlert({
