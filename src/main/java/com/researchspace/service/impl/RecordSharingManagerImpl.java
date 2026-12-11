@@ -51,6 +51,7 @@ import com.researchspace.model.record.BaseRecord.SharedStatus;
 import com.researchspace.model.record.Folder;
 import com.researchspace.model.record.IRecordFactory;
 import com.researchspace.model.record.IllegalAddChildOperation;
+import com.researchspace.model.record.Notebook;
 import com.researchspace.model.record.ObjectToIdPropertyTransformer;
 import com.researchspace.model.record.RSPath;
 import com.researchspace.model.record.Record;
@@ -1002,6 +1003,17 @@ public class RecordSharingManagerImpl implements RecordSharingManager {
 
     // probably best to put entries at front of list, so these are deleted first.
     otherItemsToUnshare.addAll(originalItemsToUnshare);
+    // looked up before any ACL change: an entry keeps the access its notebooks still share
+    List<RecordGroupSharing> keptNotebookShares = new ArrayList<>();
+    if (toUnshareWith.isUser()
+        && !toUnshareWith.asUser().hasRole(Role.ANONYMOUS_ROLE)
+        && !docOrNotebook.isNotebook()) {
+      for (Notebook notebook : docOrNotebook.getParentNotebooks()) {
+        groupshareRecordDao
+            .findByRecordAndUserOrGroup(toUnshareWith.getId(), notebook.getId())
+            .ifPresent(keptNotebookShares::add);
+      }
+    }
     for (BaseRecord toUnshare : otherItemsToUnshare) {
       Optional<RecordGroupSharing> rgsToDelete =
           groupshareRecordDao.findByRecordAndUserOrGroup(toUnshareWith.getId(), toUnshare.getId());
@@ -1086,6 +1098,19 @@ public class RecordSharingManagerImpl implements RecordSharingManager {
       if (own != null) {
         updateACL(entry, List.of(), List.of(toACLElement(toUnshareWith, own)));
       }
+    }
+    // the entry's access entry was also the one its still-shared notebook gave it
+    List<ACLElement> fromNotebooks =
+        keptNotebookShares.stream()
+            .filter(rgs -> rgs.getPermType() != null)
+            .map(
+                rgs ->
+                    new ACLElement(
+                        toUnshareWith.getUniqueName(),
+                        new ConstraintBasedPermission(PermissionDomain.RECORD, rgs.getPermType())))
+            .collect(Collectors.toList());
+    if (!fromNotebooks.isEmpty()) {
+      updateACL(docOrNotebook, List.of(), fromNotebooks);
     }
     return unshared;
   }
