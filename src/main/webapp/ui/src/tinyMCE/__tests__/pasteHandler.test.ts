@@ -320,7 +320,9 @@ describe("tinymceRS_pasteHandler", () => {
     it("claims the paste and inserts the attachment as editor markup in its original position", async () => {
       const html = `before ${copiedPanel("sample.pdf", download("/Streamfile/192"))} after`;
 
-      expect(pasteHandler.processPastedContent("before sample.pdf View Download Info after", html)).toBe(true);
+      expect(pasteHandler.processPastedContent("before sample.pdf View Download Info after", html)).toBe(
+        pasteHandler.PASTE_INSERTED_LATER,
+      );
       expect(harness.$.get).toHaveBeenCalledWith(lookupUrl("192"));
       expect(harness.blockPage).toHaveBeenCalledWith("Copying elements in pasted content...");
 
@@ -343,7 +345,7 @@ describe("tinymceRS_pasteHandler", () => {
       const html =
         copiedPanel("sample.pdf", download("/Streamfile/192")) + copiedPanel("notes.txt", download("/Streamfile/193"));
 
-      expect(pasteHandler.processPastedContent("", html)).toBe(true);
+      expect(pasteHandler.processPastedContent("", html)).toBe(pasteHandler.PASTE_INSERTED_LATER);
       respond("193");
       respond("192");
       const inserted = await insertedContent();
@@ -357,7 +359,7 @@ describe("tinymceRS_pasteHandler", () => {
     it("keeps a pinned revision on the restored attachment", async () => {
       const html = copiedPanel("sample.pdf", download("/Streamfile/192?revision=7"));
 
-      expect(pasteHandler.processPastedContent("", html)).toBe(true);
+      expect(pasteHandler.processPastedContent("", html)).toBe(pasteHandler.PASTE_INSERTED_LATER);
       expect(harness.$.get).toHaveBeenCalledWith(lookupUrl("192", "7"));
       respond("192", "7");
       const inserted = await insertedContent();
@@ -374,7 +376,7 @@ describe("tinymceRS_pasteHandler", () => {
 
       const restoreConsole = silenceConsole(["warn"], ["Could not resolve pasted attachment"]);
 
-      expect(pasteHandler.processPastedContent("", html)).toBe(true);
+      expect(pasteHandler.processPastedContent("", html)).toBe(pasteHandler.PASTE_INSERTED_LATER);
       lookups[lookupUrl("192")].reject({ status: 403 });
       const inserted = await insertedContent();
 
@@ -387,7 +389,7 @@ describe("tinymceRS_pasteHandler", () => {
         copiedPanel("foreign.pdf", "http://other.rspace:8080/Streamfile/192") +
         copiedPanel("unknown.pdf", "/Streamfile/192");
 
-      expect(pasteHandler.processPastedContent("", html)).toBe(true);
+      expect(pasteHandler.processPastedContent("", html)).toBe(pasteHandler.PASTE_INSERTED_LATER);
       const inserted = await insertedContent();
 
       expect(harness.$.get).not.toHaveBeenCalled();
@@ -401,7 +403,9 @@ describe("tinymceRS_pasteHandler", () => {
       pasteRange.setStart(text, 5);
       harness.activeEditor.selection.setRng(pasteRange);
 
-      expect(pasteHandler.processPastedContent("", copiedPanel("sample.pdf", download("/Streamfile/192")))).toBe(true);
+      expect(pasteHandler.processPastedContent("", copiedPanel("sample.pdf", download("/Streamfile/192")))).toBe(
+        pasteHandler.PASTE_INSERTED_LATER,
+      );
       const movedRange = document.createRange();
       movedRange.setStart(text, 6);
       movedRange.setEnd(text, 12);
@@ -423,7 +427,9 @@ describe("tinymceRS_pasteHandler", () => {
       pasteRange.setStart(harness.editorBody.querySelector("p")?.firstChild as Text, 5);
       harness.activeEditor.selection.setRng(pasteRange);
 
-      expect(pasteHandler.processPastedContent("", copiedPanel("sample.pdf", download("/Streamfile/192")))).toBe(true);
+      expect(pasteHandler.processPastedContent("", copiedPanel("sample.pdf", download("/Streamfile/192")))).toBe(
+        pasteHandler.PASTE_INSERTED_LATER,
+      );
       const detachedBody = document.createElement("div");
       detachedBody.append(...harness.editorBody.childNodes);
       harness.editorBody.innerHTML = "<p>replaced</p>";
@@ -440,7 +446,7 @@ describe("tinymceRS_pasteHandler", () => {
       Object.defineProperty(harness.$.fn, "toastmessage", { configurable: true, writable: true, value: toastmessage });
       const html = copiedPanel("sample.pdf", download("/Streamfile/192"));
 
-      expect(pasteHandler.processPastedContent("", html)).toBe(true);
+      expect(pasteHandler.processPastedContent("", html)).toBe(pasteHandler.PASTE_INSERTED_LATER);
       (window as unknown as { tinymce: { activeEditor: unknown } }).tinymce.activeEditor = {
         ...harness.activeEditor,
         id: "rtf_12",

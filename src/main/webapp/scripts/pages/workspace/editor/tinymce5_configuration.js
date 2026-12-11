@@ -99,7 +99,10 @@ var tinymcesetup = {
 		var innerHTML = args.node.innerHTML.trim();
 
 		var processed = RS.tinymcePasteHandler.processPastedContent(innerText, innerHTML);
-		if (processed) {
+		if (processed === RS.tinymcePasteHandler.PASTE_INSERTED_LATER) {
+			// inserting even empty content would delete the selection the paste is waiting to replace
+			args.preventDefault();
+		} else if (processed) {
 			args.node.innerText = '';
 		}
 	},

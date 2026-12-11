@@ -408,6 +408,12 @@ RS.tinymcePasteHandler = function() {
      *  public API  
      * ==============================
      */
+    /*
+     * Returned by processPastedContent when the paste will replace the user's selection once it's ready,
+     * so TinyMCE must leave the selection in place rather than insert anything now.
+     */
+    var PASTE_INSERTED_LATER = 'insertedLater';
+
     function processPastedContent(pastedText, pastedHtml) {
         
         var $pastedHtml = RS.safelyParseHtmlInto$Html(pastedHtml);
@@ -445,9 +451,9 @@ RS.tinymcePasteHandler = function() {
         // convert attachment panels copied from view mode back to editor markup (RSDEV-1424)
         var $attachmentPanels = _findCopiedAttachmentPanels($pastedHtml);
         if ($attachmentPanels.length > 0) {
-            // will paste asynchronously
+            // will paste asynchronously, over the selection the user pasted on
             _pasteWithCopiedAttachments($pastedHtml, $attachmentPanels);
-            return true;
+            return PASTE_INSERTED_LATER;
         }
 
         // copy rspace field elements in content (RSPAC-1957) 
@@ -468,6 +474,7 @@ RS.tinymcePasteHandler = function() {
     return {
         /* main API */
         processPastedContent : processPastedContent,
+        PASTE_INSERTED_LATER : PASTE_INSERTED_LATER,
 
         /* for testing */
         _isRSpaceLink : _isRSpaceLink,
