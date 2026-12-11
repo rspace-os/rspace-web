@@ -1281,8 +1281,8 @@ public class WorkspaceController extends BaseController {
 
   /**
    * Similar to `relist()` but only persists the workspace settings and the current search for the
-   * session's listing. Requires settings key. A search that fails validation is ignored and the
-   * previous search is kept.
+   * session's listing. Requires settings key. The listing keeps its own search unless the client
+   * cleared it, so a search that was rejected or failed never replaces it.
    *
    * @return an empty OK reply, or a bad-request reply with a message when the settings key is
    *     invalid or the session has no listing.
@@ -1301,26 +1301,22 @@ public class WorkspaceController extends BaseController {
       return ResponseEntity.status(HttpStatus.BAD_REQUEST)
           .body(getText("workspace.settings.errors.invalidKey"));
     }
-    if (session.getAttribute(settingsKey) == null) {
+    WorkspaceListingConfig listed = (WorkspaceListingConfig) session.getAttribute(settingsKey);
+    if (listed == null) {
       return ResponseEntity.status(HttpStatus.BAD_REQUEST)
           .body(getText("workspace.settings.errors.missingSessionListing"));
     }
 
-    User user = getUserByUsername(principal.getName());
-    WorkspaceListingConfig cfg =
-        new WorkspaceListingConfig(
-            settings,
-            options == null ? new String[] {} : options,
-            terms == null ? new String[] {} : terms);
-    ErrorList errors =
-        WorkspaceSettings.isSearchTermsSet(cfg.getSrchOptions(), cfg.getSrchTerms())
-            ? getSearchValidationErrors(cfg, user)
-            : null;
-    if (errors != null && errors.hasErrorMessages()) {
-      cfg.keepSearchFrom((WorkspaceListingConfig) session.getAttribute(settingsKey));
+    // The client's search criteria can come from a search that failed and so never replaced this
+    // listing. Keep the listing's own search unless the client cleared it; apply the view settings.
+    WorkspaceListingConfig cfg = new WorkspaceListingConfig(settings);
+    boolean searchCleared = options == null && terms == null;
+    if (!searchCleared) {
+      cfg.keepSearchFrom(listed);
     }
     session.setAttribute(settingsKey, cfg);
 
+    User user = getUserByUsername(principal.getName());
     workspaceViewModePreferences.setOrGetWorkspaceViewMode(settings.getCurrentViewMode(), user);
     PaginationCriteria<BaseRecord> pgCrit = settings.createPaginationCriteria();
     updateResultsPerPageProperty(user, pgCrit, Preference.WORKSPACE_RESULTS_PER_PAGE);
