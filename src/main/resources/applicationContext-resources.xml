@@ -39,7 +39,7 @@
 		<property name="password" value="${jdbc.password}" />
 		<property name="maxTotal" value="200" />
 		<property name="maxIdle" value="30" />
-		<property name="minIdle" value="8" />
+		<property name="minIdle" value="${jdbc.pool.minIdle}" />
 		<property name="timeBetweenEvictionRunsMillis" value="30000" /><!-- 30 seconds -->
 		<property name="minEvictableIdleTimeMillis" value="600000" /><!-- 10 minutes -->
 		<!-- the evictor also validates every idle connection on each run; the borrow check stays

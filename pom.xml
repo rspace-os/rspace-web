@@ -365,6 +365,11 @@
         <configuration>
           <groups>${includedTestGroups}</groups>
           <excludedGroups>${excludedTestGroups}</excludedGroups>
+          <systemPropertyVariables>
+            <!-- every cached Spring test context has its own pool; a floor of idle connections per
+             context exhausts MariaDB's default max_connections (151) in the integration-test phase -->
+            <jdbc.pool.minIdle>0</jdbc.pool.minIdle>
+          </systemPropertyVariables>
           <!-- ${argLine} parameter comes from JaCoCo plugin. -->
           <!-- 'add-opens' required when running on j17, until we upgrade xml jars -->
           <argLine>-Xmx2g
