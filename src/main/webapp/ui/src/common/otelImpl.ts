@@ -25,6 +25,17 @@ const OTLP_EXPORT_URLS = /\/otlp\/v1\//;
 
 const METRIC_EXPORT_INTERVAL_MILLIS = 30_000;
 
+// The OTLP route rejects bodies over 512 KiB. A full-timing HTTP span serialises to about
+// 1.5 kB of JSON, so the SDK default of 512 spans per export would exceed it.
+export const MAX_SPANS_PER_EXPORT = 128;
+
+// Bucket edges include each metric's good / needs-improvement / poor thresholds.
+const WEB_VITAL_BUCKETS = {
+  LCP: [250, 500, 1000, 1500, 2000, 2500, 3000, 4000, 5000, 7500, 10_000, 20_000],
+  INP: [25, 50, 100, 150, 200, 300, 400, 500, 750, 1000, 2000, 5000],
+  CLS: [0, 0.01, 0.025, 0.05, 0.075, 0.1, 0.15, 0.2, 0.25, 0.3, 0.4, 0.5, 1],
+} as const;
+
 const UI_TRACE_CONTEXT = createContextKey("rspace.ui.trace-context");
 
 let uiPage: string | undefined;
@@ -91,7 +102,12 @@ export function startOtel(config: OtelWebConfig): void {
     sampler: new ParentBasedSampler({
       root: new TraceIdRatioBasedSampler(config.traceSamplingRatio),
     }),
-    spanProcessors: [new BatchSpanProcessor({ exporter: new OTLPTraceExporter({ url: config.tracesUrl }) })],
+    spanProcessors: [
+      new BatchSpanProcessor({
+        exporter: new OTLPTraceExporter({ url: config.tracesUrl }),
+        maxExportBatchSize: MAX_SPANS_PER_EXPORT,
+      }),
+    ],
   });
   // SDK 3.x providers have no register(); install the globals it used to set.
   context.setGlobalContextManager(new ZoneContextManager().enable());
@@ -152,14 +168,17 @@ function reportWebVitals(meterProvider: MeterProvider): void {
     LCP: meter.createHistogram("rspace.web_vitals.lcp", {
       description: "Largest Contentful Paint",
       unit: "ms",
+      advice: { explicitBucketBoundaries: [...WEB_VITAL_BUCKETS.LCP] },
     }),
     INP: meter.createHistogram("rspace.web_vitals.inp", {
       description: "Interaction to Next Paint",
       unit: "ms",
+      advice: { explicitBucketBoundaries: [...WEB_VITAL_BUCKETS.INP] },
     }),
     CLS: meter.createHistogram("rspace.web_vitals.cls", {
       description: "Cumulative Layout Shift",
       unit: "1",
+      advice: { explicitBucketBoundaries: [...WEB_VITAL_BUCKETS.CLS] },
     }),
   };
   const record = (metric: Metric) => {
