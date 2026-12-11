@@ -827,31 +827,55 @@ function checkAndMarkNumber(element) {
   }
 }
 
+// Field controls in the JSPs name their handler in a data-field-*-action attribute. Saved rich
+// text keeps data-* attributes and renders in this document, so only these handlers may run,
+// and never for an element inside rendered rich text.
+var FIELD_ACTIONS = {
+  edit: ["editTextField", "editFieldByClassRadio", "editFieldByClassChoice", "editInputField"],
+  click: ["clearChoiceField"],
+  change: ["checkAndMarkField", "checkAndMarkNumber"],
+  input: ["checkAndMarkField"],
+};
+
+function _fieldActionHandler(element, kind, actionName) {
+  if (FIELD_ACTIONS[kind].indexOf(actionName) === -1) return null;
+  if ($(element).closest(".textFieldViewModeDiv").length > 0) return null;
+  var handler = window[actionName];
+  return typeof handler === "function" ? handler : null;
+}
+
 $(document).on("click", "[data-field-edit-action]", function () {
-  var handler = window[this.dataset.fieldEditAction];
-  if (typeof handler === "function") {
+  var handler = _fieldActionHandler(this, "edit", this.dataset.fieldEditAction);
+  if (handler) {
+    handler(Number(this.dataset.fieldId));
+  }
+});
+
+$(document).on("click", "[data-field-click-action]", function () {
+  var handler = _fieldActionHandler(this, "click", this.dataset.fieldClickAction);
+  if (handler) {
     handler(Number(this.dataset.fieldId));
   }
 });
 
 $(document).on("change", "[data-field-change-action]", function () {
-  var handler = window[this.dataset.fieldChangeAction];
-  if (typeof handler === "function") {
-    handler(this, this.dataset.fieldId ? Number(this.dataset.fieldId) : undefined);
-  }
+  var handler = _fieldActionHandler(this, "change", this.dataset.fieldChangeAction);
+  if (!handler) return;
+  handler(this, this.dataset.fieldId ? Number(this.dataset.fieldId) : undefined);
   if (this.dataset.fieldId && typeof syncChoiceInputTypeToSelection === "function") {
     syncChoiceInputTypeToSelection(Number(this.dataset.fieldId));
   }
 });
 
 $(document).on("input", "[data-field-input-action]", function () {
-  var handler = window[this.dataset.fieldInputAction];
-  if (typeof handler === "function") {
+  var handler = _fieldActionHandler(this, "input", this.dataset.fieldInputAction);
+  if (handler) {
     handler(this);
   }
 });
 
 $(document).on("click", "[data-jupyter-viewer-field-id]", function () {
+  if ($(this).closest(".textFieldViewModeDiv").length > 0) return;
   window.dispatchEvent(new CustomEvent("jupyter_viewer_click", {
     detail: { id: Number(this.dataset.jupyterViewerFieldId) }
   }));
