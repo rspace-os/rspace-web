@@ -62,6 +62,8 @@ class WebhookSendBoundsTest {
   @Test
   void endlessSuccessBodyIsAbandoned() throws IOException {
     sendTo(start(out -> endlessBody(out, "200 OK")));
+    // a deadline past BOUND: reading the body until the deadline would fail the test
+    webhookSender.setTimeouts(Duration.ofMillis(200), BOUND.multipliedBy(2));
 
     ResponseEntity<String> response = assertTimeoutPreemptively(BOUND, this::send);
 
@@ -71,6 +73,7 @@ class WebhookSendBoundsTest {
   @Test
   void endlessErrorBodyIsAbandoned() throws IOException {
     sendTo(start(out -> endlessBody(out, "500 Internal Server Error")));
+    webhookSender.setTimeouts(Duration.ofMillis(200), BOUND.multipliedBy(2));
 
     assertTimeoutPreemptively(
         BOUND, () -> assertThrows(HttpServerErrorException.class, this::send));

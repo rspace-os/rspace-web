@@ -6,6 +6,7 @@ import com.researchspace.model.apps.AppConfigElementSet;
 import com.researchspace.model.comms.MessageOrRequest;
 import com.researchspace.service.MessageSourceUtils;
 import java.io.IOException;
+import java.io.InputStream;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.time.Duration;
@@ -39,9 +40,9 @@ public abstract class AbstractExternalWebhookMessageSender implements ExternalMe
 
   /*
    * The send runs on the servlet thread, so it must be bounded (RSDEV-1340; compare the B2INST
-   * client). The send timeout is a deadline for the whole exchange: on expiry Spring's JDK client
-   * closes the response body, so a slow or endless body cannot hold the thread either. Redirects
-   * are never followed, so an allowed host cannot forward the post elsewhere.
+   * client). The send timeout is a deadline for the whole exchange, and the response body is
+   * closed unread once the status arrives, so a slow or endless body cannot hold the thread.
+   * Redirects are never followed, so an allowed host cannot forward the post elsewhere.
    */
   static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(5);
   static final Duration SEND_TIMEOUT = Duration.ofSeconds(10);
@@ -94,20 +95,17 @@ public abstract class AbstractExternalWebhookMessageSender implements ExternalMe
    */
   protected ResponseEntity<String> doSendMessage(String jsonMessage, URI uri) {
     try {
-      ResponseEntity<Void> resp =
+      HttpStatusCode status =
           getRestClient()
               .post()
               .uri(uri)
               .contentType(MediaType.APPLICATION_JSON)
               .body(jsonMessage)
-              .retrieve()
-              .onStatus(
-                  HttpStatusCode::isError, AbstractExternalWebhookMessageSender::failWithoutBody)
-              .toBodilessEntity(); // the response body is never read into memory
-      if (!resp.getStatusCode().is2xxSuccessful()) {
-        log.warn("Status code response was not successful : {}", resp.getStatusCode());
+              .exchange(AbstractExternalWebhookMessageSender::statusWithoutBody, false);
+      if (!status.is2xxSuccessful()) {
+        log.warn("Status code response was not successful : {}", status);
       }
-      return new ResponseEntity<>(resp.getStatusCode());
+      return new ResponseEntity<>(status);
     } catch (RestClientException rce) {
       // not the URL: a webhook URL is a credential (RSDEV-1525)
       log.warn("Posting message to {} webhook failed", getClass().getSimpleName());
@@ -142,19 +140,26 @@ public abstract class AbstractExternalWebhookMessageSender implements ExternalMe
   }
 
   /**
-   * Raises the usual status exceptions without reading the error response body, which RestClient's
-   * default handler buffers. {@code DefaultResponseErrorHandler}, the obvious replacement, would
-   * quote the URL in the message instead, and a webhook URL is a credential (RSDEV-1525).
+   * Returns the status, or raises the usual status exceptions for an error status, without reading
+   * the response body. The body stream is closed directly: {@link ClientHttpResponse#close()} would
+   * read it to the end first, up to the send deadline. RestClient's default error handler buffers
+   * the body, and {@code DefaultResponseErrorHandler} would quote the URL in the message, and a
+   * webhook URL is a credential (RSDEV-1525).
    */
-  private static void failWithoutBody(HttpRequest request, ClientHttpResponse response)
+  private static HttpStatusCode statusWithoutBody(HttpRequest request, ClientHttpResponse response)
       throws IOException {
-    HttpStatusCode statusCode = response.getStatusCode();
-    String statusText = response.getStatusText();
-    HttpHeaders headers = response.getHeaders();
-    if (statusCode.is4xxClientError()) {
-      throw HttpClientErrorException.create(statusCode, statusText, headers, null, null);
+    try (InputStream unread = response.getBody()) {
+      HttpStatusCode statusCode = response.getStatusCode();
+      if (!statusCode.isError()) {
+        return statusCode;
+      }
+      String statusText = response.getStatusText();
+      HttpHeaders headers = response.getHeaders();
+      if (statusCode.is4xxClientError()) {
+        throw HttpClientErrorException.create(statusCode, statusText, headers, null, null);
+      }
+      throw HttpServerErrorException.create(statusCode, statusText, headers, null, null);
     }
-    throw HttpServerErrorException.create(statusCode, statusText, headers, null, null);
   }
 
   /**
