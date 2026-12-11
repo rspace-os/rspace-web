@@ -1,0 +1,74 @@
+{
+  "community": {
+    "invitation": {
+      "errors": {
+        "emptyEmailList": "La liste d'adresses e-mail est vide !",
+        "invalidEmail": "Adresse e-mail incorrecte"
+      }
+    },
+    "actions": {
+      "go": "OK"
+    },
+    "addAdmin": {
+      "chooseLabel": "Veuillez choisir un ou plusieurs Admins de Communauté"
+    },
+    "addAdminLinkLabel": "Ajouter un(e) Admin",
+    "addGroup": {
+      "chooseLabel": "Veuillez choisir les groupes non attribués à ajouter à cette Communauté"
+    },
+    "addGroupLinkLabel": "Ajouter un groupe",
+    "admins": {
+      "header": "Admins de cette Communauté :"
+    },
+    "appsSettingsDialog": {
+      "placeholder": "boîte de dialogue de test",
+      "title": "Paramètres des Applications pour cette Communauté"
+    },
+    "appsSettingsLinkLabel": "Paramètres des Applications",
+    "choose": {
+      "label": "Veuillez choisir une Communauté"
+    },
+    "directoryHeading": "Communauté : {0}, création : {1}",
+    "heading": "{0} <span style=\"font-size: initial\">(création : {1})</span>",
+    "communities": {
+      "title": "Communautés"
+    },
+    "defaultCommunity": {
+      "noLabGroups": {
+        "emptyState": "Il n'y a aucun groupe dans la Communauté par défaut « All Groups ». Pour ajouter un groupe appartenant à une autre Communauté, accédez à cette Communauté et utilisez l'action « Déplacer le groupe »."
+      }
+    },
+    "displayName": {
+      "label": "Nom affiché"
+    },
+    "editForm": {
+      "profileTextPlaceholder": "Si vous le souhaitez, saisissez une courte description de cette Communauté (255 caractères max.)"
+    },
+    "errors": {
+      "moveSrcTargetSame": "Les Communautés source et cible sont identiques !",
+      "removeAdminFailed": "Impossible de retirer l'Admin de Communauté de cette Communauté !",
+      "removeFromDefaultProhibited": "Impossible de retirer un groupe de la Communauté par défaut"
+    },
+    "labGroups": {
+      "header": "Groupes de Laboratoire de cette Communauté :"
+    },
+    "moveGroupLinkLabel": "Déplacer le groupe",
+    "name": "Communauté",
+    "noLabGroups": {
+      "emptyState": "Il n'y a aucun groupe dans cette Communauté."
+    },
+    "noProfile": {
+      "emptyState": "Aucune information de profil n'est disponible pour cette Communauté."
+    },
+    "profile": {
+      "label": "Texte du profil"
+    },
+    "profileHeading": "Informations du profil",
+    "removeGroupLinkLabel": "Retirer le groupe",
+    "settings": {
+      "errors": {
+        "systemDenied": "Ce paramètre système a été défini sur « Refusé » par l'Admin Système et ne peut pas être remplacé."
+      }
+    }
+  }
+}

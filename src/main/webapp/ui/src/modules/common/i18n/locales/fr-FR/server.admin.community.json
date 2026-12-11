@@ -1,0 +1,26 @@
+{
+  "community": {
+    "audit": {
+      "adminsAdded": "Ajout d''Admins ({0})"
+    }
+  },
+  "create": {
+    "group": {
+      "heading": "Créer un Groupe de Laboratoire",
+      "title": "Créer un groupe"
+    }
+  },
+  "group": {
+    "created": {
+      "success": {
+        "conclusion1": "Les Personnes Utilisatrices invitées seront ajoutées au groupe lorsqu'elles accepteront leur invitation.",
+        "conclusion2a": "Affichez et gérez votre nouveau groupe {0}",
+        "conclusion2b": "Une fois le groupe créé, vous pourrez y accéder par un lien depuis votre page {0}.",
+        "currentPiSummary": "Vous avez créé un groupe nommé {0}.{1, select, true { Les personnes suivantes ont été invitées à rejoindre le groupe :} other {}}",
+        "heading": "Félicitations !",
+        "nominationSummary": "Vous avez lancé la création d''un groupe nommé {0} et désigné {1} comme Personne Investigatrice Principale.{2, select, true { Une fois cette désignation acceptée, les personnes suivantes seront invitées à rejoindre le groupe.} other {}}",
+        "title": "Groupe créé"
+      }
+    }
+  }
+}

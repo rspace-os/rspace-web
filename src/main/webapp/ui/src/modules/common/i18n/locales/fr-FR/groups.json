@@ -1,0 +1,78 @@
+{
+  "createGroup": {
+    "errors": {
+      "requestFailed": "Votre demande a échoué pour la raison suivante : {message}. Si le problème persiste, veuillez contacter RSpace Support."
+    },
+    "nav": {
+      "back": "Retour",
+      "create": "Créer un {groupType}",
+      "next": "Suivant"
+    },
+    "openButton": "Créer un groupe",
+    "step1": {
+      "heading": "Nom du groupe",
+      "hint": "Saisissez un nom pour identifier le nouveau groupe"
+    },
+    "step2": {
+      "createOption": "Sélectionner {userInput}",
+      "heading": "Sélectionner le ou la PI",
+      "nominateHint": "Saisissez une seule adresse e-mail, nouvelle ou existante, de la personne à qui il sera demandé d'être PI du groupe.",
+      "nominateOtherPi": "Désigner un(e) PI, me nommer Admin de Laboratoire et indiquer les personnes à inviter.",
+      "piInvitationNote": "Remarque : le groupe ne sera pas créé tant que le ou la PI n'aura pas accepté l'invitation",
+      "roleLabel": "Rôle de PI",
+      "searchPlaceholder": "Commencez à saisir...",
+      "selfPi": "Me nommer PI du groupe et inviter des personnes"
+    },
+    "step3": {
+      "emailPlaceholder": "Saisissez une adresse e-mail",
+      "inviteExistingHeading": "Inviter des Personnes Utilisatrices RSpace",
+      "inviteNewHeading": "Inviter de nouvelles personnes",
+      "typeHint": "saisissez au moins 3 caractères"
+    },
+    "step4": {
+      "groupNameLabel": "Nom du groupe :",
+      "groupNameRequired": "Un nom de groupe est requis",
+      "groupOwnerLabel": "Propriétaire du Groupe :",
+      "heading": "Récapitulatif",
+      "invitedMembersLabel": "Membres invités :",
+      "invitedNonMembersLabel": "Non-membres invités :",
+      "piLabel": "PI :",
+      "piRequired": "Vous devez sélectionner un(e) PI"
+    },
+    "title": "Créer un groupe",
+    "toast": {
+      "created": "Groupe {groupName} créé avec succès !",
+      "requestSent": "Demande de création du groupe {groupName} envoyée avec succès"
+    },
+    "validation": {
+      "invalidEmail": "Veuillez saisir une adresse e-mail valide"
+    }
+  },
+  "errors": {
+    "selectGroupOwner": "Veuillez sélectionner au moins un(e) Propriétaire du Groupe",
+    "selectPi": "Veuillez sélectionner un(e) PI"
+  },
+  "fields": {
+    "groupName": "Nom d'identification du groupe",
+    "optional": "(facultatif)",
+    "selectGroupOwners": "Sélectionner les Propriétaires du Groupe",
+    "selectGroupType": "Sélectionner un type de groupe",
+    "selectMembers": "Sélectionner les membres du groupe",
+    "selectPi": "Sélectionner un(e) PI du Groupe de Laboratoire"
+  },
+  "groupType": {
+    "lab": "Groupe de Laboratoire",
+    "project": "Groupe de Projet"
+  },
+  "raidHint": "Si RAiD a été configuré, vous pouvez associer un identifiant RAiD au Groupe de Projet après sa création.",
+  "userBox": {
+    "availablePis": "PI disponibles",
+    "availableUsers": "Personnes Utilisatrices disponibles",
+    "groupMembers": "Membres du groupe",
+    "groupOwners": "Propriétaires du Groupe",
+    "groupPis": "PI du groupe",
+    "noUsersFound": "Aucune Personne Utilisatrice trouvée",
+    "search": "Rechercher...",
+    "selectOnlyPi": "Veuillez ne sélectionner qu'<strong>un(e) seul(e)</strong> PI"
+  }
+}

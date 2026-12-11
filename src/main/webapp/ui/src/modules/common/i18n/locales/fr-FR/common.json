@@ -1,0 +1,965 @@
+{
+  "accessibilityTips": {
+    "buttonLabel": "Conseils d'accessibilité",
+    "elementTypes": {
+      "dialog": "boîte de dialogue",
+      "page": "page"
+    },
+    "highContrast": {
+      "body": {
+        "disable": "Pour le désactiver, désactivez le paramètre de contraste élevé de votre appareil :<br/><externalLink href=\"https://support.microsoft.com/en-us/windows/change-color-contrast-in-windows-fedc744c-90ac-69df-aed5-c8a90125e696\">Windows</externalLink>, <externalLink href=\"https://support.apple.com/en-gb/guide/mac-help/unac089/mac\">macOS</externalLink>, <externalLink href=\"https://support.apple.com/en-us/111773\">iOS</externalLink>, <externalLink href=\"https://support.google.com/accessibility/android/answer/11183305\">Android</externalLink>",
+        "enable": "Pour l'activer, activez le paramètre de contraste élevé de votre appareil :<br/><externalLink href=\"https://support.microsoft.com/en-us/windows/change-color-contrast-in-windows-fedc744c-90ac-69df-aed5-c8a90125e696\">Windows</externalLink>, <externalLink href=\"https://support.apple.com/en-gb/guide/mac-help/unac089/mac\">macOS</externalLink>, <externalLink href=\"https://support.apple.com/en-us/111773\">iOS</externalLink>, <externalLink href=\"https://support.google.com/accessibility/android/answer/11183305\">Android</externalLink>"
+      },
+      "enabled": "Le mode contraste élevé est activé.",
+      "supported": "Cette {elementType} prend en charge un mode contraste élevé."
+    },
+    "menuLabel": "Conseils d'accessibilité",
+    "reducedMotion": {
+      "body": {
+        "disable": "Pour le désactiver, désactivez le paramètre de réduction des animations de votre appareil :<br/><externalLink href=\"https://support.apple.com/en-gb/guide/mac-help/mchlc03f57a1/14.0/mac/14.0\">macOS</externalLink>, <externalLink href=\"https://support.apple.com/en-gb/guide/iphone/iph0b691d3ed/ios\">iOS</externalLink>, <externalLink href=\"https://support.google.com/accessibility/android/answer/11183305\">Android</externalLink>",
+        "enable": "Pour l'activer, activez le paramètre de réduction des animations de votre appareil :<br/><externalLink href=\"https://support.apple.com/en-gb/guide/mac-help/mchlc03f57a1/14.0/mac/14.0\">macOS</externalLink>, <externalLink href=\"https://support.apple.com/en-gb/guide/iphone/iph0b691d3ed/ios\">iOS</externalLink>, <externalLink href=\"https://support.google.com/accessibility/android/answer/11183305\">Android</externalLink>"
+      },
+      "enabled": "Le mode animations réduites est activé.",
+      "supported": "Cette {elementType} prend en charge un mode animations réduites."
+    },
+    "skipToContent": {
+      "instructions": "Appuyez sur la touche « Tab » pour accéder aux liens d'évitement, qui permettent d'aller directement aux principales sections de la page, comme la navigation, le contenu et d'autres repères.",
+      "navigation": "Aller à la navigation du contenu",
+      "skipToLandmark": "Aller à {landmark}",
+      "supported": "Cette {elementType} propose un menu d'accès direct au contenu pour faciliter la navigation."
+    },
+    "tip": "Conseil",
+    "zoom": {
+      "body": "Pour l'activer, ajustez les paramètres de votre navigateur :<br/><externalLink href=\"https://support.google.com/chrome/answer/96810?hl=en&co=GENIE.Platform%3DDesktop\">Chrome</externalLink>, <externalLink href=\"https://support.apple.com/en-gb/guide/safari/ibrw1068/mac\">Safari</externalLink>, <externalLink href=\"https://support.microsoft.com/en-us/microsoft-edge/accessibility-features-in-microsoft-edge-4c696192-338e-9465-b2cd-bd9b698ad19a\">Edge</externalLink>, <externalLink href=\"https://support.mozilla.org/en-US/kb/font-size-and-zoom-increase-size-of-web-pages\">Firefox</externalLink>",
+      "supported": "Cette {elementType} prend en charge un zoom jusqu'à 200 %."
+    }
+  },
+  "actions": {
+    "add": "Ajouter",
+    "back": "Retour",
+    "cancel": "Annuler",
+    "choose": "Choisir",
+    "clear": "Effacer",
+    "close": "Fermer",
+    "collapse": "Réduire",
+    "confirm": "Confirmer",
+    "continue": "Continuer",
+    "copy": "Copier",
+    "create": "Créer",
+    "created": "Créé",
+    "delete": "Supprimer",
+    "dismiss": "Ignorer",
+    "done": "Terminé",
+    "download": "Télécharger",
+    "duplicate": "Dupliquer",
+    "edit": "Modifier",
+    "expand": "Développer",
+    "export": "Exporter",
+    "import": "Importer",
+    "insert": "Insérer",
+    "invite": "Inviter",
+    "login": "Connexion",
+    "logOut": "Se déconnecter",
+    "move": "Déplacer",
+    "next": "Suivant",
+    "no": "Non",
+    "none": "Aucun",
+    "ok": "OK",
+    "open": "Ouvrir",
+    "publish": "Publier",
+    "remove": "Retirer",
+    "republish": "Republier",
+    "resetZoom": "réinitialiser le zoom",
+    "restore": "Restaurer",
+    "retry": "Réessayer",
+    "save": "Enregistrer",
+    "search": "Rechercher",
+    "select": "Sélectionner",
+    "share": "Partager",
+    "sign": "Signer",
+    "submit": "Soumettre",
+    "transfer": "Transférer",
+    "trash": "Mettre à la corbeille",
+    "updated": "Mis à jour",
+    "upload": "Charger",
+    "witness": "Cosigner",
+    "yes": "Oui",
+    "zoomIn": "zoom avant",
+    "zoomOut": "zoom arrière"
+  },
+  "alerts": {
+    "countLabel": "Il y a actuellement {count} alertes.",
+    "detailsToggleLabel": "{count} sous-messages. Cliquer pour {expanded, select, true {masquer} other {afficher}}",
+    "moreDetails": "Et {count} de plus...",
+    "toastLabel": "Alerte {variant, select, success {de réussite} warning {d'avertissement} error {d'erreur} notice {d'information} other {générale}}",
+    "warning": "Avertissement"
+  },
+  "apiDocs": {
+    "sources": {
+      "eln": "RSpace ELN",
+      "inventory": "RSpace Inventaire"
+    }
+  },
+  "apiErrors": {
+    "chemicals": {
+      "loadElementFailed": "Problème lors du chargement de l'élément chimique.",
+      "loadElementsFailed": "Échec du chargement des éléments chimiques.",
+      "saveFailed": "Erreur lors de l'enregistrement des composés chimiques",
+      "searchFailed": "Erreur lors de la recherche de composés chimiques"
+    },
+    "documents": {
+      "moveFailed": "Erreur lors du déplacement du document"
+    },
+    "folders": {
+      "createFailed": "Erreur lors de la création du Dossier",
+      "fetchFailed": "Erreur lors de la récupération du Dossier",
+      "fetchTreeFailed": "Erreur lors de la récupération de l'arborescence des Dossiers"
+    },
+    "groups": {
+      "fetchManyFailed": "Erreur lors de la récupération des groupes",
+      "fetchOneFailed": "Erreur lors de la récupération du groupe"
+    },
+    "share": {
+      "createFailed": "Erreur lors de la création du partage",
+      "deleteFailed": "Erreur lors de la suppression du partage",
+      "fetchFailed": "Erreur lors de la récupération des informations de partage",
+      "updateFailed": "Erreur lors de la mise à jour du partage"
+    },
+    "unknown": "Une erreur inconnue s'est produite.",
+    "users": {
+      "fetchGroupMembersFailed": "Erreur lors de la récupération des membres du groupe"
+    }
+  },
+  "appBar": {
+    "aboutRSpace": "À propos de RSpace",
+    "accountMenu": "Menu du compte",
+    "apps": "Applications",
+    "brandingAlt": "logo",
+    "closeSidebar": "fermer la barre latérale",
+    "dialogHeader": "en-tête de la boîte de dialogue",
+    "errorLoadingDetails": "Erreur lors du chargement de vos informations",
+    "goTo": "Aller à...",
+    "logOut": "Se déconnecter",
+    "mainLinks": "liens principaux",
+    "mainNavigation": "Navigation principale",
+    "maintenancePopup": "Une période de maintenance planifiée commence {relativeTime}.",
+    "messaging": "Messagerie",
+    "notifications": "Notifications",
+    "notificationsAndMessages": "notifications et messages",
+    "openSidebar": "ouvrir la barre latérale",
+    "operatingAs": "Agissant en tant que :",
+    "orcidAdd": "Ajoutez un ORCID iD à votre <internalLink to=\"/userform\">profil</internalLink>.",
+    "pageHeader": "en-tête de page",
+    "published": "Publiés",
+    "release": "Quitter le mode « Agir en tant que »",
+    "sections": {
+      "gallery": {
+        "subheader": "Vos fichiers dans RSpace et dans les Serveurs de Fichiers connectés",
+        "title": "Galerie"
+      },
+      "inventory": {
+        "subheader": "Échantillons et ressources de laboratoire",
+        "title": "Inventaire"
+      },
+      "myRSpace": {
+        "subheader": "Vos informations de profil, Groupes de Laboratoire et préférences",
+        "title": "Mon RSpace"
+      },
+      "system": {
+        "subheader": "Administration du système",
+        "title": "Système"
+      },
+      "workspace": {
+        "subheader": "Cahiers et documents",
+        "title": "Bureau"
+      }
+    },
+    "updateBanner": {
+      "close": "Fermer le bandeau de mise à jour",
+      "message": "Votre serveur a récemment été mis à jour vers RSpace {version}. Découvrez les nouveautés <helpDocs docLink=\"changelog\">présentées dans notre journal des modifications</helpDocs>."
+    }
+  },
+  "confirmationDialog": {
+    "inputMismatch": "La saisie ne correspond pas au texte de confirmation"
+  },
+  "dirtyNavigation": {
+    "leave": "Quitter",
+    "message": "Les modifications que vous avez apportées ne seront pas enregistrées.",
+    "title": "Quitter l'éditeur ?"
+  },
+  "enhancedTableHead": {
+    "selectAllLabel": "tout sélectionner/désélectionner",
+    "sortedAscending": "tri croissant",
+    "sortedDescending": "tri décroissant"
+  },
+  "errorBoundary": {
+    "message": "Une erreur s'est produite ! Veuillez actualiser la page. Si l'erreur persiste, veuillez contacter <externalLink href=\"mailto:support@researchspace.com\">support@researchspace.com</externalLink> en précisant quand le problème survient."
+  },
+  "folderSelectionDialog": {
+    "selectedFolder": "Dossier sélectionné",
+    "selectedFolderWithColon": "Dossier sélectionné :",
+    "title": "Sélectionner un Dossier"
+  },
+  "folderTree": {
+    "addSubfolder": "Ajouter un sous-dossier à {folderName}",
+    "createFolder": {
+      "folderName": "Nom du Dossier",
+      "title": "Créer un Dossier"
+    },
+    "errors": {
+      "failedFolders": "Échec du chargement des Dossiers",
+      "failedSubfolders": "Échec du chargement des sous-dossiers",
+      "folderNameRequired": "Le nom du Dossier est obligatoire"
+    },
+    "loading": "Chargement...",
+    "loadMore": "Charger plus",
+    "sharedFolderLabel": "arborescence du Dossier Partagé"
+  },
+  "galleryPicker": {
+    "selectionRequired": "Sélectionnez au moins un fichier pour continuer."
+  },
+  "groupDetails": {
+    "members": "Membres",
+    "principalInvestigators": "Personnes Investigatrices Principales",
+    "users": "Personnes Utilisatrices",
+    "viewGroup": "Voir le groupe"
+  },
+  "help": {
+    "additionalServerProperties": "6i9j335fy1-additional-server-properties-settings",
+    "apiDirect": "v0dxtfvj7u-api-direct-access",
+    "appsIntroduction": "08ky7o0l1y-apps-introduction",
+    "argos": "vkd8mt2ffb-argos-integration",
+    "attachments": "ory7fu1uw9-attachments",
+    "barcodes": "nr29uf0fdr-scan-and-use-barcodes",
+    "barcodesPrinting": "nr29uf0fdr-scan-and-use-barcodes#barcode_printing",
+    "changelog": "mx11qvqg0i-changelog",
+    "chemistry": "wfxm4xwtio-chemistry-integration",
+    "cloudstorage": "j2z5f5r90q-cloud-storage-integrations",
+    "clustermarket": "e6pb7y8ak1-calira-integration",
+    "collaborationBetweenLabs": "l72tg5rzze-collaboration-between-labs",
+    "controlledVocabularies": "8ujmvpa1no-controlled-vocabularies",
+    "createContainer": "e5v4bvcl61-create-a-container",
+    "createDialog": "x4y02hje72-edit-a-sample-or-container#create",
+    "createInstrument": "ct15xwb13m-create-an-instrument",
+    "createInstrumentTemplate": "5f0lakn5nl-create-an-instrument-template",
+    "createSample": "gb3r1lgm5g-create-a-sample",
+    "createTemplate": "c8sxesdqpy-create-a-template",
+    "createTemplateFromSample": "c8sxesdqpy-create-a-template#create_a_template_from_a_sample",
+    "dataverse": "h14qd5tvjj-dataverse-integration",
+    "dcd": "jj6grnzbdl-digital-commons-data-integration",
+    "dmpassistant": "n88a3g86e0-dmp-assistant-integration",
+    "dmponline": "pd84qoylzy-dmponline-integration",
+    "dmptool": "o0wlhlgxnr-dmptool-integration",
+    "dmptoolImportingDmps": "o0wlhlgxnr-dmptool-integration#importing_dmps_into_rspace",
+    "dryad": "i1xvubndhm-dryad-integration",
+    "dsw": "6adimrmy9m-dsw-fair-wizard-integration",
+    "editLocationsInVisualContainers": "jya8j336dt-edit-locations-in-visual-containers",
+    "fieldmark": "idbaaggghu-fieldmark-integration",
+    "figshare": "ir4ybsamcn-figshare-integration",
+    "formsRadiosAndPicklists": "rozak8tlwr-forms#radios_and_picklists",
+    "galaxy": "zzsl46jo5y-galaxy-integration",
+    "gallery": "sl6mo1i9do-gallery",
+    "gettingStarted": "tffkwcpizj-getting-started",
+    "github": "y2080yw30x-github-integration",
+    "igsnIdentifiers": "0wh5ziurr5-add-igsn-identifiers-to-your-samples#add-igsn-identifiers-to-your-samples",
+    "import": "a5zm2c3vtw-import-records",
+    "inconsistentSharingFolder": "2toicmq4iu",
+    "irods": "xt21074dln-irods-integration",
+    "jupyter": "gg0ao0rqpt-jupyter-integration",
+    "labAdminRole": "8qekgz9y5b-the-lab-admin-role",
+    "listOfMaterials": "cdrc4ed67l-list-of-materials",
+    "luceneSyntax": "k919di8naq-search-inventory#expert_lucene_query_syntax",
+    "moving": "dncoti2i4t-moving-items",
+    "multipleAccountsSameSso": "bk9ap372vv-setting-up-multiple-rspace-accounts-with-the-same-sso-identity",
+    "nextcloud": "na3hn8ilee-nextcloud-integration",
+    "omero": "bwwbpkll90-omero-integration",
+    "orcid": "yhkbtnj61a-orcid-integration",
+    "owncloud": "v8ss2uso0a-owncloud-integration",
+    "panelAdjuster": "bt6kx098eq-more-info-sidebar#panel_adjuster",
+    "permissions": "n09nmg4ax7-permissions",
+    "pidinstIdentifiers": "oahocdfqyg-pidinst-identifiers",
+    "pidinstImport": "dtzsvyhh44-search-and-import-pidinst-instruments-into-your-inventory",
+    "protocolsio": "nid9q64pas-protocols-io-integration",
+    "pubchem": "wfxm4xwtio-chemistry-integration#importing_chemical_structures_from_external_databases",
+    "publicationOfDocuments": "lqxsej13hv-publication-of-documents",
+    "pyrat": "9kkeooveia-pyrat-integration",
+    "pyratCors": "9kkeooveia-pyrat-integration#cors",
+    "raid": "zb4c2c8a4b-raid-integration",
+    "sampleRequests": "ewk2epc69e-sample-requests",
+    "search": "e0fngo8a5s-search-inventory",
+    "slack": "74r6scvv8g-slack-integration",
+    "taggingUsers": "zw6o5uh4qv-tagging-users",
+    "tags": "8ujmvpa1no-controlled-vocabularies",
+    "teams": "i95u9itfgu-microsoft-teams-integration",
+    "updateAllSamplesOfTemplate": "c8sxesdqpy-create-a-template#update_all_of_your_samples_to_latest_template_version",
+    "videoIntegration": "cdzdub1ykw-video-integrations",
+    "zebraPrinter": "nr29uf0fdr-scan-and-use-barcodes#using_a_zebra_printer",
+    "zenodo": "8i37k8kjqz-zenodo-integration"
+  },
+  "helpDocs": {
+    "chatWithUs": "Discuter avec nous",
+    "documentation": "Documentation RSpace",
+    "openHelp": "Ouvrir l'aide",
+    "rspaceAlt": "RSpace",
+    "searchPlaceholder": "Saisissez du texte pour rechercher des articles...",
+    "suggestedArticles": "Articles suggérés",
+    "viewAllArticles": "Voir tous les articles"
+  },
+  "imageEditingDialog": {
+    "rotateClockwise": "rotation horaire",
+    "rotateCounterClockwise": "rotation antihoraire",
+    "title": "Modifier l'image"
+  },
+  "inputs": {
+    "chooseToEdit": {
+      "label": "Modifier ce champ par lot"
+    },
+    "dateField": {
+      "invalidDate": "Date non valide."
+    },
+    "dynamicallyLoadedImageEditor": {
+      "loadError": "Impossible de charger l'éditeur d'images pour le moment. Veuillez vérifier votre connexion réseau et actualiser la page."
+    },
+    "fileField": {
+      "loadFailed": "Échec du chargement du fichier. Veuillez réessayer."
+    },
+    "imageField": {
+      "addImage": "Ajouter une image",
+      "replaceImage": "Remplacer l'image"
+    },
+    "optionField": {
+      "deleteNewOption": "Supprimer la nouvelle option",
+      "deleteOption": "Supprimer l'option : {option}",
+      "emptyOption": "La valeur de l'option ne peut pas être vide",
+      "noOptionSelected": "Aucune option sélectionnée",
+      "placeholder": "Option {index}"
+    },
+    "referenceField": {
+      "notYetSupported": "Pas encore pris en charge."
+    },
+    "secretField": {
+      "clear": "Effacer {label}",
+      "defaultName": "secret",
+      "hide": "Masquer {label}",
+      "show": "Afficher {label}",
+      "unchanged": "(inchangé)",
+      "undoClear": "Annuler l'effacement de {label}"
+    },
+    "selectedFileInfo": {
+      "invalidFile": "Fichier non valide.",
+      "label": "Fichier sélectionné :"
+    },
+    "unitSelect": {
+      "quantityUnits": "Unités de quantité"
+    }
+  },
+  "integrationErrors": {
+    "calira": {
+      "invalidToken": "Compte ou jeton client Calira non valide. Veuillez vous reconnecter à Calira.",
+      "notFound": "Veuillez contacter un(e) Admin : Calira a renvoyé le statut HTTP 404. Le point de terminaison Calira est-il correctement configuré ?"
+    },
+    "omero": {
+      "notConnected": "Aucune connexion à OMERO n'est établie. Veuillez vous connecter à OMERO depuis la page Applications.",
+      "notFound": "Les données demandées sont introuvables sur cette instance d'OMERO"
+    },
+    "serverUnavailable": "Le serveur {appName} à l'adresse <serverLink>{url}</serverLink> est hors service, ou le CORS de ce serveur n'a pas été correctement configuré. Si vous êtes responsable de la configuration de l'intégration {appName}, ouvrez les outils de développement et consultez la console et/ou l'onglet Réseau pour identifier le problème.",
+    "timeout": "La requête a expiré.",
+    "title": "Erreur",
+    "tryAgainLater": "Un problème est survenu, veuillez réessayer plus tard",
+    "unknownRelogin": "Problème inconnu, veuillez vous reconnecter à RSpace."
+  },
+  "javascriptRequired": "Vous devez activer JavaScript pour utiliser cette application.",
+  "ketcher": {
+    "discardChangesDialog": {
+      "discard": "Abandonner",
+      "keepEditing": "Continuer la modification",
+      "text": "Vous avez des modifications non enregistrées. Voulez-vous vraiment les abandonner ?",
+      "title": "Abandonner les modifications ?"
+    },
+    "insertChemicalTitle": "Ketcher : insérer un composé chimique",
+    "viewerTitle": "Visionneuse chimique Ketcher (lecture seule)"
+  },
+  "loading": "Chargement",
+  "profile": {
+    "accountActivity": {
+      "action": "Action",
+      "show": "Afficher l'activité du compte",
+      "time": "Heure",
+      "title": "Activité du compte"
+    },
+    "groups": {
+      "activity": {
+        "action": "Action",
+        "show": "Afficher l'activité du groupe",
+        "time": "Heure",
+        "title": "Activité de groupe"
+      },
+      "autosharing": {
+        "additionalInfo": {
+          "body": "<p>L'activation du partage automatique pour un membre garantit que tous ses documents et Cahiers actuels et futurs seront automatiquement partagés avec ce groupe avec l'autorisation « Lecture ».</p><p>L'autorisation Modification peut être accordée, ou le partage d'éléments annulé, depuis la section « Gérer les Documents Partagés », comme d'habitude.</p><p>Ce paramètre est réversible et vous pouvez toujours modifier manuellement le statut de partage automatique de tout membre non PI de votre Groupe de Laboratoire.</p>",
+          "title": "Informations complémentaires",
+          "toggle": "Afficher/masquer les informations complémentaires"
+        },
+        "disable": "Désactiver le partage automatique",
+        "disabled": "Désactivé",
+        "disableGroup": {
+          "button": "désactiver le partage automatique",
+          "text": "La désactivation du partage automatique à l'échelle du groupe annulera le partage de tous les travaux partagés par les membres non PI du groupe <strong>{groupDisplayName}</strong>. Une fois cette option désactivée, le partage automatique ne sera plus activé automatiquement pour les nouveaux membres non PI à leur arrivée.",
+          "title": "Désactiver le partage automatique à l'échelle du groupe"
+        },
+        "disableStarted": "La désactivation du partage automatique pour {group} a bien démarré. Vous recevrez une notification une fois l'opération terminée.",
+        "disableSuccess": "Le partage automatique pour {group} a bien été désactivé.",
+        "disableUserText": "La désactivation du partage automatique annulera le partage de tous les travaux du compte <strong>{username}</strong> avec le groupe <strong>{group}</strong>.<br/><br/>Les documents et Cahiers individuels peuvent toujours être partagés comme d'habitude.",
+        "enable": "Activer le partage automatique",
+        "enableAsyncSuccess": "Le partage automatique pour {group} a bien été activé. Vous recevrez une notification une fois l'opération terminée.",
+        "enabled": "Activé",
+        "enableGroup": {
+          "button": "activer le partage automatique",
+          "text": "L'activation du partage automatique à l'échelle du groupe activera le partage automatique pour tous les membres non PI du groupe <strong>{groupDisplayName}</strong>. Une fois cette option activée, le partage automatique sera automatiquement activé pour les nouveaux membres non PI à leur arrivée.",
+          "title": "Activer le partage automatique à l'échelle du groupe"
+        },
+        "enableSuccess": "Le partage automatique pour {group} a bien été activé.",
+        "enableUserText": "Le partage automatique garantit que tous les documents et Cahiers actuels et futurs du compte <strong>{username}</strong> seront partagés avec le groupe<strong> {group}</strong> avec l'autorisation Lecture.<br/><br/>L'autorisation Modification peut être accordée, ou le partage d'éléments annulé, depuis la section « Gérer les Documents Partagés », comme d'habitude.<br/><br/>Veuillez saisir le nom du Dossier dans lequel les travaux seront partagés.",
+        "folderName": "Nom du Dossier",
+        "genericError": "Une erreur s'est produite. Veuillez contacter RSpace Support si le problème persiste.",
+        "inProgress": "Partage automatique en cours",
+        "memberStatus": {
+          "notApplicable": "s.o."
+        },
+        "notApplicable": "s.o.",
+        "onlyLabGroups": "Le partage automatique n'est possible que pour les Groupes de Laboratoire",
+        "settingInProgress": "Veuillez patienter le temps que le paramètre prenne effet. Vous recevrez une notification une fois l'opération terminée"
+      },
+      "bioOntologies": {
+        "allow": {
+          "button": "autoriser les Ontologies BioPortal",
+          "citation": "Whetzel PL, Noy NF, Shah NH, Alexander PR, Nyulas C, Tudorache T, Musen MA. BioPortal: enhanced functionality via new Web services from the National Center for Biomedical Ontology to access and use ontologies in software applications. Nucleic Acids Res. 2011 Jul;39(Web Server issue):W541-5. Epub 2011 Jun 14.",
+          "text": "L'autorisation des Ontologies BioPortal pour les étiquettes interrogera les données du <externalLink href=\"https://bioportal.bioontology.org/ontologies\"> portail d'Ontologies BioPortal</externalLink> et utilisera les valeurs pour générer des suggestions d'étiquettes",
+          "title": "Autoriser l'utilisation des Ontologies BioPortal pour les suggestions d'étiquettes"
+        },
+        "disabledButton": "interdire les ontologies",
+        "disallow": {
+          "button": "interdire les Ontologies BioPortal",
+          "text": "L'interdiction des Ontologies BioPortal limitera les suggestions d'étiquettes : les valeurs du <externalLink href=\"https://bioportal.bioontology.org/ontologies\"> portail d'Ontologies BioPortal</externalLink> ne seront plus suggérées.",
+          "title": "Interdire l'utilisation des Ontologies BioPortal pour les suggestions d'étiquettes"
+        }
+      },
+      "dialog": {
+        "addError": "Impossible d'ajouter ou d'inviter le ou les comptes. Veuillez consulter la console du navigateur pour plus de détails sur l'erreur, et contacter RSpace Support si le problème persiste.",
+        "availableUsers": "Comptes disponibles",
+        "membersTitle": "{action} des membres",
+        "selectedUsers": "Comptes sélectionnés"
+      },
+      "editBar": {
+        "cancel": "Annuler",
+        "editTooltip": "Modifier les paramètres du profil",
+        "errorMessage": "Votre demande a échoué : {error}. Veuillez contacter RSpace Support si le problème persiste.",
+        "hideGroup": "Masquer le groupe des listes publiques",
+        "noProfile": "Aucune information de profil n'est disponible pour ce groupe.",
+        "piCanEdit": "Le ou la PI peut modifier tous les travaux de ce Groupe de Laboratoire.",
+        "placeholder": "Veuillez saisir une courte description de ce groupe...",
+        "profileDescription": "Description du profil",
+        "save": "Enregistrer",
+        "subheader": "Profil"
+      },
+      "groupActivity": {
+        "title": "Activité du groupe",
+        "user": "Compte"
+      },
+      "manager": {
+        "cancel": "Annuler",
+        "confirm": "Confirmer",
+        "contactAdmin": "Veuillez contacter votre Admin Système pour activer cette fonctionnalité",
+        "notAvailableForCollaboration": "Non disponible pour les Groupes de Collaboration",
+        "onlyEnterprise": "Disponible uniquement avec RSpace Enterprise"
+      },
+      "members": "Membres",
+      "ontologies": {
+        "disabledButton": "désactiver les ontologies",
+        "enforce": {
+          "button": "imposer les ontologies",
+          "text": "L'imposition des ontologies pour les étiquettes fera que toutes les nouvelles étiquettes proviendront de valeurs remplies automatiquement à partir de fichiers d'ontologie. Ces fichiers d'ontologie doivent être partagés avec un groupe, et toute personne créant de nouvelles étiquettes doit être membre de ce groupe. Les Groupes de Collaboration peuvent être utilisés à cette fin. Les étiquettes ne peuvent pas être créées à partir de texte libre et ne seront pas remplies automatiquement à partir d'étiquettes existantes.",
+          "title": "Imposer les ontologies pour les étiquettes"
+        },
+        "unenforce": {
+          "button": "ne plus imposer les ontologies",
+          "text": "Ne plus imposer les ontologies pour les étiquettes permettra aux membres du groupe de saisir du texte libre lors de la création de nouvelles étiquettes. Les membres pourront aussi utiliser des valeurs remplies automatiquement à partir de fichiers d'ontologie, qu'il s'agisse de leurs propres fichiers ou de fichiers partagés avec ces membres. Ils pourront également utiliser des valeurs remplies automatiquement à partir d'étiquettes existantes.",
+          "title": "Ne plus imposer les ontologies pour les étiquettes"
+        }
+      },
+      "publication": {
+        "disable": {
+          "button": "désactiver la publication",
+          "text": "La désactivation de la publication à l'échelle du groupe empêchera les membres non PI du groupe <strong>{groupDisplayName}</strong> de publier leurs propres documents. Ces membres pourront toujours dépublier des documents publiés précédemment.",
+          "title": "Désactiver la publication à l'échelle du groupe"
+        },
+        "disabledButton": "désactiver la publication",
+        "enable": {
+          "button": "activer la publication",
+          "text": "L'activation de la publication à l'échelle du groupe permettra aux membres non PI du groupe <strong>{groupDisplayName}</strong> de publier et de dépublier leurs propres documents. Les PI peuvent également dépublier ces documents.",
+          "title": "Activer la publication de groupe"
+        }
+      },
+      "seo": {
+        "disable": {
+          "button": "désactiver le référencement des publications",
+          "text": "La désactivation du référencement (SEO) des documents publics à l'échelle du groupe empêchera les membres non PI du groupe <strong>{groupDisplayName}</strong> d'autoriser l'indexation de leurs documents par les robots des moteurs de recherche. Leurs documents publiés n'apparaîtront pas sur la page « Publiés » visible par le public.",
+          "title": "Désactiver le référencement (SEO) des documents publics à l'échelle du groupe"
+        },
+        "disabledButton": "désactiver le référencement des publications",
+        "enable": {
+          "button": "activer le référencement des publications",
+          "text": "L'activation du référencement (SEO) des documents publiés à l'échelle du groupe permettra aux membres non PI du groupe <strong>{groupDisplayName}</strong> de choisir de faire indexer leurs documents par les robots des moteurs de recherche. Ces documents apparaîtront également sur la page « Publiés » visible par le public.",
+          "title": "Activer le référencement (SEO) des documents publiés à l'échelle du groupe"
+        }
+      },
+      "table": {
+        "actions": "Actions",
+        "autosharing": "Partage automatique",
+        "group": "Groupe",
+        "label": "tableau amélioré",
+        "role": "Rôle"
+      },
+      "title": "Groupes",
+      "userList": {
+        "search": "Rechercher..."
+      }
+    },
+    "oauth": {
+      "connectedApps": {
+        "confirmDisconnectText": "Voulez-vous vraiment révoquer l'accès de <strong>{clientName}</strong> ?",
+        "confirmDisconnectTitle": "Confirmer la déconnexion",
+        "disconnect": "Déconnecter",
+        "disconnectErrorMessage": "Un problème est survenu lors de la déconnexion de l'application avec l'ID client {clientId}. Veuillez contacter RSpace Support si le problème persiste.",
+        "disconnectErrorTitle": "Impossible de déconnecter l'application",
+        "disconnectSuccessMessage": "L'application avec l'ID client {clientId} a bien été déconnectée.",
+        "disconnectSuccessTitle": "Application déconnectée",
+        "show": "Afficher les Applications Connectées",
+        "title": "Applications Connectées"
+      },
+      "createdApps": {
+        "confirmDeleteText": "Voulez-vous vraiment supprimer <strong>{appName}</strong> ? Tous les jetons d'accès et d'actualisation seront révoqués.",
+        "confirmDeleteTitle": "Confirmer la suppression",
+        "deleteErrorMessage": "Un problème est survenu lors de la suppression de l'application avec l'ID client {clientId}.",
+        "deleteErrorTitle": "Impossible de supprimer l'application",
+        "deleteExceptionMessage": "Un problème est survenu lors de la suppression de l'application avec l'ID client {clientId} : {error}.",
+        "deleteSuccessMessage": "L'application avec l'ID client {clientId} a bien été supprimée.",
+        "deleteSuccessTitle": "Application supprimée",
+        "show": "Afficher les Applications OAuth créées",
+        "title": "Applications OAuth"
+      },
+      "dialog": {
+        "addNewApp": "Ajouter une application",
+        "appName": "Nom de l'application",
+        "clientSecret": "Secret client",
+        "confirmAppName": "Saisissez le nom de l'application OAuth pour confirmer",
+        "copy": "Copier",
+        "copyError": "Impossible de copier dans le presse-papiers. Réessayez manuellement.",
+        "copySuccess": "Copié dans le presse-papiers",
+        "createdTitle": "Application créée",
+        "createError": "Un problème est survenu lors de la création de votre application. Veuillez réessayer plus tard ou contacter RSpace Support.",
+        "createErrorFallback": "Un problème est survenu lors de la création de votre application.",
+        "createTitle": "Créer une application OAuth",
+        "secretWarning": "Veuillez noter le secret client. <strong>Il ne sera plus disponible une fois cette fenêtre fermée.</strong>",
+        "validation": {
+          "alphanumeric": "Le nom de l'application ne doit contenir que des caractères alphanumériques.",
+          "maxLength": "Le nom de l'application doit contenir moins de 100 caractères."
+        }
+      },
+      "fetchError": "Un problème est survenu lors de la récupération de vos applications. Veuillez réessayer.",
+      "table": {
+        "actions": "Actions",
+        "appName": "Nom de l'application",
+        "clientId": "ID client",
+        "label": "tableau amélioré",
+        "scope": "Portée"
+      }
+    },
+    "raidConnections": {
+      "adding": "Ajout en cours...",
+      "confirmDisassociateText": "Voulez-vous vraiment dissocier l'identifiant RAiD <strong>{raidTitle}</strong> ({raidIdentifier}) de ce Groupe de Projet ?",
+      "confirmDisassociateTitle": "Confirmer la dissociation",
+      "currentlyConnectedTo": "<strong>Actuellement connecté à :</strong> {raid}",
+      "disabledForProjectType": "RAiD est désactivé pour ce projet : seuls les Groupes de Projet peuvent avoir des connexions RAiD.",
+      "disassociate": "Dissocier",
+      "errorLoadingGroupInfo": "Erreur lors du chargement des informations du groupe : {error}",
+      "errorLoadingIntegrationInfo": "Erreur lors du chargement des informations de l'intégration RAiD : {error}",
+      "errorPrefix": "Erreur : {error}",
+      "groupNotFound": "Groupe introuvable, ou vous n'avez peut-être pas l'autorisation de voir ce groupe.",
+      "identifier": "Identifiant RAiD",
+      "loadOptionsError": "Erreur lors du chargement des options d'identifiant RAiD : {error}",
+      "noConnectedServers": "RAiD a été activé, mais aucun serveur RAiD n'a encore été connecté. Veuillez accéder à la <internalLink to=\"/apps\">page Applications</internalLink> et ajouter un serveur RAiD.",
+      "noOptions": "Aucun RAiD valide disponible, ou le RAiD a déjà été utilisé par un autre Groupe de Projet.",
+      "notAvailable": "RAiD n'est pas disponible pour cette instance RSpace. Veuillez contacter votre Admin Système pour activer RAiD.",
+      "notConnected": "Non connecté",
+      "notEnabled": "RAiD n'est pas activé pour votre compte. Pour ajouter ou modifier des connexions RAiD, accédez à la <internalLink to=\"/apps\">page Applications</internalLink> et activez RAiD.",
+      "previouslyConnectedTo": "<strong>Précédemment connecté à :</strong> {raid}",
+      "title": "Connexions RAiD",
+      "validation": {
+        "identifierMinLength": "L'identifiant RAiD doit contenir au moins 3 caractères",
+        "identifierRequired": "L'identifiant RAiD est obligatoire"
+      }
+    }
+  },
+  "pubchemImport": {
+    "importing": "Importation...",
+    "importSelected": "Importer la sélection",
+    "title": "Importer depuis PubChem"
+  },
+  "recordTypes": {
+    "document": {
+      "lower": "document",
+      "singular": "Document"
+    },
+    "galleryFile": {
+      "lower": "fichier de la Galerie",
+      "singular": "Fichier de la Galerie"
+    },
+    "item": {
+      "lower": "élément",
+      "singular": "Élément"
+    },
+    "notebook": {
+      "lower": "Cahier",
+      "singular": "Cahier"
+    },
+    "record": {
+      "lower": "élément",
+      "singular": "Élément"
+    }
+  },
+  "search": {
+    "clearTooltip": "Effacer la recherche",
+    "placeholder": "Rechercher..."
+  },
+  "searchDialog": {
+    "advancedSearch": "recherche avancée",
+    "apachePage": "page Apache",
+    "expandField": "Développer le champ",
+    "luceneTip": "Conseil : créez des requêtes Lucene avancées en préfixant votre requête par <code>l:</code>",
+    "moreInfo": "Pour en savoir plus, consultez la <helpDocs docLink=\"luceneSyntax\">recherche avancée</helpDocs> et la <externalLink href=\"https://lucene.apache.org/core/2_9_4/queryparsersyntax.html\">page Apache</externalLink> associée.",
+    "query": "Requête de recherche"
+  },
+  "sections": {
+    "audios": "Audio",
+    "chemistry": "Chimie",
+    "dmps": "PGD",
+    "documents": "Documents",
+    "images": "Images",
+    "miscellaneous": "Divers",
+    "networkFiles": "Serveurs de Fichiers",
+    "pdfDocuments": "Exportations",
+    "snippets": "Extraits",
+    "videos": "Vidéos"
+  },
+  "shareDialog": {
+    "addUsersOrGroups": "Ajouter des comptes ou des groupes avec qui partager",
+    "autocomplete": {
+      "label": "Ajouter des comptes ou des groupes RSpace",
+      "noMatches": "Aucun résultat. Vous ne pouvez partager qu'avec les groupes dont vous êtes membre et les comptes de ces groupes.",
+      "placeholder": "Saisissez du texte pour filtrer les groupes et les comptes..."
+    },
+    "changeFolder": "Changer de Dossier",
+    "changeLocation": "Modifier",
+    "columns": {
+      "location": "Emplacement",
+      "notebook": "Cahier",
+      "permission": "Autorisation",
+      "sharedWith": "Partagé avec",
+      "type": "Type"
+    },
+    "locationLabel": "Emplacement : {location}",
+    "multipleSelection": {
+      "allItems": "Tous les {count} {itemType, select, snippet {Extraits} other {documents}}",
+      "description": "Utilisez le champ ci-dessus pour ajouter de nouveaux partages. Le statut de partage de plusieurs {itemType, select, snippet {Extraits} other {documents}} peut être modifié sur la <internalLink to=\"/record/share/manage\">page des {itemType, select, snippet {Extraits} other {documents}} partagés</internalLink>.",
+      "heading": "Ajout de partages à {count, plural, one {# {itemType, select, snippet {Extrait} other {document}}} other {# {itemType, select, snippet {Extraits} other {documents}}}}",
+      "newSharesHeading": "Nouveaux partages à ajouter :",
+      "someItems": "{documentCount} {itemType, select, snippet {Extraits} other {documents}} sur {totalCount}"
+    },
+    "noDirectShares": "{itemType, select, snippet {Cet Extrait} other {Ce document}} n'est partagé directement avec personne.",
+    "notebookShares": {
+      "heading": "Comme {docName} est partagé dans des Cahiers, il est aussi partagé avec :",
+      "inheritedPermissions": "Les éléments des Cahiers héritent des autorisations du Cahier. Contactez le ou la propriétaire du Cahier pour modifier ses autorisations."
+    },
+    "optionDescriptions": {
+      "alreadyShared": "Tous les {itemType, select, snippet {Extraits} other {documents}} ont déjà été partagés avec {recipientName}",
+      "group": "{type} • {memberCount} membres",
+      "user": "Compte • {username} • {email}"
+    },
+    "permissions": {
+      "edit": "Modification",
+      "read": "Lecture",
+      "remove": "Retirer",
+      "unshare": "Annuler le partage"
+    },
+    "permissionSelectLabel": "Définir l'autorisation de partage avec {recipientName}",
+    "selectSharedFolderLocation": "Sélectionner l'emplacement du Dossier Partagé",
+    "snippetsSharedNote": "Les Extraits partagés se trouvent dans le Dossier <strong>SNIPPETS_Shared</strong>, dans la section Extraits de la Galerie.",
+    "thisItem": "{itemType, select, snippet {cet Extrait} other {ce document}}",
+    "titleMultiple": "Partager {count, plural, one {# {itemType, select, snippet {Extrait} other {document}}} other {# {itemType, select, snippet {Extraits} other {documents}}}}",
+    "titleSingle": "Partager <strong>{name}</strong>",
+    "unknownFolder": "Dossier inconnu",
+    "updatedSuccessfully": "Partages mis à jour avec succès."
+  },
+  "stoichiometry": {
+    "addReagent": {
+      "addChemical": "Ajouter un composé chimique",
+      "menuLabel": "menu d'ajout de composé chimique",
+      "name": "Nom",
+      "smilesString": "Chaîne SMILES",
+      "sources": {
+        "gallery": {
+          "subheader": "Importer un composé depuis la Galerie",
+          "title": "Galerie"
+        },
+        "manual": {
+          "subheader": "Saisir le SMILES manuellement",
+          "title": "Manuellement"
+        },
+        "pubChem": {
+          "dialogTitle": "Insérer depuis PubChem",
+          "subheader": "Importer un composé depuis PubChem",
+          "title": "PubChem"
+        }
+      },
+      "title": "Ajouter un composé chimique",
+      "validation": {
+        "busy": "Veuillez attendre la fin du traitement du réactif en cours avant d'en ajouter un autre.",
+        "nameRequired": "Le nom est obligatoire",
+        "smilesRequired": "La chaîne SMILES est obligatoire"
+      }
+    },
+    "dialog": {
+      "calculate": "Calculer la stœchiométrie",
+      "calculatePrompt": "Cliquez sur le bouton ci-dessous pour calculer les données stœchiométriques de ce composé chimique.",
+      "calculating": "Calcul en cours...",
+      "chemistryDisabledTitle": "Intégration Chimie désactivée",
+      "chemistryStatusErrorTitle": "Erreur lors de la vérification de l'intégration Chimie",
+      "deleteError": "Échec de la suppression de ce tableau stœchiométrique. Veuillez réessayer.",
+      "deleteMessage": "Voulez-vous vraiment supprimer ce tableau stœchiométrique ? Cette action est irréversible.",
+      "deleteTitle": "Supprimer le tableau stœchiométrique",
+      "discardChangesConfirm": "Abandonner",
+      "discardChangesMessage": "La fermeture de la boîte de dialogue abandonnera les modifications non enregistrées.",
+      "discardChangesTitle": "Abandonner les modifications ?",
+      "editInstructions": "Double-cliquez pour modifier Équivalent, Masse, Moles, Masse réelle, Moles réelles ou Notes. Les valeurs Rendement/Excès sont calculées automatiquement, de même que chaque paire moles/masse.",
+      "loadingMoleculeInformation": "Chargement des informations sur la molécule...",
+      "loadingTable": "Chargement du tableau stœchiométrique...",
+      "reactionTable": "Tableau de réaction",
+      "saveChanges": "Enregistrer les modifications",
+      "saveError": "Échec de l'enregistrement des modifications stœchiométriques. Veuillez réessayer."
+    },
+    "errors": {
+      "calculateFailed": "Échec du calcul de la stœchiométrie : {status}",
+      "deductStockFailed": "Échec de la déduction du stock : {status}",
+      "deleteFailed": "Échec de la suppression de la stœchiométrie : {status}",
+      "fetchFailed": "Échec de la récupération de la stœchiométrie : {status}",
+      "moleculeInfoFailed": "Échec de la récupération des informations sur la molécule : {status}",
+      "updateFailed": "Échec de la mise à jour de la stœchiométrie : {status}"
+    },
+    "gallery": {
+      "chemistryFilesOnly": "Seuls les fichiers de chimie peuvent être ajoutés aux tableaux stœchiométriques",
+      "loadingPicker": "Chargement du sélecteur de la Galerie"
+    },
+    "inventoryLink": {
+      "add": "Ajouter un lien d'Inventaire",
+      "addForMolecule": "Ajouter un lien d'Inventaire pour {molecule}",
+      "alreadyLinked": "L'élément d'Inventaire est déjà lié.",
+      "deleted": "Lien supprimé",
+      "insufficientStock": "Stock insuffisant",
+      "pickerTitle": "Choisir un élément d'Inventaire pour {molecule}",
+      "remove": "Retirer le lien d'Inventaire",
+      "removeForMolecule": "Retirer le lien d'Inventaire pour {molecule}",
+      "stockDeducted": "Stock déduit",
+      "undo": "Annuler la suppression du lien",
+      "undoForMolecule": "Annuler la suppression du lien d'Inventaire pour {molecule}"
+    },
+    "inventoryUpdate": {
+      "cannotReplenish": "Le stock ne pourra pas être réapprovisionné automatiquement si vous modifiez les quantités ultérieurement, supprimez ce tableau stœchiométrique, supprimez le document ou dissociez des Échantillons.",
+      "dialogTitle": "Mettre à jour le stock de l'Inventaire",
+      "inStock": "En stock",
+      "irreversibleTitle": "AVERTISSEMENT : cette action est irréversible",
+      "irreversibleWarningLabel": "Avertissement d'action irréversible",
+      "linkedStockUnavailable": "Les informations sur le stock lié sont indisponibles ; cette molécule ne peut donc pas être mise à jour.",
+      "linkRequired": "Liez un élément d'Inventaire avant de mettre à jour le stock.",
+      "loadingInventoryQuantities": "Chargement des informations sur le stock de l'Inventaire...",
+      "missingActualMass": "Définissez la masse réelle avant de mettre à jour le stock d'Inventaire lié.",
+      "molecule": "Molécule",
+      "moleculeCannotBeUpdated": "Cette molécule ne peut pas être mise à jour.",
+      "negativeFieldError": "La valeur de {field} ne peut pas être négative",
+      "noDataToSave": "Aucune donnée stœchiométrique à enregistrer",
+      "noDataToUpdateStock": "Aucune donnée stœchiométrique disponible pour mettre à jour le stock",
+      "nonMassInventoryQuantity": "La mise à jour du stock d'Inventaire n'est actuellement prise en charge que pour les quantités exprimées en masse (par exemple en grammes). Les quantités volumiques (par exemple en mL) ne sont pas encore prises en charge.",
+      "permanentlyReduceWarning": "Les quantités de l'Inventaire seront définitivement réduites.",
+      "proceedIfUsed": "Ne continuez que si vous avez réellement utilisé ces matériaux dans votre expérience.",
+      "remaining": "Restant",
+      "saveBeforeUpdate": "Enregistrez le tableau stœchiométrique avant de mettre à jour le stock de l'Inventaire.",
+      "saveError": "{message} Les quantités en stock actuelles ont été actualisées lorsque cela était possible.",
+      "saveFeedback": "Les quantités en stock actuelles ont été actualisées. Sélectionnez à nouveau les molécules restantes pour réessayer.",
+      "saving": "Enregistrement...",
+      "selectionError": "Sélectionnez à nouveau les molécules non valides avant d'enregistrer.",
+      "selectMoleculeLabel": "Sélectionner une molécule",
+      "selectMolecules": "Sélectionnez les molécules de ce tableau stœchiométrique dont le stock d'Inventaire lié doit être mis à jour.",
+      "stockDeductedWarning": "Le stock a déjà été déduit pour cette molécule. Pour réduire à nouveau le stock, sélectionnez cette molécule.",
+      "unnamedMolecule": "Molécule sans nom",
+      "updateInventoryStock": "Mettre à jour le stock de l'Inventaire",
+      "updateStockError": "Échec de la mise à jour du stock de l'Inventaire.",
+      "willUse": "À utiliser"
+    },
+    "plugin": {
+      "emptyTablePlaceholder": "Tableau stœchiométrique vide",
+      "insertActionAlias": "Stœchiométrie",
+      "insertActionText": "Tableau stœchiométrique",
+      "insertTooltip": "Insérer un tableau de réaction",
+      "noPreview": "Tableau stœchiométrique (pas d'aperçu)"
+    },
+    "table": {
+      "columns": {
+        "actions": "Actions",
+        "actualMass": "Masse réelle (g)",
+        "actualMoles": "Moles réelles (mol)",
+        "equivalent": "Équivalent",
+        "inventoryLink": "Lien d'Inventaire",
+        "limitingReagent": "Réactif limitant",
+        "mass": "Masse (g)",
+        "molecularWeight": "Masse molaire (g/mol)",
+        "moles": "Moles (mol)",
+        "name": "Nom",
+        "notes": "Notes",
+        "type": "Type",
+        "yieldExcess": "Rendement/Excès (%)"
+      },
+      "label": {
+        "deleteReagent": "Supprimer le réactif {name}",
+        "selectLimitingReagent": "Sélectionner {name} comme réactif limitant",
+        "typeSelect": "Sélectionner le type de {name}"
+      },
+      "roles": {
+        "product": "Produit",
+        "reactant": "Réactant",
+        "reagent": "Réactif"
+      }
+    },
+    "tableToolbar": {
+      "columns": "Colonnes",
+      "exportToCsv": "Exporter au format CSV"
+    }
+  },
+  "tags": {
+    "addTag": "Ajouter une étiquette",
+    "checkOntologyFiles": "Veuillez vérifier que les fichiers d'ontologie sont correctement configurés.",
+    "errorFetchingTags": "Erreur lors de la récupération des étiquettes",
+    "filterSuggestedTags": "Filtrer les étiquettes suggérées",
+    "label": "Étiquettes",
+    "loading": "Chargement...",
+    "metadata": {
+      "controlledVocabularyName": "Nom du vocabulaire contrôlé",
+      "controlledVocabularyVersion": "Version du vocabulaire contrôlé",
+      "term": "Terme",
+      "termUri": "URI du terme",
+      "view": "Afficher les métadonnées"
+    },
+    "noMatchingSuggestions": "Aucune suggestion d'étiquette correspondante.",
+    "noMatchingSuggestionsFromOntologies": "Aucune suggestion d'étiquette correspondante issue des ontologies.",
+    "noName": "sans nom",
+    "noTagsAvailable": "Aucune étiquette disponible",
+    "tryAgain": "Veuillez réessayer.",
+    "typeTagInstead": "Saisissez simplement l'étiquette et appuyez sur Entrée.",
+    "useNewTagHint": "Pour utiliser une nouvelle étiquette, appuyez sur Entrée.",
+    "validation": {
+      "alreadySelected": "L'étiquette est déjà sélectionnée.",
+      "fromSource": "Issu de la version {version} de {filename}",
+      "invalidChar": "L'étiquette contient le caractère non valide « {char} ».",
+      "notFromOntology": "Non issu d'une ontologie",
+      "tooLong": "L'étiquette ne peut pas dépasser {maxLength} caractères.",
+      "tooShort": "L'étiquette doit contenir au moins {minLength} caractères.",
+      "whitespaceConsecutive": "Les étiquettes ne peuvent pas contenir d'espaces consécutifs.",
+      "whitespacePrefix": "Les étiquettes ne peuvent pas commencer par des espaces.",
+      "whitespaceSuffix": "Les étiquettes ne peuvent pas se terminer par des espaces."
+    }
+  },
+  "timeAgo": {
+    "inLessThanOneMinute": "dans moins d'une minute",
+    "lessThanOneMinuteAgo": "il y a moins d'une minute"
+  },
+  "toolbar": {
+    "createDocument": "CRÉER UN DOCUMENT",
+    "createRecord": "Créer un élément",
+    "displayingLockedVersion": "Affichage de la version {version} du document : cette version est verrouillée.",
+    "folder": "Dossier",
+    "folderIcon": "Icône de Dossier",
+    "fromForm": "À partir d'un Formulaire",
+    "fromProtocolsIo": "À partir de protocols.io",
+    "fromTemplate": "À partir d'un Modèle",
+    "fromWord": "À partir de Word",
+    "hideTreeBrowser": "Masquer l'arborescence",
+    "microsoftTeams": "Microsoft Teams",
+    "newEntry": "Nouvelle entrée",
+    "newForm": "Nouveau Formulaire",
+    "notebook": "Cahier",
+    "notebookIcon": "Icône de Cahier",
+    "notifications": "Notifications",
+    "print": "Imprimer",
+    "protocolsIoIcon": "Icône protocols.io",
+    "receivedMessages": "Messages reçus",
+    "saveAndClone": "Enregistrer et cloner",
+    "saveAndClose": "Enregistrer et fermer",
+    "saveAndNew": "Enregistrer et nouveau",
+    "saveAndView": "Enregistrer et afficher",
+    "saveAsTemplate": "ENREGISTRER COMME MODÈLE",
+    "saveAsTemplateTitle": "Enregistrer comme Modèle",
+    "sendMessage": "Envoyer un message",
+    "sendMessageOnMicrosoftTeams": "Envoyer un message sur Microsoft Teams",
+    "sendMessageOnSlack": "Envoyer un message sur Slack",
+    "slack": "Slack"
+  },
+  "treeSort": {
+    "direction": {
+      "ascending": "Croissant",
+      "descending": "Décroissant"
+    },
+    "directionLabel": "Sens du tri",
+    "order": {
+      "creationDate": "Date de création",
+      "lastModified": "Dernière modification",
+      "name": "Nom"
+    },
+    "orderLabel": "Champ de tri"
+  },
+  "units": {
+    "items": "éléments"
+  },
+  "userDetails": {
+    "accountDisabled": "Désactivé",
+    "accountEnabled": "Activé",
+    "accountStatus": "Statut du compte",
+    "email": "E-mail",
+    "lastLogin": "Dernière connexion :",
+    "openProfile": "Ouvrir le profil",
+    "roleAt": "{role} au sein de",
+    "roles": {
+      "groupOwner": "Propriétaire du Groupe",
+      "labAdmin": "Admin de Laboratoire",
+      "pi": "PI",
+      "user": "Personne Utilisatrice"
+    },
+    "sendMessage": "Envoyer un message"
+  },
+  "values": {
+    "none": "Aucun",
+    "noValue": "Aucune valeur",
+    "unknown": "Inconnu"
+  },
+  "versionLockPicker": {
+    "columns": {
+      "modified": "Modification",
+      "version": "Version"
+    },
+    "label": "Sélecteur de version verrouillée",
+    "latest": "Dernière",
+    "loadFailed": "L'historique des versions n'a pas pu être chargé. Seule la dernière version peut être choisie.",
+    "versionValue": "Version {version}"
+  },
+  "warningBar": {
+    "unsavedChanges": "Modifications non enregistrées"
+  }
+}

@@ -1,0 +1,316 @@
+{
+  "externalAuth": {
+    "errors": {
+      "accountNotFound": "Aucun compte trouvé pour l''adresse e-mail [{0}]. Veuillez vous inscrire",
+      "invalidIdToken": "Impossible de créer le compte ou de se connecter : l'idToken n'était pas valide."
+    }
+  },
+  "account": {
+    "disabled": {
+      "contactAdminPrompt": "Si c'est inattendu, veuillez contacter votre Admin Système.",
+      "statusNotice": "L'accès à votre compte n'est pas activé pour le moment.",
+      "title": "Compte désactivé",
+      "unavailableHeading": "Connexion non disponible"
+    }
+  },
+  "accountActivated": {
+    "notice": "Compte activé !",
+    "title": "Compte activé"
+  },
+  "accountDenied": {
+    "notice": "Demande de compte refusée !",
+    "title": "Compte refusé"
+  },
+  "adminLogin": {
+    "heading": "Bienvenue sur RSpace",
+    "passwordPlaceholder": "Mot de passe",
+    "title": "Connexion Admin Système",
+    "usernamePlaceholder": "Identifiant"
+  },
+  "adminLoginUnavailable": {
+    "title": "Connexion Admin Système",
+    "unavailableNotice": "La connexion Admin Système n'est pas disponible sur ce système."
+  },
+  "apiDocs": {
+    "noJsWarning": "Vous devez activer JavaScript pour consulter la documentation de l'API RSpace.",
+    "title": "Documentation de l'API RSpace | ResearchSpace"
+  },
+  "awaitingAuthorisation": {
+    "heading": "Inscription en cours de traitement",
+    "processingNotice": "Votre compte est toujours en cours de traitement. Vous recevrez bientôt un e-mail confirmant sa création.",
+    "title": "Demande d'inscription en cours de traitement"
+  },
+  "button": {
+    "login": {
+      "label": "Se connecter",
+      "with": {
+        "google": "Se connecter avec Google"
+      }
+    },
+    "more": "Plus...",
+    "signup": {
+      "label": "S'inscrire",
+      "with": {
+        "google": "Ou s'inscrire avec Google"
+      }
+    }
+  },
+  "company": {
+    "name": "ResearchSpace",
+    "url": "https://www.researchspace.com/"
+  },
+  "contactSystemAdminIfUnexpected": "Si c'est inattendu, veuillez contacter votre Admin Système.",
+  "emailChangeConfirmed": {
+    "heading": "L'adresse e-mail a été modifiée",
+    "title": "Adresse e-mail modifiée"
+  },
+  "form": {
+    "emailAddressPlaceholder": "Votre adresse e-mail",
+    "emailAddressTitle": "Utilisez une adresse e-mail valide"
+  },
+  "invalid": {
+    "ipAddress": {
+      "loginBlocked": "L'adresse IP utilisée pour vous connecter n'est pas autorisée pour cette connexion. Veuillez réessayer depuis une adresse IP autorisée.",
+      "title": "Adresse IP non valide"
+    }
+  },
+  "license": {
+    "insufficientSeats": {
+      "details": "{1, plural, one {Il n''y a pas assez de licences disponibles pour créer ou réactiver un compte. Veuillez contacter votre Admin Système. {2}} other {Votre demande nécessite # licences, mais seules {0} sont disponibles. Veuillez contacter votre Admin Système. {2}}}"
+    }
+  },
+  "login": {
+    "errors": {
+      "passwordRequired": "Veuillez indiquer un mot de passe.",
+      "usernameRequired": "Veuillez indiquer un identifiant."
+    },
+    "heading": "Se connecter",
+    "title": "Se connecter",
+    "welcomeHeading": "Bienvenue sur RSpace"
+  },
+  "logo": {
+    "alt": "Logo RSpace"
+  },
+  "maintenance": {
+    "mode": {
+      "checkAgainNotice": "Cette page vérifiera à nouveau l''état de la maintenance dans {0} secondes, ou vous pouvez",
+      "checkStatusLink": "vérifier l'état maintenant",
+      "heading": "Mode maintenance",
+      "inProgressNotice": "Une maintenance planifiée est en cours. Veuillez réessayer plus tard.",
+      "title": "RSpace : mode maintenance"
+    }
+  },
+  "noLdapSignUp": {
+    "adminAccountPrompt": "Veuillez demander à votre Admin Système de vous créer un compte ou d'activer l'inscription autonome des Personnes Utilisatrices."
+  },
+  "pi": {
+    "signup": {
+      "info": "Si vous êtes Personne Investigatrice Principale (PI), veuillez cocher cette case. Un Groupe de Laboratoire sera créé pour vous, et vous pourrez y inviter d'autres membres."
+    }
+  },
+  "public": {
+    "requestPassword": {
+      "emailInstructions": "Veuillez saisir l'adresse e-mail utilisée lors de votre inscription sur RSpace. Les instructions pour réinitialiser votre mot de passe seront envoyées à cette adresse.",
+      "title": "Demande de réinitialisation du mot de passe"
+    }
+  },
+  "publicLinkNotFound": {
+    "contactSourcePrompt": "Veuillez contacter la personne qui vous a transmis le lien.",
+    "heading": "Lien introuvable",
+    "title": "Lien publié introuvable",
+    "wrongLinkNotice": "Désolé, ce lien semble incorrect, ou il pointe vers un document qui n'est plus publié."
+  },
+  "publishIsDisabled": {
+    "disabledNotice": "Désolé, ce contenu publié n'est plus disponible.",
+    "heading": "Le contenu publié n'est pas disponible"
+  },
+  "remindUsernameEmailSent": {
+    "sentNotice": "Votre identifiant a été envoyé à {0}.",
+    "title": "Vérification de l'identifiant"
+  },
+  "requestPasswordReset": {
+    "heading": "Mot de passe oublié ?"
+  },
+  "requestUsernameReminder": {
+    "heading": "Identifiant oublié ?",
+    "instructions": "Veuillez saisir l'adresse e-mail utilisée lors de votre inscription sur RSpace. Votre identifiant sera envoyé à cette adresse.",
+    "title": "Demande de rappel de l'identifiant"
+  },
+  "resendEmail": {
+    "awaitingEmailConfirmation": {
+      "activationInstructions": "L'accès à votre compte n'est pas activé pour le moment. Pour activer votre compte et vérifier votre adresse e-mail, cliquez sur le lien de l'e-mail qui vous a été envoyé. Si vous ne recevez pas cet e-mail, vérifiez votre dossier de courrier indésirable. Vous pouvez cliquer sur le bouton ci-dessous pour renvoyer l'e-mail de vérification.",
+      "resendButtonText": "Renvoyer l'e-mail",
+      "supportInstructions": "Si c'est inattendu, veuillez écrire à support@researchspace.com pour que RSpace Support termine votre inscription.",
+      "title": "En attente de confirmation de l'adresse e-mail"
+    },
+    "resendFailure": {
+      "deliveryFailure": "L'envoi d'un e-mail d'activation à cette adresse a échoué.",
+      "supportInstructions": "Si c'est inattendu, veuillez écrire à support@researchspace.com pour que RSpace Support termine votre inscription.",
+      "title": "Échec de l'envoi de l'e-mail d'activation"
+    },
+    "resendSuccess": {
+      "activationInstructions": "Pour activer votre compte et vérifier votre adresse e-mail, cliquez sur le lien de l'e-mail qui vient de vous être envoyé.",
+      "retryOrSupportInstructions": "Si vous ne recevez toujours pas d'e-mail, patientez un moment et essayez de vous <a href=\"/login\">connecter</a> à nouveau, ou écrivez à support@researchspace.com pour que RSpace Support termine votre inscription.",
+      "title": "E-mail d'activation envoyé"
+    }
+  },
+  "resetPassword": {
+    "changeHeading": "Changer le {0, select, password {mot de passe} other {mot de passe de vérification}}",
+    "confirmPasswordLabel": "Confirmer le {0, select, password {mot de passe} other {mot de passe de vérification}}",
+    "enterNewPasswordPrompt": "Veuillez saisir votre nouveau {0, select, password {mot de passe} other {mot de passe de vérification}} :",
+    "newPasswordLabel": "Nouveau {0, select, password {mot de passe} other {mot de passe de vérification}}",
+    "passwordCharsHint": "De 8 à 128 caractères. Les chiffres, les lettres, les espaces et les caractères spéciaux sont autorisés.",
+    "passwordCharsTitle": "De 8 à 128 caractères. Les chiffres, les lettres, les espaces et les caractères spéciaux suivants sont autorisés : !\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~",
+    "submitButton": "Réinitialiser",
+    "title": "Réinitialiser le {0, select, password {mot de passe} other {mot de passe de vérification}}"
+  },
+  "resetPasswordComplete": {
+    "loginPasswordNotice": "Vous pouvez maintenant vous <a href=\"/workspace\">connecter</a> avec votre nouveau mot de passe.",
+    "successNotice": "Merci, votre {0, select, password {mot de passe} other {mot de passe de vérification}} a été modifié.",
+    "title": "{0, select, Password {Mot de passe modifié} other {Mot de passe de vérification modifié}}",
+    "verificationPasswordNotice": "Vous pouvez maintenant utiliser votre nouveau mot de passe de vérification dans <a href=\"/workspace\">RSpace</a>."
+  },
+  "resetPasswordFail": {
+    "heading": "Ce lien pose problème !",
+    "rejectedNotice": "Désolé, ce lien n'a pas pu être accepté : le jeton a été refusé, a expiré ou a déjà été utilisé.",
+    "retryPrompt": "Veuillez essayer à nouveau de <a href=\"/public/requestPasswordReset\">réinitialiser votre mot de passe</a>.",
+    "title": "Lien de réinitialisation du mot de passe refusé"
+  },
+  "resetPasswordRequestSent": {
+    "instructions": "Veuillez consulter vos e-mails et suivre les instructions pour réinitialiser votre mot de passe dans un délai d'une heure.",
+    "sentNotice": "Un e-mail de vérification pour la réinitialisation du mot de passe a été envoyé à {0}.",
+    "title": "Vérification du mot de passe"
+  },
+  "signup": {
+    "accountCreatedLoginBusy": "Votre compte a été créé, mais le serveur est occupé et n'a pas pu vous connecter automatiquement. Veuillez vous connecter maintenant avec la méthode que vous venez d'utiliser pour vous inscrire.",
+    "browserWarning": {
+      "chrome": "Chrome",
+      "edge": "Microsoft Edge",
+      "firefox": "Firefox",
+      "heading": "Mise à jour du navigateur recommandée pour utiliser RSpace",
+      "iconAlt": "Icône de Martin Leblanc",
+      "notice1": "Vous semblez utiliser Internet Explorer ou une ancienne version de Microsoft Edge, que RSpace ne prend pas en charge. Certaines fonctionnalités de RSpace ne fonctionneront pas correctement dans ces navigateurs.",
+      "notice2": "Nous prenons en charge les versions récentes de Chrome, Firefox, Safari et Microsoft Edge. Utilisez les liens ci-dessous pour obtenir un navigateur pris en charge.",
+      "safari": "Safari"
+    },
+    "community": {
+      "activation": {
+        "completeHeading": "Félicitations, l'activation de votre compte est terminée !",
+        "completeStatusHeading": "Terminé !",
+        "completeTitle": "Activation du compte terminée",
+        "failTitle": "Échec de l'activation du compte",
+        "failureHeading": "Ce lien pose problème !",
+        "loginPrompt": "Vous pouvez maintenant {0}",
+        "loginPromptLink": "vous connecter pour utiliser RSpace"
+      },
+      "confirm": {
+        "activationEmailInstructions": "Vous recevrez bientôt un e-mail confirmant la création de votre compte. Veuillez lire cet e-mail et cliquer sur le lien de validation pour activer votre compte. Si vous ne recevez pas cet e-mail, vérifiez votre dossier de courrier indésirable. Vous pouvez cliquer sur le bouton ci-dessous pour renvoyer l'e-mail de vérification.",
+        "heading": "Inscription demandée",
+        "thankYou": "Merci pour votre inscription sur RSpace.",
+        "title": "Demande d'inscription confirmée"
+      },
+      "finalSignup": {
+        "label": "Plus qu'un clic pour nous rejoindre...",
+        "submitButton": "Rejoindre RSpace !",
+        "title": "Rejoindre RSpace"
+      }
+    },
+    "form": {
+      "affiliationLabel": "Affiliation",
+      "affiliationPlaceholder": "Votre organisation : saisissez puis sélectionnez",
+      "confirmPasswordLabel": "Confirmer le mot de passe",
+      "confirmPasswordPlaceholder": "Confirmer le mot de passe",
+      "confirmPasswordTitle": "Confirmer le mot de passe",
+      "createPasswordLabel": "Créez un mot de passe (de 8 à 128 caractères). Les chiffres, les lettres, les espaces et les caractères spéciaux sont autorisés.",
+      "createUsernameLabel": "Créez un identifiant",
+      "emailLabel": "Adresse e-mail",
+      "fillDetailsPrompt": "Veuillez renseigner vos informations",
+      "firstNameLabel": "Prénom",
+      "firstNamePlaceholder": "Votre prénom",
+      "lastNameLabel": "Nom",
+      "lastNamePlaceholder": "Votre nom",
+      "passwordCharsHint": "De 8 à 128 caractères. Les chiffres, les lettres, les espaces et les caractères spéciaux sont autorisés.",
+      "passwordCharsTitle": "De 8 à 128 caractères. Les chiffres, les lettres, les espaces et les caractères spéciaux suivants sont autorisés : !\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~",
+      "passwordPlaceholder": "Créez un mot de passe",
+      "piStatusNotice": "D''après votre statut au sein de {0}, vous ne pouvez pas obtenir le rôle PI, sauf si un Admin Système l''active manuellement pour vous.",
+      "signupCodeLabel": "Code d'inscription",
+      "signupCodePlaceholder": "Code d'inscription (à demander à votre Admin Système)",
+      "submitButton": "S'inscrire",
+      "termsAgreement": "J''accepte les {0}",
+      "termsAgreementLinkText": "Conditions générales",
+      "usernameLengthHint": "De 6 à 50 caractères. Seuls les chiffres et les lettres sont autorisés.",
+      "usernameLengthTitle": "De {0} à 50 caractères alphanumériques",
+      "usernamePlaceholder": "Créez un identifiant"
+    },
+    "heading": "Inscription d'une nouvelle Personne Utilisatrice",
+    "title": "Inscription"
+  },
+  "signupConfirmation": {
+    "setupNotice": "Vous recevrez bientôt un e-mail confirmant la création de votre compte."
+  },
+  "ssoHeader": {
+    "backToWorkspace": "Retour au Bureau de {0}",
+    "currentRspaceUserLabel": "Compte&nbsp;RSpace&nbsp;actuel :&nbsp;",
+    "logoutFromSsoSession": "Se déconnecter de la session SSO",
+    "ssoUserLabel": "Compte&nbsp;SSO :&nbsp;"
+  },
+  "ssoinfo": {
+    "default": {
+      "contactSupportPrompt": "Veuillez contacter RSpace Support ({0}) pour demander un compte."
+    },
+    "liege": {
+      "contactPrompt": "Veuillez écrire à labis@uliege.be pour demander un compte RSpace.",
+      "heading": "Demander l'accès à RSpace",
+      "unavailableNotice": "Désolé, vous ne pouvez pas encore utiliser RSpace : un Admin Système doit d'abord vous créer un compte RSpace."
+    }
+  },
+  "ssoinfoUsernameConflict": {
+    "heading": "Un compte RSpace existe déjà pour votre identifiant",
+    "notice": "Désolé, votre identifiant ({0}) est déjà enregistré dans RSpace comme compte interne d''administration. Ce type de compte n''est accessible que depuis l''écran « Connexion Admin Système », et non directement.",
+    "title": "Comptes en conflit"
+  },
+  "ssoinfoUsernameNotAlias": {
+    "heading": "Tentative de connexion avec l'identifiant au lieu de l'alias d'identifiant",
+    "notice": "Désolé, votre identifiant ({0}) correspond à un compte configuré pour se connecter avec un alias d''identifiant, et non avec l''identifiant principal.",
+    "title": "Tentative de connexion avec l'identifiant à un compte qui a un alias d'identifiant"
+  },
+  "ssologout": {
+    "clickHereToLogOut": "Vous pouvez <a href=\"{0}\">cliquer ici</a> pour vous déconnecter complètement.",
+    "heading": "Déconnexion de RSpace effectuée",
+    "pleaseLogOutReminder": "N'oubliez pas de vous déconnecter complètement.",
+    "stillLoggedInNotice": "Votre session est <b>toujours ouverte</b> sur votre compte d'<b>authentification unique (SSO) de votre établissement</b>.",
+    "title": "Déconnexion effectuée"
+  },
+  "token": {
+    "verification": {
+      "email": {
+        "changeFailAlreadyTaken": "Un compte semble déjà enregistré avec l'adresse e-mail que vous souhaitez utiliser.",
+        "changeFailHeading": "Le lien de vérification pose problème",
+        "changeFailTitle": "Échec du changement d'adresse e-mail",
+        "changeSuccessWorkspaceLink": "Aller au Bureau"
+      },
+      "fail": {
+        "rejectedLink": "Désolé, ce lien n'a pas pu être accepté.",
+        "retryInstructions": "Le jeton a été refusé, a expiré ou a déjà été utilisé. Veuillez vous connecter pour recevoir un nouveau jeton.",
+        "wrongUser": "Ce lien a été généré pour un autre compte que celui que vous utilisez actuellement."
+      }
+    }
+  },
+  "unknownUser": {
+    "heading": "RSpace ne vous reconnaît pas...",
+    "notRegisteredNotice": "Désolé, votre identifiant ({0}) n''est pas enregistré dans RSpace : vous ne pouvez donc pas encore utiliser RSpace.",
+    "title": "Compte RSpace inconnu"
+  },
+  "verificationEmail": {
+    "checkItsYouHeading": "Nous devons vérifier votre identité...",
+    "thankYou": "Merci."
+  },
+  "verifyEmailChange": {
+    "heading": "Cliquez pour remplacer votre adresse e-mail par {0}",
+    "submitButton": "Changer l'adresse e-mail",
+    "title": "Changement d'adresse e-mail"
+  },
+  "webapp": {
+    "name": "ResearchSpace"
+  }
+}
