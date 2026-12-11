@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { pageLocation } from "@/modules/common/utils/pageLocation";
 import { startCrossTabLogout } from "../crossTabLogout";
 
 const key = "rspace.logout";
@@ -27,7 +28,7 @@ function storageEvent(newValue: string, storageKey = key) {
 
 describe("cross-tab logout", () => {
   const actualWindow = window;
-  const assign = vi.fn();
+  const replace = vi.fn();
   const onSessionEnded = vi.fn();
   const cancel = (event: Event) => event.preventDefault();
 
@@ -36,7 +37,8 @@ describe("cross-tab logout", () => {
     vi.spyOn(performance, "now").mockReturnValue(10);
     vi.spyOn(performance, "timeOrigin", "get").mockReturnValue(at - 2);
     vi.stubGlobal("BroadcastChannel", LogoutChannel);
-    vi.stubGlobal("location", { pathname: "/workspace", assign });
+    vi.spyOn(pageLocation, "current").mockReturnValue({ pathname: "/workspace" } as Location);
+    vi.spyOn(pageLocation, "replace").mockImplementation(replace);
     sessionStorage.setItem("id_token", "tab-token");
     actualWindow.addEventListener(eventName, onSessionEnded);
   });
@@ -70,7 +72,7 @@ describe("cross-tab logout", () => {
     broadcast({ ...message, mode, url: "/workspace" });
 
     expect(onSessionEnded).toHaveBeenCalledTimes(1);
-    expect(assign).toHaveBeenCalledExactlyOnceWith(destination);
+    expect(replace).toHaveBeenCalledExactlyOnceWith(destination);
   });
 
   it("does not navigate when the editor cancels the event", () => {
@@ -81,7 +83,7 @@ describe("cross-tab logout", () => {
 
     expect(onSessionEnded).toHaveBeenCalledTimes(1);
     expect(sessionStorage.getItem("id_token")).toBeNull();
-    expect(assign).not.toHaveBeenCalled();
+    expect(replace).not.toHaveBeenCalled();
   });
 
   it("uses storage events when BroadcastChannel is unavailable", () => {
@@ -90,7 +92,7 @@ describe("cross-tab logout", () => {
 
     storageEvent(JSON.stringify({ at, mode: "sso" }));
 
-    expect(assign).toHaveBeenCalledExactlyOnceWith("/public/ssologout");
+    expect(replace).toHaveBeenCalledExactlyOnceWith("/public/ssologout");
   });
 
   it("checks stored markers on startup and pageshow when BroadcastChannel throws", () => {
@@ -104,12 +106,12 @@ describe("cross-tab logout", () => {
     );
     localStorage.setItem(key, JSON.stringify({ at, mode: "standalone" }));
     start();
-    expect(assign).toHaveBeenCalledExactlyOnceWith("/login");
+    expect(replace).toHaveBeenCalledExactlyOnceWith("/login");
 
     localStorage.setItem(key, JSON.stringify({ at: at + 1, mode: "sso" }));
     window.dispatchEvent(new Event("pageshow"));
-    expect(assign).toHaveBeenLastCalledWith("/public/ssologout");
-    expect(assign).toHaveBeenCalledTimes(2);
+    expect(replace).toHaveBeenLastCalledWith("/public/ssologout");
+    expect(replace).toHaveBeenCalledTimes(2);
   });
 
   it.each(["storage", "broadcast"])("deduplicates the same logout when %s arrives first", (first) => {
@@ -139,14 +141,14 @@ describe("cross-tab logout", () => {
 
     localStorage.setItem(key, JSON.stringify({ at, mode: "sso" }));
     window.dispatchEvent(new Event("pageshow"));
-    expect(assign).toHaveBeenCalledExactlyOnceWith("/public/ssologout");
+    expect(replace).toHaveBeenCalledExactlyOnceWith("/public/ssologout");
   });
 
   it("handles a logout recorded before an older page finished loading", () => {
     localStorage.setItem(key, JSON.stringify({ at, mode: "standalone" }));
     start();
 
-    expect(assign).toHaveBeenCalledExactlyOnceWith("/login");
+    expect(replace).toHaveBeenCalledExactlyOnceWith("/login");
   });
 
   it("ignores invalid and unrelated messages and markers", () => {
@@ -173,24 +175,19 @@ describe("cross-tab logout", () => {
   });
 
   it("ignores public pages", () => {
-    vi.stubGlobal("location", { pathname: "/public/ssologout", assign });
+    vi.spyOn(pageLocation, "current").mockReturnValue({ pathname: "/public/ssologout" } as Location);
     localStorage.setItem(key, JSON.stringify({ at, mode: "sso" }));
     start();
 
     expect(actualWindow.addEventListener).not.toHaveBeenCalled();
-    expect(assign).not.toHaveBeenCalled();
+    expect(replace).not.toHaveBeenCalled();
   });
 
   it("ignores frames", () => {
-    const frame = document.createElement("iframe");
-    document.body.append(frame);
-    try {
-      vi.stubGlobal("window", frame.contentWindow);
-      startCrossTabLogout();
-      expect(frame.contentWindow?.rspaceCrossTabLogoutStarted).toBeUndefined();
-      expect(assign).not.toHaveBeenCalled();
-    } finally {
-      frame.remove();
-    }
+    vi.spyOn(pageLocation, "isTopFrame").mockReturnValue(false);
+    start();
+
+    expect(actualWindow.rspaceCrossTabLogoutStarted).toBeUndefined();
+    expect(actualWindow.addEventListener).not.toHaveBeenCalled();
   });
 });
