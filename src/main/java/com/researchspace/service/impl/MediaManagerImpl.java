@@ -61,7 +61,6 @@ import com.researchspace.service.RSChemElementManager;
 import com.researchspace.service.RecordManager;
 import com.researchspace.service.ThumbnailManager;
 import com.researchspace.service.chemistry.ChemistryProvider;
-import java.awt.image.BufferedImage;
 import java.io.BufferedInputStream;
 import java.io.ByteArrayInputStream;
 import java.io.File;
@@ -81,8 +80,6 @@ import java.util.Set;
 import java.util.function.Function;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
-import javax.imageio.ImageIO;
-import org.apache.commons.codec.binary.Base64;
 import org.apache.commons.io.FilenameUtils;
 import org.apache.commons.io.IOUtils;
 import org.apache.commons.lang3.StringUtils;
@@ -741,70 +738,6 @@ public class MediaManagerImpl implements MediaManager {
   }
 
   @Override
-  public EcatImageAnnotation saveSketch(
-      String annotations,
-      String imageBase64,
-      String sketchId,
-      long fieldId,
-      Record record,
-      User subject)
-      throws IOException {
-    EcatImageAnnotation ecatImageAnnotation = null;
-    if (!sketchId.isEmpty()) {
-      ecatImageAnnotation = ecatImageAnnotationManager.get(Long.parseLong(sketchId), subject);
-    }
-    BaseRecord target =
-        ecatImageAnnotation == null
-            ? record
-            : recordManager.get(ecatImageAnnotation.getRecord().getId());
-    assertCanEditAnnotation(target, subject, "errors.authorization.failure.saveSketch");
-
-    Base64 dec = new Base64();
-    byte[] decodedBytes = dec.decode(imageBase64.split(",")[1]);
-
-    BufferedImage bufferedImage = getImageFromBytes(decodedBytes);
-
-    if (ecatImageAnnotation != null) {
-      // we modify an already existing annotation
-      ecatImageAnnotation.setData(decodedBytes);
-      ecatImageAnnotation.setAnnotations(annotations);
-    } else {
-      ecatImageAnnotation = new EcatImageAnnotation(fieldId, record, decodedBytes, annotations);
-    }
-    if (bufferedImage != null) {
-      ecatImageAnnotation.setHeight(bufferedImage.getHeight());
-      ecatImageAnnotation.setWidth(bufferedImage.getWidth());
-    }
-    ecatImageAnnotationManager.save(ecatImageAnnotation, subject);
-    return ecatImageAnnotation;
-  }
-
-  /**
-   * Sketches and image annotations are edits to the document, so they need WRITE: READ is granted
-   * to every user (and the anonymous guest) on a published document.
-   */
-  private void assertCanEditAnnotation(BaseRecord target, User subject, String messageKey) {
-    if (subject == null
-        || target == null
-        || !permUtils.isPermitted(target, PermissionType.WRITE, subject)) {
-      throw new AuthorizationException(
-          messages.getMessage(
-              messageKey,
-              new Object[] {
-                subject == null ? RecordGroupSharing.ANONYMOUS_USER : subject.getUsername()
-              }));
-    }
-  }
-
-  private BufferedImage getImageFromBytes(byte[] decodedBytes) throws IOException {
-    BufferedImage bufferedImage = null;
-    try (ByteArrayInputStream bis = new ByteArrayInputStream(decodedBytes)) {
-      bufferedImage = ImageIO.read(bis);
-    }
-    return bufferedImage;
-  }
-
-  @Override
   public EcatImageAnnotation importSketch(
       InputStream inputStream, String annotations, long fieldId, Record record) throws IOException {
 
@@ -813,53 +746,6 @@ public class MediaManagerImpl implements MediaManager {
         new EcatImageAnnotation(fieldId, record, data, annotations);
     ecatImageAnnotationManager.save(ecatImageAnnotation, null);
     inputStream.close();
-    return ecatImageAnnotation;
-  }
-
-  @Override
-  public EcatImageAnnotation saveImageAnnotation(
-      String annotations,
-      String imageBase64,
-      long parentId,
-      Record record,
-      long imageId,
-      User subject)
-      throws IOException {
-    EcatImageAnnotation ecatImageAnnotation =
-        ecatImageAnnotationManager.getByParentIdAndImageId(parentId, imageId, subject);
-    BaseRecord target =
-        ecatImageAnnotation == null
-            ? record
-            : recordAdapter.getAsBaseRecord(ecatImageAnnotation).orElse(null);
-    assertCanEditAnnotation(target, subject, "errors.authorization.failure.saveAnnotation");
-
-    Base64 dec = new Base64();
-    byte[] decodedBytes = dec.decode(imageBase64.split(",")[1]);
-
-    BufferedImage bufferedImage = getImageFromBytes(decodedBytes);
-
-    boolean updatingExistingAnnotation = false;
-    if (ecatImageAnnotation != null) {
-      updatingExistingAnnotation = true;
-      ecatImageAnnotation.setData(decodedBytes);
-      ecatImageAnnotation.setAnnotations(annotations);
-    } else {
-      ecatImageAnnotation = new EcatImageAnnotation(parentId, record, decodedBytes, annotations);
-      ecatImageAnnotation.setImageId(imageId);
-    }
-
-    if (bufferedImage != null) {
-      ecatImageAnnotation.setHeight(bufferedImage.getHeight());
-      ecatImageAnnotation.setWidth(bufferedImage.getWidth());
-    }
-    ecatImageAnnotationManager.save(ecatImageAnnotation, subject);
-
-    if (updatingExistingAnnotation) {
-      // force revision AFTER we've saved the annotation - the document revision will be >
-      // than the annotation revision
-      //	recordManager.forceVersionUpdate(parentId, DeltaType.IMAGE_ANNOTATION, null);
-    }
-
     return ecatImageAnnotation;
   }
 

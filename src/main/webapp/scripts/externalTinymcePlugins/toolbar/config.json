@@ -3,7 +3,7 @@
     "Include new action" : "Let's say the action is newAction. Add 'newAction': 'Action description' to the 'actions' data element in this file. Include an icon newAction.png for this action in the /img folder. That's it."
   },
 
-  "default": ["btnSave | undo redo | bold italic | forecolor backcolor | alignleft aligncenter alignright alignjustify | bullist numlist | styleselect fontselect fontsizeselect lineheightselect","btnMediaGallery btnFromComputer | table | link internallink comments sketch btnMathjax codesample | snip | fullscreen"],
+  "default": ["btnSave | undo redo | bold italic | forecolor backcolor | alignleft aligncenter alignright alignjustify | bullist numlist | styleselect fontselect fontsizeselect lineheightselect","btnMediaGallery btnFromComputer | table | link internallink comments btnMathjax codesample | snip | fullscreen"],
   "actions": {
     "btnSave":          "Save",
     "undo":             "Undo",
@@ -28,7 +28,6 @@
     "link":             "Insert external link",
     "internallink":     "Insert internal link",
     "comments":         "Insert comment",
-    "sketch":           "Insert sketch",
     "btnMathjax":       "Insert equation",
     "codesample":       "Insert code sample",
     "snip":             "Create a snippet",

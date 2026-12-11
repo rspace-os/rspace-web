@@ -5985,10 +5985,8 @@ export default interface Resources {
           "restoreRevisionOfSignedDocument": "Unauthorized attempt by {0} to restore an earlier revision of a signed document",
           "retrieveJobById": "Unauthorized attempt by {0} to retrieve job by id",
           "revokeGlobalPiRole": "Unauthorized attempt by {0} to revoke the global PI role",
-          "saveAnnotation": "Unauthorized attempt by {0} to save an annotation",
           "saveChemicalStructure": "Unauthorized attempt by {0} to save a chemical structure",
           "saveMathEquation": "Unauthorized attempt by {0} to save a maths equation",
-          "saveSketch": "Unauthorized attempt by {0} to save a sketch",
           "sendExternalMessage": "Unauthorized attempt by {0} to send an external message",
           "shareFolder": "Unauthorized attempt by {0} to share folder {1}",
           "swapGroupPis": "Unauthorized attempt by {0} to swap group PIs",
@@ -8405,8 +8403,7 @@ export default interface Resources {
           "chemical": "Hint: double-click on the chemical structure to edit",
           "codeSample": "Hint: double-click on code sample to edit",
           "comment": "Hint: double-click on the comment to see the details",
-          "equation": "Hint: double-click on the math equation to edit",
-          "image": "Hint: double-click on the image to open annotation tool"
+          "equation": "Hint: double-click on the math equation to edit"
         },
         "mathjax": {
           "insertFailed": "Inserting formula failed.",
@@ -8431,14 +8428,6 @@ export default interface Resources {
           "retrieveListFailed": "Could not retrieve the list of protocols.",
           "retrieveProtocolFailed": "Could not retrieve protocol {0} from Protocols.io",
           "selectProtocol": "Please select one or more protocols to import"
-        },
-        "sketch": {
-          "largeBrush": "Large brush",
-          "loadAnnotationsFailed": "Loading annotations failed.",
-          "saveFailed": "Saving sketch/annotation failed.",
-          "smallBrush": "Small brush",
-          "zoomIn": "Zoom-In",
-          "zoomOut": "Zoom-out"
         },
         "snip": {
           "createFailed": "Creating new snippet failed.",
