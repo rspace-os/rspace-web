@@ -772,15 +772,26 @@ public class RecordSharingTest extends SpringTransactionalTest {
     notebookShare.setSharedBy(otherSharer);
     regGrpDao.save(notebookShare);
     sharingMgr.shareRecord(leaver, entry.getId(), getIndividualShareCommand(recipient, "read"));
+    // as in a later request: the share's permission type is not stored, so reloads leave it unset
+    flushDatabaseState();
+    clearSessionAndEvictAll();
 
     logoutAndLoginAs(pi);
     grpMgr.removeUserFromGroup(leaver.getUsername(), labGroup.getId(), pi);
 
     assertThat(sharingMgr.getRecordSharingInfo(entry.getId())).isEmpty();
     assertThat(sharingMgr.getRecordSharingInfo(notebook.getId())).hasSize(1);
+    ACLElement recipientRead =
+        new ACLElement(
+            recipient.getUniqueName(),
+            new ConstraintBasedPermission(PermissionDomain.RECORD, PermissionType.READ));
+    assertThat(storedAcl(entry.getId())).contains(recipientRead);
     logoutAndLoginAs(recipient);
-    assertTrue(permissionUtils.isPermitted(notebook, PermissionType.READ, recipient));
-    assertTrue(permissionUtils.isPermitted(entry, PermissionType.READ, recipient));
+    assertTrue(
+        permissionUtils.isPermitted(
+            folderDao.get(notebook.getId()), PermissionType.READ, recipient));
+    assertTrue(
+        permissionUtils.isPermitted(recordMgr.get(entry.getId()), PermissionType.READ, recipient));
   }
 
   // RSDEV-1429

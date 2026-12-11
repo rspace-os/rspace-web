@@ -79,6 +79,7 @@ import java.util.Collections;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
@@ -1099,15 +1100,18 @@ public class RecordSharingManagerImpl implements RecordSharingManager {
         updateACL(entry, List.of(), List.of(toACLElement(toUnshareWith, own)));
       }
     }
-    // the entry's access entry was also the one its still-shared notebook gave it
+    // the entry's access entry was also the one its still-shared notebook gave it; the share's
+    // permission type is transient, so the sharee's stored notebook permission gives the grant
     List<ACLElement> fromNotebooks =
         keptNotebookShares.stream()
-            .filter(rgs -> rgs.getPermType() != null)
             .map(
                 rgs ->
-                    new ACLElement(
-                        toUnshareWith.getUniqueName(),
-                        new ConstraintBasedPermission(PermissionDomain.RECORD, rgs.getPermType())))
+                    permissnUtils.findBy(
+                        toUnshareWith.getPermissions(),
+                        PermissionDomain.RECORD,
+                        new IdConstraint(rgs.getShared().getId())))
+            .filter(Objects::nonNull)
+            .map(perm -> toACLElement(toUnshareWith, perm))
             .collect(Collectors.toList());
     if (!fromNotebooks.isEmpty()) {
       updateACL(docOrNotebook, List.of(), fromNotebooks);
