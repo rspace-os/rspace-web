@@ -369,14 +369,21 @@ public class DocumentTagManagerImpl implements DocumentTagManager {
    * ontology term is kept, so different vocabularies and versions of one label stay distinct.
    */
   private static Set<String> withoutPlainTagsMatchingOntologyTerms(Set<String> tags) {
-    Set<String> ontologyLabels =
-        tags.stream()
-            .filter(DocumentTagManagerImpl::isOntologyTerm)
-            .map(term -> decodeTagLabel(getTagValueFromMeta(term)))
-            .collect(Collectors.toSet());
+    Set<String> ontologyLabels = ontologyLabels(tags);
     return tags.stream()
         .filter(tag -> isOntologyTerm(tag) || !ontologyLabels.contains(decodeTagLabel(tag)))
         .collect(Collectors.toSet());
+  }
+
+  private static Set<String> ontologyLabels(Set<String> tags) {
+    return tags.stream()
+        .filter(DocumentTagManagerImpl::isOntologyTerm)
+        .map(DocumentTagManagerImpl::ontologyLabel)
+        .collect(Collectors.toSet());
+  }
+
+  private static String ontologyLabel(String term) {
+    return decodeTagLabel(getTagValueFromMeta(term));
   }
 
   private static boolean isOntologyTerm(String tag) {
@@ -388,8 +395,41 @@ public class DocumentTagManagerImpl implements DocumentTagManager {
   }
 
   /**
-   * @return the union of tags and ontology terms, or empty when it exceeds {@link
-   *     #MAX_ONTOLOGY_RESULTS_SIZE} and collection stopped early
+   * Counts the suggestions collected from ontologies that {@link
+   * #withoutPlainTagsMatchingOntologyTerms} will keep, however many are added later: every ontology
+   * term, and one per plain label that no ontology term has. The count never falls, so once it
+   * exceeds {@link #MAX_ONTOLOGY_RESULTS_SIZE} the deduplicated result must too.
+   */
+  private static final class KeptSuggestionCount {
+    private final Set<String> ontologyLabels;
+    private final Set<String> plainLabels = new HashSet<>();
+    private int ontologyTerms;
+    private int plainLabelsWithoutOntologyTerm;
+
+    KeptSuggestionCount(Set<String> alreadyCollected) {
+      ontologyLabels = ontologyLabels(alreadyCollected);
+    }
+
+    boolean exceedsLimitAfterAdding(String suggestion) {
+      if (isOntologyTerm(suggestion)) {
+        ontologyTerms++;
+        String label = ontologyLabel(suggestion);
+        if (ontologyLabels.add(label) && plainLabels.contains(label)) {
+          plainLabelsWithoutOntologyTerm--;
+        }
+      } else {
+        String label = decodeTagLabel(suggestion);
+        if (plainLabels.add(label) && !ontologyLabels.contains(label)) {
+          plainLabelsWithoutOntologyTerm++;
+        }
+      }
+      return ontologyTerms + plainLabelsWithoutOntologyTerm > MAX_ONTOLOGY_RESULTS_SIZE;
+    }
+  }
+
+  /**
+   * @return the union of tags and ontology terms, or empty when collection stopped early because
+   *     the suggestions shown after deduplication must exceed {@link #MAX_ONTOLOGY_RESULTS_SIZE}
    */
   private Optional<Set<String>> getTagsPlusOntologiesViewableByUser(
       User subject, String tagFilter) {
@@ -437,7 +477,8 @@ public class DocumentTagManagerImpl implements DocumentTagManager {
         parseUserOntologiesToKeyValuePairs(userPlusSharedOntologiesText);
     parsedOntologyTerms.addAll(parsedOntologies);
     String filterLc = tagFilter.toLowerCase();
-    int count = 0;
+    KeptSuggestionCount kept =
+        new KeptSuggestionCount(tagsPlusOntologyTermsViewableByUserFromStructureDocs);
     for (String ontologyTerm : parsedOntologyTerms) {
       boolean isFromOntologyFile = false;
       String[] tags = null;
@@ -473,10 +514,8 @@ public class DocumentTagManagerImpl implements DocumentTagManager {
                       + RSPACE_EXTONTOLOGY_VERSION_DELIM
                       + ontologyVersion
                   : tag.trim();
-          if (tagsPlusOntologyTermsViewableByUserFromStructureDocs.add(term)) {
-            count++;
-          }
-          if (count > MAX_ONTOLOGY_RESULTS_SIZE) {
+          if (tagsPlusOntologyTermsViewableByUserFromStructureDocs.add(term)
+              && kept.exceedsLimitAfterAdding(term)) {
             return Optional.empty();
           }
         }

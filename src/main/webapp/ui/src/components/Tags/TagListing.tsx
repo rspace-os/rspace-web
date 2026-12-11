@@ -164,7 +164,7 @@ export default function TagListing({
           <Card>
             <CardContent>
               <DescriptionList content={cardContent(metadataPopup.tag)} dividers={true} />
-              {/* No search while editing: leaving would drop the form's unsaved changes. */}
+              {/* Callers omit onClick while a form is edited: leaving would drop its unsaved changes. */}
               {onClick && !onDelete && (
                 <Link
                   href={tagSearchUrl(metadataPopup.tag.value)}
