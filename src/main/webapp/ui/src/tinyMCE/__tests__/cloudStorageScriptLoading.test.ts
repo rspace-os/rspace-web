@@ -66,6 +66,28 @@ function fakeRequest(): FakeRequest {
   return request;
 }
 
+/** Like `$.when`: resolves when every request resolves, rejects as soon as one rejects. */
+function whenAll(...requests: Array<FakeRequest>): FakeRequest {
+  const combined = fakeRequest();
+  let pending = requests.length;
+  for (const request of requests) {
+    request.done(() => {
+      pending -= 1;
+      if (pending === 0) combined.resolve();
+    });
+    request.fail(() => combined.reject());
+  }
+  return combined;
+}
+
+/**
+ * The ownCloud and Nextcloud plugins wait on `$.when(propertiesRequest).then(...)` at start-up;
+ * that settings request never settles here. The Google loader combines its two scripts.
+ */
+function pluginWhen(...requests: Array<FakeRequest>) {
+  return requests.length === 1 ? new Promise(() => {}) : whenAll(...requests);
+}
+
 function integration(enabled = false, available = false, options: Record<string, boolean> = {}) {
   return { enabled, available, options };
 }
@@ -150,7 +172,7 @@ function loadPlugin(plugin: string, globals: Record<string, unknown> = {}) {
   const apprise = vi.fn();
   const confirm = vi.fn();
   const sandbox: Record<string, unknown> = {
-    $: { Deferred: fakeRequest, get: vi.fn(() => fakeRequest()), getScript, when: () => new Promise(() => {}) },
+    $: { Deferred: fakeRequest, get: vi.fn(() => fakeRequest()), getScript, when: pluginWhen },
     apprise,
     console: { error: vi.fn(), log: vi.fn(), warn: vi.fn() },
     document: { querySelector: () => null },
@@ -252,9 +274,9 @@ describe("cloud storage scripts in the legacy text editor", () => {
     run("cmdDropbox");
     requests[0].reject();
 
-    expect(confirm).toHaveBeenCalledTimes(2);
-    expect(apprise).toHaveBeenCalledTimes(1);
-    expect(apprise).toHaveBeenCalledWith(DROPBOX_FAILURE);
+    expect(confirm).toHaveBeenCalledTimes(3);
+    expect(confirm).toHaveBeenLastCalledWith(DROPBOX_FAILURE, "error", 3000);
+    expect(apprise).not.toHaveBeenCalled();
 
     run("cmdDropbox");
     expect(getScript).toHaveBeenCalledTimes(2);
@@ -306,17 +328,40 @@ describe("cloud storage scripts in the legacy text editor", () => {
   });
 
   it("reports a pending load that finishes without its global once and retries", () => {
-    const { apprise, getScript, requests, run } = loadPlugin("dropbox");
+    const { apprise, confirm, getScript, requests, run } = loadPlugin("dropbox");
 
     run("cmdDropbox");
     run("cmdDropbox");
     requests[0].resolve();
 
-    expect(apprise).toHaveBeenCalledTimes(1);
-    expect(apprise).toHaveBeenCalledWith(DROPBOX_FAILURE);
+    expect(confirm).toHaveBeenCalledTimes(3);
+    expect(confirm).toHaveBeenLastCalledWith(DROPBOX_FAILURE, "error", 3000);
+    expect(apprise).not.toHaveBeenCalled();
 
     run("cmdDropbox");
     expect(getScript).toHaveBeenCalledTimes(2);
+  });
+
+  it("retries only the Google script that failed", () => {
+    const { getScript, requests, sandbox } = loadPlugin("dropbox");
+    const loadGoogleDriveScripts = sandbox.loadGoogleDriveScripts as () => FakeRequest;
+
+    const first = loadGoogleDriveScripts();
+    requests[0].reject();
+    expect(first.state()).toBe("rejected");
+
+    const second = loadGoogleDriveScripts();
+    expect(getScript.mock.calls).toEqual([
+      ["https://accounts.google.com/gsi/client"],
+      ["https://apis.google.com/js/api.js"],
+      ["https://accounts.google.com/gsi/client"],
+    ]);
+
+    sandbox.google = { accounts: {} };
+    sandbox.gapi = {};
+    requests[1].resolve();
+    requests[2].resolve();
+    expect(second.state()).toBe("resolved");
   });
 
   it("reports failure when the loader returns no request", () => {

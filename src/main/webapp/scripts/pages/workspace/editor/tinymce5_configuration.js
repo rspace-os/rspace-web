@@ -592,11 +592,20 @@ function loadOneDriveScript() {
 	});
 }
 
+// Each Google script is cached on its own, so a retry after one fails reuses the other.
 function loadGoogleDriveScripts() {
 	return loadCloudSdk('google drive', isGoogleDriveReady, function () {
 		return $.when(
-			$.getScript("https://accounts.google.com/gsi/client"),
-			$.getScript("https://apis.google.com/js/api.js")
+			loadCloudSdk('google sign-in', function () {
+				return typeof google !== 'undefined' && !!google.accounts;
+			}, function () {
+				return $.getScript("https://accounts.google.com/gsi/client");
+			}),
+			loadCloudSdk('google api', function () {
+				return typeof gapi !== 'undefined';
+			}, function () {
+				return $.getScript("https://apis.google.com/js/api.js");
+			})
 		);
 	});
 }
@@ -618,7 +627,8 @@ function loadNextCloudClientScript() {
  * is still being handled, so the browser does not block the picker's popup.
  * Returns true when the SDK is ready. Otherwise starts or rejoins the SDK load,
  * tells the user, and returns false; the picker never opens later on its own.
- * The failure text is shown once per load; the next click after a failure retries.
+ * The failure text is shown once per load: in a dialog when the click finds the load
+ * already failed, otherwise in a toast when the load fails; the next click retries.
  * $.getScript has no timeout, so a host that never answers keeps the load pending.
  * @param {function(): boolean} isReady whether the SDK global is usable
  * @param {function(): object} load the loader returning the jQuery request
@@ -638,9 +648,10 @@ function whenCloudSdkReady(isReady, load, serviceName, failureText) {
 
 	if (!request.rsFailureHandlerAttached) {
 		request.rsFailureHandlerAttached = true;
+		// A toast, not a modal: by now the user may be working in another field.
 		request.always(function () {
 			if (!isReady()) {
-				apprise(failureText);
+				RS.confirm(failureText, "error", RS.defaultToastDisplayTime);
 			}
 		});
 	}
