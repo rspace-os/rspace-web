@@ -171,10 +171,10 @@ class ContentSecurityPolicyFilterTest {
     assertThat(workspacePolicy)
         .contains(
             "connect-src 'self' https://lighthouse.helpdocs.io https://www.protocols.io"
-                + " https://analytics.example.org")
+                + " https://accounts.google.com/gsi/ https://analytics.example.org")
         .contains(
-            "frame-src 'self' https://accounts.google.com https://www.google.com "
-                + "https://recaptcha.google.com https://www.recaptcha.net "
+            "frame-src 'self' https://accounts.google.com https://docs.google.com "
+                + "https://www.google.com https://recaptcha.google.com https://www.recaptcha.net "
                 + "https://www.youtube.com https://www.youtube-nocookie.com "
                 + "https://www.jove.com https://av.tib.eu")
         .doesNotContain("connect-src https:", "frame-src https:");
@@ -210,7 +210,7 @@ class ContentSecurityPolicyFilterTest {
     assertThat(policy)
         .contains(
             "connect-src 'self' https://lighthouse.helpdocs.io https://www.protocols.io"
-                + " https://api.example.org")
+                + " https://accounts.google.com/gsi/ https://api.example.org")
         .contains("frame-src 'self' ")
         .contains(" https://frames.example.org:8443")
         .contains("form-action 'self' https://forms.example.org")
@@ -352,13 +352,14 @@ class ContentSecurityPolicyFilterTest {
         + "' 'report-sample' https://lighthouse.helpdocs.io https://cdn.helpdocs.io; "
         + "style-src-elem 'self' 'nonce-"
         + nonce
-        + "'; "
+        + "' https://accounts.google.com/gsi/style; "
         + "style-src-attr 'unsafe-inline'; "
         + "img-src 'self' data: blob:; "
         + "font-src 'self' data:; "
-        + "connect-src 'self' https://lighthouse.helpdocs.io https://www.protocols.io; "
-        + "frame-src 'self' https://accounts.google.com https://www.google.com "
-        + "https://recaptcha.google.com https://www.recaptcha.net https://www.youtube.com "
+        + "connect-src 'self' https://lighthouse.helpdocs.io https://www.protocols.io "
+        + "https://accounts.google.com/gsi/; "
+        + "frame-src 'self' https://accounts.google.com https://docs.google.com "
+        + "https://www.google.com https://recaptcha.google.com https://www.recaptcha.net https://www.youtube.com "
         + "https://www.youtube-nocookie.com https://www.jove.com https://av.tib.eu; "
         + "object-src 'none'; "
         + "base-uri 'none'; "

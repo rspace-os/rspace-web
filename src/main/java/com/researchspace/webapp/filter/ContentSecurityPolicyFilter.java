@@ -33,9 +33,17 @@ public class ContentSecurityPolicyFilter extends OncePerRequestFilter {
   private static final String HELPDOCS_API_ORIGIN = "https://lighthouse.helpdocs.io";
   private static final String HELPDOCS_ASSET_ORIGIN = "https://cdn.helpdocs.io";
   private static final String OFFICE_APPS_ORIGIN = "https://*.officeapps.live.com";
+  // Google Identity Services, used by Google sign-in and the Google Drive plugin, documents these
+  // connection and stylesheet sources; its scripts load with the nonce.
+  private static final String GOOGLE_IDENTITY_SERVICES_CONNECT_SOURCE =
+      "https://accounts.google.com/gsi/";
+  private static final String GOOGLE_IDENTITY_SERVICES_STYLE_SOURCE =
+      "https://accounts.google.com/gsi/style";
   private static final List<String> SUPPORTED_FRAME_ORIGINS =
       List.of(
           "https://accounts.google.com",
+          // The Google Drive plugin's Picker renders in an iframe served from docs.google.com.
+          "https://docs.google.com",
           "https://www.google.com",
           "https://recaptcha.google.com",
           "https://www.recaptcha.net",
@@ -151,7 +159,12 @@ public class ContentSecurityPolicyFilter extends OncePerRequestFilter {
     }
 
     List<String> connectSources =
-        new ArrayList<>(List.of("'self'", HELPDOCS_API_ORIGIN, "https://www.protocols.io"));
+        new ArrayList<>(
+            List.of(
+                "'self'",
+                HELPDOCS_API_ORIGIN,
+                "https://www.protocols.io",
+                GOOGLE_IDENTITY_SERVICES_CONNECT_SOURCE));
     addIfConfigured(connectSources, analyticsOrigin);
     addConfigured(connectSources, additionalConnectOrigins);
 
@@ -179,7 +192,7 @@ public class ContentSecurityPolicyFilter extends OncePerRequestFilter {
         List.of(
             "default-src 'self'",
             scriptDirective,
-            "style-src-elem 'self' 'nonce-" + nonce + "'",
+            "style-src-elem 'self' 'nonce-" + nonce + "' " + GOOGLE_IDENTITY_SERVICES_STYLE_SOURCE,
             "style-src-attr 'unsafe-inline'",
             "img-src 'self' data: blob:",
             "font-src 'self' data:",
