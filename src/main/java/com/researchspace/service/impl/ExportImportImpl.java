@@ -1,6 +1,5 @@
 package com.researchspace.service.impl;
 
-import com.google.common.io.Files;
 import com.researchspace.archive.ArchivalFileNotExistException;
 import com.researchspace.archive.ArchivalImportConfig;
 import com.researchspace.archive.ArchivalMeta;
@@ -56,6 +55,7 @@ import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.net.URI;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
@@ -65,6 +65,7 @@ import java.util.concurrent.Future;
 import java.util.function.Supplier;
 import lombok.AccessLevel;
 import lombok.Setter;
+import org.apache.commons.io.FileUtils;
 import org.apache.commons.text.StringEscapeUtils;
 import org.apache.shiro.authz.AuthorizationException;
 import org.slf4j.Logger;
@@ -309,13 +310,17 @@ public class ExportImportImpl extends AbstractExporter implements ExportImport {
       ProgressMonitor monitor,
       ImportStrategy importStrategy)
       throws Exception {
-    String tempDir = Files.createTempDir().getAbsolutePath();
-    File oufolder = new File(tempDir);
-    File zipFile = multipartToFile(file, oufolder);
-    ImportArchiveReport report =
-        doImport(zipFile, importer, iconfig, monitor, tempDir, importStrategy);
-    publisher.publishEvent(new ImportCompleted(report, importer));
-    return report;
+    File oufolder = Files.createTempDirectory("rspace-import").toFile();
+    String tempDir = oufolder.getAbsolutePath();
+    try {
+      File zipFile = multipartToFile(file, oufolder);
+      ImportArchiveReport report =
+          doImport(zipFile, importer, iconfig, monitor, tempDir, importStrategy);
+      publisher.publishEvent(new ImportCompleted(report, importer));
+      return report;
+    } finally {
+      deleteImportDir(oufolder);
+    }
   }
 
   @Override
@@ -326,11 +331,26 @@ public class ExportImportImpl extends AbstractExporter implements ExportImport {
       ProgressMonitor monitor,
       ImportStrategy importStrategy)
       throws Exception {
-    String tempDir = Files.createTempDir().getAbsolutePath();
-    ImportArchiveReport report =
-        doImport(zipFile, importer, iconfig, monitor, tempDir, importStrategy);
-    publisher.publishEvent(new ImportCompleted(report, importer));
-    return report;
+    File importDir = Files.createTempDirectory("rspace-import").toFile();
+    try {
+      ImportArchiveReport report =
+          doImport(
+              zipFile, importer, iconfig, monitor, importDir.getAbsolutePath(), importStrategy);
+      publisher.publishEvent(new ImportCompleted(report, importer));
+      return report;
+    } finally {
+      deleteImportDir(importDir);
+    }
+  }
+
+  // The extracted archive is read only inside doImport (attachments are copied into the file
+  // store), so the directory this call created can go even before an outer transaction commits.
+  private void deleteImportDir(File importDir) {
+    try {
+      FileUtils.deleteDirectory(importDir);
+    } catch (IOException e) {
+      log.warn("Could not delete archive import directory {}", importDir, e);
+    }
   }
 
   private ImportArchiveReport doImport(
