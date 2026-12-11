@@ -18,5 +18,11 @@ public enum NotificationType {
   NOTIFICATION_DOCUMENT_DELETED,
 
   /** Archive export completed OK */
-  ARCHIVE_EXPORT_COMPLETED
+  ARCHIVE_EXPORT_COMPLETED,
+
+  /**
+   * A Lab Group's storage usage reached the storage alert threshold; sent to sysadmins, with no
+   * user preference. Appended to preserve persisted ordinals.
+   */
+  LAB_GROUP_STORAGE_ALERT
 }

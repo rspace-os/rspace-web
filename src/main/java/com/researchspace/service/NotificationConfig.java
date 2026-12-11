@@ -30,6 +30,7 @@ public class NotificationConfig {
         true,
         CommunicationNotifyPolicy.ALWAYS_NOTIFY,
         false,
+        false,
         notificationTargetsOverride);
   }
 
@@ -50,6 +51,9 @@ public class NotificationConfig {
    * Whether authorisation to view a document that is the subject of the notification is required.
    */
   private boolean recordAuthorisationRequired;
+
+  /** Whether explicitly selected recipients may include the originator; defaults to false. */
+  private boolean includeOriginator;
 
   @Builder.Default private Set<User> notificationTargetsOverride = new HashSet<>();
 }
