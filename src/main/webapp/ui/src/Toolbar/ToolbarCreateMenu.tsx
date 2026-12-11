@@ -61,10 +61,13 @@ export default function CreateMenu(props: CreateMenuProps) {
     getDynamicItems();
     setOpen(true);
     setAnchorEl(event.currentTarget);
-    setTimeout(() => {
-      configurePermittedActions();
-    }, 200);
   }
+
+  // Layout effect: legacy jQuery sets each entry's visibility, so it must run on entries mounted
+  // by this open before the menu paints.
+  React.useLayoutEffect(() => {
+    if (open) configurePermittedActions();
+  }, [open]);
 
   return (
     <>
