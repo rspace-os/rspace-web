@@ -6,7 +6,6 @@ import com.researchspace.dao.RSChemElementDao;
 import com.researchspace.files.service.FileStore;
 import com.researchspace.linkedelements.FieldParser;
 import com.researchspace.linkedelements.RichTextUpdater;
-import com.researchspace.model.ChemElementsFormat;
 import com.researchspace.model.ChemSearchedItem;
 import com.researchspace.model.EcatChemistryFile;
 import com.researchspace.model.FileProperty;
@@ -586,6 +585,11 @@ public class RSChemElementManagerImpl extends GenericManagerImpl<RSChemElement, 
   }
 
   @Override
+  public Optional<RSChemElement> getImageElementForChemFile(Long ecatChemFileId, User user) {
+    return rsChemElementDao.getImageElementForChemFile(ecatChemFileId);
+  }
+
+  @Override
   public List<RSChemElement> getAllRSChemElementsByField(Long fieldId, User user) {
     return rsChemElementDao.getAllChemElementsFromField(fieldId);
   }
@@ -646,11 +650,6 @@ public class RSChemElementManagerImpl extends GenericManagerImpl<RSChemElement, 
   @Override
   public List<String> getSupportedTypes() {
     return chemistryProvider.getSupportedFileTypes();
-  }
-
-  @Override
-  public List<RSChemElement> getAllChemElementsByFormat(ChemElementsFormat format) {
-    return rsChemElementDao.getAllChemicalsWithFormat(format);
   }
 
   private Field getFieldAndAssertAuthorised(long fieldId, User subject, String failureMessageKey) {

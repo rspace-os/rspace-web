@@ -24,7 +24,6 @@ import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.URISyntaxException;
-import java.util.List;
 import java.util.Optional;
 import lombok.EqualsAndHashCode;
 import lombok.extern.slf4j.Slf4j;
@@ -121,13 +120,13 @@ public class FileDownloadController extends BaseController {
       @PathVariable("ecatChemFileId") Long ecatChemFileId, HttpServletResponse response)
       throws IOException {
     User subject = userManager.getAuthenticatedUserInSession();
-    List<RSChemElement> chemElements =
-        rsChemElementManager.getRSChemElementsLinkedToFile(ecatChemFileId, subject);
-    if (chemElements.isEmpty()) {
+    Optional<RSChemElement> imageElement =
+        rsChemElementManager.getImageElementForChemFile(ecatChemFileId, subject);
+    if (imageElement.isEmpty()) {
       log.error("Could not retrieve Image for chemical file: {}", ecatChemFileId);
       return;
     }
-    writeChemImageToResponse(chemElements.get(0), response);
+    writeChemImageToResponse(imageElement.get(), response);
   }
 
   private void writeChemImageToResponse(RSChemElement chemElement, HttpServletResponse response)

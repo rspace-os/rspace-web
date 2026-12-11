@@ -3,6 +3,7 @@ package com.researchspace.dao;
 import com.researchspace.model.ChemElementsFormat;
 import com.researchspace.model.RSChemElement;
 import java.util.List;
+import java.util.Optional;
 
 public interface RSChemElementDao extends GenericDao<RSChemElement, Long> {
 
@@ -34,5 +35,30 @@ public interface RSChemElementDao extends GenericDao<RSChemElement, Long> {
    */
   List<Object[]> getAllIdAndSmilesStringPairs();
 
-  List<RSChemElement> getAllChemicalsWithFormat(ChemElementsFormat format);
+  /**
+   * Gets the element whose image represents a chemistry file: the Gallery element (no parent) if
+   * there is one, else the linked element with the lowest id.
+   *
+   * @param ecatChemFileId the id of the chemistry file
+   * @return the element, or empty if no element is linked to the file
+   */
+  Optional<RSChemElement> getImageElementForChemFile(Long ecatChemFileId);
+
+  /**
+   * Gets the next ids of elements in the given format, in ascending order.
+   *
+   * @param format the chem elements format
+   * @param afterId only ids greater than this are returned
+   * @param limit the maximum number of ids
+   * @return a possibly empty list of ids
+   */
+  List<Long> getIdPageWithFormat(ChemElementsFormat format, long afterId, int limit);
+
+  /**
+   * Loads the elements with the given ids as managed entities, so changes to them are flushed.
+   *
+   * @param ids the element ids
+   * @return the elements ordered by id; empty, without a query, if {@code ids} is empty
+   */
+  List<RSChemElement> getByIds(List<Long> ids);
 }
