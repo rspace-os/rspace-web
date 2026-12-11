@@ -10,9 +10,11 @@ import static org.mockito.Mockito.when;
 
 import com.researchspace.documentconversion.spi.ConversionResult;
 import com.researchspace.documentconversion.spi.Convertible;
+import com.researchspace.spring.taskexecutors.ShiroThreadBindingSubjectThreadPoolExecutor;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.Callable;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
@@ -20,6 +22,8 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import org.apache.shiro.subject.Subject;
+import org.apache.shiro.util.ThreadContext;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -47,6 +51,7 @@ class AsyncDocumentConverterServiceTest {
     release.countDown();
     pools.forEach(ThreadPoolTaskExecutor::shutdown);
     callers.forEach(ExecutorService::shutdownNow);
+    ThreadContext.unbindSubject();
   }
 
   private ThreadPoolTaskExecutor pool(int threads, int queue) {
@@ -111,6 +116,26 @@ class AsyncDocumentConverterServiceTest {
     pool.getThreadPoolExecutor().shutdown();
     assertTrue(pool.getThreadPoolExecutor().awaitTermination(10, TimeUnit.SECONDS));
     assertEquals(2, started.get(), "only the jobs already running when callers gave up start");
+  }
+
+  @Test
+  void expiredQueuedConversionFreesItsQueueSlotOnTheProductionExecutor(@Mock Subject subject) {
+    when(subject.associateWith(any(Callable.class))).thenAnswer(inv -> inv.getArgument(0));
+    ThreadContext.bind(subject);
+    ThreadPoolTaskExecutor pool =
+        ShiroThreadBindingSubjectThreadPoolExecutor.createNewExecutor(1, 1, 1);
+    pool.initialize();
+    pools.add(pool);
+    AtomicInteger started = new AtomicInteger();
+    submitBlockingJobs(pool, started);
+    runner.submitAsync(toConvert, "png", outfile);
+
+    ConversionResult expired = service(1).convert(toConvert, "png", outfile);
+
+    assertTrue(expired.isTransientFailure());
+    // the worker is still busy; a fresh conversion only fits if the expired one left the queue
+    runner.submitAsync(toConvert, "png", outfile);
+    assertEquals(1, started.get());
   }
 
   @Test
