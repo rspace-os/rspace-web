@@ -64,10 +64,10 @@ export default function CreateMenu(props: CreateMenuProps) {
   }
 
   // Layout effect: legacy jQuery sets each entry's visibility, so it must run on entries mounted
-  // by this open before the menu paints.
+  // by this open, or by form shortcuts that arrive while it is open, before the menu paints.
   React.useLayoutEffect(() => {
     if (open) configurePermittedActions();
-  }, [open]);
+  }, [open, dynamicItems]);
 
   return (
     <>
