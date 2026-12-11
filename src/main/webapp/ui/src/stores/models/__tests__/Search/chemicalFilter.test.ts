@@ -48,13 +48,18 @@ describe("Structure search filter in the fetcher", () => {
     expect(fetcher.endpoint).toBe("samples");
   });
 
-  test.each([true, false])("records textSearchLimitReached=%s from the response", async (limitReached) => {
-    captureSearchRequests(limitReached ? { textSearchLimitReached: true } : {});
+  test.each([
+    ["textSearchLimitReached", true],
+    ["textSearchLimitReached", false],
+    ["structureSearchLimitReached", true],
+    ["structureSearchLimitReached", false],
+  ] as const)("records %s=%s from the response", async (flag, limitReached) => {
+    captureSearchRequests(limitReached ? { [flag]: true } : {});
     const fetcher = new CoreFetcher(mockFactory(), { query: "buffer", ...BENZENE });
 
     await fetcher.search(null, () => {});
 
-    expect(fetcher.textSearchLimitReached).toBe(limitReached);
+    expect(fetcher[flag]).toBe(limitReached);
   });
 
   test.each([

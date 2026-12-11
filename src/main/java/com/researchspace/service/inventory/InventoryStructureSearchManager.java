@@ -33,6 +33,10 @@ public interface InventoryStructureSearchManager {
    * With a text query, the structure hits further limit a normal Inventory text search, which only
    * considers Lucene's top hits.
    *
+   * <p>At most {@code inventory.structureSearch.maxHits} structure hits (default 1000), counted
+   * after the read permission and optional filters, are collected. When more match, the result has
+   * {@code structureSearchLimitReached} set and the rest are missing from it.
+   *
    * @param smiles the structure to search for, as SMILES
    * @param chemSearchType {@code EXACT} or {@code SUBSTRUCTURE}
    * @param textQuery (optional) text query to combine with the structure
@@ -57,11 +61,13 @@ public interface InventoryStructureSearchManager {
    * The structure hits for chem element ids the chemistry service has already returned, for listing
    * Inventory items in the Workspace chemical search. Applies the same rules as {@link
    * #searchByStructure} with no optional filters: records the user can read, of every type, not
-   * deleted.
+   * deleted. Stops once {@code limit} hits are found, so a caller that gets exactly {@code limit}
+   * hits back cannot tell whether more exist.
    *
    * @param chemIds chem element ids reported by the chemistry service, in its order
+   * @param limit the most hits to return
    * @param user the searching user
-   * @return the hits, each record once, ordered by the first chem element id that matched it
+   * @return up to {@code limit} hits, each record once
    */
-  List<InventoryStructureHit> findReadableStructureHits(List<Long> chemIds, User user);
+  List<InventoryStructureHit> findReadableStructureHits(List<Long> chemIds, int limit, User user);
 }

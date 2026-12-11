@@ -253,15 +253,17 @@ public class ChemistryServiceTest {
     stubChemistryServiceHits("CC", "SUBSTRUCTURE");
     when(chemElementManager.searchChemIds(eq(CHEM_IDS), anyInt(), eq(user))).thenReturn(elnHits);
     stubInventoryAvailable();
-    when(inventoryStructureSearchManager.findReadableStructureHits(CHEM_IDS, user))
-        .thenReturn(inventoryHits);
+    when(inventoryStructureSearchManager.findReadableStructureHits(
+            eq(CHEM_IDS), anyInt(), eq(user)))
+        .thenAnswer(call -> inventoryHits.subList(0, Math.min(call.<Integer>getArgument(1), 3)));
 
     ChemicalSearchResults firstPage =
         chemistryService.searchChemicals("CC", "SUBSTRUCTURE", 0, 2, user);
     assertThat(firstPage.getPagedRecords()).containsExactlyElementsOf(elnHits.subList(0, 2));
     assertThat(firstPage.getPagedInventoryHits()).isEmpty();
-    assertEquals(6, firstPage.getTotalHitCount());
-    assertEquals(3, firstPage.getTotalPageCount());
+    // the first page looks one page ahead plus one hit (5): 3 document hits leave room for 2
+    verify(inventoryStructureSearchManager).findReadableStructureHits(CHEM_IDS, 2, user);
+    assertNull(firstPage.getTotalHitCount());
 
     ChemicalSearchResults boundaryPage =
         chemistryService.searchChemicals("CC", "SUBSTRUCTURE", 1, 2, user);
@@ -269,6 +271,8 @@ public class ChemistryServiceTest {
     assertThat(boundaryPage.getPagedInventoryHits()).containsExactly(inventoryHits.get(0));
     assertEquals(2, boundaryPage.getStartHit());
     assertEquals(3, boundaryPage.getEndHit());
+    assertEquals(6, boundaryPage.getTotalHitCount());
+    assertEquals(3, boundaryPage.getTotalPageCount());
 
     ChemicalSearchResults inventoryPage =
         chemistryService.searchChemicals("CC", "SUBSTRUCTURE", 2, 2, user);
@@ -326,7 +330,8 @@ public class ChemistryServiceTest {
         chemistryService.searchChemicals("CC", "SUBSTRUCTURE", 0, 2, user);
 
     assertEquals(1, actual.getTotalHitCount());
-    verify(inventoryStructureSearchManager, never()).findReadableStructureHits(CHEM_IDS, user);
+    verify(inventoryStructureSearchManager, never())
+        .findReadableStructureHits(eq(CHEM_IDS), anyInt(), eq(user));
   }
 
   private void stubChemistryServiceHits(String chemQuery, String searchType) {

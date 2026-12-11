@@ -88,4 +88,43 @@ describe("Workspace chemical search results", () => {
       "/gallery/item/5",
     );
   });
+
+  test("treat another user's Gallery file, seen through their lab group, as a Gallery file", async () => {
+    server.use(
+      http.post("*/chemical/search", () =>
+        HttpResponse.json({
+          chemSearchResultsPage: {
+            hits: [
+              {
+                ...galleryHit,
+                globalId: "GL2128",
+                chemId: 45,
+                breadcrumb: "/Shared/LabGroups/user2b/Gallery/Chemistry/Amfetamine.mol",
+              },
+            ],
+            totalHitCount: 1,
+            totalPageCount: 1,
+            startHit: 0,
+            endHit: 0,
+          },
+        }),
+      ),
+    );
+    const user = userEvent.setup();
+    render(
+      <ThemeProvider theme={materialTheme}>
+        <ChemicalSearcher isOpen onClose={() => {}} />
+      </ThemeProvider>,
+    );
+
+    await user.click(await screen.findByRole("button", { name: "Search drawn structure" }));
+
+    expect(
+      await screen.findByRole("link", { name: "Shared/LabGroups/user2b/Gallery/Chemistry/Amfetamine.mol" }),
+    ).toHaveAttribute("href", "/gallery/item/2128");
+    expect(screen.getByRole("img", { name: "workspace:toolbar.chemicalSearch.chemicalPreviewAlt" })).toHaveAttribute(
+      "src",
+      "/images/icons/chemistry-file.png",
+    );
+  });
 });

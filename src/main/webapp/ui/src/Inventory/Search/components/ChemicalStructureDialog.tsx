@@ -24,8 +24,16 @@ type ChemicalStructureDialogArgs = {
  * Draw or paste a structure to filter Inventory by. Uses the same editor,
  * match types and single-molecule rule as the Workspace chemical search.
  */
-export default function ChemicalStructureDialog({
-  open,
+export default function ChemicalStructureDialog(props: ChemicalStructureDialogArgs): React.ReactNode {
+  if (!props.open) return null;
+  return <OpenChemicalStructureDialog {...props} />;
+}
+
+/*
+ * Mounted only while open, so the match type and validation start from the
+ * current filter on each open and parent re-renders cannot reset them.
+ */
+function OpenChemicalStructureDialog({
   initialFilter,
   onSubmit,
   onClose,
@@ -34,12 +42,6 @@ export default function ChemicalStructureDialog({
   const { trackEvent } = React.useContext(AnalyticsContext);
   const [searchType, setSearchType] = React.useState<ChemSearchType>(initialFilter?.chemSearchType ?? "SUBSTRUCTURE");
   const { validationResult, validate } = useSingleMoleculeValidation();
-
-  React.useEffect(() => {
-    if (open) setSearchType(initialFilter?.chemSearchType ?? "SUBSTRUCTURE");
-  }, [open, initialFilter]);
-
-  if (!open) return null;
 
   const handleInsert = (ketcher: Ketcher) => {
     void ketcher.getSmiles().then((smiles) => {

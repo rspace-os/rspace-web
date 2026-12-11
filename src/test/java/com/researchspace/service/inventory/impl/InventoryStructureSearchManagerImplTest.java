@@ -3,6 +3,7 @@ package com.researchspace.service.inventory.impl;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -218,6 +219,61 @@ class InventoryStructureSearchManagerImplTest {
   }
 
   @Test
+  void capsStructureHitsAndFlagsTheResult() {
+    manager.setMaxHits(2);
+    InventoryRecord first = readable("SA1");
+    InventoryRecord second = readable("SA2");
+    InventoryRecord third = readable("SA3");
+    stubAttachments(List.of(first, second, third), List.of());
+
+    assertThat(searchAndCapturePage(null, null, null)).containsExactly(first, second);
+    assertTrue(page.getStructureSearchLimitReached());
+  }
+
+  @Test
+  void capCountsOnlyHitsThatPassTheFilters() {
+    manager.setMaxHits(1);
+    InventoryRecord deleted = readable("SA1");
+    when(deleted.isDeleted()).thenReturn(true);
+    InventoryRecord live = readable("SA2");
+    InventoryRecord unreadable = record("SA3");
+    stubAttachments(List.of(deleted, live, unreadable), List.of());
+
+    assertThat(searchAndCapturePage(null, null, null)).containsExactly(live);
+    assertNull(page.getStructureSearchLimitReached());
+  }
+
+  @Test
+  void cappedTextQueryOnlySearchesTheCollectedHits() {
+    manager.setMaxHits(1);
+    InventoryRecord first = readable("SA1");
+    InventoryRecord second = readable("SA2");
+    stubAttachments(List.of(first, second), List.of());
+    when(searchManager.searchInventoryWithSimpleQuery(
+            "buffer", null, null, null, null, List.of("SA1"), pgCrit, user))
+        .thenReturn(page);
+
+    assertSame(page, search("buffer", null, null, null));
+    assertTrue(page.getStructureSearchLimitReached());
+  }
+
+  @Test
+  void stopsLoadingRecordsOnceTheLimitIsReached() {
+    manager.setIdsBatchSize(1);
+    when(rsChemElementDao.getGalleryChemFileIds(List.of(1L))).thenReturn(List.of(10L));
+    when(rsChemElementDao.getGalleryChemFileIds(List.of(2L))).thenReturn(List.of(11L));
+    InventoryRecord sample = readable("SA1");
+    InventoryFile file = fileOn(sample);
+    when(inventoryFileDao.findByMediaFileIds(List.of(10L))).thenReturn(List.of(file));
+    when(inventoryFileDao.findAttachmentFieldsByMediaFileIds(List.of(10L))).thenReturn(List.of());
+    when(sample.getOwner()).thenReturn(new User("owner"));
+
+    assertThat(manager.findReadableStructureHits(List.of(1L, 2L), 1, user)).hasSize(1);
+    verify(inventoryFileDao, never()).findByMediaFileIds(List.of(11L));
+    verify(inventoryFileDao, never()).findAttachmentFieldsByMediaFileIds(List.of(11L));
+  }
+
+  @Test
   void textQueryLimitsTextSearchToStructureHits() {
     InventoryRecord sample = readable("SA1");
     InventoryRecord subSample = readable("SS2");
@@ -310,7 +366,7 @@ class InventoryStructureSearchManagerImplTest {
     when(inventoryFileDao.findByMediaFileIds(List.of(10L))).thenReturn(files);
     when(inventoryFileDao.findAttachmentFieldsByMediaFileIds(List.of(10L))).thenReturn(List.of());
 
-    List<InventoryStructureHit> hits = manager.findReadableStructureHits(List.of(1L, 2L), user);
+    List<InventoryStructureHit> hits = manager.findReadableStructureHits(List.of(1L, 2L), 10, user);
 
     assertEquals(
         List.of(

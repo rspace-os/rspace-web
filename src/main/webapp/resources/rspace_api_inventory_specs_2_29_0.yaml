@@ -2732,7 +2732,11 @@ paths:
         Structure search combines with 'query', 'resultType', 'ownedBy' and 'deletedItems', but not with
         'parentGlobalId' or 'requestable'. When combined with 'query', only the top 1000 text matches are
         considered; if the text query matched more, the response includes `"textSearchLimitReached": true`
-        and a narrower text query may find further structure matches.
+        and a narrower text query may find further structure matches. At most 1000 structure matches
+        (configurable on the server) are collected, counted after permissions and the other filters;
+        if the structure matched more, the response includes `"structureSearchLimitReached": true`
+        and a more specific structure, or a 'resultType', 'ownedBy' or 'deletedItems' filter, may find the
+        rest. The limit applies before 'query', so changing the text query does not.
       tags:
         - Search
       parameters:

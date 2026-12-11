@@ -33,7 +33,8 @@ const ChemicalSearcher = ({ isOpen, onClose }: { isOpen: any; onClose: any }) =>
   const [searchResults, setSearchResults] = useState([]);
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [totalItems, setTotalItems] = useState(0);
+  // null when the server stopped counting; it then has at least one more page
+  const [totalItems, setTotalItems] = useState<number | null>(0);
   const [searchSmiles, setSearchSmiles] = useState("");
   const itemsPerPage = 10;
   const [searchType, setSearchType] = useState<ChemSearchType>("SUBSTRUCTURE");
@@ -109,12 +110,10 @@ const ChemicalSearcher = ({ isOpen, onClose }: { isOpen: any; onClose: any }) =>
     DataGridColumn.newColumnWithValueGetter(
       "preview",
       // biome-ignore lint/suspicious/noExplicitAny: initial biome migration
-      ({ breadcrumb, chemId, source, inventoryType }: any) => {
+      ({ chemId, source, inventoryType }: any) => {
         if (source === "INVENTORY") return { inventoryType };
         return {
-          src: breadcrumb.startsWith("/Gallery")
-            ? "/images/icons/chemistry-file.png"
-            : `/chemical/getImageChem/${chemId}/1`,
+          src: source === "GALLERY" ? "/images/icons/chemistry-file.png" : `/chemical/getImageChem/${chemId}/1`,
         };
       },
       {
@@ -137,8 +136,9 @@ const ChemicalSearcher = ({ isOpen, onClose }: { isOpen: any; onClose: any }) =>
     DataGridColumn.newColumnWithValueGetter(
       "name",
       // biome-ignore lint/suspicious/noExplicitAny: initial biome migration
-      ({ breadcrumb, globalId, recordName }: any) => {
-        if (breadcrumb.startsWith("/Gallery")) {
+      ({ breadcrumb, globalId, recordName, source }: any) => {
+        // a Gallery file shared by another user has a breadcrumb outside /Gallery, so use source
+        if (source === "GALLERY") {
           // a Gallery hit's global id is GL<file id>; the item page opens its folder with it selected
           return {
             href: galleryItemHref(globalId.replace(/^GL/, "")),
@@ -246,12 +246,14 @@ const ChemicalSearcher = ({ isOpen, onClose }: { isOpen: any; onClose: any }) =>
                 paginationMode="server"
                 pageSizeOptions={[itemsPerPage]}
                 paginationModel={paginationModel}
-                paginationMeta={{ hasNextPage: totalItems !== null }}
+                paginationMeta={{
+                  hasNextPage: totalItems === null || (paginationModel.page + 1) * itemsPerPage < totalItems,
+                }}
                 onPaginationModelChange={(model) => {
                   setPaginationModel(model);
                   fetchData(model.page, searchSmiles);
                 }}
-                rowCount={totalItems}
+                rowCount={totalItems ?? -1}
               />
             )}
           </div>

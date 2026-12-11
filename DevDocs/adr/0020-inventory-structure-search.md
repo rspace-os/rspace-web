@@ -47,7 +47,23 @@ reach locations by opening the sample, or from the subsample row's Location colu
 
 Without a text query, hits are filtered in Java (read permission, deleted option, type, owner,
 and the existing template and workbench exclusions) and repaginated with
-`sortRepaginateConvertToApiInventorySearchResult`. This avoids Lucene's 1000-hit cap entirely.
+`sortRepaginateConvertToApiInventorySearchResult`. This avoids Lucene's 1000-hit cap, but the
+filtering and sorting happen in memory, so the path has its own cap instead (below).
+
+**Structure hit cap.** Both paths collect at most `inventory.structureSearch.maxHits` structure hits
+(default 1000, the same as Lucene's). Turning chem ids into Gallery file ids is a cheap id-only
+query and always covers every chem id. Records are then loaded one batch of Gallery files at a time
+(`chemistry.search.chemIdsDbQuery.pageSize`), and collection stops once the cap is reached. The cap
+counts hits **after** read permission, the template and workbench exclusions, and the deleted, type
+and owner filters, so a full page of results is not eaten by records the user cannot see. The text
+query runs on the capped hits, so narrowing it cannot recover dropped hits, and the warning only
+suggests a more specific structure or a type or owner filter. When more
+hits match, the response carries `structureSearchLimitReached: true` and the results feedback warns
+that results may be incomplete. Which hits are kept is not ranked: it follows the order the
+database returns Gallery files and attachments. Moving the filtering and paging into SQL was
+rejected for now, because Inventory read permission (sharing mode, whitelisted groups, PI and lab
+admin views, container-related access) is only implemented in Java, and a second copy in SQL could
+drift from it.
 
 With a text query, the hit global ids are passed to `searchInventoryWithSimpleQuery` through a new
 `limitResultsToGlobalIds` parameter on `SearchManager` (intersected with a basket limit when both are
@@ -120,7 +136,11 @@ so the two searches cannot drift apart.
   unknown. Once known, the list is the ELN hits followed by the Inventory hits, so pages and the
   total are exact. Inventory rows carry `source=INVENTORY`, their record type and no `chemId`, and
   the UI keys rows by global id plus chem id. Ordering and presentation (type column, Location)
-  are deliberately minimal for now.
+  are deliberately minimal for now. The Inventory lookup is limited in the same way as the ELN
+  search: it collects at most the hits left under the ELN search's limit, and when it reaches that
+  limit the total is again left unknown. The lookup reruns for every page, as the ELN search
+  already does, but its cost now grows with the page number rather than with every matching
+  Inventory record.
 - The round-trip test `InventoryStructureSearchChemistryMVCIT` is tagged `chemistry` and needs a
   running chemistry service. The other backend and frontend tests mock the provider.
 - In the e2e tests, Firefox and WebKit are unreliable when setting a structure on the Ketcher canvas.

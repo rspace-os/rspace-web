@@ -112,14 +112,16 @@ public class RSChemService implements ChemistryService {
     List<Long> chemIds = chemistryProvider.search(chemQuery, searchType).getChemicalHits();
     List<ChemSearchedItem> searchResults =
         rsChemElementManager.searchChemIds(chemIds, searchResultLimit, user);
-    /* below the limit, every document and Gallery hit is known, so Inventory hits can follow them;
-    at the limit, this page and the next are all document and Gallery hits */
+    /* below the limit, every document and Gallery hit is known, so Inventory hits can follow them,
+    up to the same limit; at the limit, this page and the next are all document and Gallery hits */
     boolean elnTotalKnown = searchResults.size() < searchResultLimit;
     List<InventoryStructureHit> inventoryHits =
         elnTotalKnown && !chemIds.isEmpty() && isInventoryIncluded(user)
-            ? inventoryStructureSearchManager.findReadableStructureHits(chemIds, user)
+            ? inventoryStructureSearchManager.findReadableStructureHits(
+                chemIds, searchResultLimit - searchResults.size(), user)
             : List.of();
     int totalKnownHits = searchResults.size() + inventoryHits.size();
+    boolean totalKnown = totalKnownHits < searchResultLimit;
     int end = Math.min(totalKnownHits - 1, start + pageSize - 1);
 
     List<ChemSearchedItem> pagedRecords = new ArrayList<>();
@@ -145,7 +147,7 @@ public class RSChemService implements ChemistryService {
     Integer totalPageCount = null;
     /* if number of found results is at limit or more, the results calculation was probably cut off;
     don't populate total size and page count */
-    if (elnTotalKnown) {
+    if (totalKnown) {
       totalHitCount = totalKnownHits;
       totalPageCount = (int) Math.ceil(((double) totalHitCount) / ((double) pageSize));
     }
