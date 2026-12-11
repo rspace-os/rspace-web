@@ -133,7 +133,7 @@ function TemplateFields({ onErrorStateChange: reportErrorState, instrument }: Te
         <FormField
           {...commonProps}
           key={field.name}
-          value={field.exactContent as string | number}
+          value={field.inputContent as string | number}
           renderInput={({ error: _error, ...props }) => (
             <NumberField
               {...props}

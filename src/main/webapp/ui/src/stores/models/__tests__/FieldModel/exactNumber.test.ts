@@ -60,3 +60,16 @@ describe("A loaded number beyond double precision", () => {
     expect(field.exactContent).toBe("12");
   });
 });
+
+describe("A loaded number a number input would show as empty", () => {
+  it("is shown in a spelling the input accepts, and saved as the server sent it until it is edited", () => {
+    const field = makeMockField({ type: "number", content: "+42." });
+    expect(field.inputContent).toBe("42");
+    expect(field.exactContent).toBe("+42.");
+    expect(field.paramsForBackend).toMatchObject({ content: "+42." });
+
+    field.setAttributesDirty({ content: "43" });
+    expect(field.inputContent).toBe("43");
+    expect(field.paramsForBackend).toMatchObject({ content: "43" });
+  });
+});
