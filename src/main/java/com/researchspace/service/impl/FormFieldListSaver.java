@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.researchspace.dao.FieldFormDao;
+import com.researchspace.dao.FieldFormDao.FieldVersion;
 import com.researchspace.model.dtos.AbstractFormFieldDTO;
 import com.researchspace.model.dtos.DateFieldDTO;
 import com.researchspace.model.dtos.FormFieldSaveItem;
@@ -28,6 +29,7 @@ import com.researchspace.service.FormFieldsValidationException;
 import com.researchspace.service.MessageSourceUtils;
 import java.sql.SQLException;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -400,13 +402,14 @@ public class FormFieldListSaver {
   /**
    * Serializes whole-list saves of a form and rejects a stale one. The save locks the form's row,
    * so a concurrent save of the same form waits until this one commits, and then compares the
-   * active fields it read with the latest committed rows. Without this, two saves that each read
-   * the form before the other committed could each pass validation and together commit an invalid
-   * rule graph, such as a cycle. MariaDB 11.6+ (innodb_snapshot_isolation) refuses the lock itself
-   * when the row changed after this transaction's first read (error 1020); that is the same case.
+   * active fields it read, with their modification times and positions, with the latest committed
+   * rows. Without this, two saves that each read the form before the other committed could each
+   * pass validation and together commit an invalid rule graph, such as a cycle. MariaDB 11.6+
+   * (innodb_snapshot_isolation) refuses the lock itself when the row changed after this
+   * transaction's first read (error 1020); that is the same case.
    */
   private void assertUnchangedSinceRead(AbstractForm form, Map<Long, FieldForm> activeById) {
-    Map<Long, Long> stored;
+    Map<Long, FieldVersion> stored;
     try {
       stored = fieldFormDao.lockFormAndReadActiveFieldVersions(form);
     } catch (RuntimeException e) {
@@ -416,8 +419,8 @@ public class FormFieldListSaver {
       }
       throw e;
     }
-    Map<Long, Long> read = new HashMap<>();
-    activeById.forEach((id, field) -> read.put(id, field.getModificationDate()));
+    Map<Long, FieldVersion> read = new HashMap<>();
+    activeById.forEach((id, field) -> read.put(id, FieldVersion.of(field)));
     if (!stored.equals(read)) {
       log.warn("Form {} changed after this save read it; rejecting the save", form.getId());
       throw changedConcurrently();
@@ -454,7 +457,9 @@ public class FormFieldListSaver {
    * The editor shows date and time settings as text in the field's format (a day, or a time of
    * day), and parsing that text back would move an instant stored through the forms API, for
    * example a minimum at noon to midnight. A setting whose text and format the save left unchanged
-   * keeps its stored instant.
+   * keeps its stored instant. A date range the editor checked day by day can still break once a
+   * stored instant is back, as with a minimum at noon and a new maximum at midnight of that day;
+   * the dates then all keep the days the editor showed and checked.
    */
   private static void keepUnchangedInstants(
       FieldForm field, AbstractFormFieldDTO<?> shownBefore, long[] stored, Object source) {
@@ -462,6 +467,7 @@ public class FormFieldListSaver {
         && shownBefore instanceof DateFieldDTO<?> before
         && source instanceof DateFieldDTO<?> after
         && sameText(before.getDateFormat(), after.getDateFormat())) {
+      long[] shown = instantsOf(date);
       if (sameText(before.getDefaultValue(), after.getDefaultValue())) {
         date.setDefaultDate(stored[0]);
       }
@@ -470,6 +476,11 @@ public class FormFieldListSaver {
       }
       if (sameText(before.getMaxValue(), after.getMaxValue())) {
         date.setMaxValue(stored[2]);
+      }
+      if (!Arrays.equals(instantsOf(date), stored) && !isConsistentRange(instantsOf(date))) {
+        date.setDefaultDate(shown[0]);
+        date.setMinValue(shown[1]);
+        date.setMaxValue(shown[2]);
       }
     } else if (field instanceof TimeFieldForm time
         && shownBefore instanceof TimeFieldDTO<?> before
@@ -485,6 +496,18 @@ public class FormFieldListSaver {
         time.setMaxTime(stored[2]);
       }
     }
+  }
+
+  /** Whether a default, minimum and maximum, each 0 when unset, form a usable date range. */
+  private static boolean isConsistentRange(long[] instants) {
+    long defaultValue = instants[0];
+    long min = instants[1];
+    long max = instants[2];
+    if (min != 0 && max != 0 && min > max) {
+      return false;
+    }
+    return defaultValue == 0
+        || ((min == 0 || defaultValue >= min) && (max == 0 || defaultValue <= max));
   }
 
   /** Equal text, with null read as empty. */

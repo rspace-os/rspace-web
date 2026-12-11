@@ -32,22 +32,22 @@ public class FieldFormHibernateDao extends GenericDaoHibernate<FieldForm, Long>
   }
 
   @Override
-  public Map<Long, Long> lockFormAndReadActiveFieldVersions(AbstractForm form) {
+  public Map<Long, FieldVersion> lockFormAndReadActiveFieldVersions(AbstractForm form) {
     Session session = getSession();
     session.flush();
     session.lock(form, LockMode.PESSIMISTIC_WRITE);
     List<Object[]> rows =
         session
             .createQuery(
-                "select ff.id, ff.modificationDate from FieldForm ff"
+                "select ff.id, ff.modificationDate, ff.columnIndex from FieldForm ff"
                     + " where ff.form.id = :formId and ff.deleted = false",
                 Object[].class)
             .setParameter("formId", form.getId())
             .setLockMode(LockModeType.PESSIMISTIC_WRITE)
             .list();
-    Map<Long, Long> versions = new HashMap<>();
+    Map<Long, FieldVersion> versions = new HashMap<>();
     for (Object[] row : rows) {
-      versions.put((Long) row[0], (Long) row[1]);
+      versions.put((Long) row[0], new FieldVersion((Long) row[1], (Integer) row[2]));
     }
     return versions;
   }
