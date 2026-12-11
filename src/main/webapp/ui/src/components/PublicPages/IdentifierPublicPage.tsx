@@ -28,7 +28,7 @@ import TableHead from "@mui/material/TableHead";
 import TableRow from "@mui/material/TableRow";
 import Typography from "@mui/material/Typography";
 import { observer } from "mobx-react-lite";
-import { lazy, type ReactElement, type ReactNode, Suspense, useEffect, useState } from "react";
+import { Component, lazy, type ReactElement, type ReactNode, Suspense, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import axios from "@/common/axios";
 import { formatList } from "@/modules/common/i18n/listFormat";
@@ -50,6 +50,22 @@ import VisuallyHiddenHeading from "../VisuallyHiddenHeading";
 
 // Lazy so that Leaflet stays out of the public page entry chunk.
 const LazyMapViewer = lazy(() => import("../../Inventory/components/Fields/Identifiers/MapViewer"));
+
+/*
+ * Keeps a failed map chunk download inside the map area, so that the rest of
+ * the record stays readable. The public page has no other error boundary.
+ */
+class MapLoadBoundary extends Component<{ fallback: ReactNode; children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+
+  static getDerivedStateFromError(): { failed: boolean } {
+    return { failed: true };
+  }
+
+  render(): ReactNode {
+    return this.state.failed ? this.props.fallback : this.props.children;
+  }
+}
 
 const STYLED_DL_SX = (theme: Theme) => ({
   fontSize: "0.85rem",
@@ -427,13 +443,21 @@ export const IdentifierDataGrid = ({ record, identifier }: IdentifierDataGridArg
                   <Grid key={i}>
                     <Card variant="outlined">
                       <CardMedia>
-                        <Suspense fallback={<Skeleton variant="rectangular" width="100%" height={200} />}>
-                          <LazyMapViewer
-                            point={gl.geoLocationPoint}
-                            box={gl.geoLocationBox}
-                            polygon={gl.geoLocationPolygon}
-                          />
-                        </Suspense>
+                        <MapLoadBoundary
+                          fallback={
+                            <Typography role="status" sx={{ p: 2 }}>
+                              {t("geolocation.mapUnavailable")}
+                            </Typography>
+                          }
+                        >
+                          <Suspense fallback={<Skeleton variant="rectangular" width="100%" height={200} />}>
+                            <LazyMapViewer
+                              point={gl.geoLocationPoint}
+                              box={gl.geoLocationBox}
+                              polygon={gl.geoLocationPolygon}
+                            />
+                          </Suspense>
+                        </MapLoadBoundary>
                       </CardMedia>
                       <CardContent>
                         {glPointComplete(gl.geoLocationPoint) && (

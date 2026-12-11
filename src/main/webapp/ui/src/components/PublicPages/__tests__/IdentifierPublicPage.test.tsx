@@ -3,6 +3,7 @@ import "@/__tests__/__mocks__/matchMedia";
 import { render, screen, waitFor } from "@testing-library/react";
 import MockAdapter from "axios-mock-adapter";
 import { renderWithRealI18n } from "@/__tests__/helpers/realI18n";
+import { silenceConsole } from "@/__tests__/helpers/silenceConsole";
 import { PHISHING_DESCRIPTION } from "@/__tests__/mocks/inventoryRichTextMocks";
 import axios from "@/common/axios";
 import publicEn from "@/modules/common/i18n/locales/en-US/public.json";
@@ -10,8 +11,13 @@ import { mockIGSNAttrs, mockIGSNIdentifier } from "../../../Inventory/components
 import { newGeoLocation } from "../../../stores/definitions/GeoLocation";
 import IdentifierPublicPage, { IdentifierDataGrid } from "../IdentifierPublicPage";
 
+const mapViewer = vi.hoisted(() => ({ fails: false }));
+
 vi.mock("../../../Inventory/components/Fields/Identifiers/MapViewer", () => {
-  const MockMapViewer = () => <figure aria-label="Map" />;
+  const MockMapViewer = () => {
+    if (mapViewer.fails) throw new Error("Failed to fetch dynamically imported module");
+    return <figure aria-label="Map" />;
+  };
   MockMapViewer.displayName = "MockMapViewer";
   return { default: MockMapViewer };
 });
@@ -58,6 +64,33 @@ describe("IdentifierPublicPage", () => {
     render(<IdentifierPublicPage publicId={"1"} />);
 
     expect(await screen.findAllByRole("figure", { name: "Map" })).toHaveLength(1);
+  });
+
+  test("keeps the record readable when the map fails to load", async () => {
+    const restoreConsole = silenceConsole(["error"], [/Failed to fetch dynamically imported module/]);
+    mapViewer.fails = true;
+    try {
+      const identifier = mockIGSNAttrs();
+      identifier.geoLocations = [
+        {
+          ...newGeoLocation,
+          geoLocationPoint: { pointLatitude: "51.5", pointLongitude: "-0.1" },
+        },
+      ];
+      mockAxios.onGet("/api/inventory/v1/public/view/1").reply(200, {
+        identifiers: [identifier],
+        description: null,
+        tags: [],
+      });
+
+      render(<IdentifierPublicPage publicId={"1"} />);
+
+      expect(await screen.findByRole("status")).toHaveTextContent("public:geolocation.mapUnavailable");
+      expect(screen.getByText("public:geolocation.pointHeading")).toBeVisible();
+    } finally {
+      mapViewer.fails = false;
+      restoreConsole();
+    }
   });
 
   describe("Description", () => {
