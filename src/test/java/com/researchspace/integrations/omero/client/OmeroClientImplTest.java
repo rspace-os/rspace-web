@@ -8,6 +8,7 @@ import static com.researchspace.webapp.integrations.omero.OmeroJsonTestMother.im
 import static com.researchspace.webapp.integrations.omero.OmeroJsonTestMother.imagesThumbNailsJson;
 import static com.researchspace.webapp.integrations.omero.OmeroJsonTestMother.imagesThumbNailsRun422Part1Json;
 import static com.researchspace.webapp.integrations.omero.OmeroJsonTestMother.imagesThumbNailsRun422Part2Json;
+import static com.researchspace.webapp.integrations.omero.OmeroJsonTestMother.jpegDataUri;
 import static com.researchspace.webapp.integrations.omero.OmeroJsonTestMother.plateAcquisitionsJson;
 import static com.researchspace.webapp.integrations.omero.OmeroJsonTestMother.plateJson;
 import static com.researchspace.webapp.integrations.omero.OmeroJsonTestMother.platesForScreenJson;
@@ -18,6 +19,7 @@ import static com.researchspace.webapp.integrations.omero.OmeroJsonTestMother.sc
 import static com.researchspace.webapp.integrations.omero.OmeroJsonTestMother.screensJson;
 import static com.researchspace.webapp.integrations.omero.OmeroJsonTestMother.serversJson;
 import static com.researchspace.webapp.integrations.omero.OmeroJsonTestMother.singleImageJson;
+import static com.researchspace.webapp.integrations.omero.OmeroJsonTestMother.tinyJpeg;
 import static com.researchspace.webapp.integrations.omero.OmeroJsonTestMother.tokenJson;
 import static com.researchspace.webapp.integrations.omero.OmeroJsonTestMother.urlsJson;
 import static com.researchspace.webapp.integrations.omero.OmeroJsonTestMother.versionJson;
@@ -56,7 +58,9 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import lombok.SneakyThrows;
 import org.apache.http.HttpException;
 import org.junit.jupiter.api.AfterAll;
@@ -65,12 +69,18 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.test.util.ReflectionTestUtils;
 
 public class OmeroClientImplTest {
   private static final String CREDENTIALS = "public_,_public";
   private static final String RENDER_LARGE_1884838 = "/webgateway/render_thumbnail/1884838/800/";
-  private static final String JPEG_URI = "data:image/jpeg;base64,YWJuYm5ibg==";
+  private static final byte[] RED_JPEG = tinyJpeg(0xff0000);
+  private static final byte[] BLUE_JPEG = tinyJpeg(0x0000ff);
+  private static final String JPEG_URI = jpegDataUri(RED_JPEG);
+  private static final String BLUE_JPEG_URI = jpegDataUri(BLUE_JPEG);
+  // 1 and 2^32 + 1 have the same low 32 bits, so they collide if an id is narrowed to int
+  private static final long COLLIDING_IMAGE_ID = (1L << 32) + 1;
 
   private static StubHttpServer mockServer;
   private static String baseUrl;
@@ -80,7 +90,7 @@ public class OmeroClientImplTest {
 
   /** A clock tests can move forward. */
   private static class MutableClock extends Clock {
-    private Instant now = Instant.parse("2026-01-01T00:00:00Z");
+    private volatile Instant now = Instant.parse("2026-01-01T00:00:00Z");
 
     void advance(Duration duration) {
       now = now.plus(duration);
@@ -354,16 +364,15 @@ public class OmeroClientImplTest {
   @SneakyThrows
   @Test
   public void testGetImage() {
-    byte[] fakeRenderedImage = new String("abnbnbn").getBytes();
     mockServer.get("/api/v0/m/images/1884838").respond(singleImageJson);
     mockServer
         .get("/webgateway/render_thumbnail/1884838/400/")
         .contentType("image/jpeg")
-        .respond(fakeRenderedImage);
+        .respond(RED_JPEG);
     ImageRSpaceView anImage = omeroClient.getImage(CREDENTIALS, 1884838L, 51L, false);
     assertEquals("siControl_N20_Cep215_I_20110411_Mon-1503_0_SIR_PRJ.dv", anImage.getName());
     assertEquals(1884838, anImage.getId().longValue());
-    assertEquals("data:image/jpeg;base64,YWJuYm5ibg==", anImage.getBase64ThumbnailData());
+    assertEquals(JPEG_URI, anImage.getBase64ThumbnailData());
   }
 
   @SneakyThrows
@@ -392,18 +401,14 @@ public class OmeroClientImplTest {
     assertEquals(96, wells.size());
   }
 
-  private void stubImage1884838AndRender(String renderBody) {
+  private void stubImage1884838AndRender(byte[] renderBody) {
     mockServer.get("/api/v0/m/images/1884838").respond(singleImageJson);
-    mockServer
-        .get(RENDER_LARGE_1884838)
-        .once()
-        .contentType("image/jpeg")
-        .respond(renderBody.getBytes());
+    mockServer.get(RENDER_LARGE_1884838).once().contentType("image/jpeg").respond(renderBody);
   }
 
   @Test
   public void repeatLargeImageViewIsServedFromCache() {
-    stubImage1884838AndRender("abnbnbn");
+    stubImage1884838AndRender(RED_JPEG);
     ImageRSpaceView first = omeroClient.getImage(CREDENTIALS, 1884838L, 51L, true);
     ImageRSpaceView second = omeroClient.getImage(CREDENTIALS, 1884838L, 51L, true);
     assertEquals(JPEG_URI, first.getBase64ThumbnailData());
@@ -413,13 +418,46 @@ public class OmeroClientImplTest {
 
   @Test
   public void cachedThumbnailExpiresAfterOneHour() {
-    stubImage1884838AndRender("abnbnbn");
+    stubImage1884838AndRender(RED_JPEG);
     omeroClient.getImage(CREDENTIALS, 1884838L, 51L, true);
     clock.advance(Duration.ofMinutes(61));
-    mockServer.get(RENDER_LARGE_1884838).contentType("image/jpeg").respond("newer");
+    mockServer.get(RENDER_LARGE_1884838).contentType("image/jpeg").respond(BLUE_JPEG);
     ImageRSpaceView afterExpiry = omeroClient.getImage(CREDENTIALS, 1884838L, 51L, true);
     assertEquals(2, mockServer.requestCount(RENDER_LARGE_1884838));
-    assertEquals("data:image/jpeg;base64,bmV3ZXI=", afterExpiry.getBase64ThumbnailData());
+    assertEquals(BLUE_JPEG_URI, afterExpiry.getBase64ThumbnailData());
+  }
+
+  @Test
+  public void anEntryIsNeverReplacedByAnOlderFetch() {
+    // while the first render (red) is in flight, a later request renders and caches blue
+    AtomicReference<OmeroClientImpl> client = new AtomicReference<>();
+    AtomicBoolean firstRender = new AtomicBoolean(true);
+    client.set(
+        new OmeroClientImpl(100, 100, 100, 5000, 60000, clock) {
+          @Override
+          JSONClient newJsonClient() {
+            return new JSONClient(baseUrl) {
+              @Override
+              public byte[] getRenderedThumbnail(String urlString, long imageID, int size) {
+                byte[] data = super.getRenderedThumbnail(urlString, imageID, size);
+                if (imageID == 1884838L && firstRender.getAndSet(false)) {
+                  clock.advance(Duration.ofMinutes(1));
+                  client.get().getImage(CREDENTIALS, 1884838L, 51L, true);
+                }
+                return data;
+              }
+            };
+          }
+        });
+    configure(client.get());
+    stubImage1884838AndRender(RED_JPEG);
+    mockServer.get(RENDER_LARGE_1884838).once().contentType("image/jpeg").respond(BLUE_JPEG);
+
+    client.get().getImage(CREDENTIALS, 1884838L, 51L, true);
+    ImageRSpaceView cached = client.get().getImage(CREDENTIALS, 1884838L, 51L, true);
+
+    assertEquals(BLUE_JPEG_URI, cached.getBase64ThumbnailData());
+    assertEquals(2, mockServer.requestCount(RENDER_LARGE_1884838));
   }
 
   @Test
@@ -430,14 +468,14 @@ public class OmeroClientImplTest {
     mockServer.post("/api/v0/login/").once().respond(loginAs(3));
     mockServer.post("/api/v0/login/").once().respond(loginAs(2));
     mockServer.post("/api/v0/login/").once().respond(loginAs(3));
-    stubImage1884838AndRender("abnbnbn");
-    mockServer.get(RENDER_LARGE_1884838).once().contentType("image/jpeg").respond("other");
+    stubImage1884838AndRender(RED_JPEG);
+    mockServer.get(RENDER_LARGE_1884838).once().contentType("image/jpeg").respond(BLUE_JPEG);
 
     assertEquals(JPEG_URI, getLargeImageThumbnail("user2_,_pw"));
-    assertEquals("data:image/jpeg;base64,b3RoZXI=", getLargeImageThumbnail("user3_,_pw"));
+    assertEquals(BLUE_JPEG_URI, getLargeImageThumbnail("user3_,_pw"));
     // both now come from the cache
     assertEquals(JPEG_URI, getLargeImageThumbnail("user2_,_pw"));
-    assertEquals("data:image/jpeg;base64,b3RoZXI=", getLargeImageThumbnail("user3_,_pw"));
+    assertEquals(BLUE_JPEG_URI, getLargeImageThumbnail("user3_,_pw"));
     assertEquals(2, mockServer.requestCount(RENDER_LARGE_1884838));
   }
 
@@ -452,11 +490,7 @@ public class OmeroClientImplTest {
   @Test
   public void revokedAccessAfterCacheHitThrowsWithoutThumbnailFetch() {
     mockServer.get("/api/v0/m/images/1884838").once().respond(singleImageJson);
-    mockServer
-        .get(RENDER_LARGE_1884838)
-        .once()
-        .contentType("image/jpeg")
-        .respond("abnbnbn".getBytes());
+    mockServer.get(RENDER_LARGE_1884838).once().contentType("image/jpeg").respond(RED_JPEG);
     omeroClient.getImage(CREDENTIALS, 1884838L, 51L, true);
     mockServer
         .get("/api/v0/m/images/1884838")
@@ -479,16 +513,22 @@ public class OmeroClientImplTest {
   }
 
   @ParameterizedTest
-  @CsvSource({"500,image/jpeg", "200,text/html", "200,application/json"})
-  public void unusableRenderIsNotCached(int status, String contentType) {
+  @CsvSource({
+    "500,image/jpeg,<html>login</html>",
+    "200,text/html,<html>login</html>",
+    "200,application/json,{}",
+    "200,image/jpeg,not a jpeg",
+    "200,image/jpeg,''"
+  })
+  public void unusableRenderIsNotCached(int status, String contentType, String body) {
     mockServer.get("/api/v0/m/images/1884838").respond(singleImageJson);
     mockServer
         .get(RENDER_LARGE_1884838)
         .once()
         .status(status)
         .contentType(contentType)
-        .respond("<html>login</html>");
-    mockServer.get(RENDER_LARGE_1884838).contentType("image/jpeg").respond("abnbnbn".getBytes());
+        .respond(body);
+    mockServer.get(RENDER_LARGE_1884838).contentType("image/jpeg").respond(RED_JPEG);
 
     assertNull(getLargeImageThumbnail(CREDENTIALS));
     assertEquals(JPEG_URI, getLargeImageThumbnail(CREDENTIALS));
@@ -513,6 +553,135 @@ public class OmeroClientImplTest {
   }
 
   @Test
+  public void nonJpegBatchValuesAreNotCached() {
+    stubDataset51();
+    mockServer
+        .get("/webclient/get_thumbnails/")
+        .once()
+        .respond(
+            "{\"1884807\": \"data:image/jpeg;base64,YWJuYm5ibg==\","
+                + " \"1884808\": \"data:image/png;base64,"
+                + JPEG_URI.substring(JPEG_URI.indexOf(',') + 1)
+                + "\", \"1884809\": \"data:image/jpeg;base64,not base64!\"}");
+    mockServer.get("/webclient/get_thumbnails/").respond(imagesThumbNailsJson);
+
+    List<ImageRSpaceView> first = omeroClient.getImages(CREDENTIALS, 51L, false);
+    for (int i = 0; i < 3; i++) {
+      assertNull(first.get(i).getBase64ThumbnailData());
+    }
+    Map<Long, String> expected = expectedThumbnails();
+    for (ImageRSpaceView image : omeroClient.getImages(CREDENTIALS, 51L, false)) {
+      assertEquals(expected.get(image.getId()), image.getBase64ThumbnailData());
+    }
+  }
+
+  @ParameterizedTest
+  @ValueSource(booleans = {true, false})
+  public void datasetImagesWithCollidingLowBitsGetTheirOwnThumbnails(boolean fetchLarge) {
+    mockServer.get("/api/v0/m/datasets/51").respond(withPort(datasetJson));
+    mockServer
+        .get("/api/v0/m/datasets/51/images/")
+        .respond(
+            "{\"data\": [{\"@id\": 1}, {\"@id\": "
+                + COLLIDING_IMAGE_ID
+                + "}], \"meta\": {\"totalCount\": 2}}");
+    stubThumbnailsForCollidingIds();
+
+    // twice: the second listing is served from the cache
+    for (int view = 0; view < 2; view++) {
+      List<ImageRSpaceView> images = omeroClient.getImages(CREDENTIALS, 51L, fetchLarge);
+      assertEquals(1L, images.get(0).getId());
+      assertEquals(JPEG_URI, images.get(0).getBase64ThumbnailData());
+      assertEquals(COLLIDING_IMAGE_ID, images.get(1).getId());
+      assertEquals(BLUE_JPEG_URI, images.get(1).getBase64ThumbnailData());
+    }
+  }
+
+  @Test
+  public void wellImagesWithCollidingLowBitsGetTheirOwnThumbnails() {
+    mockServer.get("/api/v0/m/plates/422").query("childCount", "true").respond(withPort(plateJson));
+    mockServer
+        .get("/api/v0/m/plates/422/wellsampleindex/0/wells/")
+        .respond(
+            "{\"data\": ["
+                + "{\"@id\": 1, \"Column\": 0, \"Row\": 0,"
+                + " \"WellSamples\": [{\"@id\": 11, \"Image\": {\"@id\": 1}}]},"
+                + "{\"@id\": 2, \"Column\": 1, \"Row\": 0,"
+                + " \"WellSamples\": [{\"@id\": 12, \"Image\": {\"@id\": "
+                + COLLIDING_IMAGE_ID
+                + "}}]}], \"meta\": {\"totalCount\": 2}}");
+    stubThumbnailsForCollidingIds();
+
+    for (int view = 0; view < 2; view++) {
+      List<WellRSpaceView> wells = omeroClient.getWells(CREDENTIALS, 422L, 422L, false, 0);
+      ImageRSpaceView first =
+          (ImageRSpaceView) wells.get(0).getChildren().get(0).getChildren().get(0);
+      ImageRSpaceView second =
+          (ImageRSpaceView) wells.get(1).getChildren().get(0).getChildren().get(0);
+      assertEquals(1L, first.getId());
+      assertEquals(JPEG_URI, first.getBase64ThumbnailData());
+      assertEquals(COLLIDING_IMAGE_ID, second.getId());
+      assertEquals(BLUE_JPEG_URI, second.getBase64ThumbnailData());
+    }
+  }
+
+  /** Image 1 is red and {@link #COLLIDING_IMAGE_ID} is blue, as a batch and as large renders. */
+  private void stubThumbnailsForCollidingIds() {
+    mockServer
+        .get("/webclient/get_thumbnails/")
+        .once()
+        .respond(
+            "{\"1\": \""
+                + JPEG_URI
+                + "\", \""
+                + COLLIDING_IMAGE_ID
+                + "\": \""
+                + BLUE_JPEG_URI
+                + "\"}");
+    mockServer
+        .get("/webgateway/render_thumbnail/1/800/")
+        .once()
+        .contentType("image/jpeg")
+        .respond(RED_JPEG);
+    mockServer
+        .get("/webgateway/render_thumbnail/" + COLLIDING_IMAGE_ID + "/800/")
+        .once()
+        .contentType("image/jpeg")
+        .respond(BLUE_JPEG);
+  }
+
+  @Test
+  public void eachThumbnailExpiresAnHourAfterItsOwnFetch() {
+    // rendering image 1 takes 59 minutes, so image 2 is fetched 59 minutes after image 1
+    OmeroClientImpl slowFirstRender =
+        new OmeroClientImpl(100, 100, 100, 5000, 60000, clock) {
+          @Override
+          JSONClient newJsonClient() {
+            return new JSONClient(baseUrl) {
+              @Override
+              public byte[] getRenderedThumbnail(String urlString, long imageID, int size) {
+                byte[] data = super.getRenderedThumbnail(urlString, imageID, size);
+                if (imageID == 1) {
+                  clock.advance(Duration.ofMinutes(59));
+                }
+                return data;
+              }
+            };
+          }
+        };
+    configure(slowFirstRender);
+    List<String> paths = stubSixtyImageDataset();
+
+    slowFirstRender.getImages(CREDENTIALS, 51L, true);
+    clock.advance(Duration.ofMinutes(2));
+    slowFirstRender.getImages(CREDENTIALS, 51L, true);
+
+    assertEquals(2, mockServer.requestCount("/webgateway/render_thumbnail/1/800/"));
+    assertEquals(1, mockServer.requestCount("/webgateway/render_thumbnail/2/800/"));
+    assertEquals(67 + 7 + 1, totalRequests(paths));
+  }
+
+  @Test
   public void failedLoginThrowsAndCachesNothing() {
     stubDiscovery();
     mockServer.post("/api/v0/login/").status(403).respond("{}");
@@ -520,6 +689,22 @@ public class OmeroClientImplTest {
     assertThrows(
         IllegalStateException.class, () -> omeroClient.getImage(CREDENTIALS, 1884838L, 51L, true));
     assertEquals(0, mockServer.requestCount("/api/v0/m/images/1884838"));
+    assertEquals(1, clientsClosed.get());
+  }
+
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "{\"success\": false, \"eventContext\": {\"userId\": 2}}",
+        "{\"success\": \"true\", \"eventContext\": {\"userId\": 2}}",
+        "{\"success\": true, \"eventContext\": {\"userId\": \"2\"}}",
+        "{\"success\": true, \"eventContext\": {\"userId\": 2.5}}"
+      })
+  public void unsuccessfulOrMalformedLoginThrows(String loginResponse) {
+    stubDiscovery();
+    mockServer.post("/api/v0/login/").respond(loginResponse);
+    assertThrows(
+        IllegalStateException.class, () -> omeroClient.getImage(CREDENTIALS, 1884838L, 51L, true));
     assertEquals(1, clientsClosed.get());
   }
 
@@ -632,7 +817,7 @@ public class OmeroClientImplTest {
     for (int id = 1; id <= 60; id++) {
       images.append(id == 1 ? "" : ",").append("{\"@id\": ").append(id).append("}");
       String render = "/webgateway/render_thumbnail/" + id + "/800/";
-      mockServer.get(render).contentType("image/jpeg").respond("jpeg" + id);
+      mockServer.get(render).contentType("image/jpeg").respond(tinyJpeg(id));
       paths.add(render);
     }
     mockServer.get("/api/v0/m/datasets/51").respond(withPort(datasetJson));

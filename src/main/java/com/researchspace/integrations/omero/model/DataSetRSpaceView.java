@@ -21,7 +21,7 @@ public class DataSetRSpaceView implements OmeroRSpaceView {
   public DataSetRSpaceView(JsonObject jsonDataSet, JSONClient jsonClient, Long parentID) {
     this.name = nullSafeGetString(jsonDataSet, "name");
     this.description = nullSafeGetString(jsonDataSet, "Description");
-    this.id = Long.valueOf(jsonDataSet.getInt("id"));
+    this.id = jsonDataSet.getJsonNumber("id").longValueExact();
     this.parentId = parentID;
     this.childCounts = nullSafeGetInt(jsonDataSet, "childCount");
   }

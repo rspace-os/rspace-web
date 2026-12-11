@@ -27,7 +27,7 @@ public class PlateAcquisitionRSpaceView implements OmeroRSpaceView {
       JsonObject jsonPlateAcquisition, JsonObject jsonPlate, Long parentID) {
     String name = nullSafeGetString(jsonPlateAcquisition, "Name");
     this.description = nullSafeGetString(jsonPlateAcquisition, "Description");
-    this.id = Long.valueOf(jsonPlateAcquisition.getInt("@id"));
+    this.id = jsonPlateAcquisition.getJsonNumber("@id").longValueExact();
     if (!StringUtils.hasText(name)) {
       this.name = "Run " + this.getId();
     } else {

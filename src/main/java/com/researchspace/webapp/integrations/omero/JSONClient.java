@@ -3,6 +3,7 @@ package com.researchspace.webapp.integrations.omero;
 import jakarta.json.Json;
 import jakarta.json.JsonArray;
 import jakarta.json.JsonException;
+import jakarta.json.JsonNumber;
 import jakarta.json.JsonObject;
 import jakarta.json.JsonReader;
 import jakarta.json.JsonString;
@@ -12,6 +13,7 @@ import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
@@ -62,7 +64,8 @@ import org.springframework.util.StringUtils;
  * org="org.apache.httpcomponents" name="httpclient" rev="4.5.3"/> <dependency
  * org="org.apache.httpcomponents" name="httpmime" rev="4.5.3">
  *
- * <p>Each instance owns one HTTP connection pool, so close it when done.
+ * <p>Each instance owns one HTTP connection pool, so close it when done. An instance is not thread
+ * safe: it holds one session's cookies and CSRF token, so use it from one thread only.
  *
  * @author Dominik Lindner &nbsp;&nbsp;&nbsp;&nbsp; <a
  *     href="mailto:d.lindner@dundee.ac.uk">d.lindner@dundee.ac.uk</a>
@@ -71,6 +74,9 @@ public class JSONClient implements AutoCloseable {
 
   static final int DEFAULT_CONNECT_TIMEOUT_MS = 5000;
   static final int DEFAULT_READ_TIMEOUT_MS = 60000;
+
+  /** The only thumbnail form OMERO sends, and the only one RSpace caches. */
+  public static final String JPEG_DATA_URI_PREFIX = "data:image/jpeg;base64,";
 
   /** A response OMERO answered with an unexpected status or content type. */
   public static class UnexpectedResponseException extends HttpException {
@@ -238,7 +244,8 @@ public class JSONClient implements AutoCloseable {
    * @param username The username
    * @param password The password
    * @param serverId The server id
-   * @return See above
+   * @return the login's {@code eventContext}, or null unless OMERO answered {@code "success": true}
+   *     with an {@code eventContext} holding an integral numeric {@code userId}
    * @throws Exception If something went wrong
    */
   public JsonObject login(String username, String password, int serverId) throws Exception {
@@ -256,10 +263,13 @@ public class JSONClient implements AutoCloseable {
     try {
       JsonObject response = (JsonObject) post(url, params);
       JsonValue eventContext = response.get("eventContext");
-      if (eventContext instanceof JsonObject) {
-        return (JsonObject) eventContext;
+      if (JsonValue.TRUE.equals(response.get("success"))
+          && eventContext instanceof JsonObject context
+          && context.get("userId") instanceof JsonNumber userId
+          && userId.isIntegral()) {
+        return context;
       }
-      LOG.error("OMERO login response for user {} has no eventContext", username);
+      LOG.error("OMERO login for user {} did not succeed or returned no user id", username);
     } catch (Exception e) {
       LOG.error("Error performing POST for login for user: {}", username, e);
     }
@@ -275,7 +285,10 @@ public class JSONClient implements AutoCloseable {
     // Note that projects can have thousands of datasets and React performance degrades when that is
     // the case.
     String datasetUrl =
-        rootUrl + "/webclient/api/datasets/?id=" + project.getInt("@id") + "&page=0";
+        rootUrl
+            + "/webclient/api/datasets/?id="
+            + project.getJsonNumber("@id").longValueExact()
+            + "&page=0";
     JsonObject json = (JsonObject) get(datasetUrl);
     JsonArray data = json.getJsonArray("datasets");
     for (int i = 0; i < data.size(); i++) {
@@ -286,7 +299,7 @@ public class JSONClient implements AutoCloseable {
 
   @SneakyThrows(Exception.class)
   public Collection<JsonObject> listPlatesForScreen(JsonObject screen) {
-    String plateID = "" + screen.getInt("@id");
+    String plateID = "" + screen.getJsonNumber("@id").longValueExact();
     String root = getRootUrl();
     String url = root + "/webclient/api/plates/?id=" + plateID + "&page=0";
     return getBatchesOfData(url, 0, "plates");
@@ -429,25 +442,16 @@ public class JSONClient implements AutoCloseable {
     return getBatchesOfData(url, 0);
   }
 
+  /**
+   * Fetches the thumbnails for the given {@code id=} parameters in one request. OMERO.web accepts
+   * at most 50 ids per request, so callers batch larger sets.
+   *
+   * @return the requested ids whose value is a complete JPEG data URI
+   */
   @SneakyThrows
   public Map<Long, String> getThumbnails(String urlString, List<String> params) throws Exception {
     HttpGet httpGet = null;
     Map<Long, String> results = new HashMap<>();
-    if (params != null
-        && params.size() > 50) { // 50 appears to be MAX PARAMS value in Omero Python app src code.
-      List<String> subsetParams = new ArrayList<>();
-      for (String param : params) {
-        subsetParams.add(param);
-        if (subsetParams.size() == 50) {
-          results.putAll(getThumbnails(urlString, subsetParams));
-          subsetParams.clear();
-        }
-      }
-      if (subsetParams.size() > 0) {
-        results.putAll(getThumbnails(urlString, subsetParams));
-      }
-      return results;
-    }
     Set<String> requestedIds = new HashSet<>();
     if (params == null || params.isEmpty()) httpGet = new HttpGet(urlString);
     else {
@@ -492,7 +496,7 @@ public class JSONClient implements AutoCloseable {
           JsonValue value = resultsJson.get(key);
           if (requestedIds.contains(key)
               && value instanceof JsonString
-              && isImageDataUri(((JsonString) value).getString())) {
+              && isJpegDataUri(((JsonString) value).getString())) {
             results.put(Long.parseLong(key), ((JsonString) value).getString());
           }
         }
@@ -503,9 +507,28 @@ public class JSONClient implements AutoCloseable {
     return results;
   }
 
-  private static boolean isImageDataUri(String value) {
-    int comma = value.indexOf(',');
-    return value.startsWith("data:image/") && comma > 0 && comma < value.length() - 1;
+  private static boolean isJpegDataUri(String value) {
+    if (!value.startsWith(JPEG_DATA_URI_PREFIX)) {
+      return false;
+    }
+    try {
+      return isJpeg(Base64.getDecoder().decode(value.substring(JPEG_DATA_URI_PREFIX.length())));
+    } catch (IllegalArgumentException notBase64) {
+      return false;
+    }
+  }
+
+  /**
+   * True when the bytes are framed as a complete JPEG: an SOI marker first and an EOI marker last.
+   */
+  static boolean isJpeg(byte[] data) {
+    int n = data.length;
+    return n >= 4
+        && (data[0] & 0xff) == 0xff
+        && (data[1] & 0xff) == 0xd8
+        && (data[2] & 0xff) == 0xff
+        && (data[n - 2] & 0xff) == 0xff
+        && (data[n - 1] & 0xff) == 0xd9;
   }
 
   public String getRootUrl() {
@@ -565,7 +588,7 @@ public class JSONClient implements AutoCloseable {
       JsonArray data = json.getJsonArray("data");
       for (int i = 0; i < data.size(); i++) {
         JsonObject jsonPlateAcquisition = data.getJsonObject(i);
-        if (jsonPlateAcquisition.getInt("@id") == plateAcquisitionID) {
+        if (jsonPlateAcquisition.getJsonNumber("@id").longValueExact() == plateAcquisitionID) {
           JsonArray wellsUrlArray = jsonPlateAcquisition.getJsonArray("url:wellsampleindex_wells");
           String wellsURL = wellsUrlArray.getString(wellIndex);
           return getBatchesOfData(wellsURL, 0);
@@ -764,8 +787,8 @@ public class JSONClient implements AutoCloseable {
   }
 
   /**
-   * @return the JPEG bytes, or null unless OMERO answered 200 with a nonempty {@code image/jpeg}
-   *     body
+   * @return the JPEG bytes, or null unless OMERO answered 200 with an {@code image/jpeg} body that
+   *     is framed as a complete JPEG
    */
   @SneakyThrows
   public byte[] getRenderedThumbnail(String urlString, long imageID, int size) {
@@ -785,7 +808,11 @@ public class JSONClient implements AutoCloseable {
           return null;
         }
         byte[] data = EntityUtils.toByteArray(entity);
-        return data.length == 0 ? null : data;
+        if (!isJpeg(data)) {
+          LOG.warn("OMERO render_thumbnail for image {} is not a complete JPEG", imageID);
+          return null;
+        }
+        return data;
       } finally {
         EntityUtils.consumeQuietly(entity);
       }
