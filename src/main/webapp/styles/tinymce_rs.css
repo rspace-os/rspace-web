@@ -41,3 +41,15 @@
 .hidden {
   display: none;
 }
+/* The vendored TinyMCE skin lists Roboto, which would download the static Roboto faces on top of
+   the "Roboto Variable" font the page already loads. "body" outranks the skin, which loads later. */
+body .tox,
+body .tox-tinymce,
+body .tox-tinymce-aux,
+body .tox .tox-button,
+body .tox .tox-button-link,
+body .tox .tox-dialog__title,
+body .tox .tox-textarea,
+body .tox .tox-selectfield select {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Roboto Variable", Roboto, Oxygen-Sans, Ubuntu, Cantarell, "Helvetica Neue", sans-serif;
+}
