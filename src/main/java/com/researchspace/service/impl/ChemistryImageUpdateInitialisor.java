@@ -219,7 +219,8 @@ public class ChemistryImageUpdateInitialisor implements IApplicationInitialisor 
         return true;
       }
     } catch (IOException | ChemistryClientException e) {
-      log.warn("problem re-generating the image for RSChemElement with id: " + chemElement.getId());
+      log.warn(
+          "problem re-generating the image for RSChemElement with id: {}", chemElement.getId(), e);
     }
     return false;
   }
