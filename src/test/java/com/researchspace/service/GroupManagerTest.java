@@ -414,11 +414,15 @@ public class GroupManagerTest extends SpringTransactionalTest {
     communityMgr.addGroupToCommunity(inSecond.getId(), second.getId(), communityAdmin);
 
     for (String orderBy : Arrays.asList(null, "memberCount", "owner")) {
-      assertThat(
-              grpMgr.listGroupIdsAndNames(
-                  communityAdmin, groupPickerCriteria(orderBy, SortOrder.DESC)))
-          .extracting(GroupListResult::getId)
-          .containsExactlyInAnyOrder(inFirst1.getId(), inFirst2.getId());
+      for (Long presetCommunityId : Arrays.asList(null, second.getId())) {
+        PaginationCriteria<Group> pgCrit = groupPickerCriteria(orderBy, SortOrder.DESC);
+        GroupSearchCriteria filter = new GroupSearchCriteria();
+        filter.setCommunityId(presetCommunityId);
+        pgCrit.setSearchCriteria(filter);
+        assertThat(grpMgr.listGroupIdsAndNames(communityAdmin, pgCrit))
+            .extracting(GroupListResult::getId)
+            .containsExactlyInAnyOrder(inFirst1.getId(), inFirst2.getId());
+      }
     }
   }
 
