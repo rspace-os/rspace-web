@@ -716,11 +716,6 @@ public class WorkspaceController extends BaseController {
       @RequestBody ShareConfigCommand shareConfig, Principal principal) {
     User sharer = userManager.getUserByUsername(principal.getName(), true);
     if (shareConfig.isPublish()) {
-      if (!systemPropertyPermissionManager.isPropertyAllowed(sharer, "public_sharing")) {
-        ErrorList error = ErrorList.of(getText("publishIsDisabled.disabledNotice"));
-        SharingResult sharingResult = new SharingResult(List.of(), List.of(), error);
-        return new AjaxReturnObject<>(sharingResult, sharingResult.getError());
-      }
       User anonymous = userManager.getUserByUsername(RecordGroupSharing.ANONYMOUS_USER);
       ShareConfigElement anonymousShare = new ShareConfigElement();
       anonymousShare.setUserId(anonymous.getId());
