@@ -454,11 +454,23 @@ public class RichTextUpdater {
   }
 
   /**
-   * Works on the basis of the id string being of the syntax="fieldId-EcatImageId", and possible
-   * data-id field for annotations.
+   * Updates image and annotation links in copied field content. Works on the basis of the id string
+   * being of the syntax="fieldId-EcatImageId", and possible data-id field for annotations.
+   *
+   * @param oldParent2NewParent source field ID to copied field ID
+   * @param oldAnnoId2NewAnnoId source annotation ID to copied annotation ID
+   * @param legacyLink2OldAnnoId source "fieldId-imageId" to the source annotation that a legacy
+   *     <code>/image/getImage/</code> link with that ID showed. Such a link becomes an explicit
+   *     link to that annotation's copy, as the destination field's oldest annotation for the image
+   *     can be a different one.
+   * @param fieldData the copied content
+   * @return the updated content
    */
   public String updateImageIdsAndAnnoIdsInCopy(
-      Map<Long, Long> oldParent2NewParent, Map<Long, Long> oldAnnoId2NewAnnoId, String fieldData) {
+      Map<Long, Long> oldParent2NewParent,
+      Map<Long, Long> oldAnnoId2NewAnnoId,
+      Map<String, Long> legacyLink2OldAnnoId,
+      String fieldData) {
 
     if (StringUtils.isBlank(fieldData)) {
       return fieldData;
@@ -477,18 +489,24 @@ public class RichTextUpdater {
         if (newFld != null) {
           el.attr("id", newFld + "-" + oldImg);
           String src = el.attr("src");
+          Long legacyOldAnnoId =
+              isExplicitAnnotationLink(el) || !isLegacyImageURL(src)
+                  ? null
+                  : legacyLink2OldAnnoId.get(oldId);
           if (src.startsWith("/thumbnail/data")) {
             // a raw Gallery image stays raw, so it can't pick up an annotation of the copied field
             el.attr("src", withThumbnailParentId(src, newFld));
+          } else if (legacyOldAnnoId != null && oldAnnoId2NewAnnoId.containsKey(legacyOldAnnoId)) {
+            // as an explicit link to the source annotation, which is mapped to its copy below
+            el.attr(DATA_ID, "" + legacyOldAnnoId);
+            el.attr(DATA_TYPE, DATA_TYPE_ANNOTATION);
           } else {
             el.attr(
                 "src", GET_IMAGE_URL + newFld + "-" + oldImg + "/" + randomGenerator.nextLong());
           }
         }
 
-        if (el.hasAttr(DATA_TYPE)
-            && FieldParserConstants.DATA_TYPE_ANNOTATION.equals(el.attr(DATA_TYPE))
-            && (el.hasAttr(DATA_ID))) {
+        if (isExplicitAnnotationLink(el)) {
           Long oldAnnoId = Long.parseLong(el.attr(DATA_ID));
           Long newAnnotId = oldAnnoId2NewAnnoId.get(oldAnnoId);
           el.attr(DATA_ID, "" + newAnnotId);
@@ -497,6 +515,10 @@ public class RichTextUpdater {
       }
     }
     return d.body().html();
+  }
+
+  private boolean isExplicitAnnotationLink(Element el) {
+    return DATA_TYPE_ANNOTATION.equals(el.attr(DATA_TYPE)) && el.hasAttr(DATA_ID);
   }
 
   /**

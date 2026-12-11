@@ -48,7 +48,6 @@ import java.io.IOException;
 import java.net.URISyntaxException;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -95,12 +94,15 @@ public class DocumentCopyManagerImpl implements DocumentCopyManager {
     Map<Long, Long> oldParent2NewParent = new HashMap<>();
     Map<Long, Long> oldAnnoId2NewAnnoId = new HashMap<>();
     Map<Long, Long> oldSketchId2NewSketchId = new HashMap<>();
+    // a legacy /image/getImage/ link shows the oldest annotation of its field and image, which the
+    // parser lists for it, so the lowest ID listed for that field and image
+    Map<String, Long> legacyLink2OldAnnoId = new HashMap<>();
 
-    // copy in ID order, so the copy of a field's oldest annotation for an image stays the oldest
-    // one, which is what a legacy /image/getImage/ link resolves to
-    List<EcatImageAnnotation> byId =
-        imageAnns.stream().sorted(Comparator.comparing(EcatImageAnnotation::getId)).toList();
-    for (EcatImageAnnotation origAnn : byId) {
+    for (EcatImageAnnotation origAnn : imageAnns) {
+      if (!origAnn.isSketch()) {
+        legacyLink2OldAnnoId.merge(
+            origAnn.getParentId() + "-" + origAnn.getImageId(), origAnn.getId(), Math::min);
+      }
       // the parser lists an annotation once per link, and several links can share one
       if (oldAnnoId2NewAnnoId.containsKey(origAnn.getId())
           || oldSketchId2NewSketchId.containsKey(origAnn.getId())) {
@@ -125,7 +127,7 @@ public class DocumentCopyManagerImpl implements DocumentCopyManager {
     if (!oldParent2NewParent.isEmpty()) {
       updatedContent =
           updater.updateImageIdsAndAnnoIdsInCopy(
-              oldParent2NewParent, oldAnnoId2NewAnnoId, updatedContent);
+              oldParent2NewParent, oldAnnoId2NewAnnoId, legacyLink2OldAnnoId, updatedContent);
     }
     if (!oldSketchId2NewSketchId.isEmpty()) {
       updatedContent = updater.updateSketchIdsInCopy(oldSketchId2NewSketchId, updatedContent);
