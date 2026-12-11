@@ -333,6 +333,7 @@ public class ChemistryImageUpdateInitialisorIT extends RealTransactionSpringTest
     AtomicReference<byte[]> bytes = new AtomicReference<>(A);
     provideImages("T4", bytes, new AtomicReference<>());
 
+    // session-factory-wide count: holds while no other committed element's document has a delta
     Statistics stats = sessionFactory.getStatistics();
     boolean wasEnabled = stats.isStatisticsEnabled();
     stats.clear();
