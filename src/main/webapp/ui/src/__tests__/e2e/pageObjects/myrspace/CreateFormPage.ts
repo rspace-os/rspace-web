@@ -20,7 +20,8 @@ export class CreateFormPage extends BasePage {
   }
 
   async rename(name: string): Promise<void> {
-    await this.page.getByText("Name: Untitled", { exact: true }).click();
+    // The click handler is on the name itself, not on the "Name:" label beside it.
+    await this.page.locator("#documentName").getByText("Untitled", { exact: true }).click();
     const dialog = this.page.getByRole("dialog", { name: "Rename" });
     await dialog.getByRole("textbox", { name: "Please enter a new name" }).fill(name);
     await dialog.getByRole("button", { name: "Rename" }).click();

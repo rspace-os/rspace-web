@@ -1,4 +1,5 @@
 import { expect } from "@playwright/test";
+import { FieldEditorDialogComponent } from "@/__tests__/e2e/components/myrspace/FieldEditorDialogComponent";
 import { dynamicUserTest as test } from "@/__tests__/e2e/fixtures/dynamicUser";
 import { uniqueName } from "@/__tests__/e2e/testData";
 
@@ -33,6 +34,41 @@ test.describe("My RSpace form editor", () => {
     const forms = await form.saveAndClose();
     form = await forms.edit(formName);
     await expect(form.textFieldPreview("table default").getByRole("cell", { name: editedCellText })).toBeVisible();
+  });
+
+  test("As a user, a Text field form that loads after I cancel does not break the next Text field editor", async ({
+    page,
+    pageMyRSpace,
+  }) => {
+    const formName = uniqueName("e2e-cancel-load");
+    await pageMyRSpace.open();
+    const form = await pageMyRSpace.openCreateForm();
+    await form.rename(formName);
+    await form.addField("Text", "existing text");
+
+    // The form for a new field of the chosen type; getFieldById loads an existing field.
+    const fieldFormUrl = (url: URL) => url.pathname.endsWith("/workspace/editor/form/ajax/getField");
+    let releaseFieldForm = () => {};
+    const fieldFormHeld = new Promise<void>((resolve) => {
+      releaseFieldForm = resolve;
+    });
+    await page.route(fieldFormUrl, async (route) => {
+      await fieldFormHeld;
+      await route.continue();
+    });
+    await page.getByRole("button", { name: "Add Field" }).click();
+    const cancelled = new FieldEditorDialogComponent(page);
+    await cancelled.waitUntilVisible();
+    const lateResponse = page.waitForResponse((response) => fieldFormUrl(new URL(response.url())));
+    await cancelled.chooseType("Text");
+    await cancelled.cancel();
+    releaseFieldForm();
+    await lateResponse;
+    await page.unroute(fieldFormUrl);
+
+    const edit = await form.openFieldForEditing("existing text");
+    await expect(edit.textDefaultBody).toHaveText("def");
+    await expect(edit.insertTableButton).toBeVisible();
   });
 
   test("As a user, Save and Close works on a newly created form", async ({ page, pageMyRSpace }) => {
