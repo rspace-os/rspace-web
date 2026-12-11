@@ -13,6 +13,7 @@ import org.junit.jupiter.api.Test;
 class MariaDbDataSourceTest {
 
   private static final String DB = "jdbc:mariadb://db:3306/rspace";
+  private static final String MYSQL_DB = "jdbc:mysql://db:3306/rspace";
 
   @Test
   void rewritesDeprecatedMysqlScheme() throws Exception {
@@ -71,14 +72,24 @@ class MariaDbDataSourceTest {
 
   @Test
   void propertiesOverrideUrlOptionsAsInMysqlConnectorJ() throws SQLException {
-    assertEquals("disable", resolve("?sslMode=REQUIRED", "sslMode=disable").sslMode);
+    assertEquals("disable", resolveUrl(MYSQL_DB + "?sslMode=REQUIRED", "sslMode=disable").sslMode);
   }
 
   @Test
   void misspeltOptionsAreIgnoredAsInMysqlConnectorJ() throws SQLException {
-    Resolved resolved = resolve("?sslMode=VERIFY_IDENTITY", "sslmode=DISABLED");
+    Resolved resolved = resolveUrl(MYSQL_DB + "?sslMode=VERIFY_IDENTITY", "sslmode=DISABLED");
     assertEquals("VERIFY_IDENTITY", resolved.sslMode);
     assertEquals(Map.of("allowLocalInfile", "false"), resolved.properties);
+  }
+
+  @Test
+  void mariadbUrlKeepsMariadbSpellingOfNativeOptions() throws SQLException {
+    Resolved resolved = resolve("?sslmode=verify-full", "");
+    assertEquals("verify-full", resolved.sslMode);
+    assertEquals(DB + "?sslMode=verify-full", resolved.url);
+    // MariaDB Connector/J doesn't trim option names, so it ignores this one
+    Resolved spaced = resolve("?allowLocalInfile =true", "");
+    assertEquals("false", spaced.properties.get("allowLocalInfile"));
   }
 
   @Test
@@ -123,7 +134,7 @@ class MariaDbDataSourceTest {
   }
 
   private static Resolved resolveUrl(String url, String properties) throws SQLException {
-    UrlQuery query = UrlQuery.parse(url);
+    UrlQuery query = UrlQuery.parse(MariaDbDataSource.toMariaDbScheme(url));
     Map<String, String> props = new LinkedHashMap<>();
     for (String entry : properties.split(";")) {
       if (!entry.isEmpty()) {
@@ -131,7 +142,8 @@ class MariaDbDataSourceTest {
         props.put(kv[0], kv[1]);
       }
     }
-    String sslMode = MariaDbDataSource.translateLegacyOptions(query, props);
+    String sslMode =
+        MariaDbDataSource.translateLegacyOptions(query, props, url.startsWith("jdbc:mysql:"));
     return new Resolved(query.toUrl(), props, sslMode);
   }
 }
