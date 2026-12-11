@@ -254,9 +254,11 @@ public class FormManagerImpl extends AbstractFormManagerImpl<RSForm> implements 
     RSForm formToEdit = get(id, user);
 
     if (hasWritePermission(user, formToEdit)) {
+      // Publishing a superseded version changes it from OLD, so the version link decides too.
       if (!formToEdit.isCurrent()
           && !formToEdit.isTemporary()
-          && formToEdit.getPublishingState() == FormState.OLD) {
+          && (formToEdit.getPublishingState() == FormState.OLD
+              || formDao.hasNewerVersion(formToEdit.getId()))) {
         // a superseded version opens read-only: no temporary copy, no edit lock
         formToEdit.setEditStatus(EditStatus.CAN_NEVER_EDIT);
         formToEdit.getFieldForms().size();

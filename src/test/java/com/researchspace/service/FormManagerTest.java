@@ -865,6 +865,11 @@ public class FormManagerTest extends SpringTransactionalTest {
     assertEquals(v0.getId(), opened.getId());
     assertEquals(EditStatus.CAN_NEVER_EDIT, opened.getEditStatus());
 
+    // republishing a superseded version leaves it non-current
+    formMgr.publish(v0.getId(), true, null, user);
+    opened = formMgr.getForEditing(v0.getId(), user, anySessionTracker());
+    assertEquals(EditStatus.CAN_NEVER_EDIT, opened.getEditStatus());
+
     User other = createInitAndLoginAnyUser();
     assertEquals(
         EditStatus.ACCESS_DENIED,
