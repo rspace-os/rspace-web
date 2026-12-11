@@ -9,11 +9,14 @@ import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.util.HashMap;
+import java.util.Iterator;
 import java.util.Map;
 import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import javax.imageio.ImageIO;
+import javax.imageio.ImageReader;
+import javax.imageio.stream.ImageInputStream;
 
 /**
  * Finds the images an XML archive stores in its {@code resources} folder, such as legacy emoticons
@@ -23,6 +26,9 @@ import javax.imageio.ImageIO;
 class ArchiveResourceImages {
 
   static final String RESOURCES_SRC_PREFIX = "../" + ExportImport.RESOURCES + "/";
+
+  // the ZIP limits bound the file size, not the raster a small file can declare
+  static final long MAX_IMAGE_PIXELS = 25_000_000L;
 
   // matched literally and never percent-decoded: one bare filename, no separators, query or
   // fragment
@@ -88,17 +94,33 @@ class ArchiveResourceImages {
 
   /**
    * Whether the file has an image extension the Gallery stores as an image, content matching that
-   * extension, and decodes completely. Any failure, including a decoder runtime exception, counts
-   * as not an image.
+   * extension, at most {@link #MAX_IMAGE_PIXELS} pixels, and decodes completely. The size is read
+   * from the header before decoding. Any failure, including a decoder runtime exception, counts as
+   * not an image.
    */
   static boolean isDecodableImage(Path file) {
     String fileName = file.getFileName().toString();
     if (!MediaUtils.IMAGES_MEDIA_FLDER_NAME.equals(MediaUtils.extractFileTypeFromPath(fileName))) {
       return false;
     }
-    try (InputStream in = Files.newInputStream(file)) {
-      InputStream checked = MediaFileContentValidator.verifyContentMatchesExtension(in, fileName);
-      return ImageIO.read(checked) != null;
+    try (InputStream in = Files.newInputStream(file);
+        ImageInputStream image =
+            ImageIO.createImageInputStream(
+                MediaFileContentValidator.verifyContentMatchesExtension(in, fileName))) {
+      Iterator<ImageReader> readers = image == null ? null : ImageIO.getImageReaders(image);
+      if (readers == null || !readers.hasNext()) {
+        return false;
+      }
+      ImageReader reader = readers.next();
+      try {
+        reader.setInput(image, true, true);
+        if ((long) reader.getWidth(0) * reader.getHeight(0) > MAX_IMAGE_PIXELS) {
+          return false;
+        }
+        return reader.read(0) != null;
+      } finally {
+        reader.dispose();
+      }
     } catch (IOException | RuntimeException e) {
       return false;
     }
