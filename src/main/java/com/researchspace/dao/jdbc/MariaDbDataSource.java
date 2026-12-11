@@ -7,6 +7,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Properties;
+import java.util.stream.Stream;
 import javax.sql.DataSource;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.dbcp2.BasicDataSource;
@@ -175,6 +176,8 @@ public class MariaDbDataSource extends BasicDataSource {
               + " update them as described in Migrating-RSpace-to-MariaDB-Connector-J.md.");
     }
 
+    warnMisspelt(url, properties);
+
     String localInfile =
         url.has(LOCAL_INFILE) || find(properties, LOCAL_INFILE) != null
             ? null
@@ -214,10 +217,30 @@ public class MariaDbDataSource extends BasicDataSource {
     return null;
   }
 
-  /** MySQL Connector/J lets connection properties override URL options. */
+  /**
+   * MySQL Connector/J lets connection properties override URL options, and matches these option
+   * names exactly.
+   */
   private static String mysqlValue(UrlQuery url, Map<String, String> properties, String key) {
-    String fromProperties = find(properties, key);
-    return fromProperties != null ? properties.get(fromProperties) : url.last(key);
+    return properties.containsKey(key) ? properties.get(key) : url.last(key);
+  }
+
+  /**
+   * MySQL Connector/J ignored its TLS and local-file options unless spelt exactly; they are removed
+   * with the others, so MariaDB Connector/J doesn't read them either.
+   */
+  private static void warnMisspelt(UrlQuery url, Map<String, String> properties) {
+    List<String> keys = new ArrayList<>(TLS_OPTIONS);
+    keys.add(MYSQL_LOCAL_INFILE);
+    Stream.concat(url.names(), properties.keySet().stream())
+        .filter(n -> keys.stream().anyMatch(k -> k.equalsIgnoreCase(n) && !k.equals(n)))
+        .distinct()
+        .forEach(
+            n ->
+                log.warn(
+                    "Ignoring database option {}, as MySQL Connector/J did: option names are"
+                        + " case-sensitive.",
+                    n));
   }
 
   private static boolean mysqlBoolean(String key, String value, boolean unset) throws SQLException {
@@ -255,7 +278,7 @@ public class MariaDbDataSource extends BasicDataSource {
     }
   }
 
-  /** Both drivers match option names case-insensitively. */
+  /** MariaDB Connector/J matches option names case-insensitively. */
   private static String find(Map<String, String> properties, String key) {
     return properties.keySet().stream().filter(key::equalsIgnoreCase).findFirst().orElse(null);
   }
@@ -313,15 +336,20 @@ public class MariaDbDataSource extends BasicDataSource {
     }
 
     boolean has(String key) {
-      return options.stream().anyMatch(o -> key.equalsIgnoreCase(name(o)));
+      return names().anyMatch(key::equalsIgnoreCase);
     }
 
+    Stream<String> names() {
+      return options.stream().map(UrlQuery::name);
+    }
+
+    /** The value of the last option named exactly <code>key</code>, trimmed as MySQL does. */
     String last(String key) {
       String value = null;
       for (String option : options) {
-        if (key.equalsIgnoreCase(name(option))) {
+        if (key.equals(name(option))) {
           int eq = option.indexOf('=');
-          value = eq < 0 ? "" : option.substring(eq + 1);
+          value = eq < 0 ? "" : option.substring(eq + 1).trim();
         }
       }
       return value;
@@ -354,7 +382,7 @@ public class MariaDbDataSource extends BasicDataSource {
 
     private static String name(String option) {
       int eq = option.indexOf('=');
-      return eq < 0 ? option : option.substring(0, eq);
+      return (eq < 0 ? option : option.substring(0, eq)).trim();
     }
   }
 }
