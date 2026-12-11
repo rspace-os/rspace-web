@@ -6,7 +6,7 @@ import java.io.Serializable;
 import java.util.List;
 
 /**
- * Immutable snapshot of an {@link ImportArchiveReport} for the HTTP session. It holds no entities,
+ * Detached snapshot of an {@link ImportArchiveReport} for the HTTP session. It holds no entities,
  * only detached rows, so a stored report does not keep the imported documents in memory. Its JSON
  * has the same properties as the report's JSON. Create it with {@link
  * ImportArchiveReport#toSummary()} or {@link ImportArchiveReport#toSummaryWithoutRecords()}.

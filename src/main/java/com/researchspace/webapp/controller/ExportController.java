@@ -311,7 +311,7 @@ public class ExportController extends BaseController {
     try {
       ImportArchiveReport report = importer.get();
       progress.setDescription(getText("importExport.progress.completed"));
-      session.setAttribute(SessionAttributeUtils.LATEST_IMPORT_REPORT, summaryFor(report));
+      storeImportSummary(session, summaryFor(report), null);
       return "redirect:/import/archiveImportReport"; // redirect after post
     } catch (UnsupportedFileExtensionException e) {
       // the raw message names the rejected extension and is not localized
@@ -455,20 +455,22 @@ public class ExportController extends BaseController {
     if (report instanceof ImportArchiveReport legacy) {
       // stored before the session held summaries; convert once to drop the entity graph
       ImportArchiveReportSummary summary = summaryFor(legacy);
-      replaceIfUnchanged(session, legacy, summary);
+      storeImportSummary(session, summary, legacy);
       return summary;
     }
     return (ImportArchiveReportSummary) report;
   }
 
   /**
-   * Replaces a legacy report in the session with its summary, unless another request has stored a
-   * newer import result in the meantime.
+   * Stores an import summary in the session. Both writers hold the session mutex, so converting a
+   * legacy report cannot overwrite a newer import stored by another tab. When {@code replacing} is
+   * set, the summary is stored only if the session still holds that legacy report.
    */
-  void replaceIfUnchanged(
-      HttpSession session, ImportArchiveReport legacy, ImportArchiveReportSummary summary) {
+  private void storeImportSummary(
+      HttpSession session, ImportArchiveReportSummary summary, ImportArchiveReport replacing) {
     synchronized (WebUtils.getSessionMutex(session)) {
-      if (session.getAttribute(SessionAttributeUtils.LATEST_IMPORT_REPORT) == legacy) {
+      if (replacing == null
+          || session.getAttribute(SessionAttributeUtils.LATEST_IMPORT_REPORT) == replacing) {
         session.setAttribute(SessionAttributeUtils.LATEST_IMPORT_REPORT, summary);
       }
     }

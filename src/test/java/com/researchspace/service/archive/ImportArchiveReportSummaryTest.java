@@ -24,13 +24,9 @@ import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.http.converter.json.Jackson2ObjectMapperBuilder;
 
 public class ImportArchiveReportSummaryTest {
-
-  private static final Logger log = LoggerFactory.getLogger(ImportArchiveReportSummaryTest.class);
 
   // the mapper MappingJackson2HttpMessageConverter builds for @ResponseBody
   private final ObjectMapper mvcMapper = Jackson2ObjectMapperBuilder.json().build();
@@ -64,7 +60,6 @@ public class ImportArchiveReportSummaryTest {
   @Test
   void summaryHoldsNoEntitiesAndSerializes() throws Exception {
     byte[] summaryBytes = serialize(report.toSummary());
-    log.info("Serialized size: summary {} bytes, report {}", summaryBytes.length, reportSize());
 
     List<String> classNames = new ArrayList<>();
     try (ObjectInputStream in = new ClassRecordingInputStream(summaryBytes, classNames)) {
@@ -103,15 +98,6 @@ public class ImportArchiveReportSummaryTest {
     full.remove("recordInfo");
     withoutRecords.remove("recordInfo");
     assertEquals(full, withoutRecords);
-  }
-
-  // informational only: the report's entity graph may not be serializable at all
-  private String reportSize() {
-    try {
-      return serialize(report).length + " bytes";
-    } catch (IOException e) {
-      return "not serializable (" + e + ")";
-    }
   }
 
   private static byte[] serialize(Object o) throws IOException {
