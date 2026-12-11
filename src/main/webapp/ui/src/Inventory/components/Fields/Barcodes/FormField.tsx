@@ -32,7 +32,7 @@ function BarcodesFromField<
        */
       value={true}
       label={t("formSections.barcodes")}
-      hideLabel
+      labelRepeatsSectionHeading
       explanation={
         fieldOwner.isFieldEditable("barcodes") ? (
           <TransRichText i18nKey="inventory:fields.barcodes.formField.addingBarcodes" />
