@@ -65,6 +65,8 @@ test.describe("Notifications", () => {
     expect((await refreshPromise).ok()).toBe(true);
     await expect(session.notifications.emptyState).toBeVisible();
     await session.notifications.close();
+    // Reload, as both dialogs keep their earlier HTML and could pass on it before fresh content arrives.
+    await session.workspace.open();
     await session.notifications.open();
     await expect(session.notifications.emptyState).toBeVisible();
     await session.notifications.close();
