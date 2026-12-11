@@ -65,6 +65,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Date;
 import java.util.List;
 import java.util.Locale;
 import java.util.stream.Collectors;
@@ -1794,6 +1795,52 @@ public class ContainerApiManagerTest extends SpringTransactionalTest {
         }
       }
     }
+  }
+
+  @Test
+  public void contentModificationOrderKeepsMilliseconds() {
+    ApiContainer listContainer = createBasicContainerForUser(testUser, "same second");
+    createSubSampleInContainer(listContainer, "first located", testUser);
+    createSubSampleInContainer(listContainer, "second located", testUser);
+    flushDatabaseState();
+    clearSessionAndEvictAll();
+    List<InventoryRecord> legacyChildren = new ArrayList<>();
+    for (ContainerLocation location :
+        containerApiMgr.getContainerById(listContainer.getId(), testUser).getLocations()) {
+      legacyChildren.add(location.getStoredRecord());
+    }
+    // same second in the modificationDate column, opposite order in modificationDateMillis
+    long second = 1_767_261_600_000L;
+    long[] millis = {second + 900, second + 100};
+    for (int i = 0; i < 2; i++) {
+      sessionFactory
+          .getCurrentSession()
+          .createNativeMutationQuery(
+              "update SubSample set modificationDate = :date, modificationDateMillis = :millis"
+                  + " where id = :id")
+          .setParameter("date", new Date(second))
+          .setParameter("millis", millis[i])
+          .setParameter("id", legacyChildren.get(i).getId())
+          .executeUpdate();
+    }
+    clearSessionAndEvictAll();
+    legacyChildren.clear();
+    for (ContainerLocation location :
+        containerApiMgr.getContainerById(listContainer.getId(), testUser).getLocations()) {
+      legacyChildren.add(location.getStoredRecord());
+    }
+    PaginationCriteria<InventoryRecord> firstByModification =
+        PaginationCriteria.createForClass(
+            InventoryRecord.class, SearchUtils.ORDER_BY_MODIFICATION_DATE, "ASC", 0L, 1);
+
+    ApiInventorySearchResult expected =
+        legacyContentSearch(legacyChildren, null, null, firstByModification, testUser);
+    ApiInventorySearchResult actual =
+        containerApiMgr.searchForContentOfContainer(
+            listContainer.getId(), null, null, firstByModification, testUser);
+
+    assertEquals("second located", actual.getRecords().get(0).getName());
+    assertSameContentResult(expected, actual, "modification date in the same second");
   }
 
   @Test
