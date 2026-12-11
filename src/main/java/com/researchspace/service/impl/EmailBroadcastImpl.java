@@ -230,11 +230,23 @@ public class EmailBroadcastImpl implements EmailBroadcast {
     Properties props = readEmailProperties();
     Session session = createSession(props);
 
-    MimeMessage message = new MimeMessage(session);
     try (Transport transport = configureMailTransport(session)) {
-      setMessageContent(emailConfig, message);
-      transport.sendMessage(message, message.getAllRecipients());
+      send(transport, new MimeMessage(session), emailConfig);
     }
+  }
+
+  // package-scoped for testing
+  void send(Transport transport, MimeMessage message, EmailConfig emailConfig)
+      throws MessagingException {
+    setMessageContent(emailConfig, message);
+    // Deliver to this batch's filtered addresses only: the To header of a multi-recipient email
+    // shows the originator or the sending account, which are not recipients.
+    List<String> addresses = emailConfig.addresses();
+    Address[] envelope = new Address[addresses.size()];
+    for (int i = 0; i < envelope.length; i++) {
+      envelope[i] = new InternetAddress(addresses.get(i));
+    }
+    transport.sendMessage(message, envelope);
   }
 
   private Transport configureMailTransport(Session session) throws MessagingException {
