@@ -1242,6 +1242,29 @@ public class UserDeletionManagerTestIT extends RealTransactionSpringTestBase {
   }
 
   @Test
+  public void deletingTheSysadminWhoReceivedASnippetImagePreservesItAgain() throws Exception {
+    SnippetImageFixture fixture = insertImageFromUnsharedSnippet(false);
+    User firstSysadmin = createInitializedSysadmin();
+    deleteOwnerAndCleanFilestore(fixture, firstSysadmin);
+
+    User secondSysadmin = createInitializedSysadmin();
+    logoutAndLoginAs(secondSysadmin);
+    ServiceOperationResult<User> result =
+        userDeletionMgr.removeUser(
+            firstSysadmin.getId(), unrestrictedDeletionPolicy(), secondSysadmin);
+    assertTrue(result.isSucceeded(), result.getMessage());
+    assertTrue(
+        userDeletionMgr
+            .deleteRemovedUserFilestoreResources(firstSysadmin.getId(), true, secondSysadmin)
+            .isSucceeded());
+
+    EcatImage image = recordMgr.getEcatImage(fixture.image().getId(), false);
+    assertEquals(secondSysadmin, image.getOwner());
+    assertThat(new File(new URI(image.getFileUri()))).exists();
+    assertRecipientCanReadSnippetImage(fixture);
+  }
+
+  @Test
   public void invalidFilestoreListRollsBackSnippetImageTransfer() throws Exception {
     SnippetImageFixture fixture = insertImageFromUnsharedSnippet(false);
     User sysadmin = createInitializedSysadmin();

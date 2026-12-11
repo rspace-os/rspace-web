@@ -77,12 +77,10 @@ public class UserDeletionManagerImpl implements UserDeletionManager {
     }
     User toDelete = userDao.get(userId);
 
-    List<EcatMediaFile> snippetImages =
-        policy.isForceDelete()
-            ? recordDao.getSnippetImagesUsedInOtherUsersDocuments(toDelete)
-            : List.of();
-    if (!snippetImages.isEmpty()) {
-      templateTransferService.transferGalleryItems(toDelete, subject, snippetImages);
+    List<EcatMediaFile> imagesUsedByOthers =
+        policy.isForceDelete() ? recordDao.getImagesUsedInOtherUsersDocuments(toDelete) : List.of();
+    if (!imagesUsedByOthers.isEmpty()) {
+      templateTransferService.transferGalleryItems(toDelete, subject, imagesUsedByOthers);
     }
 
     if (recordDao.hasUserSharedTemplatesUsedByOtherUsers(toDelete)) {
@@ -93,17 +91,17 @@ public class UserDeletionManagerImpl implements UserDeletionManager {
       formTransferService.transferOwnership(toDelete, subject);
     }
 
-    if (!snippetImages.isEmpty()) {
+    if (!imagesUsedByOthers.isEmpty()) {
       // A shared template or another snippet may also have retained the original image.
       recordDao.clearOriginalImageLinksToDepartingOwner(
-          snippetImages.stream().map(EcatMediaFile::getId).toList(), toDelete);
+          imagesUsedByOthers.stream().map(EcatMediaFile::getId).toList(), toDelete);
     }
 
     // Collect filestore resources after transfers so that any gallery items whose FileProperty
     // owner was updated to the new owner are excluded from the deletion list.
     Optional<String> saveResourcesListError = saveFilestoreResourcesTempList(toDelete);
     if (saveResourcesListError.isPresent()) {
-      if (!snippetImages.isEmpty()) {
+      if (!imagesUsedByOthers.isEmpty()) {
         TransactionAspectSupport.currentTransactionStatus().setRollbackOnly();
       }
       return new ServiceOperationResult<>(null, false, saveResourcesListError.get());

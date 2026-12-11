@@ -194,10 +194,10 @@ public interface RecordDao extends GenericDao<Record, Long> {
    */
   List<EcatMediaFile> getGalleryItemsForTemplates(List<Long> templateIds, User originalOwner);
 
-  /** Finds the owner's snippet images linked to another user's document, including its history. */
-  List<EcatMediaFile> getSnippetImagesUsedInOtherUsersDocuments(User owner);
+  /** Finds the owner's images linked to another user's document, including removed links. */
+  List<EcatMediaFile> getImagesUsedInOtherUsersDocuments(User owner);
 
-  /** Clears original-image links on retained snippet images if the originals will be deleted. */
+  /** Clears original-image links on retained images if the originals will be deleted. */
   void clearOriginalImageLinksToDepartingOwner(List<Long> retainedImageIds, User departingOwner);
 
   /** Updates FileProperty.fileOwner for the given media file IDs. */
