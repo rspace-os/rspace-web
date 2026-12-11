@@ -23,11 +23,10 @@ import com.researchspace.service.inventory.InventoryStructureHit;
 import com.researchspace.service.inventory.InventoryStructureSearchManager;
 import com.researchspace.service.inventory.SampleApiManager;
 import java.util.ArrayList;
-import java.util.Collection;
-import java.util.LinkedHashMap;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
@@ -60,6 +59,11 @@ public class InventoryStructureSearchManagerImpl implements InventoryStructureSe
   @Setter
   private Integer idsBatchSize = 1000;
 
+  /** The most structure hits a search collects; same default as Lucene's hit limit. */
+  @Value("${inventory.structureSearch.maxHits:1000}")
+  @Setter
+  private Integer maxHits = 1000;
+
   @Override
   public boolean isStructureSearchAvailable(User user) {
     if (!INDIGO_PROVIDER.equals(properties.getChemistryProvider())) {
@@ -83,30 +87,47 @@ public class InventoryStructureSearchManagerImpl implements InventoryStructureSe
     List<Long> chemIds = chemistryProvider.search(smiles, chemSearchType).getChemicalHits();
     log.info("Inventory structure search: chemistry service reported {} hits", chemIds.size());
 
+    // one past the cap shows whether the cap cut the hits off
     List<InventoryRecord> hits =
-        readableStructureHits(chemIds, user)
-            .filter(rec -> isMatchingDeletedOption(rec, deletedOption))
-            .filter(rec -> isMatchingType(rec, resultType))
-            .filter(
-                rec -> StringUtils.isBlank(ownedBy) || ownedBy.equals(rec.getOwner().getUsername()))
-            .toList();
+        collectReadableHits(
+            chemIds,
+            user,
+            rec ->
+                isMatchingDeletedOption(rec, deletedOption)
+                    && isMatchingType(rec, resultType)
+                    && (StringUtils.isBlank(ownedBy)
+                        || ownedBy.equals(rec.getOwner().getUsername())),
+            maxHits + 1);
+    boolean limitReached = hits.size() > maxHits;
+    if (limitReached) {
+      log.info("Inventory structure search: stopped at {} structure hits", maxHits);
+      hits = hits.subList(0, maxHits);
+    }
 
+    ApiInventorySearchResult result;
     if (StringUtils.isBlank(textQuery)) {
-      return sampleApiManager.sortRepaginateConvertToApiInventorySearchResult(
-          pgCrit, new ArrayList<>(hits), user);
+      result =
+          sampleApiManager.sortRepaginateConvertToApiInventorySearchResult(
+              pgCrit, new ArrayList<>(hits), user);
+    } else if (hits.isEmpty()) {
+      result = ApiInventorySearchResult.emptyResult();
+    } else {
+      List<String> hitGlobalIds = hits.stream().map(InventoryRecord::getGlobalIdentifier).toList();
+      result =
+          searchManager.searchInventoryWithSimpleQuery(
+              textQuery, resultType, null, ownedBy, deletedOption, hitGlobalIds, pgCrit, user);
     }
-    if (hits.isEmpty()) {
-      return ApiInventorySearchResult.emptyResult();
+    if (limitReached) {
+      result.setStructureSearchLimitReached(true);
     }
-    List<String> hitGlobalIds = hits.stream().map(InventoryRecord::getGlobalIdentifier).toList();
-    return searchManager.searchInventoryWithSimpleQuery(
-        textQuery, resultType, null, ownedBy, deletedOption, hitGlobalIds, pgCrit, user);
+    return result;
   }
 
   @Override
-  public List<InventoryStructureHit> findReadableStructureHits(List<Long> chemIds, User user) {
-    return readableStructureHits(chemIds, user)
-        .filter(Predicate.not(InventoryRecord::isDeleted))
+  public List<InventoryStructureHit> findReadableStructureHits(
+      List<Long> chemIds, int limit, User user) {
+    return collectReadableHits(chemIds, user, Predicate.not(InventoryRecord::isDeleted), limit)
+        .stream()
         .map(
             rec ->
                 new InventoryStructureHit(
@@ -118,46 +139,63 @@ public class InventoryStructureSearchManagerImpl implements InventoryStructureSe
         .toList();
   }
 
-  /** Structure hits the user can read, without the records no Inventory search lists. */
-  private Stream<InventoryRecord> readableStructureHits(List<Long> chemIds, User user) {
-    return findStructureHits(chemIds).stream()
-        .filter(rec -> invPermissions.canUserReadInventoryRecord(rec, user))
-        .filter(Predicate.not(InventoryStructureSearchManagerImpl::isSubSampleOfTemplate))
-        .filter(Predicate.not(InventoryStructureSearchManagerImpl::isWorkbench));
-  }
-
-  /** The records carrying a Gallery chemistry file among the given chem element ids, deduped. */
-  private Collection<InventoryRecord> findStructureHits(List<Long> chemIds) {
+  /**
+   * Up to {@code limit} distinct records carrying a Gallery chemistry file among the given chem
+   * element ids, that the user can read, that some Inventory search lists, and that pass {@code
+   * filter}. Records are loaded one batch of Gallery files at a time, stopping once the limit is
+   * reached.
+   */
+  private List<InventoryRecord> collectReadableHits(
+      List<Long> chemIds, User user, Predicate<InventoryRecord> filter, int limit) {
+    List<InventoryRecord> hits = new ArrayList<>();
+    if (chemIds.isEmpty() || limit <= 0) {
+      return hits;
+    }
     Set<Long> galleryFileIds = new LinkedHashSet<>();
     forEachBatch(
         chemIds, batch -> galleryFileIds.addAll(rsChemElementDao.getGalleryChemFileIds(batch)));
 
-    Map<String, InventoryRecord> recordsByGlobalId = new LinkedHashMap<>();
-    forEachBatch(
-        new ArrayList<>(galleryFileIds),
-        batch -> {
-          // record attachments resolve their own record; attachment-field files resolve to null
-          // here and are reached through their field instead
-          for (InventoryFile file : inventoryFileDao.findByMediaFileIds(batch)) {
-            addRecord(recordsByGlobalId, file.getInventoryRecord());
+    List<Long> fileIds = new ArrayList<>(galleryFileIds);
+    Set<String> seenGlobalIds = new HashSet<>();
+    for (int from = 0; from < fileIds.size() && hits.size() < limit; from += idsBatchSize) {
+      List<Long> batch = fileIds.subList(from, Math.min(from + idsBatchSize, fileIds.size()));
+      for (InventoryRecord rec : recordsCarrying(batch)) {
+        if (seenGlobalIds.add(rec.getGlobalIdentifier())
+            && isReadableListedRecord(rec, user)
+            && filter.test(rec)) {
+          hits.add(rec);
+          if (hits.size() == limit) {
+            break;
           }
-          for (InventoryAttachmentField field :
-              inventoryFileDao.findAttachmentFieldsByMediaFileIds(batch)) {
-            addRecord(recordsByGlobalId, field.getInventoryRecord());
-          }
-        });
-    return recordsByGlobalId.values();
+        }
+      }
+    }
+    return hits;
+  }
+
+  /** The records the given Gallery files are attached to, as attachments or in fields. */
+  private List<InventoryRecord> recordsCarrying(List<Long> galleryFileIds) {
+    // record attachments resolve their own record; attachment-field files resolve to null
+    // here and are reached through their field instead
+    return Stream.concat(
+            inventoryFileDao.findByMediaFileIds(galleryFileIds).stream()
+                .map(InventoryFile::getInventoryRecord),
+            inventoryFileDao.findAttachmentFieldsByMediaFileIds(galleryFileIds).stream()
+                .map(InventoryAttachmentField::getInventoryRecord))
+        .filter(Objects::nonNull)
+        .toList();
+  }
+
+  /** Whether the user can read the record, and some Inventory search lists it. */
+  private boolean isReadableListedRecord(InventoryRecord rec, User user) {
+    return invPermissions.canUserReadInventoryRecord(rec, user)
+        && !isSubSampleOfTemplate(rec)
+        && !isWorkbench(rec);
   }
 
   private void forEachBatch(List<Long> ids, Consumer<List<Long>> action) {
     for (int from = 0; from < ids.size(); from += idsBatchSize) {
       action.accept(ids.subList(from, Math.min(from + idsBatchSize, ids.size())));
-    }
-  }
-
-  private static void addRecord(Map<String, InventoryRecord> records, InventoryRecord record) {
-    if (record != null) {
-      records.putIfAbsent(record.getGlobalIdentifier(), record);
     }
   }
 

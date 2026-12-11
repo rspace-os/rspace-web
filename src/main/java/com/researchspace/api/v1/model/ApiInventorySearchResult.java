@@ -28,6 +28,15 @@ public class ApiInventorySearchResult extends ApiPaginatedResultList<ApiInventor
   @JsonInclude(JsonInclude.Include.NON_NULL)
   private Boolean textSearchLimitReached;
 
+  /**
+   * Only present, as {@code true}, on a structure search that matched more records than the search
+   * collects ({@code inventory.structureSearch.maxHits}). The rest are missing from the results; a
+   * narrower structure, or a type, owner or deleted-items filter, finds them. The limit applies
+   * before any text query, so changing the text query does not.
+   */
+  @JsonInclude(JsonInclude.Include.NON_NULL)
+  private Boolean structureSearchLimitReached;
+
   @Override
   protected String getSearchEndpoint() {
     return BaseApiInventoryController.SEARCH_ENDPOINT;

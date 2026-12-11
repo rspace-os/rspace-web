@@ -173,14 +173,15 @@ describe("Chemical filter chip", () => {
     ).toBeVisible();
   });
 
-  test("turns to an error state when the structure search fails", () => {
-    mockChemistryApp(true);
+  test("turns to an error state when the structure search fails", async () => {
+    const requests = mockChemistryApp(true);
     const { search } = mainSearch();
     search.setChemicalFilter({ chemQuery: "c1ccccc1", chemSearchType: "SUBSTRUCTURE" }, false);
     runInAction(() => {
       search.fetcher.error = "Structure search is not available";
     });
     renderWithSearch(search, <ChemicalFilterChip />);
+    await waitFor(() => expect(requests).toEqual(["CHEMISTRY"]));
 
     expect(screen.getByText("inventory:search.parameterChips.chemical").closest(".MuiChip-root")).toHaveClass(
       "MuiChip-colorError",
@@ -195,11 +196,12 @@ describe("Chemical filter chip label", () => {
     ["c1ccccc1", "SUBSTRUCTURE" as const, "Substructure: c1ccccc1"],
     ["c1ccccc1", "EXACT" as const, "Exact: c1ccccc1"],
     ["C".repeat(40), "SUBSTRUCTURE" as const, `Substructure: ${"C".repeat(29)}…`],
-  ])("shows %s (%s) as %s", (chemQuery, chemSearchType, label) => {
-    mockChemistryApp(true);
+  ])("shows %s (%s) as %s", async (chemQuery, chemSearchType, label) => {
+    const requests = mockChemistryApp(true);
     const { search } = mainSearch();
     search.setChemicalFilter({ chemQuery, chemSearchType }, false);
     renderWithSearch(search, <ChemicalFilterChip />);
+    await waitFor(() => expect(requests).toEqual(["CHEMISTRY"]));
 
     expect(screen.getByText(label)).toBeVisible();
   });

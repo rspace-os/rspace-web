@@ -2586,6 +2586,7 @@
       "results": "{count} search results found.",
       "samples": "{count} samples found.",
       "samplesOfTemplate": "{count} samples of the template found.",
+      "structureSearchLimitReached": "Results may be incomplete: the structure matched too many items. Draw a more specific structure, or filter by type or owner, to see the rest. Changing the text search will not bring them back.",
       "subsamples": "{count} subsamples found.",
       "templates": "{count} templates found.",
       "textSearchLimitReached": "Results may be incomplete: your text search matched too many items. Narrow your text search to see all chemical structure matches.",
