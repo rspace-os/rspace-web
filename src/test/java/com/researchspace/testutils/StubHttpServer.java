@@ -8,6 +8,7 @@ import java.io.OutputStream;
 import java.net.InetSocketAddress;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
@@ -15,8 +16,10 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * A minimal canned-response HTTP server for tests, built on the JDK's own {@link HttpServer}.
@@ -28,13 +31,16 @@ import java.util.concurrent.Executors;
  *
  * <p>Stubs are matched in registration order. A stub matches when the method and path are equal and
  * every query parameter it declares is present on the request with the declared values. A request
- * matching no stub gets a 404, which is what MockServer did too.
+ * matching no stub gets a 404, which is what MockServer did too. A stub answers 200 with {@code
+ * application/json} unless {@link Stub#status(int)} or {@link Stub#contentType(String)} say
+ * otherwise.
  */
 public class StubHttpServer {
 
   private final HttpServer server;
   private final ExecutorService executor = Executors.newCachedThreadPool();
   private final List<Stub> stubs = new ArrayList<>();
+  private final Map<String, AtomicInteger> requestCounts = new ConcurrentHashMap<>();
 
   public StubHttpServer() throws IOException {
     server = HttpServer.create(new InetSocketAddress("localhost", 0), 0);
@@ -56,6 +62,13 @@ public class StubHttpServer {
     synchronized (stubs) {
       stubs.clear();
     }
+    requestCounts.clear();
+  }
+
+  /** Number of requests received for this exact path since the last {@link #reset()}. */
+  public int requestCount(String path) {
+    AtomicInteger count = requestCounts.get(path);
+    return count == null ? 0 : count.get();
   }
 
   public void stop() {
@@ -86,6 +99,9 @@ public class StubHttpServer {
     private final Map<String, Set<String>> query = new LinkedHashMap<>();
     private byte[] body = new byte[0];
     private boolean oneShot;
+    private int status = 200;
+    private String contentType = "application/json";
+    private Duration delay = Duration.ZERO;
 
     private Stub(String method, String path) {
       this.method = method;
@@ -101,6 +117,22 @@ public class StubHttpServer {
     /** Serves this stub once, after which it stops matching. */
     public Stub once() {
       oneShot = true;
+      return this;
+    }
+
+    public Stub status(int status) {
+      this.status = status;
+      return this;
+    }
+
+    public Stub contentType(String contentType) {
+      this.contentType = contentType;
+      return this;
+    }
+
+    /** Waits this long before sending the response headers. */
+    public Stub delay(Duration delay) {
+      this.delay = delay;
       return this;
     }
 
@@ -129,7 +161,9 @@ public class StubHttpServer {
     Map<String, Set<String>> query = parseQuery(exchange.getRequestURI().getRawQuery());
     String method = exchange.getRequestMethod();
 
-    byte[] body = null;
+    requestCounts.computeIfAbsent(path, k -> new AtomicInteger()).incrementAndGet();
+
+    Stub matched = null;
     synchronized (stubs) {
       for (Iterator<Stub> iterator = stubs.iterator(); iterator.hasNext(); ) {
         Stub stub = iterator.next();
@@ -137,18 +171,29 @@ public class StubHttpServer {
           if (stub.oneShot) {
             iterator.remove();
           }
-          body = stub.body;
+          matched = stub;
           break;
         }
       }
     }
 
-    if (body == null) {
+    if (matched == null) {
       exchange.sendResponseHeaders(404, -1);
       exchange.close();
       return;
     }
-    exchange.sendResponseHeaders(200, body.length);
+    if (!matched.delay.isZero()) {
+      try {
+        Thread.sleep(matched.delay.toMillis());
+      } catch (InterruptedException e) {
+        Thread.currentThread().interrupt();
+        exchange.close();
+        return;
+      }
+    }
+    byte[] body = matched.body;
+    exchange.getResponseHeaders().set("Content-Type", matched.contentType);
+    exchange.sendResponseHeaders(matched.status, body.length == 0 ? -1 : body.length);
     try (OutputStream out = exchange.getResponseBody()) {
       out.write(body);
     }
