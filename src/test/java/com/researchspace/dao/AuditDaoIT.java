@@ -516,6 +516,9 @@ public class AuditDaoIT extends RealTransactionSpringTestBase {
         firstPage.stream().filter(AuditDaoIT::isListingSql).collect(Collectors.toList());
     assertThat(firstPageListing).hasSize(1);
     assertThat(maxBoundParameters(firstPageListing)).isLessThanOrEqualTo(6);
+    // the exclusion must start from folder revisions, not from all of the user's audit rows
+    assertThat(firstPageListing.get(0))
+        .contains("SELECT 1 FROM Folder_AUD f STRAIGHT_JOIN BaseRecord_AUD fa");
   }
 
   private void deleteFolderWithNDocuments(Folder parent, String name, int n) {
