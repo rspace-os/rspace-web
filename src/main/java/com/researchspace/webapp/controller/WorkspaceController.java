@@ -519,7 +519,10 @@ public class WorkspaceController extends BaseController {
     // Read repeated values directly: binding a single String to String[] splits names on commas.
     String[] newName = request.getParameterValues("newName[]");
     if (newName == null || newName.length != idToCopy.length) {
-      throw new IllegalArgumentException(getText("errors.invalid", "newName[]"));
+      throw new IllegalArgumentException(getText("workspace.copy.errors.nameCount"));
+    }
+    if (Arrays.stream(newName).anyMatch(StringUtils::isBlank)) {
+      throw new IllegalArgumentException(getText("workspace.copy.errors.blankName"));
     }
 
     RecordCopyResult result = null;
@@ -527,13 +530,10 @@ public class WorkspaceController extends BaseController {
     String currentNewName = null;
     for (int indx = 0; indx < idToCopy.length; indx++) {
       currentIdToCopy = idToCopy[indx];
-      currentNewName = newName[indx];
-      boolean isRecord = isRecord(currentIdToCopy);
-      if (currentNewName == null) {
-        currentNewName = getText("workspace.copy.unknownName");
-      }
       // RSPAC-1558
       fitNameToMaxSize(newName, indx);
+      currentNewName = newName[indx];
+      boolean isRecord = isRecord(currentIdToCopy);
       BaseRecord oldRecord = baseRecordManager.get(currentIdToCopy, subject);
       if (isRecord) {
         result = recordManager.copy(currentIdToCopy, currentNewName, subject, null);

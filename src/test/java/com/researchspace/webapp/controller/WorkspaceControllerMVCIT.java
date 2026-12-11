@@ -98,6 +98,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Stream;
 import org.apache.lucene.queryparser.classic.ParseException;
 import org.apache.shiro.authz.AuthorizationException;
 import org.hibernate.search.mapper.orm.Search;
@@ -112,7 +113,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestMethodOrder;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mock;
 import org.springframework.aop.framework.AopProxyUtils;
@@ -2052,14 +2055,68 @@ public class WorkspaceControllerMVCIT extends MVCTestBase {
 
     ISearchResults<BaseRecord> results = getSearchResultsFromMvcResult(result);
     assertEquals(initialRecordCount + 2, results.getTotalHits().intValue());
-    assertThat(results.getResults())
+    assertThat(copyText(results, "alpha,beta_Copy", user)).contains("first");
+    assertThat(copyText(results, "gamma_Copy", user)).contains("second");
+  }
+
+  @Test
+  public void testCopyShortensAnOverlongNameWithCommaBeforeCopying() throws Exception {
+    User user = createAndSaveUser(getRandomAlphabeticString("copy"));
+    initUser(user);
+    logoutAndLoginAs(user);
+    Folder root = folderMgr.getRootRecordForUser(user, user);
+    StructuredDocument doc = createBasicDocumentInRootFolderWithText(user, "text");
+    // Workspace appends _Copy to a name that already has the maximum length.
+    String originalName = "a,b" + "x".repeat(BaseRecord.DEFAULT_VARCHAR_LENGTH - 3);
+    String expectedName =
+        originalName.substring(0, BaseRecord.DEFAULT_VARCHAR_LENGTH - 6) + "_Copy";
+
+    MvcResult result =
+        mockMvc
+            .perform(
+                post("/workspace/ajax/copy")
+                    .header("Origin", "http://localhost:8080")
+                    .param("parentFolderId", root.getId().toString())
+                    .param("idToCopy[]", doc.getId().toString())
+                    .param("newName[]", originalName + "_Copy")
+                    .principal(user::getUsername))
+            .andExpect(status().isOk())
+            .andReturn();
+
+    assertThat(getSearchResultsFromMvcResult(result).getResults())
         .extracting(BaseRecord::getName)
-        .contains("alpha,beta_Copy", "gamma_Copy");
+        .contains(expectedName);
+  }
+
+  private String copyText(ISearchResults<BaseRecord> results, String name, User user) {
+    BaseRecord copy =
+        results.getResults().stream()
+            .filter(r -> name.equals(r.getName()))
+            .findFirst()
+            .orElseThrow();
+    return recordMgr
+        .getRecordWithFields(copy.getId(), user)
+        .asStrucDoc()
+        .getFields()
+        .get(0)
+        .getFieldData();
+  }
+
+  static Stream<Arguments> rejectedCopyNames() {
+    String nameCount = "workspace.copy.errors.nameCount";
+    String blankName = "workspace.copy.errors.blankName";
+    return Stream.of(
+        Arguments.of(new String[0], nameCount),
+        Arguments.of(new String[] {"copy"}, nameCount),
+        Arguments.of(new String[] {"copy", "copy", "copy"}, nameCount),
+        Arguments.of(new String[] {"", "copy"}, blankName),
+        Arguments.of(new String[] {"copy", " "}, blankName));
   }
 
   @ParameterizedTest
-  @ValueSource(ints = {0, 1, 3})
-  public void testCopyRejectsMismatchedNameCountsBeforeMutation(int nameCount) throws Exception {
+  @MethodSource("rejectedCopyNames")
+  public void testCopyRejectsInvalidNamesBeforeMutation(String[] names, String messageKey)
+      throws Exception {
     User user = createAndSaveUser(getRandomAlphabeticString("copy"));
     initUser(user);
     logoutAndLoginAs(user);
@@ -2068,8 +2125,6 @@ public class WorkspaceControllerMVCIT extends MVCTestBase {
     StructuredDocument first = createBasicDocumentInRootFolderWithText(user, "first");
     StructuredDocument second = createBasicDocumentInRootFolderWithText(user, "second");
     int initialRecordCount = (int) getNumberOfRecordsInRootFolder(new WorkspaceSettings());
-    String[] names = new String[nameCount];
-    java.util.Arrays.fill(names, "copy");
     var copyRequest =
         post("/workspace/ajax/copy")
             .header("Origin", "http://localhost:8080")
@@ -2077,7 +2132,7 @@ public class WorkspaceControllerMVCIT extends MVCTestBase {
             .param("parentFolderId", root.getId().toString())
             .param("idToCopy[]", first.getId().toString(), second.getId().toString())
             .principal(user::getUsername);
-    if (nameCount > 0) {
+    if (names.length > 0) {
       copyRequest.param("newName[]", names);
     }
 
@@ -2096,8 +2151,7 @@ public class WorkspaceControllerMVCIT extends MVCTestBase {
 
     IllegalArgumentException exception =
         assertInstanceOf(IllegalArgumentException.class, result.getResolvedException());
-    assertEquals(
-        workspaceController.getText("errors.invalid", "newName[]"), exception.getMessage());
+    assertEquals(workspaceController.getText(messageKey), exception.getMessage());
     assertEquals(initialRecordCount, getNumberOfRecordsInRootFolder(new WorkspaceSettings()));
   }
 

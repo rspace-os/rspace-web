@@ -10738,7 +10738,10 @@ export default interface Resources {
     },
     "workspace": {
       "copy": {
-        "unknownName": "Unknown Name_Copy"
+        "errors": {
+          "blankName": "Each copy needs a name.",
+          "nameCount": "Each item to copy needs exactly one new name."
+        }
       },
       "delete": {
         "progress": "Deleting records"
