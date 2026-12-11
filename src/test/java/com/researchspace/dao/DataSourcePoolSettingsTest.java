@@ -1,9 +1,13 @@
 package com.researchspace.dao;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.researchspace.testutils.WithSpringContext;
+import java.io.IOException;
+import java.io.InputStream;
+import java.util.Properties;
 import org.apache.commons.dbcp2.BasicDataSource;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -28,10 +32,26 @@ class DataSourcePoolSettingsTest {
   }
 
   @Test
-  void keepsAWarmFloorOfIdleConnections() {
-    assertEquals(8, dataSource.getMinIdle());
-    assertTrue(dataSource.getMinIdle() <= dataSource.getMaxIdle());
+  void keepsAWarmFloorOfIdleConnectionsByDefault() throws IOException {
+    Properties defaults = new Properties();
+    try (InputStream in =
+        getClass().getResourceAsStream("/deployments/defaultDeployment.properties")) {
+      assertNotNull(in, "deployments/defaultDeployment.properties not on classpath");
+      defaults.load(in);
+    }
+    int productionMinIdle = Integer.parseInt(defaults.getProperty("jdbc.pool.minIdle"));
+
+    assertEquals(8, productionMinIdle);
+    assertTrue(productionMinIdle <= dataSource.getMaxIdle());
     assertEquals(600_000, dataSource.getMinEvictableIdleTimeMillis());
+  }
+
+  @Test
+  void testContextsKeepNoIdleFloor() {
+    assertEquals(
+        0,
+        dataSource.getMinIdle(),
+        "the build sets jdbc.pool.minIdle=0 so cached test contexts fit in max_connections");
   }
 
   @Test
