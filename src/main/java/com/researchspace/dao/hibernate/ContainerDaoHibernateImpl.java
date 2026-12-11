@@ -10,9 +10,16 @@ import com.researchspace.model.PaginationCriteria;
 import com.researchspace.model.User;
 import com.researchspace.model.inventory.Container;
 import com.researchspace.model.inventory.Container.ContainerType;
+import com.researchspace.model.inventory.ContainerContentRow;
+import com.researchspace.model.inventory.Instrument;
+import com.researchspace.model.inventory.InventoryRecord;
+import com.researchspace.model.inventory.InventoryRecord.InventoryRecordType;
+import com.researchspace.model.inventory.SubSample;
 import com.researchspace.model.record.IRecordFactory;
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 import org.hibernate.query.Query;
 import org.hibernate.type.StandardBasicTypes;
@@ -186,5 +193,89 @@ public class ContainerDaoHibernateImpl extends InventoryDaoHibernate<Container, 
             Container.class)
         .setParameter("fileProperty", fileProperty)
         .list();
+  }
+
+  /**
+   * HQL selecting a stored type's rows, from the alias {@code r} joined to its location {@code l}.
+   */
+  private static final Map<InventoryRecordType, String> CONTENT_ROW_QUERIES =
+      Map.of(
+          InventoryRecordType.SUBSAMPLE,
+          "from SubSample r join r.parentLocation l left join r.sample s left join s.owner o",
+          InventoryRecordType.CONTAINER,
+          "from Container r join r.parentLocation l join r.owner o",
+          InventoryRecordType.INSTRUMENT,
+          "from Instrument r join r.parentLocation l join r.owner o");
+
+  private static final Map<InventoryRecordType, Class<? extends InventoryRecord>> STORED_TYPES =
+      Map.of(
+          InventoryRecordType.SUBSAMPLE, SubSample.class,
+          InventoryRecordType.CONTAINER, Container.class,
+          InventoryRecordType.INSTRUMENT, Instrument.class);
+
+  @Override
+  public List<ContainerContentRow> getContentRows(
+      Long containerId, InventoryRecordType typeOrNull) {
+    List<ContainerContentRow> rows = new ArrayList<>();
+    for (InventoryRecordType type :
+        List.of(
+            InventoryRecordType.SUBSAMPLE,
+            InventoryRecordType.CONTAINER,
+            InventoryRecordType.INSTRUMENT)) {
+      if (typeOrNull != null && typeOrNull != type) {
+        continue;
+      }
+      List<Object[]> tuples =
+          sessionFactory
+              .getCurrentSession()
+              .createQuery(
+                  "select r.id, r.editInfo.name, o.username, r.editInfo.creationDate,"
+                      + " r.editInfo.modificationDate, l.coordY, l.coordX, l.id,"
+                      + " r.editInfo.modificationDateMillis "
+                      + CONTENT_ROW_QUERIES.get(type)
+                      + " where l.container.id = :containerId",
+                  Object[].class)
+              .setParameter("containerId", containerId)
+              .list();
+      for (Object[] t : tuples) {
+        // the modificationDate column has no milliseconds; a loaded EditInfo takes them from
+        // modificationDateMillis, so sort by that when it is set
+        Date modificationDate = t[8] == null ? (Date) t[4] : new Date((Long) t[8]);
+        rows.add(
+            new ContainerContentRow(
+                type,
+                (Long) t[0],
+                (String) t[1],
+                (String) t[2],
+                (Date) t[3],
+                modificationDate,
+                (Integer) t[5],
+                (Integer) t[6],
+                (Long) t[7]));
+      }
+    }
+    return rows;
+  }
+
+  @Override
+  public List<InventoryRecord> getStoredRecordsByIds(
+      Map<InventoryRecordType, List<Long>> idsByType) {
+    List<InventoryRecord> records = new ArrayList<>();
+    idsByType.forEach(
+        (type, ids) -> {
+          Class<? extends InventoryRecord> entity = STORED_TYPES.get(type);
+          if (entity == null) {
+            throw new IllegalArgumentException("not a stored item type: " + type);
+          }
+          if (!ids.isEmpty()) {
+            records.addAll(
+                sessionFactory
+                    .getCurrentSession()
+                    .createQuery("from " + entity.getSimpleName() + " where id in (:ids)", entity)
+                    .setParameterList("ids", ids)
+                    .list());
+          }
+        });
+    return records;
   }
 }
