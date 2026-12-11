@@ -633,8 +633,14 @@ export default class ContainerModel
     return indexByCoord(this.locations ?? []);
   }
 
+  /**
+   * Only the grid view observes `locationsByCoord`, so it stays cached across
+   * renders. Other views look up a few locations per event, where an
+   * unobserved computed would rebuild the whole map on every call.
+   */
   findLocation(col: number, row: number): Location | undefined {
-    return this.locationsByCoord.get(coordKey(col, row));
+    if (this.cType === "GRID") return this.locationsByCoord.get(coordKey(col, row));
+    return this.locations?.find((loc) => loc.coordX === col && loc.coordY === row);
   }
 
   toggleAllLocations(value: boolean) {
