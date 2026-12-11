@@ -192,8 +192,8 @@ class RSQueryBuilder {
       }
       // Hibernate Search 7 requires explicit minimumShouldMatch for SHOULD-only boolean queries
       userFilter = userFilter.minimumShouldMatchNumber(1);
-      BooleanPredicateClausesStep<?> allUsers = f.bool();
-      predicate = allUsers.must(userFilter).must(predicate).toPredicate();
+      // Eligibility must not affect relevance: results are capped in score order before sorting.
+      predicate = f.bool().filter(userFilter).must(predicate).toPredicate();
     }
     return predicate;
   }
