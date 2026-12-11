@@ -34,7 +34,8 @@ write, not after review. AGENTS.md still applies; this skill adds to it. Read
   React Query for server state; router state and loaders for URL state, where
   the page uses a router; React context or the module's store for shared
   state; TanStack Form for new forms; and event handlers for user actions. Use
-  a ref only where a DOM node is truly needed. In code the PR adds or
+  a ref only for a DOM node that is truly needed, or for a value that must
+  persist across renders without affecting them, such as a timer ID. In code the PR adds or
   rewrites, justify each remaining `useEffect`, `useRef`, `useMemo`,
   `useCallback` or `memo` in one line; leave untouched legacy uses alone. See
   `DevDocs/DeveloperNotes/GettingStarted/React.md`.

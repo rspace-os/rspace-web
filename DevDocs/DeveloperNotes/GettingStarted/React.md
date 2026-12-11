@@ -97,6 +97,8 @@ banned. Most uses have a better home:
   flag.
 - DOM access: a ref (object or callback), only where a DOM node is truly
   needed (focus, measuring, mounting a third-party widget).
+- A value that must persist across renders without affecting them, such as a
+  timer ID to cancel on unmount: a ref.
 
 In code you add or rewrite, keep a hand-written effect, ref or memoization
 only when none of these fits, and justify it in a one-line comment next to it.
