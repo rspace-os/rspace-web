@@ -2,6 +2,7 @@ package com.researchspace.i18n;
 
 import static com.researchspace.i18n.ShippedLanguages.FALLBACK_TAG;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -15,7 +16,10 @@ import lombok.extern.slf4j.Slf4j;
 /**
  * The effective UI language settings, normalised against the shipped catalogs.
  *
- * @param enabled the languages people may use, as canonical tags; always includes en-US
+ * @param enabled the languages people may use, as canonical tags, held in {@link
+ *     ShippedLanguages#LIST_ORDER} whatever order they are given in, so neither the stored order
+ *     nor how the settings were last written changes which language a request resolves to; always
+ *     includes en-US
  * @param defaultLanguage the institution's default language; always one of {@code enabled}
  * @param userChoice whether people may choose their own language
  * @param browserDetection whether Automatic follows the browser's language; never on without {@code
@@ -23,7 +27,10 @@ import lombok.extern.slf4j.Slf4j;
  */
 @Slf4j
 public record LanguageSettings(
-    List<String> enabled, String defaultLanguage, boolean userChoice, boolean browserDetection) {
+    List<String> enabled,
+    @JsonProperty("default") String defaultLanguage,
+    boolean userChoice,
+    boolean browserDetection) {
 
   /**
    * The settings a new installation starts with, also used when the stored value is unusable:
@@ -35,7 +42,7 @@ public record LanguageSettings(
   private static final ObjectMapper MAPPER = new ObjectMapper();
 
   public LanguageSettings {
-    enabled = List.copyOf(enabled);
+    enabled = List.copyOf(enabled).stream().sorted(ShippedLanguages.LIST_ORDER).toList();
   }
 
   /**
@@ -106,6 +113,15 @@ public record LanguageSettings(
     }
     return new LanguageSettings(
         List.copyOf(enabled), defaultLanguage, userChoice, browserDetection);
+  }
+
+  /** The stored form of these settings, as {@link #from(String, ShippedLanguages)} reads it. */
+  public String toJson() {
+    try {
+      return MAPPER.writeValueAsString(this);
+    } catch (JsonProcessingException e) {
+      throw new IllegalStateException("Could not write the UI language settings", e);
+    }
   }
 
   public boolean isEnabled(String canonicalTag) {
