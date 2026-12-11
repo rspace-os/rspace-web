@@ -10,6 +10,7 @@ const UTILS_SOURCE = readFileSync(resolve(SCRIPTS, "tinymceDialogUtils.js"), "ut
 const DILUTION_CALC_SOURCE = readFileSync(resolve(SCRIPTS, "externalTinymcePlugins/tools/js/dilutionCalc.js"), "utf8");
 
 type Handler = () => void;
+type PagehideListener = (event: { persisted: boolean }) => void;
 
 /** Stores listeners per event name with TinyMCE's `on`/`off(name, fn)` semantics. */
 function fakeEditor() {
@@ -42,9 +43,9 @@ function parentWith(activeEditor: unknown) {
 
 /** Evaluates `source` in a fresh realm, as each dialog open does in its own iframe. */
 function loadInDialogRealm(source: string, parent: unknown) {
-  const pagehideListeners: Handler[] = [];
+  const pagehideListeners: PagehideListener[] = [];
   const window = {
-    addEventListener: (type: string, fn: Handler) => {
+    addEventListener: (type: string, fn: PagehideListener) => {
       if (type === "pagehide") pagehideListeners.push(fn);
     },
   };
@@ -53,8 +54,8 @@ function loadInDialogRealm(source: string, parent: unknown) {
   runInNewContext(source, sandbox);
   return {
     sandbox,
-    hide: () => {
-      for (const listener of pagehideListeners) listener();
+    hide: (persisted = false) => {
+      for (const listener of pagehideListeners) listener({ persisted });
     },
   };
 }
@@ -112,6 +113,23 @@ describe("tinymceDialogUtils.onEditorEvent", () => {
 
     expect(secondCallback).not.toHaveBeenCalled();
     expect(thirdCallback).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ["the shared helper", UTILS_SOURCE, "comments-insert"],
+    ["the dilution calculator's local copy", DILUTION_CALC_SOURCE, "dilution-calc-insert"],
+  ])("%s keeps the handler on a pagehide into the back/forward cache", (_, source, eventName) => {
+    const editor = fakeEditor();
+    const dialog = loadInDialogRealm(source, parentWith(editor));
+    if (source === UTILS_SOURCE) {
+      (dialog.sandbox.tinymceDialogUtils as { onEditorEvent: OnEditorEvent }).onEditorEvent(eventName, vi.fn());
+    }
+
+    dialog.hide(true);
+    expect(editor.count(eventName)).toBe(1);
+
+    dialog.hide();
+    expect(editor.count(eventName)).toBe(0);
   });
 
   it("keeps the handler registry in the parent realm", () => {
