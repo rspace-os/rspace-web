@@ -6,7 +6,6 @@ import com.researchspace.model.User;
 import com.researchspace.model.inventory.Instrument;
 import com.researchspace.model.inventory.InstrumentEntity;
 import com.researchspace.model.inventory.field.InventoryEntityField;
-import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.util.ArrayList;
@@ -173,10 +172,12 @@ public class CsvInstrumentExporter extends InventoryItemCsvExporter {
     }
   }
 
-  public OutputStream getCsvFragmentForInstruments(
-      List<? extends InstrumentEntity> instruments, CsvExportMode exportMode) throws IOException {
+  public void writeCsvFragmentForInstruments(
+      List<? extends InstrumentEntity> instruments,
+      CsvExportMode exportMode,
+      OutputStream outputStream)
+      throws IOException {
     CsvMapper mapper = getCsvMapper();
-    OutputStream outputStream = new ByteArrayOutputStream();
     if (!instruments.isEmpty()) {
       List<String> columnNames =
           writeInstrumentCsvHeaderIntoOutput(instruments, exportMode, mapper, outputStream);
@@ -184,12 +185,12 @@ public class CsvInstrumentExporter extends InventoryItemCsvExporter {
         writeInstrumentCsvDetailsIntoOutput(i, columnNames, exportMode, mapper, outputStream);
       }
     }
-    return outputStream;
   }
 
-  public OutputStream getCsvCommentFragmentForInstruments(
-      ExportScope selection, CsvExportMode exportMode, User user) throws IOException {
-    return getCsvCommentFragment(
-        ExportedContentType.INSTRUMENTS.toString(), selection, exportMode, user);
+  public void writeCsvCommentFragmentForInstruments(
+      ExportScope selection, CsvExportMode exportMode, User user, OutputStream outputStream)
+      throws IOException {
+    writeCsvCommentFragment(
+        ExportedContentType.INSTRUMENTS.toString(), selection, exportMode, user, outputStream);
   }
 }
