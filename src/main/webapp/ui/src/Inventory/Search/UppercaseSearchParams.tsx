@@ -31,6 +31,12 @@ export default function UppercaseSearchParams({ children }: { children: React.Re
     }
   }
 
-  if (changed) return <Navigate to={`${location.pathname}?${searchParams.toString()}`} replace={true} />;
+  if (changed)
+    return (
+      <Navigate
+        to={{ pathname: location.pathname, search: searchParams.toString(), hash: location.hash }}
+        replace={true}
+      />
+    );
   return children;
 }
