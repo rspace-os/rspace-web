@@ -725,13 +725,27 @@ function initTinyMCE(selector) {
 	var toolbarRequest, propertiesRequest, integrationsRequest;
 
 	// load toolbar configuration
-	if (localStorage.getItem('custom_toolbar')) {
-		let config = Object.values(JSON.parse(localStorage.getItem('custom_toolbar')));
-		toolbarRequest = $.Deferred()
-		toolbarRequest.resolve(config);
-	} else {
-		toolbarRequest = $.getJSON("/scripts/externalTinymcePlugins/toolbar/config.json");
-	}
+	toolbarRequest = $.getJSON("/scripts/externalTinymcePlugins/toolbar/config.json").then(function (json) {
+		let saved = JSON.parse(localStorage.getItem('custom_toolbar'));
+		if (!saved) {
+			return json;
+		}
+		// saved settings can name tools that were removed since
+		let cleaned = {};
+		for (let key in saved) {
+			let row = saved[key].split(' | ')
+				.map(group => group.split(' ').filter(tool => tool in json.actions).join(' '))
+				.filter(group => group)
+				.join(' | ');
+			if (row) {
+				cleaned[key] = row;
+			}
+		}
+		if (JSON.stringify(cleaned) !== JSON.stringify(saved)) {
+			localStorage.setItem('custom_toolbar', JSON.stringify(cleaned));
+		}
+		return Object.values(cleaned);
+	});
 	toolbarRequest.done(function (toolbarResponse) {
 		localTinymcesetup.toolbar = toolbarResponse['default'] || toolbarResponse;
 	});
