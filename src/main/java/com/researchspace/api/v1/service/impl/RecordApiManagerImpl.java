@@ -25,6 +25,7 @@ import com.researchspace.service.MessageSourceUtils;
 import com.researchspace.service.PreparedFieldContent;
 import com.researchspace.service.RecordManager;
 import com.researchspace.service.SharingHandler;
+import com.researchspace.service.chemistry.ApiChemPreparations;
 import com.researchspace.service.impl.RecordEditorTracker;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -136,6 +137,7 @@ public class RecordApiManagerImpl implements RecordApiManager {
   private Map<Long, PreparedFieldContent> prepareDocFields(
       ApiDocument apiDoc, StructuredDocument doc, User user) {
     Map<Long, PreparedFieldContent> contentByFieldId = new LinkedHashMap<>();
+    ApiChemPreparations chemPreparations = apiFieldsHelper.newChemPreparations(user);
     if (apiDoc.getFields() != null) {
       for (int i = 0; i < apiDoc.getFields().size(); i++) {
         ApiField apiField = apiDoc.getFields().get(i);
@@ -144,11 +146,12 @@ public class RecordApiManagerImpl implements RecordApiManager {
           Field field = doc.getFields().get(i);
           contentByFieldId.put(
               field.getId(),
-              apiFieldsHelper.prepareContentForIncomingApiContent(apiFieldContent, field, user));
+              apiFieldsHelper.prepareContentForIncomingApiContent(
+                  apiFieldContent, field, user, chemPreparations));
         }
       }
     }
-    return contentByFieldId;
+    return chemPreparations.withRepeatCopies(contentByFieldId);
   }
 
   private HistoricalEvent createGenericEvent(User user, Object object, AuditAction create) {

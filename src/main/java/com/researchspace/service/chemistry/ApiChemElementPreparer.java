@@ -4,6 +4,7 @@ import com.researchspace.model.User;
 import com.researchspace.model.dtos.chemistry.ChemicalExportFormat;
 import com.researchspace.service.ChemSource;
 import com.researchspace.service.PreparedChemData;
+import com.researchspace.service.PreparedChemData.RepeatCopy;
 import com.researchspace.service.RSChemElementManager;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -45,8 +46,8 @@ public class ApiChemElementPreparer {
               chemistryFileId,
               source.chemistryFileVersion(),
               source.sourceElementId(),
-              null,
-              null,
+              source.sourceChemElements(),
+              source.sourceFormatLabel(),
               null,
               null,
               null,
@@ -80,6 +81,35 @@ public class ApiChemElementPreparer {
               getSmilesString(source.chemString(), source.extension()),
               chemistryProvider.defaultFormat());
     };
+  }
+
+  /**
+   * Adds the conversion that copying the element {@code data} persists needs, for a file referenced
+   * again later in the same write: one conversion for a gallery element or a new element, none for
+   * a copied linked element, whose later references copy the same linked source.
+   *
+   * @param data a preparation of this write
+   * @return {@code data}, with its repeat copy if one is needed
+   */
+  public PreparedChemData withRepeatCopy(PreparedChemData data) {
+    String chem;
+    String formatLabel;
+    switch (data.kind()) {
+      case GALLERY_REUSE -> {
+        chem = data.sourceChemElements();
+        formatLabel = data.sourceFormatLabel();
+      }
+      case NEW_CONVERSION -> {
+        chem = data.convertedChem();
+        formatLabel = data.format().getLabel();
+      }
+      default -> {
+        return data;
+      }
+    }
+    return data.withRepeatCopy(
+        new RepeatCopy(
+            chem, formatLabel, chemistryProvider.convertToDefaultFormat(chem, formatLabel)));
   }
 
   // same as RSChemElementManagerImpl.getSmilesString: a failed SMILES conversion is not an error

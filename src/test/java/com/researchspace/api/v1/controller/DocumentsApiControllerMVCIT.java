@@ -1575,33 +1575,56 @@ public class DocumentsApiControllerMVCIT extends API_MVC_TestBase {
   }
 
   @Test
-  public void twoFieldsReferencingOneFileMatchMain() throws Exception {
+  public void twoFieldsReferencingOneFileMatchMainWithNoConversionInTheTransaction()
+      throws Exception {
     User user = createInitAndLoginAnyUser();
     String apiKey = createNewApiKeyForUser(user);
     useProductionApiManagerWiring();
     useRecordingChemistry();
-    StructuredDocument doc = createDocumentWithTextFields(user, 2);
+    EcatChemistryFile gallery = chemistryFileWithGalleryElement(user);
     EcatChemistryFile fresh = saveChemistryFile(user);
-    String marker = "chem <fileId=" + fresh.getId() + ">";
-
-    MvcResult result = putFields(apiKey, user, doc, marker, marker);
-
-    assertEquals(200, result.getResponse().getStatus(), result.getResponse().getContentAsString());
+    // each file is prepared once; the second field's copy is converted before the transaction
+    Map<EcatChemistryFile, List<String>> expectedCalls = new LinkedHashMap<>();
+    expectedCalls.put(gallery, List.of("convertToDefaultFormat"));
+    expectedCalls.put(
+        fresh,
+        List.of("convertToDefaultFormat", "exportToImage", "convert", "convertToDefaultFormat"));
     JdbcTemplate jdbc = new JdbcTemplate(dataSource);
-    List<Map<String, Object>> elements =
-        jdbc.queryForList(
-            "select parentId, imageFileProperty_id from RSChemElement where ecatChemFileId = ?"
-                + " order by id",
-            fresh.getId());
-    // recorded on main: field 1 gets a new element and PNG, field 2 a copy sharing that PNG
-    assertEquals(2, elements.size());
-    assertEquals(
-        List.of(doc.getFields().get(0).getId(), doc.getFields().get(1).getId()),
-        elements.stream().map(row -> ((Number) row.get("parentId")).longValue()).toList());
-    assertEquals(
-        elements.get(0).get("imageFileProperty_id"), elements.get(1).get("imageFileProperty_id"));
-    assertEquals(1, writtenPngs.size());
-    assertTrue(Files.exists(pathOf(writtenPngs.get(0))));
+
+    for (Map.Entry<EcatChemistryFile, List<String>> expected : expectedCalls.entrySet()) {
+      EcatChemistryFile file = expected.getKey();
+      StructuredDocument doc = createDocumentWithTextFields(user, 2);
+      String marker = "chem <fileId=" + file.getId() + ">";
+      recordingProvider.clear();
+      int pngsBefore = writtenPngs.size();
+
+      MvcResult result = putFields(apiKey, user, doc, marker, marker);
+
+      assertEquals(
+          200, result.getResponse().getStatus(), result.getResponse().getContentAsString());
+      List<Call> calls = recordingProvider.conversionCalls();
+      assertEquals(expected.getValue(), calls.stream().map(Call::method).toList(), file.getName());
+      for (Call call : calls) {
+        assertFalse(call.inTransaction(), call.method());
+      }
+      List<Map<String, Object>> elements =
+          jdbc.queryForList(
+              "select parentId, imageFileProperty_id from RSChemElement where ecatChemFileId = ?"
+                  + " order by id",
+              file.getId());
+      // recorded on main: field 1 gets the gallery or a new element, field 2 a copy sharing its PNG
+      assertEquals(2, elements.size());
+      assertEquals(
+          List.of(doc.getFields().get(0).getId(), doc.getFields().get(1).getId()),
+          elements.stream().map(row -> ((Number) row.get("parentId")).longValue()).toList());
+      assertEquals(
+          elements.get(0).get("imageFileProperty_id"), elements.get(1).get("imageFileProperty_id"));
+      int newPngs = file == fresh ? 1 : 0;
+      assertEquals(pngsBefore + newPngs, writtenPngs.size());
+      if (newPngs == 1) {
+        assertTrue(Files.exists(pathOf(writtenPngs.get(writtenPngs.size() - 1))));
+      }
+    }
   }
 
   /** Audit rows written by one API call, split into the document and its fields vs the rest. */

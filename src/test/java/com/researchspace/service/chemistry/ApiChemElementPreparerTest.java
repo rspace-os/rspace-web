@@ -3,6 +3,7 @@ package com.researchspace.service.chemistry;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
@@ -15,6 +16,7 @@ import com.researchspace.model.User;
 import com.researchspace.service.ChemSource;
 import com.researchspace.service.PreparedChemData;
 import com.researchspace.service.PreparedChemData.Kind;
+import com.researchspace.service.PreparedChemData.RepeatCopy;
 import com.researchspace.service.RSChemElementManager;
 import com.researchspace.testutils.TestFactory;
 import org.junit.jupiter.api.Test;
@@ -96,5 +98,43 @@ class ApiChemElementPreparerTest {
         .thenThrow(new IllegalStateException("no smiles"));
 
     assertNull(preparer.prepare(7L, user).smiles());
+  }
+
+  @Test
+  void repeatCopyConvertsTheElementTheFirstReferencePersists() {
+    when(chemistryProvider.convertToDefaultFormat("gallery", "mol")).thenReturn("galleryCopy");
+    when(chemistryProvider.convertToDefaultFormat("converted", "mol")).thenReturn("newCopy");
+    PreparedChemData galleryReuse =
+        new PreparedChemData(
+            Kind.GALLERY_REUSE, 7L, 1L, 11L, "gallery", "mol", null, null, null, null);
+    PreparedChemData newConversion =
+        new PreparedChemData(
+            Kind.NEW_CONVERSION,
+            8L,
+            1L,
+            null,
+            null,
+            null,
+            "converted",
+            new byte[] {1},
+            "C",
+            ChemElementsFormat.MOL);
+
+    assertEquals(
+        new RepeatCopy("gallery", "mol", "galleryCopy"),
+        preparer.withRepeatCopy(galleryReuse).repeatCopy());
+    assertEquals(
+        new RepeatCopy("converted", "mol", "newCopy"),
+        preparer.withRepeatCopy(newConversion).repeatCopy());
+  }
+
+  @Test
+  void aCopiedLinkedElementNeedsNoRepeatCopy() {
+    PreparedChemData copyLinked =
+        new PreparedChemData(
+            Kind.COPY_LINKED, 7L, 1L, 12L, "linked", "mol", "converted", null, null, null);
+
+    assertSame(copyLinked, preparer.withRepeatCopy(copyLinked));
+    verifyNoInteractions(chemistryProvider);
   }
 }
