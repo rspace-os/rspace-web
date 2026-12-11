@@ -17,7 +17,7 @@ public class EhCacheConfigurerConfigTest {
 
   // from ehcache.xml
   static final long DEFAULT_FILEPROPERTY_SIZE = 2500;
-  static final long DEFAULT_IMAGE_BLOB_SIZE = 1000;
+  static final long DEFAULT_IMAGE_BLOB_SIZE = 100;
 
   // any number > 0
   static final int OVERRIDE_FILEPROPERTY_SIZE = 1012;
