@@ -22,7 +22,19 @@ describe("DefaultValueField", () => {
       </ThemeProvider>,
     );
 
-    expect(screen.getByRole("spinbutton")).toHaveAttribute("value", "9007199254740993");
+    expect(screen.getByRole<HTMLInputElement>("spinbutton").value).toBe("9007199254740993");
+  });
+
+  it("shows a loaded number the input would empty, such as +42, as 42", () => {
+    const field = makeMockField({ type: "number", content: "+42" });
+
+    render(
+      <ThemeProvider theme={materialTheme}>
+        <DefaultValueField field={field} editing />
+      </ThemeProvider>,
+    );
+
+    expect(screen.getByRole<HTMLInputElement>("spinbutton").value).toBe("42");
   });
 
   describe("link fields' allowed relationship types explanation text", () => {
