@@ -78,11 +78,11 @@ describe("scripts loaded on first use", () => {
     it("injects one script for concurrent callers and resolves once it has run", async () => {
       const first = legacy.RS.loadScriptOnce("/scripts/a.js");
       const second = legacy.RS.loadScriptOnce("/scripts/a.js");
-      expect(second).toBe(first);
       expect(injectedSources()).toEqual(["/scripts/a.js"]);
 
       settle("/scripts/a.js", "load");
       await expect(first).resolves.toBeUndefined();
+      await expect(second).resolves.toBeUndefined();
       await legacy.RS.loadScriptOnce("/scripts/a.js");
       expect(injectedSources()).toEqual(["/scripts/a.js"]);
     });

@@ -348,26 +348,21 @@ function disableLastTextField() {
 
     dataText = tempDiv.innerHTML;
 
-    // TinyMCE is loaded only for users who can edit (structuredDocument.jsp)
-    if (typeof tinyMCE !== 'undefined') {
-      var lastTextTinyMCE = tinyMCE.get(lastTextFieldId);
-      if (lastTextTinyMCE && lastTextTinyMCE.isDirty()) {
-        dirtyFieldsMgr.markDirty(lastTextFieldId, dataText);
-      }
-
-      //If you add dataText before remove tinyMCE instance pictures don't showed.
-      tinyMCE.execCommand('mceRemoveControl', false, lastTextFieldId);
-      tinyMCE.remove("#" + lastTextFieldId);
+    var lastTextTinyMCE = tinyMCE.get(lastTextFieldId);
+    if (lastTextTinyMCE && lastTextTinyMCE.isDirty()) {
+      dirtyFieldsMgr.markDirty(lastTextFieldId, dataText);
     }
+
+    //If you add dataText before remove tinyMCE instance pictures don't showed.
+    tinyMCE.execCommand('mceRemoveControl', false, lastTextFieldId);
+    tinyMCE.remove("#" + lastTextFieldId);
     showRichTextInViewMode(lastTextFieldId);
     $lastTextField.hide();
 
     var fieldId = getFieldIdFromTextFieldId(lastTextFieldId);
     $('#edit_' + fieldId).show();
     $('#stopEdit_' + fieldId).hide();
-    if (typeof hideFieldHint === 'function') {
-      hideFieldHint($('#field-name-' + fieldId));
-    }
+    hideFieldHint($('#field-name-' + fieldId));
 
     _informUserIfFieldContentTooWide();
     lastTextEdited = -1;
@@ -839,9 +834,7 @@ $(document).ready(function () {
 
   initDragDropAreaHandling('.tox-edit-area',
     function (e) {
-      if (typeof tinyMCE !== 'undefined') {
-        uploadGalleryFile(e.originalEvent, tinyMCE.activeEditor);
-      }
+      uploadGalleryFile(e.originalEvent, tinyMCE.activeEditor);
     }
   );
 });

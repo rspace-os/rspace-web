@@ -12,7 +12,7 @@
 
 <%-- Editor-only scripts load only when this user can edit the document now or once
      another user stops editing it (documentView.js canBeEditable()). --%>
-<c:set var="canBecomeEditable" scope="request"
+<c:set var="canBecomeEditable"
        value="${editStatus eq 'VIEW_MODE' or editStatus eq 'EDIT_MODE' or editStatus eq 'CANNOT_EDIT_OTHER_EDITING'}" />
 <c:if test="${canBecomeEditable}">
 <!-- Load the legacy TinyMCE 5 runtime first, then preload Vite-managed helper bundles. -->
