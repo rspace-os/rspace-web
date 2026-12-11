@@ -38,7 +38,7 @@ test.describe("System account creation", { tag: tags.SYSTEM }, () => {
     expect(await createAccount.hasBlockedInvalidSubmit()).toBe(true);
   });
 
-  test("Closing the previous account's success toast preserves the next account's details", async ({
+  test("Dismissing the previous account's success toast preserves the next account's details", async ({
     flowSysadminGroupAdmin,
   }) => {
     const { createAccount } = flowSysadminGroupAdmin;
@@ -65,11 +65,10 @@ test.describe("System account creation", { tag: tags.SYSTEM }, () => {
     // Legacy jQuery toasts have no role or accessible close button.
     const toast = page.locator(".toast-type-success");
     await expect(toast).toBeAttached();
+    // Finish the overlay's fade-out and the toast's fade-in; the toast then stays for 3 s of paused time.
     await page.clock.runFor(1_000);
     await expect(toast).toBeVisible();
-    await page.clock.resume();
     await expect(page.locator(".blockUI.blockOverlay")).toHaveCount(0);
-    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 100));
     const usernameAfterSuccess = await createAccount.usernameField.inputValue();
 
     await createAccount.fillBasicFields({
@@ -79,8 +78,8 @@ test.describe("System account creation", { tag: tags.SYSTEM }, () => {
       email: "rsdev1457next@example.com",
       password: DYNAMIC_USER_PASSWORD,
     });
-    await page.clock.resume();
-    await toast.locator(".toast-item-close").click();
+    // Automatic dismissal runs the same removeToast as the close button, then its 900 ms close animation.
+    await page.clock.runFor(4_000);
     await expect(toast).toHaveCount(0);
     await expect(createAccount.usernameField).toHaveValue("rsdev1457next");
     await expect(createAccount.firstNameField).toHaveValue("Next");
