@@ -63,6 +63,7 @@ import com.researchspace.service.SharingHandler;
 import com.researchspace.service.SystemPropertyPermissionManager;
 import com.researchspace.service.impl.DocumentTagManagerImpl;
 import com.researchspace.service.impl.RecordEditorTracker;
+import com.researchspace.session.SessionAttributeUtils;
 import com.researchspace.session.UserSessionTracker;
 import com.researchspace.webapp.filter.SessionProblem;
 import jakarta.servlet.http.HttpSession;
@@ -740,6 +741,13 @@ public class StructuredDocumentController extends BaseController {
     return SessionProblem.EDITOR_ACCOUNT_CHANGED.toResponseEntity();
   }
 
+  private static class EditLockMissingException extends RuntimeException {}
+
+  @ExceptionHandler(EditLockMissingException.class)
+  ResponseEntity<String> editLockMissing() {
+    return SessionProblem.EDIT_LOCK_MISSING.toResponseEntity();
+  }
+
   /**
    * Returns copied content of temporary fields. The fields are disconnected.
    *
@@ -1083,6 +1091,14 @@ public class StructuredDocumentController extends BaseController {
     ErrorList el = messages.resolve(field.getFieldForm().validate(data));
     if (el.hasErrorMessages()) {
       return new AjaxReturnObject<Boolean>(null, el);
+    }
+    // The browser editor must hold the lock: another session may be editing this shared draft.
+    if (expectedUsername != null
+        && !tracker.isEditingInSession(
+            field.getStructuredDocument().getId(),
+            user.getUsername(),
+            SessionAttributeUtils.getSessionId())) {
+      throw new EditLockMissingException();
     }
     // we have to pass field ID here, and not pass existing field into a new
     // transaction

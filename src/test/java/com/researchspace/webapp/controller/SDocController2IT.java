@@ -465,6 +465,43 @@ public class SDocController2IT extends RealTransactionSpringTestBase {
     assertEditorAccountChangedProblem(response, "unlockrecord");
   }
 
+  @Test
+  public void autosaveFromASessionWithoutTheLockLeavesTheDraftUnchanged() throws Exception {
+    StructuredDocument document = setUpLoginAsPIUserAndCreateADocument();
+    long documentId = document.getId();
+    Field field = document.getFields().get(0);
+    String lockHoldersDraft = "Draft of the session holding the lock";
+    recordMgr.saveTemporaryDocument(field.getId(), piUser, lockHoldersDraft);
+    // The same account signed in again: its new session does not hold the lock.
+    String otherSession = "lock-holding-session";
+    assertEquals(
+        EditStatus.EDIT_MODE,
+        recordEditorTracker.attemptToEdit(
+            documentId, piUser, new UserSessionTracker(), () -> otherSession));
+    try {
+      MockHttpServletResponse response =
+          MockMvcBuilders.standaloneSetup(controller)
+              .build()
+              .perform(
+                  post("/workspace/editor/structuredDocument/ajax/autosaveField")
+                      .principal(mockPrincipal)
+                      .param("expectedUsername", piUser.getUsername())
+                      .param("fieldId", field.getId().toString())
+                      .param("dataValue", "Stale tab's draft"))
+              .andReturn()
+              .getResponse();
+
+      assertEquals(403, response.getStatus());
+      assertEquals(
+          SessionProblem.EDIT_LOCK_MISSING.getType().toString(),
+          JsonPath.read(response.getContentAsString(), "$.type"));
+      StructuredDocument unchanged = recordMgr.getRecordWithFields(documentId, piUser).asStrucDoc();
+      assertEquals(lockHoldersDraft, unchanged.getFields().get(0).getTempField().getData());
+    } finally {
+      recordEditorTracker.unlockRecord(document, piUser, () -> otherSession);
+    }
+  }
+
   private void assertEditorAccountChangedProblem(MockHttpServletResponse response, String action)
       throws Exception {
     assertEquals(MediaType.APPLICATION_PROBLEM_JSON_VALUE, response.getContentType(), action);
