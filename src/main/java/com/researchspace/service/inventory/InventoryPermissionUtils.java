@@ -303,15 +303,19 @@ public class InventoryPermissionUtils {
 
   /**
    * Whether {@code user} passes the unlocked transfer check: they own the record or are a PI or
-   * admin of the owner's group, and the record is neither deleted nor a locked instrument template.
-   * Transfers must still recheck under their row lock.
+   * admin of the owner's group, and the record is not deleted, a workbench or a locked instrument
+   * template. Transfers must still recheck under their row lock.
    */
   public boolean canUserTransferInventoryRecord(InventoryRecord record, User user) {
     String ownerUsername = record.getOwner().getUsername();
     boolean hasTransferAuthority =
         user.getUsername().equals(ownerUsername)
             || isPiOrAdminOfRecordOwnerGroup(user, ownerUsername);
-    return hasTransferAuthority && !isLockedInstrumentTemplate(record) && !record.isDeleted();
+    boolean isWorkbench = record instanceof Container container && container.isWorkbench();
+    return hasTransferAuthority
+        && !isWorkbench
+        && !isLockedInstrumentTemplate(record)
+        && !record.isDeleted();
   }
 
   /** Checks transfer permission using group authority read under database locks. */
