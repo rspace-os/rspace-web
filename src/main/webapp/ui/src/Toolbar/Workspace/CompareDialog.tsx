@@ -200,7 +200,12 @@ const CompareToolbar = ({
   );
 };
 
-function CompareDialog(): React.ReactNode {
+type CompareDialogProps = {
+  /** Document ids to open the dialog with on mount, for an open event that fired before this module loaded. */
+  initialIds?: ReadonlyArray<string>;
+};
+
+function CompareDialog({ initialIds }: CompareDialogProps): React.ReactNode {
   const { t } = useTranslation(["workspace", "common"]);
   const analytics = React.useContext(AnalyticsContext);
   const { addAlert } = React.useContext(AlertContext);
@@ -245,11 +250,8 @@ function CompareDialog(): React.ReactNode {
   }, [documents]);
 
   React.useEffect(() => {
-    const handler = (event: Event) => {
+    const open = (ids: ReadonlyArray<string>) => {
       void (async () => {
-        // @ts-expect-error the event will have this detail
-        // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
-        const ids = event.detail.ids as Array<string>;
         analytics.trackEvent("Dialog comparing ELN documents opened", {
           numberOfDocuments: ids.length,
         });
@@ -302,6 +304,12 @@ function CompareDialog(): React.ReactNode {
         }
       })();
     };
+    const handler = (event: Event) => {
+      // @ts-expect-error the event will have this detail
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
+      open(event.detail.ids as Array<string>);
+    };
+    if (initialIds) open(initialIds);
     window.addEventListener("OPEN_COMPARE_DIALOG", handler);
     return () => {
       window.removeEventListener("OPEN_COMPARE_DIALOG", handler);
@@ -494,14 +502,14 @@ const COLOR = {
   },
 };
 
-export default function Wrapper(): React.ReactNode {
+export default function Wrapper({ initialIds }: CompareDialogProps): React.ReactNode {
   return (
     <Analytics>
       <ErrorBoundary topOfViewport>
         <Portal>
           <Alerts>
             <ThemeProvider theme={createAccentedTheme(COLOR)}>
-              <CompareDialog />
+              <CompareDialog initialIds={initialIds} />
             </ThemeProvider>
           </Alerts>
         </Portal>
