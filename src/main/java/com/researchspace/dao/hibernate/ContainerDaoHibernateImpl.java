@@ -230,13 +230,17 @@ public class ContainerDaoHibernateImpl extends InventoryDaoHibernate<Container, 
               .getCurrentSession()
               .createQuery(
                   "select r.id, r.editInfo.name, o.username, r.editInfo.creationDate,"
-                      + " r.editInfo.modificationDate, l.coordY, l.coordX, l.id "
+                      + " r.editInfo.modificationDate, l.coordY, l.coordX, l.id,"
+                      + " r.editInfo.modificationDateMillis "
                       + CONTENT_ROW_QUERIES.get(type)
                       + " where l.container.id = :containerId",
                   Object[].class)
               .setParameter("containerId", containerId)
               .list();
       for (Object[] t : tuples) {
+        // the modificationDate column has no milliseconds; a loaded EditInfo takes them from
+        // modificationDateMillis, so sort by that when it is set
+        Date modificationDate = t[8] == null ? (Date) t[4] : new Date((Long) t[8]);
         rows.add(
             new ContainerContentRow(
                 type,
@@ -244,7 +248,7 @@ public class ContainerDaoHibernateImpl extends InventoryDaoHibernate<Container, 
                 (String) t[1],
                 (String) t[2],
                 (Date) t[3],
-                (Date) t[4],
+                modificationDate,
                 (Integer) t[5],
                 (Integer) t[6],
                 (Long) t[7]));
