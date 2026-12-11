@@ -176,6 +176,20 @@ public class ContainerDaoHibernateImpl extends InventoryDaoHibernate<Container, 
   }
 
   @Override
+  public Long lockWorkbenchForUser(User user) {
+    // native and scalar so no entity, and none of its eager associations, is read before the lock
+    return (Long)
+        sessionFactory
+            .getCurrentSession()
+            .createNativeQuery(
+                "select id as containerId from Container where owner_id=:userId"
+                    + " and containerType = 'WORKBENCH' for update")
+            .addScalar("containerId", StandardBasicTypes.LONG)
+            .setParameter("userId", user.getId())
+            .uniqueResult();
+  }
+
+  @Override
   public List<Container> getAllUsingImage(FileProperty fileProperty) {
     return sessionFactory
         .getCurrentSession()
