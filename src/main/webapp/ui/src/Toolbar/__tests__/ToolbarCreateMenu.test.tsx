@@ -4,6 +4,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { runLegacyScript } from "@/__tests__/helpers/runLegacyScript";
 import { server } from "@/__tests__/mswServer";
 import CreateMenu from "../ToolbarCreateMenu";
 
@@ -15,15 +16,6 @@ type LegacyGlobals = typeof globalThis & {
 };
 
 const legacy = globalThis as LegacyGlobals;
-
-/**
- * Runs a legacy script in this test's global scope. The vmForks pool gives each test file its own
- * realm, so node:vm's runInThisContext would run it where jsdom's window does not exist.
- */
-function runLegacyScript(source: string, globalNames: string[] = []) {
-  const exportGlobals = globalNames.map((name) => `globalThis.${name} = ${name};`).join("\n");
-  new Function(`${source}\n${exportGlobals}`)();
-}
 
 /** The hidden inputs a workspace listing renders for the folder being viewed. */
 function showListing(permissions: { createRecord: boolean; createFolder: boolean; isNotebook: boolean }) {
@@ -50,7 +42,6 @@ describe("CreateMenu", () => {
         workspace.indexOf("function configurePermittedActions"),
         workspace.indexOf("// Open a specific folder."),
       ),
-      ["configurePermittedActions"],
     );
   });
 
@@ -72,6 +63,30 @@ describe("CreateMenu", () => {
 
     expect(screen.getByRole("menuitem", { name: "common:toolbar.notebook" })).toBeVisible();
     expect(screen.queryByRole("menuitem", { name: "common:toolbar.newEntry" })).not.toBeInTheDocument();
+  });
+
+  it("hides form shortcuts that arrive after the listing changed to one that forbids them", async () => {
+    const user = userEvent.setup();
+    let respond: () => void = () => {};
+    server.use(
+      http.get("*/workspace/ajax/createMenuEntries", async () => {
+        await new Promise<void>((resolve) => {
+          respond = resolve;
+        });
+        return HttpResponse.json({ data: [{ id: 1, name: "Experiment", iconURL: "/icon.png" }] });
+      }),
+    );
+    showListing({ createRecord: true, createFolder: true, isNotebook: false });
+    render(<CreateMenu />);
+    await user.click(screen.getByRole("button", { name: "common:toolbar.createRecord" }));
+
+    showListing({ createRecord: false, createFolder: true, isNotebook: false });
+    legacy.configurePermittedActions();
+    respond();
+
+    // Hidden entries have no accessible name, so find them by text.
+    expect(await screen.findByText("Experiment")).not.toBeVisible();
+    expect(screen.getByText("common:toolbar.fromForm")).not.toBeVisible();
   });
 
   it("hides Create when the Templates filter leaves a notebook with nothing to create", () => {
