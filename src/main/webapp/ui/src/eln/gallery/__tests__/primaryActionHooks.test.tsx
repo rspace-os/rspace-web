@@ -1,5 +1,7 @@
-import { renderHook } from "@testing-library/react";
+import { renderHook, waitFor } from "@testing-library/react";
+import { HttpResponse, http } from "msw";
 import { beforeEach, describe, expect, test } from "vitest";
+import { server } from "@/__tests__/mswServer";
 import {
   deploymentPropertyQueryClient,
   deploymentPropertyQueryKeys,
@@ -85,5 +87,39 @@ describe("usePrimaryAction", () => {
     const action = primaryActionFor(pinnedVersionOf(dna()));
 
     expect(action.isError).toBe(true);
+  });
+});
+
+describe("usePrimaryAction with a cold extension cache", () => {
+  /*
+   * Each editor's extensions are fetched only when its own deployment flag is on, so swapping the
+   * flags would hide the enabled editor and fetch the disabled one's extensions.
+   */
+  test.each([
+    { enabledFlag: "collabora.wopi.enabled", tag: "collabora", url: "/collaboraOnline/GL42/edit" },
+    { enabledFlag: "msoffice.wopi.enabled", tag: "officeonline", url: "/officeOnline/GL42/view" },
+  ] as const)("$enabledFlag alone fetches only its editor's extensions", async ({ enabledFlag, tag, url }) => {
+    for (const name of ["collabora.wopi.enabled", "msoffice.wopi.enabled"]) {
+      deploymentPropertyQueryClient.setQueryData(deploymentPropertyQueryKeys.property(name), name === enabledFlag);
+    }
+    deploymentPropertyQueryClient.setQueryData(deploymentPropertyQueryKeys.property("aspose.enabled"), false);
+    deploymentPropertyQueryClient.removeQueries({ queryKey: wopiSupportedExtsQueryKeys.collabora });
+    deploymentPropertyQueryClient.removeQueries({ queryKey: wopiSupportedExtsQueryKeys.officeOnline });
+    const calls = { collabora: 0, officeonline: 0 };
+    server.use(
+      http.get("/collaboraOnline/supportedExts", () => {
+        calls.collabora++;
+        return HttpResponse.json({ docx: {} });
+      }),
+      http.get("/officeOnline/supportedExts", () => {
+        calls.officeonline++;
+        return HttpResponse.json({ docx: {} });
+      }),
+    );
+
+    const { result } = renderHook(() => usePrimaryAction());
+
+    await waitFor(() => expect(result.current(docx()).orElseGet(() => ({ tag: "none" }))).toEqual({ tag, url }));
+    expect(calls).toEqual({ collabora: tag === "collabora" ? 1 : 0, officeonline: tag === "officeonline" ? 1 : 0 });
   });
 });
