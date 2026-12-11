@@ -280,6 +280,17 @@ export function ShareDialog({ open, onClose, globalIds, names, isSnippet = false
     return shareOptions.filter((option) => option.optionType !== "USER" || option.id !== currentUser.value.id);
   }, [shareOptions, currentUser]);
 
+  // Current shares can render before the groups load; location changes need the group's folder.
+  const groupSharedFolderIds = React.useMemo(() => {
+    const folderIds = new Map<number, number>();
+    for (const option of shareOptions) {
+      if (option.optionType !== "GROUP") continue;
+      const sharedFolderId = getGroupFolderId(option, isSnippet);
+      if (sharedFolderId) folderIds.set(option.id, sharedFolderId);
+    }
+    return folderIds;
+  }, [shareOptions, isSnippet]);
+
   // Compute share options with disabled state based on current shares and new shares
   const shareOptionsWithState: ShareOptionWithState[] = React.useMemo(() => {
     interface ShareIdentifier {
@@ -754,12 +765,9 @@ export function ShareDialog({ open, onClose, globalIds, names, isSnippet = false
                                             <Button
                                               size="small"
                                               sx={{ ml: 1 }}
+                                              disabled={!groupSharedFolderIds.has(share.recipientId)}
                                               onClick={() => {
-                                                const groups = shareOptions.filter((opt) => opt.optionType === "GROUP");
-                                                const group = groups.find((g) => g.id === share.recipientId);
-                                                const sharedFolderId = group
-                                                  ? getGroupFolderId(group, isSnippet)
-                                                  : null;
+                                                const sharedFolderId = groupSharedFolderIds.get(share.recipientId);
                                                 if (sharedFolderId) {
                                                   setSelectedShareForFolderChange({
                                                     shareId: share.shareId.toString(),
