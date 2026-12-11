@@ -134,6 +134,7 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.Date;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
@@ -821,13 +822,17 @@ public class ExportImportManagerTestIT extends RealTransactionSpringTestBase {
         () -> {
           sessionFactory.getCurrentSession().flush();
           sessionFactory.getCurrentSession().clear();
+          Map<String, BaseRecord> persistedByName = new HashMap<>();
           for (BaseRecord imported : report.getImportedRecords()) {
             BaseRecord persisted = recordMgr.get(imported.getId());
-            assertEquals(
-                persisted.hasType(RecordType.TEMPLATE) ? templateFolderId : rootFolderId,
-                persisted.getParent().getId(),
-                "Persisted parent of " + persisted.getName());
+            persistedByName.put(persisted.getName(), persisted);
           }
+          BaseRecord importedTemplate = persistedByName.get(template.getName());
+          assertTrue(importedTemplate.hasType(RecordType.TEMPLATE));
+          assertEquals(templateFolderId, importedTemplate.getParent().getId());
+          BaseRecord importedDoc = persistedByName.get(doc.getName());
+          assertFalse(importedDoc.hasType(RecordType.TEMPLATE));
+          assertEquals(rootFolderId, importedDoc.getParent().getId());
         });
   }
 
