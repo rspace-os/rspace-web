@@ -1378,6 +1378,10 @@ public class RecordManagerImpl implements RecordManager {
     for (Field field : source.getFields()) {
       if (field.isTextField()) {
         ids.addAll(updater.findLiveLinkedDocumentIds(field.getFieldData()));
+        // notebook entries show autosaved content when there is some; the document view, saved
+        if (field.getTempField() != null) {
+          ids.addAll(updater.findLiveLinkedDocumentIds(field.getTempField().getFieldData()));
+        }
       }
     }
     if (ids.isEmpty()) {
