@@ -16,7 +16,7 @@ import AppBar from "../../../components/AppBar";
 import SidebarToggle from "../../../components/AppBar/SidebarToggle";
 import { Dialog } from "../../../components/DialogBoundary";
 import ValidatingSubmitButton from "../../../components/ValidatingSubmitButton";
-import useUiPreference, { PREFERENCES } from "../../../hooks/api/useUiPreference";
+import useUiPreference, { PREFERENCES, UiPreferences } from "../../../hooks/api/useUiPreference";
 import useViewportDimensions from "../../../hooks/browser/useViewportDimensions";
 import { DisableDragAndDropByDefault } from "../../../hooks/ui/useFileImportDragAndDrop";
 import Result from "../../../util/result";
@@ -272,13 +272,15 @@ export default function Wrapper({
       <FilestoreLoginProvider>
         <GallerySelection onlyAllowSingleSelection={onlyAllowSingleSelection}>
           <DisableDragAndDropByDefault>
-            <Picker
-              open={open}
-              onClose={onClose}
-              onSubmit={onSubmit}
-              validateSelection={validateSelection}
-              onlySection={onlySection}
-            />
+            <UiPreferences>
+              <Picker
+                open={open}
+                onClose={onClose}
+                onSubmit={onSubmit}
+                validateSelection={validateSelection}
+                onlySection={onlySection}
+              />
+            </UiPreferences>
           </DisableDragAndDropByDefault>
         </GallerySelection>
       </FilestoreLoginProvider>
