@@ -18,8 +18,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/modules/common/ui/too
 import { userInitials } from "@/modules/common/ui/user-badge";
 import { cn } from "@/modules/common/utils/cn";
 import type { AccessRow, AccessRowStatus } from "./accessRows";
-import type { ResourceGrantee } from "./domain";
-import type { ResourceAccessRole } from "./ResourceAccessEditor";
+import type { ResourceAccessRole, ResourceGrantee } from "./domain";
 
 /**
  * The staged-change marker, left of the identity. Colour carries it at a glance; the title and the
