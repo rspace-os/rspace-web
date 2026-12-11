@@ -83,9 +83,10 @@ defined in the JSP headers to preload the Vite-built TinyMCE helper and plugin
 entrypoints before TinyMCE initialises.
 
 In production, `StaticAssetCacheControlFilter` serves everything under
-`/ui/dist/chunks/` and `/ui/dist/assets/`, the manifest's `isEntry` files and
-their source maps with `Cache-Control: public, max-age=31536000, immutable`, and
-`.vite/manifest.json` with `no-cache`. The header goes only on 2xx and 304
+`/ui/dist/chunks/` and `/ui/dist/assets/` and the manifest's `isEntry` files
+with `Cache-Control: public, max-age=31536000, immutable`, and
+`.vite/manifest.json` and all `.map` files with `no-cache` (a map keeps its
+asset's hashed name even when only its line mappings change). The header goes only on 2xx and 304
 responses, never on errors for those paths. Keep `[hash]` in the `entryFileNames`,
 `chunkFileNames` and `assetFileNames` patterns in `vite.config.ts`, and only emit
 unhashed files (such as `legacyMessages.*.js` or `tinymce/`) outside `chunks/`

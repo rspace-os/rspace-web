@@ -42,6 +42,7 @@ class StaticAssetCacheControlFilterTest {
     write(dist.resolve("gallery-AbC12xyZ.js"));
     write(dist.resolve("gallery-AbC12xyZ.js.map"));
     write(dist.resolve("chunks/x-1.js"));
+    write(dist.resolve("chunks/x-1.js.map"));
     write(dist.resolve("assets/a-1.css"));
     write(dist.resolve("legacyMessages.en.js"));
     Files.createDirectories(dist.resolve(".vite"));
@@ -64,8 +65,9 @@ class StaticAssetCacheControlFilterTest {
   }
 
   @Test
-  void sourceMapOfEntryGetsImmutable() throws Exception {
-    assertEquals(IMMUTABLE, cacheControlFor("/ui/dist/gallery-AbC12xyZ.js.map"));
+  void sourceMapsAreRevalidated() throws Exception {
+    assertEquals("no-cache", cacheControlFor("/ui/dist/gallery-AbC12xyZ.js.map"));
+    assertEquals("no-cache", cacheControlFor("/ui/dist/chunks/x-1.js.map"));
   }
 
   @Test
