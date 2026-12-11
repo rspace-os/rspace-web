@@ -81,7 +81,8 @@ public class ContentInitializerForDevRunManager extends AbstractContentInitializ
 
   /**
    * When true, startup creates each missing shared form and sample template that the production and
-   * run examples need. User seeding after startup only reads them.
+   * run examples need. Once that succeeds, user seeding only reads them; if it was skipped or
+   * failed, the first users seeded create them.
    */
   public void setAddProductionBuiltIns(boolean addProductionBuiltIns) {
     this.addProductionBuiltIns = addProductionBuiltIns;

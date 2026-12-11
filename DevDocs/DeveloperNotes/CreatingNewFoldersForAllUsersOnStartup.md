@@ -179,17 +179,23 @@ customers get. Set `rs.dev.seedData=true` in `deployments/dev/deployment.propert
 `ContentInitializerForDevRunManager` under `prod` instead. AWS instances deployed from a branch also run `prod`.
 
 With `rs.dev.seedData=true`, new users get dev example content. At startup, `SampleTemplateAppInitialiser` creates
-each missing shared form and sample template by name before the server accepts user requests. Two users who log in for
-the first time at the same moment therefore never create a shared form or template. The production built-in forms come
-first. RSpace reuses an existing `Experiment` form, and a missing one becomes the production form. Users seeded at
-startup before `SampleTemplateAppInitialiser` runs create the forms as `run` does. Users seeded after startup only read
-them. These are the forms and templates:
+each missing shared form and sample template by name before the server accepts user requests. When that succeeds, two
+users seeded at the same moment never create a shared form or template. The production built-in forms come first.
+RSpace reuses an existing `Experiment` form, and a missing one becomes the production form. Users seeded at startup
+before `SampleTemplateAppInitialiser` runs create the forms as `run` does. Users seeded after startup only read them.
+These are the forms and templates:
 
 - Forms: Basic Document, Experiment, Selenium, Lab Protocol, rtPCR and ELISA.
 - Sample templates: Sample, Complex Sample Template, ComplexTemplate2, Antibody, Bacteria, FFPE tissue and Synthetic Wax.
 
 The startup check counts a template only when the default templates owner owns it. A personal template that the startup
 sysadmin can see doesn't stop RSpace creating the shared copy.
+
+If startup creation fails, `SampleTemplateAppInitialiser` logs the exception with its stack trace, and all of its work
+is rolled back, including the default sample templates. A database error there usually stops the server from starting.
+If startup creation is skipped (`startup.skip.inventory.template.creation`, set only by the `prod` test configuration)
+or fails without stopping the server, the first users seeded create the forms and templates. Users seeded at the same
+moment then each create them, which can leave duplicates, or fail and have their seeding retried at their next login.
 
 The flag doesn't change how `run` looks up templates. With the flag off or under `run`, two users who log in for the
 first time at the same moment, on a database with no forms and no startup seeding, each create the forms. This happened
