@@ -128,6 +128,10 @@ public class ArgosDMPProvider {
         restTemplate
             .exchange(uri, HttpMethod.POST, new HttpEntity<>(query, headers()), JsonNode.class)
             .getBody();
+    // A real zero-match query still sends "items": []; anything else is a failed fetch.
+    if (response == null || !response.path("items").isArray()) {
+      throw new RestClientException("Argos returned no plan listing");
+    }
 
     List<ArgosDMPListing> listings = new ArrayList<>();
     for (JsonNode item : elements(response, "items")) {
@@ -141,7 +145,7 @@ public class ArgosDMPProvider {
     }
     DataTableData<ArgosDMPListing> result = new DataTableData<>();
     result.setData(listings);
-    result.setTotalCount(response == null ? 0 : response.path("count").asInt(listings.size()));
+    result.setTotalCount(response.path("count").asInt(listings.size()));
     return result;
   }
 

@@ -55,6 +55,8 @@ class ArgosDMPProviderApiTest {
   private record Request(String method, String uri, String tenant, String body) {}
 
   private final List<Request> requests = new ArrayList<>();
+  // Replaces the query fixture when set; an empty string sends 204 No Content.
+  private String queryResponse;
   private HttpServer server;
   private ArgosDMPProvider provider;
 
@@ -88,7 +90,15 @@ class ArgosDMPProviderApiTest {
     byte[] response = "{\"error\":\"not found\"}".getBytes(StandardCharsets.UTF_8);
     int status = 404;
     if ("POST".equals(method) && path.equals("/api/plan/public/query")) {
-      response = Files.readAllBytes(FIXTURES.resolve("public-plan-query.json"));
+      if ("".equals(queryResponse)) {
+        exchange.sendResponseHeaders(204, -1);
+        exchange.close();
+        return;
+      }
+      response =
+          queryResponse == null
+              ? Files.readAllBytes(FIXTURES.resolve("public-plan-query.json"))
+              : queryResponse.getBytes(StandardCharsets.UTF_8);
       status = 200;
     } else if ("GET".equals(method) && path.equals("/api/plan/public/" + PLAN_ID)) {
       response = Files.readAllBytes(FIXTURES.resolve("public-plan.json"));
@@ -149,6 +159,24 @@ class ArgosDMPProviderApiTest {
     assertNull(noReferences.grant);
     assertEquals(0, noReferences.createdAt);
     assertFalse(new ObjectMapper().readTree(requests.get(0).body()).has("like"));
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"", "{}", "{\"items\":{},\"count\":0}"})
+  void listPlansRejectsAResponseWithoutAnItemsList(String body) {
+    queryResponse = body;
+
+    assertThrows(RestClientException.class, () -> provider.listPlans(10, 0, null));
+  }
+
+  @Test
+  void listPlansReturnsNoPlansForAnEmptyItemsList() {
+    queryResponse = "{\"items\":[],\"count\":0}";
+
+    DataTableData<ArgosDMPListing> plans = provider.listPlans(10, 0, null);
+
+    assertThat(plans.getData()).isEmpty();
+    assertEquals(0, plans.getTotalCount());
   }
 
   @Test
