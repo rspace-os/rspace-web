@@ -22,7 +22,10 @@ import org.junit.jupiter.api.Test;
  * JavaScript inside HTML.
  *
  * <p>A second scan rejects EL method results and {@code escapeXml="false"} in script blocks, since
- * both can write data with no escaping (see {@link #noScriptBlockWritesUnescapedOutput()}).
+ * both can write data with no escaping (see {@link #noScriptBlockWritesUnescapedOutput()}). The one
+ * call it accepts is {@code f:escapeJavaScript} on a plain value, written as a whole JavaScript
+ * string literal such as {@code '${f:escapeJavaScript(x)}'}: it escapes quotes, backslashes, line
+ * breaks and {@code /}, so the value cannot end the string or the script block.
  *
  * <p>Both scans only see the direct form inside {@code <script>} bodies. A value copied first with
  * {@code <c:set>}, or written into an event-handler attribute or a {@code javascript:} URL, gets
@@ -41,6 +44,8 @@ class JspScriptRequestValueScanTest {
       Pattern.compile(
           "escapeXml\\s*=\\s*[\"']false[\"']|\\$\\{[^}]*\\w\\s*\\(", Pattern.CASE_INSENSITIVE);
   private static final Pattern COMMENTS = Pattern.compile("<%--.*?--%>", Pattern.DOTALL);
+  private static final Pattern QUOTED_JAVASCRIPT_ESCAPE =
+      Pattern.compile("([\"'])\\$\\{\\s*f:escapeJavaScript\\s*\\([^(){}]*\\)\\s*}\\1");
 
   @Test
   void noScriptBlockWritesARequestValueAsItIs() throws IOException {
@@ -69,6 +74,17 @@ class JspScriptRequestValueScanTest {
             + "<c:out value=\"${html}\" escapeXml=\"false\"/>";
     assertThat(matchesInScripts(jsp, UNESCAPED_OUTPUT))
         .containsExactly("escapeXml='false'", "${cfg.toJson(");
+  }
+
+  @Test
+  void scanAcceptsOnlyAQuotedJavaScriptEscapeOfAPlainValue() {
+    String jsp =
+        "<script>var ok = '${f:escapeJavaScript(a.b)}'; var ok2 = \"${f:escapeJavaScript(x)}\";"
+            + " var bare = ${f:escapeJavaScript(x)}; var call = '${f:escapeJavaScript(cfg.toJson())}';"
+            + " var other = '${f:unescapeXml(x)}';</script>";
+    assertThat(matchesInScripts(jsp, UNESCAPED_OUTPUT))
+        .containsExactly(
+            "${f:escapeJavaScript(", "${f:escapeJavaScript(cfg.toJson(", "${f:unescapeXml(");
   }
 
   @Test
@@ -102,7 +118,8 @@ class JspScriptRequestValueScanTest {
     List<String> found = new ArrayList<>();
     Matcher script = SCRIPT_BLOCK.matcher(COMMENTS.matcher(jsp).replaceAll(""));
     while (script.find()) {
-      Matcher value = pattern.matcher(script.group(1));
+      String body = QUOTED_JAVASCRIPT_ESCAPE.matcher(script.group(1)).replaceAll("$1$1");
+      Matcher value = pattern.matcher(body);
       while (value.find()) {
         found.add(value.group());
       }
