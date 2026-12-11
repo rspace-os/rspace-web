@@ -75,6 +75,9 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.http.MediaType;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.multipart.MultipartFile;
 
 /**
@@ -116,6 +119,7 @@ public class ExportImportImpl extends AbstractExporter implements ExportImport {
   private @Autowired ApplicationEventPublisher publisher;
   private @Autowired ArchiveExportPlanner archivePlanner;
   private @Autowired StoichiometryImportRevisionFixupManager stoichiometryRevisionFixupManager;
+  private @Autowired PlatformTransactionManager transactionManager;
 
   public Future<ExportEcatDocumentResult> asyncExportAllUserRecordsToPdf(
       User toExport, ExportToFileConfig config, User exporter) throws IOException {
@@ -206,7 +210,12 @@ public class ExportImportImpl extends AbstractExporter implements ExportImport {
             : messageSource.getMessage(
                 "workspace.export.failureMessage",
                 new String[] {StringEscapeUtils.escapeHtml4(exportName), escapedDetail});
-    commMgr.systemNotify(NotificationType.PROCESS_COMPLETED, msg, u.getUsername(), true);
+    // commit on its own: an API export's batch step rolls back its transaction when it fails
+    TransactionTemplate notificationTx = new TransactionTemplate(transactionManager);
+    notificationTx.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+    notificationTx.executeWithoutResult(
+        status ->
+            commMgr.systemNotify(NotificationType.PROCESS_COMPLETED, msg, u.getUsername(), true));
   }
 
   /** Runs asynchronously */
