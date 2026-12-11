@@ -192,7 +192,7 @@ public class JournalController extends BaseController {
     journalEntry.setCanSign(canSign);
     if (!publicView) {
       journalEntry.setLinkedDocumentNames(
-          recordManager.getCurrentNamesOfLinkedDocuments(doc, user));
+          recordManager.getCurrentNamesOfLinkedDocuments(doc, user, true));
     }
 
     return journalEntry;

@@ -797,4 +797,36 @@ public class SDocController2IT extends RealTransactionSpringTestBase {
             .getFieldData();
     assertThat(savedField).contains(savedName).doesNotContain("target new title");
   }
+
+  @Test
+  public void openDocumentSendsAReaderNoNamesOfLinksOnlyInTheAuthorsDraft() throws Exception {
+    setUpLoginAsPIUserAndCreateADocument();
+    User reader = createAndSaveUser(getRandomName(10));
+    initUser(reader);
+    Group group = createGroupForUsersWithDefaultPi(piUser, reader);
+    ShareConfigElement readOnly = new ShareConfigElement(group.getId(), "read");
+    StructuredDocument target = createBasicDocumentInRootFolderWithText(piUser, "t");
+    sharingMgr.shareRecord(piUser, target.getId(), new ShareConfigElement[] {readOnly});
+    StructuredDocument source = createBasicDocumentInRootFolderWithText(piUser, "saved text");
+    sharingMgr.shareRecord(piUser, source.getId(), new ShareConfigElement[] {readOnly});
+    recordMgr.saveTemporaryDocument(
+        source.getFields().get(0),
+        piUser,
+        richTextUpdater.generateURLStringForInternalLink(target));
+    recordMgr.renameRecord("target new title", target.getId(), piUser);
+
+    logoutCurrUserAndLoginAs(reader.getUsername(), TESTPASSWD);
+    ModelAndView result =
+        controller.openDocument(
+            source.getId(),
+            "",
+            false,
+            false,
+            null,
+            modelTss,
+            mockHttpSession,
+            new MockPrincipal(reader.getUsername()));
+
+    assertEquals("{}", result.getModelMap().getAttribute("linkedDocumentNames"));
+  }
 }

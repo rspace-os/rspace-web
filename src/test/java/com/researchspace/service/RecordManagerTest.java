@@ -2013,23 +2013,42 @@ public class RecordManagerTest extends SpringTransactionalTest {
 
     assertEquals(
         Map.of(target.getGlobalIdentifier(), "target new title"),
-        recordMgr.getCurrentNamesOfLinkedDocuments(source, user));
+        recordMgr.getCurrentNamesOfLinkedDocuments(source, user, false));
 
     source.setSigned(true);
-    assertTrue(recordMgr.getCurrentNamesOfLinkedDocuments(source, user).isEmpty());
+    assertTrue(recordMgr.getCurrentNamesOfLinkedDocuments(source, user, false).isEmpty());
   }
 
   @Test
-  public void currentNamesOfLinkedDocumentsIncludeLinksOnlyInAutosavedContent() {
-    StructuredDocument target = createBasicDocumentInRootFolderWithText(user, "t");
-    StructuredDocument source = createBasicDocumentInRootFolderWithText(user, "no links yet");
+  public void currentNamesOfLinksOnlyInAutosavedContentGoOnlyToViewersShownThatContent() {
+    User pi = createAndSaveAPi();
+    User reader = createAndSaveRandomUser();
+    User editor = createAndSaveRandomUser();
+    initialiseContentWithEmptyContent(pi, reader, editor);
+    Group group = createGroup("anyGroup", pi);
+    addUsersToGroup(pi, group, reader, editor);
+    logoutAndLoginAs(pi);
+    StructuredDocument target = createBasicDocumentInRootFolderWithText(pi, "t");
+    shareRecordWithUser(pi, target, reader);
+    shareRecordWithUser(pi, target, editor);
+    StructuredDocument source = createBasicDocumentInRootFolderWithText(pi, "no links yet");
+    shareRecordWithUser(pi, source, reader);
+    shareRecordWithUserForEdit(pi, source, editor);
     recordMgr.saveTemporaryDocument(
-        source.getFields().get(0), user, richTextUpdater.generateURLStringForInternalLink(target));
-    recordMgr.renameRecord("target new title", target.getId(), user);
+        source.getFields().get(0), pi, richTextUpdater.generateURLStringForInternalLink(target));
+    recordMgr.renameRecord("target new title", target.getId(), pi);
+    Map<String, String> draftNames = Map.of(target.getGlobalIdentifier(), "target new title");
 
-    StructuredDocument reloaded = recordMgr.getRecordWithFields(source.getId(), user).asStrucDoc();
-    assertEquals(
-        Map.of(target.getGlobalIdentifier(), "target new title"),
-        recordMgr.getCurrentNamesOfLinkedDocuments(reloaded, user));
+    logoutAndLoginAs(editor);
+    StructuredDocument forEditor =
+        recordMgr.getRecordWithFields(source.getId(), editor).asStrucDoc();
+    assertEquals(draftNames, recordMgr.getCurrentNamesOfLinkedDocuments(forEditor, editor, false));
+
+    logoutAndLoginAs(reader);
+    StructuredDocument forReader =
+        recordMgr.getRecordWithFields(source.getId(), reader).asStrucDoc();
+    // the document page shows a reader only the saved text; a notebook entry shows the draft
+    assertTrue(recordMgr.getCurrentNamesOfLinkedDocuments(forReader, reader, false).isEmpty());
+    assertEquals(draftNames, recordMgr.getCurrentNamesOfLinkedDocuments(forReader, reader, true));
   }
 }
