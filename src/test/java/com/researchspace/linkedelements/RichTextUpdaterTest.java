@@ -610,6 +610,40 @@ public class RichTextUpdaterTest extends SpringTransactionalTest {
   }
 
   @Test
+  public void changeAttachmentDataSkipsBoxVersionSpan() {
+    String boxHref = "https://app.box.com/s/abc";
+    String boxSpan =
+        "<span class=\"boxVersion\" data-versionid=\"7\" data-versionnumber=\"2\">V2</span>";
+    String boxDiv =
+        "<div class=\"externalAttachmentDiv boxVersionLink mceNonEditable\"><p"
+            + " class=\"attachmentP\"><a class=\"attachmentLinked\" id=\"attachOnText_box-1\""
+            + " data-externalfilestore=\"box\" href=\""
+            + boxHref
+            + "\" target=\"_blank\">x.txt "
+            + boxSpan
+            + "</a></p></div>";
+    String internalDiv =
+        "<div class=\"attachmentDiv\"><p class=\"attachmentP\"><a id=\"attachOnText_45123\""
+            + " class=\"attachmentLinked\" href=\"internal.txt\">internal.txt</a></p></div>";
+    Field field = FieldTestUtils.createTextField();
+    field.setData(boxDiv + internalDiv);
+    Map<String, String> attrs = new HashMap<>();
+    attrs.put("href", "internal.txt");
+
+    Field updated =
+        updater.changeDataForImportedField(
+            field, 70123L, attrs, FieldParserConstants.ATTACHMENT_CLASSNAME, 0);
+
+    Document doc = Jsoup.parse(updated.getFieldData());
+    Element box = doc.selectFirst("a[data-externalfilestore]");
+    assertEquals(boxHref, box.attr("href"));
+    assertEquals(Jsoup.parse(boxSpan).selectFirst("span").outerHtml(), box.child(0).outerHtml());
+    Element internal = doc.selectFirst("a.attachmentLinked:not([data-externalfilestore])");
+    assertEquals("/Streamfile/70123/internal.txt", internal.attr("href"));
+    assertEquals("attachOnText_70123", internal.id());
+  }
+
+  @Test
   public void changeMediaData() throws IOException {
     String oldmedia = readHtml("videoAudio.html");
     Field field = FieldTestUtils.createTextField();

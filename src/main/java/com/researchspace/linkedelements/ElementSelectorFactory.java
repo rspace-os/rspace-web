@@ -38,9 +38,7 @@ class ElementSelectorFactory {
   ElementSelector mathSelector =
       doc -> doc.select("." + MATH_CLASSNAME).select("[" + DATA_MATHID + "]");
   static final ElementSelector internalAttachmentSelector =
-      doc ->
-          doc.select("." + ATTACHMENT_CLASSNAME)
-              .select(":not([" + EXTERNALFILESTORELINK_KEY + "])");
+      doc -> doc.select("." + ATTACHMENT_CLASSNAME + ":not([" + EXTERNALFILESTORELINK_KEY + "])");
 
   ElementSelectorFactory() {
     initCssSelectors();
