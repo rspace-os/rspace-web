@@ -1618,6 +1618,7 @@ export function useGalleryListing({
 
   async function getGalleryFiles(p: ReadonlyArray<GalleryFile>, s: GallerySection): Promise<void> {
     listingRequest.current++;
+    setRefreshing(false);
     setErrorState(false);
     if (s === "NetworkFiles" && p.length === 0) {
       return getFilestores();
@@ -1753,8 +1754,8 @@ export function useGalleryListing({
         // (or moved/deleted) items appear without the user navigating away and back.
         return getRemoteFiles(pa, { isRefresh: true });
       }
-      // A section, folder or search change after this refresh began makes its response stale.
-      const request = listingRequest.current;
+      // A navigation or a newer refresh after this refresh began makes its response stale.
+      const request = ++listingRequest.current;
       const superseded = () => request !== listingRequest.current;
       try {
         const token = await getToken();
@@ -1845,7 +1846,8 @@ export function useGalleryListing({
           }),
         );
       } finally {
-        setRefreshing(false);
+        // a newer refresh still in flight keeps the indicator
+        if (!superseded()) setRefreshing(false);
       }
     },
     selectedSection: section,
