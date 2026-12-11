@@ -149,20 +149,32 @@ describe("Sidebar", () => {
     });
   });
 
-  test("A failed chemistry conversion still refreshes the listing, without the upload analytics event", async () => {
-    // The backend stores the file before converting it, so it is in the folder despite the HTTP 500.
-    mockAxios.onPost("/").reply(500, {
-      status: "INTERNAL_SERVER_ERROR",
-      httpCode: 500,
-      internalCode: 50001,
-      message: "Chemistry service couldn't convert the chemical.",
-      messageCode: null,
-      errors: [""],
-      data: null,
-    });
-    onTestFinished(silenceConsole(["error"], ["Request failed with status code 500"]));
+  test("A failed chemistry conversion refreshes the listing and closes the menu once every upload settles, without the upload analytics event", async () => {
     const refreshListing = vi.fn(() => Promise.resolve());
     const trackEvent = vi.fn();
+    let refreshedBeforeSiblingSaved: boolean | undefined;
+    mockAxios.onPost("/").reply(async ({ data }) => {
+      const file = (data as FormData).get("file") as File;
+      if (file.name === "bad.mol") {
+        // The backend stores the file before converting it, so it is in the folder despite the HTTP 500.
+        return [
+          500,
+          {
+            status: "INTERNAL_SERVER_ERROR",
+            httpCode: 500,
+            internalCode: 50001,
+            message: "Chemistry service couldn't convert the chemical.",
+            messageCode: null,
+            errors: [""],
+            data: null,
+          },
+        ];
+      }
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      refreshedBeforeSiblingSaved = refreshListing.mock.calls.length > 0;
+      return [201, {}];
+    });
+    onTestFinished(silenceConsole(["error"], ["Request failed with status code 500"]));
     // The input's accept="*" is not a MIME pattern user-event understands, so it would drop the file.
     const user = userEvent.setup({ applyAccept: false });
     render(<DefaultSidebar refreshListing={refreshListing} trackEvent={trackEvent} />);
@@ -171,11 +183,21 @@ describe("Sidebar", () => {
     await screen.findByRole("menuitem", { name: "gallery:sidebar.uploadFiles" });
     const input = document.querySelector<HTMLInputElement>('input[type="file"]');
     if (!input) throw new Error("Upload input not found");
-    await user.upload(input, new File(["not a molfile"], "bad.mol", { type: "chemical/x-mdl-molfile" }));
+    await user.upload(input, [
+      new File(["not a molfile"], "bad.mol", { type: "chemical/x-mdl-molfile" }),
+      new File(["image"], "slow.png", { type: "image/png" }),
+    ]);
 
     expect(await screen.findByText("Chemistry service couldn't convert the chemical.")).toBeInTheDocument();
     await waitFor(() => {
       expect(refreshListing).toHaveBeenCalledTimes(1);
+    });
+    await waitFor(() => {
+      expect(refreshedBeforeSiblingSaved).toBeDefined();
+    });
+    expect(refreshedBeforeSiblingSaved).toBe(false);
+    await waitFor(() => {
+      expect(screen.queryByRole("menuitem", { name: "gallery:sidebar.uploadFiles" })).not.toBeInTheDocument();
     });
     expect(trackEvent).not.toHaveBeenCalledWith("user:uploaded:file:gallery");
   });
