@@ -35,6 +35,7 @@ import java.util.stream.IntStream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.dao.DataAccessException;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.web.WebAppConfiguration;
@@ -431,9 +432,13 @@ public class FormsApiControllerMVCIT extends API_MVC_TestBase {
                     apiKeyAnyUser, "/forms/" + returnedApiForm.getId(), anyUser, formPost))
             .andReturn();
     formPost.setName(formName);
-    assertInstanceOf(IllegalStateException.class, staleEdit.getResolvedException());
-    assertEquals(
-        "Cannot edit this form: CAN_NEVER_EDIT", staleEdit.getResolvedException().getMessage());
+    assertEquals(HttpStatus.CONFLICT.value(), staleEdit.getResponse().getStatus());
+    assertThat(staleEdit.getResponse().getContentAsString())
+        .contains(
+            "Form "
+                + returnedApiForm.getId()
+                + " has been replaced by a newer version. Get the current version and edit that"
+                + " instead.");
     ApiForm v0AfterStaleEdit = getForm(returnedApiForm.getId());
     assertEquals(returnedApiForm.getName(), v0AfterStaleEdit.getName());
     assertThat(v0AfterStaleEdit.getFields()).hasSize(originalFieldCount);

@@ -340,6 +340,7 @@
       "hasDocumentsCreated": "Form {0} has been used to create documents, and cannot be deleted.",
       "infoUnauthorized": "Unauthorized attempt to get form info",
       "notEditable": "Cannot edit this form: {0}",
+      "versionSuperseded": "Form {0} has been replaced by a newer version. Get the current version and edit that instead.",
       "publishUnauthorized": "Unauthorised attempt to publish form: {0}",
       "notFound": "Form with id [{0}] could not be retrieved - possibly it has been deleted, does not exist, or you do not have permission to access it.",
       "systemFormUnpublish": "Attempted to unpublish a system form",

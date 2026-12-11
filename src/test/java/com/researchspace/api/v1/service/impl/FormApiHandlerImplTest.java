@@ -14,6 +14,7 @@ import com.researchspace.model.dtos.FormFieldSource;
 import com.researchspace.model.field.RadioFieldForm;
 import com.researchspace.model.record.RSForm;
 import com.researchspace.service.FormManager;
+import com.researchspace.service.FormVersionSupersededException;
 import com.researchspace.service.JsonMessageSource;
 import com.researchspace.service.MessageSourceUtils;
 import com.researchspace.session.UserSessionTracker;
@@ -54,7 +55,7 @@ public class FormApiHandlerImplTest {
 
   @Test
   public void testEditFormRejectedIfCannotEdit() {
-    anyForm.setEditStatus(EditStatus.CAN_NEVER_EDIT);
+    anyForm.setEditStatus(EditStatus.CANNOT_EDIT_OTHER_EDITING);
     mockGetFormForEditing();
     assertThrows(
         IllegalStateException.class,
@@ -62,8 +63,17 @@ public class FormApiHandlerImplTest {
   }
 
   @Test
-  public void testEditFormRejectedIfIdDoesntBelongToForm() {
+  public void editOfSupersededVersionIsRejectedAsSuperseded() {
     anyForm.setEditStatus(EditStatus.CAN_NEVER_EDIT);
+    mockGetFormForEditing();
+    assertThrows(
+        FormVersionSupersededException.class,
+        () -> impl.editForm(formInitialId, toPost, anyUser, sessionTracker));
+  }
+
+  @Test
+  public void testEditFormRejectedIfIdDoesntBelongToForm() {
+    anyForm.setEditStatus(EditStatus.CANNOT_EDIT_OTHER_EDITING);
     toPost.getFields().get(0).setId(fieldFormInitialId + 1000);
     mockGetFormForEditing();
     assertThrows(
