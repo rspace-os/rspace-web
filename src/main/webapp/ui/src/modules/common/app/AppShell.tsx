@@ -3,6 +3,8 @@ import { CatchBoundary, HeadContent, Outlet, useMatches, useRouter, useRouterSta
 import { NuqsAdapter } from "nuqs/adapters/tanstack-router";
 import * as React from "react";
 import FeatureFlagDevtoolsMount from "@/featureFlags/FeatureFlagDevtoolsMount";
+import { BaseUiLanguageNotChanged, baseUiLanguageMenu } from "@/modules/common/language/BaseUiLanguageMenu";
+import { LanguageChoiceProvider } from "@/modules/common/language/useLanguageChoice";
 import { navigationProgressQueryFilters } from "@/modules/common/queries/navigationProgress";
 import { TableListPageRegistryProvider } from "@/modules/common/table-list/TableListPageRegistry";
 import {
@@ -53,12 +55,17 @@ function CloseMobileSidebarOnNavigation() {
   return null;
 }
 
-export default function AppShell() {
+export default function AppShell({
+  reloadPage,
+}: {
+  /** Replaces the page reload after a language save; see {@link LanguageChoiceProvider}. */
+  reloadPage?: () => void;
+}) {
   const context = useMatches({ select: resolveAppBarContext });
   const appBarConfig: AppBarConfig | false = context.appBar ?? { currentPage: "rspace", authenticated: false };
   const renderSidebar = context.sidebar;
-
   const appBarProps = appBarConfig !== false && {
+    languageMenu: baseUiLanguageMenu,
     ...appBarConfig,
     renderHamburger:
       appBarConfig.renderHamburger ?? (renderSidebar === undefined ? undefined : () => <SidebarTrigger />),
@@ -69,6 +76,7 @@ export default function AppShell() {
       {/* inside the boundary so suspending queries use this fallback, not a blank page */}
       <AuthenticatedAppBar {...appBarProps} />
       <RouteTransitionIndicator />
+      <BaseUiLanguageNotChanged />
     </React.Suspense>
   );
 
@@ -108,11 +116,22 @@ export default function AppShell() {
       <FeatureFlagDevtoolsMount />
     </>
   );
-  if (!renderSidebar) return <div className="flex min-h-svh w-full flex-col">{content}</div>;
+  if (!renderSidebar) {
+    return (
+      <LanguageChoiceProvider reload={reloadPage}>
+        <div className="flex min-h-svh w-full flex-col">{content}</div>
+      </LanguageChoiceProvider>
+    );
+  }
 
   return (
-    <SidebarProvider className="flex-col" style={{ "--app-header-height": "calc(3rem + 3px)" } as React.CSSProperties}>
-      {content}
-    </SidebarProvider>
+    <LanguageChoiceProvider reload={reloadPage}>
+      <SidebarProvider
+        className="flex-col"
+        style={{ "--app-header-height": "calc(3rem + 3px)" } as React.CSSProperties}
+      >
+        {content}
+      </SidebarProvider>
+    </LanguageChoiceProvider>
   );
 }

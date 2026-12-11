@@ -35,6 +35,7 @@ type AccentMenuItemArgs = {
   compact?: boolean;
   disabled?: boolean;
   "aria-haspopup"?: "menu" | "dialog";
+  "aria-expanded"?: boolean;
   titleTypographyProps?: {
     sx?: SxProps<Theme>;
   };
@@ -84,6 +85,7 @@ const AccentMenuItem = React.forwardRef<typeof MenuItem, AccentMenuItemArgs>(
       autoFocus,
       tabIndex,
       "aria-haspopup": ariaHasPopup,
+      "aria-expanded": ariaExpanded,
       title,
       subheader,
       avatar,
@@ -103,6 +105,7 @@ const AccentMenuItem = React.forwardRef<typeof MenuItem, AccentMenuItemArgs>(
       autoFocus={autoFocus}
       tabIndex={tabIndex}
       aria-haspopup={ariaHasPopup}
+      aria-expanded={ariaExpanded}
       component={component}
       href={href}
       selected={

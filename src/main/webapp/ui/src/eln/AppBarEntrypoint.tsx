@@ -2,18 +2,23 @@ import { CacheProvider } from "@emotion/react";
 import Box from "@mui/material/Box";
 import CssBaseline from "@mui/material/CssBaseline";
 import { ThemeProvider } from "@mui/material/styles";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 import * as React from "react";
 import { createRoot } from "react-dom/client";
 import { createMuiCssLayerCache } from "@/components/MuiCssLayerProvider";
+import { ensureApiV2TokenProvider } from "@/modules/common/api/v2/tokenProvider";
+import I18nRoot from "@/modules/common/i18n/I18nRoot";
+import { MuiLanguageChoice } from "@/modules/common/language/MuiLanguageMenu";
+import { pageQueryClient } from "@/modules/common/queries/pageQueryClient";
 import { color, currentPageKey } from "@/util/pageBranding";
 import createAccentedTheme from "../accentedTheme";
 import Analytics from "../components/Analytics";
-import AppBar from "../components/AppBar";
+import AppBar, { AppBarPlaceholder } from "../components/AppBar";
 import { DialogBoundary } from "../components/DialogBoundary";
 import ErrorBoundary from "../components/ErrorBoundary";
 
-const queryClient = new QueryClient();
+// The Language entry calls API v2. An island on the same page may have installed the provider already.
+ensureApiV2TokenProvider();
 
 window.addEventListener("load", () => {
   /*
@@ -42,7 +47,7 @@ window.addEventListener("load", () => {
   root.render(
     <React.StrictMode>
       <CacheProvider value={cache}>
-        <QueryClientProvider client={queryClient}>
+        <QueryClientProvider client={pageQueryClient}>
           <Analytics>
             <ErrorBoundary>
               <CssBaseline />
@@ -56,7 +61,20 @@ window.addEventListener("load", () => {
                    * We use a DialogBoundary to keep the menu inside the shadow DOM
                    */}
                   <DialogBoundary>
-                    <AppBar variant="page" currentPage={currentPageKey()} accessibilityTips={{}} />
+                    {/* Shared with the alert under the bar, as the app bar's own I18nRoot would be. */}
+                    <I18nRoot namespaces={["common", "about"]} fallback={<AppBarPlaceholder />}>
+                      <MuiLanguageChoice>
+                        {(languageMenu) => (
+                          <AppBar
+                            variant="page"
+                            currentPage={currentPageKey()}
+                            accessibilityTips={{}}
+                            ambientI18n
+                            languageMenu={languageMenu}
+                          />
+                        )}
+                      </MuiLanguageChoice>
+                    </I18nRoot>
                   </DialogBoundary>
                 </Box>
                 <Box sx={{ height: "30px" }}></Box>
