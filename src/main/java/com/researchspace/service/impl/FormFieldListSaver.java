@@ -459,7 +459,7 @@ public class FormFieldListSaver {
    * example a minimum at noon to midnight. A setting whose text and format the save left unchanged
    * keeps its stored instant. A date range the editor checked day by day can still break once a
    * stored instant is back, as with a minimum at noon and a new maximum at midnight of that day;
-   * the dates then all keep the days the editor showed and checked.
+   * only the stored instants that break it then take the day the editor showed and checked.
    */
   private static void keepUnchangedInstants(
       FieldForm field, AbstractFormFieldDTO<?> shownBefore, long[] stored, Object source) {
@@ -468,20 +468,23 @@ public class FormFieldListSaver {
         && source instanceof DateFieldDTO<?> after
         && sameText(before.getDateFormat(), after.getDateFormat())) {
       long[] shown = instantsOf(date);
-      if (sameText(before.getDefaultValue(), after.getDefaultValue())) {
-        date.setDefaultDate(stored[0]);
+      boolean[] kept = {
+        sameText(before.getDefaultValue(), after.getDefaultValue()),
+        sameText(before.getMinValue(), after.getMinValue()),
+        sameText(before.getMaxValue(), after.getMaxValue())
+      };
+      long[] instants = shown.clone();
+      for (int i = 0; i < instants.length; i++) {
+        if (kept[i]) {
+          instants[i] = stored[i];
+        }
       }
-      if (sameText(before.getMinValue(), after.getMinValue())) {
-        date.setMinValue(stored[1]);
+      if (!Arrays.equals(instants, stored)) {
+        yieldConflictingStoredInstants(instants, shown, kept);
       }
-      if (sameText(before.getMaxValue(), after.getMaxValue())) {
-        date.setMaxValue(stored[2]);
-      }
-      if (!Arrays.equals(instantsOf(date), stored) && !isConsistentRange(instantsOf(date))) {
-        date.setDefaultDate(shown[0]);
-        date.setMinValue(shown[1]);
-        date.setMaxValue(shown[2]);
-      }
+      date.setDefaultDate(instants[0]);
+      date.setMinValue(instants[1]);
+      date.setMaxValue(instants[2]);
     } else if (field instanceof TimeFieldForm time
         && shownBefore instanceof TimeFieldDTO<?> before
         && source instanceof TimeFieldDTO<?> after
@@ -498,16 +501,45 @@ public class FormFieldListSaver {
     }
   }
 
-  /** Whether a default, minimum and maximum, each 0 when unset, form a usable date range. */
-  private static boolean isConsistentRange(long[] instants) {
+  /**
+   * Moves each kept stored instant that breaks the range with another setting back to the day the
+   * editor showed, repeating while that changes something. A setting the save changed never moves,
+   * so of a broken pair only the kept stored instant yields, and every other one stays.
+   */
+  private static void yieldConflictingStoredInstants(
+      long[] instants, long[] shown, boolean[] kept) {
+    boolean moved = true;
+    while (moved) {
+      moved = false;
+      for (int i : conflictingInstants(instants)) {
+        if (kept[i]) {
+          kept[i] = false;
+          moved |= instants[i] != shown[i];
+          instants[i] = shown[i];
+        }
+      }
+    }
+  }
+
+  /**
+   * Indexes of the default, minimum and maximum, each 0 when unset, that are in a pair breaking the
+   * date range: a minimum after the maximum, or a default outside the bounds.
+   */
+  private static Set<Integer> conflictingInstants(long[] instants) {
     long defaultValue = instants[0];
     long min = instants[1];
     long max = instants[2];
+    Set<Integer> conflicting = new HashSet<>();
     if (min != 0 && max != 0 && min > max) {
-      return false;
+      conflicting.addAll(List.of(1, 2));
     }
-    return defaultValue == 0
-        || ((min == 0 || defaultValue >= min) && (max == 0 || defaultValue <= max));
+    if (defaultValue != 0 && min != 0 && defaultValue < min) {
+      conflicting.addAll(List.of(0, 1));
+    }
+    if (defaultValue != 0 && max != 0 && defaultValue > max) {
+      conflicting.addAll(List.of(0, 2));
+    }
+    return conflicting;
   }
 
   /** Equal text, with null read as empty. */

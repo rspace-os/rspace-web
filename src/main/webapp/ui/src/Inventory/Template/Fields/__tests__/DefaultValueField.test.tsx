@@ -37,6 +37,21 @@ describe("DefaultValueField", () => {
     expect(screen.getByRole<HTMLInputElement>("spinbutton").value).toBe("42");
   });
 
+  it("shows a loaded number a number input cannot hold, such as 0x1F, as stored", () => {
+    const field = makeMockField({ type: "number", content: "0x1F" });
+
+    render(
+      <ThemeProvider theme={materialTheme}>
+        <DefaultValueField field={field} editing />
+      </ThemeProvider>,
+    );
+
+    const input = screen.getByRole<HTMLInputElement>("textbox", {
+      name: "inventory:fields.templateFields.customField.defaultValue",
+    });
+    expect(input.value).toBe("0x1F");
+  });
+
   describe("link fields' allowed relationship types explanation text", () => {
     it("shows the sample explanation by default", () => {
       const field = makeMockField({ type: "link", allowedRelationTypes: [] });

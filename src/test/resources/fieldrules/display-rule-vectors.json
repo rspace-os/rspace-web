@@ -133,6 +133,30 @@
         "json": "{\"sourceFieldKey\":\"k\",\"operator\":\"HAS_VALUE\",\"effect\":\"HIDE\"}"
       },
       {
+        "name": "own property named constructor on a rule with option values",
+        "json": "{\"sourceFieldKey\":\"k\",\"operator\":\"IS_ANY_OF\",\"values\":[\"Yes\"],\"constructor\":1}"
+      },
+      {
+        "name": "own property named constructor on a rule without values",
+        "json": "{\"sourceFieldKey\":\"k\",\"operator\":\"HAS_VALUE\",\"constructor\":1}"
+      },
+      {
+        "name": "own property named constructor on a comparison",
+        "json": "{\"sourceFieldKey\":\"k\",\"operator\":\"EQUALS\",\"values\":[\"5\"],\"constructor\":1}"
+      },
+      {
+        "name": "own property named __proto__",
+        "json": "{\"sourceFieldKey\":\"k\",\"operator\":\"HAS_VALUE\",\"__proto__\":1}"
+      },
+      {
+        "name": "own property named toString",
+        "json": "{\"sourceFieldKey\":\"k\",\"operator\":\"HAS_VALUE\",\"toString\":1}"
+      },
+      {
+        "name": "own property named hasOwnProperty",
+        "json": "{\"sourceFieldKey\":\"k\",\"operator\":\"HAS_VALUE\",\"hasOwnProperty\":1}"
+      },
+      {
         "name": "is any of without values",
         "json": "{\"sourceFieldKey\":\"k\",\"operator\":\"IS_ANY_OF\"}"
       },
