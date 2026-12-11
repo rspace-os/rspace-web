@@ -52,13 +52,23 @@ for (const { name, touch, description } of [
       if (!touch && name === "Close") {
         await close.press("Space");
         await expect(warning).toHaveCount(1);
-        await expect(warning).toBeVisible();
-        await keepDrawing.click();
+        await expect(keepDrawing, "The prompt should take keyboard focus").toBeFocused();
+        await page.keyboard.press("Enter");
         await expect(warning, "Declining once should dismiss the Space confirmation").toBeHidden();
+        await expect(close, "Declining should return focus to Sketch").toBeFocused();
         expect(await canvas.evaluate((element: HTMLCanvasElement) => element.toDataURL())).toBe(drawing);
 
-        await close.press("Enter");
-      } else if (touch) {
+        await page.keyboard.press("Enter");
+        await expect(warning).toHaveCount(1);
+        await expect(keepDrawing).toBeFocused();
+        await page.keyboard.press("Tab");
+        await expect(discardDrawing).toBeFocused();
+        await page.keyboard.press("Enter");
+        await expect(sketch).toBeHidden();
+        await expect(warning).toBeHidden();
+        return;
+      }
+      if (touch) {
         await close.tap();
       } else {
         await close.click();
