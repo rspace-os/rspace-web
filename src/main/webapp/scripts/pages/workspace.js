@@ -157,7 +157,8 @@ function configurePermittedActions() {
 
   var canCreateFolder = $('#authzCreateFolder').val() === 'true';
   $("#createFolder").toggle(canCreateFolder);
-  $("#create").toggle(canCreateFolder || canCreateRecord);
+  // The Templates filter limits Create to folders.
+  $("#create").toggle(canCreateFolder || (canCreateRecord && !workspaceSettings.templatesFilter));
   $('#createFromWord').toggle(canCreateRecord);
   $('#createFromProtocolsIo').toggle(canCreateRecord);
   $('#createNewForm').toggle(canCreateRecord && canCreateFormRecord);
