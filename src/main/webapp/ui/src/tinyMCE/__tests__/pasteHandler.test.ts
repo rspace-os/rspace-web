@@ -396,6 +396,26 @@ describe("tinymceRS_pasteHandler", () => {
       expect(new URL(anchor?.getAttribute("href") ?? "", origin).host).toBe(new URL(origin).host);
     });
 
+    it("still links a same-server linkedRecord anchor labelled with its global id after its href is made root-relative", () => {
+      const requestedUrls: Array<string> = [];
+      // biome-ignore lint/suspicious/noExplicitAny: initial biome migration
+      (harness.$.get as any).mockImplementation((url: string) => {
+        requestedUrls.push(url);
+        return {
+          fail() {
+            return this;
+          },
+        };
+      });
+      const node = pastedNode(`<a class="linkedRecord" href="${origin}/globalId/SD27">SD27</a>`);
+
+      pasteHandler.absolutizePastedLinks(node);
+
+      expect(pasteHandler.processPastedContent(node.textContent, node.innerHTML)).toBe(true);
+      expect(requestedUrls).toEqual(["/workspace/getRecordInformation?recordId=27"]);
+      expect(harness.execCommand).not.toHaveBeenCalled();
+    });
+
     it.each([
       '<a href="/globalId/SD1">x</a>',
       '<a href="/globalId/SD1?v=1#x">x</a>',

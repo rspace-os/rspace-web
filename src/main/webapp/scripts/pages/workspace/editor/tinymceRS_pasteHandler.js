@@ -95,8 +95,10 @@ RS.tinymcePasteHandler = function() {
             if (globalIdUrl) {
                 // let's retrieve id
                 globalId = globalIdUrl.match(/(FL|NB|SD|GL|GF)\d+(v\d+)?$/)[0];
-                // if it's a link to a different RSpace instance let's create simple <a> link
-                if (!globalIdUrl.includes(window.location.hostname)) {
+                // if it's a link to a different RSpace instance let's create simple <a> link.
+                // A root-relative href, as absolutizePastedLinks leaves on a linkedRecord anchor, is on this server.
+                var resolvedGlobalIdUrl = new URL(globalIdUrl, window.location.origin).href;
+                if (!resolvedGlobalIdUrl.includes(window.location.hostname)) {
                     _insertIntoTinymce('<a href="' + globalIdUrl + '">' + globalId + '</a>');
                     pasteHandled = true;
                 }
