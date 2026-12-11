@@ -102,6 +102,14 @@ describe("a to-one relationship field backed by a search source", () => {
   });
 });
 
+describe("a to-one relationship field bound to an opaque schema", () => {
+  it("renders an incomplete reference as an empty picker", async () => {
+    render(<InstrumentForm initial={{ relationTo: "instruments", value: undefined }} />);
+
+    expect(await screen.findByRole("combobox", { name: "Instrument" })).toHaveValue("");
+  });
+});
+
 describe("a to-one relationship field with static options", () => {
   it("writes a chosen option as a relationship value, and a cleared one as null, reporting each option", async () => {
     const user = userEvent.setup();
