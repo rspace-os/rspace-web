@@ -2018,4 +2018,18 @@ public class RecordManagerTest extends SpringTransactionalTest {
     source.setSigned(true);
     assertTrue(recordMgr.getCurrentNamesOfLinkedDocuments(source, user).isEmpty());
   }
+
+  @Test
+  public void currentNamesOfLinkedDocumentsIncludeLinksOnlyInAutosavedContent() {
+    StructuredDocument target = createBasicDocumentInRootFolderWithText(user, "t");
+    StructuredDocument source = createBasicDocumentInRootFolderWithText(user, "no links yet");
+    recordMgr.saveTemporaryDocument(
+        source.getFields().get(0), user, richTextUpdater.generateURLStringForInternalLink(target));
+    recordMgr.renameRecord("target new title", target.getId(), user);
+
+    StructuredDocument reloaded = recordMgr.getRecordWithFields(source.getId(), user).asStrucDoc();
+    assertEquals(
+        Map.of(target.getGlobalIdentifier(), "target new title"),
+        recordMgr.getCurrentNamesOfLinkedDocuments(reloaded, user));
+  }
 }
