@@ -394,6 +394,61 @@ public class FormFieldsSaveIT extends RealTransactionSpringTestBase {
         });
   }
 
+  @Test
+  public void overlappingSavesCannotUndoAFieldMove() throws Exception {
+    RSForm form = formMgr.create(user);
+    form =
+        formMgr.saveFields(
+            form.getId(),
+            List.of(
+                new FormFieldSaveItem(null, "Radio", null, null, radio("A")),
+                new FormFieldSaveItem(null, "Radio", null, null, radio("B"))),
+            user);
+    Long formId = form.getId();
+    List<Long> ids = activeFields(form).stream().map(FieldForm::getId).toList();
+
+    // the second save reads the form before the first one commits
+    openTransaction();
+    RSForm read = formMgr.get(formId, user);
+    read.getFieldForms().size();
+
+    // the first save, from the same account in another request, moves B above A
+    Callable<RSForm> firstSave =
+        SecurityUtils.getSubject()
+            .associateWith(
+                () ->
+                    formMgr.saveFields(
+                        formId,
+                        List.of(
+                            new FormFieldSaveItem(ids.get(1), "Radio", null, null, radio("B")),
+                            new FormFieldSaveItem(ids.get(0), "Radio", null, null, radio("A"))),
+                        user));
+    ExecutorService otherRequest = Executors.newSingleThreadExecutor();
+    try {
+      otherRequest.submit(firstSave).get();
+    } finally {
+      otherRequest.shutdown();
+    }
+
+    // the second save still has the old order and changes only A's name
+    List<FormFieldSaveItem> secondSave =
+        List.of(
+            new FormFieldSaveItem(ids.get(0), "Radio", null, null, radio("A renamed")),
+            new FormFieldSaveItem(ids.get(1), "Radio", null, null, radio("B")));
+    FormFieldsValidationException e =
+        assertThrows(
+            FormFieldsValidationException.class,
+            () -> formMgr.saveFields(formId, secondSave, user));
+    getTxMger().rollback(status);
+    assertThat(e.getErrors()).anySatisfy(msg -> assertThat(msg).contains("another save"));
+
+    doInTransaction(
+        () ->
+            assertThat(activeFields(formMgr.get(formId, user)))
+                .extracting(FieldForm::getName)
+                .containsExactly("B", "A"));
+  }
+
   private void runChangeSet(String id) throws Exception {
     try (Connection connection = dataSource.getConnection();
         var resources = new ClassLoaderResourceAccessor()) {
