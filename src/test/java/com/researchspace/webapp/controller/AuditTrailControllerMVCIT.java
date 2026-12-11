@@ -17,10 +17,13 @@ import com.researchspace.Constants;
 import com.researchspace.model.Community;
 import com.researchspace.model.Group;
 import com.researchspace.model.PaginationCriteria;
+import com.researchspace.model.RoleInGroup;
 import com.researchspace.model.User;
 import com.researchspace.model.dtos.UserSearchCriteria;
 import com.researchspace.service.audit.search.IAuditFileSearch;
 import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.security.Principal;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -29,6 +32,7 @@ import java.util.Map;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MvcResult;
@@ -164,6 +168,57 @@ public class AuditTrailControllerMVCIT extends MVCTestBase {
           assertInstanceOf(IllegalArgumentException.class, result.getResolvedException());
       assertEquals("User must be an admin", resolved.getMessage());
     }
+  }
+
+  @Test
+  public void piCanSearchTheAuditTrailOfALabMemberAddedAfterLogin(@TempDir Path logDir)
+      throws Exception {
+    User pi = createAndSaveUser(getRandomAlphabeticString("pi"), Constants.PI_ROLE);
+    User member = createAndSaveUser(getRandomAlphabeticString("member"));
+    initUsers(pi, member);
+    Group lab = createGroupForUsers(pi, pi.getUsername(), "", pi);
+    logoutAndLoginAs(pi);
+    // the session user's group graph does not have the new member
+    addUserToGroup(member, lab, RoleInGroup.DEFAULT, pi);
+    Files.writeString(
+        logDir.resolve("RSLogs.txt"),
+        "16 May 2014 12:49:53,807 - domain:RECORD action:DUPLICATE"
+            + " [{\"data\":{\"to\":{\"data\":{\"id\":6964,\"name\":\"Copy\"}}}}] "
+            + member.getUsername()
+            + "(Member Name)\n");
+    srch.setLogFolder(logDir.toFile());
+
+    MvcResult suggested =
+        this.mockMvc
+            .perform(get("/audit/queryableUsers").param("term", member.getUsername()))
+            .andExpect(status().isOk())
+            .andReturn();
+    List<String> usernames =
+        JsonPath.read(suggested.getResponse().getContentAsString(), "$.data[*].username");
+    assertThat(usernames).containsExactly(member.getUsername());
+
+    String users = member.getUsername() + "<Member Name>";
+    this.mockMvc
+        .perform(
+            get("/audit/query")
+                .param("users", users)
+                .param("dateFrom", "2014-05-16")
+                .param("dateTo", "2014-05-19"))
+        .andExpect(status().isOk())
+        .andExpect(MockMvcResultMatchers.jsonPath("$.data.totalHits").value(1));
+    String csv =
+        this.mockMvc
+            .perform(
+                get("/audit/download")
+                    .param("users", users)
+                    .param("dateFrom", "2014-05-16")
+                    .param("dateTo", "2014-05-19"))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    // header, comment line and the member's event
+    assertThat(csv.split("\\n")).hasSize(3);
   }
 
   @Test

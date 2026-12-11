@@ -8,8 +8,9 @@ import com.researchspace.model.User;
 import com.researchspace.model.audittrail.AuditAction;
 import com.researchspace.model.audittrail.AuditTrailService;
 import com.researchspace.model.audittrail.GenericEvent;
+import com.researchspace.model.dto.UserBasicInfo;
 import com.researchspace.service.UserManager;
-import java.util.List;
+import java.util.HashSet;
 import java.util.Set;
 import java.util.stream.Collectors;
 import lombok.extern.slf4j.Slf4j;
@@ -53,22 +54,31 @@ public class AuditTrailHandlerImpl implements AuditTrailHandler {
     AuditTrailSearchElement internalCfg = new AuditTrailSearchElement(inputSearchConfig);
 
     if (!isSysAdmin(subject)) {
-
-      PaginationCriteria<User> pgcrit = PaginationCriteria.createDefaultForClass(User.class);
-      pgcrit.setResultsPerPage(Integer.MAX_VALUE);
-      List<User> viewableUsers = userManager.getViewableUsers(subject, pgcrit).getResults();
-      if (!viewableUsers.contains(subject)) {
-        viewableUsers.add(subject);
-      }
+      Set<String> viewableUsernames = viewableUsernames(subject);
+      viewableUsernames.add(subject.getUsername());
       // get intersection of supplied and viewable unames ub
       boolean usernameRestriction = !inputSearchConfig.getUsernames().isEmpty();
       Set<String> usernames =
-          viewableUsers.stream()
-              .map(u -> u.getUsername())
+          viewableUsernames.stream()
               .filter(s -> !usernameRestriction || inputSearchConfig.getUsernames().contains(s))
               .collect(Collectors.toSet());
       internalCfg.setUsernames(usernames);
     }
     return internalCfg;
+  }
+
+  private Set<String> viewableUsernames(User subject) {
+    if (subject.hasRole(Role.PI_ROLE) && !subject.hasRole(Role.ADMIN_ROLE)) {
+      // the PI's lab memberships come from the database, as in the user autocomplete, not from
+      // the session user's possibly stale group graph
+      return userManager.searchViewableUsers(subject, null, Integer.MAX_VALUE).stream()
+          .map(UserBasicInfo::getUsername)
+          .collect(Collectors.toCollection(HashSet::new));
+    }
+    PaginationCriteria<User> pgcrit = PaginationCriteria.createDefaultForClass(User.class);
+    pgcrit.setResultsPerPage(Integer.MAX_VALUE);
+    return userManager.getViewableUsers(subject, pgcrit).getResults().stream()
+        .map(User::getUsername)
+        .collect(Collectors.toCollection(HashSet::new));
   }
 }
