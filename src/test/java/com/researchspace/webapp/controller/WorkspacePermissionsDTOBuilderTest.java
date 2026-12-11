@@ -388,6 +388,22 @@ public class WorkspacePermissionsDTOBuilderTest {
   }
 
   @Test
+  public void renameDisabledOnSignedDocument() {
+    final StructuredDocument sdoc = TestFactory.createAnySD();
+    sdoc.setOwner(user);
+    sdoc.setId(DOC_ID);
+    permFac.setUpACLForUserRoot(user, parentFolder);
+    parentFolder.addChild(sdoc, user);
+    sdoc.setSigned(true);
+
+    ActionPermissionsDTO result =
+        dtoBuilder.addCreateAndOptionsMenuPermissions(
+            parentFolder, user, model, toList(sdoc), 1L, false);
+
+    assertFalse(can(result, DOC_ID, PermissionType.RENAME));
+  }
+
+  @Test
   public void batchMoveCheckOnlyReceivesMovableCandidates() {
     final StructuredDocument sdoc = TestFactory.createAnySD();
     sdoc.setOwner(user);
