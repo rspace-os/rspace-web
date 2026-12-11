@@ -77,7 +77,6 @@ import java.util.function.ToLongFunction;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
-import org.hibernate.Hibernate;
 import org.hibernate.stat.Statistics;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -184,20 +183,28 @@ public class SubSampleApiManagerTest extends SpringTransactionalTest {
   }
 
   @Test
-  public void subSampleListSkipsFilesOfDeletedAttachmentFields() throws IOException {
-    Long sampleId = createComplexSampleForUser(testUser).getId();
-    attachGalleryFile(sampleId);
-    InventoryAttachmentField attachmentField = attachmentFieldOf(sampleId);
-    attachmentField.setDeleted(true);
-    Long fieldId = attachmentField.getId();
+  public void deletedAttachmentFieldsShareTheFilesBatchOfActiveOnes() throws IOException {
+    attachGalleryFile(createComplexSampleForUser(testUser).getId());
+    Long sampleWithDeletedField = createComplexSampleForUser(testUser).getId();
+    attachGalleryFile(sampleWithDeletedField);
+    attachmentFieldOf(sampleWithDeletedField).setDeleted(true);
     sessionFactory.getCurrentSession().flush();
     clearSessionAndEvictAll();
 
-    subSampleApiMgr.getSubSamplesForUser(null, null, null, testUser);
+    Statistics stats = sessionFactory.getStatistics();
+    boolean statsWereEnabled = stats.isStatisticsEnabled();
+    stats.setStatisticsEnabled(true);
+    stats.clear();
+    try {
+      subSampleApiMgr.getSubSamplesForUser(null, null, null, testUser);
+      ListingCounts counts = new ListingCounts(stats);
 
-    InventoryAttachmentField deletedField =
-        sessionFactory.getCurrentSession().get(InventoryAttachmentField.class, fieldId);
-    assertFalse(Hibernate.isInitialized(deletedField.getFiles()));
+      // The batch also loads the deleted field's file history, but in the same statement.
+      assertEquals(1, counts.fetches(InventoryAttachmentField.class, "files"));
+      assertEquals(0, counts.fetchesOfSubtypes(EcatMediaFile.class));
+    } finally {
+      stats.setStatisticsEnabled(statsWereEnabled);
+    }
   }
 
   /**
