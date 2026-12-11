@@ -60,4 +60,22 @@ describe("findLocation", () => {
     expect(seen[1]).toBe(replacement);
     expect(indexObservers).not.toHaveLength(0);
   });
+
+  test("IMAGE container looks locations up without building the coordinate index", () => {
+    const image = makeMockContainer({
+      cType: "IMAGE",
+      locations: [
+        { id: 41, coordX: 10, coordY: 20, content: null },
+        { id: 42, coordX: 30, coordY: 40, content: null },
+      ],
+    });
+    let found: Location | undefined;
+    const dispose = autorun(() => {
+      found = image.findLocation(30, 40);
+    });
+    const indexObservers = getObserverTree(image, "locationsByCoord").observers;
+    dispose();
+    expect(found?.id).toBe(42);
+    expect(indexObservers).toBeUndefined();
+  });
 });
