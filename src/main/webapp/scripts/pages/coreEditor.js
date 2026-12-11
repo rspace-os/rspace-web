@@ -1370,7 +1370,8 @@ function initTagForm(selector) {
     tagsEditMode = true;
     let saveIsPossible = true;
     const forbidden = ['<', '>', '\\'];
-    const reservedTagText = "__rspactags_";
+    // stored in place of "/" and ","; typed tags have neither, so only whole tokens are reserved
+    const reservedTagTokens = [RSPACE_TAGS_FORWARD_SLASH_DELIM, RSPACE_TAGS_COMMA_DELIM];
     // true while a suggestion picked from the drop down is being added
     let addingSuggestion = false;
     $(selector).html("");
@@ -1581,9 +1582,10 @@ function initTagForm(selector) {
         }
       }
 
-      if (!addingSuggestion && ui.tagLabel.indexOf(reservedTagText) >= 0) {
+      const reservedToken = reservedTagTokens.find((token) => ui.tagLabel.indexOf(token) >= 0);
+      if (!addingSuggestion && reservedToken) {
           event.preventDefault();
-          $('#tag-info-dialog-content').html(RS.msg("legacyjs.workspace.coreEditor.reservedTextInTag", reservedTagText));
+          $('#tag-info-dialog-content').html(RS.msg("legacyjs.workspace.coreEditor.reservedTextInTag", reservedToken));
           openDialog("#tag-info-dialog");
           return false;
       }
