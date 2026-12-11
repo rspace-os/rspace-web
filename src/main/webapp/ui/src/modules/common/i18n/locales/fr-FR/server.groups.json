@@ -1,0 +1,264 @@
+{
+  "autoshare": {
+    "errors": {
+      "adminProhibited": "Les Admins Système et les Admins de Communauté ne peuvent pas gérer le partage automatique à l'échelle du groupe",
+      "alreadySet": "Le partage automatique est déjà dans l'état demandé",
+      "enterpriseRequired": "Le partage automatique à l'échelle du groupe n'est disponible qu'avec RSpace Enterprise",
+      "forbidden": "Accès interdit",
+      "labGroupRequired": "Le partage automatique ne peut être géré que pour les Groupes de Laboratoire",
+      "operationInProgress": "Impossible de lancer une nouvelle opération de partage par lot : une opération est déjà en cours",
+      "unsupportedItem": "L''élément {0} ({1}) ne peut pas être partagé automatiquement : le partage automatique doit être activé et l''élément doit être de l''un des types suivants : {2}.",
+      "userAlreadySet": "Le partage automatique de {0} dans le groupe {1} est déjà {2, select, true {activé} other {désactivé}}",
+      "userForbidden": "{0} a tenté de modifier sans autorisation l''état du partage automatique de {1}"
+    },
+    "notification": {
+      "allSucceededDisabled": "Le partage automatique est maintenant désactivé. Tous vos travaux précédemment partagés ne sont plus partagés.",
+      "allSucceededEnabled": "Le partage automatique est maintenant activé. Tous vos travaux qui n'étaient pas partagés le sont maintenant.",
+      "mayHaveFailedDisabled": "La désactivation du partage automatique a peut-être échoué. Certains de vos travaux précédemment partagés le sont encore : {0}.",
+      "mayHaveFailedEnabled": "L''activation du partage automatique a peut-être échoué. Certains de vos travaux qui n''étaient pas partagés ne le sont toujours pas : {0}.",
+      "memberDisabled": "{0} a désactivé le partage automatique dans le groupe « {1} » et a retiré le partage de tous ses travaux",
+      "memberEnabled": "{0} a activé le partage automatique dans le groupe « {1} » et a partagé tous ses travaux",
+      "partialFailureDisabled": "Le partage automatique est maintenant désactivé. Un problème est survenu : certains de vos travaux précédemment partagés le sont encore : {0}.",
+      "partialFailureEnabled": "Le partage automatique est maintenant activé. Un problème est survenu : certains de vos travaux qui n''étaient pas partagés ne le sont toujours pas : {0}."
+    }
+  },
+  "groups": {
+    "actions": {
+      "changeRole": "Modifier le rôle"
+    },
+    "roles": {
+      "groupOwner": "Propriétaire du Groupe",
+      "labAdmin": "Admin de Laboratoire",
+      "pi": "PI",
+      "user": "Personne Utilisatrice"
+    },
+    "types": {
+      "collaborationGroup": "Groupe de Collaboration",
+      "labGroup": "Groupe de Laboratoire",
+      "projectGroup": "Groupe de Projet"
+    },
+    "create": {
+      "configureIntro": "Créer et configurer un nouveau groupe"
+    },
+    "creation": {
+      "errors": {
+        "currentUserAlreadyMember": "Vous êtes déjà membre du groupe. Veuillez vérifier les adresses e-mail.",
+        "duplicateName": "Vous avez déjà créé un groupe nommé : {0}",
+        "groupNameRequired": "Le nom du groupe est obligatoire",
+        "memberEmailInvalid": "Saisissez des adresses e-mail valides",
+        "missingUsers": "Veuillez créer ces comptes avant de créer un groupe : {0}",
+        "piEmailInvalid": "Veuillez saisir une adresse e-mail valide",
+        "piEmailRequired": "L'adresse e-mail du ou de la PI est obligatoire"
+      }
+    },
+    "edit": {
+      "addUsers": {
+        "autoshareFailed": "Personnes Utilisatrices ajoutées, mais impossible d''activer le partage automatique pour : {0}.",
+        "success": "Personnes Utilisatrices ajoutées au groupe."
+      },
+      "errors": {
+        "cannotRemoveLastAdminOrPi": "Impossible de retirer l'unique PI de ce groupe. Veuillez attribuer le rôle PI à une autre personne du groupe avant de retirer ce membre.",
+        "cannotRemoveLastGroupOwner": "Impossible de retirer l'unique Propriétaire du Groupe. Veuillez attribuer le rôle Propriétaire du Groupe à une autre personne du groupe avant de retirer ce membre.",
+        "exactlyOnePi": "Exactement un membre du groupe doit avoir le rôle PI.",
+        "groupOwnerRequired": "Un Groupe de Projet doit avoir au moins une personne ayant le rôle Propriétaire du Groupe.",
+        "invalidRoleName": "Valeur de rôle non valide : elle doit être DEFAULT ou RS_LAB_ADMIN.",
+        "labAdminWrongGroupType": "Les Admins de Laboratoire ne peuvent voir les documents que d''un Groupe de Laboratoire, mais ce groupe est {0, select, LAB_GROUP {un Groupe de Laboratoire} COLLABORATION_GROUP {un Groupe de Collaboration} PROJECT_GROUP {un Groupe de Projet} other {{0}}}",
+        "missingDisplayName": "Nom d'affichage manquant !",
+        "missingProfileInfo": "Veuillez saisir des informations de profil.",
+        "noGroupOwnerDelete": "Vous ne pouvez pas supprimer le ou la PI d'un Groupe de Laboratoire",
+        "notMember": "Vous n'êtes pas membre du groupe.",
+        "onlyPiRoleChange": "Tentative de modification du rôle de l'unique PI du groupe !",
+        "piCannotBeDemoted": "Impossible de retirer le rôle PI à [{0}], qui est PI d''au moins un groupe : {1}",
+        "piEditNotAllowed": "L'Admin Système ou l'Admin de Communauté n'a pas autorisé la modification de ce paramètre",
+        "piEditOnlyPi": "Seuls les PI de ce groupe peuvent modifier ce paramètre",
+        "piEditWrongGroupType": "Les PI ne peuvent modifier tous les documents que dans un Groupe de Laboratoire, mais ce groupe est {0, select, LAB_GROUP {un Groupe de Laboratoire} COLLABORATION_GROUP {un Groupe de Collaboration} PROJECT_GROUP {un Groupe de Projet} other {{0}}}",
+        "piRequiredForBioOntologies": "Seuls les PI peuvent autoriser le groupe à utiliser les Ontologies BioPortal",
+        "piRequiredForOntologyEnforcement": "Seuls les PI peuvent imposer les ontologies du groupe",
+        "piRequiredForPublication": "Seuls les PI peuvent autoriser la publication pour le groupe",
+        "piRoleRequired": "Cette personne n'a pas le rôle PI",
+        "recentLoginBlocksDeletion": "Impossible de supprimer le groupe {0} : au moins un membre s''est connecté au cours de la dernière année.",
+        "userDoesNotHavePiRole": "{0} n''a pas le rôle PI !",
+        "userNotInGroup": "{0} ne fait pas partie du groupe {1}"
+      },
+      "invitationSent": {
+        "confirmation": "Invitation envoyée à {0}"
+      },
+      "renameSuccess": {
+        "confirmation": "Groupe renommé"
+      },
+      "title": "Modifier le groupe"
+    },
+    "emptyName": "Veuillez saisir un nom pour votre Groupe de Laboratoire",
+    "export": {
+      "link": "Exporter le travail du Groupe de Laboratoire"
+    },
+    "heading": "Modifier le groupe",
+    "invalidCharacters": "Veuillez choisir un nom alphanumérique pour votre groupe, sans espaces.",
+    "invitation": {
+      "errors": {
+        "missingGroupId": "Impossible d'envoyer l'invitation : la demande ne contenait pas d'ID de groupe. Il s'agit d'une erreur du serveur. Veuillez la signaler en citant RSPAC-1127.",
+        "noMembers": "La demande n'a pas pu être traitée (liste des membres vide)"
+      }
+    },
+    "labGroup": {
+      "name": "Groupe de Laboratoire"
+    },
+    "lead": {
+      "label": "PI / Propriétaire du Groupe"
+    },
+    "members": {
+      "adminNotGroup": "{0} (Admin de Laboratoire) ne figurait pas dans la liste des membres du groupe. Les Admins de Laboratoire doivent être membres du groupe.",
+      "groupOwnerNotInGroup": "{0} (Propriétaire du Groupe) ne figurait pas dans la liste des membres du groupe. Les Propriétaires du Groupe doivent être membres du groupe.",
+      "noGroupOwner": "Aucune personne n'a été choisie comme Propriétaire du Groupe. Chaque Groupe de Projet doit avoir au moins une personne ayant le rôle Propriétaire du Groupe.",
+      "noPi": "Aucune personne n'a été choisie comme PI. Chaque groupe doit avoir une personne ayant le rôle PI.",
+      "nonUniqueName": "Ce nom est déjà utilisé. Veuillez choisir un autre nom pour votre groupe.",
+      "noneSelected": "Veuillez sélectionner au moins une Personne Utilisatrice à ajouter au groupe.",
+      "piNotGroup": "{0} (PI) ne figurait pas dans la liste des membres du groupe. Les PI doivent être membres du groupe."
+    },
+    "pi": {
+      "label": "Personne Investigatrice Principale"
+    },
+    "profile": {
+      "edit": {
+        "help": "Veuillez saisir une courte description de ce groupe."
+      }
+    },
+    "shared": {
+      "title": "Documents Partagés"
+    },
+    "sharing": {
+      "copyAllLinks": "Copier tous les liens de cette page",
+      "copyAllLinksAlt": "copier tous les liens",
+      "copyLinkAlt": "copier le lien",
+      "copyPublicLinkTooltip": "Copier le lien public",
+      "linkText": "lien",
+      "myGroupsPublishedDocuments": "Documents Publiés de mon groupe",
+      "myPublishedDocuments": "Mes Documents Publiés",
+      "noPublishedDocuments": "Vous n'avez aucun document publié à gérer.",
+      "noSharedDocumentRequests": "Vous n'avez aucune demande de partage de document à gérer.",
+      "noSharedDocuments": "Vous n'avez aucun document partagé à gérer.",
+      "permission": {
+        "edit": "MODIFICATION",
+        "read": "LECTURE"
+      },
+      "errors": {
+        "updatePermission": "Impossible de mettre à jour l'autorisation"
+      },
+      "publicLinkText": "lien public",
+      "publishedDocumentsTitle": "Documents Publiés",
+      "recordInfoLabel": "Infos sur l'élément",
+      "rspaceUsersPublishedDocuments": "Documents Publiés des Personnes Utilisatrices RSpace",
+      "searchPlaceholder": "Par document ou Personne Utilisatrice",
+      "sharedDocumentsRequestsHeading": "Demandes de partage de documents",
+      "sharedForEditInto": "Partagé en modification dans {0}",
+      "table": {
+        "actions": "Actions",
+        "description": "Description",
+        "documentName": "Nom du document",
+        "globalId": "Global ID",
+        "link": "Lien",
+        "options": "Options",
+        "owner": "Propriétaire",
+        "publicLink": "Lien public",
+        "publishedDate": "Date de publication",
+        "publishedOn": "Publié le",
+        "publisher": "Publié par",
+        "sharedDate": "Date de partage",
+        "sharedWith": "Partagé avec",
+        "uniqueId": "ID unique"
+      },
+      "unpublish": "Dépublier",
+      "usersPublishedDocuments": "Documents Publiés des Personnes Utilisatrices",
+      "viewOwnPublishedDocuments": "Voir vos propres documents publiés"
+    },
+    "swapPi": {
+      "errors": {
+        "labGroupRequired": "Impossible de modifier les PI du Groupe de Collaboration {0} : changement de PI annulé"
+      },
+      "requiredNewPi": "Le rôle PI doit être attribué à un autre membre que l'actuel",
+      "requiredPi": {
+        "inGroup": "Le nouveau ou la nouvelle PI doit déjà être membre du groupe",
+        "role": "Le nouveau ou la nouvelle PI doit avoir le rôle PI global"
+      }
+    },
+    "userDeletion": {
+      "errors": {
+        "activeMembersPreventDeletion": "D'autres membres du groupe pourraient encore avoir besoin d'accéder aux travaux de cette personne"
+      }
+    },
+    "view": {
+      "actions": {
+        "changeGroup": "Voir un autre groupe",
+        "changePi": "Changer de PI",
+        "createCollabGroup": "Créer un Groupe de Collaboration",
+        "deleteGroup": "Supprimer le groupe",
+        "leaveGroup": "Quitter le groupe",
+        "rename": "Renommer"
+      },
+      "changeRole": {
+        "helpLinkText": "Aide",
+        "helpText": "Pour en savoir plus sur les rôles dans un laboratoire, consultez : {0}.",
+        "selectRolePrompt": "Sélectionnez un rôle pour cette personne."
+      },
+      "communityLabel": "Communauté :",
+      "disabledAccountsHeading": "Comptes désactivés",
+      "exportWork": {
+        "label": "Exporter le travail"
+      },
+      "heading": "{0, select, COLLABORATION_GROUP {Groupe de Collaboration : {1}} PROJECT_GROUP {Groupe de Projet : {1}} other {Groupe : {1}}}",
+      "homeFolder": {
+        "goTo": "Aller au Dossier Personnel de la personne",
+        "notAvailable": "Dossier Personnel non disponible"
+      },
+      "inviteDialog": {
+        "existingUsers": "Personnes Utilisatrices RSpace",
+        "newUsers": "Nouvelles Personnes Utilisatrices"
+      },
+      "labAdminPermissions": {
+        "legend": "Autorisations des Admins de Laboratoire",
+        "personalOnly": "Accès aux documents partagés uniquement",
+        "viewAll": "Accès <em>à tous</em> les Bureaux des membres (sauf PI)"
+      },
+      "leaveCollaboration": {
+        "label": "Quitter la collaboration",
+        "title": "Quitter la collaboration"
+      },
+      "newPiInvitation": {
+        "label": "Inviter un(e) autre PI",
+        "title": "Inviter un(e) autre PI dans la collaboration"
+      },
+      "permissions": {
+        "canEdit": "Peut modifier les documents du groupe",
+        "canView": "Accès aux Bureaux des membres (sauf PI)"
+      },
+      "removeMe": {
+        "confirmText": "En acceptant, vous quitterez le groupe « {0} » :",
+        "noSharedContent": "Vous ne pourrez plus voir le contenu partagé dans le groupe.",
+        "piNoAccess": "Le ou la PI du groupe ne pourra plus voir vos travaux.",
+        "privateProfileWarning": "Ce groupe est privé : vous ne pourrez plus voir son profil",
+        "workNotVisible": "Les travaux que vous avez partagés ne seront plus visibles par les autres membres du groupe."
+      },
+      "rename": {
+        "prompt": "Veuillez saisir un nouveau nom pour ce groupe"
+      },
+      "role": {
+        "groupOwner": "Propriétaire du Groupe",
+        "labAdmin": "Admin de Laboratoire"
+      },
+      "setNewPi": {
+        "label": "Sélectionnez le nouveau ou la nouvelle PI :"
+      },
+      "sharedFolder": {
+        "heading": "Dossier Partagé",
+        "missing": "Dossier manquant"
+      },
+      "title": "Détails du groupe"
+    }
+  },
+  "pendingInvitations": {
+    "heading": "Invitations en attente",
+    "table": {
+      "action": "Action"
+    }
+  }
+}

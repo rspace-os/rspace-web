@@ -1,0 +1,75 @@
+{
+  "footer": {
+    "contactInfo": "Pour obtenir plus d'informations sur cet élément, veuillez contacter le service de gestion des données de recherche ({institution}).",
+    "generatedBy": "Cette page a été générée par {institution} avec Pages Publiques RSpace."
+  },
+  "geolocation": {
+    "boxHeading": "Zone",
+    "description": "Description",
+    "eastboundLongitude": "Longitude est",
+    "inPolygonPointHeading": "Point intérieur du polygone",
+    "latitude": "Latitude",
+    "longitude": "Longitude",
+    "northboundLatitude": "Latitude nord",
+    "placeHeading": "Lieu",
+    "pointHeading": "Point",
+    "pointLatitude": "Latitude du point {index}",
+    "pointLongitude": "Longitude du point {index}",
+    "polygonHeading": "Polygone",
+    "southboundLatitude": "Latitude sud",
+    "westboundLongitude": "Longitude ouest"
+  },
+  "headings": {
+    "alternateIdentifiers": "Identifiants alternatifs",
+    "customFields": "Champs personnalisés",
+    "dates": "Dates",
+    "descriptions": "Descriptions",
+    "extraFields": "Champs supplémentaires",
+    "general": "Général",
+    "geolocations": "Géolocalisations",
+    "inventory": "Inventaire",
+    "optionalFields": "Champs facultatifs",
+    "otherInformation": "Autres informations",
+    "rspacePublicPages": "Pages Publiques RSpace",
+    "subjects": "Sujets"
+  },
+  "images": {
+    "igsnLogo": "Logo IGSN",
+    "institutionLogo": "Logo de l'établissement",
+    "pidinstLogo": "Logo PIDINST"
+  },
+  "labels": {
+    "alternateIdentifiers": "identifiants alternatifs",
+    "creator": "Création :",
+    "creatorAffiliation": "Affiliation de la personne créatrice :",
+    "creatorAffiliationIdentifier": "Identifiant de l'affiliation de la personne créatrice :",
+    "dates": "dates",
+    "descriptions": "descriptions",
+    "geoLocations": "géolocalisations",
+    "igsnId": "IGSN ID :",
+    "name": "Nom :",
+    "organisation": "Organisation :",
+    "pidinstId": "PIDINST :",
+    "publicationYear": "Année de publication :",
+    "resourceType": "Type de ressource :",
+    "subjects": "sujets",
+    "urlAvailableAfterPublishing": "URL disponible après la publication"
+  },
+  "links": {
+    "doiAddress": "DOI : adresse",
+    "igsnHomepage": "Page d'accueil IGSN",
+    "itemLandingPage": "Page de destination de l'élément",
+    "pidinstHomepage": "Page d'accueil PIDINST"
+  },
+  "resourceTypes": {
+    "physicalObject": "Objet physique"
+  },
+  "table": {
+    "name": "Nom",
+    "value": "Valeur"
+  },
+  "values": {
+    "invalidDate": "Date non valide",
+    "none": "Aucun"
+  }
+}

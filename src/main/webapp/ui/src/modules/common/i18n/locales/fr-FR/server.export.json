@@ -1,0 +1,227 @@
+{
+  "archiveExportReport": {
+    "addedToArchiveHeader": "Ajouté à l'archive",
+    "downloadLink": "Lien de téléchargement : {0}.",
+    "errorHeader": "Erreur",
+    "excludedFileTypesNotice": "Les fichiers de type <strong>{{excludedNfsFileExtensionsList}}</strong> n'ont pas été inclus.",
+    "exportedDocumentsHeading": "Documents exportés",
+    "exportedFilestoreLinksHeading": "Liens exportés vers un Serveur de Fichiers",
+    "fileSizeLimitNotice": "La taille maximale de chaque fichier du Serveur de Fichiers était fixée à <strong>{{maxNfsFileSizeMB}} Mo</strong>.",
+    "fileSystemNameHeader": "Nom du système de fichiers",
+    "filestorePathHeader": "Chemin sur le Serveur de Fichiers",
+    "folderExportSummaryHeader": "Résumé de l'exportation du dossier",
+    "folderHeader": "Dossier",
+    "globalIdHeader": "Global ID",
+    "nameHeader": "Nom",
+    "noFilestoreLinksNotice": "L'option <strong>Inclure les liens vers un Serveur de Fichiers</strong> a été sélectionnée, mais les documents exportés ne contenaient aucun lien vers un Serveur de Fichiers.",
+    "notesHeader": "Remarques",
+    "resourcePathHeader": "Chemin de la ressource",
+    "summary": "Rapport d'exportation de l'archive {{archiveType}} pour {{exportedUserOrGroupId}} ({{exportScope}}), généré le {{creationTimeFormatted}}."
+  },
+  "archiveImport": {
+    "errors": {
+      "createDocumentFailed": "Impossible de créer un document à partir du document de l''archive : {0}",
+      "databaseInsertFailed": "Erreur lors de l''insertion du contenu dans la base de données : {0}",
+      "extractionCompressionRatioExceeded": "Impossible d''importer l''archive : une fois décompressé, son contenu dépasse {0} fois sa taille compressée.",
+      "extractionEntryCountExceeded": "Impossible d''importer l''archive : elle contient plus de {0} fichiers et dossiers.",
+      "extractionExpandedSizeExceeded": "Impossible d''importer l''archive : une fois décompressé, son contenu dépasse {0} Mo.",
+      "extractionInsufficientDiskSpace": "Impossible d''importer l''archive : son extraction laisserait moins de {0} Mo d''espace disque libre sur le serveur.",
+      "fileOutsideArchive": "Impossible d''importer l''archive : le dossier {0} fait référence à un fichier situé en dehors de l''archive.",
+      "invalidDocumentFolder": "Le dossier {0} ne contient aucun document valide.",
+      "itemFailed": "Impossible d''importer l''élément d''archive {0} : {1}",
+      "missingDocumentXml": "Fichier XML manquant pour le document : {0}",
+      "missingFormXml": "Fichier XML manquant pour le Formulaire : {0}",
+      "validationFailed": "Échec de la validation de l'archive"
+    },
+    "exportAllLink": "Exporter tout mon travail",
+    "info": {
+      "existingUserSkipped": "La Personne Utilisatrice [{0}] existe déjà ; étape ignorée",
+      "importingGalleryItem": "Importation de l''élément de la Galerie {0}",
+      "latestVersionOnly": "Seule la dernière version de {0} a été importée."
+    },
+    "importArchiveOnServerHeading": "Importer une archive présente sur le serveur",
+    "importArchiveOnServerInstructions": "Si l'archive à importer se trouve déjà sur le serveur RSpace, vous pouvez indiquer son chemin au lieu de la charger depuis votre ordinateur. Demandez à l'Admin Système de RSpace comment obtenir ce chemin de fichier.",
+    "importOntologyDataColumnLabel": "Identifiez la colonne contenant les données",
+    "importOntologyHeading": "Importer un fichier d'ontologie (format CSV)",
+    "importOntologyNameLabel": "Nom de l'ontologie",
+    "importOntologyUriColumnLabel": "Identifiez la colonne contenant les URI des données (si les données tiennent sur une seule colonne, choisissez « 1 »)",
+    "importOntologyVersionLabel": "Version de l'ontologie",
+    "progress": {
+      "document": "Importation du document {0}",
+      "galleryDocuments": "Importation des documents de la Galerie"
+    },
+    "serverFilePathLabel": "Saisissez le chemin absolu du fichier sur le serveur"
+  },
+  "export": {
+    "archive": {
+      "azIndex": {
+        "title": "Liste de A à Z"
+      },
+      "documentView": {
+        "header": "Document {0} (version {1})",
+        "originalImage": "Image originale :"
+      },
+      "htmlIndex": {
+        "fullAzIndexLink": "Index complet de A à Z de tous les éléments exportés",
+        "listingOf": "Contenu de {0}",
+        "manifest": "Manifeste",
+        "nfsSummaryLink": "Résumé des liens vers des fichiers externes",
+        "noItems": "Ce dossier ne contient aucun élément."
+      },
+      "mediaView": {
+        "header": "Fichier de la Galerie {0}",
+        "originalTiffLink": "Cliquez <a href=\"{0}\">ici</a> pour accéder à l''image TIFF originale.",
+        "viewAttachment": "Afficher la pièce jointe"
+      },
+      "nfsExports": {
+        "heading": "Tous les liens vers des fichiers externes de l'exportation",
+        "title": "Liens vers des systèmes de fichiers externes"
+      },
+      "parentFolder": "Dossier parent",
+      "top": "Dossier racine"
+    },
+    "audit": {
+      "csv": {
+        "commentGeneratedAt": "# téléchargement de la piste d''audit généré le {0}.",
+        "exportedItemCount": "{0, plural, one {# élément exporté} other {# éléments exportés}} : {1}",
+        "headerDescription": "Description",
+        "headerName": "Nom",
+        "headerResource": "Ressource",
+        "headerType": "Type",
+        "maxResultsExceeded": "Résultats limités à {0}",
+        "moveDetails": "De {0} ({1}) vers {2} ({3})"
+      }
+    },
+    "report": {
+      "errors": {
+        "notANotificationId": "Cet ID n'est pas un ID de notification",
+        "notAnExportNotificationId": "Cet ID n'est pas un ID de notification d'exportation"
+      }
+    },
+    "jobs": {
+      "errors": {
+        "executionNotFound": "Aucune exécution de tâche ne correspond à cet ID",
+        "s3ExportNotFound": "Exportation introuvable sur S3 pour {0}"
+      }
+    },
+    "errors": {
+      "alreadyRunning": "Une tâche d'exportation est déjà en cours",
+      "archiveFolderCreationFailed": "Impossible de créer le dossier de l'archive",
+      "batchLaunchFailure": "Échec du lancement de la tâche d'exportation par lot",
+      "insufficientDiskSpace": "Espace disque insuffisant pour lancer l'exportation",
+      "launchFailed": "Impossible de lancer la tâche d'exportation",
+      "selectionLimit": "Le nombre maximal d''ID à exporter est de {0}, mais la requête en contient {1}",
+      "selectionRequired": "Veuillez inclure au moins un ID à exporter",
+      "userAccountNotInitialised": "Le compte de {0} n''a pas été initialisé : il n''y a rien à exporter !"
+    },
+    "global": {
+      "comments": {
+        "number": "Commentaire {0}",
+        "title": "Commentaires"
+      },
+      "coreData": {
+        "by": "Par {0}",
+        "createdOn": "Créé le {0} à {1}"
+      },
+      "lomsHtml": {
+        "description": "Description : {0}",
+        "headerItemId": "ID de l'élément d'Inventaire",
+        "headerItemType": "Type d'élément d'Inventaire",
+        "headerUsedQuantity": "Quantité utilisée",
+        "listOfMaterials": "Liste du Matériel : {0}",
+        "title": "Listes du Matériel"
+      },
+      "nfsElements": {
+        "headerArchivePath": "Chemin dans l'archive",
+        "headerFileStorePath": "Chemin sur le Serveur de Fichiers",
+        "headerFileSystemUri": "URI du système de fichiers",
+        "headerFolderExportSummary": "Résumé de l'exportation du dossier",
+        "headerReasonNotIncluded": "Raison de l'exclusion",
+        "headerRelativePath": "Chemin relatif",
+        "no": "non",
+        "notIncluded": "-non inclus-",
+        "title": "Fichiers d'un Serveur de Fichiers référencés dans ce document",
+        "yes": "oui"
+      }
+    },
+    "pdf": {
+      "comments": {
+        "line": "{0}, le {1} : {2}"
+      },
+      "errors": {
+        "exportFolderUnavailable": "Impossible d'obtenir le dossier d'exportation PDF.",
+        "generationFailed": "Impossible de générer l'exportation",
+        "noContent": "Exportation annulée : la sélection ne contient aucune donnée"
+      },
+      "exporterNameWithOrcid": "{0} - ORCID iD {1}",
+      "footer": {
+        "createDate": "Date de création : {0}",
+        "exportDate": "Date d''exportation : {0}",
+        "exportedBy": "Exporté par : {0}",
+        "lastUpdated": "Dernière mise à jour : {0}"
+      },
+      "header": {
+        "pageLabel": "Page : "
+      },
+      "nfsTable": {
+        "headerFileSystemId": "ID du système de fichiers",
+        "headerFileSystemUrl": "URL du système de fichiers",
+        "headerPath": "Chemin",
+        "title": "Fichiers réseau"
+      },
+      "provenance": {
+        "headerDate": "Date",
+        "headerModificationType": "Type de modification",
+        "headerName": "Nom",
+        "title": "Informations de provenance"
+      },
+      "runningHeader": {
+        "owner": "Propriétaire : {0}"
+      },
+      "stoichiometry": {
+        "headerInventory": "Inventaire",
+        "headerName": "Nom",
+        "headerRole": "Rôle",
+        "reactionTitle": "Informations stœchiométriques pour la réaction chimique ci-dessus.",
+        "reactionlessTitle": "Informations stœchiométriques pour cette stœchiométrie sans réaction.",
+        "title": "Informations stœchiométriques pour {0}"
+      }
+    },
+    "protocolsIo": {
+      "abstract": "Résumé",
+      "attachedDocument": "Document joint :",
+      "beforeStart": "Avant de commencer",
+      "brand": "Marque :",
+      "centrifuge": "Centrifugeuse :",
+      "command": "Commande :",
+      "comment": "Commentaire :",
+      "dataset": "Jeu de données :",
+      "equipment": "Équipement",
+      "importedFrom": "Importé depuis {0}",
+      "importedFromLink": "Importé depuis <a target=\"_blank\" href=\"{0}\">protocols.io</a>",
+      "linkOut": "Lien externe",
+      "materials": "Matériel",
+      "metadata": "Métadonnées",
+      "name": "Nom :",
+      "nestedProtocol": "Protocole imbriqué :",
+      "note": "Remarque :",
+      "operatingSystem": "Système d'exploitation :",
+      "originalAuthors": "Auteurs et autrices d'origine :",
+      "originalCreator": "Créé à l'origine par :",
+      "publishedOn": "Publié le :",
+      "repository": "Entrepôt :",
+      "safetyInformation": "Informations de sécurité",
+      "seePreviousStep": "Voir l''<a href=\"#{0}\">étape précédente</a>",
+      "shaker": "Agitateur :",
+      "softwarePackage": "Logiciel :",
+      "source": "Source",
+      "stepNumber": "Étape {0}",
+      "steps": "Étapes",
+      "type": "Type :",
+      "version": "Version :"
+    },
+    "validation": {
+      "zipFileRequired": "Le fichier doit être au format ZIP"
+    }
+  }
+}

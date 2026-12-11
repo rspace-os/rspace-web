@@ -1,0 +1,1045 @@
+{
+  "chem": {
+    "errors": {
+      "createElementFailed": "Erreur lors de la création de l''élément chimique : {0}",
+      "elementNotFound": "Aucun élément chimique avec l''ID {0}",
+      "elementsUnavailable": "Impossible de récupérer les RSChemElements pour l''ID de fichier de chimie : {0}. Détails : {1}",
+      "fileUnavailable": "Impossible de récupérer le fichier de chimie avec l''ID : {0}. Détails : {1}",
+      "imageUpdateFailed": "Une erreur s''est produite lors de la mise à jour des images de l''élément chimique. Détails : {0}",
+      "infoUnavailable": "Impossible de récupérer les informations pour le chemId : {0}"
+    },
+    "validation": {
+      "searchTermRequired": "Le terme de recherche est obligatoire",
+      "searchTypeRequired": "Le type de recherche est obligatoire"
+    }
+  },
+  "calendar": {
+    "event": {
+      "start": {
+        "beforeEnd": "L'heure de début de l'événement doit être antérieure à l'heure de fin."
+      },
+      "unavailable": "Aucun fichier de calendrier disponible. Veuillez réessayer de créer l'événement de calendrier."
+    }
+  },
+  "deletedItems": {
+    "deletedHeader": "Suppression",
+    "heading": "Éléments supprimés",
+    "lastModifiedByHeader": "Dernière modification&nbsp;par",
+    "pageTitle": "Documents supprimés",
+    "searchPlaceholder": "Rechercher par nom"
+  },
+  "dialogs": {
+    "createCalendarEntry": {
+      "attachedResources": {
+        "label": "Ressources jointes :"
+      },
+      "description": {
+        "placeholder": "description facultative de cet événement",
+        "title": "Description"
+      },
+      "eventEnd": {
+        "title": "Fin de l'événement"
+      },
+      "eventStart": {
+        "title": "Début de l'événement"
+      },
+      "eventTitle": {
+        "title": "Titre de l'événement"
+      },
+      "frequency": {
+        "daily": "Quotidienne",
+        "label": "Fréquence",
+        "monthly": "Mensuelle",
+        "weekly": "Hebdomadaire",
+        "yearly": "Annuelle"
+      },
+      "includeLinkCheckbox": {
+        "title": "Inclure des liens vers les ressources"
+      },
+      "repeatEvent": {
+        "title": "Répéter l'événement"
+      },
+      "repeatFor": {
+        "ariaLabel": "Nombre de répétitions de l'événement",
+        "label": "Répéter",
+        "unit": "fois"
+      },
+      "selectedRecordLabel": "élément sélectionné",
+      "treeHeading": "Bureau"
+    },
+    "createFromForm": {
+      "iconAlt": "Image de l'icône",
+      "instruction": "Cliquez sur le nom d'un Formulaire pour créer un nouveau document de ce type."
+    },
+    "createFromTemplate": {
+      "filterByName": "Filtrer par nom",
+      "goButton": "OK",
+      "myTemplatesTab": "Mes Modèles",
+      "newDocumentName": "Nom du nouveau document",
+      "sharedTemplatesTab": "Partagés avec moi"
+    },
+    "crudops": {
+      "addRemoveTags": "Ajouter/supprimer des étiquettes",
+      "addToFavorites": "Ajouter aux Favoris",
+      "createDocument": "Créer un document",
+      "csv": "CSV",
+      "msTeamsAbbreviation": "MS Teams",
+      "removeFromFavorites": "Retirer des Favoris",
+      "sendToLabel": "Envoyer à {0}",
+      "sendToTitle": "Envoyer un message à {0}"
+    },
+    "fileTreeBrowser": {
+      "applyOrderingTitle": "Appliquer le nouveau tri",
+      "changeOrderingTitle": "Modifier le tri de l'arborescence",
+      "showTreeTitle": "Afficher l'arborescence"
+    },
+    "folderChooser": {
+      "createNewFolderInstruction": "Si vous le souhaitez, créez un nouveau Dossier dans le Dossier choisi :",
+      "newFolderAriaLabel": "Nom du nouveau Dossier",
+      "newFolderPlaceholder": "Nom du nouveau Dossier",
+      "optionalLinkText": "Si vous le souhaitez, choisissez un Dossier ou un Cahier"
+    },
+    "importFromWord": {
+      "instruction": "Veuillez choisir un ou plusieurs fichiers <span class=\"importfileType\">Word/OpenOffice</span> à importer :",
+      "afterImport": "Après l'importation :",
+      "newDocuments": "Enregistrer comme nouveaux documents",
+      "replaceDocument": "Mettre à jour le document sélectionné",
+      "newEntries": "Enregistrer comme nouvelles entrées",
+      "replaceEntry": "Mettre à jour l'entrée actuelle"
+    },
+    "moveRecord": {
+      "dialogTitle": "Sélectionner la destination du déplacement",
+      "instruction": "Utilisez l'arborescence ci-dessous pour choisir un Dossier de destination pour les documents sélectionnés",
+      "selection": "Votre sélection de chemin est"
+    },
+    "publish": {
+      "confirmInstruction": "Veuillez saisir « confirm »",
+      "displayContactDetailsLabel": "Afficher les coordonnées ?",
+      "internetHeader": "Publier sur Internet",
+      "internetViewableWarning": "Ce contenu sera visible par des personnes qui n'utilisent pas RSpace.",
+      "linkHeader": "Publier un lien",
+      "linkNotebookContentsWarning": "S'il s'agit d'un Cahier, tout son contenu actuel et futur sera visible.",
+      "notebookContentsWarning": "S'il s'agit d'un Cahier, tout son contenu actuel et futur sera public.",
+      "searchEngineIndexWarning": "Les moteurs de recherche indexeront le document publié et pourront le mettre en cache.",
+      "searchEngineNoIndexWarning": "Les moteurs de recherche seront invités à ne pas indexer le document ; il ne devrait donc pas apparaître dans les résultats de recherche.",
+      "summaryDescriptionLabel": "Description résumée, 200 caractères maximum :"
+    },
+    "recordEditorLink": {
+      "formatNotSupported": "{0} non pris en charge",
+      "templateBadgeLabel": "M",
+      "templateBadgeTitle": "Modèle"
+    },
+    "renameRecord": {
+      "action": "Renommer",
+      "label": {
+        "name": "Nom :",
+        "newName": "Veuillez saisir un nouveau nom"
+      }
+    },
+    "saveAsTemplate": {
+      "fieldsInstruction": "Inclure le contenu de ces champs :",
+      "label": {
+        "name": "Nom du Modèle"
+      },
+      "title": "Boîte de dialogue du Modèle"
+    },
+    "share": {
+      "groupHeader": "Groupe"
+    },
+    "signature": {
+      "infoUnavailable": "...informations de signature indisponibles..."
+    },
+    "useTemplate": {
+      "description": "Le document sera créé dans votre <b>Dossier Personnel</b>.",
+      "label": {
+        "name": "Nom du document :"
+      }
+    }
+  },
+  "document": {
+    "audit": {
+      "errors": {
+        "invalidGlobalId": "Syntaxe d''oid non valide [{0}]",
+        "mediaFileVersionNotFound": "Version {0} introuvable pour le fichier multimédia {1}",
+        "missingVersion": "Appel inattendu à la vue d''audit sans version du document [{0}]",
+        "notStructuredDocument": "L'affichage de l'historique d'audit d'un élément ne fonctionne qu'avec les StructuredDocuments !",
+        "revisionOrVersionRequired": "Une révision ou une version doit être fournie",
+        "versionNotFound": "Version {0} introuvable pour l''élément {1}",
+        "versionRequired": "La version doit être fournie"
+      }
+    },
+    "create": {
+      "defaultName": "Document sans titre",
+      "errors": {
+        "failed": "Impossible de créer un nouveau document"
+      }
+    },
+    "delete": {
+      "errors": {
+        "editedByOtherUser": "Le document {0} ne peut pas être supprimé, car il est en cours de modification par {1}",
+        "itemNotInFolderTree": "L'élément à supprimer doit se trouver dans l'arborescence de Dossiers de la Personne Utilisatrice, et non dans un Dossier Partagé",
+        "ownerRequired": "Seul le ou la propriétaire peut supprimer le document.",
+        "unexpectedError": "Erreur inattendue lors de la suppression de l''élément {0}"
+      }
+    },
+    "edit": {
+      "errors": {
+        "alreadyEditedBy": "Déjà en cours de modification par {0}",
+        "fieldIdMismatch": "L''ID de champ fourni : {0} ne correspond pas à l''ID de champ du document : {1}",
+        "fieldsMismatch": "Les champs fournis ne correspondent pas aux champs du document",
+        "signed": "Le document {0} est signé et ne peut pas être modifié"
+      }
+    },
+    "search": {
+      "errors": {
+        "advancedQueryParseFailed": "Problème lors de l''analyse de advancedQuery : {0}",
+        "bothQueryTypesProvided": "Veuillez fournir soit query, soit advancedQuery, mais pas les deux"
+      }
+    },
+    "move": {
+      "errors": {
+        "alreadyInTargetFolder": "L''élément avec l''ID : {0} se trouve déjà dans le Dossier cible",
+        "failed": "Erreur lors du déplacement. {0}",
+        "idsAndTargetRequired": "Les ID à déplacer et le Dossier cible sont obligatoires.",
+        "noResult": "Aucun résultat de l'opération de déplacement.",
+        "sameSourceAndTarget": "Les Dossiers source et cible sont identiques. ID : {0}",
+        "sharedNotebookFailed": "Échec du déplacement dans le Cahier partagé",
+        "targetIsSelf": "Tentative de déplacement de l''élément avec l''ID : {0} vers lui-même"
+      }
+    },
+    "rename": {
+      "errors": {
+        "nameRequired": "Le nouveau nom ne peut pas être vide, mais était [{0}]",
+        "notEditable": "Le document n'a pas pu être renommé. Il est peut-être signé ou verrouillé."
+      }
+    },
+    "tag": {
+      "errors": {
+        "forbiddenCharacter": "La valeur : {0} ne peut pas être utilisée dans les étiquettes",
+        "newTagsNotAllowedWhenOntologiesEnforced": "Les nouvelles étiquettes ne peuvent pas être enregistrées via l'API lorsque les ontologies sont imposées",
+        "notTaggable": "Seuls les StructuredDocuments, les Dossiers et les Cahiers peuvent recevoir des étiquettes"
+      }
+    },
+    "validation": {
+      "tagsTooLong": "Les étiquettes d'un document ne peuvent pas dépasser 8 000 caractères"
+    },
+    "restore": {
+      "errors": {
+        "notEditable": "Restauration impossible : vous ne pouvez pas modifier ce document. Statut de modification : {0}"
+      }
+    }
+  },
+  "errors": {
+    "chemistry": {
+      "clearIndexesFailed": "Le service de chimie n'a pas pu effacer les index de recherche.",
+      "clearIndexesRequestFailed": "Échec de la requête d''effacement des index de recherche de chimie, code d''état : {0}.",
+      "convertFailed": "Le service de chimie n'a pas pu convertir le composé chimique.",
+      "conversionRequestFailed": "Échec de la requête de conversion envoyée au service de chimie, code d''état : {0}.",
+      "imageExportFailed": "Le service de chimie n'a pas pu générer l'image du composé chimique.",
+      "imageExportRequestFailed": "Échec de la requête d''exportation d''image envoyée au service de chimie, code d''état : {0}.",
+      "indexingFailed": "Le service de chimie n'a pas pu lancer l'indexation de recherche.",
+      "indexingRequestFailed": "Échec de la requête d''indexation de recherche de chimie, code d''état : {0}.",
+      "requestRejected": "Le service de chimie n'a pas pu traiter la requête.",
+      "saveFailed": "Le service de chimie n'a pas pu enregistrer le composé chimique.",
+      "saveRequestFailed": "Échec de la requête d''enregistrement envoyée au service de chimie, code d''état : {0}.",
+      "searchFailed": "Le service de chimie n'a pas pu rechercher le composé chimique.",
+      "searchRequestFailed": "Échec de la requête de recherche envoyée au service de chimie, code d''état : {0}.",
+      "serviceCallFailed": "Échec de l'appel au service de chimie"
+    },
+    "stoichiometry": {
+      "copyMoleculeFailed": "Problème lors de l'enregistrement de la molécule à partir du SMILES pendant la copie de la stœchiométrie",
+      "deleteFailed": "Erreur lors de la suppression de la stœchiométrie avec l''ID {0}",
+      "idMismatch": "L''ID de stœchiométrie {0} dans le corps de la requête ne correspond pas à stoichiometryId {1}",
+      "moleculeInfoUnavailable": "Impossible de récupérer les informations sur la molécule pour la structure fournie",
+      "moleculeNotFound": "Molécule avec l''ID {0} introuvable parmi les molécules de stœchiométrie existantes.",
+      "recordIdRequired": "recordId doit être fourni",
+      "saveMoleculeFailed": "Problème lors de l'enregistrement de la nouvelle molécule à partir du SMILES",
+      "smilesRequired": "Une nouvelle molécule nécessite une chaîne SMILES"
+    }
+  },
+  "folder": {
+    "addChild": {
+      "errors": {
+        "cycle": "L''ajout de [{0}] au Dossier [{1}] créerait un cycle dans l''arborescence des Dossiers, ce qui n''est pas autorisé actuellement.",
+        "policyRejected": "ChildAddPolicy [{0}] n''autorise pas l''ajout de l''enfant [{1}] au Dossier [{2}]",
+        "self": "Impossible d''ajouter cet objet [{0}] comme enfant de lui-même."
+      }
+    },
+    "create": {
+      "defaultName": "Dossier sans titre"
+    },
+    "delete": {
+      "errors": {
+        "failed": "Erreur serveur inconnue lors de la suppression du Dossier : {0}",
+        "systemOrHomeFolder": "Impossible de supprimer le Dossier Personnel d'une Personne Utilisatrice ou un Dossier système"
+      }
+    },
+    "navigation": {
+      "errors": {
+        "notAParent": "Le Dossier {0} n''est pas un parent de {1}",
+        "sharedContextUndetermined": "Impossible de déduire le contexte de partage du Cahier avec l''ID=[{0}], car le paramètre « grandParentId » n''est pas défini"
+      }
+    },
+    "list": {
+      "errors": {
+        "invalidTypesToInclude": "Les termes de typesToInclude doivent faire partie de : {0}"
+      }
+    }
+  },
+  "documentAndNotebookTemplates": {
+    "chemElementInfoLabel": "Infos sur l'élément chimique",
+    "chemicalElementNonEditableLabel": "Élément chimique non modifiable",
+    "clickToEditNameTitle": "Cliquez pour modifier le nom",
+    "clickToEditTagsTitle": "Cliquez pour modifier les étiquettes",
+    "createdAtLabel": "Créé le :",
+    "descriptionLabel": "Description :",
+    "differentServerNotice": "Ce lien pointe vers un autre serveur RSpace",
+    "editNameTitle": "Modifier le nom",
+    "editTagsTitle": "Modifier les étiquettes",
+    "enterNewCommentLabel": "Saisissez un nouveau commentaire :",
+    "fileIdLabel": "ID du fichier :",
+    "fingerprintLabel": "Empreinte :",
+    "globalIdLabel": "Global ID :",
+    "historicalVersionTitle": "Version historique",
+    "imageInfoLabel": "Infos sur l'image",
+    "latestVersionLabel": "Dernière version :",
+    "linkLabel": "Lien :",
+    "openInOfficeLink": "Ouvrir dans Office",
+    "recordInfoLabel": "Infos sur l'élément",
+    "renameLabel": "Renommer",
+    "saveNameTitle": "Enregistrer le nom",
+    "saveTagsTitle": "Enregistrer les étiquettes",
+    "serverLabel": "Serveur :",
+    "showLastModifiedDateLabel": "Afficher la date de dernière modification",
+    "uniqueIdLabel": "ID unique :",
+    "versionIdLabel": "ID de version :"
+  },
+  "documentView": {
+    "attachmentsLabel": "Pièces jointes",
+    "contactLabel": "contact : {0}",
+    "filesButtonLabel": "Fichiers",
+    "importFromOwncloudTitle": "Importer depuis ownCloud / Nextcloud",
+    "insertFileAriaLabel": "Insérer un fichier depuis l'ordinateur local",
+    "metaHeading": "Cahier",
+    "showLastModifiedDate": "Afficher la date de dernière modification",
+    "tapToExpandListing": "Touchez pour développer la liste.",
+    "templateLabel": "Modèle"
+  },
+  "form": {
+    "choiceOptions": {
+      "invalidFormat": "Options de choix au format non valide : les noms de champs ne peuvent pas contenir les caractères « = » ou « & ».",
+      "label": "Options de choix"
+    },
+    "errors": {
+      "createMenuVersionMismatch": "Seule la version actuelle d''un Formulaire peut être ajoutée au CreateMenu ; il s''agit de la version {0} du Formulaire {1}",
+      "createUnauthorized": "Vous n'avez pas l'autorisation de créer un Formulaire",
+      "deleteFailed": "Exception lors de la suppression du Formulaire. Elle a été journalisée.",
+      "fieldCreateUnauthorized": "Création de champ de Formulaire non autorisée",
+      "fieldDeleteUnauthorized": "Suppression du champ [{0}] non autorisée",
+      "fieldUpdateUnauthorized": "Tentative non autorisée de mise à jour d'un champ de Formulaire",
+      "hasDocumentsCreated": "Le Formulaire {0} a servi à créer des documents et ne peut pas être supprimé.",
+      "infoUnauthorized": "Tentative non autorisée d'obtenir les infos du Formulaire",
+      "notEditable": "Impossible de modifier ce Formulaire : {0}",
+      "publishUnauthorized": "Tentative non autorisée de publication du Formulaire : {0}",
+      "notFound": "Le Formulaire avec l''ID [{0}] n''a pas pu être récupéré : il a peut-être été supprimé, n''existe pas ou vous n''avez pas l''autorisation d''y accéder.",
+      "systemFormUnpublish": "Tentative de dépublication d'un Formulaire système",
+      "unknownFieldType": "Type de champ inconnu [{0}]"
+    },
+    "validation": {
+      "choiceDefaultsInvalid": "Les options par défaut doivent figurer parmi les options possibles",
+      "dateRange": "La date min. doit être antérieure à la date max., et la date par défaut doit être comprise entre les deux",
+      "numberRange": "Min doit être < max",
+      "optionRequired": "Veuillez fournir au moins une option",
+      "radioDefaultInvalid": "L'option par défaut doit faire partie des options possibles",
+      "stringTooLong": "Les champs texte doivent contenir moins de {max} caractères",
+      "typeUnsupported": "Veuillez fournir une propriété 'type' prise en charge : la valeur était '${validatedValue}', mais doit correspondre à {regexp}"
+    },
+    "editor": {
+      "addFieldButton": "Ajouter un champ",
+      "addFieldTitle": "Ajouter un champ",
+      "changeIconButton": "Changer l'icône",
+      "fieldEditorDialogTitle": "Éditeur de champ",
+      "fieldNamesHeader": "Noms des champs",
+      "fieldTypeLabel": "Type de champ",
+      "fieldsHeader": "Champs",
+      "metaHeading": "Formulaire",
+      "orderFormFieldsDialogTitle": "Ordonner les champs du Formulaire",
+      "orderFormFieldsInstruction": "Sélectionnez un champ pour le déplacer et utilisez les touches fléchées pour changer sa position.",
+      "reorderFieldsButton": "Réordonner les champs",
+      "reorderFieldsTitle": "Réordonner les champs",
+      "revertButton": "Rétablir",
+      "saveAndCloseButton": "Enregistrer et fermer",
+      "statusPrefix": "Statut -",
+      "tagsLabel": "Étiquettes :",
+      "unpublishLabel": "Dépublier",
+      "updateButton": "Mettre à jour"
+    },
+    "elisa": {
+      "changes": "Modifications",
+      "cytokines": {
+        "choice1": "IL-4",
+        "choice10": "Relm Alpha",
+        "choice11": "YM1",
+        "choice12": "CCL3 (MIP1 alpha)",
+        "choice13": "GM-CSF",
+        "choice14": "IFNy",
+        "choice2": "IL-5",
+        "choice3": "IL-6",
+        "choice4": "IL-10",
+        "choice5": "IL-13",
+        "choice6": "IL-12p40",
+        "choice7": "IL-17",
+        "choice8": "M-CSF",
+        "choice9": "TNFalpha",
+        "label": "Cytokines"
+      },
+      "description": "",
+      "name": "ELISA",
+      "platePlan": "Plan de plaque",
+      "protocol": "Protocole",
+      "results": "Résultats",
+      "volumesAntibodyUsed": "Volumes et concentrations"
+    },
+    "elisaE1": {
+      "changes": "Elisa/E1Changes.html",
+      "cytokines": "IL-13",
+      "name": "SJHP3 ELISA",
+      "platePlan": "Elisa/E1PlatePlan.html",
+      "protocol": "Elisa/E1Protocol.html",
+      "results": "Elisa/E1Results.html",
+      "samples": "Elisa/E1Samples.html",
+      "volumesAntibodyUsed": "Elisa/E1VolumesAntibodyUsed.html"
+    },
+    "elisaT1": {
+      "name": "ELISA",
+      "protocolFieldValue": "",
+      "volumesAntibodyUsedFieldValue": ""
+    },
+    "experiment": {
+      "conclusionFieldName": "Conclusion",
+      "dateFieldName": "Date",
+      "description": "Compte rendu structuré d'une expérience",
+      "methodFieldName": "Méthode",
+      "name": "Expérience",
+      "objectiveFieldName": "Objectif",
+      "resultsFieldName": "Résultats"
+    },
+    "experimentE2": {
+      "conclusionFieldValue": "<p>La lignée cellulaire cancéreuse XYZ s'est révélée très sensible au médicament A. Deux répétitions supplémentaires de ce test seront réalisées pour tenir compte de toute variabilité biologique et/ou erreur humaine.</p><p>La DE50 du médicament A sur la lignée cellulaire XYZ était de 681,1 pM.</p>",
+      "dateFieldValue": "2018-05-10",
+      "methodFieldValueA": "Experiment/E2MethodA.html",
+      "methodFieldValueB": "Experiment/E2plate.png",
+      "methodFieldValueC": "Experiment/E2MethodC.html",
+      "name": "Sensibilité de la lignée cellulaire cancéreuse XYZ au médicament A",
+      "objectiveFieldValue": "Déterminer la DE50 du médicament A sur la lignée cellulaire cancéreuse XYZ",
+      "resultsFieldValueA": "Experiment/E2ResultsA.html",
+      "resultsFieldValueB": "Experiment/E2DoseResponseCurve.png",
+      "resultsFieldValueC": "Experiment/E2ResultsC.html"
+    },
+    "experimentT1": {
+      "conclusionFieldValue": "",
+      "dateFieldValue": "2018-02-25",
+      "methodFieldValue": "Experiment/Method.html",
+      "name": "Expérience 1",
+      "objectiveFieldValue": "<p>Je souhaite cloner F08G5.1 de type sauvage (avec son promoteur endogène, si possible) dans le vecteur d'intégration mosSCI ttTi5605 pCFJ151, pour les injections et le marquage de F08G5.1.</p>",
+      "resultsFieldValue": ""
+    },
+    "field": {
+      "clearSelection": "Effacer la sélection",
+      "lastModifiedLabel": "Dernière modification :",
+      "picklistSuffix": "(liste de sélection)",
+      "saveAndViewTitle": "Enregistrer et afficher"
+    },
+    "fieldEditor": {
+      "addNew": "Ajouter",
+      "checked": "Coché",
+      "checkedValue": "coché",
+      "clearDefault": "Effacer la valeur par défaut",
+      "dateFormat": "Format de date",
+      "decimalPlaces": "Décimales",
+      "defaultDate": "Date par défaut",
+      "defaultTime": "Heure par défaut",
+      "defaultValue": "Valeur par défaut",
+      "deleteOption": "(Supprimer)",
+      "displayAsPicklist": "Afficher sous forme de liste de sélection ?",
+      "dragToSortHint": "(Ou faites glisser pour trier manuellement)",
+      "maxValue": "Valeur max.",
+      "minValue": "Valeur min.",
+      "multiple": "Multiple",
+      "multipleAllowedNo": "non",
+      "multipleAllowedYes": "oui",
+      "noEditorAssociated": "Aucun éditeur associé à ce champ",
+      "orUploadFromFile": "Ou chargez depuis un fichier",
+      "readDataFromUploaded": "Lire les données du fichier chargé",
+      "readFile": "Lire le fichier",
+      "required": "Obligatoire ?",
+      "sortAlphabetically": "Trier par ordre alphabétique ?",
+      "time12Hour": "hh:mm AM/PM (12 heures)",
+      "time24Hour": "HH:mm (24 heures)",
+      "timeFormat": "Format de l'heure",
+      "title": "Modifier le champ",
+      "typeAndClickAddNew": "Saisissez du texte et cliquez sur « Ajouter »",
+      "uncheckedValue": "non coché",
+      "uploadFileInfo": "Infos sur le fichier chargé"
+    },
+    "labProtocol": {
+      "dateCreated": "Date de création",
+      "dateReviewed": "Date de révision",
+      "description": "Un protocole expérimental",
+      "materials": "Matériel",
+      "method": "Méthode",
+      "name": "Protocole de laboratoire",
+      "safety": "Sécurité"
+    },
+    "labProtocolE1": {
+      "dateCreated": "2018-04-27",
+      "dateReviewed": "2018-04-29",
+      "method": "LabProtocol/E1Method.html",
+      "name": "Protocole d'extraction pour ChIP",
+      "safety": "LabProtocol/E1Safety.html"
+    },
+    "labProtocolT1": {
+      "materialsFieldValue": "Valeur-matériel",
+      "methodFieldValue": "Valeur de la méthode",
+      "name": "Protocole 1",
+      "safetyFieldValue": "Valeur-sécurité"
+    },
+    "manage": {
+      "addToMenu": "Ajouter au menu",
+      "allFormsLabel": "Tous les Formulaires :",
+      "formInfoLabel": "Infos sur le Formulaire",
+      "formNameHeader": "Nom&nbsp;du Formulaire",
+      "heading": "Gérer les Formulaires",
+      "myFormsLabel": "Mes Formulaires :",
+      "permissionsLabel": "Autorisations",
+      "removeFromMenu": "Retirer du menu",
+      "selectFormAriaLabel": "Sélectionner un Formulaire",
+      "statusHeader": "Statut",
+      "title": "Formulaires"
+    },
+    "notebookE1": {
+      "content": "Notebook/E1Entry.html",
+      "name": "2018-02-04"
+    },
+    "notebookE2": {
+      "contentA": "Notebook/E2EntryA.html",
+      "contentB": "Notebook/E2EntryB.png",
+      "contentC": "Notebook/E2EntryC.html",
+      "contentD": "Notebook/E2EntryD.png",
+      "contentE": "Notebook/E2EntryE.html",
+      "contentF": "Notebook/E2EntryF.png",
+      "contentG": "Notebook/E2EntryG.png",
+      "contentH": "Notebook/E2EntryH.png",
+      "name": "2018-02-05"
+    },
+    "publishShareDialog": {
+      "instruction": "Configurez l'accès à votre Formulaire pour les groupes dont vous êtes membre ou pour toutes les Personnes Utilisatrices de RSpace. Si vous ne choisissez aucune option, le Formulaire restera privé."
+    },
+    "rtpcr": {
+      "cyclingParameters": "Paramètres de cyclage",
+      "date": "PCR réalisée le",
+      "description": "Pour un test rtPCR",
+      "discussion": "Discussion",
+      "masterMix": "Master mix",
+      "name": "rtPCR",
+      "positives": "Positifs",
+      "primers": "Amorces",
+      "results": "Résultats",
+      "template": "Matrice",
+      "toDo": "À faire"
+    },
+    "rtpcrE1": {
+      "cyclingParameters": "rtPCR/E1CyclingParameters.html",
+      "date": "2018-05-17",
+      "discussion": "rtPCR/E1Discussion.html",
+      "masterMix": "rtPCR/E1MasterMix.html",
+      "name": "rtPCR mutant bam",
+      "positives": "rtPCR/E1Positives.html",
+      "primers": "rtPCR/E1Primers.html",
+      "results": "rtPCR/E1Results.html",
+      "resultsImage": "rtPCR/E1Results.png",
+      "template": "rtPCR/E1Template.html",
+      "toDo": "rtPCR/E1To-do.html"
+    },
+    "sharingConfig": {
+      "groupHelpText": "Configure l'accès pour les autres membres des groupes dont vous êtes membre.",
+      "hideLabel": "Masquer",
+      "worldHelpText": "Configure l'accès public pour tout le monde.",
+      "worldLabel": "Tout le monde"
+    },
+    "textField": {
+      "documentEditorAriaLabel": "Éditeur de Documents",
+      "hiddenInputAriaLabel": "Champ masqué",
+      "insertFileToGalleryAriaLabel": "Insérer un fichier dans la Galerie depuis l'ordinateur local",
+      "insertMediaAriaLabel": "Insérer un média depuis votre appareil",
+      "openJupyterNotebooks": "Ouvrir un ou plusieurs Cahiers Jupyter"
+    },
+    "update": {
+      "explanation": "Modification d'un Formulaire. Cliquez sur « Mettre à jour » pour valider cette modification et la rendre disponible.<br/>Abandonner la modification (en cliquant sur « Rétablir ») rétablira la version précédente du Formulaire."
+    },
+    "welcome": {
+      "name": "Premiers pas",
+      "welcome1": "Welcome/welcome1.html"
+    }
+  },
+  "importExport": {
+    "download": {
+      "errors": {
+        "failed": "L'exportation n'a pas pu être téléchargée. Contactez-nous à support@researchspace.com pour obtenir de l'aide sur l'exportation.",
+        "missingFile": "L'exportation n'a pas pu être téléchargée, car le fichier n'existe pas : il a peut-être déjà été supprimé du serveur. Contactez-nous à support@researchspace.com pour obtenir de l'aide sur l'exportation."
+      }
+    },
+    "export": {
+      "all": {
+        "heading": "Tout exporter",
+        "instructions": "Pour exporter l'ensemble de vos travaux et fichiers, cliquez sur le bouton ci-dessous."
+      },
+      "report": {
+        "title": "Rapport d'exportation"
+      },
+      "selection": {
+        "instructions": "Pour exporter une partie de vos travaux, revenez au Bureau et utilisez les cases à cocher de la liste pour choisir les documents ou Dossiers à exporter. Choisissez ensuite le bouton Exporter dans la liste d'options sous la barre d'outils."
+      }
+    },
+    "import": {
+      "archiveFormatExplanation": "Ce processus importe un seul fichier Zip (ou .eln) contenant une archive au format XML produite par une précédente exportation XML/ELN de RSpace. L'importation crée de nouveaux documents dans RSpace à partir des fichiers et Dossiers archivés.",
+      "archiveIntro": "Utilisez cette fonction pour importer une archive de travaux dans RSpace.",
+      "badFormat": {
+        "unsupportedFileType": "Veuillez fournir un fichier d'archive RSpace au format zip ou .eln"
+      },
+      "errors": {
+        "csvRequired": "Veuillez charger un fichier CSV",
+        "details": "Une erreur s''est produite lors de l''importation de l''archive : {0}",
+        "invalidServerPath": "Le fichier {0} n''est pas un chemin d''archive valide sur le serveur : il doit s''agir d''un fichier .zip lisible{1}",
+        "serverFileOutsideImportFolder": "Le fichier {0} ne se trouve pas dans le Dossier configuré pour les importations depuis le serveur.",
+        "serverFileUnreadable": "Le fichier {0} n''existe pas ou ne peut pas être lu.",
+        "serverImportDisabled": "L'importation d'archives depuis le serveur n'est pas activée.",
+        "serverImportNotConfigured": "L'importation d'archives depuis le serveur n'est pas correctement configurée. Veuillez contacter votre Admin Système."
+      },
+      "findFile": "Trouver votre fichier",
+      "report": {
+        "another": {
+          "label": "Importer une autre archive"
+        },
+        "header": "Rapport d'importation de l'archive",
+        "title": "Rapport d'importation",
+        "workspace": {
+          "label": "Retour au Bureau"
+        }
+      },
+      "submitHelp": "Cliquez pour importer le fichier sélectionné"
+    },
+    "progress": {
+      "archive": "Importation de l'archive XML",
+      "completed": "Importation terminée, redirection en cours",
+      "ontology": "Importation du fichier d'ontologie"
+    },
+    "pdfArchiving": {
+      "submission": {
+        "success": "Votre demande d'exportation a été transmise au serveur. RSpace vous avertira lorsque l'exportation sera prête."
+      }
+    },
+    "title": "Importer et exporter des archives"
+  },
+  "messaging": {
+    "errors": {
+      "replyToGlobalMessageNotAllowed": "Il n'est pas possible de répondre à un message global"
+    },
+    "channelLabel": "Canal",
+    "manyDocsHelp": "Le message inclura des liens vers les documents sélectionnés. Seules les Personnes Utilisatrices RSpace ayant accès à ces documents pourront utiliser les liens.",
+    "messageLabel": "Message",
+    "messagePlaceholder": "Consultez mon document !",
+    "sendMessageToLabel": "Envoyer un message à {{label}}",
+    "singleDocHelp": "Le message inclura un lien vers le document actuel. Seules les Personnes Utilisatrices RSpace ayant accès au document pourront utiliser le lien."
+  },
+  "notebook": {
+    "create": {
+      "defaultName": "Cahier sans titre"
+    },
+    "errors": {
+      "nestedNotebook": "Impossible de créer des Cahiers et des Dossiers dans un Cahier.",
+      "noNotebookInGallery": "Vous ne pouvez créer un Cahier que dans le Bureau, et non dans l'arborescence de Dossiers de la Galerie"
+    },
+    "title": "Document de Cahier"
+  },
+  "pageHeadings": {
+    "history": "Historique"
+  },
+  "photoswipe": {
+    "closeTitle": "Fermer (Échap)",
+    "fullscreenTitle": "Activer/désactiver le plein écran",
+    "nextTitle": "Suivant (flèche droite)",
+    "prevTitle": "Précédent (flèche gauche)",
+    "zoomTitle": "Zoom avant/arrière"
+  },
+  "publish": {
+    "notice": {
+      "documentation": "Consultez la documentation sur {0}",
+      "documentationLinkText": "Publication de documents",
+      "manage": {
+        "sharedDocument": "Pour annuler la publication, accédez à la page <a href=\"/record/share/published/manage\" target=\"_blank\">Documents Publiés</a>."
+      }
+    }
+  },
+  "record": {
+    "errors": {
+      "createLocationForbidden": "Cette Personne Utilisatrice n''est pas autorisée à créer du contenu ici ({0}).",
+      "idsRequired": "La liste des ID à récupérer est vide !"
+    },
+    "icon": {
+      "audio": "Audio",
+      "chemistry": "Chimie",
+      "file": "Fichier",
+      "folder": "Dossier",
+      "image": "Image",
+      "notebook": "Cahier",
+      "sharedFolder": "Dossier Partagé",
+      "snippet": "Extrait",
+      "structuredDocument": "Document Structuré",
+      "structuredDocumentWithForm": "Document Structuré (nom du Formulaire : « {0} », ID : {1})",
+      "template": "Modèle (nom du Formulaire : « {0} », ID : {1})",
+      "templatesFolder": "Dossier des Modèles",
+      "unknownFormat": "Format inconnu {0}",
+      "unknownRecord": "Élément inconnu {0}",
+      "userFolder": "Dossier Utilisateur",
+      "video": "Vidéo"
+    },
+    "status": {
+      "editing": "En cours de modification",
+      "sealed": "Scellé",
+      "signed": "Signé",
+      "signedAndWitnessed": "Signé et cosigné par un témoin",
+      "signedAwaitingWitness": "Signé, en attente de témoin",
+      "signedWitnessesDeclined": "Signé, tous les témoins ont refusé",
+      "view": "Affichage",
+      "viewNotEditable": "Affichage (non modifiable)",
+      "viewReadPermissionOnly": "Affichage (lecture seule)",
+      "viewSomeoneElseEditing": "Affichage (en cours de modification par une autre personne)"
+    },
+    "types": {
+      "documents": "documents",
+      "folder": "Dossier",
+      "notebooks": "Cahiers",
+      "snippets": "Extraits"
+    }
+  },
+  "recordInfo": {
+    "fileSizeLabel": "Taille du fichier :",
+    "infoLabel": "Infos",
+    "nameLabel": "Nom :",
+    "ownerLabel": "Propriétaire :",
+    "tagsLabel": "Étiquettes :",
+    "versionLabel": "Version :",
+    "viewButton": "Afficher"
+  },
+  "recordInfoPanel": {
+    "captionLabel": "Légende :",
+    "createdByLabel": "Créé par :",
+    "createdFromLabel": "Créé à partir de :",
+    "creationDateLabel": "Date de création :",
+    "downloadToDeviceTitle": "Télécharger sur votre appareil",
+    "editFileTitle": "Modifier ce fichier",
+    "formIdLabel": "ID du Formulaire :",
+    "historicalVersionNotice": "Cette pièce jointe est une version historique et ne peut pas être modifiée directement. Pour la modifier ou la réutiliser, veuillez la télécharger et la joindre à nouveau à ce document ou à un nouveau document",
+    "importedFromArchiveNotice": "Importé depuis une archive",
+    "lastModifiedLabel": "Dernière modification :",
+    "linkedDocsTitle": "Liste les documents qui contiennent un lien vers ce fichier",
+    "linkedRecords": {
+      "idHeader": "ID",
+      "nameHeader": "Nom"
+    },
+    "openInOfficeComButton": "Ouvrir dans Office.com",
+    "openInOfficeComTitle": "Ouvrir ce fichier dans Office.com",
+    "originalCreatorLabel": "Création d'origine par :",
+    "originalImageLabel": "Image d'origine :",
+    "pathLabel": "Chemin :",
+    "previewLabel": "Aperçu :",
+    "revisionNotice": {
+      "text": "Les informations ci-dessous décrivent la <strong>version {0}</strong> d''un&nbsp;document {1}, qui n''est peut-être pas la dernière version."
+    },
+    "signatureStatusLabel": "Statut de signature :",
+    "sourceLabel": "Source :",
+    "statusLabel": "Statut :",
+    "templateNameLabel": "Nom du Modèle :",
+    "typeLabel": "Type :",
+    "uniqueIdLabel": "ID unique :",
+    "uploadNewVersionTitle": "Charger une nouvelle version de ce fichier",
+    "viewFileTitle": "Afficher ce fichier dans le navigateur"
+  },
+  "internalLink": {
+    "errors": {
+      "invalidTarget": "L''élément lié doit être de type {0}.",
+      "textFieldRequired": "Le champ contenant le lien doit être un champ texte."
+    }
+  },
+  "requestFeedback": {
+    "memberOfGroupNotice": "Demande <b>acceptée</b> ! Vous êtes maintenant membre du groupe « {0} »",
+    "notJoiningGroupNotice": "Demande <b>refusée</b> ! Vous ne rejoignez pas le groupe « {0} »",
+    "returnToWorkspaceLink": "Retour au Bureau",
+    "title": "Demande refusée"
+  },
+  "revisionHistory": {
+    "backToWorkspace": "Retour au Bureau",
+    "dateRangeAriaLabel": "Plage de dates",
+    "dateRangeHeader": "Plage de dates",
+    "historyForLabel": "Historique des Révisions de {0}, créé par <b>{1}</b> le {2}",
+    "modificationDateHeader": "Date de modification",
+    "modificationDetailsHeader": "Détails de la modification",
+    "modifiedByLabel": "Modifié par",
+    "pageTitle": "Historique des Révisions",
+    "searchButtonValue": "Rechercher dans les révisions",
+    "searchRevisionsByLabel": "Rechercher des révisions par :",
+    "typeOfModificationHeader": "Type de modification"
+  },
+  "searchableRecordPicker": {
+    "browseTab": "Parcourir",
+    "globalIdOwnerSummary": "Global ID : {{globalId}}, propriétaire : {{ownerFullName}}",
+    "searchPlaceholder": "Rechercher par requête ou par Global ID..."
+  },
+  "sharing": {
+    "errors": {
+      "docIdRequired": "L'ID du document ne peut pas être nul",
+      "folderUnsupported": "Impossible de partager le Dossier : {0}.",
+      "groupIdRequired": "L'ID du groupe doit être indiqué",
+      "itemsRequired": "Il faut au moins un document ou un Cahier à partager",
+      "permissionUpdateFailed": "Impossible de mettre à jour l''autorisation : {0}",
+      "recipientsRequired": "Au moins un ID de Personne Utilisatrice ou de groupe doit figurer dans la liste 'users' ou 'groups'",
+      "sharedItemIdsLimit": "Le nombre maximal d'ID dans sharedItemIds est {max}.",
+      "sharedNotebookMoveFailed": "Erreurs lors du déplacement dans le Cahier partagé : [{0}]",
+      "sharingFailed": "Problème de partage : {0}",
+      "unsupportedRecordType": "Impossible de partager l''élément {0} ; seuls les {1} peuvent être partagés.",
+      "userIdRequired": "L'ID de la Personne Utilisatrice doit être indiqué"
+    },
+    "groups": {
+      "title": "Partager avec un groupe"
+    },
+    "notice": {
+      "manage": {
+        "sharedDocument": "Pour annuler le partage ou modifier les autorisations des documents partagés, accédez à la page <a href=\"/record/share/manage\" target=\"_blank\">Documents Partagés</a>."
+      }
+    },
+    "notification": {
+      "sharedByUser": "{0} partagé par {1}"
+    },
+    "others": {
+      "invitationInstructions": "Saisissez l'adresse e-mail d'un ou d'une collègue avec qui vous souhaitez partager vos documents. Si cette personne accepte votre invitation, votre contenu sera automatiquement partagé avec elle.",
+      "title": "Partager avec d'autres personnes"
+    },
+    "users": {
+      "title": "Partager avec des Personnes Utilisatrices"
+    }
+  },
+  "template": {
+    "abandon": {
+      "version": "Supprime les modifications apportées à cette version"
+    },
+    "commit": {
+      "version": "Enregistre les modifications dans une nouvelle version du Formulaire"
+    },
+    "creation": {
+      "errors": {
+        "failed": "Le Modèle n'a pas pu être créé.",
+        "noFields": "Veuillez choisir au moins un champ à inclure dans le Modèle."
+      },
+      "success": {
+        "confirmation": "Le nouveau Modèle a bien été créé dans le Dossier des Modèles."
+      }
+    },
+    "publish": {
+      "description": "Met un Formulaire à la disposition des autres Personnes Utilisatrices"
+    },
+    "save": {
+      "description": "Enregistre les modifications en cours, sans créer de nouvelle version ni modifier le statut de publication."
+    },
+    "unpublish": {
+      "description": "Masque un Formulaire aux autres Personnes Utilisatrices"
+    }
+  },
+  "userform": {
+    "accountStatusLabel": "Statut du compte :",
+    "affiliationLabel": "Affiliation",
+    "apiKey": {
+      "confirmPasswordLabel": "Veuillez confirmer votre mot de passe",
+      "docsLinkPrefix": "Consultez la <a href=\"/public/apiDocs\" target=\"_blank\">documentation de l'API</a>.",
+      "docsLinkSuffix": "Pour plus d'exemples, consultez notre <a href=\"https://github.com/rspace-os/api-tutorial\" target=\"_blank\">GitHub</a>.",
+      "generateKeyButton": "Générer une clé",
+      "generateWarningIntro": "Cette clé API donne accès à votre compte, à vos données de recherche et à votre propriété intellectuelle. Si elle est exposée ou compromise :",
+      "generateWarningRisk1": "Des personnes non autorisées pourraient accéder à vos données et les voler",
+      "generateWarningRisk2": "Votre propriété intellectuelle pourrait être copiée ou utilisée à mauvais escient",
+      "generateWarningRisk3": "Vos données pourraient être définitivement supprimées ou modifiées sans votre consentement",
+      "generateWarningTitle": "Important : votre clé API donne un accès complet à votre compte RSpace et à vos données",
+      "generatingConfirmPrompt": "Voulez-vous vraiment générer une nouvelle clé API ? Conservez-la en lieu sûr, ne la partagez jamais et ne l'exposez jamais dans du code côté client.",
+      "keyGeneratedAgo": "La clé actuelle a été générée {{ageLabel}}.",
+      "keyLabel": "Clé : {{key}}",
+      "keyNoteWarning": "Veillez à noter la clé de manière sécurisée, car elle ne sera plus visible.",
+      "noKeySet": "Aucune clé API n'est définie.",
+      "regenerateKeyButton": "Régénérer la clé",
+      "revokeKeyButton": "Révoquer la clé"
+    },
+    "cameraViewLabel": "Vue de la caméra :",
+    "chooseFileAriaLabel": "Choisir un fichier",
+    "lastLoginLabel": "Dernière connexion :",
+    "usernameWithAlias": "{0}, alias de connexion : {1}",
+    "otherProfileHeading": "Profil de la Personne Utilisatrice",
+    "ownProfileHeading": "Mon profil",
+    "passwordCharsHint": "8 à 128 caractères. Les chiffres, les lettres, les espaces et les caractères spéciaux sont autorisés.",
+    "passwordCharsTitle": "8 à 128 caractères. Les chiffres, les lettres, les espaces et ces caractères spéciaux sont autorisés : !\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~",
+    "pictureLabel": "Photo :",
+    "profileHeading": "Profil",
+    "signupSource": {
+      "google": "Google",
+      "internal": "Ceci est un compte interne RSpace",
+      "ldap": "LDAP",
+      "ssoBackdoor": "Ceci est un compte SSO d'administration utilisé pour la maintenance de RSpace"
+    },
+    "takePictureButton": "Prendre une photo",
+    "uploadImageTabLink": "Charger une image"
+  },
+  "validation": {
+    "name": {
+      "invalid": "Nom non valide",
+      "length": "Le nom doit contenir entre 1 et 50 caractères"
+    },
+    "pagination": {
+      "pageNumberNonNegative": "Le numéro de page doit être supérieur ou égal à 0.",
+      "pageSizeRange": "La taille de page doit être comprise entre {min} et {max}."
+    },
+    "ror": {
+      "invalid": "RoR non valide"
+    },
+    "search": {
+      "maxAdvancedQueryLength": "La longueur maximale d'une requête avancée est de {max}.",
+      "maxQueryLength": "La longueur maximale d'une requête est de {max}.",
+      "queryLengthRange": "La longueur minimale d'une requête est de {min} et sa longueur maximale de {max}."
+    }
+  },
+  "workspace": {
+    "copy": {
+      "unknownName": "Nom inconnu_Copie"
+    },
+    "delete": {
+      "progress": "Suppression des éléments"
+    },
+    "errors": {
+      "homeFolderMissing": "Le Dossier Personnel devrait exister, mais il est absent pour la Personne Utilisatrice {0}",
+      "inconsistentSharingStatus": "Le Dossier que vous parcourez semble avoir un statut de partage incohérent. Veuillez contacter votre Admin Système en indiquant l''ID du Dossier : {0}. Plus de détails sur {1}",
+      "notMediaRecord": "Ce n'est pas un élément multimédia"
+    },
+    "selectRecordAriaLabel": "Sélectionner un élément",
+    "export": {
+      "failureMessage": "Votre exportation [{0}] a échoué pour la raison suivante : {1}",
+      "groupPermissionDenied": "Seuls les PI ou les Admins de Laboratoire disposant de l'autorisation de tout afficher peuvent exporter un groupe.",
+      "groupRequired": "Le groupe est obligatoire.",
+      "invalidRepositoryApp": "L''application [{0}] ne peut pas être utilisée comme entrepôt.",
+      "noDiskSpace": "RSpace ne dispose pas d'assez d'espace disque pour lancer l'exportation de l'archive. Veuillez contacter votre Admin Système.",
+      "projectGroupNotFound": "Le Groupe de Projet avec l''ID « {0} » n''existe pas.",
+      "raidAssociationMissing": "Le projet avec l''ID « {0} » n''a aucun RAiD associé.",
+      "repositoryConfigurationNotFound": "La configuration d''entrepôt avec l''ID « {0} » est introuvable.",
+      "selectionIdsRequired": "Les ID des éléments à exporter sont obligatoires.",
+      "selectionNamesRequired": "Les noms des éléments à exporter sont obligatoires.",
+      "selectionTypesRequired": "Les types des éléments à exporter sont obligatoires.",
+      "successMessage": "Votre exportation [{0}] est désormais disponible dans la section Exportations de <a href=\"{1}\">la Galerie</a>.",
+      "usernameRequired": "L'identifiant est obligatoire.",
+      "usernameTooLong": "L''identifiant ne peut pas dépasser {0} caractères."
+    },
+    "folder": {
+      "errors": {
+        "nestedNameTooLong": "Les noms de Dossiers imbriqués de plus de {0} caractères ne sont pas autorisés.",
+        "tooManyNested": "Plus de {0} Dossiers imbriqués ne sont pas autorisés."
+      }
+    },
+    "list": {
+      "creationDate": {
+        "header": "Création"
+      },
+      "date": {
+        "header": "Modification"
+      },
+      "id": {
+        "header": "ID"
+      },
+      "name": {
+        "header": "Nom"
+      },
+      "options": {
+        "header": "Options"
+      },
+      "owner": {
+        "header": "Propriétaire"
+      },
+      "type": {
+        "header": "Type"
+      },
+      "version": {
+        "header": "Version"
+      },
+      "view": {
+        "header": "Affichage"
+      }
+    },
+    "move": {
+      "errors": {
+        "noRecords": "Aucun élément à déplacer"
+      },
+      "some": {
+        "notMoved": "Certains éléments n'ont pas été déplacés. Vous n'avez peut-être pas l'autorisation de déplacer les éléments depuis leur emplacement actuel ou vers le nouvel emplacement."
+      },
+      "success": "Déplacement réussi"
+    },
+    "pagination": {
+      "applyTitle": "Appliquer le paramètre Éléments par page",
+      "itemsPerPage": "Éléments par page :"
+    },
+    "search": {
+      "errors": {
+        "invalidInput": "Saisie de recherche non valide",
+        "missingScope": "Des termes de recherche ou un Dossier parent doivent être définis"
+      }
+    },
+    "settings": {
+      "errors": {
+        "invalidKey": "Clé de paramètres non valide",
+        "missingSessionListing": "La session ne contenait pas de liste du Bureau associée à la clé de paramètres indiquée"
+      }
+    },
+    "share": {
+      "owned": {
+        "intoSharedOwned": "Rien n'a été déplacé. Un document partagé appartenant à une personne ne peut pas être partagé dans un Cahier appartenant à cette même personne. Si le document doit faire partie du Cahier, son ou sa propriétaire peut le déplacer (`move`) dans le Cahier depuis son Bureau."
+      }
+    },
+    "sort": {
+      "ariaLabel": "Trier par",
+      "byLastModified": "Dernière modification",
+      "byName": "Nom",
+      "label": "Trier par :",
+      "sortOrderAriaLabel": "Ordre de tri"
+    },
+    "word": {
+      "import": {
+        "createFailed": "Impossible de créer un document à partir de {0}",
+        "createFailedWithReason": "Impossible de créer un document à partir de {0} : {1}",
+        "noFilesError": "Aucun fichier n'a été soumis ! Veuillez choisir des fichiers Word ou texte à charger.",
+        "noImporterForFileType": "Aucun outil d''importation pour le type de fichier {0}",
+        "progressDescription": "Fichier « {0} » traité. Importation terminée à {1} %.",
+        "progressStarted": "Importation des fichiers...",
+        "notAuthorized": "Vous n'avez pas l'autorisation de mettre à jour ce document.",
+        "basicDocumentRequired": "Seul un Document Simple peut être mis à jour depuis Word.",
+        "oneFileRequired": "Choisissez exactement un fichier pour mettre à jour un document.",
+        "targetNotEditable": "Ce document ne peut pas être mis à jour, car il est signé, supprimé ou non modifiable.",
+        "updateAction": "mettre à jour le document depuis Word"
+      }
+    }
+  },
+  "workspaceAjax": {
+    "favoriteLabel": "Favori",
+    "groupOwnedLabel": "Appartenant au groupe",
+    "mandatoryFieldsMissingAlt": "Certains champs obligatoires du document n'ont pas de valeur",
+    "mandatoryFieldsMissingTitle": "Des champs obligatoires n'ont pas de valeur",
+    "publishedLabel": "Publié",
+    "recordInfoLabel": "Infos sur l'élément",
+    "recordIsSignedAlt": "L'élément est signé",
+    "selectDeselectAllLabel": "Tout sélectionner/désélectionner",
+    "sharedLabel": "Partagé",
+    "signedTitle": "Signé"
+  }
+}

@@ -1,0 +1,580 @@
+{
+  "errorPage": {
+    "details": {
+      "messageLabel": "Message",
+      "occurredAtLabel": "Date",
+      "referenceIdLabel": "ID de référence"
+    },
+    "explanation": {
+      "message": "Désolé, RSpace a rencontré un problème, qui a été enregistré dans les journaux. Si le problème persiste, veuillez contacter RSpace Support."
+    },
+    "forbidden": {
+      "message": "Votre rôle actuel ne vous permet pas de voir cette page. Si vous pensez devoir y avoir accès, veuillez contacter votre Admin Système.",
+      "title": "Accès refusé"
+    },
+    "heading": "Désolé, nous n'avons pas pu afficher la page demandée",
+    "notFound": {
+      "message": "La page est introuvable. Vous pouvez réessayer, utiliser le bouton « Précédent » de votre navigateur pour revenir à la page précédente, ou cliquer <a href=\"{0}\">ici</a> pour aller au Bureau. Si vous ne parvenez pas à résoudre le problème, veuillez contacter votre Admin Système.",
+      "title": "Page introuvable"
+    },
+    "title": "Une erreur s'est produite"
+  },
+  "errors": {
+    "adminNotInCommunity": "Cet Admin de Communauté n'appartient à aucune Communauté.",
+    "deleteAdminUser": "Cette personne est l'unique Admin de Communauté d'une Communauté. Veuillez désigner un autre Admin de Communauté pour pouvoir supprimer ce compte.",
+    "deleteSysadminUser": "Tentative non valide de suppression d'un compte Admin Système : au moins un autre compte Admin Système actif et activé doit rester. Le compte Admin Système interne 'sysadmin1' ne peut pas non plus être supprimé.",
+    "deleteUser": {
+      "disabled": "La suppression de comptes est désactivée !",
+      "nonSelf": "Vous ne pouvez pas supprimer votre propre compte !"
+    },
+    "identifierProvider": {
+      "unsupported": "Fournisseur d''identifiants non pris en charge : {0}"
+    },
+    "invalid": {
+      "roleIdentifier": "[{0}] n''est pas un identifiant de rôle valide. Veuillez choisir l''un des suivants : [{1}]."
+    },
+    "missingGroup": {
+      "name": "Veuillez saisir un nom de groupe initial et choisir une Communauté."
+    },
+    "user": {
+      "activeSession": "{0} a une session RSpace ouverte. Il est préférable d''effectuer cette opération lorsqu''aucune session n''est ouverte sur ce compte, pour éviter de corrompre des données.",
+      "notFound": "Le compte ayant l''ID [{0}] est introuvable. Il a peut-être été supprimé.",
+      "notInGroup": "Ce compte n'appartient à aucun groupe."
+    }
+  },
+  "general": {
+    "operationFailed": "Échec de l'opération...",
+    "pageReloading": "Rechargement de la page..."
+  },
+  "system": {
+    "admin": {
+      "confirmPasswordTitle": "Confirmer le mot de passe",
+      "pageTitle": "Admin Système",
+      "reauthenticate": "Veuillez vous authentifier à nouveau avec votre propre mot de passe de connexion.",
+      "reauthenticateWithVerificationPassword": "Veuillez vous authentifier à nouveau avec votre propre mot de passe de vérification."
+    },
+    "batchRegistration": {
+      "button": {
+        "addCommunity": "Ajouter une Communauté...",
+        "addGroup": "Ajouter un groupe...",
+        "addUser": "Ajouter un compte...",
+        "createAll": "Tout créer",
+        "csvInput": "Saisie CSV",
+        "csvLoad": "Charger le contenu CSV",
+        "csvUpload": "Charger un fichier CSV",
+        "label": "Inscription de comptes par lot",
+        "manualInput": "Création manuelle"
+      },
+      "columns": {
+        "affiliation": "Affiliation",
+        "labGroups": "Groupes de Laboratoire",
+        "members": "Membres",
+        "name": "Nom",
+        "status": "Statut"
+      },
+      "helpText": {
+        "exampleCsvIntro": "Vous pouvez aussi importer des groupes et des Communautés. Pour la syntaxe détaillée, consultez {0}.",
+        "exampleCsvLabel": "cet exemple de fichier CSV",
+        "ldapCsv": "Si les valeurs First name, Last name ou Email sont vides, RSpace essaiera de les récupérer dans LDAP.",
+        "ldapUsersTable": "Pour récupérer First name, Last name ou Email dans LDAP, saisissez l'identifiant (Username) et appuyez sur Entrée."
+      },
+      "roleOptions": {
+        "communityAdmin": "Admin de Communauté",
+        "systemAdmin": "Admin Système"
+      },
+      "serverMessagesLabel": "Messages du serveur :",
+      "tables": {
+        "communitiesHeading": "Communautés à créer",
+        "groupsHeading": "Groupes à créer",
+        "helpTextCsvInput": "Vérifiez le contenu créé à partir de la saisie CSV, puis cliquez sur « Tout créer » pour lancer l'inscription.",
+        "helpTextManualRegistration": "Ajoutez des comptes, des groupes et des Communautés, puis cliquez sur « Tout créer » pour lancer l'inscription.",
+        "usersHeading": "Comptes à créer"
+      },
+      "textarea": {
+        "helpTextCloud": "Pour importer des comptes, fournissez un contenu CSV avec 7 colonnes : First name, Last name, Email, Affiliation, Role, Username, Password.",
+        "helpTextSso": "Pour importer des comptes, fournissez un contenu CSV avec 5 colonnes : First name, Last name, Email, Role, Username.",
+        "helpTextStandalone": "Pour importer des comptes, fournissez un contenu CSV avec 6 colonnes : First name, Last name, Email, Role, Username, Password."
+      },
+      "upload": {
+        "emptyFile": "Le fichier CSV sélectionné est vide. Veuillez choisir un fichier CSV qui contient des données de comptes.",
+        "helpTextCloud": "Pour importer des comptes, chargez un fichier CSV avec 7 colonnes :<br/>First name, Last name, Email, Affiliation, Role, Username, Password.",
+        "helpTextSso": "Pour importer des comptes, chargez un fichier CSV avec 5 colonnes :<br/>First name, Last name, Email, Role, Username.",
+        "helpTextStandalone": "Pour importer des comptes, chargez un fichier CSV avec 6 colonnes :<br/>First name, Last name, Email, Role, Username, Password.",
+        "noFile": "Aucun fichier CSV n'a été fourni. Veuillez sélectionner un fichier CSV à charger."
+      }
+    },
+    "communityList": {
+      "admins": {
+        "label": "Admins"
+      },
+      "button": {
+        "label": "Communautés"
+      },
+      "empty": "Il n'y a encore aucune Communauté dans RSpace.",
+      "name": {
+        "label": "Nom"
+      },
+      "optionColumnLabel": "Option",
+      "profileText": {
+        "label": "Vous pouvez saisir une courte description de cette Communauté."
+      },
+      "removeCommunityLink": "Retirer la Communauté",
+      "uniqueName": {
+        "label": "Nom unique"
+      }
+    },
+    "config": {
+      "button": {
+        "label": "Configuration",
+        "ldap": "Paramètres LDAP",
+        "netFileSystem": "Systèmes de fichiers de l'établissement",
+        "ror": "Registre ROR",
+        "systemSettings": "Paramètres système",
+        "whitelist": "Liste d'autorisation des adresses IP des Admins Système"
+      }
+    },
+    "createAccount": {
+      "batchUpload": {
+        "communityCreated": "Communauté créée.",
+        "complete": "Importation terminée",
+        "errors": {
+          "community": "Erreur lors de la création de la Communauté [{0}] - [{1}]",
+          "communityAdminWithoutAdminRole": "Le compte [{0}] doit avoir le rôle Admin de Communauté.",
+          "creatingSysadminWithoutSystemRole": "Seuls les Admins Système peuvent créer d'autres comptes Admin Système.",
+          "existingEmail": "Cette adresse e-mail est déjà enregistrée dans RSpace.",
+          "existingUsername": "Cet identifiant est déjà enregistré dans RSpace.",
+          "group": "Erreur lors de la création du groupe [{0}] - [{1}]",
+          "groupDisplayNameWithComma": "La virgule n'est pas autorisée dans le nom d'affichage.",
+          "notifyUser": "Erreur lors de l''envoi de la notification au compte [{0}]/[{1}]",
+          "piWithoutPiRole": "Le compte doit avoir le rôle PI.",
+          "repeatedEmail": "Adresse e-mail en double.",
+          "repeatedUsername": "Identifiant en double.",
+          "unknownGroup": "Groupe inconnu [{0}].",
+          "unknownUser": "Compte inconnu [{0}].",
+          "userExists": "L''identifiant [{0}] ou l''adresse e-mail [{1}] est déjà enregistré dans le système",
+          "userInit": "Erreur lors de l''ajout de contenu au Dossier Personnel du compte [{0}]"
+        },
+        "groupCreated": "Groupe créé.",
+        "userCreated": "Compte créé.",
+        "userNotified": "Notification envoyée."
+      },
+      "button": {
+        "label": "Créer un compte"
+      },
+      "newAdmin": {
+        "description": "crée un compte Admin de Communauté, qui peut gérer les groupes, les comptes et l'archivage du contenu dans une Communauté RSpace, mais ne peut pas créer de contenu.",
+        "label": "Admin de Communauté"
+      },
+      "newPi": {
+        "description": "crée un compte PI et un nouveau Groupe de Laboratoire à gérer."
+      },
+      "newSysAdmin": {
+        "description": "permet à un Admin Système de créer un autre compte Admin Système, avec les mêmes autorisations, qui ne peut pas créer de contenu.",
+        "label": "Admin Système"
+      },
+      "newUser": {
+        "description": "crée un compte Personne Utilisatrice standard, qui peut être ajouté à un Groupe de Laboratoire existant."
+      },
+      "pageHeader": "Créer un nouveau compte individuel"
+    },
+    "createAccountForm": {
+      "backdoorAccountInfo": "S''agit-il d''un compte de connexion directe ? Ces comptes n''utilisent pas le SSO pour l''authentification et ne sont accessibles que depuis l''écran « Connexion Admin Système » ; voir {0}.",
+      "backdoorUsernameWarning": "Compte de connexion directe : choisissez un identifiant qui n'entrera pas en conflit avec un compte SSO potentiel !",
+      "communitySelectionLabel": "Sélectionnez la Communauté du nouveau compte",
+      "confirmPassword": {
+        "label": "Si vous le saisissez, confirmez le mot de passe"
+      },
+      "email": {
+        "label": "E-mail"
+      },
+      "firstName": {
+        "label": "Prénom"
+      },
+      "generatePassword": "Saisir ou {0} un mot de passe",
+      "generatePasswordLinkLabel": "générer",
+      "groupsTable": {
+        "name": "Nom du groupe",
+        "size": "Taille du groupe"
+      },
+      "labGroupFilterPlaceholder": "Filtrez et choisissez un Groupe de Laboratoire",
+      "labGroupName": {
+        "label": "Nom du Groupe de Laboratoire"
+      },
+      "lastName": {
+        "label": "Nom"
+      },
+      "ldapAuthQuestion": "Ce compte s'authentifiera-t-il avec LDAP ?",
+      "ldapDetails": {
+        "label": "Récupérer les informations LDAP"
+      },
+      "newLabGroupName": {
+        "placeholder": "Nom du nouveau Groupe de Laboratoire"
+      },
+      "notePassword": {
+        "label": "Veuillez copier ou noter ce mot de passe : il doit être transmis à la personne en dehors de RSpace."
+      },
+      "password": {
+        "helpText": "De 8 à 128 caractères. Les chiffres, les lettres, les espaces et les caractères spéciaux sont autorisés.",
+        "title": "De 8 à 128 caractères. Les chiffres, les lettres, les espaces et les caractères spéciaux suivants sont autorisés : !&quot;#$%&amp;'()*+,-./:;&lt;=&gt;?@[\\]^_`{|}~"
+      },
+      "passwordConfirmation": {
+        "placeholder": "Confirmation du mot de passe",
+        "title": "Confirmer le mot de passe"
+      },
+      "repeatCheckboxLabel": "Cochez pour répéter",
+      "selectAdminCommunity": {
+        "label": "Choisissez une Communauté à gérer par ce compte Admin de Communauté"
+      },
+      "selectPiCommunity": {
+        "label": "Choisissez une Communauté pour le Groupe de Laboratoire de ce compte PI"
+      },
+      "showHidePassword": {
+        "label": "Afficher ou masquer les mots de passe"
+      },
+      "userName": {
+        "relaxedTitle": "Au moins 1 caractère alphanumérique",
+        "strictTitle": "Au moins 6 caractères alphanumériques"
+      }
+    },
+    "createCommunity": {
+      "button": {
+        "label": "Nouvelle Communauté"
+      },
+      "chooseAdmins": {
+        "label": "Choisissez un ou plusieurs Admins de Communauté."
+      },
+      "displayNamePlaceholder": "Nom d'affichage de cette Communauté",
+      "errors": {
+        "noAdmins": "Aucun compte Admin de Communauté n'est disponible pour cette Communauté. Veuillez d'abord créer un compte Admin de Communauté."
+      },
+      "moveGroupsPrompt": "Si vous souhaitez déplacer des groupes dans cette Communauté, sélectionnez-les ci-dessous.",
+      "noGroupsAvailable": "Il n'y a encore aucun groupe pouvant être ajouté à cette Communauté",
+      "profileTextPlaceholder": "Courte description de cette Communauté",
+      "title": "Créer une Communauté"
+    },
+    "createGroup": {
+      "button": {
+        "label": "Nouveau groupe"
+      }
+    },
+    "csvImport": {
+      "blankUsername": "Identifiant vide à la ligne [{0}]",
+      "community": {
+        "wrongNumberOfFields": "La ligne de Communauté [{0}] à la ligne [{1}] doit contenir au moins 2 champs : le nom de la Communauté et au moins un Groupe de Laboratoire"
+      },
+      "communityAdmin": {
+        "noAdminRole": "Tentative de désigner le compte [{0}] comme Admin de Communauté à la ligne [{1}], mais ce compte n''a pas le rôle Admin. Changez son rôle en ROLE_ADMIN",
+        "wrongNumberOfFields": "La ligne Admin de Communauté [{0}] à la ligne [{1}] doit contenir au moins 2 champs : le nom de la Communauté et au moins un compte Admin"
+      },
+      "group": {
+        "blankGroupName": "Le nom du groupe est vide à la ligne [{0}]",
+        "blankPi": "L''identifiant du ou de la PI est vide à la ligne [{0}]",
+        "piWithoutPiRole": "Tentative de désigner le compte [{0}] comme PI du groupe à la ligne [{1}], mais ce compte n''a pas le rôle PI. Changez son rôle en ROLE_PI",
+        "wrongNumberOfFields": "La ligne de groupe [{0}] à la ligne [{1}] doit contenir au moins 2 champs : le nom du groupe et un compte PI"
+      },
+      "unknownLabGroup": "Groupe de Laboratoire [{0}] introuvable parmi les groupes à créer à la ligne [{1}]",
+      "unknownUsername": "Compte [{0}] introuvable parmi les comptes à créer à la ligne [{1}]",
+      "user": {
+        "noUsername": "Ligne ignorée : [{0}] à la ligne [{1}] - impossible de générer un identifiant",
+        "unrecognisedRole": "Ligne ignorée : [{0}] à la ligne [{1}] - rôle non reconnu [{2}] - doit être l''un des suivants : {3}",
+        "wrongNumberOfFields": "Ligne ignorée : [{0}] à la ligne [{1}] - elle doit contenir {2} champs, mais en contient {3}"
+      }
+    },
+    "downtime": {
+      "button": {
+        "addNewMaintenance": "Ajouter une maintenance",
+        "finish": "Terminer maintenant",
+        "label": "Planifier une maintenance",
+        "stopLogin": "Bloquer les connexions",
+        "update": "Mettre à jour"
+      },
+      "header": {
+        "activeMaintenance": "Maintenance en cours",
+        "currentlyLoggedUsers": "Comptes actuellement connectés :",
+        "nextMaintenance": "Prochaine maintenance",
+        "noMaintenance": "Aucune maintenance planifiée pour le moment",
+        "oldMaintenances": "Maintenances passées",
+        "otherMaintenances": "Autres maintenances planifiées",
+        "scheduleNew": "Planifier une nouvelle maintenance"
+      },
+      "label": {
+        "ends": "Fin",
+        "message": "Message",
+        "starts": "Début"
+      },
+      "message": {
+        "userCanLoginUntil": "Connexions autorisées jusqu'à",
+        "userCannotLogin": "Connexions bloquées"
+      }
+    },
+    "forceRefreshLicense": {
+      "button": {
+        "label": "Recharger la licence"
+      }
+    },
+    "groupList": {
+      "columns": {
+        "fileUsage": "Espace utilisé par les fichiers (Mo)",
+        "options": "Options",
+        "size": "{0} (comptes activés, désactivés)",
+        "sizeLinkLabel": "Taille"
+      },
+      "deleteLink": "Supprimer le groupe",
+      "pageTitle": "Groupes de Laboratoire",
+      "showAllLink": "Tout afficher"
+    },
+    "ldap": {
+      "authenticationEnabledMessage": "L'authentification LDAP est activée.",
+      "button": {
+        "runSidRetrievalLabel": "Récupérer les valeurs SID des comptes LDAP",
+        "runSidRetrievalStop": "Arrêter la récupération des SID"
+      },
+      "integrationEnabledMessage": "L'intégration LDAP est activée.",
+      "sidVerificationEnabledMessage": "La vérification des SID est activée."
+    },
+    "maintenance": {
+      "errors": {
+        "create": "Échec de la création de la maintenance",
+        "update": "Échec de la mise à jour de la maintenance"
+      }
+    },
+    "netFileSystem": {
+      "add": {
+        "header": "Ajouter un système de fichiers :"
+      },
+      "button": {
+        "addNewFilesystem": "Ajouter un système de fichiers"
+      },
+      "details": {
+        "allowlistsAnyone": "Toute personne ayant un compte RSpace",
+        "allowlistsNobody": "Personne (accès en lecture uniquement)",
+        "allowlistsOnlyThese": "Uniquement les comptes suivants :",
+        "allowlistsReadNobody": "Personne (accès en écriture uniquement)",
+        "allowlistsReadPlaceholder": "carol",
+        "allowlistsReadQuestion": "Qui peut lire dans ce système de fichiers ?",
+        "allowlistsWritePlaceholder": "alice, bob",
+        "allowlistsWriteQuestion": "Qui peut écrire dans ce système de fichiers ?",
+        "authLabel": "Type d'authentification",
+        "authNone": "Aucune (accès à l'échelle du serveur)",
+        "authPassword": "Identifiant et mot de passe",
+        "authPubkeyLabel": "Authentification par clé publique",
+        "authPubkeyRegistrationDialogUrl": "URL de la boîte de dialogue d'enregistrement",
+        "buttonUpdate": "Mettre à jour",
+        "clientIrodsAuthLabel": "Type de mot de passe",
+        "clientIrodsAuthNative": "Native",
+        "clientIrodsAuthPam": "PAM",
+        "clientIrodsCsNeg": "iRODS CS_NEG",
+        "clientIrodsHomeDir": "Chemin de recherche iRODS",
+        "clientIrodsLabel": "iRODS",
+        "clientIrodsPort": "Port iRODS",
+        "clientIrodsZone": "Zone iRODS",
+        "clientLabel": "Type de client",
+        "clientS3BucketName": "Nom du compartiment",
+        "clientS3Label": "S3",
+        "clientS3PathStyleLabel": "Accès de type chemin (path-style)",
+        "clientS3Region": "Région",
+        "clientS3TypeAws": "Amazon AWS",
+        "clientS3TypeLabel": "Implémentation S3",
+        "clientS3TypeOther": "S3 générique",
+        "clientSambaDomain": "Domaine Samba",
+        "clientSambaJcifs": "SMBv1",
+        "clientSambaLabel": "Samba",
+        "clientSambaShare": "Nom du partage",
+        "clientSambaSmbj": "SMBv2/3",
+        "clientSambaType": "Protocole Samba",
+        "clientSftpLabel": "SFTP",
+        "clientSftpServerDirChoice": "Sous-répertoire par compte obligatoire",
+        "clientSftpServerPublicKey": "Clé publique du serveur SFTP",
+        "header": "Détails du système de fichiers :",
+        "id": "ID",
+        "name": "Nom",
+        "statusLabel": "Statut",
+        "url": "URL"
+      },
+      "filestores": {
+        "disabled": "La liaison aux Serveurs de Fichiers est <strong>désactivée</strong> pour les comptes RSpace : la section « Serveurs de Fichiers » n'apparaît pas dans leur Galerie.<br/>Pour activer cette fonctionnalité, définissez la propriété de déploiement <strong>netfilestores.enabled</strong> sur <strong>true</strong>, puis redémarrez RSpace.",
+        "enabled": "La liaison aux Serveurs de Fichiers est <strong>activée</strong> pour les comptes RSpace.",
+        "exportDisabled": "L'option permettant d'inclure les fichiers des Serveurs de Fichiers dans l'exportation d'archive est <strong>désactivée</strong>.",
+        "exportEnabled": "L'option permettant d'inclure les fichiers des Serveurs de Fichiers dans l'exportation d'archive est <strong>activée</strong>."
+      },
+      "message": {
+        "noFilesystem": "Aucun système de fichiers configuré pour le moment."
+      },
+      "table": {
+        "buttonDetails": "Détails",
+        "columnAuth": "Type d'authentification",
+        "columnClient": "Type de client",
+        "columnName": "Nom",
+        "columnUrl": "URL"
+      }
+    },
+    "operateAs": {
+      "button": {
+        "label": "Agir en tant que"
+      }
+    },
+    "pageReloading": "Rechargement de la page...",
+    "performance": {
+      "button": {
+        "label": "Supervision"
+      }
+    },
+    "piToUser": {
+      "validation": {
+        "piRoleNotAssigned": "{0} n''a pas de rôle « PI » à retirer.",
+        "piRoleStillAssignedInGroup": "Le rôle PI ne peut pas encore être retiré à {0}, car ce compte est toujours PI d''au moins un groupe. Veuillez désigner un nouveau ou une nouvelle PI pour ces groupes. Lorsque {0} ne sera plus PI d''aucun groupe, le rôle PI pourra être retiré."
+      }
+    },
+    "property": {
+      "description": {
+        "allowProjectGroups": "Si la valeur est true, les Personnes Utilisatrices peuvent créer des Groupes de Projet (qui n'ont pas de PI)",
+        "apiAvailable": "Active l'accès à l'API pour les Personnes Utilisatrices",
+        "apiOauthAuthentication": "Active l'accès à l'API publique avec le flux d'authentification OAuth",
+        "argosAvailable": "Rend l'intégration Argos disponible.",
+        "boxApiEnabled": "Permet aux Personnes Utilisatrices de créer des liens versionnés vers des fichiers Box. RSpace doit alors communiquer avec l'API Box : l'instance RSpace doit être enregistrée sur la page Box, et box.client.id / box.client.secret doivent être définis dans le fichier deployment.properties",
+        "boxAvailable": "Rend l'intégration Box disponible pour les Personnes Utilisatrices. Une fois l'intégration activée, elles peuvent importer depuis Box dans la Galerie et (avec 'box.linking.enabled = true') créer des liens vers Box dans l'éditeur de champ de texte",
+        "boxLinkingEnabled": "Active les liens vers Box dans l'éditeur de champ de texte. Ne s'applique que si 'box.available' vaut 'true'",
+        "chemistryAvailable": "Rend l'intégration de la chimie disponible pour les Personnes Utilisatrices. Une fois l'intégration activée, elles peuvent créer et modifier des dessins chimiques et rechercher des structures chimiques dans le Bureau",
+        "clustermarketAvailable": "Rend l'intégration Calira (anciennement Clustermarket) disponible. Une fois l'intégration activée, les Personnes Utilisatrices peuvent créer des liens vers des données sur les équipements de laboratoire.",
+        "digitalCommonsDataAvailable": "Rend l'intégration DigitalCommonsData disponible.",
+        "dmpAssistantAvailable": "Rend l'intégration Assistant PGD disponible.",
+        "dmpToolAvailable": "Rend l'intégration DMPTool disponible.",
+        "dmponlineAvailable": "Rend l'intégration DMPonline disponible.",
+        "dropboxAvailable": "Rend l'intégration Dropbox disponible pour les Personnes Utilisatrices. Une fois l'intégration activée, elles peuvent importer depuis Dropbox dans la Galerie et (avec 'dropbox.linking.enabled = true') créer des liens vers Dropbox dans l'éditeur de champ de texte",
+        "dropboxLinkingEnabled": "Active les liens vers Dropbox dans l'éditeur de champ de texte. Ne s'applique que si 'dropbox.available' vaut 'true'",
+        "dryadAvailable": "Rend l'intégration Dryad disponible. Les Personnes Utilisatrices peuvent créer une soumission Dryad et y joindre des exportations ou des documents RSpace.",
+        "dswAvailable": "Rend l'intégration DSW disponible.",
+        "fieldmarkAvailable": "Rend l'intégration Fieldmark disponible.",
+        "galaxyAvailable": "Rend l'intégration Galaxy disponible.",
+        "githubAvailable": "Rend l'intégration GitHub disponible. Une fois activée, les Personnes Utilisatrices peuvent ajouter des liens vers des fichiers de dépôts GitHub.",
+        "googleDriveAvailable": "Rend l'intégration Google Drive disponible pour les Personnes Utilisatrices. Une fois l'intégration activée, elles peuvent créer des liens vers Google Drive dans l'éditeur de champ de texte",
+        "groupAutosharingAvailable": "Active la gestion du partage automatique à l'échelle du groupe. Permet aux PI et aux Admins de Laboratoire avec accès aux Bureaux des membres de gérer l'état du partage automatique des membres du laboratoire qui ne sont pas PI.",
+        "inventoryAvailable": "Active le module Inventaire.",
+        "inventoryOperationsAvailable": "Rend disponibles l'assistant des opérations de l'Inventaire et son API.",
+        "msTeamsAvailable": "Rend l'intégration MS Teams disponible pour les Personnes Utilisatrices. Une fois l'intégration activée, elles peuvent se connecter à leurs canaux MS Teams pour envoyer des messages ou transférer des notifications",
+        "nextcloudAvailable": "Rend l'intégration Nextcloud disponible pour les Personnes Utilisatrices. Une fois l'intégration activée, elles peuvent créer des liens vers Nextcloud dans l'éditeur de champ de texte",
+        "omeroAvailable": "Rend l'intégration OMERO disponible. Une fois l'intégration activée, les Personnes Utilisatrices peuvent créer des liens vers des données d'images OMERO.",
+        "onboardingAvailable": "Active les annonces de prise en main dans RSpace.",
+        "oneDriveAvailable": "Rend l'intégration OneDrive disponible pour les Personnes Utilisatrices. Une fois l'intégration activée, elles peuvent importer depuis OneDrive dans la Galerie et (avec 'onedrive.linking.enabled = true') créer des liens vers OneDrive dans l'éditeur de champ de texte",
+        "oneDriveLinkingEnabled": "Active les liens vers OneDrive dans l'éditeur de champ de texte. Ne s'applique que si 'onedrive.available' vaut 'true'",
+        "orcidAvailable": "Active l'intégration ORCID. Une fois l'intégration activée, les Personnes Utilisatrices peuvent configurer leur ORCID iD sur la page « Mon profil ».",
+        "owncloudAvailable": "Rend l'intégration ownCloud disponible pour les Personnes Utilisatrices. Une fois l'intégration activée, elles peuvent créer des liens vers ownCloud dans l'éditeur de champ de texte",
+        "piCanEditAllWorkInLabgroup": "Donne aux PI l'accès en modification à toutes les données de leur Groupe de Laboratoire.",
+        "protocolsIoAvailable": "Rend l'intégration protocols.io disponible : les Personnes Utilisatrices peuvent créer des documents à partir des protocoles disponibles sur ce service.",
+        "publicLastLoginAvailable": "Si cette option est activée, la date de dernière connexion de chaque compte est visible publiquement sur sa page de profil.",
+        "publicSharing": "Active la publication de documents.",
+        "publicdocsAllowSeo": "Active l'indexation des documents publiés par les moteurs de recherche.",
+        "pyratAvailable": "Rend l'intégration PyRAT disponible. Une fois l'intégration activée, les Personnes Utilisatrices peuvent créer des liens vers des animaux de la base de données PyRAT.",
+        "raidAvailable": "Active l'intégration RAiD. Une fois l'intégration activée, les Personnes Utilisatrices peuvent configurer leurs comptes RAiD depuis la page « Applications »",
+        "repoAvailable": "Rend l''intégration du dépôt {0} disponible. Une fois activée, les Personnes Utilisatrices peuvent soumettre des exportations à un dépôt {0}.",
+        "sampleRequestsAvailable": "Permet aux personnes propriétaires de rendre des Échantillons disponibles sur demande, et aux Personnes Utilisatrices de leur demander du matériel.",
+        "selfServiceLabgroups": "Si la valeur est true, un compte disposant des autorisations nécessaires (par exemple un compte PI) peut créer un Groupe de Laboratoire.",
+        "slackAvailable": "Rend l'intégration Slack disponible pour les Personnes Utilisatrices. Une fois l'intégration activée, elles peuvent se connecter à leurs canaux Slack pour envoyer des messages ou transférer des notifications",
+        "snapgeneAvailable": "Active la visionneuse SnapGene pour les fichiers de séquences d'ADN. Elle ne doit être activée que si la propriété de déploiement 'snapgene.web.url' est configurée pour pointer vers un service web RSpace-SnapGene.",
+        "zenodoAvailable": "Rend l'intégration Zenodo disponible."
+      },
+      "label": {
+        "clustermarketAvailable": "clustermarket.available"
+      }
+    },
+    "runAs": {
+      "errors": {
+        "invalidUsernameFormat": "Les informations du compte ont un format non valide. Veuillez utiliser la saisie automatique pour choisir un compte."
+      },
+      "incognito": {
+        "label": "Agir incognito (sans que la personne le sache)"
+      },
+      "label": "Veuillez choisir le compte au nom duquel vous souhaitez agir (« Agir en tant que »).",
+      "permissionsNotice": "Ce formulaire vous permet d'agir au nom d'une autre personne : vous aurez exactement les mêmes rôles et autorisations que son compte.",
+      "userNotInCommunity": "Soit {0} n''est pas dans votre Communauté, soit vous n''avez pas l''autorisation d''« Agir en tant que » ce compte.",
+      "userNotificationNotice": "La personne sera informée que vous agissez en son nom, sauf si vous choisissez l'option incognito.",
+      "usernamePlaceholder": "Saisissez un nom, une adresse e-mail ou un identifiant..."
+    },
+    "settingValue": {
+      "allowed": "Autorisé",
+      "denied": "Refusé",
+      "deniedByDefault": "Refusé par défaut"
+    },
+    "settings": {
+      "additionalPropertiesInfo": "Certains paramètres ne peuvent être modifiés que par le personnel informatique ayant accès à l''environnement du serveur. Pour en savoir plus sur les paramètres supplémentaires, consultez : {0}",
+      "additionalPropertiesLink": "Propriétés et paramètres supplémentaires du serveur",
+      "errors": {
+        "communityWriteRequired": "Impossible de modifier les paramètres sans l'autorisation d'écriture sur la Communauté",
+        "globalRequiresSysadmin": "Seuls les Admins Système peuvent modifier un paramètre système global"
+      },
+      "header": {
+        "info": "Cliquez sur le nom d'un paramètre pour afficher sa description, ou sur sa valeur pour la modifier."
+      },
+      "loading": "Chargement de la page Paramètres..."
+    },
+    "showLicense": {
+      "button": {
+        "label": "Afficher la licence"
+      }
+    },
+    "support": {
+      "button": {
+        "label": "Maintenance"
+      },
+      "errors": {
+        "serverLogs": "Impossible de récupérer les journaux du serveur : {1}"
+      },
+      "licenseDetails": {
+        "expiryDate": "Date d'expiration",
+        "title": "Détails de la licence",
+        "totalFreeAdminSeats": "Licences Admin de Communauté disponibles (total)",
+        "totalFreeSysadminSeats": "Licences Admin Système disponibles (total)",
+        "totalUserLicenses": "Nombre total de licences"
+      },
+      "serverLogs": {
+        "lineCountHelp": "Veuillez saisir le nombre de lignes du fichier journal à envoyer à RSpace Support ({0} maximum).",
+        "mailLabel": "Envoyer les journaux du serveur à RSpace Support",
+        "problemDescriptionHelp": "Si vous le souhaitez, saisissez un message décrivant votre problème à l'attention de RSpace Support.",
+        "sendButton": "Envoyer",
+        "supportEmailTitle": "Fichiers journaux de {0}",
+        "view": "Afficher les journaux du serveur"
+      }
+    },
+    "unauthorized": {
+      "userRole": "Tentative non autorisée de {0} de modifier un rôle"
+    },
+    "unpublish": {
+      "button": {
+        "label": "Dépublier"
+      }
+    },
+    "userImport": {
+      "progress": {
+        "creatingCommunities": "Création des Communautés",
+        "creatingGroups": "Création des groupes",
+        "creatingUsers": "Création des comptes",
+        "notifyingUsers": "Notification des nouveaux comptes"
+      }
+    },
+    "userToPi": {
+      "collaborationGroupConsequence": "Ce compte restera dans ses Groupes de Collaboration et y prendra le rôle PI.",
+      "consequencesIntro": "Attribuer le rôle PI à ce compte aura les conséquences suivantes :",
+      "labGroupRemovalConsequence": "Ce compte sera retiré de tous les Groupes de Laboratoire dont il fait partie.",
+      "newLabGroupConsequence": "Un nouveau Groupe de Laboratoire sera créé.",
+      "success": "Rôle PI attribué à {0}",
+      "validation": {
+        "alreadyPi": "{0} a déjà le rôle PI. Veuillez choisir un autre compte ou annuler.",
+        "userRoleRequired": "{0} n''a pas le rôle « Personne Utilisatrice » : seuls les comptes ayant ce rôle peuvent recevoir le rôle PI."
+      }
+    }
+  },
+  "templates": {
+    "transfer": {
+      "audit": {
+        "description": "Propriété du Modèle transférée de {0} à {1}"
+      },
+      "deletedUserName": "{0} (compte supprimé)",
+      "folder": {
+        "deletedUsers": "Comptes supprimés"
+      }
+    },
+    "users": {
+      "accountAlreadyUnlocked": "Le compte est déjà déverrouillé"
+    }
+  }
+}

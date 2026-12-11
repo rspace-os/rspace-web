@@ -1,0 +1,51 @@
+{
+  "email": {
+    "cloud": {
+      "common": {
+        "signupEmailNote": "Veuillez utiliser cette adresse e-mail pour remplir le formulaire d'inscription. Vous pourrez la modifier ensuite, une fois votre compte créé."
+      },
+      "groupInvitation": {
+        "loginPrompt": "Pour accepter cette invitation, veuillez vous connecter à RSpace sur <a href=\"{0}\">{0}</a>."
+      },
+      "groupInvitationExistingUser": {
+        "body": "{0} ({1}) vous invite à rejoindre son groupe RSpace « {2} ».",
+        "onceLoggedIn": "Après votre connexion, vous trouverez un message d''invitation. Acceptez cette invitation pour rejoindre le groupe de {0}."
+      },
+      "groupInvitationNewUser": {
+        "accept": "Pour accepter cette invitation, veuillez <a href=\"{0}\">créer un compte</a>.",
+        "body": "Bienvenue sur RSpace ! {0} ({1}) vous invite à rejoindre son groupe RSpace « {2} ».",
+        "help": "De nombreuses aides écrites et vidéo sont disponibles sur le <a href=\"https://researchspace.helpdocs.io/\">site d'aide RSpace</a>. Vous pouvez aussi utiliser le bouton <b>Ouvrir l'aide</b>, en bas à droite dans RSpace, ou demander de l'aide à l'adresse <a href=\"mailto:support@researchspace.com\">support@researchspace.com</a>.",
+        "onceSignedUp": "Une fois votre compte créé, vous trouverez un message d''invitation. Acceptez cette invitation pour rejoindre le groupe de {0}."
+      },
+      "groupPiInvitationExistingUser": {
+        "body": "{0} ({1}) vous invite à créer le groupe RSpace « {2} », dont vous serez Personne Investigatrice Principale (PI).",
+        "onceLoggedIn": "Après votre connexion, vous trouverez un message d''invitation. Acceptez cette invitation pour créer votre groupe, avec {0} comme Admin de Laboratoire."
+      },
+      "groupPiInvitationNewUser": {
+        "accept": "Pour accepter cette invitation, il vous suffit d''aller sur <a href=\"{0}\">{0}</a>, où vous pourrez créer un compte et autoriser la création du groupe.",
+        "body": "Bienvenue sur RSpace ! {0} ({1}) souhaite créer le groupe RSpace « {2} », dont vous serez Personne Investigatrice Principale (PI).",
+        "onceSignedUp": "Une fois votre compte créé, vous trouverez un message d''invitation. Acceptez cette invitation pour créer votre groupe, avec {0} comme Admin de Laboratoire."
+      },
+      "shareRecordInvitationExistingUser": {
+        "body": "{0} ({1}) souhaite partager le document « {2} » avec vous.",
+        "loginPrompt": "Pour accepter cette demande, veuillez vous connecter à RSpace sur <a href=\"{0}\">{0}</a>.",
+        "onceLoggedIn": "Après votre connexion, vous trouverez une demande. Acceptez-la pour que le document « {0} » soit partagé avec vous."
+      },
+      "shareRecordInvitationNewUser": {
+        "accept": "Pour accepter cette demande, veuillez <a href=\"{0}\">créer un compte</a>.",
+        "body": "Bienvenue sur RSpace ! {0} ({1}) vous invite à consulter le document « {2} ».",
+        "onceSignedUp": "Une fois votre compte créé, vous trouverez une demande. Acceptez-la pour que le document « {0} » soit partagé avec vous."
+      },
+      "signupVerification": {
+        "activate": "Si vous êtes bien à l'origine de cette inscription, veuillez utiliser le lien ci-dessous pour vérifier et activer votre compte.",
+        "signedUp": "Un compte RSpace a été créé, par vous ou par une autre personne, sur :",
+        "subject": "Bienvenue sur RSpace"
+      },
+      "subject": {
+        "groupInvitation": "Invitation à rejoindre un groupe RSpace",
+        "groupPiInvitation": "Invitation à créer un groupe RSpace",
+        "shareRecord": "Document RSpace partagé"
+      }
+    }
+  }
+}

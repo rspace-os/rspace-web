@@ -1,0 +1,116 @@
+{
+  "netFileStores": {
+    "acl": {
+      "denied": {
+        "read": "La Personne Utilisatrice « {0} » n''a pas d''accès en lecture au système de fichiers « {1} »",
+        "write": "La Personne Utilisatrice « {0} » n''a pas d''accès en écriture au système de fichiers « {1} »"
+      },
+      "users": {
+        "inBothLists": "Ces Personnes Utilisatrices figurent à la fois dans la liste d''accès en lecture et dans celle d''accès en écriture. Veuillez les retirer de l''une des deux listes : {0}"
+      }
+    },
+    "errors": {
+      "authPublicKey": "Problème d'authentification. Vérifiez que votre clé publique est correctement enregistrée, ou contactez votre Admin Système",
+      "connection": "Problème de connexion. Veuillez réessayer ou contacter votre Admin Système",
+      "disabled": "Ce système de fichiers a été désactivé. Veuillez contacter votre Admin Système",
+      "download": "Impossible de récupérer le fichier. Veuillez réessayer ou contacter votre Admin Système",
+      "fileStoreNotFound": "Serveur de Fichiers introuvable pour l''ID : {0}",
+      "fileSystemNotActive": "Aucun système de fichiers actif pour l''ID : {0}",
+      "fileSystemNotFound": "Le système de fichiers {0} n''existe plus. Il a peut-être été supprimé ; rechargez la page pour afficher la liste à jour.",
+      "invalidNamePathFormat": "Format de namePath incorrect : {0}",
+      "sshKeyGenerationFailed": "Problème lors de la génération de la clé SSH : {0}",
+      "invalidUrl": "URL de connexion non valide. Essayez de vous connecter à un autre Serveur de Fichiers, ou contactez votre Admin Système",
+      "apiNotEnabled": "L'API des Serveurs de Fichiers de la Galerie n'est pas activée sur cette instance RSpace (netfilestores.enabled=false)",
+      "filestoreNameNotUnique": "La Personne Utilisatrice a déjà un Serveur de Fichiers nommé « {0} ». Le nom du Serveur de Fichiers doit être unique",
+      "missingRemotePathOrId": "Aucun paramètre « remotePath » ni « remoteId » n'est fourni",
+      "userNotLoggedIn": "La Personne Utilisatrice n'est pas connectée"
+    },
+    "export": {
+      "downloadError": "erreur de téléchargement : {0}",
+      "fileExtensionExcluded": "extension de fichier « {0} » exclue",
+      "fileSkipped": "fichier ignoré ({0})",
+      "fileTooLarge": "fichier dépassant la taille maximale indiquée",
+      "folderEmpty": "dossier vide",
+      "folderIncludedLabel": "Inclus",
+      "folderSkippedAsSubfolder": "ignoré, car sous-dossier",
+      "folderSkippedLabel": "Ignoré",
+      "noReadAccess": "aucun accès en lecture au système de fichiers « {0} »",
+      "notLoggedIn": "aucune session ouverte sur le système de fichiers connecté",
+      "resourceNotAccessible": "ressource inaccessible",
+      "subfolderNotIncluded": "sous-dossier d'un dossier lié",
+      "userNotLoggedIn": "aucune session ouverte sur le système de fichiers « {0} »"
+    },
+    "info": {
+      "dialog": {
+        "bucketLabel": "Compartiment :",
+        "downloadButton": "Télécharger",
+        "downloadButtonTitle": "Télécharger via RSpace",
+        "nameLabel": "Nom :",
+        "originalPathLabel": "Chemin d'origine :",
+        "shareLabel": "Partage :",
+        "storedOnFileSystemLabel": "Stocké sur un système de fichiers :",
+        "updatePathButton": "Mettre à jour le chemin",
+        "updatePathButtonTitle": "Mettre à jour le chemin actuel",
+        "urlLabel": "URL :"
+      }
+    },
+    "login": {
+      "dialog": {
+        "intro": "Veuillez vous authentifier sur le système de fichiers :",
+        "title": "Connexion requise"
+      },
+      "noFilePathsInDirectory": "Aucun chemin dans le nom du répertoire",
+      "password": {
+        "label": "Mot de passe :"
+      },
+      "user": {
+        "dirLabel": "Répertoire :"
+      },
+      "username": {
+        "label": "Identifiant :"
+      }
+    },
+    "s3": {
+      "delete": {
+        "deniedNoMetadata": "Cet élément n'a pas d'enregistrement de création et ne peut pas être supprimé",
+        "deniedNotCreator": "Vous ne pouvez supprimer que les éléments du Serveur de Fichiers que vous avez créés",
+        "deniedTooOld": "{0, plural, one {Les éléments du Serveur de Fichiers ne peuvent être supprimés que dans un délai de # minute après leur création} other {Les éléments du Serveur de Fichiers ne peuvent être supprimés que dans un délai de # minutes après leur création}}"
+      }
+    },
+    "sidecarFile": {
+      "errors": {
+        "notEnabled": "La génération de fiches de métadonnées n'est pas activée sur cette instance RSpace (gallery.actions.metadata.sidecarFile.enabled=false)",
+        "notS3": "La génération de fiches de métadonnées n'est prise en charge que pour les Serveurs de Fichiers S3"
+      }
+    },
+    "validation": {
+      "noKey": "Veuillez d'abord générer une clé SSH",
+      "noPassword": "Veuillez saisir le mot de passe",
+      "noUsername": "Veuillez saisir l'identifiant"
+    },
+    "write": {
+      "delete": {
+        "unsupportedBackend": "La suppression n'est pas prise en charge par ce type de Serveur de Fichiers"
+      },
+      "filestore": {
+        "backendNotWritable": "Ce type de Serveur de Fichiers ne prend pas en charge les opérations d''écriture : {0}",
+        "notFound": "Serveur de Fichiers introuvable pour l''ID : {0}"
+      },
+      "filestorePathIdMandatory": "filestorePathId est obligatoire",
+      "folderName": {
+        "invalid": "Le nom du dossier ne peut pas contenir « / », ni commencer ou se terminer par une espace",
+        "mandatory": "folderName est obligatoire"
+      },
+      "move": {
+        "unsupportedBackend": "Le déplacement à l'intérieur d'un Serveur de Fichiers n'est pas pris en charge par ce type de Serveur de Fichiers"
+      },
+      "recordIdsMandatory": "recordIds est obligatoire",
+      "rootModificationForbidden": "Impossible de déplacer ou de supprimer la racine du Serveur de Fichiers",
+      "transfer": {
+        "sameFilestore": "Les transferts à l'intérieur d'un Serveur de Fichiers ne sont pas pris en charge par ce point de terminaison (les ID des Serveurs de Fichiers source et de destination sont identiques)",
+        "sameS3Key": "La source et la destination correspondent à la même clé S3 : {0}",
+        "unsupportedBackend": "Le transfert entre Serveurs de Fichiers ne prend actuellement en charge que S3↔S3 : les Serveurs de Fichiers source et de destination doivent tous deux être S3"
+      }
+    }
+  }
+}
