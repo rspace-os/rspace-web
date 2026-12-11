@@ -99,5 +99,7 @@ export interface ExtraField {
   setInvalidInput(invalidInput: boolean): void;
 
   readonly hasContent: boolean;
+  // Content to save; null leaves the stored value unchanged.
+  readonly contentForBackend: string | null;
   readonly isValid: ValidationResult;
 }
