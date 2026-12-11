@@ -58,6 +58,8 @@ jobs:
             frontend:
               - 'src/main/webapp/ui/**/*.{js,jsx,ts,tsx}'
               - 'src/main/webapp/ui/**/*.{css,json}'
+              - 'src/main/webapp/ui/biome.jsonc'
+              - 'src/main/webapp/ui/biome-plugins/**'
               - 'package.json'
               - 'pnpm-lock.yaml'
               - 'pnpm-workspace.yaml'
