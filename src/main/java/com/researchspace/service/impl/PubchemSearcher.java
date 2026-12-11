@@ -20,6 +20,7 @@ import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.HttpClientErrorException;
+import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestTemplate;
 
@@ -64,9 +65,23 @@ public class PubchemSearcher implements ChemicalSearcher {
 
       if (response.getPropertyTable() != null
           && response.getPropertyTable().getProperties() != null) {
+        // Each lookup can wait the full read timeout, so after one I/O failure the remaining hits
+        // are returned without CAS rather than waiting once per hit.
+        boolean lookUpCas = true;
         for (PubchemResponse.ChemicalProperty property :
             response.getPropertyTable().getProperties()) {
-          ChemicalImportSearchResult result = convertToSearchResult(property);
+          String cas = "";
+          if (lookUpCas && property.getCid() != null) {
+            try {
+              cas = fetchCasNumberFromSynonyms(String.valueOf(property.getCid()));
+            } catch (ResourceAccessException e) {
+              log.warn(
+                  "Skipping CAS lookup for the remaining PubChem results after an I/O error: {}",
+                  e.getMessage());
+              lookUpCas = false;
+            }
+          }
+          ChemicalImportSearchResult result = convertToSearchResult(property, cas);
           if (result != null) {
             results.add(result);
           }
@@ -81,14 +96,13 @@ public class PubchemSearcher implements ChemicalSearcher {
   }
 
   private ChemicalImportSearchResult convertToSearchResult(
-      PubchemResponse.ChemicalProperty property) {
+      PubchemResponse.ChemicalProperty property, String cas) {
     try {
       if (property.getCid() == null) {
         return null;
       }
 
       String cid = String.valueOf(property.getCid());
-      String cas = fetchCasNumberFromSynonyms(cid);
 
       return ChemicalImportSearchResult.builder()
           .pubchemId(cid)
@@ -113,6 +127,9 @@ public class PubchemSearcher implements ChemicalSearcher {
    * number, starting from the left, has 2 to 7 digits; the second part has 2 digits. The final part
    * consists of a single check digit. Since cas isn't critical, we don't throw an exception if
    * there's a problem and instead return an empty string.
+   *
+   * @throws ResourceAccessException on an I/O error such as a read timeout, so the caller can stop
+   *     looking up CAS numbers for the remaining results
    */
   private String fetchCasNumberFromSynonyms(String cid) {
     try {
@@ -155,6 +172,8 @@ public class PubchemSearcher implements ChemicalSearcher {
       log.warn("No CAS number found in synonyms for CID {}", cid);
       return "";
 
+    } catch (ResourceAccessException e) {
+      throw e;
     } catch (HttpClientErrorException e) {
       log.warn("HTTP error fetching synonyms for CID {}: {}", cid, e.getMessage());
       return "";

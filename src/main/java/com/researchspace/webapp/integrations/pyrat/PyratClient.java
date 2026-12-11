@@ -57,8 +57,12 @@ public class PyratClient extends MultiInstanceBaseClient<PyratServerConfiguratio
   private @Autowired UserConnectionManager source;
   private @Autowired UserManager userManager;
 
-  public PyratClient() {
-    this.restTemplate = new RestTemplate();
+  /**
+   * @param restTemplate the template for calls to Pyrat servers; it should carry connect and read
+   *     timeouts so a stalled server cannot hold a request thread forever
+   */
+  public PyratClient(RestTemplate restTemplate) {
+    this.restTemplate = restTemplate;
   }
 
   @Override

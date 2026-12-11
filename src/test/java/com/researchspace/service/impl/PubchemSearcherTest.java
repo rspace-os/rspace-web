@@ -5,6 +5,8 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.researchspace.model.dtos.chemistry.ChemicalImportSearchResult;
@@ -219,6 +221,34 @@ public class PubchemSearcherTest {
             () -> pubchemSearcher.searchChemicals(ChemicalImportSearchType.NAME, "aspirin"));
 
     assertThat(exception.getMessage()).contains("Unexpected error");
+  }
+
+  @Test
+  public void whenSynonymLookupTimesOut_thenRemainingHitsSkipCasLookup() throws Exception {
+    PubchemResponse response = new PubchemResponse();
+    PubchemResponse.PropertyTable propertyTable = new PubchemResponse.PropertyTable();
+    propertyTable.setProperties(List.of(property(1L), property(2L), property(3L)));
+    response.setPropertyTable(propertyTable);
+    when(restTemplate.getForEntity(anyString(), eq(PubchemResponse.class)))
+        .thenReturn(new ResponseEntity<>(response, HttpStatus.OK));
+    when(restTemplate.getForEntity(anyString(), eq(PubchemSynonymsResponse.class)))
+        .thenThrow(new ResourceAccessException("Read timed out"));
+
+    List<ChemicalImportSearchResult> results =
+        pubchemSearcher.searchChemicals(ChemicalImportSearchType.NAME, "aspirin");
+
+    assertThat(results)
+        .extracting(ChemicalImportSearchResult::getPubchemId)
+        .containsExactly("1", "2", "3");
+    assertThat(results).extracting(ChemicalImportSearchResult::getCas).containsOnly("");
+    verify(restTemplate, times(1)).getForEntity(anyString(), eq(PubchemSynonymsResponse.class));
+  }
+
+  private static PubchemResponse.ChemicalProperty property(Long cid) {
+    PubchemResponse.ChemicalProperty property = new PubchemResponse.ChemicalProperty();
+    property.setCid(cid);
+    property.setTitle("compound " + cid);
+    return property;
   }
 
   @Test
