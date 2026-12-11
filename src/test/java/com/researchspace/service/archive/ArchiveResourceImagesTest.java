@@ -144,6 +144,18 @@ class ArchiveResourceImagesTest {
         ArchiveResourceImages.isDecodableImage(Files.write(resources.resolve("notes.txt"), gif())));
   }
 
+  @Test
+  void rejectsImageLargerThanPixelBudgetWithoutDecodingIt() throws IOException {
+    // 1-bit pixels keep this test's own raster small; the file itself compresses to a few KB
+    BufferedImage large = new BufferedImage(6000, 6000, BufferedImage.TYPE_BYTE_BINARY);
+    ByteArrayOutputStream out = new ByteArrayOutputStream();
+    ImageIO.write(large, "png", out);
+
+    assertFalse(
+        ArchiveResourceImages.isDecodableImage(
+            Files.write(resources.resolve("large.png"), out.toByteArray())));
+  }
+
   private static byte[] gif() throws IOException {
     ByteArrayOutputStream out = new ByteArrayOutputStream();
     ImageIO.write(new BufferedImage(4, 4, BufferedImage.TYPE_INT_RGB), "gif", out);
