@@ -28,16 +28,61 @@ import com.researchspace.model.units.RSUnitDef;
 import com.researchspace.service.impl.ContentInitializerForDevRunManager;
 import com.researchspace.service.inventory.csvexport.CsvExportMode;
 import com.researchspace.testutils.SpringTransactionalTest;
+import java.io.File;
 import java.io.IOException;
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import org.apache.commons.lang3.StringUtils;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;
 
 public class InventoryExportManagerTest extends SpringTransactionalTest {
 
   @Autowired private InventoryExportManager exportMgr;
+
+  @TempDir private Path tempDir;
+
+  private String exportSelected(
+      List<GlobalIdentifier> globalIds,
+      CsvExportMode exportMode,
+      boolean includeSampleContent,
+      boolean includeContainerContent,
+      User user)
+      throws IOException {
+    File folder = Files.createTempDirectory(tempDir, "export").toFile();
+    return joinSections(
+        exportMgr.exportSelectedItemsToCsvFiles(
+            globalIds,
+            exportMode,
+            includeSampleContent,
+            includeContainerContent,
+            folder,
+            "export",
+            user));
+  }
+
+  private String exportUsers(
+      List<String> usernames, CsvExportMode exportMode, boolean includeContainerContent, User user)
+      throws IOException {
+    File folder = Files.createTempDirectory(tempDir, "export").toFile();
+    return joinSections(
+        exportMgr.exportUserItemsToCsvFiles(
+            usernames, exportMode, includeContainerContent, folder, "export", user));
+  }
+
+  /** The sections joined as the SINGLE_CSV result file joins them. */
+  private String joinSections(List<File> sections) throws IOException {
+    List<String> contents = new ArrayList<>();
+    for (File section : sections) {
+      contents.add(Files.readString(section.toPath(), StandardCharsets.UTF_8));
+    }
+    return String.join("\n", contents);
+  }
 
   @Test
   public void exportSelectedSubSamplesToCsv() throws IOException {
@@ -47,16 +92,14 @@ public class InventoryExportManagerTest extends SpringTransactionalTest {
     ApiSubSample complexSubSample = createComplexSampleForUser(testUser).getSubSamples().get(0);
 
     String sampleAndSubSampleExport =
-        exportMgr
-            .exportSelectedItemsAsCsvContent(
-                List.of(
-                    new GlobalIdentifier(basicSubSample.getGlobalId()),
-                    new GlobalIdentifier(complexSubSample.getGlobalId())),
-                CsvExportMode.FULL,
-                false,
-                false,
-                testUser)
-            .getCombinedContent();
+        exportSelected(
+            List.of(
+                new GlobalIdentifier(basicSubSample.getGlobalId()),
+                new GlobalIdentifier(complexSubSample.getGlobalId())),
+            CsvExportMode.FULL,
+            false,
+            false,
+            testUser);
 
     // subsamples data
     assertThat(sampleAndSubSampleExport)
@@ -82,17 +125,15 @@ public class InventoryExportManagerTest extends SpringTransactionalTest {
     ApiContainer gridContainer = createBasicGridContainerForUser(testUser, 4, 5);
 
     String containerAndSampleExport =
-        exportMgr
-            .exportSelectedItemsAsCsvContent(
-                List.of(
-                    new GlobalIdentifier(basicSample.getGlobalId()),
-                    new GlobalIdentifier(template.getGlobalId()),
-                    new GlobalIdentifier(gridContainer.getGlobalId())),
-                CsvExportMode.FULL,
-                false,
-                true,
-                testUser)
-            .getCombinedContent();
+        exportSelected(
+            List.of(
+                new GlobalIdentifier(basicSample.getGlobalId()),
+                new GlobalIdentifier(template.getGlobalId()),
+                new GlobalIdentifier(gridContainer.getGlobalId())),
+            CsvExportMode.FULL,
+            false,
+            true,
+            testUser);
 
     // starts with a container
     assertThat(containerAndSampleExport)
@@ -157,10 +198,7 @@ public class InventoryExportManagerTest extends SpringTransactionalTest {
 
     // full export of all user's data
     String allUserItems =
-        exportMgr
-            .exportUserItemsAsCsvContent(
-                List.of(testUser.getUsername()), CsvExportMode.FULL, true, testUser)
-            .getCombinedContent();
+        exportUsers(List.of(testUser.getUsername()), CsvExportMode.FULL, true, testUser);
 
     // starts with containers
     assertThat(allUserItems)
@@ -251,14 +289,12 @@ public class InventoryExportManagerTest extends SpringTransactionalTest {
 
     // export just the box container, with content (full mode)
     String containerWithContent =
-        exportMgr
-            .exportSelectedItemsAsCsvContent(
-                List.of(new GlobalIdentifier(listContainer.getGlobalId())),
-                CsvExportMode.FULL,
-                false,
-                true,
-                testUser)
-            .getCombinedContent();
+        exportSelected(
+            List.of(new GlobalIdentifier(listContainer.getGlobalId())),
+            CsvExportMode.FULL,
+            false,
+            true,
+            testUser);
     // starts with containers
     assertThat(containerWithContent)
         .as(containerWithContent)
@@ -284,10 +320,7 @@ public class InventoryExportManagerTest extends SpringTransactionalTest {
 
     // export all data of testUser (compact mode)
     String allUserItems =
-        exportMgr
-            .exportUserItemsAsCsvContent(
-                List.of(testUser.getUsername()), CsvExportMode.COMPACT, true, testUser)
-            .getCombinedContent();
+        exportUsers(List.of(testUser.getUsername()), CsvExportMode.COMPACT, true, testUser);
     // starts with containers
     assertThat(allUserItems)
         .as(allUserItems)
@@ -343,14 +376,12 @@ public class InventoryExportManagerTest extends SpringTransactionalTest {
 
     // as a pi, try exporting container hierarchy starting from top container
     String containerWithContentPiExport =
-        exportMgr
-            .exportSelectedItemsAsCsvContent(
-                List.of(new GlobalIdentifier(piTopContainer.getGlobalId())),
-                CsvExportMode.FULL,
-                false,
-                true,
-                pi)
-            .getCombinedContent();
+        exportSelected(
+            List.of(new GlobalIdentifier(piTopContainer.getGlobalId())),
+            CsvExportMode.FULL,
+            false,
+            true,
+            pi);
     // starts with containers
     assertThat(containerWithContentPiExport)
         .as(containerWithContentPiExport)
@@ -393,14 +424,12 @@ public class InventoryExportManagerTest extends SpringTransactionalTest {
     // as a user, try exporting container hierarchy starting from piSubContainer
     // FIXME cannot start from top container yet, see RSINV-642
     String containerWithContentUserExport =
-        exportMgr
-            .exportSelectedItemsAsCsvContent(
-                List.of(new GlobalIdentifier(piSubContainer.getGlobalId())),
-                CsvExportMode.FULL,
-                false,
-                true,
-                testUser)
-            .getCombinedContent();
+        exportSelected(
+            List.of(new GlobalIdentifier(piSubContainer.getGlobalId())),
+            CsvExportMode.FULL,
+            false,
+            true,
+            testUser);
     // starts with containers
     assertThat(containerWithContentUserExport)
         .as(containerWithContentUserExport)
@@ -450,9 +479,7 @@ public class InventoryExportManagerTest extends SpringTransactionalTest {
     ApiRuntimeException are =
         assertThrows(
             ApiRuntimeException.class,
-            () ->
-                exportMgr.exportUserItemsAsCsvContent(
-                    usernames, CsvExportMode.FULL, true, testUser));
+            () -> exportUsers(usernames, CsvExportMode.FULL, true, testUser));
     assertEquals("errors.inventory.export.unexportableUsers", are.getErrorCode());
     assertEquals(otherUser.getUsername() + " and unexisting", (String) are.getArgs()[0]);
 
@@ -464,9 +491,7 @@ public class InventoryExportManagerTest extends SpringTransactionalTest {
     are =
         assertThrows(
             ApiRuntimeException.class,
-            () ->
-                exportMgr.exportSelectedItemsAsCsvContent(
-                    selectedItems, CsvExportMode.FULL, false, false, testUser));
+            () -> exportSelected(selectedItems, CsvExportMode.FULL, false, false, testUser));
     assertEquals("errors.inventory.export.unexportableGlobalIds", are.getErrorCode());
     assertEquals(otherUserBasicSample.getGlobalId() + " and IT0", (String) are.getArgs()[0]);
   }
@@ -478,14 +503,12 @@ public class InventoryExportManagerTest extends SpringTransactionalTest {
     ApiInstrument instrument = createBasicInstrumentForUser(testUser, "selectedInstrument");
 
     String instrumentExport =
-        exportMgr
-            .exportSelectedItemsAsCsvContent(
-                List.of(new GlobalIdentifier(instrument.getGlobalId())),
-                CsvExportMode.FULL,
-                false,
-                false,
-                testUser)
-            .getCombinedContent();
+        exportSelected(
+            List.of(new GlobalIdentifier(instrument.getGlobalId())),
+            CsvExportMode.FULL,
+            false,
+            false,
+            testUser);
 
     assertThat(instrumentExport)
         .as(instrumentExport)
@@ -513,14 +536,12 @@ public class InventoryExportManagerTest extends SpringTransactionalTest {
     instrumentApiMgr.createNewApiInstrument(instrumentInContainer, testUser);
 
     String containerWithContent =
-        exportMgr
-            .exportSelectedItemsAsCsvContent(
-                List.of(new GlobalIdentifier(gridContainer.getGlobalId())),
-                CsvExportMode.FULL,
-                false,
-                true,
-                testUser)
-            .getCombinedContent();
+        exportSelected(
+            List.of(new GlobalIdentifier(gridContainer.getGlobalId())),
+            CsvExportMode.FULL,
+            false,
+            true,
+            testUser);
 
     // container appears first, then the stored instrument
     assertThat(containerWithContent)
@@ -555,14 +576,12 @@ public class InventoryExportManagerTest extends SpringTransactionalTest {
             testUser, basicDocField, List.of(sampleUsage, subsampleUsage));
 
     String sampleAndSubSampleExport =
-        exportMgr
-            .exportSelectedItemsAsCsvContent(
-                List.of(new GlobalIdentifier(createdLom.getGlobalId())),
-                CsvExportMode.FULL,
-                false,
-                false,
-                testUser)
-            .getCombinedContent();
+        exportSelected(
+            List.of(new GlobalIdentifier(createdLom.getGlobalId())),
+            CsvExportMode.FULL,
+            false,
+            false,
+            testUser);
 
     // subsamples data
     assertThat(sampleAndSubSampleExport)

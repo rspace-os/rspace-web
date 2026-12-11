@@ -60,18 +60,20 @@ public class CsvInstrumentTemplateExporterTest extends SpringTransactionalTest {
     assertThat(outputStream).hasToString(expectedRow);
 
     String csvFragment =
-        instrumentTemplateExporter
-            .getCsvFragmentForInstruments(List.of(template), exportMode)
-            .toString();
+        CsvTestOutput.write(
+            out ->
+                instrumentTemplateExporter.writeCsvFragmentForInstruments(
+                    List.of(template), exportMode, out));
     assertEquals(expectedHeader + expectedRow, csvFragment);
   }
 
   @Test
   public void emptyTemplateListProducesEmptyOutput() throws IOException {
     String csvFragment =
-        instrumentTemplateExporter
-            .getCsvFragmentForInstruments(List.of(), CsvExportMode.FULL)
-            .toString();
+        CsvTestOutput.write(
+            out ->
+                instrumentTemplateExporter.writeCsvFragmentForInstruments(
+                    List.of(), CsvExportMode.FULL, out));
     assertThat(csvFragment).isEmpty();
   }
 
@@ -79,10 +81,10 @@ public class CsvInstrumentTemplateExporterTest extends SpringTransactionalTest {
   public void checkInstrumentTemplateExportComment() throws IOException {
     User user = TestFactory.createAnyUser("testInstrumentTemplateExportUser");
     String csvComment =
-        instrumentTemplateExporter
-            .getCsvCommentFragmentForInstrumentTemplates(
-                ExportScope.USER, CsvExportMode.COMPACT, user)
-            .toString();
+        CsvTestOutput.write(
+            out ->
+                instrumentTemplateExporter.writeCsvCommentFragmentForInstrumentTemplates(
+                    ExportScope.USER, CsvExportMode.COMPACT, user, out));
     assertThat(csvComment)
         .as(csvComment)
         .startsWith("# " + instrumentTemplateExporter.getCsvCommentHeader());
