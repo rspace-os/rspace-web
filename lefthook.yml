@@ -86,7 +86,9 @@ pre-commit:
       run: pnpm run i18n:check && pnpm run i18n:types:check && pnpm run i18n:lint
     # Relative links in Markdown docs must resolve, and new ADRs need an unused number.
     docs:
-      glob: "**/*.md"
+      glob:
+        - "**/*.md"
+        - "scripts/check-docs*.mjs"
       run: pnpm run docs:check
     # Fail when the lockfile could be deduplicated; fix with `pnpm dedupe`.
     dedupe:
