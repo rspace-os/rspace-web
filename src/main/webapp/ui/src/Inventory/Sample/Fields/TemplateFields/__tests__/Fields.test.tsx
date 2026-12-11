@@ -71,7 +71,7 @@ describe("Fields", () => {
       expect(input).toHaveAttribute("step", "any");
     });
   });
-  test("View-only link field names its group without a heading", () => {
+  test("View-only link field names its group and keeps its heading", () => {
     const sample = makeMockSample({
       fields: [
         {
@@ -96,6 +96,6 @@ describe("Fields", () => {
       </ThemeProvider>,
     );
     expect(screen.getByRole("group", { name: "Reference" })).toBeInTheDocument();
-    expect(screen.queryByRole("heading", { name: "Reference" })).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Reference" })).toBeInTheDocument();
   });
 });
