@@ -1,4 +1,5 @@
 import { type FormStore, useField } from "@formisch/react";
+import { getFieldStore, INTERNAL } from "@formisch/react/internals";
 import type { Namespace } from "i18next";
 import { Suspense, useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -61,6 +62,15 @@ function emptyReferenceKeys(input: unknown): string[] {
   return Object.keys(input);
 }
 
+/**
+ * The keys of `name` the form schema declares. An opaque schema such as `v.unknown()` declares none, so the
+ * picker keeps its parent binding: `useField` throws for a path the schema has no store for.
+ */
+function declaredKeys(form: FormStore, name: string): ReadonlySet<string> {
+  const store = getFieldStore(form[INTERNAL], [name]);
+  return new Set(store?.kind === "object" ? Object.keys(store.children) : []);
+}
+
 /** A form whose top-level values are objects, so a path may name a key inside one. */
 type ReferenceFormSchema = v.GenericSchema<Record<string, Record<string, unknown>>>;
 
@@ -74,7 +84,7 @@ function InnerKeyFocusTarget({
   form: FormStore;
   path: [string, string];
 }) {
-  // Only rendered for a key emptyReferenceKeys read from the stored object, so the path exists.
+  // Only rendered for a key the schema declares, so the path has a field store.
   const { props } = useField(form as FormStore<ReferenceFormSchema>, { path });
   useEffect(() => {
     if (element) props.ref(element);
@@ -256,14 +266,16 @@ export function RelationshipField<TDocument extends Record<string, unknown>>(
         <>
           {props.fieldConfig.hasMany
             ? null
-            : emptyReferenceKeys(controlProps.fieldApi.input).map((key) => (
-                <InnerKeyFocusTarget
-                  key={key}
-                  element={element}
-                  form={props.form}
-                  path={[props.fieldConfig.name, key]}
-                />
-              ))}
+            : emptyReferenceKeys(controlProps.fieldApi.input)
+                .filter((key) => declaredKeys(props.form, props.fieldConfig.name).has(key))
+                .map((key) => (
+                  <InnerKeyFocusTarget
+                    key={key}
+                    element={element}
+                    form={props.form}
+                    path={[props.fieldConfig.name, key]}
+                  />
+                ))}
           <RelationshipFieldControl {...controlProps} fieldConfig={props.fieldConfig} onElement={setElement} />
         </>
       )}
