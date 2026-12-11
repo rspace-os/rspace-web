@@ -1,0 +1,29 @@
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-3.0.xsd">
+    <changeSet id="2026-11-17-user-group-unique" author="rspace" context="run">
+        <comment>Concurrent adds of the same user to a group could save two memberships. Keep the lowest
+            id, which is the row the membership collections load and update, then add a unique key.</comment>
+        <sql>
+            DELETE duplicate FROM UserGroup duplicate
+            JOIN UserGroup retained ON duplicate.user_id = retained.user_id
+                AND duplicate.group_id = retained.group_id AND duplicate.id &gt; retained.id
+        </sql>
+        <addUniqueConstraint tableName="UserGroup" columnNames="user_id, group_id"
+            constraintName="uk_user_group"/>
+    </changeSet>
+    <changeSet id="2026-11-17-duplicate-folder-links" author="rspace" context="run">
+        <comment>The same concurrent adds linked group and home folders into one parent twice, so a later
+            removal from the group left a link behind. Delete links to folders that are identical
+            apart from id, keeping the lowest id.</comment>
+        <sql>
+            DELETE duplicate FROM RecordToFolder duplicate
+            JOIN Folder linkedFolder ON linkedFolder.id = duplicate.record_id
+            JOIN RecordToFolder retained ON duplicate.record_id = retained.record_id
+                AND duplicate.folder_id = retained.folder_id AND duplicate.id &gt; retained.id
+                AND duplicate.userName &lt;=&gt; retained.userName
+                AND duplicate.recordInFolderDeleted &lt;=&gt; retained.recordInFolderDeleted
+                AND duplicate.deletedDate &lt;=&gt; retained.deletedDate
+        </sql>
+    </changeSet>
+</databaseChangeLog>
