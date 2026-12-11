@@ -947,6 +947,7 @@ public class GroupManagerImpl implements GroupManager {
             removeMemberFoldersFromAdminsLabGroupsFolder(
                 group.getMembers(), group, TransformerUtils.toSet(ug.getUser()));
             removePiGroupPermissions(group, ug);
+            addViewAllLabAdminReads(group, ug.getUser());
           }
         } else if (isLabAdminExit(role, ug)) {
           if (!RoleInGroup.PI.equals(role)) {
@@ -989,6 +990,37 @@ public class GroupManagerImpl implements GroupManager {
     Set<User> members = new HashSet<>(g.getMembers());
     members.remove(labAdmin);
     removeUsersFromLabAdminPermissions(members, labAdmin, g);
+  }
+
+  /**
+   * Gives the group's view-all Lab Admins read access to a demoted PI's work: view-all never covers
+   * a PI, so their grant may not include the former PI (RSDEV-1408).
+   */
+  private void addViewAllLabAdminReads(Group g, User formerPi) {
+    Set<User> labAdmins = g.getLabAdminsWithViewAllPermission();
+    for (User labAdmin : labAdmins) {
+      if (!hasOwnerRead(labAdmin, formerPi)) {
+        createRecordViewPermissionByOwner(labAdmin, TransformerUtils.toSet(formerPi));
+        userDao.save(labAdmin);
+        permissnUtils.notifyUserOrGroupToRefreshCache(labAdmin);
+      }
+    }
+    addMemberFoldersToAdminsLabGroupsFolder(TransformerUtils.toSet(formerPi), labAdmins);
+  }
+
+  private boolean hasOwnerRead(User admin, User owner) {
+    return admin.getAllPermissions(true, false).stream()
+        .map(p -> (ConstraintBasedPermission) p)
+        .filter(
+            p ->
+                PermissionDomain.RECORD.equals(p.getDomain())
+                    && PermissionType.READ.equals(p.getActions().iterator().next()))
+        .map(p -> p.getPropertyConstraints().get("owner"))
+        .filter(Objects::nonNull)
+        .anyMatch(
+            c ->
+                Arrays.stream(c.getValue().split(","))
+                    .anyMatch(name -> name.trim().equals(owner.getUsername())));
   }
 
   private boolean isLabAdminExit(RoleInGroup role, UserGroup ug) {
