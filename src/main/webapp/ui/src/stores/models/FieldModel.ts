@@ -294,10 +294,14 @@ export default class FieldModel implements Field {
     return this.loadedNumberText ?? this.content;
   }
 
-  /** What the field's input shows: the content, except that a loaded number is spelled as a number input accepts it. */
+  /**
+   * What the field's input shows: the content, except that a loaded number is
+   * spelled as a number input accepts it, or as stored when it has no such
+   * spelling (`0x1F`), since the parsed content can be a different number.
+   */
   get inputContent(): string | number | Date {
     if (this.loadedNumberText === null) return this.content;
-    return numberInputValue(this.loadedNumberText) ?? this.content;
+    return numberInputValue(this.loadedNumberText) ?? this.loadedNumberText;
   }
 
   setEditing(editing: boolean) {
