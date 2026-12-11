@@ -60,6 +60,15 @@ Never run `mvn install`, `./mvnw install`, `install:install-file`, or deploy goa
 - Update nearby developer documentation when behavior or workflows change.
 </important>
 
+<important if="working on a security issue or handling customer or user data">
+
+This repository is public: every commit and push discloses its content.
+
+- Put all work on an undisclosed vulnerability, local commits included, in the private `ResearchSpace-ELN/rspace-web-closed-source` repository, branched from `develop`. Contributors without access to it should contact the `rspace-os/rspace-web` maintainers privately before sharing any details.
+- Describe security changes by the behavior they change. Keep exploit steps, payloads, and attack timing figures for private channels.
+- Use made-up data in code, tests, and fixtures. Call a customer "a customer"; keep real user data and production hostnames out.
+</important>
+
 <important if="asked to post or edit a GitHub comment">
 
 Every GitHub comment posted or edited by a coding agent must begin with this attribution preamble: `> Written by [coding agent name], an AI coding agent.` Replace the placeholder with the agent's name.
