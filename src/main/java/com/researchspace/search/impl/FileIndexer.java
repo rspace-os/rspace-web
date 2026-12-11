@@ -173,6 +173,7 @@ public class FileIndexer extends AttachmentSearchBase implements IFileIndexer {
         new IndexRebuildProgress("Attachment search index", "indexed", fileList.size());
     int failed = 0;
     int uncommitted = 0;
+    int committed = 0;
     try {
       for (File fx : fileList) {
         try {
@@ -193,23 +194,27 @@ public class FileIndexer extends AttachmentSearchBase implements IFileIndexer {
         }
         if (uncommitted >= rebuildCommitInterval) {
           // cleared first, so a failed commit propagates without a best-effort retry
+          int batch = uncommitted;
           uncommitted = 0;
           commit();
+          committed += batch;
         }
       }
       if (uncommitted > 0) {
+        int batch = uncommitted;
         uncommitted = 0;
         commit();
+        committed += batch;
       }
     } catch (Throwable failure) {
       // e.g. the fail-fast rethrow or a parser NoClassDefFoundError: keep what was added
-      if (uncommitted > 0) {
-        commitAfterFailure(failure);
+      if (uncommitted > 0 && commitAfterFailure(failure)) {
+        committed += uncommitted;
       }
+      progress.indexingAborted(failed, committed, failure);
       throw failure;
-    } finally {
-      progress.indexingCompleted(failed);
     }
+    progress.indexingCompleted(failed);
     return committedDocumentCount();
   }
 
@@ -224,14 +229,16 @@ public class FileIndexer extends AttachmentSearchBase implements IFileIndexer {
     }
   }
 
-  private void commitAfterFailure(Throwable failure) {
+  private boolean commitAfterFailure(Throwable failure) {
     try {
       commit();
+      return true;
     } catch (Throwable commitFailure) {
       if (commitFailure != failure) {
         failure.addSuppressed(commitFailure);
       }
       log.error("Could not commit attachment index after a failed rebuild", commitFailure);
+      return false;
     }
   }
 
