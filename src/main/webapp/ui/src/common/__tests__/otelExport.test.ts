@@ -54,7 +54,8 @@ vi.mock("web-vitals", () => ({
 
 const { startOtel, MAX_SPANS_PER_EXPORT } = await import("../otelImpl");
 
-const OTLP_BODY_LIMIT_BYTES = 524_288;
+// The fetch exporter's budget for in-flight keepalive bodies.
+const KEEPALIVE_BODY_BUDGET_BYTES = 61_440;
 
 // The Node exporter sends through its own HTTP agent, which MSW does not intercept, so a local
 // server receives the trace exports.
@@ -89,10 +90,9 @@ function hidePage(): void {
   document.dispatchEvent(new Event("visibilitychange"));
 }
 
-test("a burst of request spans is exported in bodies the OTLP route accepts", async () => {
+function recordRequestSpans(count: number): void {
   const tracer = trace.getTracer("otel-export-test");
-  const spanCount = 4 * MAX_SPANS_PER_EXPORT;
-  for (let i = 0; i < spanCount; i++) {
+  for (let i = 0; i < count; i++) {
     const span = tracer.startSpan("HTTP GET", {
       attributes: {
         "http.request.method": "GET",
@@ -117,11 +117,22 @@ test("a burst of request spans is exported in bodies the OTLP route accepts", as
     }
     span.end();
   }
+}
+
+test("request spans are exported within about a second, before any page hide", async () => {
+  recordRequestSpans(3);
+
+  await vi.waitFor(() => expect(traceBodySizes).toHaveLength(1), { timeout: 2500 });
+});
+
+test("a burst of request spans is exported in bodies that fit the keepalive budget", async () => {
+  traceBodySizes.length = 0;
+  recordRequestSpans(4 * MAX_SPANS_PER_EXPORT);
 
   hidePage();
 
   await vi.waitFor(() => expect(traceBodySizes.length).toBeGreaterThanOrEqual(4));
-  for (const size of traceBodySizes) expect(size).toBeLessThanOrEqual(OTLP_BODY_LIMIT_BYTES);
+  for (const size of traceBodySizes) expect(size).toBeLessThanOrEqual(KEEPALIVE_BODY_BUDGET_BYTES);
 });
 
 test("CLS values within one rating land in separate histogram buckets", async () => {
