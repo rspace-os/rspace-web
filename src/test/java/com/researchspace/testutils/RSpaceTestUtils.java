@@ -89,15 +89,6 @@ public class RSpaceTestUtils {
   }
 
   /**
-   * Gets a json string of an annotation or sketch
-   *
-   * @return
-   */
-  public static String getAnyAnnotationOrSketchJson() {
-    return getAsString("zwibbler.json");
-  }
-
-  /**
    * Gets example mol format string or use in tests
    *
    * @return

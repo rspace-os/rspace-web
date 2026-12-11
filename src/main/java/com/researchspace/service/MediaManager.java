@@ -237,49 +237,6 @@ public interface MediaManager {
   EcatComment addEcatComment(String fieldId, String commentId, String comment, User user);
 
   /**
-   * Updates an existing sketch, or creates a new one.
-   *
-   * @param annotations
-   * @param imageBase64
-   * @param sketchId can be "", in which case a new sketch is created
-   * @param fieldId
-   * @param record
-   * @param subject
-   * @return EcatImageAnnotation
-   * @throws IOException
-   * @throws org.apache.shiro.authz.AuthorizationException if subject is null or lacks WRITE on the
-   *     document the sketch belongs to
-   */
-  EcatImageAnnotation saveSketch(
-      String annotations,
-      String imageBase64,
-      String sketchId,
-      long fieldId,
-      Record record,
-      User subject)
-      throws IOException;
-
-  /**
-   * @param annotations
-   * @param imageBase64
-   * @param fieldId
-   * @param record
-   * @param imageId
-   * @return EcatImageAnnotation
-   * @throws IOException
-   * @throws org.apache.shiro.authz.AuthorizationException if subject is null or lacks WRITE on the
-   *     document the annotation belongs to
-   */
-  EcatImageAnnotation saveImageAnnotation(
-      String annotations,
-      String imageBase64,
-      long fieldId,
-      Record record,
-      long imageId,
-      User subject)
-      throws IOException;
-
-  /**
    * Method used to save a chemistry element on the database. We use this method on the archive
    * import process.
    *
@@ -305,7 +262,7 @@ public interface MediaManager {
    * process.
    *
    * @param inputStream : to get the information about the image (getDataImage or getData)
-   * @param annotations : JSON string is used to populate the sketcher widgets.
+   * @param annotations : drawing data from the retired sketch editor, stored unchanged
    * @param fieldId : it's the id of parent field.
    * @param record
    * @return EcatImageAnnotation
@@ -319,7 +276,7 @@ public interface MediaManager {
    * archiving process.
    *
    * @param inputStream : to get the information about the image (getDataImage or getData)
-   * @param annotations : JSON string is used to populate the sketcher widgets.
+   * @param annotations : drawing data from the retired sketch editor, stored unchanged
    * @param fieldId : it's the id of parent field.
    * @return EcatImageAnnotation
    * @throws Exception
