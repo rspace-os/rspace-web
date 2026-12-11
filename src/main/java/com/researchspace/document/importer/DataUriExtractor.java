@@ -11,8 +11,10 @@ import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.util.ArrayList;
 import java.util.Base64;
+import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Matcher;
@@ -46,6 +48,7 @@ final class DataUriExtractor {
       Pattern.compile("%(?:2f|5c)", Pattern.CASE_INSENSITIVE);
   private static final Set<String> IMAGE_MEDIA_TYPES =
       Set.of("image/png", "image/jpeg", "image/gif");
+  private static final String BOOKMARK_ID_PREFIX = "word-bookmark-";
   private static final PolicyFactory HTML_POLICY = createPolicy();
   private static final Tika TIKA = new Tika();
 
@@ -57,6 +60,7 @@ final class DataUriExtractor {
     List<Path> extractedFiles = new ArrayList<>();
     try {
       extractImages(document, outputDirectory, extractedFiles);
+      remapBookmarks(document);
       Document sanitized = Jsoup.parse(HTML_POLICY.sanitize(document.body().html()));
       for (Element image : sanitized.select("img")) {
         String source = localImageSource(image.attr("src"), outputDirectory);
@@ -77,6 +81,41 @@ final class DataUriExtractor {
         }
       }
       throw e;
+    }
+  }
+
+  /**
+   * LibreOffice writes Word bookmarks as {@code <a name>} or {@code id} targets for fragment links.
+   * Each target gets a generated {@code word-bookmark-N} id, the only id the policy keeps, so
+   * imported ids cannot collide with ids on the RSpace page. Fragment links follow their target; a
+   * fragment link to no target in the document loses its {@code href}.
+   */
+  private static void remapBookmarks(Document document) {
+    Map<String, String> ids = new HashMap<>();
+    int count = 0;
+    for (Element target : document.body().select("[id], a[name]")) {
+      String id = target.attr("id");
+      String name = target.tagName().equals("a") ? target.attr("name") : "";
+      String generated = ids.getOrDefault(id, ids.get(name));
+      if (generated == null) {
+        generated = BOOKMARK_ID_PREFIX + ++count;
+      }
+      for (String original : List.of(id, name)) {
+        if (!original.isEmpty()) {
+          ids.putIfAbsent(original, generated);
+        }
+      }
+      target.removeAttr("name");
+      target.attr("id", generated);
+    }
+    for (Element link : document.body().select("a[href^=#]")) {
+      String fragment = decodeSource(link.attr("href").substring(1));
+      String generated = ids.get(fragment);
+      if (generated == null) {
+        link.removeAttr("href");
+      } else {
+        link.attr("href", "#" + generated);
+      }
     }
   }
 
@@ -211,6 +250,9 @@ final class DataUriExtractor {
                 "var")
             .allowWithoutAttributes("a", "font", "span")
             .allowAttributes("class", "dir", "lang", "title")
+            .globally()
+            .allowAttributes("id")
+            .matching(Pattern.compile(Pattern.quote(BOOKMARK_ID_PREFIX) + "[0-9]+"))
             .globally()
             .allowAttributes("span", "width")
             .onElements("col", "colgroup")

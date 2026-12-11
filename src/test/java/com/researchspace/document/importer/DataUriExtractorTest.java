@@ -148,6 +148,27 @@ class DataUriExtractorTest {
   }
 
   @Test
+  void keepsBookmarkLinksWorkingWithGeneratedIds() throws Exception {
+    Path html = directory.resolve("input.html");
+    Files.writeString(
+        html,
+        "<html><body><p><a href='#__RefHeading___Toc1'>Methods</a></p>"
+            + "<h2><a name='__RefHeading___Toc1'></a>Methods</h2>"
+            + "<p id='mainContent'>text</p>"
+            + "<p><a href='#missing'>dead link</a></p></body></html>",
+        StandardCharsets.UTF_8);
+
+    new DataUriExtractor().extract(html, directory);
+
+    String converted = Files.readString(html);
+    assertTrue(converted.contains("href=\"#word-bookmark-1\""));
+    assertTrue(converted.contains("id=\"word-bookmark-1\""));
+    assertFalse(converted.contains("__RefHeading"));
+    assertFalse(converted.contains("mainContent"));
+    assertFalse(converted.contains("#missing"));
+  }
+
+  @Test
   void keepsWebLinksAndRemovesUnsafeLinksAndCss() throws Exception {
     Path html = directory.resolve("input.html");
     Files.writeString(

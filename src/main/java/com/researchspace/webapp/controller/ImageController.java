@@ -3,6 +3,7 @@ package com.researchspace.webapp.controller;
 import com.researchspace.core.util.IoUtils;
 import com.researchspace.core.util.ResponseUtil;
 import com.researchspace.core.util.imageutils.ImageUtils;
+import com.researchspace.documentconversion.ext.DocumentConversionError;
 import com.researchspace.documentconversion.spi.ConversionResult;
 import com.researchspace.documentconversion.spi.DocumentConversionService;
 import com.researchspace.files.service.InternalFileStore;
@@ -76,6 +77,7 @@ public class ImageController extends BaseController {
   private DocumentConversionService docConverter;
 
   static final byte MAX_THUMBNAIL_ATTEMPTS = 3;
+  static final int RETRYABLE_THUMBNAIL_CACHE_SECONDS = 60;
 
   /**
    * Gets a Document thumbnail if it exists. Not authorised.
@@ -122,6 +124,7 @@ public class ImageController extends BaseController {
       byteSupplier = blob::getData;
       // create thumbnail and save it
     }
+    boolean transientFailure = false;
     // there's no stored thumbnail, create new one in filestore
     if (byteSupplier == null) {
       log.info("No document thumbnail for {}, creating new one", ecatDocId);
@@ -134,7 +137,12 @@ public class ImageController extends BaseController {
         File secureTmpDir = IoUtils.createOrGetSecureTempDirectory().toFile();
         File tempFile = File.createTempFile("input", ".png", secureTmpDir);
         ConversionResult result = docConverter.convert(ecatDocumentFile, "png", tempFile);
-        ecatDocumentFile.setNumThumbnailConversionAttemptsMade(++numAttempts);
+        transientFailure = isTransientConversionFailure(result);
+        if (transientFailure) {
+          log.info("Converter unavailable for thumbnail of doc {}, will retry later", ecatDocId);
+        } else {
+          ecatDocumentFile.setNumThumbnailConversionAttemptsMade(++numAttempts);
+        }
         if (result.isSuccessful()) {
           FileProperty fp =
               fileStore.createAndSaveFileProperty(
@@ -146,7 +154,9 @@ public class ImageController extends BaseController {
           byte[] data = FileUtils.readFileToByteArray(result.getConverted());
           byteSupplier = () -> data;
         }
-        recordManager.save(ecatDocumentFile, subject);
+        if (!transientFailure) {
+          recordManager.save(ecatDocumentFile, subject);
+        }
       } else if (numAttempts >= MAX_THUMBNAIL_ATTEMPTS) {
         log.info(
             "Attempting thumbnail generation for doc {} has failed multiple times, not retrying",
@@ -161,8 +171,23 @@ public class ImageController extends BaseController {
       byte[] bytes = mediaFactory.getFileSuffixIcon(ecatDocumentFile.getFileName());
       byteSupplier = () -> bytes;
     }
-    setCacheTimeInBrowser(ResponseUtil.YEAR, null, headers);
+    setCacheTimeInBrowser(
+        transientFailure ? RETRYABLE_THUMBNAIL_CACHE_SECONDS : ResponseUtil.YEAR, null, headers);
     return new ResponseEntity<>(byteSupplier.get(), headers, HttpStatus.OK);
+  }
+
+  /**
+   * A busy or unreachable converter says nothing about the document, so it neither uses up one of
+   * the document's thumbnail attempts nor caches the fallback icon for long.
+   */
+  private static boolean isTransientConversionFailure(ConversionResult result) {
+    return !result.isSuccessful()
+        && DocumentConversionError.fromCode(result.getErrorMsg())
+            .filter(
+                error ->
+                    error == DocumentConversionError.SERVICE_BUSY
+                        || error == DocumentConversionError.SERVICE_UNAVAILABLE)
+            .isPresent();
   }
 
   /**

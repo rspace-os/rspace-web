@@ -1,6 +1,5 @@
 package com.researchspace.service.impl;
 
-import static com.researchspace.core.util.MediaUtils.APPLICATION_MSWORD;
 import static com.researchspace.core.util.MediaUtils.APPLICATION_PDF;
 import static com.researchspace.core.util.MediaUtils.IMAGE_X_PNG;
 
@@ -12,8 +11,11 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
 import org.apache.commons.io.FilenameUtils;
 import org.apache.commons.io.IOUtils;
 import org.apache.commons.lang3.StringUtils;
@@ -24,21 +26,53 @@ import org.springframework.beans.factory.annotation.Value;
 public class DummyConversionService implements DocumentConversionService {
   Logger logger = LoggerFactory.getLogger(DummyConversionService.class);
 
+  private static final String DOCX_MEDIA_TYPE =
+      "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+  private static final String[][] MINIMAL_DOCX_ENTRIES = {
+    {
+      "[Content_Types].xml",
+      "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
+          + "<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\">"
+          + "<Default Extension=\"rels\""
+          + " ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/>"
+          + "<Default Extension=\"xml\" ContentType=\"application/xml\"/>"
+          + "<Override PartName=\"/word/document.xml\" ContentType=\""
+          + "application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml\"/>"
+          + "</Types>"
+    },
+    {
+      "_rels/.rels",
+      "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
+          + "<Relationships"
+          + " xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">"
+          + "<Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/"
+          + "2006/relationships/officeDocument\" Target=\"word/document.xml\"/>"
+          + "</Relationships>"
+    },
+    {
+      "word/document.xml",
+      "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
+          + "<w:document"
+          + " xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\">"
+          + "<w:body><w:p><w:r><w:t>Exported by the dummy document converter.</w:t></w:r></w:p>"
+          + "</w:body></w:document>"
+    }
+  };
+
   @Value("${sample.pdf:}")
   private String pdfPath;
 
   @Value("${sample.png:}")
   private String imagePath;
 
-  @Value("${sample.doc:}")
-  private String docPath;
-
-  /** True if all three sample.* paths are set and readable; logs a warning for each that isn't. */
+  /**
+   * True if both sample.* paths are set and readable; logs a warning for each that isn't. Word
+   * export needs no sample: the dummy writes a minimal DOCX itself.
+   */
   public boolean hasReadableSamples() {
     boolean pdfOk = isReadableSample(pdfPath, "sample.pdf");
     boolean pngOk = isReadableSample(imagePath, "sample.png");
-    boolean docOk = isReadableSample(docPath, "sample.doc");
-    return pdfOk && pngOk && docOk;
+    return pdfOk && pngOk;
   }
 
   private boolean isReadableSample(String path, String propertyName) {
@@ -53,10 +87,6 @@ public class DummyConversionService implements DocumentConversionService {
     return true;
   }
 
-  public void setDocPath(String docPath) {
-    this.docPath = docPath;
-  }
-
   @Override
   public ConversionResult convert(Convertible toConvert, String outputExtension) {
     return convert(toConvert, outputExtension, null);
@@ -69,13 +99,33 @@ public class DummyConversionService implements DocumentConversionService {
     } else if (isImageConversion(outputExtension)) {
       return returnExampleFile(imagePath, "png", IMAGE_X_PNG, outfile);
     } else if (isToWord(outputExtension)) {
-      return returnExampleFile(docPath, "doc", APPLICATION_MSWORD, outfile);
+      return writeMinimalDocx(outfile);
     }
     throw new UnsupportedOperationException("invalid extension:" + outputExtension);
   }
 
   private boolean isToWord(String outputExtension) {
-    return outputExtension.equalsIgnoreCase("doc");
+    return outputExtension.equalsIgnoreCase("docx");
+  }
+
+  private ConversionResult writeMinimalDocx(File outfile) {
+    try {
+      if (outfile == null) {
+        File secureTmpDir = IoUtils.createOrGetSecureTempDirectory().toFile();
+        outfile = File.createTempFile("dummy-export", ".docx", secureTmpDir);
+      }
+      try (ZipOutputStream zip = new ZipOutputStream(new FileOutputStream(outfile))) {
+        for (String[] entry : MINIMAL_DOCX_ENTRIES) {
+          zip.putNextEntry(new ZipEntry(entry[0]));
+          zip.write(entry[1].getBytes(StandardCharsets.UTF_8));
+          zip.closeEntry();
+        }
+      }
+      return new ConversionResult(outfile, DOCX_MEDIA_TYPE);
+    } catch (IOException e) {
+      logger.warn("Error creating the dummy DOCX file.", e);
+      return new ConversionResult(e.getMessage());
+    }
   }
 
   private ConversionResult returnExampleFile(
