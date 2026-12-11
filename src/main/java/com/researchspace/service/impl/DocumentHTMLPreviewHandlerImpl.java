@@ -4,6 +4,7 @@ import com.researchspace.export.pdf.ExportProcessorInput;
 import com.researchspace.export.pdf.HTMLStringGenerator;
 import com.researchspace.export.pdf.StructuredDocumentHTMLViewConfig;
 import com.researchspace.model.User;
+import com.researchspace.model.permissions.IPermissionUtils;
 import com.researchspace.model.record.StructuredDocument;
 import com.researchspace.service.DocHtmlPreview;
 import com.researchspace.service.DocumentHTMLPreviewHandler;
@@ -21,12 +22,15 @@ public class DocumentHTMLPreviewHandlerImpl implements DocumentHTMLPreviewHandle
   private @Autowired HTMLStringGenerator htmlGenerator;
   private @Autowired RecordManager recordManager;
   private @Autowired CacheManager cacheManager;
+  private @Autowired IPermissionUtils permissionUtils;
 
   // Entries are keyed by document only, so READ is checked on every request before the cache
   // lookup; a cache hit must never be what grants access. RecordManager#saveStructuredDocument
-  // evicts a document's entry when its content changes.
+  // evicts a document's entry when its content changes. Unsharing queues a refresh of the
+  // sharee's cached Shiro grants, which must be applied before that READ check.
   @Override
   public DocHtmlPreview generateHtmlPreview(Long docId, User subject) {
+    permissionUtils.refreshCacheIfNotified();
     StructuredDocument structuredDocument =
         recordManager.getRecordWithFields(docId, subject).asStrucDoc();
     Cache cache = previewCache();
