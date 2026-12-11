@@ -13,6 +13,7 @@ function LocationDisplay() {
   return (
     <>
       <div data-testid="location-search">{location.search}</div>
+      <div data-testid="location-hash">{location.hash}</div>
       <div data-testid="navigation-type">{useNavigationType()}</div>
     </>
   );
@@ -48,6 +49,13 @@ describe("UppercaseSearchParams", () => {
     expect(screen.getByTestId("location-search")).toHaveTextContent(expected);
     // a replace, so going back does not return to the lowercase link
     expect(screen.getByTestId("navigation-type")).toHaveTextContent("REPLACE");
+  });
+
+  test("keeps the URL fragment when replacing a value", () => {
+    renderAt("/inventory/search?resultType=sample#details");
+
+    expect(screen.getByTestId("location-search")).toHaveTextContent("?resultType=SAMPLE");
+    expect(screen.getByTestId("location-hash")).toHaveTextContent("#details");
   });
 
   test.each([
