@@ -15,6 +15,9 @@
         
         <!-- RSPAC-22 -->
         <property name="hibernate.envers.autoRegisterListeners">false</property>
+
+        <!-- ORM 7.4 dropped the MySQL/MariaDB dialect default of 2 -->
+        <property name="hibernate.max_fetch_depth">2</property>
   
         <property name="hibernate.connection.CharSet">utf8</property>
         <property name="hibernate.connection.characterEncoding">utf8</property>

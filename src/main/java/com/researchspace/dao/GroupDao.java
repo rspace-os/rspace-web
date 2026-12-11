@@ -10,6 +10,12 @@ import java.util.List;
 
 public interface GroupDao extends GenericDao<Group, Long> {
 
+  /** Ids of the groups whose storage alert has been sent and not yet cleared. */
+  List<Long> getStorageAlertSentGroupIds();
+
+  /** Updates only the storage-alert flag of the given groups. */
+  void setStorageAlertSent(Collection<Long> groupIds, boolean sent);
+
   ISearchResults<Group> list(PaginationCriteria<Group> pagCrit);
 
   /**

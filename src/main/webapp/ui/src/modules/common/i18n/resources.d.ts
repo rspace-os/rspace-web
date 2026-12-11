@@ -914,6 +914,10 @@ export default interface Resources {
           "subheader": "Notebooks and documents",
           "title": "Workspace"
         }
+      },
+      "updateBanner": {
+        "close": "Close update banner",
+        "message": "Your server has been recently updated to RSpace {version}. Check out the new features <helpDocs docLink=\"changelog\">outlined in our changelog</helpDocs>."
       }
     },
     "confirmationDialog": {
@@ -5981,10 +5985,8 @@ export default interface Resources {
           "restoreRevisionOfSignedDocument": "Unauthorized attempt by {0} to restore an earlier revision of a signed document",
           "retrieveJobById": "Unauthorized attempt by {0} to retrieve job by id",
           "revokeGlobalPiRole": "Unauthorized attempt by {0} to revoke the global PI role",
-          "saveAnnotation": "Unauthorized attempt by {0} to save an annotation",
           "saveChemicalStructure": "Unauthorized attempt by {0} to save a chemical structure",
           "saveMathEquation": "Unauthorized attempt by {0} to save a maths equation",
-          "saveSketch": "Unauthorized attempt by {0} to save a sketch",
           "sendExternalMessage": "Unauthorized attempt by {0} to send an external message",
           "shareFolder": "Unauthorized attempt by {0} to share folder {1}",
           "swapGroupPis": "Unauthorized attempt by {0} to swap group PIs",
@@ -6493,6 +6495,7 @@ export default interface Resources {
       "documentEdited": "Document Edited",
       "documentShared": "Document Shared",
       "documentUnshared": "Document Unshared",
+      "labGroupStorageAlert": "Lab Group Storage Alert",
       "processCompleted": "Process Completed",
       "processFailed": "Process Failed",
       "requestStatusChange": "Request Status Change"
@@ -7065,6 +7068,7 @@ export default interface Resources {
         "download": "Couldn't retrieve the file, please try again or contact your System Admin",
         "fileStoreNotFound": "Could not find file store with id: {0}",
         "fileSystemNotActive": "No active filesystem for id: {0}",
+        "fileSystemNotFound": "File system {0} no longer exists. It may have been deleted; reload the page to see the current list.",
         "filestoreNameNotUnique": "User already has a filestore named ''{0}'' - filestore name must be unique",
         "invalidNamePathFormat": "Wrong format of namePath: {0}",
         "invalidUrl": "Invalid connection URL. Try connecting to another Filestore or contact your System Admin",
@@ -8259,7 +8263,10 @@ export default interface Resources {
           "confirmDeletionConsequences": "Are you sure you want to delete the following group: <strong>{0}</strong>?",
           "groupRemoved": "Group removed",
           "removingGroupAction": "Removing group",
-          "searchingGroupsAction": "Searching groups list"
+          "savingStorageAlertAction": "Saving the storage alert threshold",
+          "searchingGroupsAction": "Searching groups list",
+          "storageAlertRemoved": "Storage alert switched off",
+          "storageAlertSaved": "Storage alert threshold set to {0, number} MB"
         },
         "ldap": {
           "allUsersHaveSid": "all users have non-empty SID assigned.",
@@ -8400,8 +8407,7 @@ export default interface Resources {
           "chemical": "Hint: double-click on the chemical structure to edit",
           "codeSample": "Hint: double-click on code sample to edit",
           "comment": "Hint: double-click on the comment to see the details",
-          "equation": "Hint: double-click on the math equation to edit",
-          "image": "Hint: double-click on the image to open annotation tool"
+          "equation": "Hint: double-click on the math equation to edit"
         },
         "mathjax": {
           "insertFailed": "Inserting formula failed.",
@@ -8426,14 +8432,6 @@ export default interface Resources {
           "retrieveListFailed": "Could not retrieve the list of protocols.",
           "retrieveProtocolFailed": "Could not retrieve protocol {0} from Protocols.io",
           "selectProtocol": "Please select one or more protocols to import"
-        },
-        "sketch": {
-          "largeBrush": "Large brush",
-          "loadAnnotationsFailed": "Loading annotations failed.",
-          "saveFailed": "Saving sketch/annotation failed.",
-          "smallBrush": "Small brush",
-          "zoomIn": "Zoom-In",
-          "zoomOut": "Zoom-out"
         },
         "snip": {
           "createFailed": "Creating new snippet failed.",
@@ -9486,7 +9484,15 @@ export default interface Resources {
         },
         "deleteLink": "Delete group",
         "pageTitle": "Lab Groups",
-        "showAllLink": "Show All"
+        "showAllLink": "Show All",
+        "storageAlert": {
+          "errors": {
+            "invalidThreshold": "Enter a whole number of MB from 1 to 999,999,999,999, or leave the field empty to switch the alert off."
+          },
+          "help": "Every sysadmin is notified once when the file usage of a Lab Group reaches this size. Leave the field empty to switch the alert off.",
+          "label": "Storage alert threshold (MB)",
+          "notification": "The members of Lab Group {0} (PI: {1}) are using {2} MB of file storage, which has reached the storage alert threshold of {3} MB. Checked on {4} UTC."
+        }
       },
       "ldap": {
         "authenticationEnabledMessage": "LDAP authentication is enabled.",

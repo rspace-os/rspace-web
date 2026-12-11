@@ -17,6 +17,17 @@ import jakarta.xml.bind.annotation.XmlRootElement;
 import java.io.Serializable;
 import org.hibernate.envers.Audited;
 
+/**
+ * A drawing in a document's text field: a sketch (no {@code imageId}) or a Gallery image drawn on
+ * ({@code imageId} set). {@code data} is the rendered PNG that documents display; {@code
+ * annotations} is the drawing editor's own JSON ({@code zwibbler3.} prefix), kept only so archives
+ * export and import it unchanged.
+ *
+ * <p>The Zwibbler-based editor that created these was removed because its licence doesn't allow
+ * open-source distribution (see git history of {@code externalTinymcePlugins/sketch}). New rows now
+ * come only from document copy and archive import, but existing documents still display, export and
+ * copy them, so the read paths must stay.
+ */
 @Entity
 @Table(name = "ecatImageAnnotation")
 @XmlRootElement

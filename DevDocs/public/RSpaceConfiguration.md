@@ -333,7 +333,7 @@ The following optional properties enable RSpace to connect to Github API (if thi
 The following optional properties enable RSpace to connect to Figshare API (if this integration is enabled):
 * **figshare.id** Client id of Figshare App registered for given RSpace instance
 * **figshare.secret** Client secret of Figshare App registered for given RSpace instance
-* **figshare.categories.path** An optional file path of a static json file representing custom figshare categories selectable when making an export to figshare
+* **figshare.categories.path** An optional file path of a static json file representing custom figshare categories selectable when making an export to figshare. A category that is the parent of another category in the file is not offered, because Figshare does not accept a parent category on an item
 * **figshare.licenses.path** The optional file path of a static json file representing custom figshare licenses selectable when making an export to figshare
 
 The following optional properties allow configuring RSpace integration with Dataverse:
@@ -498,6 +498,7 @@ These optional settings configure  behaviour of the RSpace application.
 * **ui.bannerImage.url**. (Deprecated) A URL to navigate to after clicking on the banner image. Currently only applies to the banner displayed on login/signup page. Consider 'ui.footer.urls' property instead.
 * **ui.bannerImage.loggedOutUrl**. A URL to navigate to after clicking on banner image, when user is not logged in. Default is https://www.researchspace.com/
 * **ui.footer.urls** A JSON Object representing a map of links and urls to display in the footer of every page, and in 'help' dropdown; e.g. `{'linkName1':'http://www.url.com/example1','linkName2':'http://www.url.com/example2'}`
+* **ui.updateBanner.enabled** true/false. If true, a banner above the navigation bar on most pages (not Inventory) tells users which RSpace version the server now runs, with a link to the changelog. Closing it hides it in that browser until the next version update. Default is false.
 * **profile.email.editable** true/false. If true, user can edit their email address in their profile page. If false, they cannot. Default is true.
 * **profile.firstlastname.editable** true/false. If true, user can edit their display name in their profile page. If false, they cannot. Default is true.
 * **profile.hiding.enabled** All user profile information is hidden to other users.
@@ -584,6 +585,7 @@ All of these options have sensible defaults.
 * **email.signup.authoriser.emails** Only applicable if  `authorised.signup` is true. A comma separated list of email addresses
 * **liquibase.context** Controls which database changesets are applied. Enterprise/on-prem installations use `run` (the default). You normally do not need to change this unless ResearchSpace advises pre-loading installation-specific data.
 * **licenseserver.poll.cron** Crontab value defining how often to poll license server for updates. Default is every 30 minutes.
+* **labgroup.storage.alert.cron** Crontab value defining when RSpace checks the storage usage of Lab Groups against the storage alert threshold a sysadmin sets on the System > Groups page. Default is 03:30 every day. The check also runs whenever the threshold is saved, and sends no alerts while no threshold is set.
 
 ### Cache configuration
 This is an advanced topic and on initial set up will not require configuration. Regular monitoring
