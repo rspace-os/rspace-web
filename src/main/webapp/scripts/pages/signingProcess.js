@@ -108,6 +108,7 @@ function initSignDialog(dialogTitle) {
     					}
     					editable = "CAN_NEVER_EDIT";
     					isEditable = false;
+    					canRename = false;
     					$('.fieldHeaderEditButton').hide();
                         RS.confirm(RS.msg("legacyjs.workspace.signingProcess.signedAndLocked"), "success", 2000,
                                 {}, function() { window.location.reload(); });

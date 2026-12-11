@@ -40,7 +40,10 @@ import com.researchspace.testutils.RSpaceTestUtils;
 import com.researchspace.testutils.SpringTransactionalTest;
 import java.util.ArrayList;
 import java.util.List;
+import org.apache.shiro.SecurityUtils;
+import org.apache.shiro.authc.UsernamePasswordToken;
 import org.apache.shiro.authz.AuthorizationException;
+import org.apache.shiro.subject.Subject;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -796,12 +799,11 @@ public class RecordSharingTest extends SpringTransactionalTest {
     logoutAndLoginAs(other);
     assertTrue(recordMgr.renameRecord("renamed while editable", toShare.getId(), other));
 
-    logoutAndLoginAs(piUser);
-    sharingMgr.updatePermissionForRecord(share.getId(), "read", piUser.getUsername());
-    permissionUtils.refreshCache();
-    other = userDao.get(other.getId());
-    logoutAndLoginAs(other);
-    permissionUtils.refreshCache();
+    // the PI downgrades the share from a separate session while the sharee stays signed in
+    Subject piSubject = new Subject.Builder(SecurityUtils.getSecurityManager()).buildSubject();
+    piSubject.login(new UsernamePasswordToken(piUser.getUsername(), TESTPASSWD));
+    piSubject.execute(
+        () -> sharingMgr.updatePermissionForRecord(share.getId(), "read", piUser.getUsername()));
 
     Long recordId = toShare.getId();
     assertThrows(
@@ -877,6 +879,8 @@ public class RecordSharingTest extends SpringTransactionalTest {
     // the PI's RENAME comes from the group shared folder, not from edit access
     logoutAndLoginAs(piUser);
     assertFalse(permissionUtils.isPermitted(memberDoc, PermissionType.WRITE, piUser));
+    // the editor shows the name pencil from this flag
+    assertTrue(recordMgr.canRename(memberDoc, piUser));
     assertTrue(recordMgr.renameRecord("renamed by PI", memberDoc.getId(), piUser));
     assertEquals("renamed by PI", recordMgr.get(memberDoc.getId()).getName());
   }

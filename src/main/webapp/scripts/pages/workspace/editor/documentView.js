@@ -802,8 +802,10 @@ $(document).ready(function () {
       e.preventDefault();
       collapseTagForm("#notebookTags");
     });
-    // set up Name
-    initInlineRenameRecordForm("#inlineRenameRecordForm");
+  }
+  // rename has its own permission check: an explicit RENAME grant allows it without edit access
+  if (canRename) {
+    initInlineRenameRecordForm("#inlineRenameRecordForm", function () { return canRename; });
   }
 
   recordName = mdata.name;
