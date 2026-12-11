@@ -112,7 +112,12 @@ public class UserManagerImpl extends GenericManagerImpl<User, Long> implements U
     subject.setLoginFailure(state.getLoginFailure());
     subject.setNumConsecutiveLoginFailures(state.getNumConsecutiveLoginFailures());
     subject.setAccountLocked(state.isAccountLocked());
-    subject.setVersion(state.getVersion());
+    // The login write bumps the version by one. A larger jump means the account changed after the
+    // subject was loaded, so the subject keeps its old version and a later save of it conflicts.
+    Integer loaded = subject.getVersion();
+    if (loaded != null && Integer.valueOf(loaded + 1).equals(state.getVersion())) {
+      subject.setVersion(state.getVersion());
+    }
   }
 
   @Override
