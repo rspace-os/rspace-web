@@ -72,9 +72,10 @@ test("a replaced image shows no properties from the previous image while loading
     await waitFor(() => expect(requests).toBe(2));
     expect(screen.queryByRole("cell", { name: "Methane" })).not.toBeInTheDocument();
 
-    await act(async () => {
-      releaseFailure.resolve();
-    });
+    const warn = console.warn;
+    releaseFailure.resolve();
+    // ChemCard logs the failed request once it has handled the rejection.
+    await waitFor(() => expect(warn).toHaveBeenCalledOnce());
     expect(screen.queryByRole("cell", { name: "Methane" })).not.toBeInTheDocument();
   } finally {
     releaseFailure.resolve();
