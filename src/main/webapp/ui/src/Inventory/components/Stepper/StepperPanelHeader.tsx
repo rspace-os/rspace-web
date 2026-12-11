@@ -26,10 +26,14 @@ export function useFormSectionError({
   globalId: GlobalId | null;
 }): FormSectionError {
   const [errors, setErrors] = useState<Set<string>>(new Set());
+  const [session, setSession] = useState({ editing, globalId });
 
-  useEffect(() => {
+  // Reset while rendering, not in an effect: the fields' mount effects report errors in the same
+  // commit, and a parent effect would run after them and clear what they just reported.
+  if (session.editing !== editing || session.globalId !== globalId) {
+    setSession({ editing, globalId });
     setErrors(new Set());
-  }, [editing, globalId]);
+  }
 
   return [errors, setErrors];
 }
