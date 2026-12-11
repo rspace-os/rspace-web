@@ -11,6 +11,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.researchspace.core.testutil.CoreTestUtils;
 import com.researchspace.model.comms.NotificationType;
 import com.researchspace.model.permissions.ConstraintBasedPermission;
@@ -59,6 +61,27 @@ public class UserTest {
     assertNotNull(gp1.getCreationDate());
     // by default is a permanent account.
     assertFalse(u1.isTempAccount());
+  }
+
+  @Test
+  public void testJsonSerializationOmitsCredentialAndSignupSecrets() {
+    u1.setPassword("password-secret");
+    u1.setVerificationPassword("verification-password-secret");
+    u1.setSalt("salt-secret");
+    u1.setConfirmPassword("confirm-password-secret");
+    u1.setCaptcha("captcha-secret");
+    u1.setSignupCode("signup-code-secret");
+    u1.setToken("signup-token-secret");
+
+    JsonNode serializedUser = new ObjectMapper().valueToTree(u1);
+
+    assertFalse(serializedUser.has("password"));
+    assertFalse(serializedUser.has("verificationPassword"));
+    assertFalse(serializedUser.has("salt"));
+    assertFalse(serializedUser.has("confirmPassword"));
+    assertFalse(serializedUser.has("captcha"));
+    assertFalse(serializedUser.has("signupCode"));
+    assertFalse(serializedUser.has("token"));
   }
 
   @Test

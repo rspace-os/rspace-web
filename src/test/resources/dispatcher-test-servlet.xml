@@ -23,7 +23,6 @@
 
 
  	<bean class="org.springframework.web.servlet.view.ContentNegotiatingViewResolver">
-
 		<property name="defaultViews">
 			<list>
 				<bean class="org.springframework.web.servlet.view.json.MappingJackson2JsonView" />

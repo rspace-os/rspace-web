@@ -29,6 +29,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.MediaType;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -47,7 +48,7 @@ public class DashboardController extends BaseController {
   private @Autowired CommunicationManager commService;
   private @Autowired IMessageAndNotificationTracker tracker;
 
-  @GetMapping
+  @GetMapping(produces = MediaType.TEXT_HTML_VALUE)
   public String dashboard(Model model, Principal principal) {
     PaginationCriteria<CommunicationTarget> pgCrit =
         PaginationCriteria.createDefaultForClass(CommunicationTarget.class);
@@ -161,7 +162,7 @@ public class DashboardController extends BaseController {
     return new AjaxReturnObject<>("Success", null);
   }
 
-  @GetMapping("/updateMessageStatus")
+  @GetMapping(value = "/updateMessageStatus", produces = MediaType.TEXT_HTML_VALUE)
   public String updateMessageStatusGet(
       Principal principal,
       Model model,
@@ -252,7 +253,7 @@ public class DashboardController extends BaseController {
    * @param pgCrit
    * @return
    */
-  @GetMapping("/ajax/listNotifications")
+  @GetMapping(value = "/ajax/listNotifications", produces = MediaType.TEXT_HTML_VALUE)
   public String listNotifications(
       Model model, Principal principal, PaginationCriteria<CommunicationTarget> pgCrit) {
     doNotificationListingAndPrepareView(model, principal, pgCrit);
@@ -288,7 +289,7 @@ public class DashboardController extends BaseController {
    * @param pgCrit
    * @return
    */
-  @GetMapping("/ajax/allMessages")
+  @GetMapping(value = "/ajax/allMessages", produces = MediaType.TEXT_HTML_VALUE)
   public String listAllMessages(
       Model model, Principal principal, PaginationCriteria<CommunicationTarget> pgCrit) {
     doMessageListingAndPrepareView(model, principal, pgCrit);
@@ -359,7 +360,7 @@ public class DashboardController extends BaseController {
    * @param pgCrit
    * @return
    */
-  @GetMapping("/ajax/listMyRequests")
+  @GetMapping(value = "/ajax/listMyRequests", produces = MediaType.TEXT_HTML_VALUE)
   public String listMyRequests(
       Model model, Principal principal, PaginationCriteria<MessageOrRequest> pgCrit) {
     doMyRequestListingAndPrepareView(model, principal, pgCrit);
