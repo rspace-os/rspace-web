@@ -7,6 +7,7 @@ import com.researchspace.api.v1.model.ApiUiNavigationData.ApiUiNavigationSchedul
 import com.researchspace.api.v1.model.ApiUiNavigationData.ApiUiNavigationUserDetails;
 import com.researchspace.api.v1.model.ApiUiNavigationData.ApiUiNavigationVisibleTabs;
 import com.researchspace.api.v1.model.ApiUser;
+import com.researchspace.licensews.LicenseServerUnavailableException;
 import com.researchspace.maintenance.model.ScheduledMaintenance;
 import com.researchspace.maintenance.service.MaintenanceManager;
 import com.researchspace.model.ImageBlob;
@@ -47,7 +48,12 @@ public class UserDetailsApiController extends BaseApiController implements UserD
   @Override
   public ApiUser getCurrentUserDetails(@RequestAttribute(name = "user") User user) {
     ApiUser apiUser = getPopulatedApiUser(user);
-    apiUser.setLicenseActive(licenseService.isLicenseActive());
+    try {
+      apiUser.setLicenseActive(licenseService.isLicenseActive());
+    } catch (LicenseServerUnavailableException e) {
+      // leave the status unknown; the server still rejects Inventory writes it can't check
+      log.warn("Couldn't get the license status for whoami: {}", e.getMessage());
+    }
     return apiUser;
   }
 
