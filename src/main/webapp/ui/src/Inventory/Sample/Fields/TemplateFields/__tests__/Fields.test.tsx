@@ -70,6 +70,31 @@ describe("Fields", () => {
       const input = screen.getByDisplayValue(INITIAL_VALUE);
       expect(input).toHaveAttribute("step", "any");
     });
+    test("Shows a stored number the input would empty, such as 42., as 42", () => {
+      const sample = makeMockSample({
+        fields: [
+          {
+            attachment: null,
+            columnIndex: 1,
+            content: "42.",
+            definition: null,
+            globalId: "SF19",
+            id: 19,
+            mandatory: false,
+            name: "MyNumber",
+            selectedOptions: null,
+            type: "number",
+          },
+        ],
+      });
+      sample.setFieldEditable("fields", true);
+      render(
+        <ThemeProvider theme={materialTheme}>
+          <Fields onErrorStateChange={() => {}} sample={sample} />
+        </ThemeProvider>,
+      );
+      expect(screen.getByRole<HTMLInputElement>("spinbutton", { name: "MyNumber" }).value).toBe("42");
+    });
   });
 
   test("Sample with time field accepts a valid time", async () => {
