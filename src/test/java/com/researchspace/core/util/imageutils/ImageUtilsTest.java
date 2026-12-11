@@ -17,7 +17,9 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.atLeastOnce;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mockConstruction;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -27,12 +29,17 @@ import com.researchspace.core.util.RSpaceCoreTestUtils;
 import com.researchspace.model.field.LocalizedIOException;
 import ij.io.FileSaver;
 import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
+import java.io.FilterInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.util.Arrays;
 import javax.imageio.ImageIO;
 import org.apache.commons.codec.binary.Base64;
 import org.apache.commons.io.FileUtils;
@@ -361,5 +368,127 @@ public class ImageUtilsTest {
 
     assertEquals("png", ImageUtils.getExtensionFromBase64DataImage(exampleImage));
     assertThat(ImageUtils.getImageBytesFromBase64DataImage(exampleImage)).hasSize(83667);
+  }
+
+  @Test
+  public void tiffFromShortReadingStreamIsCopiedExactly(@TempDir Path tempDir) throws IOException {
+    Path original = Path.of(tiffFile);
+    Path copy = ImageUtils.copyToTempTiff(new ShortReadStream(original, 700), tempDir);
+    assertEquals(Files.size(original), Files.size(copy));
+    assertEquals(-1L, Files.mismatch(copy, original));
+
+    BufferedImage expected = getBufferedImageFromTiffFile(original.toFile()).get();
+    BufferedImage actual =
+        getBufferedImageFromUploadedFile("tiff", new ShortReadStream(original, 700), tempDir).get();
+    assertEquals(expected.getWidth(), actual.getWidth());
+    assertEquals(expected.getHeight(), actual.getHeight());
+    for (int x = 0; x < expected.getWidth(); x++) {
+      for (int y = 0; y < expected.getHeight(); y++) {
+        assertEquals(expected.getRGB(x, y), actual.getRGB(x, y));
+      }
+    }
+  }
+
+  @Test
+  public void tiffTempCopyIsDeletedAfterDecoding(@TempDir Path tempDir) throws IOException {
+    ShortReadStream stream = new ShortReadStream(Path.of(tiffFile), Integer.MAX_VALUE);
+    assertThat(getBufferedImageFromUploadedFile("tif", stream, tempDir)).isPresent();
+    assertTrue(stream.closed);
+    assertThat(tempDir).isEmptyDirectory();
+  }
+
+  @Test
+  public void tiffTempCopyIsDeletedWhenDecodingFails(@TempDir Path tempDir) throws IOException {
+    byte[] truncated = Arrays.copyOf(Files.readAllBytes(Path.of(tiffFile)), 2048);
+    assertThat(
+            getBufferedImageFromUploadedFile("tif", new ByteArrayInputStream(truncated), tempDir))
+        .isNotPresent();
+    assertThat(tempDir).isEmptyDirectory();
+  }
+
+  @Test
+  public void tiffTempCopyIsDeletedWhenStreamThrowsMidRead(@TempDir Path tempDir)
+      throws IOException {
+    ShortReadStream stream = new ShortReadStream(Path.of(tiffFile), 700, 4096);
+    assertThrows(IOException.class, () -> getBufferedImageFromUploadedFile("tif", stream, tempDir));
+    assertTrue(stream.closed);
+    assertThat(tempDir).isEmptyDirectory();
+  }
+
+  @Test
+  public void streamIsClosedWhenTempFileCannotBeCreated(@TempDir Path tempDir) throws IOException {
+    Path missingDir = tempDir.resolve("missing");
+    ShortReadStream stream = new ShortReadStream(Path.of(tiffFile), 700);
+    assertThrows(
+        IOException.class, () -> getBufferedImageFromUploadedFile("tif", stream, missingDir));
+    assertTrue(stream.closed);
+  }
+
+  @Test
+  public void multipartTiffTempCopyIsDeleted(@TempDir Path tempDir) throws IOException {
+    when(multipartFile.getOriginalFilename()).thenReturn("x.tif");
+    doAnswer(
+            invocation -> {
+              Files.copy(
+                  Path.of(tiffFile),
+                  invocation.<File>getArgument(0).toPath(),
+                  StandardCopyOption.REPLACE_EXISTING);
+              return null;
+            })
+        .when(multipartFile)
+        .transferTo(any(File.class));
+    assertThat(getBufferedImageFromUploadedFile(multipartFile, tempDir)).isPresent();
+    assertThat(tempDir).isEmptyDirectory();
+  }
+
+  @Test
+  public void multipartTiffTempCopyIsDeletedWhenTransferThrows(@TempDir Path tempDir)
+      throws IOException {
+    when(multipartFile.getOriginalFilename()).thenReturn("x.tif");
+    doAnswer(
+            invocation -> {
+              Files.write(invocation.<File>getArgument(0).toPath(), new byte[100]);
+              throw new IOException("transfer failed");
+            })
+        .when(multipartFile)
+        .transferTo(any(File.class));
+    assertThrows(IOException.class, () -> getBufferedImageFromUploadedFile(multipartFile, tempDir));
+    assertThat(tempDir).isEmptyDirectory();
+  }
+
+  /** Returns at most {@code maxRead} bytes per read, optionally failing after {@code failAfter}. */
+  private static class ShortReadStream extends FilterInputStream {
+    private final int maxRead;
+    private final long failAfter;
+    private long bytesRead;
+    boolean closed;
+
+    ShortReadStream(Path file, int maxRead) throws IOException {
+      this(file, maxRead, Long.MAX_VALUE);
+    }
+
+    ShortReadStream(Path file, int maxRead, long failAfter) throws IOException {
+      super(Files.newInputStream(file));
+      this.maxRead = maxRead;
+      this.failAfter = failAfter;
+    }
+
+    @Override
+    public int read(byte[] b, int off, int len) throws IOException {
+      if (bytesRead >= failAfter) {
+        throw new IOException("stream failed");
+      }
+      int n = super.read(b, off, Math.min(len, maxRead));
+      if (n > 0) {
+        bytesRead += n;
+      }
+      return n;
+    }
+
+    @Override
+    public void close() throws IOException {
+      closed = true;
+      super.close();
+    }
   }
 }
