@@ -54,16 +54,18 @@ class HtmlImageResolverTest {
   @ParameterizedTest(name = "{0}, annotations={1}")
   @CsvSource({
     // excluded annotation: the square original keeps its proportions inside the wider canvas box
-    "/image/getAnnotation/5/1, false, 350, 350, 1.0",
-    "/image/getAnnotation/5/1, true, 525, 350, 1.5",
-    "/image/getImageSketch/5/1, false, 525, 350, 1.5",
+    "/image/getAnnotation/5/1, false, 350, 350, 350, 350",
+    // the annotation itself and sketches keep filling the box, whatever their proportions
+    "/image/getAnnotation/5/1, true, 400, 400, 525, 350",
+    "/image/getImageSketch/5/1, false, 400, 400, 525, 350",
   })
-  void imageFillsAnnotationCanvasBoxOnlyWithItsOwnProportions(
+  void fitsOnlyTheOriginalOfAnExcludedAnnotationInsideItsCanvasBox(
       String src,
       boolean annotations,
       int retrievedWidth,
       int retrievedHeight,
-      double expectedRatio)
+      int expectedWidth,
+      int expectedHeight)
       throws IOException, ParserConfigurationException {
     ExportToFileConfig config = new ExportToFileConfig();
     config.setAnnotations(annotations);
@@ -77,8 +79,8 @@ class HtmlImageResolverTest {
         resolver.createReplacedElement(
             layoutContext, blockBox, null, 525 * DOTS_PER_PIXEL, 350 * DOTS_PER_PIXEL);
 
-    assertEquals(
-        expectedRatio, (double) element.getIntrinsicWidth() / element.getIntrinsicHeight(), 0.01);
+    assertEquals(expectedWidth * DOTS_PER_PIXEL, element.getIntrinsicWidth());
+    assertEquals(expectedHeight * DOTS_PER_PIXEL, element.getIntrinsicHeight());
   }
 
   private static Element img(String src) throws ParserConfigurationException {
