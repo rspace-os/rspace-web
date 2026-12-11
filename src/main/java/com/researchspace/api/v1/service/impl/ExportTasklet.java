@@ -159,16 +159,17 @@ public class ExportTasklet implements Tasklet {
 
   /**
    * The jobs API reports a failed job by the first line of its exit description, which Spring Batch
-   * takes from the thrown exception's {@code toString()}. Rethrow with the same text the export
-   * notification shows, so the API reports no exception class name. The text is a localized message
-   * when the cause chain has one (for example a record that could not be written); otherwise it is
-   * the original exception's message, as in the notification.
+   * takes from the thrown exception's {@code toString()}. Rethrow with user-facing text only, so
+   * the API reports no exception class name. The text is a localized message when the cause chain
+   * has one (for example a record that could not be written); otherwise it is a generic message,
+   * because uncoded exception messages can hold server details such as file paths.
    */
   private ExportJobFailureException jobFailure(Exception e) {
-    String message = messages.getExceptionChainMessage(e);
-    if (StringUtils.isBlank(message)) {
-      message = messages.getMessage("export.errors.jobFailed");
-    }
+    String message =
+        messages
+            .getCodedExceptionChainMessage(e)
+            .filter(StringUtils::isNotBlank)
+            .orElseGet(() -> messages.getMessage("export.errors.jobFailed"));
     return new ExportJobFailureException(message, e);
   }
 

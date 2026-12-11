@@ -5,8 +5,11 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.fail;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -38,10 +41,13 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
 
 @ExtendWith(MockitoExtension.class)
 public class ExportImportTest {
@@ -51,6 +57,7 @@ public class ExportImportTest {
   @Mock private IPropertyHolder properties;
   @Mock private CommunicationManager commMgr;
   @Mock private PdfWordExportManager pdfWordExportManager;
+  @Mock private PlatformTransactionManager transactionManager;
 
   @InjectMocks private ExportImportImpl exportImpl;
 
@@ -176,6 +183,23 @@ public class ExportImportTest {
     assertEquals(
         "Your export failed for the following reason: java.io.IOException: disk",
         exportFailureNotification(new ExportFailureException(new IOException("disk")), ""));
+  }
+
+  @Test
+  public void exportFailureNotificationCommitsInItsOwnTransaction() throws IOException {
+    exportFailureNotification(new ExportFailureException("any"));
+
+    // an API export's batch step rolls back its own transaction when the export fails
+    InOrder order = inOrder(transactionManager, commMgr);
+    order
+        .verify(transactionManager)
+        .getTransaction(
+            argThat(
+                definition ->
+                    definition.getPropagationBehavior()
+                        == TransactionDefinition.PROPAGATION_REQUIRES_NEW));
+    order.verify(commMgr).systemNotify(any(), any(), any(), anyBoolean());
+    order.verify(transactionManager).commit(any());
   }
 
   private String exportFailureNotification(ExportFailureException exportFailure)
