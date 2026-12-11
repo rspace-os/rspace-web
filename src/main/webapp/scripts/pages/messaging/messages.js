@@ -28,8 +28,12 @@
     			return;
     		}
     		var orderBy = $(this).attr('id').split("_")[1];
+    		var ticket = startMessagingListingRequest(contentDiv$);
     		$.get(createURL('/dashboard/ajax/allMessages?orderBy='+orderBy+'&sortOrder='+'DESC'),
     				function (xhr) {
+    			if (!isCurrentMessagingListing(contentDiv$, ticket)) {
+    				return;
+    			}
     			contentDiv$.html(xhr);
     			renderMessageListHtml();
     			syncMessagingBadge(contentDiv$);
@@ -43,8 +47,12 @@
     			return;
     		}
     		var link = $(this).attr('id').split("_")[1];
+    		var ticket = startMessagingListingRequest(contentDiv$);
     		$.get(createURL(link),
     				function (xhr) {
+    			if (!isCurrentMessagingListing(contentDiv$, ticket)) {
+    				return;
+    			}
     			contentDiv$.html(xhr);
     			renderMessageListHtml();
     			syncMessagingBadge(contentDiv$);
@@ -74,6 +82,7 @@
 			};
     		$.post(createURL('/dashboard/ajax/messageStatus'), postData,
 				function (xhr) {
+					completeMessagingChange(contentDiv$);
 					tr$.hide("fade", function () {
 						if (contentDiv$.find('tr.notificationRow').filter(":visible").size() == 0) {
 							reloadMessagingListing(contentDiv$, renderMessageListHtml);
