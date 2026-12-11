@@ -64,5 +64,30 @@ public interface ContainerDao extends GenericDao<Container, Long> {
    */
   Long getWorkbenchIdForUser(User user);
 
+  /**
+   * Takes a write lock on the user's workbench row, so that creates placing new items on it wait
+   * for each other instead of deadlocking on its content counts. Must be the first statement of the
+   * transaction (see ADR 0012 D10): later plain reads then see the content committed by any create
+   * that held the lock before, so the recounted totals stay exact.
+   *
+   * <p>The lock goes through the non-unique (owner_id, containerType) index, so under REPEATABLE
+   * READ it also holds the gaps next to the workbench's index record: a container insert by a user
+   * whose index entries are adjacent may wait until this transaction ends. When the user has no
+   * workbench yet, nothing is returned and only a gap is locked, so two parallel first creates for
+   * that user can end in a deadlock (1213) instead of creating two workbenches.
+   *
+   * @return the workbench id, or null if the user has no workbench yet
+   */
+  Long lockWorkbenchForUser(User user);
+
+  /**
+   * The highest {@code coordX} among the container's locations, read without loading the {@code
+   * locations} collection. An HQL query, so locations added earlier in the transaction are flushed
+   * first and counted.
+   *
+   * @return the highest coordX, or 0 if the container has no locations
+   */
+  int getMaxLocationCoordX(Long containerId);
+
   List<Container> getAllUsingImage(FileProperty fileProperty);
 }

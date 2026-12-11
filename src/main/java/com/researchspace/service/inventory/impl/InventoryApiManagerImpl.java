@@ -51,6 +51,7 @@ import com.researchspace.service.inventory.InventoryFileApiManager;
 import com.researchspace.service.inventory.InventoryLinkManager;
 import com.researchspace.service.inventory.InventoryLinkValidator;
 import com.researchspace.service.inventory.InventoryPermissionUtils;
+import com.researchspace.service.inventory.WorkbenchAppendContext;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -66,6 +67,7 @@ import java.util.function.UnaryOperator;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.collections.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
+import org.hibernate.Hibernate;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Lazy;
@@ -83,6 +85,7 @@ public abstract class InventoryApiManagerImpl<T extends InventoryRecord>
   protected @Autowired ApplicationEventPublisher publisher;
   protected @Autowired UserManager userManager;
   protected @Autowired ContainerDao containerDao;
+  protected @Autowired WorkbenchAppendContext workbenchAppendContext;
   protected @Autowired InventoryPermissionUtils invPermissions;
   private @Autowired InventoryLinkManager inventoryLinkManager;
   private @Autowired InventoryEditLockTracker tracker;
@@ -679,10 +682,29 @@ public abstract class InventoryApiManagerImpl<T extends InventoryRecord>
         parentOid, originalFileName, inputStream, user);
   }
 
+  /**
+   * Places a new record without a parent on the workbench. When this transaction holds the
+   * workbench's append holder and has not loaded its locations, the record is appended without
+   * loading them (see {@link WorkbenchAppendContext}); otherwise every location is loaded.
+   */
   protected void setWorkbenchAsParentForNewInventoryRecord(
       Container workbench, MovableInventoryRecord invRec) {
     if (invRec.getParentContainer() == null) {
-      invRec.moveToNewParent(workbench);
+      Optional<WorkbenchAppendContext.Holder> holder =
+          workbenchAppendContext.current(workbench.getId());
+      if (holder.isPresent() && !Hibernate.isInitialized(workbench.getLocations())) {
+        WorkbenchAppendContext.Holder appendHolder = holder.get();
+        int coordX =
+            appendHolder.getNextCoordX() != null
+                ? appendHolder.getNextCoordX()
+                : containerDao.getMaxLocationCoordX(workbench.getId()) + 1;
+        workbench.appendToListLocations(invRec, coordX);
+        appendHolder.setNextCoordX(coordX + 1);
+      } else {
+        invRec.moveToNewParent(workbench);
+        // the loaded locations now decide placement for the rest of this transaction
+        holder.ifPresent(h -> h.setNextCoordX(null));
+      }
       invRec.setLastMoveDate(null); // for records created in workspace don't start move timer
     }
   }

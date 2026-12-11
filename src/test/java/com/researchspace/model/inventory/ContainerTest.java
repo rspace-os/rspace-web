@@ -490,4 +490,73 @@ public class ContainerTest {
     iae = assertThrows(IllegalArgumentException.class, () -> workbench.addAttachedFile(attachment));
     assertEquals("errors.inventory.attachment.workbenchUnsupported", iae.getMessage());
   }
+
+  @Test
+  void appendToListLocationsRejectsGridContainer() {
+    Container grid = Container.createGridContainer(2, 2, true, true, true);
+
+    IllegalArgumentException iae =
+        assertThrows(
+            IllegalArgumentException.class, () -> grid.appendToListLocations(new SubSample(), 1));
+    assertEquals("errors.inventory.container.noCoordinatesRequired", iae.getMessage());
+    assertUnchangedAndEmpty(grid);
+  }
+
+  @Test
+  void appendToListLocationsRejectsInstrumentTemplate() {
+    Container workbench = new Container(ContainerType.WORKBENCH);
+    InstrumentTemplate template = new InstrumentTemplate();
+
+    IllegalArgumentException iae =
+        assertThrows(
+            IllegalArgumentException.class, () -> workbench.appendToListLocations(template, 1));
+    assertEquals(InstrumentTemplate.TEMPLATE_MOVE_NOT_ALLOWED, iae.getMessage());
+    assertUnchangedAndEmpty(workbench);
+    assertNull(template.getParentLocation());
+  }
+
+  @Test
+  void appendToListLocationsRejectsWorkbenchContainer() {
+    Container workbench = new Container(ContainerType.WORKBENCH);
+    Container otherWorkbench = new Container(ContainerType.WORKBENCH);
+
+    IllegalArgumentException iae =
+        assertThrows(
+            IllegalArgumentException.class,
+            () -> workbench.appendToListLocations(otherWorkbench, 1));
+    assertEquals("errors.inventory.move.workbenchIntoContainer", iae.getMessage());
+    assertUnchangedAndEmpty(workbench);
+  }
+
+  @Test
+  void appendToListLocationsUpdatesCountersByType() {
+    Container workbench = new Container(ContainerType.WORKBENCH);
+    SubSample subSample = new SubSample();
+    Container listContainer = Container.createListContainer(true, true, true);
+    Instrument instrument = new Instrument();
+
+    ContainerLocation first = workbench.appendToListLocations(subSample, 7);
+    workbench.appendToListLocations(listContainer, 8);
+    workbench.appendToListLocations(instrument, 9);
+
+    assertEquals(7, first.getCoordX());
+    assertEquals(1, first.getCoordY());
+    assertEquals(first, subSample.getParentLocation());
+    assertEquals(workbench, instrument.getParentContainer());
+    assertEquals(3, workbench.getContentCount());
+    assertEquals(1, workbench.getContentCountSubSamples());
+    assertEquals(1, workbench.getContentCountContainers());
+    assertEquals(1, workbench.getContentCountInstruments());
+    assertThat(workbench.getLocations())
+        .extracting(ContainerLocation::getCoordX)
+        .containsExactly(7, 8, 9);
+  }
+
+  private void assertUnchangedAndEmpty(Container container) {
+    assertThat(container.getLocations()).isEmpty();
+    assertEquals(0, container.getContentCount());
+    assertEquals(0, container.getContentCountSubSamples());
+    assertEquals(0, container.getContentCountContainers());
+    assertEquals(0, container.getContentCountInstruments());
+  }
 }

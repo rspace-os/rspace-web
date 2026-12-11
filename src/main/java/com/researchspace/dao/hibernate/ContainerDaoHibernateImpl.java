@@ -14,6 +14,7 @@ import com.researchspace.model.record.IRecordFactory;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
+import org.hibernate.FlushMode;
 import org.hibernate.query.Query;
 import org.hibernate.type.StandardBasicTypes;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -22,6 +23,10 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class ContainerDaoHibernateImpl extends InventoryDaoHibernate<Container, Long>
     implements ContainerDao {
+
+  /** Public so tests can read this query's execution count from Hibernate statistics. */
+  public static final String MAX_LOCATION_COORD_X_HQL =
+      "select coalesce(max(l.coordX), 0) from ContainerLocation l where l.container.id = :id";
 
   @Autowired protected IRecordFactory recordFactory;
 
@@ -140,20 +145,28 @@ public class ContainerDaoHibernateImpl extends InventoryDaoHibernate<Container, 
 
   @Override
   public Container getWorkbenchForUser(User user) {
+    // Called once per created item in bulk operations. Skip the auto-flush: once a workbench row
+    // exists, pending changes cannot alter the result, as a workbench is never deleted and never
+    // changes owner or type. Revisit if workbenches can ever be transferred.
     Container workbench =
-        (Container)
-            sessionFactory
-                .getCurrentSession()
-                .createQuery("from Container where containerType = 'WORKBENCH' and owner=:owner")
-                .setParameter("owner", user)
-                .uniqueResult();
-
+        workbenchQuery(user).setHibernateFlushMode(FlushMode.COMMIT).uniqueResult();
     if (workbench == null) {
-      Container newWorkbench = recordFactory.createWorkbench(user);
-      save(newWorkbench);
-      workbench = getWorkbenchForUser(user);
+      // a workbench saved earlier in this transaction is only visible after a flush, so keep the
+      // session's flush mode here
+      workbench = workbenchQuery(user).uniqueResult();
+    }
+    if (workbench == null) {
+      workbench = save(recordFactory.createWorkbench(user));
     }
     return workbench;
+  }
+
+  private Query<Container> workbenchQuery(User user) {
+    return sessionFactory
+        .getCurrentSession()
+        .createQuery(
+            "from Container where containerType = 'WORKBENCH' and owner=:owner", Container.class)
+        .setParameter("owner", user);
   }
 
   @Override
@@ -173,6 +186,29 @@ public class ContainerDaoHibernateImpl extends InventoryDaoHibernate<Container, 
       workbenchId = getWorkbenchForUser(user).getId();
     }
     return workbenchId;
+  }
+
+  @Override
+  public Long lockWorkbenchForUser(User user) {
+    // native and scalar so no entity, and none of its eager associations, is read before the lock
+    return (Long)
+        sessionFactory
+            .getCurrentSession()
+            .createNativeQuery(
+                "select id as containerId from Container where owner_id=:userId"
+                    + " and containerType = 'WORKBENCH' for update")
+            .addScalar("containerId", StandardBasicTypes.LONG)
+            .setParameter("userId", user.getId())
+            .uniqueResult();
+  }
+
+  @Override
+  public int getMaxLocationCoordX(Long containerId) {
+    return sessionFactory
+        .getCurrentSession()
+        .createQuery(MAX_LOCATION_COORD_X_HQL, Integer.class)
+        .setParameter("id", containerId)
+        .uniqueResult();
   }
 
   @Override
