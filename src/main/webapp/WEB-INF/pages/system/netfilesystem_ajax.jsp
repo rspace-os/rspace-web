@@ -116,6 +116,15 @@
                         <spring:message code="system.netFileSystem.details.clientS3TypeOther" /></label>
                 </td>
             </tr>
+            <tr class="fileSystemDetailsIrodsConnectorRow">
+                <td><label><spring:message code="system.netFileSystem.details.clientIrodsConnectorLabel" /></label></td>
+                <td>
+                    <label><input type="radio" id="fileSystemIrodsConnectorJargon" name="fileSystemIrodsConnector" value="JARGON">
+                        <spring:message code="system.netFileSystem.details.clientIrodsConnectorJargon" /></label>
+                    <label><input type="radio" id="fileSystemIrodsConnectorHttp" name="fileSystemIrodsConnector" value="HTTP">
+                        <spring:message code="system.netFileSystem.details.clientIrodsConnectorHttp" /></label>
+                </td>
+            </tr>
 
             <tr>
                 <td style="width: 120px"><label for="fileSystemName"><spring:message code="system.netFileSystem.details.name" /></label></td>

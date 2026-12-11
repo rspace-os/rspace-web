@@ -42,6 +42,7 @@ import ExportDialog from "../../../Export/ExportDialog";
 import { useDeploymentProperty } from "../../../hooks/api/useDeploymentProperty";
 import AlertContext, { mkAlert } from "../../../stores/contexts/Alert";
 import AnalyticsContext from "../../../stores/contexts/Analytics";
+import { getErrorMessage } from "../../../util/error";
 import * as FetchingData from "../../../util/fetchingData";
 import { Optional } from "../../../util/optional";
 import * as Parsers from "../../../util/parsers";
@@ -59,7 +60,7 @@ import {
   useSnapGenePreviewOfGalleryFile,
 } from "../primaryActionHooks";
 import useFilestoresEndpoint from "../useFilestoresEndpoint";
-import { useGalleryActions } from "../useGalleryActions";
+import { messageOfFailedBlobRequest, useGalleryActions } from "../useGalleryActions";
 import {
   asWritableS3Filestore,
   Filestore,
@@ -310,6 +311,13 @@ function ActionsMenu({ refreshListing, section, folderId, path }: ActionsMenuArg
   const { t } = useTranslation(["gallery", "common"]);
   const canPreviewAsImage = useImagePreviewOfGalleryFile();
   const canEditWithCollabora = useCollaboraEdit();
+
+  async function alertPreviewFailed(error: unknown) {
+    const message = await messageOfFailedBlobRequest(error).catch(() =>
+      getErrorMessage(error, t("errors.unknownError")),
+    );
+    addAlert(mkAlert({ variant: "error", message }));
+  }
   const canEditWithOfficeOnline = useOfficeOnlineEdit();
   const canPreviewAsPdf = usePdfPreviewOfGalleryFile();
   const canPreviewWithAspose = useAsposePreviewOfGalleryFile();
@@ -719,15 +727,21 @@ function ActionsMenu({ refreshListing, section, folderId, path }: ActionsMenuArg
               onClick={() => {
                 viewAllowed.get().do((viewAction) => {
                   if (viewAction.key === "image")
-                    void viewAction.downloadHref().then((downloadHref) => {
-                      openImagePreview(downloadHref, {
-                        caption: viewAction.caption,
-                      });
-                    });
+                    void viewAction
+                      .downloadHref()
+                      .then((downloadHref) => {
+                        openImagePreview(downloadHref, {
+                          caption: viewAction.caption,
+                        });
+                      })
+                      .catch(alertPreviewFailed);
                   if (viewAction.key === "pdf")
-                    void viewAction.downloadHref().then((downloadHref) => {
-                      openPdfPreview(downloadHref);
-                    });
+                    void viewAction
+                      .downloadHref()
+                      .then((downloadHref) => {
+                        openPdfPreview(downloadHref);
+                      })
+                      .catch(alertPreviewFailed);
                   if (viewAction.key === "aspose") void openAsposePreview(viewAction.file);
                   if (viewAction.key === "snapgene") void openSnapGenePreview(viewAction.file);
                   if (viewAction.key === "snippet") openSnippetPreview(viewAction.file);

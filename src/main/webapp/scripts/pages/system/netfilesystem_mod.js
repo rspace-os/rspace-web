@@ -143,6 +143,13 @@ function displayFileSystemDetailsDiv(fileSystem) {
     $('#fileSystemDetailsSftpDirChoiceYes').prop('checked', isSftpClient && fileSystemRequiresUserDirs(fileSystem));
     $('#fileSystemDetailsSftpDirChoiceNo').prop('checked', isSftpClient && !fileSystemRequiresUserDirs(fileSystem));
 
+    var clientOptions = parseClientOptions(fileSystem.clientOptions);
+    // the connector is chosen when the file system is added and cannot be changed afterwards
+    var isIrodsHttp = isIrodsClient && clientOptions.IRODS_CONNECTOR === 'HTTP';
+    $('#fileSystemIrodsConnectorHttp').prop('checked', isIrodsHttp);
+    $('#fileSystemIrodsConnectorJargon').prop('checked', !isIrodsHttp);
+    $('input[name="fileSystemIrodsConnector"]').prop('disabled', isExistingFileSystem);
+
     refreshClientTypeRows();
 	
     $('#fileSystemName').val(fileSystem.name || "");
@@ -154,7 +161,6 @@ function displayFileSystemDetailsDiv(fileSystem) {
     $('#fileSystemS3Region').val("");
     $('#fileSystemS3BucketName').val("");
 
-    var clientOptions = parseClientOptions(fileSystem.clientOptions);
     if (isSambaClient) {
         $('#fileSystemSambaDomain').val(clientOptions.SAMBA_DOMAIN);
     } else if (isSmbjClient) {
@@ -263,6 +269,8 @@ function saveFileSystem() {
             var dirsRequired = $('input[name=fileSystemDirChoice]:checked').val();
             clientOptions +="\nUSER_DIRS_REQUIRED=" + dirsRequired;
         }
+    } else if (clientType === 'IRODS' && $('#fileSystemIrodsConnectorHttp').prop('checked')) {
+        clientOptions = "IRODS_HOME_DIR=" + $('#fileSystemIrodsHomeDir').val() + "\nIRODS_CONNECTOR=HTTP\n";
     } else if (clientType === 'IRODS') {
         clientOptions = "IRODS_ZONE=" + $('#fileSystemIrodsZone').val()
                     + "\nIRODS_HOME_DIR=" + $('#fileSystemIrodsHomeDir').val()
@@ -338,6 +346,8 @@ function refreshClientTypeRows() {
         '#fileSystemClientTypeSambaSmbj').prop('checked');
     const isSftpClient = $('#fileSystemClientTypeSftp').prop('checked');
     const isIrodsClient = $('#fileSystemClientTypeIrods').prop('checked');
+    const isIrodsHttp = isIrodsClient && $('#fileSystemIrodsConnectorHttp').prop('checked');
+    const isIrodsJargon = isIrodsClient && !isIrodsHttp;
     const isS3Client = $('#fileSystemClientTypeS3').prop('checked');
     const isS3AWSClient = isS3Client && $('#fileSystemClientTypeS3AWS').prop('checked');
     const existingFileSystem = $('#fileSystemId').html().length;
@@ -356,16 +366,18 @@ function refreshClientTypeRows() {
     $('#fileSystemSambaDomain').prop('required', isSambaClient);
     $('.fileSystemDetailsSftpRow').toggle(isSftpClient);
     $('#fileSystemSftpServerPublicKey').prop('required', isSftpClient);
-    $('.fileSystemDetailsIrodsZoneRow').toggle(isIrodsClient);
+    $('.fileSystemDetailsIrodsConnectorRow').toggle(isIrodsClient);
+    $('.fileSystemDetailsIrodsZoneRow').toggle(isIrodsJargon);
     $('.fileSystemDetailsIrodsHomeDirRow').toggle(isIrodsClient);
-    $('.fileSystemDetailsIrodsPortRow').toggle(isIrodsClient);
-    $('.fileSystemDetailsIrodsCsnegRow').toggle(isIrodsClient);
-    $('.fileSystemDetailsIrodsAuthRow').toggle(isIrodsClient);
+    $('.fileSystemDetailsIrodsPortRow').toggle(isIrodsJargon);
+    $('.fileSystemDetailsIrodsCsnegRow').toggle(isIrodsJargon);
+    $('.fileSystemDetailsIrodsAuthRow').toggle(isIrodsJargon);
 
-    $('#fileSystemIrodsZone').prop('required', isIrodsClient);
+    // a hidden required field blocks the browser's submit
+    $('#fileSystemIrodsZone').prop('required', isIrodsJargon);
     $('#fileSystemIrodsHomeDir').prop('required', isIrodsClient);
-    $('#iRODSfileSystemAuthTypeNative').prop('required', isIrodsClient);
-    $('#iRODSfileSystemAuthTypePAM').prop('required', isIrodsClient);
+    $('#iRODSfileSystemAuthTypeNative').prop('required', isIrodsJargon);
+    $('#iRODSfileSystemAuthTypePAM').prop('required', isIrodsJargon);
 
     $("label[for='fileSystemAuthTypePassword']").toggle(!isS3Client);
     $("label[for='fileSystemAuthTypePubKey']").toggle(isSftpClient);
@@ -384,7 +396,9 @@ function refreshClientTypeRows() {
     }
     $('#fileSystemAuthTypePasswordSpan').text(sysNetfileSysDetAuthPasswd);
     $("label[for='fileSystemUrl']").text(sysNetFileSysDetUrl);
-    if (isIrodsClient) {
+    if (isIrodsHttp) {
+        $("label[for='fileSystemUrl']").text(RS.msg("legacyjs.system.netFileSystem.irodsHttpApiUrlLabel"));
+    } else if (isIrodsClient) {
         $("label[for='fileSystemUrl']").text(RS.msg("legacyjs.system.netFileSystem.irodsHostLabel"));
     }
 
@@ -392,6 +406,11 @@ function refreshClientTypeRows() {
         $('#fileSystemUrl')
         .attr('title', RS.msg("legacyjs.system.netFileSystem.sambaUrlTitle"))
         .attr('pattern', '^smb://.*');
+    } else if (isIrodsHttp) {
+        // the server decides whether http is allowed
+        $('#fileSystemUrl')
+        .attr('title', RS.msg("legacyjs.system.netFileSystem.irodsHttpApiUrlTitle"))
+        .attr('pattern', '^https?://.+');
     } else if (isIrodsClient) {
         $('#fileSystemUrl')
         .removeAttr('pattern')
@@ -491,6 +510,7 @@ $(document).ready(function() {
     $(document).on('change', 'input[name="fileSystemClientType"]', refreshClientTypeRows);
     $(document).on('change', 'input[name="fileSystemClientTypeSamba"]', refreshClientTypeRows);
     $(document).on('change', 'input[name="fileSystemClientTypeS3"]', refreshClientTypeRows);
+    $(document).on('change', 'input[name="fileSystemIrodsConnector"]', refreshClientTypeRows);
     $(document).on('change', 'input[name="fileSystemAuthType"]', refreshAuthTypeRows);
     $(document).on('change', 'input[name="fileSystemLimitRead"]', refreshAllowlistRows);
     $(document).on('change', 'input[name="fileSystemLimitWrite"]', refreshAllowlistRows);

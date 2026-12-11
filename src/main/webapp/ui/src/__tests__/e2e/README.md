@@ -143,6 +143,7 @@ a configured one that can't be reached fails.
 | SFTP | atmoz/sftp | internal test host, **VPN required** (`E2E_REAL_SFTP_URL`, `_HOST_KEY`, `_USERNAME`, `_PASSWORD`); skipped in CI |
 | Samba | dperson/samba | internal test host, **VPN required** (`E2E_REAL_SAMBA_URL`, `_SHARE`, `_USERNAME`, `_PASSWORD`); skipped in CI |
 | iRODS | bihealth/irods-docker + PostgreSQL | shared test host (`E2E_REAL_IRODS_URL`, `_USERNAME`, `_PASSWORD`) |
+| iRODS over the HTTP API (`irods-http`) | irods/irods_http_api 0.7.0 next to the iRODS container (`E2E_IRODS_HTTP_FILESTORE_URL`) | none; skipped |
 
 In CI (`e2e.yml`), mock mode starts the containers. Real mode uses these repository secrets: `R2_ACCESS_KEY`,
 `R2_SECRET_KEY`, `E2E_REAL_S3_URL`, `E2E_REAL_IRODS_USERNAME` and `E2E_REAL_IRODS_PASSWORD`. SFTP and Samba
@@ -173,10 +174,15 @@ Use the app URL and mock port from `rspace-dev ps` as `RSPACE_BASE_URL` and `E2E
 - In host mode, ports 9000, 2222, 445 and 1247 on 127.0.0.1 must be free; RSpace's Samba client requires 445.
 - MinIO uses a digest-pinned [Coollabs community build](https://github.com/coollabsio/minio) on GHCR.
   When updating it, verify that `mc` and `sh` are available and bucket seeding still works.
-- The iRODS image is about 5 GB; the first start pulls it.
-- Host RSpace must be started with `-Dnetfilestores.s3.global.credentials.accessKey=rspacetest` and
-  `-Dnetfilestores.s3.global.credentials.secretKey=rspacetestsecret`. CI and `rspace-dev up --e2e`
-  supply these throwaway credentials and the ROR mock override automatically.
+- The iRODS image is about 5 GB; the first start pulls it. The iRODS HTTP API image is about 730 MB and
+  amd64 only; in host mode it is published on 127.0.0.1:9010.
+- Host RSpace must be started with `-Dnetfilestores.s3.global.credentials.accessKey=rspacetest`,
+  `-Dnetfilestores.s3.global.credentials.secretKey=rspacetestsecret` and
+  `-Dnetfilestores.irods.httpApi.allowHttp=true` (the HTTP API container has no TLS). CI and
+  `rspace-dev up --e2e` supply these and the ROR mock override automatically.
+- In Docker-network mode the iRODS HTTP API URL is built from the container prefix, so the prefix must be
+  a valid host name: no `_`. A container name longer than 63 characters does not resolve, so a long
+  project name needs a shorter prefix, such as `FILESTORE_CONTAINER_PREFIX=e2e-fs`.
 - `FILESTORE_CONTAINER_PREFIX` defaults to `rspace-e2e`. Containers are reused only when their recorded
   networking matches. Use a different prefix when switching modes or migrating containers created by
   an older script; stop old containers first if their host ports are needed.

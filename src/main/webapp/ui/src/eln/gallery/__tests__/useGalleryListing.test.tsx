@@ -1,10 +1,11 @@
-import { afterEach, describe, expect, test } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
 import "@/__tests__/__mocks__/useOauthToken";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import MockAdapter from "axios-mock-adapter";
 import React from "react";
 import axios from "@/common/axios";
+import AlertContext from "@/stores/contexts/Alert";
 import * as FetchingData from "../../../util/fetchingData";
 import {
   Description,
@@ -248,6 +249,53 @@ function makeRemoteFile({ folder, path }: { folder: boolean; path: ReadonlyArray
     ownerName: "gallery:unknownOwner",
   });
 }
+
+function FilestoreBrowse() {
+  const listingOf = React.useMemo(
+    () => ({ tag: "section" as const, section: "NetworkFiles" as const, path: [makeFilestore("IRODS")] }),
+    [],
+  );
+  const { galleryListing, refreshListing } = useGalleryListing({
+    listingOf,
+    searchTerm: "",
+    sortOrder: "DESC",
+    orderBy: "modificationDate",
+  });
+  return FetchingData.match<unknown, React.ReactNode>(galleryListing, {
+    loading: () => "loading",
+    error: () => "error",
+    success: () => (
+      <button type="button" onClick={() => void refreshListing()}>
+        {"Refresh"}
+      </button>
+    ),
+  });
+}
+
+describe("browsing a filestore", () => {
+  test("a failure shows the reason the server gives", async () => {
+    const reason =
+      "This item cannot be opened: version 0.7.0 of the iRODS HTTP API cannot reach a file or folder with a + in its name or path.";
+    mockAxios
+      .onGet(/gallery\/filestores\/42\/browse/)
+      .replyOnce(200, { content: [] })
+      .onGet(/gallery\/filestores\/42\/browse/)
+      .replyOnce(500, { message: reason });
+    const addAlert = vi.fn();
+    const user = userEvent.setup();
+
+    render(
+      <AlertContext.Provider value={{ addAlert, removeAlert: () => {} }}>
+        <FilestoreBrowse />
+      </AlertContext.Provider>,
+    );
+    await user.click(await screen.findByRole("button", { name: "Refresh" }));
+
+    await waitFor(() => {
+      expect(addAlert).toHaveBeenCalledWith(expect.objectContaining({ variant: "error", message: reason }));
+    });
+  });
+});
 
 describe("RemoteFile owner fields", () => {
   test("ownerName stays 'Unknown owner' and ownerUsername null", () => {

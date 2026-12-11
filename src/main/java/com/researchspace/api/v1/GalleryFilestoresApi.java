@@ -100,7 +100,7 @@ public interface GalleryFilestoresApi {
   @ResponseBody
   void loginToFilesystem(
       Long filesystemId, ApiNfsCredentials credentials, BindingResult errors, User user)
-      throws BindException;
+      throws BindException, IOException;
 
   @PostMapping("/filesystems/{filesystemId}/logout")
   @ResponseBody

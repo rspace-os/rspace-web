@@ -4,13 +4,19 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.researchspace.dao.NfsDao;
 import com.researchspace.model.User;
+import com.researchspace.model.field.LocalizedIOException;
 import com.researchspace.model.netfiles.NfsAuthenticationType;
 import com.researchspace.model.netfiles.NfsClientType;
 import com.researchspace.model.netfiles.NfsFileStore;
@@ -19,6 +25,7 @@ import com.researchspace.model.netfiles.NfsFileSystem;
 import com.researchspace.model.netfiles.NfsFileSystemInfo;
 import com.researchspace.model.netfiles.NfsUserPermissions;
 import com.researchspace.netfiles.NfsClient;
+import com.researchspace.netfiles.NfsException;
 import com.researchspace.netfiles.NfsFactory;
 import com.researchspace.netfiles.NfsRSpaceProvidedAuthentication;
 import com.researchspace.netfiles.s3.S3NfsClient;
@@ -26,11 +33,15 @@ import com.researchspace.service.JsonMessageSource;
 import com.researchspace.service.MessageSourceUtils;
 import com.researchspace.service.aws.S3Utilities;
 import com.researchspace.testutils.GalleryFilestoreTestUtils;
+import java.io.IOException;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
@@ -207,5 +218,120 @@ public class NfsManagerImplTest {
         nfsManager.getLoggedAsUsernameIfUserLoggedIn(FILE_SYSTEM_ID, nfsClients, testUser);
 
     assertEquals("(unknown)", loggedAs);
+  }
+
+  private static NfsFileSystem irodsFileSystem(Long id, String url, String clientOptions) {
+    NfsFileSystem fileSystem = new NfsFileSystem();
+    fileSystem.setId(id);
+    fileSystem.setUrl(url);
+    fileSystem.setClientType(NfsClientType.IRODS);
+    fileSystem.setAuthType(NfsAuthenticationType.PASSWORD);
+    fileSystem.setClientOptions(clientOptions);
+    return fileSystem;
+  }
+
+  private static final String HTTP_OPTIONS = "IRODS_HOME_DIR=/z/home/a\nIRODS_CONNECTOR=HTTP\n";
+  private static final String JARGON_OPTIONS =
+      "IRODS_ZONE=z\nIRODS_HOME_DIR=/z/home/a\nIRODS_AUTH=NATIVE\n";
+
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "http://irods.example.org/irods-http-api/0.7.0",
+        "irods.example.org",
+        "ftp://irods.example.org",
+        "https://",
+        "HTTPS-ish://irods.example.org"
+      })
+  void anHttpApiFileSystemWithoutAnHttpsUrlIsNotSaved(String url) {
+    NfsFileSystem incoming = irodsFileSystem(null, url, HTTP_OPTIONS);
+
+    IllegalArgumentException refused =
+        assertThrows(IllegalArgumentException.class, () -> nfsManager.saveNfsFileSystem(incoming));
+
+    assertThat(refused.getMessage()).contains("must be a full https:// URL");
+    verify(nfsDao, never()).saveNfsFileSystem(any());
+  }
+
+  @Test
+  void anHttpsUrlIsSavedAndAnHttpOneOnlyWhenTheDeploymentAllowsIt() {
+    nfsManager.saveNfsFileSystem(
+        irodsFileSystem(null, "https://irods.example.org/irods-http-api/0.7.0", HTTP_OPTIONS));
+    ReflectionTestUtils.setField(nfsManager, "irodsHttpApiAllowHttp", true);
+    nfsManager.saveNfsFileSystem(
+        irodsFileSystem(null, "http://localhost:9000/irods-http-api/0.7.0", HTTP_OPTIONS));
+
+    verify(nfsDao, times(2)).saveNfsFileSystem(any());
+  }
+
+  @Test
+  void aJargonFileSystemKeepsItsBareHostUrl() {
+    nfsManager.saveNfsFileSystem(irodsFileSystem(null, "irods.example.org", JARGON_OPTIONS));
+
+    verify(nfsDao).saveNfsFileSystem(any());
+  }
+
+  @ParameterizedTest
+  @CsvSource({"true, false", "false, true"})
+  void theConnectorOfAnExistingFileSystemCannotChange(
+      boolean storedIsHttp, boolean incomingIsHttp) {
+    String https = "https://irods.example.org/irods-http-api/0.7.0";
+    when(nfsDao.getNfsFileSystem(7L))
+        .thenReturn(irodsFileSystem(7L, https, storedIsHttp ? HTTP_OPTIONS : JARGON_OPTIONS));
+    NfsFileSystem incoming =
+        irodsFileSystem(7L, https, incomingIsHttp ? HTTP_OPTIONS : JARGON_OPTIONS);
+
+    IllegalArgumentException refused =
+        assertThrows(IllegalArgumentException.class, () -> nfsManager.saveNfsFileSystem(incoming));
+
+    assertThat(refused.getMessage()).contains("cannot be changed after the file system is added");
+    verify(nfsDao, never()).saveNfsFileSystem(any());
+  }
+
+  @Test
+  void aFileSystemOfAnotherClientTypeCannotBecomeAnHttpApiOneOnEdit() {
+    NfsFileSystem stored = irodsFileSystem(7L, "sftp://host", "SFTP_SERVER_PUBLIC_KEY=k");
+    stored.setClientType(NfsClientType.SFTP);
+    when(nfsDao.getNfsFileSystem(7L)).thenReturn(stored);
+    NfsFileSystem incoming =
+        irodsFileSystem(7L, "https://irods.example.org/irods-http-api/0.7.0", HTTP_OPTIONS);
+
+    assertThrows(IllegalArgumentException.class, () -> nfsManager.saveNfsFileSystem(incoming));
+  }
+
+  @Test
+  void anExistingFileSystemKeepsSavingWhenItsConnectorIsUnchanged() {
+    String https = "https://irods.example.org/irods-http-api/0.7.0";
+    when(nfsDao.getNfsFileSystem(7L)).thenReturn(irodsFileSystem(7L, https, HTTP_OPTIONS));
+
+    nfsManager.saveNfsFileSystem(irodsFileSystem(7L, https, HTTP_OPTIONS));
+
+    verify(nfsDao).saveNfsFileSystem(any());
+  }
+
+  @Test
+  void aConnectionRefusedForACodedReasonReturnsThatReasonsCode() throws Exception {
+    NfsClient client = mock(NfsClient.class);
+    doThrow(
+            new NfsException(
+                "x", new LocalizedIOException("netFileStores.irods.httpApi.unsupportedVersion")))
+        .when(client)
+        .tryConnectAndReadTarget("");
+
+    assertEquals(
+        "netFileStores.irods.httpApi.unsupportedVersion",
+        nfsManager.testConnectionToTarget("", FILE_SYSTEM_ID, client));
+  }
+
+  @Test
+  void aConnectionRefusedWithoutACodedReasonKeepsTheGenericCode() throws Exception {
+    NfsClient client = mock(NfsClient.class);
+    doThrow(new NfsException("x", new IOException("boom")))
+        .when(client)
+        .tryConnectAndReadTarget("");
+
+    assertEquals(
+        "netFileStores.errors.connection",
+        nfsManager.testConnectionToTarget("", FILE_SYSTEM_ID, client));
   }
 }
