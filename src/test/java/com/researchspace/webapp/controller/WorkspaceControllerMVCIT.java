@@ -8,7 +8,6 @@ import static com.researchspace.testutils.SearchTestUtils.createSimpleNameSearch
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -2106,17 +2105,18 @@ public class WorkspaceControllerMVCIT extends MVCTestBase {
     String nameCount = "workspace.copy.errors.nameCount";
     String blankName = "workspace.copy.errors.blankName";
     return Stream.of(
-        Arguments.of(new String[0], nameCount),
-        Arguments.of(new String[] {"copy"}, nameCount),
-        Arguments.of(new String[] {"copy", "copy", "copy"}, nameCount),
-        Arguments.of(new String[] {"", "copy"}, blankName),
-        Arguments.of(new String[] {"copy", " "}, blankName));
+        Arguments.of(new String[0], 2, nameCount),
+        Arguments.of(new String[] {"copy"}, 2, nameCount),
+        Arguments.of(new String[] {"copy", "copy", "copy"}, 2, nameCount),
+        Arguments.of(new String[] {""}, 1, blankName),
+        Arguments.of(new String[] {"", "copy"}, 2, blankName),
+        Arguments.of(new String[] {"copy", " "}, 2, blankName));
   }
 
   @ParameterizedTest
   @MethodSource("rejectedCopyNames")
-  public void testCopyRejectsInvalidNamesBeforeMutation(String[] names, String messageKey)
-      throws Exception {
+  public void testCopyRejectsInvalidNamesBeforeMutation(
+      String[] names, int recordCount, String messageKey) throws Exception {
     User user = createAndSaveUser(getRandomAlphabeticString("copy"));
     initUser(user);
     logoutAndLoginAs(user);
@@ -2130,7 +2130,11 @@ public class WorkspaceControllerMVCIT extends MVCTestBase {
             .header("Origin", "http://localhost:8080")
             .header("X-Requested-With", "XMLHttpRequest")
             .param("parentFolderId", root.getId().toString())
-            .param("idToCopy[]", first.getId().toString(), second.getId().toString())
+            .param(
+                "idToCopy[]",
+                recordCount == 1
+                    ? new String[] {first.getId().toString()}
+                    : new String[] {first.getId().toString(), second.getId().toString()})
             .principal(user::getUsername);
     if (names.length > 0) {
       copyRequest.param("newName[]", names);
@@ -2142,16 +2146,19 @@ public class WorkspaceControllerMVCIT extends MVCTestBase {
     workspaceController.setFolderManager(copyFolderManager);
     MvcResult result;
     try {
-      result = mockMvc.perform(copyRequest).andExpect(status().isInternalServerError()).andReturn();
+      result = mockMvc.perform(copyRequest).andExpect(status().isBadRequest()).andReturn();
       verifyNoInteractions(copyRecordManager, copyFolderManager, auditService);
     } finally {
       workspaceController.setRecordManager(recordManager);
       workspaceController.setFolderManager(folderMgr);
     }
 
-    IllegalArgumentException exception =
-        assertInstanceOf(IllegalArgumentException.class, result.getResolvedException());
-    assertEquals(workspaceController.getText(messageKey), exception.getMessage());
+    assertNull(result.getResolvedException());
+    assertEquals(
+        ControllerExceptionHandler.AJAX_ERROR_VIEW_NAME, result.getModelAndView().getViewName());
+    assertEquals(
+        workspaceController.getText(messageKey),
+        result.getModelAndView().getModel().get("exceptionMessage"));
     assertEquals(initialRecordCount, getNumberOfRecordsInRootFolder(new WorkspaceSettings()));
   }
 

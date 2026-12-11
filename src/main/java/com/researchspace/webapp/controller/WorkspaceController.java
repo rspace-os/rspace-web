@@ -518,11 +518,17 @@ public class WorkspaceController extends BaseController {
     User subject = getUserByUsername(principal.getName());
     // Read repeated values directly: binding a single String to String[] splits names on commas.
     String[] newName = request.getParameterValues("newName[]");
+    String validationError = null;
     if (newName == null || newName.length != idToCopy.length) {
-      throw new IllegalArgumentException(getText("workspace.copy.errors.nameCount"));
+      validationError = "workspace.copy.errors.nameCount";
+    } else if (Arrays.stream(newName).anyMatch(StringUtils::isBlank)) {
+      validationError = "workspace.copy.errors.blankName";
     }
-    if (Arrays.stream(newName).anyMatch(StringUtils::isBlank)) {
-      throw new IllegalArgumentException(getText("workspace.copy.errors.blankName"));
+    if (validationError != null) {
+      ModelAndView error = new ModelAndView(ControllerExceptionHandler.AJAX_ERROR_VIEW_NAME);
+      error.setStatus(HttpStatus.BAD_REQUEST);
+      error.addObject("exceptionMessage", getText(validationError));
+      return error;
     }
 
     RecordCopyResult result = null;
