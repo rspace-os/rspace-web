@@ -980,13 +980,21 @@ function cancelAutosavedEdits() {
 
 function prepareDocumentSave() {
   saveInProgress = true;
+  // Let autosaves sent under the ended session fail first: a late failure would mark the
+  // reacquired lock as expired, and the next Save would take a second lock.
   const ready = editSessionExpired
-    ? requestEditStatus(editable, recordId, true)
+    ? previousAutosaveSettled().then(() => requestEditStatus(editable, recordId, true))
     : $.Deferred().resolve().promise();
 
   return ready.then(renameDocumentBeforeSaving).fail(function () {
     saveInProgress = false;
   });
+}
+
+function previousAutosaveSettled() {
+  const settled = $.Deferred();
+  $.when(autosaveInProgressPromise).always(() => settled.resolve());
+  return settled.promise();
 }
 
 function autosaveBeforeDocumentSave() {
