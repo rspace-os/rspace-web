@@ -6,7 +6,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.researchspace.Constants;
@@ -21,6 +24,7 @@ import java.security.Principal;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.http.MediaType;
 import org.springframework.web.servlet.ModelAndView;
 
 public class FileTreeControllerMVCIT extends MVCTestBase {
@@ -51,6 +55,21 @@ public class FileTreeControllerMVCIT extends MVCTestBase {
     records = getListFromModel(m, "records", TreeViewItem.class);
     assertGalleryFolderIncluded(records, false);
     assertDocumentIncluded(records, getRootFolderForUser(piUser), toTreeViewItem(sd), false, false);
+  }
+
+  @Test
+  public void getFileListAsJson() throws Exception {
+    setUpLoginAsPIUserAndCreateADocument();
+
+    this.mockMvc
+        .perform(
+            get("/fileTree/ajax/files")
+                .param("dir", "/")
+                .principal(mockPrincipal)
+                .accept(MediaType.APPLICATION_JSON))
+        .andExpect(status().isOk())
+        .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+        .andExpect(jsonPath("$.ajaxReturnObject.data").isArray());
   }
 
   private ModelAndView doPostToListRoot(String dirValue, Principal subject) throws Exception {

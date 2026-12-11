@@ -93,6 +93,9 @@ public class LogoutControllerTest extends SpringTransactionalTest {
     UserPublicInfo info =
         (UserPublicInfo) mockHttpSession.getAttribute(SessionAttributeUtils.USER_INFO);
     assertEquals(SYS_ADMIN_UNAME, info.getUsername());
+    assertEquals(
+        getSysAdminUser().getId(),
+        mockHttpSession.getAttribute(SessionAttributeUtils.AUTHENTICATED_USER_ID));
   }
 
   private void runAsUser(User otherUser) {

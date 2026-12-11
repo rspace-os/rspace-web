@@ -2744,7 +2744,7 @@ paths:
         - name: content
           in: query
           required: true
-          description: content to put into barcode
+          description: content to put into barcode; CODE_128 content must encode within the 2000-pixel image-width limit
           schema:
             type: string
         - name: barcodeType
@@ -2762,12 +2762,16 @@ paths:
           schema:
             type: integer
             format: int8
+            minimum: 0
+            maximum: 2000
         - name: imageHeight
           in: query
           description: requested minimal height of the generated barcode image
           schema:
             type: integer
             format: int8
+            minimum: 0
+            maximum: 2000
       responses:
         "200":
           description: File as bytes.

@@ -14,6 +14,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -239,8 +240,11 @@ public class RSChemControllerMVCIT extends MVCTestBase {
                 post("/chemical/search")
                     .content(getAsJsonString(request))
                     .principal(principal)
+                    .accept(APPLICATION_JSON)
                     .contentType(APPLICATION_JSON))
             .andExpect(status().is2xxSuccessful())
+            .andExpect(content().contentTypeCompatibleWith(APPLICATION_JSON))
+            .andExpect(jsonPath("$.chemSearchResultsPage.totalHitCount").value(1))
             .andReturn();
     assertNull(result.getResolvedException());
     ChemSearchResultsPage resultsPage =
