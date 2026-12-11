@@ -5,6 +5,7 @@ import static java.lang.Boolean.TRUE;
 import static org.apache.commons.lang3.RandomStringUtils.randomAlphanumeric;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -47,6 +48,7 @@ import com.researchspace.model.views.MessagedServiceOperationResult;
 import com.researchspace.model.views.RecordCopyResult;
 import com.researchspace.service.AuditManager;
 import com.researchspace.service.BaseRecordManager;
+import com.researchspace.service.DocumentAlreadyEditedException;
 import com.researchspace.service.DocumentTagManager;
 import com.researchspace.service.EcatCommentManager;
 import com.researchspace.service.FieldManager;
@@ -655,9 +657,9 @@ public class StructuredDocumentControllerTest {
     MultipartFile multipart =
         new MockMultipartFile(
             "wordFile",
-            "genFilesi.txt",
-            "text/text",
-            RSpaceTestUtils.getResourceAsByteArray("genFilesi.txt"));
+            "PowerPasteTesting_RSpace.docx",
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            RSpaceTestUtils.getResourceAsByteArray("PowerPasteTesting_RSpace.docx"));
     files = toList(multipart);
     StructuredDocument created = TestFactory.createAnySD();
     created.setId(2L);
@@ -697,9 +699,9 @@ public class StructuredDocumentControllerTest {
     MultipartFile multipart =
         new MockMultipartFile(
             "wordFile",
-            "genFilesi.txt",
-            "text/text",
-            RSpaceTestUtils.getResourceAsByteArray("genFilesi.txt"));
+            "PowerPasteTesting_RSpace.docx",
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            RSpaceTestUtils.getResourceAsByteArray("PowerPasteTesting_RSpace.docx"));
     List<MultipartFile> files = toList(multipart);
     StructuredDocument created = TestFactory.createAnySD();
     created.setId(2L);
@@ -751,6 +753,55 @@ public class StructuredDocumentControllerTest {
     assertTrue(!result.getErrorMsg().hasErrorMessages());
     verifyNoInteractions(recordShareHandler);
     verifyWordImportNotAttempted();
+  }
+
+  @Test
+  public void refusedWordReplacementKeepsItsReason() throws Exception {
+    stubWordReplacement()
+        .thenThrow(
+            new DocumentAlreadyEditedException("Another user, bob, is editing this document"));
+
+    var result = replaceFromWord();
+
+    assertTrue(
+        result
+            .getErrorMsg()
+            .getAllErrorMessagesAsStringsSeparatedBy("")
+            .contains("Another user, bob, is editing this document"));
+  }
+
+  @Test
+  public void unexpectedWordReplacementFailureHidesItsMessage() throws Exception {
+    stubWordReplacement().thenThrow(new IllegalStateException("internal detail"));
+
+    String errors = replaceFromWord().getErrorMsg().getAllErrorMessagesAsStringsSeparatedBy("");
+
+    assertFalse(errors.contains("internal detail"));
+    assertTrue(errors.contains("update.docx"));
+  }
+
+  private OngoingStubbing<BaseRecord> stubWordReplacement() throws Exception {
+    getAuthenticatedUser();
+    StructuredDocument target =
+        TestFactory.createAnySDForUser(new RecordFactory().createBasicDocumentForm(user), user);
+    target.setId(2L);
+    Folder parent = TestFactory.createAFolder("parent", user);
+    parent.setId(1L);
+    when(recordMgr.exists(2L)).thenReturn(true);
+    when(recordMgr.get(2L)).thenReturn(target);
+    when(permissionUtils.isPermitted(target, PermissionType.WRITE, user)).thenReturn(true);
+    when(fMgr.getFolder(1L, user)).thenReturn(parent);
+    when(permissionUtils.isRecordAccessPermitted(user, parent, PermissionType.READ))
+        .thenReturn(true);
+    return when(
+        fileimporter.replace(Mockito.any(InputStream.class), eq(user), eq(2L), eq("update.docx")));
+  }
+
+  private AjaxReturnObject<List<RecordInformation>> replaceFromWord() throws IOException {
+    MultipartFile file =
+        new MockMultipartFile(
+            "wordXfile", "update.docx", "application/octet-stream", new byte[] {1});
+    return strucDocCtrller.createSDFromWordFile(1L, List.of(file), 2L, null, session);
   }
 
   @Test
