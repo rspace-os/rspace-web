@@ -15,11 +15,14 @@ function initialized(instance: I18n): Promise<void> {
 
 /**
  * Resolves once the DOM is ready and i18next has initialised and loaded
- * `namespaces`. Mounting a toolbar only then keeps it from suspending into its
- * skeleton, whose reveal React throttles by about 300 ms. react-i18next treats
- * a namespace as loaded only after i18next has initialised, which can come
- * after `loadNamespaces` resolves. `loadNamespaces` resolves even when a
- * catalogue fails to load.
+ * `namespaces`. Gating the entrypoint's own first mount on this keeps it from
+ * suspending into its skeleton, whose reveal React throttles by about 300 ms.
+ * It does not cover every first render: legacy code (coreEditor.js,
+ * journal.js) calls `window.renderToolbar` itself at jQuery ready or on entry
+ * load, which can create the root before this resolves; the entrypoint's later
+ * call then only re-renders it. react-i18next treats a namespace as loaded
+ * only after i18next has initialised, which can come after `loadNamespaces`
+ * resolves. `loadNamespaces` resolves even when a catalogue fails to load.
  */
 export function toolbarReady(
   namespaces: readonly FlatNamespace[],

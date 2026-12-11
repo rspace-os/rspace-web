@@ -1,9 +1,10 @@
 import "@/__tests__/__mocks__/matchMedia";
 import { waitFor } from "@testing-library/react";
 import { HttpResponse, http } from "msw";
-import { beforeEach, describe, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { appShellHandlers } from "@/__tests__/mswAppShellHandlers";
 import { server } from "@/__tests__/mswServer";
+import i18n from "@/modules/common/i18n";
 
 /*
  * Simulates a bundle first evaluated after DOMContentLoaded while readyState is
@@ -24,6 +25,35 @@ vi.mock("@/util/domReady", async (importOriginal) => {
   };
 });
 
+/*
+ * The suite runs i18next in cimode, where every namespace counts as loaded, so
+ * the toolbar would never suspend. Holding back each namespace and the
+ * initialised flag lets the test see what the mount waits for.
+ */
+function holdTranslations() {
+  const pending = new Map<string, () => void>();
+  const loads = new Map<string, Promise<void>>();
+  const load = (namespace: string) => {
+    let promise = loads.get(namespace);
+    if (!promise) {
+      promise = new Promise<void>((resolve) => pending.set(namespace, resolve));
+      loads.set(namespace, promise);
+    }
+    return promise;
+  };
+  vi.spyOn(i18n, "loadNamespaces").mockImplementation((namespaces) =>
+    Promise.all([namespaces].flat().map(load)).then(() => {}),
+  );
+  i18n.isInitialized = false;
+  return {
+    initialise: () => {
+      i18n.isInitialized = true;
+      i18n.emit("initialized", i18n.options);
+    },
+    loadNamespace: (namespace: string) => pending.get(namespace)?.(),
+  };
+}
+
 describe("Notebook toolbar entrypoint", () => {
   beforeEach(() => {
     server.use(
@@ -35,10 +65,17 @@ describe("Notebook toolbar entrypoint", () => {
     );
   });
 
-  test("dispatches ReactToolbarMounted once, after DOM ready and the toolbar controls exist", async () => {
+  afterEach(() => {
+    i18n.isInitialized = true;
+    vi.restoreAllMocks();
+  });
+
+  test("mounts once, after DOM ready, i18next initialisation and its namespaces, then dispatches ReactToolbarMounted once", async () => {
     const container = document.createElement("div");
     container.id = "toolbar2";
     document.body.appendChild(container);
+    const translations = holdTranslations();
+    const settle = () => new Promise((resolve) => setTimeout(resolve, 50));
 
     // Mirrors journal.js, whose entry actions wait on reactToolbarHasRendered.
     const witnessButtonPresentAtEachEvent: Array<boolean> = [];
@@ -47,12 +84,21 @@ describe("Notebook toolbar entrypoint", () => {
     });
 
     await import("../Notebook/NotebookToolbarEntrypoint");
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    await settle();
+    expect(container).toBeEmptyDOMElement();
+
+    latePage.win.dispatchEvent(new Event("load"));
+    await settle();
+    expect(container).toBeEmptyDOMElement();
+
+    translations.initialise();
+    translations.loadNamespace("common");
+    await settle();
+    // Empty rather than the Skeleton: the root is not created until the gate opens.
     expect(container).toBeEmptyDOMElement();
     expect(witnessButtonPresentAtEachEvent).toHaveLength(0);
 
-    latePage.win.dispatchEvent(new Event("load"));
-
+    translations.loadNamespace("workspace");
     await waitFor(() => {
       expect(witnessButtonPresentAtEachEvent).toHaveLength(1);
     });
@@ -60,7 +106,7 @@ describe("Notebook toolbar entrypoint", () => {
 
     latePage.win.dispatchEvent(new Event("load"));
     latePage.doc.dispatchEvent(new Event("DOMContentLoaded"));
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    await settle();
     expect(witnessButtonPresentAtEachEvent).toHaveLength(1);
   });
 });
