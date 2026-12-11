@@ -73,3 +73,11 @@ describe("A loaded number a number input would show as empty", () => {
     expect(field.paramsForBackend).toMatchObject({ content: "43" });
   });
 });
+
+describe("A loaded number a number input cannot hold", () => {
+  it.each(["0x1F", "9007199254740993L"])("is shown and saved as the server sent %s, not as parsed", (stored) => {
+    const field = makeMockField({ type: "number", content: stored });
+    expect(field.inputContent).toBe(stored);
+    expect(field.paramsForBackend).toMatchObject({ content: stored });
+  });
+});
