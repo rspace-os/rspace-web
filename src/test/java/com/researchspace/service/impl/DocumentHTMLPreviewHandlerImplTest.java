@@ -2,6 +2,7 @@ package com.researchspace.service.impl;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -10,6 +11,7 @@ import com.researchspace.export.pdf.ExportProcessorInput;
 import com.researchspace.export.pdf.HTMLStringGenerator;
 import com.researchspace.export.pdf.StructuredDocumentHTMLViewConfig;
 import com.researchspace.model.User;
+import com.researchspace.model.permissions.IPermissionUtils;
 import com.researchspace.model.record.StructuredDocument;
 import com.researchspace.service.RecordManager;
 import com.researchspace.testutils.TestFactory;
@@ -17,6 +19,7 @@ import org.apache.shiro.authz.AuthorizationException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Mockito;
@@ -30,6 +33,7 @@ public class DocumentHTMLPreviewHandlerImplTest {
   private User anyUser;
   private @Mock RecordManager recordManager;
   private @Mock HTMLStringGenerator htmlStringGenerator;
+  private @Mock IPermissionUtils permissionUtils;
 
   @InjectMocks private DocumentHTMLPreviewHandlerImpl docPreviewer;
 
@@ -70,6 +74,21 @@ public class DocumentHTMLPreviewHandlerImplTest {
         AuthorizationException.class, () -> docPreviewer.generateHtmlPreview(1L, unauthorised));
     verify(htmlStringGenerator, times(1))
         .extractHtmlStr(Mockito.eq(anyDoc), Mockito.any(StructuredDocumentHTMLViewConfig.class));
+  }
+
+  @Test
+  public void appliesAQueuedPermissionRefreshBeforeTheReadCheck() {
+    StructuredDocument anyDoc = createADocument();
+    when(recordManager.getRecordWithFields(1L, anyUser)).thenReturn(anyDoc);
+    when(htmlStringGenerator.extractHtmlStr(
+            Mockito.eq(anyDoc), Mockito.any(StructuredDocumentHTMLViewConfig.class)))
+        .thenReturn(anyInput());
+
+    docPreviewer.generateHtmlPreview(1L, anyUser);
+
+    InOrder order = inOrder(permissionUtils, recordManager);
+    order.verify(permissionUtils).refreshCacheIfNotified();
+    order.verify(recordManager).getRecordWithFields(1L, anyUser);
   }
 
   private ExportProcessorInput anyInput() {

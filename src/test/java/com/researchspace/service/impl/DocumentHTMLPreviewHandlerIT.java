@@ -11,7 +11,10 @@ import com.researchspace.service.DocHtmlPreview;
 import com.researchspace.service.DocumentHTMLPreviewHandler;
 import com.researchspace.testutils.RealTransactionSpringTestBase;
 import com.researchspace.testutils.TestGroup;
+import org.apache.shiro.SecurityUtils;
+import org.apache.shiro.authc.UsernamePasswordToken;
 import org.apache.shiro.authz.AuthorizationException;
+import org.apache.shiro.subject.Subject;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -56,5 +59,32 @@ public class DocumentHTMLPreviewHandlerIT extends RealTransactionSpringTestBase 
     sharingMgr.unshareRecord(owner, docId, new ShareConfigElement[] {unshare});
     logoutAndLoginAs(other);
     assertThrows(AuthorizationException.class, () -> previewer.generateHtmlPreview(docId, other));
+  }
+
+  @Test
+  public void previewIsDeniedAfterUnshareWhileTheShareeStaysLoggedIn() {
+    TestGroup group = createTestGroup(2);
+    User owner = group.u1();
+    User sharee = group.u2();
+    logoutAndLoginAs(owner);
+    StructuredDocument doc = createBasicDocumentInRootFolderWithText(owner, "shared text");
+    Long docId = doc.getId();
+    shareRecordWithUser(owner, doc, sharee);
+
+    logoutAndLoginAs(sharee);
+    assertThat(previewer.generateHtmlPreview(docId, sharee).getHtmlContent())
+        .contains("shared text");
+
+    // The owner unshares in their own session; logging the sharee out would clear the sharee's
+    // cached Shiro grant and hide a missed refresh.
+    Subject ownerSession = new Subject.Builder(SecurityUtils.getSecurityManager()).buildSubject();
+    ownerSession.login(new UsernamePasswordToken(owner.getUsername(), TESTPASSWD));
+    ShareConfigElement unshare = new ShareConfigElement(sharee.getId(), "read");
+    unshare.setUserId(sharee.getId());
+    ownerSession.execute(
+        () -> sharingMgr.unshareRecord(owner, docId, new ShareConfigElement[] {unshare}));
+
+    assertThrows(
+        AuthorizationException.class, () -> previewer.generateHtmlPreview(docId, sharee));
   }
 }

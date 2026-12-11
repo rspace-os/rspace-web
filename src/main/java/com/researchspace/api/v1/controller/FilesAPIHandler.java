@@ -60,6 +60,8 @@ public class FilesAPIHandler {
   }
 
   public EcatMediaFile getMediaFileIfPermitted(Long id, User user, boolean logUnauthorizedRequest) {
+    // apply a refresh queued by unsharing, so a revoked cached grant cannot pass the READ check
+    permissionUtils.refreshCacheIfNotified();
     EcatMediaFile mediaFile = null;
     Optional<Record> optionalFile = recordManager.getSafeNull(id);
     if (optionalFile.isPresent()) {
