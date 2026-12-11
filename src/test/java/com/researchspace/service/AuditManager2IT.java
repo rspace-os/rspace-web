@@ -101,10 +101,7 @@ public class AuditManager2IT extends RealTransactionSpringTestBase {
     assertThat(auditMgr.getRevisionsForEntity(EcatImageAnnotation.class, annotation.getId()))
         .hasSize(1);
     updateExistingImageAnnotation(
-        annotation.getId(),
-        doc.getFields().get(0),
-        piUser,
-        getTestZwibblerAnnotationString(getRandomName(5)));
+        annotation.getId(), piUser, getTestZwibblerAnnotationString(getRandomName(5)));
     assertThat(auditMgr.getRevisionsForEntity(EcatImageAnnotation.class, annotation.getId()))
         .hasSize(2);
   }
@@ -436,13 +433,7 @@ public class AuditManager2IT extends RealTransactionSpringTestBase {
     String newAnnotation = ann.getAnnotations() + "revised";
     ann.setAnnotations(newAnnotation);
     // save new version of image annotation
-    mediaMgr.saveImageAnnotation(
-        newAnnotation,
-        getBase64Image(),
-        ann.getParentId(),
-        ann.getRecord(),
-        ann.getImageId(),
-        piUser);
+    imgAnnotationMgr.save(ann, piUser);
     // so now, there are 2 revisions of
     assertThat(auditMgr.getRevisionsForEntity(EcatImageAnnotation.class, ann.getId())).hasSize(2);
 

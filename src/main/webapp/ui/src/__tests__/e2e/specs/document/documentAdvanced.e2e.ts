@@ -22,7 +22,6 @@ test.describe("Document editor menus and history", () => {
         "Date/time",
         "Horizontal line",
         "Comment",
-        "Sketch",
       ],
       Format: [
         "Bold",

@@ -99,14 +99,17 @@ class Shortcuts extends React.Component<any, ShortcutsState> {
     if (!saved_config_actions) {
       saved_config_actions = JSON.parse(localStorage.getItem("custom_shortcuts") as string);
     }
+    // saved settings can name actions that were removed since
+    saved_config_actions = Object.fromEntries(
+      Object.entries(saved_config_actions ?? {}).filter(([key]) => key in config.actions),
+    );
 
     this.setState((oldState) => {
       return {
         ...oldState,
-        actionShortcuts:
-          saved_config_actions && Object.keys(saved_config_actions).length
-            ? { ...saved_config_actions }
-            : { ...config.default_actions },
+        actionShortcuts: Object.keys(saved_config_actions).length
+          ? saved_config_actions
+          : { ...config.default_actions },
         hasError: false,
       };
     });

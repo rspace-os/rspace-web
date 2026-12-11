@@ -37,10 +37,6 @@ public class TemplateController extends BaseController {
 
   protected static final String INSERTED_LINK_TEMPLATE = "linkedRecordLink";
 
-  protected static final String INSERTED_SKETCH_TEMPLATE = "sketchLink";
-
-  protected static final String INSERTED_ANNOTATED_IMAGE_TEMPLATE = "annotatedImageLink";
-
   protected static final String INSERTED_CHEMELEMENT_TEMPLATE = "chemElementLink";
 
   protected static final String NET_FILESTORE_LINK_TEMPLATE = "netFilestoreLink";
@@ -112,14 +108,6 @@ public class TemplateController extends BaseController {
     } else if (isLink(name)) {
       mustachify(velocityModel, "globalId");
       templateFile = getVelTemplateName(INSERTED_LINK_TEMPLATE);
-    } else if (isSketch(name)) {
-      velocityModel.put("cssClass", FieldParserConstants.SKETCH_IMG_CLASSNAME);
-      mustachify(velocityModel, "height", "width", "unused");
-      templateFile = getVelTemplateName(INSERTED_SKETCH_TEMPLATE);
-    } else if (isAnnotatedImage(name)) {
-      velocityModel.put("type", FieldParserConstants.DATA_TYPE_ANNOTATION);
-      mustachify(velocityModel, "annotationId", "height", "width", "unused");
-      templateFile = getVelTemplateName(INSERTED_ANNOTATED_IMAGE_TEMPLATE);
     } else if (isChemElement(name)) {
       velocityModel.put("cssClass", FieldParserConstants.CHEM_IMG_CLASSNAME);
       mustachify(
@@ -169,14 +157,6 @@ public class TemplateController extends BaseController {
     String msg =
         VelocityEngineUtils.mergeTemplateIntoString(velocity, templateName, "UTF-8", velocityModel);
     return msg;
-  }
-
-  private boolean isSketch(String name) {
-    return name.equals(INSERTED_SKETCH_TEMPLATE);
-  }
-
-  private boolean isAnnotatedImage(String name) {
-    return name.equals(INSERTED_ANNOTATED_IMAGE_TEMPLATE);
   }
 
   private boolean isLink(String name) {

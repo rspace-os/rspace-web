@@ -590,8 +590,7 @@
         "chemical": "Hint: double-click on the chemical structure to edit",
         "codeSample": "Hint: double-click on code sample to edit",
         "comment": "Hint: double-click on the comment to see the details",
-        "equation": "Hint: double-click on the math equation to edit",
-        "image": "Hint: double-click on the image to open annotation tool"
+        "equation": "Hint: double-click on the math equation to edit"
       },
       "mathjax": {
         "insertFailed": "Inserting formula failed.",
@@ -616,14 +615,6 @@
         "retrieveListFailed": "Could not retrieve the list of protocols.",
         "retrieveProtocolFailed": "Could not retrieve protocol {0} from Protocols.io",
         "selectProtocol": "Please select one or more protocols to import"
-      },
-      "sketch": {
-        "largeBrush": "Large brush",
-        "loadAnnotationsFailed": "Loading annotations failed.",
-        "saveFailed": "Saving sketch/annotation failed.",
-        "smallBrush": "Small brush",
-        "zoomIn": "Zoom-In",
-        "zoomOut": "Zoom-out"
       },
       "snip": {
         "createFailed": "Creating new snippet failed.",

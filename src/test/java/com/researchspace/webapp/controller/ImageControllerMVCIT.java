@@ -9,7 +9,6 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -195,32 +194,6 @@ public class ImageControllerMVCIT extends MVCTestBase {
   }
 
   @Test
-  public void getImageToAnnotate() throws Exception {
-    StructuredDocument doc = createBasicDocumentInRootFolderWithText(testUser, "any");
-    final Field fld = doc.getFields().get(0);
-    EcatImage image = addImageToField(fld, testUser);
-    byte[] data =
-        mockMvc
-            .perform(
-                getImageToAnnotate(fld, image).principal(new MockPrincipal(testUser.getUsername())))
-            .andExpect(status().is2xxSuccessful())
-            .andReturn()
-            .getResponse()
-            .getContentAsByteArray();
-    Image fullImage = getImageFromBytes(data);
-    assertNotNull(fullImage);
-
-    // now login as someone else ,can't access:
-    logoutAndLoginAs(other);
-    MvcResult result =
-        mockMvc
-            .perform(
-                getImageToAnnotate(fld, image).principal(new MockPrincipal(other.getUsername())))
-            .andReturn();
-    assertAuthorizationException(result);
-  }
-
-  @Test
   public void getUploadedImageInfo() throws Exception {
     StructuredDocument doc = createBasicDocumentInRootFolderWithText(testUser, "any");
     final Field fld = doc.getFields().get(0);
@@ -246,10 +219,6 @@ public class ImageControllerMVCIT extends MVCTestBase {
     assertThat(imageInfo).containsEntry("description", image.getDescription());
   }
 
-  private MockHttpServletRequestBuilder getImageToAnnotate(final Field fld, EcatImage image) {
-    return get("/image/getImageToAnnotate/{id}/{unused}", fld.getId() + "-" + image.getId(), "any");
-  }
-
   @Test
   public void galleryListsSharedDocumentAfterImageIsAnnotatedBetweenAutosaves() throws Exception {
     Group group = createGroupForUsersWithDefaultPi(testUser, other);
@@ -260,12 +229,7 @@ public class ImageControllerMVCIT extends MVCTestBase {
     doAutosaveMVC(
         field, richTextUpdater.generateRawImageElement(source, field.getId().toString()), testUser);
 
-    EcatImageAnnotation annotation =
-        postSaveImageAnnotation(
-            RSpaceTestUtils.getAnyAnnotationOrSketchJson(),
-            getBase64Image(),
-            source.getId(),
-            field.getId());
+    EcatImageAnnotation annotation = importImageAnnotation(source, field);
     String annotatedImage =
         richTextUpdater.generateAnnotatedImageElement(annotation, field.getId().toString());
     doAutosaveAndSaveMVC(field, annotatedImage, testUser);
@@ -296,7 +260,8 @@ public class ImageControllerMVCIT extends MVCTestBase {
     logoutAndLoginAs(other);
     mockMvc
         .perform(getAnnotatedImageURL(annotation).principal(new MockPrincipal(other.getUsername())))
-        .andExpect(status().isOk());
+        .andExpect(status().isOk())
+        .andExpect(result -> assertNull(result.getResolvedException()));
   }
 
   @Test
@@ -313,12 +278,7 @@ public class ImageControllerMVCIT extends MVCTestBase {
             + richTextUpdater.generateRawImageElement(removed, fieldId),
         testUser);
 
-    EcatImageAnnotation annotation =
-        postSaveImageAnnotation(
-            RSpaceTestUtils.getAnyAnnotationOrSketchJson(),
-            getBase64Image(),
-            annotated.getId(),
-            field.getId());
+    EcatImageAnnotation annotation = importImageAnnotation(annotated, field);
     doAutosaveMVC(
         field, richTextUpdater.generateAnnotatedImageElement(annotation, fieldId), testUser);
 
@@ -354,32 +314,28 @@ public class ImageControllerMVCIT extends MVCTestBase {
     // follow steps of this bug report and check revision can be retrieved
     StructuredDocument doc = createBasicDocumentInRootFolderWithText(testUser, "any");
     final Field field = doc.getFields().get(0);
-    String base64Image = getBase64Image();
-    // create 2nd annotation, autosave and do real save
-    String annot = RSpaceTestUtils.getAnyAnnotationOrSketchJson();
+    // create 1st annotation, autosave and do real save
     EcatImage img = addImageToGallery(testUser);
 
-    EcatImageAnnotation ann =
-        postSaveImageAnnotation(annot, base64Image, img.getId(), field.getId());
+    EcatImageAnnotation ann = importImageAnnotation(img, field);
     String annotationLink = richTextUpdater.generateAnnotatedImageElement(ann, field.getId() + "");
     doAutosaveAndSaveMVC(field, annotationLink, testUser);
 
     // create 2nd annotation, autosave and cancel
     EcatImage img2 = addImageToGallery(testUser);
-    EcatImageAnnotation an2 =
-        postSaveImageAnnotation(annot, base64Image, img2.getId(), field.getId());
+    EcatImageAnnotation an2 = importImageAnnotation(img2, field);
     annotationLink = richTextUpdater.generateAnnotatedImageElement(an2, field.getId() + "");
     String currContent = fieldMgr.get(field.getId(), testUser).get().getFieldData();
     doAutosaveAndCancelMVC(field, currContent + " " + annotationLink, testUser);
 
     String revisionNumber = getRevisionNumberofAnnotation(field);
-    // this shouldn't throw an exception
     mockMvc
         .perform(
             getAnnotatedImageURL(ann)
                 .param("revision", revisionNumber)
                 .principal(new MockPrincipal(testUser.getUsername())))
-        .andReturn();
+        .andExpect(status().isOk())
+        .andExpect(result -> assertNull(result.getResolvedException()));
   }
 
   private String getRevisionNumberofAnnotation(final Field fld) {
@@ -392,26 +348,8 @@ public class ImageControllerMVCIT extends MVCTestBase {
     return revisionNumber;
   }
 
-  EcatImageAnnotation postSaveImageAnnotation(String annot, String base64, Long imgId, Long fieldId)
-      throws Exception {
-    MvcResult result =
-        mockMvc
-            .perform(
-                getSaveImageAnnotationURL()
-                    .param("annotations", annot)
-                    .param("image", base64)
-                    .param("imageId", imgId + "")
-                    .param("parentId", fieldId + "")
-                    .principal(new MockPrincipal(testUser.getUsername())))
-            .andExpect(status().is2xxSuccessful())
-            .andReturn();
-    EcatImageAnnotation annotObject =
-        getFromJsonAjaxReturnObject(result, EcatImageAnnotation.class);
-    return annotObject;
-  }
-
   @Test
-  public void saveLoadImageAnnotation() throws Exception {
+  public void loadAnnotatedImage() throws Exception {
 
     StructuredDocument doc = createBasicDocumentInRootFolderWithText(testUser, "any");
     final Field fld = doc.getFields().get(0);
@@ -441,42 +379,12 @@ public class ImageControllerMVCIT extends MVCTestBase {
     // expected width of annotated image, asserts that it was created OK
     assertEquals(171, fullImage.getWidth(null));
 
-    // now lets try getting the annotation as a string:
-    MvcResult result3 =
-        mockMvc
-            .perform(
-                getImageAnnotationStringURL(fld, ann.getImageId())
-                    .principal(new MockPrincipal(testUser.getUsername())))
-            .andExpect(status().is2xxSuccessful())
-            .andReturn();
-    Map datajsonString = parseJSONObjectFromResponseStream(result3);
-    assertTrue(((String) datajsonString.get("data")).length() > 0, "annotation string was empty");
-
-    // now lets login as another user, this should be forbidden
     logoutAndLoginAs(other);
-    result3 =
-        mockMvc
-            .perform(
-                getImageAnnotationStringURL(fld, ann.getImageId())
-                    .principal(new MockPrincipal(other.getUsername())))
-            .andReturn();
-    assertAuthorizationException(result3);
-
     MvcResult result =
         mockMvc
             .perform(getImageURL(fld, ann).principal(new MockPrincipal(other.getUsername())))
             .andReturn();
     assertAuthorizationException(result);
-  }
-
-  MockHttpServletRequestBuilder getImageAnnotationStringURL(Field fld, Long id) {
-    return get("/image/ajax/loadImageAnnotations")
-        .param("parentId", fld.getId() + "")
-        .param("imageId", id + "");
-  }
-
-  MockHttpServletRequestBuilder getSketchImageAnnotationStringURL(Field fld, Long id) {
-    return get("/image/ajax/loadSketchImageAnnotations").param("sketchId", id + "");
   }
 
   MockHttpServletRequestBuilder getImageURL(Field fld, EcatImageAnnotation ann) {
@@ -489,10 +397,6 @@ public class ImageControllerMVCIT extends MVCTestBase {
 
   MockHttpServletRequestBuilder getSketchURL(Integer id) {
     return get("/image/getImageSketch/{id}/{unused}", id, "1234");
-  }
-
-  MockHttpServletRequestBuilder getSaveImageAnnotationURL() {
-    return post("/image/ajax/saveImageAnnotation");
   }
 
   @Test
@@ -558,81 +462,24 @@ public class ImageControllerMVCIT extends MVCTestBase {
   }
 
   @Test
-  public void saveLoadSketch() throws Exception {
-    StructuredDocument sd = createBasicDocumentInRootFolderWithText(testUser, "any");
-    Long fId = sd.getFields().get(0).getId();
-    String base64 = getBase64Image();
-    mockPrincipal = new MockPrincipal(testUser.getUsername());
-    MvcResult result =
-        mockMvc
-            .perform(
-                post("/image/ajax/saveSketch")
-                    .param("image", base64)
-                    .param("sketchId", "")
-                    .param("fieldId", fId + "")
-                    .param("annotations", "any annotation")
-                    .principal(mockPrincipal))
-            .andExpect(status().isOk())
-            .andReturn();
-    Map<String, Object> json = parseJSONObjectFromResponseStream(result);
-    assertNotNull(json.get("data"));
-    Map<String, Object> data = (Map<String, Object>) json.get("data");
-    Integer id = (Integer) data.get("id");
-    assertNotNull(id);
-    assertNull(data.get("data")); // image data not returned, not needed.
-
-    // now check that unaith user throws AuthException:
-    logoutAndLoginAs(other);
-    mockPrincipal = new MockPrincipal(other.getUsername());
-    result =
-        mockMvc
-            .perform(
-                post("/image/ajax/saveSketch")
-                    .param("image", base64)
-                    .param("sketchId", "")
-                    .param("fieldId", fId + "")
-                    .param("annotations", "any annotation")
-                    .principal(mockPrincipal))
-            .andReturn();
-    assertAuthorizationException(result);
-    logoutAndLoginAs(testUser);
-    mockPrincipal = new MockPrincipal(testUser.getUsername());
-
-    // now retrieve sketch
-    assertNotNull(
-        mockMvc
-            .perform(getSketchURL(id).principal(new MockPrincipal(testUser.getUsername())))
-            .andReturn()
-            .getResponse()
-            .getContentAsByteArray());
-
-    // auth check, other user can't access
+  public void loadSketch() throws Exception {
     StructuredDocument doc = createBasicDocumentInRootFolderWithText(testUser, "any");
-    Field fld = doc.getFields().get(0);
-    EcatImageAnnotation sketch = addSketchToField(fld, testUser);
+    EcatImageAnnotation sketch = addSketchToField(doc.getFields().get(0), testUser);
+    mockMvc
+        .perform(
+            getSketchURL(sketch.getId().intValue())
+                .principal(new MockPrincipal(testUser.getUsername())))
+        .andExpect(status().isOk())
+        .andExpect(result -> assertNull(result.getResolvedException()));
+
     logoutAndLoginAs(other);
-    result =
+    MvcResult result =
         mockMvc
             .perform(
                 getSketchURL(sketch.getId().intValue())
                     .principal(new MockPrincipal(other.getUsername())))
             .andReturn();
     assertAuthorizationException(result);
-
-    // check can't get annotation string either
-    result = mockMvc.perform(getSketchImageAnnotationStringURL(fld, sketch.getId())).andReturn();
-    assertAuthorizationException(result);
-  }
-
-  private static final String ORIGINAL_SKETCH = "zwibbler3.[{\"test\":\"text\"}]";
-
-  private MockHttpServletRequestBuilder overwriteSketch(String path, EcatImageAnnotation sketch)
-      throws IOException {
-    return post(path)
-        .param("image", getBase64Image())
-        .param("sketchId", sketch.getId() + "")
-        .param("fieldId", sketch.getParentId() + "")
-        .param("annotations", "overwritten");
   }
 
   /** A plain user can't publish; a group member can. */
@@ -650,29 +497,19 @@ public class ImageControllerMVCIT extends MVCTestBase {
     return sketch;
   }
 
-  private void assertSketchUnchanged(EcatImageAnnotation sketch) {
-    assertEquals(ORIGINAL_SKETCH, imgAnnotationMgr.get(sketch.getId(), null).getAnnotations());
+  @Test
+  public void otherUserCanViewPublishedSketch() throws Exception {
+    EcatImageAnnotation sketch = createPublishedDocumentWithSketch();
+    logoutAndLoginAs(other);
+
+    mockMvc
+        .perform(getSketchURL(sketch.getId().intValue()))
+        .andExpect(status().isOk())
+        .andExpect(result -> assertNull(result.getResolvedException()));
   }
 
   @Test
-  public void saveSketchRefusedWithoutLogin() throws Exception {
-    setPublishing(HierarchicalPermission.ALLOWED);
-    StructuredDocument doc = createBasicDocumentInRootFolderWithText(testUser, "any");
-    EcatImageAnnotation sketch = addSketchToField(doc.getFields().get(0), testUser);
-    assertEquals(ORIGINAL_SKETCH, sketch.getAnnotations());
-    logoutCurrentUser();
-
-    MvcResult result =
-        mockMvc
-            .perform(overwriteSketch("/public/publicView/image/ajax/saveSketch", sketch))
-            .andReturn();
-
-    assertAuthorizationException(result);
-    assertSketchUnchanged(sketch);
-  }
-
-  @Test
-  public void guestCanViewSketchButNotSaveIt() throws Exception {
+  public void guestCanViewPublishedSketch() throws Exception {
     setPublishing(HierarchicalPermission.ALLOWED);
     EcatImageAnnotation sketch = createPublishedDocumentWithSketch();
     logoutCurrentUser();
@@ -680,78 +517,7 @@ public class ImageControllerMVCIT extends MVCTestBase {
 
     mockMvc
         .perform(get("/public/publicView/image/getImageSketch/{id}/{unused}", sketch.getId(), "1"))
-        .andExpect(status().isOk());
-
-    MvcResult result =
-        mockMvc
-            .perform(overwriteSketch("/public/publicView/image/ajax/saveSketch", sketch))
-            .andReturn();
-
-    assertAuthorizationException(result);
-    assertSketchUnchanged(sketch);
-  }
-
-  @Test
-  public void readOnlyUserCannotSaveSketch() throws Exception {
-    // publishing gives every user READ, so other can view but must not edit the sketch
-    EcatImageAnnotation sketch = createPublishedDocumentWithSketch();
-    logoutAndLoginAs(other);
-
-    mockMvc.perform(getSketchURL(sketch.getId().intValue())).andExpect(status().isOk());
-
-    MvcResult result =
-        mockMvc.perform(overwriteSketch("/image/ajax/saveSketch", sketch)).andReturn();
-
-    assertAuthorizationException(result);
-    assertSketchUnchanged(sketch);
-  }
-
-  @Test
-  public void readOnlyUserCannotAddImageAnnotation() throws Exception {
-    User owner = createPublisher();
-    StructuredDocument doc = createBasicDocumentInRootFolderWithText(owner, "any");
-    Field field = doc.getFields().get(0);
-    EcatImage image = addImageToField(field, owner);
-    publishAndRegisterForCleanup(owner, doc.getId());
-    logoutAndLoginAs(other);
-
-    MvcResult result =
-        mockMvc
-            .perform(
-                getSaveImageAnnotationURL()
-                    .param("annotations", "added")
-                    .param("image", getBase64Image())
-                    .param("imageId", image.getId() + "")
-                    .param("parentId", field.getId() + "")
-                    .principal(new MockPrincipal(other.getUsername())))
-            .andReturn();
-
-    assertAuthorizationException(result);
-    assertNull(imgAnnotationMgr.getByParentIdAndImageId(field.getId(), image.getId(), owner));
-  }
-
-  @Test
-  public void readOnlyUserCannotChangeImageAnnotation() throws Exception {
-    User owner = createPublisher();
-    StructuredDocument doc = createBasicDocumentInRootFolderWithText(owner, "any");
-    Field field = doc.getFields().get(0);
-    EcatImageAnnotation annotation = addImageAnnotationToField(field, owner);
-    String original = annotation.getAnnotations();
-    publishAndRegisterForCleanup(owner, doc.getId());
-    logoutAndLoginAs(other);
-
-    MvcResult result =
-        mockMvc
-            .perform(
-                getSaveImageAnnotationURL()
-                    .param("annotations", "overwritten")
-                    .param("image", getBase64Image())
-                    .param("imageId", annotation.getImageId() + "")
-                    .param("parentId", field.getId() + "")
-                    .principal(new MockPrincipal(other.getUsername())))
-            .andReturn();
-
-    assertAuthorizationException(result);
-    assertEquals(original, imgAnnotationMgr.get(annotation.getId(), null).getAnnotations());
+        .andExpect(status().isOk())
+        .andExpect(result -> assertNull(result.getResolvedException()));
   }
 }
