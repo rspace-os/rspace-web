@@ -75,10 +75,12 @@ function submittedDomains(checkedAreas: Array<string>, domainsRequest: DomainsRe
 }
 
 describe("audit page activity areas", () => {
-  it("sends every domain the server knows when all areas are checked", () => {
-    const { domains } = submittedDomains(["ELN", "INV", "REQUEST", "OTHER"]);
-    expect(domains).toEqual([...ENDPOINT_DOMAINS].sort());
-  });
+  it.each<DomainsRequest>(["answered", "pending", "failed"])(
+    "leaves the server to search every domain when all areas are checked and the domains request is %s",
+    (domainsRequest) => {
+      expect(submittedDomains(["ELN", "INV", "REQUEST", "OTHER"], domainsRequest).domains).toEqual([]);
+    },
+  );
 
   it("includes instruments in the Inventory area", () => {
     const { domains } = submittedDomains(["INV"]);
@@ -94,10 +96,9 @@ describe("audit page activity areas", () => {
     expect(domains).not.toContain("RECORD");
   });
 
-  it("uses the built-in Other list while the domains request is pending, still covering every known domain", () => {
-    expect(submittedDomains(["OTHER"], "pending").domains).toEqual(FALLBACK_OTHER);
-    const { domains, warn } = submittedDomains(["ELN", "INV", "REQUEST", "OTHER"], "pending");
-    expect(domains).toEqual(ENDPOINT_DOMAINS.filter((domain) => domain !== "SOMETHING_NEW").sort());
+  it("uses the built-in Other list while the domains request is pending", () => {
+    const { domains, warn } = submittedDomains(["OTHER"], "pending");
+    expect(domains).toEqual(FALLBACK_OTHER);
     expect(warn).not.toHaveBeenCalled();
   });
 
