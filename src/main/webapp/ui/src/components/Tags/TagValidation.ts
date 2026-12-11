@@ -30,7 +30,7 @@ type TagValidation =
     }
   | { reason: "AlreadySelected" }
   | { reason: "InvalidChar"; char: string }
-  | { reason: "ReservedText" }
+  | { reason: "ReservedText"; text: string }
   | {
       reason: "InvalidWhitespace";
       detail: "Prefix" | "Suffix" | "Consecutive";
@@ -83,10 +83,11 @@ export const checkUserInputString = (tag: string): TagValidation => {
 };
 
 /**
- * The text the server uses to escape "/" and "," in stored tags. A typed tag
- * containing it would be saved as-is but read back as a different tag.
+ * The tokens the server stores in place of "/" and "," in tags. A typed tag
+ * containing one would be saved as-is but read back as a different tag. Typed
+ * tags cannot contain "/" or ",", so other text around these tokens is safe.
  */
-const RESERVED_TEXT = "__rspactags_";
+const ESCAPE_TOKENS = ["__rspactags_forsl__", "__rspactags_comma__"];
 
 /**
  * A tag typed into any TagsCombobox in components/Tags (the Workspace tag
@@ -94,7 +95,8 @@ const RESERVED_TEXT = "__rspactags_";
  * must also not contain the text used for that encoding.
  */
 export const checkTypedTag = (tag: string): TagValidation => {
-  if (tag.includes(RESERVED_TEXT)) return { reason: "ReservedText" };
+  const token = ESCAPE_TOKENS.find((t) => tag.includes(t));
+  if (token) return { reason: "ReservedText", text: token };
   return checkUserInputString(tag);
 };
 
@@ -157,7 +159,8 @@ export const helpText = (tagValidation: TagValidation): string | null => {
   if (tagValidation.reason === "AlreadySelected") return i18n.t("tags.validation.alreadySelected");
   if (tagValidation.reason === "InvalidChar")
     return i18n.t("tags.validation.invalidChar", { char: tagValidation.char });
-  if (tagValidation.reason === "ReservedText") return i18n.t("tags.validation.reservedText", { text: RESERVED_TEXT });
+  if (tagValidation.reason === "ReservedText")
+    return i18n.t("tags.validation.reservedText", { text: tagValidation.text });
   if (tagValidation.reason === "InvalidWhitespace") {
     if (tagValidation.detail === "Prefix") return i18n.t("tags.validation.whitespacePrefix");
     if (tagValidation.detail === "Suffix") return i18n.t("tags.validation.whitespaceSuffix");

@@ -114,7 +114,16 @@ describe("legacy editor tags", () => {
 
     expect(options.beforeTagAdded(event, { tagLabel: "x__rspactags_forsl__y" })).toBe(false);
 
-    expect(messages).toEqual(["Sorry, '__rspactags_' is reserved text that you can't use in tags"]);
+    expect(messages).toEqual(["Sorry, '__rspactags_forsl__' is reserved text that you can't use in tags"]);
     expect(savedTagTexts).toEqual([]);
+  });
+
+  it("accepts a typed tag that only starts like an escape token", () => {
+    const { options, savedTagTexts, messages } = loadTagForm("first", ["first"]);
+
+    options.beforeTagAdded(event, { tagLabel: "batch__rspactags_control" });
+
+    expect(messages).toEqual([]);
+    expect(savedTagTexts).toEqual(["first,batch__rspactags_control"]);
   });
 });
