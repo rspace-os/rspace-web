@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import com.axiope.search.InventorySearchConfig.InventorySearchDeletedOption;
 import com.axiope.search.InventorySearchConfig.InventorySearchType;
 import com.axiope.search.SearchManager;
+import com.axiope.search.SearchUtils;
 import com.researchspace.api.v1.model.ApiBarcode;
 import com.researchspace.api.v1.model.ApiContainer;
 import com.researchspace.api.v1.model.ApiInstrument;
@@ -15,6 +16,7 @@ import com.researchspace.api.v1.model.ApiQuantityInfo;
 import com.researchspace.api.v1.model.ApiSampleSearchResult;
 import com.researchspace.api.v1.model.ApiSampleWithFullSubSamples;
 import com.researchspace.api.v1.model.ApiSubSample;
+import com.researchspace.core.util.SortOrder;
 import com.researchspace.model.PaginationCriteria;
 import com.researchspace.model.User;
 import com.researchspace.model.inventory.Container;
@@ -107,6 +109,32 @@ class InventoryListCollectionBatchFetchTest extends SpringTransactionalTest {
     assertThat(result.getRecords()).allSatisfy(r -> assertThat(r.getBarcodes()).hasSize(1));
     // the page's containers plus the workbench, shown as their parent
     assertEquals(SHORT_PAGE + 1, containerBarcodeLoads());
+  }
+
+  @Test
+  void shortPageLoadsBarcodesOfFormerParentAncestorsWithShownBarcodes() {
+    createContainersWithBarcodes("c", 45);
+    Long outerId = createContainerWithBarcode("z outer");
+    Long formerParentId = createContainerWithBarcode("z former parent");
+    Long movedId = createContainerWithBarcode("a moved");
+    moveContainerIntoListContainer(formerParentId, outerId, testUser);
+    moveContainerIntoListContainer(movedId, formerParentId, testUser);
+    Long workbenchId = containerApiMgr.getWorkbenchIdForUser(testUser);
+    moveContainerIntoListContainer(movedId, workbenchId, testUser);
+    PaginationCriteria<InventoryRecord> firstByName = shortPage();
+    firstByName.setOrderBy(SearchUtils.ORDER_BY_NAME);
+    firstByName.setSortOrder(SortOrder.ASC);
+
+    ApiInventorySearchResult result =
+        countingCollectionLoads(
+            () ->
+                containerApiMgr.searchForContentOfContainer(
+                    workbenchId, null, null, firstByName, testUser));
+
+    assertEquals(movedId, result.getRecords().get(0).getId());
+    // the 5 page containers, the workbench, the moved container's former parent and, shown as
+    // that former parent's parent, the off-page outer container
+    assertEquals(SHORT_PAGE + 3, containerBarcodeLoads());
   }
 
   @Test
@@ -218,6 +246,12 @@ class InventoryListCollectionBatchFetchTest extends SpringTransactionalTest {
       container.getBarcodes().add(new ApiBarcode("container-barcode-" + i));
       containerApiMgr.createNewApiContainer(container, testUser);
     }
+  }
+
+  private Long createContainerWithBarcode(String name) {
+    ApiContainer container = new ApiContainer(name, Container.ContainerType.LIST);
+    container.getBarcodes().add(new ApiBarcode(name + " barcode"));
+    return containerApiMgr.createNewApiContainer(container, testUser).getId();
   }
 
   private PaginationCriteria<InventoryRecord> shortPage() {

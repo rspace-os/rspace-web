@@ -56,8 +56,12 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
+import java.util.Deque;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -544,28 +548,37 @@ public abstract class InventoryApiManagerImpl<T extends InventoryRecord>
   }
 
   /**
-   * The page's containers and the parent containers of every page record, whose barcodes the
-   * outgoing records include.
+   * The page's containers and every container the outgoing records show as a current or former
+   * parent. Container DTOs show their own current and former parents too, so the links are followed
+   * to the end.
    */
-  private static List<Container> containersShownOnPage(List<? extends InventoryRecord> records) {
-    List<Container> containers = new ArrayList<>();
+  private static Collection<Container> containersShownOnPage(
+      List<? extends InventoryRecord> records) {
+    Deque<Container> toVisit = new ArrayDeque<>();
     for (InventoryRecord record : records) {
       if (record instanceof Container) {
-        containers.add((Container) record);
-      }
-      if (record instanceof MovableInventoryRecord) {
-        MovableInventoryRecord movable = (MovableInventoryRecord) record;
-        for (Container parent = movable.getParentContainer();
-            parent != null;
-            parent = parent.getParentContainer()) {
-          containers.add(parent);
-        }
-        if (movable.getLastNonWorkbenchParent() != null) {
-          containers.add(movable.getLastNonWorkbenchParent());
-        }
+        toVisit.add((Container) record);
+      } else if (record instanceof MovableInventoryRecord) {
+        addShownParents((MovableInventoryRecord) record, toVisit);
       }
     }
-    return containers;
+    Map<Long, Container> shownById = new LinkedHashMap<>();
+    while (!toVisit.isEmpty()) {
+      Container container = toVisit.poll();
+      if (shownById.putIfAbsent(container.getId(), container) == null) {
+        addShownParents(container, toVisit);
+      }
+    }
+    return shownById.values();
+  }
+
+  private static void addShownParents(MovableInventoryRecord record, Deque<Container> toVisit) {
+    if (record.getParentContainer() != null) {
+      toVisit.add(record.getParentContainer());
+    }
+    if (record.getLastNonWorkbenchParent() != null) {
+      toVisit.add(record.getLastNonWorkbenchParent());
+    }
   }
 
   @Override
