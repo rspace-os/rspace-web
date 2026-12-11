@@ -27,6 +27,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Map.Entry;
+import java.util.Optional;
 import org.hibernate.Session;
 import org.hibernate.query.Query;
 import org.springframework.orm.ObjectRetrievalFailureException;
@@ -70,17 +71,15 @@ public class GroupDaoHibernateImpl extends GenericDaoHibernate<Group, Long> impl
   }
 
   @Override
-  public boolean hasMembership(Long groupId, Long userId) {
-    return !getSession()
+  public Optional<UserGroup> findMembershipForUpdate(Long groupId, Long userId) {
+    return getSession()
         .createQuery(
             "from UserGroup ug where ug.group.id = :groupId and ug.user.id = :userId",
             UserGroup.class)
         .setParameter("groupId", groupId)
         .setParameter("userId", userId)
         .setLockMode(LockModeType.PESSIMISTIC_WRITE)
-        .setMaxResults(1)
-        .list()
-        .isEmpty();
+        .uniqueResultOptional();
   }
 
   @Override

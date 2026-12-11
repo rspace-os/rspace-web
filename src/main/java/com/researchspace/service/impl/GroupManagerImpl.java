@@ -191,7 +191,15 @@ public class GroupManagerImpl implements GroupManager {
     userContentUpdater.doUserContentUpdates(userToAdd);
     Set<ConstraintBasedPermission> grpRolePerms = getPermissionsForRole(role, group);
     // if group already has user, just return
-    if (group.hasMember(userToAdd) || groupDao.hasMembership(groupId, userToAdd.getId())) {
+    if (group.hasMember(userToAdd)) {
+      return group;
+    }
+    Optional<UserGroup> committedMembership =
+        groupDao.findMembershipForUpdate(groupId, userToAdd.getId());
+    if (committedMembership.isPresent()) {
+      // committed by an add this one waited for, after this session loaded the memberships
+      group.getUserGroups().add(committedMembership.get());
+      userToAdd.getUserGroups().add(committedMembership.get());
       return group;
     }
     group.addMember(userToAdd, role, grpRolePerms);
