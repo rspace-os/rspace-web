@@ -1143,10 +1143,12 @@ public class StructuredDocumentController extends BaseController {
     // can read comment if can read parent record. Load the live comment: items from a revision
     // hold a detached Envers proxy that cannot be initialised here.
     if (!commentsItems.isEmpty()) {
-      EcatComment comm = commentManager.getEcatComment(commentId, null, subject);
-      if (comm == null) {
-        throw new AuthorizationException(getResourceNotFoundMessage("Comment", commentId));
-      }
+      EcatComment comm =
+          commentManager
+              .findComment(commentId)
+              .orElseThrow(
+                  () ->
+                      new AuthorizationException(getResourceNotFoundMessage("Comment", commentId)));
       assertAccessToRecord(
           recordAdapter.getAsBaseRecord(comm).get().getId(), PermissionType.READ, subject);
     }

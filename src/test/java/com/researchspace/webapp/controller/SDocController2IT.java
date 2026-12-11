@@ -59,6 +59,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.Date;
 import java.util.List;
 import org.hibernate.query.Query;
+import org.hibernate.stat.Statistics;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -221,6 +222,28 @@ public class SDocController2IT extends RealTransactionSpringTestBase {
 
     assertThat(items).hasSize(1);
     assertEquals("historic comment", items.get(0).getItemContent());
+  }
+
+  @Test
+  public void readingCommentsLeavesTheirItemLinksAlone() throws Exception {
+    User user = createAndSaveUser(getRandomName(MIN_USERNAMELENGTH));
+    logoutAndLoginAs(user);
+    Principal principal = user::getUsername;
+    StructuredDocument sd = createDocumentInFolder(initUser(user), createAnyForm(user), user);
+    Long fieldId = sd.getFields().iterator().next().getId();
+    Long commentId = controller.insertComment(fieldId + "", "any").getData();
+    Statistics statistics = sessionFactory.getStatistics();
+    statistics.setStatisticsEnabled(true);
+    statistics.clear();
+    try {
+      assertThat(controller.getComments(commentId, null, principal)).hasSize(1);
+
+      // rewriting the links would detach a reply committed meanwhile from its comment
+      assertEquals(0, statistics.getCollectionRemoveCount());
+      assertEquals(0, statistics.getCollectionRecreateCount());
+    } finally {
+      statistics.setStatisticsEnabled(false);
+    }
   }
 
   @Test
