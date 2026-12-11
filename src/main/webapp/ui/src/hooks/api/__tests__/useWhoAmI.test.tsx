@@ -188,6 +188,71 @@ describe("useWhoAmI", () => {
     expect(requests.count).toBe(2);
   });
 
+  test("a rename during a first request that fails rereads the user", async () => {
+    let releaseFirst: () => void = () => {};
+    const firstHeld = new Promise<void>((resolve) => {
+      releaseFirst = resolve;
+    });
+    const requests = { count: 0 };
+    server.use(
+      http.get("/api/v1/userDetails/whoami", async () => {
+        requests.count++;
+        if (requests.count === 1) {
+          await firstHeld;
+          return new HttpResponse(null, { status: 500 });
+        }
+        return HttpResponse.json(attrs({ firstName: "Renamed" }));
+      }),
+    );
+
+    render(<Consumer />);
+    await waitFor(() => expect(requests.count).toBe(1));
+
+    act(() => {
+      window.dispatchEvent(new CustomEvent("USER_RENAME", { detail: { fullName: "Renamed User" } }));
+    });
+    releaseFirst();
+
+    expect(await screen.findByText("Renamed User (user1a)")).toBeInTheDocument();
+    expect(requests.count).toBe(2);
+  });
+
+  test("a second rename during a reread makes one more request, not two", async () => {
+    let firstName = "Test";
+    let releaseSecond: () => void = () => {};
+    const secondHeld = new Promise<void>((resolve) => {
+      releaseSecond = resolve;
+    });
+    const requests = { count: 0 };
+    server.use(
+      http.get("/api/v1/userDetails/whoami", async () => {
+        requests.count++;
+        const body = attrs({ firstName });
+        if (requests.count === 2) await secondHeld;
+        return HttpResponse.json(body);
+      }),
+    );
+
+    render(<Consumer />);
+    expect(await screen.findByText("Test User (user1a)")).toBeInTheDocument();
+
+    firstName = "First";
+    act(() => {
+      window.dispatchEvent(new CustomEvent("USER_RENAME", { detail: { fullName: "First User" } }));
+    });
+    await waitFor(() => expect(requests.count).toBe(2));
+    firstName = "Second";
+    act(() => {
+      window.dispatchEvent(new CustomEvent("USER_RENAME", { detail: { fullName: "Second User" } }));
+    });
+    releaseSecond();
+
+    expect(await screen.findByText("Second User (user1a)")).toBeInTheDocument();
+    // Gives a cancelled loop time to send its extra request, if one is left running.
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(requests.count).toBe(3);
+  });
+
   test("a failed reread after a rename keeps the last loaded user", async () => {
     let fail = false;
     const requests = countRequests(() => (fail ? new HttpResponse(null, { status: 500 }) : HttpResponse.json(attrs())));
