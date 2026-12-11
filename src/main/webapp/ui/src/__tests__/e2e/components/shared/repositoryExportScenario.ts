@@ -32,7 +32,8 @@ export async function expectRepositoryDepositCompletes(params: {
   } = params;
 
   const docName = await test.step("Given I have a document to export", async () => {
-    const doc = await clientDocuments.create({ name: uniqueName(`${repoDisplayName} export`) });
+    // the API rejects "/" in names, and some repository labels contain one
+    const doc = await clientDocuments.create({ name: uniqueName(`${repoDisplayName.replaceAll("/", "-")} export`) });
     await page.goto(`/workspace/editor/structuredDocument/${doc.id}`);
     await pageDocument.isLoaded();
     return doc.name;
