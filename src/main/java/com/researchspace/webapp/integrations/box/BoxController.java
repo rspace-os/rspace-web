@@ -181,6 +181,14 @@ public class BoxController {
         ContentDisposition.attachment().filename(name, StandardCharsets.UTF_8).build().toString());
     try {
       boxConnector.downloadFileVersion(version, response.getOutputStream());
+    } catch (BoxConnector.FileNotReadyException notReady) {
+      // nothing was written, and the Box session is fine; the message asks the user to try again
+      log.warn("Box file {} version {} is not ready for download yet", boxId, boxVersionID);
+      response.reset();
+      if (notReady.getRetryAfter() != null) {
+        response.setHeader(HttpHeaders.RETRY_AFTER, notReady.getRetryAfter());
+      }
+      response.getWriter().print(messages.getMessage("apps.box.errors.download"));
     } catch (BoxAPIException bae) {
       if (response.isCommitted()) {
         // also reached when the client aborts, which says nothing about the Box session

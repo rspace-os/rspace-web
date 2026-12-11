@@ -183,6 +183,24 @@ class BoxControllerDownloadTest {
   }
 
   @Test
+  void fileNotReadyPrintsErrorKeepsSessionAndPassesRetryAfter() throws Exception {
+    when(info.getSize()).thenReturn(100L);
+    doThrow(new BoxConnector.FileNotReadyException("5"))
+        .when(boxConnector)
+        .downloadFileVersion(eq(currentVersion), any(OutputStream.class));
+    when(response.getOutputStream()).thenReturn(out);
+    StringWriter body = stubErrorBody();
+
+    download(CURRENT_VERSION_ID);
+
+    verify(response).reset();
+    verify(response).setHeader("Retry-After", "5");
+    assertEquals(DOWNLOAD_ERROR, body.toString());
+    assertEquals(0, out.count);
+    assertNotNull(session.getAttribute(BoxController.SESSION_BOX_API_CONNECTION));
+  }
+
+  @Test
   void unknownVersionPrintsErrorAndKeepsSession() throws Exception {
     when(info.getResource()).thenReturn(boxFile);
     when(boxConnector.getBoxFileVersionHistory(boxFile)).thenReturn(List.of(oldVersion));

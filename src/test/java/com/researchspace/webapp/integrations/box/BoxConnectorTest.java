@@ -76,6 +76,41 @@ class BoxConnectorTest {
   }
 
   @Test
+  void acceptedButNotReadyThrowsWithRetryAfterAndWritesNothing() {
+    server.createContext(
+        "/files",
+        exchange -> {
+          exchange.getResponseHeaders().add("Retry-After", "5");
+          exchange.sendResponseHeaders(202, -1);
+          exchange.close();
+        });
+    ByteArrayOutputStream out = new ByteArrayOutputStream();
+
+    BoxConnector.FileNotReadyException thrown =
+        assertThrows(
+            BoxConnector.FileNotReadyException.class,
+            () -> connector.downloadFileVersion(version, out));
+
+    assertEquals("5", thrown.getRetryAfter());
+    assertEquals(0, out.size());
+  }
+
+  @Test
+  void zeroByteFileServedWith200CopiesNothing() throws Exception {
+    server.createContext(
+        "/files",
+        exchange -> {
+          exchange.sendResponseHeaders(200, -1);
+          exchange.close();
+        });
+    ByteArrayOutputStream out = new ByteArrayOutputStream();
+
+    connector.downloadFileVersion(version, out);
+
+    assertEquals(0, out.size());
+  }
+
+  @Test
   void downstreamWriteFailureClosesUpstreamConnection() throws Exception {
     long advertised = 256L * 1024 * 1024;
     AtomicLong served = new AtomicLong();

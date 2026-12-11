@@ -10,6 +10,7 @@ import com.box.sdk.BoxFolder;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.net.HttpURLConnection;
 import java.net.URL;
 import java.util.Collection;
 
@@ -47,6 +48,8 @@ public class BoxConnector {
    * Box connection open. {@link BoxFileVersion#download} leaves it open when {@code out} fails, and
    * {@link BoxAPIResponse#disconnect()} would read the rest of the file before closing.
    *
+   * @throws FileNotReadyException if Box answers 202 because the file is still being prepared;
+   *     nothing has been written to {@code out}
    * @throws BoxAPIException if the request fails or the content cannot be copied to {@code out}
    */
   public void downloadFileVersion(BoxFileVersion version, OutputStream out) throws BoxAPIException {
@@ -56,9 +59,28 @@ public class BoxConnector {
             api.getBaseURL(), version.getFileID(), version.getID());
     BoxAPIResponse content = new BoxAPIRequest(api, url, "GET").send();
     try (InputStream body = content.getBody()) {
+      // the SDK treats any 2xx as success, but a 202 carries no content yet
+      if (content.getResponseCode() == HttpURLConnection.HTTP_ACCEPTED) {
+        throw new FileNotReadyException(content.getHeaderField("Retry-After"));
+      }
       body.transferTo(out);
     } catch (IOException e) {
       throw new BoxAPIException("Couldn't copy the Box file version content.", e);
+    }
+  }
+
+  /** Box accepted a download request but the file content is not available yet. */
+  public static class FileNotReadyException extends BoxAPIException {
+    private final String retryAfter;
+
+    FileNotReadyException(String retryAfter) {
+      super("The Box file is not ready for download yet.");
+      this.retryAfter = retryAfter;
+    }
+
+    /** The Retry-After value Box sent, in seconds, or null if it sent none. */
+    public String getRetryAfter() {
+      return retryAfter;
     }
   }
 
