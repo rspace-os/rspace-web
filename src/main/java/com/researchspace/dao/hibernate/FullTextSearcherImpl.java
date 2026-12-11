@@ -202,18 +202,12 @@ public class FullTextSearcherImpl implements IFullTextSearcher {
     if (fullTextOption.isPresent()
         && !srchConfig.isNotebookFilter()
         && !srchConfig.getFilters().isSomeFilterActive()) {
-      List<BaseRecord> attachmentList = getAttachmentList(srchConfig, fullTextOption.get());
-      if (!attachmentList.isEmpty()
-          && srchConfig.getSearchStrategy() == ADVANCED_LUCENE_SEARCH_STRATEGY
-          && srchConfig.getOperator() == SearchOperator.AND) {
-        List<Term> metadataTerms =
-            srchConfig.getAllTerms().stream()
-                .filter(term -> !FieldNames.FIELD_DATA.equals(term.field()))
-                .collect(Collectors.toList());
-        if (!metadataTerms.isEmpty()) {
-          attachmentList = filterAttachmentMetadata(attachmentList, srchConfig, metadataTerms);
-        }
-      }
+      List<BaseRecord> attachmentList =
+          srchConfig.getSearchStrategy() == ADVANCED_LUCENE_SEARCH_STRATEGY
+                  && srchConfig.getOperator() == SearchOperator.AND
+              ? getAttachmentsMatchingAllTerms(srchConfig)
+              : getAttachmentList(
+                  srchConfig, fullTextOption.get(), srchConfig.getPaginationCriteria());
       if (!attachmentList.isEmpty()) {
         attachmentBaseRecordList =
             new PostTextSearchResultFilterer(
@@ -317,8 +311,7 @@ public class FullTextSearcherImpl implements IFullTextSearcher {
     if (predicate == null) {
       return List.of();
     }
-    // Candidates are one file-search page. An ID predicate uses a set query,
-    // avoiding one Boolean clause per ID even when a caller requests a large page.
+    // An ID predicate uses a set query, avoiding one Boolean clause per candidate.
     Set<Long> candidateIds =
         attachments.stream().map(BaseRecord::getId).collect(Collectors.toSet());
     Set<Long> matchingIds =
@@ -344,20 +337,50 @@ public class FullTextSearcherImpl implements IFullTextSearcher {
    * Searching content in Ecat Documents File (pdf, docs,...). The result is included in the full
    * text search.
    */
-  private List<BaseRecord> getAttachmentList(LuceneSrchCfg config, String term) throws IOException {
-    return getAttachmentList(config, term, false);
-  }
-
-  private List<BaseRecord> getAttachmentList(LuceneSrchCfg config, String term, boolean getAbsolute)
-      throws IOException {
+  private List<BaseRecord> getAttachmentList(
+      LuceneSrchCfg config, String term, PaginationCriteria<?> criteria) throws IOException {
     if (term.startsWith(SearchConstants.NATIVE_LUCENE_PREFIX)) {
       term = term.substring(2);
     }
 
     return fileSearcher
-        .searchContents(
-            term, baseRecordCriteria(config.getPaginationCriteria()), config.getAuthenticatedUser())
+        .searchContents(term, baseRecordCriteria(criteria), config.getAuthenticatedUser())
         .getResults();
+  }
+
+  /**
+   * Files matching every Text row and every other condition of an advanced AND search. Each row is
+   * searched across the first {@code maxResults} files, not one page, so the merged workspace
+   * results are paginated only after filtering.
+   */
+  private List<BaseRecord> getAttachmentsMatchingAllTerms(LuceneSrchCfg config) throws IOException {
+    PaginationCriteria<?> page = config.getPaginationCriteria();
+    PaginationCriteria<BaseRecord> candidates = new PaginationCriteria<>(BaseRecord.class);
+    candidates.setOrderBy(page.getOrderBy());
+    candidates.setSortOrder(page.getSortOrder());
+    candidates.setPageNumber(0L);
+    candidates.setResultsPerPage(config.getMaxResults());
+    List<Term> textTerms = config.getTermList().get(FieldNames.FIELD_DATA);
+    List<BaseRecord> attachments =
+        new ArrayList<>(getAttachmentList(config, textTerms.get(0).text(), candidates));
+    for (Term textTerm : textTerms.subList(1, textTerms.size())) {
+      if (attachments.isEmpty()) {
+        return attachments;
+      }
+      Set<Long> matchingIds =
+          getAttachmentList(config, textTerm.text(), candidates).stream()
+              .map(BaseRecord::getId)
+              .collect(Collectors.toSet());
+      attachments.removeIf(file -> !matchingIds.contains(file.getId()));
+    }
+    List<Term> metadataTerms =
+        config.getAllTerms().stream()
+            .filter(term -> !FieldNames.FIELD_DATA.equals(term.field()))
+            .collect(Collectors.toList());
+    if (attachments.isEmpty() || metadataTerms.isEmpty()) {
+      return attachments;
+    }
+    return filterAttachmentMetadata(attachments, config, metadataTerms);
   }
 
   List<InventoryRecord> getLuceneInventoryQueryList(LuceneSrchCfg srchConfig) {
