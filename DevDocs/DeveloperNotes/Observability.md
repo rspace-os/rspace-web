@@ -78,7 +78,8 @@ pathname before export. Query strings, fragments, and URL credentials are
 removed, public-link keys are replaced, and malformed values become a fixed
 sentinel. Reassess this sanitizer
 before adding another browser instrumentation package. Core Web Vitals use the
-bounded `UiTraceContext.page` label rather than the browser path.
+bounded `UiTraceContext.page` label rather than the browser path. Their
+histogram buckets include each metric's good and poor thresholds.
 
 Fetch and XHR spans include `rspace.ui.page`. Requests from an instrumented
 React island also include `rspace.react.island`. Wrap the island root with
@@ -126,6 +127,10 @@ RewriteRule ^ - [R=413,L]
     RequestHeader unset Cookie
     RequestHeader unset Proxy-Authorization
     RequestHeader unset Referer
+    # Collector responses share the RSpace origin: keep its cookies and auth
+    # challenges away from the browser.
+    Header unset Set-Cookie
+    Header unset WWW-Authenticate
 </LocationMatch>
 
 ProxyPassMatch "^/otlp/v1/(traces|metrics)$" "http://collector-host:4319/v1/$1" connectiontimeout=5 timeout=30
@@ -140,7 +145,10 @@ Set `max_request_body_size: 524288` under the browser receiver's
 `protocols.http` configuration, as in `docker/dev/otel/otel-collector-config.yaml`.
 Apache rejects oversized declared lengths with 413; the Collector also bounds
 chunked bodies and returns 400 when they exceed the limit. `LimitRequestBody`
-does not enforce this limit for proxied requests.
+does not enforce this limit for proxied requests. The browser sends at most 128
+spans per trace export (about 215 KB of JSON for full-timing request spans) to
+stay under it. The proxy also drops `Set-Cookie` and `WWW-Authenticate` from
+Collector responses, which share the RSpace origin.
 
 These method and content-type checks are not authentication. The public route
 is forgeable. Production must keep the Collector private and configure both a

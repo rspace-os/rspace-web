@@ -41,12 +41,15 @@ describe("browser telemetry bootstrap", () => {
     });
   });
 
-  it("disables trace sampling and warns when the configured ratio is invalid", async () => {
+  it.each([
+    ["out of range", "2"],
+    ["blank", ""],
+  ])("disables trace sampling and warns when the configured ratio is %s", async (_case, ratio) => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const meta = document.createElement("meta");
     meta.name = "rs-otel-web";
     meta.content = "true";
-    meta.dataset.traceSamplingRatio = "2";
+    meta.dataset.traceSamplingRatio = ratio;
     document.head.append(meta);
     const { initOtel } = await import("@/common/otel");
 
