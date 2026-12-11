@@ -8053,6 +8053,7 @@ export default interface Resources {
         "uploadCancellationAttempted": "File upload cancellation attempted...",
         "uploadFailedTooBigOrFolder": "Couldn''t upload to server - possibly either a folder (not supported), or too big ({0})",
         "uploaded": "Uploaded {0}",
+        "uploadedNotInserted": "{0} was uploaded to the Gallery but not added to the document, because another field was selected or its field was closed. Add it from the Gallery.",
         "uploadingEllipsis": "Uploading..."
       },
       "googleSignin": {

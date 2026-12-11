@@ -1,7 +1,8 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { legacyMsg } from "@/__tests__/helpers/legacyI18n";
 import {
   bootstrapLegacyEditorHarness,
   type LegacyEditorHarness,
@@ -32,7 +33,14 @@ describe("insertContentAfterFileUpload", () => {
   let harness: LegacyEditorHarness;
   let releaseTemplate: (template: string) => void;
   let insertedInto: Array<string>;
+  let toastmessage: ReturnType<typeof vi.fn>;
   const tinyMCE = { activeEditor: { id: "rtf_11", removed: false } };
+
+  beforeAll(() => {
+    bootstrapLegacyEditorHarness();
+    // documentEdit.js can declare top-level consts, so it can only be evaluated once per file.
+    loadLegacyEditorScript("documentEdit.js");
+  });
 
   beforeEach(() => {
     harness = bootstrapLegacyEditorHarness();
@@ -44,16 +52,20 @@ describe("insertContentAfterFileUpload", () => {
     insertedInto = [];
     tinyMCE.activeEditor = { id: "rtf_11", removed: false };
     Object.assign(harness.RS, {
+      msg: legacyMsg,
       tinymceInsertContent: () => insertedInto.push(tinyMCE.activeEditor.id),
     });
+    toastmessage = vi.fn();
+    Object.defineProperty(harness.$.fn, "toastmessage", { configurable: true, writable: true, value: toastmessage });
     Object.assign(window, {
       tinyMCE,
       Mustache: { render: (template: string) => template },
       canBeEditable: () => false,
     });
+    loadDefinition("global.js", "RS._entityMap = {");
+    loadDefinition("global.js", "RS.escapeHtml = function");
     loadDefinition("global.js", "RS.insertTemplateIntoTinyMCE = function");
     loadDefinition("pages/coreEditor.js", "function isFieldEditorActive(");
-    loadLegacyEditorScript("documentEdit.js");
   });
 
   afterEach(() => {
@@ -63,7 +75,7 @@ describe("insertContentAfterFileUpload", () => {
   function uploadImageInto(fieldId: string) {
     const insert = (window as unknown as { insertContentAfterFileUpload: InsertContentAfterFileUpload })
       .insertContentAfterFileUpload;
-    return insert(fieldId, { type: "Image", id: 5, name: "photo.png" });
+    return insert(fieldId, { type: "Image", id: 5, name: "<b>photo</b>.png" });
   }
 
   it("inserts an uploaded image into its field once the template arrives", () => {
@@ -74,6 +86,7 @@ describe("insertContentAfterFileUpload", () => {
 
     expect(insertedInto).toEqual(["rtf_11"]);
     expect(insertion?.state()).toBe("resolved");
+    expect(toastmessage).not.toHaveBeenCalled();
   });
 
   it("does not insert an uploaded image into another field that became active while its template loaded", () => {
@@ -85,5 +98,10 @@ describe("insertContentAfterFileUpload", () => {
 
     expect(insertedInto).toEqual([]);
     expect(insertion?.state()).toBe("resolved");
+    expect(toastmessage).toHaveBeenCalledWith("showToast", {
+      text: "&lt;b&gt;photo&lt;&#x2F;b&gt;.png was uploaded to the Gallery but not added to the document, because another field was selected or its field was closed. Add it from the Gallery.",
+      type: "warning",
+      sticky: true,
+    });
   });
 });
