@@ -303,20 +303,27 @@ public class FileMetadataHibernate extends GenericDaoHibernate<FileProperty, Lon
     } catch (URISyntaxException e) {
       log.warn("can't parse URI: {}", fp.getAbsolutePathUri());
       return null;
+    } catch (IllegalArgumentException e) {
+      log.warn("skipping non-local file resource {}: {}", fp.getId(), e.getMessage());
+      return null;
     }
   }
 
   @Override
-  public FileStoreRoot findByFileStorePath(String fileStorePath) {
-    String likePath = "%" + fileStorePath.toLowerCase() + "%";
-    return getSession()
-        .createQuery(
-            "from FileStoreRoot where lower(fileStoreRoot) like :path "
-                + "and lower(fileStoreRoot) like :prefix",
-            FileStoreRoot.class)
-        .setParameter("path", likePath)
-        .setParameter("prefix", "file:%")
-        .uniqueResult();
+  public FileStoreRoot findByFileStorePath(String fileStoreRootUri) {
+    String withoutSlash = StringUtils.removeEnd(fileStoreRootUri, "/");
+    List<FileStoreRoot> matches =
+        getSession()
+            .createQuery(
+                "from FileStoreRoot where lower(fileStoreRoot) in (:withoutSlash, :withSlash)",
+                FileStoreRoot.class)
+            .setParameter("withoutSlash", withoutSlash.toLowerCase())
+            .setParameter("withSlash", withoutSlash.toLowerCase() + "/")
+            .list();
+    return matches.stream()
+        .filter(root -> StringUtils.removeEnd(root.getFileStoreRoot(), "/").equals(withoutSlash))
+        .findFirst()
+        .orElse(matches.isEmpty() ? null : matches.get(0));
   }
 
   public FileStoreRoot saveFileStoreRoot(FileStoreRoot root) {
@@ -342,6 +349,16 @@ public class FileMetadataHibernate extends GenericDaoHibernate<FileProperty, Lon
             .setParameter("external", external)
             .list();
     return results.isEmpty() ? null : results.get(0);
+  }
+
+  @Override
+  public FileStoreRoot getUniqueCurrentFileStoreRoot(boolean external) {
+    return getSession()
+        .createQuery(
+            "from FileStoreRoot where current=:current and external=:external", FileStoreRoot.class)
+        .setParameter("current", true)
+        .setParameter("external", external)
+        .uniqueResult();
   }
 
   @Override

@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.researchspace.core.util.ISearchResults;
@@ -28,6 +29,7 @@ import org.hibernate.Session;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.IncorrectResultSizeDataAccessException;
 
 public class FileMetadataDaoTest extends SpringTransactionalTest {
 
@@ -176,18 +178,47 @@ public class FileMetadataDaoTest extends SpringTransactionalTest {
     assertEquals(root, loaded.getRoot());
 
     assertNull(filedao.findByFileStorePath("xyz"));
-    assertEquals(root, filedao.findByFileStorePath("some/uri/path/"));
-    assertEquals(root, filedao.findByFileStorePath("file://some/uri/path/to/"));
+    assertNull(filedao.findByFileStorePath("file://some/uri/path/"));
+    assertEquals(root, filedao.findByFileStorePath("file://some/uri/path/to/file_store/"));
+    assertEquals(root, filedao.findByFileStorePath("file://some/uri/path/to/file_store"));
     assertTrue(root.isCurrent());
     filedao.resetCurrentFileStoreRoot(false);
     sessionFactory.getCurrentSession().evict(root);
-    root = filedao.findByFileStorePath("file://some/uri/path/to/");
+    root = filedao.findByFileStorePath("file://some/uri/path/to/file_store/");
     assertFalse(root.isCurrent());
+  }
 
-    // needs file prefix to be retrieved
-    root.setFileStoreRoot("no/file/prefix/file_store/");
-    root = filedao.saveFileStoreRoot(root);
-    assertEquals(null, filedao.findByFileStorePath("no/file/prefix"));
+  @Test
+  public void findByFileStorePathMatchesOnlyTheExactRoot() {
+    String base = "file:/" + getRandomName(10) + "/file_store";
+    FileStoreRoot current = filedao.saveFileStoreRoot(new FileStoreRoot(base + "/"));
+    FileStoreRoot archived =
+        filedao.saveFileStoreRoot(new FileStoreRoot(base + "/archive/file_store/"));
+    FileStoreRoot noTrailingSlash =
+        filedao.saveFileStoreRoot(new FileStoreRoot(base + "/other_store"));
+
+    assertEquals(current, filedao.findByFileStorePath(base + "/"));
+    assertEquals(archived, filedao.findByFileStorePath(base + "/archive/file_store"));
+    assertEquals(noTrailingSlash, filedao.findByFileStorePath(base + "/other_store/"));
+    assertNull(filedao.findByFileStorePath(base.replace("file_store", "file%store") + "/"));
+  }
+
+  @Test
+  public void uniqueCurrentFileStoreRootRejectsTwoCurrentInternalRoots() {
+    filedao.resetCurrentFileStoreRoot(false);
+    FileStoreRoot first = new FileStoreRoot("file:/" + getRandomName(10) + "/file_store/");
+    first.setCurrent(true);
+    filedao.saveFileStoreRoot(first);
+    assertEquals(first, filedao.getUniqueCurrentFileStoreRoot(false));
+
+    FileStoreRoot second = new FileStoreRoot("file:/" + getRandomName(10) + "/file_store/");
+    second.setCurrent(true);
+    filedao.saveFileStoreRoot(second);
+
+    assertThrows(
+        IncorrectResultSizeDataAccessException.class,
+        () -> filedao.getUniqueCurrentFileStoreRoot(false));
+    assertNotNull(filedao.getCurrentFileStoreRoot(false));
   }
 
   private FileProperty setupFileProperty(User u1, int fileSize) {
@@ -223,5 +254,19 @@ public class FileMetadataDaoTest extends SpringTransactionalTest {
         .contains("mpthreetest");
     assertThat(audioFile).as("expected file to exist").exists();
     assertThat(audioFile).hasSize(198658);
+  }
+
+  @Test
+  public void collectFilestoreResourcesSkipsNonFileUris() {
+    User owner = createAndSaveRandomUser();
+    FileStoreRoot externalRoot =
+        new FileStoreRoot("https://files.example.test/" + getRandomName(10) + "/");
+    externalRoot.setExternal(true);
+    externalRoot = filedao.saveFileStoreRoot(externalRoot);
+    FileProperty external = setupFileProperty(owner, 10);
+    external.setRoot(externalRoot);
+    filedao.save(external);
+
+    assertThat(filedao.collectUserFilestoreResources(owner)).isEmpty();
   }
 }

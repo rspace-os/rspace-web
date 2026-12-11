@@ -103,13 +103,15 @@ public interface FileMetadataDao extends GenericDao<FileProperty, Long> {
   List<DatabaseUsageByGroupGroupByResult> getTotalFileUsageForGroups(Collection<Group> grps);
 
   /**
-   * Given an absolute path, retrieves the {@link FileStoreRoot} for that path, or <code>null</code>
-   * if not found.
+   * Retrieves the {@link FileStoreRoot} whose URI equals the given one, ignoring a trailing slash
+   * and preferring an exact-case match, or <code>null</code> if there is none. Roots that only
+   * contain or overlap the given URI do not match.
    *
-   * @param fileStorePath
+   * @param fileStoreRootUri a root URI in the stored form, e.g. <code>file:/var/rspace/file_store/
+   *     </code>
    * @return A {@link FileStoreRoot} object or <code>null</code>.
    */
-  FileStoreRoot findByFileStorePath(String fileStorePath);
+  FileStoreRoot findByFileStorePath(String fileStoreRootUri);
 
   /**
    * Saves or updates a {@link FileStoreRoot} object
@@ -134,6 +136,17 @@ public interface FileMetadataDao extends GenericDao<FileProperty, Long> {
    * @return
    */
   FileStoreRoot getCurrentFileStoreRoot(boolean external);
+
+  /**
+   * Strict variant of {@link #getCurrentFileStoreRoot(boolean)} for integrity checks. Runtime
+   * callers keep using the lenient method.
+   *
+   * @param external <code>true</code> for the external root, <code>false</code> for the local one
+   * @return the current root, or <code>null</code> if none is current
+   * @throws org.springframework.dao.IncorrectResultSizeDataAccessException if more than one root is
+   *     current
+   */
+  FileStoreRoot getUniqueCurrentFileStoreRoot(boolean external);
 
   boolean doesUserOwnDocWithHash(User user, String contentsHash);
 

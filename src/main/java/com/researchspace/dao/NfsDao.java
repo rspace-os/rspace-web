@@ -52,6 +52,16 @@ public interface NfsDao {
   void saveNfsFileSystem(NfsFileSystem fileSystem);
 
   /**
+   * Disables a file system with one update of only its {@code disabled} column, so columns another
+   * transaction committed after this one read the row are kept. Disabling a disabled file system
+   * succeeds. The bulk update does not refresh an {@link NfsFileSystem} already loaded in the same
+   * session, so callers must not load, disable and then change the same entity in one transaction.
+   *
+   * @return false if no file system has this id
+   */
+  boolean disableNfsFileSystem(Long id);
+
+  /**
    * delete File System (only if it's not used by any Filestore yet).
    *
    * @param id of fileSystem to delete

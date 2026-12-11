@@ -111,6 +111,23 @@ public class NfsDaoHibernate implements NfsDao {
   }
 
   @Override
+  public boolean disableNfsFileSystem(Long id) {
+    Session ss = sessionFactory.getCurrentSession();
+    int updated =
+        ss.createMutationQuery("update NfsFileSystem set disabled = true where id = :id")
+            .setParameter("id", id)
+            .executeUpdate();
+    if (updated > 0) {
+      return true;
+    }
+    // the driver may count only changed rows, so an already disabled row can report 0
+    return ss.createQuery("select count(fs) from NfsFileSystem fs where fs.id = :id", Long.class)
+            .setParameter("id", id)
+            .getSingleResult()
+        > 0;
+  }
+
+  @Override
   public boolean deleteNfsFileSystem(Long id) {
 
     Session ss = sessionFactory.getCurrentSession();
