@@ -141,12 +141,12 @@ var tinymcesetup = {
 			if (!html) {
 				// Only when the browser offers nothing but the file: its default paste then supplies the HTML.
 				var types = Array.from(clipboardData.types || []);
-				if (plainTextMode || types.length !== 1 || types[0] !== 'Files') {
+				if (types.length !== 1 || types[0] !== 'Files') {
 					return;
 				}
 				var pasteBin = ed.dom.get('mcepastebin');
 				if (pasteBin) {
-					var pending = { file: imageFile, pasteBin: pasteBin };
+					var pending = { file: imageFile, pasteBin: pasteBin, plainTextMode: plainTextMode };
 					pendingImagePaste = pending;
 					// Let TinyMCE queue its zero-delay paste-bin read before scheduling expiry.
 					queueMicrotask(function () {
@@ -182,13 +182,27 @@ var tinymcesetup = {
 			}
 		}, true);
 
+		// Plain-text paste converts the paste bin to text, dropping the image, before either event; the
+		// bin itself still holds what the browser pasted. Cancelling here also skips that text.
+		ed.on('PastePreProcess', function (args) {
+			var pending = pendingImagePaste;
+			if (!pending || !pending.plainTextMode) {
+				return;
+			}
+			pendingImagePaste = null;
+			if (isPhotosPasteBin(pending) && uploadGalleryFile([pending.file], ed)) {
+				args.preventDefault();
+			}
+		}, true);
+
 		ed.on('PastePostProcess', function (args) {
 			var pending = pendingImagePaste;
+			if (!pending || pending.plainTextMode) {
+				return;
+			}
 			pendingImagePaste = null;
-			// TinyMCE removes the paste bin and restores the caret before post-processing.
 			// Check both fragments so filtering cannot make a rich paste eligible.
-			if (pending && !pending.pasteBin.isConnected && isSingleLocalImage(pending.pasteBin)
-					&& isSingleLocalImage(args.node) && uploadGalleryFile([pending.file], ed)) {
+			if (isPhotosPasteBin(pending) && isSingleLocalImage(args.node) && uploadGalleryFile([pending.file], ed)) {
 				args.node.textContent = '';
 				args.preventDefault();
 			}
@@ -1131,6 +1145,11 @@ function getSingleImagePasteFile(clipboardData) {
 			.filter(Boolean);
 	}
 	return files.length === 1 && /^image\//.test(files[0].type) ? files[0] : null;
+}
+
+// TinyMCE removes the paste bin and restores the caret before it processes the bin's content.
+function isPhotosPasteBin(pending) {
+	return !pending.pasteBin.isConnected && isSingleLocalImage(pending.pasteBin);
 }
 
 // Windows Photos can supply HTML containing only an image pointed at a local file.
