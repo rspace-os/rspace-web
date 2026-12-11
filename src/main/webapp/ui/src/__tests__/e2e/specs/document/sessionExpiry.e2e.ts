@@ -1,5 +1,17 @@
 import { expect } from "@playwright/test";
 import { test } from "@/__tests__/e2e/fixtures/flows";
+import { DocumentEditorPage } from "@/__tests__/e2e/pageObjects/document/DocumentEditorPage";
+import { uniqueName } from "@/__tests__/e2e/testData";
+
+const SESSION_ENDED = {
+  status: 403,
+  contentType: "application/problem+json",
+  body: JSON.stringify({
+    type: "https://researchspace.com/problems/session-ended",
+    title: "Session ended",
+    status: 403,
+  }),
+};
 
 test("Document edits survive expiry and can be saved after signing in again", async ({
   appUser,
@@ -172,4 +184,64 @@ test("A rejected autosave is acknowledged and Save can proceed", async ({ page, 
   await page.getByRole("button", { name: "Ok", exact: true }).click();
   await document.editToolbar.saveAndView();
   expect(autosaves).toBe(1);
+});
+
+test("A late autosave failure from the ended session does not take a second edit lock", async ({
+  clientDocuments,
+  clientForms,
+  componentDocumentFields,
+  page,
+  pageDocument,
+  pageWorkspace,
+}) => {
+  const form = await clientForms.create({
+    name: uniqueName("LateFailureForm"),
+    fields: [
+      { name: "First", type: "String", defaultValue: "first" },
+      { name: "Second", type: "String", defaultValue: "second" },
+    ],
+  });
+  const created = await clientDocuments.create({ name: uniqueName("LateFailure"), form: { id: form.id } });
+  await pageWorkspace.openDocument(created.id);
+  await componentDocumentFields.setInput("First", "first edit");
+  await componentDocumentFields.setInput("Second", "second edit");
+  // Send both fields in one periodic autosave batch, not one per timer tick.
+  await page.evaluate(`clearInterval(autoSaveIntervalId); $("input[name='wasChanged']").val(true)`);
+
+  let releaseLateFailure = () => {};
+  const lateFailure = new Promise<void>((resolve) => {
+    releaseLateFailure = resolve;
+  });
+  let autosaves = 0;
+  await page.route("**/ajax/autosaveField", async (route) => {
+    autosaves++;
+    if (autosaves === 1) return route.fulfill(SESSION_ENDED);
+    if (autosaves === 2) {
+      await lateFailure;
+      return route.fulfill(SESSION_ENDED);
+    }
+    return route.continue();
+  });
+  const requests: string[] = [];
+  page.on("request", (request) => {
+    const match = new URL(request.url()).pathname.match(/\/structuredDocument\/ajax\/([^/]+)$/);
+    if (match) requests.push(match[1]);
+  });
+
+  await page.evaluate("void autosave()");
+  const prompt = page.getByRole("alertdialog", { name: "Your session has expired" });
+  await prompt.getByRole("button", { name: "Cancel" }).click();
+  await expect.poll(() => autosaves).toBe(2);
+
+  await new DocumentEditorPage(page).editToolbar.saveAndView();
+  // Give a premature lock request time to be sent before the old batch settles.
+  await page.waitForTimeout(1_000);
+  expect(requests).not.toContain("requestEdit");
+  releaseLateFailure();
+
+  await pageDocument.isLoaded();
+  await expect(await componentDocumentFields.value("Second")).toHaveText("second edit");
+  expect(requests.filter((request) => request === "requestEdit")).toHaveLength(1);
+  expect(requests.indexOf("saveStructuredDocument")).toBeGreaterThan(requests.indexOf("requestEdit"));
+  await expect(prompt).toBeHidden();
 });
