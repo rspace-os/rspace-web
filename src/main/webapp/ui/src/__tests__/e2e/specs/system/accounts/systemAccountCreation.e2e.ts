@@ -43,6 +43,8 @@ test.describe("System account creation", { tag: tags.SYSTEM }, () => {
   }) => {
     const { createAccount } = flowSysadminGroupAdmin;
     const page = createAccount.browserPage;
+    // Install before the page loads: jQuery keeps the Date.now it finds at load for animation progress.
+    await page.clock.install();
     await createAccount.open();
     await createAccount.selectTab("User");
     await page.route("**/system/ajax/createUserAccount", (route) =>
@@ -59,7 +61,6 @@ test.describe("System account creation", { tag: tags.SYSTEM }, () => {
     // The legacy JSP checkbox has no associated label.
     const repeat = page.locator("#checkCreateRepeatUserAccount");
     await repeat.check();
-    await page.clock.install();
     await page.clock.pauseAt(new Date(Date.now() + 1_000));
     await createAccount.createButton.click();
     // Legacy jQuery toasts have no role or accessible close button.
