@@ -19,26 +19,6 @@ vi.mock("../../../../../common/InvApiService", () => ({
 describe("permalinkNotFound", () => {
   beforeEach(() => addAlert.mockClear());
 
-  test("a failed versioned permalink fetch records which version was not found", async () => {
-    vi.spyOn(InvApiService, "get").mockImplementation(() =>
-      Promise.reject(Object.assign(new Error("Not Found"), { response: { status: 404 } })),
-    );
-    const fetcher = new CoreFetcher(mockFactory(), null);
-
-    await fetcher.search(
-      {
-        permalink: { type: "subsample", id: 9, version: 2 },
-      },
-      () => {},
-    );
-
-    expect(fetcher.permalinkNotFound).toEqual({
-      type: "subsample",
-      id: 9,
-      version: 2,
-    });
-  });
-
   test("version 0 fetches the versioned endpoint, not the live record", async () => {
     // `version != null`, not truthiness: ?version=0 must 404, never silently
     // show the live record

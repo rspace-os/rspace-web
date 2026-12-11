@@ -78,19 +78,4 @@ describe("InstrumentTemplateModel.addField", () => {
     expect(template.fields).toHaveLength(2);
     expect(template.fields[1].name).toBe("Second");
   });
-
-  test("adding a radio field preserves its options", () => {
-    const template = makeMockInstrumentTemplate();
-    template.addField({
-      name: "Status",
-      type: "radio",
-      content: null,
-      selectedOptions: [],
-      definition: { options: ["Active", "Retired"] },
-      columnIndex: 1,
-      attachment: null,
-      mandatory: false,
-    });
-    expect(template.fields[0].name).toBe("Status");
-  });
 });

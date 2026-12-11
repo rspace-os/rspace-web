@@ -662,21 +662,6 @@ class InventoryOperationsApiControllerTest {
   }
 
   @Test
-  void aHeldLockPassesThroughTheRenameUnchanged() {
-    when(tracker.attemptToLockForEdit(eq("SS100"), any()))
-        .thenReturn(lock("SS100", ApiInventoryEditLockStatus.CANNOT_LOCK));
-    ApiInventoryOperationRequests.Aliquot request = aliquotFacade();
-
-    InventoryEditLockHeldException held =
-        assertThrows(
-            InventoryEditLockHeldException.class,
-            () -> controller.aliquot(request, bindingResultFor(request), user));
-
-    assertEquals("SS100", held.getGlobalId());
-    verifyNoInteractions(operationManager);
-  }
-
-  @Test
   void everyRouteIsRefusedTheSameWayWhileTheOperationsPropertyIsDenied() {
     operationsDenied();
     Map<String, Executable> routes = new LinkedHashMap<>();

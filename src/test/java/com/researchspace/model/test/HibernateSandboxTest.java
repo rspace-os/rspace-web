@@ -87,13 +87,6 @@ import org.junit.jupiter.api.Test;
 class HibernateSandboxTest extends HibernateTest {
 
   @Test
-  void createForm() {
-    User u = createAndSaveAnyUser();
-    RSForm form = new RSForm("mydoc", "a doc", u);
-    form = dao.save(form, RSForm.class);
-  }
-
-  @Test
   void testField() {
     User u = createAndSaveAnyUser();
     RSForm form = createAForm(u);

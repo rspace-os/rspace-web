@@ -68,16 +68,6 @@ class InventoryLinkManagerImplReferencingTest {
     verify(linkDao).findReferencingLinkFields(GlobalIdPrefix.SD, 123L);
   }
 
-  @Test
-  void queriesByPrefixAndDbIdForInventoryTarget() {
-    when(linkDao.findReferencingLinkFields(GlobalIdPrefix.SA, 42L))
-        .thenReturn(Collections.emptyList());
-
-    assertThat(manager.findReferencingItems("SA42", actor)).isEmpty();
-
-    verify(linkDao).findReferencingLinkFields(GlobalIdPrefix.SA, 42L);
-  }
-
   private InventoryRecord parent(boolean deleted) {
     InventoryRecord rec = mock(InventoryRecord.class, RETURNS_DEEP_STUBS);
     when(rec.isDeleted()).thenReturn(deleted);

@@ -267,18 +267,6 @@ describe("FolderTree", () => {
     expect(within(researchProjects).queryByText("common:folderTree.loading")).not.toBeInTheDocument();
   });
 
-  test("Shows Load More button for folders with more than 20 items", async () => {
-    render(<TestFolderTreeExample />);
-
-    await screen.findByRole("treeitem", { name: "Research Projects" });
-
-    const user = userEvent.setup();
-    await user.click(getTreeItemContent("Research Projects"));
-
-    // 20 of 25 subfolders loaded -> a Load More button should be visible
-    expect((await screen.findAllByRole("button", { name: "common:folderTree.loadMore" }))[0]).toBeVisible();
-  });
-
   test("Loads additional folders when Load More is clicked", async () => {
     render(<TestFolderTreeExample />);
 

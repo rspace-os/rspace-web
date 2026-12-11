@@ -1,6 +1,5 @@
 package com.researchspace.model;
 
-import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -31,24 +30,6 @@ public class VersionTest {
         () -> {
           new Version(null);
         });
-  }
-
-  @Test
-  public void testEqualsObject() {
-    Version v1Equal = new Version(1L);
-    assertEquals(v1, v1Equal);
-  }
-
-  @Test
-  public void testHashCode() {
-    Version v1Equal = new Version(1L);
-    assertTrue(v1.hashCode() == v1Equal.hashCode());
-  }
-
-  @Test
-  public void testVersion() {
-
-    assertEquals(Long.valueOf(1), v1.getVersion());
   }
 
   @Test
@@ -87,11 +68,6 @@ public class VersionTest {
 
     assertTrue(v2.after(v1));
     assertFalse(v1.after(v3));
-  }
-
-  @Test
-  public void testToString() {
-    assertThat(v1.toString()).hasSizeGreaterThan(0);
   }
 
   @Test

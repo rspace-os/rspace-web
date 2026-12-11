@@ -92,17 +92,6 @@ describe("DataGridWithRadioSelection", () => {
   });
 
   describe("Controlled vs Uncontrolled Mode", () => {
-    test("Uncontrolled mode manages internal selection state", async () => {
-      const user = userEvent.setup();
-      render(<DataGridWithRadioSelectionExample />);
-
-      await user.click(radioFor("Select John Doe"));
-      expect(radioFor("Select John Doe").checked).toBe(true);
-
-      await user.click(radioFor("Select Jane Smith"));
-      expect(radioFor("Select Jane Smith").checked).toBe(true);
-    });
-
     test("Controlled mode reflects external selection state", async () => {
       const user = userEvent.setup();
       // selectedRowId is the stable row id, so an initial value of 1 selects

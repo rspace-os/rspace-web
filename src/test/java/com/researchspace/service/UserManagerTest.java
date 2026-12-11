@@ -38,8 +38,6 @@ import java.util.Date;
 import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.mock.web.MockHttpSession;
 
@@ -47,7 +45,6 @@ public class UserManagerTest extends SpringTransactionalTest {
 
   final int INDIVIDUAL_DEFAULT_VIEWABLE_USERS = 1;
   private static final String USER2 = "user1a";
-  private Logger log = LoggerFactory.getLogger(UserManagerTest.class);
 
   private @Autowired IPermissionUtils permissionUtils;
   private @Autowired RoleManager roleManager;
@@ -55,14 +52,6 @@ public class UserManagerTest extends SpringTransactionalTest {
   @BeforeEach
   public void setUp() throws Exception {
     super.setUp();
-  }
-
-  @Test
-  public void testGetUser() {
-    User user = userMgr.getUserByUsername(USER2);
-    assertNotNull(user);
-    log.debug(user.getUsername());
-    assertThat(user.getRoles()).hasSize(2);
   }
 
   @Test

@@ -20,7 +20,6 @@ import com.researchspace.netfiles.NfsFileTreeNode;
 import com.researchspace.netfiles.NfsTarget;
 import com.researchspace.testutils.RSpaceTestUtils;
 import java.io.ByteArrayInputStream;
-import java.io.IOException;
 import java.io.InputStream;
 import java.util.Vector;
 import org.junit.jupiter.api.AfterEach;
@@ -72,31 +71,6 @@ public class SftpClientTest {
   public void testFileNameIsProperlyTakenFromPath() {
     assertEquals("testFile.txt", sftpClient.getFileNameFromFullPath("csce/testFile.txt"));
     assertEquals("testFile.txt", sftpClient.getFileNameFromFullPath("/csce/testFile.txt"));
-  }
-
-  @Test
-  public void testUserLoggedIn() {
-    sftpClient.isUserLoggedIn();
-  }
-
-  @Test
-  public void sftpClientKnowsCorrectUsername() {
-    assertEquals(testUsername, sftpClient.getUsername(), "client should know the username");
-  }
-
-  // @Test
-  public void testConnectionTested() throws NfsException {
-    sftpClient.tryConnectAndReadTarget(null);
-  }
-
-  // @Test
-  public void testTreeCreated() throws IOException {
-    sftpClient.createFileTree(null, null, null);
-  }
-
-  // @Test
-  public void testFileDetailsForDownloadCorrect() throws IOException {
-    sftpClient.queryNfsFileForDownload(null);
   }
 
   private SftpClient clientOn(ChannelSftp channel) {

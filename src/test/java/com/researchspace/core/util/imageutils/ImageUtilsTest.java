@@ -33,7 +33,6 @@ import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Path;
-import javax.imageio.ImageIO;
 import org.apache.commons.codec.binary.Base64;
 import org.apache.commons.io.FileUtils;
 import org.junit.jupiter.api.AfterEach;
@@ -63,12 +62,6 @@ public class ImageUtilsTest {
   public void getImageFromTiff() throws IOException {
     final FileInputStream is = FileUtils.openInputStream(new File(tiffFile));
     assertNotNull(getBufferedImageFromUploadedFile("tiff", is));
-  }
-
-  @Test
-  public void nullHandlingOfInputStreamsThrowsIAE() throws IOException {
-    assertThrows(IllegalArgumentException.class, () -> ImageIO.createImageInputStream(null));
-    assertThrows(IllegalArgumentException.class, () -> ImageIO.getImageReaders(null));
   }
 
   @Test

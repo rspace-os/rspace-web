@@ -1,16 +1,10 @@
 package com.researchspace.slack;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
-import com.researchspace.session.SessionTimeZoneUtils;
 import com.researchspace.testutils.SpringTransactionalTest;
 import java.net.URI;
 import java.net.URISyntaxException;
-import java.util.Date;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.springframework.beans.factory.annotation.Value;
@@ -35,26 +29,5 @@ public class SlackPosterTest extends SpringTransactionalTest {
     HttpEntity<String> requestEntity = new HttpEntity<>(jsonMessage);
     ResponseEntity<String> resp = template.postForEntity(uri, requestEntity, String.class);
     assertTrue(HttpStatus.OK.equals(resp.getStatusCode()));
-  }
-
-  // curl -X POST --data-urlencode 'payload={"channel": "#ops-rspace", "username": "rspaceDev",
-  // "text": "posted to #rspace-slackpost-test and comes from rspaceDev", "icon_emoji": ":ghost:"}'
-  // https://hooks.slack.com/services/<webhook_url>
-
-  @Test
-  public void testSlackTemplate() throws URISyntaxException, JsonProcessingException {
-    RestTemplate template = new RestTemplate();
-    final ObjectMapper mapper = new ObjectMapper();
-    ObjectNode node = mapper.createObjectNode();
-    node.put("channel", "#rspace-slackpost-test");
-    node.put("username", "rspaceDev");
-    String text =
-        "posted from slack test at " + new SessionTimeZoneUtils().formatDateForClient(new Date());
-    node.put("text", text);
-    String json = mapper.writeValueAsString(node);
-    URI uri = new URI(slackTestWebhookUrl);
-    HttpEntity<String> requestEntity = new HttpEntity<>(json);
-    ResponseEntity<String> resp = template.postForEntity(uri, requestEntity, String.class);
-    assertEquals(HttpStatus.OK, resp.getStatusCode());
   }
 }

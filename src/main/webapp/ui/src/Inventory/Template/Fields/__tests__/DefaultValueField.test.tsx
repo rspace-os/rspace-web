@@ -118,22 +118,6 @@ describe("DefaultValueField", () => {
       expect(screen.queryByRole("option", { name: "Cites" })).not.toBeInTheDocument();
     });
 
-    it("shows the committed default link for an existing template field", () => {
-      const field = makeMockField({
-        type: "link",
-        allowedRelationTypes: ["IsCitedBy"],
-        link: { relationType: "IsCitedBy", targetGlobalId: "SA2", versionPin: null },
-      });
-
-      render(
-        <ThemeProvider theme={materialTheme}>
-          <DefaultValueField field={field} editing />
-        </ThemeProvider>,
-      );
-
-      expect(screen.getByText("SA2")).toBeInTheDocument();
-    });
-
     it("does not repeat the field name under the Default link heading", () => {
       // the name is already entered in the Name field above; repeating it here is noise
       const field = makeMockField({

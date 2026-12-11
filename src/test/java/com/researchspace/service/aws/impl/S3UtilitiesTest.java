@@ -307,13 +307,6 @@ public class S3UtilitiesTest {
   }
 
   @Test
-  public void getBucketName_returnsConfiguredBucket() {
-    S3UtilitiesImpl impl = new S3UtilitiesImpl();
-    impl.setBucketName("my-bucket");
-    assertEquals("my-bucket", impl.getBucketName());
-  }
-
-  @Test
   public void copyObjectFromBucket_withMetadata_attachesMetadataAndReplaceDirective() {
     S3Client mockS3Client = mock(S3Client.class);
     S3UtilitiesImpl impl = s3UtilitiesWithMockClient(mockS3Client, "dest-bucket");

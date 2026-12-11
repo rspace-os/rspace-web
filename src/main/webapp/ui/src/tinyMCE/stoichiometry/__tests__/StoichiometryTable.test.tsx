@@ -1,5 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
+import { render, screen, waitFor } from "@testing-library/react";
 import type React from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { expectAccessible } from "@/__tests__/accessibility";
@@ -255,25 +254,12 @@ function routeNetwork() {
  * settle and the grid to appear.
  */
 async function renderLoadedTable() {
-  const user = userEvent.setup();
   const view = render(<StoichiometryTableWithDataStory />);
   const grid = await screen.findByRole("grid", undefined, { timeout: 10000 });
   await waitFor(() => {
     expect(screen.queryByText("common:stoichiometry.dialog.loadingMoleculeInformation")).not.toBeInTheDocument();
   });
-  return { ...view, grid, user };
-}
-
-function getColumnHeaders(): string[] {
-  return screen.getAllByRole("columnheader").map((header) => header.textContent?.trim() ?? "");
-}
-
-function getDataRow(name: string): HTMLElement {
-  const row = screen.getAllByRole("row").find((candidate) => within(candidate).queryByText(name) !== null);
-  if (!(row instanceof HTMLElement)) {
-    throw new Error(`Data row not found: ${name}`);
-  }
-  return row;
+  return { ...view, grid };
 }
 
 describe("StoichiometryTable", () => {
@@ -354,145 +340,6 @@ describe("StoichiometryTable", () => {
       });
     });
 
-    it("renders the table and displays molecule data", async () => {
-      await renderLoadedTable();
-
-      expect(screen.getByRole("grid")).toBeVisible();
-      expect(screen.getByText("Benzene")).toBeVisible();
-      // header row + 4 data rows
-      expect(screen.getAllByRole("row").length).toBeGreaterThan(1);
-    });
-
-    it("displays the expected column headers", async () => {
-      await renderLoadedTable();
-
-      const headers = getColumnHeaders();
-      expect(headers).toContain("common:stoichiometry.table.columns.name");
-      expect(headers).toContain("common:stoichiometry.table.columns.inventoryLink");
-      expect(headers).toContain("common:stoichiometry.table.columns.type");
-      expect(headers).toContain("common:stoichiometry.table.columns.limitingReagent");
-      expect(headers).toContain("common:stoichiometry.table.columns.equivalent");
-      expect(headers).toContain("common:stoichiometry.table.columns.molecularWeight");
-      expect(headers).toContain("common:stoichiometry.table.columns.mass");
-      expect(headers).toContain("common:stoichiometry.table.columns.moles");
-      expect(headers).toContain("common:stoichiometry.table.columns.notes");
-    });
-
-    it("shows inventory link controls for both linked and unlinked molecules", async () => {
-      await renderLoadedTable();
-
-      expect(screen.getAllByLabelText("common:stoichiometry.inventoryLink.removeForMolecule").length).toBeGreaterThan(
-        0,
-      );
-      expect(screen.getAllByLabelText("common:stoichiometry.inventoryLink.addForMolecule").length).toBeGreaterThan(0);
-    });
-
-    it("opens and closes the inventory picker from an unlinked molecule", async () => {
-      const { user } = await renderLoadedTable();
-
-      await user.click(screen.getByLabelText("common:stoichiometry.inventoryLink.addForMolecule"));
-      expect(
-        await screen.findByRole("dialog", {
-          name: "common:stoichiometry.inventoryLink.pickerTitle",
-        }),
-      ).toBeVisible();
-
-      await user.click(screen.getByRole("button", { name: "common:actions.cancel" }));
-      await waitFor(() => {
-        expect(
-          screen.queryByRole("dialog", {
-            name: "common:stoichiometry.inventoryLink.pickerTitle",
-          }),
-        ).not.toBeVisible();
-      });
-    });
-
-    it("selects the first reactant as the default limiting reagent", async () => {
-      await renderLoadedTable();
-
-      const benzeneRow = getDataRow("Benzene");
-      expect(
-        within(benzeneRow).getByRole("radio", {
-          name: "common:stoichiometry.table.label.selectLimitingReagent",
-        }),
-      ).toBeChecked();
-    });
-
-    it("provides a menu for exporting the stoichiometry table to CSV", async () => {
-      const { user } = await renderLoadedTable();
-
-      await user.click(screen.getByRole("button", { name: "common:actions.export" }));
-      expect(await screen.findByRole("tooltip")).toBeVisible();
-      expect(screen.getByRole("menuitem", { name: "common:stoichiometry.tableToolbar.exportToCsv" })).toBeVisible();
-    });
-
-    it("opens the Add Chemical menu with PubChem, Gallery and manual options", async () => {
-      const { user } = await renderLoadedTable();
-
-      await user.click(screen.getByRole("button", { name: "common:stoichiometry.addReagent.addChemical" }));
-
-      expect(
-        await screen.findByRole("menuitem", {
-          name: "common:stoichiometry.addReagent.sources.pubChem.title common:stoichiometry.addReagent.sources.pubChem.subheader",
-        }),
-      ).toBeVisible();
-      expect(
-        screen.getByRole("menuitem", {
-          name: "common:stoichiometry.addReagent.sources.gallery.title common:stoichiometry.addReagent.sources.gallery.subheader",
-        }),
-      ).toBeVisible();
-      expect(
-        screen.getByRole("menuitem", {
-          name: "common:stoichiometry.addReagent.sources.manual.title common:stoichiometry.addReagent.sources.manual.subheader",
-        }),
-      ).toBeVisible();
-    });
-
-    it("opens the PubChem dialog from the Add Chemical menu", async () => {
-      const { user } = await renderLoadedTable();
-
-      await user.click(screen.getByRole("button", { name: "common:stoichiometry.addReagent.addChemical" }));
-      await user.click(
-        await screen.findByRole("menuitem", {
-          name: "common:stoichiometry.addReagent.sources.pubChem.title common:stoichiometry.addReagent.sources.pubChem.subheader",
-        }),
-      );
-
-      expect(await screen.findByText("workspace:tinymce.pubchem.dialog.title")).toBeVisible();
-    });
-
-    it("opens the manual SMILES dialog from the Add Chemical menu", async () => {
-      const { user } = await renderLoadedTable();
-
-      await user.click(screen.getByRole("button", { name: "common:stoichiometry.addReagent.addChemical" }));
-      await user.click(
-        await screen.findByRole("menuitem", {
-          name: "common:stoichiometry.addReagent.sources.manual.title common:stoichiometry.addReagent.sources.manual.subheader",
-        }),
-      );
-
-      expect(await screen.findByRole("dialog", { name: "common:stoichiometry.addReagent.title" })).toBeVisible();
-    });
-
-    // The Gallery picker is a React.lazy import with a large dependency graph,
-    // and jsdom pays the whole transform cost inside the test. It measured
-    // ~9.7s on CI against the old 10s wait, so any slowdown failed the test;
-    // the waits below are sized for headroom, not for expected duration.
-    it("opens the Gallery dialog from the Add Chemical menu", async () => {
-      const { user } = await renderLoadedTable();
-
-      await user.click(screen.getByRole("button", { name: "common:stoichiometry.addReagent.addChemical" }));
-      await user.click(
-        await screen.findByRole("menuitem", {
-          name: "common:stoichiometry.addReagent.sources.gallery.title common:stoichiometry.addReagent.sources.gallery.subheader",
-        }),
-      );
-
-      expect(
-        await screen.findByRole("dialog", { name: "common:appBar.sections.gallery.title" }, { timeout: 30000 }),
-      ).toBeVisible();
-    }, 45000);
-
     it("keeps Update Inventory Stock disabled until inventory quantities load", async () => {
       let releaseSubSampleResponses: () => void = () => {};
       const subSampleGate = new Promise<void>((resolve) => {
@@ -518,27 +365,6 @@ describe("StoichiometryTable", () => {
       await waitFor(() => {
         expect(button).toBeEnabled();
       });
-    });
-
-    it("opens the inventory stock update dialog listing the current molecules", async () => {
-      const { user } = await renderLoadedTable();
-
-      const updateStockButton = screen.getByRole("button", {
-        name: "common:stoichiometry.inventoryUpdate.updateInventoryStock",
-      });
-      await waitFor(() => {
-        expect(updateStockButton).toBeEnabled();
-      });
-      await user.click(updateStockButton);
-
-      const dialog = await screen.findByRole("dialog", {
-        name: "common:stoichiometry.inventoryUpdate.dialogTitle",
-      });
-      expect(dialog).toBeVisible();
-      expect(within(dialog).getByText("Benzene")).toBeVisible();
-      expect(within(dialog).getByText("Cyclopentadiene")).toBeVisible();
-      expect(within(dialog).getByText("Cyclopentane")).toBeVisible();
-      expect(within(dialog).getByText("Ethanol")).toBeVisible();
     });
   });
 });

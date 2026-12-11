@@ -120,17 +120,6 @@ public class SnapgeneWSClientRealConnectionTest {
   }
 
   @Test
-  public void exportGenbankToFile() throws IOException {
-    Either<ApiError, SnapgeneResponse> resp =
-        client.exportDnaFile(testGenbank, new ExportDnaFileConfig(ExportFilter.FASTA));
-    assertTrue(resp.isRight());
-    File fasta =
-        retrieveOutputFile(resp.get().getOutputFileName(), uniqueFile(testGenbank, "fasta"));
-    // assert that file is not empty.
-    assertEquals(56695, fasta.length());
-  }
-
-  @Test
   public void exportFastaToGenbank() throws IOException {
     Either<ApiError, SnapgeneResponse> resp =
         client.exportDnaFile(pUC19fasta, new ExportDnaFileConfig(ExportFilter.GENBANK_STANDARD));

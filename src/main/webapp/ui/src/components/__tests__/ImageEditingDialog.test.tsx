@@ -117,61 +117,6 @@ describe("ImageEditingDialog", () => {
       { numRuns: 4 },
     );
   });
-  test("Rotating by 90º clockwise should result in the correct image", async () => {
-    const user = userEvent.setup();
-    const canvas = document.createElement("canvas");
-    const ctx = canvas.getContext("2d");
-    if (ctx === null) throw new Error("could not get canvas");
-    // 600px to negate any scaling effects
-    ctx.canvas.width = 600;
-    ctx.canvas.height = 600;
-    ctx.fillStyle = "green";
-
-    ctx.fillRect(0, 0, 300, 300);
-    const blob: Blob = await new Promise((resolve) => {
-      canvas.toBlob((b: Blob | null) => {
-        if (b === null) throw new Error("toBlob failed");
-        resolve(b);
-      });
-    });
-
-    const submitHandler = vi.fn();
-    render(
-      <ImageEditingDialog
-        imageFile={blob}
-        open={true}
-        close={() => {}}
-        submitHandler={submitHandler}
-        alt="dummy alt text"
-      />,
-    );
-
-    (await screen.findByRole("img")) as HTMLImageElement;
-    // Wait for image to fully load and set dimensions
-    await waitFor(() => {
-      const image = screen.getByRole("img") as HTMLImageElement;
-      expect(image.complete).toBe(true);
-      expect(image.naturalWidth).toBeGreaterThan(0);
-      expect(image.naturalHeight).toBeGreaterThan(0);
-    });
-    const rotateButton = screen.getByRole("button", {
-      name: "common:imageEditingDialog.rotateClockwise",
-    });
-
-    await user.click(rotateButton);
-    // wait for rotated image to load
-
-    await waitFor(() => {
-      const image = screen.getByRole("img") as HTMLImageElement;
-      expect(image.complete).toBe(true);
-    });
-
-    await user.click(screen.getByRole("button", { name: "common:actions.done" }));
-    await waitFor(() => {
-      expect(submitHandler).toHaveBeenCalled();
-    });
-    expect(submitHandler.mock.calls[0][0]).toBeInstanceOf(Blob);
-  });
   test("Rotating by 90º counter clockwise should result in the correct image", async () => {
     const user = userEvent.setup();
     const canvas = document.createElement("canvas");

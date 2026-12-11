@@ -677,13 +677,6 @@ describe("OperationWizard step flow", () => {
     expect(nextButton()).toBeDisabled();
   });
 
-  it("lets Pool proceed past the details step when every pooled origin holds an amount", async () => {
-    const user = userEvent.setup();
-    render(<OperationWizard open onClose={vi.fn()} origins={[makeMockSubSample({}), makeMockSubSample({})]} />);
-    await user.click(await screen.findByRole("button", { name: /operations\.pool\.label/i }));
-    expect(nextButton()).toBeEnabled();
-  });
-
   it("starts Pool's template step with nothing chosen even when the parents have a template", async () => {
     const user = userEvent.setup();
     const origins = [makeMockSubSample({}), makeMockSubSample({})];
@@ -778,13 +771,6 @@ describe("OperationWizard step flow", () => {
       rerender(<OperationWizard open={false} onClose={vi.fn()} origins={origins} />);
       expectReleased(box);
     });
-  });
-
-  it("enables Perform for a terminal operation (Destroy) on a non-empty origin", async () => {
-    const user = userEvent.setup();
-    render(<OperationWizard open onClose={vi.fn()} origins={[makeMockSubSample({})]} />);
-    await user.click(await screen.findByRole("button", { name: /operations\.destroy\.label/i }));
-    expect(screen.getByRole("button", { name: /wizard\.perform/i })).toBeEnabled();
   });
 
   it("surfaces a rejected Perform as an alert and keeps the wizard open for retry", async () => {

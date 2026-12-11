@@ -115,9 +115,6 @@ public class ExternalWorkFlowsImporterTest {
     assertEquals(ArchiveExternalWorkFlowTestMother.NAME, externalWorkFlow.getName());
   }
 
-  @Test
-  public void testPersistedInvocationOverwritesMatchingImportedInvocationStatus() {}
-
   private ExternalWorkFlowData makeExternalWFDataAssertions() {
     verify(externalWorkFlowDataManager).save(externalWorkFlowDataArgumentCaptor.capture());
     ExternalWorkFlowData data = externalWorkFlowDataArgumentCaptor.getAllValues().get(0);

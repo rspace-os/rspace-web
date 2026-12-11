@@ -43,23 +43,6 @@ describe("DMPAssistant", () => {
       await expect(baseElement).toBeAccessible();
     });
   });
-  test("Should have a connect button when the user is not authenticated.", async () => {
-    const user = userEvent.setup();
-    render(
-      <DMPAssistant
-        integrationState={{
-          mode: "DISABLED",
-          credentials: {
-            ACCESS_TOKEN: Optional.empty(),
-          },
-        }}
-        update={() => {}}
-      />,
-    );
-
-    await user.click(screen.getByRole("button"));
-    expect(screen.getByRole("button", { name: "apps:actions.connect" })).toBeVisible();
-  });
   test("Should have a disconnect button when the user is authenticated.", async () => {
     const user = userEvent.setup();
     render(

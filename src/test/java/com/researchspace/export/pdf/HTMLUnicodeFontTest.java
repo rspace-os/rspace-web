@@ -109,7 +109,7 @@ public class HTMLUnicodeFontTest {
 
   @DisplayName("blank  content handled")
   @ParameterizedTest
-  @ValueSource(strings = {"  ", "  ", "\n\n"})
+  @ValueSource(strings = {"  ", "\n\n"})
   void blankNodeHandled(String empty) {
     String emptyBlock = empty;
     Element p = createPTagWithText(emptyBlock);

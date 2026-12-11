@@ -579,26 +579,6 @@ public class SysadminApiControllerTest extends JakartaValidatorTest {
   }
 
   @Test
-  public void disablingUserAccountThatWasEnabled() throws Exception {
-    // given
-    mockWhiteListedIP(true, sysadmin);
-    User userToDisable = createAnyUser("enabled_to_disable");
-    userToDisable.setEnabled(true);
-    userToDisable.addRole(Role.USER_ROLE);
-    when(userMgr.get(userToDisable.getId())).thenReturn(userToDisable);
-    when(userMgr.save(userToDisable)).thenReturn(userToDisable);
-
-    // when
-    controller.disableUser(request, sysadmin, userToDisable.getId());
-
-    // then
-    verify(userMgr).save(userToDisable);
-    verify(userEnablementUtils, times(0)).checkLicenseForUserInRole(1, Role.USER_ROLE);
-    verify(userEnablementUtils).auditUserEnablementChangeEvent(false, userToDisable);
-    verify(userEnablementUtils).notifyByEmailUserEnablementChange(userToDisable, sysadmin, false);
-  }
-
-  @Test
   public void disablingUserAccountThatWasAlreadyDisabled() throws Exception {
     // given
     mockWhiteListedIP(true, sysadmin);

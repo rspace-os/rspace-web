@@ -10,7 +10,6 @@ import com.researchspace.service.GlobalInitManager;
 import com.researchspace.service.IApplicationInitialisor;
 import com.researchspace.service.LicenseService;
 import com.researchspace.service.RepositoryFactory;
-import com.researchspace.service.UserManager;
 import com.researchspace.service.impl.DeveloperGroupSetup;
 import com.researchspace.service.impl.GroupSharedSnippetsFolderAppInitialiser;
 import com.researchspace.service.impl.LuceneSearchIndexInitialisor;
@@ -42,8 +41,6 @@ import org.springframework.test.context.TestPropertySource;
 @WithSpringContext
 public class ProdConfigWiringTest {
 
-  @Autowired private UserManager userManager;
-
   @Autowired
   @Qualifier("RemoteTestLicenseServiceImpl")
   private LicenseService service;
@@ -72,12 +69,6 @@ public class ProdConfigWiringTest {
     // check that property values are parsed and injected OK
     assertEquals(123, indexTaskExecutor.getConfiguredQueueCapacity());
     assertEquals(251, docConverterTaskExecutor.getMaxPoolSize());
-  }
-
-  @Test
-  public void testConfiguration() {
-    // we don't run any code, we just want to check that no exception is thrown
-    userManager.exists(1L);
   }
 
   @Test

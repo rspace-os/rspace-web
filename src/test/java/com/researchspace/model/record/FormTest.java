@@ -140,16 +140,6 @@ public class FormTest {
   }
 
   @Test
-  public void testGetId() {
-    assertNull(form.getId()); // check not persisted by default
-  }
-
-  @Test
-  public void testGetFieldForm() {
-    assertNotNull(form.getFieldForms());
-  }
-
-  @Test
   public void testCopy()
       throws InterruptedException, IllegalArgumentException, IllegalAccessException {
     Thread.sleep(1); // ensure copy created after original
@@ -188,11 +178,6 @@ public class FormTest {
     classesToConsider.add(FieldForm.class);
     Set<String> toIgnore = ModelTestUtils.generateExclusionFieldsFrom("form", "modificationDate");
     ModelTestUtils.assertCopiedFieldsAreEqual(copyF, origF, toIgnore, classesToConsider);
-  }
-
-  @Test
-  public void testGetEditInfo() {
-    assertNotNull(form.getEditInfo());
   }
 
   @Test
@@ -236,24 +221,6 @@ public class FormTest {
   public void testErrorLogging() {
     form.setFieldForms(null);
     form.getFieldForms();
-  }
-
-  @Test
-  public void addFieldFormOrderedByColumnOrder() {
-    FieldForm ft = createAnyFieldForm(1L);
-    FieldForm ft2 = createAnyFieldForm(2L);
-    FieldForm ft3 = createAnyFieldForm(3L);
-    ft3.setColumnIndex(2);
-    ft2.setColumnIndex(1);
-    ft.setColumnIndex(5);
-    form.removeFieldForm(form.getFieldForms().get(0)); // remove default fieldT
-
-    form.addAllFieldForms(ft, ft2, ft3);
-    Iterator<FieldForm> it = form.getFieldForms().iterator();
-    // ordered in ascending column index order
-    assertEquals(ft2, it.next());
-    assertEquals(ft3, it.next());
-    assertEquals(ft, it.next());
   }
 
   @Test

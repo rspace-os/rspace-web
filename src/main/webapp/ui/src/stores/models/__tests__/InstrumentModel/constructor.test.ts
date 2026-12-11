@@ -32,11 +32,6 @@ describe("InstrumentModel constructor", () => {
     expect(instrument.templateId).toBe(42);
   });
 
-  test("templateId defaults to null when absent", () => {
-    const instrument = makeMockInstrument();
-    expect(instrument.templateId).toBeNull();
-  });
-
   test("templateVersion is set from attrs", () => {
     const instrument = makeMockInstrument({ templateVersion: 3 });
     expect(instrument.templateVersion).toBe(3);

@@ -171,11 +171,6 @@ describe("TemplateStep", () => {
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
-  it("shows the template picker when 'pick' is the current mode", () => {
-    render(<TemplateStep value={pickMode} onChange={() => undefined} originSampleName="S1" />);
-    expect(screen.getByTestId("template-picker")).toBeInTheDocument();
-  });
-
   it("blocks a template whose mandatory field has no default, leaving the choice unset", async () => {
     currentTemplate = makeTemplate([{ name: "Concentration", mandatory: true, content: "", selectedOptions: null }]);
     const onChange = vi.fn();

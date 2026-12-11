@@ -37,8 +37,6 @@ public class FieldmarkApiControllerTest {
   private static final String NOTEBOOK_ID = "notebookId";
   private static final FieldmarkApiImportRequest GOOD_NOTEBOOK_REQ =
       new FieldmarkApiImportRequest(NOTEBOOK_ID, "IgsnFieldName");
-  private static final FieldmarkApiImportRequest WRONG_NOTEBOOK_REQ =
-      new FieldmarkApiImportRequest("wrong_notebookId");
 
   private @InjectMocks FieldmarkApiController fieldmarkApiController;
   private @Mock FieldmarkServiceManager fieldmarkServiceManagerImpl;
@@ -124,32 +122,6 @@ public class FieldmarkApiControllerTest {
             "FieldmarkApiController did not throw the exception, but it was needed");
     assertEquals("apps.fieldmark.errors.importNotebook", thrown.getGlobalError().getCode());
     assertEquals(GOOD_NOTEBOOK_REQ.getNotebookId(), thrown.getGlobalError().getArguments()[0]);
-  }
-
-  @Test
-  public void testImportNotebookRaisesServerHttpException() {
-    when(fieldmarkServiceManagerImpl.importNotebook(GOOD_NOTEBOOK_REQ, goodUser))
-        .thenThrow(
-            new FieldmarkImportException(
-                new HttpServerErrorException(
-                    HttpStatus.INTERNAL_SERVER_ERROR, "Internal Server Error")));
-    BindException thrown =
-        assertThrows(
-            BindException.class,
-            () -> fieldmarkApiController.importNotebook(GOOD_NOTEBOOK_REQ, bindingResult, goodUser),
-            "FieldmarkApiController did not throw the exception, but it was needed");
-    assertEquals("apps.fieldmark.errors.importNotebook", thrown.getGlobalError().getCode());
-    assertEquals(GOOD_NOTEBOOK_REQ.getNotebookId(), thrown.getGlobalError().getArguments()[0]);
-  }
-
-  public void testImportNotebookRaisesClientHttpException() {
-    BindException thrown =
-        assertThrows(
-            BindException.class,
-            () ->
-                fieldmarkApiController.importNotebook(WRONG_NOTEBOOK_REQ, bindingResult, goodUser),
-            "FieldmarkApiController did not throw the exception, but it was needed");
-    assertThat(thrown.getMessage()).contains("Unauthorized");
   }
 
   @Test

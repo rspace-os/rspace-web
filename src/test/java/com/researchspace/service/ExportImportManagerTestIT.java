@@ -377,21 +377,6 @@ public class ExportImportManagerTestIT extends RealTransactionSpringTestBase {
   }
 
   @Test
-  public void testHTMLExportConfig() throws FileNotFoundException, Exception {
-    User user = createInitAndLoginAnyUser();
-    StructuredDocument doc = createBasicDocumentInRootFolderWithText(user, "any");
-    ArchiveExportConfig cfg = createDefaultArchiveConfig(user, tempExportFolder);
-    cfg.setArchiveType(ArchiveExportConfig.HTML);
-    Future<ArchiveResult> result =
-        exportImportMgr.asyncExportSelectionToArchive(
-            getSingleRecordExportSelection(doc.getId(), "NORMAL"),
-            cfg,
-            user,
-            new URI("http://www.google.com"),
-            standardPostExport);
-  }
-
-  @Test
   public void exportAndReimportGallerySelection() throws FileNotFoundException, Exception {
     User user = createInitAndLoginAnyUser();
     EcatImage imagae = addImageToGallery(user);

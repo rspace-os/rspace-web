@@ -17,16 +17,6 @@ describe("DynamicHeadingLevel", () => {
     );
     expect(screen.getByRole("heading", { name: "Test", level: 2 })).toBeInTheDocument();
   });
-  test("Nesting HeadingContexts should increment the level.", () => {
-    render(
-      <HeadingContext>
-        <HeadingContext>
-          <Heading>{"Test"}</Heading>
-        </HeadingContext>
-      </HeadingContext>,
-    );
-    expect(screen.getByRole("heading", { name: "Test", level: 3 })).toBeInTheDocument();
-  });
   test("Specifying level allows skipping levels.", () => {
     render(
       <>

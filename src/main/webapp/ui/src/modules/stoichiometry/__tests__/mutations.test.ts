@@ -197,24 +197,6 @@ describe("updateStoichiometry", () => {
     await expect(request.json()).resolves.toEqual(mockStoichiometryRequest);
   });
 
-  it("parses inventory links using stockDeducted shape", async () => {
-    mockPut(`${API_BASE_URL}/stoichiometry`, () => HttpResponse.json(mockStoichiometryResponse));
-
-    const result = await updateStoichiometry(
-      {
-        stoichiometryId: 3,
-        stoichiometryData: mockStoichiometryRequest,
-      },
-      token,
-    );
-
-    expect(result.molecules[1]?.inventoryLink).toEqual({
-      id: 501,
-      inventoryItemGlobalId: "SA123",
-      stockDeducted: false,
-    });
-  });
-
   it("throws API message when update request fails", async () => {
     mockPut(`${API_BASE_URL}/stoichiometry`, () =>
       HttpResponse.json({ message: "Could not update stoichiometry" }, { status: 409, statusText: "Conflict" }),

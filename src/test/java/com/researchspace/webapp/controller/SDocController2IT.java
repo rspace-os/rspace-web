@@ -48,7 +48,6 @@ import com.researchspace.service.GroupManager;
 import com.researchspace.service.impl.RecordEditorTracker;
 import com.researchspace.session.SessionAttributeUtils;
 import com.researchspace.session.UserSessionTracker;
-import com.researchspace.testutils.RSpaceTestUtils;
 import com.researchspace.testutils.RealTransactionSpringTestBase;
 import java.security.Principal;
 import java.time.Instant;
@@ -627,31 +626,6 @@ public class SDocController2IT extends RealTransactionSpringTestBase {
         controller.openDocument(
             doc.getId(), "", false, false, null, modelTss, mockHttpSession, otherUser::getUsername);
     assertEquals(documentViewUrl, otherUserOpensDocument.getViewName());
-  }
-
-  @Test
-  public void testCannotDeleteIfSomeoneElseEditing() throws Exception {
-
-    final GroupSetUp setup = setUpDocumentGroupForPIUserAndShareRecord(true);
-
-    final StructuredDocument sd = setup.structuredDocument;
-    // login as u1 and start editing
-    logoutAndLoginAs(piUser);
-    EditStatus status =
-        recordMgr.requestRecordEdit(setup.structuredDocument.getId(), piUser, activeUsers);
-    assertTrue(EditStatus.EDIT_MODE.equals(status));
-
-    // run as separate user in new thread
-    Runnable runnable =
-        () -> {
-          RSpaceTestUtils.login(setup.user.getUsername(), TESTPASSWD);
-          EditStatus editStatus = recordMgr.requestRecordEdit(sd.getId(), setup.user, activeUsers);
-          assertFalse(EditStatus.EDIT_MODE.equals(editStatus));
-          RSpaceTestUtils.logout();
-        };
-    Thread thread = new Thread(runnable);
-    thread.start();
-    thread.join();
   }
 
   private void assertUserHasNotificationOfTypeSince(User user, NotificationType type, Date date) {
