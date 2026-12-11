@@ -764,6 +764,35 @@ describe("ShareDialog", () => {
       expect(body.permission).toEqual("READ");
     });
 
+    test("Changing a current share's location waits for the groups to load", async () => {
+      let resolveGroups: () => void = () => {};
+      mockAxios.onGet("/api/v1/groups").reply(
+        () =>
+          new Promise((resolve) => {
+            resolveGroups = () => resolve([200, groupsResponse]);
+          }),
+      );
+      const user = userEvent.setup();
+      render(<SharedWithAGroup />);
+
+      const dialog = await screen.findByRole("dialog", {
+        name: "common:shareDialog.titleSingle",
+      });
+      const table = await within(dialog).findByRole("table");
+      const changeLocation = within(table).getByRole("button", { name: "common:shareDialog.changeLocation" });
+      expect(changeLocation).toBeDisabled();
+
+      resolveGroups();
+      await waitFor(() => expect(changeLocation).toBeEnabled());
+      await user.click(changeLocation);
+
+      expect(
+        await screen.findByRole("dialog", {
+          name: "common:shareDialog.selectSharedFolderLocation",
+        }),
+      ).toBeVisible();
+    });
+
     test("When the user changes the folder location for a group share, it should make a POST request to move the document", async () => {
       const user = userEvent.setup();
       render(<SharedWithAGroup />);
