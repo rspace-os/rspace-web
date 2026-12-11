@@ -69,6 +69,18 @@ describe("Evicting full images from records", () => {
     expect(first.image).toBeNull();
   });
 
+  test("pinning a cached image again makes it the most recently used", async () => {
+    const a = await openSample(1, "/images/a", 40);
+    const b = await openSample(2, "/images/b", 40);
+    const shownB = b.image;
+    a.retainImage("image")();
+
+    await openSample(3, "/images/c", 40);
+
+    expect(urls.decodes(a.image)).toBe(true);
+    expect(urls.decodes(shownB)).toBe(false);
+  });
+
   test("a record no longer holding the evicted URL is left alone", async () => {
     const sample = await openSample(1, "/images/a");
     const shown = sample.image;

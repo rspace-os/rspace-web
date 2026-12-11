@@ -104,12 +104,17 @@ export default class ImageStore {
 
   /** Registers a holder on the entry for `blobUrl`; does nothing for other URLs, such as data URLs. */
   attachBlobUrl(blobUrl: string, holder: EvictableImageHolder, field: FullImageField): void {
-    for (const entry of this.entries.values()) {
-      if (entry.blobUrl === blobUrl) {
-        this.attach(entry, holder, field);
-        return;
-      }
-    }
+    const found = this.findByBlobUrl(blobUrl);
+    if (found) this.attach(found[1], holder, field);
+  }
+
+  /** Marks the entry for `blobUrl` as the most recently used; does nothing for other URLs. */
+  touch(blobUrl: string): void {
+    const found = this.findByBlobUrl(blobUrl);
+    if (!found) return;
+    const [url, entry] = found;
+    this.entries.delete(url);
+    this.entries.set(url, entry);
   }
 
   /** Evicts the oldest evictable full images until they fit, or none is evictable. */
@@ -122,11 +127,11 @@ export default class ImageStore {
       if (entry.permanent || entry.leases > 0) continue;
       const holders = this.pruneHolders(entry);
       if (holders.some(({ holder, field }) => !holder.canEvictImage(field, entry.blobUrl))) continue;
-      for (const { holder, field } of holders) holder.releaseEvictedImage(field, entry.blobUrl);
-      if (this.entries.get(url) !== entry) continue;
+      // Removed before holders are told, so a request they make in reaction downloads afresh.
       this.entries.delete(url);
-      URL.revokeObjectURL(entry.blobUrl);
       this.evictableBytes -= entry.bytes;
+      for (const { holder, field } of holders) holder.releaseEvictedImage(field, entry.blobUrl);
+      URL.revokeObjectURL(entry.blobUrl);
     }
   }
 
@@ -158,6 +163,13 @@ export default class ImageStore {
       this.pendingLeases.delete(url);
       this.pendingPermanent.delete(url);
     }
+  }
+
+  private findByBlobUrl(blobUrl: string): [URLType, Entry] | undefined {
+    for (const [url, entry] of this.entries) {
+      if (entry.blobUrl === blobUrl) return [url, entry];
+    }
+    return undefined;
   }
 
   private makePermanent(entry: Entry): void {

@@ -10,7 +10,7 @@ import Card from "../Card";
 
 vi.mock("../../../../stores/stores/getRootStore", () => ({
   default: () => ({
-    imageStore: { trim: () => {} },
+    imageStore: { trim: () => {}, touch: () => {} },
     searchStore: {
       search: {
         alwaysFilterOut: () => false,
