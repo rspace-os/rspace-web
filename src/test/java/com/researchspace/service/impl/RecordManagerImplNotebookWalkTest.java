@@ -102,6 +102,27 @@ class RecordManagerImplNotebookWalkTest {
   }
 
   @Test
+  void historyCollectsReadableEntriesInOrderAcrossWindows() {
+    Set<Integer> unreadable = Set.of(48, 49, 50, 51, 52);
+    notebookWithEntries(120, unreadable);
+
+    List<Record> history = recordManager.getLoadableNotebookEntries(user, NOTEBOOK_ID);
+
+    List<Record> expected = new ArrayList<>();
+    for (int i = 0; i < 120; i++) {
+      if (!unreadable.contains(i)) {
+        expected.add(rows.get(ids.get(i)));
+      }
+    }
+    assertEquals(expected, history);
+    ArgumentCaptor<List<Long>> windows = ArgumentCaptor.captor();
+    verify(recordDao, times(3)).getRecordsByIdsInOrder(windows.capture());
+    assertEquals(
+        List.of(ids.subList(0, 50), ids.subList(50, 100), ids.subList(100, 120)),
+        windows.getAllValues());
+  }
+
+  @Test
   void walkSkipsMissingRowAndKeepsAllIdIndex() {
     notebookWithEntries(3, Set.of());
     // the first row was deleted after the id query
