@@ -19,9 +19,9 @@ import org.hibernate.Session;
  * adminViewDocsEnabled} flag and the user-level {@code RECORD:READ:property_owner=...} permission.
  *
  * <p>Strictly subtractive: each stored owner-read permission keeps only the usernames the user may
- * still read as a view-all Lab Admin, that is, members of a group where they are still a Lab Admin
- * with view-all (the rule {@code GroupManagerImpl} uses when revoking). A permission with no names
- * left is dropped. Nothing is added or merged. Users whose permissions need no change are not
+ * still read as a view-all Lab Admin, that is, non-PI members of a group where they are still a Lab
+ * Admin with view-all (the rule {@code GroupManagerImpl} uses when revoking). A permission with no
+ * names left is dropped. Nothing is added or merged. Users whose permissions need no change are not
  * written. Irreversible.
  */
 public class RemoveStaleLabAdminViewAll_RSDEV1408 extends AbstractCustomLiquibaseUpdater {
@@ -97,7 +97,10 @@ public class RemoveStaleLabAdminViewAll_RSDEV1408 extends AbstractCustomLiquibas
     logger.info(getConfirmationMessage());
   }
 
-  /** Usernames of members of groups where this user is still a view-all Lab Admin. */
+  /**
+   * Usernames of non-PI members of groups where this user is still a view-all Lab Admin: view-all
+   * never covers a PI's work.
+   */
   private Set<String> viewAllReadableUsernames(Session session, Long userId) {
     return new HashSet<>(
         session
@@ -106,10 +109,12 @@ public class RemoveStaleLabAdminViewAll_RSDEV1408 extends AbstractCustomLiquibas
                     + " join UserGroup mg on mg.group_id = admin.group_id"
                     + " join User m on m.id = mg.user_id"
                     + " where admin.user_id = :id and admin.roleInGroup = :labAdmin"
-                    + " and admin.adminViewDocsEnabled = 1 and m.id <> :id",
+                    + " and admin.adminViewDocsEnabled = 1 and m.id <> :id"
+                    + " and mg.roleInGroup <> :pi",
                 String.class)
             .setParameter("id", userId)
             .setParameter("labAdmin", RoleInGroup.RS_LAB_ADMIN.ordinal())
+            .setParameter("pi", RoleInGroup.PI.ordinal())
             .list());
   }
 
