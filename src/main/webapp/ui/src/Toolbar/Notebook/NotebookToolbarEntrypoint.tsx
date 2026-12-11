@@ -2,8 +2,12 @@ import Skeleton from "@mui/material/Skeleton";
 import { createRoot, type Root } from "react-dom/client";
 import { onDomReady } from "@/util/domReady";
 import I18nRoot from "../../modules/common/i18n/I18nRoot";
+import { toolbarReady } from "../toolbarReady";
 import type { ToolbarUpdate } from "../types";
 import NotebookToolbar, { type NotebookToolbarProps } from "./Toolbar";
+
+// CreateMenu renders NewFolder and NewNotebook, which use the workspace namespace.
+const NAMESPACES = ["workspace", "common"] as const;
 
 let rootNode: Root | null = null;
 let domContainer: HTMLElement | null = null;
@@ -44,7 +48,7 @@ window.renderToolbar = (newProps?: ToolbarUpdate) => {
   };
   rootNode.render(
     // content() uses i18n.t() directly, not the hook, so I18nRoot must gate this whole render or labels freeze as raw keys.
-    <I18nRoot namespaces={["common"]} fallback={<Skeleton variant="rectangular" height={64} />}>
+    <I18nRoot namespaces={NAMESPACES} fallback={<Skeleton variant="rectangular" height={64} />}>
       <NotebookToolbar domContainer={domContainer} {...prevProps} />
     </I18nRoot>,
   );
@@ -57,4 +61,4 @@ window.renderToolbar = (newProps?: ToolbarUpdate) => {
  */
 onDomReady(() => {
   window.renderToolbar();
-});
+}, toolbarReady(NAMESPACES));
