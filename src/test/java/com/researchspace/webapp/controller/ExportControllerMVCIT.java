@@ -9,6 +9,7 @@ import static com.researchspace.webapp.controller.ExportControllerTest.createExp
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.http.MediaType.APPLICATION_JSON;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -18,6 +19,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.researchspace.Constants;
 import com.researchspace.core.util.ISearchResults;
@@ -56,6 +58,7 @@ import org.apache.commons.io.FileUtils;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.web.servlet.MvcResult;
 
 public class ExportControllerMVCIT extends MVCTestBase {
@@ -456,13 +459,44 @@ public class ExportControllerMVCIT extends MVCTestBase {
 
       File inside = importFolder.resolve("v1-35.zip").toFile();
       FileUtils.copyFile(realFile, inside);
+      MockHttpSession session = new MockHttpSession();
       mockMvc
           .perform(
               post(SERVER_IMPORT_URL)
+                  .session(session)
                   .principal(anyUser::getUsername)
                   .param(SERVER_PATH, inside.getAbsolutePath()))
           .andExpect(flash().attributeCount(0))
           .andExpect(redirectedUrl("/import/archiveImportReport"));
+
+      // the report read back from the session keeps every RecordInformation property
+      MvcResult latest =
+          mockMvc
+              .perform(
+                  get("/export/ajax/latestImportResults")
+                      .session(session)
+                      .principal(anyUser::getUsername))
+              .andExpect(status().isOk())
+              .andExpect(jsonPath("$.successful").value(true))
+              .andReturn();
+      JsonNode row =
+          new ObjectMapper()
+              .readTree(latest.getResponse().getContentAsString(StandardCharsets.UTF_8))
+              .at("/recordInfo/0");
+      assertThat(row.fieldNames())
+          .toIterable()
+          .contains(
+              "id",
+              "version",
+              "type",
+              "ownerUsername",
+              "creationDate",
+              "fromImport",
+              "originalOwnerUsernamePreImport",
+              "creationDateWithClientTimezoneOffset",
+              "modificationDateWithClientTimezoneOffset");
+      assertTrue(row.get("fromImport").asBoolean());
+      assertThat(row.at("/oid/idString").asText()).startsWith("SD");
     } finally {
       propertyHolder.setImportArchiveFromServerEnabled(Boolean.toString(wasEnabled));
       propertyHolder.setImportArchiveFromServerFolder(previousFolder);

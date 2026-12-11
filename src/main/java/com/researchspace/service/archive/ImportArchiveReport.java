@@ -236,6 +236,34 @@ public class ImportArchiveReport implements Serializable {
   }
 
   /**
+   * Snapshot for the HTTP session; holds no entities. Its JSON equals this report's JSON.
+   *
+   * @return a serializable summary including one {@link RecordInformation} row per imported record
+   */
+  public ImportArchiveReportSummary toSummary() {
+    return new ImportArchiveReportSummary(this, validationRows(), getRecordInfo());
+  }
+
+  /**
+   * Snapshot for the HTTP session; holds no entities. Same as {@link #toSummary()} but with no
+   * record rows, for when those rows cannot be built.
+   *
+   * @return a serializable summary with an empty record list
+   */
+  public ImportArchiveReportSummary toSummaryWithoutRecords() {
+    return new ImportArchiveReportSummary(this, validationRows(), List.of());
+  }
+
+  private List<ImportArchiveReportSummary.ValidationRow> validationRows() {
+    return results.stream()
+        .map(
+            r ->
+                new ImportArchiveReportSummary.ValidationRow(
+                    r.getRule(), r.getPassed(), r.getDescription()))
+        .toList();
+  }
+
+  /**
    * Sets a validation result, while {@link #isValidationComplete()} == <code>false</code>
    *
    * @param rule

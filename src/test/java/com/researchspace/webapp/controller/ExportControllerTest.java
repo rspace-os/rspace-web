@@ -1,10 +1,13 @@
 package com.researchspace.webapp.controller;
 
 import static com.researchspace.core.util.TransformerUtils.toList;
+import static com.researchspace.session.SessionAttributeUtils.LATEST_IMPORT_REPORT;
 import static com.researchspace.testutils.SystemPropertyTestFactory.createAnyAppWithConfigElements;
 import static org.apache.commons.lang3.RandomStringUtils.randomAlphabetic;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeFalse;
@@ -58,6 +61,7 @@ import com.researchspace.service.UserManager;
 import com.researchspace.service.archive.ExportImport;
 import com.researchspace.service.archive.IExportUtils;
 import com.researchspace.service.archive.ImportArchiveReport;
+import com.researchspace.service.archive.ImportArchiveReportSummary;
 import com.researchspace.service.archive.ImportStrategy;
 import com.researchspace.service.archive.PostArchiveCompletion;
 import com.researchspace.service.dmp.PlanReferenceResolver;
@@ -307,6 +311,10 @@ public class ExportControllerTest {
   }
 
   private void setUpImportSuccessFile() throws Exception {
+    setUpImportSuccessFile(new ImportArchiveReport());
+  }
+
+  private void setUpImportSuccessFile(ImportArchiveReport report) throws Exception {
     any_bytes = new byte[] {0, 1, 2};
     oKfile = createOKMultipartFile(any_bytes);
     redirectAttributesMap = new RedirectAttributesModelMap();
@@ -317,7 +325,7 @@ public class ExportControllerTest {
             Mockito.any(ArchivalImportConfig.class),
             Mockito.any(ProgressMonitor.class),
             Mockito.any(ImportStrategy.class)))
-        .thenReturn(new ImportArchiveReport());
+        .thenReturn(report);
   }
 
   @Test
@@ -329,6 +337,45 @@ public class ExportControllerTest {
         exportController.importArchive(oKfile, session, redirectAttributesMap, principal),
         "Success redirect not sent");
     verify(ontologyDocManager).updateImportedOntologiesWithCorrectForm("user1a");
+    assertInstanceOf(ImportArchiveReportSummary.class, session.getAttribute(LATEST_IMPORT_REPORT));
+  }
+
+  @Test
+  public void summaryFailureStillShowsReport() throws Exception {
+    ImportArchiveReport report = Mockito.spy(new ImportArchiveReport());
+    doThrow(new IllegalStateException("lazy load failed")).when(report).toSummary();
+    setUpImportSuccessFile(report);
+
+    assertEquals(
+        "redirect:/import/archiveImportReport",
+        exportController.importArchive(oKfile, session, redirectAttributesMap, principal));
+    ImportArchiveReportSummary stored =
+        assertInstanceOf(
+            ImportArchiveReportSummary.class, session.getAttribute(LATEST_IMPORT_REPORT));
+    assertTrue(stored.getRecordInfo().isEmpty());
+  }
+
+  @Test
+  public void legacyReportConvertedOnRead() {
+    ImportArchiveReport legacy = new ImportArchiveReport();
+    legacy.getErrorList().addErrorMsg("legacy error");
+    session.setAttribute(LATEST_IMPORT_REPORT, legacy);
+
+    ImportArchiveReportSummary returned = exportController.getLatestImportReport(session);
+
+    assertEquals(List.of("legacy error"), returned.getErrorList().getErrorMessages());
+    assertSame(returned, session.getAttribute(LATEST_IMPORT_REPORT));
+  }
+
+  @Test
+  public void newerImportNotOverwritten() {
+    ImportArchiveReport legacy = new ImportArchiveReport();
+    ImportArchiveReportSummary newer = new ImportArchiveReport().toSummary();
+    session.setAttribute(LATEST_IMPORT_REPORT, newer);
+
+    exportController.replaceIfUnchanged(session, legacy, legacy.toSummary());
+
+    assertSame(newer, session.getAttribute(LATEST_IMPORT_REPORT));
   }
 
   @Test
