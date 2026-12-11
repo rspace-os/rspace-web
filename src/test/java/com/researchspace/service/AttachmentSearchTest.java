@@ -182,9 +182,54 @@ public class AttachmentSearchTest extends SearchSpringTestBase {
         .containsExactlyInAnyOrder(target.getId(), matching.getId(), unrelated.getId());
   }
 
+  @Test
+  public void advancedAndSearchFiltersFilesBeforePaginating() throws Exception {
+    setupRandomPIUser();
+    logoutAndLoginAs(user);
+    saveNeedleFile("RSDEV1470Aa.txt");
+    saveNeedleFile("RSDEV1470Ab.txt");
+    EcatDocumentFile matching = saveNeedleFile("RSDEV1470Match.txt");
+    flushToSearchIndices();
+
+    WorkspaceListingConfig config =
+        createAdvSearchCfg(
+            new String[] {NAME_SEARCH_OPTION, FULL_TEXT_SEARCH_OPTION},
+            new String[] {"RSDEV1470Match*", "rsdev1470needle"},
+            SearchOperator.AND);
+    config.getPgCrit().setResultsPerPage(2);
+    config.getPgCrit().setOrderBy("name");
+    config.getPgCrit().setSortOrder(SortOrder.ASC);
+    ISearchResults<BaseRecord> results = searchMgr.searchWorkspaceRecords(config, user);
+    assertThat(results.getResults())
+        .extracting(BaseRecord::getId)
+        .containsExactly(matching.getId());
+    assertEquals(1, results.getTotalHits().intValue());
+  }
+
+  @Test
+  public void advancedAndSearchRequiresEveryTextConditionOnFiles() throws Exception {
+    setupRandomPIUser();
+    logoutAndLoginAs(user);
+    saveFile("RSDEV1470Sample.txt", "rsdev1470alpha");
+    EcatDocumentFile both = saveFile("RSDEV1470SampleBoth.txt", "rsdev1470alpha rsdev1470beta");
+    flushToSearchIndices();
+
+    WorkspaceListingConfig config =
+        createAdvSearchCfg(
+            new String[] {NAME_SEARCH_OPTION, FULL_TEXT_SEARCH_OPTION, FULL_TEXT_SEARCH_OPTION},
+            new String[] {"RSDEV1470Sample*", "rsdev1470alpha", "rsdev1470beta"},
+            SearchOperator.AND);
+    assertThat(searchMgr.searchWorkspaceRecords(config, user).getResults())
+        .extracting(BaseRecord::getId)
+        .containsExactly(both.getId());
+  }
+
   private EcatDocumentFile saveNeedleFile(String name) throws IOException {
-    try (InputStream content =
-        new ByteArrayInputStream("rsdev1470needle".getBytes(StandardCharsets.UTF_8))) {
+    return saveFile(name, "rsdev1470needle");
+  }
+
+  private EcatDocumentFile saveFile(String name, String text) throws IOException {
+    try (InputStream content = new ByteArrayInputStream(text.getBytes(StandardCharsets.UTF_8))) {
       return (EcatDocumentFile)
           recordMgr.save(mediaMgr.saveNewDocument(name, content, user, null, null), user);
     }
