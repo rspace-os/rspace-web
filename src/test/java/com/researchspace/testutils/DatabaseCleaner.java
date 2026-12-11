@@ -7,23 +7,31 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import javax.sql.DataSource;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.DataSourceTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /** Tidies up after transactional tests */
 public class DatabaseCleaner {
 
-  private static final Map<Class<?>, JdbcTemplate> jdbcTemplates = new ConcurrentHashMap<>();
+  private static final Map<Class<?>, DataSource> dataSources = new ConcurrentHashMap<>();
 
   public static void register(Class<?> testClass, DataSource dataSource) {
-    jdbcTemplates.put(testClass, new JdbcTemplate(dataSource));
+    dataSources.put(testClass, dataSource);
   }
 
-  /** Manually deletes records and folders from tables. */
+  /** Manually deletes records and folders from tables, in one committed transaction. */
   public static void cleanUp(Class<?> testClass) {
-    JdbcTemplate jdbcTemplate = jdbcTemplates.remove(testClass);
-    if (jdbcTemplate == null) {
+    DataSource dataSource = dataSources.remove(testClass);
+    if (dataSource == null) {
       // Context failures can prevent @BeforeEach from registering the class.
       return;
     }
+    // pooled connections do not autocommit
+    new TransactionTemplate(new DataSourceTransactionManager(dataSource))
+        .executeWithoutResult(status -> deleteAll(new JdbcTemplate(dataSource)));
+  }
+
+  private static void deleteAll(JdbcTemplate jdbcTemplate) {
     // delete from Batch tables
     deleteFromBatchTables(jdbcTemplate);
     // remove FK relationships so that items can be deleted from DB

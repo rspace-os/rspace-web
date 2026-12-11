@@ -19,7 +19,6 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.jdbc.core.JdbcTemplate;
 
 /**
  * End-to-end Envers test for {@link LinkTargetSnapshotResolverImpl}, exercising real audit data:
@@ -108,7 +107,7 @@ public class LinkTargetSnapshotResolverIT extends RealTransactionSpringTestBase 
   public void reportsLiveReadableTargetWhoseAuditRowsWerePurgedAsReadable() throws Exception {
     User user = createInitAndLoginAnyUser();
     ApiSampleWithFullSubSamples sample = createBasicSampleForUser(user);
-    new JdbcTemplate(dataSource).update("DELETE FROM Sample_AUD WHERE id = ?", sample.getId());
+    jdbcUpdateInTransaction("DELETE FROM Sample_AUD WHERE id = ?", sample.getId());
 
     // see resolvesLatestSnapshotFromNewestRevision: resolveSummary needs an active transaction
     ApiInventoryLinkTargetSummary summary =
@@ -134,7 +133,7 @@ public class LinkTargetSnapshotResolverIT extends RealTransactionSpringTestBase 
     User user = createInitAndLoginAnyUser();
     ApiSampleWithFullSubSamples sample = createBasicSampleForUser(user);
     sampleApiMgr.markSampleAsDeleted(sample.getId(), false, user);
-    new JdbcTemplate(dataSource).update("DELETE FROM Sample_AUD WHERE id = ?", sample.getId());
+    jdbcUpdateInTransaction("DELETE FROM Sample_AUD WHERE id = ?", sample.getId());
 
     // see resolvesLatestSnapshotFromNewestRevision: resolveSummary needs an active transaction
     ApiInventoryLinkTargetSummary summary =

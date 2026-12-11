@@ -1197,6 +1197,14 @@ public class RealTransactionSpringTestBase extends BaseManagerTestCaseBase
   }
 
   /**
+   * Runs one SQL write through JDBC and commits it. Pooled connections do not autocommit, so a bare
+   * JdbcTemplate write outside a transaction is rolled back when its connection returns.
+   */
+  protected int jdbcUpdateInTransaction(String sql, Object... args) throws Exception {
+    return doInTransaction(() -> new JdbcTemplate(dataSource).update(sql, args));
+  }
+
+  /**
    * Convenience method which opens a transaction, invokes the supplied code, and commits the
    * transaction
    *
