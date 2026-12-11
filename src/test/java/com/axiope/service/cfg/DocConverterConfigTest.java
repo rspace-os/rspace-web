@@ -9,13 +9,18 @@ import com.researchspace.document.importer.ExternalFileImporter;
 import com.researchspace.document.importer.MSWordImporter;
 import com.researchspace.document.importer.RSpaceDocumentCreator;
 import com.researchspace.documentconversion.spi.CompositeDocumentConvertor;
+import com.researchspace.documentconversion.spi.ConversionResult;
+import com.researchspace.documentconversion.spi.ConvertibleFile;
 import com.researchspace.documentconversion.spi.DocumentConversionService;
 import com.researchspace.service.FolderManager;
 import com.researchspace.service.LicenseService;
 import com.researchspace.service.impl.DummyConversionService;
 import com.researchspace.service.impl.license.NoCheckLicenseService;
 import com.researchspace.testutils.WithSpringContext;
+import java.io.File;
+import java.io.IOException;
 import java.util.List;
+import java.util.zip.ZipFile;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mock;
@@ -202,19 +207,23 @@ public class DocConverterConfigTest {
       properties = {
         "aspose.use.dummy.converter=true",
         "sample.pdf=src/test/resources/exampleDoc.pdf",
-        "sample.png=src/test/resources/Picture1.png",
-        "sample.doc=src/test/resources/TestResources/MSattachment.doc"
+        "sample.png=src/test/resources/Picture1.png"
       })
   public class DummyConverterReturnsSampleFiles extends TestBase {
     @Test
-    public void testDummyConfig() {
+    public void testDummyConfig() throws IOException {
       List<DocumentConversionService> delegates = getConverterList();
       assertThat(delegates).hasSize(2);
       DocumentConversionService dummy = delegates.get(1);
       assertInstanceOf(DummyConversionService.class, dummy);
       assertTrue(dummy.convert(null, "html").isSuccessful());
       assertTrue(dummy.convert(null, "png").isSuccessful());
-      assertTrue(dummy.convert(null, "doc").isSuccessful());
+      assertTrue(dummy.supportsConversion(new ConvertibleFile(new File("export.html")), "docx"));
+      ConversionResult docx = dummy.convert(null, "docx");
+      assertTrue(docx.isSuccessful());
+      try (ZipFile zip = new ZipFile(docx.getConverted())) {
+        assertNotNull(zip.getEntry("word/document.xml"));
+      }
     }
   }
 

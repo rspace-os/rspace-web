@@ -1,12 +1,15 @@
 package com.researchspace.webapp.controller;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.researchspace.core.testutil.JakartaValidatorTest;
+import com.researchspace.core.util.ResponseUtil;
+import com.researchspace.documentconversion.ext.DocumentConversionError;
 import com.researchspace.documentconversion.spi.ConversionResult;
 import com.researchspace.documentconversion.spi.DocumentConversionService;
 import com.researchspace.files.service.FileStore;
@@ -90,6 +93,41 @@ public class ImageControllerTest extends JakartaValidatorTest {
     final int ATTACH_FILE_LENGTH = 506;
     assertThat(resp.getBody()).hasSize(ATTACH_FILE_LENGTH);
     verify(recordMgr).save(doc, anyUser);
+  }
+
+  @Test
+  public void busyConverterKeepsTheThumbnailAttemptAndCachesTheIconBriefly() throws IOException {
+    EcatDocumentFile doc = thumbnailFailingWith(DocumentConversionError.SERVICE_BUSY);
+
+    ResponseEntity<byte[]> resp = imgController.getDocThumbnail(doc.getId(), null);
+
+    assertEquals(1, doc.getNumThumbnailConversionAttemptsMade());
+    verify(recordMgr, never()).save(doc, anyUser);
+    assertEquals(
+        "max-age=" + ImageController.RETRYABLE_THUMBNAIL_CACHE_SECONDS,
+        resp.getHeaders().getFirst(ResponseUtil.CACHE_CONTROL_HDR));
+  }
+
+  @Test
+  public void invalidDocumentUsesAThumbnailAttemptAndCachesTheIcon() throws IOException {
+    EcatDocumentFile doc = thumbnailFailingWith(DocumentConversionError.INPUT_INVALID);
+
+    ResponseEntity<byte[]> resp = imgController.getDocThumbnail(doc.getId(), null);
+
+    assertEquals(2, doc.getNumThumbnailConversionAttemptsMade());
+    verify(recordMgr).save(doc, anyUser);
+    assertEquals(
+        "max-age=" + ResponseUtil.YEAR, resp.getHeaders().getFirst(ResponseUtil.CACHE_CONTROL_HDR));
+  }
+
+  private EcatDocumentFile thumbnailFailingWith(DocumentConversionError error) throws IOException {
+    EcatDocumentFile doc = setUpThumbnailMocks();
+    doc.setNumThumbnailConversionAttemptsMade((byte) 1);
+    when(docConverter.supportsConversion(doc, "png")).thenReturn(true);
+    when(docConverter.convert(Mockito.eq(doc), Mockito.eq("png"), Mockito.any(File.class)))
+        .thenReturn(new ConversionResult(error.code()));
+    when(mediaFactory.getFileSuffixIcon(doc.getFileName())).thenReturn(new byte[] {1});
+    return doc;
   }
 
   @Test
