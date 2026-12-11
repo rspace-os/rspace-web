@@ -461,7 +461,12 @@ public class GroupManagerImpl implements GroupManager {
     if (pgCrit.getSearchCriteria() == null) {
       pgCrit.setSearchCriteria(new GroupSearchCriteria());
     }
+    GroupSearchCriteria filter = (GroupSearchCriteria) pgCrit.getSearchCriteria();
     boolean isAdmin = subject.hasRole(Role.ADMIN_ROLE);
+    if (isAdmin) {
+      // as in list(User, PaginationCriteria), the administered community replaces any preset one
+      filter.setCommunityId(null);
+    }
     GroupSort sort = GroupSort.fromRequest(pgCrit.getOrderBy());
     Long page = pgCrit.getPageNumber();
     boolean firstPage = page == null || page == 0;
@@ -472,7 +477,6 @@ public class GroupManagerImpl implements GroupManager {
     // A distinct projection cannot portably order by a column it does not select, and the
     // projection ignores paging, so other sorts and later pages use the paged listing. Community
     // admins get the same community as the projection: the one with the lowest id.
-    GroupSearchCriteria filter = (GroupSearchCriteria) pgCrit.getSearchCriteria();
     filter.setLoadCommunity(true);
     if (isAdmin) {
       Optional<Long> communityId =
