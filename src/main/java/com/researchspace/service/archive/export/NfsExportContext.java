@@ -98,7 +98,10 @@ public class NfsExportContext {
       return null;
     }
     User exporter = exportConfig.getExporter();
-    if (aclChecker != null && (exporter == null || !aclChecker.canRead(exporter, fileSystem))) {
+    // a disabled file system counts as not readable, as in the export plan's link scan
+    if (fileSystem.isDisabled()
+        || (aclChecker != null
+            && (exporter == null || !aclChecker.canRead(exporter, fileSystem)))) {
       errors.put(
           fileMapKey,
           messages.getMessage(
@@ -107,7 +110,8 @@ public class NfsExportContext {
           "skipping export of nfs element "
               + nfsTarget.getPath()
               + " as user has no read access to filesystem "
-              + fileSystemId);
+              + fileSystemId
+              + " or it is disabled");
       return null;
     }
 
