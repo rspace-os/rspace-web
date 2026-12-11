@@ -2,6 +2,7 @@ package com.researchspace.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -17,6 +18,7 @@ import com.researchspace.linkedelements.RichTextUpdater;
 import com.researchspace.model.ChemElementsFormat;
 import com.researchspace.model.EcatComment;
 import com.researchspace.model.EcatCommentItem;
+import com.researchspace.model.EcatImage;
 import com.researchspace.model.EcatImageAnnotation;
 import com.researchspace.model.RSChemElement;
 import com.researchspace.model.RSMath;
@@ -38,6 +40,9 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import org.apache.commons.io.IOUtils;
+import org.jsoup.Jsoup;
+import org.jsoup.nodes.Element;
+import org.jsoup.select.Elements;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -69,6 +74,99 @@ public class DocumentCopyManagerTestIT extends SpringTransactionalTest {
   @AfterEach
   public void tearDown() throws Exception {
     super.tearDown();
+  }
+
+  @Test
+  public void copyKeepsAnnotatedAndRawCopiesOfOneImageSeparate() throws Exception {
+    StructuredDocument document = createBasicDocumentInRootFolderWithText(user, "any");
+    EcatImageAnnotation original =
+        addAnnotatedAndRawCopiesOfImageToField(document.getFields().get(0), user);
+
+    StructuredDocument copy =
+        (StructuredDocument) documentCopyManager.copy(document, "copy", user, null).getUniqueCopy();
+
+    Field copiedField = copy.getFields().get(0);
+    List<EcatImageAnnotation> copiedAnnotations =
+        imageAnnotationDao.getAllImageAnnotationsFromField(copiedField.getId());
+    assertThat(copiedAnnotations).hasSize(1);
+    EcatImageAnnotation copiedAnnotation = copiedAnnotations.get(0);
+    assertNotEquals(original.getId(), copiedAnnotation.getId());
+    assertEquals(original.getAnnotations(), copiedAnnotation.getAnnotations());
+    Elements images = Jsoup.parse(copiedField.getFieldData()).select("img.imageDropped");
+    assertThat(images).hasSize(2);
+    assertEquals(copiedAnnotation.getId() + "", images.get(0).attr("data-id"));
+    assertEquals(images.get(0).id(), images.get(1).id());
+    assertFalse(images.get(1).hasAttr("data-id"));
+    assertThat(images.get(1).attr("src"))
+        .startsWith("/thumbnail/data")
+        .contains("sourceId=" + original.getImageId() + "&")
+        .contains("sourceParentId=" + copiedField.getId() + "&");
+  }
+
+  @Test
+  public void copiedLegacyLinkShowsTheCopyOfTheAnnotationItShowedBefore() throws Exception {
+    StructuredDocument document = createBasicDocumentInRootFolderWithText(user, "any");
+    Field field = document.getFields().get(0);
+    EcatImage image = addImageToGallery(user);
+    EcatImageAnnotation older = importAnnotation(field, image, "older");
+    EcatImageAnnotation newer = importAnnotation(field, image, "newer");
+    String compositeId = field.getId() + "-" + image.getId();
+    // the newer annotation's explicit link comes first, so the parser lists it first
+    field.setFieldData(
+        updater.generateAnnotatedImageElement(newer, field.getId() + "")
+            + "<img id=\""
+            + compositeId
+            + "\" class=\"imageDropped\" src=\"/image/getImage/"
+            + compositeId
+            + "/1\" alt=\"image\" />");
+    recordMgr.save(document, user);
+
+    StructuredDocument copy =
+        (StructuredDocument) documentCopyManager.copy(document, "copy", user, null).getUniqueCopy();
+
+    Field copiedField = copy.getFields().get(0);
+    assertEquals(
+        older.getAnnotations(),
+        imageAnnotationDao
+            .getFromParentIdAndImageId(copiedField.getId(), image.getId())
+            .getAnnotations());
+    Elements images = Jsoup.parse(copiedField.getFieldData()).select("img.imageDropped");
+    assertEquals(
+        newer.getAnnotations(),
+        imageAnnotationDao.get(Long.valueOf(images.get(0).attr("data-id"))).getAnnotations());
+  }
+
+  private EcatImageAnnotation importAnnotation(Field field, EcatImage image, String drawing)
+      throws IOException {
+    return mediaMgr.importImageAnnotation(
+        getPngImageStream(),
+        getTestZwibblerAnnotationString(drawing),
+        field.getId(),
+        field.getStructuredDocument(),
+        image.getId());
+  }
+
+  @Test
+  public void copyCopiesAnAnnotationSharedByTwoLinksOnce() throws Exception {
+    StructuredDocument document = createBasicDocumentInRootFolderWithText(user, "any");
+    Field field = document.getFields().get(0);
+    EcatImageAnnotation annotation = importImageAnnotation(addImageToGallery(user), field);
+    String link = updater.generateAnnotatedImageElement(annotation, field.getId() + "");
+    field.setFieldData(link + link);
+    recordMgr.save(document, user);
+
+    StructuredDocument copy =
+        (StructuredDocument) documentCopyManager.copy(document, "copy", user, null).getUniqueCopy();
+
+    Field copiedField = copy.getFields().get(0);
+    List<EcatImageAnnotation> copiedAnnotations =
+        imageAnnotationDao.getAllImageAnnotationsFromField(copiedField.getId());
+    assertThat(copiedAnnotations).hasSize(1);
+    Elements images = Jsoup.parse(copiedField.getFieldData()).select("img.imageDropped");
+    assertThat(images).hasSize(2);
+    for (Element image : images) {
+      assertEquals(copiedAnnotations.get(0).getId() + "", image.attr("data-id"));
+    }
   }
 
   @Test

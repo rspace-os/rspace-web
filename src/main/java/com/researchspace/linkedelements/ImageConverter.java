@@ -49,8 +49,9 @@ class ImageConverter extends AbstractFieldElementConverter implements FieldEleme
   }
 
   /*
-   * method retrieves new-style annotations by their id, and old-style annotations by
-   * combination of parent and image id
+   * method retrieves new-style annotations by their id, and annotations of legacy
+   * /image/getImage/ links by combination of parent and image id. A raw Gallery thumbnail has no
+   * annotation.
    */
   EcatImageAnnotation getImageAnnotationFromElement(Element el) {
     EcatImageAnnotation annotation = null;
@@ -69,7 +70,7 @@ class ImageConverter extends AbstractFieldElementConverter implements FieldEleme
       } catch (NumberFormatException nfe) {
         log.warn("unparsable data-id: " + el.attr("data-id"));
       }
-    } else {
+    } else if (RichTextUpdater.isLegacyImageURL(el.attr("src"))) {
       long imageId = getElementIdFromComposition(el);
       long fieldId = getFieldIdFromComposition(el);
       annotation = getImageAnnotationByParentAndImageId(fieldId, imageId);

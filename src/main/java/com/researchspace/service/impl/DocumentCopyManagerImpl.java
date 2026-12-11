@@ -48,6 +48,7 @@ import java.io.IOException;
 import java.net.URISyntaxException;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -95,7 +96,16 @@ public class DocumentCopyManagerImpl implements DocumentCopyManager {
     Map<Long, Long> oldAnnoId2NewAnnoId = new HashMap<>();
     Map<Long, Long> oldSketchId2NewSketchId = new HashMap<>();
 
-    for (EcatImageAnnotation origAnn : imageAnns) {
+    // copy in ID order, so the copy of a field's oldest annotation for an image stays the oldest
+    // one, which is what a legacy /image/getImage/ link resolves to
+    List<EcatImageAnnotation> byId =
+        imageAnns.stream().sorted(Comparator.comparing(EcatImageAnnotation::getId)).toList();
+    for (EcatImageAnnotation origAnn : byId) {
+      // the parser lists an annotation once per link, and several links can share one
+      if (oldAnnoId2NewAnnoId.containsKey(origAnn.getId())
+          || oldSketchId2NewSketchId.containsKey(origAnn.getId())) {
+        continue;
+      }
       boolean permitted = canUserCopyElement(origAnn, user);
       if (permitted) {
         EcatImageAnnotation copyAnn = origAnn.shallowCopy();
