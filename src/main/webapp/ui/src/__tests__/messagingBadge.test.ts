@@ -43,19 +43,19 @@ const LISTS = [
   },
 ];
 
-describe("Messaging badges after paging", () => {
-  beforeAll(async () => {
-    loadScript("bower_components/jquery/dist/jquery.min.js");
-    legacy.$.fn.dialog = () => legacy.$;
-    legacy.RS = { msg: legacyMsg, webResultCache: { get: () => undefined, put: () => {}, clearAll: () => {} } };
-    legacy.createURL = (path) => path;
-    loadScript("tinymce/tinymce5109/dompurify.min.js");
-    loadScript("pages/messaging/notifications.js");
-    loadScript("pages/messaging/messages.js");
-    loadScript("pages/messaging/myrequests.js");
-    await new Promise<void>((ready) => legacy.$(() => ready()));
-  });
+beforeAll(async () => {
+  loadScript("bower_components/jquery/dist/jquery.min.js");
+  legacy.$.fn.dialog = () => legacy.$;
+  legacy.RS = { msg: legacyMsg, webResultCache: { get: () => undefined, put: () => {}, clearAll: () => {} } };
+  legacy.createURL = (path) => path;
+  loadScript("tinymce/tinymce5109/dompurify.min.js");
+  loadScript("pages/messaging/notifications.js");
+  loadScript("pages/messaging/messages.js");
+  loadScript("pages/messaging/myrequests.js");
+  await new Promise<void>((ready) => legacy.$(() => ready()));
+});
 
+describe("Messaging badges after paging", () => {
   it.each(LISTS)("shows the $name total of the page the user opens", async ({ list, link, path, badge }) => {
     server.use(
       http.get(`*${path}`, () =>
@@ -69,5 +69,36 @@ describe("Messaging badges after paging", () => {
     document.querySelector<HTMLElement>(`.${link}`)?.click();
 
     await waitFor(() => expect(document.getElementById(badge)).toHaveTextContent("10"));
+  });
+});
+
+describe("Messaging listings after a change", () => {
+  it("drops a notification listing that predates a delete", async () => {
+    let releaseSort: () => void = () => {};
+    const sortHeld = new Promise<void>((release) => {
+      releaseSort = release;
+    });
+    let sortAnswered = false;
+    const fragment = (total: number, text: string) =>
+      `<input type="hidden" class="messagingListing" data-listing-url="/dashboard/ajax/listNotifications" data-total="${total}" data-badge-id="notificationsBadge" /><p>${text}</p>`;
+    server.use(
+      http.get("*/dashboard/ajax/listNotifications", async () => {
+        await sortHeld;
+        sortAnswered = true;
+        return HttpResponse.text(fragment(11, "before delete"));
+      }),
+      http.post("*/dashboard/ajax/markAsRead", () => HttpResponse.text(fragment(1, "after delete"))),
+    );
+    document.body.innerHTML = `<span id="notificationsBadge">11</span><div class="notificationList"><a class="notifcnOrderBy" id="orderBy_creationTime">Date</a><a id="deleteAllOnPageLink">Delete all displayed</a></div>`;
+
+    document.querySelector<HTMLElement>(".notifcnOrderBy")?.click();
+    document.querySelector<HTMLElement>("#deleteAllOnPageLink")?.click();
+    await waitFor(() => expect(document.getElementById("notificationsBadge")).toHaveTextContent("1"));
+    releaseSort();
+    await waitFor(() => expect(sortAnswered).toBe(true));
+    await new Promise((settled) => setTimeout(settled, 50));
+
+    expect(document.getElementById("notificationsBadge")).toHaveTextContent("1");
+    expect(document.querySelector(".notificationList")).toHaveTextContent("after delete");
   });
 });
