@@ -166,7 +166,7 @@ public class ImageController extends BaseController {
    * the image.
    *
    * @param idComposed parentId-imageId
-   * @param unused - is just a timestamp to refresh the picture after adding annotations
+   * @param unused cache-busting timestamp, ignored
    * @param revision - an optional revision number
    * @return The image bytes
    * @throws IOException
@@ -195,11 +195,11 @@ public class ImageController extends BaseController {
   }
 
   /**
-   * This will retrieve bytes of annotation image. If the revision ID is set, it'll retrieve either
-   * the image annotation at that revision, or the original image.
+   * Serves an existing annotated image, see {@link EcatImageAnnotation}. If the revision ID is set,
+   * it'll retrieve either the image annotation at that revision, or the original image.
    *
    * @param id annotation id
-   * @param unused - is just a timestamp to refresh the picture after adding annotations
+   * @param unused cache-busting timestamp, ignored
    * @param revision - an optional revision number
    * @return The image annotation bytes
    * @throws IOException
@@ -343,12 +343,10 @@ public class ImageController extends BaseController {
   }
 
   /**
-   * @param sketchId
-   * @param unused - is just a timestamp, it is trick to refresh the picture on Firefox after adding
-   *     annotations
-   * @param revision
-   * @return
-   * @throws IOException
+   * Serves an existing sketch, see {@link EcatImageAnnotation}.
+   *
+   * @param unused cache-busting timestamp, ignored
+   * @param revision optional revision of the sketch to show
    */
   @GetMapping("/getImageSketch/{id}/{unused}")
   public ResponseEntity<byte[]> getImageSketch(
@@ -360,10 +358,9 @@ public class ImageController extends BaseController {
   }
 
   /**
-   * @param sketchId
-   * @param revision
-   * @return
-   * @throws IOException
+   * Serves an existing sketch, see {@link EcatImageAnnotation}.
+   *
+   * @param revision optional revision of the sketch to show
    */
   @GetMapping("/getImageSketch/{id}")
   public ResponseEntity<byte[]> getImageSketch(
