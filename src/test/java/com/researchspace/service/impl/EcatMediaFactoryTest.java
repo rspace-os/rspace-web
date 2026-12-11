@@ -34,6 +34,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
+import java.util.Random;
 import java.util.concurrent.Callable;
 import java.util.stream.Stream;
 import javax.imageio.IIOImage;
@@ -248,9 +249,9 @@ public class EcatMediaFactoryTest {
   }
 
   @Test
-  public void orientationFallbackMatchesOldRoutine(@TempDir Path tmp) throws Exception {
+  public void exifBeforeJfifMatchesOldRoutine(@TempDir Path tmp) throws Exception {
     File rotated = tmp.resolve("rotated.jpg").toFile();
-    Files.write(rotated.toPath(), jpegWithExifBeforeJfif(40, 20, 6));
+    Files.write(rotated.toPath(), jpegWithExif(40, 20, 6, false));
     // ImageIO cannot read this file's metadata, so Thumbnailator recovers the
     // orientation from the EXIF bytes it captured while streaming
     try (ImageInputStream iis = ImageIO.createImageInputStream(rotated)) {
@@ -262,6 +263,21 @@ public class EcatMediaFactoryTest {
     assertEquals(new Dimension(20, 40), oldDimensionRoutine(rotated));
 
     assertEquals(new Dimension(20, 40), impl.readDimension(rotated));
+  }
+
+  @Test
+  public void rotatedJpegSwapsAxesFromTheHeader(@TempDir Path tmp) throws Exception {
+    byte[] jpeg = jpegWithExif(40, 20, 6, true);
+    File rotated = tmp.resolve("rotated.jpg").toFile();
+    Files.write(rotated.toPath(), jpeg);
+    assertEquals(new Dimension(20, 40), oldDimensionRoutine(rotated));
+    assertEquals(new Dimension(20, 40), impl.readDimension(rotated));
+
+    // without pixels the decode fallback reports the unrotated 40 x 20
+    File headerOnly = tmp.resolve("headerOnly.jpg").toFile();
+    Files.write(headerOnly.toPath(), Arrays.copyOf(jpeg, indexOfFirstScan(jpeg)));
+    assertEquals(new Dimension(40, 20), oldDimensionRoutine(headerOnly));
+    assertEquals(new Dimension(20, 40), impl.readDimension(headerOnly));
   }
 
   @Test
@@ -298,6 +314,36 @@ public class EcatMediaFactoryTest {
   @Test
   public void tiffHeaderReadDoesNotDecodePixels(@TempDir Path tmp) throws Throwable {
     assertHeaderReadAllocatesLittle(tmp, "tiff");
+  }
+
+  @Test
+  public void progressiveJpegHeaderReadStopsAtTheFirstScan(@TempDir Path tmp) throws Throwable {
+    impl.readDimension(writeProgressiveNoiseJpeg(tmp.resolve("warmup.jpg").toFile(), 8));
+    File large = writeProgressiveNoiseJpeg(tmp.resolve("large.jpg").toFile(), 3000);
+    assertThat(large.length()).isGreaterThan(4L * 1024 * 1024);
+
+    Dimension[] read = new Dimension[1];
+    long allocated = allocatedBytes(() -> read[0] = impl.readDimension(large));
+
+    assertEquals(new Dimension(3000, 3000), read[0]);
+    assertThat(allocated).isLessThan(1024 * 1024);
+  }
+
+  private static File writeProgressiveNoiseJpeg(File file, int size) throws IOException {
+    BufferedImage image = new BufferedImage(size, size, BufferedImage.TYPE_BYTE_GRAY);
+    byte[] pixels = new byte[size * size];
+    new Random(1).nextBytes(pixels);
+    image.getRaster().setDataElements(0, 0, size, size, pixels);
+    ImageWriter writer = ImageIO.getImageWritersByFormatName("jpg").next();
+    ImageWriteParam param = writer.getDefaultWriteParam();
+    param.setProgressiveMode(ImageWriteParam.MODE_DEFAULT);
+    try (ImageOutputStream out = ImageIO.createImageOutputStream(file)) {
+      writer.setOutput(out);
+      writer.write(null, new IIOImage(image, null, null), param);
+    } finally {
+      writer.dispose();
+    }
+    return file;
   }
 
   private void assertHeaderReadAllocatesLittle(Path tmp, String format) throws Throwable {
@@ -346,8 +392,8 @@ public class EcatMediaFactoryTest {
     throw new IllegalArgumentException("no SOS marker");
   }
 
-  /** A JPEG whose EXIF APP1 segment precedes the JFIF APP0 segment. */
-  private static byte[] jpegWithExifBeforeJfif(int width, int height, int orientation)
+  /** A JPEG with an EXIF orientation segment just after the JFIF segment, or before it. */
+  private static byte[] jpegWithExif(int width, int height, int orientation, boolean afterJfif)
       throws IOException {
     ByteArrayOutputStream jpeg = new ByteArrayOutputStream();
     ImageIO.write(new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB), "jpg", jpeg);
@@ -362,9 +408,11 @@ public class EcatMediaFactoryTest {
     exif.write(new byte[] {0x01, 0x12, 0, 3, 0, 0, 0, 1, 0, (byte) orientation, 0, 0});
     exif.write(new byte[] {0, 0, 0, 0});
     ByteArrayOutputStream out = new ByteArrayOutputStream();
-    out.write(plain, 0, 2); // SOI
+    // SOI, then the JFIF APP0 segment and its length
+    int split = afterJfif ? 4 + (((plain[4] & 0xFF) << 8) | (plain[5] & 0xFF)) : 2;
+    out.write(plain, 0, split);
     out.write(exif.toByteArray());
-    out.write(plain, 2, plain.length - 2);
+    out.write(plain, split, plain.length - split);
     return out.toByteArray();
   }
 }

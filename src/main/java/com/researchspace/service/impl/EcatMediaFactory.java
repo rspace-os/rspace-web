@@ -30,10 +30,16 @@ import javax.imageio.ImageReader;
 import javax.imageio.spi.ImageReaderSpi;
 import javax.imageio.stream.ImageInputStream;
 import net.coobird.thumbnailator.Thumbnails;
-import net.coobird.thumbnailator.util.exif.ExifUtils;
 import net.coobird.thumbnailator.util.exif.Orientation;
 import org.apache.commons.imaging.ImageReadException;
 import org.apache.commons.imaging.Imaging;
+import org.apache.commons.imaging.common.bytesource.ByteSourceFile;
+import org.apache.commons.imaging.formats.jpeg.JpegImageParser;
+import org.apache.commons.imaging.formats.tiff.TiffDirectory;
+import org.apache.commons.imaging.formats.tiff.TiffField;
+import org.apache.commons.imaging.formats.tiff.TiffImageMetadata;
+import org.apache.commons.imaging.formats.tiff.constants.TiffDirectoryConstants;
+import org.apache.commons.imaging.formats.tiff.constants.TiffTagConstants;
 import org.apache.commons.io.IOUtils;
 import org.apache.commons.lang3.ArrayUtils;
 import org.apache.commons.lang3.Validate;
@@ -178,22 +184,27 @@ public class EcatMediaFactory implements IMediaFactory {
       ImageReader reader = readers.next();
       try {
         reader.setInput(iis);
-        boolean rotated = isRotatedByExifOrientation(reader);
+        boolean rotated = isRotatedByExifOrientation(reader, imageFile);
         int width = reader.getWidth(0);
         int height = reader.getHeight(0);
         return Optional.of(rotated ? new Dimension(height, width) : new Dimension(width, height));
       } finally {
         reader.dispose();
       }
-    } catch (IOException | RuntimeException e) {
-      // Thumbnailator recovers some orientations that ImageIO cannot read, so decode instead
+    } catch (IOException | ImageReadException | RuntimeException e) {
+      // let the full decode find the size and orientation, as before
       log.warn("Couldn't read the header of image {}, decoding it", imageFile.getName(), e);
       return Optional.empty();
     }
   }
 
-  /** Thumbnailator only applies EXIF orientation found in JPEG metadata. */
-  private boolean isRotatedByExifOrientation(ImageReader reader) throws IOException {
+  /**
+   * Thumbnailator only applies EXIF orientation found in JPEG metadata. Commons Imaging reads the
+   * EXIF segment and stops at the first scan, where ImageIO's metadata parse reads every scan of a
+   * progressive JPEG.
+   */
+  private boolean isRotatedByExifOrientation(ImageReader reader, File imageFile)
+      throws IOException, ImageReadException {
     ImageReaderSpi provider = reader.getOriginatingProvider();
     boolean jpegMetadata =
         provider != null
@@ -203,7 +214,12 @@ public class EcatMediaFactory implements IMediaFactory {
     if (!jpegMetadata) {
       return false;
     }
-    Orientation orientation = ExifUtils.getExifOrientation(reader, 0);
+    TiffImageMetadata exif =
+        new JpegImageParser().getExifMetadata(new ByteSourceFile(imageFile), null);
+    TiffDirectory ifd0 =
+        exif == null ? null : exif.findDirectory(TiffDirectoryConstants.DIRECTORY_TYPE_ROOT);
+    TiffField field = ifd0 == null ? null : ifd0.findField(TiffTagConstants.TIFF_TAG_ORIENTATION);
+    Orientation orientation = field == null ? null : Orientation.typeOf(field.getIntValue());
     return orientation == Orientation.LEFT_TOP
         || orientation == Orientation.RIGHT_TOP
         || orientation == Orientation.RIGHT_BOTTOM
