@@ -916,6 +916,81 @@ describe("Gallery", () => {
 
       const unparseablePage = { data: { items: { totalHits: 57, totalPages: 3, results: [{ id: "not a number" }] } } };
 
+      /**
+       * Serves the folder 20 rows to a page, as `rows` stands at each request,
+       * and calls `afterRequest` once each reply is built.
+       */
+      function mockChangingListing(rows: Array<number>, afterRequest: (pageNumber: number) => void) {
+        mockAxios.onGet("/gallery/getUploadedFiles").reply((config) => {
+          const pageNumber = Number((config.params as URLSearchParams).get("pageNumber"));
+          const reply = {
+            data: {
+              parentId: 123,
+              items: {
+                totalHits: rows.length,
+                totalPages: Math.ceil(rows.length / 20),
+                results: rows.slice(pageNumber * 20, pageNumber * 20 + 20).map(listedFile),
+              },
+            },
+          };
+          afterRequest(pageNumber);
+          return [200, reply];
+        });
+      }
+
+      test("a live link still finds the item when a row before it is deleted between pages", async () => {
+        mockLiveItem();
+        const rows = [...otherIds(100), 199, PINNED_ITEM_ID, ...otherIds(300)];
+        let deleted = false;
+        mockChangingListing(rows, (pageNumber) => {
+          if (pageNumber === 0 && !deleted) {
+            deleted = true;
+            rows.shift();
+          }
+        });
+
+        render(<GalleryStory urlSuffix={`/item/${PINNED_ITEM_ID}`} />);
+
+        expect(await screen.findByRole("gridcell", { name: /assay\.png/ })).toHaveAttribute("aria-selected", "true");
+        expect(requestedPages()).toEqual(["0", "1", "0"]);
+      });
+
+      test("a link gives up with the listing error when the folder keeps changing between pages", async () => {
+        mockLiveItem();
+        const rows = [...otherIds(100), ...otherIds(200), ...otherIds(300)];
+        mockChangingListing(rows, (pageNumber) => {
+          if (pageNumber === 0) rows.push(rows.length + 1000);
+        });
+        const restoreConsole = silenceConsole(["error"], ["gallery:errors.tryRefreshing"]);
+
+        render(<GalleryStory urlSuffix={`/item/${PINNED_ITEM_ID}`} />);
+
+        expect(await screen.findByText("gallery:listing.empty.errorLoadingFiles")).toBeVisible();
+        expect(requestedPages()).toEqual(["0", "1", "0", "1", "0", "1"]);
+        restoreConsole();
+      });
+
+      test("a later page that cannot be parsed raises one alert and shows the listing error", async () => {
+        mockLiveItem();
+        mockAxios
+          .onGet("/gallery/getUploadedFiles")
+          .reply((config) =>
+            (config.params as URLSearchParams).get("pageNumber") === "1"
+              ? [200, unparseablePage]
+              : [200, folderPage(3, otherIds(100))],
+          );
+        const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+
+        render(<GalleryStory urlSuffix={`/item/${PINNED_ITEM_ID}`} />);
+
+        expect(await screen.findByText("gallery:listing.empty.errorLoadingFiles")).toBeVisible();
+        expect(addAlert).toHaveBeenCalledTimes(1);
+        expect(addAlert).toHaveBeenCalledWith(
+          expect.objectContaining({ title: "gallery:listing.alerts.processFailed" }),
+        );
+        consoleError.mockRestore();
+      });
+
       test.each<[string, [number, unknown]]>([
         ["a page without the item", [200, folderPage(3, otherIds(200))]],
         ["a page that cannot be parsed", [200, unparseablePage]],
