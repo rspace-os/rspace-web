@@ -91,23 +91,29 @@ public abstract class AbstractArchiveExporter implements ArchiveExportServiceMan
       roCrate = RoCrateHandler.startProcessRoCrate(logicalFolders, folderTree, aconfig);
     }
     Set<String> igsnInventoryLinkedItems = new HashSet<>();
-    for (GlobalIdentifier rid : exportList.getRecordsToExport()) {
-      igsnInventoryLinkedItems.addAll(
-          exportRecord(
-                  aconfig,
-                  exportObjectGenerator,
-                  exportContext,
-                  archived,
-                  rid,
-                  folderTree,
-                  exportList,
-                  roCrate,
-                  logicalFolders)
-              .getIgsnInventoryLinkedItems());
-      aconfig.getProgressMonitor().worked(1);
-      log.debug(
-          "Export is {}% complete",
-          String.format("%.2f", aconfig.getProgressMonitor().getPercentComplete()));
+    try {
+      for (GlobalIdentifier rid : exportList.getRecordsToExport()) {
+        igsnInventoryLinkedItems.addAll(
+            exportRecord(
+                    aconfig,
+                    exportObjectGenerator,
+                    exportContext,
+                    archived,
+                    rid,
+                    folderTree,
+                    exportList,
+                    roCrate,
+                    logicalFolders)
+                .getIgsnInventoryLinkedItems());
+        aconfig.getProgressMonitor().worked(1);
+        log.debug(
+            "Export is {}% complete",
+            String.format("%.2f", aconfig.getProgressMonitor().getPercentComplete()));
+      }
+    } catch (RecordExportFailureException e) {
+      // no archive or checksum row is saved, so scheduled archive cleanup would never remove it
+      removeAssemblyFolder(exportContext.getArchiveAssmblyFlder(), e);
+      throw e;
     }
     preZip(manifest, exportList, aconfig, exportContext, archived);
     RoCrateHandler.finishProcessRoCrate(manifest, aconfig, exportContext, roCrate, archived);
@@ -157,7 +163,7 @@ public abstract class AbstractArchiveExporter implements ArchiveExportServiceMan
         Number revision = ar.getRevision(); // will be null for non-all-revision export
         String uniqueExportName = new ArchiveFileNameData(record, revision).toFileName();
         File recordFolder = new File(context.getArchiveAssmblyFlder(), uniqueExportName);
-        forceMkdir(recordFolder);
+        createRecordFolder(recordFolder);
         DataSetEntity.DataSetBuilder dsb = null;
         String datasetId = "./" + recordFolder.getName() + "/";
         if (roCrate != null) {
@@ -272,6 +278,23 @@ public abstract class AbstractArchiveExporter implements ArchiveExportServiceMan
             folderTree,
             exportList);
       }
+    }
+  }
+
+  private void removeAssemblyFolder(File assemblyFolder, RecordExportFailureException failure) {
+    try {
+      FileUtils.deleteDirectory(assemblyFolder);
+    } catch (IOException e) {
+      log.warn("Could not remove archive assembly folder {}", assemblyFolder, e);
+      failure.addSuppressed(e);
+    }
+  }
+
+  private void createRecordFolder(File recordFolder) {
+    try {
+      forceMkdir(recordFolder);
+    } catch (IOException e) {
+      throw new ExportFailureException("Could not create record folder " + recordFolder, e);
     }
   }
 
