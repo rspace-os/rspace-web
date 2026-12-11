@@ -61,6 +61,7 @@ function makeFakeImageStore() {
     has: (url: string): boolean => cache.has(url),
     isDownloading: (url: string): boolean => inFlight.has(url),
     trim: (): void => {},
+    touch: (): void => {},
     attachBlobUrl: (): void => {},
     networkRequests: (url: string): number => network.filter((u) => u === url).length,
     async resolve(url: string): Promise<void> {
@@ -128,7 +129,7 @@ export const postedBodies = (url: string): Array<{ newBase64Image?: string | nul
 
 type ImageStoreDouble = Pick<
   ImageStore,
-  "fetchImage" | "acquireImage" | "has" | "isDownloading" | "trim" | "attachBlobUrl"
+  "fetchImage" | "acquireImage" | "has" | "isDownloading" | "trim" | "touch" | "attachBlobUrl"
 >;
 
 export const mockRootStore = {

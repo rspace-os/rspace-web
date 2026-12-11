@@ -1695,6 +1695,8 @@ export default class InventoryBaseRecord
   /** Keeps the shown full image from being evicted until the returned function is called. */
   retainImage(name: FullImageName): () => void {
     this.imagePins[name] += 1;
+    const shown = this.imageField(name);
+    if (shown) getRootStore().imageStore.touch(shown);
     let released = false;
     return () => {
       if (released) return;

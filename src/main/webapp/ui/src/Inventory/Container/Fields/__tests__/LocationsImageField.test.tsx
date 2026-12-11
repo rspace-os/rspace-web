@@ -17,7 +17,7 @@ let storeImageFunction: (arg: { dataUrl: string; file: Blob; stillCurrent?: () =
 
 vi.mock("../../../../stores/stores/getRootStore", () => ({
   default: vi.fn(() => ({
-    imageStore: { trim: () => {} },
+    imageStore: { trim: () => {}, touch: () => {} },
     uiStore: {
       setPageNavigationConfirmation: vi.fn(),
       setDirty: vi.fn(),
