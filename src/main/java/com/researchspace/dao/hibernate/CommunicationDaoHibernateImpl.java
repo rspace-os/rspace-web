@@ -418,10 +418,13 @@ public class CommunicationDaoHibernateImpl extends GenericDaoHibernate<Communica
   private record IdPage(List<Long> pageOfIds, long total) {}
 
   /**
-   * Counts the distinct ids matching {@code fromWhere}, then fetches only the requested page of
-   * them, sorted as {@link #buildOrderBy} describes for {@code sortAlias}. The page query is
-   * skipped when the page starts past the last match, which also covers callers asking for every
-   * result with an {@code Integer.MAX_VALUE} page size or an out-of-range page number.
+   * Fetches the requested page of distinct ids matching {@code fromWhere}, sorted as {@link
+   * #buildOrderBy} describes for {@code sortAlias}, with the total number of matches. The sort
+   * aggregates each communication's target rows, so the database groups and sorts every match
+   * whatever the page; a {@code count(*) over ()} window on the page query returns the total from
+   * that same pass. A separate count query runs only when the page is empty but may not be the
+   * first, such as a page past the last match, a zero page size, or a page whose first index does
+   * not fit in an {@code int}.
    */
   private IdPage findPageOfIds(
       String idPath,
@@ -429,27 +432,31 @@ public class CommunicationDaoHibernateImpl extends GenericDaoHibernate<Communica
       String sortAlias,
       PaginationCriteria<?> pgCrit,
       Consumer<Query<?>> bindParameters) {
+    long pageSize = pgCrit.getResultsPerPage();
+    long pageNumber = pgCrit.getPageNumber();
+    if (pageSize > 0 && pageNumber <= Integer.MAX_VALUE / pageSize) {
+      String hql =
+          "select %s, count(*) over () %s group by %s".formatted(idPath, fromWhere, idPath)
+              + buildOrderBy(pgCrit, sortAlias, idPath);
+      Query<Object[]> pageQuery =
+          getSession()
+              .createQuery(hql, Object[].class)
+              .setFirstResult((int) (pageNumber * pageSize))
+              .setMaxResults(pgCrit.getResultsPerPage());
+      bindParameters.accept(pageQuery);
+      List<Object[]> rows = pageQuery.list();
+      if (!rows.isEmpty()) {
+        List<Long> ids = rows.stream().map(row -> (Long) row[0]).toList();
+        return new IdPage(ids, ((Number) rows.get(0)[1]).longValue());
+      }
+      if (pageNumber == 0) {
+        return new IdPage(Collections.emptyList(), 0);
+      }
+    }
     Query<Long> countQuery =
         getSession().createQuery("select count(distinct " + idPath + ") " + fromWhere, Long.class);
     bindParameters.accept(countQuery);
-    long total = countQuery.uniqueResult();
-
-    long pageSize = pgCrit.getResultsPerPage();
-    long pageCount = pageSize == 0 ? 0 : (total + pageSize - 1) / pageSize;
-    if (pgCrit.getPageNumber() >= pageCount) {
-      return new IdPage(Collections.emptyList(), total);
-    }
-    long firstResult = pgCrit.getPageNumber() * pageSize;
-    String hql =
-        "select %s %s group by %s".formatted(idPath, fromWhere, idPath)
-            + buildOrderBy(pgCrit, sortAlias, idPath);
-    Query<Long> pageQuery =
-        getSession()
-            .createQuery(hql, Long.class)
-            .setFirstResult((int) firstResult)
-            .setMaxResults(pgCrit.getResultsPerPage());
-    bindParameters.accept(pageQuery);
-    return new IdPage(pageQuery.list(), total);
+    return new IdPage(Collections.emptyList(), countQuery.uniqueResult());
   }
 
   /**

@@ -700,6 +700,11 @@ public class CommunicationDaoTest extends BaseDaoTestCase {
     assertCountsAndFetchesOnePage(
         () -> PaginationCriteria.createDefaultForClass(MessageOrRequest.class),
         pc -> dao.getSentRequests(fx.senderA(), pc));
+
+    User noComms = createAndSaveUserIfNotExists(getRandomAlphabeticString("noComms"));
+    ISearchResults<Notification> none = dao.getNewNotificationsForUser(noComms, getDefaultPgCrit());
+    assertThat(none.getResults()).isEmpty();
+    assertEquals(0, none.getTotalHits().intValue());
   }
 
   @Test
@@ -836,7 +841,8 @@ public class CommunicationDaoTest extends BaseDaoTestCase {
 
   /**
    * Runs one page-of-2 request with Hibernate statistics and asserts that the total comes from a
-   * count query and that no query returned more rows than the page holds.
+   * window on the page query, with no separate count query, and that no query returned more rows
+   * than the page holds.
    */
   private <P> void assertCountsAndFetchesOnePage(
       Supplier<PaginationCriteria<P>> pgCritFactory,
@@ -852,7 +858,9 @@ public class CommunicationDaoTest extends BaseDaoTestCase {
     try {
       assertThat(listing.apply(pc).getResults()).hasSize(pageSize);
       List<String> queries = List.of(stats.getQueries());
-      assertThat(queries).anyMatch(hql -> hql.toLowerCase().contains("count(distinct"));
+      assertThat(queries)
+          .anyMatch(hql -> hql.contains("count(*) over ()"))
+          .noneMatch(hql -> hql.contains("count(distinct"));
       for (String hql : queries) {
         assertThat(stats.getQueryStatistics(hql).getExecutionRowCount())
             .as(hql)
