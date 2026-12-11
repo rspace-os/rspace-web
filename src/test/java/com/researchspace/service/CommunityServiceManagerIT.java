@@ -8,8 +8,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.researchspace.Constants;
 import com.researchspace.core.util.TransformerUtils;
+import com.researchspace.dao.CommunityDao;
 import com.researchspace.model.Community;
 import com.researchspace.model.Group;
+import com.researchspace.model.GroupType;
 import com.researchspace.model.PaginationCriteria;
 import com.researchspace.model.RoleInGroup;
 import com.researchspace.model.User;
@@ -37,6 +39,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 public class CommunityServiceManagerIT extends RealTransactionSpringTestBase {
 
   private @Autowired SystemPropertyManager sysPropMgr;
+  private @Autowired CommunityDao communityDao;
 
   @BeforeEach
   public void setUp() throws Exception {
@@ -195,6 +198,34 @@ public class CommunityServiceManagerIT extends RealTransactionSpringTestBase {
       assertEquals(
           secondCommunityId, grpMgr.getGroup(second.get(60, TimeUnit.SECONDS)).getCommunityId());
     } finally {
+      pool.shutdownNow();
+    }
+  }
+
+  @Test
+  public void projectGroupCreationDoesNotWaitForTheCommunityMembershipLock() throws Exception {
+    User pi = createAndSaveUser(getRandomAlphabeticString("pi"), Constants.PI_ROLE);
+    initUsers(pi);
+
+    // as a long XML import does, a transaction holds the membership lock until it commits
+    ExecutorService pool = Executors.newSingleThreadExecutor();
+    TransactionStatus holder = openTransaction();
+    try {
+      communityDao.lockMembershipChanges();
+      Future<Long> creation =
+          pool.submit(
+              () ->
+                  new TransactionTemplate(getTxMger())
+                      .execute(
+                          tx -> {
+                            Group grp = new Group(getRandomAlphabeticString("prj"), pi);
+                            grp.setDisplayName(grp.getUniqueName());
+                            grp.setGroupType(GroupType.PROJECT_GROUP);
+                            return grpMgr.saveGroup(grp, pi).getId();
+                          }));
+      assertTrue(creation.get(10, TimeUnit.SECONDS) > 0);
+    } finally {
+      getTxMger().rollback(holder);
       pool.shutdownNow();
     }
   }
