@@ -589,7 +589,7 @@ public class StructuredDocumentController extends BaseController {
     model.addAttribute(
         "linkedDocumentNames",
         JacksonUtil.toJson(
-            recordManager.getCurrentNamesOfLinkedDocuments(structuredDocument, user)));
+            recordManager.getCurrentNamesOfLinkedDocuments(structuredDocument, user, false)));
 
     model.addAttribute("structuredDocument", structuredDocument);
     if (structuredDocument.getDocTag() != null) {

@@ -63,17 +63,22 @@ public interface RecordManager {
       List<Long> ids, User subject, PermissionType permissionType);
 
   /**
-   * Gets the current names of the documents that unversioned internal links in a document's text
-   * fields, saved or autosaved, point to, so that link labels saved before a target was renamed can
-   * be shown with its current name. Only documents the viewer can read, and that are neither
-   * temporary nor deleted, are included. Signed documents keep their saved link labels, so this
-   * returns an empty map for a signed source, and also for the anonymous guest user.
+   * Gets the current names of the documents that unversioned internal links in the text a view
+   * shows of a document point to, so that link labels saved before a target was renamed can be
+   * shown with its current name. A notebook entry shows autosaved text in place of saved text; the
+   * document page shows saved text, and autosaved text only to a viewer who can edit the source, so
+   * links found only in a draft are not revealed to other readers. Only documents the viewer can
+   * read, and that are neither temporary nor deleted, are included. Signed documents keep their
+   * saved link labels, so this returns an empty map for a signed source, and also for the anonymous
+   * guest user.
    *
    * @param source the document containing the links
    * @param viewer the user viewing the source document
+   * @param notebookEntry true for the notebook entry view, false for the document page
    * @return a map from target global ID (e.g. SD123) to its current name, never null
    */
-  Map<String, String> getCurrentNamesOfLinkedDocuments(StructuredDocument source, User viewer);
+  Map<String, String> getCurrentNamesOfLinkedDocuments(
+      StructuredDocument source, User viewer, boolean notebookEntry);
 
   /**
    * Checks whether there is a record with given id.
