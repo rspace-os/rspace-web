@@ -133,6 +133,10 @@ public class ImageUtils {
     return getBufferedImageFromUploadedFile(file, Path.of(System.getProperty("java.io.tmpdir")));
   }
 
+  /**
+   * Same as {@link #getBufferedImageFromUploadedFile(IMultipartFile)}, but writes the TIFF temp
+   * copy into {@code tempDir}.
+   */
   static Optional<BufferedImage> getBufferedImageFromUploadedFile(IMultipartFile file, Path tempDir)
       throws IOException {
     String[] tempName = file.getOriginalFilename().split(Pattern.quote("."));
@@ -165,6 +169,10 @@ public class ImageUtils {
         extensionType, stream, Path.of(System.getProperty("java.io.tmpdir")));
   }
 
+  /**
+   * Same as {@link #getBufferedImageFromUploadedFile(String, InputStream)}, but writes the TIFF
+   * temp copy into {@code tempDir}.
+   */
   static Optional<BufferedImage> getBufferedImageFromUploadedFile(
       String extensionType, InputStream stream, Path tempDir) throws IOException {
     if (isTiff(extensionType)) {

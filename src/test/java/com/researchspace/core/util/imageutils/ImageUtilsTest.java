@@ -373,7 +373,10 @@ public class ImageUtilsTest {
   @Test
   public void tiffFromShortReadingStreamIsCopiedExactly(@TempDir Path tempDir) throws IOException {
     Path original = Path.of(tiffFile);
-    Path copy = ImageUtils.copyToTempTiff(new ShortReadStream(original, 700), tempDir);
+    Path copy;
+    try (ShortReadStream in = new ShortReadStream(original, 700)) {
+      copy = ImageUtils.copyToTempTiff(in, tempDir);
+    }
     assertEquals(Files.size(original), Files.size(copy));
     assertEquals(-1L, Files.mismatch(copy, original));
 
