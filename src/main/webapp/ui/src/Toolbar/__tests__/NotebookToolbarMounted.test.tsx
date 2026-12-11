@@ -5,56 +5,20 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { appShellHandlers } from "@/__tests__/mswAppShellHandlers";
 import { server } from "@/__tests__/mswServer";
 import i18n from "@/modules/common/i18n";
+import { holdTranslations, latePage, mountToolbarContainer, settle } from "./toolbarMountTestHelpers";
+
+vi.mock("@/util/domReady", async (importOriginal) =>
+  (await import("./toolbarMountTestHelpers")).lateDomReadyModule(importOriginal),
+);
 
 /*
- * Simulates a bundle first evaluated after DOMContentLoaded while readyState is
- * still "interactive": only the window load event is left to fire.
+ * cimode cannot show the toolbar suspending, so this test pins which
+ * namespaces the mount waits for: it fails if `workspace` is dropped from the
+ * entrypoint's list.
  */
-const latePage = vi.hoisted(() => ({
-  doc: Object.assign(new EventTarget(), { readyState: "interactive" }),
-  win: new EventTarget(),
-}));
-
-vi.mock("@/util/domReady", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@/util/domReady")>();
-  const domReady = actual.createDomReady(latePage.doc as unknown as Document, latePage.win as unknown as Window);
-  return {
-    ...actual,
-    domReady,
-    onDomReady: (callback: () => void, ready: Promise<void> = domReady) => actual.onDomReady(callback, ready),
-  };
-});
-
-/*
- * The suite runs i18next in cimode, where every namespace counts as loaded, so
- * the toolbar would never suspend. Holding back each namespace and the
- * initialised flag lets the test see what the mount waits for.
- */
-function holdTranslations() {
-  const pending = new Map<string, () => void>();
-  const loads = new Map<string, Promise<void>>();
-  const load = (namespace: string) => {
-    let promise = loads.get(namespace);
-    if (!promise) {
-      promise = new Promise<void>((resolve) => pending.set(namespace, resolve));
-      loads.set(namespace, promise);
-    }
-    return promise;
-  };
-  vi.spyOn(i18n, "loadNamespaces").mockImplementation((namespaces) =>
-    Promise.all([namespaces].flat().map(load)).then(() => {}),
-  );
-  i18n.isInitialized = false;
-  return {
-    initialise: () => {
-      i18n.isInitialized = true;
-      i18n.emit("initialized", i18n.options);
-    },
-    loadNamespace: (namespace: string) => pending.get(namespace)?.(),
-  };
-}
-
 describe("Notebook toolbar entrypoint", () => {
+  let cleanup = () => {};
+
   beforeEach(() => {
     server.use(
       http.get("/dashboard/ajax/poll", () =>
@@ -66,36 +30,33 @@ describe("Notebook toolbar entrypoint", () => {
   });
 
   afterEach(() => {
+    cleanup();
     i18n.isInitialized = true;
     vi.restoreAllMocks();
   });
 
   test("mounts once, after DOM ready, i18next initialisation and its namespaces, then dispatches ReactToolbarMounted once", async () => {
-    const container = document.createElement("div");
-    container.id = "toolbar2";
-    document.body.appendChild(container);
-    const translations = holdTranslations();
-    const settle = () => new Promise((resolve) => setTimeout(resolve, 50));
-
     // Mirrors journal.js, whose entry actions wait on reactToolbarHasRendered.
     const witnessButtonPresentAtEachEvent: Array<boolean> = [];
-    window.addEventListener("ReactToolbarMounted", () => {
+    const toolbar = mountToolbarContainer(() => {
       witnessButtonPresentAtEachEvent.push(document.querySelector("#witnessDocument") !== null);
     });
+    cleanup = toolbar.cleanup;
+    const translations = holdTranslations();
 
     await import("../Notebook/NotebookToolbarEntrypoint");
     await settle();
-    expect(container).toBeEmptyDOMElement();
+    expect(toolbar.container).toBeEmptyDOMElement();
 
     latePage.win.dispatchEvent(new Event("load"));
     await settle();
-    expect(container).toBeEmptyDOMElement();
+    expect(toolbar.container).toBeEmptyDOMElement();
 
     translations.initialise();
     translations.loadNamespace("common");
     await settle();
     // Empty rather than the Skeleton: the root is not created until the gate opens.
-    expect(container).toBeEmptyDOMElement();
+    expect(toolbar.container).toBeEmptyDOMElement();
     expect(witnessButtonPresentAtEachEvent).toHaveLength(0);
 
     translations.loadNamespace("workspace");
