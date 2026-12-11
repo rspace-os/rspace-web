@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 import { runInNewContext } from "node:vm";
 import { expect, it, vi } from "vitest";
 
-it("queues legacy events until analytics is available, then forwards with default properties", () => {
+function loadGlobalJs() {
   const legacyWindow: {
     analytics?: Window["analytics"];
     RS: { trackEvent: (name: string, properties?: object) => void };
@@ -16,6 +16,11 @@ it("queues legacy events until analytics is available, then forwards with defaul
     window: legacyWindow,
     $: jquery,
   });
+  return legacyWindow;
+}
+
+it("queues legacy events until analytics is available, then forwards with default properties", () => {
+  const legacyWindow = loadGlobalJs();
 
   legacyWindow.RS.trackEvent("Before init", { queued: true });
   legacyWindow.RS.trackEvent("Without properties");
@@ -30,4 +35,15 @@ it("queues legacy events until analytics is available, then forwards with defaul
   legacyWindow.RS.trackEvent("Without properties");
   expect(track).toHaveBeenNthCalledWith(1, "After init", { queued: false });
   expect(track).toHaveBeenNthCalledWith(2, "Without properties", {});
+});
+
+it("stops queueing legacy events at 100 while analytics is unavailable", () => {
+  const legacyWindow = loadGlobalJs();
+
+  for (let i = 0; i < 101; i++) {
+    legacyWindow.RS.trackEvent(`Event ${i}`);
+  }
+  const queue = legacyWindow.analytics && "_queue" in legacyWindow.analytics ? legacyWindow.analytics._queue : [];
+  expect(queue).toHaveLength(100);
+  expect(queue?.at(-1)).toEqual(["Event 99", {}]);
 });

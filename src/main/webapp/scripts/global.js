@@ -16,7 +16,10 @@ RS.trackEvent = function (name, properties) {
     window.analytics = {
       _queue: [],
       track: function (e, d) {
-        this._queue.push([e, d]);
+        // Bounded: if analytics setup fails, nothing drains the queue for the life of the page.
+        if (this._queue.length < 100) {
+          this._queue.push([e, d]);
+        }
       }
     };
   }

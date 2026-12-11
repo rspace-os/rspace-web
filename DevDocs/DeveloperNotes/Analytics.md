@@ -17,7 +17,9 @@ Segment snippet can install its array queue, then replays events through
 Segment's `track`. Existing Segment snippets and loaded SDKs retain their
 normal behavior. When the server reports analytics as disabled, setup replaces
 the queue with a no-op, dropping pending events and ignoring later calls. A
-failed properties request keeps the queue so a retry can still deliver it.
+failed properties request keeps the queue so a later mount can retry and deliver
+it; the queue stops at 100 events so a page whose setup never recovers doesn't
+grow it indefinitely.
 
 The global ready handler in `global.js` skips its setup when `currentUser` is
 undefined. The public structured document page and the Omero, Clustermarket and
