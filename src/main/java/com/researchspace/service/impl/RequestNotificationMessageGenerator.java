@@ -31,12 +31,20 @@ public class RequestNotificationMessageGenerator {
   @Autowired private MessageSourceUtils messages;
   @Autowired private UserLocaleService userLocaleService;
 
+  /**
+   * The notification text telling {@code recipient} that {@code user} changed a request's status,
+   * in the recipient's language.
+   *
+   * @param user the person who acted on the request
+   * @param recipient the person the notification is for
+   */
   public String generateMsgOnRequestStatusUpdate(
       User user,
+      User recipient,
       CommunicationStatus newStatus,
       CommunicationStatus originalStatus,
       MessageOrRequest mor) {
-    Locale recipientLocale = userLocaleService.getLocaleFor(user);
+    Locale recipientLocale = userLocaleService.getLocaleFor(recipient);
     if (mor.getMessageType().equals(MessageType.REQUEST_EXTERNAL_SHARE)) {
       Map<String, Object> model = userModel(user, newStatus);
       String groupName = "";

@@ -919,9 +919,9 @@ public class SysAdminController extends BaseController {
     velocityModel.put("runAs", runAs);
     velocityModel.put("systemUser", admin);
     EmailContent content =
-        emailContentGenerator.render(
+        emailContentGenerator.renderFor(
+            runAs,
             "email.admin.adminRunningAsUserNotification.subject",
-            null,
             "adminRunningAsUserNotification.vm",
             velocityModel);
     emailer.sendEmail(content, List.of(runAs.getEmail()), null);

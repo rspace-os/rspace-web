@@ -1,0 +1,94 @@
+package com.researchspace.i18n;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.List;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullAndEmptySource;
+import org.junit.jupiter.params.provider.ValueSource;
+
+class LanguageSettingsTest {
+
+  /** The value the ui.languages changeset seeds. */
+  private static final String SEED_JSON =
+      "{\"enabled\":[\"en-US\"],\"default\":\"en-US\",\"userChoice\":true,"
+          + "\"browserDetection\":false}";
+
+  private final ShippedLanguages shipped = new ShippedLanguages(List.of("en-US", "fr-FR", "de-DE"));
+
+  @Test
+  void seedReadsAsTheSeedSettings() {
+    assertEquals(LanguageSettings.SEED, LanguageSettings.from(SEED_JSON, shipped));
+  }
+
+  @Test
+  void validSettingsAreKeptAndTagsCanonicalised() {
+    LanguageSettings settings =
+        LanguageSettings.from(
+            "{\"enabled\":[\"en-US\",\" fr-fr \",\"de-DE\"],\"default\":\"FR-FR\","
+                + "\"userChoice\":true,\"browserDetection\":true}",
+            shipped);
+
+    assertEquals(List.of("en-US", "fr-FR", "de-DE"), settings.enabled());
+    assertEquals("fr-FR", settings.defaultLanguage());
+    assertTrue(settings.userChoice());
+    assertTrue(settings.browserDetection());
+  }
+
+  @Test
+  void unshippedAndInvalidTagsAreDroppedAndEnglishIsAlwaysEnabled() {
+    LanguageSettings settings =
+        LanguageSettings.from(
+            "{\"enabled\":[\"fr-FR\",\"xx-YY\",\"\",42,\"fr-FR\"],\"default\":\"fr-FR\","
+                + "\"userChoice\":true,\"browserDetection\":false}",
+            shipped);
+
+    assertEquals(List.of("en-US", "fr-FR"), settings.enabled());
+    assertEquals("fr-FR", settings.defaultLanguage());
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"de-DE", "xx-YY", "", "!!"})
+  void aDefaultThatIsNotEnabledFallsBackToEnglish(String defaultTag) {
+    LanguageSettings settings =
+        LanguageSettings.from(
+            "{\"enabled\":[\"en-US\",\"fr-FR\"],\"default\":\""
+                + defaultTag
+                + "\",\"userChoice\":true,\"browserDetection\":false}",
+            shipped);
+
+    assertEquals("en-US", settings.defaultLanguage());
+  }
+
+  @Test
+  void browserDetectionWithoutUserChoiceReadsAsOff() {
+    LanguageSettings settings =
+        LanguageSettings.from(
+            "{\"enabled\":[\"en-US\"],\"default\":\"en-US\",\"userChoice\":false,"
+                + "\"browserDetection\":true}",
+            shipped);
+
+    assertFalse(settings.userChoice());
+    assertFalse(settings.browserDetection());
+  }
+
+  @Test
+  void missingOrMistypedSwitchesUseTheSeedValues() {
+    LanguageSettings settings =
+        LanguageSettings.from("{\"enabled\":[\"en-US\"],\"userChoice\":\"yes\"}", shipped);
+
+    assertEquals("en-US", settings.defaultLanguage());
+    assertTrue(settings.userChoice());
+    assertFalse(settings.browserDetection());
+  }
+
+  @ParameterizedTest
+  @NullAndEmptySource
+  @ValueSource(strings = {"  ", "{not json", "[\"en-US\"]", "\"en-US\"", "null"})
+  void malformedValuesFallBackToTheSeed(String stored) {
+    assertEquals(LanguageSettings.SEED, LanguageSettings.from(stored, shipped));
+  }
+}

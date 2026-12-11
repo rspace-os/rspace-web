@@ -5,11 +5,14 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.ibm.icu.text.MessageFormat;
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Map.Entry;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.regex.Pattern;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -26,7 +29,7 @@ import org.springframework.util.ObjectUtils;
  * {@code common:actions.add}. ICU {@link MessageFormat} supports plural and select patterns that
  * Java's {@link java.text.MessageFormat} cannot parse.
  */
-public class JsonMessageSource extends AbstractMessageSource {
+public class JsonMessageSource extends AbstractMessageSource implements MessageCatalogs {
 
   private static final Logger log = LoggerFactory.getLogger(JsonMessageSource.class);
 
@@ -38,6 +41,11 @@ public class JsonMessageSource extends AbstractMessageSource {
   private final ResourcePatternResolver resolver = new PathMatchingResourcePatternResolver();
 
   private final Map<String, Map<String, String>> messagesByLocale = load();
+
+  @Override
+  public Set<String> getLocaleTags() {
+    return Collections.unmodifiableSet(new TreeSet<>(messagesByLocale.keySet()));
+  }
 
   @Override
   protected java.text.MessageFormat resolveCode(String code, Locale locale) {

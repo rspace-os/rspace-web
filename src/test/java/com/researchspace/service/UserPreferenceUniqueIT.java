@@ -19,6 +19,7 @@ import com.researchspace.testutils.RealTransactionSpringTestBase;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.ArrayList;
+import java.util.Locale;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
@@ -38,6 +39,7 @@ import org.springframework.cache.Cache;
 import org.springframework.cache.CacheManager;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
 
 class UserPreferenceUniqueIT extends RealTransactionSpringTestBase {
@@ -155,6 +157,51 @@ class UserPreferenceUniqueIT extends RealTransactionSpringTestBase {
         otherPreference, integrationsHandler.getIntegration(user, Preference.GOOGLEDRIVE.name()));
     assertSame(
         otherUserInfo, integrationsHandler.getIntegration(otherUser, Preference.DROPBOX.name()));
+  }
+
+  @Test
+  void preferenceByUsernameReadsColdThenFollowsACommittedChange() {
+    User user = createAndSaveUser(getRandomAlphabeticString("langpref"));
+    Preference preference = Preference.UI_LANGUAGE;
+
+    UserPreference cold = userMgr.getPreferenceForUsername(user.getUsername(), preference);
+    assertNull(cold.getUser());
+    assertEquals("", cold.getValue());
+    assertSame(cold, userMgr.getPreferenceForUsername(user.getUsername(), preference));
+    // a principal can differ in case from the stored username (SSO header, API realm)
+    String otherCase = user.getUsername().toUpperCase(Locale.ROOT);
+    assertSame(cold, userMgr.getPreferenceForUsername(otherCase, preference));
+
+    userMgr.setPreference(preference, "fr-FR", user.getUsername());
+
+    UserPreference reread = userMgr.getPreferenceForUsername(user.getUsername(), preference);
+    assertEquals("fr-FR", reread.getValue());
+    assertEquals("fr-FR", userMgr.getPreferenceForUsername(otherCase, preference).getValue());
+    assertEquals("fr-FR", userMgr.getPreferenceForUser(user, preference).getValue());
+    assertThrows(
+        IllegalArgumentException.class,
+        () -> userMgr.setPreference(preference, "not a tag", user.getUsername()));
+  }
+
+  @Test
+  void aReadThatOverlapsASaveDoesNotRestoreTheOldValue() {
+    User user = createAndSaveUser(getRandomAlphabeticString("overlap"));
+    Preference preference = Preference.UI_LANGUAGE;
+    TransactionTemplate save = new TransactionTemplate(transactionManager);
+    save.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+
+    new TransactionTemplate(transactionManager)
+        .executeWithoutResult(
+            status -> {
+              // read before the save commits; the cache fills when this transaction commits
+              assertEquals("", userMgr.getPreferenceForUser(user, preference).getValue());
+              save.executeWithoutResult(
+                  saving -> userMgr.setPreference(preference, "fr-FR", user.getUsername()));
+            });
+
+    assertEquals("fr-FR", userMgr.getPreferenceForUser(user, preference).getValue());
+    assertEquals(
+        "fr-FR", userMgr.getPreferenceForUsername(user.getUsername(), preference).getValue());
   }
 
   @Test

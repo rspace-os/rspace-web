@@ -1,5 +1,6 @@
 package com.researchspace.api.v1.service.impl;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
@@ -28,6 +29,7 @@ import com.researchspace.service.archive.ExportImport;
 import com.researchspace.service.archive.export.ArchiveExportPlanner;
 import com.researchspace.testutils.TestFactory;
 import java.util.Collections;
+import java.util.Locale;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.stream.IntStream;
@@ -36,6 +38,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Mockito;
@@ -117,7 +120,7 @@ public class ExportApiSpringBatchHandlerTest {
     ExportApiConfig cfg = otherUserToHtml(user);
     setUpSuccessMocks();
     Mockito.when(userMgr.get(user.getId())).thenReturn(user);
-    exportHandler.export(cfg, pi);
+    exportHandler.export(cfg, pi, Locale.US);
     verifyJobLaunched();
   }
 
@@ -128,7 +131,7 @@ public class ExportApiSpringBatchHandlerTest {
     doThrow(new AuthorizationException())
         .when(exportManager)
         .assertExporterCanExportUsersWork(user, pi);
-    assertThrows(AuthorizationException.class, () -> exportHandler.export(cfg, pi));
+    assertThrows(AuthorizationException.class, () -> exportHandler.export(cfg, pi, Locale.US));
     verifyJobNotLaunched();
   }
 
@@ -136,8 +139,19 @@ public class ExportApiSpringBatchHandlerTest {
   public void userSelfExportOK_3() throws Exception {
     ExportApiConfig cfg = selfUserToHtml();
     setUpSuccessMocks();
-    exportHandler.export(cfg, pi);
+    exportHandler.export(cfg, pi, Locale.US);
     verifyJobLaunched();
+  }
+
+  @Test
+  public void theJobCarriesTheLanguageNegotiatedForTheRequest() throws Exception {
+    setUpSuccessMocks();
+
+    exportHandler.export(selfUserToHtml(), pi, Locale.FRANCE);
+
+    ArgumentCaptor<JobParameters> params = ArgumentCaptor.forClass(JobParameters.class);
+    verify(launcher).run(Mockito.eq(job), params.capture());
+    assertEquals("fr-FR", params.getValue().getString(ExportTasklet.EXPORT_LOCALE));
   }
 
   @Test
@@ -146,7 +160,7 @@ public class ExportApiSpringBatchHandlerTest {
     setUpSuccessMocks();
     mockgetGroup();
     when(grpPermUtils.userCanExportGroup(pi, group)).thenReturn(true);
-    exportHandler.export(cfg, pi);
+    exportHandler.export(cfg, pi, Locale.US);
     verifyJobLaunched();
   }
 
@@ -155,7 +169,7 @@ public class ExportApiSpringBatchHandlerTest {
     ExportApiConfig cfg = groupToHtml(group);
     mockgetGroup();
     when(grpPermUtils.userCanExportGroup(user, group)).thenReturn(false);
-    assertThrows(AuthorizationException.class, () -> exportHandler.export(cfg, user));
+    assertThrows(AuthorizationException.class, () -> exportHandler.export(cfg, user, Locale.US));
     verifyJobNotLaunched();
   }
 
@@ -164,7 +178,7 @@ public class ExportApiSpringBatchHandlerTest {
     ExportApiConfig cfg = groupToHtml(group);
     mockgetGroup();
     when(grpPermUtils.userCanExportGroup(pi, group)).thenReturn(false);
-    assertThrows(AuthorizationException.class, () -> exportHandler.export(cfg, pi));
+    assertThrows(AuthorizationException.class, () -> exportHandler.export(cfg, pi, Locale.US));
     verifyJobNotLaunched();
   }
 
@@ -173,7 +187,7 @@ public class ExportApiSpringBatchHandlerTest {
     ExportApiConfig cfg = groupToHtml(group);
     cfg.setId(null);
     setUpSuccessMocks();
-    exportHandler.export(cfg, pi);
+    exportHandler.export(cfg, pi, Locale.US);
     verifyJobLaunched();
   }
 
@@ -192,7 +206,7 @@ public class ExportApiSpringBatchHandlerTest {
   public void nonSpecifiedGroupByUserNotAuthOK_7b() throws Exception {
     ExportApiConfig cfg = groupToHtml(group);
     cfg.setId(null);
-    assertThrows(AuthorizationException.class, () -> exportHandler.export(cfg, user));
+    assertThrows(AuthorizationException.class, () -> exportHandler.export(cfg, user, Locale.US));
     verifyJobNotLaunched();
   }
 
@@ -202,20 +216,22 @@ public class ExportApiSpringBatchHandlerTest {
     ExportApiConfig cfg = groupToHtml(group);
     mockgetGroup();
     when(grpPermUtils.userCanExportGroup(otherPiNotInGrp, group)).thenReturn(false);
-    assertThrows(AuthorizationException.class, () -> exportHandler.export(cfg, otherPiNotInGrp));
+    assertThrows(
+        AuthorizationException.class, () -> exportHandler.export(cfg, otherPiNotInGrp, Locale.US));
     verifyJobNotLaunched();
   }
 
   @Test
   public void jobNotLaunchedIfJobAlreadyRunning() throws Exception {
     JobParameters params =
-        ExportJobParamFactory.createJobParams(new ExportApiConfig("html", "user"), user, "abcde");
+        ExportJobParamFactory.createJobParams(
+            new ExportApiConfig("html", "user"), user, "abcde", Locale.US);
     exe = MetaDataInstanceFactory.createJobExecution("exportJob", 1L, 2L, params);
     Mockito.when(jobExplorer.findRunningJobExecutions(ExportTasklet.EXPORT_JOB_NAME))
         .thenReturn(TransformerUtils.toSet(exe));
     ExportApiConfig cfg = otherUserToHtml(user);
 
-    assertThrows(TooManyRequestsException.class, () -> exportHandler.export(cfg, user));
+    assertThrows(TooManyRequestsException.class, () -> exportHandler.export(cfg, user, Locale.US));
   }
 
   private void mockgetGroup() {
@@ -231,14 +247,14 @@ public class ExportApiSpringBatchHandlerTest {
   @Test
   public void exportSelectionThrowsIAEIfNoSelection() throws Exception {
     ExportApiConfig cfg = setUpSelection();
-    assertThrows(IllegalArgumentException.class, () -> exportHandler.export(cfg, pi));
+    assertThrows(IllegalArgumentException.class, () -> exportHandler.export(cfg, pi, Locale.US));
   }
 
   @Test
   public void exportSelectionThrowsIAEIfTooManySelection() throws Exception {
     ExportApiConfig cfg = setUpSelection();
     cfg.setSelections(createNIds(ExportApiSpringBatchHandlerImpl.MAX_IDS_ALLOWED + 1));
-    assertThrows(IllegalArgumentException.class, () -> exportHandler.export(cfg, pi));
+    assertThrows(IllegalArgumentException.class, () -> exportHandler.export(cfg, pi, Locale.US));
   }
 
   @Test
@@ -254,7 +270,7 @@ public class ExportApiSpringBatchHandlerTest {
     view2.setType("FOLDER:NOTEBOOK");
     Mockito.when(recMgr.getAllFrom(cfg.getSelections()))
         .thenReturn(TransformerUtils.toList(view, view2));
-    exportHandler.export(cfg, pi);
+    exportHandler.export(cfg, pi, Locale.US);
     verifyJobLaunched();
   }
 
