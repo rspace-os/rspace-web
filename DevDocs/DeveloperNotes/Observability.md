@@ -88,7 +88,9 @@ use the provider for a full-page root.
 
 The `rs.otel.web.enabled` deployment property enables the SDK. The
 `rs.otel.web.traceSamplingRatio` property sets trace sampling from `0.0` to
-`1.0`. Invalid values disable trace sampling and log a browser warning. JSPs
+`1.0`. Invalid values disable trace sampling and log a browser warning. Requests
+whose browser trace is not sampled carry no `traceparent`, so the Java agent
+makes its own sampling decision for them. JSPs
 expose these values through `common/otelConfig.jsp`. When telemetry is disabled,
 the SDK bundle is not loaded.
 

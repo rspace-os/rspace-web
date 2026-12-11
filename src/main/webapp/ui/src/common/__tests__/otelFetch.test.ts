@@ -1,3 +1,4 @@
+import { context, ROOT_CONTEXT, TraceFlags, trace } from "@opentelemetry/api";
 import type { ReadableSpan } from "@opentelemetry/sdk-trace";
 import { afterAll, beforeAll, expect, test, vi } from "vitest";
 
@@ -102,4 +103,15 @@ test("same-origin requests carry a W3C traceparent header", async () => {
   await fetch("/api/v1/whoami");
   const init = fetchMock.mock.calls.at(-1)?.[1];
   expect(new Headers(init?.headers).get("traceparent")).toMatch(/^00-[0-9a-f]{32}-[0-9a-f]{16}-01$/);
+});
+test("requests in an unsampled trace carry no traceparent", async () => {
+  mode = "success";
+  const unsampled = trace.setSpanContext(ROOT_CONTEXT, {
+    traceId: "0af7651916cd43dd8448eb211c80319c",
+    spanId: "b7ad6b7169203331",
+    traceFlags: TraceFlags.NONE,
+  });
+  await context.with(unsampled, () => fetch("/api/v1/whoami"));
+  const init = fetchMock.mock.calls.at(-1)?.[1];
+  expect(new Headers(init?.headers).has("traceparent")).toBe(false);
 });
