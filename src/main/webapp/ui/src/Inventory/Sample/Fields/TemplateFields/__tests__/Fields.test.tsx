@@ -28,8 +28,8 @@ const emptyMandatoryRadio: FieldModelAttrs = {
   type: "radio",
 };
 
-function CollapsedSection({ sample }: { sample: SampleModel }) {
-  const formSectionError = useFormSectionError({ editing: true, globalId: sample.globalId });
+function CollapsedSection({ sample, editing = true }: { sample: SampleModel; editing?: boolean }) {
+  const formSectionError = useFormSectionError({ editing, globalId: sample.globalId });
   return (
     <ThemeProvider theme={materialTheme}>
       <FormSectionsContext.Provider
@@ -78,6 +78,16 @@ describe("Fields", () => {
       });
       expect(screen.getByRole("button", { name: "inventory:formSections.expandSection" })).toHaveTextContent("1");
     });
+  });
+  test("A collapsed section shows a badge when editing starts with a mandatory field already empty", () => {
+    const activeResult = makeMockSample({ fields: [emptyMandatoryRadio] });
+    const { rerender } = render(<CollapsedSection sample={activeResult} editing={false} />);
+    expect(screen.getByRole("button", { name: "inventory:formSections.expandSection" })).not.toHaveTextContent("1");
+    act(() => {
+      activeResult.setEditable(new Set(["fields"]), true);
+      rerender(<CollapsedSection sample={activeResult} editing={true} />);
+    });
+    expect(screen.getByRole("button", { name: "inventory:formSections.expandSection" })).toHaveTextContent("1");
   });
   describe("Sample with number field behaves correctly.", () => {
     test("Checks validity of input", async () => {
