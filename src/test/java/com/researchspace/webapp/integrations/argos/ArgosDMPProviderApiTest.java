@@ -46,7 +46,7 @@ import org.springframework.web.client.RestClientException;
 /** Runs the provider against a local server that speaks Argos's current public plan API. */
 class ArgosDMPProviderApiTest {
 
-  private static final String PLAN_ID = "11111111-1111-4111-8111-111111111111";
+  private static final String PLAN_ID = "3f9c2a7e-b5d4-4e1a-9c8b-6d2e0f1a7b3c";
   private static final String NO_CONTENT_ID = "22222222-2222-4222-8222-222222222222";
   private static final String EMPTY_OBJECT_ID = "33333333-3333-4333-8333-333333333333";
   private static final String NO_LABEL_ID = "44444444-4444-4444-8444-444444444444";
