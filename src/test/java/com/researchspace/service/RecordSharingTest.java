@@ -27,6 +27,7 @@ import com.researchspace.model.audittrail.HistoricalEvent;
 import com.researchspace.model.dtos.ShareConfigElement;
 import com.researchspace.model.permissions.ACLElement;
 import com.researchspace.model.permissions.ConstraintBasedPermission;
+import com.researchspace.model.permissions.DefaultPermissionFactory;
 import com.researchspace.model.permissions.IPermissionUtils;
 import com.researchspace.model.permissions.PermissionDomain;
 import com.researchspace.model.permissions.PermissionType;
@@ -713,6 +714,39 @@ public class RecordSharingTest extends SpringTransactionalTest {
 
     assertThat(sharingMgr.getRecordSharingInfo(doc.getId())).hasSize(1);
     assertThat(unshareEvents()).isEmpty();
+  }
+
+  // RSDEV-1429
+  @Test
+  public void leavingRevokesShareWhoseRecordPermissionIsAlreadyGone() {
+    User pi = createAndSaveUserIfNotExists(getRandomAlphabeticString("pi"), "ROLE_PI");
+    User leaver = createAndSaveUserIfNotExists(getRandomAlphabeticString("lvr"));
+    User recipient = createAndSaveUserIfNotExists(getRandomAlphabeticString("rcp"));
+    initialiseContentWithEmptyContent(pi, leaver, recipient);
+    Group labGroup = createGroup("g1", pi);
+    addUsersToGroup(pi, labGroup, leaver, recipient);
+    logoutAndLoginAs(leaver);
+    StructuredDocument doc = createBasicDocumentInRootFolderWithText(leaver, "doc");
+    sharingMgr.shareRecord(leaver, doc.getId(), getIndividualShareCommand(recipient, "read"));
+    User sharee = userDao.get(recipient.getId());
+    sharee.removePermission(
+        new DefaultPermissionFactory()
+            .createIdPermission(PermissionDomain.RECORD, PermissionType.READ, doc.getId()));
+    userDao.save(sharee);
+    permissionUtils.refreshCache();
+    logoutAndLoginAs(recipient);
+    // the record's ACL still grants the share
+    assertTrue(permissionUtils.isPermitted(doc, PermissionType.READ, recipient));
+
+    logoutAndLoginAs(pi);
+    grpMgr.removeUserFromGroup(leaver.getUsername(), labGroup.getId(), pi);
+
+    assertThat(sharingMgr.getRecordSharingInfo(doc.getId())).isEmpty();
+    assertThat(storedAcl(doc.getId()))
+        .extracting(ACLElement::getUserOrGrpUniqueName)
+        .doesNotContain(recipient.getUsername());
+    logoutAndLoginAs(recipient);
+    assertFalse(permissionUtils.isPermitted(doc, PermissionType.READ, recipient));
   }
 
   // RSDEV-1429
