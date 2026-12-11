@@ -169,7 +169,7 @@ test.describe("Document comments", () => {
     await expect(field.commentIcon).toHaveCount(1);
   });
 
-  test("As a user, cancelling the comment dialog during a slow save inserts no comment marker", async ({
+  test("As a user, a comment save in progress keeps the dialog open until its marker is inserted", async ({
     page,
     pageWorkspace,
   }) => {
@@ -189,25 +189,19 @@ test.describe("Document comments", () => {
     await page.route("**/structuredDocument/insertComment", async (route) => {
       markSaveSent();
       await saveReleased;
-      // closing the dialog may already have aborted the request
-      await route.fulfill({ json: { data: 1, errorMsg: null } }).catch(() => {});
+      await route.continue();
     });
-    const isInsert = (request: { url(): string }) => request.url().includes("/structuredDocument/insertComment");
-    const settled = Promise.race([
-      page.waitForEvent("requestfailed", isInsert),
-      page.waitForEvent("requestfinished", isInsert),
-    ]).catch(() => {});
 
-    const dialog = await field.openNewComment("cancelled comment");
+    const dialog = await field.openNewComment("slow comment");
     await dialog.getByRole("button", { name: "Add comment", exact: true }).click();
     await saveSent;
-    await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
-    await page.getByRole("button", { name: "Yes, cancel", exact: true }).click();
-    await dialog.waitFor({ state: "hidden" });
+    await expect(dialog.getByRole("button", { name: "Close", exact: true })).toBeDisabled();
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeVisible();
     releaseSave();
-    await settled;
+    await dialog.waitFor({ state: "hidden" });
 
-    await expect(field.commentIcon).toHaveCount(0);
+    await expect(field.commentIcon).toHaveCount(1);
     expect(pageErrors).toEqual([]);
   });
 });

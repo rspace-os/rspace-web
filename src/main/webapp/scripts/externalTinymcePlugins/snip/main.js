@@ -37,6 +37,8 @@ var snippetDialog = {
 			return;
 		}
 		snippetDialog.saveInProgress = true;
+		// a name typed while the request is pending would be lost when the dialog closes
+		$("#snippet_name").prop("readOnly", true);
 
 		var jxqr = $.post(url, data, function (result) {
 			if (result.errorMsg !== null) {
@@ -51,6 +53,7 @@ var snippetDialog = {
 		});
 		jxqr.always(function () {
 			snippetDialog.saveInProgress = false;
+			$("#snippet_name").prop("readOnly", false);
 		});
 	},
 };

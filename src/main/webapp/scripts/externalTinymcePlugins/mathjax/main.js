@@ -42,14 +42,19 @@ var mathjaxDialog = {
 			latex: equation,
 			mathId: mathId
 		};
+		// read with the svg, so the saved image and the inserted marker agree
+		var svgWidth = $svg.attr("width");
+		var svgHeight = $svg.attr("height");
 
 		// a second Insert while the requests are in flight must not save the equation twice
 		if (mathjaxDialog.insertInProgress) {
 			return;
 		}
 		mathjaxDialog.insertInProgress = true;
+		setEquationControlsLocked(true);
 		var onFailure = function () {
 			mathjaxDialog.insertInProgress = false;
+			setEquationControlsLocked(false);
 			tinymceDialogUtils.showErrorAlert(tinymceDialogUtils.msg("legacyjs.tinymce.mathjax.insertFailed"));
 		};
 
@@ -61,8 +66,8 @@ var mathjaxDialog = {
 				var json = {
 					id: data,
 					equation: equation,
-					svgWidth: $svg.attr("width"),
-					svgHeight: $svg.attr("height")
+					svgWidth: svgWidth,
+					svgHeight: svgHeight
 				};
 				var html = Mustache.render(htmlTemplate, json);
 				if (html != "") {
@@ -74,6 +79,12 @@ var mathjaxDialog = {
 		}).fail(onFailure);
 	}
 };
+
+// edits made while Insert is pending would be lost when the dialog closes
+function setEquationControlsLocked(locked) {
+	$('#latex').prop('readOnly', locked);
+	$('#previewBtn, #zoomInBtn, #zoomOutBtn').prop('disabled', locked);
+}
 
 function generateSvg(callback) {
 	var previewElement = $('#preview');
