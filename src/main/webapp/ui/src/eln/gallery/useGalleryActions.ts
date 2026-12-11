@@ -197,9 +197,26 @@ export function useGalleryActions(): {
       },
     });
 
+    const alertFailure = (e: unknown) => {
+      if (!(e instanceof Error)) return;
+      const message = Parsers.objectPath(["response", "data", "message"], e)
+        .flatMap(Parsers.isString)
+        .orElse(e.message);
+      console.error(e);
+      addAlert(
+        mkAlert({
+          variant: "error",
+          title: t("actions.upload.failed", { count: files.length }),
+          message,
+        }),
+      );
+    };
+
+    // allSettled, not all: callers refresh once this settles, and a rejection must not come
+    // before sibling uploads have finished saving. The first failure is still shown as soon as
+    // it arrives, so a stalled sibling cannot hide it.
+    let failureAlerted = false;
     try {
-      // allSettled, not all: callers refresh once this settles, and a rejection must not come
-      // before sibling uploads have finished saving.
       const results = await Promise.allSettled(
         files.map((file) => {
           const formData = new FormData();
@@ -207,11 +224,19 @@ export function useGalleryActions(): {
           formData.append("folderId", idToString(parentId).elseThrow());
           if (options?.originalImageId)
             formData.append("originalImageId", idToString(options.originalImageId).elseThrow());
-          return api.post<unknown>("/", formData, {
-            headers: {
-              "Content-Type": "multipart/form-data",
-            },
-          });
+          return api
+            .post<unknown>("/", formData, {
+              headers: {
+                "Content-Type": "multipart/form-data",
+              },
+            })
+            .catch((e: unknown) => {
+              if (!failureAlerted) {
+                failureAlerted = true;
+                alertFailure(e);
+              }
+              throw e;
+            });
         }),
       );
       const failure = results.find((r): r is PromiseRejectedResult => r.status === "rejected");
@@ -238,22 +263,9 @@ export function useGalleryActions(): {
           ),
       );
     } catch (e) {
-      if (e instanceof Error) {
-        const message = Parsers.objectPath(["response", "data", "message"], e)
-          .flatMap(Parsers.isString)
-          .orElse(e.message);
-        console.error(e);
-        addAlert(
-          mkAlert({
-            variant: "error",
-            title: t("actions.upload.failed", { count: files.length }),
-            message,
-          }),
-        );
-        throw e;
-      } else {
-        throw new Error("Unexpected error occurred");
-      }
+      if (!failureAlerted) alertFailure(e);
+      if (e instanceof Error) throw e;
+      throw new Error("Unexpected error occurred");
     } finally {
       removeAlert(uploadingAlert);
     }
