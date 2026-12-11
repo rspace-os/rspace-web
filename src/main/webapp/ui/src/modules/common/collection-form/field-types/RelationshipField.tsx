@@ -1,5 +1,6 @@
+import { type FormStore, useField } from "@formisch/react";
 import type { Namespace } from "i18next";
-import { Suspense } from "react";
+import { Suspense, useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import * as v from "valibot";
 import { collectionText } from "@/modules/common/collection/config";
@@ -49,6 +50,38 @@ function pickerValue(input: unknown, globalIdPrefix: string | undefined, hasMany
     .join(",");
 }
 
+/**
+ * The keys of a to-one input Formisch keeps as an empty reference. A required reference schema that
+ * starts empty is stored as `{ relationTo: undefined, value: undefined }`, and validation reports it
+ * on those keys rather than on the field.
+ */
+function emptyReferenceKeys(input: unknown): string[] {
+  if (typeof input !== "object" || input === null || Array.isArray(input) || referencedValue(input) !== undefined)
+    return [];
+  return Object.keys(input);
+}
+
+/** A form whose top-level values are objects, so a path may name a key inside one. */
+type ReferenceFormSchema = v.GenericSchema<Record<string, Record<string, unknown>>>;
+
+/** Registers the picker as the element of an inner reference key, so a failed submit focuses it. */
+function InnerKeyFocusTarget({
+  element,
+  form,
+  path,
+}: {
+  element: HTMLInputElement | null;
+  form: FormStore;
+  path: [string, string];
+}) {
+  // Only rendered for a key emptyReferenceKeys read from the stored object, so the path exists.
+  const { props } = useField(form as FormStore<ReferenceFormSchema>, { path });
+  useEffect(() => {
+    if (element) props.ref(element);
+  }, [element, props]);
+  return null;
+}
+
 function RelationshipOptionsContent({
   anchor,
   emptyMessage,
@@ -73,13 +106,14 @@ function RelationshipOptionsContent({
 }
 
 function RelationshipFieldControl<TDocument extends Record<string, unknown>>(
-  props: ControlProps<TDocument, "relationship">,
+  props: ControlProps<TDocument, "relationship"> & { onElement: (element: HTMLInputElement | null) => void },
 ) {
   const {
     disabled,
     fieldApi,
     fieldConfig,
     label,
+    onElement,
     relationshipOptionAvailability,
     relationshipOptions,
     relationshipSources,
@@ -93,6 +127,14 @@ function RelationshipFieldControl<TDocument extends Record<string, unknown>>(
   // A search combobox shows the selected label in its input, so clearing is how a user starts a new search.
   const showClear = !isDisabled;
   const reference = (value: string | number): ToOneRelationshipValue => ({ relationTo: fieldConfig.relationTo, value });
+  const fieldRef = fieldApi.props.ref;
+  const inputRef = useCallback(
+    (element: HTMLInputElement | null) => {
+      fieldRef(element);
+      onElement(element);
+    },
+    [fieldRef, onElement],
+  );
 
   const source = relationshipSources[fieldConfig.relationTo];
   if (source) {
@@ -124,7 +166,7 @@ function RelationshipFieldControl<TDocument extends Record<string, unknown>>(
           {...attributes}
           disabled={isDisabled}
           ariaLabel={label}
-          inputRef={fieldApi.props.ref}
+          inputRef={inputRef}
           showClear={showClear}
           browseEmptyMessage={
             formConfig?.browseEmptyMessageKey ? collectionText(t)(formConfig.browseEmptyMessageKey) : undefined
@@ -156,7 +198,7 @@ function RelationshipFieldControl<TDocument extends Record<string, unknown>>(
           placeholder={t("collectionForm.relationship.search", { field: label })}
           showClear={showClear}
           triggerLabel={t("collectionForm.actions.openOptions", { field: label })}
-          ref={fieldApi.props.ref}
+          ref={inputRef}
         />
         <RelationshipOptionsContent label={label} emptyMessage={t("collectionForm.relationship.empty")} />
       </Combobox>
@@ -207,9 +249,24 @@ function RelationshipFieldControl<TDocument extends Record<string, unknown>>(
 export function RelationshipField<TDocument extends Record<string, unknown>>(
   props: FieldRendererProps<TDocument, "relationship">,
 ) {
+  const [element, setElement] = useState<HTMLInputElement | null>(null);
   return (
-    <FormField {...props}>
-      {(controlProps) => <RelationshipFieldControl {...controlProps} fieldConfig={props.fieldConfig} />}
+    <FormField {...props} deepErrors>
+      {(controlProps) => (
+        <>
+          {props.fieldConfig.hasMany
+            ? null
+            : emptyReferenceKeys(controlProps.fieldApi.input).map((key) => (
+                <InnerKeyFocusTarget
+                  key={key}
+                  element={element}
+                  form={props.form}
+                  path={[props.fieldConfig.name, key]}
+                />
+              ))}
+          <RelationshipFieldControl {...controlProps} fieldConfig={props.fieldConfig} onElement={setElement} />
+        </>
+      )}
     </FormField>
   );
 }
