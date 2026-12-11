@@ -457,6 +457,12 @@ function insertTemplateIntoField(template, json, fieldId) {
   var settle = function (inserted) {
     if (!inserted) {
       console.warn("Uploaded file was not inserted: field " + fieldId + " is no longer the active editor");
+      $().toastmessage('showToast', {
+        // the toast renders its text as HTML
+        text: RS.msg("legacyjs.gallery.uploadedNotInserted", RS.escapeHtml(json.name || json.filename)),
+        type: 'warning',
+        sticky: true
+      });
     }
     insertion.resolve();
   };
