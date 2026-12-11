@@ -134,6 +134,22 @@ describe("GroupEditBar", () => {
     expect(profilePosts).toEqual(["abc", ""]);
   });
 
+  it("stops the description at the length the server stores", async () => {
+    const user = userEvent.setup();
+    const { profilePosts } = mockEndpoints();
+    renderEditBar("");
+
+    await user.click(editButton());
+    await user.click(description());
+    await user.paste("a".repeat(260));
+    expect(screen.getByText("255/255")).toBeVisible();
+    await user.click(saveButton());
+
+    await waitFor(() => expect(screen.queryByRole("button", { name: /actions\.save/ })).not.toBeInTheDocument());
+    expect(profilePosts).toEqual(["a".repeat(255)]);
+    expect(screen.getByText("a".repeat(255))).toBeVisible();
+  });
+
   it("compares the hide setting against the last saved value, not the initial one", async () => {
     const user = userEvent.setup();
     const { hidePosts } = mockEndpoints();
