@@ -1430,17 +1430,19 @@ public class ExportImportManagerTestIT extends RealTransactionSpringTestBase {
   @Test
   public void testExportImportExternalWorkFlowData() throws Exception {
     User u1 = createInitAndLoginAnyUser();
-    StructuredDocument sdoc = createBasicDocumentInRootFolderWithText(u1, "source");
+    RSForm form = formMgr.save(recordFactory.createExperimentForm("twoFields", "", u1), u1);
+    StructuredDocument sdoc = createDocumentInRootFolder(form, u1);
     Field textField = sdoc.getFields().get(0);
+    Field secondField = sdoc.getFields().get(1);
     ContentBuilder builder = new ContentBuilder(u1, textField);
     builder.addImage().addMath().addImageAnnotation().addImageAnnotation().addImage();
     textField = fieldMgr.getWithLoadedMediaLinks(textField.getId(), u1).get();
-    ExternalWorkFlowData externalWorkFlowData =
-        createExternalWorkFlowData(
-            textField.getId(),
-            textField.getLinkedMediaFiles().iterator().next().getMediaFile().getId(),
-            "ext123");
-    externalWorkFlowDataManager.save(externalWorkFlowData);
+    long mediaFileId = textField.getLinkedMediaFiles().iterator().next().getMediaFile().getId();
+    // equal by ExternalWorkFlowData.equals, but stored against different fields
+    externalWorkFlowDataManager.save(
+        createExternalWorkFlowData(textField.getId(), mediaFileId, "ext123"));
+    externalWorkFlowDataManager.save(
+        createExternalWorkFlowData(secondField.getId(), mediaFileId, "ext123"));
     final ArchiveExportConfig cfg = createDefaultArchiveConfig(u1, tempExportFolder);
     ArchiveResult result =
         exportImportMgr
@@ -1463,13 +1465,13 @@ public class ExportImportManagerTestIT extends RealTransactionSpringTestBase {
     assertTrue(report.isSuccessful());
     // now check field content
     StructuredDocument imported = report.getImportedRecords().iterator().next().asStrucDoc();
-    List<Field> textFields =
-        imported.getFields().stream().filter(f -> f.isTextField()).collect(toList());
-    assertThat(textFields).hasSize(1);
-    assertThat(
-            externalWorkFlowDataManager.findWorkFlowDataByRSpaceContainerIdAndServiceType(
-                textFields.get(0).getId(), ExternalService.GALAXY))
-        .hasSize(1);
+    for (String fieldName : List.of(textField.getName(), secondField.getName())) {
+      assertThat(
+              externalWorkFlowDataManager.findWorkFlowDataByRSpaceContainerIdAndServiceType(
+                  imported.getField(fieldName).getId(), ExternalService.GALAXY))
+          .as("workflow data of field %s", fieldName)
+          .hasSize(1);
+    }
   }
 
   private Elements getImageTagsInDocument(String content) {

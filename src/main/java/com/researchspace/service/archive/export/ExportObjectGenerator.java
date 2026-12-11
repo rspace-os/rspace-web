@@ -32,6 +32,8 @@ import com.researchspace.model.RSChemElement;
 import com.researchspace.model.RSMath;
 import com.researchspace.model.User;
 import com.researchspace.model.audit.AuditedRecord;
+import com.researchspace.model.externalWorkflows.ExternalWorkFlowData;
+import com.researchspace.model.externalWorkflows.ExternalWorkFlowData.ExternalService;
 import com.researchspace.model.netfiles.NfsElement;
 import com.researchspace.model.record.RecordInformation;
 import com.researchspace.model.record.StructuredDocument;
@@ -43,6 +45,7 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.net.MalformedURLException;
 import java.net.URISyntaxException;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -209,9 +212,16 @@ public class ExportObjectGenerator {
 
     ArchivalDocument archiveDoc = archiveModelFactory.createArchivalDocument(strucDoc);
     List<ArchivalField> flds = archiveDoc.getListFields();
+    Map<Long, Set<ExternalWorkFlowData>> workFlowDataByFieldId = findExternalWorkFlowData(flds);
     for (ArchivalField archiveField : flds) {
       createAssociateFiles(
-          aconfig, archiveField, recordFolder, revision, nfsContext, itemsToExport);
+          aconfig,
+          archiveField,
+          recordFolder,
+          revision,
+          nfsContext,
+          itemsToExport,
+          workFlowDataByFieldId.getOrDefault(archiveField.getFieldId(), Set.of()));
     }
     ExportedRecord exportedRecord = new ExportedRecord(strucDoc, archiveDoc);
     exportedRecord.calculateParentFolder(folderTree);
@@ -266,6 +276,28 @@ public class ExportObjectGenerator {
     archived.add(exportedRecord);
   }
 
+  /**
+   * Loads the external workflow data of all the document's fields with one query per service, keyed
+   * by field id. Rows are grouped before they go into a set, because rows of different fields can
+   * be equal by {@link ExternalWorkFlowData#equals}.
+   */
+  Map<Long, Set<ExternalWorkFlowData>> findExternalWorkFlowData(List<ArchivalField> fields) {
+    if (fields.isEmpty()) {
+      return Map.of();
+    }
+    List<Long> fieldIds = fields.stream().map(ArchivalField::getFieldId).toList();
+    Map<Long, Set<ExternalWorkFlowData>> byFieldId = new HashMap<>();
+    for (ExternalService externalService : ExternalService.values()) {
+      for (ExternalWorkFlowData data :
+          support
+              .getExternalWorkFlowDataManager()
+              .findAllExternalWorkFlowDataForFieldsAndServiceType(externalService, fieldIds)) {
+        byFieldId.computeIfAbsent(data.getRspacecontainerid(), id -> new HashSet<>()).add(data);
+      }
+    }
+    return byFieldId;
+  }
+
   private ExportObjectWriter getWriter() {
     if (exportConfig.isArchive()) {
       return new XMLWriter();
@@ -288,7 +320,8 @@ public class ExportObjectGenerator {
       File recordFolder,
       Number revision,
       NfsExportContext nfsContext,
-      ImmutableExportRecordList exportList) {
+      ImmutableExportRecordList exportList,
+      Set<ExternalWorkFlowData> externalWorkFlowData) {
     FieldContents fieldContents =
         fieldParser.findFieldElementsInContent(archiveField.getFieldData());
     FieldExportContext context =
@@ -311,7 +344,7 @@ public class ExportObjectGenerator {
     addSketchesToExport(context, fieldContents);
     addAttachmentFilesToExport(context, fieldContents);
     updateInteralLinksInExport(context, fieldContents, exportList);
-    addExternalWorkFlowData(context, fieldContents);
+    addExternalWorkFlowData(context, externalWorkFlowData);
     addStoichiometryData(context, fieldContents, aconfig.getExporter());
     addResourcesFiles(archiveField);
     updateIframeLinks(archiveField);
@@ -327,9 +360,10 @@ public class ExportObjectGenerator {
     }
   }
 
-  private void addExternalWorkFlowData(FieldExportContext context, FieldContents fieldContents) {
+  private void addExternalWorkFlowData(
+      FieldExportContext context, Set<ExternalWorkFlowData> externalWorkFlowData) {
     ExternalWorkFlowExporter externalWorkFlowExporter = new ExternalWorkFlowExporter(support);
-    externalWorkFlowExporter.addExternalWorkflowDataToExport(context, fieldContents);
+    externalWorkFlowExporter.addExternalWorkflowDataToExport(context, externalWorkFlowData);
   }
 
   private void updateIframeLinks(ArchivalField archiveField) {
