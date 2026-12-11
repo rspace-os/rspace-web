@@ -1080,6 +1080,8 @@ export function useGalleryListing({
   const [errorState, setErrorState] = React.useState(false);
   const [refreshing, setRefreshing] = React.useState(false);
   const [galleryListing, setGalleryListing] = React.useState<ReadonlyArray<GalleryFile>>([]);
+  // Counts listing loads; a ref because it is read after awaits, to drop a refresh that a load overtook.
+  const listingLoads = React.useRef(0);
   const [api] = React.useState(() =>
     getToken().then((token) =>
       axios.create({
@@ -1615,6 +1617,7 @@ export function useGalleryListing({
   }
 
   async function getGalleryFiles(p: ReadonlyArray<GalleryFile>, s: GallerySection): Promise<void> {
+    listingLoads.current++;
     setErrorState(false);
     if (s === "NetworkFiles" && p.length === 0) {
       return getFilestores();
@@ -1750,6 +1753,8 @@ export function useGalleryListing({
         // (or moved/deleted) items appear without the user navigating away and back.
         return getRemoteFiles(pa, { isRefresh: true });
       }
+      const load = listingLoads.current;
+      const isStale = () => load !== listingLoads.current;
       try {
         const token = await getToken();
         setRefreshing(true);
@@ -1782,19 +1787,27 @@ export function useGalleryListing({
                   const newTotalPages = Parsers.objectPath(["data", "items", "totalPages"], data)
                     .flatMap(Parsers.isNumber)
                     .orElse(1);
-                  setTotalPages(newTotalPages);
-                  /*
-                   * After deleting some files, the number of pages may have
-                   * decreased and we don't want to keep making unnecessary
-                   * requests for empty pages.
-                   */
-                  setPage(Math.min(page, newTotalPages - 1));
+                  if (!isStale()) {
+                    setTotalPages(newTotalPages);
+                    /*
+                     * After deleting some files, the number of pages may have
+                     * decreased and we don't want to keep making unnecessary
+                     * requests for empty pages.
+                     */
+                    setPage(Math.min(page, newTotalPages - 1));
+                  }
 
                   return parseGalleryFiles(data, token, pa);
                 }),
             ),
           )
         ).flat();
+        if (isStale()) {
+          newFiles.forEach((file) => {
+            file.deconstructor();
+          });
+          return;
+        }
         clearAndSetGalleryListing(newFiles);
         if (newTotalHits !== null) setTotalHits(newTotalHits);
 
