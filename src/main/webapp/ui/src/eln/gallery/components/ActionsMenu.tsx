@@ -353,6 +353,8 @@ function ActionsMenu({ refreshListing, section, folderId, path }: ActionsMenuArg
   const [sidecarFileOpen, setSidecarFileOpen] = React.useState(false);
   const [versionHistoryOpen, setVersionHistoryOpen] = React.useState(false);
   const [imageEditorBlob, setImageEditorBlob] = React.useState<null | Blob>(null);
+  // captured when Edit is clicked, as the selection can change while the editor loads
+  const [imageEditorFile, setImageEditorFile] = React.useState<null | GalleryFile>(null);
   // stays true after the first edit so the lazily loaded editor keeps its close transition
   const [imageEditorRequested, setImageEditorRequested] = React.useState(false);
   const openAllowed = computed(() => {
@@ -759,11 +761,13 @@ function ActionsMenu({ refreshListing, section, folderId, path }: ActionsMenuArg
                     trackEvent("user:opens:document:collabora");
                   }
                   if (action.key === "image") {
+                    const sourceFile = selection.asSet().only.orElse(null);
                     try {
                       const downloadHref = await action.downloadHref();
                       const { data } = await axios.get<Blob>(downloadHref, {
                         responseType: "blob",
                       });
+                      setImageEditorFile(sourceFile);
                       setImageEditorBlob(data);
                       setImageEditorRequested(true);
                     } catch (e) {
@@ -1217,10 +1221,10 @@ function ActionsMenu({ refreshListing, section, folderId, path }: ActionsMenuArg
           submitHandler={(newBlob) => {
             void (async () => {
               try {
-                const file = selection
-                  .asSet()
-                  .only.toResult(() => new Error(t("actionsMenu.validation.nothingSelected")))
-                  .elseThrow();
+                const file = Result.fromNullable(
+                  imageEditorFile,
+                  new Error(t("actionsMenu.validation.nothingSelected")),
+                ).elseThrow();
                 const newFile = new File(
                   [newBlob],
                   file.transformFilename((name) => `${name}_edited`),
@@ -1256,9 +1260,8 @@ function ActionsMenu({ refreshListing, section, folderId, path }: ActionsMenuArg
               }
             })();
           }}
-          alt={selection
-            .asSet()
-            .only.map(
+          alt={Optional.fromNullable(imageEditorFile)
+            .map(
               (file) =>
                 file.name +
                 file.description.match({

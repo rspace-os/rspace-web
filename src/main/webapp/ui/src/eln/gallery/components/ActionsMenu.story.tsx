@@ -203,10 +203,12 @@ function ActionsMenuWrapper({
   files,
   path,
   section,
+  refreshListing = () => Promise.reject(new Error("not implemented")),
 }: {
   files: Array<GalleryFile>;
   path: ReadonlyArray<GalleryFile> | null;
   section: GallerySection;
+  refreshListing?: () => Promise<void>;
 }) {
   const selection = useGallerySelection();
   React.useEffect(() => {
@@ -217,7 +219,7 @@ function ActionsMenuWrapper({
   }, []);
   return (
     <ActionsMenu
-      refreshListing={() => Promise.reject(new Error("not implemented"))}
+      refreshListing={refreshListing}
       section={section}
       folderId={{ tag: "success", value: -1 }}
       path={path}
@@ -247,10 +249,58 @@ export function ActionsMenuWithNonFolder() {
   return renderWithProviders([nonFolderFile]);
 }
 
-export function ActionsMenuWithEditableImage() {
-  return renderWithProviders([
-    { ...nonFolderFile, downloadHref: () => Promise.resolve("https://example.com/image.png") },
-  ]);
+const otherImageFile: GalleryFile = {
+  ...nonFolderFile,
+  id: dummyId(),
+  globalId: "GF9",
+  key: "GF9",
+  treeViewItemId: "GF9",
+  name: "Bar",
+  transformFilename(f: (filename: string) => string) {
+    return f("Bar");
+  },
+};
+
+/**
+ * An editable image, plus a button that replaces the selection with another
+ * image, for checking that saving an edit uses the image that was opened.
+ */
+export function ActionsMenuWithEditableImageAndOtherImage() {
+  return (
+    <QueryClientProvider client={queryClient}>
+      <React.Suspense fallback={null}>
+        <ThemeProvider theme={createAccentedTheme(ACCENT_COLOR)}>
+          <Alerts>
+            <LandmarksProvider>
+              <GallerySelection>
+                <ActionsMenuWrapper
+                  files={[{ ...nonFolderFile, downloadHref: () => Promise.resolve("https://example.com/image.png") }]}
+                  path={null}
+                  section="Images"
+                  refreshListing={() => Promise.resolve()}
+                />
+                <SelectOtherImageButton />
+              </GallerySelection>
+            </LandmarksProvider>
+          </Alerts>
+        </ThemeProvider>
+      </React.Suspense>
+    </QueryClientProvider>
+  );
+}
+
+function SelectOtherImageButton() {
+  const selection = useGallerySelection();
+  return (
+    <button
+      type="button"
+      aria-label="Select other image"
+      onClick={() => {
+        selection.clear();
+        selection.append(otherImageFile);
+      }}
+    />
+  );
 }
 
 export function ActionsMenuWithFolder() {

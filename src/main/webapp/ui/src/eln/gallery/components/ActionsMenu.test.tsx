@@ -11,7 +11,7 @@ import axios from "@/common/axios";
 import { emptyShareListingHandler, raidIntegrationInfoHandler } from "../__tests__/mocks/raidIntegrationMocks";
 import {
   ActionsMenuInWritableS3Filestore,
-  ActionsMenuWithEditableImage,
+  ActionsMenuWithEditableImageAndOtherImage,
   ActionsMenuWithFolder,
   ActionsMenuWithMixedSelection,
   ActionsMenuWithMultipleSnippets,
@@ -41,10 +41,20 @@ const imageEditorModule = vi.hoisted(() => ({ loads: 0 }));
 vi.mock("../../../components/ImageEditingDialog", () => {
   imageEditorModule.loads++;
   return {
-    default: ({ open, submitButtonLabel }: { open: boolean; submitButtonLabel?: string }) =>
+    default: ({
+      open,
+      submitButtonLabel,
+      submitHandler,
+    }: {
+      open: boolean;
+      submitButtonLabel?: string;
+      submitHandler: (blob: Blob) => void;
+    }) =>
       open ? (
         <div role="dialog" aria-label="image editor">
-          {submitButtonLabel}
+          <button type="button" onClick={() => submitHandler(new Blob(["edited"], { type: "image/png" }))}>
+            {submitButtonLabel}
+          </button>
         </div>
       ) : null,
   };
@@ -534,12 +544,18 @@ describe("ActionsMenu", () => {
   });
 
   describe("Image editor", () => {
-    test("loads the image editor only when Edit is clicked, with the save-as-new label", async () => {
+    // one test, because the module-load counter lasts for the whole file
+    test("loads the image editor only when Edit is clicked, and saves the image that was opened", async () => {
       mockAxios.reset();
       mockAxios.onGet(/image\.png/).reply(200, new Blob(["image"], { type: "image/png" }));
+      let uploadedName: string | undefined;
+      mockAxios.onPost("/api/v1/files/").reply((config) => {
+        uploadedName = ((config.data as FormData).get("file") as File).name;
+        return [200, {}];
+      });
       stubCommonEndpoints();
       const user = userEvent.setup();
-      render(<ActionsMenuWithEditableImage />);
+      render(<ActionsMenuWithEditableImageAndOtherImage />);
       await openMenu(user);
       const editItem = await screen.findByRole("menuitem", { name: /common:actions\.edit/ });
       expect(imageEditorModule.loads).toBe(0);
@@ -548,6 +564,10 @@ describe("ActionsMenu", () => {
         "gallery:actionsMenu.saveAsNewImage",
       );
       expect(imageEditorModule.loads).toBe(1);
+
+      await user.click(screen.getByRole("button", { name: "Select other image" }));
+      await user.click(screen.getByRole("button", { name: "gallery:actionsMenu.saveAsNewImage" }));
+      await waitFor(() => expect(uploadedName).toBe("Foo_edited"));
     });
   });
 });
