@@ -198,21 +198,21 @@ describe("FilePicker", () => {
     expect(updateSelected).toHaveBeenLastCalledWith(["FL1"]);
   });
 
-  test("ticking a collapsed folder keeps a child selected in an earlier session", async () => {
+  test("ticking a collapsed folder replaces a child selected in an earlier session", async () => {
     const { user, updateSelected } = setup();
     await confirmAlphaDocAndReopen(user, updateSelected);
-
-    await user.click(checkboxFor("Alpha"));
-    await confirm(user);
-    expect(updateSelected).toHaveBeenLastCalledWith(["SD12", "FL1"]);
-
     requestedDirs = [];
-    await openPicker(user);
+
     await user.click(checkboxFor("Alpha"));
     await confirm(user);
+    expect(updateSelected).toHaveBeenLastCalledWith(["FL1"]);
+    expect(requestedDirs).toEqual([]);
 
+    act(() => screen.getByRole("button", { name: "FL1" }).focus());
+    await user.keyboard("{Backspace}");
+
+    expect(screen.queryByText("FL1")).not.toBeInTheDocument();
     expect(updateSelected).toHaveBeenLastCalledWith([]);
-    expect(requestedDirs).toEqual(["/"]);
   });
 
   test("unticking an unexpanded subfolder of a ticked folder removes its child selected in an earlier session", async () => {
