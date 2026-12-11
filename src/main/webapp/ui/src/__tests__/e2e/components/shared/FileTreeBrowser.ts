@@ -1,4 +1,12 @@
-import type { Locator, Page } from "@playwright/test";
+import type { Locator, Page, Request } from "@playwright/test";
+import { type HeldRequests, holdRequests } from "@/__tests__/e2e/responses";
+
+function treeLevelDir(request: Request): string | null {
+  if (!new URL(request.url()).pathname.endsWith("/fileTree/ajax/filesInModel/")) {
+    return null;
+  }
+  return new URLSearchParams(request.postData() ?? "").get("dir");
+}
 
 /** The legacy Fancytree file tree beside the document editor and notebook view. */
 export class FileTreeBrowser {
@@ -14,26 +22,16 @@ export class FileTreeBrowser {
     return this.page.locator(`#fancyTree li[data-id="${recordId}"] > span.fancytree-selected`);
   }
 
-  /**
-   * Holds the tree's root-level response until `release` is called. Call before the page loads.
-   * `requested` resolves once the browser has asked for the root level.
-   */
-  async holdRootLevel(): Promise<{ requested: Promise<void>; release: () => void }> {
-    let release = () => {};
-    const released = new Promise<void>((resolve) => {
-      release = resolve;
+  /** Holds the tree's root-level response. Call before the page loads. */
+  holdRootLevel(): Promise<HeldRequests> {
+    return holdRequests(this.page, (request) => treeLevelDir(request) === "/");
+  }
+
+  /** Holds the responses for every folder level below the root. Call before the page loads. */
+  holdFolderLevels(): Promise<HeldRequests> {
+    return holdRequests(this.page, (request) => {
+      const dir = treeLevelDir(request);
+      return dir !== null && dir !== "/";
     });
-    let markRequested = () => {};
-    const requested = new Promise<void>((resolve) => {
-      markRequested = resolve;
-    });
-    await this.page.route("**/fileTree/ajax/filesInModel/", async (route) => {
-      if (new URLSearchParams(route.request().postData() ?? "").get("dir") === "/") {
-        markRequested();
-        await released;
-      }
-      await route.continue();
-    });
-    return { requested, release };
   }
 }
