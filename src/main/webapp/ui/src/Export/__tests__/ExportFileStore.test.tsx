@@ -221,4 +221,60 @@ describe("ExportFileStore", () => {
     expect(await screen.findByRole("button", { name: "workspace:export.fileStore.scan.showLastButton" })).toBeVisible();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
+  test("If the new plan for an expired one cannot be fetched, the user can check again.", async () => {
+    const user = userEvent.setup();
+    mockAxios.reset();
+    mockAxios
+      .onPost("/nfsExport/ajax/createQuickExportPlan")
+      .replyOnce(200, { ...CREATE_QUICK_EXPORT_PLAN, planId: "1" })
+      .onPost("/nfsExport/ajax/createQuickExportPlan")
+      .replyOnce(500)
+      .onPost("/nfsExport/ajax/createQuickExportPlan")
+      .replyOnce(200, { ...CREATE_QUICK_EXPORT_PLAN, planId: "2" })
+      .onPost("/nfsExport/ajax/createFullExportPlan?planId=1")
+      .replyOnce(410)
+      .onPost("/nfsExport/ajax/createFullExportPlan?planId=2")
+      .replyOnce(200, CREATE_FULL_EXPORT_PLAN);
+    render(
+      <ExportFileStore
+        nfsConfig={{
+          maxFileSizeInMB: 1,
+          excludedFileExtensions: "",
+          includeNfsFiles: false,
+        }}
+        exportSelection={{
+          type: "selection",
+          exportTypes: [],
+          exportNames: [],
+          exportIds: [],
+        }}
+        exportConfig={{
+          archiveType: "pdf",
+          repository: false,
+          fileStores: true,
+          allVersions: false,
+          repoData: [],
+        }}
+        updateFilters={() => {}}
+        validator={mkValidator()}
+      />,
+    );
+
+    await user.click(await screen.findByRole("button", { name: "workspace:export.fileStore.scan.scanButton" }));
+    const failedAlert = await screen.findByRole("alert");
+    expect(within(failedAlert).getByText("workspace:export.fileStore.scan.planExpiredCheckFailed")).toBeVisible();
+
+    await user.click(
+      within(failedAlert).getByRole("button", { name: "workspace:export.fileStore.scan.retryCheckButton" }),
+    );
+    expect(
+      within(await screen.findByRole("alert")).getByText("workspace:export.fileStore.scan.planExpired"),
+    ).toBeVisible();
+
+    await user.click(await screen.findByRole("button", { name: "workspace:export.fileStore.scan.scanButton" }));
+    expect(mockAxios.history.post.at(-1)?.url).toBe("/nfsExport/ajax/createFullExportPlan?planId=2");
+    expect(
+      within(await screen.findByRole("dialog")).getByText("workspace:export.fileStore.scan.dialogTitle"),
+    ).toBeVisible();
+  });
 });
