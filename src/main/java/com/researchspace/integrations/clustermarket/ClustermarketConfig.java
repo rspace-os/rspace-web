@@ -19,6 +19,10 @@ public class ClustermarketConfig {
    * Shared by all requests, so at most {@link ClustermarketServiceImpl#MAX_POOL_SIZE} Clustermarket
    * calls run at once on the server. When the queue is full a submission is rejected (no
    * caller-runs), and the request answers 503.
+   *
+   * <p>Workers are created on request threads and inherit that request's Shiro subject, then serve
+   * other users: tasks must never read the Shiro subject. No task decorator, so the service can
+   * remove its own cancelled tasks from the queue.
    */
   @Bean(name = "clustermarketHttpExecutor")
   public ThreadPoolTaskExecutor clustermarketHttpExecutor() {
