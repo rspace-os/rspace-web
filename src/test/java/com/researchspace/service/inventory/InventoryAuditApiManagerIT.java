@@ -190,10 +190,12 @@ public class InventoryAuditApiManagerIT extends RealTransactionSpringTestBase {
       stats.setStatisticsEnabled(wasEnabled);
     }
     assertEquals(newestV1Revision, revision.longValue());
-    // one query, projecting the revision number newest first, returning one row and no snapshot
+    // one query, projecting the revision number newest first, returning one row and no snapshot,
+    // without joining the revision entity
     assertThat(stats.getQueries()).hasSize(1);
     String hql = stats.getQueries()[0];
     assertThat(hql.toLowerCase()).startsWith("select").contains("order by").endsWith("desc");
+    assertThat(hql).doesNotContain("RevisionEntity");
     assertEquals(1, stats.getQueryStatistics(hql).getExecutionRowCount());
     assertEquals(0, stats.getEntityLoadCount());
 
