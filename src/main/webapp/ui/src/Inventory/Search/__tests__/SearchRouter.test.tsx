@@ -12,6 +12,7 @@ import { renderWithRealI18n } from "@/__tests__/helpers/realI18n";
 import inventoryEn from "@/modules/common/i18n/locales/en-US/inventory.json";
 import NavigateContext from "../../../stores/contexts/Navigate";
 import SearchRouter from "../SearchRouter";
+import { tagSearchUrl } from "../tagSearchUrl";
 
 const setupAndPerformInitialSearch = vi.fn(() => Promise.resolve());
 
@@ -50,6 +51,9 @@ vi.mock("../../components/Layout/Header", () => ({
         </button>
         <button type="button" onClick={() => navigate("/inventory/search?resultType=SAMPLE#details")}>
           {"go to SAMPLE with fragment"}
+        </button>
+        <button type="button" onClick={() => navigate(tagSearchUrl("C#1 & x+y"))}>
+          {"go to tag search"}
         </button>
       </>
     );
@@ -149,5 +153,13 @@ describe("SearchRouter", () => {
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     expect(setupAndPerformInitialSearch).toHaveBeenCalledTimes(2);
     expect(setupAndPerformInitialSearch).toHaveBeenLastCalledWith({ resultType: "SAMPLE" });
+  });
+
+  test("in-app navigation to a tag search keeps the whole tag", async () => {
+    const user = userEvent.setup();
+    await renderAt("");
+
+    await user.click(screen.getByRole("button", { name: "go to tag search" }));
+    expect(setupAndPerformInitialSearch).toHaveBeenLastCalledWith({ query: 'l: (tags:"C#1 & x+y")' });
   });
 });
