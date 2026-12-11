@@ -363,7 +363,7 @@ public class RecordManagerStub implements RecordManager {
 
   @Override
   public Map<String, String> getCurrentNamesOfLinkedDocuments(
-      StructuredDocument source, User viewer) {
+      StructuredDocument source, User viewer, boolean notebookEntry) {
     return Collections.emptyMap();
   }
 

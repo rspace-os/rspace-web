@@ -1369,19 +1369,26 @@ public class RecordManagerImpl implements RecordManager {
 
   @Override
   public Map<String, String> getCurrentNamesOfLinkedDocuments(
-      StructuredDocument source, User viewer) {
+      StructuredDocument source, User viewer, boolean notebookEntry) {
     Map<String, String> names = new LinkedHashMap<>();
     if (source.isSigned() || viewer.isAnonymousGuestAccount()) {
       return names;
     }
+    // the document page loads the autosaved draft only for editors (RSDEV-1329)
+    boolean editorOnDocumentPage =
+        !notebookEntry
+            && permissnUtils.isRecordAccessPermitted(viewer, source, PermissionType.WRITE);
     Set<Long> ids = new LinkedHashSet<>();
     for (Field field : source.getFields()) {
-      if (field.isTextField()) {
+      if (!field.isTextField()) {
+        continue;
+      }
+      Field draft = field.getTempField();
+      if (draft == null || !notebookEntry) {
         ids.addAll(updater.findLiveLinkedDocumentIds(field.getFieldData()));
-        // notebook entries show autosaved content when there is some; the document view, saved
-        if (field.getTempField() != null) {
-          ids.addAll(updater.findLiveLinkedDocumentIds(field.getTempField().getFieldData()));
-        }
+      }
+      if (draft != null && (notebookEntry || editorOnDocumentPage)) {
+        ids.addAll(updater.findLiveLinkedDocumentIds(draft.getFieldData()));
       }
     }
     if (ids.isEmpty()) {
