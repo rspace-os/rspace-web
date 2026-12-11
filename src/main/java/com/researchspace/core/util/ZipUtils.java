@@ -131,8 +131,8 @@ public class ZipUtils {
    * @param archiveFile
    * @param destinationFolder the folder into which zip contents should be put.
    * @return The name of top-level folder: the first directory entry below the extraction root, or
-   *     the folder of the first nested file if that comes first; <code>null</code> if the zip holds
-   *     only root-level files
+   *     the folder of the first nested file if that comes first, ignoring macOS __MACOSX metadata;
+   *     <code>null</code> if the zip holds only root-level files
    */
   public static String extractZip(File archiveFile, File destinationFolder) throws IOException {
     return extractZip(archiveFile, destinationFolder, ZipExtractionLimits.DEFAULTS);
@@ -161,8 +161,8 @@ public class ZipUtils {
    * unarchiving.
    *
    * @return The name of top-level folder: the first directory entry below the extraction root, or
-   *     the folder of the first nested file if that comes first; <code>null</code> if the zip holds
-   *     only root-level files
+   *     the folder of the first nested file if that comes first, ignoring macOS __MACOSX metadata;
+   *     <code>null</code> if the zip holds only root-level files
    */
   private static String unzipFolder(
       File archiveFile, File zipDestinationFolder, ZipExtractionLimits limits) throws IOException {
@@ -205,7 +205,9 @@ public class ZipUtils {
             createDirectories(
                 Path.of(rootPath), Path.of(canonical), true, zipEntry, budget, created);
           }
-          if (topLevelDir == null && !canonical.equals(rootPath)) {
+          if (topLevelDir == null
+              && !canonical.equals(rootPath)
+              && !isMacOsMetadata(Path.of(rootPath).relativize(Path.of(canonical)))) {
             topLevelDir = destinationFile;
           }
           continue;
@@ -217,7 +219,7 @@ public class ZipUtils {
           createDirectories(Path.of(rootPath), parent, false, zipEntry, budget, created);
         }
         Path relative = Path.of(rootPath).relativize(Path.of(canonical));
-        if (topLevelDir == null && relative.getNameCount() > 1) {
+        if (topLevelDir == null && relative.getNameCount() > 1 && !isMacOsMetadata(relative)) {
           topLevelDir = new File(zipDestinationFolder, relative.getName(0).toString());
         }
 
@@ -254,6 +256,14 @@ public class ZipUtils {
     }
 
     return (topLevelDir != null) ? topLevelDir.getAbsolutePath() : null;
+  }
+
+  /**
+   * macOS Archive Utility adds a __MACOSX folder of resource forks beside the archived folder; it
+   * is extracted but is never the top-level folder.
+   */
+  private static boolean isMacOsMetadata(Path relative) {
+    return relative.getNameCount() > 0 && "__MACOSX".equals(relative.getName(0).toString());
   }
 
   /** Tracks what an extraction has written against its {@link ZipExtractionLimits}. */
