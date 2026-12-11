@@ -219,6 +219,43 @@ public class ExportControllerMVCIT extends MVCTestBase {
     assertThat(images).hasSize(1);
     assertNotEquals(imageId(documentImages(firstImport).get(0)), imageId(images.get(0)));
     assertTiffImage(images.get(0), tiff.getName(), user);
+    // The store adds a timestamp suffix on every import; the name must not collect them.
+    assertThat(mediaMgr.getImage(imageId(images.get(0)), user, false).getFileName())
+        .matches("re-exported_\\d+\\.tiff");
+  }
+
+  @Test
+  void documentXmlImportsPreviewOfTiffRenamedAsJpegWhenOriginalIsMissing(@TempDir Path workDir)
+      throws Exception {
+    User user = createInitAndLoginAnyUser();
+    StructuredDocument source = createBasicDocumentInRootFolderWithText(user, "Preview only");
+    EcatImage tiff = addTiff(source, user, "original.tiff");
+    assertTrue(recordMgr.renameRecord("scan.jpg", tiff.getId(), user));
+    ExportSelection selection =
+        ExportSelection.createRecordsExportSelection(
+            new Long[] {source.getId()}, new String[] {RecordType.NORMAL.toString()});
+    File archive = exportSelection(user, workDir, selection);
+
+    String archivedTiff = FilenameUtils.getName(tiff.getFileUri());
+    try (var zip = FileSystems.newFileSystem(archive.toPath())) {
+      Path tiffInArchive;
+      try (var entries = Files.walk(zip.getPath("/"))) {
+        tiffInArchive =
+            entries.filter(path -> path.endsWith(archivedTiff)).findFirst().orElseThrow();
+      }
+      Files.delete(tiffInArchive);
+      Path manifest = tiffInArchive.getParent().resolveSibling(ExportImport.EXPORT_MANIFEST);
+      String idKey = ArchiveManifest.ARCHIVE_ID + ":";
+      Files.writeString(
+          manifest,
+          Files.readString(manifest)
+              .replaceFirst("(?m)^" + idKey + ".*", idKey + UUID.randomUUID()));
+    }
+
+    Elements images = documentImages(importedDocument(importSelection(user, workDir, archive)));
+    assertThat(images).hasSize(1);
+    assertEquals("png", mediaMgr.getImage(imageId(images.get(0)), user, false).getExtension());
+    assertPngRenders(images.get(0), user);
   }
 
   @ParameterizedTest

@@ -592,7 +592,7 @@ abstract class AbstractImporterStrategyImpl {
           boolean isTiffPreview =
               archivedTiff.isEmpty()
                   && linkedFile.isPresent()
-                  && isTiff(FilenameUtils.getExtension(displayName))
+                  && (isTiff(agm.getExtension()) || isTiff(FilenameUtils.getExtension(displayName)))
                   && "png".equalsIgnoreCase(FilenameUtils.getExtension(linkedFile.get().getName()));
           if (isTiffPreview) {
             displayName = linkedFile.get().getName();
@@ -602,13 +602,21 @@ abstract class AbstractImporterStrategyImpl {
             File fx = fileToImport.get();
             try (FileInputStream fis = new FileInputStream(fx)) {
               if (archivedTiff.isPresent() || isTiffPreview) {
+                // The archived name carries the store's timestamp suffix, and the store adds
+                // another on each import, so name the file after its display name.
+                String storedName =
+                    StringUtils.defaultIfBlank(
+                            FilenameUtils.getBaseName(displayName),
+                            FilenameUtils.getBaseName(fx.getName()))
+                        + "."
+                        + FilenameUtils.getExtension(fx.getName());
                 image =
                     (EcatImage)
                         mediaManager.saveMediaFile(
                             fis,
                             null,
                             displayName,
-                            fx.getName(),
+                            storedName,
                             null,
                             null,
                             null,
