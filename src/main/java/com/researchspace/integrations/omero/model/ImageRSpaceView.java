@@ -44,7 +44,7 @@ public class ImageRSpaceView implements OmeroRSpaceView {
       String plateAcquisitionName) {
     this.name = nullSafeGetString(imageJson, "Name");
     this.description = nullSafeGetString(imageJson, "Description");
-    this.id = Long.valueOf(imageJson.getInt("@id"));
+    this.id = imageJson.getJsonNumber("@id").longValueExact();
     // image parent can be a dataset or it can be a WellSampleData
     this.parentId = parentID;
     this.base64ThumbnailData = base64ThumbnailData;
@@ -144,7 +144,7 @@ public class ImageRSpaceView implements OmeroRSpaceView {
       String plateAcquisitionName) {
     this.name = nullSafeGetString(partialImage, "Name");
     this.description = nullSafeGetString(partialImage, "Description");
-    this.id = Long.valueOf(partialImage.getInt("@id"));
+    this.id = partialImage.getJsonNumber("@id").longValueExact();
     // image parent can be a dataset or it can be a WellSampleData
     this.parentId = parentID;
     this.plateAcquisitionName = plateAcquisitionName;

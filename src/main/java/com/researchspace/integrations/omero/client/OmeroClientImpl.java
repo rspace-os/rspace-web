@@ -11,9 +11,7 @@ import com.researchspace.integrations.omero.model.WellRSpaceView;
 import com.researchspace.webapp.integrations.omero.JSONClient;
 import com.researchspace.webapp.integrations.omero.OmeroAuthController;
 import com.researchspace.webapp.integrations.omero.OmeroUser;
-import jakarta.json.JsonNumber;
 import jakarta.json.JsonObject;
-import jakarta.json.JsonValue;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -39,6 +37,9 @@ public class OmeroClientImpl implements OmeroClient {
 
   /** How long a cached thumbnail is served before OMERO renders it again. */
   private static final Duration THUMBNAIL_TTL = Duration.ofHours(1);
+
+  /** OMERO.web's get_thumbnails accepts at most this many ids per request. */
+  private static final int THUMBNAIL_BATCH_SIZE = 50;
 
   /**
    * OMERO renders thumbnails with the viewing user's rendering settings, so a thumbnail is cached
@@ -76,8 +77,15 @@ public class OmeroClientImpl implements OmeroClient {
       return entry.dataUri();
     }
 
-    synchronized void put(ThumbnailKey key, String dataUri) {
-      entries.put(key, new Entry(dataUri, clock.instant()));
+    /**
+     * Caches a thumbnail as of {@code fetchedAt}, the time its request started, so it expires an
+     * hour after OMERO could have rendered it. Keeps an entry fetched later by another request.
+     */
+    synchronized void put(ThumbnailKey key, String dataUri, Instant fetchedAt) {
+      Entry existing = entries.get(key);
+      if (existing == null || !existing.fetchedAt().isAfter(fetchedAt)) {
+        entries.put(key, new Entry(dataUri, fetchedAt));
+      }
     }
   }
 
@@ -97,6 +105,7 @@ public class OmeroClientImpl implements OmeroClient {
 
   private final int connectTimeoutMs;
   private final int readTimeoutMs;
+  private final Clock clock;
 
   private final ThumbnailCache imageThumbnailsCache;
   // for large thumbnails - fetched through render_thumbnail API, about 80x sower than default
@@ -129,6 +138,7 @@ public class OmeroClientImpl implements OmeroClient {
       Clock clock) {
     this.connectTimeoutMs = connectTimeoutMs;
     this.readTimeoutMs = readTimeoutMs;
+    this.clock = clock;
     this.imageThumbnailsCache = new ThumbnailCache(smallThumbnailCacheSize, clock);
     this.mediumImageThumbnailsCache = new ThumbnailCache(mediumThumbnailCacheSize, clock);
     this.largeImageThumbnailsCache = new ThumbnailCache(largeThumbnailCacheSize, clock);
@@ -169,8 +179,9 @@ public class OmeroClientImpl implements OmeroClient {
   }
 
   /**
-   * Returns the thumbnails of the given images, from the cache where present. Images OMERO gives no
-   * valid thumbnail for are left out and nothing is cached for them.
+   * Returns the thumbnails of the given images, from the cache where present. Each fetched
+   * thumbnail is cached as soon as its request returns. Images OMERO gives no valid thumbnail for
+   * are left out and nothing is cached for them.
    */
   private Map<Long, String> getImageThumbnails(
       OmeroSession session, List<Long> imageIdsInitial, boolean fetchLarge, boolean isDetails)
@@ -193,35 +204,50 @@ public class OmeroClientImpl implements OmeroClient {
       return results;
     }
     JSONClient jsonClient = session.client();
-    Map<Long, String> fetched = new HashMap<>();
     if (fetchLarge || isDetails) {
       // for large thumbnails - fetched through render_thumbnail API, about 80x sower than default
       // thumbnails.
       int size = fetchLarge ? 800 : 400;
       for (long imageID : imageIds) {
+        Instant fetchedAt = clock.instant();
         byte[] data =
             jsonClient.getRenderedThumbnail(
                 omeroApiUrl + "/webgateway/render_thumbnail/", imageID, size);
         if (data != null) {
-          fetched.put(
-              imageID, "data:image/jpeg;base64," + Base64.getEncoder().encodeToString(data));
+          String dataUri =
+              JSONClient.JPEG_DATA_URI_PREFIX + Base64.getEncoder().encodeToString(data);
+          cache.put(thumbnailKey(session, imageID), dataUri, fetchedAt);
+          results.put(imageID, dataUri);
         }
       }
     } else {
+      long tStart = System.currentTimeMillis();
       List<String> params = new ArrayList<>();
       for (long imageID : imageIds) {
         params.add("id=" + imageID);
+        if (params.size() == THUMBNAIL_BATCH_SIZE) {
+          fetchThumbnailBatch(session, cache, params, results);
+          params.clear();
+        }
       }
-      long tStart = System.currentTimeMillis();
-      // getThumbnails requests the ids in sequential batches of 50
-      fetched = jsonClient.getThumbnails(omeroApiUrl + "webclient/get_thumbnails/", params);
+      if (!params.isEmpty()) {
+        fetchThumbnailBatch(session, cache, params, results);
+      }
       log.debug("Get thumbnails took " + (System.currentTimeMillis() - tStart));
     }
+    return results;
+  }
+
+  private void fetchThumbnailBatch(
+      OmeroSession session, ThumbnailCache cache, List<String> params, Map<Long, String> results)
+      throws Exception {
+    Instant fetchedAt = clock.instant();
+    Map<Long, String> fetched =
+        session.client().getThumbnails(omeroApiUrl + "webclient/get_thumbnails/", params);
     for (Map.Entry<Long, String> thumbnail : fetched.entrySet()) {
-      cache.put(thumbnailKey(session, thumbnail.getKey()), thumbnail.getValue());
+      cache.put(thumbnailKey(session, thumbnail.getKey()), thumbnail.getValue(), fetchedAt);
     }
     results.putAll(fetched);
-    return results;
   }
 
   private ThumbnailKey thumbnailKey(OmeroSession session, long imageId) {
@@ -243,11 +269,11 @@ public class OmeroClientImpl implements OmeroClient {
       JsonObject eventContext =
           jsonClient.login(
               loginData.getWebClientUserName(), loginData.getWebClientPassword(), serverId);
-      JsonValue userId = eventContext == null ? null : eventContext.get("userId");
-      if (!(userId instanceof JsonNumber)) {
+      // login() returns null unless OMERO accepted the login and gave an integral user id
+      if (eventContext == null) {
         throw new IllegalStateException("OMERO login failed or returned no user id");
       }
-      return new OmeroSession(jsonClient, ((JsonNumber) userId).longValue());
+      return new OmeroSession(jsonClient, eventContext.getJsonNumber("userId").longValueExact());
     } catch (Throwable t) {
       jsonClient.close();
       throw t;
@@ -307,12 +333,12 @@ public class OmeroClientImpl implements OmeroClient {
       List<Long> imageIds = new ArrayList<>();
       if (jsonImages != null) {
         for (JsonObject imageJson : jsonImages) {
-          imageIds.add(Long.valueOf(imageJson.getInt("@id")));
+          imageIds.add(imageJson.getJsonNumber("@id").longValueExact());
         }
         Map<Long, String> imageThumbnails =
             getImageThumbnails(session, imageIds, fetchLarge, false);
         for (JsonObject imageJson : jsonImages) {
-          Long imageID = Long.valueOf(imageJson.getInt("@id"));
+          long imageID = imageJson.getJsonNumber("@id").longValueExact();
           String base64Thumbnail = imageThumbnails.get(imageID);
           ImageRSpaceView imageRSpaceView =
               new ImageRSpaceView(imageJson, datasetID, base64Thumbnail, Collections.EMPTY_LIST);
@@ -377,7 +403,8 @@ public class OmeroClientImpl implements OmeroClient {
         for (JsonObject jsonWell : jsonWells) {
           List<JsonObject> wellSamples = WellRSpaceView.getWellSamples(jsonWell);
           for (JsonObject jws : wellSamples) {
-            wellSampleImageIDs.add(Long.valueOf(jws.getJsonObject("Image").getInt("@id")));
+            wellSampleImageIDs.add(
+                jws.getJsonObject("Image").getJsonNumber("@id").longValueExact());
           }
         }
         Map<Long, String> imageThumbnails =

@@ -20,7 +20,7 @@ public class ProjectRSpaceView implements OmeroRSpaceView {
   public ProjectRSpaceView(JsonObject jsonProject, JSONClient jsonClient) {
     this.name = nullSafeGetString(jsonProject, "Name");
     this.description = nullSafeGetString(jsonProject, "Description");
-    this.id = Long.valueOf(jsonProject.getInt("@id"));
+    this.id = jsonProject.getJsonNumber("@id").longValueExact();
     this.childCounts = nullSafeGetInt(jsonProject, "omero:childCount");
   }
 
