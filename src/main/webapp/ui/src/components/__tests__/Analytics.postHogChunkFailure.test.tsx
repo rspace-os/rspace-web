@@ -1,3 +1,4 @@
+import { act } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { silenceConsole } from "@/__tests__/helpers/silenceConsole";
 import { availabilityOf, POSTHOG_SETTINGS, renderRoot, replyWithSettings } from "./analyticsTestRoots";
@@ -23,7 +24,8 @@ describe("Analytics when the PostHog chunk fails to load", () => {
     await renderRoot("first");
     expect(await availabilityOf("first").findByText("false")).toBeInTheDocument();
 
-    await renderRoot("second");
+    // The cached failure updates the second root as it mounts.
+    await act(() => renderRoot("second"));
     expect(await availabilityOf("second").findByText("false")).toBeInTheDocument();
 
     expect(console.warn).toHaveBeenCalledTimes(1);
