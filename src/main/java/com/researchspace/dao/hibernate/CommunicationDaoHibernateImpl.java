@@ -398,7 +398,9 @@ public class CommunicationDaoHibernateImpl extends GenericDaoHibernate<Communica
       getSession()
           .createQuery(
               "select mor from MessageOrRequest mor"
-                  + " left join fetch mor.recipients ct left join fetch ct.recipient"
+                  + " left join fetch mor.recipients ct left join fetch ct.recipient u"
+                  // roles are eager: unfetched, each recipient costs a select
+                  + " left join fetch u.roles"
                   + " where mor.id in :ids",
               MessageOrRequest.class)
           .setParameterList("ids", batch)

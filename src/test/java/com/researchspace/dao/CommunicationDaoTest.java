@@ -800,6 +800,45 @@ public class CommunicationDaoTest extends BaseDaoTestCase {
     }
   }
 
+  @Test
+  public void allResultsListingDoesNotQueryPerRecipient() {
+    long twoMessages = countStatementsListingAllMessagesOf(senderToDistinctRecipients(2));
+    long sevenMessages = countStatementsListingAllMessagesOf(senderToDistinctRecipients(7));
+    assertEquals(
+        twoMessages, sevenMessages, "statement count must not grow with distinct recipients");
+  }
+
+  private User senderToDistinctRecipients(int messageCount) {
+    User sender = createAndSaveRandomUser();
+    for (int i = 0; i < messageCount; i++) {
+      saveNMessages(
+          1,
+          sender,
+          MessageType.SIMPLE_MESSAGE,
+          createAndSaveRandomUser(),
+          createAndSaveRandomUser(),
+          createAndSaveRandomUser());
+    }
+    flushAndClear();
+    return sender;
+  }
+
+  private long countStatementsListingAllMessagesOf(User user) {
+    PaginationCriteria<CommunicationTarget> pc = getDefaultPgCrit();
+    pc.setGetAllResults();
+    Statistics stats = sessionFactory.getStatistics();
+    boolean wasEnabled = stats.isStatisticsEnabled();
+    stats.setStatisticsEnabled(true);
+    try {
+      sessionFactory.getCurrentSession().clear();
+      stats.clear();
+      dao.getAllSentAndReceivedSimpleMessagesForUser(user, pc);
+      return stats.getPrepareStatementCount();
+    } finally {
+      stats.setStatisticsEnabled(wasEnabled);
+    }
+  }
+
   private <P> void assertStatementCountIndependentOfPageSize(
       Supplier<PaginationCriteria<P>> pgCritFactory,
       Function<PaginationCriteria<P>, ISearchResults<MessageOrRequest>> listing) {
