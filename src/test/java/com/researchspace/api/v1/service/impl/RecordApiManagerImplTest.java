@@ -25,6 +25,8 @@ import com.researchspace.service.FolderManager;
 import com.researchspace.service.MessageSourceUtils;
 import com.researchspace.service.PreparedFieldContent;
 import com.researchspace.service.RecordManager;
+import com.researchspace.service.chemistry.ApiChemElementPreparer;
+import com.researchspace.service.chemistry.ApiChemPreparations;
 import com.researchspace.service.impl.RecordEditorTracker;
 import com.researchspace.testutils.TestFactory;
 import java.util.LinkedHashMap;
@@ -46,6 +48,7 @@ class RecordApiManagerImplTest {
   @Mock private ApiFieldsHelper apiFieldsHelper;
   @Mock private RecordEditorTracker recordEditorTracker;
   @Mock private ApplicationEventPublisher publisher;
+  @Mock private ApiChemElementPreparer chemPreparer;
   @InjectMocks private RecordApiManagerImpl manager;
 
   @Test
@@ -102,9 +105,12 @@ class RecordApiManagerImplTest {
     apiDoc.getFields().add(fieldWithContent("three"));
     PreparedFieldContent preparedOne = PreparedFieldContent.of("one");
     PreparedFieldContent preparedThree = PreparedFieldContent.of("three");
-    when(apiFieldsHelper.prepareContentForIncomingApiContent("one", first, user))
+    ApiChemPreparations chemPreparations = new ApiChemPreparations(chemPreparer, user);
+    when(apiFieldsHelper.newChemPreparations(user)).thenReturn(chemPreparations);
+    when(apiFieldsHelper.prepareContentForIncomingApiContent("one", first, user, chemPreparations))
         .thenReturn(preparedOne);
-    when(apiFieldsHelper.prepareContentForIncomingApiContent("three", third, user))
+    when(apiFieldsHelper.prepareContentForIncomingApiContent(
+            "three", third, user, chemPreparations))
         .thenReturn(preparedThree);
     Map<Long, PreparedFieldContent> expected = new LinkedHashMap<>();
     expected.put(11L, preparedOne);
