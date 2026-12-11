@@ -149,10 +149,13 @@ describe("Sidebar", () => {
     });
   });
 
-  test("A failed chemistry conversion refreshes the listing and closes the menu once every upload settles, without the upload analytics event", async () => {
+  test("A failed chemistry conversion shows its error at once, then refreshes the listing and closes the menu once every upload settles, without the upload analytics event", async () => {
     const refreshListing = vi.fn(() => Promise.resolve());
     const trackEvent = vi.fn();
-    let refreshedBeforeSiblingSaved: boolean | undefined;
+    let saveSibling: () => void = () => {};
+    const siblingSaved = new Promise<void>((resolve) => {
+      saveSibling = resolve;
+    });
     mockAxios.onPost("/").reply(async ({ data }) => {
       const file = (data as FormData).get("file") as File;
       if (file.name === "bad.mol") {
@@ -170,8 +173,7 @@ describe("Sidebar", () => {
           },
         ];
       }
-      await new Promise((resolve) => setTimeout(resolve, 100));
-      refreshedBeforeSiblingSaved = refreshListing.mock.calls.length > 0;
+      await siblingSaved;
       return [201, {}];
     });
     onTestFinished(silenceConsole(["error"], ["Request failed with status code 500"]));
@@ -189,13 +191,12 @@ describe("Sidebar", () => {
     ]);
 
     expect(await screen.findByText("Chemistry service couldn't convert the chemical.")).toBeInTheDocument();
+    expect(refreshListing).not.toHaveBeenCalled();
+
+    saveSibling();
     await waitFor(() => {
       expect(refreshListing).toHaveBeenCalledTimes(1);
     });
-    await waitFor(() => {
-      expect(refreshedBeforeSiblingSaved).toBeDefined();
-    });
-    expect(refreshedBeforeSiblingSaved).toBe(false);
     await waitFor(() => {
       expect(screen.queryByRole("menuitem", { name: "gallery:sidebar.uploadFiles" })).not.toBeInTheDocument();
     });
