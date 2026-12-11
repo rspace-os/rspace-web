@@ -126,6 +126,9 @@ class LoginBookkeepingIT extends RealTransactionSpringTestBase {
     User saved = userMgr.get(user.getId());
     assertEquals("Edited", saved.getFirstName());
     assertNotNull(saved.getLastLogin());
+    stale.setLastName("Stale");
+    assertThrows(OptimisticLockingFailureException.class, () -> userMgr.save(stale));
+    assertEquals("Edited", userMgr.get(user.getId()).getFirstName());
   }
 
   @Test
