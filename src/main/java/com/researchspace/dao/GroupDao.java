@@ -75,6 +75,15 @@ public interface GroupDao extends GenericDao<Group, Long> {
   Group getForUpdate(Long id);
 
   /**
+   * Whether a membership row exists for this group and user, by a nonlocking read.
+   *
+   * @param groupId a group id
+   * @param userId a user id
+   * @return true if the row exists in this transaction's view
+   */
+  boolean hasMembership(Long groupId, Long userId);
+
+  /**
    * Gets the membership row for this group and user. Uses a locking read, so it finds a row
    * committed by a transaction this one waited for even when this transaction's snapshot predates
    * it.
