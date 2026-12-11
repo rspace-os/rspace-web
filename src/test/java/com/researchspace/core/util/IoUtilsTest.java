@@ -66,6 +66,8 @@ class IoUtilsTest {
 
   @Test
   void returnsSameDirectoryOnRepeatedCalls() throws IOException {
+    // without a file key (OpenJDK on Windows) every call allocates a fresh directory
+    assumeTrue(tempDirHasFileKey());
     Path first = IoUtils.createOrGetSecureTempDirectory();
     Path second = IoUtils.createOrGetSecureTempDirectory();
     assertEquals(first, second);
@@ -138,6 +140,11 @@ class IoUtilsTest {
       Files.delete(first);
       Files.delete(target);
     }
+  }
+
+  private static boolean tempDirHasFileKey() throws IOException {
+    Path tmp = Path.of(System.getProperty("java.io.tmpdir"));
+    return Files.readAttributes(tmp, BasicFileAttributes.class).fileKey() != null;
   }
 
   private static boolean isPosix() {
