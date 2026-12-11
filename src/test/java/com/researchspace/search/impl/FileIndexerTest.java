@@ -121,6 +121,32 @@ public class FileIndexerTest {
     }
   }
 
+  @Test
+  void matchingAllAppliesHitLimitAfterCombiningSearchStrings() throws IOException {
+    indexer.setIndexFolderDirectly(indexFolder);
+    indexer.init(true);
+    for (String name : List.of("beta1.txt", "beta2.txt")) {
+      File partial = new File(dataFolder, name);
+      FileUtils.writeStringToFile(partial, "beta beta beta", UTF_8);
+      indexer.indexFile(partial);
+    }
+    File target = new File(dataFolder, "target.txt");
+    FileUtils.writeStringToFile(target, "alpha beta", UTF_8);
+    indexer.indexFile(target);
+    indexer.close();
+
+    LuceneSearchStrategy searcher = new LuceneSearchStrategy(2);
+    searcher.setIndexFolderDirectly(indexFolder);
+    User user = TestFactory.createAnyUser("any");
+    assertThat(searcher.searchFiles("beta", user))
+        .extracting(FileSearchResult::getFileName)
+        .doesNotContain("target.txt");
+
+    assertThat(searcher.searchFilesMatchingAll(List.of("alpha", "beta"), user))
+        .extracting(FileSearchResult::getFileName)
+        .containsExactly("target.txt");
+  }
+
   /**
    * Writes a segments file whose header declares format version 6, the version written by the
    * Lucene 5.5.5 in use before the Hibernate Search 6 upgrade, which current Lucene refuses to open
