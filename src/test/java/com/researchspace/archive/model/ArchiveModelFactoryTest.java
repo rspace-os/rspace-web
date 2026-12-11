@@ -18,6 +18,7 @@ import com.researchspace.archive.ArchivalForm;
 import com.researchspace.archive.ArchivalGalleryMetadata;
 import com.researchspace.archive.ArchivalNfsFile;
 import com.researchspace.archive.ArchiveComment;
+import com.researchspace.core.util.XMLReadWriteUtils;
 import com.researchspace.model.EcatComment;
 import com.researchspace.model.EcatDocumentFile;
 import com.researchspace.model.User;
@@ -38,10 +39,12 @@ import com.researchspace.model.record.RSForm;
 import com.researchspace.model.record.StructuredDocument;
 import com.researchspace.testutils.FieldTestUtils;
 import com.researchspace.testutils.TestFactory;
+import java.io.File;
 import java.util.List;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -91,6 +94,36 @@ public class ArchiveModelFactoryTest {
     form.setId(1L);
     ArchivalForm arForm = factory.createArchivalForm(form, "form");
     assertThat(arForm.getFieldFormList()).hasSize(4);
+  }
+
+  @Test
+  public void fieldKeysAndDisplayRulesAreExportedAndReadBack(@TempDir File folder)
+      throws Exception {
+    form.setId(1L);
+    RadioFieldForm gmo = new RadioFieldForm("GMO?");
+    gmo.setRadioOption("fieldChoices=Yes&fieldChoices=No");
+    gmo.setFieldKey("6f1c2e0a-0000-4000-8000-000000000001");
+    gmo.setColumnIndex(1);
+    TextFieldForm permit = new TextFieldForm("Permit");
+    permit.setFieldKey("6f1c2e0a-0000-4000-8000-000000000002");
+    permit.setDisplayRule(
+        "{\"sourceFieldKey\":\"6f1c2e0a-0000-4000-8000-000000000001\",\"operator\":\"HAS_VALUE\"}");
+    permit.setColumnIndex(2);
+    form.addFieldForm(gmo);
+    form.addFieldForm(permit);
+
+    ArchivalForm exported = factory.createArchivalForm(form, "form");
+    File xml = new File(folder, "form.xml");
+    XMLReadWriteUtils.toXML(xml, exported, ArchivalForm.class);
+    ArchivalForm read = XMLReadWriteUtils.fromXML(xml, ArchivalForm.class, null, null);
+
+    List<ArchivalFieldForm> fields = read.getFieldFormList();
+    assertThat(fields).hasSize(3);
+    assertNull(fields.get(0).getDisplayRule());
+    assertEquals(gmo.getFieldKey(), fields.get(1).getFieldKey());
+    assertNull(fields.get(1).getDisplayRule());
+    assertEquals(permit.getFieldKey(), fields.get(2).getFieldKey());
+    assertEquals(permit.getDisplayRule(), fields.get(2).getDisplayRule());
   }
 
   @Test
