@@ -32,6 +32,7 @@
     				function (xhr) {
     			contentDiv$.html(xhr);
     			renderMessageListHtml();
+    			syncMessagingBadge(contentDiv$);
     		});
     	});
     	
@@ -46,6 +47,7 @@
     				function (xhr) {
     			contentDiv$.html(xhr);
     			renderMessageListHtml();
+    			syncMessagingBadge(contentDiv$);
     		});
     	});
     
