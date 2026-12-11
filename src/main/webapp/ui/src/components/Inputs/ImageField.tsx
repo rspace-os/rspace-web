@@ -42,6 +42,8 @@ type ImageFieldArgs = {
    * one session never reaches storeImage in another.
    */
   uploadGuard?: () => () => boolean;
+  /* Keeps Crop disabled while the preview is not a source a crop may replace the image with. */
+  cropDisabled?: boolean;
 };
 function ImageField({
   storeImage,
@@ -56,6 +58,7 @@ function ImageField({
   noValueLabel,
   alt,
   uploadGuard,
+  cropDisabled = false,
 }: ImageFieldArgs): React.ReactNode {
   const { t } = useTranslation("common");
   const [editorFile, setEditorFile] = useState<Blob | null>(null);
@@ -163,7 +166,7 @@ function ImageField({
                         size="large"
                         color="primary"
                         variant="outlined"
-                        disabled={!imageAsObjectURL}
+                        disabled={!imageAsObjectURL || cropDisabled}
                         onClick={() => {
                           setEditorSession({ stillCurrent: uploadGuard?.() });
                         }}

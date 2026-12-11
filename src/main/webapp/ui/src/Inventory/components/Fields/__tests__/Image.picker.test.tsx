@@ -147,6 +147,26 @@ describe("Image field with the real file picker", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
+  test("Crop stays disabled while only the thumbnail is shown, and enables when the full image arrives", async () => {
+    server.record = sampleAttrs({
+      _links: [
+        { link: "/A", rel: "image" },
+        { link: "/tA", rel: "thumbnail" },
+      ],
+    });
+    const sample = makeMockSample();
+    await sample.fetchAdditionalInfo();
+    await act(() => images.resolve("/tA"));
+    await act(() => sample.setEditing(true));
+    renderField(sample);
+
+    expect(screen.getByRole("img", { name: "preview" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "common:imageEditingDialog.title" })).toBeDisabled();
+
+    await act(() => images.resolve("/A"));
+    expect(screen.getByRole("button", { name: "common:imageEditingDialog.title" })).toBeEnabled();
+  });
+
   test.each([
     ["arrives", "resolve"],
     ["fails", "reject"],
