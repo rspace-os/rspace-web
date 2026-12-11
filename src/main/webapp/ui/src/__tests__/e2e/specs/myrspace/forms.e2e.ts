@@ -59,14 +59,20 @@ test.describe("My RSpace form editor", () => {
     await page.getByRole("button", { name: "Add Field" }).click();
     const cancelled = new FieldEditorDialogComponent(page);
     await cancelled.waitUntilVisible();
-    const lateResponse = page.waitForResponse((response) => fieldFormUrl(new URL(response.url())));
     await cancelled.chooseType("Text");
     await cancelled.cancel();
+
+    // Release the cancelled load only once the next Text editor is ready, so its response lands in that editor.
+    const edit = await form.openFieldForEditing("existing text");
+    await expect(edit.textDefaultBody).toHaveText("def");
+    const lateResponse = page.waitForResponse((response) => fieldFormUrl(new URL(response.url())));
     releaseFieldForm();
     await lateResponse;
     await page.unroute(fieldFormUrl);
+    // jQuery decrements $.active only after the response's success callbacks have run.
+    await expect.poll(() => page.evaluate(() => (window as unknown as { $: { active: number } }).$.active)).toBe(0);
 
-    const edit = await form.openFieldForEditing("existing text");
+    await expect(edit.fieldForms).toHaveCount(1);
     await expect(edit.textDefaultBody).toHaveText("def");
     await expect(edit.insertTableButton).toBeVisible();
   });

@@ -13,8 +13,13 @@ export class FieldEditorDialogComponent {
     await this.root.waitFor({ state: "visible" });
   }
 
-  private get fieldGroup(): Locator {
+  /** Every field form in the dialog; a single field is being edited when there is exactly one. */
+  get fieldForms(): Locator {
     return this.root.getByRole("group", { name: "Edit field" });
+  }
+
+  private get fieldGroup(): Locator {
+    return this.fieldForms;
   }
 
   /** Chooses a type without waiting for its form to load. */
