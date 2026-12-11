@@ -16,6 +16,8 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Objects;
+import java.util.function.Predicate;
 import org.apache.commons.io.FileUtils;
 import org.apache.commons.io.filefilter.IOFileFilter;
 import org.apache.commons.io.filefilter.RegexFileFilter;
@@ -25,7 +27,21 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 
-/** Simple parse of log files for testing /dev, <b> Not </b> for production */
+/**
+ * Searches the audit trail in the {@code RSLogs.txt*} files by streaming each selected file.
+ *
+ * <p>Lines are first tested against cheap substring filters (oid, usernames) and only candidates
+ * are parsed with {@link LogLineParser#AUDIT_LOG_LINE}; the full match test on parsed lines is
+ * unchanged. The search keeps at most the hits up to the end of the requested page (once per file
+ * being read and once for the page), and counts the rest.
+ *
+ * <p>Malformed lines, as before streaming: an unparseable timestamp or a read error discards the
+ * hits of that file, stops reading later files and returns the hits found so far (logged at WARN);
+ * an unknown domain or action fails the search; a logged username ending in {@code ->} fails a
+ * username search at the end of its file unless a later line in that file has an unparseable
+ * timestamp. Difference: a malformed line that the oid or username substring filter skips no longer
+ * affects the search.
+ */
 public class BasicLogQuerySearcher implements IAuditFileSearch {
   private static final String OPERATE_AS_DELIMITER = "->";
 
@@ -36,18 +52,15 @@ public class BasicLogQuerySearcher implements IAuditFileSearch {
 
   private String logFilePrefix = "RSLogs"; // default
 
-  private ILogResourceTracker tracker;
+  private final ILogResourceTracker tracker;
+
+  private final LogLineParser parser = new LogLineParser();
 
   @Value("${logging.dir}")
   private String loggingDir;
 
-  private LogLineContentProvider lineContentProvider;
-
-  public BasicLogQuerySearcher(
-      @Autowired ILogResourceTracker logFileTracker,
-      @Autowired LogLineContentProvider lineContentProvider) {
+  public BasicLogQuerySearcher(@Autowired ILogResourceTracker logFileTracker) {
     this.tracker = logFileTracker;
-    this.lineContentProvider = lineContentProvider;
   }
 
   public void setLogFilePrefix(String logFilePrefix) {
@@ -82,6 +95,34 @@ public class BasicLogQuerySearcher implements IAuditFileSearch {
     return logline.data.contains("\"" + searchConfig.getOid() + "\"");
   }
 
+  private boolean matches(AuditTrailSearchElement searchConfig, LogLine logline) {
+    // if oid is set, and doesn't match, we don't need to test the others.
+    if (searchConfig.getOid() != null && !idMatches(searchConfig, logline)) {
+      return false;
+    }
+    return (searchConfig.getUsernames().isEmpty() || isUserNameMatch(searchConfig, logline))
+        && searchConfig.getActions().contains(logline.action)
+        && searchConfig.getDomains().contains(logline.domain)
+        && searchConfig.getDateRange().contains(logline.date);
+  }
+
+  /**
+   * A test on the raw line that every line passing {@link #matches} also passes, so lines failing
+   * it need not be parsed.
+   */
+  Predicate<String> rawFilter(AuditTrailSearchElement searchConfig) {
+    Predicate<String> filter = line -> true;
+    if (searchConfig.getOid() != null) {
+      String quotedOid = "\"" + searchConfig.getOid() + "\"";
+      filter = filter.and(line -> line.contains(quotedOid));
+    }
+    List<String> usernames = searchConfig.getUsernames().stream().filter(Objects::nonNull).toList();
+    if (!usernames.isEmpty()) {
+      filter = filter.and(line -> usernames.stream().anyMatch(line::contains));
+    }
+    return filter;
+  }
+
   @SuppressWarnings("rawtypes")
   @Override
   public ISearchResults<AuditTrailSearchResult> search(
@@ -98,67 +139,106 @@ public class BasicLogQuerySearcher implements IAuditFileSearch {
       log.error("Could not find log file folder");
       return createEmptyResults(pgCrit);
     }
-    Collection<File> logs = getLogFiles();
-    logs = getTracker().filter(logs, searchConfig);
-    List<LogLine> hits = new ArrayList<>();
+    long offset = saturatedMultiply(pgCrit.getPageNumber(), pgCrit.getResultsPerPage().longValue());
+    long pageEnd = saturatedAdd(offset, pgCrit.getResultsPerPage().longValue());
+    Comparator<TopHits.Entry> order = TopHits.fullOrder(getComparator(pgCrit));
+    Predicate<String> rawFilter = rawFilter(searchConfig);
 
-    // first of all iterate over logs and identify hits
-    try {
-      for (File logFile : logs) {
-        List<LogLine> linesInFile = lineContentProvider.getLinesFromFile(searchConfig, logFile);
-        for (LogLine logline : linesInFile) {
-          // if oid is set, and doesn't match, we don't need to test
-          // the others.
-          if (searchConfig.getOid() != null && !idMatches(searchConfig, logline)) {
-            continue;
-          } else if ((searchConfig.getUsernames().isEmpty()
-                  || isUserNameMatch(searchConfig, logline))
-              && (searchConfig.getOid() == null || idMatches(searchConfig, logline))
-              && searchConfig.getActions().contains(logline.action)
-              && searchConfig.getDomains().contains(logline.domain)
-              && searchConfig.getDateRange().contains(logline.date)) {
-            hits.add(logline);
-          }
-        }
+    Selection selection = tracker.select(getLogFiles(), searchConfig);
+    TopHits hits = searchFiles(selection.getFiles(), searchConfig, rawFilter, order, pageEnd);
+    if (!tracker.unchanged(selection, getLogFiles())) {
+      log.info("Audit log files changed during the search, searching again");
+      selection = tracker.select(getLogFiles(), searchConfig);
+      hits = searchFiles(selection.getFiles(), searchConfig, rawFilter, order, pageEnd);
+      Collection<File> listedNow = getLogFiles();
+      if (!tracker.unchanged(selection, listedNow)) {
+        log.warn("Audit log files changed during the search again, searching every file");
+        hits = searchFiles(new ArrayList<>(listedNow), searchConfig, rawFilter, order, pageEnd);
       }
-    } catch (IOException | ParseException e) {
-      log.warn("parsing problem", e);
     }
 
-    Comparator<LogLine> sorter = getComparator(pgCrit, hits);
-    // sort results if specified
-    if (sorter != null) {
-      hits.sort(sorter);
+    List<AuditTrailSearchResult> results = new ArrayList<>();
+    for (TopHits.Entry entry : hits.page(offset)) {
+      results.add(toResult(entry.line()));
     }
-    // now create paginated results
     sw.stop();
-    log.info("Parsed in {}", sw.getTime());
-    if (hits.isEmpty()) {
-      return createEmptyResults(pgCrit);
-    } else {
-      List<AuditTrailSearchResult> results = new ArrayList<>();
-      int firstResult = pgCrit.getFirstResultIndex();
-      int lastResult = pgCrit.getFirstResultIndex() + pgCrit.getResultsPerPage();
-      int count = 0;
-      for (LogLine hit : hits) {
-        HistoricData hd =
-            new HistoricData(
-                hit.domain, hit.action, hit.fullname, AuditData.fromJson(hit.data), hit.username);
-        if (hit.description != null) {
-          hd.setDescription(hit.description);
-        }
-        hd.setTimestamp(hit.date);
-        AuditTrailSearchResult result = new AuditTrailSearchResult(hd, hit.date.getTime());
-        if (count >= firstResult && count < lastResult) {
-          results.add(result);
-        }
-        count++;
-        if (count == lastResult) {
-          break;
-        }
+    log.info("Searched audit logs in {} ms, {} hits", sw.getTime(), hits.count());
+    return new SearchResultsImpl<>(results, pgCrit, hits.count());
+  }
+
+  /**
+   * Reads {@code files} in order and keeps the hits up to {@code pageEnd}. A file's hits count only
+   * once the whole file was read.
+   */
+  private TopHits searchFiles(
+      List<File> files,
+      AuditTrailSearchElement searchConfig,
+      Predicate<String> rawFilter,
+      Comparator<TopHits.Entry> order,
+      long pageEnd) {
+    TopHits pageHits = new TopHits(order, pageEnd);
+    int filesRead = 0;
+    long bytesRead = 0;
+    for (int i = 0; i < files.size(); i++) {
+      File file = files.get(i);
+      int fileIndex = i;
+      TopHits fileHits = new TopHits(order, pageEnd);
+      RuntimeException[] matchFailure = new RuntimeException[1];
+      try {
+        parser.forEachLine(
+            file,
+            rawFilter,
+            (logline, lineNumber) -> {
+              if (matchFailure[0] != null) {
+                return;
+              }
+              try {
+                if (matches(searchConfig, logline)) {
+                  fileHits.offer(new TopHits.Entry(logline, fileIndex, lineNumber));
+                }
+              } catch (RuntimeException e) {
+                // rethrown once the file is read, so a later parse failure takes precedence
+                matchFailure[0] = e;
+              }
+            });
+      } catch (IOException | ParseException e) {
+        log.warn("parsing problem", e);
+        break;
       }
-      return new SearchResultsImpl<>(results, pgCrit, hits.size());
+      if (matchFailure[0] != null) {
+        throw matchFailure[0];
+      }
+      filesRead++;
+      bytesRead += file.length();
+      pageHits.addAll(fileHits);
     }
+    log.info("Read {} of {} audit log files, {} bytes", filesRead, files.size(), bytesRead);
+    return pageHits;
+  }
+
+  private AuditTrailSearchResult toResult(LogLine hit) {
+    HistoricData hd =
+        new HistoricData(
+            hit.domain, hit.action, hit.fullname, AuditData.fromJson(hit.data), hit.username);
+    if (hit.description != null) {
+      hd.setDescription(hit.description);
+    }
+    hd.setTimestamp(hit.date);
+    return new AuditTrailSearchResult(hd, hit.date.getTime());
+  }
+
+  private static long saturatedMultiply(long a, long b) {
+    long high = Math.multiplyHigh(a, b);
+    long low = a * b;
+    if ((high == 0 && low >= 0) || (high == -1 && low < 0)) {
+      return low;
+    }
+    return Long.MAX_VALUE;
+  }
+
+  private static long saturatedAdd(long a, long b) {
+    long sum = a + b;
+    return ((a ^ sum) & (b ^ sum)) < 0 ? Long.MAX_VALUE : sum;
   }
 
   private boolean isUserNameMatch(AuditTrailSearchElement searchConfig, LogLine logline) {
@@ -174,22 +254,16 @@ public class BasicLogQuerySearcher implements IAuditFileSearch {
     return rc;
   }
 
-  // cache files except current file with no numeric suffix
-
   private Collection<File> getLogFiles() {
     IOFileFilter fileFilter = new RegexFileFilter("^" + logFilePrefix + ".*$");
     return FileUtils.listFiles(logFolder, fileFilter, null);
-  }
-
-  private synchronized ILogResourceTracker getTracker() {
-    return tracker;
   }
 
   ISearchResults<AuditTrailSearchResult> createEmptyResults(IPagination<?> pgCrit) {
     return new SearchResultsImpl<>(Collections.emptyList(), pgCrit, 0);
   }
 
-  Comparator<LogLine> getComparator(IPagination<?> pgcrit, List<LogLine> hits) {
+  Comparator<LogLine> getComparator(IPagination<?> pgcrit) {
     switch (AuditTrailSort.fromRequest(pgcrit.getOrderBy())) {
       case USERNAME:
         return new LogLineFullnameComparator(pgcrit.getSortOrder());

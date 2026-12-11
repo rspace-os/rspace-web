@@ -2,22 +2,18 @@ package com.researchspace.service.audit.search;
 
 import com.researchspace.model.audittrail.AuditAction;
 import com.researchspace.model.audittrail.AuditDomain;
+import java.io.BufferedReader;
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.IOException;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 import java.text.ParseException;
 import java.text.SimpleDateFormat;
-import java.util.ArrayList;
-import java.util.List;
+import java.util.function.Predicate;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-import lombok.AllArgsConstructor;
-import lombok.Data;
-import lombok.NoArgsConstructor;
-import org.apache.commons.io.FileUtils;
 
-@Data
-@NoArgsConstructor
-@AllArgsConstructor
 public class LogLineParser {
 
   static final String LOG_TIME_STAMPPATTERN = "([^\\-]+)";
@@ -35,21 +31,40 @@ public class LogLineParser {
               + "\\((.+)\\)" // full name
               + "\\s*(description:\\[(.+)\\])?$"); // optional description
 
-  File toParse = null;
-  AuditTrailSearchElement searchConfig = null;
+  /** Receives the parsed audit lines of a file, with the 0-based line number in that file. */
+  @FunctionalInterface
+  interface LineSink {
+    void accept(LogLine line, long lineNumber);
+  }
 
-  List<LogLine> parseAll() throws IOException, ParseException {
-    List<LogLine> allLines = new ArrayList<>();
+  /**
+   * Streams a file line by line. Lines rejected by {@code rawFilter} are not parsed; the others go
+   * through {@link #parseLine} and every audit line reaches {@code sink}. Malformed UTF-8 bytes are
+   * replaced, as {@code FileUtils.readLines} did.
+   *
+   * @throws ParseException if a line passing {@code rawFilter} looks like an audit line but its
+   *     timestamp cannot be parsed
+   * @throws IllegalArgumentException if such a line names an unknown domain or action
+   */
+  void forEachLine(File file, Predicate<String> rawFilter, LineSink sink)
+      throws IOException, ParseException {
     SimpleDateFormat logTimeStampFormat = new SimpleDateFormat(BasicLogQuerySearcher.DATE_FORMAT);
-    List<String> lines = FileUtils.readLines(toParse, "UTF-8");
-    for (String line : lines) {
-      LogLine logline = parseLine(line, logTimeStampFormat);
-      if (logline == null) {
-        continue;
+    try (BufferedReader reader =
+        new BufferedReader(
+            new InputStreamReader(new FileInputStream(file), StandardCharsets.UTF_8))) {
+      long lineNumber = 0;
+      String line;
+      while ((line = reader.readLine()) != null) {
+        long current = lineNumber++;
+        if (!rawFilter.test(line)) {
+          continue;
+        }
+        LogLine logline = parseLine(line, logTimeStampFormat);
+        if (logline != null) {
+          sink.accept(logline, current);
+        }
       }
-      allLines.add(logline);
     }
-    return allLines;
   }
 
   LogLine parseLine(String line, SimpleDateFormat logTimeStampFormat) throws ParseException {
