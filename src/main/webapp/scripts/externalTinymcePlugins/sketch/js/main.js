@@ -78,6 +78,21 @@ var sketchDialog = {
 
     context = Zwibbler.create("image-editorSketch", ZwibblerOptions);
 
+    // Switching tools mid-path leaves the unfinished line or curve in the drawing, out of reach of
+    // Escape and Undo. Until the path is finished or cancelled (each changes the tool), the shortcuts
+    // are left to Zwibbler, whose path tools ignore them.
+    var pathToolActive = false;
+    var pathInProgress = false;
+    context.on("tool-changed", function (tool) {
+      pathToolActive = tool === "line" || tool === "curve";
+      pathInProgress = false;
+    });
+    editorSketch.addEventListener("pointerdown", function (event) {
+      if (pathToolActive && event.target instanceof HTMLCanvasElement) {
+        pathInProgress = true;
+      }
+    }, true);
+
     // Handle these shortcuts before Zwibbler routes them using its internal focus state.
     editorSketch.addEventListener("keydown", function (event) {
       if (event.target !== editorSketch && !(event.target instanceof HTMLCanvasElement)) {
@@ -88,7 +103,7 @@ var sketchDialog = {
       }
 
       var key = event.key.toLowerCase();
-      if (key !== "c" && key !== "l") {
+      if ((key !== "c" && key !== "l") || pathInProgress) {
         return;
       }
 
