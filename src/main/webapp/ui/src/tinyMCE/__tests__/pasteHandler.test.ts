@@ -416,6 +416,14 @@ describe("tinymceRS_pasteHandler", () => {
       expect(harness.execCommand).not.toHaveBeenCalled();
     });
 
+    it("leaves a global-id URL that cannot be parsed to TinyMCE's default paste", () => {
+      const pasted = "https://other.example:70000/globalId/SD27";
+
+      expect(pasteHandler.processPastedContent(pasted, pasted)).toBe(false);
+      expect(harness.$.get).not.toHaveBeenCalled();
+      expect(harness.execCommand).not.toHaveBeenCalled();
+    });
+
     it.each([
       '<a href="/globalId/SD1">x</a>',
       '<a href="/globalId/SD1?v=1#x">x</a>',
