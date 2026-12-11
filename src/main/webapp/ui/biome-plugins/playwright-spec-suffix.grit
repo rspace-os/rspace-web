@@ -1,11 +1,21 @@
 engine biome(1.0)
 language js(typescript)
 
-// Registered for every .ts file except *.e2e.ts and *.api.spec.ts, the suffixes
-// playwright-e2e.config.ts runs. A Playwright suite anywhere else is never run.
-`test.describe($...)` as $call where {
+// Registered (biome.jsonc) for files that neither runner picks up: Playwright runs only
+// *.e2e.ts, *.api.spec.ts and auth.setup.ts; Vitest runs *.test.* and, outside
+// src/__tests__/e2e, *.spec.*. A Playwright test declared anywhere else never runs.
+// test(...) needs a string title so local functions named test (test(config.id)) pass.
+or {
+  `test.describe($...)`,
+  `test.describe.$_($...)`,
+  `test($title, $...)` where { $title <: r"[\"'`][\s\S]*" },
+  `test.$modifier($title, $...)` where {
+    $modifier <: or { `only`, `skip`, `fixme`, `fail` },
+    $title <: r"[\"'`][\s\S]*"
+  }
+} as $call where {
   register_diagnostic(
     span = $call,
-    message = "Playwright only runs *.e2e.ts (browser) and *.api.spec.ts (API) files: rename this file or it never runs."
+    message = "Playwright only runs *.e2e.ts (browser) and *.api.spec.ts (API) files: rename this file or its tests never run."
   )
 }
