@@ -128,13 +128,16 @@ function saveErrorMessage(code: SaveErrorCode): string {
   Length near 200 lines is the hint to check.
 - Register request handlers per test: `server.use(...)` in jsdom tests,
   `worker.use(...)` in Browser Mode specs.
-- A string matches the whole text, case-sensitively, after trimming and
-  collapsing whitespace, so it fails when the copy changes. A loose RegExp
-  hides that, and can match a second element that contains the same word.
+- A string in an accessible-name query or in `toHaveTextContent` matches the
+  whole text, case-sensitively, after trimming and collapsing whitespace, so it
+  fails when the copy changes. A loose RegExp hides that, and can match a
+  second element that contains the same word. `toMatchTextContent` checks a
+  substring even when given a string, so use `toHaveTextContent` for whole text.
 
 ```tsx
 // Prefer
 screen.getByRole("button", { name: "common:actions.save" });
+expect(alert).toHaveTextContent("common:booking.overlap");
 // A RegExp reads better for part of a long server message
 expect(alert).toMatchTextContent(/overlaps an existing booking/);
 ```
