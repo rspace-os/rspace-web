@@ -146,6 +146,30 @@ describe("TemplateFields -- time field", () => {
   });
 });
 
+describe("TemplateFields -- number field", () => {
+  it("shows a stored number the input would empty, such as +42, as 42", () => {
+    const instrument = makeMockInstrument({
+      fields: [
+        {
+          id: 12,
+          globalId: "IF12",
+          name: "Hours run",
+          type: "number",
+          content: "+42",
+          selectedOptions: null,
+          columnIndex: 1,
+          attachment: null,
+          mandatory: false,
+        },
+      ],
+    });
+    instrument.currentlyEditableFields.add("fields");
+    renderTemplateFields(instrument);
+
+    expect(screen.getByRole<HTMLInputElement>("spinbutton", { name: "Hours run" }).value).toBe("42");
+  });
+});
+
 describe("TemplateFields -- date field", () => {
   const calibrated = {
     id: 13,
