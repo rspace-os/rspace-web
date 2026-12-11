@@ -136,8 +136,8 @@ public interface RecordSharingManager {
    *
    * @param share a share with a user other than the anonymous guest
    * @param notifySharee false suppresses the "stopped sharing" notification
-   * @return true if the share was revoked; false, with nothing changed, if the share or the
-   *     sharee's permission is already gone, or if neither the sharer nor the owner may unshare
+   * @return true if the share was revoked; false, with nothing changed, if the share is already
+   *     gone, or if neither the sharer nor the owner may unshare
    */
   boolean revokeIndividualShare(RecordGroupSharing share, boolean notifySharee);
 
