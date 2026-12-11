@@ -121,4 +121,20 @@ describe("UserSelect", () => {
     expect(within(listbox).getByRole("option", { name: "Bob Brown - bob" })).toHaveAttribute("aria-selected", "false");
     expect(updateSelected).toHaveBeenCalledOnce();
   });
+
+  it("a restored owner's chip takes their name once a refetch lists them", async () => {
+    const carol = { username: "carol", firstName: "Carol", lastName: "Clark" };
+    let users = [alice];
+    server.use(http.get(USERS_URL, () => HttpResponse.json({ data: users })));
+    const updateSelected = vi.fn();
+    render(<UserSelect selected="carol" updateSelected={updateSelected} />);
+    expect(await screen.findByRole("button", { name: "carol" })).toBeInTheDocument();
+
+    users = [alice, carol];
+    await deploymentPropertyQueryClient.refetchQueries({ queryKey: ["rspace.viewableUsers"] });
+
+    expect(await screen.findByRole("button", { name: "Carol Clark - carol" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "carol" })).not.toBeInTheDocument();
+    expect(updateSelected).toHaveBeenCalledExactlyOnceWith([{ username: "carol" }], "username");
+  });
 });
