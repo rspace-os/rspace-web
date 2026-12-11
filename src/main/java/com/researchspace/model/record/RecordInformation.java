@@ -6,6 +6,7 @@ import com.researchspace.model.IFieldLinkableElement;
 import com.researchspace.model.core.GlobalIdentifier;
 import com.researchspace.model.dmps.DMPSource;
 import com.researchspace.session.SessionTimeZoneUtils;
+import java.io.Serializable;
 import java.util.Date;
 import lombok.Data;
 import org.apache.commons.lang3.builder.EqualsBuilder;
@@ -17,7 +18,9 @@ import org.apache.commons.lang3.builder.HashCodeBuilder;
  * as a reference to linked document.
  */
 @Data
-public class RecordInformation implements IFieldLinkableElement {
+public class RecordInformation implements IFieldLinkableElement, Serializable {
+
+  private static final long serialVersionUID = 6102874139255843017L;
 
   /* base record fields */
   private Long id;
