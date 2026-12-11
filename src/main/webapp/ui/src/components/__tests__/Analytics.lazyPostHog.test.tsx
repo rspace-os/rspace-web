@@ -1,6 +1,5 @@
-import { screen } from "@testing-library/react";
 import { describe, expect, test, vi } from "vitest";
-import { POSTHOG_SETTINGS, renderRoot, replyWithSettings } from "./analyticsTestRoots";
+import { availabilityOf, POSTHOG_SETTINGS, renderRoot, replyWithSettings } from "./analyticsTestRoots";
 
 const postHog = vi.hoisted(() => ({ init: vi.fn(), capture: vi.fn() }));
 
@@ -13,8 +12,8 @@ describe("Analytics with PostHog", () => {
     await renderRoot("first");
     await renderRoot("second");
 
-    expect(await screen.findByText("true", { selector: "[data-testid='first']" })).toBeInTheDocument();
-    expect(await screen.findByText("true", { selector: "[data-testid='second']" })).toBeInTheDocument();
+    expect(await availabilityOf("first").findByText("true")).toBeInTheDocument();
+    expect(await availabilityOf("second").findByText("true")).toBeInTheDocument();
     expect(postHog.init).toHaveBeenCalledTimes(1);
     expect(postHog.init).toHaveBeenCalledWith("test-key", { api_host: "https://posthog.invalid" });
     expect(postHog.capture.mock.calls).toEqual([

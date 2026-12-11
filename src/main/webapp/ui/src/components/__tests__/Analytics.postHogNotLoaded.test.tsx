@@ -1,6 +1,5 @@
-import { screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { POSTHOG_SETTINGS, renderRoot, replyWithSettings } from "./analyticsTestRoots";
+import { availabilityOf, POSTHOG_SETTINGS, renderRoot, replyWithSettings } from "./analyticsTestRoots";
 
 // The factory runs only if something imports posthog-js. No test here may.
 const postHog = vi.hoisted(() => ({ loaded: false }));
@@ -16,7 +15,7 @@ describe("Analytics does not load PostHog", () => {
 
     await renderRoot("disabled");
 
-    expect(await screen.findByText("false", { selector: "[data-testid='disabled']" })).toBeInTheDocument();
+    expect(await availabilityOf("disabled").findByText("false")).toBeInTheDocument();
     expect(postHog.loaded).toBe(false);
   });
 
@@ -42,7 +41,7 @@ describe("Analytics does not load PostHog", () => {
 
       await renderRoot("segment");
 
-      expect(await screen.findByText("true", { selector: "[data-testid='segment']" })).toBeInTheDocument();
+      expect(await availabilityOf("segment").findByText("true")).toBeInTheDocument();
       expect(postHog.loaded).toBe(false);
     });
   });
