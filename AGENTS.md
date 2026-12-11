@@ -62,7 +62,7 @@ Never run `mvn install`, `./mvnw install`, `install:install-file`, or deploy goa
 
 <important if="working on a security issue or handling customer or user data">
 
-This repository is public: every commit and push discloses its content.
+`rspace-os/rspace-web` is public: every commit pushed there is disclosed.
 
 - Put all work on an undisclosed vulnerability, local commits included, in the private `ResearchSpace-ELN/rspace-web-closed-source` repository, branched from `develop`. Contributors without access to it should contact the `rspace-os/rspace-web` maintainers privately before sharing any details.
 - Describe security changes by the behavior they change. Keep exploit steps, payloads, and attack timing figures for private channels.
