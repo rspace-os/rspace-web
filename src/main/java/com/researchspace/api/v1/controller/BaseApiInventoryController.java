@@ -24,6 +24,7 @@ import jakarta.ws.rs.NotFoundException;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
+import java.nio.file.Files;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Supplier;
@@ -141,10 +142,11 @@ public class BaseApiInventoryController extends BaseApiController {
     if (fis.isEmpty()) {
       /*
        * retrieve() returns empty both for a missing file and for a storage failure, such as a
-       * malformed stored path. Only a resolvable path with no file behind it is a missing image.
+       * malformed stored path. Only a resolvable path confirmed to have no file behind it is a
+       * missing image; File.exists() would also be false when a parent directory is unsearchable.
        */
       File imageFile = fileStore.findFile(imageFileProp);
-      if (imageFile != null && !imageFile.exists()) {
+      if (imageFile != null && Files.notExists(imageFile.toPath())) {
         throw new NotFoundException("no image found");
       }
       throw new IOException("Could not read image file " + imageFileProp.getId());
