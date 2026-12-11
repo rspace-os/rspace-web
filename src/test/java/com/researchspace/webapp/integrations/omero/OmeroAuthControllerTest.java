@@ -92,6 +92,7 @@ class OmeroAuthControllerTest {
     assertEquals(1, saved.getValue().getRank());
     assertEquals(
         "http://localhost:8080/apps/omero/redirect_uri", ((RedirectView) mav.getView()).getUrl());
+    verify(jsonClient).close();
   }
 
   @Test
@@ -114,6 +115,7 @@ class OmeroAuthControllerTest {
 
     assertNothingStored();
     assertReportsFailure(mav, "rejected");
+    verify(jsonClient).close();
   }
 
   @Test
@@ -125,6 +127,7 @@ class OmeroAuthControllerTest {
     assertNothingStored();
     verify(jsonClient, never()).login(anyString(), anyString(), anyInt());
     assertReportsFailure(mav, "omero-server");
+    verify(jsonClient).close();
   }
 
   @ParameterizedTest

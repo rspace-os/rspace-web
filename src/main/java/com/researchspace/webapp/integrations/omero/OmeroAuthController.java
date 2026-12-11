@@ -51,11 +51,17 @@ public class OmeroAuthController extends BaseController {
   @Value("${omero.servername}")
   private String omeroServerName;
 
+  @Value("${http.client.connectTimeoutMs:5000}")
+  private int connectTimeoutMs;
+
+  @Value("${http.client.readTimeoutMs:60000}")
+  private int readTimeoutMs;
+
   @Autowired private UserConnectionManager userConnectionManager;
 
   // overridable seam so connect() can be unit-tested without a live OMERO server
   JSONClient newJsonClient() {
-    return new JSONClient(omeroWebUrl);
+    return new JSONClient(omeroWebUrl, connectTimeoutMs, readTimeoutMs);
   }
 
   /**
@@ -90,18 +96,19 @@ public class OmeroAuthController extends BaseController {
     User subject = userManager.getAuthenticatedUserInSession();
     try {
       validateCredentials(loginData);
-      JSONClient jsonClient = newJsonClient();
-      Map<String, Integer> servers = jsonClient.getServers();
-      Integer serverId = servers.get(omeroServerName);
-      if (serverId == null) {
-        throw new IllegalStateException(
-            getText("apps.omero.errors.unknownServer", new Object[] {omeroServerName}));
-      }
-      // login() returns null rather than throwing when OMERO rejects the credentials, so the
-      // result must be checked or we would store a password OMERO has already refused
-      if (jsonClient.login(loginData.getOmerousername(), loginData.getOmeropassword(), serverId)
-          == null) {
-        throw new IllegalArgumentException(getText("apps.omero.errors.rejectedCredentials"));
+      try (JSONClient jsonClient = newJsonClient()) {
+        Map<String, Integer> servers = jsonClient.getServers();
+        Integer serverId = servers.get(omeroServerName);
+        if (serverId == null) {
+          throw new IllegalStateException(
+              getText("apps.omero.errors.unknownServer", new Object[] {omeroServerName}));
+        }
+        // login() returns null rather than throwing when OMERO rejects the credentials, so the
+        // result must be checked or we would store a password OMERO has already refused
+        if (jsonClient.login(loginData.getOmerousername(), loginData.getOmeropassword(), serverId)
+            == null) {
+          throw new IllegalArgumentException(getText("apps.omero.errors.rejectedCredentials"));
+        }
       }
       UserConnection omeroConn = new UserConnection();
       omeroConn.setAccessToken(
