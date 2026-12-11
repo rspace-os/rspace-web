@@ -233,7 +233,7 @@ public class AsposeWebAppClient extends AbstractDocumentConversionService
     try {
       byte[] buffer = new byte[STAGING_BUFFER_SIZE];
       int read;
-      while ((read = body.read(buffer)) != -1) {
+      while ((read = readOrClose(body, buffer)) != -1) {
         total += read;
         try {
           out.write(buffer, 0, read);
@@ -254,6 +254,23 @@ public class AsposeWebAppClient extends AbstractDocumentConversionService
           "Incomplete Aspose web response: " + total + " of " + declaredLength + " bytes");
     }
     return Boolean.TRUE;
+  }
+
+  /**
+   * Reads from the response body and closes it if the read fails. Spring's response cleanup drains
+   * a body that is still open, so after a read timeout it would wait a second full read timeout.
+   */
+  private static int readOrClose(InputStream body, byte[] buffer) throws IOException {
+    try {
+      return body.read(buffer);
+    } catch (IOException e) {
+      try {
+        body.close();
+      } catch (IOException closeError) {
+        e.addSuppressed(closeError);
+      }
+      throw e;
+    }
   }
 
   private boolean isHtmlToWord(Convertible toConvert, String outputExtension) {
