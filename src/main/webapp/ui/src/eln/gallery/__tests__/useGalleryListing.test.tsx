@@ -636,6 +636,36 @@ describe("linked Gallery listing", () => {
     expect(listingRequests().slice(4)).toEqual([[1, null, "DESC"]]);
   });
 
+  test("a refresh follows the selected linked item to the page it moved to", async () => {
+    let refresh = false;
+    mockListing((page, params) => {
+      if (!refresh) return defaultPage(page, params);
+      return params.has("pageContaining")
+        ? [200, listingPage(0, [LINKED_ID, 0])]
+        : [200, listingPage(page, [page + 100])];
+    });
+    const gallery = renderListing();
+    await gallery.waitForFiles();
+    act(() => gallery.result.current.selection.append(gallery.files().list[0]));
+
+    refresh = true;
+    await gallery.refresh();
+    await waitFor(() => expect(gallery.ids()).toEqual([LINKED_ID, 0]));
+
+    expect(gallery.files()).toMatchObject({ firstItemIndex: 0, refreshing: false });
+    expect(
+      gallery.result.current.selection
+        .asSet()
+        .map(({ id }) => id)
+        .toArray(),
+    ).toEqual([LINKED_ID]);
+    expect(listingRequests()).toEqual([
+      [0, "77", "DESC"],
+      [1, null, "DESC"],
+      [0, "77", "DESC"],
+    ]);
+  });
+
   test("reloads page zero when refresh removes the entire visible window", async () => {
     let refresh = false;
     mockListing((page, params) =>
