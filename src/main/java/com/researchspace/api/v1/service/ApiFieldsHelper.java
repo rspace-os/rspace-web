@@ -29,6 +29,7 @@ import com.researchspace.service.PreparedChemData;
 import com.researchspace.service.PreparedFieldContent;
 import com.researchspace.service.PreparedFieldContent.PendingChemElement;
 import com.researchspace.service.chemistry.ApiChemElementPreparer;
+import com.researchspace.service.chemistry.ApiChemPreparations;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
@@ -81,6 +82,11 @@ public class ApiFieldsHelper {
   /** Placeholder for a pending chemistry element, replaced in the save transaction. */
   private static final String CHEM_ELEMENT_TOKEN_PREFIX = "<!--rspace-api-chem-element-";
 
+  /** Starts the chemistry preparations of one API write, for its fields to share. */
+  public ApiChemPreparations newChemPreparations(User user) {
+    return new ApiChemPreparations(apiChemElementPreparer, user);
+  }
+
   /**
    * Converts incoming content of API field so it's ready to be saved in DB, without writing
    * anything.
@@ -90,12 +96,14 @@ public class ApiFieldsHelper {
    * ApiChemElementPreparer} outside any transaction and left as a placeholder token, with a pending
    * element that {@code RecordManager.saveFieldContentsAndDocument} persists.
    *
+   * @param chemPreparations the chemistry preparations of the whole API write, shared by its fields
    * @return converted content and its pending chemistry elements
    */
   public PreparedFieldContent prepareContentForIncomingApiContent(
-      String apiContent, Field field, User user) {
+      String apiContent, Field field, User user, ApiChemPreparations chemPreparations) {
     if (FieldType.TEXT.equals(field.getType())) {
-      return replaceNewAttachmentMarkersWithHtmlFragments(apiContent, field, user);
+      return replaceNewAttachmentMarkersWithHtmlFragments(
+          apiContent, field, user, chemPreparations);
     } else if (FieldType.CHOICE.equals(field.getType())) {
       return PreparedFieldContent.of(convertChoiceFieldContentReceivedFromClient(apiContent));
     } else {
@@ -110,7 +118,7 @@ public class ApiFieldsHelper {
    * @param user
    */
   private PreparedFieldContent replaceNewAttachmentMarkersWithHtmlFragments(
-      String apiFieldContent, Field field, User user) {
+      String apiFieldContent, Field field, User user, ApiChemPreparations chemPreparations) {
 
     if (StringUtils.isEmpty(apiFieldContent)) {
       return PreparedFieldContent.of(apiFieldContent);
@@ -138,7 +146,7 @@ public class ApiFieldsHelper {
       return PreparedFieldContent.of(apiFieldContent);
     }
     return callApiFieldsParallelHelper(
-        attachmentMarkerFragmentsAndLinkedItems, user, field, apiFieldContent);
+        attachmentMarkerFragmentsAndLinkedItems, field, apiFieldContent, chemPreparations);
   }
 
   /**
@@ -147,9 +155,9 @@ public class ApiFieldsHelper {
    */
   private PreparedFieldContent callApiFieldsParallelHelper(
       Map<String, BaseRecord> attachmentMarkerFragmentsAndLinkedItems,
-      User user,
       Field field,
-      String result) {
+      String result,
+      ApiChemPreparations chemPreparations) {
     AtomicReference<String> documentString = new AtomicReference<>(result);
     Queue<PendingChemElement> pendingChem = new ConcurrentLinkedQueue<>();
     attachmentMarkerFragmentsAndLinkedItems.keySet().stream()
@@ -159,7 +167,8 @@ public class ApiFieldsHelper {
               BaseRecord linkedItem =
                   attachmentMarkerFragmentsAndLinkedItems.get(attachmentMarkerFragment);
               String replacement =
-                  getHtmlFragmentForMediaFile(linkedItem, field.getId(), user, pendingChem::add);
+                  getHtmlFragmentForMediaFile(
+                      linkedItem, field.getId(), chemPreparations, pendingChem::add);
               UnaryOperator<String> updateFunction =
                   s -> s.replace(attachmentMarkerFragment, Matcher.quoteReplacement(replacement));
               documentString.getAndUpdate(updateFunction);
@@ -173,7 +182,10 @@ public class ApiFieldsHelper {
   }
 
   private String getHtmlFragmentForMediaFile(
-      BaseRecord linkedItem, Long fieldId, User user, Consumer<PendingChemElement> pendingChem) {
+      BaseRecord linkedItem,
+      Long fieldId,
+      ApiChemPreparations chemPreparations,
+      Consumer<PendingChemElement> pendingChem) {
     String htmlFragment = null;
     if (linkedItem instanceof EcatImage) {
       EcatImage img = (EcatImage) linkedItem;
@@ -190,7 +202,7 @@ public class ApiFieldsHelper {
     } else if (linkedItem instanceof EcatChemistryFile) {
       EcatChemistryFile chemistryFile = (EcatChemistryFile) linkedItem;
       try {
-        PreparedChemData data = apiChemElementPreparer.prepare(chemistryFile.getId(), user);
+        PreparedChemData data = chemPreparations.prepare(chemistryFile.getId());
         htmlFragment = CHEM_ELEMENT_TOKEN_PREFIX + UUID.randomUUID() + "-->";
         pendingChem.accept(new PendingChemElement(htmlFragment, chemistryFile.getId(), data));
       } catch (Exception e) {

@@ -33,6 +33,7 @@ import com.researchspace.service.FieldManager;
 import com.researchspace.service.MessageSourceUtils;
 import com.researchspace.service.PreparedChemData;
 import com.researchspace.service.PreparedChemData.Kind;
+import com.researchspace.service.PreparedChemData.RepeatCopy;
 import com.researchspace.service.RSChemElementManager;
 import com.researchspace.service.chemistry.ChemistryProvider;
 import com.researchspace.service.chemistry.DeferredChemistryIndexWrites;
@@ -613,7 +614,14 @@ public class RSChemElementManagerImpl extends GenericManagerImpl<RSChemElement, 
     return switch (lookup.kind()) {
       case GALLERY_REUSE ->
           new ChemSource(
-              lookup.kind(), chemistryFileId, version, source.getId(), null, null, null, null);
+              lookup.kind(),
+              chemistryFileId,
+              version,
+              source.getId(),
+              source.getChemElements(),
+              formatLabel(source),
+              null,
+              null);
       case COPY_LINKED ->
           new ChemSource(
               lookup.kind(),
@@ -668,6 +676,16 @@ public class RSChemElementManagerImpl extends GenericManagerImpl<RSChemElement, 
                       user);
             };
         addChemistryFileToFieldAttachments(field, chemistryFile, user);
+      } else if (isRepeatOfEarlierField(data, chemistryFile, current, tracker)) {
+        Field field = getFieldAndAssertAuthorised(fieldId, user, SAVE_CHEM_STRUCTURE_FAILURE);
+        result =
+            attachReusedChemElement(
+                copyChemElement(
+                    current.source(), chemistryFileId, data.repeatCopy().convertedChem()),
+                field,
+                null,
+                user);
+        addChemistryFileToFieldAttachments(field, chemistryFile, user);
       } else {
         logPreparedSourceChanged(data, current, tracker);
         result = createChemElement(apiChemElementDto(chemistryFile, fieldId), user);
@@ -695,6 +713,30 @@ public class RSChemElementManagerImpl extends GenericManagerImpl<RSChemElement, 
                   current.source().getChemElementsFormat().getLabel(), data.sourceFormatLabel());
       case NEW_CONVERSION -> true;
     };
+  }
+
+  /**
+   * Whether an earlier field of this save persisted the element for this file that {@code data}'s
+   * repeat copy was prepared from, so the copy needs no conversion here.
+   */
+  private static boolean isRepeatOfEarlierField(
+      PreparedChemData data,
+      EcatChemistryFile chemistryFile,
+      ChemLookup current,
+      Optional<NewChemImageTracker> tracker) {
+    RepeatCopy copy = data.repeatCopy();
+    return copy != null
+        && current.kind() == Kind.COPY_LINKED
+        && chemistryFile.getVersion() == data.chemistryFileVersion()
+        && tracker.map(t -> t.hasPersistedChemistryFile(data.chemistryFileId())).orElse(false)
+        && Objects.equals(current.source().getChemElements(), copy.sourceChemElements())
+        && Objects.equals(formatLabel(current.source()), copy.sourceFormatLabel());
+  }
+
+  private static String formatLabel(RSChemElement element) {
+    return element.getChemElementsFormat() == null
+        ? null
+        : element.getChemElementsFormat().getLabel();
   }
 
   private void logPreparedSourceChanged(

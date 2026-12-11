@@ -10,8 +10,10 @@ import com.researchspace.service.PreparedChemData.Kind;
  * @param chemistryFileId the chemistry file
  * @param chemistryFileVersion the file's {@code version}
  * @param sourceElementId the gallery element or the element to copy; null for a new conversion
- * @param sourceChemElements the element to copy's chemistry string ({@link Kind#COPY_LINKED})
- * @param sourceFormatLabel the element to copy's format label ({@link Kind#COPY_LINKED})
+ * @param sourceChemElements the gallery element's or the element to copy's chemistry string; null
+ *     for a new conversion
+ * @param sourceFormatLabel the gallery element's or the element to copy's format label; null for a
+ *     new conversion
  * @param chemString the file's chemistry string ({@link Kind#NEW_CONVERSION})
  * @param extension the file's extension ({@link Kind#NEW_CONVERSION})
  */
