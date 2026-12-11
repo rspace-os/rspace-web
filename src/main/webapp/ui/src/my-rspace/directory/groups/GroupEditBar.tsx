@@ -23,6 +23,9 @@ import { CardWrapper } from "../../../styles/CommonStyles";
 import theme from "../../../theme";
 import { getErrorMessage } from "../../../util/error";
 
+/** Group.MAX_PROFILE_LENGTH: the server abbreviates longer text, so the field stops there. */
+const MAX_PROFILE_LENGTH = 255;
+
 // biome-ignore lint/suspicious/noExplicitAny: initial biome migration
 class GroupEditBar extends React.Component<any, any> {
   // biome-ignore lint/suspicious/noExplicitAny: initial biome migration
@@ -201,8 +204,12 @@ class GroupEditBar extends React.Component<any, any> {
                     margin="dense"
                     data-test-id="profile-description"
                     disabled={this.state.saving}
+                    helperText={`${this.state.profile_text?.length ?? 0}/${MAX_PROFILE_LENGTH}`}
                     slotProps={{
-                      htmlInput: { "aria-label": i18n.t("profile.groups.editBar.profileDescription") },
+                      htmlInput: {
+                        "aria-label": i18n.t("profile.groups.editBar.profileDescription"),
+                        maxLength: MAX_PROFILE_LENGTH,
+                      },
                     }}
                   />
                 ) : (
