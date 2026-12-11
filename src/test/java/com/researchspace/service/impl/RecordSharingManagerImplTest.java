@@ -23,6 +23,7 @@ import com.researchspace.model.User;
 import com.researchspace.model.dtos.ShareConfigElement;
 import com.researchspace.model.field.ErrorList;
 import com.researchspace.model.permissions.ConstraintBasedPermission;
+import com.researchspace.model.permissions.ConstraintPermissionResolver;
 import com.researchspace.model.permissions.DefaultPermissionFactory;
 import com.researchspace.model.permissions.IPermissionUtils;
 import com.researchspace.model.permissions.PermissionDomain;
@@ -318,6 +319,25 @@ public class RecordSharingManagerImplTest { // } extends SpringTransactionalTest
             "RECORD:READ:id=" + docId03 + "&property_owner=someone");
     assertNotSame(
         retained.get(0).getPropertyConstraints(), retained.get(1).getPropertyConstraints());
+  }
+
+  @Test
+  public void threeIdsInOnePermKeepDisabledStateOnRetainedIds() {
+    stubPermissionUpdate();
+    ConstraintBasedPermission disabled =
+        new ConstraintPermissionResolver()
+            .resolvePermission("RECORD:READ:id=" + docId01 + "," + docId02 + "," + docId03);
+    disabled.setEnabled(false);
+    u.addPermission(disabled);
+    ErrorList el = recordSharingManager.updatePermissionForRecord(1L, "WRITE", "unused");
+
+    assertEquals(null, el);
+    List<ConstraintBasedPermission> retained =
+        u.getPermissions().stream()
+            .map(ConstraintBasedPermission.class::cast)
+            .filter(p -> p.getActions().contains(PermissionType.READ))
+            .toList();
+    assertThat(retained).hasSize(2).noneMatch(ConstraintBasedPermission::isEnabled);
   }
 
   // The following four tests ("test...TwoIDsInOnePerm") test for the issue
