@@ -1,0 +1,80 @@
+# RSpace Inventory Export
+# Exported content: LIST_OF_MATERIALS
+# Exported by: USER_A_FULLNAME
+# Exported at: EXPORTED_AT
+# RSpace URL: SERVER_URL
+# RSpace version: RS_VERSION
+# Export mode: FULL
+# Export scope: SELECTION
+List of Materials (Global ID),List of Materials (Name),Used Material (Global ID),Used Material (Name),Used Material (Type),Used Quantity
+LOM_A,basic list of materials,SAMPLE_A,Golden buffer,SAMPLE,
+LOM_A,basic list of materials,SUBSAMPLE_A2,Golden buffer aliquot two,SUBSAMPLE,1 ml
+
+# RSpace Inventory Export
+# Exported content: CONTAINERS
+# Exported by: USER_A_FULLNAME
+# Exported at: EXPORTED_AT
+# RSpace URL: SERVER_URL
+# RSpace version: RS_VERSION
+# Export mode: FULL
+# Export scope: SELECTION
+Global ID,Name,Tags,Owner,Description,Parent Container (Global ID),Container Type,Can Store Containers (Y/N),Can Store Subsamples (Y/N),Number of Stored Containers,Number of Stored Subsamples
+CONTAINER_TOP,Golden freezer,,USER_A,,WORKBENCH_A,LIST,Y,Y,1,0
+
+# RSpace Inventory Export
+# Exported content: SAMPLES
+# Exported by: USER_A_FULLNAME
+# Exported at: EXPORTED_AT
+# RSpace URL: SERVER_URL
+# RSpace version: RS_VERSION
+# Export mode: FULL
+# Export scope: SELECTION
+Global ID,Name,Tags,Owner,Description,Parent Template (Global ID),Parent Template (name),Total Quantity,Expiry Date,Sample Source,Storage Temperature (min),Storage Temperature (max),"purity (TEXT, TEMPLATE_A)","volume (NUMBER, TEMPLATE_A)","lot (TEXT, SAMPLE_A)"
+SAMPLE_A,Golden buffer,buffer,USER_A,buffer stock 5 µM café,TEMPLATE_A,Golden reagent template,8 ml,,LAB_CREATED,,,high purity,2.5,lot alpha
+
+# RSpace Inventory Export
+# Exported content: SUBSAMPLES
+# Exported by: USER_A_FULLNAME
+# Exported at: EXPORTED_AT
+# RSpace URL: SERVER_URL
+# RSpace version: RS_VERSION
+# Export mode: FULL
+# Export scope: SELECTION
+Global ID,Name,Tags,Owner,Description,Parent Sample (Global ID),Parent Container (Global ID),Quantity,Notes,"position (TEXT, SUBSAMPLE_A1)"
+SUBSAMPLE_A1,Golden buffer aliquot one,,USER_A,,SAMPLE_A,CONTAINER_INNER,5 ml,"Note created by ""USER_A"" at NOTE_TIME_SUBSAMPLE_A1_1: ""first aliquot checked""",shelf left
+SUBSAMPLE_A2,Golden buffer aliquot two,,USER_A,,SAMPLE_A,WORKBENCH_A,3 ml,,#N/A
+
+# RSpace Inventory Export
+# Exported content: SAMPLE_TEMPLATES
+# Exported by: USER_A_FULLNAME
+# Exported at: EXPORTED_AT
+# RSpace URL: SERVER_URL
+# RSpace version: RS_VERSION
+# Export mode: FULL
+# Export scope: SELECTION
+Global ID,Name,Tags,Owner,Description,Expiry Date,Sample Source,Storage Temperature (min),Storage Temperature (max),purity (TEXT),volume (NUMBER)
+TEMPLATE_A,Golden reagent template,,USER_A,,,LAB_CREATED,,,high purity,2.5
+
+# RSpace Inventory Export
+# Exported content: INSTRUMENTS
+# Exported by: USER_A_FULLNAME
+# Exported at: EXPORTED_AT
+# RSpace URL: SERVER_URL
+# RSpace version: RS_VERSION
+# Export mode: FULL
+# Export scope: SELECTION
+Global ID,Name,Tags,Owner,Description,Parent Template (Global ID),Parent Template (name),Parent Container (Global ID),"room (TEXT, INSTRUMENT_TEMPLATE_A)","room (TEXT, INSTRUMENT_TEMPLATE_B)","serial (STRING, INSTRUMENT_TEMPLATE_B)","asset (TEXT, INSTRUMENT_A)"
+INSTRUMENT_A,Golden reader,,USER_A,,INSTRUMENT_TEMPLATE_A,Golden reader template,WORKBENCH_A,west wing,#N/A,#N/A,asset north
+INSTRUMENT_B,Golden scanner,,USER_A,,INSTRUMENT_TEMPLATE_B,Golden scanner template,WORKBENCH_A,#N/A,east wing,scanner serial,#N/A
+
+# RSpace Inventory Export
+# Exported content: INSTRUMENT_TEMPLATES
+# Exported by: USER_A_FULLNAME
+# Exported at: EXPORTED_AT
+# RSpace URL: SERVER_URL
+# RSpace version: RS_VERSION
+# Export mode: FULL
+# Export scope: SELECTION
+Global ID,Name,Tags,Owner,Description,room (TEXT),serial (STRING)
+INSTRUMENT_TEMPLATE_A,Golden reader template,,USER_A,,west wing,#N/A
+INSTRUMENT_TEMPLATE_B,Golden scanner template,,USER_A,,east wing,scanner serial
