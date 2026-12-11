@@ -479,6 +479,29 @@ describe("AMOLED", () => {
     expect(document.documentElement).toHaveClass("amoled");
   });
 
+  it("shows a choice made on a light page once printing ends when its stylesheets finish loading during the preview", async () => {
+    store("light", "dark");
+    const { initColorMode, setColorMode } = await loadOnDarkModePage();
+    initColorMode();
+    const pending: Array<() => void> = [];
+    let stylesLoaded = false;
+    (window as Window & { rsDarkMode?: unknown }).rsDarkMode = {
+      whenReady: (_mode: string, callback: () => void) => {
+        if (stylesLoaded) callback();
+        else pending.push(callback);
+      },
+    };
+    setColorMode("dark");
+
+    window.dispatchEvent(new Event("beforeprint"));
+    stylesLoaded = true;
+    for (const callback of pending.splice(0)) callback();
+    expect(document.documentElement).toHaveClass("light");
+    window.dispatchEvent(new Event("afterprint"));
+
+    expect(document.documentElement).toHaveClass("dark");
+  });
+
   it("prints light and restores AMOLED afterwards without touching storage or the cookie", async () => {
     store("dark", "amoled");
     const { initColorMode } = await loadOnDarkModePage();
