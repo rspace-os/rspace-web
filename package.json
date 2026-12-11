@@ -72,6 +72,7 @@
     "@vitest/browser": "5.1.2",
     "@vitest/browser-playwright": "5.1.2",
     "@vitest/coverage-istanbul": "5.1.2",
+    "@vitest/coverage-v8": "5.1.2",
     "@vitest/spy": "5.1.2",
     "@vitest/ui": "5.1.2",
     "adm-zip": "0.6.1",
