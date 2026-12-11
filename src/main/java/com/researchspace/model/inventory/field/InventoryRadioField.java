@@ -95,6 +95,18 @@ public class InventoryRadioField extends InventoryEntityField {
     }
   }
 
+  /**
+   * A lone blank option is stored as blank data, which {@link #getSelectedOptions} reads as none.
+   */
+  @Override
+  public List<String> selectedOptionsAsStored(List<String> selectedOptions) {
+    return CollectionUtils.isNotEmpty(selectedOptions)
+            && selectedOptions.size() == 1
+            && StringUtils.isEmpty(selectedOptions.get(0))
+        ? List.of()
+        : selectedOptions;
+  }
+
   @Override
   public InventoryRadioField shallowCopy() {
     InventoryRadioField radioField = new InventoryRadioField(this.radioDef, getName());
