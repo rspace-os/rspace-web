@@ -451,10 +451,7 @@ public class ArchiveManagerServiceIT extends RealTransactionSpringTestBase {
         .hasSize(1);
 
     updateExistingImageAnnotation(
-        originalAnnotation.getId(),
-        doc.getFields().get(0),
-        exporter,
-        getTestZwibblerAnnotationString(getRandomName(5)));
+        originalAnnotation.getId(), exporter, getTestZwibblerAnnotationString(getRandomName(5)));
     assertThat(
             auditMgr.getRevisionsForEntity(EcatImageAnnotation.class, originalAnnotation.getId()))
         .hasSize(2);
