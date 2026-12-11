@@ -143,7 +143,7 @@ function Fields({ onErrorStateChange: reportErrorState, sample }: FieldsArgs): R
         <FormField
           {...commonProps}
           key={field.name}
-          value={field.exactContent as string | number}
+          value={field.inputContent as string | number}
           renderInput={(props) => (
             <NumberField
               {...props}
