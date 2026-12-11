@@ -3,6 +3,7 @@ package com.researchspace.api.v1.controller;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assumptions.assumeFalse;
 import static org.mockito.Mockito.when;
 
 import com.researchspace.files.service.FileStore;
@@ -13,6 +14,7 @@ import java.io.FileInputStream;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -54,6 +56,22 @@ class BaseApiInventoryControllerImageTest {
     when(fileStore.findFile(imageFileProp)).thenReturn(existing);
 
     assertThrows(IOException.class, () -> controller.doImageResponse(null, () -> imageFileProp));
+  }
+
+  @Test
+  void fileInUnsearchableDirectoryStaysAServerError(@TempDir Path tempDir) throws IOException {
+    assumeFalse("root".equals(System.getProperty("user.name")), "root ignores permissions");
+    Path dir = Files.createDirectory(tempDir.resolve("images"));
+    File image = Files.createFile(dir.resolve("Picture1.png")).toFile();
+    Files.setPosixFilePermissions(dir, PosixFilePermissions.fromString("rw-------"));
+    try {
+      when(fileStore.retrieve(imageFileProp)).thenReturn(Optional.empty());
+      when(fileStore.findFile(imageFileProp)).thenReturn(image);
+
+      assertThrows(IOException.class, () -> controller.doImageResponse(null, () -> imageFileProp));
+    } finally {
+      Files.setPosixFilePermissions(dir, PosixFilePermissions.fromString("rwx------"));
+    }
   }
 
   @Test
