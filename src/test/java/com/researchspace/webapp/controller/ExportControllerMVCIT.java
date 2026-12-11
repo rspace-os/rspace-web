@@ -313,6 +313,47 @@ public class ExportControllerMVCIT extends MVCTestBase {
   }
 
   @Test
+  void documentXmlRoundTripIgnoresPreviewSharedByTwoTiffs(@TempDir Path workDir) throws Exception {
+    User user = createInitAndLoginAnyUser();
+    StructuredDocument source = createBasicDocumentInRootFolderWithText(user, "Shared basename");
+    EcatImage large = addTiff(source, user, "scan.tif", "Picture2.tif");
+    EcatImage small = addTiff(source, user, "scan.tiff");
+    EcatMediaFactory factory = AopTestUtils.getUltimateTargetObject(mediaFactory);
+    Long conversionLimit = factory.getMaxImageMemorySize();
+    ImportArchiveReport report;
+    factory.setMaxImageMemorySize(1L);
+    try {
+      report = roundTrip(user, workDir, source);
+    } finally {
+      factory.setMaxImageMemorySize(conversionLimit);
+    }
+
+    Elements images = documentImages(importedDocument(report));
+    assertThat(images).hasSize(2);
+    for (int i = 0; i < 2; i++) {
+      EcatImage original = i == 0 ? large : small;
+      long importedId = imageId(images.get(i));
+      assertEquals(original.getName(), mediaMgr.getImage(importedId, user, false).getName());
+      assertArrayEquals(downloadGalleryFile(original.getId()), downloadGalleryFile(importedId));
+      assertPngRenders(images.get(i), user);
+    }
+    // Both TIFFs export their preview to scan.png, so it can't be trusted for the large TIFF,
+    // which gets the "no preview" placeholder instead.
+    byte[] working =
+        mockMvc
+            .perform(get("/image/getImage/{id}/1", images.get(0).id()).principal(user::getUsername))
+            .andExpect(status().isCreated())
+            .andReturn()
+            .getResponse()
+            .getContentAsByteArray();
+    BufferedImage displayed = ImageIO.read(new ByteArrayInputStream(working));
+    BufferedImage placeholder =
+        ImageIO.read(new File("src/main/webapp/images/icons/tiffNoPreview.png"));
+    assertEquals(placeholder.getWidth(), displayed.getWidth());
+    assertEquals(placeholder.getHeight(), displayed.getHeight());
+  }
+
+  @Test
   void mixedXmlSelectionReusesSelectedTiff(@TempDir Path workDir) throws Exception {
     User user = createInitAndLoginAnyUser();
     StructuredDocument source = createBasicDocumentInRootFolderWithText(user, "Selected TIFF");
