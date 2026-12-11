@@ -417,6 +417,36 @@ describe("Gallery", () => {
       expect(screen.queryByRole("gridcell", { name: /photo\.png/ })).not.toBeInTheDocument();
     });
 
+    test("An earlier tab-return refresh that finishes last does not replace a later one's listing", async () => {
+      let releaseFirstRefresh = () => {};
+      const firstRefreshReleased = new Promise<void>((resolve) => {
+        releaseFirstRefresh = resolve;
+      });
+      let requests = 0;
+      mockAxios.onGet("/gallery/getUploadedFiles").reply(async () => {
+        requests++;
+        if (requests === 1) return [200, listingWithImage("photo.png")];
+        if (requests === 2) {
+          await firstRefreshReleased;
+          return [200, listingWithImage("older.png")];
+        }
+        return [200, listingWithImage("newer.png")];
+      });
+      render(<GalleryStory urlSuffix="?mediaType=Images" />);
+      await screen.findByRole("gridcell", { name: /photo\.png/ });
+
+      returnToTab();
+      await waitFor(() => expect(getUploadedFilesMediaTypes()).toHaveLength(2));
+      returnToTab();
+      await screen.findByRole("gridcell", { name: /newer\.png/ });
+
+      releaseFirstRefresh();
+      // give the late first response time to land
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      expect(screen.getByRole("gridcell", { name: /newer\.png/ })).toBeInTheDocument();
+      expect(screen.queryByRole("gridcell", { name: /older\.png/ })).not.toBeInTheDocument();
+    });
+
     test("Changing section should only make one request to the server", async () => {
       const user = userEvent.setup();
       render(<GalleryStory urlSuffix="?mediaType=Images" />);
