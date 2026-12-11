@@ -592,11 +592,11 @@ This is an advanced topic and on initial set up will not require configuration. 
 can detect if and when the caches become full.
 These  caches can become full when using the default settings. You can see the cache usage in the
 Monitoring page in the System top bar, once monitoring is turned on (see [Monitoring](#monitoring)). If either of these caches is at, or near, 100% capacity it is a good idea to resize.
-Try doubling the cache size until the cache is no longer full. Resetting these properties requires a restart to take effect. Population of caches depends on usage and may take some time (hours or days) before the  caches are being used fully.
+Try doubling the cache size until the cache is no longer full (except for the image cache below, which is meant to stay small and always looks full). Resetting these properties requires a restart to take effect. Population of caches depends on usage and may take some time (hours or days) before the  caches are being used fully.
 The values are the number of items to store in the cache.
 
 * **cache.com.researchspace.model.FileProperty** (default 2500)
-* **cache.com.researchspace.model.ImageBlob** (default 1000)
+* **cache.com.researchspace.model.ImageBlob**: currently has no effect on image caching. Image data is held in the Hibernate entity cache, which is fixed at 100 entries and 10 minutes in `ehcache.xml`; this property resizes only the cache manager configured by Spring. Entries can take several MB each.
 * **cache.com.researchspace.model.User.roles** (default 1000)
 * **cache.com.researchspace.model.field.FieldForm** (default 1000)
 * **cache.com.researchspace.model.record.RSForm** (default 1000)
