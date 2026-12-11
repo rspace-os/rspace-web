@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.axiope.search.FileSearchResult;
+import com.researchspace.core.testutil.StringAppenderForTestLogging;
 import com.researchspace.model.User;
 import com.researchspace.testutils.TestFactory;
 import java.io.File;
@@ -20,6 +21,8 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import org.apache.commons.io.FileUtils;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.core.Logger;
 import org.apache.lucene.codecs.CodecUtil;
 import org.apache.lucene.document.Document;
 import org.apache.lucene.index.DirectoryReader;
@@ -198,10 +201,21 @@ public class FileIndexerTest {
     indexer.init(true);
     indexer.failCommits = true;
 
-    IOException thrown =
-        assertThrows(IOException.class, () -> indexer.indexFolder(dataFolder, false));
+    Logger progressLogger = (Logger) LogManager.getLogger(IndexRebuildProgress.class);
+    StringAppenderForTestLogging summary = new StringAppenderForTestLogging();
+    summary.start();
+    progressLogger.addAppender(summary);
+    try {
+      IOException thrown =
+          assertThrows(IOException.class, () -> indexer.indexFolder(dataFolder, false));
 
-    assertSame(indexer.injectedCommitFailure, thrown);
+      assertSame(indexer.injectedCommitFailure, thrown);
+    } finally {
+      progressLogger.removeAppender(summary);
+      summary.stop();
+    }
+    assertThat(summary.logContents).contains("2 of 2 added, 0 committed, 0 failed");
+    assertEquals(0, committedDocumentCount());
   }
 
   @Test
