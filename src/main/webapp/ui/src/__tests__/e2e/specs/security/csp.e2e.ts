@@ -1,4 +1,5 @@
-import { expect, type Response } from "@playwright/test";
+import { expect, type Page, type Response } from "@playwright/test";
+import { env } from "@/__tests__/e2e/env";
 import { dynamicUserTest as test } from "@/__tests__/e2e/fixtures/dynamicUser";
 
 type CapturedCspViolation = {
@@ -17,7 +18,13 @@ function isDevServerViolation(violation: CapturedCspViolation): boolean {
   return violation.effectiveDirective === "connect-src" && /^wss?:\/\/localhost:5316\//.test(violation.blockedURI);
 }
 
+async function reportedViolations(page: Page): Promise<CapturedCspViolation[]> {
+  const violations = await page.evaluate(() => window.__rspaceCspViolations ?? []);
+  return violations.filter((violation) => !isDevServerViolation(violation));
+}
+
 test("workspace and document editor load under enforced CSP without violations", async ({ page, pageWorkspace }) => {
+  test.skip(!env.cspEnforced, "needs RSpace running with security.csp.mode=enforce and E2E_CSP_ENFORCED=true");
   const documentResponses: Response[] = [];
   page.on("response", (response) => {
     if (response.request().resourceType() === "document") {
@@ -36,6 +43,8 @@ test("workspace and document editor load under enforced CSP without violations",
   });
 
   await pageWorkspace.open();
+  // Opening the editor replaces this document and its captured violations, so check them first.
+  expect(await reportedViolations(page)).toEqual([]);
   await pageWorkspace.createBasicDocument();
 
   const enforcedPolicies = documentResponses
@@ -61,6 +70,5 @@ test("workspace and document editor load under enforced CSP without violations",
       })),
     )
     .toMatchObject({ hasMetaNonce: true, unnoncedStyles: [] });
-  const violations = await page.evaluate(() => window.__rspaceCspViolations ?? []);
-  expect(violations.filter((violation) => !isDevServerViolation(violation))).toEqual([]);
+  expect(await reportedViolations(page)).toEqual([]);
 });

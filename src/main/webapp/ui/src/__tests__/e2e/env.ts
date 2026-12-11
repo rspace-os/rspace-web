@@ -34,6 +34,7 @@ export const env = {
   integrationMode: optional("E2E_INTEGRATION_MODE", "mock") === "real" ? ("real" as const) : ("mock" as const),
   browser: optional("E2E_BROWSER", ""),
   cloud: booleanFlag("E2E_CLOUD", false),
+  cspEnforced: booleanFlag("E2E_CSP_ENFORCED", false),
   mockPort: optional("E2E_MOCK_PORT", "9099"),
   playwrightLog: optional("PW_LOG", "off") as "trace" | "info" | "off",
 
