@@ -6,7 +6,8 @@ import type { ReactNode } from "react";
 import { describe, expect, it } from "vitest";
 import { expectAccessible } from "@/__tests__/accessibility";
 import { server } from "@/__tests__/mswServer";
-import { type ResourceAccessAdapter, ResourceAccessEditor } from "../ResourceAccessEditor";
+import type { ResourceAccessAdapter } from "../domain";
+import { ResourceAccessEditor } from "../ResourceAccessEditor";
 import { accessMutationOptions, accessResource } from "./fixtures/accessResource";
 
 const adapter: ResourceAccessAdapter = {
