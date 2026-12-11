@@ -306,7 +306,8 @@ public class AuditDaoHibernateEnversImpl implements AuditDao {
     AuditQuery q =
         getAuditReader()
             .createQuery()
-            .forRevisionsOfEntity(cls, false, false)
+            // selectEntitiesOnly=true: with a projection this skips the revision-entity join
+            .forRevisionsOfEntity(cls, true, false)
             .addProjection(AuditEntity.revisionNumber())
             .add(AuditEntity.id().eq(recordId))
             .add(AuditEntity.property("version").eq(version))
