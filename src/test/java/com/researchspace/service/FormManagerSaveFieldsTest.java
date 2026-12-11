@@ -640,6 +640,27 @@ public class FormManagerSaveFieldsTest extends SpringTransactionalTest {
         ((DateFieldForm) activeFields(saved).get(1)).getMinValue());
   }
 
+  @Test
+  public void anEditorMaximumOnTheDayOfAStoredMinimumKeepsTheDateRangeUsable() {
+    LocalDate day = LocalDate.of(2024, 3, 21);
+    long noon = day.atTime(12, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli();
+    DateFieldPost date = apiField(new DateFieldPost(), "date");
+    date.setMin(new Date(noon));
+    date.setDefaultValue(new Date(noon + 3_600_000));
+    RSForm form = formMgr.createForm(definition(date), user);
+    List<FormFieldSaveItem> edited = current(form);
+    ((DateFieldDTO<?>) edited.get(0).getSource()).setMaxValue("2024-03-21");
+
+    RSForm saved = formMgr.saveFields(form.getId(), edited, user);
+
+    DateFieldForm savedDate = (DateFieldForm) activeFields(saved).get(0);
+    long midnight = day.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli();
+    assertEquals(midnight, savedDate.getMinValue());
+    assertEquals(midnight, savedDate.getMaxValue());
+    assertEquals(midnight, savedDate.getDefaultDate());
+    assertFalse(savedDate.validate("2024-03-21").hasErrorMessages());
+  }
+
   private StructuredDocument saveDocumentField(StructuredDocument doc, Field field, String data)
       throws Exception {
     recordMgr.requestRecordEdit(doc.getId(), user, anySessionTracker());
