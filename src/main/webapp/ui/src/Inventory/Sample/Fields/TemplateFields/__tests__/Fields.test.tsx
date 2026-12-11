@@ -95,6 +95,46 @@ describe("Fields", () => {
       );
       expect(screen.getByRole<HTMLInputElement>("spinbutton", { name: "MyNumber" }).value).toBe("42");
     });
+    test.each(["0x1F", "9007199254740993L"])(
+      "Shows a stored %s, which a number input cannot hold, as stored and saves it unedited",
+      async (stored) => {
+        const user = userEvent.setup();
+        const sample = makeMockSample({
+          fields: [
+            {
+              attachment: null,
+              columnIndex: 1,
+              content: stored,
+              definition: null,
+              globalId: "SF19",
+              id: 19,
+              mandatory: false,
+              name: "MyNumber",
+              selectedOptions: null,
+              type: "number",
+            },
+          ],
+        });
+        sample.setFieldEditable("fields", true);
+        render(
+          <ThemeProvider theme={materialTheme}>
+            <Fields onErrorStateChange={() => {}} sample={sample} />
+          </ThemeProvider>,
+        );
+        const [field] = sample.fields;
+
+        expect(screen.getByRole<HTMLInputElement>("textbox", { name: "MyNumber" }).value).toBe(stored);
+        expect(field.paramsForBackend).toMatchObject({ content: stored });
+
+        await user.type(screen.getByRole("textbox", { name: "MyNumber" }), "x");
+        expect(field.error).toBe(true);
+
+        await user.clear(screen.getByRole("textbox", { name: "MyNumber" }));
+        await user.type(screen.getByRole("spinbutton", { name: "MyNumber" }), "31");
+        expect(screen.getByRole<HTMLInputElement>("spinbutton", { name: "MyNumber" }).value).toBe("31");
+        expect(field.paramsForBackend).toMatchObject({ content: "31" });
+      },
+    );
   });
 
   test("Sample with time field accepts a valid time", async () => {

@@ -740,6 +740,34 @@ public class FormManagerSaveFieldsTest extends SpringTransactionalTest {
     assertFalse(savedDate.validate("2024-03-21").hasErrorMessages());
   }
 
+  @Test
+  public void anEditorMaximumMovesOnlyTheStoredInstantsItConflictsWith() {
+    long minNoon =
+        LocalDate.of(2024, 3, 21)
+            .atTime(12, 0)
+            .atZone(ZoneId.systemDefault())
+            .toInstant()
+            .toEpochMilli();
+    LocalDate maxDay = LocalDate.of(2024, 3, 22);
+    DateFieldPost date = apiField(new DateFieldPost(), "date");
+    date.setMin(new Date(minNoon));
+    date.setDefaultValue(
+        new Date(maxDay.atTime(15, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()));
+    RSForm form = formMgr.createForm(definition(date), user);
+    List<FormFieldSaveItem> edited = current(form);
+    ((DateFieldDTO<?>) edited.get(0).getSource()).setMaxValue("2024-03-22");
+
+    RSForm saved = formMgr.saveFields(form.getId(), edited, user);
+
+    DateFieldForm savedDate = (DateFieldForm) activeFields(saved).get(0);
+    long maxMidnight = maxDay.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli();
+    assertEquals(minNoon, savedDate.getMinValue());
+    assertEquals(maxMidnight, savedDate.getMaxValue());
+    assertEquals(maxMidnight, savedDate.getDefaultDate());
+    assertTrue(savedDate.validate("2024-03-21").hasErrorMessages());
+    assertFalse(savedDate.validate("2024-03-22").hasErrorMessages());
+  }
+
   private StructuredDocument saveDocumentField(StructuredDocument doc, Field field, String data)
       throws Exception {
     recordMgr.requestRecordEdit(doc.getId(), user, anySessionTracker());
