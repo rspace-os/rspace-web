@@ -146,6 +146,39 @@ describe("App Bar", () => {
     expect(await screen.findByRole("button", { name: "Account Menu user user" })).toBeInTheDocument();
   });
 
+  test("account name includes the initial again when the profile photo fails to load", async () => {
+    // every image fails, including the detached one MUI's Avatar probes with before rendering <img>
+    vi.stubGlobal(
+      "Image",
+      class {
+        onerror: (() => void) | null = null;
+        set src(_: string) {
+          setTimeout(() => this.onerror?.());
+        }
+      },
+    );
+    try {
+      const body = uiNavigationData();
+      mockAxios.reset();
+      stubAppChrome(mockAxios);
+      mockAxios.onGet("/api/v1/userDetails/uiNavigationData").reply(200, {
+        ...body,
+        userDetails: { ...body.userDetails, profileImgSrc: "/public/missing" },
+      });
+      mockAxios.onAny().reply(200, {});
+      const i18n = await createTestI18n({ common }, "common");
+      render(
+        <I18nextProvider i18n={i18n}>
+          <SimplePageWithAppBar variant="page" />
+        </I18nextProvider>,
+      );
+      const account = await screen.findByRole("button", { name: "Account Menu user user (u)" });
+      expect(account).toHaveTextContent("u");
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   test("When the user avatar is clicked, a menu should appear with profile and logout options", async () => {
     const user = userEvent.setup();
     render(<SimplePageWithAppBar variant="page" currentPage="Test Page" />);
