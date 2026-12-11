@@ -284,6 +284,12 @@ function domainsForActivityAreas(areas, allDomains) {
 	return domains;
 }
 
+function allActivityAreasChecked(areas) {
+	return Object.keys(ACTIVITY_AREA_DOMAINS).concat("OTHER").every(function (area) {
+		return areas.indexOf(area) !== -1;
+	});
+}
+
 /**
  * Serialized form to JSON array and adds additional data / configuration
  */
@@ -297,7 +303,11 @@ function doSerializeForm(forDownload) {
 	var checkedAreas = requestData
 		.filter(function (field) { return !_isNotDomain(field); })
 		.map(function (field) { return field["value"]; });
-	var domainsToSubmit = domainsForActivityAreas(checkedAreas, auditDomains);
+	// With every area checked, send no 'domains' so the server searches all of its domains,
+	// whether or not /audit/domains has answered.
+	var domainsToSubmit = allActivityAreasChecked(checkedAreas)
+		? []
+		: domainsForActivityAreas(checkedAreas, auditDomains);
 	// replace >=1 'domains' value with single 'domains' value
 	requestData = requestData.filter(_isNotDomain)
 	if(domainsToSubmit.length > 0) {
