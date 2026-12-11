@@ -55,7 +55,10 @@ export default function UserSelect(props: any) {
     }
   }, [suggestions]);
 
-  const unresolved = multi.filter((m) => !suggestions.some((s) => s.username === m.username));
+  // Show each selection as the latest list has it, so a refetch updates the
+  // chip labels; a username the list lacks keeps its saved entry.
+  const value = multi.map((m) => suggestions.find((s) => s.username === m.username) ?? m);
+  const unresolved = value.filter((v) => !suggestions.includes(v));
   const options = unresolved.length > 0 ? [...suggestions, ...unresolved] : suggestions;
 
   return (
@@ -87,7 +90,7 @@ export default function UserSelect(props: any) {
       }}
       size="small"
       multiple
-      value={multi}
+      value={value}
       data-test-id={props.testId}
     />
   );
