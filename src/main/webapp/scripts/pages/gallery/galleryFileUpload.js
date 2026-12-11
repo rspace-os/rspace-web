@@ -24,7 +24,7 @@ function setUpFileUpload(config) {
   // This variable is loaded from JSPs
   const maxFileSize = RS_MAX_FILE_SIZE;
 
-  // Insertions returned by postDone (e.g. chemistry conversions) that have not settled yet
+  // Insertions returned by postDone (editor templates, chemistry conversions) that have not settled yet
   var pendingInsertions = [];
   var transfersActive = false;
 
@@ -33,7 +33,7 @@ function setUpFileUpload(config) {
     transfersActive = false;
     _resetFileUploader();
     if (pendingInsertions.length > 0) {
-      progressBar.showMessageOnly(RS.msg("legacyjs.gallery.insertingChemFiles"));
+      progressBar.showMessageOnly(RS.msg("legacyjs.gallery.insertingFiles"));
     } else {
       progressBar.hide();
     }

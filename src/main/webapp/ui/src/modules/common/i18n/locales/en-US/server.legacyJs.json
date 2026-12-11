@@ -235,7 +235,7 @@
       "filesUploaded": "{0, plural, one {1 file uploaded} other {# files uploaded}}",
       "fileTooBig": "File {0} is too big ({1}), maximum individual size is {2}.",
       "importFile": "Import File",
-      "insertingChemFiles": "Inserting chem files...",
+      "insertingFiles": "Inserting files...",
       "uploadCancellationAttempted": "File upload cancellation attempted...",
       "uploaded": "Uploaded {0}",
       "uploadFailedTooBigOrFolder": "Couldn''t upload to server - possibly either a folder (not supported), or too big ({0})",
