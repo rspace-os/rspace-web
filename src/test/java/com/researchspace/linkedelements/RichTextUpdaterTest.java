@@ -37,6 +37,7 @@ import java.util.regex.Pattern;
 import org.apache.commons.lang3.StringUtils;
 import org.jsoup.Jsoup;
 import org.jsoup.nodes.Document;
+import org.jsoup.nodes.Element;
 import org.jsoup.select.Elements;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -283,7 +284,8 @@ public class RichTextUpdaterTest extends SpringTransactionalTest {
     oldKey2NewKey.put(2L, 3L);
 
     String updated =
-        updater.updateImageIdsAndAnnoIdsInCopy(oldKey2NewKey, null, copy.getFieldData());
+        updater.updateImageIdsAndAnnoIdsInCopy(
+            oldKey2NewKey, Map.of(), Map.of(), copy.getFieldData());
     // ORIG_ID Could be on the String because now src = /images/getImage/3-1/{ramdom long}
     assertThat(updated).doesNotContain("id=" + ORIG_ID);
     assertTrue(testAttributeValue("id", updated, "3-1"));
@@ -306,14 +308,38 @@ public class RichTextUpdaterTest extends SpringTransactionalTest {
 
     String updatedV28 =
         updater.updateImageIdsAndAnnoIdsInCopy(
-            oldFieldId2NewFieldId, oldAnnoId2NewAnnoId, ANNOTATED_IMG_V28);
+            oldFieldId2NewFieldId, oldAnnoId2NewAnnoId, Map.of(), ANNOTATED_IMG_V28);
     assertThat(updatedV28)
         .as("updatedV28: " + updatedV28)
         .startsWith(ANNOTATED_IMG_V28_EXPECTED_START);
 
+    Element legacyWithAnnotation =
+        Jsoup.parse(
+                updater.updateImageIdsAndAnnoIdsInCopy(
+                    oldFieldId2NewFieldId,
+                    oldAnnoId2NewAnnoId,
+                    Map.of("1-1", 11L),
+                    ANNOTATED_IMG_V28))
+            .selectFirst("img");
+    assertEquals("2-1", legacyWithAnnotation.id());
+    assertEquals("12", legacyWithAnnotation.attr("data-id"));
+    assertEquals("annotation", legacyWithAnnotation.attr("data-type"));
+    assertThat(legacyWithAnnotation.attr("src")).startsWith("/image/getAnnotation/12/");
+
+    Element legacyWithUncopiedAnnotation =
+        Jsoup.parse(
+                updater.updateImageIdsAndAnnoIdsInCopy(
+                    oldFieldId2NewFieldId,
+                    oldAnnoId2NewAnnoId,
+                    Map.of("1-1", 10L),
+                    ANNOTATED_IMG_V28))
+            .selectFirst("img");
+    assertFalse(legacyWithUncopiedAnnotation.hasAttr("data-id"));
+    assertThat(legacyWithUncopiedAnnotation.attr("src")).startsWith("/image/getImage/2-1/");
+
     String updatedV29 =
         updater.updateImageIdsAndAnnoIdsInCopy(
-            oldFieldId2NewFieldId, oldAnnoId2NewAnnoId, ANNOTATED_IMG_V29);
+            oldFieldId2NewFieldId, oldAnnoId2NewAnnoId, Map.of("1-1", 10L), ANNOTATED_IMG_V29);
     assertThat(updatedV29)
         .as("updatedV29: " + updatedV29)
         .startsWith(ANNOTATED_IMG_V29_EXPECTED_START);

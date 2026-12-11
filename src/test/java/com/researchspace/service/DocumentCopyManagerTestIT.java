@@ -125,15 +125,55 @@ public class DocumentCopyManagerTestIT extends SpringTransactionalTest {
         (StructuredDocument) documentCopyManager.copy(document, "copy", user, null).getUniqueCopy();
 
     Field copiedField = copy.getFields().get(0);
-    assertEquals(
-        older.getAnnotations(),
-        imageAnnotationDao
-            .getFromParentIdAndImageId(copiedField.getId(), image.getId())
-            .getAnnotations());
     Elements images = Jsoup.parse(copiedField.getFieldData()).select("img.imageDropped");
-    assertEquals(
-        newer.getAnnotations(),
-        imageAnnotationDao.get(Long.valueOf(images.get(0).attr("data-id"))).getAnnotations());
+    assertEquals(newer.getAnnotations(), annotationShownBy(images.get(0)).getAnnotations());
+    EcatImageAnnotation copyOfOlder = annotationShownBy(images.get(1));
+    assertEquals(copiedField.getId(), copyOfOlder.getParentId());
+    assertEquals(older.getAnnotations(), copyOfOlder.getAnnotations());
+  }
+
+  @Test
+  public void pastedLegacyLinkShowsTheCopyOfItsDrawingBesideAnotherDrawingOfTheImage()
+      throws Exception {
+    EcatImage image = addImageToGallery(user);
+    StructuredDocument destination = createBasicDocumentInRootFolderWithText(user, "any");
+    Field destinationField = destination.getFields().get(0);
+    EcatImageAnnotation destinationDrawing = importAnnotation(destinationField, image, "existing");
+    destinationField.setFieldData(
+        updater.generateAnnotatedImageElement(destinationDrawing, destinationField.getId() + ""));
+    recordMgr.save(destination, user);
+    StructuredDocument source = createBasicDocumentInRootFolderWithText(user, "any");
+    Field sourceField = source.getFields().get(0);
+    EcatImageAnnotation sourceDrawing = importAnnotation(sourceField, image, "pasted");
+    String compositeId = sourceField.getId() + "-" + image.getId();
+    String legacyLink =
+        "<img id=\""
+            + compositeId
+            + "\" class=\"imageDropped\" src=\"/image/getImage/"
+            + compositeId
+            + "/1\" alt=\"image\" />";
+
+    String pasted =
+        recordMgr.copyRSpaceContentIntoField(legacyLink, destinationField.getId(), user);
+
+    EcatImageAnnotation shown = annotationShownBy(Jsoup.parse(pasted).selectFirst("img"));
+    assertNotEquals(sourceDrawing.getId(), shown.getId());
+    assertEquals(destinationField.getId(), shown.getParentId());
+    assertEquals(sourceDrawing.getAnnotations(), shown.getAnnotations());
+    Element existingLink =
+        Jsoup.parse(fieldMgr.get(destinationField.getId(), user).get().getFieldData())
+            .selectFirst("img");
+    assertEquals(destinationDrawing.getId(), annotationShownBy(existingLink).getId());
+  }
+
+  /** The annotation an image link shows, resolved as the field parser resolves it. */
+  private EcatImageAnnotation annotationShownBy(Element image) {
+    if (image.hasAttr("data-id")) {
+      return imageAnnotationDao.get(Long.valueOf(image.attr("data-id")));
+    }
+    String[] fieldAndImage = image.id().split("-");
+    return imageAnnotationDao.getFromParentIdAndImageId(
+        Long.valueOf(fieldAndImage[0]), Long.valueOf(fieldAndImage[1]));
   }
 
   private EcatImageAnnotation importAnnotation(Field field, EcatImage image, String drawing)
