@@ -31,6 +31,11 @@ public final class SafeOfficeArchiveValidator {
   private static final long MAX_EXPANDED_BYTES = 500L * 1024 * 1024;
   private static final long MAX_XML_BYTES = 10L * 1024 * 1024;
   private static final int MAX_XML_DEPTH = 100;
+  private static final String ODF_TEXT_NAMESPACE = "urn:oasis:names:tc:opendocument:xmlns:text:1.0";
+  private static final String ODF_DRAWING_NAMESPACE =
+      "urn:oasis:names:tc:opendocument:xmlns:drawing:1.0";
+  private static final String XLINK_NAMESPACE = "http://www.w3.org/1999/xlink";
+  private static final Set<String> HYPERLINK_SCHEMES = Set.of("http", "https", "mailto");
   private static final long MAX_COMPRESSION_RATIO = 100;
   // Match POI's 100 KiB grace size for small, highly compressible Office entries.
   private static final long MIN_COMPRESSION_RATIO_BYTES = 100L * 1024;
@@ -201,10 +206,35 @@ public final class SafeOfficeArchiveValidator {
       for (int i = 0; i < attributes.getLength(); i++) {
         Node attribute = attributes.item(i);
         if (("href".equals(attribute.getLocalName()) || "href".equals(attribute.getNodeName()))
-            && isExternalReference(attribute.getNodeValue())) {
+            && isExternalReference(attribute.getNodeValue())
+            && !isNavigationHyperlink((Element) node, attribute.getNodeValue())) {
           throw invalid();
         }
       }
+    }
+  }
+
+  /**
+   * A text or drawing hyperlink to a web or mail address only takes effect when a reader follows
+   * it, so LibreOffice loads nothing for it during conversion. Any other external reference, or a
+   * hyperlink that asks to be embedded or loaded with the document, stays rejected.
+   */
+  private static boolean isNavigationHyperlink(Element element, String href) {
+    String namespace = element.getNamespaceURI();
+    if (!"a".equals(element.getLocalName())
+        || !(ODF_TEXT_NAMESPACE.equals(namespace) || ODF_DRAWING_NAMESPACE.equals(namespace))) {
+      return false;
+    }
+    String show = element.getAttributeNS(XLINK_NAMESPACE, "show");
+    String actuate = element.getAttributeNS(XLINK_NAMESPACE, "actuate");
+    if ("embed".equals(show) || "onLoad".equals(actuate)) {
+      return false;
+    }
+    try {
+      String scheme = URI.create(href.strip()).getScheme();
+      return scheme != null && HYPERLINK_SCHEMES.contains(scheme.toLowerCase(Locale.ROOT));
+    } catch (IllegalArgumentException e) {
+      return false;
     }
   }
 

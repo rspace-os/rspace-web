@@ -154,7 +154,7 @@ class GotenbergProxy {
       completed = true;
       return new ConvertedFile(directory, output, MediaType.APPLICATION_PDF_VALUE);
     } catch (ConversionException e) {
-      LOG.warn("Gotenberg returned an invalid conversion result", e);
+      LOG.warn("Gotenberg did not return a usable PDF", e);
       throw e;
     } catch (Exception e) {
       LOG.warn("Gotenberg conversion failed", e);
@@ -170,9 +170,24 @@ class GotenbergProxy {
     }
   }
 
-  /** Gotenberg answers 503 when its own request timeout expires and 429 when its queue is full. */
+  /**
+   * Maps Gotenberg's LibreOffice route errors. It answers 400 for a document LibreOffice cannot
+   * read (corrupt or password-protected), 413 for a request over its body limit, 422 when
+   * LibreOffice exceeds its memory limit, 429 when its queue is full, and 503 when its own request
+   * timeout expires. Its messages name the file, so only the code reaches RSpace.
+   */
   static ConversionException upstreamFailure(int status) {
     return switch (status) {
+      case 400 ->
+          new ConversionException(
+              HttpStatus.BAD_REQUEST,
+              ConversionError.INPUT_INVALID,
+              "The PDF converter could not read the document");
+      case 413, 422 ->
+          new ConversionException(
+              HttpStatus.PAYLOAD_TOO_LARGE,
+              ConversionError.INPUT_TOO_LARGE,
+              "The document is too large for the PDF converter");
       case 429 ->
           new ConversionException(
               HttpStatus.TOO_MANY_REQUESTS,

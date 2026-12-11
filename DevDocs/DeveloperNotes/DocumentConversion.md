@@ -87,8 +87,8 @@ and `detail` fields contain the same logical error code. The problem body also i
 | Code | Meaning |
 | --- | --- |
 | `conversion.failed` | Conversion failed without a more specific result. |
-| `conversion.input-invalid` | The source file or request is invalid. |
-| `conversion.input-too-large` | The source file exceeds an input or expansion limit. |
+| `conversion.input-invalid` | The source file or request is invalid, including a document Gotenberg cannot read (corrupt or password-protected). |
+| `conversion.input-too-large` | The source file exceeds an input or expansion limit, or Gotenberg's body or LibreOffice memory limit. |
 | `conversion.output-invalid` | A converter returned missing, malformed, or unexpected output. |
 | `conversion.output-too-large` | Converted output exceeds its size limit. |
 | `conversion.service-busy` | Every conversion slot is occupied. |
@@ -121,7 +121,10 @@ bubblewrap helpers cannot accumulate against the PID limit.
 The sidecar rejects unexpected multipart fields, query parameters, caller-supplied Gotenberg
 controls, unsupported extensions, and oversized files. It also rejects unsafe DOCX, ODT, and OTT
 packages, for previews as well as Word import: nested archives, macro artifacts, external OOXML
-relationships, and embedded objects other than the `.xlsx` workbooks behind Word charts. Every
+relationships, external ODF references, and embedded objects other than the `.xlsx` workbooks
+behind Word charts. Ordinary hyperlinks to `http`, `https`, and `mailto` addresses pass (OOXML
+hyperlink relationships, and ODF `text:a` and `draw:a` links that are not embedded or loaded with
+the document), because LibreOffice follows none of them during conversion. Every
 other ZIP-based input (XLSX, PPTX, ODS, ODP) gets the same entry-count, expansion, and
 compression-ratio limits; embedded chart workbooks are allowed there. The per-entry
 compression-ratio limit applies only to entries that expand beyond 100 KiB. It caps archive entries,
@@ -136,7 +139,7 @@ For PDF conversions, the sidecar generates a correlation ID and sends it to Gote
 RSpace validates the returned media type and size before publishing an atomic output file. It
 opens generated PDFs with PDFBox and checks generated DOCX files as ZIP packages. Word import
 removes active HTML, external image references, and invalid or oversized data-URI images before it
-creates Gallery records.
+creates Gallery records. It keeps `http`, `https`, and `mailto` hyperlinks, marked `rel="nofollow"`.
 
 ## Tests
 

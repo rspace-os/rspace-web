@@ -101,6 +101,16 @@ class GotenbergProxyTest {
     assertEquals(ConversionError.TIMEOUT, GotenbergProxy.upstreamFailure(503).error());
     assertEquals(HttpStatus.GATEWAY_TIMEOUT, GotenbergProxy.upstreamFailure(503).status());
     assertEquals(ConversionError.TIMEOUT, GotenbergProxy.upstreamFailure(504).error());
-    assertEquals(ConversionError.SERVICE_UNAVAILABLE, GotenbergProxy.upstreamFailure(400).error());
+    assertEquals(ConversionError.SERVICE_UNAVAILABLE, GotenbergProxy.upstreamFailure(500).error());
+    assertEquals(HttpStatus.BAD_GATEWAY, GotenbergProxy.upstreamFailure(500).status());
+  }
+
+  @Test
+  void reportsDocumentsGotenbergRejectsAsInputErrors() {
+    assertEquals(ConversionError.INPUT_INVALID, GotenbergProxy.upstreamFailure(400).error());
+    assertEquals(HttpStatus.BAD_REQUEST, GotenbergProxy.upstreamFailure(400).status());
+    assertEquals(ConversionError.INPUT_TOO_LARGE, GotenbergProxy.upstreamFailure(413).error());
+    assertEquals(ConversionError.INPUT_TOO_LARGE, GotenbergProxy.upstreamFailure(422).error());
+    assertEquals(HttpStatus.PAYLOAD_TOO_LARGE, GotenbergProxy.upstreamFailure(422).status());
   }
 }

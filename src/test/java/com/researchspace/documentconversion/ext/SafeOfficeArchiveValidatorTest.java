@@ -68,26 +68,60 @@ class SafeOfficeArchiveValidatorTest {
 
   @Test
   void rejectsExternalOpenDocumentReference() throws Exception {
-    Path archive = directory.resolve("external.odt");
-    try (var output = new ZipOutputStream(Files.newOutputStream(archive))) {
-      storedEntry(output, "mimetype", "application/vnd.oasis.opendocument.text");
-      entry(
-          output,
-          "content.xml",
-          "<office xmlns:xlink='http://www.w3.org/1999/xlink'><image"
-              + " xlink:href='file:///etc/passwd'/></office>");
-      entry(
-          output,
-          "META-INF/manifest.xml",
-          "<manifest><file-entry full-path='/'"
-              + " media-type='application/vnd.oasis.opendocument.text'/></manifest>");
-    }
+    Path archive = openDocument("<image xlink:href='file:///etc/passwd'/>");
 
     IOException error =
         assertThrows(
             IOException.class, () -> SafeOfficeArchiveValidator.validateInput(archive, "odt"));
 
     assertEquals(DocumentConversionError.INPUT_INVALID.code(), error.getMessage());
+  }
+
+  @Test
+  void acceptsOpenDocumentWebHyperlink() throws Exception {
+    Path archive =
+        openDocument(
+            "<text:p>See <text:a xlink:type='simple' xlink:href='https://example.test/paper'>"
+                + "the paper</text:a>.</text:p>");
+
+    assertDoesNotThrow(() -> SafeOfficeArchiveValidator.validateInput(archive, "odt"));
+  }
+
+  @Test
+  void rejectsOpenDocumentHyperlinkToLocalFile() throws Exception {
+    Path archive = openDocument("<text:a xlink:href='file:///etc/passwd'>passwords</text:a>");
+
+    assertThrows(IOException.class, () -> SafeOfficeArchiveValidator.validateInput(archive, "odt"));
+  }
+
+  @Test
+  void rejectsOpenDocumentHyperlinkLoadedWithTheDocument() throws Exception {
+    Path archive =
+        openDocument(
+            "<text:a xlink:href='https://example.test/a' xlink:show='embed'"
+                + " xlink:actuate='onLoad'>tracker</text:a>");
+
+    assertThrows(IOException.class, () -> SafeOfficeArchiveValidator.validateInput(archive, "odt"));
+  }
+
+  private Path openDocument(String body) throws IOException {
+    Path archive = directory.resolve("document.odt");
+    try (var output = new ZipOutputStream(Files.newOutputStream(archive))) {
+      storedEntry(output, "mimetype", "application/vnd.oasis.opendocument.text");
+      entry(
+          output,
+          "content.xml",
+          "<office xmlns:xlink='http://www.w3.org/1999/xlink'"
+              + " xmlns:text='urn:oasis:names:tc:opendocument:xmlns:text:1.0'>"
+              + body
+              + "</office>");
+      entry(
+          output,
+          "META-INF/manifest.xml",
+          "<manifest><file-entry full-path='/'"
+              + " media-type='application/vnd.oasis.opendocument.text'/></manifest>");
+    }
+    return archive;
   }
 
   private static void entry(ZipOutputStream output, String name, String value) throws IOException {

@@ -12,6 +12,7 @@ import static org.apache.commons.lang3.StringUtils.isBlank;
 import com.researchspace.core.util.progress.ProgressMonitor;
 import com.researchspace.core.util.progress.ProgressMonitorImpl;
 import com.researchspace.document.importer.ExternalFileImporter;
+import com.researchspace.document.importer.WordReplacementRefusedException;
 import com.researchspace.documentconversion.ext.DocumentConversionException;
 import com.researchspace.linkedelements.RichTextUpdater;
 import com.researchspace.model.EcatComment;
@@ -263,7 +264,7 @@ public class StructuredDocumentController extends BaseController {
           log.error(error);
         }
       } catch (Exception e) {
-        String reason = getText(DocumentConversionException.errorFrom(e).messageKey());
+        String reason = wordImportFailureReason(e);
         String error =
             getText(
                 "workspace.word.import.createFailedWithReason",
@@ -279,6 +280,22 @@ public class StructuredDocumentController extends BaseController {
     }
     progress.done();
     return new AjaxReturnObject<List<RecordInformation>>(rc, el);
+  }
+
+  /**
+   * Keeps the localized reason a replacement was refused (another user is editing the target, or it
+   * became signed or uneditable during conversion). Other failures show only their conversion
+   * error, since their messages are not meant for users.
+   */
+  private String wordImportFailureReason(Exception failure) {
+    if (failure instanceof DocumentAlreadyEditedException
+        || failure instanceof WordReplacementRefusedException) {
+      return failure.getMessage();
+    }
+    if (failure instanceof AuthorizationException) {
+      return getText("workspace.word.import.notAuthorized");
+    }
+    return getText(DocumentConversionException.errorFrom(failure).messageKey());
   }
 
   private Optional<ExternalFileImporter> getFileImporterForMultipartFile(MultipartFile mf) {
