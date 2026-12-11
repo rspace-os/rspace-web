@@ -236,6 +236,10 @@ public class ApiSampleInfo extends ApiInventoryRecordInfo {
    * URL and the browser fetches that icon once.
    */
   private Long iconOwnerId() {
+    // the default icon (no icon entity) is the same for every template, so give it one URL
+    if (getIconId() < 1) {
+      return NO_TEMPLATE_ICON_OWNER_ID;
+    }
     if (isTemplate()) {
       return getId();
     }

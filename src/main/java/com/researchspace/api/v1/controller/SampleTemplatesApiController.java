@@ -242,6 +242,8 @@ public class SampleTemplatesApiController extends BaseApiInventoryController
     // set before streaming, which commits the response; one day because the default icon for an
     // unknown id comes from the WAR and can change between releases
     response.setHeader("Cache-Control", "private, max-age=" + ResponseUtil.DAY);
+    // a cached copy must not be reused for a request with other credentials
+    response.addHeader("Vary", "Authorization, apiKey");
     iconImageManager.getIconEntity(
         iconId, response.getOutputStream(), this::getDefaultSampleTemplateIcon);
   }

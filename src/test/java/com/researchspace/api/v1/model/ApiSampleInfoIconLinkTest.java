@@ -12,6 +12,8 @@ public class ApiSampleInfoIconLinkTest {
 
   private static final UriComponentsBuilder BASE_URL =
       UriComponentsBuilder.fromHttpUrl("http://localhost:8080/api/inventory/v1");
+  private static final Long DEFAULT_ICON_ID = -1L;
+  private static final Long CUSTOM_ICON_ID = 7L;
 
   @Test
   public void samplesWithoutTemplateAndSameIconShareIconLink() {
@@ -28,8 +30,8 @@ public class ApiSampleInfoIconLinkTest {
 
   @Test
   public void samplesFromSameTemplateShareIconLinkWithTemplatePath() {
-    ApiSampleInfo first = sample(1L, 50L);
-    ApiSampleInfo second = sample(2L, 50L);
+    ApiSampleInfo first = sample(1L, 50L, CUSTOM_ICON_ID);
+    ApiSampleInfo second = sample(2L, 50L, CUSTOM_ICON_ID);
 
     first.buildAndAddInventoryRecordLinks(BASE_URL);
     second.buildAndAddInventoryRecordLinks(BASE_URL);
@@ -39,8 +41,25 @@ public class ApiSampleInfoIconLinkTest {
   }
 
   @Test
+  public void defaultIconSharesOneLinkAcrossTemplates() {
+    ApiSampleInfo fromOneTemplate = sample(1L, 50L);
+    ApiSampleInfo fromAnotherTemplate = sample(2L, 60L);
+    ApiSampleInfo template = sample(70L, null);
+    template.setTemplate(true);
+
+    fromOneTemplate.buildAndAddInventoryRecordLinks(BASE_URL);
+    fromAnotherTemplate.buildAndAddInventoryRecordLinks(BASE_URL);
+    template.buildAndAddInventoryRecordLinks(BASE_URL);
+
+    String defaultIconLink = linkOf(fromOneTemplate, ApiLinkItem.ICON_REL);
+    assertThat(defaultIconLink).endsWith("/sampleTemplates/0/icon/-1");
+    assertEquals(defaultIconLink, linkOf(fromAnotherTemplate, ApiLinkItem.ICON_REL));
+    assertEquals(defaultIconLink, linkOf(template, ApiLinkItem.ICON_REL));
+  }
+
+  @Test
   public void templateIconLinkUsesTemplateOwnId() {
-    ApiSampleInfo template = sample(50L, null);
+    ApiSampleInfo template = sample(50L, null, CUSTOM_ICON_ID);
     template.setTemplate(true);
 
     template.buildAndAddInventoryRecordLinks(BASE_URL);
@@ -64,8 +83,8 @@ public class ApiSampleInfoIconLinkTest {
 
   @Test
   public void instrumentsWithoutTemplateAndSameIconShareIconLink() {
-    ApiInstrumentEntityInfo first = instrument(1L);
-    ApiInstrumentEntityInfo second = instrument(2L);
+    ApiInstrumentEntityInfo first = instrument(1L, null);
+    ApiInstrumentEntityInfo second = instrument(2L, null);
 
     first.buildAndAddInventoryRecordLinks(BASE_URL);
     second.buildAndAddInventoryRecordLinks(BASE_URL);
@@ -75,18 +94,38 @@ public class ApiSampleInfoIconLinkTest {
         linkOf(first, ApiLinkItem.THUMBNAIL_REL), linkOf(second, ApiLinkItem.THUMBNAIL_REL));
   }
 
+  @Test
+  public void instrumentDefaultIconSharesOneLinkAcrossTemplates() {
+    ApiInstrumentEntityInfo fromOneTemplate = instrument(1L, 50L);
+    ApiInstrumentEntityInfo fromAnotherTemplate = instrument(2L, 60L);
+
+    fromOneTemplate.buildAndAddInventoryRecordLinks(BASE_URL);
+    fromAnotherTemplate.buildAndAddInventoryRecordLinks(BASE_URL);
+
+    assertThat(linkOf(fromOneTemplate, ApiLinkItem.ICON_REL))
+        .endsWith("/instrumentTemplates/0/icon/-1");
+    assertEquals(
+        linkOf(fromOneTemplate, ApiLinkItem.ICON_REL),
+        linkOf(fromAnotherTemplate, ApiLinkItem.ICON_REL));
+  }
+
   private ApiSampleInfo sample(Long id, Long templateId) {
+    return sample(id, templateId, DEFAULT_ICON_ID);
+  }
+
+  private ApiSampleInfo sample(Long id, Long templateId, Long iconId) {
     ApiSampleInfo sample = new ApiSampleInfo();
     sample.setId(id);
-    sample.setIconId(-1L);
+    sample.setIconId(iconId);
     sample.setTemplateId(templateId);
     return sample;
   }
 
-  private ApiInstrumentEntityInfo instrument(Long id) {
+  private ApiInstrumentEntityInfo instrument(Long id, Long templateId) {
     ApiInstrumentEntityInfo instrument = new ApiInstrumentEntityInfo();
     instrument.setId(id);
-    instrument.setIconId(-1L);
+    instrument.setIconId(DEFAULT_ICON_ID);
+    instrument.setTemplateId(templateId);
     return instrument;
   }
 
