@@ -357,7 +357,8 @@ export function initColorMode(): void {
     if (!printing) return;
     printing = false;
     const mode = readMode();
-    if (noTransitions || mode !== modeBeforePrint || mode === "system") {
+    // A choice whose stylesheets finished loading during the preview was skipped.
+    if (noTransitions || mode !== modeBeforePrint || mode === "system" || mode !== displayedColorMode()) {
       whenShowable(mode, () => {
         applyToDocument(mode);
         notifyRoots(mode);
