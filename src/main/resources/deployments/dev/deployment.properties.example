@@ -141,6 +141,7 @@ api.permissiveCors.enabled=true
 netfilestores.enabled=true
 netfilestores.export.enabled=true
 #netfilestores.login.directory.option=true
+#netfilestores.irods.httpApi.allowHttp=true
 
 default.taskExecutor.core=2
 default.taskExecutor.max=3

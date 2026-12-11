@@ -55,6 +55,27 @@ const NEW_FILE_SYSTEMS: { title: string; build: (name: string) => NewFileSystem 
       };
     },
   },
+  {
+    title: "an iRODS (HTTP connector)",
+    build: (name) => {
+      const url = `https://${name.toLowerCase()}.example.org/irods-http-api/0.7.0`;
+      return {
+        form: {
+          clientType: "iRODS",
+          connector: "HTTP",
+          name,
+          url,
+          searchPath: "/tempZone/home/e2e",
+          status: "Enabled",
+        },
+        listedClientType: "IRODS",
+        savedFields: [
+          ["iRODS HTTP API URL", url],
+          ["iRODS Search Path", "/tempZone/home/e2e"],
+        ],
+      };
+    },
+  },
 ];
 
 test.describe("Institutional File Systems", { tag: tags.SYSTEM }, () => {
@@ -89,6 +110,49 @@ test.describe("Institutional File Systems", { tag: tags.SYSTEM }, () => {
       await expect(fileSystems.row(name)).toHaveCount(0);
     });
   }
+
+  test("As a sysadmin adding an iRODS file system with the HTTP connector, I am asked only for its URL and search path", async ({
+    flowFileSystems,
+  }) => {
+    const fileSystems = await flowFileSystems.config.openFileSystems();
+    const form = await fileSystems.openNewForm();
+    await form.clientTypeOption("iRODS").check();
+    await expect(form.connectorOption("Jargon")).toBeChecked();
+    await expect(form.field("iRODS Host")).toBeVisible();
+    await expect(form.field("iRODS Zone")).toBeVisible();
+
+    await form.connectorOption("HTTP").check();
+
+    await expect(form.field("iRODS HTTP API URL")).toBeVisible();
+    await expect(form.field("iRODS Search Path")).toBeVisible();
+    await expect(form.field("iRODS Zone")).toBeHidden();
+    await expect(form.root.getByRole("textbox", { name: "iRODS Port", exact: true })).toBeHidden();
+    await expect(form.root.getByRole("textbox", { name: "iRODS CS_NEG", exact: true })).toBeHidden();
+    await expect(form.root.getByRole("radio", { name: "PAM", exact: true })).toBeHidden();
+  });
+
+  test("As a sysadmin, I cannot change the connector of an iRODS file system after adding it", async ({
+    flowFileSystems,
+  }) => {
+    const { config, uniqueFileSystemName } = flowFileSystems;
+    const name = uniqueFileSystemName();
+    const fileSystems = await config.openFileSystems();
+    await fileSystems.add({
+      clientType: "iRODS",
+      connector: "HTTP",
+      name,
+      url: `https://${name.toLowerCase()}.example.org/irods-http-api/0.7.0`,
+      searchPath: "/tempZone/home/e2e",
+      status: "Enabled",
+    });
+
+    const details = await fileSystems.openDetails(name);
+
+    await expect(details.connectorOption("HTTP")).toBeChecked();
+    await expect(details.connectorOption("HTTP")).toBeDisabled();
+    await expect(details.connectorOption("Jargon")).toBeDisabled();
+    await fileSystems.delete(name);
+  });
 
   test("As a sysadmin, I can't save a file system without a name or, for SFTP, the server's public key", async ({
     flowFileSystems,

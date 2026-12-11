@@ -481,6 +481,21 @@ The following properties are specific to SMB filesystems:
 * **netfilestores.smbj.withDfsEnabled** decides if SMBClient option `withDfsEnabled` should be used on initialization. Default is `false`
 * **netfilestores.smbj.name.match.path**  when true this will cause samba names to be superseded by file path names for the SMBv2/3 connector. It should normally be left as false.
 
+The following property is specific to iRODS filesystems that use the HTTP connector:
+
+* **netfilestores.irods.httpApi.allowHttp** whether an iRODS HTTP API URL may start with `http://`. Default is `false`: only `https://` URLs are saved or connected to. Set it to `true` for development and e2e tests only.
+
+#### iRODS over the HTTP API
+
+An iRODS file system whose connector is `HTTP` reaches the zone through an iRODS HTTP API server instead of the iRODS port 1247. The sysadmin enters the server's full URL, version included, for example `https://irods.example.org/irods-http-api/0.7.0`. The iRODS side must provide:
+
+* one iRODS HTTP API server, version 0.7.0, per zone, running as a single instance (its login tokens are kept in its memory);
+* a rodsadmin account as `proxy_admin_account` in its configuration (with a rodsuser every login fails);
+* TLS in front of it (the server speaks plain HTTP), with a certificate the RSpace JVM trusts;
+* settings sized for RSpace: `requests.timeout_in_seconds` bounds every request, and RSpace keeps each transfer request to at most 4 MiB, so the default 30 seconds needs a link of about 1 Mbit/s or faster; raise it for slower links.
+
+Only native iRODS passwords work with this connector; PAM stays on Jargon. The iRODS Search Path must be the zone's home (for example `/tempZone/home`) or a folder below it: iRODS hides `/` and `/<zone>` from ordinary users, and unlike Jargon this connector does not build a path to the user's home through them. With such a Search Path a user's login is refused with a message that their account cannot read the folder the file system opens.
+
 ### Application behaviour
 These optional settings configure  behaviour of the RSpace application.
 

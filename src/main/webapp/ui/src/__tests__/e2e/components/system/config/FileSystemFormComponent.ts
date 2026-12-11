@@ -2,7 +2,16 @@ import type { Locator, Page } from "@playwright/test";
 
 export type FileSystemFormClientType = "Samba" | "SFTP" | "iRODS" | "S3";
 export type FileSystemStatus = "Enabled" | "Disabled";
-export type FileSystemTextField = "Name" | "URL" | "SFTP server public key" | "Samba Domain" | "Share Name";
+export type FileSystemTextField =
+  | "Name"
+  | "URL"
+  | "SFTP server public key"
+  | "Samba Domain"
+  | "Share Name"
+  | "iRODS HTTP API URL"
+  | "iRODS Host"
+  | "iRODS Search Path"
+  | "iRODS Zone";
 
 export interface SftpFileSystemForm {
   clientType: "SFTP";
@@ -21,7 +30,16 @@ export interface SambaFileSystemForm {
   status: FileSystemStatus;
 }
 
-export type FileSystemForm = SftpFileSystemForm | SambaFileSystemForm;
+export interface IrodsHttpFileSystemForm {
+  clientType: "iRODS";
+  connector: "HTTP";
+  name: string;
+  url: string;
+  searchPath: string;
+  status: FileSystemStatus;
+}
+
+export type FileSystemForm = SftpFileSystemForm | SambaFileSystemForm | IrodsHttpFileSystemForm;
 
 export class FileSystemFormComponent {
   readonly root: Locator;
@@ -42,6 +60,10 @@ export class FileSystemFormComponent {
     return this.root.getByRole("radio", { name: clientType, exact: true });
   }
 
+  connectorOption(connector: "Jargon" | "HTTP"): Locator {
+    return this.root.getByRole("radio", { name: connector, exact: true });
+  }
+
   statusOption(status: FileSystemStatus): Locator {
     return this.root.getByRole("radio", { name: status, exact: true });
   }
@@ -54,13 +76,19 @@ export class FileSystemFormComponent {
   async fill(settings: FileSystemForm): Promise<void> {
     await this.clientTypeOption(settings.clientType).check();
     await this.field("Name").fill(settings.name);
-    await this.field("URL").fill(settings.url);
     if (settings.clientType === "SFTP") {
+      await this.field("URL").fill(settings.url);
       await this.field("SFTP server public key").fill(settings.serverPublicKey);
-    } else {
+    } else if (settings.clientType === "Samba") {
+      await this.field("URL").fill(settings.url);
       await this.root.getByRole("radio", { name: "SMBv2/3", exact: true }).check();
       await this.field("Samba Domain").fill(settings.domain);
       await this.field("Share Name").fill(settings.shareName);
+    } else {
+      // the connector first: it decides the URL field's label and the other fields shown
+      await this.connectorOption(settings.connector).check();
+      await this.field("iRODS HTTP API URL").fill(settings.url);
+      await this.field("iRODS Search Path").fill(settings.searchPath);
     }
     await this.root.getByRole("radio", { name: "Username/Password", exact: true }).check();
     await this.statusOption(settings.status).check();

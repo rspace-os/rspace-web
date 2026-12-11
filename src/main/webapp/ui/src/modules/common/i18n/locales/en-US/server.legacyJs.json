@@ -491,6 +491,8 @@
         "fileSystemSaved": "File System saved",
         "gettingFileSystemsPageAction": "Getting File Systems page",
         "irodsHostLabel": "iRODS Host",
+        "irodsHttpApiUrlLabel": "iRODS HTTP API URL",
+        "irodsHttpApiUrlTitle": "Full URL of the iRODS HTTP API server, version included, for example https://irods.example.org/irods-http-api/0.7.0",
         "irodsUrlTitle": "iRODS hostname or IP without protocol",
         "retrievingFileSystemsAction": "Couldn't retrieve list of File Systems",
         "sambaUrlTitle": "Samba URL",

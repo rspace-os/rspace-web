@@ -7,6 +7,7 @@ You can find our official changelog at https://documentation.researchspace.com/a
 # Unreleased
 
 - RSDEV-1998 export to Figshare uses version 3 of the Figshare API, which Figshare now requires. A failed export shows Figshare's own error message. Users whose export fails after the upgrade should disconnect and reconnect Figshare on the Apps page. Institutions whose Figshare portal has not yet been moved by Figshare to its new item-type metadata cannot export until Figshare has migrated them. Figshare subjects that have sub-categories are no longer offered, because Figshare does not accept them.
+- RSDEV-2032 an iRODS Institutional File System can now be reached through the iRODS HTTP API (version 0.7.0) instead of the Jargon library: choose the `HTTP` connector when adding the file system. It needs an iRODS HTTP API server for the zone, reachable over https, and supports native iRODS passwords only. The connector cannot be changed after the file system is added; existing file systems keep using Jargon. The iRODS Search Path must be the zone's home or a folder below it. Files and folders with a `+` in their name or path are listed but cannot be opened with this connector. Developed with funding from the Digital Research Alliance of Canada.
 - RSDEV-2095 the sketch and image annotation tool in the document editor is removed, together with the Zwibbler drawing library it used. Sketches and annotated images already in documents still display, export and copy as before, but can no longer be edited.
 
 # 2.29.0 2026-12-08
