@@ -21,4 +21,12 @@ public class UserGroupDaoHibernate extends GenericDaoHibernate<UserGroup, Long>
         .setParameter("id", userId)
         .list();
   }
+
+  @Override
+  public long countByUserId(Long userId) {
+    return getSession()
+        .createQuery("select count(ug) from UserGroup ug where ug.user.id=:id", Long.class)
+        .setParameter("id", userId)
+        .uniqueResult();
+  }
 }

@@ -272,6 +272,13 @@ public interface GroupManager {
 
   List<UserGroup> findByUserId(Long userId);
 
+  /**
+   * Counts a user's group memberships without loading them.
+   *
+   * @return the number of groups the user belongs to
+   */
+  long countByUserId(Long userId);
+
   /** Gets GroupMembershipEvent for user */
   List<GroupMembershipEvent> getGroupEventsForUser(User sessionUser, User toRetrieve);
 
