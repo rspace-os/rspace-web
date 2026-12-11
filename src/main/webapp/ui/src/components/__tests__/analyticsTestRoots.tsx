@@ -1,4 +1,4 @@
-import { render } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { makeAutoObservable, reaction } from "mobx";
 import { observer } from "mobx-react-lite";
 import { HttpResponse, http } from "msw";
@@ -20,8 +20,16 @@ export function replyWithSettings(settings: Record<string, unknown>): void {
 
 const Availability = observer(function Availability({ root }: { root: string }) {
   const { isAvailable } = useContext(AnalyticsContext);
-  return <div data-testid={root}>{String(isAvailable)}</div>;
+  return (
+    <div role="status" aria-label={root}>
+      {String(isAvailable)}
+    </div>
+  );
 });
+
+export function availabilityOf(root: string) {
+  return within(screen.getByRole("status", { name: root }));
+}
 
 /*
  * Sends an event the moment this root's context reports that analytics are
