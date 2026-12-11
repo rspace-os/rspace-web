@@ -166,6 +166,7 @@ $(document).ready(function () {
       },
       close: function () {
         fieldId = -1;
+        fieldFormLoad++;
         removeDefaultValueEditor();
         $('.form_field').remove();
         $("#fieldEditorSelect").val('');
@@ -351,6 +352,10 @@ function appendCreatedFieldRow(data) {
 
 var DEFAULT_VALUE_EDITOR_ID = "field_defaultvaluestring";
 
+// Incremented when the Field Editor starts loading a field form or closes, so a response from an
+// earlier load can't add its markup or editor to the dialog.
+var fieldFormLoad = 0;
+
 function initSoftTinyMCE() {
   $("#" + DEFAULT_VALUE_EDITOR_ID).tinymce({
     selector: "",
@@ -405,6 +410,7 @@ function loadFieldForm() {
   $("#errorSummary").empty();
   // get selected option
   var name = $('#fieldEditorSelect').val();
+  var load = ++fieldFormLoad;
   removeDefaultValueEditor();
   $('.form_field').remove();
   if (name !== "") {
@@ -418,6 +424,9 @@ function loadFieldForm() {
       name: name, // the field type - number, string etc
       recordId: recordId
     }, function (data) {
+      if (load !== fieldFormLoad) {
+        return;
+      }
       $('#field-loading').hide();
       if (fieldId == -1) {
         $('#fieldEditorSelect').attr('disabled', false);
@@ -431,6 +440,8 @@ function loadFieldForm() {
 function editField(id) {
   $("#errorSummary").hide();
   $("#errorSummary").empty();
+  var load = ++fieldFormLoad;
+  removeDefaultValueEditor();
   $('.form_field').remove();
   $('#fieldEditorSelect').hide();
   $('#field-loading').show();
@@ -439,6 +450,9 @@ function editField(id) {
   $.get(createURL("/workspace/editor/form/ajax/getFieldById"), {
     fieldId: id
   }, function (data) {
+    if (load !== fieldFormLoad) {
+      return;
+    }
     $('#field-loading').hide();
     $("#field-editor-form").append(data);
     var name = $("#fieldFormType").val();
