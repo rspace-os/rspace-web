@@ -399,8 +399,9 @@ function _updateFields(fields) {
 }
 
 /*
- * This is called after an 'import file' or drag & drop.
- * Returns a promise for a chemistry file, which settles once its element is inserted or has failed.
+ * This is called after an 'import file', drag & drop or paste.
+ * Returns a promise that settles once the file is inserted into the field it was uploaded to, or has
+ * failed. Nothing is inserted if another field has become active in the meantime.
  */
 function insertContentAfterFileUpload(activeEditorId, result) {
   var template = "";
@@ -444,8 +445,27 @@ function insertContentAfterFileUpload(activeEditorId, result) {
   }
 
   if (template) {
-    RS.insertTemplateIntoTinyMCE(template, json);
+    return insertTemplateIntoField(template, json, activeEditorId);
   }
+}
+
+function insertTemplateIntoField(template, json, fieldId) {
+  var insertion = $.Deferred();
+  var isDestinationActive = function () {
+    return isFieldEditorActive(fieldId);
+  };
+  var settle = function (inserted) {
+    if (!inserted) {
+      console.warn("Uploaded file was not inserted: field " + fieldId + " is no longer the active editor");
+    }
+    insertion.resolve();
+  };
+  if (!isDestinationActive()) {
+    settle(false);
+  } else {
+    RS.insertTemplateIntoTinyMCE(template, json, undefined, settle, isDestinationActive);
+  }
+  return insertion.promise();
 }
 
 var saveInProgress = false; // set to 'true' at the start of save
