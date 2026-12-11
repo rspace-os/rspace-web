@@ -97,7 +97,13 @@ RS.tinymcePasteHandler = function() {
                 globalId = globalIdUrl.match(/(FL|NB|SD|GL|GF)\d+(v\d+)?$/)[0];
                 // if it's a link to a different RSpace instance let's create simple <a> link.
                 // A root-relative href, as absolutizePastedLinks leaves on a linkedRecord anchor, is on this server.
-                var resolvedGlobalIdUrl = new URL(globalIdUrl, window.location.origin).href;
+                var resolvedGlobalIdUrl;
+                try {
+                    resolvedGlobalIdUrl = new URL(globalIdUrl, window.location.origin).href;
+                } catch (e) {
+                    // The matcher accepts URLs the parser rejects, such as an out-of-range port: let TinyMCE paste it as is.
+                    return false;
+                }
                 if (!resolvedGlobalIdUrl.includes(window.location.hostname)) {
                     _insertIntoTinymce('<a href="' + globalIdUrl + '">' + globalId + '</a>');
                     pasteHandled = true;
