@@ -1,6 +1,7 @@
 import { pick, uniq } from "es-toolkit";
 import { action, computed, makeObservable, observable, observableRef } from "mobx";
 import * as v from "valibot";
+import { numberInputValue } from "@/components/Inputs/numberInputValue";
 import {
   type FieldDisplayRule,
   FieldDisplayRuleSchema,
@@ -291,6 +292,12 @@ export default class FieldModel implements Field {
   /** The content, except that a loaded number reads as the server sent it until it is edited. */
   get exactContent(): string | number | Date {
     return this.loadedNumberText ?? this.content;
+  }
+
+  /** What the field's input shows: the content, except that a loaded number is spelled as a number input accepts it. */
+  get inputContent(): string | number | Date {
+    if (this.loadedNumberText === null) return this.content;
+    return numberInputValue(this.loadedNumberText) ?? this.content;
   }
 
   setEditing(editing: boolean) {
