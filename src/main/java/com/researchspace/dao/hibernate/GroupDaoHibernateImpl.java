@@ -71,6 +71,19 @@ public class GroupDaoHibernateImpl extends GenericDaoHibernate<Group, Long> impl
   }
 
   @Override
+  public boolean hasMembership(Long groupId, Long userId) {
+    return getSession()
+            .createQuery(
+                "select count(ug) from UserGroup ug"
+                    + " where ug.group.id = :groupId and ug.user.id = :userId",
+                Long.class)
+            .setParameter("groupId", groupId)
+            .setParameter("userId", userId)
+            .uniqueResult()
+        > 0;
+  }
+
+  @Override
   public Optional<UserGroup> findMembershipForUpdate(Long groupId, Long userId) {
     return getSession()
         .createQuery(
