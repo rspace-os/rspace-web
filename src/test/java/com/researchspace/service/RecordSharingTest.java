@@ -751,6 +751,40 @@ public class RecordSharingTest extends SpringTransactionalTest {
 
   // RSDEV-1429
   @Test
+  public void revokedEntryShareKeepsAccessThroughNotebookStillShared() throws InterruptedException {
+    User pi = createAndSaveUserIfNotExists(getRandomAlphabeticString("pi"), "ROLE_PI");
+    User leaver = createAndSaveUserIfNotExists(getRandomAlphabeticString("lvr"));
+    User otherSharer = createAndSaveUserIfNotExists(getRandomAlphabeticString("oth"));
+    User recipient = createAndSaveUserIfNotExists(getRandomAlphabeticString("rcp"));
+    initialiseContentWithEmptyContent(pi, leaver, otherSharer, recipient);
+    Group labGroup = createGroup("g1", pi);
+    addUsersToGroup(pi, labGroup, leaver, otherSharer, recipient);
+    Group secondGroup = createGroup("g2", pi);
+    addUsersToGroup(pi, secondGroup, otherSharer, recipient);
+    logoutAndLoginAs(leaver);
+    Notebook notebook = createNotebookWithNEntries(leaver.getRootFolder().getId(), "nb", 1, leaver);
+    BaseRecord entry = folderDao.getChildren(notebook).get(0);
+    RecordGroupSharing notebookShare =
+        extractShare(
+            sharingMgr.shareRecord(
+                leaver, notebook.getId(), getIndividualShareCommand(recipient, "read")));
+    // a legacy row recorded as shared by a user who still shares a group with the recipient
+    notebookShare.setSharedBy(otherSharer);
+    regGrpDao.save(notebookShare);
+    sharingMgr.shareRecord(leaver, entry.getId(), getIndividualShareCommand(recipient, "read"));
+
+    logoutAndLoginAs(pi);
+    grpMgr.removeUserFromGroup(leaver.getUsername(), labGroup.getId(), pi);
+
+    assertThat(sharingMgr.getRecordSharingInfo(entry.getId())).isEmpty();
+    assertThat(sharingMgr.getRecordSharingInfo(notebook.getId())).hasSize(1);
+    logoutAndLoginAs(recipient);
+    assertTrue(permissionUtils.isPermitted(notebook, PermissionType.READ, recipient));
+    assertTrue(permissionUtils.isPermitted(entry, PermissionType.READ, recipient));
+  }
+
+  // RSDEV-1429
+  @Test
   public void directShareKeptOnCloudWhenSharerLeavesGroup() {
     User pi = createAndSaveUserIfNotExists(getRandomAlphabeticString("pi"), "ROLE_PI");
     User leaver = createAndSaveUserIfNotExists(getRandomAlphabeticString("lvr"));
