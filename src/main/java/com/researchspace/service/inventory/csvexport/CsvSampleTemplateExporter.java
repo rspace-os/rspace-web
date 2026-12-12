@@ -26,9 +26,11 @@ public class CsvSampleTemplateExporter extends CsvSampleExporter {
     return String.format("%s (%s)", sf.getName(), sf.getType());
   }
 
-  public OutputStream getCsvCommentFragmentForSamples(
-      ExportScope selection, CsvExportMode exportMode, User user) throws IOException {
-    return getCsvCommentFragment(
-        ExportedContentType.SAMPLE_TEMPLATES.toString(), selection, exportMode, user);
+  @Override
+  public void writeCsvCommentFragmentForSamples(
+      ExportScope selection, CsvExportMode exportMode, User user, OutputStream outputStream)
+      throws IOException {
+    writeCsvCommentFragment(
+        ExportedContentType.SAMPLE_TEMPLATES.toString(), selection, exportMode, user, outputStream);
   }
 }

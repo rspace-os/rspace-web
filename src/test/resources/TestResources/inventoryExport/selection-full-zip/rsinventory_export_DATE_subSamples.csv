@@ -1,0 +1,11 @@
+# RSpace Inventory Export
+# Exported content: SUBSAMPLES
+# Exported by: USER_A_FULLNAME
+# Exported at: EXPORTED_AT
+# RSpace URL: SERVER_URL
+# RSpace version: RS_VERSION
+# Export mode: FULL
+# Export scope: SELECTION
+Global ID,Name,Tags,Owner,Description,Parent Sample (Global ID),Parent Container (Global ID),Quantity,Notes,"position (TEXT, SUBSAMPLE_A1)"
+SUBSAMPLE_A1,Golden buffer aliquot one,,USER_A,,SAMPLE_A,CONTAINER_INNER,5 ml,"Note created by ""USER_A"" at NOTE_TIME_SUBSAMPLE_A1_1: ""first aliquot checked""",shelf left
+SUBSAMPLE_A2,Golden buffer aliquot two,,USER_A,,SAMPLE_A,WORKBENCH_A,3 ml,,#N/A

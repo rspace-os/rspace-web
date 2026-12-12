@@ -1,0 +1,10 @@
+# RSpace Inventory Export
+# Exported content: SAMPLE_TEMPLATES
+# Exported by: USER_A_FULLNAME
+# Exported at: EXPORTED_AT
+# RSpace URL: SERVER_URL
+# RSpace version: RS_VERSION
+# Export mode: FULL
+# Export scope: USER
+Global ID,Name,Tags,Owner,Description,Expiry Date,Sample Source,Storage Temperature (min),Storage Temperature (max),purity (TEXT),volume (NUMBER)
+TEMPLATE_A,Golden reagent template,,USER_A,,,LAB_CREATED,,,high purity,2.5
