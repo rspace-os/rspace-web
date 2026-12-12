@@ -1,3 +1,4 @@
+import { partition } from "es-toolkit";
 import type { DayTimelineEvent } from "@/modules/booking/components/DayTimelineEvent";
 import { toTimelineEvent } from "@/modules/booking/components/toTimelineEvent";
 import { layoutVerticalTimelineEvents } from "@/modules/booking/components/verticalTimelineLayout";
@@ -94,10 +95,8 @@ export function collapseWeekGridLanes(
   let groupEnd = Number.NEGATIVE_INFINITY;
   const finishGroup = () => {
     if (group.length > 0 && group[0].laneCount > maxLanes) {
-      const hidden = group.filter(({ lane }) => lane >= maxLanes - 1);
-      visible.push(
-        ...group.filter(({ lane }) => lane < maxLanes - 1).map((event) => ({ ...event, laneCount: maxLanes })),
-      );
+      const [kept, hidden] = partition(group, ({ lane }) => lane < maxLanes - 1);
+      visible.push(...kept.map((event) => ({ ...event, laneCount: maxLanes })));
       overflows.push({
         startMinute: Math.min(...hidden.map(({ startMinute }) => startMinute)),
         endMinute: Math.max(...hidden.map(({ endMinute }) => endMinute)),

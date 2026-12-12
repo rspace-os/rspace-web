@@ -1,6 +1,5 @@
 import { useMutation } from "@tanstack/react-query";
 import { CalendarArrowDownIcon } from "lucide-react";
-import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { saveBookingCalendarFile } from "@/modules/booking/domain/bookingCalendarFile";
 import { Button } from "@/modules/common/ui/button";
@@ -31,21 +30,15 @@ type BookingCalendarFileDownload = Pick<BookingCalendarFileButtonProps, "booking
  */
 export function useBookingCalendarFileDownload({ bookingId, itemName, period }: BookingCalendarFileDownload) {
   const { t } = useTranslation("booking");
-  const [announcement, setAnnouncement] = useState("");
-  const [failed, setFailed] = useState(false);
-
-  const mutation = useMutation({
-    mutationFn: () => saveBookingCalendarFile(bookingId),
-    onMutate: () => {
-      setFailed(false);
-      setAnnouncement(t("calendar.file.preparing", { item: itemName, period }));
-    },
-    onSuccess: (filename) => setAnnouncement(t("calendar.file.downloaded", { filename })),
-    onError: () => {
-      setFailed(true);
-      setAnnouncement(t("calendar.file.failed", { item: itemName, period }));
-    },
-  });
+  const mutation = useMutation({ mutationFn: () => saveBookingCalendarFile(bookingId) });
+  const failed = mutation.isError;
+  const announcement = mutation.isPending
+    ? t("calendar.file.preparing", { item: itemName, period })
+    : mutation.isSuccess
+      ? t("calendar.file.downloaded", { filename: mutation.data })
+      : failed
+        ? t("calendar.file.failed", { item: itemName, period })
+        : "";
   const pending = mutation.isPending;
   const download = () => {
     if (!mutation.isPending) mutation.mutate();
