@@ -31,6 +31,7 @@ export function TableListLayout<TDocument extends Record<string, unknown>>({
   rows,
   getRowId,
   features,
+  onReset,
   clientSide,
   status = "idle",
   error,
@@ -81,7 +82,7 @@ export function TableListLayout<TDocument extends Record<string, unknown>>({
     focusAfterReset,
   } = useTableListFocus(alerts, instanceId, `"${slug}" (${collectionLabel})`);
   useTableListRegistration(registry, instanceId, slug, parameterPrefix, storageKey);
-  const filterCount = visibleFilterCount(features.filtering);
+  const filterCount = visibleFilterCount(features.filtering, filterButtons);
   // Closing unmounts the control that closed it (its close or Apply button), so focus returns to the panel's trigger.
   const closePanel = () => {
     if (activePanel === null) return;
@@ -129,6 +130,7 @@ export function TableListLayout<TDocument extends Record<string, unknown>>({
                 debounceSearch={debounceSearch}
                 onPanelChange={setActivePanel}
                 onAfterReset={() => setActivePanel(null)}
+                onReset={onReset}
                 focusAfterReset={focusAfterReset}
               />
               <TableListControlPanel

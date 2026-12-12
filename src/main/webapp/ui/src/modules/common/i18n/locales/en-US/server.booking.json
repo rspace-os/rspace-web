@@ -114,6 +114,11 @@
         "timeZone": {
           "invalid": "Choose Browser, Institution, or a valid custom IANA time zone."
         }
+      },
+      "catalogue": {
+        "availability": {
+          "invalid": "Choose an availability window with a start and an end, ending no earlier than it starts and lasting at most 2 days."
+        }
       }
     }
   }
