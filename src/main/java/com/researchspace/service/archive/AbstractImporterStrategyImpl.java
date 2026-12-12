@@ -8,6 +8,7 @@ import static com.researchspace.core.util.FieldParserConstants.DATA_CHEM_FILE_ID
 import static com.researchspace.core.util.FieldParserConstants.IMAGE_DROPPED_CLASS_NAME;
 import static com.researchspace.core.util.FieldParserConstants.MATH_CLASSNAME;
 import static com.researchspace.core.util.MediaUtils.extractFileType;
+import static com.researchspace.core.util.imageutils.ImageUtils.isTiff;
 
 import com.researchspace.archive.ArchivalDocument;
 import com.researchspace.archive.ArchivalDocumentParserRef;
@@ -72,6 +73,7 @@ import java.net.URISyntaxException;
 import java.util.Collections;
 import java.util.Date;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -80,6 +82,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.io.FilenameUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.jsoup.Jsoup;
 import org.jsoup.nodes.Document;
@@ -436,6 +439,7 @@ abstract class AbstractImporterStrategyImpl {
     strucDoc.setUserVersion(new Version(archivalDoc.getVersion()));
     List<ArchivalField> archivalFlds = archivalDoc.getListFields();
     List<Field> stdFields = strucDoc.getFields();
+    Set<String> sharedTiffPreviews = findSharedTiffPreviews(archivalFlds);
     if (stdFields.size() != archivalFlds.size()) {
       log.warn(
           "Expected equal field list sizes, "
@@ -462,7 +466,8 @@ abstract class AbstractImporterStrategyImpl {
           user,
           recordFolder,
           linkRecord,
-          oldIdToNewGalleryItem);
+          oldIdToNewGalleryItem,
+          sharedTiffPreviews);
     }
     // the sign state was computed from the form's defaults when the document was created
     strucDoc.setAllFieldsValid(stdFields.stream().allMatch(Field::isMandatoryStateSatisfied));
@@ -478,7 +483,8 @@ abstract class AbstractImporterStrategyImpl {
       User user,
       ArchiveRecordFolder recordFolder,
       ArchivalLinkRecord linkRecord,
-      Map<String, EcatMediaFile> oldIdToNewGalleryItem)
+      Map<String, EcatMediaFile> oldIdToNewGalleryItem,
+      Set<String> sharedTiffPreviews)
       throws IOException, URISyntaxException {
     try {
       fld.setName(archivalField.getFieldName());
@@ -486,7 +492,14 @@ abstract class AbstractImporterStrategyImpl {
           archivalDocModifiedDate.getTime()); // RSPAC-2761, that's better than new Date()
       fld.setFieldData(archivalField.getFieldData());
       clearRevisionFromGalleryLinks(fld);
-      setFieldAssociates(fld, archivalField, user, recordFolder, linkRecord, oldIdToNewGalleryItem);
+      setFieldAssociates(
+          fld,
+          archivalField,
+          user,
+          recordFolder,
+          linkRecord,
+          oldIdToNewGalleryItem,
+          sharedTiffPreviews);
       fieldManager.save(fld, user);
     } catch (IllegalArgumentException ex) {
       log.warn(ex.getMessage(), ex);
@@ -506,13 +519,16 @@ abstract class AbstractImporterStrategyImpl {
       User user,
       ArchiveRecordFolder recordFolder,
       ArchivalLinkRecord linkRecord,
-      Map<String, EcatMediaFile> oldIdToNewGalleryItem)
+      Map<String, EcatMediaFile> oldIdToNewGalleryItem,
+      Set<String> sharedTiffPreviews)
       throws IOException, URISyntaxException {
 
     fld = importComments(fld, archiveFld);
 
     // preserve insertion order
-    fld = importImages(fld, archiveFld, user, recordFolder, oldIdToNewGalleryItem);
+    fld =
+        importImages(
+            fld, archiveFld, user, recordFolder, oldIdToNewGalleryItem, sharedTiffPreviews);
     importAudio(fld, archiveFld, user, recordFolder, oldIdToNewGalleryItem);
     importVideo(fld, archiveFld, user, recordFolder, oldIdToNewGalleryItem);
     fld = importAttachments(fld, archiveFld, user, recordFolder, oldIdToNewGalleryItem);
@@ -559,12 +575,39 @@ abstract class AbstractImporterStrategyImpl {
     return fld;
   }
 
+  /**
+   * Export names a TIFF's PNG preview after the TIFF's base name, so two TIFFs such as {@code
+   * scan.tif} and {@code scan.tiff} in one document share one preview file, which holds only the
+   * image exported last. Returns those preview names, which match neither TIFF reliably.
+   */
+  private static Set<String> findSharedTiffPreviews(List<ArchivalField> fields) {
+    Map<String, Set<String>> originalsByPreview = new HashMap<>();
+    for (ArchivalField field : fields) {
+      List<ArchivalGalleryMetadata> imgMeta = field.getImgMeta();
+      if (imgMeta == null) {
+        continue;
+      }
+      for (ArchivalGalleryMetadata agm : imgMeta) {
+        String preview = agm.getLinkFile();
+        String original = agm.getLinkToOriginalFile();
+        if (preview != null && original != null && !original.equals(preview)) {
+          originalsByPreview.computeIfAbsent(preview, k -> new HashSet<>()).add(original);
+        }
+      }
+    }
+    return originalsByPreview.entrySet().stream()
+        .filter(e -> e.getValue().size() > 1)
+        .map(Entry::getKey)
+        .collect(Collectors.toSet());
+  }
+
   private Field importImages(
       Field fld,
       ArchivalField archiveFld,
       User user,
       ArchiveRecordFolder recordFolder,
-      Map<String, EcatMediaFile> oldIdToNewGalleryItem)
+      Map<String, EcatMediaFile> oldIdToNewGalleryItem,
+      Set<String> sharedTiffPreviews)
       throws FileNotFoundException, IOException {
     List<ArchivalGalleryMetadata> imgMeta = archiveFld.getImgMeta();
 
@@ -580,11 +623,63 @@ abstract class AbstractImporterStrategyImpl {
         if (image == null) {
           ImportOverride importOverride = getGalleryMetaImportOverride(agm);
           Optional<File> linkedFile = recordFolder.file(agm.getLinkFile());
-          if (linkedFile.isPresent()) {
-            try (FileInputStream fis = new FileInputStream(linkedFile.get())) {
-              String newName =
-                  StringUtils.isBlank(agm.getName()) ? agm.getFileName() : agm.getName();
-              image = mediaManager.saveNewImage(newName, fis, user, null, importOverride);
+          String displayName = StringUtils.defaultIfBlank(agm.getName(), agm.getFileName());
+          String originalLink = agm.getLinkToOriginalFile();
+          Optional<File> archivedTiff =
+              isTiff(FilenameUtils.getExtension(originalLink))
+                      && originalLink.equals(FilenameUtils.getName(originalLink))
+                  ? recordFolder.file(originalLink)
+                  : Optional.empty();
+          boolean isTiffPreview =
+              archivedTiff.isEmpty()
+                  && linkedFile.isPresent()
+                  && (isTiff(agm.getExtension()) || isTiff(FilenameUtils.getExtension(displayName)))
+                  && "png".equalsIgnoreCase(FilenameUtils.getExtension(linkedFile.get().getName()));
+          if (isTiffPreview) {
+            displayName = linkedFile.get().getName();
+          }
+          Optional<File> fileToImport = archivedTiff.isPresent() ? archivedTiff : linkedFile;
+          if (fileToImport.isPresent()) {
+            File fx = fileToImport.get();
+            try (FileInputStream fis = new FileInputStream(fx)) {
+              if (archivedTiff.isPresent() || isTiffPreview) {
+                // The archived name carries the store's timestamp suffix, and the store adds
+                // another on each import, so name the file after its display name.
+                String storedName =
+                    StringUtils.defaultIfBlank(
+                            FilenameUtils.getBaseName(displayName),
+                            FilenameUtils.getBaseName(fx.getName()))
+                        + "."
+                        + FilenameUtils.getExtension(fx.getName());
+                if (archivedTiff.isPresent()) {
+                  // Keep the archive's PNG preview for a TIFF too large to convert, unless
+                  // another TIFF's export overwrote it.
+                  File preview =
+                      linkedFile
+                          .filter(
+                              f -> "png".equalsIgnoreCase(FilenameUtils.getExtension(f.getName())))
+                          .filter(f -> !sharedTiffPreviews.contains(agm.getLinkFile()))
+                          .orElse(null);
+                  image =
+                      mediaManager.saveNewTiffImage(
+                          displayName, storedName, fis, preview, user, importOverride);
+                } else {
+                  image =
+                      (EcatImage)
+                          mediaManager.saveMediaFile(
+                              fis,
+                              null,
+                              displayName,
+                              storedName,
+                              null,
+                              null,
+                              null,
+                              user,
+                              importOverride);
+                }
+              } else {
+                image = mediaManager.saveNewImage(displayName, fis, user, null, importOverride);
+              }
               putIntoIdToMediaFileMap(
                   oldIdToNewGalleryItem, agm.getId(), agm.getModificationDate(), image);
             }
