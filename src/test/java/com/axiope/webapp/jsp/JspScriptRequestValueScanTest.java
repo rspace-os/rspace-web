@@ -79,8 +79,8 @@ class JspScriptRequestValueScanTest {
   @Test
   void scanAcceptsOnlyAQuotedJavaScriptEscapeOfAPlainValue() {
     String jsp =
-        "<script>var ok = '${f:escapeJavaScript(a.b)}'; var ok2 = \"${f:escapeJavaScript(x)}\";"
-            + " var bare = ${f:escapeJavaScript(x)}; var call = '${f:escapeJavaScript(cfg.toJson())}';"
+        "<script>var ok = '${f:escapeJavaScript(a.b)}'; var ok2 = \"${f:escapeJavaScript(x)}\"; var"
+            + " bare = ${f:escapeJavaScript(x)}; var call = '${f:escapeJavaScript(cfg.toJson())}';"
             + " var other = '${f:unescapeXml(x)}';</script>";
     assertThat(matchesInScripts(jsp, UNESCAPED_OUTPUT))
         .containsExactly(
