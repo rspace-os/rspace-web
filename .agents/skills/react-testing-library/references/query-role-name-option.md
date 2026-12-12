@@ -39,14 +39,16 @@ render(
   </nav>
 )
 
-const submitButton = screen.getByRole('button', { name: /submit/i })
+const submitButton = screen.getByRole('button', { name: 'Submit' })
 // Always finds the right button regardless of order
 ```
 
-**Tip:** Use regex with `/i` flag for case-insensitive matching:
+**Tip:** Prefer an exact string. It matches the whole accessible name,
+case-sensitively. Use a RegExp only when the string would be less readable,
+such as part of a long name (see `rspace-pr-standards`):
 
 ```tsx
-screen.getByRole('heading', { name: /welcome/i })
+screen.getByRole('button', { name: 'common:actions.import' })
 ```
 
 Reference: [Testing Library - getByRole name option](https://testing-library.com/docs/queries/byrole#name)
