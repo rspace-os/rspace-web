@@ -63,13 +63,18 @@ test("workspace, document editor, and equation editor work under enforced CSP", 
     new URL(response.url()).pathname.endsWith("/scripts/externalTinymcePlugins/mathjax/dialog.html"),
   );
   const mathJaxPolicy = mathJaxDialogResponse?.headers()["content-security-policy"];
-  expect(mathJaxPolicy).toContain("'unsafe-inline'; style-src-attr 'unsafe-inline'");
+  expect(mathJaxPolicy).toContain(
+    "style-src-elem 'self' 'unsafe-inline'; style-src-attr 'unsafe-inline'",
+  );
+  expect(mathJaxPolicy).not.toContain("style-src-elem 'self' 'nonce-");
   const applicationPolicies = documentResponses
     .filter((response) => response !== mathJaxDialogResponse)
     .map((response) => response.headers()["content-security-policy"])
     .filter((policy): policy is string => Boolean(policy));
   expect(applicationPolicies).not.toEqual(
-    expect.arrayContaining([expect.stringContaining("'unsafe-inline'; style-src-attr 'unsafe-inline'")]),
+    expect.arrayContaining([
+      expect.stringContaining("style-src-elem 'self' 'unsafe-inline'; style-src-attr 'unsafe-inline'"),
+    ]),
   );
 
   await expect

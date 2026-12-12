@@ -159,10 +159,12 @@ public class ContentSecurityPolicyFilter extends OncePerRequestFilter {
       scriptDirective += " https://cdnjs.cloudflare.com";
     }
     String styleElementDirective =
-        "style-src-elem 'self' 'nonce-" + nonce + "' " + GOOGLE_IDENTITY_SERVICES_STYLE_SOURCE;
-    if (isMathJaxDialog) {
-      styleElementDirective += " 'unsafe-inline'";
-    }
+        isMathJaxDialog
+            ? "style-src-elem 'self' 'unsafe-inline'"
+            : "style-src-elem 'self' 'nonce-"
+                + nonce
+                + "' "
+                + GOOGLE_IDENTITY_SERVICES_STYLE_SOURCE;
 
     List<String> connectSources =
         new ArrayList<>(
