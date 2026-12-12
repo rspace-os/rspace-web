@@ -1,5 +1,6 @@
 import { Popover as PopoverPrimitive } from "@base-ui/react/popover";
 import { Temporal } from "@js-temporal/polyfill";
+import { clamp } from "es-toolkit";
 import type { TFunction } from "i18next";
 import { CalendarClockIcon, ChevronRightIcon, WrenchIcon } from "lucide-react";
 import * as React from "react";
@@ -203,7 +204,7 @@ export function AvailabilityBar({
   if (end === start)
     return <p className={cn("text-xs text-muted-foreground", className)}>{t("availabilityBar.emptyWindow")}</p>;
   const nowTimestamp = now === undefined ? null : timestamp(now, "now");
-  const nowOffset = nowTimestamp === null ? null : Math.max(0, Math.min(1, (nowTimestamp - start) / (end - start)));
+  const nowOffset = nowTimestamp === null ? null : clamp((nowTimestamp - start) / (end - start), 0, 1);
 
   const slices = buildAvailabilitySlices(intervals, new Date(start), new Date(end));
   const locale = supportedLocale(i18n.language);
