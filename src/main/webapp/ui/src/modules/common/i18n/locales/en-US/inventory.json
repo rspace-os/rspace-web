@@ -2512,6 +2512,12 @@
       }
     },
     "controls": {
+      "bookable": {
+        "any": "Any",
+        "label": "Bookable",
+        "no": "Not bookable",
+        "yes": "Bookable"
+      },
       "nameDialog": {
         "duplicateName": "This name is already taken. Please modify it.",
         "helperText": "Please enter a unique name, no longer than 32 characters.",
@@ -2616,6 +2622,7 @@
     "parameterChips": {
       "basket": "Basket: {basket}",
       "benchOwner": "Bench Owner: {owner}",
+      "bookable": "{bookable, select, yes {Bookable} other {Not bookable}}",
       "contentsOf": "Contents of: {globalId}",
       "globalId": "Global ID: {globalId}",
       "owner": "Owner: {owner}",
