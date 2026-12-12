@@ -7524,7 +7524,8 @@ export default interface Resources {
         "globalId": {
           "unsupportedParent": "Unknown parent global id: {0}",
           "unsupportedParentPrefix": "Unsupported parent oid prefix: {0}",
-          "unsupportedType": "Unsupported global id type: {0}"
+          "unsupportedType": "Unsupported global id type: {0}",
+          "unversionedRecordRequired": "{0} is not the unversioned global id of a sample, subsample, container, bench, instrument or template"
         },
         "icon": {
           "imageParseFailure": "Couldn''t parse file [{0}] as an image."

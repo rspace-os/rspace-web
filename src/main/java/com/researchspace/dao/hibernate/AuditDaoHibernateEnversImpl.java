@@ -14,6 +14,7 @@ import com.researchspace.model.User;
 import com.researchspace.model.Version;
 import com.researchspace.model.audit.AuditedEntity;
 import com.researchspace.model.audit.AuditedRecord;
+import com.researchspace.model.audit.InventoryRevisionSummary;
 import com.researchspace.model.dtos.RevisionSearchCriteria;
 import com.researchspace.model.record.BaseRecord;
 import com.researchspace.model.record.Folder;
@@ -24,6 +25,7 @@ import java.lang.reflect.InvocationTargetException;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.Date;
 import java.util.List;
 import java.util.Map;
 import java.util.Map.Entry;
@@ -53,6 +55,8 @@ public class AuditDaoHibernateEnversImpl implements AuditDao {
   public static final String DELETED = "deleted";
   public static final String EDIT_INFO_MODIFIED_BY = "editInfo_modifiedBy";
   public static final String EDIT_INFO_MODIFICATION_DATE = "editInfo_modificationDate";
+  private static final String EDIT_INFO_MODIFICATION_DATE_MILLIS =
+      "editInfo_modificationDateMillis";
   private @Autowired SessionFactory sessionFactory;
 
   private final Logger log = LoggerFactory.getLogger(getClass());
@@ -447,6 +451,38 @@ public class AuditDaoHibernateEnversImpl implements AuditDao {
             .forRevisionsOfEntity(cls, false, false)
             .add(AuditEntity.id().eq(primaryKey));
     return processGenericResults(q.getResultList(), cls);
+  }
+
+  @Override
+  public List<InventoryRevisionSummary> getInventoryRecordRevisionSummaries(
+      Class<?> cls, Long recordId) {
+    AuditQuery q =
+        getAuditReader()
+            .createQuery()
+            .forRevisionsOfEntity(cls, false, false)
+            .addProjection(AuditEntity.revisionNumber())
+            .addProjection(AuditEntity.revisionType())
+            .addProjection(AuditEntity.property("version"))
+            .addProjection(AuditEntity.property(EDIT_INFO_MODIFICATION_DATE_MILLIS))
+            .addProjection(AuditEntity.property(EDIT_INFO_MODIFICATION_DATE))
+            .addProjection(AuditEntity.property(EDIT_INFO_MODIFIED_BY))
+            .add(AuditEntity.id().eq(recordId))
+            .addOrder(AuditEntity.revisionNumber().asc());
+    List<InventoryRevisionSummary> summaries = new ArrayList<>();
+    for (Object result : q.getResultList()) {
+      Object[] row = (Object[]) result;
+      // the datetime column drops milliseconds; the millis column keeps them where it is set
+      Long millis = (Long) row[3];
+      Date modificationDate = millis != null ? new Date(millis) : (Date) row[4];
+      summaries.add(
+          new InventoryRevisionSummary(
+              (Number) row[0],
+              (RevisionType) row[1],
+              (Long) row[2],
+              modificationDate,
+              (String) row[5]));
+    }
+    return summaries;
   }
 
   @Override

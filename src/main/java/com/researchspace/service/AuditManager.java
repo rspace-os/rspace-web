@@ -8,6 +8,7 @@ import com.researchspace.model.PaginationCriteria;
 import com.researchspace.model.User;
 import com.researchspace.model.audit.AuditedEntity;
 import com.researchspace.model.audit.AuditedRecord;
+import com.researchspace.model.audit.InventoryRevisionSummary;
 import com.researchspace.model.dtos.RevisionSearchCriteria;
 import com.researchspace.model.record.StructuredDocument;
 import java.util.List;
@@ -140,6 +141,16 @@ public interface AuditManager {
    * @return A List of AuditedEntities of type T.
    */
   <T> List<AuditedEntity<T>> getRevisionsForEntity(Class<T> cls, Long primaryKey);
+
+  /**
+   * Gets the version and last edit of an audited Inventory record at each of its revisions, oldest
+   * first, without loading historical entities. Delete revisions are excluded, as in {@link
+   * #getRevisionsForEntity(Class, Long)}.
+   *
+   * @param cls the record's entity class
+   * @param recordId the record's id
+   */
+  List<InventoryRevisionSummary> getInventoryRecordRevisionSummaries(Class<?> cls, Long recordId);
 
   /**
    * Gets the audited object of specified class with specified identifier at the given revision
