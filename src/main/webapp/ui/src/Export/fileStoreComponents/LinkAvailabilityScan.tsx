@@ -22,7 +22,8 @@ type FoundLinksListingArgs = {
   scanResultsAvailableCount: number;
   scanResultsTotalFileSize: number;
   scanResultsOmittedCount: number;
-  fileStoreScan: () => void;
+  /** Resolves to whether the scan produced results. */
+  fileStoreScan: () => Promise<boolean>;
   loadingScanResults: boolean;
   checkedFileSystems: Array<FileSystem>;
 };
@@ -67,7 +68,9 @@ export default function LinkAvailabilityScan({
         color="primary"
         onClick={() => {
           setOpen(true);
-          fileStoreScan();
+          void fileStoreScan().then((scanned) => {
+            if (!scanned) setOpen(false);
+          });
         }}
         data-test-id="scan-links"
         fullWidth

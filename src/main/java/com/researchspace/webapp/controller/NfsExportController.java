@@ -13,22 +13,26 @@ import com.researchspace.service.NfsExportManager;
 import com.researchspace.service.archive.ExportImport;
 import com.researchspace.service.archive.export.ArchiveExportPlanner;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
 import java.io.IOException;
 import java.net.URISyntaxException;
 import java.security.Principal;
 import java.util.Date;
-import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseBody;
+import org.springframework.web.util.WebUtils;
 
 /** Handles requests dealing with nfs file export */
 @Controller
@@ -73,7 +77,10 @@ public class NfsExportController extends BaseController {
     log.info("[{}] file system(s) require login", plan.countFileSystemsRequiringLogin());
 
     plan.setPlanId("" + (new Date()).getTime());
-    getNfsExportPlansFromSession(request).put(plan.getPlanId(), plan);
+    Map<String, NfsExportPlan> plansFromSession = getNfsExportPlansFromSession(request);
+    synchronized (plansFromSession) {
+      plansFromSession.put(plan.getPlanId(), plan);
+    }
 
     return plan;
   }
@@ -86,19 +93,25 @@ public class NfsExportController extends BaseController {
 
   @PostMapping("/ajax/createFullExportPlan")
   @ResponseBody
-  public NfsExportPlan createFullExportPlan(
+  public ResponseEntity<?> createFullExportPlan(
       @RequestParam(value = "planId") String quickPlanId,
       @Valid @RequestBody ExportArchiveDialogConfigDTO exportDialogConfig,
       HttpServletRequest request,
       Principal principal) {
 
     Map<String, NfsExportPlan> plansFromSession = getNfsExportPlansFromSession(request);
-    if (!plansFromSession.containsKey(quickPlanId)) {
-      throw new IllegalArgumentException(
-          messages.getResourceNotFoundMessage(
-              messages.getMessage("resourceType.exportPlan"), quickPlanId));
+    NfsExportPlan plan;
+    synchronized (plansFromSession) {
+      plan = plansFromSession.get(quickPlanId);
     }
-    NfsExportPlan plan = plansFromSession.get(quickPlanId);
+    if (plan == null) {
+      // evicted by newer plans in this session, or never created: the client needs a new plan
+      log.info("export plan [{}] not found in session", quickPlanId);
+      return ResponseEntity.status(HttpStatus.GONE)
+          .body(
+              messages.getResourceNotFoundMessage(
+                  messages.getMessage("resourceType.exportPlan"), quickPlanId));
+    }
 
     // let's refresh list of system to login, as it could have changed since plan was generated
     User exporter = getUserByUsername(principal.getName());
@@ -109,27 +122,31 @@ public class NfsExportController extends BaseController {
     IArchiveExportConfig archiveExportConfig = exportDialogConfig.toArchiveExportConfig();
     nfsExportManager.scanFileSystemsForFoundNfsLinks(plan, nfsClients, archiveExportConfig);
 
-    return plan;
+    return ResponseEntity.ok(plan);
   }
 
-  @SuppressWarnings("unchecked") // Every entry is validated before exposing the session map.
   protected Map<String, NfsExportPlan> getNfsExportPlansFromSession(HttpServletRequest request) {
-    Object attribute = request.getSession().getAttribute(SESSION_NFS_EXPORT_PLANS);
-    if (attribute != null
-        && (!(attribute instanceof Map<?, ?> map)
-            || map.entrySet().stream()
-                .anyMatch(
-                    entry ->
-                        !(entry.getKey() instanceof String)
-                            || !(entry.getValue() instanceof NfsExportPlan)))) {
-      throw new IllegalStateException("Invalid NFS export plans session attribute");
+    HttpSession session = request.getSession();
+    synchronized (WebUtils.getSessionMutex(session)) {
+      if (session.getAttribute(SESSION_NFS_EXPORT_PLANS) instanceof NfsExportPlans exportPlans) {
+        return exportPlans;
+      }
+      // Missing, or a map of an older type restored from a persisted session: start afresh.
+      NfsExportPlans exportPlans = new NfsExportPlans();
+      session.setAttribute(SESSION_NFS_EXPORT_PLANS, exportPlans);
+      return exportPlans;
     }
-    Map<String, NfsExportPlan> exportPlans = (Map<String, NfsExportPlan>) attribute;
-    if (exportPlans == null) {
-      exportPlans = new HashMap<>();
-      request.getSession().setAttribute(SESSION_NFS_EXPORT_PLANS, exportPlans);
+  }
+
+  /** Session-scoped export plans, keeping only the most recently created ones. */
+  static class NfsExportPlans extends LinkedHashMap<String, NfsExportPlan> {
+    private static final long serialVersionUID = 1L;
+    static final int MAX_PLANS_PER_SESSION = 5;
+
+    @Override
+    protected boolean removeEldestEntry(Map.Entry<String, NfsExportPlan> eldest) {
+      return size() > MAX_PLANS_PER_SESSION;
     }
-    return exportPlans;
   }
 
   /*
