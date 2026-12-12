@@ -459,10 +459,11 @@ default), you can keep it after switching to `prod` by starting the app with
 `-Denvironment=keepdbintact`. Accounts and logins work, but each new user gets
 one example document (Experiment) instead of four. That's because `run` never
 created the Lab Protocol, RT-PCR and ELISA forms. To add them, start the app
-once with `rs.dev.seedData=true` and create a new user. Your Experiment form
+once with `rs.dev.seedData=true`; startup creates them. Your Experiment form
 keeps no Date field, because the flag adds missing forms but doesn't upgrade
-existing ones. Only a fresh database created under `prod` gets the production
-Experiment form with its Date field. Going the other way doesn't work. If `prod`
+existing ones. RSpace creates the production Experiment form, with its Date
+field, only when no shared form is named Experiment, as on a fresh database
+created under `prod`. Going the other way doesn't work. If `prod`
 created your database, starting the app with `run` makes account creation fail.
 
 `-Denvironment=drop-recreate-db` deletes the database and creates a new one. Use

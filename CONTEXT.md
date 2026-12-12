@@ -732,4 +732,5 @@ resolved during design. This file is a glossary only — no implementation detai
   _Avoid_: run content, seed data
 
 - **Shared built-ins**: the system-wide forms and sample templates shared by users.
-  They stay the same whichever example content new users get.
+  Dev example content adds to them; neither kind of example content changes or
+  removes them.
