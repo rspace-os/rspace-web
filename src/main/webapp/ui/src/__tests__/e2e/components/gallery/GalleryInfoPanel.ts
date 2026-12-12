@@ -16,13 +16,20 @@ export class GalleryInfoPanel {
     this.root = page.getByRole("region", { name: "info panel" });
     this.viewButton = this.root.getByRole("button", { name: "View" });
     this.descriptionInput = this.root.getByRole("textbox", { name: "No description" });
-    this.linkedDocumentsGrid = this.root.getByRole("grid").nth(0);
-    this.relatedInventoryGrid = this.root.getByRole("grid").nth(1);
     this.relatedInventoryHeading = this.root.getByRole("heading", {
       level: 4,
       name: "Related inventory items",
     });
+    // a section mounts its grid only when it has rows, so find each grid by its section's heading
+    this.linkedDocumentsGrid = this.sectionGrid(page, "Linked Documents");
+    this.relatedInventoryGrid = this.sectionGrid(page, "Related inventory items");
     this.expandToggleButton = this.root.getByRole("button").first();
+  }
+
+  private sectionGrid(page: Page, heading: string): Locator {
+    // a `has` locator is resolved inside each candidate section, so it must not start from root
+    const sectionHeading = page.getByRole("heading", { level: 4, name: heading });
+    return this.root.locator("section").filter({ has: sectionHeading }).getByRole("grid");
   }
 
   relatedInventoryRow(name: string): Locator {
