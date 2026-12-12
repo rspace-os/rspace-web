@@ -1,4 +1,5 @@
 import { jwtDecode } from "jwt-decode";
+import { leaveEndedSession } from "@/modules/common/session/crossTabLogout";
 import { clearStoredToken, getStoredToken, saveStoredToken } from "./auth";
 import { pageLocation } from "./pageLocation";
 
@@ -60,20 +61,20 @@ async function recoverSession(authorization: string, identityRejected: boolean):
   });
   if (tokenResponse.status === 401 || tokenResponse.status === 403) {
     clearStoredToken();
-    pageLocation.assign("/login");
+    leaveEndedSession("/login");
     return;
   }
   if (!tokenResponse.ok) return;
   // A successful HTML response is the login page reached by a redirect; error pages are not.
   if (tokenResponse.headers.get("Content-Type")?.includes("text/html")) {
     clearStoredToken();
-    pageLocation.assign("/login");
+    leaveEndedSession("/login");
     return;
   }
   const { data: token } = (await tokenResponse.json()) as { data?: unknown };
   if (typeof token !== "string" || !token) {
     clearStoredToken();
-    pageLocation.assign("/login");
+    leaveEndedSession("/login");
     return;
   }
 
