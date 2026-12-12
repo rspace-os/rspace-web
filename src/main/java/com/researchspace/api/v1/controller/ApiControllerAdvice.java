@@ -23,6 +23,7 @@ import com.researchspace.service.MessageSourceUtils;
 import com.researchspace.service.archive.export.ExportFailureException;
 import com.researchspace.service.chemistry.ChemistryClientException;
 import com.researchspace.service.chemistry.StoichiometryException;
+import com.researchspace.service.exceptions.RequestFieldValidationException;
 import com.researchspace.service.inventory.InventoryEditLockHeldException;
 import com.researchspace.service.inventory.InventoryOperationInProgressException;
 import com.researchspace.service.inventory.PidinstAlreadyLinkedException;
@@ -351,6 +352,12 @@ public class ApiControllerAdvice extends RestControllerAdvice {
     String resolvedMessage = messages.getExceptionMessage(ex);
     ApiError apiError = new ApiError(status, 50001, resolvedMessage, "");
     return new ResponseEntity<>(apiError, new HttpHeaders(), apiError.getStatus());
+  }
+
+  @ExceptionHandler(RequestFieldValidationException.class)
+  public ResponseEntity<Object> handleRequestFieldValidationException(
+      final RequestFieldValidationException ex, final WebRequest request) {
+    return handleBindException(ex.getErrors(), request);
   }
 
   @Override

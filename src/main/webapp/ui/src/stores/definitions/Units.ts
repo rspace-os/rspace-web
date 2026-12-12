@@ -1,4 +1,5 @@
-import * as Parsers from "../../util/parsers";
+import Decimal from "decimal.js";
+import { amountIsStorable } from "../../util/decimals";
 import Result from "../../util/result";
 import { match } from "../../util/Util";
 import type { UnitCategory } from "../stores/UnitStore";
@@ -287,9 +288,10 @@ export type Temperature = {
 };
 
 /**
- * Absolute zero in degrees Celsius.
+ * Absolute zero in degrees Celsius. temperatureFromTo converts it exactly to the other scales
+ * (0 K, -459.67 °F).
  */
-export const ABSOLUTE_ZERO = -273;
+export const ABSOLUTE_ZERO = -273.15;
 
 /**
  * The boiling point of nitrogen in degrees Celsius. Useful in defining
@@ -299,30 +301,46 @@ export const ABSOLUTE_ZERO = -273;
 export const LIQUID_NITROGEN = -196;
 
 /**
- * Convert a temperature from one scale to another.
+ * Convert a temperature from one scale to another, rounded half up to the 3 decimal places the
+ * server stores.
  */
 export function temperatureFromTo(from: TemperatureScale, to: TemperatureScale, value: number): number {
-  let valueInCelsius = value;
-  if (from === KELVIN) valueInCelsius = value - 273.15;
-  else if (from === FAHRENHEIT) valueInCelsius = (value - 32) / 1.8;
-  if (to === CELSIUS) return Math.round(valueInCelsius);
-  if (to === KELVIN) return Math.round(valueInCelsius + 273.15);
-  return Math.round(valueInCelsius * 1.8 + 32);
+  if (from === to) return value;
+  const kelvinOffset = new Decimal("273.15");
+  let celsius = new Decimal(value);
+  if (from === KELVIN) celsius = celsius.minus(kelvinOffset);
+  else if (from === FAHRENHEIT) celsius = celsius.minus(32).times(5).dividedBy(9);
+  let result = celsius;
+  if (to === KELVIN) result = celsius.plus(kelvinOffset);
+  else if (to === FAHRENHEIT) result = celsius.times(9).dividedBy(5).plus(32);
+  return result.toDecimalPlaces(3, Decimal.ROUND_HALF_UP).toNumber();
 }
 
 /**
- * If a non-null value is passed, then it is check to be not NaN and not less
- * than absolute zero.
+ * The first rule a temperature breaks: not a finite number that fits the DECIMAL(19,3) column, below
+ * absolute zero, or more decimal places than the server stores.
  */
-export const validateTemperature = (temp: Temperature | null): Result<null> =>
-  Result.first(
-    !temp ? Result.Ok(null) : Result.Error<null>([]),
-    Parsers.isNotBottom(temp)
-      .flatMapDiscarding((t) => Parsers.isNotNaN(t.numericValue))
-      .mapError(() => new Error("Temperature is invalid"))
-      .flatMap((t) =>
-        t.numericValue >= temperatureFromTo(CELSIUS, t.unitId, ABSOLUTE_ZERO)
-          ? Result.Ok(null)
-          : Result.Error([new Error("Temperature is less than absolute zero")]),
-      ),
-  );
+export type TemperatureProblem = "invalid" | "belowAbsoluteZero" | "tooManyDecimals";
+
+export function temperatureProblem(temp: Temperature): TemperatureProblem | null {
+  if (!Number.isFinite(temp.numericValue) || Math.abs(temp.numericValue) >= 1e16) return "invalid";
+  if (temp.numericValue < temperatureFromTo(CELSIUS, temp.unitId, ABSOLUTE_ZERO)) return "belowAbsoluteZero";
+  if (!amountIsStorable(temp.numericValue)) return "tooManyDecimals";
+  return null;
+}
+
+/**
+ * Whether a temperature, if there is one, breaks none of the rules of temperatureProblem.
+ */
+export function isValidTemperature(temp: Temperature | null): boolean {
+  return !temp || temperatureProblem(temp) === null;
+}
+
+/**
+ * A temperature for display: at most 3 decimal places, without trailing zeros or exponent notation.
+ */
+export function formatTemperature(value: number): string {
+  if (!Number.isFinite(value)) return `${value}`;
+  const rounded = new Decimal(value).toDecimalPlaces(3, Decimal.ROUND_HALF_UP);
+  return rounded.isZero() ? "0" : rounded.toFixed();
+}
