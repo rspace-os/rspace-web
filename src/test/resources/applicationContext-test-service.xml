@@ -49,6 +49,8 @@
                  InventoryOperationTransactionRuleTest. -->
             <tx:method name="performOperation"
                 rollback-for="org.springframework.validation.BindException"/>
+            <!-- Mirrors applicationContext-service.xml (RSDEV-2011). -->
+            <tx:method name="importArchive" propagation="SUPPORTS"/>
             <tx:method name="*"/>
         </tx:attributes>
     </tx:advice>

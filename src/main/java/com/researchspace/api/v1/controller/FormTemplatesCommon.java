@@ -360,15 +360,20 @@ public class FormTemplatesCommon {
 
     @Override
     public void copyValuesIntoFieldForm(TimeFieldForm stringFieldForm) {
-      stringFieldForm.setDefaultTime(defaultValue);
+      stringFieldForm.setDefaultTime(defaultTimeOrUnset());
       stringFieldForm.setName(name);
     }
 
     @Override
     public TimeFieldForm createFieldForm() {
       TimeFieldForm tf = new TimeFieldForm(name);
-      tf.setDefaultTime(defaultValue);
+      tf.setDefaultTime(defaultTimeOrUnset());
       return tf;
+    }
+
+    // TimeFieldForm treats 0 as "no default"
+    private long defaultTimeOrUnset() {
+      return defaultValue != null ? defaultValue : 0;
     }
   }
 

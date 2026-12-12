@@ -621,6 +621,7 @@
         "another": {
           "label": "Import another archive"
         },
+        "counts": "Documents imported: {0}. Items that could not be imported: {1}.",
         "header": "Archive Import Report",
         "title": "Import Report",
         "workspace": {
