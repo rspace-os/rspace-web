@@ -7758,8 +7758,8 @@ export default interface Resources {
           "fieldNameTooLong": "{0} is too long for a template field name, max length is {1}",
           "invalidFieldContent": "Field validation error: {0}",
           "invalidRelationType": "{0} is not a valid DataCite relation type",
-          "invalidUnitIdDefault": "Unit id was {0} must be the id of a unit (see /units)",
-          "invalidUnitIdNotAmount": "Unit id {0} is not a valid sample-template default unit; must be a mass, volume, or dimensionless (\"items\") unit (see /units)",
+          "invalidUnitIdDefault": "Unit id was {0}, but must be the id of a unit (see UnitId in the API documentation)",
+          "invalidUnitIdNotAmount": "Unit id {0} is not a valid sample-template default unit; must be a mass, volume, or dimensionless (\"items\") unit (see UnitId in the API documentation)",
           "radioDefinitionRequired": "Radio field must supply a definition",
           "reservedFieldName": "{0} is a reserved field name, please choose a name other than {1}"
         },

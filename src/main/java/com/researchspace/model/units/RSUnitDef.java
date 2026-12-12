@@ -1,7 +1,5 @@
 package com.researchspace.model.units;
 
-import com.fasterxml.jackson.annotation.JsonFormat;
-import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.researchspace.model.field.LocalizedIllegalArgumentException;
 import java.util.Arrays;
 import java.util.Optional;
@@ -17,9 +15,15 @@ import tech.units.indriya.unit.Units;
  * <p>The 'order' field orders the scaling of units and is used to generate an appropriate string
  * representation for quantities in mixed units (the underlying library shows measurements in std
  * units which is sometimes hard to read, e.g. 0.0001g where 100ug would be more easily read.
+ *
+ * <p>The set of units is fixed and ids are stored in the database and used by API clients, so an id
+ * must never be renumbered or reused. A unit added here must also be added to the frontend's {@code
+ * src/main/webapp/ui/src/stores/definitions/units.json} (and, for a mass, volume or count unit, to
+ * the id and magnitude tables in {@code Units.ts}) and to the {@code UnitId} schema of both OpenAPI
+ * specs in {@code src/main/webapp/resources/}. {@code RSUnitDefsTest} and the frontend's {@code
+ * amountIdTables.test.ts} fail until they agree.
  */
 @ToString
-@JsonFormat(shape = JsonFormat.Shape.OBJECT)
 public enum RSUnitDef {
 
   // no quantity type
@@ -112,7 +116,6 @@ public enum RSUnitDef {
     return Arrays.stream(values()).anyMatch(def -> def.getId().equals(id));
   }
 
-  @JsonIgnore
   public Unit<?> getDefinition() {
     return definition;
   }
@@ -148,22 +151,18 @@ public enum RSUnitDef {
     this.order = order;
   }
 
-  @JsonIgnore
   public boolean isMass() {
     return definition.isCompatible(Units.GRAM);
   }
 
-  @JsonIgnore
   public boolean isVolume() {
     return definition.isCompatible(Units.LITRE);
   }
 
-  @JsonIgnore
   public boolean isTemperature() {
     return definition.isCompatible(Units.KELVIN);
   }
 
-  @JsonIgnore
   public boolean isDimensionless() {
     return definition.isCompatible(AbstractUnit.ONE);
   }
@@ -172,7 +171,6 @@ public enum RSUnitDef {
    * Convenience for whether unit is mass, volume or dimensionless for measuring the physical amount
    * of something.
    */
-  @JsonIgnore
   public boolean isAmount() {
     return isMass() || isVolume() || isDimensionless();
   }
@@ -182,13 +180,11 @@ public enum RSUnitDef {
    * subsequent display order values (e.g. 8,9,10) are auto-convertible after QuantityUtils
    * operations
    */
-  @JsonIgnore
   public Integer getOrder() {
     return order;
   }
 
   /** Convenience for whether two definitions are compatible. */
-  @JsonIgnore
   public boolean isComparable(RSUnitDef otherUnit) {
     return getDefinition().isCompatible(otherUnit.getDefinition());
   }
