@@ -6,6 +6,7 @@ import com.researchspace.dao.query.RsqlCollectionQuery;
 import com.researchspace.dao.query.RsqlCollectionQuery.Predicate;
 import com.researchspace.model.User;
 import com.researchspace.model.booking.BookingLocationRelationship;
+import com.researchspace.model.booking.BookingSubjects;
 import com.researchspace.model.collection.CollectionQueryException;
 import com.researchspace.model.collection.FilterExpression;
 import com.researchspace.model.collection.Operator;
@@ -83,16 +84,7 @@ public class BookingLocationFilterManagerImpl implements BookingLocationFilterMa
           case 1 -> remaining.get(0);
           default -> new FilterExpression.And(remaining);
         };
-    ResourceRequest listed =
-        new ResourceRequest(
-            rest,
-            request.serverConstraint(),
-            request.sort(),
-            request.page(),
-            request.fieldSelections(),
-            request.includes(),
-            request.runtime());
-    return new Resolved(resolveLocations(listed, caller), restriction);
+    return new Resolved(resolveLocations(request.withFilter(rest), caller), restriction);
   }
 
   /** The correlated SQL form of one location comparison with a correlated operator. */
@@ -121,7 +113,7 @@ public class BookingLocationFilterManagerImpl implements BookingLocationFilterMa
   private record ParentMatch(Set<Long> containerIds, boolean includes) {}
 
   private AccessConstraints accessConstraints(User caller) {
-    if (caller == null || !caller.isEnabled() || caller.isAccountLocked()) {
+    if (!BookingSubjects.isActive(caller)) {
       return new AccessConstraints(null, null);
     }
     return new AccessConstraints(
@@ -153,14 +145,7 @@ public class BookingLocationFilterManagerImpl implements BookingLocationFilterMa
     if (resolved == filter) {
       return request;
     }
-    return new ResourceRequest(
-        resolved,
-        request.serverConstraint(),
-        request.sort(),
-        request.page(),
-        request.fieldSelections(),
-        request.includes(),
-        request.runtime());
+    return request.withFilter(resolved);
   }
 
   /** The public view of one readable parent; a workbench keeps its {@code BE} global ID. */

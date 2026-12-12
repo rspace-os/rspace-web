@@ -13,6 +13,10 @@ export class BookableItemPage {
   readonly auditPanel: Locator = page.getByRole("tabpanel", { name: "Audit log", includeHidden: true });
   readonly accessPanel: Locator = page.getByRole("tabpanel", { name: "Access", includeHidden: true });
 
+  get eventTables(): Locator {
+    return this.bookingsPanel.getByRole("table");
+  }
+
   get calendarTrigger(): Locator {
     return page.getByRole("button", { name: "Add to calendar" });
   }
@@ -69,8 +73,36 @@ export class BookableItemPage {
     return this.detailsPanel.getByRole("button", { name: "Cancel" });
   }
 
+  get compactDialog(): Locator {
+    return page.getByRole("dialog", { name: "New Booking" });
+  }
+
+  get compactPurpose(): Locator {
+    return this.compactDialog.getByRole("textbox", { name: "Purpose" });
+  }
+
+  get moreOptions(): Locator {
+    return this.compactDialog.getByRole("button", { name: "More options" });
+  }
+
+  get compactDiscardDialog(): Locator {
+    return page.getByRole("alertdialog", { name: "Discard this event?" });
+  }
+
+  get leaveEditorDialog(): Locator {
+    return page.getByRole("alertdialog", { name: "Leave the editor?" });
+  }
+
+  get allItemsBreadcrumb(): Locator {
+    return page.getByRole("link", { name: "All items", exact: true });
+  }
+
+  get bookingPurpose(): Locator {
+    return page.getByRole("textbox", { name: "Purpose" });
+  }
+
   get maximumDuration(): Locator {
-    return page.getByRole("spinbutton").first();
+    return page.getByRole("spinbutton", { name: "Maximum booking duration" });
   }
 
   get openingHours(): Locator {

@@ -1,6 +1,5 @@
 package com.researchspace.booking.api.v2;
 
-import static com.researchspace.featureflags.FeatureFlags.BOOKING_ENABLED;
 import static com.researchspace.testutils.BookingResourceTestFixtures.bookInstrument;
 import static com.researchspace.testutils.BookingResourceTestFixtures.configureBooking;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -17,6 +16,7 @@ import com.researchspace.service.impl.AbstractAppInitializor;
 import com.researchspace.service.inventory.InstrumentEntityApiManager;
 import com.researchspace.testutils.ApiV2Fixture;
 import com.researchspace.testutils.ApiV2WebIntegrationTest;
+import com.researchspace.testutils.BookingFlagScope;
 import java.time.Instant;
 import java.util.List;
 import org.hamcrest.Matchers;
@@ -49,22 +49,20 @@ class BookingCatalogueControllerMVCIT {
 
   private ApiV2Fixture fixture;
   private MockMvc mockMvc;
-  private boolean originalBookingBaseline;
+  private BookingFlagScope bookingFlag;
 
   @BeforeEach
   void setUp() {
     fixture = ApiV2Fixture.in(context);
     mockMvc = fixture.mockMvc();
     User sysadmin = sysadmin();
-    originalBookingBaseline =
-        featureFlags.getFeatureFlag(BOOKING_ENABLED, sysadmin).orElseThrow().isBaselineValue();
-    setBookingEnabled(true);
+    bookingFlag = BookingFlagScope.enable(featureFlags, sysadmin);
   }
 
   @AfterEach
   void tearDown() {
     fixture.cleanUp();
-    setBookingEnabled(originalBookingBaseline);
+    bookingFlag.close();
   }
 
   @Test
@@ -453,7 +451,7 @@ class BookingCatalogueControllerMVCIT {
 
   @Test
   void catalogueIsHiddenWhenBookingIsDisabled() throws Exception {
-    setBookingEnabled(false);
+    bookingFlag.set(false);
 
     mockMvc
         .perform(get("/api/v2/booking-catalogue").header("apiKey", fixture.userKey()))
@@ -462,7 +460,7 @@ class BookingCatalogueControllerMVCIT {
         .perform(get("/api/v2/booking-catalogue/locations").header("apiKey", fixture.userKey()))
         .andExpect(status().isNotFound());
 
-    setBookingEnabled(true);
+    bookingFlag.set(true);
   }
 
   private User sysadmin() {
@@ -478,13 +476,5 @@ class BookingCatalogueControllerMVCIT {
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.total").value(1))
         .andExpect(jsonPath("$.items[0].globalId").value(expectedGlobalId));
-  }
-
-  private void setBookingEnabled(boolean enabled) {
-    User sysadmin = sysadmin();
-    featureFlags
-        .updateFeatureFlag(
-            BOOKING_ENABLED, new FeatureFlagManager.Patch(enabled, false, null), sysadmin, sysadmin)
-        .orElseThrow();
   }
 }

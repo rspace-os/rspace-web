@@ -30,21 +30,21 @@ export type ResolvedBookingDisplayPreferences = {
 };
 
 /**
- * A display-preference replacement that can be saved: the wire schema, an availability window that ends after it
- * starts, and a custom time zone exactly when the mode is CUSTOM. Failures are forwarded to the field to fix.
+ * A display-preference replacement that can be saved: the wire schema, an availability window in opening-hours
+ * format that ends after it starts, and a custom time zone exactly when the mode is CUSTOM. Failures are forwarded to the field to fix.
  */
 export const BookingDisplayPreferencesFormSchema = v.pipe(
   BookingDisplayPreferencesReplacementSchema,
   v.forward(
-    v.check((input) => minuteOfDay(input.availabilityWindowStart) < minuteOfDay(input.availabilityWindowEnd)),
+    v.check(
+      (input) =>
+        validOpeningHours(input.availabilityWindowStart, input.availabilityWindowEnd) &&
+        hasValidAvailabilityWindow(input),
+    ),
     ["availabilityWindowEnd"],
   ),
   v.forward(
-    v.check((input) =>
-      input.timezoneMode === "CUSTOM"
-        ? Boolean(input.customTimezone && isValidTimeZone(input.customTimezone))
-        : input.customTimezone == null,
-    ),
+    v.check((input) => hasValidCustomTimezone(input)),
     ["customTimezone"],
   ),
 );

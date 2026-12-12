@@ -26,6 +26,7 @@ import type { TableViewDescriptor } from "../persistence";
 import { rsqlSelectors } from "../rsql";
 import type { CollectionQueryState, FilterExpression, TableListProps, TableListRestoredViewIssue } from "../types";
 import { columnSelectors } from "../utils/queryString";
+import { normalizeRelationshipFilterValues } from "../utils/relationshipFilterValues";
 import { type ParsedTableView, parseRawTableView, type RawTableView } from "../utils/viewStorage";
 import {
   initialQueryState,
@@ -283,9 +284,14 @@ function useApiV2TableListFromStore<
     const missing = guaranteed.filter((name) => !selected.has(name));
     if (missing.length > 0) throw new Error(`API V2 table never selects guaranteed fields: ${missing.join(", ")}`);
   }, [adapter, guaranteedKey]);
-  const normalizeExpression = normalizeFilterExpression as
+  const recoverPresets = normalizeFilterExpression as
     | ((expression: FilterExpression<Row> | null) => FilterExpression<Row> | null)
     | undefined;
+  // A URL or saved view's picker values are read as the picker writes them, so the first request matches an edit's.
+  const normalizeExpression = (expression: FilterExpression<Row> | null): FilterExpression<Row> | null => {
+    const recovered = recoverPresets ? recoverPresets(expression) : expression;
+    return recovered && normalizeRelationshipFilterValues(recovered, rowConfig);
+  };
   const parametersFor = (
     state: CollectionQueryState<Row>,
     totals = false,

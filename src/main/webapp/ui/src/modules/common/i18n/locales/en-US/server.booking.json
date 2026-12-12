@@ -2,9 +2,10 @@
   "bookingNotifications": {
     "created": "Booking <a href=\"{5}\">{0}</a> was created for instrument <a href=\"{6}\">{1} ({2})</a> from {3} to {4}.",
     "cancelled": "Booking <a href=\"{5}\">{0}</a> for instrument <a href=\"{6}\">{1} ({2})</a> was cancelled. It was scheduled from {3} to {4}.",
-    "changed": "Booking <a href=\"{5}\">{0}</a> for instrument <a href=\"{6}\">{1} ({2})</a> was changed to {3} to {4}.",
+    "changed": "Booking <a href=\"{5}\">{0}</a> for instrument <a href=\"{6}\">{1} ({2})</a> was changed from {8}–{9} to {3}–{4}.",
     "cancelledWithReason": "Booking <a href=\"{5}\">{0}</a> for instrument <a href=\"{6}\">{1} ({2})</a> was cancelled. It was scheduled from {3} to {4}. Reason: {7}",
-    "restored": "Booking <a href=\"{5}\">{0}</a> for instrument <a href=\"{6}\">{1} ({2})</a> was restored. It is scheduled from {3} to {4}."
+    "restored": "Booking <a href=\"{5}\">{0}</a> for instrument <a href=\"{6}\">{1} ({2})</a> was restored. It is scheduled from {3} to {4}.",
+    "zonedTime": "{0} {1} ({2})"
   },
   "bookingCalendarFeed": {
     "bookedBy": "Booked by: {0}",
@@ -14,56 +15,6 @@
     "maintenanceSummary": "{0} - Maintenance",
     "myBookings": "My RSpace bookings",
     "purpose": "Purpose: {0}"
-  },
-  "bookingFixtures": {
-    "description": "Docker development booking fixture",
-    "instruments": {
-      "confocal": "Confocal microscope",
-      "electronMicroscope": "Electron microscope",
-      "massSpectrometer": "Mass spectrometer",
-      "flowCytometer": "Flow cytometer",
-      "noParentCentrifuge": "No-parent centrifuge",
-      "deletedLocationSequencer": "Deleted-location sequencer",
-      "restrictedLocationPlateReader": "Restricted-location plate reader",
-      "bookingCardSetup": "Booking card: Set up booking",
-      "bookingCardBook": "Booking card: Book",
-      "bookingCardDisabled": "Booking card: Open (disabled)",
-      "bookingCardArchived": "Booking card: Open (archived)",
-      "bookingAlerts": "Booking alerts test bench",
-      "busyCalendar": "Busy calendar instrument {0,number,000}",
-      "aucklandPcrCycler": "Auckland PCR cycler",
-      "honoluluDiffractometer": "Honolulu X-ray diffractometer",
-      "kolkataNmrSpectrometer": "Kolkata NMR spectrometer",
-      "closedDayIncubator": "Closed-day incubator"
-    },
-    "containers": {
-      "imagingLab": "Imaging lab",
-      "cryoEmSuite": "Cryo-EM suite",
-      "longCellAnalysisFacility": "Cell analysis facility with a deliberately long location name",
-      "deletedInstrumentRoom": "Deleted instrument room",
-      "restrictedInstrumentRoom": "Restricted instrument room"
-    },
-    "purposes": {
-      "cellImaging": "Cell imaging",
-      "calibrationRun": "Calibration run",
-      "ultrastructureImaging": "Ultrastructure imaging",
-      "proteomicsRun": "Proteomics run",
-      "cellSorting": "Cell sorting",
-      "overnightAnalysis": "Overnight analysis",
-      "busyCalendar": "Busy calendar fixture",
-      "auroraCalibration": "Aurora calibration session",
-      "beaconCellImaging": "Beacon cell imaging study",
-      "cometProteomics": "Comet proteomics analysis",
-      "bookingAlertsOverlap": "Booking alerts overlap fixture",
-      "overlappingProteomicsRun": "Overlapping proteomics run",
-      "lateSpin": "Late spin until midnight",
-      "twoDaySequencingRun": "Two-day sequencing run",
-      "pcrAmplification": "PCR amplification",
-      "crystalScreening": "Crystal screening",
-      "quarterHourNmr": "Quarter-hour NMR acquisition",
-      "closedDayBooking": "Booking on a day that is now closed",
-      "closedDayMaintenance": "Maintenance on a closed day"
-    }
   },
   "booking": {
     "duration": {
@@ -77,7 +28,7 @@
       "timeSlotBooking": {
         "window": "The end time must be after the start time.",
         "startInPast": "The booking start must be in the future.",
-        "duration": "Bookings may not last longer than 527,040 elapsed minutes (366 days of 24 hours).",
+        "duration": "Bookings may not last longer than {0, number} elapsed minutes ({1, number} days of 24 hours).",
         "durationTitle": "The booking is too long.",
         "cancellationReason": {
           "length": "The cancellation reason must not exceed 500 characters.",
@@ -114,18 +65,18 @@
         "lifecycleConflict": "Restore the archived booking configuration before changing it.",
         "stale": "The booking settings changed after this page was loaded. Reload and try again.",
         "granularity": {
-          "invalid": "The time increment must be a whole number of minutes from 1 to 527,040, and a day increment must be a whole number of days. Day increments require the item to be open 24 hours a day, seven days a week. Other increments must fit within a continuous opening period.",
+          "invalid": "The time increment must be a whole number of minutes from 1 to {0, number}, and a day increment must be a whole number of days. Day increments require the item to be open 24 hours a day, seven days a week. Other increments must fit within a continuous opening period.",
           "invalidTitle": "The time increment is invalid."
         },
         "openingHours": {
           "invalid": "Opening hours must use HH:mm with start before end; the end may be 24:00 to close at midnight."
         },
         "buffer": {
-          "invalid": "Booking buffers must be between 0 and 10,080 minutes.",
+          "invalid": "Booking buffers must be between 0 and {0, number} minutes.",
           "invalidTitle": "A booking buffer is out of range."
         },
         "maximumDuration": {
-          "invalid": "Maximum booking duration must be 0, or from one time increment up to 527,040 elapsed minutes. For minute and hour increments it must be a multiple of the increment. For day increments it must be at least the increment's nominal length of 1,440 minutes per day.",
+          "invalid": "Maximum booking duration must be 0, or from one time increment up to {0, number} elapsed minutes. For minute and hour increments it must be a multiple of the increment. For day increments it must be at least the increment's nominal length of {1, number} minutes per day.",
           "invalidTitle": "The maximum booking duration is invalid."
         },
         "target": {

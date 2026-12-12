@@ -1,20 +1,21 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, Outlet, useParams, useRouterState } from "@tanstack/react-router";
 import { ArrowLeftIcon } from "lucide-react";
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { BookingCalendarFileButton } from "@/modules/booking/components/BookingCalendarFileButton";
 import { useBookableItemConfiguration } from "@/modules/booking/creation/BookableItemPicker";
 import { BookingItemInformationCard } from "@/modules/booking/creation/BookingItemInformation";
-import { BookingUnavailableError, bookingQueryOptions } from "@/modules/booking/domain/booking";
+import { type BookingMutation, BookingUnavailableError, bookingQueryOptions } from "@/modules/booking/domain/booking";
 import { useBookingDisplayPreferences } from "@/modules/booking/domain/bookingDisplayPreferences";
+import { invalidateBookingRecord } from "@/modules/booking/domain/bookingInvalidation";
 import { currentWallClock, formatAgendaPeriod, formatBookingPeriod } from "@/modules/booking/domain/bookingTime";
-import { ApiV2Error, ApiV2SessionEndedError } from "@/modules/common/api/v2/ApiV2ProblemError";
 import {
-  invalidateCountBookings,
-  invalidateGetBooking,
-  invalidateListBookings,
-} from "@/modules/common/api/v2/generated/bookings/bookings";
+  BookingLocalNotices,
+  createBookingEventNotice,
+  useBookingLocalNotices,
+} from "@/modules/booking/feedback/BookingNotices";
+import { ApiV2Error } from "@/modules/common/api/v2/ApiV2ProblemError";
 import { detailColumnsClassName, detailPageClassName } from "@/modules/common/app/detailPageLayout";
 import { Badge } from "@/modules/common/ui/badge";
 import { Button, buttonVariants } from "@/modules/common/ui/button";
@@ -34,20 +35,26 @@ export function BookingEventContent() {
   const { t } = useTranslation(["booking", "common"]);
   const { id } = useParams({ from: "/booking/calendar/bookings/$id" });
   const pathname = useRouterState({ select: (state) => state.location.pathname });
+  const searchStr = useRouterState({ select: (state) => state.location.searchStr });
   const bookingId = Number(id);
   const validBookingId = Number.isSafeInteger(bookingId) && bookingId > 0;
   const preferences = useBookingDisplayPreferences();
   const queryClient = useQueryClient();
   const [announcement, announce] = useState("");
+  const localNotices = useBookingLocalNotices();
   const editButtonRef = useRef<HTMLAnchorElement>(null);
   const stateBadgeRef = useRef<HTMLSpanElement>(null);
   const formId = `booking-event-${useId()}`;
   // Plain useQuery: an invalid ID skips the read, and the page's error states own Retry and Return.
   const booking = useQuery({
     ...bookingQueryOptions(validBookingId ? bookingId : undefined),
-    retry: (failureCount, error) =>
-      failureCount < 2 && !(error instanceof ApiV2SessionEndedError) && !isPermanentBookingError(error),
   });
+  useEffect(() => {
+    const currentBooking = booking.data;
+    if (currentBooking?.state === "CANCELLED") {
+      localNotices.dismiss(`booking-${currentBooking.id}`);
+    }
+  }, [booking.data, localNotices.dismiss]);
   const editing = pathname.endsWith("/edit");
   const bookingItem = useBookableItemConfiguration(
     editing &&
@@ -101,16 +108,7 @@ export function BookingEventContent() {
   const target = document.target;
   const canViewItem = document.canViewConfiguration && target !== null;
   const refreshBooking = async () => {
-    await Promise.all([
-      invalidateListBookings(queryClient),
-      invalidateCountBookings(queryClient),
-      invalidateGetBooking(queryClient, bookingId),
-    ]);
-    await Promise.all([
-      invalidateListBookings(queryClient),
-      invalidateCountBookings(queryClient),
-      invalidateGetBooking(queryClient, bookingId),
-    ]);
+    await invalidateBookingRecord(queryClient, bookingId);
   };
   const eventName = target?.value.name ?? t("common:values.unknownItem");
   const period = formatAgendaPeriod(
@@ -120,9 +118,35 @@ export function BookingEventContent() {
     undefined,
     preferences.timeFormat,
   );
+  const reportBookingUpdated = (event: BookingMutation, itemName: string) => {
+    const latestBooking = queryClient.getQueryData(bookingQueryOptions(bookingId).queryKey);
+    localNotices.notify(
+      createBookingEventNotice({
+        event,
+        message:
+          document.kind === "MAINTENANCE"
+            ? t("bookings.feedback.maintenanceUpdated", {
+                itemName,
+              })
+            : t("bookings.feedback.eventUpdated", {
+                itemName,
+              }),
+        timeZone: preferences.timeZone,
+        searchStr,
+        includeViewDetails: false,
+        includeFocusOnCalendar: Boolean(latestBooking?.canViewConfiguration && latestBooking.target),
+      }),
+    );
+  };
 
   return (
-    <main className={detailPageClassName}>
+    <main className={detailPageClassName} tabIndex={-1}>
+      <BookingLocalNotices
+        alerts={
+          canViewItem ? localNotices.alerts : localNotices.alerts.map((notice) => ({ ...notice, actions: undefined }))
+        }
+        onDismiss={localNotices.dismiss}
+      />
       {canViewItem ? (
         <Link
           className={buttonVariants({ variant: "ghost", size: "sm" })}
@@ -193,7 +217,14 @@ export function BookingEventContent() {
               )}
               eventKind={document.kind}
               finalFocus={stateBadgeRef}
-              onDeleted={() => undefined}
+              onDeleted={() => {
+                localNotices.dismiss(`booking-${bookingId}`);
+                announce(
+                  document.kind === "MAINTENANCE"
+                    ? t("bookings.details.maintenanceCancelled")
+                    : t("bookings.details.bookingCancelled"),
+                );
+              }}
             />
           ) : null}
         </div>
@@ -217,6 +248,7 @@ export function BookingEventContent() {
           formId,
           editButtonRef,
           announce,
+          reportBookingUpdated,
           refreshBooking,
         }}
       >
@@ -237,7 +269,7 @@ export function BookingEventContent() {
         </div>
       </BookingEventContext.Provider>
 
-      <p role="status" aria-live="polite" className="sr-only">
+      <p role="status" className="sr-only">
         {announcement}
       </p>
     </main>

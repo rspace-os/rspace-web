@@ -13,25 +13,33 @@ import {
 } from "@tanstack/react-router";
 import { render } from "@testing-library/react";
 import { HttpResponse, http } from "msw";
-import { Suspense } from "react";
+import { type ReactNode, Suspense } from "react";
+import type * as v from "valibot";
 import { vi } from "vitest";
 import { server } from "@/__tests__/mswServer";
 import { BookingCreationStoreProvider } from "@/modules/booking/creation/bookingCreationStore";
+import { BookingNoticesProvider } from "@/modules/booking/feedback/BookingNotices";
 import BookableItemPage from "@/modules/booking/pages/bookable-items/BookableItemPage";
 import {
   bookableItemParams,
   bookableItemSearch,
   isBookableItemTabHidden,
 } from "@/modules/booking/pages/bookable-items/search";
+import type { BookingConfigurationsReadSchema } from "@/modules/common/api/v2/generated/valibot/schemas";
 import { DirtyNavigationProvider } from "@/modules/common/navigation/DirtyNavigationGuard";
 import { useCurrentUserQuery } from "@/modules/common/queries/currentUser";
 import { inheritedBrowserBookingPreferences } from "../../preferences/bookingPreferencesFixtures";
 import { bookableItemFixtures } from "../mocks/bookableItemsMocks";
 
+/** Response bodies as JSON carries them, before the transport decodes their date-times. */
+type BookingConfigurationsRead = v.InferInput<typeof BookingConfigurationsReadSchema>;
+
 export const configuration = {
   ...bookableItemFixtures[0],
   configurationVersion: 0,
   timezone: "UTC",
+  slotGranularityMinutes: 5,
+  incrementUnit: "MINUTES",
   openingHours: [
     { dayOfWeek: 1, start: "08:00", end: "17:30" },
     { dayOfWeek: 2, start: "10:00", end: "16:00" },
@@ -41,7 +49,7 @@ export const configuration = {
   createdAt: "2026-08-17T00:00:00Z",
   createdByName: "Grace Hopper",
   updatedAt: null,
-};
+} satisfies BookingConfigurationsRead;
 export const mockedUseCurrentUserQuery = vi.mocked(useCurrentUserQuery);
 
 export function setupPage() {
@@ -83,6 +91,8 @@ export function setupPage() {
 export function renderPage(
   initialEntry = "/booking/bookable-items/IN123",
   queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+  /** Rendered beside the page inside the booking layout, as the creation dialog is. */
+  layoutExtra?: ReactNode,
 ) {
   queryClient.setQueryData(getGetMyBookingPreferencesQueryKey(), inheritedBrowserBookingPreferences);
   const root = createRootRouteWithContext<{ queryClient: QueryClient }>()({
@@ -92,7 +102,16 @@ export function renderPage(
       </DirtyNavigationProvider>
     ),
   });
-  const bookingRoute = createRoute({ getParentRoute: () => root, path: "/booking", component: Outlet });
+  const bookingRoute = createRoute({
+    getParentRoute: () => root,
+    path: "/booking",
+    component: () => (
+      <BookingNoticesProvider>
+        {layoutExtra}
+        <Outlet />
+      </BookingNoticesProvider>
+    ),
+  });
   const router = createRouter({
     routeTree: root.addChildren([
       bookingRoute.addChildren([
@@ -101,6 +120,7 @@ export function renderPage(
           path: "/bookable-items/$globalId/{-$tab}/",
           params: bookableItemParams,
           validateSearch: bookableItemSearch,
+          staticData: { bookingNoticeHost: "item-detail" },
           // Mirrors the app route's tab check.
           beforeLoad: async ({ context, params, search }) => {
             if (await isBookableItemTabHidden(context.queryClient, params.globalId, params.tab)) {

@@ -16,7 +16,7 @@ import "@/__tests__/__mocks__/matchMedia";
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { delay, HttpResponse, http } from "msw";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { currentUser } from "@/__tests__/helpers/currentUserFixture";
 import { oauthTokenHandler } from "@/__tests__/mocks/oauthTokenMocks";
 import { server } from "@/__tests__/mswServer";
@@ -112,6 +112,33 @@ describe("CalendarPage", () => {
       await waitFor(() => expect(patches).toEqual([{ purpose: "Updated purpose" }]));
     },
   );
+
+  it("shows an inline save's notice once, above the By Item schedule and not its nested table", async () => {
+    const error = vi.spyOn(console, "error");
+    onTestFinished(() => error.mockRestore());
+    server.use(
+      http.get("/api/v2/booking-calendar/events", () => HttpResponse.json(collectionResponse([ownBooking]))),
+      http.patch("/api/v2/bookings/41", () =>
+        HttpResponse.json({ ...ownBooking, version: 8, purpose: "Updated purpose", cancellationReason: null }),
+      ),
+    );
+    const user = userEvent.setup();
+    await renderCalendar();
+    await chooseLayout(user, "By Item");
+    await user.click(await screen.findByRole("button", { name: /Show details for Confocal microscope/ }));
+    const card = screen.getByRole("dialog");
+    await user.click(within(card).getByRole("button", { name: "Edit" }));
+    const purpose = await within(card).findByRole("textbox", { name: "Purpose" });
+    await user.clear(purpose);
+    await user.type(purpose, "Updated purpose");
+    await user.click(within(card).getByRole("button", { name: "Save changes" }));
+
+    const notice = await screen.findByRole("listitem", { name: /event updated\.$/ });
+    expect(screen.getAllByRole("list", { name: "Recent changes" })).toHaveLength(1);
+    // The outer table holds the resources table; the notice belongs to the outer one.
+    expect(notice.closest("[data-table-list]")?.querySelector("[data-table-list]")).not.toBeNull();
+    expect(error).not.toHaveBeenCalledWith(expect.stringContaining("alerts store"));
+  });
 
   it("saves a compliant reschedule after a maximum duration reduction", async () => {
     const user = userEvent.setup();
@@ -377,7 +404,11 @@ describe("CalendarPage", () => {
     await user.click(save);
 
     const alert = await screen.findByRole("alert", {}, { timeout: 3_000 });
-    await waitFor(() => expect(alert).toMatchTextContent("Too close to another booking"));
+    await waitFor(() =>
+      expect(alert).toMatchTextContent(
+        "Too close to another event. This item needs 0 minutes before and 30 minutes after each booking. Gaps between bookings add up.",
+      ),
+    );
     expect(alert).not.toMatchTextContent("private server detail");
     expect(within(alert).getByRole("listitem")).toMatchTextContent("Booking #59");
     expect(save).toBeDisabled();
@@ -552,6 +583,7 @@ describe("CalendarPage", () => {
   });
 
   it("keeps resource pagination when a search matches more than one page", async () => {
+    const catalogueRequests: { q: string | null; page: number }[] = [];
     const catalogueItems = Array.from({ length: 21 }, (_, index) => {
       const fixture = bookableItemFixtures[index % bookableItemFixtures.length];
       return {
@@ -574,14 +606,14 @@ describe("CalendarPage", () => {
         location: null,
       };
     });
-    const catalogueRequests: Array<{ q: string | null; page: number }> = [];
     server.use(
       http.get("/api/v2/booking-calendar/events", () => HttpResponse.json(collectionResponse([ownBooking]))),
       http.get("/api/v2/booking-catalogue/calendar", ({ request }) => {
         const url = new URL(request.url);
+        const query = url.searchParams.get("q");
         const page = Number(url.searchParams.get("page") ?? "1");
-        catalogueRequests.push({ q: url.searchParams.get("q"), page });
         const pageSize = Number(url.searchParams.get("limit") ?? "20");
+        catalogueRequests.push({ q: query, page });
         const start = (page - 1) * pageSize;
         return HttpResponse.json({
           items: catalogueItems.slice(start, start + pageSize),
@@ -606,6 +638,7 @@ describe("CalendarPage", () => {
     const nextPage = screen.getByRole("button", { name: "Next page" });
     expect(nextPage).toBeEnabled();
     await user.click(nextPage);
+    await waitFor(() => expect(catalogueRequests).toContainEqual({ q: "No-event", page: 2 }));
     await waitFor(() => expect(screen.getByText("No-event microscope 21")).toBeVisible());
     expect(catalogueRequests.at(-1)).toEqual({ q: "No-event", page: 2 });
   });

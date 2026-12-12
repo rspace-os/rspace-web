@@ -11,11 +11,11 @@ import static org.mockito.Mockito.when;
 
 import com.researchspace.booking.dao.BookingCalendarPermissionGateDao;
 import com.researchspace.booking.dao.BookingConfigurationDefaultsDao;
-import com.researchspace.model.Role;
 import com.researchspace.model.User;
 import com.researchspace.model.booking.BookingConfigurationDefaults;
 import com.researchspace.model.booking.BookingDisplaySettings;
 import com.researchspace.model.booking.BookingSchedulingSettings;
+import com.researchspace.model.booking.BookingTimezoneMode;
 import java.util.Optional;
 import org.apache.shiro.authz.AuthorizationException;
 import org.junit.jupiter.api.AfterEach;
@@ -149,7 +149,8 @@ class BookingConfigurationDefaultsManagerTest {
 
   private static User sysadmin() {
     User sysadmin = mock(User.class);
-    when(sysadmin.hasRole(Role.SYSTEM_ROLE)).thenReturn(true);
+    when(sysadmin.isEnabled()).thenReturn(true);
+    when(sysadmin.hasSysadminRole()).thenReturn(true);
     return sysadmin;
   }
 
@@ -158,5 +159,26 @@ class BookingConfigurationDefaultsManagerTest {
     defaults.setSlotGranularityMinutes(5);
     defaults.setOpeningHours(hours("00:00", "24:00"));
     return defaults;
+  }
+
+  @Test
+  void savesWhenTheWriteLeavesAStoredLegacyZoneUntouched() {
+    User sysadmin = sysadmin();
+    BookingConfigurationDefaults defaults = defaults();
+    defaults.setTimezoneMode(BookingTimezoneMode.CUSTOM);
+    defaults.setCustomTimezone("SystemV/EST5");
+    when(dao.lockSingleton()).thenReturn(Optional.of(defaults));
+    when(dao.saveAndFlush(defaults)).thenReturn(defaults);
+
+    BookingConfigurationDefaults saved =
+        manager.updateDefaults(
+            BookingSchedulingSettings.Patch.empty(),
+            new BookingDisplaySettings.Patch("09:00", "17:00", null, null, null),
+            0,
+            sysadmin,
+            sysadmin);
+
+    assertEquals("SystemV/EST5", saved.getCustomTimezone());
+    assertEquals("09:00", saved.getAvailabilityWindowStart());
   }
 }

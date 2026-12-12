@@ -6,6 +6,7 @@ import com.researchspace.dao.query.RsqlCollectionQuery.Subquery;
 import com.researchspace.inventory.model.ApiV2InstrumentResource;
 import com.researchspace.model.User;
 import com.researchspace.model.booking.BookableTargetType;
+import com.researchspace.model.booking.BookingSubjects;
 import com.researchspace.model.collection.FilterExpression;
 import com.researchspace.model.collection.Operator;
 import com.researchspace.model.collection.RelationshipReadAccess;
@@ -26,7 +27,7 @@ public class BookingItemQuery {
 
   /** Builds a correlated item restriction for a trusted configuration target path. */
   public Predicate restriction(User user, boolean edit, boolean owner, String targetPath) {
-    if (user == null || !user.isEnabled() || user.isAccountLocked()) {
+    if (!BookingSubjects.isActive(user)) {
       return new Predicate(RsqlCollectionQuery.FALSE_EXPRESSION, Map.of());
     }
     FilterExpression constraint = inventory.constraint(user, edit);
@@ -65,9 +66,7 @@ public class BookingItemQuery {
 
   /** Compiles a parsed owner preset against the registered Inventory read constraint. */
   public static Predicate ownedBy(User user, String targetPath, RelationshipReadAccess targets) {
-    if (user == null
-        || !user.isEnabled()
-        || user.isAccountLocked()
+    if (!BookingSubjects.isActive(user)
         || targets.description("instruments") == null
         || targets.result("instruments").isDenied()) {
       return new Predicate(RsqlCollectionQuery.FALSE_EXPRESSION, Map.of());

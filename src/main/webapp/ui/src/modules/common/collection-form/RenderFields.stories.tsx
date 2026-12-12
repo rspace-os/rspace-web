@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import { expect, userEvent, within } from "storybook/test";
 import * as v from "valibot";
 import { resolveCollectionConfig } from "@/modules/common/collection/resolveConfig";
+import { useFieldLabels } from "@/modules/common/collection/useFieldLabels";
 import I18nRoot from "@/modules/common/i18n/I18nRoot";
 import type { RelationshipOptions, ToOneRelationshipValue } from "@/modules/common/relationship-picker/types";
 import { Card, CardContent, CardHeader, CardTitle } from "@/modules/common/ui/card";
@@ -261,6 +262,7 @@ function RenderFieldsExample({
   sectionVariant?: "card" | "transparent";
 }) {
   const { t } = useTranslation<Namespace>("common");
+  const { fieldLabel } = useFieldLabels();
   const schema = v.object({
     id: v.string(),
     title: v.pipe(v.string(), v.nonEmpty("Title is required.")),
@@ -340,12 +342,12 @@ function RenderFieldsExample({
               className="grid gap-5 px-6 py-5 md:grid-cols-[minmax(0,1fr)_minmax(16rem,0.8fr)] md:items-center"
             >
               <div className="space-y-1">
-                <h2 className="text-sm font-medium">{t(field.labelKey as never)}</h2>
+                <h2 className="text-sm font-medium">{fieldLabel(field)}</h2>
                 <p className="max-w-xl text-sm text-muted-foreground">{presentationDescriptions[field.name]}</p>
               </div>
               <div className="flex w-full justify-start md:justify-end">
                 {field.name === "enabled" ? (
-                  <SettingsBooleanToggle disabled={disabled} form={form} label={t(field.labelKey as never)} />
+                  <SettingsBooleanToggle disabled={disabled} form={form} label={fieldLabel(field)} />
                 ) : (
                   <RenderFields
                     {...fieldProps}
@@ -367,7 +369,7 @@ function RenderFieldsExample({
               key={field.name}
               className="grid gap-2 border-b py-4 last:border-b-0 sm:grid-cols-[10rem_minmax(0,1fr)] sm:gap-6"
             >
-              <h2 className="pt-2 text-sm font-medium">{t(field.labelKey as never)}</h2>
+              <h2 className="pt-2 text-sm font-medium">{fieldLabel(field)}</h2>
               <div className="space-y-2">
                 <RenderFields {...fieldProps} className={controlOnlyClassName} fields={[field]} />
                 <p className="text-xs text-muted-foreground">{presentationDescriptions[field.name]}</p>
@@ -400,7 +402,7 @@ function RenderFieldsExample({
           {presentationFormFields.map((field) => (
             <section key={field.name} className="flex flex-col gap-5 rounded-sm border bg-card p-5 shadow-sm">
               <div className="space-y-1">
-                <h2 className="font-medium">{t(field.labelKey as never)}</h2>
+                <h2 className="font-medium">{fieldLabel(field)}</h2>
                 <p className="text-sm text-muted-foreground">{presentationDescriptions[field.name]}</p>
               </div>
               <RenderFields {...fieldProps} className={`${controlOnlyClassName} mt-auto`} fields={[field]} />
