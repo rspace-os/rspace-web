@@ -7826,6 +7826,7 @@ export default interface Resources {
         "failed": "{0} could not complete:<br/>{1}<br/>{2}",
         "noDetails": "No error details in response",
         "status": {
+          "badRequest": "Status: {0} - the request was not valid.",
           "generic": "Status: {0}",
           "serverError": "Status: {0} - server error",
           "unauthorised": "Status: {0} - unauthorised or unavailable resource.",
@@ -10743,7 +10744,10 @@ export default interface Resources {
     },
     "workspace": {
       "copy": {
-        "unknownName": "Unknown Name_Copy"
+        "errors": {
+          "blankName": "Each copy needs a name.",
+          "nameCount": "Each item to copy needs exactly one new name."
+        }
       },
       "delete": {
         "progress": "Deleting records"

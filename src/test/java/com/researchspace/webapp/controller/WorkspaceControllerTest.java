@@ -571,6 +571,19 @@ public class WorkspaceControllerTest extends SpringTransactionalTest {
   }
 
   @Test
+  public void copyNameLimitCountsCharactersNotUtf16Units() {
+    String fits = "a,b" + "x".repeat(245) + "\uD83D\uDE00y_Copy";
+    String[] names = {fits};
+    workspaceController.fitNameToMaxSize(names, 0);
+    assertEquals(fits, names[0]);
+
+    String tooLong = "x".repeat(247) + "\uD83D\uDE00".repeat(10);
+    names[0] = tooLong;
+    workspaceController.fitNameToMaxSize(names, 0);
+    assertEquals("x".repeat(247) + "\uD83D\uDE00\uD83D\uDE00_Copy", names[0]);
+  }
+
+  @Test
   public void testHandleExceptionsForNonAjaxError() {
     MockHttpServletRequest mockRequest = new MockHttpServletRequest();
     MockHttpServletResponse mockResponse = new MockHttpServletResponse();

@@ -1057,6 +1057,8 @@ RS.ajaxFailed = function (action, pageWasBlocked, jqxhr, showAsToast) {
   var additionalInfo;
   if (jqxhr.status >= 500) {
     additionalInfo = RS.msg("legacyjs.ajax.status.serverError", jqxhr.status);
+  } else if (jqxhr.status == 400) {
+    additionalInfo = RS.msg("legacyjs.ajax.status.badRequest", jqxhr.status);
   } else if (jqxhr.status >= 400) {
     additionalInfo = RS.msg("legacyjs.ajax.status.unauthorised", jqxhr.status);
   } else if (jqxhr.status == 0) {
@@ -1073,7 +1075,9 @@ RS.ajaxFailed = function (action, pageWasBlocked, jqxhr, showAsToast) {
     console.log("error response: " + responseText);
     responseText = content$.html();
     var errorId$ = doc$.find('#ajaxErrorIdMsg');
-    responseText += "<p/>" + errorId$.html();
+    if (errorId$.length) {
+      responseText += "<p/>" + errorId$.html();
+    }
 
   }
   if (!responseText) {
