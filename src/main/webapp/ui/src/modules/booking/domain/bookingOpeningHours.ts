@@ -69,19 +69,11 @@ export function customOpeningHours(hours: OpeningInterval): OpeningInterval | un
     : undefined;
 }
 
+const StrictOpeningHoursEntriesSchema = v.array(v.strictObject(BookingOpeningHoursEntrySchema.entries));
+
 /** A non-empty schedule with unique weekdays and valid per-day intervals. */
 export function validOpeningHoursSchedule(openingHours: unknown): openingHours is OpeningHoursEntry[] {
-  if (
-    !Array.isArray(openingHours) ||
-    openingHours.some(
-      (entry: unknown) =>
-        typeof entry !== "object" ||
-        entry === null ||
-        Object.keys(entry).some((key) => !["dayOfWeek", "start", "end"].includes(key)),
-    )
-  )
-    return false;
-  const parsed = v.safeParse(v.array(BookingOpeningHoursEntrySchema), openingHours);
+  const parsed = v.safeParse(StrictOpeningHoursEntriesSchema, openingHours);
   if (!parsed.success) return false;
   try {
     mapOpeningHours(parsed.output);
