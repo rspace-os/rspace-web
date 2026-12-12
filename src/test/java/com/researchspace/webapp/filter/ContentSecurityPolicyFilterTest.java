@@ -142,6 +142,17 @@ class ContentSecurityPolicyFilterTest {
   }
 
   @Test
+  void allowsOnlySameOriginWorkersAndWebAssemblyCompilation() throws Exception {
+    String policy = policyFor(filter("enforce", ""), "/workspace", "");
+
+    assertThat(policy)
+        .contains("script-src 'self'")
+        .contains(" 'wasm-unsafe-eval' ")
+        .contains("worker-src 'self'")
+        .doesNotContain("worker-src 'self' blob:");
+  }
+
+  @Test
   void rejectsInvalidModesAndUnsafeReportUris() {
     assertThrows(IllegalArgumentException.class, () -> filter("disabled", ""));
     assertThrows(
@@ -349,13 +360,14 @@ class ContentSecurityPolicyFilterTest {
     return "default-src 'self'; "
         + "script-src 'self' 'nonce-"
         + nonce
-        + "' 'report-sample' https://lighthouse.helpdocs.io https://cdn.helpdocs.io; "
+        + "' 'report-sample' 'wasm-unsafe-eval' https://lighthouse.helpdocs.io https://cdn.helpdocs.io; "
         + "style-src-elem 'self' 'nonce-"
         + nonce
         + "' https://accounts.google.com/gsi/style; "
         + "style-src-attr 'unsafe-inline'; "
         + "img-src 'self' data: blob:; "
         + "font-src 'self' data:; "
+        + "worker-src 'self'; "
         + "connect-src 'self' https://lighthouse.helpdocs.io https://www.protocols.io "
         + "https://accounts.google.com/gsi/; "
         + "frame-src 'self' https://accounts.google.com https://docs.google.com "

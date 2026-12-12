@@ -12,7 +12,7 @@ import { createTheme, type ThemeOptions, ThemeProvider, useTheme } from "@mui/ma
 import Typography from "@mui/material/Typography";
 import type { Ketcher } from "ketcher-core";
 import { Editor, InfoModal } from "ketcher-react";
-import { StandaloneStructServiceProvider } from "ketcher-standalone";
+import { StandaloneStructServiceProvider } from "ketcher-standalone/dist/binaryWasm";
 import React, { useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import AnalyticsContext from "../../stores/contexts/Analytics";

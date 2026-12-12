@@ -147,7 +147,7 @@ public class ContentSecurityPolicyFilter extends OncePerRequestFilter {
     String scriptDirective =
         "script-src 'self' 'nonce-"
             + nonce
-            + "' 'report-sample' "
+            + "' 'report-sample' 'wasm-unsafe-eval' "
             + HELPDOCS_API_ORIGIN
             + " "
             + HELPDOCS_ASSET_ORIGIN;
@@ -196,6 +196,7 @@ public class ContentSecurityPolicyFilter extends OncePerRequestFilter {
             "style-src-attr 'unsafe-inline'",
             "img-src 'self' data: blob:",
             "font-src 'self' data:",
+            "worker-src 'self'",
             "connect-src " + String.join(" ", connectSources),
             "frame-src " + String.join(" ", frameSources),
             "object-src 'none'",
