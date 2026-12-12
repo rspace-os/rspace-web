@@ -1025,7 +1025,7 @@ public class RecordManagerImpl implements RecordManager {
       // return success even though no further action was required (false returned only on failure)
       return true;
     }
-    if (!permissnUtils.isPermitted(toSave, PermissionType.RENAME, user)) {
+    if (!isRenamePermitted(toSave, user)) {
       throw new AuthorizationException(
           messages.getMessage(
               "errors.authorization.failure.renameRecord",
@@ -1042,6 +1042,20 @@ public class RecordManagerImpl implements RecordManager {
     }
     publisher.publishEvent(new RecordRenameEvent(toSave, oldname, newname));
     return true;
+  }
+
+  @Override
+  public boolean canRename(BaseRecord record, User user) {
+    return !record.isSigned()
+        && !record.hasType(RecordType.SYSTEM)
+        && isRenamePermitted(record, user);
+  }
+
+  private boolean isRenamePermitted(BaseRecord record, User user) {
+    // a share changed from Edit to View must not leave a cached WRITE grant in place
+    User refreshedUser = getUserWithRefreshedPermissions(user);
+    return permissnUtils.isPermitted(record, PermissionType.RENAME, refreshedUser)
+        || permissnUtils.isRenamePermittedByEditAccess(record, refreshedUser);
   }
 
   /**
