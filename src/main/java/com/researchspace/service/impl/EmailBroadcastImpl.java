@@ -24,6 +24,7 @@ import jakarta.mail.internet.MailDateFormat;
 import jakarta.mail.internet.MimeBodyPart;
 import jakarta.mail.internet.MimeMessage;
 import jakarta.mail.internet.MimeMultipart;
+import java.io.IOException;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Date;
@@ -49,6 +50,8 @@ import org.springframework.beans.factory.annotation.Value;
  *   <li>If there are too many recipients on an email, some email providers reject the mail (e.g.
  *       AWS limit is 50 recipients per email). Address lists are partitioned into groups of 25 to
  *       avoid these errors and the message sent in separate messages.
+ *   <li>SMTP connect, read and write timeouts bound each attempt, so a stalled mail server cannot
+ *       hold an email thread indefinitely.
  */
 public class EmailBroadcastImpl implements EmailBroadcast {
 
@@ -146,6 +149,15 @@ public class EmailBroadcastImpl implements EmailBroadcast {
   @Value("${mail.debug}")
   private String mailDebug;
 
+  @Value("${mail.connectTimeoutMillis:10000}")
+  private int connectTimeoutMillis = 10_000;
+
+  @Value("${mail.readTimeoutMillis:30000}")
+  private int readTimeoutMillis = 30_000;
+
+  @Value("${mail.writeTimeoutMillis:30000}")
+  private int writeTimeoutMillis = 30_000;
+
   private Integer addressChunkSize;
 
   /**
@@ -206,6 +218,11 @@ public class EmailBroadcastImpl implements EmailBroadcast {
         sendMailToAddresses(config);
         log.info("Message [{}] sent", id);
       } catch (AuthenticationFailedException e) {
+        if (causedByIoFailure(e)) {
+          // e.g. the server stalled during AUTH; the credentials were not rejected
+          emailErrorLog.warn("{}:{} - {}. Retrying", GENERAL_FAILURE_PREFIX, id, e.getMessage());
+          throw new MessagingException(e.getMessage(), e);
+        }
         emailErrorLog.error(
             "{}:{} -  {}. Not retrying", AUTHENTICATION_FAILURE_PREFIX, id, e.getMessage());
         throw e;
@@ -217,6 +234,15 @@ public class EmailBroadcastImpl implements EmailBroadcast {
         throw e2;
       }
     }
+  }
+
+  private static boolean causedByIoFailure(Throwable e) {
+    for (Throwable cause = e.getCause(); cause != null; cause = cause.getCause()) {
+      if (cause instanceof IOException) {
+        return true;
+      }
+    }
+    return false;
   }
 
   private void logEmailSendStart(String txt, String id) {
@@ -231,13 +257,26 @@ public class EmailBroadcastImpl implements EmailBroadcast {
     Session session = createSession(props);
 
     MimeMessage message = new MimeMessage(session);
-    try (Transport transport = configureMailTransport(session)) {
+    Transport transport = configureMailTransport(session);
+    try {
       setMessageContent(emailConfig, message);
       transport.sendMessage(message, message.getAllRecipients());
+    } finally {
+      closeTransport(transport);
     }
   }
 
-  private Transport configureMailTransport(Session session) throws MessagingException {
+  // A failed QUIT must not reach the retry, which would resend a message the server accepted.
+  private void closeTransport(Transport transport) {
+    try {
+      transport.close();
+    } catch (MessagingException e) {
+      log.warn("Could not close the SMTP connection cleanly: {}", e.getMessage());
+    }
+  }
+
+  // package-scoped for overriding in tests
+  Transport configureMailTransport(Session session) throws MessagingException {
     Transport transport = session.getTransport("smtp");
     transport.connect(emailHost, Integer.parseInt(port), emailAccount, password);
     return transport;
@@ -276,7 +315,7 @@ public class EmailBroadcastImpl implements EmailBroadcast {
     return multiPart;
   }
 
-  private Properties readEmailProperties() {
+  Properties readEmailProperties() {
     Properties props = new Properties(System.getProperties());
     props.put("mail.smtp.user", emailAccount);
     props.put("mail.smtp.password", password);
@@ -289,7 +328,18 @@ public class EmailBroadcastImpl implements EmailBroadcast {
     if (Boolean.parseBoolean(sslEnabled)) {
       props.put("mail.smtp.starttls.enable", "true");
     }
+    setIfAbsent(props, "mail.smtp.connectiontimeout", connectTimeoutMillis);
+    setIfAbsent(props, "mail.smtp.timeout", readTimeoutMillis);
+    setIfAbsent(props, "mail.smtp.writetimeout", writeTimeoutMillis);
     return props;
+  }
+
+  // getProperty also checks the System.getProperties() defaults, so JVM -D settings still win.
+  // putIfAbsent would only check the top-level table and override them.
+  private static void setIfAbsent(Properties props, String key, int value) {
+    if (props.getProperty(key) == null) {
+      props.setProperty(key, String.valueOf(value));
+    }
   }
 
   void setDateHeader(MimeMessage message, Instant time) throws MessagingException {
