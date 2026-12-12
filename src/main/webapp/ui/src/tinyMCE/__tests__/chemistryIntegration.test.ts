@@ -16,7 +16,19 @@ function integration(enabled = false, available = false, options: Record<string,
 }
 
 function loadChemistryConfiguration(enabled: boolean, available: boolean) {
-  const toolbarRequest = Promise.resolve<Array<string>>([]);
+  const toolbarRequest = {
+    done(callback: (response: Array<string>) => void) {
+      callback([]);
+      return toolbarRequest;
+    },
+  };
+  // biome-ignore lint/suspicious/noThenProperty: this test double intentionally models a jQuery Deferred.
+  Object.defineProperty(toolbarRequest, "then", {
+    value(callback: (response: Array<string>) => unknown) {
+      callback([]);
+      return toolbarRequest;
+    },
+  });
   const request = {};
   const combinedRequest = {
     done(callback: (...responses: Array<unknown>) => void) {
