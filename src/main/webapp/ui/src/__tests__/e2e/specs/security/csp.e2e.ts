@@ -23,7 +23,7 @@ async function reportedViolations(page: Page): Promise<CapturedCspViolation[]> {
   return violations.filter((violation) => !isDevServerViolation(violation));
 }
 
-test("workspace and document editor load under enforced CSP without violations", async ({ page, pageWorkspace }) => {
+test("workspace, document editor, and equation editor work under enforced CSP", async ({ page, pageWorkspace }) => {
   test.skip(!env.cspEnforced, "needs RSpace running with security.csp.mode=enforce and E2E_CSP_ENFORCED=true");
   const documentResponses: Response[] = [];
   page.on("response", (response) => {
@@ -45,7 +45,9 @@ test("workspace and document editor load under enforced CSP without violations",
   await pageWorkspace.open();
   // Opening the editor replaces this document and its captured violations, so check them first.
   expect(await reportedViolations(page)).toEqual([]);
-  await pageWorkspace.createBasicDocument();
+  const editor = await pageWorkspace.createBasicDocument();
+  const field = await editor.getField("", 0);
+  await field.insertEquation(String.raw`x^2 + \sqrt{y}`);
 
   const enforcedPolicies = documentResponses
     .map((response) => response.headers()["content-security-policy"])
@@ -56,6 +58,18 @@ test("workspace and document editor load under enforced CSP without violations",
       expect.stringContaining("script-src 'self' 'nonce-"),
       expect.stringContaining("style-src-elem 'self' 'nonce-"),
     ]),
+  );
+  const mathJaxDialogResponse = documentResponses.find((response) =>
+    new URL(response.url()).pathname.endsWith("/scripts/externalTinymcePlugins/mathjax/dialog.html"),
+  );
+  const mathJaxPolicy = mathJaxDialogResponse?.headers()["content-security-policy"];
+  expect(mathJaxPolicy).toContain("'unsafe-inline'; style-src-attr 'unsafe-inline'");
+  const applicationPolicies = documentResponses
+    .filter((response) => response !== mathJaxDialogResponse)
+    .map((response) => response.headers()["content-security-policy"])
+    .filter((policy): policy is string => Boolean(policy));
+  expect(applicationPolicies).not.toEqual(
+    expect.arrayContaining([expect.stringContaining("'unsafe-inline'; style-src-attr 'unsafe-inline'")]),
   );
 
   await expect
