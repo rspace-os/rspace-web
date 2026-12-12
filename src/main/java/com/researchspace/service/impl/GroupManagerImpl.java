@@ -337,8 +337,8 @@ public class GroupManagerImpl implements GroupManager {
   private User removeUsersFromLabAdminPermissions(Set<User> usersToRemove, User admin, Group grp) {
     for (User user : usersToRemove) {
 
-      // if 'admin' has Lab Admin View All role in another group, then permissions stay
-      if (hasPiOrLabAdminViewAllRoleInOtherGroup(admin, user, grp, false, true)) {
+      // if 'admin' has Lab Admin View All over 'user' in another group, then permissions stay
+      if (hasLabAdminViewAllOverOwnerInOtherGroup(admin, user, grp)) {
         continue;
       }
 
@@ -674,6 +674,23 @@ public class GroupManagerImpl implements GroupManager {
     return false;
   }
 
+  /**
+   * Whether 'admin' is a view-all Lab Admin of a group other than 'group' where 'owner' is a member
+   * but not PI: view-all never covers a PI's work.
+   */
+  private boolean hasLabAdminViewAllOverOwnerInOtherGroup(User admin, User owner, Group group) {
+    Set<Group> commonGroups = getCommonGroupsForUsers(admin, owner);
+    commonGroups.remove(group);
+    return commonGroups.stream()
+        .anyMatch(
+            g -> {
+              UserGroup adminRole = g.getUserGroupForUser(admin);
+              return adminRole.isAdminRole()
+                  && adminRole.isAdminViewDocsEnabled()
+                  && !g.getUserGroupForUser(owner).isPIRole();
+            });
+  }
+
   private Set<Group> getCommonGroupsForUsers(User userA, User userB) {
     Set<Group> result = new HashSet<Group>();
     Set<Group> groupsOfA = userA.getGroups();
@@ -930,9 +947,15 @@ public class GroupManagerImpl implements GroupManager {
             removeMemberFoldersFromAdminsLabGroupsFolder(
                 group.getMembers(), group, TransformerUtils.toSet(ug.getUser()));
             removePiGroupPermissions(group, ug);
+            addViewAllLabAdminReads(group, ug.getUser());
           }
-        } else if (isLabAdminDemotion(role, ug)) {
-          removeLabAdminViewAllPermissions(group, ug);
+        } else if (isLabAdminExit(role, ug)) {
+          if (!RoleInGroup.PI.equals(role)) {
+            removeLabAdminViewAllPermissions(group, ug);
+          } else if (ug.isAdminViewDocsEnabled()) {
+            // a new PI keeps the member folders, only the Lab Admin read grant goes (RSDEV-1408)
+            removeLabAdminOwnerReads(group, ug.getUser());
+          }
           ug.setAdminViewDocsEnabled(false);
         }
         ug.setRoleInGroup(role, getPermissionsForRole(role, group));
@@ -950,15 +973,59 @@ public class GroupManagerImpl implements GroupManager {
   }
 
   private void removeLabAdminViewAllPermissions(Group g, UserGroup ug) {
-    Set<User> labMembers = g.getAllNonPIMembers();
-    labMembers.remove(ug.getUser());
-    // remove ALL permissions for a single user
-    Set<User> labAdmins = TransformerUtils.toSet(ug.getUser());
-    removeUserFoldersAndLabAdminPermissions(labMembers, labAdmins, g);
+    User labAdmin = ug.getUser();
+    removeLabAdminOwnerReads(g, labAdmin);
+    if (g.isLabGroup()) {
+      Set<User> labMembers = g.getAllNonPIMembers();
+      labMembers.remove(labAdmin);
+      removeMemberFoldersFromAdminsLabGroupsFolder(labMembers, g, TransformerUtils.toSet(labAdmin));
+    }
   }
 
-  private boolean isLabAdminDemotion(RoleInGroup role, UserGroup ug) {
-    return ug.getRoleInGroup().equals(RoleInGroup.RS_LAB_ADMIN) && RoleInGroup.DEFAULT.equals(role);
+  /**
+   * Removes the Lab Admin's owner-read grants for every other member, PIs included: a grant made
+   * while a member was not PI outlives their promotion (RSDEV-1408).
+   */
+  private void removeLabAdminOwnerReads(Group g, User labAdmin) {
+    Set<User> members = new HashSet<>(g.getMembers());
+    members.remove(labAdmin);
+    removeUsersFromLabAdminPermissions(members, labAdmin, g);
+  }
+
+  /**
+   * Gives the group's view-all Lab Admins read access to a demoted PI's work: view-all never covers
+   * a PI, so their grant may not include the former PI (RSDEV-1408).
+   */
+  private void addViewAllLabAdminReads(Group g, User formerPi) {
+    Set<User> labAdmins = g.getLabAdminsWithViewAllPermission();
+    for (User labAdmin : labAdmins) {
+      if (!hasOwnerRead(labAdmin, formerPi)) {
+        createRecordViewPermissionByOwner(labAdmin, TransformerUtils.toSet(formerPi));
+        userDao.save(labAdmin);
+        permissnUtils.notifyUserOrGroupToRefreshCache(labAdmin);
+      }
+    }
+    addMemberFoldersToAdminsLabGroupsFolder(TransformerUtils.toSet(formerPi), labAdmins);
+  }
+
+  private boolean hasOwnerRead(User admin, User owner) {
+    return admin.getAllPermissions(true, false).stream()
+        .map(p -> (ConstraintBasedPermission) p)
+        .filter(
+            p ->
+                PermissionDomain.RECORD.equals(p.getDomain())
+                    && PermissionType.READ.equals(p.getActions().iterator().next()))
+        .map(p -> p.getPropertyConstraints().get("owner"))
+        .filter(Objects::nonNull)
+        .anyMatch(
+            c ->
+                Arrays.stream(c.getValue().split(","))
+                    .anyMatch(name -> name.trim().equals(owner.getUsername())));
+  }
+
+  private boolean isLabAdminExit(RoleInGroup role, UserGroup ug) {
+    return ug.getRoleInGroup().equals(RoleInGroup.RS_LAB_ADMIN)
+        && !RoleInGroup.RS_LAB_ADMIN.equals(role);
   }
 
   private boolean isPiDemotion(RoleInGroup role, UserGroup ug) {

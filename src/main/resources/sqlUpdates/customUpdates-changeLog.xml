@@ -16,5 +16,6 @@
     <include relativeToChangelogFile="true"
       file="rsdev-894-prefix-bcrypt-verification-passwords.xml"/>
     <include relativeToChangelogFile="true" file="rsdev-1664-index-filestore-links.xml"/>
+    <include relativeToChangelogFile="true" file="rsdev-1408-remove-stale-lab-admin-view-all.xml"/>
 
 </databaseChangeLog>
