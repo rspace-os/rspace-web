@@ -17,7 +17,12 @@ const webapp = resolve(__dirname, "../../..");
 /** The tag's script up to its JSP-only ready handler: plain JavaScript. */
 function loadSignatureTagFunctions() {
   const tag = readFileSync(resolve(webapp, "WEB-INF/tags/signature.tag"), "utf8");
-  const script = tag.slice(tag.indexOf("<script>") + "<script>".length, tag.indexOf("$(document).ready("));
+  const scriptTag = /<script\b[^>]*>/.exec(tag);
+  const scriptEnd = tag.indexOf("$(document).ready(", scriptTag?.index ?? 0);
+  if (!scriptTag || scriptTag.index === undefined || scriptEnd === -1) {
+    throw new Error("signature tag script was not found");
+  }
+  const script = tag.slice(scriptTag.index + scriptTag[0].length, scriptEnd);
   runLegacyScript(script);
 }
 
