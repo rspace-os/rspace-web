@@ -8,6 +8,13 @@ import { getGetMyBookingPreferencesSuspenseQueryOptions } from "@/modules/common
 import { validOpeningHours } from "./bookingOpeningHours";
 
 export type BookingDisplayPreferencesDocument = BookingDisplayPreferences;
+/** The fields a display-preference replacement saves. */
+export const displayPreferenceReplacementFieldNames = [
+  "availabilityWindowStart",
+  "availabilityWindowEnd",
+  "timezoneMode",
+  "customTimezone",
+] as const;
 export type ResolvedBookingDisplayPreferences = {
   availabilityWindow: { start: string; end: string; startMinute: number; endMinute: number };
   timeZone: string;
