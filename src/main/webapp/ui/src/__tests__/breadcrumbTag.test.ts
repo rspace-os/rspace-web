@@ -40,12 +40,7 @@ describe("breadcrumb JSP tag", () => {
     const addedElements: Array<{ tagId: unknown; elementId: unknown; displayName: unknown }> = [];
     const refreshedTags: Array<unknown> = [];
     let breadcrumbDataRemoved = false;
-    const document = {};
-
     const jquery = (value: unknown) => {
-      if (value === document) {
-        return { ready: (callback: () => void) => callback() };
-      }
       if (value === "#breadcrumbTag_test") {
         return {
           children: (selector: string) => {
@@ -92,15 +87,16 @@ describe("breadcrumb JSP tag", () => {
       throw new Error(`Unexpected jQuery selector: ${String(value)}`);
     };
 
-    const markup = readFileSync(resolve(__dirname, "../../../WEB-INF/tags/breadcrumb.tag"), "utf8");
-    const scriptStart = markup.indexOf("<script>");
-    const scriptEnd = markup.indexOf("</script>", scriptStart);
-    if (scriptStart === -1 || scriptEnd === -1) throw new Error("breadcrumb tag script was not found");
-    const script = markup.slice(scriptStart + "<script>".length, scriptEnd);
+    const globalScript = readFileSync(resolve(__dirname, "../../../scripts/global.js"), "utf8");
+    const functionStart = globalScript.indexOf("RS.initBreadcrumbTag = function");
+    const functionEnd = globalScript.indexOf("\n};", functionStart);
+    if (functionStart === -1 || functionEnd === -1) {
+      throw new Error("RS.initBreadcrumbTag implementation was not found");
+    }
+    const initBreadcrumbTag = globalScript.slice(functionStart, functionEnd + "\n};".length);
 
-    runInNewContext(script.replaceAll(`\${breadcrumbTagId}`, "test"), {
+    runInNewContext(`${initBreadcrumbTag}\nRS.initBreadcrumbTag("test");`, {
       $: jquery,
-      document,
       RS: {
         msg: (key: string) => {
           expect(key).toBe("legacyjs.core.breadcrumb.home");
