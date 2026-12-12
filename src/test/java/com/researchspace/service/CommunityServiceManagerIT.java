@@ -8,8 +8,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.researchspace.Constants;
 import com.researchspace.core.util.TransformerUtils;
+import com.researchspace.dao.CommunityDao;
 import com.researchspace.model.Community;
 import com.researchspace.model.Group;
+import com.researchspace.model.GroupType;
 import com.researchspace.model.PaginationCriteria;
 import com.researchspace.model.RoleInGroup;
 import com.researchspace.model.User;
@@ -20,14 +22,24 @@ import com.researchspace.model.record.StructuredDocument;
 import com.researchspace.model.system.SystemPropertyValue;
 import com.researchspace.testutils.RealTransactionSpringTestBase;
 import com.researchspace.testutils.TestGroup;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import org.apache.shiro.SecurityUtils;
+import org.apache.shiro.subject.Subject;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.transaction.TransactionStatus;
+import org.springframework.transaction.support.TransactionTemplate;
 
 public class CommunityServiceManagerIT extends RealTransactionSpringTestBase {
 
   private @Autowired SystemPropertyManager sysPropMgr;
+  private @Autowired CommunityDao communityDao;
 
   @BeforeEach
   public void setUp() throws Exception {
@@ -76,6 +88,213 @@ public class CommunityServiceManagerIT extends RealTransactionSpringTestBase {
     assertEquals(initialTotal, getCommunityCount(pgcrit, admin));
     // admin should be available again
     assertThat(userMgr.getAvailableAdminUsers()).contains(admin);
+  }
+
+  @Test
+  public void removeCommunityMovesLabGroupsToDefaultCommunity() throws IllegalAddChildOperation {
+    TestGroup testGroup = createTestGroup(0);
+    User admin = createAndSaveUser(getRandomAlphabeticString("admin"), Constants.ADMIN_ROLE);
+    initUsers(admin);
+    Long groupId = testGroup.getGroup().getId();
+    Long piId = testGroup.getPi().getId();
+    Long communityId =
+        createTestCommunity(TransformerUtils.toSet(testGroup), admin).getCommunity().getId();
+    assertThat(communityMgr.listCommunitiesForUser(piId))
+        .extracting(Community::getId)
+        .containsExactly(communityId);
+
+    logoutAndLoginAsSysAdmin();
+    assertTrue(communityMgr.removeCommunity(communityId).isSucceeded());
+
+    Group grp = grpMgr.getGroupWithCommunities(groupId);
+    assertEquals(Community.DEFAULT_COMMUNITY_ID, grp.getCommunity().getId());
+    assertEquals(Community.DEFAULT_COMMUNITY_ID, grp.getCommunityId());
+    assertThat(
+            communityMgr
+                .getCommunityWithAdminsAndGroups(Community.DEFAULT_COMMUNITY_ID)
+                .getLabGroups())
+        .extracting(Group::getId)
+        .contains(groupId);
+    assertThat(communityMgr.listCommunitiesForUser(piId))
+        .extracting(Community::getId)
+        .containsExactly(Community.DEFAULT_COMMUNITY_ID);
+  }
+
+  @Test
+  public void groupAssignedWhileTheCommunityIsBeingRemovedIsMovedToDefaultCommunity()
+      throws Exception {
+    User admin = createAndSaveUser(getRandomAlphabeticString("admin"), Constants.ADMIN_ROLE);
+    initUsers(admin);
+    Long communityId =
+        createTestCommunity(TransformerUtils.toSet(createTestGroup(0)), admin)
+            .getCommunity()
+            .getId();
+    Long lateGroupId = createTestGroup(0).getGroup().getId();
+
+    // the assignment runs as the community admin and stays uncommitted while the removal starts
+    logoutAndLoginAs(admin);
+    ExecutorService pool = Executors.newSingleThreadExecutor();
+    TransactionStatus assignment = openTransaction();
+    try {
+      communityMgr.addGroupToCommunity(lateGroupId, communityId, admin);
+      Future<Boolean> removal =
+          pool.submit(() -> communityMgr.removeCommunity(communityId).isSucceeded());
+      Thread.sleep(1000);
+      assertFalse(removal.isDone(), "removal should wait for the assignment to commit");
+
+      getTxMger().commit(assignment);
+      assertTrue(removal.get(30, TimeUnit.SECONDS));
+    } finally {
+      if (!assignment.isCompleted()) {
+        getTxMger().rollback(assignment);
+      }
+      pool.shutdownNow();
+    }
+
+    Group lateGroup = grpMgr.getGroupWithCommunities(lateGroupId);
+    assertEquals(Community.DEFAULT_COMMUNITY_ID, lateGroup.getCommunity().getId());
+    assertEquals(Community.DEFAULT_COMMUNITY_ID, lateGroup.getCommunityId());
+  }
+
+  @Test
+  public void overlappingTransactionsThatCreateAndMoveGroupsBothCommit() throws Exception {
+    User firstPi = createAndSaveUser(getRandomAlphabeticString("pi"), Constants.PI_ROLE);
+    User secondPi = createAndSaveUser(getRandomAlphabeticString("pi"), Constants.PI_ROLE);
+    User admin = createAndSaveUser(getRandomAlphabeticString("admin"), Constants.ADMIN_ROLE);
+    initUsers(firstPi, secondPi, admin);
+    Long firstCommunityId = createAndSaveCommunity(admin, getRandomAlphabeticString("c")).getId();
+    Long secondCommunityId = createAndSaveCommunity(admin, getRandomAlphabeticString("c")).getId();
+    User sysadmin = logoutAndLoginAsSysAdmin();
+    Subject shiroSubject = SecurityUtils.getSubject();
+
+    // As an XML import does: each transaction creates a group, flushes, then moves it. The first
+    // waits briefly for the second creation, which blocks on the first's lock once it is fixed.
+    CountDownLatch firstCreated = new CountDownLatch(1);
+    CountDownLatch secondCreated = new CountDownLatch(1);
+    ExecutorService pool = Executors.newFixedThreadPool(2);
+    try {
+      Future<Long> first =
+          pool.submit(
+              shiroSubject.associateWith(
+                  () ->
+                      createGroupAndMove(
+                          firstPi,
+                          firstCommunityId,
+                          sysadmin,
+                          () -> {
+                            firstCreated.countDown();
+                            awaitQuietly(secondCreated, 5);
+                          })));
+      assertTrue(firstCreated.await(30, TimeUnit.SECONDS));
+      Future<Long> second =
+          pool.submit(
+              shiroSubject.associateWith(
+                  () ->
+                      createGroupAndMove(
+                          secondPi, secondCommunityId, sysadmin, secondCreated::countDown)));
+
+      assertEquals(
+          firstCommunityId, grpMgr.getGroup(first.get(60, TimeUnit.SECONDS)).getCommunityId());
+      assertEquals(
+          secondCommunityId, grpMgr.getGroup(second.get(60, TimeUnit.SECONDS)).getCommunityId());
+    } finally {
+      pool.shutdownNow();
+    }
+  }
+
+  @Test
+  public void projectGroupCreationDoesNotWaitForTheCommunityMembershipLock() throws Exception {
+    User pi = createAndSaveUser(getRandomAlphabeticString("pi"), Constants.PI_ROLE);
+    initUsers(pi);
+
+    // as a long XML import does, a transaction holds the membership lock until it commits
+    ExecutorService pool = Executors.newSingleThreadExecutor();
+    TransactionStatus holder = openTransaction();
+    try {
+      communityDao.lockMembershipChanges();
+      Future<Long> creation =
+          pool.submit(
+              () ->
+                  new TransactionTemplate(getTxMger())
+                      .execute(
+                          tx -> {
+                            Group grp = new Group(getRandomAlphabeticString("prj"), pi);
+                            grp.setDisplayName(grp.getUniqueName());
+                            grp.setGroupType(GroupType.PROJECT_GROUP);
+                            return grpMgr.saveGroup(grp, pi).getId();
+                          }));
+      assertTrue(creation.get(10, TimeUnit.SECONDS) > 0);
+    } finally {
+      getTxMger().rollback(holder);
+      pool.shutdownNow();
+    }
+  }
+
+  private Long createGroupAndMove(User pi, Long communityId, User subject, Runnable afterCreate) {
+    return new TransactionTemplate(getTxMger())
+        .execute(
+            tx -> {
+              Group grp = new Group(getRandomAlphabeticString("grp"), pi);
+              grp.setDisplayName(grp.getUniqueName());
+              grp = grpMgr.saveGroup(grp, pi);
+              sessionFactory.getCurrentSession().flush();
+              afterCreate.run();
+              communityMgr.addGroupToCommunity(grp.getId(), communityId, subject);
+              return grp.getId();
+            });
+  }
+
+  @Test
+  public void communityListReadBeforeTheRemovalCommitsIsNotCachedAfterIt() throws Exception {
+    TestGroup testGroup = createTestGroup(0);
+    User admin = createAndSaveUser(getRandomAlphabeticString("admin"), Constants.ADMIN_ROLE);
+    initUsers(admin);
+    Long piId = testGroup.getPi().getId();
+    Long communityId =
+        createTestCommunity(TransformerUtils.toSet(testGroup), admin).getCommunity().getId();
+
+    CountDownLatch removed = new CountDownLatch(1);
+    CountDownLatch release = new CountDownLatch(1);
+    ExecutorService pool = Executors.newSingleThreadExecutor();
+    try {
+      Future<?> removal =
+          pool.submit(
+              () ->
+                  new TransactionTemplate(getTxMger())
+                      .executeWithoutResult(
+                          tx -> {
+                            communityMgr.removeCommunity(communityId);
+                            removed.countDown();
+                            awaitQuietly(release);
+                          }));
+      assertTrue(removed.await(30, TimeUnit.SECONDS));
+      // reads the committed membership, which still has the community, and caches it
+      assertThat(communityMgr.listCommunitiesForUser(piId))
+          .extracting(Community::getId)
+          .containsExactly(communityId);
+
+      release.countDown();
+      removal.get(30, TimeUnit.SECONDS);
+    } finally {
+      release.countDown();
+      pool.shutdownNow();
+    }
+
+    assertThat(communityMgr.listCommunitiesForUser(piId))
+        .extracting(Community::getId)
+        .containsExactly(Community.DEFAULT_COMMUNITY_ID);
+  }
+
+  private static void awaitQuietly(CountDownLatch latch) {
+    awaitQuietly(latch, 30);
+  }
+
+  private static void awaitQuietly(CountDownLatch latch, int seconds) {
+    try {
+      latch.await(seconds, TimeUnit.SECONDS);
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+    }
   }
 
   private void setASystemPropertyForCommunity(Community community, User subject) {
