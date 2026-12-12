@@ -1,3 +1,4 @@
+import { clamp } from "es-toolkit";
 import * as React from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
@@ -78,7 +79,7 @@ export function TimelineWindowEditor({
   const instantAt = (minute: number) => dayMinuteToZonedTime(date, timezone, minute).toInstant().toString();
   const pointerMinute = (clientX: number) => {
     const bounds = canvas.getBoundingClientRect();
-    return Math.min(dayMinutes, Math.max(0, ((clientX - bounds.left) / bounds.width) * dayMinutes));
+    return clamp(((clientX - bounds.left) / bounds.width) * dayMinutes, 0, dayMinutes);
   };
   const adjustedAt = (clientX: number): TimelineRange => {
     const active = interaction.current;
