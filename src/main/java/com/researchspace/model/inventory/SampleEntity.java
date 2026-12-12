@@ -317,6 +317,7 @@ public abstract class SampleEntity extends InventoryRecord
    */
   @OneToMany(mappedBy = "sample", cascade = CascadeType.ALL, orphanRemoval = true)
   @OrderBy(value = "columnIndex")
+  @BatchSize(size = 20)
   protected List<InventoryEntityField> getFields() {
     return fields;
   }
@@ -515,13 +516,16 @@ public abstract class SampleEntity extends InventoryRecord
   @OneToMany(mappedBy = "sample", cascade = CascadeType.ALL, orphanRemoval = true)
   @OrderBy(value = "id")
   @Override
+  @BatchSize(size = 20)
   protected List<ExtraField> getExtraFields() {
     return extraFields;
   }
 
   protected void setExtraFields(List<ExtraField> extraFields) {
     this.extraFields = extraFields;
-    refreshActiveExtraFields();
+    // Unlike Container, SubSample and InstrumentEntity, don't refresh here: that would load the bag
+    // per sample during hydration, before all samples are available for batch fetching.
+    clearActiveExtraFieldsCache();
   }
 
   /**
