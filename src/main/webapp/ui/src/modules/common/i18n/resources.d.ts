@@ -1040,6 +1040,7 @@ export default interface Resources {
     "helpDocs": {
       "chatWithUs": "Chat with us",
       "documentation": "RSpace Documentation",
+      "emailSupport": "Email support@researchspace.com",
       "openHelp": "Open Help",
       "rspaceAlt": "RSpace",
       "searchPlaceholder": "Type to search for articles...",
