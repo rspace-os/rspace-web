@@ -90,13 +90,7 @@ export default function InventoryInfoDialog(props: InventoryInfoDialogProps): Re
   if (!props.open) return null;
   const baseGlobalId = props.globalId.replace(/v\d+$/, "");
   return (
-    <Dialog
-      open={props.open}
-      onClose={props.onClose}
-      aria-label={t("fields.link.infoDialog.label", { globalId: props.globalId })}
-      fullWidth
-      maxWidth="sm"
-    >
+    <Dialog open={props.open} onClose={props.onClose} fullWidth maxWidth="sm">
       <DialogTitle>{props.globalId}</DialogTitle>
       <DialogContent>
         {state.state === "loading" && <Skeleton variant="rectangular" width="100%" height={240} />}

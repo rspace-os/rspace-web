@@ -139,13 +139,7 @@ export default function ElnRecordInfoDialog(props: ElnRecordInfoDialogProps): Re
   const openVersionPin = supportsVersionPin(props.globalId) ? (props.versionPin ?? null) : null;
 
   return (
-    <Dialog
-      open={props.open}
-      onClose={props.onClose}
-      aria-label={t("fields.link.infoDialog.label", { globalId: props.globalId })}
-      fullWidth
-      maxWidth="md"
-    >
+    <Dialog open={props.open} onClose={props.onClose} fullWidth maxWidth="md">
       <DialogTitle>
         <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
           {iconData && <RecordTypeIcon record={iconData} aria-hidden />}

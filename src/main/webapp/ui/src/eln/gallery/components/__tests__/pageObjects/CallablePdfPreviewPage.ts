@@ -55,7 +55,7 @@ export class CallablePdfPreviewPage {
   // ── Dialog elements ───────────────────────────────────────────────────────
 
   get dialog(): Locator {
-    return page.getByRole("dialog");
+    return page.getByRole("dialog", { name: "PDF Preview" });
   }
 
   get pdfDocument(): Locator {
