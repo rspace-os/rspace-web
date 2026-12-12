@@ -51,4 +51,38 @@ test.describe("Notifications", () => {
     await colleagueSession.notifications.open();
     await expect(colleagueSession.notifications.emptyState).toBeVisible();
   });
+
+  test("As a document owner, I am notified when a colleague I shared it with individually edits it", async ({
+    apiContext,
+    clientSysadmin,
+    flowMessagingSession,
+  }) => {
+    const pi = await createDynamicUser(clientSysadmin, "ROLE_PI", "e2eNotifPi");
+    const owner = await createDynamicUser(clientSysadmin, "ROLE_USER", "e2eNotifOwner");
+    const sharee = await createDynamicUser(clientSysadmin, "ROLE_USER", "e2eNotifSharee");
+    await clientSysadmin.createGroup({
+      displayName: uniqueName("e2eNotifGroup"),
+      type: "LAB_GROUP",
+      users: [
+        { username: pi.username, roleInGroup: "PI" },
+        { username: owner.username, roleInGroup: "DEFAULT" },
+        { username: sharee.username, roleInGroup: "DEFAULT" },
+      ],
+    });
+    const docName = uniqueName("e2eNotifEditDoc");
+    const doc = await new DocumentsClient(apiContext, owner.apiKey).create({ name: docName });
+    await new ShareClient(apiContext, owner.apiKey).shareWithUser([doc.id], sharee.id, "EDIT");
+
+    const shareeSession = await flowMessagingSession(sharee.username, DYNAMIC_USER_PASSWORD);
+    const document = await shareeSession.workspace.openDocument(doc.id);
+    const field = await document.editField("", 0);
+    await field.typeAtEnd("Edited by the sharee");
+    await field.saveAndFinishEditing();
+
+    const ownerSession = await flowMessagingSession(owner.username, DYNAMIC_USER_PASSWORD);
+    await ownerSession.notifications.waitForBadgeCountInUI(1);
+    await expect.poll(() => ownerSession.notifications.getBadgeCount()).toBe(1);
+    await ownerSession.notifications.open();
+    await expect(ownerSession.notifications.row(`${docName} edited by ${sharee.username}`)).toBeVisible();
+  });
 });
