@@ -83,11 +83,14 @@ export type DmpImportTarget = { source: DmpSource } | { source: "dsw"; connectio
 
 export function DmpImportMenuSection({ onSelect }: { onSelect: (target: DmpImportTarget) => void }): React.ReactNode {
   const { allIntegrations } = useIntegrationsEndpoint();
-  const { data: integrationStates } = useQuery({
+  const { data, isFetchedAfterMount, isError } = useQuery({
     queryKey: ["integration", "allIntegrations"],
     queryFn: () => allIntegrations(),
     staleTime: 60_000,
+    refetchOnMount: "always",
   });
+  // Offer only what this opening's refresh confirmed: the cache can list a provider since disabled.
+  const integrationStates = isFetchedAfterMount && !isError ? data : undefined;
   const { trackEvent } = React.useContext(AnalyticsContext);
   const { t } = useTranslation(["gallery", "apps"]);
   const enabledSources = DMP_SOURCES.filter(({ integration }) => integrationStates?.[integration].mode === "ENABLED");
