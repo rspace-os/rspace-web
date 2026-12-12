@@ -5,6 +5,7 @@ import com.researchspace.model.Community;
 import com.researchspace.model.PaginationCriteria;
 import com.researchspace.model.User;
 import java.util.List;
+import java.util.Set;
 
 /** DAO methods for querying communities */
 public interface CommunityDao extends GenericDao<Community, Long> {
@@ -44,6 +45,15 @@ public interface CommunityDao extends GenericDao<Community, Long> {
    * @return list of communities
    */
   List<Community> listCommunitiesForUser(Long userId);
+
+  /**
+   * Ids of the communities a user belongs to through a lab group or administers, excluding the
+   * default community. Loads no entities.
+   *
+   * @param userId the user's id
+   * @return a possibly empty but non-null set of community ids
+   */
+  Set<Long> getNonDefaultCommunityIdsForUser(Long userId);
 
   /**
    * Returns a community with pre-loaded groups
