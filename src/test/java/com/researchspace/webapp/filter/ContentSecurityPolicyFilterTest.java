@@ -134,8 +134,7 @@ class ContentSecurityPolicyFilterTest {
     ContentSecurityPolicyFilter filter = filter("report-only", "");
 
     String mathJaxPolicy =
-        policyFor(
-            filter, "/rspace/scripts/externalTinymcePlugins/mathjax/dialog.html", "/rspace");
+        policyFor(filter, "/rspace/scripts/externalTinymcePlugins/mathjax/dialog.html", "/rspace");
 
     assertThat(mathJaxPolicy)
         .contains("https://cdnjs.cloudflare.com")
