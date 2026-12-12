@@ -10,7 +10,8 @@ import { sortRuleFromToken } from "./sortRuleFromToken";
 type SerializedDate = { readonly $date: string };
 
 const columnSelectorsSchema = v.pipe(v.string(), v.parseJson(), v.object({ fields: v.array(v.unknown()) }));
-const columnsSchema = v.pipe(v.string(), v.parseJson(), v.object({ fields: v.array(v.string()) }));
+/** A serialized column selection: a JSON object whose `fields` lists the visible column names. */
+export const columnsSchema = v.pipe(v.string(), v.parseJson(), v.object({ fields: v.array(v.string()) }));
 
 function serializeValue(value: FilterValue): unknown {
   if (value instanceof Temporal.Instant) return { $date: instantToWire(value) } satisfies SerializedDate;

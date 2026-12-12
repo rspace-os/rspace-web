@@ -1,6 +1,7 @@
 import { createContext, useCallback, useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { type CheckOptions, isFocusable, tabbable } from "tabbable";
+import { isFocusable, tabbable } from "tabbable";
+import { tabbableOptions } from "@/modules/common/focus/tabbableOptions";
 import type { TableListAlertsStore, TableListAlertsView } from "@/modules/common/stores/tableListAlertsStore";
 import type { TableListControlPanel } from "../components/TableListToolbar";
 
@@ -48,14 +49,6 @@ function focusIsLost(): boolean {
   return document.activeElement === null || document.activeElement === document.body;
 }
 
-/**
- * The table and card presentations both render, one hidden by CSS, so only shown controls count. Without a layout
- * engine (jsdom) nothing has client rects, so every candidate counts as shown and the first in DOM order stands in.
- */
-function checkOptions(): CheckOptions {
-  return { displayCheck: document.body.getClientRects().length === 0 ? "none" : "full" };
-}
-
 /** Matches in this table, leaving out those of a table nested inside it. */
 function ownElements(root: Element, selector: string): HTMLElement[] {
   return [...root.querySelectorAll<HTMLElement>(selector)].filter(
@@ -65,7 +58,7 @@ function ownElements(root: Element, selector: string): HTMLElement[] {
 
 /** The first shown control in a row's actions, leaving out those of a table nested in the actions. */
 function rowTarget(root: Element, rowId: string): HTMLElement | SVGElement | undefined {
-  const options = checkOptions();
+  const options = tabbableOptions();
   return (
     ownElements(root, "[data-table-list-row-actions]")
       // Compared, not put in a selector, so ids with quotes or backslashes still match.
@@ -76,7 +69,7 @@ function rowTarget(root: Element, rowId: string): HTMLElement | SVGElement | und
 }
 
 function firstShown(root: Element, selector: string): HTMLElement | undefined {
-  const options = checkOptions();
+  const options = tabbableOptions();
   return ownElements(root, selector).find((element) => isFocusable(element, options));
 }
 
@@ -331,7 +324,7 @@ export function useTableListFocus(
       const root = state.attachment?.root;
       if (!root) return;
       // Compared, not put in a selector, as row ids are.
-      const options = checkOptions();
+      const options = tabbableOptions();
       ownElements(root, "[data-table-list-panel-trigger]")
         .find((element) => element.dataset.tableListPanelTrigger === panel && isFocusable(element, options))
         ?.focus();

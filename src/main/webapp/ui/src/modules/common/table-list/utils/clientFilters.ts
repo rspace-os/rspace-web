@@ -1,5 +1,5 @@
 import { Temporal } from "@js-temporal/polyfill";
-import { escapeRegExp, isNil, isNotNil } from "es-toolkit";
+import { escapeRegExp, isNil, isNotNil, memoize } from "es-toolkit";
 import type { SearchSelector } from "@/modules/common/collection/config";
 import { parseInstant } from "@/modules/common/time/instant";
 import { valueBehaviourOf } from "../fieldValueBehaviour";
@@ -13,16 +13,7 @@ function comparable(value: unknown, dateTime = false): string | number | boolean
   return String(value ?? "");
 }
 
-const collators = new Map<string | undefined, Intl.Collator>();
-
-function collatorFor(language: string | undefined): Intl.Collator {
-  let collator = collators.get(language);
-  if (!collator) {
-    collator = new Intl.Collator(language, { sensitivity: "accent" });
-    collators.set(language, collator);
-  }
-  return collator;
-}
+const collatorFor = memoize((language: string | undefined) => new Intl.Collator(language, { sensitivity: "accent" }));
 
 function equal(left: unknown, right: unknown, language: string | undefined, dateTime = false): boolean {
   return !dateTime && typeof left === "string" && typeof right === "string"
