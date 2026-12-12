@@ -77,6 +77,10 @@ function ImageField({
   const closePreview = () => {
     setLink(null);
   };
+  // The zoomed URL may be released once the field shows another image, so the zoom closes with it.
+  useEffect(() => {
+    setLink((open) => (open && open !== imageAsObjectURL ? null : open));
+  }, [imageAsObjectURL]);
   const storeNewImage = (imageData: ImageData) => {
     setEditorFile(imageData.file);
     storeImage(imageData);

@@ -601,7 +601,7 @@ export default class SampleModel
 
   // biome-ignore lint/complexity/noBannedTypes: initial biome migration
   async sampleCreationParams(includeContentForFields: Set<Id>): Promise<{}> {
-    const newBase64Image = await fullImageAsBase64(await this.currentFullImage());
+    const newBase64Image = await this.withFullImage(fullImageAsBase64);
     /*
      * Note that not all data is copied over. This is intentional.
      * Tags in particular are not copied over because a highly specific tag on

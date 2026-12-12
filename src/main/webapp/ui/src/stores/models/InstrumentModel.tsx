@@ -14,7 +14,7 @@ import type { Field } from "../definitions/Field";
 import type { HasLocationEditableFields, HasLocationUneditableFields } from "../definitions/HasLocation";
 import type { IdentifierAttrs } from "../definitions/Identifier";
 import type { Instrument } from "../definitions/Instrument";
-import type { Action, CreateOption, FullImage, RecordType } from "../definitions/InventoryRecord";
+import type { Action, CreateOption, RecordType } from "../definitions/InventoryRecord";
 import type { PersonAttrs } from "../definitions/Person";
 import type { RecordDetails } from "../definitions/Record";
 import type { CoreFetcherArgs } from "../definitions/Search";
@@ -354,63 +354,67 @@ export default class InstrumentModel
   }
 
   async setTemplate(template: InstrumentTemplateModel | null): Promise<void> {
+    if (!template) {
+      this.setAttributes({ template: null, templateId: null, templateVersion: null, fields: [] });
+      return;
+    }
     // A draft discarded, or an edit ended, while the template loads keeps none of it.
     const isDraft = this.state === "edit" || this.state === "create";
     const stillCurrent = this.uploadGuard();
-    let templateImage: FullImage | null = null;
-    if (template) {
-      await template.fetchAdditionalInfo();
-      // Before any change, so a template whose image fails leaves this instrument as it was.
-      templateImage = await template.currentFullImage();
-      if (isDraft && !stillCurrent()) return;
-    }
-
-    this.setAttributes({
-      template,
-      templateId: template?.id ?? null,
-      templateVersion: template?.version ?? null,
-    });
-
-    if (!template) {
-      this.setAttributes({ fields: [] });
-      return;
-    }
-
-    if (!this.id) {
-      this.overrideFields(template.fields);
-      this.blankLandingPageField();
-      const userAddedFields = this.extraFields.filter((ef) => !ef.fromTemplate);
-      const templateFields = template.extraFields
-        .filter((ef) => !ef.deleteFieldRequest)
-        .map((ef) => {
-          const field = new ExtraFieldModel(
-            {
-              id: null,
-              globalId: null,
-              parentGlobalId: null,
-              name: ef.name,
-              type: ef.type.toLowerCase() as "text" | "number" | "link",
-              content: ef.content ?? "",
-              lastModified: null,
-              newFieldRequest: true,
-            },
-            this,
-          );
-          field.fromTemplate = true;
-          return field;
+    await template.fetchAdditionalInfo();
+    /*
+     * Nothing changes until the template's image is known, so a template whose
+     * image fails leaves this instrument as it was. The image stays valid while
+     * the callback runs.
+     */
+    await template.withFullImage(async (templateImage) =>
+      runInAction(() => {
+        if (isDraft && !stillCurrent()) return;
+        this.setAttributes({
+          template,
+          templateId: template.id ?? null,
+          templateVersion: template.version ?? null,
         });
-      this.setAttributes({ extraFields: [...userAddedFields, ...templateFields] });
-      if (!this.name) this.setAttributes({ name: template.name });
-      if (!this.description) this.setAttributes({ description: template.description });
-      this.setAttributes({
-        tags: [...template.tags],
-        ...(templateImage?.kind === "upload"
-          ? { image: templateImage.dataUrl, newBase64Image: templateImage.dataUrl }
-          : templateImage?.kind === "image"
-            ? { image: templateImage.blobUrl, newBase64Image: template.newBase64Image }
-            : { image: null, newBase64Image: null }),
-      });
-    }
+        if (this.id) return;
+
+        this.overrideFields(template.fields);
+        this.blankLandingPageField();
+        const userAddedFields = this.extraFields.filter((ef) => !ef.fromTemplate);
+        const templateFields = template.extraFields
+          .filter((ef) => !ef.deleteFieldRequest)
+          .map((ef) => {
+            const field = new ExtraFieldModel(
+              {
+                id: null,
+                globalId: null,
+                parentGlobalId: null,
+                name: ef.name,
+                type: ef.type.toLowerCase() as "text" | "number" | "link",
+                content: ef.content ?? "",
+                lastModified: null,
+                newFieldRequest: true,
+              },
+              this,
+            );
+            field.fromTemplate = true;
+            return field;
+          });
+        this.setAttributes({ extraFields: [...userAddedFields, ...templateFields] });
+        if (!this.name) this.setAttributes({ name: template.name });
+        if (!this.description) this.setAttributes({ description: template.description });
+        this.setAttributes({
+          tags: [...template.tags],
+          ...(templateImage.kind === "upload"
+            ? { image: templateImage.dataUrl, newBase64Image: templateImage.dataUrl }
+            : templateImage.kind === "image"
+              ? { image: templateImage.blobUrl, newBase64Image: template.newBase64Image }
+              : { image: null, newBase64Image: null }),
+        });
+        // Unsaved, this instrument keeps the shared blob from being evicted until it is saved or discarded.
+        if (templateImage.kind === "image")
+          getRootStore().imageStore.attachBlobUrl(templateImage.blobUrl, this, "image");
+      }),
+    );
   }
 
   get fieldValues(): InstrumentEditableFields & InstrumentUneditableFields {
