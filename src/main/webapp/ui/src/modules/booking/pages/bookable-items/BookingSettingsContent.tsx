@@ -1,5 +1,6 @@
 import { Form, isDirty, reset, useForm } from "@formisch/react";
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
+import { isEqual, pick } from "es-toolkit";
 import { SaveIcon } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -7,11 +8,13 @@ import * as v from "valibot";
 import { SchedulingSettingsFields } from "@/modules/booking/configuration/SchedulingSettingsFields";
 import { bookingAdminSettingsQuery, saveBookingSettings } from "@/modules/booking/configuration/schedulingSettingsApi";
 import {
+  type BookingAdminSettings,
   type SchedulingSettings,
   SchedulingSettingsSchema,
 } from "@/modules/booking/configuration/schedulingSettingsSchema";
 import {
   browserTimeZone,
+  displayPreferenceReplacementFieldNames,
   hasValidAvailabilityWindow,
   hasValidCustomTimezone,
 } from "@/modules/booking/domain/bookingDisplayPreferences";
@@ -30,6 +33,10 @@ import { Separator } from "@/modules/common/ui/separator";
 import { Heading } from "@/modules/common/ui/typography";
 import { BookingDisplaySettingsFields } from "../preferences/BookingDisplaySettingsFields";
 
+function displayInput(settings: BookingAdminSettings): BookingDisplayPreferencesReplacement {
+  return pick(settings, displayPreferenceReplacementFieldNames);
+}
+
 export function BookingSettingsContent() {
   const { t } = useTranslation("booking");
 
@@ -37,12 +44,7 @@ export function BookingSettingsContent() {
   const loadedSettings = useSuspenseQuery(bookingAdminSettingsQuery()).data;
   const [settings, setSettings] = useState(loadedSettings);
   const [editorVersion, setEditorVersion] = useState(0);
-  const [displaySettings, setDisplaySettings] = useState<BookingDisplayPreferencesReplacement>({
-    availabilityWindowStart: settings.availabilityWindowStart,
-    availabilityWindowEnd: settings.availabilityWindowEnd,
-    timezoneMode: settings.timezoneMode,
-    customTimezone: settings.customTimezone,
-  });
+  const [displaySettings, setDisplaySettings] = useState(() => displayInput(settings));
   const form = useForm({ schema: SchedulingSettingsSchema, initialInput: settings });
   const mutation = useMutation({
     mutationFn: (input: SchedulingSettings) =>
@@ -59,12 +61,7 @@ export function BookingSettingsContent() {
       await invalidateGetBookingSettings(queryClient);
       reset(form, { initialInput: saved });
       setEditorVersion((version) => version + 1);
-      setDisplaySettings({
-        availabilityWindowStart: saved.availabilityWindowStart,
-        availabilityWindowEnd: saved.availabilityWindowEnd,
-        timezoneMode: saved.timezoneMode,
-        customTimezone: saved.customTimezone,
-      });
+      setDisplaySettings(displayInput(saved));
       await invalidateGetMyBookingPreferences(queryClient);
     },
   });
@@ -73,15 +70,7 @@ export function BookingSettingsContent() {
     v.safeParse(BookingDisplayPreferencesReplacementSchema, displaySettings).success &&
     hasValidAvailabilityWindow(preferenceValues) &&
     hasValidCustomTimezone(preferenceValues);
-  const dirty =
-    isDirty(form) ||
-    JSON.stringify(displaySettings) !==
-      JSON.stringify({
-        availabilityWindowStart: settings.availabilityWindowStart,
-        availabilityWindowEnd: settings.availabilityWindowEnd,
-        timezoneMode: settings.timezoneMode,
-        customTimezone: settings.customTimezone,
-      });
+  const dirty = isDirty(form) || !isEqual(displaySettings, displayInput(settings));
 
   return (
     <main className="p-4 sm:p-8">
