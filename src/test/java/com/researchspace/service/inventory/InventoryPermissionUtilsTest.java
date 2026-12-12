@@ -929,4 +929,15 @@ public class InventoryPermissionUtilsTest extends SpringTransactionalTest {
     assertThat(view.getPermittedActions()).isEmpty();
     assertTrue(view.isClearedForPublicView());
   }
+
+  @Test
+  public void workbenchIsNeverTransferable() {
+    Container workbench =
+        containerApiMgr.getContainerById(containerApiMgr.getWorkbenchIdForUser(testUser), testUser);
+    assertFalse(invPermissionUtils.canUserTransferInventoryRecord(workbench, testUser));
+
+    Container container =
+        containerApiMgr.getContainerById(createBasicContainerForUser(testUser).getId(), testUser);
+    assertTrue(invPermissionUtils.canUserTransferInventoryRecord(container, testUser));
+  }
 }

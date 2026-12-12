@@ -8,7 +8,9 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.researchspace.api.v1.controller.InventoryBulkOperationsApiController.InventoryBulkOperationConfig;
 import com.researchspace.api.v1.model.ApiContainer;
+import com.researchspace.api.v1.model.ApiInventoryBulkOperationPost.BulkApiOperationType;
 import com.researchspace.api.v1.model.ApiInventoryEntityField;
 import com.researchspace.api.v1.model.ApiInventoryEntityField.ApiInventoryFieldDef;
 import com.researchspace.api.v1.model.ApiSample;
@@ -16,6 +18,7 @@ import com.researchspace.api.v1.model.ApiSampleTemplate;
 import com.researchspace.api.v1.model.ApiSampleWithFullSubSamples;
 import com.researchspace.api.v1.model.ApiSubSample;
 import com.researchspace.api.v1.model.ApiSubSampleInfo;
+import com.researchspace.api.v1.model.ApiUser;
 import com.researchspace.core.testutil.CoreTestUtils;
 import com.researchspace.model.User;
 import com.researchspace.model.inventory.Container.ContainerType;
@@ -23,10 +26,19 @@ import com.researchspace.model.inventory.SampleEntity;
 import com.researchspace.model.inventory.SubSample;
 import com.researchspace.testutils.RealTransactionSpringTestBase;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicLong;
 import org.hibernate.LazyInitializationException;
 import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.test.util.AopTestUtils;
+import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionTemplate;
 
 public class SamplesApiManagerIT extends RealTransactionSpringTestBase {
+
+  private @Autowired InventoryBulkOperationApiManager bulkOperationApiMgr;
 
   @Test
   public void sampleDetailsIncludeSubSampleParent() throws Exception {
@@ -160,5 +172,51 @@ public class SamplesApiManagerIT extends RealTransactionSpringTestBase {
     ApiSampleTemplate fifthVersion =
         sampleApiMgr.getApiSampleTemplateVersion(createdTemplate.getId(), 5L, testUser);
     assertNull(fifthVersion);
+  }
+
+  @Test
+  public void bulkTransferMovesASubSampleAddedWhileItChecksPermissions() throws Exception {
+    User owner = createAndSaveUser(CoreTestUtils.getRandomName(10));
+    User newOwner = createAndSaveUser(CoreTestUtils.getRandomName(10));
+    setUpUserWithInitialisedContent(owner);
+    setUpUserWithInitialisedContent(newOwner);
+    ApiSampleWithFullSubSamples sample = createBasicSampleForUser(owner);
+    Long firstSubSampleId = sample.getSubSamples().get(0).getId();
+    TransactionTemplate concurrent = new TransactionTemplate(getTxMger());
+    concurrent.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+    AtomicLong addedId = new AtomicLong();
+
+    // the permission precheck reads the sample before the transfer locks it; a subsample is
+    // committed in between
+    InventoryBulkOperationApiManager target = AopTestUtils.getTargetObject(bulkOperationApiMgr);
+    InventoryPermissionUtils permissions =
+        (InventoryPermissionUtils) ReflectionTestUtils.getField(target, "invPermissions");
+    InventoryPermissionUtils racing = Mockito.spy(permissions);
+    Mockito.doAnswer(
+            call -> {
+              if (addedId.get() == 0) {
+                addedId.set(
+                    concurrent.execute(
+                        t -> subSampleApiMgr.duplicate(firstSubSampleId, owner).getId()));
+              }
+              return call.callRealMethod();
+            })
+        .when(racing)
+        .canUserTransferInventoryRecord(Mockito.any(), Mockito.any());
+    ReflectionTestUtils.setField(target, "invPermissions", racing);
+    try {
+      ApiSampleWithFullSubSamples toNewOwner = new ApiSampleWithFullSubSamples();
+      toNewOwner.setId(sample.getId());
+      toNewOwner.setOwner(new ApiUser(newOwner));
+      bulkOperationApiMgr.runBulkOperation(
+          new InventoryBulkOperationConfig(
+              BulkApiOperationType.CHANGE_OWNER, List.of(toNewOwner), true, owner));
+    } finally {
+      ReflectionTestUtils.setField(target, "invPermissions", permissions);
+    }
+
+    assertEquals(
+        containerApiMgr.getWorkbenchIdForUser(newOwner),
+        subSampleApiMgr.getApiSubSampleById(addedId.get(), newOwner).getParentContainer().getId());
   }
 }
