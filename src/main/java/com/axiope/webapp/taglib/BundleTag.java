@@ -2,6 +2,7 @@ package com.axiope.webapp.taglib;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.researchspace.webapp.filter.LocaleFilter;
 import jakarta.servlet.ServletContext;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.jsp.JspException;
@@ -38,10 +39,20 @@ public class BundleTag extends TagSupport {
       BundleTag.class.getName() + ".REQUEST_MANIFEST_CACHE";
   static final String RENDERED_ASSETS_ATTR = BundleTag.class.getName() + ".RENDERED_ASSETS";
   static final String REACT_PREAMBLE_DEDUPE_KEY = "script:module:inline:react-refresh-preamble";
+  static final String TRANSLATION_SOURCE_PREFIX = "src/modules/common/i18n/locales/";
+  static final String FALLBACK_LOCALE = "en-US";
+  static final String DEFAULT_NAMESPACE = "common";
 
   private static final ObjectMapper objectMapper = new ObjectMapper();
 
   private String bundle;
+
+  /**
+   * Comma-separated i18next namespaces that the bundle suspends on before its first render. Their
+   * catalog chunks are preloaded for the request's locale and the {@value #FALLBACK_LOCALE}
+   * fallback, together with {@value #DEFAULT_NAMESPACE}.
+   */
+  private String namespaces;
 
   @Override
   public int doStartTag() throws JspException {
@@ -63,7 +74,8 @@ public class BundleTag extends TagSupport {
     ChunkManifest manifest = getManifestCache();
     ChunkManifest.BundleAssets assets = manifest.getBundleAssets(bundle);
     if (assets == null) {
-      assets = refreshManifestCache().getBundleAssets(bundle);
+      manifest = refreshManifestCache();
+      assets = manifest.getBundleAssets(bundle);
     }
 
     if (assets == null) {
@@ -82,9 +94,49 @@ public class BundleTag extends TagSupport {
       renderLinkTag("modulepreload", preloadUrl);
     }
 
+    for (String translationUrl : translationPreloads(manifest)) {
+      renderLinkTag("modulepreload", translationUrl);
+    }
+
     for (String scriptUrl : assets.getScripts()) {
       renderScriptTag(scriptUrl);
     }
+  }
+
+  List<String> translationPreloads(ChunkManifest manifest) {
+    if (StringUtils.isBlank(namespaces)) {
+      return Collections.emptyList();
+    }
+
+    Set<String> namespaceNames = new LinkedHashSet<>();
+    namespaceNames.add(DEFAULT_NAMESPACE);
+    for (String namespace : StringUtils.split(namespaces, ',')) {
+      if (StringUtils.isNotBlank(namespace)) {
+        namespaceNames.add(namespace.trim());
+      }
+    }
+
+    Set<String> locales = new LinkedHashSet<>();
+    locales.add(resolvedLocaleTag());
+    locales.add(FALLBACK_LOCALE);
+
+    List<String> urls = new ArrayList<>();
+    for (String locale : locales) {
+      for (String namespace : namespaceNames) {
+        String url = manifest.getTranslationChunk(locale, namespace);
+        if (url != null) {
+          urls.add(url);
+        }
+      }
+    }
+    return urls;
+  }
+
+  /** The locale the page's {@code <html lang>} declares, which i18next reads as its language. */
+  String resolvedLocaleTag() {
+    Object localeTag =
+        getRequest().getAttribute(LocaleFilter.RESOLVED_LOCALE_TAG_REQUEST_ATTRIBUTE);
+    return localeTag instanceof String tag && StringUtils.isNotBlank(tag) ? tag : FALLBACK_LOCALE;
   }
 
   void renderHmrBundle() throws JspException {
@@ -316,18 +368,23 @@ public class BundleTag extends TagSupport {
   static final class ChunkManifest {
     private final Map<String, BundleAssets> bundles;
 
-    private ChunkManifest(Map<String, BundleAssets> bundles) {
+    /** Catalog chunk URLs keyed by {@code <locale>/<namespace>}, for every locale in the build. */
+    private final Map<String, String> translationChunks;
+
+    private ChunkManifest(
+        Map<String, BundleAssets> bundles, Map<String, String> translationChunks) {
       this.bundles = bundles;
+      this.translationChunks = translationChunks;
     }
 
     static ChunkManifest fromBundles(Map<String, BundleAssets> bundles) {
-      return new ChunkManifest(bundles);
+      return new ChunkManifest(bundles, Collections.emptyMap());
     }
 
     static ChunkManifest load(ServletContext servletContext) {
       try (InputStream inputStream = servletContext.getResourceAsStream(VITE_MANIFEST_PATH)) {
         if (inputStream == null) {
-          return new ChunkManifest(Collections.emptyMap());
+          return new ChunkManifest(Collections.emptyMap(), Collections.emptyMap());
         }
 
         JsonNode root = objectMapper.readTree(inputStream);
@@ -354,11 +411,29 @@ public class BundleTag extends TagSupport {
               parsedBundles.put(
                   bundleName, toBundleAssets(bundleName, manifestEntries, manifestEntry));
             });
-        return new ChunkManifest(parsedBundles);
+        return new ChunkManifest(parsedBundles, toTranslationChunks(manifestEntries));
       } catch (IOException e) {
         log.warn("Failed to read Vite manifest from {}", VITE_MANIFEST_PATH, e);
-        return new ChunkManifest(Collections.emptyMap());
+        return new ChunkManifest(Collections.emptyMap(), Collections.emptyMap());
       }
+    }
+
+    private static Map<String, String> toTranslationChunks(
+        Map<String, ViteManifestEntry> manifestEntries) {
+      Map<String, String> chunks = new LinkedHashMap<>();
+      manifestEntries.forEach(
+          (manifestKey, manifestEntry) -> {
+            if (!manifestKey.startsWith(TRANSLATION_SOURCE_PREFIX)
+                || !manifestKey.endsWith(".json")
+                || StringUtils.isBlank(manifestEntry.getFile())) {
+              return;
+            }
+            String localeAndNamespace =
+                StringUtils.removeEnd(
+                    manifestKey.substring(TRANSLATION_SOURCE_PREFIX.length()), ".json");
+            chunks.put(localeAndNamespace, toPublicAssetUrl(manifestEntry.getFile()));
+          });
+      return chunks;
     }
 
     private static BundleAssets toBundleAssets(
@@ -426,6 +501,13 @@ public class BundleTag extends TagSupport {
 
     BundleAssets getBundleAssets(String bundleName) {
       return bundles.get(bundleName);
+    }
+
+    /**
+     * Returns the chunk URL for a namespace's catalog in a locale, or null if the build has none.
+     */
+    String getTranslationChunk(String locale, String namespace) {
+      return translationChunks.get(locale + "/" + namespace);
     }
 
     boolean isEmpty() {
