@@ -95,6 +95,7 @@ public class AuditTrailSearchResultCsvGenerator {
           name = data.getOrDefault("name", "n/a").toString();
           String desc2 = auditEntry.getData().getDescription();
           if (columns != null) {
+            name = StringUtils.defaultIfBlank(columns.name(), name);
             desc = StringUtils.defaultIfBlank(columns.description(), desc);
           } else if (!StringUtils.isBlank(desc2)) {
             desc = desc2;
