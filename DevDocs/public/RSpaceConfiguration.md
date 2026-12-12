@@ -170,6 +170,18 @@ Set these mandatory properties before going further. These properties include:
 
 By default, the `deployment.properties` file can be found in the `/etc/rspace` directory.
  
+### Dev example content
+
+`rs.dev.seedData` defaults to `false`. On development and test servers running the
+`prod` Spring profile, set it to `true` and restart to give newly seeded users dev
+example content instead of production example content. Existing users' content
+doesn't change. RSpace creates missing shared forms and sample templates at startup
+and keeps them after you turn the flag off. The flag doesn't affect the `run`
+profile.
+
+Never enable this property on a customer server. RSpace logs a warning at startup
+when it is enabled.
+
 ### Document previews
 
 A separate application is used to generate  document previews of Office/OpenOffice documents. If the application is not installed, then these previews will not be available to users.

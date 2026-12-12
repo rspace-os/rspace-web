@@ -81,7 +81,7 @@ public class AbstractAppInitializor implements IApplicationInitialisor {
       try {
         userAction.apply(user);
       } catch (Throwable throwable) {
-        logger.error(throwable.getMessage());
+        logger.error(throwable.getMessage(), throwable);
         return false;
       }
       return true;
@@ -112,7 +112,7 @@ public class AbstractAppInitializor implements IApplicationInitialisor {
       try {
         userAction.apply(user.getId());
       } catch (Throwable throwable) {
-        logger.error(throwable.getMessage());
+        logger.error(throwable.getMessage(), throwable);
         return false;
       }
       return true;

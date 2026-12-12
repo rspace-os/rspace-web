@@ -27,7 +27,7 @@ public class FFPESampleTemplate extends BuiltinContent implements SampleTemplate
 
   @Override
   protected String getFormName() {
-    return "FFPE ";
+    return "FFPE tissue";
   }
 
   public Optional<SampleTemplate> createSampleTemplate(User createdBy) {
@@ -38,7 +38,7 @@ public class FFPESampleTemplate extends BuiltinContent implements SampleTemplate
   }
 
   private SampleTemplate createTemplate(User createdBy) {
-    SampleTemplate sample = recordFactory.createSampleTemplate("FFPE tissue", createdBy);
+    SampleTemplate sample = recordFactory.createSampleTemplate(getFormName(), createdBy);
     sample.setSampleSource(SampleSource.LAB_CREATED);
     sample.setSubSampleAliases(SubSampleName.PORTION);
     sample.setDefaultUnitId(RSUnitDef.DIMENSIONLESS.getId());
