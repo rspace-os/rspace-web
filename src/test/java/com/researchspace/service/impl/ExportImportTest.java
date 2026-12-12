@@ -5,8 +5,11 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.fail;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -24,6 +27,7 @@ import com.researchspace.service.JsonMessageSource;
 import com.researchspace.service.MessageSourceUtils;
 import com.researchspace.service.archive.PdfWordExportManager;
 import com.researchspace.service.archive.export.ExportFailureException;
+import com.researchspace.service.archive.export.RecordExportFailureException;
 import jakarta.servlet.ServletOutputStream;
 import jakarta.servlet.WriteListener;
 import jakarta.servlet.http.HttpServletResponse;
@@ -37,10 +41,13 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
 
 @ExtendWith(MockitoExtension.class)
 public class ExportImportTest {
@@ -50,6 +57,7 @@ public class ExportImportTest {
   @Mock private IPropertyHolder properties;
   @Mock private CommunicationManager commMgr;
   @Mock private PdfWordExportManager pdfWordExportManager;
+  @Mock private PlatformTransactionManager transactionManager;
 
   @InjectMocks private ExportImportImpl exportImpl;
 
@@ -150,13 +158,62 @@ public class ExportImportTest {
         exportFailureNotification(exportFailure));
   }
 
+  @Test
+  public void recordWriteFailureNotificationNamesTheRecordAndReferenceButNotTheError()
+      throws IOException {
+    RecordExportFailureException recordFailure =
+        new RecordExportFailureException(
+            "Doc <b>1</b>",
+            "SD1",
+            "AbCdEfGhIj",
+            new ExportFailureException("URIFieldForm cannot be cast to TextFieldForm"));
+
+    String notificationMessage =
+        exportFailureNotification(new ExportFailureException(recordFailure), "TIFF export");
+
+    assertEquals(
+        "Your export [TIFF export] failed for the following reason: &quot;Doc"
+            + " &lt;b&gt;1&lt;/b&gt;&quot; (SD1) could not be added to the export. If this keeps"
+            + " happening, contact your RSpace administrator and quote error reference AbCdEfGhIj.",
+        notificationMessage);
+  }
+
+  @Test
+  public void unnamedExportFailureNotificationHasNoEmptyName() throws IOException {
+    assertEquals(
+        "Your export failed for the following reason: java.io.IOException: disk",
+        exportFailureNotification(new ExportFailureException(new IOException("disk")), ""));
+  }
+
+  @Test
+  public void exportFailureNotificationCommitsInItsOwnTransaction() throws IOException {
+    exportFailureNotification(new ExportFailureException("any"));
+
+    // an API export's batch step rolls back its own transaction when the export fails
+    InOrder order = inOrder(transactionManager, commMgr);
+    order
+        .verify(transactionManager)
+        .getTransaction(
+            argThat(
+                definition ->
+                    definition.getPropagationBehavior()
+                        == TransactionDefinition.PROPAGATION_REQUIRES_NEW));
+    order.verify(commMgr).systemNotify(any(), any(), any(), anyBoolean());
+    order.verify(transactionManager).commit(any());
+  }
+
   private String exportFailureNotification(ExportFailureException exportFailure)
+      throws IOException {
+    return exportFailureNotification(exportFailure, "TIFF export");
+  }
+
+  private String exportFailureNotification(ExportFailureException exportFailure, String exportName)
       throws IOException {
     doThrow(exportFailure)
         .when(pdfWordExportManager)
         .doExport(any(), any(), any(), any(), any(), any());
     ExportToFileConfig config = new ExportToFileConfig();
-    config.setExportName("TIFF export");
+    config.setExportName(exportName);
     User exporter = new User("exporter");
 
     assertThrows(
