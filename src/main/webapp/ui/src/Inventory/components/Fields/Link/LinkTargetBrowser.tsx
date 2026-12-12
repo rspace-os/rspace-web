@@ -70,13 +70,7 @@ function LinkTargetBrowser(props: LinkTargetBrowserProps): React.ReactElement {
   };
 
   return (
-    <Dialog
-      open={props.open}
-      onClose={props.onCancel}
-      fullWidth
-      maxWidth="md"
-      aria-label={t("fields.link.targetBrowser.label")}
-    >
+    <Dialog open={props.open} onClose={props.onCancel} fullWidth maxWidth="md">
       <DialogTitle>{t("fields.link.targetBrowser.title")}</DialogTitle>
       <DialogContent sx={{ height: "60vh", p: 1 }}>
         <AlwaysNewWindowNavigationContext>

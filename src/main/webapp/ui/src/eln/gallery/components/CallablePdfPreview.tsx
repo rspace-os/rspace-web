@@ -12,8 +12,10 @@ import ButtonGroup from "@mui/material/ButtonGroup";
 import Dialog from "@mui/material/Dialog";
 import DialogActions from "@mui/material/DialogActions";
 import DialogContent from "@mui/material/DialogContent";
+import DialogTitle from "@mui/material/DialogTitle";
 import Divider from "@mui/material/Divider";
 import IconButton from "@mui/material/IconButton";
+import visuallyHidden from "@mui/utils/visuallyHidden";
 import ResetZoomIcon from "./ResetZoomIcon";
 
 /**
@@ -90,8 +92,8 @@ export function CallablePdfPreview({ children }: { children: React.ReactNode }):
             // z-index to 2000 to ensure it still displays above legacy jQuery dialogs
             zIndex: 2000,
           }}
-          aria-label={t("callablePdfPreview.title")}
         >
+          <DialogTitle sx={visuallyHidden}>{t("callablePdfPreview.title")}</DialogTitle>
           <DialogContent tabIndex={0} sx={{ overflowY: "auto" }}>
             <Document suspense={false} file={pdfPreviewOpen} onLoadSuccess={onDocumentLoadSuccess}>
               {[...take(incrementForever(), numPages)].map((index) => (
