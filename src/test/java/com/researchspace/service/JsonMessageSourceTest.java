@@ -1,12 +1,22 @@
 package com.researchspace.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
+import java.io.IOException;
 import java.math.BigDecimal;
+import java.net.URL;
+import java.net.URLClassLoader;
 import java.util.Locale;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.NoSuchMessageException;
+import org.springframework.core.io.Resource;
+import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
+import org.springframework.core.io.support.ResourcePatternResolver;
 
 class JsonMessageSourceTest {
 
@@ -105,6 +115,23 @@ class JsonMessageSourceTest {
   void wholeNumbersInBarePlaceholdersKeepTheirDigits() {
     // ICU would otherwise group these, turning a record id into "73,662".
     assertEquals("Id: 73662", SOURCE.getMessage("test.recordId", new Object[] {73662L}, null));
+  }
+
+  @Test
+  void failedLoadIsRetriedAndOnlyACompleteLoadIsCached() throws IOException {
+    Resource[] phraseFiles =
+        new PathMatchingResourcePatternResolver().getResources("classpath*:i18n/locales/**/*.json");
+    ResourcePatternResolver resolver = mock(ResourcePatternResolver.class);
+    when(resolver.getClassLoader())
+        .thenReturn(new URLClassLoader(new URL[0], getClass().getClassLoader()));
+    when(resolver.getResources("classpath*:i18n/locales/**/*.json"))
+        .thenThrow(new IOException("unreadable"))
+        .thenReturn(phraseFiles);
+
+    assertTrue(JsonMessageSource.phrasesFor(resolver).isEmpty());
+    var repaired = JsonMessageSource.phrasesFor(resolver);
+    assertEquals("ResearchSpace", repaired.get("en-US").get("webapp.name"));
+    assertSame(repaired, JsonMessageSource.phrasesFor(resolver));
   }
 
   @Test
