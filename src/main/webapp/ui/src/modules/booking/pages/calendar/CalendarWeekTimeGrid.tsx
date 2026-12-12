@@ -1,3 +1,4 @@
+import { clamp } from "es-toolkit";
 import * as React from "react";
 import { useTranslation } from "react-i18next";
 import { DayTimelineEventCard } from "@/modules/booking/components/DayTimeline";
@@ -25,7 +26,7 @@ const DAY_HEIGHT = (WEEK_GRID_DAY_MINUTES / 60) * WEEK_GRID_PIXELS_PER_HOUR;
 const HOURS = Array.from({ length: WEEK_GRID_DAY_MINUTES / 60 - 1 }, (_, index) => index + 1);
 
 function clampToDay(minute: number) {
-  return Math.min(WEEK_GRID_DAY_MINUTES, Math.max(0, minute));
+  return clamp(minute, 0, WEEK_GRID_DAY_MINUTES);
 }
 
 /** The Time grid week: seven day columns sharing one wall-clock hour axis. */
