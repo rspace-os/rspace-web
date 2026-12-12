@@ -197,21 +197,51 @@ export function useGalleryActions(): {
       },
     });
 
+    const alertFailure = (e: unknown) => {
+      if (!(e instanceof Error)) return;
+      const message = Parsers.objectPath(["response", "data", "message"], e)
+        .flatMap(Parsers.isString)
+        .orElse(e.message);
+      console.error(e);
+      addAlert(
+        mkAlert({
+          variant: "error",
+          title: t("actions.upload.failed", { count: files.length }),
+          message,
+        }),
+      );
+    };
+
+    // allSettled, not all: callers refresh once this settles, and a rejection must not come
+    // before sibling uploads have finished saving. The first failure is still shown as soon as
+    // it arrives, so a stalled sibling cannot hide it.
+    let failureAlerted = false;
     try {
-      const data = await Promise.all(
+      const results = await Promise.allSettled(
         files.map((file) => {
           const formData = new FormData();
           formData.append("file", file);
           formData.append("folderId", idToString(parentId).elseThrow());
           if (options?.originalImageId)
             formData.append("originalImageId", idToString(options.originalImageId).elseThrow());
-          return api.post<unknown>("/", formData, {
-            headers: {
-              "Content-Type": "multipart/form-data",
-            },
-          });
+          return api
+            .post<unknown>("/", formData, {
+              headers: {
+                "Content-Type": "multipart/form-data",
+              },
+            })
+            .catch((e: unknown) => {
+              if (!failureAlerted) {
+                failureAlerted = true;
+                alertFailure(e);
+              }
+              throw e;
+            });
         }),
       );
+      const failure = results.find((r): r is PromiseRejectedResult => r.status === "rejected");
+      if (failure) throw failure.reason;
+      const data = results.flatMap((r) => (r.status === "fulfilled" ? [r.value] : []));
 
       addAlert(
         Result.any(...data.map((d) => Parsers.objectPath(["data", "exceptionMessage"], d).flatMap(Parsers.isString)))
@@ -233,22 +263,9 @@ export function useGalleryActions(): {
           ),
       );
     } catch (e) {
-      if (e instanceof Error) {
-        const message = Parsers.objectPath(["response", "data", "message"], e)
-          .flatMap(Parsers.isString)
-          .orElse(e.message);
-        console.error(e);
-        addAlert(
-          mkAlert({
-            variant: "error",
-            title: t("actions.upload.failed", { count: files.length }),
-            message,
-          }),
-        );
-        throw e;
-      } else {
-        throw new Error("Unexpected error occurred");
-      }
+      if (!failureAlerted) alertFailure(e);
+      if (e instanceof Error) throw e;
+      throw new Error("Unexpected error occurred");
     } finally {
       removeAlert(uploadingAlert);
     }
