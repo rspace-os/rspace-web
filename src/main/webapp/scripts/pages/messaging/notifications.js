@@ -19,25 +19,6 @@
   */
 $(document).ready(function() {
 
-  function decrementNotificationsBadge() {
-    const badge = $('#notificationsBadge');
-    if (badge.length > 0) {
-        let count = parseInt(badge.text(), 10);
-        if (count > 0) {
-            count--;
-            badge.text(count);
-            if (count === 0) {
-                badge.hide();
-            }
-        }
-    }
-  }
-  function clearNotificationsBadge() {
-    const badge = $('#notificationsBadge');
-    badge.text('0');
-    badge.hide();
-  }
-  
 	//handles the accept/reject form in a toast message
 	$(document).on('submit', '.specialMsgUpdate', function (e){
 		var form$= $(this);
@@ -80,14 +61,19 @@ $(document).ready(function() {
 		}
 		var orderBy = $(this).attr('id').split("_")[1];
 		var url=createURL('/dashboard/ajax/listNotifications?orderBy='+orderBy+'&sortOrder='+'DESC');
+		var ticket = startMessagingListingRequest(contentDiv$);
 		if (RS.webResultCache.get(url) != undefined) {
 			contentDiv$.html(RS.webResultCache.get(url));
 			unescapeMessageContent();
 		} else {
 			var jqxhr =  $.get(url, function (xhr) {
+				if (!isCurrentMessagingListing(contentDiv$, ticket)) {
+					return;
+				}
 				contentDiv$.html(xhr);
 				RS.webResultCache.put(url,xhr,30 * 1000);// 30 second cache
 				unescapeMessageContent();
+				syncMessagingBadge(contentDiv$);
 			});
 			jqxhr.fail(function() {
 				RS.ajaxFailed(RS.msg("legacyjs.messaging.actionListingNotifications"), false, jxqr);
@@ -102,14 +88,19 @@ $(document).ready(function() {
 			return;
 		}
 		var url = createURL($(this).attr('id').split("_")[1]);
+		var ticket = startMessagingListingRequest(contentDiv$);
 		if (RS.webResultCache.get(url) != undefined) {
 			contentDiv$.html(RS.webResultCache.get(url));
 			unescapeMessageContent();
 		} else {
 			$.get(url, function (xhr) {
+				if (!isCurrentMessagingListing(contentDiv$, ticket)) {
+					return;
+				}
 				contentDiv$.html(xhr);
 				RS.webResultCache.put(url, xhr, 30 * 1000);
 				unescapeMessageContent();
+				syncMessagingBadge(contentDiv$);
 			}).fail(function() {
 				RS.ajaxFailed(RS.msg("legacyjs.messaging.actionListingNotifications"), false, jxqr);
 			});
@@ -119,14 +110,18 @@ $(document).ready(function() {
 	// deletes all records from page
 	$('body').on("click", '#deleteAllOnPageLink', function(event) {
 		var contentDiv$=$(this).closest('.notificationList');
-		var rows$ = $("tr.notificationRow");
+		var rows$ = contentDiv$.find("tr.notificationRow");
 
 		var notificnIds= getNotificnIDArrayFromRows(rows$);
 		var data ={id:notificnIds, refresh:true};
+		var ticket = startMessagingListingRequest(contentDiv$);
 		$.post(createURL('/dashboard/ajax/markAsRead'), data, function (xhr) {
+			if (!completeMessagingChange(contentDiv$, ticket)) {
+				return;
+			}
 			contentDiv$.html(xhr);
 			unescapeMessageContent();
-      clearNotificationsBadge();
+			syncMessagingBadge(contentDiv$);
 		}).fail(function() {
 			RS.ajaxFailed(RS.msg("legacyjs.messaging.actionMarkingNotificationsRead"), false, jxqr);
 		});
@@ -138,9 +133,14 @@ $(document).ready(function() {
 		var lastTime = $('#timeOfListing').val();
 		var data= {since:lastTime};
 		var url = createURL('/dashboard/ajax/markAllAsRead');
+		var ticket = startMessagingListingRequest(contentDiv$);
 		$.post(url, data, function (xhr) {
+			if (!completeMessagingChange(contentDiv$, ticket)) {
+				return;
+			}
 			contentDiv$.html(xhr);
-      clearNotificationsBadge();
+			unescapeMessageContent();
+			syncMessagingBadge(contentDiv$);
 		});
 	});
 
@@ -153,15 +153,20 @@ $(document).ready(function() {
 			id:notificnIds,
 			refresh:false
 		};
-		$.post(createURL('/dashboard/ajax/markAsRead'), postData, function (xhr) { });
+		var markAsRead = $.post(createURL('/dashboard/ajax/markAsRead'), postData);
+		markAsRead.done(function () {
+			completeMessagingChange(contentDiv$);
+		});
 		tr$.hide("fade", function () {
-			if( $('tr.notificationRow').filter(":visible").size() == 0 ){
-				contentDiv$.html(RS.msg("legacyjs.messaging.noNewNotifications"));
-			}
 			// if we've deleted some, pagination links will hold notifications that
 			// are now deleted.
 			RS.webResultCache.clearAll();
-      decrementNotificationsBadge();
+			decrementMessagingBadge('notificationsBadge');
+			if (contentDiv$.find('tr.notificationRow').filter(":visible").size() == 0) {
+				markAsRead.done(function () {
+					reloadMessagingListing(contentDiv$, unescapeMessageContent);
+				});
+			}
 		});
 	});
 
@@ -344,6 +349,79 @@ function doPoll() {
 		if (_hasUnseenSpecialMessages(pollResult)) {
 			_displaySpecialMessages();
 		}
+	});
+}
+
+// Sets a Messaging page badge from the total in the listing fragment (see *_ajax.jsp).
+// Pages without the badge, such as the workspace dialogs, are left unchanged.
+// Call it only with a fresh response: a cached fragment holds an old total.
+function syncMessagingBadge(container$) {
+	var listing$ = container$.find('.messagingListing');
+	if (listing$.length === 0) {
+		return;
+	}
+	var total = Number(listing$.data('total'));
+	$('#' + listing$.data('badgeId')).text(total).toggle(total > 0);
+}
+
+function decrementMessagingBadge(badgeId) {
+	var badge$ = $('#' + badgeId);
+	var count = parseInt(badge$.text(), 10);
+	if (count > 0) {
+		badge$.text(count - 1).toggle(count - 1 > 0);
+	}
+}
+
+// Orders the responses that re-render a Messaging listing, so a slow response cannot bring back an
+// older listing or badge total. Listing loads and changes that re-render the list take a ticket
+// when they start; the state lives on the list container, whose contents are replaced.
+function startMessagingListingRequest(container$) {
+	return ++_messagingListingRequests(container$).started;
+}
+
+// A listing load renders only if it is the newest request for the list and no change completed
+// after it started, since its response may predate that change.
+function isCurrentMessagingListing(container$, ticket) {
+	var requests = _messagingListingRequests(container$);
+	return ticket === requests.started && ticket > requests.changedBefore;
+}
+
+// Records a completed change, dropping listing loads already under way. Returns whether the
+// change's own response (when it has a ticket) should render: not if a later change already did.
+function completeMessagingChange(container$, ticket) {
+	var requests = _messagingListingRequests(container$);
+	requests.changedBefore = requests.started;
+	if (ticket === undefined || ticket < requests.lastChange) {
+		return false;
+	}
+	requests.lastChange = ticket;
+	return true;
+}
+
+function _messagingListingRequests(container$) {
+	var requests = container$.data('messagingListingRequests');
+	if (!requests) {
+		requests = { started: 0, changedBefore: 0, lastChange: 0 };
+		container$.data('messagingListingRequests', requests);
+	}
+	return requests;
+}
+
+// Reloads the page of the listing the user is on, so the next items replace the cleared ones.
+function reloadMessagingListing(container$, afterRender) {
+	var url = container$.find('.messagingListing').data('listingUrl');
+	RS.webResultCache.clearAll();
+	var ticket = startMessagingListingRequest(container$);
+	var jqxhr = $.get(createURL(url), function (html) {
+		if (!isCurrentMessagingListing(container$, ticket)) {
+			return;
+		}
+		container$.html(html);
+		afterRender();
+		syncMessagingBadge(container$);
+	});
+	jqxhr.fail(function () {
+		RS.ajaxFailed(RS.msg("legacyjs.messaging.actionReloadingList"), false, jqxhr);
 	});
 }
 

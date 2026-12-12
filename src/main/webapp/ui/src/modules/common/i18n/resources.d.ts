@@ -6349,6 +6349,7 @@ export default interface Resources {
       },
       "errors": {
         "invalidSession": "No valid session",
+        "messageTooLong": "The message is too long ({0}/{1} characters).",
         "replySaveFailed": "Could not save message reply, this has been logged"
       },
       "message": {
@@ -8105,6 +8106,7 @@ export default interface Resources {
         "actionGettingSpecialMessages": "Getting special messages",
         "actionListingNotifications": "Listing notifications",
         "actionMarkingNotificationsRead": "Marking notifications as read",
+        "actionReloadingList": "Reloading the list",
         "actionSendReplyMessage": "Send reply message",
         "actionSendingMessage": "Sending message",
         "actionUpdateMessageStatus": "Update message status",
@@ -8115,11 +8117,8 @@ export default interface Resources {
         "messageSent": "Message sent",
         "messagesAndRequestsDialogTitle": "Messages and Requests",
         "messagesTooltip": "Messages",
-        "noActiveMessages": "There are no active messages.",
         "noChangeInStatus": "No change in status!",
         "noChannelsSetUp": "No channels set up",
-        "noNewNotifications": "There are no new notifications.",
-        "noRequestsSent": "No requests sent.",
         "notificationsDialogTitle": "Notifications",
         "notificationsTooltip": "Notifications",
         "optionalMessageTooLong": "Optional message is too long<br />({0}/2000 characters)",
