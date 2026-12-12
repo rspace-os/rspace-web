@@ -16,6 +16,7 @@ import com.researchspace.model.record.Folder;
 import com.researchspace.model.record.ImportOverride;
 import com.researchspace.model.record.Record;
 import com.researchspace.model.record.RecordInformation;
+import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.List;
@@ -56,6 +57,30 @@ public interface MediaManager {
       InputStream inputStream,
       User user,
       Folder targetFolder,
+      ImportOverride override)
+      throws IOException;
+
+  /**
+   * For importing a TIFF from an archive into the user's Gallery Images folder. If the TIFF is too
+   * large to convert to a working image, the working image and thumbnail are made from {@code
+   * tiffPreview} (the archive's PNG of the TIFF) instead of the generic "no preview" placeholder.
+   * Smaller TIFFs are converted as usual. The method owns and closes the input stream.
+   *
+   * @param displayName the Gallery name
+   * @param originalFileName the name to store the TIFF under; its extension sets the type
+   * @param inputStream a new, unread stream of the TIFF
+   * @param tiffPreview nullable; an image file showing the same picture as the TIFF
+   * @param user the owner
+   * @param override nullable; original information to preserve
+   * @return the saved EcatImage
+   * @throws IOException
+   */
+  EcatImage saveNewTiffImage(
+      String displayName,
+      String originalFileName,
+      InputStream inputStream,
+      File tiffPreview,
+      User user,
       ImportOverride override)
       throws IOException;
 
