@@ -151,7 +151,7 @@ jobs:
               -Dcsrf.filters.enabled=true \
               -Dapi.permissiveCors.enabled=false \
               -Dserver.urls.prefix=${TARGET_URL} \
-              -Djdbc.url=jdbc:mysql://rspace-db:3306/rspace \
+              -Djdbc.url=jdbc:mariadb://rspace-db:3306/rspace \
               -DRS_FILE_BASE=/rspace-files \
               -DRS.devlogLevel=INFO" \
             rspace-pr-app > /dev/null
