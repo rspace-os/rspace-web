@@ -64,6 +64,21 @@ logging; `STATEMENT` rejects these writes with error 1665.
 The default propagation is `REQUIRED`. Service methods join the caller's
 transaction when one exists.
 
+### Pooled connections do not autocommit
+
+The connection pool hands out connections with autocommit off (see
+`applicationContext-resources.xml`) and rolls back uncommitted work when a
+connection is returned. Work inside a Spring transaction is unaffected; other
+writes are lost:
+
+- A direct JDBC write (`JdbcTemplate`, a raw `Connection`) must run inside a
+  Spring transaction or commit explicitly.
+- Database work in `afterCommit` or an after-commit event listener runs after
+  the transaction has ended, so it needs its own transaction (`REQUIRES_NEW`).
+- Tests that write through `JdbcTemplate` outside a test transaction must
+  commit: use `RealTransactionSpringTestBase.jdbcUpdateInTransaction` or
+  `doInTransaction`, or a `TransactionTemplate` as `DatabaseCleaner` does.
+
 ## Creating transactions
 
 DAO methods can assume that the transactions are already handled and set
