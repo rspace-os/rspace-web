@@ -1,6 +1,6 @@
 import "@/__tests__/__mocks__/matchMedia";
 import "@/stores/stores/RootStore";
-import { act, render, screen } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import { HttpResponse, http } from "msw";
 import { afterEach, expect, it, vi } from "vitest";
 import { silenceConsole } from "@/__tests__/helpers/silenceConsole";
@@ -71,4 +71,29 @@ it("loads the current user with an expiring token after a transient mint failure
   expect(JwtService.getToken()).toBe(fresh);
   expect(authStore.isAuthenticated).toBe(true);
   expect(fetchCurrentUser).toHaveBeenCalledTimes(1);
+});
+
+it("starts units and PIDINST requests before the current user resolves", async () => {
+  const user = Promise.withResolvers<unknown>();
+  const fetchCurrentUser = vi.fn().mockReturnValue(user.promise);
+  const fetchUnits = vi.fn().mockResolvedValue(undefined);
+  const fetchPidinstEnabled = vi.fn().mockResolvedValue(undefined);
+  const peopleStore: { fetchCurrentUser: typeof fetchCurrentUser; currentUser?: object } = { fetchCurrentUser };
+  stores.current = {
+    authStore: {
+      synchronizeWithSessionStorage: vi.fn().mockResolvedValue(undefined),
+      isAuthenticated: true,
+      isSigningOut: false,
+      fetchPidinstEnabled,
+    },
+    peopleStore,
+    unitStore: { fetchUnits },
+  } as unknown as RootStore;
+  render(<App />);
+  await waitFor(() => expect(fetchUnits).toHaveBeenCalled());
+  await waitFor(() => expect(fetchPidinstEnabled).toHaveBeenCalled());
+  const currentUser = { getBench: vi.fn().mockResolvedValue(undefined) };
+  peopleStore.currentUser = currentUser;
+  user.resolve(currentUser);
+  expect(await screen.findByRole("heading", { name: "Inventory ready" })).toBeInTheDocument();
 });
