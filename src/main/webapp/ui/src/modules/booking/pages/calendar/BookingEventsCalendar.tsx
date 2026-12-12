@@ -6,7 +6,6 @@ import type { BookableItemOption } from "@/modules/booking/creation/bookableItem
 import type { BookingListDocument } from "@/modules/booking/domain/booking";
 import { todayInTimeZone } from "@/modules/booking/domain/bookingDisplayPreferences";
 import type { ResolvedCollectionConfig } from "@/modules/common/collection/config";
-import type { RuntimeFieldDefinition } from "@/modules/common/table-list/api-v2/runtimeFieldCatalog";
 import { TableList, type TableListProps, type TableListRuntimeFields } from "@/modules/common/table-list/TableList";
 import type { FilterExpression, FilterState } from "@/modules/common/table-list/types";
 import { Button } from "@/modules/common/ui/button";
@@ -47,6 +46,7 @@ export function BookingEventsCalendar({
   onRetry,
   onDateChange,
   onControlsReset,
+  hasTargetFilter = false,
   onViewChange,
   onLayoutChange,
   creationAction,
@@ -61,10 +61,10 @@ export function BookingEventsCalendar({
   eventRuntimeFields,
   eventAuthScope,
   onEventFilterChange,
-  myItemsOnly = false,
-  onMyItemsChange,
   mineOnly = false,
   onMineChange,
+  myItemsOnly = false,
+  onMyItemsChange,
   creationDisabled = false,
   onResourceRangeSelect,
 }: {
@@ -85,6 +85,7 @@ export function BookingEventsCalendar({
   onRetry: () => void;
   onDateChange: (date: string) => void;
   onControlsReset: () => void;
+  hasTargetFilter?: boolean;
   onViewChange: (view: CalendarView) => void;
   onLayoutChange: (layout: CalendarLayout) => void;
   /** Production creation action rendered without replacing the calendar controls. */
@@ -92,26 +93,18 @@ export function BookingEventsCalendar({
   resourceConfigurations?: readonly BookableItemOption[];
   resourceTableProps?: TableListProps<BookingConfiguration>;
   searchControl?: { value: string; onChange: (search: string) => void };
-  itemFilterConfig?: ResolvedCollectionConfig<BookingConfiguration>;
   eventFilterConfig: ResolvedCollectionConfig<BookingListDocument>;
   itemFilterExpression?: FilterExpression<BookingConfiguration> | null;
   eventFilterExpression?: FilterExpression<BookingListDocument> | null;
   itemFilterIssue?: CalendarFilterIssueState;
   eventFilterIssue?: CalendarFilterIssueState;
-  itemRuntimeFieldDefinitions?: readonly {
-    namespace: string;
-    definitions: readonly RuntimeFieldDefinition[];
-  }[];
-  itemRuntimeFieldAuthScope?: string | number;
-  onSelectItemRuntimeField?: (namespace: string, definition: RuntimeFieldDefinition) => void;
   eventRuntimeFields?: TableListRuntimeFields;
   eventAuthScope?: string | number;
-  onItemFilterChange?: (expression: FilterExpression<BookingConfiguration> | null) => void;
   onEventFilterChange?: (expression: FilterExpression<BookingListDocument> | null) => void;
-  myItemsOnly?: boolean;
-  onMyItemsChange?: (next: boolean) => void;
   mineOnly?: boolean;
   onMineChange?: (mineOnly: boolean) => void;
+  myItemsOnly?: boolean;
+  onMyItemsChange?: (myItemsOnly: boolean) => void;
   creationDisabled?: boolean;
   onResourceRangeSelect?: (
     resource: BookableItemOption,
@@ -154,6 +147,7 @@ export function BookingEventsCalendar({
   };
   const eventScopeIsFiltered =
     mineOnly ||
+    myItemsOnly ||
     (eventFiltering !== false &&
       (eventFiltering.value.search.trim() !== "" || eventFiltering.value.expression !== null));
   const filterControls = (
@@ -208,11 +202,14 @@ export function BookingEventsCalendar({
           controlsOnSeparateRow: true,
           controls: filterControls,
           hasChanges:
+            hasTargetFilter ||
             date !== todayValue ||
             view !== "day" ||
             layout !== "resources" ||
             itemFilterExpression !== null ||
-            eventFilterExpression !== null,
+            eventFilterExpression !== null ||
+            mineOnly ||
+            myItemsOnly,
           buttons: [
             {
               id: "mine",
@@ -230,9 +227,7 @@ export function BookingEventsCalendar({
               onClick: () => onMyItemsChange?.(!myItemsOnly),
             },
           ],
-          onReset: () => {
-            onControlsReset();
-          },
+          onReset: onControlsReset,
         }}
         renderRowsWhenEmpty
         renderRows={(calendarEvents) => {
