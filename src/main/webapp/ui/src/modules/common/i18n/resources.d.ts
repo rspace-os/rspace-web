@@ -3240,7 +3240,6 @@ export default interface Resources {
         },
         "elnPicker": {
           "choose": "Choose",
-          "label": "Browse the ELN for a link target",
           "title": "Browse ELN",
           "workspaceTreeLabel": "Workspace tree"
         },
@@ -3272,7 +3271,6 @@ export default interface Resources {
           "uploading": "Uploading..."
         },
         "infoDialog": {
-          "label": "Info for {globalId}",
           "versionNotFound": "Version {versionPin} of {globalId} cannot be found. It may never have existed, or its history may have been removed.",
           "versionNote": "The information below describes <strong>version {versionPin}</strong> of {globalId}, which may not be the latest version."
         },
@@ -3301,7 +3299,6 @@ export default interface Resources {
           "title": "Related inventory items"
         },
         "targetBrowser": {
-          "label": "Browse Inventory for link target",
           "title": "Browse Inventory"
         },
         "targetValidation": {
@@ -3312,7 +3309,6 @@ export default interface Resources {
         },
         "versionLock": {
           "cannotResolve": "Cannot resolve version history for {globalId}.",
-          "label": "Version history for {globalId}",
           "lockToSelectedVersion": "Lock to selected version",
           "title": "Version history",
           "titleFor": "Version history for {globalId}"
