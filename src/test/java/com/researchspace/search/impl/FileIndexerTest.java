@@ -3,6 +3,7 @@ package com.researchspace.search.impl;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.axiope.search.FileSearchResult;
@@ -110,15 +111,44 @@ public class FileIndexerTest {
       executor.shutdownNow();
     }
 
-    LuceneSearchStrategy searcher = new LuceneSearchStrategy();
-    searcher.setIndexFolderDirectly(indexFolder);
-    User user = TestFactory.createAnyUser("any");
-    for (int i = 0; i < files.size(); i++) {
-      List<FileSearchResult> results = searcher.searchFiles(searchTerms.get(i), user);
-      String expectedFileName = files.get(i).getName();
-      assertTrue(
-          results.stream().map(FileSearchResult::getFileName).anyMatch(expectedFileName::equals));
+    try (LuceneSearchStrategy searcher = new LuceneSearchStrategy()) {
+      searcher.setIndexFolderDirectly(indexFolder);
+      User user = TestFactory.createAnyUser("any");
+      for (int i = 0; i < files.size(); i++) {
+        List<FileSearchResult> results = searcher.searchFiles(searchTerms.get(i), user);
+        String expectedFileName = files.get(i).getName();
+        assertTrue(
+            results.stream().map(FileSearchResult::getFileName).anyMatch(expectedFileName::equals));
+      }
     }
+  }
+
+  @Test
+  void initOnFolderWithoutIndexBumpsResetCount() throws IOException {
+    long before = FileIndexer.resetCount();
+    indexer.setIndexFolderDirectly(indexFolder);
+
+    indexer.init(false);
+
+    assertNotEquals(before, FileIndexer.resetCount());
+  }
+
+  @Test
+  void initOnExistingIndexDoesNotBumpResetCount() throws IOException {
+    File toIndex = new File(dataFolder, "indexme.txt");
+    FileUtils.writeStringToFile(toIndex, "some searchable content", UTF_8);
+    indexer.setIndexFolderDirectly(indexFolder);
+    indexer.init(false);
+    indexer.indexFile(toIndex);
+    indexer.close();
+    long before = FileIndexer.resetCount();
+
+    FileIndexer reopened = new FileIndexer();
+    reopened.setIndexFolderDirectly(indexFolder);
+    reopened.init(false);
+    reopened.close();
+
+    assertEquals(before, FileIndexer.resetCount());
   }
 
   /**
