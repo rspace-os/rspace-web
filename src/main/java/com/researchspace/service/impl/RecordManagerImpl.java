@@ -1543,6 +1543,13 @@ public class RecordManagerImpl implements RecordManager {
     return new NotebookPositionLookup(null, -1, walk.readableSeen());
   }
 
+  @Override
+  public List<Record> getLoadableNotebookEntriesByIds(User user, Long notebookId, List<Long> ids) {
+    Set<Long> stillEntries = new HashSet<>(recordDao.getNotebookEntryIdsAmong(notebookId, ids));
+    List<Long> entryIds = ids.stream().filter(stillEntries::contains).toList();
+    return walkLoadableEntries(user, entryIds, Integer.MAX_VALUE, true).readable();
+  }
+
   private static final int NOTEBOOK_WALK_BATCH = 50;
 
   private record NotebookWalk(

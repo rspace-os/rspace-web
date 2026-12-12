@@ -263,6 +263,11 @@ public class RecordManagerStub implements RecordManager {
   }
 
   @Override
+  public List<Record> getLoadableNotebookEntriesByIds(User user, Long notebookId, List<Long> ids) {
+    return Collections.emptyList();
+  }
+
+  @Override
   public RecordCopyResult copy(long id, String newname, User user, Long targetFolderId) {
     return null;
   }
