@@ -111,7 +111,7 @@ jobs:
           --health-start-period=30s
       # Chemistry-gated integrations require this in both modes.
       chemistry:
-        image: rspaceops/oss-chemistry:latest
+        image: rspaceops/oss-chemistry:1.6.0
         ports:
           - 8090:8090
       # SMTP catcher for @mail tests, required in both modes — infra, not an

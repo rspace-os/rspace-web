@@ -193,7 +193,7 @@ services:
   # at http://chemistry:8090 over the project network; no host port is published.
   # ---------------------------------------------------------------------------
   chemistry:
-    image: ${CHEMISTRY_IMAGE:-rspaceops/oss-chemistry:latest}
+    image: ${CHEMISTRY_IMAGE:-rspaceops/oss-chemistry:1.6.0}
     container_name: ${COMPOSE_PROJECT_NAME:-rspace-dev}-chemistry
     profiles: ["chemistry"]
     volumes:
