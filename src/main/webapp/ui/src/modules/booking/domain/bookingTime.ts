@@ -200,7 +200,7 @@ export function wallClockDraftFromInstants(start: string, end: string, timezone:
   const endpoint = (instant: string) => {
     const zoned = Temporal.Instant.from(instant).toZonedDateTimeISO(timezone);
     const date = zoned.toPlainDate().toString();
-    const time = `${String(zoned.hour).padStart(2, "0")}:${String(zoned.minute).padStart(2, "0")}`;
+    const time = zoned.toPlainTime().toString({ smallestUnit: "minute" });
     const resolution = resolveWallClock(date, time, timezone);
     const occurrence =
       resolution.kind === "ambiguous"

@@ -1,5 +1,5 @@
 import { useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
-import { isEqual } from "es-toolkit";
+import { isEqual, pick } from "es-toolkit";
 import { SaveIcon } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -8,6 +8,7 @@ import {
   type BookingDisplayPreferencesDocument,
   bookingDisplayPreferencesQueryOptions,
   browserTimeZone,
+  displayPreferenceReplacementFieldNames,
   isValidTimeZone,
   minuteOfDay,
 } from "@/modules/booking/domain/bookingDisplayPreferences";
@@ -24,18 +25,8 @@ import { Separator } from "@/modules/common/ui/separator";
 import { Heading } from "@/modules/common/ui/typography";
 import { BookingDisplaySettingsFields } from "./BookingDisplaySettingsFields";
 
-function inputFrom(
-  document: Pick<
-    BookingDisplayPreferencesDocument,
-    "availabilityWindowStart" | "availabilityWindowEnd" | "timezoneMode" | "customTimezone"
-  >,
-): BookingDisplayPreferencesReplacement {
-  return {
-    availabilityWindowStart: document.availabilityWindowStart,
-    availabilityWindowEnd: document.availabilityWindowEnd,
-    timezoneMode: document.timezoneMode,
-    customTimezone: document.customTimezone,
-  };
+function inputFrom(document: BookingDisplayPreferencesDocument): BookingDisplayPreferencesReplacement {
+  return pick(document, displayPreferenceReplacementFieldNames);
 }
 
 export function BookingPreferencesContent() {
