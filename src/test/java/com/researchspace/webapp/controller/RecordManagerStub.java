@@ -22,6 +22,7 @@ import com.researchspace.model.record.RecordInformation;
 import com.researchspace.model.record.Snippet;
 import com.researchspace.model.record.StructuredDocument;
 import com.researchspace.model.views.FolderRecordPair;
+import com.researchspace.model.views.NotebookEntryLookup;
 import com.researchspace.model.views.RSpaceDocView;
 import com.researchspace.model.views.RecordCopyResult;
 import com.researchspace.model.views.RecordTypeFilter;
@@ -242,6 +243,16 @@ public class RecordManagerStub implements RecordManager {
   @Override
   public List<Record> getLoadableNotebookEntries(User user, Long notebookId) {
     return null;
+  }
+
+  @Override
+  public List<Record> getLoadableNotebookEntries(User user, List<Long> notebookEntryIds) {
+    return Collections.emptyList();
+  }
+
+  @Override
+  public NotebookEntryLookup findNotebookEntryById(User user, Long notebookId, Long recordId) {
+    return NotebookEntryLookup.NONE;
   }
 
   @Override
