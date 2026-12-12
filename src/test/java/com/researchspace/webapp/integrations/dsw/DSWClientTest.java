@@ -22,7 +22,9 @@ import com.researchspace.model.User;
 import com.researchspace.model.apps.AppConfigElement;
 import com.researchspace.model.apps.AppConfigElementSet;
 import com.researchspace.model.apps.UserAppConfig;
+import com.researchspace.model.dmps.DMPSource;
 import com.researchspace.model.dmps.DMPUser;
+import com.researchspace.model.dmps.DmpDto;
 import com.researchspace.model.oauth.UserConnection;
 import com.researchspace.service.DMPManager;
 import com.researchspace.service.IntegrationsHandler;
@@ -39,6 +41,7 @@ import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.URI;
 import java.time.Duration;
+import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
@@ -48,6 +51,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.Consumer;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -835,14 +839,15 @@ class DSWClientTest {
                 ticker.advanceMinutes(DSWClient.DSW_API_PATH_CACHE_TTL_MINUTES);
                 return savedFile;
               });
-      when(dmpManager.findByDmpId(PLAN_UUID, user)).thenReturn(Optional.empty());
 
       importingClient.importPlan(ALIAS, cfg, PLAN_UUID);
 
       server.verify();
-      ArgumentCaptor<DMPUser> saved = ArgumentCaptor.forClass(DMPUser.class);
-      verify(dmpManager).save(saved.capture());
-      assertEquals(SERVER + "/projects/" + PLAN_UUID, saved.getValue().getDmpLink());
+      ArgumentCaptor<DmpDto> imported = ArgumentCaptor.forClass(DmpDto.class);
+      verify(dmpManager)
+          .saveImportedPlan(eq(user), imported.capture(), eq(savedFile), eq(List.of()), any());
+      assertEquals(SERVER + "/projects/" + PLAN_UUID, imported.getValue().getDmpLink());
+      assertEquals(DMPSource.DSW, imported.getValue().getSource());
     }
 
     @Test
@@ -871,14 +876,17 @@ class DSWClientTest {
       existing.setDmpId(PLAN_UUID);
       existing.setTitle("Plan");
       existing.setDmpLink(SERVER + "/wizard/projects/" + PLAN_UUID);
-      when(dmpManager.findByDmpId(PLAN_UUID, user)).thenReturn(Optional.of(existing));
 
       importingClient.importPlan(ALIAS, cfg, PLAN_UUID);
 
-      verify(dmpManager).save(existing);
+      @SuppressWarnings("unchecked")
+      ArgumentCaptor<Consumer<DMPUser>> updateExisting = ArgumentCaptor.forClass(Consumer.class);
+      verify(dmpManager)
+          .saveImportedPlan(
+              eq(user), any(DmpDto.class), eq(savedFile), eq(List.of()), updateExisting.capture());
+      updateExisting.getValue().accept(existing);
       assertEquals(SERVER + "/projects/" + PLAN_UUID, existing.getDmpLink());
       assertEquals("Renamed Plan", existing.getTitle());
-      assertEquals(savedFile, existing.getDmpDownloadFile());
     }
   }
 }

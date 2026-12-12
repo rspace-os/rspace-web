@@ -7,7 +7,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.researchspace.model.EcatDocumentFile;
 import com.researchspace.model.User;
 import com.researchspace.model.dmps.DMPSource;
-import com.researchspace.model.dmps.DMPUser;
 import com.researchspace.model.dmps.DmpDto;
 import com.researchspace.model.oauth.UserConnection;
 import com.researchspace.model.oauth.UserConnectionId;
@@ -318,20 +317,15 @@ public class DMPAssistantController extends BaseOAuth2Controller {
     }
     JsonNode dmpNode = plan.has("dmp") ? plan.get("dmp") : plan;
     String title = dmpNode.path("title").asText(filename);
-    Optional<DMPUser> existing = dmpManager.findByDmpId(id, user);
-    DMPUser dmpUser =
-        existing.orElseGet(
-            () ->
-                new DMPUser(
-                    user,
-                    new DmpDto(
-                        id,
-                        title,
-                        DMPSource.DMP_ASSISTANT,
-                        null,
-                        dmpNode.path("dmp_id").path("identifier").asText(null))));
-    dmpUser.setDmpDownloadFile(file);
-    dmpManager.save(dmpUser);
+    dmpManager.saveImportedPlan(
+        user,
+        new DmpDto(
+            id,
+            title,
+            DMPSource.DMP_ASSISTANT,
+            null,
+            dmpNode.path("dmp_id").path("identifier").asText(null)),
+        file);
     return plan;
   }
 
