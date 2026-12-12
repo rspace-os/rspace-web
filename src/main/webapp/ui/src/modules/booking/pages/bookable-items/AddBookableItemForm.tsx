@@ -1,6 +1,7 @@
 import { Form, isDirty, useField, useForm } from "@formisch/react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link, type ShouldBlockFn, useNavigate } from "@tanstack/react-router";
+import { pick } from "es-toolkit";
 import { useTranslation } from "react-i18next";
 import * as v from "valibot";
 import { SchedulingSettingsFields } from "@/modules/booking/configuration/SchedulingSettingsFields";
@@ -8,6 +9,7 @@ import {
   type BookingSettings,
   SchedulingSettingsSchema,
   schedulingSettingsEntries,
+  schedulingSettingsFieldNames,
 } from "@/modules/booking/configuration/schedulingSettingsSchema";
 import { ApiV2ProblemError } from "@/modules/common/api/v2/ApiV2ProblemError";
 import { getSearchBookingConfigurationTargetsQueryKey } from "@/modules/common/api/v2/generated/booking-configuration-targets/booking-configuration-targets";
@@ -140,13 +142,8 @@ export function AddBookableItemForm({
     initialInput: {
       ...(initialTargetId === undefined ? {} : { target: { relationTo: "instruments", value: initialTargetId } }),
       enabled: true,
-      slotGranularityMinutes: defaults.slotGranularityMinutes,
-      incrementUnit: defaults.incrementUnit,
+      ...pick(defaults, schedulingSettingsFieldNames),
       openingHours: defaults.openingHours.map((entry) => ({ ...entry })),
-      bufferBeforeMinutes: defaults.bufferBeforeMinutes,
-      bufferAfterMinutes: defaults.bufferAfterMinutes,
-      maxBookingDurationMinutes: defaults.maxBookingDurationMinutes,
-      allowDoubleBooking: defaults.allowDoubleBooking,
     },
   });
   const targetField = useField(form, { path: ["target"] });
