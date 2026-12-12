@@ -21,9 +21,9 @@ function BarcodeScanner({ open, onClose, onScan, cameraErrorMessage }: BarcodeSc
   return (
     <Dialog open={open} onClose={onClose}>
       {barcodeDetectorApiSupported ? (
-        <AllBarcodeScanner onClose={onClose} onScan={onScan} cameraErrorMessage={cameraErrorMessage} />
+        <AllBarcodeScanner open={open} onClose={onClose} onScan={onScan} cameraErrorMessage={cameraErrorMessage} />
       ) : (
-        <QrCodeScanner onClose={onClose} onScan={onScan} cameraErrorMessage={cameraErrorMessage} />
+        <QrCodeScanner open={open} onClose={onClose} onScan={onScan} cameraErrorMessage={cameraErrorMessage} />
       )}
     </Dialog>
   );
