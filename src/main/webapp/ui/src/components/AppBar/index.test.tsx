@@ -6,10 +6,12 @@ import "@/__tests__/__mocks__/useWebSocketNotifications";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import MockAdapter from "axios-mock-adapter";
-
-import { stubAppChrome, type VisibleTabs } from "@/__tests__/helpers/appChrome";
+import { I18nextProvider } from "react-i18next";
+import { stubAppChrome, uiNavigationData, type VisibleTabs } from "@/__tests__/helpers/appChrome";
+import { createTestI18n } from "@/__tests__/helpers/createTestI18n";
 import axios from "@/common/axios";
 import useWebSocketNotifications from "@/hooks/websockets/useWebSocketNotifications";
+import common from "@/modules/common/i18n/locales/en-US/common.json";
 import { SimplePageWithAppBar } from "./index.story";
 
 const mockAxios = new MockAdapter(axios);
@@ -28,7 +30,7 @@ function stubEndpoints(visibleTabs?: Partial<VisibleTabs>, updateBannerVersion?:
  */
 async function waitForLoaded() {
   await waitFor(() => {
-    expect(screen.getByRole("button", { name: "common:appBar.accountMenu" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "common:appBar.accountMenuAccessible" })).toBeEnabled();
   });
 }
 
@@ -114,15 +116,118 @@ describe("App Bar", () => {
     expect(heading).toHaveTextContent("Test Page");
   });
 
+  test("account name includes the visible initial and the user's full name", async () => {
+    const i18n = await createTestI18n({ common }, "common");
+    render(
+      <I18nextProvider i18n={i18n}>
+        <SimplePageWithAppBar variant="page" />
+      </I18nextProvider>,
+    );
+    const account = await screen.findByRole("button", { name: "Account Menu user user (u)" });
+    expect(account).toHaveTextContent("u");
+  });
+
+  test("account name omits the initial when the avatar shows a profile photo", async () => {
+    const body = uiNavigationData();
+    mockAxios.reset();
+    stubAppChrome(mockAxios);
+    // replaces the handler stubAppChrome registered for the same URL
+    mockAxios.onGet("/api/v1/userDetails/uiNavigationData").reply(200, {
+      ...body,
+      userDetails: { ...body.userDetails, profileImgSrc: "/public/profile" },
+    });
+    mockAxios.onAny().reply(200, {});
+    const i18n = await createTestI18n({ common }, "common");
+    render(
+      <I18nextProvider i18n={i18n}>
+        <SimplePageWithAppBar variant="page" />
+      </I18nextProvider>,
+    );
+    expect(await screen.findByRole("button", { name: "Account Menu user user" })).toBeInTheDocument();
+  });
+
+  test("account name includes the initial again when the profile photo fails to load", async () => {
+    // every image fails, including the detached one MUI's Avatar probes with before rendering <img>
+    vi.stubGlobal(
+      "Image",
+      class {
+        onerror: (() => void) | null = null;
+        set src(_: string) {
+          setTimeout(() => this.onerror?.());
+        }
+      },
+    );
+    try {
+      const body = uiNavigationData();
+      mockAxios.reset();
+      stubAppChrome(mockAxios);
+      mockAxios.onGet("/api/v1/userDetails/uiNavigationData").reply(200, {
+        ...body,
+        userDetails: { ...body.userDetails, profileImgSrc: "/public/missing" },
+      });
+      mockAxios.onAny().reply(200, {});
+      const i18n = await createTestI18n({ common }, "common");
+      render(
+        <I18nextProvider i18n={i18n}>
+          <SimplePageWithAppBar variant="page" />
+        </I18nextProvider>,
+      );
+      const account = await screen.findByRole("button", { name: "Account Menu user user (u)" });
+      expect(account).toHaveTextContent("u");
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  test("the account menu retries a profile photo that failed to load earlier", async () => {
+    const user = userEvent.setup();
+    let failing = true;
+    vi.stubGlobal(
+      "Image",
+      class {
+        onerror: (() => void) | null = null;
+        onload: (() => void) | null = null;
+        set src(_: string) {
+          setTimeout(() => (failing ? this.onerror?.() : this.onload?.()));
+        }
+      },
+    );
+    try {
+      const body = uiNavigationData();
+      mockAxios.reset();
+      stubAppChrome(mockAxios);
+      mockAxios.onGet("/api/v1/userDetails/uiNavigationData").reply(200, {
+        ...body,
+        userDetails: { ...body.userDetails, profileImgSrc: "/public/flaky" },
+      });
+      mockAxios.onAny().reply(200, {});
+      const i18n = await createTestI18n({ common }, "common");
+      render(
+        <I18nextProvider i18n={i18n}>
+          <SimplePageWithAppBar variant="page" />
+        </I18nextProvider>,
+      );
+      const account = await screen.findByRole("button", { name: "Account Menu user user (u)" });
+
+      failing = false;
+      await user.click(account);
+
+      const menu = await screen.findByRole("menu");
+      await waitFor(() => expect(menu.querySelector('img[src="/public/flaky"]')).toBeInTheDocument());
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   test("When the user avatar is clicked, a menu should appear with profile and logout options", async () => {
     const user = userEvent.setup();
     render(<SimplePageWithAppBar variant="page" currentPage="Test Page" />);
     await waitForLoaded();
 
-    await user.click(screen.getByRole("button", { name: "common:appBar.accountMenu" }));
+    await user.click(screen.getByRole("button", { name: "common:appBar.accountMenuAccessible" }));
 
     const accountMenu = await screen.findByRole("menu", {
-      name: "common:appBar.accountMenu",
+      name: "common:appBar.accountMenuAccessible",
     });
     expect(accountMenu).toMatchTextContent("user user");
     const logoutOption = await screen.findByRole("menuitem", {
@@ -236,8 +341,8 @@ describe("App Bar", () => {
       });
       render(<SimplePageWithAppBar variant="page" />);
       await waitForLoaded();
-      await user.click(screen.getByRole("button", { name: "common:appBar.accountMenu" }));
-      await screen.findByRole("menu", { name: "common:appBar.accountMenu" });
+      await user.click(screen.getByRole("button", { name: "common:appBar.accountMenuAccessible" }));
+      await screen.findByRole("menu", { name: "common:appBar.accountMenuAccessible" });
       expect(screen.queryByRole("menuitem", { name: "common:appBar.published" })).toBe(null);
       /*
        * The published page is another piece of functionality that the sysadmin
@@ -252,7 +357,7 @@ describe("App Bar", () => {
       stubEndpoints({ published: true });
       render(<SimplePageWithAppBar variant="page" />);
       await waitForLoaded();
-      await user.click(screen.getByRole("button", { name: "common:appBar.accountMenu" }));
+      await user.click(screen.getByRole("button", { name: "common:appBar.accountMenuAccessible" }));
 
       await user.click(await screen.findByRole("menuitem", { name: "common:appBar.published" }));
 
@@ -265,7 +370,7 @@ describe("App Bar", () => {
     await waitForLoaded();
 
     const accountMenuButton = screen.getByRole("button", {
-      name: "common:appBar.accountMenu",
+      name: "common:appBar.accountMenuAccessible",
     });
     expect(accountMenuButton).toBeVisible();
     const helpMenuButton = screen.getByRole("button", { name: "common:helpDocs.openHelp" });
