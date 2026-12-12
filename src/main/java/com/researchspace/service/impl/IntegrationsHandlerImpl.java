@@ -69,7 +69,6 @@ import org.jetbrains.annotations.NotNull;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.cache.annotation.CacheEvict;
-import org.springframework.cache.annotation.CachePut;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.dao.DataAccessException;
 import org.springframework.transaction.annotation.Transactional;
@@ -204,7 +203,7 @@ public class IntegrationsHandlerImpl implements IntegrationsHandler {
   @Cacheable(
       value = INTEGRATION_INFO,
       key = "#user.username + #integrationName.toUpperCase(T(java.util.Locale).ROOT)",
-      cacheResolver = "userPreferenceCacheResolver")
+      sync = true)
   public IntegrationInfo getIntegration(User user, String integrationName) {
     integrationName = integrationName.toUpperCase(Locale.ROOT);
     checkValidIntegration(integrationName);
@@ -544,7 +543,7 @@ public class IntegrationsHandlerImpl implements IntegrationsHandler {
   }
 
   @Override
-  @CachePut(value = INTEGRATION_INFO, key = "#user.username + #newInfo.name")
+  @CacheEvict(value = INTEGRATION_INFO, key = "#user.username + #newInfo.name")
   public IntegrationInfo updateIntegrationInfo(User user, IntegrationInfo newInfo) {
 
     String integrationName = newInfo.getName();
