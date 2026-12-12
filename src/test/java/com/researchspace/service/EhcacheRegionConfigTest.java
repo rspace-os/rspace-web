@@ -1,6 +1,8 @@
 package com.researchspace.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import jakarta.persistence.Entity;
@@ -11,6 +13,7 @@ import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
@@ -18,6 +21,12 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import org.apache.commons.io.IOUtils;
+import org.ehcache.config.CacheConfiguration;
+import org.ehcache.config.ResourceType;
+import org.ehcache.config.SizedResourcePool;
+import org.ehcache.config.units.EntryUnit;
+import org.ehcache.expiry.ExpiryPolicy;
+import org.ehcache.xml.XmlConfiguration;
 import org.hibernate.annotations.Cache;
 import org.hibernate.annotations.NaturalIdCache;
 import org.junit.jupiter.api.Test;
@@ -135,6 +144,33 @@ public class EhcacheRegionConfigTest {
                                     + ")")
                         .collect(Collectors.joining("\n")))
         .isEmpty();
+  }
+
+  /**
+   * Regions holding large values (legacy image bytes, rendered document HTML) must stay small:
+   * their values can be several MB each, so heap use is the entry count times the value size.
+   */
+  @Test
+  public void largeValueRegionsAreBounded() {
+    XmlConfiguration config =
+        new XmlConfiguration(getClass().getClassLoader().getResource(EHCACHE_RESOURCE));
+    assertRegionBounded(config, "com.researchspace.model.ImageBlob", 100, Duration.ofSeconds(600));
+    assertRegionBounded(config, "com.researchspace.documentPreview", 200, Duration.ofSeconds(3600));
+  }
+
+  @SuppressWarnings("unchecked")
+  private void assertRegionBounded(
+      XmlConfiguration config, String alias, long maxEntries, Duration maxTtl) {
+    CacheConfiguration<?, ?> region = config.getCacheConfigurations().get(alias);
+    assertNotNull(region, alias + " missing from " + EHCACHE_RESOURCE);
+    SizedResourcePool heap = region.getResourcePools().getPoolForResource(ResourceType.Core.HEAP);
+    assertNotNull(heap, alias + " has no heap tier");
+    assertEquals(EntryUnit.ENTRIES, heap.getUnit(), alias + " heap must be sized in entries");
+    assertThat(heap.getSize()).as(alias + " heap entries").isLessThanOrEqualTo(maxEntries);
+    Duration ttl =
+        ((ExpiryPolicy<Object, Object>) region.getExpiryPolicy())
+            .getExpiryForCreation(new Object(), new Object());
+    assertThat(ttl).as(alias + " time to live").isLessThanOrEqualTo(maxTtl);
   }
 
   /**
