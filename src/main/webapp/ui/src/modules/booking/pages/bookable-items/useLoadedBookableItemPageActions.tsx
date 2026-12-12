@@ -9,6 +9,7 @@ import {
   getSearchBookingCatalogueQueryKey,
   getSearchCalendarCatalogueQueryKey,
 } from "@/modules/common/api/v2/generated/booking-catalogue/booking-catalogue";
+import { getSearchBookingConfigurationTargetsQueryKey } from "@/modules/common/api/v2/generated/booking-configuration-targets/booking-configuration-targets";
 import {
   invalidateGetBookingCalendarSubscription,
   invalidateListBookingConfigurations,
@@ -18,6 +19,7 @@ import {
 } from "@/modules/common/api/v2/generated/booking-configurations/booking-configurations";
 import { invalidateListBookings } from "@/modules/common/api/v2/generated/bookings/bookings";
 import type { BookingConfigurationsUpdate } from "@/modules/common/api/v2/generated/models/bookingConfigurationsUpdate";
+import type { ListBookingConfigurations200 } from "@/modules/common/api/v2/generated/models/listBookingConfigurations200";
 import { useDirtyNavigationGuard } from "@/modules/common/navigation/DirtyNavigationGuard";
 import type { BookingConfigurationLifecycleAction } from "./BookingConfigurationActionsMenu";
 import type { BookingConfiguration } from "./bookingConfiguration";
@@ -47,6 +49,8 @@ export function useLoadedBookableItemPageActions({ configuration, globalId }: Lo
   const queryClient = useQueryClient();
   const [saveAnnouncement, setSaveAnnouncement] = useState<"saved" | "archived" | "restored" | null>(null);
   const [staleEdit, setStaleEdit] = useState(false);
+  // The server version loaded after a conflict; the next Save of the kept draft targets it.
+  const [conflictVersion, setConflictVersion] = useState<number | null>(null);
   const [rulesSaveBlocked, setRulesSaveBlocked] = useState(false);
   const [rulesDirty, setRulesDirty] = useState(false);
   const [rulesFormVersion, setRulesFormVersion] = useState(0);
@@ -116,11 +120,18 @@ export function useLoadedBookableItemPageActions({ configuration, globalId }: Lo
       ]);
       setSaveAnnouncement("saved");
       setStaleEdit(false);
+      setConflictVersion(null);
       leaveEdit();
     },
     onError: async (error) => {
-      if (error instanceof ApiV2ProblemError && error.status === 412) setStaleEdit(true);
-      await refetchOnConflict([412])(error);
+      if (error instanceof ApiV2ProblemError && error.status === 412) {
+        setStaleEdit(true);
+        const queryKey = bookingConfigurationTargetQuery(globalId).queryKey;
+        await queryClient.refetchQueries({ queryKey });
+        const latest = queryClient.getQueryData<ListBookingConfigurations200>(queryKey);
+        const version = latest?.docs?.find(({ id }) => id === configuration.id)?.configurationVersion;
+        if (typeof version === "number") setConflictVersion(version);
+      }
       // The mutation re-enables Save only after this callback settles.
       focusAfterRender(saveButtonRef);
     },
@@ -178,7 +189,10 @@ export function useLoadedBookableItemPageActions({ configuration, globalId }: Lo
         params: { permanent: true },
       }),
     onSuccess: async () => {
-      await invalidateListBookingConfigurations(queryClient, undefined, { cancelRefetch: false });
+      await Promise.all([
+        invalidateListBookingConfigurations(queryClient, undefined, { cancelRefetch: false }),
+        queryClient.invalidateQueries({ queryKey: getSearchBookingConfigurationTargetsQueryKey() }),
+      ]);
       setPermanentDeleteOpen(false);
       if (!releaseRulesDraft()) void navigate({ to: "/booking/all-items" });
     },
@@ -203,7 +217,14 @@ export function useLoadedBookableItemPageActions({ configuration, globalId }: Lo
   const cancelEdit = () => {
     setSaveAnnouncement(null);
     setStaleEdit(false);
+    setConflictVersion(null);
     leaveEdit();
+  };
+
+  const discardConflictedDraft = () => {
+    updateMutation.reset();
+    setStaleEdit(false);
+    setConflictVersion(null);
   };
 
   const handleLifecycleAction = (action: BookingConfigurationLifecycleAction) => {
@@ -245,6 +266,8 @@ export function useLoadedBookableItemPageActions({ configuration, globalId }: Lo
     handleLifecycleAction,
     rulesSaveBlocked,
     setRulesSaveBlocked,
+    conflictVersion,
+    discardConflictedDraft,
   };
 }
 
