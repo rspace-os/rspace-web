@@ -16,12 +16,7 @@ function integration(enabled = false, available = false, options: Record<string,
 }
 
 function loadChemistryConfiguration(enabled: boolean, available: boolean) {
-  const toolbarRequest = {
-    done(callback: (response: Array<string>) => void) {
-      callback([]);
-      return toolbarRequest;
-    },
-  };
+  const toolbarRequest = Promise.resolve<Array<string>>([]);
   const request = {};
   const combinedRequest = {
     done(callback: (...responses: Array<unknown>) => void) {
