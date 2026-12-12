@@ -8,7 +8,7 @@ tags: rspace, overrides, local-conventions
 # RSpace overrides
 
 These rules override upstream RTL examples for jsdom `*.test.tsx` tests.
-See root `AGENTS.md` and `src/main/webapp/ui/src/__tests__/setup.ts`.
+See `src/main/webapp/ui/src/__tests__/setup.ts`.
 
 - Keep shared `cleanup()` in `src/__tests__/setup.ts`. Vitest globals are off,
   so RTL automatic cleanup does not run. Do not add cleanup to individual tests.
@@ -25,7 +25,8 @@ See root `AGENTS.md` and `src/main/webapp/ui/src/__tests__/setup.ts`.
   to avoid render loops.
 - Reject container queries and snapshot tests. Use role queries, `within`, or
   table helpers. The upstream `asFragment().toMatchSnapshot()` example does not apply.
-- Follow `AGENTS.md` accessibility requirements regardless of upstream priority.
+- Check accessibility with `expectAccessible` or `toBeAccessible` regardless of
+  upstream priority.
 
 Reuse local helpers:
 

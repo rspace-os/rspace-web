@@ -40,7 +40,7 @@ const ExampleMenu = () => (
 ```
 
 However, this will lack keyboard controls. [The WAI specifies what the correct
-keyboard controls for a menu are](WAI-menu): 
+keyboard controls for a menu are][WAI-menu]: 
   * The arrow keys should change the focussed menu item
   * Enter should activate the focssed menu item
   * Escape should close the menu.
@@ -61,7 +61,7 @@ identifiered programmatically rather than assuming they will always be the
 immediate child component of the `Menu`.
 
 For more information on this issue see:
-  * [MUI GitHub Issues :: Several menu items inside a component are not accessible](SO-menuitem)
+  * [MUI GitHub Issues :: Several menu items inside a component are not accessible][SO-menuitem]
 
 
 [WAI-menu]: https://www.w3.org/WAI/ARIA/apg/patterns/menubar/
