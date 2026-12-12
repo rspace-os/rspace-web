@@ -4,7 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
@@ -15,7 +14,6 @@ import com.researchspace.model.dtos.SearchOperator;
 import com.researchspace.model.dtos.WorkspaceListingConfig;
 import com.researchspace.model.dtos.WorkspaceSettings;
 import com.researchspace.model.dtos.WorkspaceSettings.WorkspaceViewMode;
-import com.researchspace.model.field.ErrorList;
 import com.researchspace.model.record.BaseRecord;
 import com.researchspace.model.record.RecordInformation;
 import com.researchspace.model.record.StructuredDocument;
@@ -88,36 +86,21 @@ public class WorkspaceControllerPlainJunitTest {
   }
 
   @Test
-  void savingSettingsWithAValidSearchStoresTheNewSearchAndSettings() {
+  void savingSettingsWithASearchKeepsTheListedSearchButTakesTheNewSettings() {
     MockHttpSession session = sessionWithPreviousSearch();
     when(userMgr.getUserByUsername(anyUser.getUsername())).thenReturn(anyUser);
-    when(inputValidator.validateAndGetErrorList(any(), any())).thenReturn(new ErrorList());
 
     ResponseEntity<Object> response =
-        saveSettings(new String[] {"name"}, new String[] {"Zebrafish"}, session);
+        saveSettings(new String[] {"name"}, new String[] {"*abc"}, session);
 
     assertEquals(HttpStatus.OK, response.getStatusCode());
-    WorkspaceListingConfig stored = (WorkspaceListingConfig) session.getAttribute(SETTINGS_KEY);
-    assertThat(stored.getSrchOptions()).containsExactly("name");
-    assertThat(stored.getSrchTerms()).containsExactly("Zebrafish");
-    assertNewFolderViewAndPaging(stored);
-  }
-
-  @Test
-  void savingSettingsWithARejectedSearchKeepsThePreviousSearchButTakesTheNewSettings() {
-    MockHttpSession session = sessionWithPreviousSearch();
-    when(userMgr.getUserByUsername(anyUser.getUsername())).thenReturn(anyUser);
-    when(inputValidator.validateAndGetErrorList(any(), any()))
-        .thenReturn(ErrorList.of("search term too short"));
-
-    saveSettings(new String[] {"name"}, new String[] {"*abc"}, session);
-
     WorkspaceListingConfig stored = (WorkspaceListingConfig) session.getAttribute(SETTINGS_KEY);
     assertThat(stored.getSrchOptions()).containsExactly("global");
     assertThat(stored.getSrchTerms()).containsExactly("lab notebook");
     assertTrue(stored.isAdvancedSearch());
     assertEquals(SearchOperator.OR, stored.getOperator());
     assertNewFolderViewAndPaging(stored);
+    verifyNoInteractions(inputValidator);
   }
 
   @Test
