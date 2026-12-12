@@ -116,4 +116,33 @@ describe("breadcrumb JSP tag", () => {
     expect(refreshedTags).toEqual(["test"]);
     expect(breadcrumbDataRemoved).toBe(true);
   });
+
+  it("initializes workspace breadcrumbs on direct page loads", () => {
+    const workspaceScript = readFileSync(resolve(__dirname, "../../../scripts/pages/workspace.js"), "utf8");
+    const readyStart = workspaceScript.indexOf("$(document).ready(function () {");
+    const initCall = "\n  init();";
+    const initEnd = workspaceScript.indexOf(initCall, readyStart) + initCall.length;
+    if (readyStart === -1 || initEnd < initCall.length) {
+      throw new Error("Workspace document-ready initialization was not found");
+    }
+
+    const startupPrefix = `${workspaceScript.slice(readyStart, initEnd)}\n});`;
+    const calls: Array<string> = [];
+    const documentToken = {};
+
+    runInNewContext(startupPrefix, {
+      $: (value: unknown) => {
+        expect(value).toBe(documentToken);
+        return { ready: (callback: () => void) => callback() };
+      },
+      document: documentToken,
+      init: () => calls.push("workspace"),
+      recordId: "42",
+      setUpWorkspaceBreadcrumbs: () => calls.push("breadcrumbs"),
+      startSearchLinkWait: () => {},
+      workspaceSettings: {},
+    });
+
+    expect(calls).toEqual(["breadcrumbs", "workspace"]);
+  });
 });
