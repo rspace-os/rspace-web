@@ -26,22 +26,26 @@ export function useFormSectionError({
   globalId: GlobalId | null;
 }): FormSectionError {
   const [errors, setErrors] = useState<Set<string>>(new Set());
+  const [session, setSession] = useState({ editing, globalId });
 
-  useEffect(() => {
+  // Reset while rendering, not in an effect: the fields' mount effects report errors in the same
+  // commit, and a parent effect would run after them and clear what they just reported.
+  if (session.editing !== editing || session.globalId !== globalId) {
+    setSession({ editing, globalId });
     setErrors(new Set());
-  }, [editing, globalId]);
+  }
 
   return [errors, setErrors];
 }
 
-export function setFormSectionError([errors, setErrors]: FormSectionError, error: string, value: boolean): void {
-  if (value) {
-    errors.add(error);
-    setErrors(errors);
-  } else {
-    errors.delete(error);
-    setErrors(errors);
-  }
+export function setFormSectionError([, setErrors]: FormSectionError, error: string, value: boolean): void {
+  setErrors((prev) => {
+    if (prev.has(error) === value) return prev;
+    const next = new Set(prev);
+    if (value) next.add(error);
+    else next.delete(error);
+    return next;
+  });
 }
 
 type StepperPanelHeaderArgs = {
