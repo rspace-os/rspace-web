@@ -145,14 +145,21 @@ export default class MaterialsStore {
     }
   }
 
-  async getMaterialsListing(id: ListOfMaterialsId): Promise<ListOfMaterials> {
+  /**
+   * Fetches a list of materials. By default the fetched list becomes the
+   * current list; pass `makeCurrent: false` to leave the current list alone.
+   */
+  async getMaterialsListing(
+    id: ListOfMaterialsId,
+    { makeCurrent = true }: { makeCurrent?: boolean } = {},
+  ): Promise<ListOfMaterials> {
     this.setLoading(true);
 
     if (!id) throw new Error("A list without id cannot be fetched.");
     try {
       const { data } = await InvApiService.get<ListOfMaterialsAttrs>(`listOfMaterials`, id);
       const newList = new ListOfMaterials(data);
-      this.setCurrentList(newList);
+      if (makeCurrent) this.setCurrentList(newList);
       return newList;
     } catch (error) {
       this.rootStore.uiStore.addAlert(
