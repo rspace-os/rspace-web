@@ -1,3 +1,4 @@
+import { compact, differenceBy, keyBy, uniq } from "es-toolkit";
 import type { ResourceAccessAssignment } from "./domain";
 
 /** How a row differs from the saved access document. */
@@ -19,6 +20,12 @@ export type AccessMergeConflict = {
   latest: ResourceAccessAssignment | null;
 };
 
+/**
+ * Grantee keys are kind-prefixed ("user:11", "group:41"), so they never collide with prototype names when used
+ * as plain-object keys by `keyBy`.
+ */
+const granteeKey = (assignment: ResourceAccessAssignment) => assignment.grantee.key;
+
 function sameAssignment(
   left: ResourceAccessAssignment | null | undefined,
   right: ResourceAccessAssignment | null | undefined,
@@ -32,16 +39,15 @@ export function mergeAccessDraft(
   local: readonly ResourceAccessAssignment[],
   latest: readonly ResourceAccessAssignment[],
 ): { draft: ResourceAccessAssignment[]; conflicts: AccessMergeConflict[] } {
-  const baseByKey = new Map(base.map((assignment) => [assignment.grantee.key, assignment]));
-  const localByKey = new Map(local.map((assignment) => [assignment.grantee.key, assignment]));
-  const latestByKey = new Map(latest.map((assignment) => [assignment.grantee.key, assignment]));
-  const keys = new Set([...baseByKey.keys(), ...localByKey.keys(), ...latestByKey.keys()]);
+  const baseByKey = keyBy(base, granteeKey);
+  const localByKey = keyBy(local, granteeKey);
+  const latestByKey = keyBy(latest, granteeKey);
   const draft: ResourceAccessAssignment[] = [];
   const conflicts: AccessMergeConflict[] = [];
-  for (const key of keys) {
-    const before = baseByKey.get(key) ?? null;
-    const mine = localByKey.get(key) ?? null;
-    const theirs = latestByKey.get(key) ?? null;
+  for (const key of uniq([...base, ...local, ...latest].map(granteeKey))) {
+    const before = baseByKey[key] ?? null;
+    const mine = localByKey[key] ?? null;
+    const theirs = latestByKey[key] ?? null;
     let chosen: ResourceAccessAssignment | null;
     if (sameAssignment(mine, before)) chosen = theirs;
     else if (sameAssignment(theirs, before) || sameAssignment(mine, theirs)) chosen = mine;
@@ -64,8 +70,7 @@ export function buildAccessRows(
   callerKey: string | null | undefined,
   locale?: string,
 ): AccessRow[] {
-  const draftByKey = new Map(draft.map((assignment) => [assignment.grantee.key, assignment]));
-  const savedKeys = new Set(saved.map((assignment) => assignment.grantee.key));
+  const draftByKey = keyBy(draft, granteeKey);
   const row = (assignment: ResourceAccessAssignment, status: AccessRowStatus, fromRole: string | null): AccessRow => ({
     key: assignment.grantee.key,
     assignment,
@@ -76,13 +81,13 @@ export function buildAccessRows(
 
   const rows = [
     ...saved.map((savedAssignment) => {
-      const drafted = draftByKey.get(savedAssignment.grantee.key);
+      const drafted = draftByKey[granteeKey(savedAssignment)] ?? null;
       if (!drafted) return row(savedAssignment, "removed", savedAssignment.role);
       return drafted.role === savedAssignment.role
         ? row(drafted, "unchanged", null)
         : row(drafted, "changed", savedAssignment.role);
     }),
-    ...draft.filter((assignment) => !savedKeys.has(assignment.grantee.key)).map((a) => row(a, "added", null)),
+    ...differenceBy(draft, saved, granteeKey).map((assignment) => row(assignment, "added", null)),
   ];
   const collator = new Intl.Collator(locale, { sensitivity: "base", numeric: true });
   return rows.toSorted(
@@ -91,19 +96,6 @@ export function buildAccessRows(
       left.assignment.grantee.kind.localeCompare(right.assignment.grantee.kind) ||
       left.key.localeCompare(right.key),
   );
-}
-
-/** The draft an editor sends: display-only removed rows are already absent from it. */
-export function draftWithout(draft: readonly ResourceAccessAssignment[], key: string): ResourceAccessAssignment[] {
-  return draft.filter((assignment) => assignment.grantee.key !== key);
-}
-
-export function draftWithRole(
-  draft: readonly ResourceAccessAssignment[],
-  key: string,
-  role: string,
-): ResourceAccessAssignment[] {
-  return draft.map((assignment) => (assignment.grantee.key === key ? { ...assignment, role } : assignment));
 }
 
 /**
@@ -115,14 +107,10 @@ export function draftWithRestored(
   draft: readonly ResourceAccessAssignment[],
   restored: ResourceAccessAssignment,
 ): ResourceAccessAssignment[] {
-  const draftByKey = new Map(draft.map((assignment) => [assignment.grantee.key, assignment]));
-  draftByKey.set(restored.grantee.key, restored);
-  const savedKeys = new Set(saved.map((assignment) => assignment.grantee.key));
+  // Later entries win, so the restored assignment replaces any drafted one with the same key.
+  const byKey = keyBy([...draft, restored], granteeKey);
   return [
-    ...saved.flatMap((savedAssignment) => {
-      const kept = draftByKey.get(savedAssignment.grantee.key);
-      return kept ? [kept] : [];
-    }),
-    ...draft.filter((assignment) => !savedKeys.has(assignment.grantee.key)),
+    ...compact(saved.map((savedAssignment) => byKey[granteeKey(savedAssignment)])),
+    ...differenceBy(draft, saved, granteeKey),
   ];
 }
