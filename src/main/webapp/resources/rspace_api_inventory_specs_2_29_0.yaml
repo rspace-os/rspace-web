@@ -5315,6 +5315,8 @@ components:
             numSubSamples:
               type: integer
               format: int64
+              minimum: 2
+              maximum: 100
               description: The number of subsamples you require, including the original.
             split:
               type: boolean
@@ -5332,7 +5334,9 @@ components:
             numSubSamples:
               type: integer
               format: int64
-              description: The number of subsamples you require, including the original.
+              minimum: 1
+              maximum: 100
+              description: The number of new subsamples to create.
       example:
         sampleId: 12
         numSubSamples: 1

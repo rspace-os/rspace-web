@@ -312,6 +312,7 @@ export class ListOfMaterials {
       selectedMaterials: computed,
       selectedCategories: computed,
       mixedSelectedCategories: computed,
+      updatesInventoryQuantities: computed,
     });
     this.id = attrs.id;
     this.name = attrs.name;
@@ -477,8 +478,12 @@ export class ListOfMaterials {
     return this.selectedCategories.size > 1;
   }
 
-  trackInventoryRecordsUpdate() {
-    if (this.materials.some((m) => m.updateInventoryQuantity && m.usedQuantityDelta)) {
+  get updatesInventoryQuantities(): boolean {
+    return this.materials.some((m) => m.updateInventoryQuantity && m.usedQuantityDelta);
+  }
+
+  trackInventoryRecordsUpdate(updatesInventoryQuantities: boolean) {
+    if (updatesInventoryQuantities) {
       getRootStore().trackingStore.trackEvent("user:update_quantities:list_of_materials:document_editor", {
         id: this.id,
         elnFieldId: this.elnFieldId,
@@ -506,7 +511,7 @@ export class ListOfMaterials {
         elnFieldId: this.elnFieldId,
         types: this.itemTypesUsed,
       });
-      this.trackInventoryRecordsUpdate();
+      this.trackInventoryRecordsUpdate(this.updatesInventoryQuantities);
     } catch (error) {
       const data = Parsers.objectPath(["response", "data"], error).flatMap(Parsers.isObject).flatMap(Parsers.isNotNull);
       const errors = data
@@ -550,6 +555,7 @@ export class ListOfMaterials {
   async update(): Promise<void> {
     if (!this.id) throw new Error("A new list cannot be updated.");
     const id = this.id;
+    const updatesInventoryQuantities = this.updatesInventoryQuantities;
     this.setLoading(true);
     try {
       await InvApiService.update<void>(`listOfMaterials`, id, this.paramsForBackend);
@@ -572,7 +578,7 @@ export class ListOfMaterials {
         elnFieldId: this.elnFieldId,
         types: this.itemTypesUsed,
       });
-      this.trackInventoryRecordsUpdate();
+      this.trackInventoryRecordsUpdate(updatesInventoryQuantities);
     } catch (error) {
       const data = Parsers.objectPath(["response", "data"], error).flatMap(Parsers.isObject).flatMap(Parsers.isNotNull);
       const errors = data
