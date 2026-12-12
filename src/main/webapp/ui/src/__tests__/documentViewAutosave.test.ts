@@ -71,7 +71,7 @@ function openDocumentWithoutEditor(autosaved: Array<AutosavedField>) {
     initCommentViewDialog: stub(),
     initSignDialog: stub(),
     initWitnessDialog: stub(),
-    doPoll: stub(),
+    showCommunicationUpdates: stub(),
     initAttachmentButton: stub(),
     displayStatus: stub(),
     initTagMetaData: stub(),

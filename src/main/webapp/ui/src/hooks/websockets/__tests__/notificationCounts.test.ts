@@ -1,0 +1,244 @@
+import { HttpResponse, http } from "msw";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { server } from "@/__tests__/mswServer";
+import {
+  connectNotificationCounts,
+  enableSessionKeepAlive,
+  FALLBACK_POLL_INTERVAL_MS,
+  getNotificationCountsSnapshot,
+  KEEP_ALIVE_INTERVAL_MS,
+  NOTIFICATION_COUNTS_EVENT,
+  type NotificationCounts,
+  resetNotificationCountsForTests,
+} from "../notificationCounts";
+import { FakeSockJS, FakeStompClient } from "./fakeStomp";
+
+vi.mock("@stomp/stompjs", async () => ({ Client: (await import("./fakeStomp")).FakeStompClient }));
+vi.mock("sockjs-client", async () => ({ default: (await import("./fakeStomp")).FakeSockJS }));
+
+const PUSHED: NotificationCounts = { notificationCount: 2, messageCount: 1, specialMessageCount: 0 };
+const POLLED: NotificationCounts = { notificationCount: 7, messageCount: 7, specialMessageCount: 7 };
+
+let pollRequests = 0;
+let pollReply: () => Promise<Response> | Response;
+
+function counts() {
+  const { notificationCount, messageCount, specialMessageCount } = getNotificationCountsSnapshot();
+  return { notificationCount, messageCount, specialMessageCount };
+}
+
+function onlyClient(): FakeStompClient {
+  expect(FakeStompClient.instances).toHaveLength(1);
+  return FakeStompClient.instances[0];
+}
+
+function hideTab() {
+  vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+}
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  resetNotificationCountsForTests();
+  FakeStompClient.instances = [];
+  FakeSockJS.instances = 0;
+  pollRequests = 0;
+  pollReply = () => HttpResponse.json({ data: POLLED, error: null });
+  server.use(
+    http.get("/dashboard/ajax/poll", () => {
+      pollRequests++;
+      return pollReply();
+    }),
+  );
+});
+
+afterEach(() => {
+  resetNotificationCountsForTests();
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
+
+describe("notification counts store", () => {
+  it("takes counts from the socket and passes them to legacy scripts", () => {
+    const events: Array<NotificationCounts> = [];
+    const listener = (event: Event) => events.push((event as CustomEvent<NotificationCounts>).detail);
+    window.addEventListener(NOTIFICATION_COUNTS_EVENT, listener);
+    connectNotificationCounts("7");
+    const client = onlyClient();
+
+    client.connect();
+    client.push(PUSHED);
+
+    expect(client.subscriptions.map((s) => s.destination)).toEqual(["/topic/notifications/7"]);
+    expect(counts()).toEqual(PUSHED);
+    expect(getNotificationCountsSnapshot().connectionStatus).toBe("connected");
+    expect(events).toEqual([PUSHED]);
+    window.removeEventListener(NOTIFICATION_COUNTS_EVENT, listener);
+  });
+
+  it("shares one connection and subscription between callers", () => {
+    const releaseAppBar = connectNotificationCounts("7");
+    const releaseOther = connectNotificationCounts("7");
+    const client = onlyClient();
+    client.connect();
+
+    releaseAppBar();
+
+    expect(client.subscriptions).toHaveLength(1);
+    expect(client.deactivate).not.toHaveBeenCalled();
+    releaseOther();
+    expect(client.deactivate).toHaveBeenCalledOnce();
+  });
+
+  it("opens a new SockJS socket for every connection attempt", () => {
+    connectNotificationCounts("7");
+    const client = onlyClient();
+
+    const first = client.config.webSocketFactory();
+    const second = client.config.webSocketFactory();
+
+    expect(first).not.toBe(second);
+    expect(FakeSockJS.instances).toBe(2);
+  });
+
+  it("sends no count requests while connected", async () => {
+    connectNotificationCounts("7");
+    onlyClient().connect();
+
+    await vi.advanceTimersByTimeAsync(30 * 60 * 1000);
+
+    expect(pollRequests).toBe(0);
+  });
+
+  it("polls with one fallback poller while the socket is down and stops on reconnect", async () => {
+    connectNotificationCounts("7");
+    const client = onlyClient();
+    client.connect();
+    // The client retries every 5 s, so an outage closes the socket many times.
+    client.drop();
+    await vi.advanceTimersByTimeAsync(5000);
+    client.drop();
+    await vi.advanceTimersByTimeAsync(5000);
+    client.drop();
+
+    await vi.advanceTimersByTimeAsync(FALLBACK_POLL_INTERVAL_MS - 10_000);
+    expect(pollRequests).toBe(1);
+    expect(counts()).toEqual(POLLED);
+    await vi.advanceTimersByTimeAsync(FALLBACK_POLL_INTERVAL_MS);
+    expect(pollRequests).toBe(2);
+
+    client.connect();
+    await vi.advanceTimersByTimeAsync(10 * FALLBACK_POLL_INTERVAL_MS);
+    expect(pollRequests).toBe(2);
+  });
+
+  it("pauses the fallback poller while the tab is hidden", async () => {
+    connectNotificationCounts("7");
+    onlyClient().drop();
+    hideTab();
+
+    await vi.advanceTimersByTimeAsync(3 * FALLBACK_POLL_INTERVAL_MS);
+
+    expect(pollRequests).toBe(0);
+  });
+
+  it("subscribes again after a reconnect and takes the counts pushed then", () => {
+    connectNotificationCounts("7");
+    const client = onlyClient();
+    client.connect();
+    client.push({ notificationCount: 1, messageCount: 0, specialMessageCount: 0 });
+    client.drop();
+
+    client.connect();
+    client.push(PUSHED);
+
+    expect(client.subscriptions).toHaveLength(2);
+    expect(counts()).toEqual(PUSHED);
+  });
+
+  it("ignores a fallback response that arrives after the socket reconnects", async () => {
+    let answer = () => {};
+    pollReply = () =>
+      new Promise((resolve) => {
+        answer = () => resolve(HttpResponse.json({ data: POLLED, error: null }));
+      });
+    connectNotificationCounts("7");
+    const client = onlyClient();
+    client.drop();
+    await vi.advanceTimersByTimeAsync(FALLBACK_POLL_INTERVAL_MS);
+    expect(pollRequests).toBe(1);
+
+    client.connect();
+    client.push(PUSHED);
+    answer();
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(counts()).toEqual(PUSHED);
+  });
+});
+
+describe("session keep-alive", () => {
+  it("sends one request every five minutes while connected", async () => {
+    connectNotificationCounts("7");
+    onlyClient().connect();
+    enableSessionKeepAlive();
+    enableSessionKeepAlive();
+
+    await vi.advanceTimersByTimeAsync(KEEP_ALIVE_INTERVAL_MS - 1);
+    expect(pollRequests).toBe(0);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(pollRequests).toBe(1);
+    await vi.advanceTimersByTimeAsync(KEEP_ALIVE_INTERVAL_MS);
+    expect(pollRequests).toBe(2);
+  });
+
+  it.each([
+    ["an invalid session", () => HttpResponse.json({ data: null, error: { errorMessages: ["invalid session"] } })],
+    ["a login page", () => HttpResponse.html("<html><body>Log in</body></html>")],
+  ])("ignores %s in the reply", async (_, reply) => {
+    pollReply = reply;
+    const events = vi.fn();
+    window.addEventListener(NOTIFICATION_COUNTS_EVENT, events);
+    connectNotificationCounts("7");
+    const client = onlyClient();
+    client.connect();
+    client.push(PUSHED);
+    const location = window.location.href;
+    enableSessionKeepAlive();
+
+    await vi.advanceTimersByTimeAsync(KEEP_ALIVE_INTERVAL_MS);
+
+    expect(pollRequests).toBe(1);
+    expect(counts()).toEqual(PUSHED);
+    expect(events).toHaveBeenCalledOnce();
+    expect(window.location.href).toBe(location);
+    window.removeEventListener(NOTIFICATION_COUNTS_EVENT, events);
+  });
+
+  it("sends one keep-alive when an outage in a hidden tab crosses the five-minute deadline", async () => {
+    connectNotificationCounts("7");
+    const client = onlyClient();
+    client.connect();
+    enableSessionKeepAlive();
+    await vi.advanceTimersByTimeAsync(60 * 1000);
+    hideTab();
+    client.drop();
+
+    await vi.advanceTimersByTimeAsync(KEEP_ALIVE_INTERVAL_MS - 60 * 1000);
+
+    expect(pollRequests).toBe(1);
+  });
+
+  it("is skipped when a foreground fallback request went out in the last five minutes", async () => {
+    connectNotificationCounts("7");
+    const client = onlyClient();
+    client.connect();
+    enableSessionKeepAlive();
+    await vi.advanceTimersByTimeAsync(30 * 1000);
+    client.drop();
+
+    // Fallback polls at 1:30, 2:30, 3:30 and 4:30; the keep-alive due at 5:00 is not sent.
+    await vi.advanceTimersByTimeAsync(KEEP_ALIVE_INTERVAL_MS - 30 * 1000 + 10 * 1000);
+
+    expect(pollRequests).toBe(4);
+  });
+});

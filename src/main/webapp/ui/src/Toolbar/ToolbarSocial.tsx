@@ -8,9 +8,10 @@ import Badge from "@mui/material/Badge";
 import Box, { type BoxProps } from "@mui/material/Box";
 import IconButton from "@mui/material/IconButton";
 import Tooltip from "@mui/material/Tooltip";
-import React, { useEffect } from "react";
+import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
-import axios from "@/common/axios";
+import { enableSessionKeepAlive } from "@/hooks/websockets/notificationCounts";
+import { useNotificationCounts } from "@/hooks/websockets/useWebSocketNotifications";
 
 // biome-ignore lint/suspicious/noExplicitAny: initial biome migration
 declare const SLACK: any;
@@ -28,26 +29,11 @@ type ToolbarSocialProps = {
 
 export default function ToolbarSocial(props: ToolbarSocialProps) {
   const { t } = useTranslation("common");
-  const [notificationCount, setNotificationCount] = React.useState(0);
-  const [messageCount, setMessageCount] = React.useState(0);
+  const { notificationCount, messageCount } = useNotificationCounts();
 
+  // These toolbars are on the pages that used to poll for counts, which kept idle tabs logged in.
   useEffect(() => {
-    const getNotifications = async () => {
-      try {
-        const response = await axios.get("/dashboard/ajax/poll");
-        setNotificationCount(response.data.data.notificationCount);
-        setMessageCount(response.data.data.messageCount);
-      } catch (e) {
-        console.error(e);
-      }
-    };
-    getNotifications();
-    // update notifications and messages every 10s
-    const intervalId = setInterval(() => {
-      getNotifications();
-    }, 10 * 1000);
-
-    return () => clearInterval(intervalId);
+    enableSessionKeepAlive();
   }, []);
 
   return (

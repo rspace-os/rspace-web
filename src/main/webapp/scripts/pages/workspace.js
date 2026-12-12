@@ -643,9 +643,7 @@ $(document).ready(function () {
   initCreateCalendarEntryDlg();
   initAttachFileToCalendarEntryDlg();
   initCreateFromTemplateDlg();
-
-  doPoll(); //poll immediately for notifications
-  RS.pollRegistry.register(doPoll, 20000); // set up 20s poll interval for new notifications
+  showCommunicationUpdates();
 
   setUpCrudOps();
   initWorkspaceRequestDlg();
