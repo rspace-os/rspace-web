@@ -1,3 +1,4 @@
+import { clamp } from "es-toolkit";
 import { useEffect, useState } from "react";
 
 export function centerMinuteForScrollPosition(
@@ -40,12 +41,10 @@ export function useDayTimelineScrollSync() {
           const targets = Array.from(rows, ([target, state]) => ({
             target,
             state,
-            left: Math.max(
+            left: clamp(
+              (center / state.dayMinutes) * target.scrollWidth - target.clientWidth / 2,
               0,
-              Math.min(
-                target.scrollWidth - target.clientWidth,
-                (center / state.dayMinutes) * target.scrollWidth - target.clientWidth / 2,
-              ),
+              target.scrollWidth - target.clientWidth,
             ),
           }));
           for (const { target, state, left } of targets) {
