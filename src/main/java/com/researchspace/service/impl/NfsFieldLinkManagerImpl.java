@@ -104,14 +104,19 @@ public class NfsFieldLinkManagerImpl implements NfsFieldLinkManager {
   public List<RecordInformation> getLinkedDocuments(
       NfsFileSystem fileSystem, Collection<String> absolutePaths, User user) {
     aclChecker.assertCanRead(user, fileSystem);
+    List<String> paths =
+        absolutePaths.stream()
+            .flatMap(path -> NfsFactory.pathsOfTheSameFile(fileSystem, path).stream())
+            .distinct()
+            .toList();
     Stream<StructuredDocument> linking;
     if (NfsAuthenticationType.NONE.equals(fileSystem.getAuthType())) {
-      linking = documentsLinking(fileSystem, absolutePaths, null, null);
+      linking = documentsLinking(fileSystem, paths, null, null);
     } else {
       // two logins can see different files at one path (ADR 0015 point 2), and the client can
       // read paths with the same normalised form as different files, by their leading slashes
       linking =
-          absolutePaths.stream()
+          paths.stream()
               .collect(
                   Collectors.groupingBy(
                       path -> nfsFactory.spellingsOfTheSameFile(fileSystem, path)))

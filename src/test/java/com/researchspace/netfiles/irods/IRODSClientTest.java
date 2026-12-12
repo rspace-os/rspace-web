@@ -29,6 +29,8 @@ import org.irods.jargon.core.pub.io.IRODSFileInputStream;
 import org.irods.jargon.core.query.CollectionAndDataObjectListingEntry;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 
@@ -103,6 +105,21 @@ class IRODSClientTest {
     assertEquals(10028L, nodes.get(1).getNfsId());
 
     verify(jargonFacade).getListAllDataObjectsAndCollectionsUnderPath(testPath, irodsAccount);
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"/", "", "tempZone/home/alice"})
+  void filestoresNamingTheHomeListItsItemsRelativeToIt(String filestorePath)
+      throws NfsException, JargonException {
+    testFileStore.setPath(filestorePath);
+    when(jargonFacade.getListAllDataObjectsAndCollectionsUnderPath(IRODS_HOME_DIR, irodsAccount))
+        .thenReturn(getTestListingForUserHomeDirectory());
+
+    NfsFileTreeNode fileTreeNode =
+        subjectUnderTest.createFileTree(IRODS_HOME_DIR, "", testFileStore);
+
+    assertEquals("1:/test", fileTreeNode.getNodes().get(0).getLogicPath());
+    assertEquals("1:/training_jpgs", fileTreeNode.getNodes().get(1).getLogicPath());
   }
 
   @Test

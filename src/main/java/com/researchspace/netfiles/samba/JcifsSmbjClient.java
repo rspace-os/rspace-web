@@ -18,7 +18,7 @@ public class JcifsSmbjClient extends JcifsClient implements NfsClient {
       String username, String password, String domain, String serverUrl, String shareName) {
     super(username, password, domain, serverUrl);
     log.info("JcifsSmbjClient initialising...");
-    smbjClient = new SmbjClient(username, password, domain, serverUrl, shareName, false, false);
+    smbjClient = SmbjClient.forJcifsListedPaths(username, password, domain, serverUrl, shareName);
   }
 
   @Override
