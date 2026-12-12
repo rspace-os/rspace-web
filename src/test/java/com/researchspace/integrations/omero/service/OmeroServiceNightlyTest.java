@@ -27,7 +27,7 @@ import org.springframework.test.util.ReflectionTestUtils;
  */
 @EnabledIfSystemProperty(named = "nightly", matches = "(|true)")
 public class OmeroServiceNightlyTest {
-  private OmeroClientImpl omeroClient = new OmeroClientImpl();
+  private OmeroClientImpl omeroClient = new OmeroClientImpl(100, 100, 100, 5000, 60000);
   private OmeroServiceImpl service = new OmeroServiceImpl(omeroClient);
   private String baseUrl = "https://idr.openmicroscopy.org/";
 
