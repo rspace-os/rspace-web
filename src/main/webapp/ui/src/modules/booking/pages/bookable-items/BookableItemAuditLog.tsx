@@ -1,7 +1,8 @@
 import { Temporal } from "@js-temporal/polyfill";
 import { useQuery } from "@tanstack/react-query";
+import { chunk } from "es-toolkit";
 import { AlertTriangleIcon, CalendarRangeIcon, RefreshCwIcon, SearchIcon } from "lucide-react";
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ApiV2ProblemError } from "@/modules/common/api/v2/ApiV2ProblemError";
 import { getListBookingConfigurationAuditEventsQueryKey } from "@/modules/common/api/v2/generated/booking-configurations/booking-configurations";
@@ -26,6 +27,7 @@ import {
 } from "./bookableItemAudit";
 
 const PRESET_DAYS = [7, 30, 90] as const;
+const AUDIT_PAGE_SIZE = 20;
 const RANGE_SEPARATOR = "\u2013";
 const errorMessageKeys = {
   unavailable: {
@@ -146,7 +148,8 @@ export function BookableItemAuditLog({ configurationId }: { configurationId: num
   };
 
   const navigate = (nextPage: number) => setPage(nextPage);
-  const totalPages = Math.max(1, Math.ceil((audit.data?.rows.length ?? 0) / 20));
+  const pages = useMemo(() => chunk(audit.data?.rows ?? [], AUDIT_PAGE_SIZE), [audit.data]);
+  const totalPages = Math.max(1, pages.length);
 
   const activePreset = PRESET_DAYS.find((days) => {
     const range = auditPresetRange(days, today);
@@ -312,7 +315,7 @@ export function BookableItemAuditLog({ configurationId }: { configurationId: num
       ) : (
         <TableList
           {...table.tableProps}
-          rows={audit.isError ? [] : (audit.data?.rows.slice(page * 20, (page + 1) * 20) ?? [])}
+          rows={audit.isError ? [] : (pages[page] ?? [])}
           features={{
             ...table.tableProps.features,
             filtering: filtering && {
