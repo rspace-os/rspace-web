@@ -38,7 +38,7 @@ export function FilterSelect({
   const keyText = collectionText(t);
   const [open, setOpen] = useState(false);
 
-  const byKey = Map.groupBy(options, (option) => option.groupKey ?? option.groupLabelKey ?? "");
+  const byKey = Map.groupBy(options, (option) => option.groupKey ?? option.groupLabelKey ?? option.groupLabel ?? "");
   const groups: OptionGroup[] = [...byKey].map(([key, [first, ...rest]]) => ({
     key,
     heading: first.groupLabel ?? (first.groupLabelKey === null ? null : keyText(first.groupLabelKey)),
