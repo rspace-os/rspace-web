@@ -26,7 +26,7 @@ vi.mock("ketcher-react", () => ({
   InfoModal: () => null,
 }));
 
-vi.mock("ketcher-standalone", () => ({
+vi.mock("ketcher-standalone/dist/binaryWasm", () => ({
   StandaloneStructServiceProvider: vi.fn(),
 }));
 
