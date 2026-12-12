@@ -225,7 +225,7 @@
           <div class="form-group col-lg-12 rs-field rs-field--divider" style="margin-bottom: 0px;">
             <form:hidden path="token"/>
             <label>
-              <input type="checkbox" value="remember-me" required/>
+              <input type="checkbox" id="termsAccepted" name="termsAccepted" value="true" required/>
               <spring:message code="signup.form.termsAgreementLinkText" var="termsAgreementLinkText"/>
               <span class="rs-field__text rs-field__text--normal"><spring:message code="signup.form.termsAgreement">
                 <spring:argument value='<a href="https://researchspace.com/terms-conditions/" target="_blank">${termsAgreementLinkText}</a>'/>
@@ -250,7 +250,8 @@
           <div class="form-group col-lg-12 rs-field rs-google-signup-menu sign-up">
             <div id="g_id_onload"
                  data-client_id="${fn:escapeXml(applicationScope['RS_DEPLOY_PROPS']['googleSigninClientId'])}"
-                 data-callback="onSignUp">
+                 data-callback="onSignUp"
+                 data-auto_prompt="false">
             </div>
             <div class="g_id_signin" data-type="standard" 
                  data-text="signup_with" data-logo_alignment="center" data-width="340">
