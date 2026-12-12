@@ -2,7 +2,7 @@ import * as v from "valibot";
 import type { FieldName, ResolvedCollectionConfig, SortRule } from "@/modules/common/collection/config";
 import { isRsqlSyntaxValid, parseRsqlExpression, type StaleFieldPolicy } from "../rsql";
 import type { FilterExpression } from "../types";
-import { parseColumns, parseSorting, serializeColumns } from "./queryString";
+import { columnsSchema, parseColumns, parseSorting, serializeColumns } from "./queryString";
 
 const tableViewStateSchema = v.object({
   v: v.literal(1),
@@ -18,7 +18,6 @@ const tableViewStateSchema = v.object({
 });
 
 const storedTableViewStateSchema = v.pipe(v.string(), v.parseJson(), tableViewStateSchema);
-const columnListSchema = v.pipe(v.string(), v.parseJson(), v.object({ fields: v.array(v.string()) }));
 
 /** A table's view as the strings its URL parameters hold; `null` is an absent parameter. */
 export type RawTableView = {
@@ -41,7 +40,7 @@ const presentOrNull = (value: string | null | undefined): string | null => value
 const serializeColumnList = (fields: readonly string[]) => serializeColumns<Record<string, unknown>>(fields);
 
 function columnList(serialized: string): readonly string[] | null {
-  const result = v.safeParse(columnListSchema, serialized);
+  const result = v.safeParse(columnsSchema, serialized);
   return result.success ? result.output.fields : null;
 }
 
