@@ -1,30 +1,52 @@
 package com.researchspace.service.impl;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import com.researchspace.core.util.MediaUtils;
 import com.researchspace.dao.RecordDao;
+import com.researchspace.files.service.FileStore;
 import com.researchspace.model.EcatImage;
+import com.researchspace.model.FileProperty;
 import com.researchspace.model.RecordGroupSharing;
 import com.researchspace.model.User;
 import com.researchspace.model.core.GlobalIdPrefix;
 import com.researchspace.model.permissions.IPermissionUtils;
 import com.researchspace.model.permissions.PermissionType;
+import com.researchspace.model.record.Folder;
+import com.researchspace.model.record.LinkedFieldsToMediaRecordInitPolicy;
 import com.researchspace.model.record.RecordInformation;
 import com.researchspace.model.record.StructuredDocument;
+import com.researchspace.service.FolderManager;
+import com.researchspace.service.IMediaFactory;
+import com.researchspace.service.ImageProcessor;
 import com.researchspace.service.MessageSourceUtils;
+import com.researchspace.service.RecordManager;
+import com.researchspace.service.ThumbnailManager;
+import com.researchspace.testutils.RSpaceTestUtils;
 import com.researchspace.testutils.TestFactory;
+import java.io.ByteArrayInputStream;
+import java.io.File;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicReference;
 import org.apache.shiro.authz.AuthorizationException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -39,6 +61,12 @@ class MediaManagerImplTest {
   @Mock private RecordDao recordDao;
   @Mock private IPermissionUtils permUtils;
   @Mock private MessageSourceUtils messages;
+  @Mock private RecordManager recordManager;
+  @Mock private FolderManager folderManager;
+  @Mock private FileStore fileStore;
+  @Mock private IMediaFactory mediaFactory;
+  @Mock private ImageProcessor imageProcessor;
+  @Mock private ThumbnailManager thumbnailMgr;
   @InjectMocks private MediaManagerImpl mediaManager;
 
   private User user;
@@ -239,5 +267,109 @@ class MediaManagerImplTest {
 
     assertEquals(1, result.size());
     assertEquals(GlobalIdPrefix.SD, result.get(0).getOid().getPrefix());
+  }
+
+  @Test
+  void imageUploadDeletesStagedCopyAfterSuccess() throws IOException {
+    Folder imageFolder = TestFactory.createAFolder("Images", user);
+    when(recordManager.getGalleryMediaFolderForUser(MediaUtils.IMAGES_MEDIA_FLDER_NAME, user))
+        .thenReturn(imageFolder);
+    when(permUtils.isPermitted(imageFolder, PermissionType.WRITE, user)).thenReturn(true);
+    FileProperty fp = new FileProperty();
+    when(fileStore.createAndSaveFileProperty(
+            eq(MediaUtils.IMAGES_MEDIA_FLDER_NAME), eq(user), eq("Picture1.png"), any()))
+        .thenReturn(fp);
+    AtomicReference<File> staged = new AtomicReference<>();
+    when(mediaFactory.generateEcatImage(
+            eq(user), eq(fp), any(File.class), eq("png"), eq("Picture1.png"), isNull()))
+        .thenAnswer(
+            inv -> {
+              File file = inv.getArgument(2);
+              assertTrue(file.length() > 0);
+              staged.set(file);
+              return TestFactory.createEcatImage(2L);
+            });
+
+    mediaManager.saveMediaFile(
+        new ByteArrayInputStream(RSpaceTestUtils.getResourceAsByteArray("Picture1.png")),
+        null,
+        "Picture1",
+        "Picture1.png",
+        null,
+        null,
+        null,
+        user);
+
+    assertFalse(staged.get().exists());
+  }
+
+  @Test
+  void imageReplacementDeletesStagedCopyWhenProcessingFails() throws IOException {
+    when(recordManager.getRecordWithLazyLoadedProperties(
+            eq(1L), eq(user), any(LinkedFieldsToMediaRecordInitPolicy.class), eq(true)))
+        .thenReturn(mediaFile);
+    when(permUtils.isRecordAccessPermitted(user, mediaFile, PermissionType.WRITE)).thenReturn(true);
+    FileProperty fp = new FileProperty();
+    when(fileStore.createAndSaveFileProperty(any(), eq(user), eq("Picture1.png"), any()))
+        .thenReturn(fp);
+    AtomicReference<File> staged = new AtomicReference<>();
+    doAnswer(
+            inv -> {
+              staged.set(inv.getArgument(1));
+              throw new IOException("unreadable image");
+            })
+        .when(mediaFactory)
+        .updateEcatImageWithUploadedFileDetails(eq(mediaFile), any(File.class), eq(fp), eq("png"));
+    ByteArrayInputStream upload =
+        new ByteArrayInputStream(RSpaceTestUtils.getResourceAsByteArray("Picture1.png"));
+
+    assertThrows(
+        IOException.class,
+        () -> mediaManager.updateMediaFile(1L, upload, "Picture1.png", user, null));
+
+    assertFalse(staged.get().exists());
+  }
+
+  @Test
+  void stagedCopyIsReadableInsideActionAndDeletedAfterwards() throws IOException {
+    byte[] content = "image bytes".getBytes(StandardCharsets.UTF_8);
+    AtomicReference<File> staged = new AtomicReference<>();
+
+    mediaManager.withStagedCopy(
+        new ByteArrayInputStream(content),
+        "png",
+        file -> {
+          staged.set(file);
+          assertArrayEquals(content, Files.readAllBytes(file.toPath()));
+          return null;
+        });
+
+    assertFalse(staged.get().exists());
+  }
+
+  @Test
+  void stagedCopyIsDeletedWhenActionThrows() {
+    AtomicReference<File> staged = new AtomicReference<>();
+    ByteArrayInputStream in = new ByteArrayInputStream(new byte[] {1, 2, 3});
+
+    assertThrows(
+        IOException.class,
+        () ->
+            mediaManager.withStagedCopy(
+                in,
+                "png",
+                file -> {
+                  staged.set(file);
+                  throw new IOException("processing failed");
+                }));
+
+    assertFalse(staged.get().exists());
+  }
+
+  @Test
+  void stagingSuffixUsesOnlyKnownImageExtensions() {
+    assertEquals(".png", MediaManagerImpl.stagingSuffix("PNG"));
+    assertEquals(".tmp", MediaManagerImpl.stagingSuffix("png/../../x"));
+    assertEquals(".tmp", MediaManagerImpl.stagingSuffix(null));
   }
 }
