@@ -652,6 +652,7 @@ $(document).ready(function () {
     workspaceSettings.url = "/workspace/ajax/search/";
   }
 
+  setUpWorkspaceBreadcrumbs();
   init();
   initFormListDlg();
   initWordChooserDlg();
