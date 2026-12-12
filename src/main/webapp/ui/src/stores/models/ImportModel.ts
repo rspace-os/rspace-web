@@ -1,4 +1,4 @@
-import { isNotNil, pick, pickBy, zipWith } from "es-toolkit";
+import { pick, pickBy, zipWith } from "es-toolkit";
 import { action, computed, makeObservable, observable, runInAction } from "mobx";
 import i18n from "@/modules/common/i18n";
 import { formatList } from "@/modules/common/i18n/listFormat";
@@ -14,7 +14,6 @@ import StateMachine from "../../util/stateMachine";
 import { match } from "../../util/Util";
 import { mkAlert } from "../contexts/Alert";
 import type { GlobalId } from "../definitions/BaseRecord";
-import type { FieldModelAttrs as TemplateField } from "../models/FieldModel";
 import getRootStore from "../stores/getRootStore";
 import type { ImportRecordType } from "../stores/ImportStore";
 import MemoisedFactory from "./Factory/MemoisedFactory";
@@ -96,8 +95,9 @@ export const getTypeOfField: (field: Field) => FieldType | null = match([
 const transitionMapping = {
   initial: new Set(["parsing", "submitting"]),
   //   clean state, the page has just loaded (or "clear file" button has been pressed)
-  parsing: new Set(["parsed", "parsingFailed"]),
-  //   selected file is sent to server for parsing; awaiting response
+  parsing: new Set(["parsed", "parsingFailed", "parsing"]),
+  //   selected file is sent to server for parsing; awaiting response. Choosing another file
+  //   meanwhile starts a new parse that supersedes this one.
   parsingFailed: new Set(["initial", "parsing"]),
   //   file could not be parsed, user must select a new file
   parsed: new Set(["initial", "nameSelected", "nameRequired", "parsing"]),
@@ -139,6 +139,8 @@ export class ColumnFieldMap {
   fieldName: string;
   fieldType: FieldType;
   chosenFieldType: FieldType;
+  /** The field name the mapping was created with; `fieldName` changes when the user renames the field. */
+  readonly originalFieldName: string;
   quantityUnitId: number | null;
   options: Array<string> | null;
   fieldChangeCallback: (oldField: Field, newField: Field) => void;
@@ -199,6 +201,7 @@ export class ColumnFieldMap {
     this.columnName = columnName;
     this.field = field;
     this.fieldName = fieldName;
+    this.originalFieldName = fieldName;
     this.fieldType = fieldType;
     this.chosenFieldType = fieldType;
     this.options = options;
@@ -305,6 +308,20 @@ export class ColumnFieldMap {
   }
 }
 
+/**
+ * Pairs each parsed template field with the column mapping created for it, matched by the name the
+ * mapping was created with, so a renamed field keeps its own settings (RSDEV-1917).
+ */
+function withMappings<F extends { name?: string }>(
+  fields: ReadonlyArray<F>,
+  mappings: ReadonlyArray<ColumnFieldMap>,
+): Array<{ field: F; mapping: ColumnFieldMap }> {
+  return fields.flatMap((field) => {
+    const mapping = mappings.find((m) => m.originalFieldName === field.name);
+    return mapping ? [{ field, mapping }] : [];
+  });
+}
+
 export default class Import {
   /*
    * The CSV files to import, per recordType.
@@ -314,6 +331,9 @@ export default class Import {
   samplesFile: File | null = null;
   subSamplesFile: File | null = null;
   instrumentsFile: File | null = null;
+
+  /* Counts parseCsvFile calls, so a response can tell whether a newer parse has started. */
+  private latestParse = 0;
 
   /*
    * When parsing the CSV file, the server may suggest a different field name
@@ -733,6 +753,11 @@ export default class Import {
   async parseCsvFile(): Promise<void> {
     const state = this.state;
     state.transitionTo("parsing", () => ({}));
+    // A parse of a newer file supersedes this one, so its late response must not overwrite the
+    // newer mappings (RSDEV-1916).
+    this.latestParse += 1;
+    const thisParse = this.latestParse;
+    const superseded = () => thisParse !== this.latestParse;
 
     const fieldChangeHandler = (oldField: Field, newField: Field) => {
       if (oldField === Fields.name && newField !== Fields.name) {
@@ -781,6 +806,7 @@ export default class Import {
           radioOptionsForColumn?: { [column: string]: Array<string> };
           fieldMappings?: Record<string, string>;
         }>("/import/parseFile", params);
+        if (superseded()) return;
 
         if (this.isSamplesImport) {
           if (!(Boolean(data?.fieldNameForColumnName) && typeof data.fieldNameForColumnName === "object"))
@@ -916,6 +942,7 @@ export default class Import {
         if (this.nameFieldIsSelected) state.transitionTo("nameSelected");
       }
     } catch (error) {
+      if (superseded()) return;
       console.error("parsing failed", error);
       this.state.transitionTo("parsingFailed", () => ({
         fileErrorMessage: Parsers.objectPath(["response", "data", "message"], error)
@@ -944,17 +971,7 @@ export default class Import {
     // biome-ignore lint/style/noNonNullAssertion: template is set whenever createNewTemplate is false
     if (!this.createNewTemplate) return pick(this.template!, ["id"]) as { id: number };
     if (!this.templateInfo) throw new Error("TemplateInfo is null");
-    const templateFieldWithMappings: Array<{
-      field: TemplateField;
-      mapping: ColumnFieldMap;
-    }> = zipWith(
-      this.templateInfo.fields,
-      this.templateInfo.fields
-        .map(({ name }) => this.samplesMappings.find((f) => f.fieldName === name) ?? null)
-        .filter(isNotNil),
-      (f, m) => ({ field: f, mapping: m }),
-    );
-    const processedFields = templateFieldWithMappings
+    const processedFields = withMappings(this.templateInfo.fields, this.samplesMappings)
       .filter(({ mapping: { selected } }) => selected)
       .filter(({ mapping: { field } }) => field === Fields.custom)
       .map(({ field, mapping: { fieldName, chosenFieldType, options } }) => ({
@@ -985,17 +1002,7 @@ export default class Import {
 
   transformInstrumentTemplateInfoForSubmission(): { fields: Array<unknown>; name: string } {
     if (!this.instrumentTemplateInfo) throw new Error("InstrumentTemplateInfo is null");
-    const templateFieldWithMappings: Array<{
-      field: { name: string; type: string; [key: string]: unknown };
-      mapping: ColumnFieldMap;
-    }> = zipWith(
-      this.instrumentTemplateInfo.fields,
-      this.instrumentTemplateInfo.fields
-        .map(({ name }) => this.instrumentsMappings.find((f) => f.fieldName === name) ?? null)
-        .filter(isNotNil),
-      (f, m) => ({ field: f, mapping: m }),
-    );
-    const processedFields = templateFieldWithMappings
+    const processedFields = withMappings(this.instrumentTemplateInfo.fields, this.instrumentsMappings)
       .filter(({ mapping: { selected } }) => selected)
       .filter(({ mapping: { field } }) => field === Fields.custom)
       .map(({ field, mapping: { fieldName, chosenFieldType, options } }) => ({

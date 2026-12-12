@@ -15,7 +15,7 @@ import { DATACITE_RELATION_TYPES, isValidDataCiteRelationType } from "../Link/da
 import { isInventoryGlobalId, supportsVersionPin } from "../Link/iconForGlobalId";
 import LinkEditor from "../Link/LinkEditor";
 import { isSameFilestoreTarget, validateTarget } from "../Link/linkTarget";
-import { checkLinkTargetExists } from "../Link/linkTargetExists";
+import useLinkTargetCheck from "../Link/useLinkTargetCheck";
 import useLinkTargetSummary from "../Link/useLinkTargetSummary";
 
 type UpdateFieldArgs = {
@@ -68,7 +68,7 @@ export default function UpdateField({ extraField, index, record }: UpdateFieldAr
   const [linkState, setLinkState] = useState<LinkState>(emptyLinkState());
   // set when Apply finds the typed target does not resolve on the server
   const [targetExistenceError, setTargetExistenceError] = useState<string | null>(null);
-  const [checkingTarget, setCheckingTarget] = useState(false);
+  const { checking: checkingTarget, check: checkTarget, supersede: supersedeTargetCheck } = useLinkTargetCheck();
 
   useEffect(() => {
     if (extraField) {
@@ -141,6 +141,7 @@ export default function UpdateField({ extraField, index, record }: UpdateFieldAr
     (fieldState.name !== extraField.name || fieldState.type !== extraField.type || linkChanged);
 
   const handleNameChange = ({ target: { value } }: { target: { value: string } }) => {
+    supersedeTargetCheck();
     setFieldState({
       ...fieldState,
       name: value,
@@ -162,6 +163,7 @@ export default function UpdateField({ extraField, index, record }: UpdateFieldAr
   };
 
   const handleTypeChange = ({ target: { value } }: { target: { value: string } }) => {
+    supersedeTargetCheck();
     setFieldState({
       ...fieldState,
       type: value as ExtraFieldType,
@@ -177,6 +179,7 @@ export default function UpdateField({ extraField, index, record }: UpdateFieldAr
 
   // single handler for picks, typed edits, and clearing; globalId/name are "" when cleared
   const handleTargetChange = (globalId: string, name: string) => {
+    supersedeTargetCheck();
     setTargetExistenceError(null);
     setLinkState({
       ...linkState,
@@ -189,6 +192,7 @@ export default function UpdateField({ extraField, index, record }: UpdateFieldAr
   };
 
   const handleFilestoreTargetChange = (filestoreTarget: FilestoreLinkTarget | null, filestoreName: string) => {
+    supersedeTargetCheck();
     setTargetExistenceError(null);
     setLinkState({
       ...linkState,
@@ -206,10 +210,9 @@ export default function UpdateField({ extraField, index, record }: UpdateFieldAr
       // record; check (re)targeted links against the server before committing.
       // A picked filestore item is not checked here: the server checks on save that the filestore is the user's own.
       if (!linkState.filestoreTarget && linkState.targetGlobalId !== initialLink.targetGlobalId) {
-        setCheckingTarget(true);
-        const exists = await checkLinkTargetExists(linkState.targetGlobalId);
-        setCheckingTarget(false);
-        if (!exists) {
+        const result = await checkTarget(linkState.targetGlobalId);
+        if (result === "superseded") return;
+        if (result === "missing") {
           setTargetExistenceError(t("fields.extraFields.link.targetNotFound", { globalId: linkState.targetGlobalId }));
           return;
         }
@@ -297,7 +300,10 @@ export default function UpdateField({ extraField, index, record }: UpdateFieldAr
         <Grid size={12}>
           <LinkEditor
             relationType={linkState.relationType}
-            onRelationTypeChange={(value) => setLinkState({ ...linkState, relationType: value })}
+            onRelationTypeChange={(value) => {
+              supersedeTargetCheck();
+              setLinkState({ ...linkState, relationType: value });
+            }}
             relationOptions={[...DATACITE_RELATION_TYPES]}
             relationFreeSolo
             relationLabel={t("fields.extraFields.fields.relationType")}
@@ -312,7 +318,10 @@ export default function UpdateField({ extraField, index, record }: UpdateFieldAr
               (showTargetError ? targetValidity.reason : t("fields.extraFields.link.targetHelper"))
             }
             versionPin={linkState.versionPin}
-            onVersionPinChange={(versionPin) => setLinkState({ ...linkState, versionPin })}
+            onVersionPinChange={(versionPin) => {
+              supersedeTargetCheck();
+              setLinkState({ ...linkState, versionPin });
+            }}
             canPinVersion={
               linkState.targetGlobalId !== "" &&
               targetValidity.ok &&
@@ -345,7 +354,14 @@ export default function UpdateField({ extraField, index, record }: UpdateFieldAr
           disableElevation
           variant="text"
           aria-label={t("fields.extraFields.updateField.cancelLabel")}
-          onClick={() => (extraField.initial ? record.removeExtraField(null, index) : discardChanges())}
+          onClick={() => {
+            supersedeTargetCheck();
+            if (extraField.initial) {
+              record.removeExtraField(null, index);
+            } else {
+              discardChanges();
+            }
+          }}
           data-test-id={"DiscardOrCancelButton"}
         >
           {extraField.initial ? t("fields.extraFields.updateField.discard") : t("common:actions.cancel")}

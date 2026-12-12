@@ -30,7 +30,7 @@ function ExtraFields({ onErrorStateChange, result }: ExtraFieldsArgs): React.Rea
       // both briefly be named ""
       <div key={ef.id !== null ? `field-${ef.id}` : `unsaved-${i}`} aria-live="polite">
         {ef.editing ? (
-          <UpdateField extraField={ef} index={i} record={result} />
+          <UpdateField extraField={ef} index={result.extraFields.indexOf(ef)} record={result} />
         ) : ef.type === "Link" ? (
           <Box sx={{ mt: 1, position: "relative" }}>
             {!extraFieldsDisabled && (
