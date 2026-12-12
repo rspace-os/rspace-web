@@ -360,23 +360,17 @@ class ContentSecurityPolicyFilterTest {
     return "default-src 'self'; "
         + "script-src 'self' 'nonce-"
         + nonce
-        + "' 'report-sample' 'wasm-unsafe-eval' https://lighthouse.helpdocs.io https://cdn.helpdocs.io; "
-        + "style-src-elem 'self' 'nonce-"
+        + "' 'report-sample' 'wasm-unsafe-eval' https://lighthouse.helpdocs.io"
+        + " https://cdn.helpdocs.io; style-src-elem 'self' 'nonce-"
         + nonce
-        + "' https://accounts.google.com/gsi/style; "
-        + "style-src-attr 'unsafe-inline'; "
-        + "img-src 'self' data: blob:; "
-        + "font-src 'self' data:; "
-        + "worker-src 'self'; "
-        + "connect-src 'self' https://lighthouse.helpdocs.io https://www.protocols.io "
-        + "https://accounts.google.com/gsi/; "
-        + "frame-src 'self' https://accounts.google.com https://docs.google.com "
-        + "https://www.google.com https://recaptcha.google.com https://www.recaptcha.net https://www.youtube.com "
-        + "https://www.youtube-nocookie.com https://www.jove.com https://av.tib.eu; "
-        + "object-src 'none'; "
-        + "base-uri 'none'; "
-        + "form-action 'self'; "
-        + "frame-ancestors 'self'";
+        + "' https://accounts.google.com/gsi/style; style-src-attr 'unsafe-inline'; img-src 'self'"
+        + " data: blob:; font-src 'self' data:; worker-src 'self'; connect-src 'self'"
+        + " https://lighthouse.helpdocs.io https://www.protocols.io"
+        + " https://accounts.google.com/gsi/; frame-src 'self' https://accounts.google.com"
+        + " https://docs.google.com https://www.google.com https://recaptcha.google.com"
+        + " https://www.recaptcha.net https://www.youtube.com https://www.youtube-nocookie.com"
+        + " https://www.jove.com https://av.tib.eu; object-src 'none'; base-uri 'none'; form-action"
+        + " 'self'; frame-ancestors 'self'";
   }
 
   private static Set<String> textValues(NodeList nodes) {
