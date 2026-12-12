@@ -1703,8 +1703,6 @@ function getImageIdFrom$Img($image) {
   return null;
 }
 
-var rs_tableExport;
-
 function addDownloadImageContextButton($img) {
   var title = RS.msg("legacyjs.workspace.coreEditor.downloadAsImage");
   if ($img.is('.imageDropped')) {
@@ -1733,11 +1731,14 @@ function addDownloadButtonToTables($tables) {
     if ($table.parent().is('.tableDownloadWrap')) {
       return; // already wrapped
     }
-    var $tableDownloadButton = $('<div></div>', {
-      'class': 'tableContextButtons tableDownloadButton',
-      'title': RS.msg("legacyjs.workspace.coreEditor.downloadAsCsv"),
+    var downloadLabel = RS.msg("legacyjs.workspace.coreEditor.downloadAsCsv");
+    var $tableDownloadButton = $('<button></button>', {
+      'type': 'button',
+      'class': 'tableContextButtons tableDownloadButton ignoreDblClick',
+      'title': downloadLabel,
+      'aria-label': downloadLabel,
       on: {
-        click: function (e) {
+        click: function () {
           var $table = $(this).siblings('table');
           if ($table.is('table')) {
             var exportOptions = { formats: ['csv'], exportButtons: false };
@@ -1745,23 +1746,17 @@ function addDownloadButtonToTables($tables) {
               exportOptions.headers = false;
               exportOptions.ignoreCols = 0;
             }
-            rs_tableExport = $table.tableExport(exportOptions);
+            var tableExport = $table.tableExport(exportOptions);
             var tableid = $table.attr('id');
-            var exportData = rs_tableExport.getExportData()[tableid].csv;
-            rs_tableExport.export2file(exportData.data, exportData.mimeType, exportData.filename, exportData.fileExtension);
+            var exportData = tableExport.getExportData()[tableid].csv;
+            tableExport.export2file(exportData.data, exportData.mimeType, exportData.filename, exportData.fileExtension);
+            tableExport.remove();
           }
         }
       }
     });
-    $table.wrap("<div class='tableDownloadWrap' style='display:flex;'></div>");
-    var wrap$ = $table.closest('div');
-    wrap$.append($tableDownloadButton);
-    var leftMargin = $tableDownloadButton.width() + 6;
-    if ($table.attr('width') < 60) {
-      leftMargin += 10;
-    }
-    $tableDownloadButton.css('bottom', 13).css('left', leftMargin).css('align-self', 'flex-end');
-    $tableDownloadButton.hide();
+    $table.wrap("<div class='tableDownloadWrap'></div>");
+    $table.parent().append($tableDownloadButton);
   });
 }
 
@@ -1859,21 +1854,6 @@ $(document).ready(function () {
     // Handle edge case where user quickly mouses from load button to outside image
     if (typeof newTarget === "undefined" || newTarget === null || $(newTarget).parent().attr("id") !== $(this).parent().attr("id")) {
       removeImageContextButtons();
-    }
-  });
-
-  // table download to csv button RSPAC-1292
-  // must work in notebook and document view
-  var tableContextButtonsSelector = "div.tableDownloadWrap";
-  $(document).on('mouseenter', tableContextButtonsSelector, function () {
-    $(this).find("div.tableContextButtons").show();
-  });
-
-  // hide table download to csv button RSPAC-1292
-  $(document).on('mouseleave', tableContextButtonsSelector, function (e) {
-    $(this).find("div.tableContextButtons").hide();
-    if (rs_tableExport) {
-      rs_tableExport.remove();
     }
   });
 

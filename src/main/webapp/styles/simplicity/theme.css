@@ -348,7 +348,7 @@ div.imageInfoButton, div.imageInfoButtonSmallMargin {
 div.imageInfoButtonSmallMargin {
   margin: 0 0 5px -64px; }
 
-div.imageDownloadButton, div.imageDownloadButtonSmallMargin, div.tableDownloadButton {
+div.imageDownloadButton, div.imageDownloadButtonSmallMargin, button.tableDownloadButton {
   display: inline-block;
   position: relative;
   margin: 0 5px 5px -37px;
@@ -356,6 +356,42 @@ div.imageDownloadButton, div.imageDownloadButtonSmallMargin, div.tableDownloadBu
   height: 32px;
   background-image: url(/public/images/download.png);
   cursor: pointer; }
+
+.tableDownloadWrap {
+  display: flex;
+  padding-bottom: 36px; }
+
+button.tableDownloadButton {
+  position: sticky;
+  right: 5px;
+  align-self: flex-end;
+  flex: 0 0 32px;
+  margin-bottom: 0;
+  /* Keep the table's horizontal alignment while clearing the last row. */
+  transform: translateY(calc(100% + 4px));
+  border: 0;
+  padding: 0;
+  background-color: transparent;
+  opacity: 0;
+  pointer-events: none; }
+
+.tableDownloadWrap:hover > .tableDownloadButton,
+.tableDownloadButton:focus {
+  opacity: 1;
+  pointer-events: auto; }
+
+@media (hover: none) {
+  .tableDownloadWrap > .tableDownloadButton {
+    opacity: 1;
+    pointer-events: auto; }
+}
+
+@media print {
+  .tableDownloadWrap {
+    padding-bottom: 0; }
+  .tableDownloadWrap > .tableDownloadButton {
+    display: none; }
+}
 
 div.imageDownloadButtonSmallMargin {
   margin: 0 0 5px -32px; }
