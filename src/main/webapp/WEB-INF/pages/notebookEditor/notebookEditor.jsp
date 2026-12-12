@@ -7,12 +7,12 @@
 
 <body>
 
-  <script>
+  <script nonce="${requestScope.cspNonce}">
     const RS_MAX_FILE_SIZE = ${applicationScope['RS_DEPLOY_PROPS']['maxUploadSize']};
   </script>
 
   <script src="<rst:assetUrl value='/scripts/pages/journal.js'/>"></script>
-  <script>journal(jQuery)</script>
+  <script nonce="${requestScope.cspNonce}">journal(jQuery)</script>
   <script src="<rst:assetUrl value='/scripts/bower_components/blueimp-file-upload/js/jquery.fileupload.js'/>"></script>
   <script src="<rst:assetUrl value='/scripts/pages/gallery/galleryFileUpload.js'/>"></script>
 
@@ -34,7 +34,7 @@
           <c:set var="isCloud" value="false"></c:set>
         </c:if>
       </rst:hasDeploymentProperty>
-      <script>
+      <script nonce="${requestScope.cspNonce}">
         const enforceOntologies = "${enforce_ontologies}" === "true";
         const allowBioOntologies = "${allow_bioOntologies}"  === "true";
       </script>

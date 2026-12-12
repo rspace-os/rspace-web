@@ -21,8 +21,8 @@
   <script src="<rst:assetUrl value='/scripts/pages/connect/msteams/msTeamsInitialiser.js'/>"></script>
   <script src="<rst:assetUrl value='/scripts/pages/connect/msteams/msTeamsTabConfig.js'/>"></script>
 
-  <script>
-    var clientUISettingsPref = "${clientUISettingsPref}";
+  <script nonce="${requestScope.cspNonce}">
+    var clientUISettingsPref = "${f:escapeJavaScript(clientUISettingsPref)}";
   </script>
   <script src="<rst:assetUrl value='/scripts/pages/workspace/clientUISettings.js'/>"></script>
 

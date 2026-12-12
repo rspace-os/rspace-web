@@ -1,15 +1,15 @@
 <%@ include file="/common/taglibs.jsp"%>
 
 <input type="hidden" id="workspaceConfigJson" value="${workspaceConfigJson}">
-<script>
-    var recordId = "${recordId}"; // the record id of the current workspace view.
+<script nonce="${requestScope.cspNonce}">
+    var recordId = "${f:escapeJavaScript(recordId)}"; // the record id of the current workspace view.
     <c:if test="${not empty searchConfig}">
       var isWorkspaceSearch = true;
     </c:if>
     var workspaceSettings = JSON.parse(document.getElementById("workspaceConfigJson").value);
     workspaceSettings.resultsPerPage = ${numberRecords};
     workspaceSettings.searchMode = false;
-    var settingsKey = '${settingsKey}';
+    var settingsKey = '${f:escapeJavaScript(settingsKey)}';
     var isSysAdmin = false;
     <shiro:hasAnyRoles name="ROLE_SYSADMIN">
       isSysAdmin = true;
@@ -133,7 +133,7 @@
 <jsp:include page="recordInfoPanel.jsp" />
 <form id="createNewFormForm" style="display:none" target='_blank' method='POST' action='/workspace/editor/form/'></form>
 
-<script>
+<script nonce="${requestScope.cspNonce}">
 //Hot patch.
 //It should be moved into workspace.js during integration process.
 $(document).ready(function() {

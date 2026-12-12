@@ -165,10 +165,10 @@
 	</fieldset>
 </div>
 
-<script>
-	var editable = '${editStatus}';
-	var editor = '${editor}';
+<script nonce="${requestScope.cspNonce}">
+	var editable = '${f:escapeJavaScript(editStatus)}';
+	var editor = '${f:escapeJavaScript(editor)}';
 	var wasAutosaved = false;
-	var modificationDate = '${modificationDate}';
-	var recordId = "${template.id}";
+	var modificationDate = '${f:escapeJavaScript(modificationDate)}';
+	var recordId = "${f:escapeJavaScript(template.id)}";
 </script>

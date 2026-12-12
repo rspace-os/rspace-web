@@ -22,14 +22,14 @@
                               <c:if test="${not isPublished}">hidden</c:if>
                     ><label style="cursor:default;" for="publishedStatusImg" <c:if test="${not isPublished}">hidden</c:if>>${documentViewPublishedLabel}</label>
                     </div>
-                    <script>
+                    <script nonce="${requestScope.cspNonce}">
                         $(document).ready(function () {
                             setUpEditorBreadcrumbs();
                         });
                     </script>
                 </c:if>
                 <c:if test="${param.publicDocument}">
-                    <script>
+                    <script nonce="${requestScope.cspNonce}">
                         $(document).ready(function () {
                             makeImageLinksPublic();
                             disableLinkedDocumentsAndLinkedFiles();
@@ -40,7 +40,7 @@
                         });
                     </script>
                 </c:if>
-                <script>
+                <script nonce="${requestScope.cspNonce}">
                     $(document).ready(function () {
                         setUpEditorBreadcrumbs();
                     });

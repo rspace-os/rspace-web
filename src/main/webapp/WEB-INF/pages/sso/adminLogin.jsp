@@ -94,7 +94,7 @@
   <%-- END: login form --%>
 
   <!-- Remove the inventory JWT token -->
-  <script type="text/javascript">
+  <script nonce="${requestScope.cspNonce}" type="text/javascript">
     window.sessionStorage.removeItem("id_token");
   </script>
 

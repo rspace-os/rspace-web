@@ -30,15 +30,14 @@ type ConfigureGoogleDrive = (setup: TinyMceSetup, properties: Record<string, str
 function loadGoogleDriveConfigurator() {
   const scriptRequest = { fail: vi.fn() };
   scriptRequest.fail.mockReturnValue(scriptRequest);
-  const getScript = vi.fn(() => scriptRequest);
+  const loadScriptWithNonce = vi.fn(() => scriptRequest);
   const sandbox: Record<string, unknown> = {
     $: {
-      getScript,
       when: vi.fn(() => scriptRequest),
     },
     console: { error: vi.fn(), log: vi.fn(), warn: vi.fn() },
     document: { querySelector: () => null },
-    RS: { msg: (key: string) => key },
+    RS: { loadScriptWithNonce, msg: (key: string) => key },
     tinymce: { PluginManager: { add: () => {} } },
     window: {},
   };
@@ -46,7 +45,7 @@ function loadGoogleDriveConfigurator() {
   evaluateScript("pages/workspace/editor/tinymce5_configuration.js", sandbox);
   return {
     configure: sandbox.configureGoogleDrive as ConfigureGoogleDrive,
-    getScript,
+    loadScriptWithNonce,
     loadScripts: sandbox.loadGoogleDriveScripts as () => unknown,
   };
 }
@@ -191,13 +190,13 @@ describe("Google Drive TinyMCE integration", () => {
   });
 
   it("loads the Google client scripts once", () => {
-    const { getScript, loadScripts } = loadGoogleDriveConfigurator();
+    const { loadScriptWithNonce, loadScripts } = loadGoogleDriveConfigurator();
 
     const firstRequest = loadScripts();
     const secondRequest = loadScripts();
 
     expect(secondRequest).toBe(firstRequest);
-    expect(getScript.mock.calls).toEqual([
+    expect(loadScriptWithNonce.mock.calls).toEqual([
       ["https://accounts.google.com/gsi/client"],
       ["https://apis.google.com/js/api.js"],
     ]);

@@ -22,6 +22,13 @@ function loadChemistryConfiguration(enabled: boolean, available: boolean) {
       return toolbarRequest;
     },
   };
+  // biome-ignore lint/suspicious/noThenProperty: this test double intentionally models a jQuery Deferred.
+  Object.defineProperty(toolbarRequest, "then", {
+    value(callback: (response: Array<string>) => unknown) {
+      callback([]);
+      return toolbarRequest;
+    },
+  });
   const request = {};
   const combinedRequest = {
     done(callback: (...responses: Array<unknown>) => void) {

@@ -4,7 +4,7 @@
 
 <link rel="stylesheet" href="<rst:assetUrl value='/scripts/bootstrap-namespace/bootstrap-namespace.min.css'/>" />
 <link rel="stylesheet" href="<rst:assetUrl value='/styles/pages/workspace/workspace-dialogs.css'/>" />
-<style>
+<style nonce="${requestScope.cspNonce}">
     .exportDialogButton {
         border-style:solid;
         border-width:1px 1px 1px 1px;

@@ -23,7 +23,7 @@
     <script src="<rst:assetUrl value='/scripts/pages/searchableRecordPicker.js'/>"></script>
     <script src="<rst:assetUrl value='/scripts/pages/workspace/clientUISettings.js'/>"></script>
     <script src="<rst:assetUrl value='/scripts/externalTinymcePlugins/internallink/main.js'/>"></script>
-    <style>
+    <style nonce="${requestScope.cspNonce}">
         body {
             padding: 5px;
         }

@@ -118,7 +118,8 @@ public class BundleTagTest {
         .contains("rel=\"stylesheet\" href=\"/ui/dist/assets/appBar.css\"");
     assertThat(output.toString())
         .contains("rel=\"modulepreload\" href=\"/ui/dist/chunks/shared.js\"");
-    assertThat(output.toString()).contains("type=\"module\" src=\"/ui/dist/appBar-abc123.js\"");
+    assertThat(output.toString())
+        .contains("<script type=\"module\" src=\"/ui/dist/appBar-abc123.js\"></script>");
   }
 
   @Test

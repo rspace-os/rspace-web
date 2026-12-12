@@ -13,7 +13,7 @@
   <script src="<rst:assetUrl value='/scripts/pages/system/batchUserRegistration.js'/>"></script>
 
   <rst:hasDeploymentProperty name="ldapEnabled" value="true">
-    <script type="text/javascript">
+    <script nonce="${requestScope.cspNonce}" type="text/javascript">
       var ldapEnabled = true;
     </script>
   </rst:hasDeploymentProperty>

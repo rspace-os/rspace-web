@@ -5,7 +5,7 @@
 
 <script src="<rst:assetUrl value='/scripts/tags/saveAsTemplate.js'/>"></script>
 
-<style>
+<style nonce="${requestScope.cspNonce}">
     #saveAsTemplateNameDiv {
         margin: 10px;
     }

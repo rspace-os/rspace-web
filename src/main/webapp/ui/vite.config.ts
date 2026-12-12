@@ -22,10 +22,18 @@ const resolveFromRoot = (relativePath: string) => normalizePath(path.resolve(__d
 const legacyI18nEntryPath = resolveFromRoot("src/modules/common/i18n/legacyI18n.ts");
 const listFormatPath = resolveFromRoot("src/modules/common/i18n/listFormat.ts");
 const localesPath = resolveFromRoot("src/modules/common/i18n/locales");
+const requireFromUi = createRequire(import.meta.url);
 const intlMessageFormatBundlePath = path.join(
-  path.dirname(createRequire(import.meta.url).resolve("intl-messageformat")),
+  path.dirname(requireFromUi.resolve("intl-messageformat")),
   "intl-messageformat.iife.js",
 );
+const paperCorePath = requireFromUi.resolve("paper/dist/paper-core.js", {
+  paths: [path.dirname(requireFromUi.resolve("ketcher-core/package.json"))],
+});
+const ketcherReactEntryPath = normalizePath(
+  path.resolve(path.dirname(requireFromUi.resolve("ketcher-react")), "..", "index.js"),
+);
+const ketcherEmotionRootPath = resolveFromRoot("src/components/Ketcher/KetcherEmotionRoot.tsx");
 
 const legacyCatalogueFileName = (locale: string) => `legacyMessages.${locale}.js`;
 
@@ -169,6 +177,38 @@ function legacyI18n(): Plugin {
 }
 
 /*
+ * Ketcher mounts its controls into a separate React root. React context does not cross roots, so
+ * the outer nonce-aware Emotion CacheProvider cannot reach those controls. Redirect only Ketcher's
+ * react-dom/client import to a root wrapper that reuses the owner document's cache.
+ */
+function ketcherEmotionRoot(): Plugin {
+  let redirected = false;
+  return {
+    name: "rspace:ketcher-emotion-root",
+    enforce: "pre",
+    resolveId(source, importer) {
+      if (
+        source === "react-dom/client" &&
+        importer &&
+        normalizePath(importer.split("?")[0]) === ketcherReactEntryPath
+      ) {
+        redirected = true;
+        return ketcherEmotionRootPath;
+      }
+      return null;
+    },
+    generateBundle() {
+      if (!redirected) {
+        this.error(
+          "Ketcher's React root was not redirected to its nonce-aware Emotion cache. " +
+            "Check whether the installed ketcher-react entrypoint changed.",
+        );
+      }
+    },
+  };
+}
+
+/*
  * Serves the self-hosted TinyMCE 8 build as static files under
  * `<base>/tinymce/`, so the Inventory editor can lazy-load it at runtime via
  * @tinymce/tinymce-react's `tinymceScriptSrc` (see StyledTinyMceEditor.tsx).
@@ -295,7 +335,7 @@ const resolvedBundleEntries = Object.fromEntries(
 export default defineConfig(async ({ mode }) => {
   const isVitest = mode === "test" || process.env.VITEST === "true";
 
-  const plugins: PluginOption[] = [react(), legacyI18n(), legacyMessages()];
+  const plugins: PluginOption[] = [react(), ketcherEmotionRoot(), legacyI18n(), legacyMessages()];
 
   if (!isVitest) {
     plugins.push(tinymceAssets("/ui/dist/"));
@@ -346,7 +386,12 @@ export default defineConfig(async ({ mode }) => {
     plugins,
     resolve: {
       tsconfigPaths: true,
-      alias: isVitest ? [{ find: /^@\//, replacement: `${resolveFromRoot("src")}/` }, ...vitestAliases] : [],
+      alias: [
+        // Ketcher uses Paper.js directly, not PaperScript. The default full build initializes its
+        // JavaScript compiler with Function(), which an enforced CSP correctly blocks.
+        { find: /^paper$/, replacement: paperCorePath },
+        ...(isVitest ? [{ find: /^@\//, replacement: `${resolveFromRoot("src")}/` }, ...vitestAliases] : []),
+      ],
       ...(isVitest ? { externalConditions: ["require"] } : {}),
     },
     // HTTP requests for /ui/dist/* are reverse-proxied by Jetty (see

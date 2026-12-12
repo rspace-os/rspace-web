@@ -4,7 +4,7 @@
     <meta name="heading" content="<spring:message code='login.heading'/>"/>
 
     <script src="<rst:assetUrl value='/scripts/bower_components/bootstrap/dist/js/bootstrap.js'/>"></script>
-  <script>
+  <script nonce="${requestScope.cspNonce}">
 
     $(document).ready(function () {
       const isPublishAllowed = $.get("/public/publishedView/ajax/publishedDocuments/allowed");
@@ -17,7 +17,7 @@
   </script>
     <rst:hasDeploymentProperty name="cloud" value="true">
       <script src="<rst:assetUrl value='/scripts/pages/signup/google-signin.js'/>"></script>
-      <script src="https://accounts.google.com/gsi/client" async defer></script>
+      <script nonce="${requestScope.cspNonce}" src="https://accounts.google.com/gsi/client" async defer></script>
       <script src="<rst:assetUrl value='/scripts/bower_components/blockui/jquery.blockUI.js'/>"></script>
       <link href="<rst:assetUrl value='/scripts/bower_components/Apprise-v2/apprise-v2.css'/>" rel="stylesheet" />
       <script src="<rst:assetUrl value='/scripts/bower_components/Apprise-v2/apprise-v2.js'/>"></script>
@@ -35,7 +35,7 @@
 </head>
 
 <!-- Remove the inventory JWT token -->
-<script type="text/javascript">
+<script nonce="${requestScope.cspNonce}" type="text/javascript">
   window.sessionStorage.removeItem("id_token");
 </script>
 

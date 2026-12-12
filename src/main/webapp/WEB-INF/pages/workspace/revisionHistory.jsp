@@ -10,7 +10,7 @@
     
 	<script src="<rst:assetUrl value='/scripts/bower_components/jqui-multi-dates-picker/jquery-ui.multidatespicker.js'/>"></script>
 	<script src="<rst:assetUrl value='/scripts/pages/workspace/revisionHistory.js'/>"></script>
-	<script type="text/javascript">
+	<script nonce="${requestScope.cspNonce}" type="text/javascript">
 		var recordId=${currentDoc.id};
 	</script>
 </head>

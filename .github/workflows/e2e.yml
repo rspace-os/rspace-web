@@ -73,6 +73,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       E2E_CLOUD: ${{ matrix.suite.cloud && 'true' || 'false' }}
+      E2E_CSP_ENFORCED: ${{ matrix.suite.csp && 'true' || 'false' }}
 
     timeout-minutes: 90
     strategy:
@@ -92,6 +93,8 @@ jobs:
           - { project: webkit, shard: 2, shards: 2, browsers: webkit, select: webkit }
           - { project: mobile, shard: 1, shards: 1, browsers: chromium, select: "mobile,api" }
           - { project: desktop, shard: 1, shards: 1, browsers: chromium firefox webkit, select: "", cloud: true }
+          # The default deployment only reports CSP violations; this job enforces the policy for the CSP spec.
+          - { project: csp, shard: 1, shards: 1, browsers: chromium, select: chromium, csp: true, spec: src/__tests__/e2e/specs/security/csp.e2e.ts }
     services:
       db:
         image: mariadb:11.8
@@ -306,6 +309,7 @@ jobs:
             "${INTEGRATION_ARGS[@]}" \
             "${TOOLCHAIN_ARGS[@]}" \
             "-Ddeployment.cloud=$E2E_CLOUD" \
+            "-Dsecurity.csp.mode=${{ matrix.suite.csp && 'enforce' || 'report-only' }}" \
             > /tmp/jetty.log 2>&1 &
 
       # Mock-mode MinIO, SFTP, Samba and iRODS for specs/system/config/filestores.
@@ -370,7 +374,7 @@ jobs:
           E2E_REAL_IRODS_URL: ${{ inputs.mode == 'real' && 'irods-test.researchspace.com' || '' }}
           E2E_REAL_IRODS_USERNAME: ${{ inputs.mode == 'real' && secrets.E2E_REAL_IRODS_USERNAME || '' }}
           E2E_REAL_IRODS_PASSWORD: ${{ inputs.mode == 'real' && secrets.E2E_REAL_IRODS_PASSWORD || '' }}
-        run: pnpm run test-e2e --shard=${{ matrix.suite.shard }}/${{ matrix.suite.shards }}
+        run: pnpm run test-e2e --shard=${{ matrix.suite.shard }}/${{ matrix.suite.shards }} ${{ matrix.suite.spec }}
 
       - name: Dump server log on failure
         if: failure()

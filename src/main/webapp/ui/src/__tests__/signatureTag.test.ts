@@ -15,10 +15,18 @@ const legacy = globalThis as LegacyGlobals;
 const webapp = resolve(__dirname, "../../..");
 
 /** The tag's script up to its JSP-only ready handler: plain JavaScript. */
+function extractSignatureTagFunctions(tag: string) {
+  const scriptTag = /<script\b[^>]*>/i.exec(tag);
+  const scriptEnd = tag.indexOf("$(document).ready(", scriptTag?.index ?? 0);
+  if (!scriptTag || scriptTag.index === undefined || scriptEnd === -1) {
+    throw new Error("signature tag script was not found");
+  }
+  return tag.slice(scriptTag.index + scriptTag[0].length, scriptEnd);
+}
+
 function loadSignatureTagFunctions() {
   const tag = readFileSync(resolve(webapp, "WEB-INF/tags/signature.tag"), "utf8");
-  const script = tag.slice(tag.indexOf("<script>") + "<script>".length, tag.indexOf("$(document).ready("));
-  runLegacyScript(script);
+  runLegacyScript(extractSignatureTagFunctions(tag));
 }
 
 describe("signature panel", () => {
@@ -32,6 +40,12 @@ describe("signature panel", () => {
 
   beforeEach(() => {
     document.body.innerHTML = '<div class="signatureContainer"></div>';
+  });
+
+  it("recognises script tags case-insensitively", () => {
+    expect(
+      extractSignatureTagFunctions('<SCRIPT nonce="example">window.signatureLoaded = true;$(document).ready('),
+    ).toBe("window.signatureLoaded = true;");
   });
 
   it("shows signer and witness names as text", () => {

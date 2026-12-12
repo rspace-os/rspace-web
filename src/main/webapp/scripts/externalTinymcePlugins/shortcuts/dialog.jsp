@@ -4,6 +4,7 @@
 
 <head>
   <title><spring:message code="apps.dialogTitles.shortcuts"/></title>
+  <meta property="csp-nonce" nonce="${requestScope.cspNonce}">
   <rst:viteClient />
   <rst:bundle bundle="tinymceShortcuts" />
   <link rel="stylesheet" type="text/css" href="<rst:assetUrl value='/styles/bootstrap-custom-flat.css'/>" />

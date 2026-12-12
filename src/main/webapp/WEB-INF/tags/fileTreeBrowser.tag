@@ -8,7 +8,7 @@
 
 <script src="<rst:assetUrl value='/scripts/bower_components/jquery.scrollTo/jquery.scrollTo.min.js'/>"></script>
 <script src="<rst:assetUrl value='/scripts/bower_components/jquery.fancytree/dist/jquery.fancytree-all.min.js'/>"></script>
-<script src="<rst:assetUrl value='/scripts/tags/fileTreeBrowser.js'/>"></script> 
+<script src="<rst:assetUrl value='/scripts/tags/fileTreeBrowser.js'/>"></script>
 <script src="<rst:assetUrl value='/scripts/tags/fileTreeBrowserSorter.js'/>"></script>
 
 <div id="fileBrowsing" class="fileTreeBrowserPanel bootstrap-custom-flat">
