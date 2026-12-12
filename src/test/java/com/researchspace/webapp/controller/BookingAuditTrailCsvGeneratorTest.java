@@ -11,6 +11,7 @@ import com.researchspace.model.audittrail.AuditAction;
 import com.researchspace.model.audittrail.AuditData;
 import com.researchspace.model.audittrail.AuditDomain;
 import com.researchspace.model.audittrail.HistoricData;
+import com.researchspace.service.JsonMessageSource;
 import com.researchspace.service.MessageSourceUtils;
 import com.researchspace.service.audit.search.AuditTrailSearchResult;
 import com.researchspace.testutils.TestFactory;
@@ -29,7 +30,7 @@ public class BookingAuditTrailCsvGeneratorTest {
 
   @BeforeEach
   public void setUp() {
-    MessageSourceUtils messages = BookingAuditMessageFixture.messages();
+    MessageSourceUtils messages = new MessageSourceUtils(new JsonMessageSource());
     ReflectionTestUtils.setField(auditTrailSearchResultCsvGenerator, "messages", messages);
     ReflectionTestUtils.setField(
         auditTrailSearchResultCsvGenerator,
