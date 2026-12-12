@@ -328,10 +328,9 @@ export function LoadedBookableItemPage({
         onOpenChange={(open) => {
           if (permanentDeleteMutation.isPending) return;
           setPermanentDeleteOpen(open);
-          if (!open) requestAnimationFrame(() => actionsButtonRef.current?.focus());
         }}
       >
-        <AlertDialogContent>
+        <AlertDialogContent finalFocus={actionsButtonRef}>
           <AlertDialogHeader>
             <AlertDialogTitle>{t("bookableItemDetails.permanentDeleteDialog.title")}</AlertDialogTitle>
             <AlertDialogDescription>
