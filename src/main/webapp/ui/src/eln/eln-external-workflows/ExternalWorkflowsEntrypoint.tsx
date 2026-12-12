@@ -1,19 +1,6 @@
-import { createRoot, type Root } from "react-dom/client";
 import ExternalWorkflowInvocations from "@/eln/eln-external-workflows/ExternalWorkflowInvocations";
 import I18nRoot from "@/modules/common/i18n/I18nRoot";
-
-const externalWorkflowRoots = new WeakMap<Element, Root>();
-
-function getExternalWorkflowRoot(container: Element): Root {
-  const existingRoot = externalWorkflowRoots.get(container);
-  if (existingRoot) {
-    return existingRoot;
-  }
-
-  const root = createRoot(container);
-  externalWorkflowRoots.set(container, root);
-  return root;
-}
+import { getIslandRoot } from "@/util/islandRoots";
 
 /**
  * ExternalWorkflows (eg Galaxy) represents remote computation. RSpace will display a data table
@@ -38,7 +25,7 @@ const loadUIOnPageLoad = (isForNotebookPage = false) => {
     if (isForNotebookPage) {
       wrapperDiv.style.position = "relative";
     }
-    const root = getExternalWorkflowRoot(wrapperDiv);
+    const root = getIslandRoot(wrapperDiv);
     root.render(
       <I18nRoot namespaces={["apps"]}>
         <ExternalWorkflowInvocations isForNotebookPage={isForNotebookPage} fieldId={fieldId} />

@@ -1,20 +1,7 @@
-import { createRoot, type Root } from "react-dom/client";
+import { getIslandRoot, unmountDetachedIslands } from "@/util/islandRoots";
 import Analytics from "../../Inventory/Analytics";
 import I18nRoot from "../../modules/common/i18n/I18nRoot";
 import { FAB_SIZE, MaterialsListing, NewMaterialsListing } from "./MaterialsListing";
-
-const materialsListingRoots = new WeakMap<Element, Root>();
-
-function getMaterialsListingRoot(container: Element): Root {
-  const existingRoot = materialsListingRoots.get(container);
-  if (existingRoot) {
-    return existingRoot;
-  }
-
-  const root = createRoot(container);
-  materialsListingRoots.set(container, root);
-  return root;
-}
 
 function initListOfMaterials({
   makeWrapperRelative,
@@ -41,7 +28,7 @@ function initListOfMaterials({
 
     if (!fieldId) return;
 
-    const root = getMaterialsListingRoot(listingWrapper);
+    const root = getIslandRoot(listingWrapper);
     root.render(
       <I18nRoot namespaces={["inventory", "common"]}>
         <Analytics>
@@ -57,7 +44,7 @@ function initListOfMaterials({
       `.invMaterialsListing_new[data-field-id="${fieldId}"][data-document-id="${documentId}"]`,
     );
     if (newButtonWrapper) {
-      getMaterialsListingRoot(newButtonWrapper).render(
+      getIslandRoot(newButtonWrapper).render(
         <I18nRoot namespaces={["inventory", "common"]}>
           <Analytics>
             <NewMaterialsListing elnFieldId={fieldId} />
@@ -80,6 +67,8 @@ initListOfMaterials({
  * This is invoked by journal.js, when viewing via notebookEditor
  */
 window.addEventListener("listOfMaterialInit", () => {
+  // Release the previous entry's listings before mounting the new entry's.
+  unmountDetachedIslands();
   initListOfMaterials({
     makeWrapperRelative: true,
     fabRightPadding: -FAB_SIZE,
