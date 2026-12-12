@@ -1,0 +1,22 @@
+{
+  "email": {
+    "admin": {
+      "adminRunningAsUserNotification": {
+        "body": "L''Admin Système RSpace ({0}) a récemment accédé à votre compte RSpace.<p>Cela peut se produire pour plusieurs raisons :</p><ul><li>Effectuer une tâche d''administration</li><li>Travaux de maintenance</li><li>Assistance aux Personnes Utilisatrices ou diagnostic d''un problème</li></ul><p>Si cette connexion est inattendue, ou si votre compte a été modifié sans votre accord, veuillez contacter l''Admin Système RSpace à l''adresse <a href=\"mailto:{1}\">{1}</a>.</p><p>Cordialement,<br>L''Admin Système RSpace</p>",
+        "subject": "L'Admin Système RSpace utilise votre compte"
+      },
+      "promoteToPiComplete": {
+        "bodyLabGroupLink": "Pour afficher votre Groupe de Laboratoire, rendez-vous sur <a href=\"{0}\">{0}</a>.",
+        "bodyProfileLink": "Si vous souhaitez modifier les informations de profil de votre compte, rendez-vous sur <a href=\"{0}\">{0}</a>.",
+        "bodyPromoted": "L'Admin Système RSpace vous a attribué le rôle de PI.",
+        "subject": "Compte d'administration RSpace créé"
+      },
+      "supportLogFiles": {
+        "bodyGenerated": "{0} ({1}) a généré un fichier journal des erreurs du serveur RSpace le {2} à {3}.",
+        "bodyLogsEnd": "FIN DES JOURNAUX",
+        "bodyLogsHeader": "Journaux",
+        "bodyMessageSent": "Le message suivant a été envoyé par {0}"
+      }
+    }
+  }
+}

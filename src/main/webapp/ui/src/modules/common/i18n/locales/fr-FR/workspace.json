@@ -1,0 +1,673 @@
+{
+  "export": {
+    "dialog": {
+      "defaultExportName": {
+        "exportData": "Exportation de données",
+        "groupAllWork": "{groupName} - tout le travail",
+        "userAllWork": "{username} - tout le travail"
+      },
+      "panes": {
+        "export": "Exportation",
+        "filestoreExportConfiguration": "Configuration de l'exportation des liens vers un Serveur de Fichiers",
+        "raid": "RAiD",
+        "setupRepository": "Configurer l'entrepôt"
+      }
+    },
+    "fileStore": {
+      "filters": {
+        "changeButton": "Modifier les options de filtrage des fichiers",
+        "dialogTitle": "Options de filtrage des fichiers du Serveur de Fichiers",
+        "excludeLabel": "Types de fichiers à exclure (liste séparée par des virgules)",
+        "heading": "Filtres de fichiers",
+        "sizeLimitLabel": "Taille maximale par fichier (Mo)",
+        "summary": "Les fichiers du Serveur de Fichiers de plus de <strong>{sizeMB} Mo</strong> ne seront pas inclus dans l'exportation. Tous les types de fichiers du Serveur de Fichiers seront inclus.",
+        "summaryWithExclusions": "Les fichiers du Serveur de Fichiers de plus de <strong>{sizeMB} Mo</strong> ne seront pas inclus dans l'exportation. Tous les types de fichiers du Serveur de Fichiers seront inclus, à l'exception des suivants : <strong>{extensions}</strong>."
+      },
+      "foundLinks": {
+        "columns": {
+          "linkType": "Type de lien",
+          "notes": "Remarques",
+          "path": "Chemin complet sur le système de fichiers"
+        },
+        "heading": "Liens vers un Serveur de Fichiers trouvés dans le contenu exporté",
+        "showButton": "Afficher les liens trouvés vers un Serveur de Fichiers",
+        "summary": "Le contenu exporté contient {filesCount} lien(s) vers un Serveur de Fichiers, provenant de {fileSystemsCount} système(s) de fichiers."
+      },
+      "login": {
+        "allLoggedIn": "Vous avez ouvert une session sur tous les systèmes de fichiers référencés par les liens vers un Serveur de Fichiers.",
+        "authProblem": "Problème d'authentification. Vérifiez votre identifiant et votre mot de passe, ou contactez votre Admin Système.",
+        "checkButton": "Vérifier les identifiants de connexion aux systèmes de fichiers",
+        "columns": {
+          "loggedInAs": "Connexion en tant que",
+          "name": "Nom du système de fichiers"
+        },
+        "dialogTitle": "État de la connexion aux systèmes de fichiers",
+        "heading": "Systèmes de fichiers nécessitant une connexion",
+        "loggedInToast": "Connexion établie : {userName}",
+        "loginButton": "Se connecter aux systèmes de fichiers restants",
+        "notAllLoggedIn": "Vous n'avez pas ouvert de session sur tous les systèmes de fichiers référencés par les liens vers un Serveur de Fichiers. Veuillez vous connecter aux systèmes de fichiers restants, sinon certains fichiers liés risquent d'être omis lors de l'exportation.",
+        "notLoggedIn": "Aucune connexion",
+        "password": "Mot de passe",
+        "passwordBlank": "Le mot de passe ne peut pas être vide",
+        "username": "Identifiant",
+        "usernameBlank": "L'identifiant ne peut pas être vide"
+      },
+      "noLinks": {
+        "message": "Aucun lien vers un Serveur de Fichiers n'a été trouvé dans le contenu exporté. Si ce n'est pas normal, vérifiez votre sélection ; sinon, vous pouvez poursuivre l'exportation."
+      },
+      "scan": {
+        "checkResults": "Veuillez consulter les résultats de l'analyse pour plus de détails.",
+        "columns": {
+          "path": "Chemin complet sur le système de fichiers",
+          "reason": "Raison",
+          "size": "Taille",
+          "type": "Type"
+        },
+        "dialogTitle": "Résultats de l'analyse de disponibilité",
+        "filesIncluded": "L'exportation inclura <strong>{count} fichier(s) du Serveur de Fichiers</strong>, d'une taille totale de <strong>{size}</strong>.",
+        "filesSkipped": "<strong>{count} fichier(s) ou dossier(s) seront ignorés</strong>.",
+        "heading": "Analyse de la disponibilité des liens",
+        "includedHeading": "Fichiers inclus depuis {name}",
+        "noFilesIncluded": "L'exportation <strong>n'inclura aucun fichier du Serveur de Fichiers</strong>.",
+        "runHint": "Avant de continuer, veuillez lancer l'analyse de disponibilité des liens vers un Serveur de Fichiers. Elle signalera les liens inaccessibles ou filtrés.",
+        "scanButton": "Analyser les liens vers un Serveur de Fichiers",
+        "showLastButton": "Afficher les derniers résultats d'analyse",
+        "skippedHeading": "Fichiers ignorés depuis {name}"
+      },
+      "validation": {
+        "exceedsDiskSpace": "La taille des fichiers du Serveur de Fichiers à inclure dans l'exportation ({size}) dépasse l'espace disque actuellement disponible sur le serveur RSpace. Utilisez les filtres de fichiers pour exclure certains fichiers, ou contactez votre Admin Système.",
+        "exceedsGlobalLimit": "La taille des fichiers du Serveur de Fichiers à inclure dans l'exportation ({size}) dépasse la limite globale fixée pour la taille des fichiers d'archive RSpace. Utilisez les filtres de fichiers pour exclure certains fichiers, ou demandez à votre Admin Système de relever la limite de taille des archives.",
+        "loggedOut": "Vous n'avez pas ouvert de session sur tous les systèmes de fichiers requis, et certains liens vers un Serveur de Fichiers ne seront pas exportés. Voulez-vous continuer sans vous connecter ?",
+        "proceedButton": "Oui, continuer",
+        "scanNotPerformed": "Vous n'avez pas lancé l'analyse de disponibilité des liens. Nous vous recommandons vivement de le faire, car elle signale tout problème potentiel d'accès aux liens vers un Serveur de Fichiers. Voulez-vous continuer sans lancer l'analyse ?"
+      }
+    },
+    "format": {
+      "chooser": {
+        "additionalDestinations": "Choisir des destinations supplémentaires",
+        "exportToRepository": "Exporter vers un entrepôt",
+        "filestoresSection": "Serveurs de Fichiers",
+        "formats": {
+          "docAvailable": "Une version MS Word de vos documents RSpace sera placée dans la section Exportations de la Galerie.",
+          "docHeading": "Fichier .DOC",
+          "elnExplanation": "Un ensemble XML accompagné d'un fichier de métadonnées RO-Crate, compressé dans une archive .eln.",
+          "elnHeading": "RO-Crate",
+          "htmlExplanation": "Les données exportées, les Cahiers et les fichiers joints sont consultables hors ligne dans un navigateur.",
+          "htmlHeading": "Fichier .ZIP contenant des fichiers .HTML",
+          "pdfAvailable": "Une version en lecture seule de vos documents RSpace sera placée dans la section Exportations de la Galerie",
+          "pdfHeading": "Fichier PDF",
+          "pdfUnavailable": "Tous les éléments sélectionnés sont des pièces jointes : il n'y a aucun document RSpace à exporter.",
+          "xmlExplanation": "Les données exportées sont lisibles par machine. Idéal pour l'archivage ou le transfert de données d'un serveur RSpace ou d'une Personne Utilisatrice à l'autre.",
+          "xmlHeading": "Fichier .ZIP contenant des fichiers .XML"
+        },
+        "heading": "Choisissez un format adapté à votre exportation",
+        "includeAllVersions": "Cochez cette case pour inclure toutes les versions précédentes de vos documents, ou laissez-la décochée pour n'inclure que la version actuelle",
+        "includeFilestoreLinks": "Inclure les liens vers un Serveur de Fichiers",
+        "noRepoSetup": "Vous n'avez configuré aucun entrepôt. Pour en configurer un, activez-le dans Applications",
+        "repoFetchError": "L'exportation vers un entrepôt n'est pas disponible, car une erreur s'est produite lors de la récupération des configurations d'entrepôt.",
+        "revisionsSection": "Révisions",
+        "selectLabel": "Sélectionner l'exportation",
+        "wordErrors": {
+          "allMedia": "Tous les éléments sélectionnés sont des pièces jointes : il n'y a aucun document RSpace à exporter.",
+          "folder": "L'exportation Word n'est disponible que pour un seul document, et vous avez sélectionné un dossier.",
+          "multiple": "L'exportation Word n'est disponible que pour un seul document, et vous en avez sélectionné plusieurs.",
+          "notebook": "L'exportation Word n'est disponible que pour un seul document ou une seule entrée de Cahier, et vous avez sélectionné un Cahier."
+        }
+      },
+      "htmlXml": {
+        "depthInfinity": "Inclure les documents liés sans limite de profondeur",
+        "depthLevel": "Inclure les documents liés jusqu'à la profondeur {level}",
+        "depthNone": "Ne pas inclure les documents liés",
+        "description": "Description de l'exportation (facultatif)",
+        "foldersNote": "Les dossiers et Cahiers liés ne sont jamais inclus",
+        "includeLinksLabel": "Inclure les documents RSpace liés dans l'exportation ?"
+      },
+      "pdf": {
+        "checkboxes": {
+          "annotations": "Inclure les annotations d'images",
+          "comments": "Inclure les commentaires",
+          "footerEndOnly": "Insérer le pied de page avec la date à la fin du fichier uniquement",
+          "lastModified": "Inclure les dates de dernière modification des champs",
+          "provenance": "Inclure les informations de provenance",
+          "restartPageNumbers": "Recommencer la numérotation des pages pour chaque document"
+        },
+        "dateFooterLabel": "Date en pied de page",
+        "dateType": {
+          "created": "Date de création",
+          "exported": "Date d'exportation",
+          "lastModified": "Date de dernière modification"
+        },
+        "name": "Nom du fichier",
+        "nameHelper": "Nommez votre fichier",
+        "pageFormatLabel": "Format de page :",
+        "pageSize": {
+          "a4": "A4",
+          "letter": "Lettre US"
+        },
+        "setDefault": "Définir {pageSize} par défaut"
+      },
+      "word": {
+        "name": "Nommez votre fichier",
+        "pageFormatLabel": "Format de page :",
+        "pageSize": {
+          "a4": "A4",
+          "letter": "Lettre US"
+        },
+        "setDefault": "Définir {pageSize} par défaut."
+      }
+    },
+    "raid": {
+      "eligible": {
+        "instructions": "Si vous activez la déclaration à RAiD ci-dessous, le DOI de votre exportation vers l'entrepôt sera automatiquement ajouté à votre enregistrement RAiD. Sinon, cliquez sur Suivant pour continuer sans déclaration à RAiD.",
+        "projectGroupLine": "Le contenu que vous vous apprêtez à exporter fait partie du Groupe de Projet <strong>{name}</strong>, associé à l'identifiant RAiD suivant :",
+        "raidDetails": "<strong>{title}</strong> ({identifier}).",
+        "reportLabel": "Déclarer à RAiD",
+        "title": "Déclarer à RAiD"
+      },
+      "error": {
+        "message": "Une erreur s'est produite lors de la vérification de l'éligibilité de l'exportation à RAiD : {message}",
+        "nextHint": "Veuillez cliquer sur Suivant pour continuer sans déclaration à RAiD.",
+        "title": "Erreur"
+      },
+      "ineligible": {
+        "missingGroups": "Vous n'avez pas accès aux groupes suivants : RSpace ne peut donc pas déterminer si vous avez le droit d'exporter les éléments vers RAiD : {groupIds}. Pour en savoir plus, contactez la personne propriétaire de l'élément, ou cliquez sur Suivant pour continuer sans déclaration à RAiD.",
+        "multipleRaids": "Plusieurs Groupes de Projet ({groups}) associés aux éléments partagés sont liés à un RAiD, ce qui n'est pas pris en charge. Veuillez affiner votre sélection, ou cliquez sur Suivant pour continuer sans déclaration à RAiD.",
+        "noProjectGroups": "Aucun Groupe de Projet n'est associé à l'ensemble des éléments partagés sélectionnés. Veuillez cliquer sur Suivant pour continuer sans déclaration à RAiD.",
+        "noRaidAssociation": "Aucun des Groupes de Projet ({groups}) associés aux éléments partagés n'est lié à un RAiD. Veuillez cliquer sur Suivant pour continuer sans déclaration à RAiD.",
+        "title": "Impossible de déclarer à RAiD",
+        "unknown": "Une erreur inconnue s'est produite lors de la vérification de l'éligibilité de l'exportation à RAiD. Veuillez cliquer sur Suivant pour continuer sans déclaration à RAiD."
+      }
+    },
+    "repositories": {
+      "choiceLabel": "Veuillez choisir l'un de vos entrepôts configurés pour y soumettre votre exportation :",
+      "common": {
+        "description": "Description",
+        "title": "Titre"
+      },
+      "dataverse": {
+        "descriptionHelper": "Veuillez ajouter une description pertinente de votre exportation",
+        "license": "Licence",
+        "licenseHelper": "Veuillez sélectionner votre licence",
+        "metadataLanguageHelper": "Veuillez sélectionner la langue de vos métadonnées (uniquement si le Dataverse cible la prend en charge)",
+        "metadataLanguageLabel": "Langue des métadonnées",
+        "subject": "Sujet",
+        "subjectHelper": "Veuillez sélectionner votre sujet",
+        "titleHelper": "Veuillez choisir un titre de plus de 3 caractères"
+      },
+      "dmp": {
+        "associateLabel": "Associer l'exportation à des plans de gestion des données (PGD)",
+        "warning": {
+          "notConnected": "{platform} n'est pas connecté, ce plan ne sera donc pas mis à jour.",
+          "notSupported": "RSpace ne peut pas encore mettre à jour les plans sur {platform}, ce plan ne sera donc pas mis à jour.",
+          "platformOff": "{platform} est désactivé, ce plan ne sera donc pas mis à jour.",
+          "unknownSource": "RSpace ne sait pas de quel service provient ce plan, il ne sera donc pas mis à jour."
+        }
+      },
+      "dryad": {
+        "abstract": "Ajouter un résumé",
+        "abstractHelper": "Veuillez ajouter un résumé pertinent de votre exportation",
+        "grantingOrg": "Organisme de financement",
+        "grantingOrgHelper": "Saisissez au moins 3 caractères pour filtrer la liste",
+        "license": "Licence",
+        "licenseHelper": "Veuillez sélectionner votre licence",
+        "researchDomain": "Domaine de recherche",
+        "researchDomainHelper": "Veuillez sélectionner votre domaine de recherche",
+        "titleHelper": "Veuillez choisir un titre de plus de 3 caractères"
+      },
+      "figshare": {
+        "descriptionHelper": "Veuillez ajouter une description pertinente de votre exportation",
+        "draft": "Brouillon",
+        "license": "Licence",
+        "licenseHelper": "Veuillez sélectionner votre licence",
+        "publish": "Publier",
+        "publishingStatus": "Statut de publication",
+        "subject": "Sujet",
+        "subjectHelper": "Veuillez sélectionner votre sujet",
+        "titleHelper": "Veuillez choisir un titre de plus de 3 caractères"
+      },
+      "labels": {
+        "choice": "Choix de l'entrepôt"
+      },
+      "tags": {
+        "clearButton": "Effacer les étiquettes",
+        "helperText": "Ajoutez à cette exportation des étiquettes issues de vocabulaires contrôlés. La valeur et l'URI de chaque terme seront inclus dans les métadonnées du dépôt. Pour en savoir plus, consultez : <helpDocs docLink=\"tags\">Étiqueter des documents et utiliser des vocabulaires contrôlés</helpDocs>.",
+        "label": "Étiquettes et termes de vocabulaire contrôlé"
+      },
+      "user": {
+        "addDialogTitle": "Ajouter une personne",
+        "addTooltip": "Ajouter un auteur, une autrice ou un contact",
+        "author": "Auteur(-trice)",
+        "contact": "Contact",
+        "email": "E-mail",
+        "name": "Nom",
+        "peopleHelper": "Ajoutez des auteurs ou autrices ET des contacts à votre exportation vers l'entrepôt.",
+        "peopleLabel": "Personnes",
+        "type": "Type"
+      }
+    }
+  },
+  "tinymce": {
+    "chemCard": {
+      "atoms": "Atomes",
+      "bonds": "Liaisons",
+      "charge": "Charge",
+      "formula": "Formule",
+      "mass": "Masse",
+      "monoisotopicMass": "M<sub>mi</sub>",
+      "name": "Nom",
+      "structureAlt": "Structure chimique"
+    },
+    "clustermarket": {
+      "bookingTypes": {
+        "all": "Réservés et terminés",
+        "booked": "Réservés",
+        "equipment": "Équipements réservés"
+      },
+      "columns": {
+        "bookedBy": "Réservé par",
+        "bookingId": "ID de réservation",
+        "bookingType": "Type de réservation",
+        "durationMins": "Durée (min)",
+        "equipmentId": "ID de l'équipement",
+        "equipmentName": "Nom de l'équipement",
+        "lastUse": "Dernière utilisation",
+        "maintenanceNotes": "Remarques de maintenance",
+        "manufacturer": "Fabricant",
+        "model": "Modèle",
+        "notes": "Remarques",
+        "onDate": "Date",
+        "startTime": "Heure de début",
+        "status": "Statut"
+      },
+      "maintenanceLabel": "maintenance",
+      "maintenanceOnly": "maintenance uniquement",
+      "selectedCount": "Sélection : {count}",
+      "tableLabel": "résultats de recherche de réservations"
+    },
+    "galaxy": {
+      "allSelectedFilesCombined": "Tous les fichiers sélectionnés seront regroupés dans un « list dataset », disponible immédiatement. Ce list dataset portera le nom de ce document RSpace, au format suivant :<br/><strong>{format}</strong>",
+      "annotationMetadata": "Les données que vous avez chargées dans Galaxy contiennent des liens vers RSpace dans leurs métadonnées « annotation ».",
+      "chooseAttachedFiles": "Choisissez les fichiers joints à charger dans Galaxy.",
+      "chooseDataTitle": "Choisir les données",
+      "chooseGalaxyServer": "Choisir un serveur Galaxy",
+      "columns": {
+        "file": "Fichier"
+      },
+      "datasetNameFormat": "\"RSPACE_\" + nom du document + \"_\" + Global ID du document + \"_\" + nom du champ auquel les données étaient jointes + \"_\" + Global ID de ce champ.",
+      "historyViewedHere": "Votre nouvel historique est consultable ici :",
+      "opensInNewTab": "(S'ouvre dans un nouvel onglet.) (Vous devez être connecté(e) à Galaxy, sinon vous verrez « Unnamed History ».)",
+      "rspaceWillStoreDetails": "RSpace enregistrera les informations sur les fichiers que vous avez chargés, et toute utilisation de ces fichiers dans des invocations Galaxy sera suivie.",
+      "uploadInProgressLabel": "Veuillez patienter, chargement des données dans Galaxy en cours",
+      "uploadInProgressTitle": "Chargement dans Galaxy en cours",
+      "uploadToGalaxyNote": "Lorsque vous cliquez sur « Charger dans Galaxy », un nouvel historique est créé dans Galaxy. Il porte le nom de votre document RSpace, identique à celui du list dataset décrit ci-dessus. Les données choisies sont chargées dans ce nouvel historique. Pour rendre cet historique actif dans Galaxy, basculez vers celui-ci.",
+      "viewWorkflowTitle": "Afficher le workflow dans Galaxy",
+      "workflowIconNote": "Les données chargées dans cet historique sont désormais consultables en cliquant sur l'icône « workflow » qui apparaîtra dans votre document. Toute invocation Galaxy utilisant ces données sera suivie dans RSpace ; les données sont mises à jour chaque fois que vous cliquez sur cette icône « workflow ». Le badge de l'icône workflow indique le nombre d'invocations Galaxy qui utilisent les données chargées."
+    },
+    "gallery": {
+      "fromGallery": "Depuis la Galerie",
+      "insertFromGallery": "Insérer depuis la Galerie",
+      "insertSnippetFailed": "Une erreur s'est produite lors de l'insertion de l'Extrait {id}",
+      "pluginName": "Galerie"
+    },
+    "identifiers": {
+      "dialogTitle": "Insérer un tableau de codes-barres",
+      "insertBarcodeTable": "Insérer un tableau de codes-barres",
+      "instructions": "Sélectionnez des IGSN ID nouvellement enregistrés ou déjà liés à des éléments, puis insérez dans votre document un tableau où chacun figure avec un code QR.",
+      "pageTitle": "Identifiants d'Inventaire"
+    },
+    "internalLink": {
+      "alwaysLatest": "Toujours mettre à jour automatiquement le lien vers la dernière version",
+      "chooseVersion": "Ou choisissez une version vers laquelle le lien pointera toujours :",
+      "columns": {
+        "modified": "Modifié le",
+        "modifiedBy": "Modifié par",
+        "name": "Nom",
+        "version": "Version"
+      },
+      "currentTarget": "Le lien pointe actuellement vers {version, select, null {la dernière version.} other {la version {version}.}}",
+      "dialogTitle": "Options de version du lien interne",
+      "selectRevision": "Sélectionner la révision",
+      "updateRevisionLink": "Mettre à jour le lien de révision",
+      "versionTableLabel": "tableau des révisions du lien interne"
+    },
+    "omero": {
+      "columns": {
+        "description": "Description",
+        "notes": "Remarques",
+        "path": "Chemin"
+      },
+      "dataTypeChoiceLabel": "Afficher toutes les données, uniquement les données de projets ou uniquement les données de criblages",
+      "dataTypes": {
+        "all": "Projets et criblages",
+        "projects": "Projets",
+        "screens": "Criblages"
+      },
+      "detailsFetched": "Détails récupérés",
+      "fetchDetails": "Récupérer les détails",
+      "filterResults": "Filtrer les résultats",
+      "getLargeThumbnailLabel": "Obtenir une grande miniature",
+      "hideChildren": "masquer les enfants [{count}]",
+      "hideImageGrid": "masquer la grille d'images{hasOtherFields, select, yes { (il existe d'autres champs)} other {}}",
+      "itemSearchResultsLabel": "résultats de recherche d'éléments",
+      "largeThumbnail": "grande miniature",
+      "loadingData": "Chargement des données...",
+      "noImage": "aucune image",
+      "parentLink": "-> parent_{parentType}",
+      "redrawImage": "Redessiner l'image",
+      "seeInOmero": "Voir dans OMERO",
+      "selectedCount": "Sélection : {count}",
+      "showChildren": "afficher les enfants [{count}]",
+      "showDatasets": "afficher les datasets [{count}]",
+      "showGridOfWells": "afficher la grille des puits [{count}]",
+      "showGridOfWellsForField": "afficher la grille des puits pour le champ {field}",
+      "showImageGrid": "afficher la grille d'images [{count}]",
+      "showPlateAcquisitions": "Afficher les acquisitions de plaques [{count}]",
+      "showPlates": "afficher les plaques [{count}]",
+      "unavailableAlt": "Indisponible"
+    },
+    "pubchem": {
+      "casNumber": "Numéro CAS",
+      "dialog": {
+        "chemicalStructureAlt": "Structure chimique de {name}",
+        "emptyState": {
+          "initial": "Saisissez un terme de recherche, puis cliquez sur Rechercher pour trouver des composés chimiques.",
+          "noneFound": "Aucun composé trouvé pour « {searchTerm} ». Essayez un autre terme de recherche."
+        },
+        "intro": {
+          "moreInfo": "Pour en savoir plus, consultez <externalLink href=\"https://pubchem.ncbi.nlm.nih.gov/\">https://pubchem.ncbi.nlm.nih.gov/</externalLink> et la page <helpDocs docLink=\"pubchem\">Documentation de l'intégration PubChem</helpDocs>.",
+          "searchDescription": "Recherchez des composés chimiques dans PubChem par nom, numéro CAS ou chaîne SMILES."
+        },
+        "searchPlaceholders": {
+          "nameCas": "Saisissez un nom de composé ou un numéro CAS",
+          "smiles": "Saisissez une chaîne SMILES"
+        },
+        "searchResults": "Résultats de la recherche",
+        "searchTypeLabel": "Type de recherche",
+        "searchTypes": {
+          "nameCas": "Nom/CAS",
+          "smiles": "SMILES"
+        },
+        "selectCompoundLabel": "Sélectionner le composé",
+        "submitButton": "Sélectionner les composés",
+        "title": "Rechercher dans PubChem",
+        "validation": {
+          "selectCompound": "Veuillez sélectionner au moins un composé."
+        }
+      },
+      "formula": "Formule",
+      "pubchemId": "ID PubChem",
+      "viewOnPubChem": "Voir sur PubChem"
+    },
+    "pyrat": {
+      "chooseServer": "Choisissez l'un de vos serveurs authentifiés",
+      "columns": {
+        "ageDays": "Âge (jours)",
+        "building": "Bâtiment",
+        "classification": "Classification",
+        "dob": "Date de naissance",
+        "id": "ID",
+        "labId": "ID de laboratoire",
+        "license": "Autorisation",
+        "mutations": "Mutations",
+        "project": "Projet",
+        "responsible": "Responsable",
+        "sacrificedOn": "Date d'euthanasie",
+        "sex": "Sexe",
+        "strain": "Lignée"
+      },
+      "dialogTitle": "Insérer depuis PyRAT",
+      "filters": {
+        "ageDaysFrom": "Âge (jours) à partir de",
+        "ageDaysTo": "Âge (jours) jusqu'à",
+        "animalState": "État de l'animal",
+        "animalType": "Type d'animal",
+        "birthDateFrom": "Date de naissance à partir du",
+        "birthDateTo": "Date de naissance jusqu'au",
+        "sacrificedFrom": "Euthanasie à partir du",
+        "sacrificedTo": "Euthanasie jusqu'au"
+      },
+      "fromPyrat": "Depuis PyRAT",
+      "helpTitle": "Aide PyRAT",
+      "importedFrom": "Importé depuis <serverLink>{server}</serverLink> le {timestamp}",
+      "linkTooltip": "Lien vers PyRAT",
+      "selectedCount": "Sélection : {count}",
+      "tableLabel": "résultats de recherche d'animaux"
+    },
+    "shortcuts": {
+      "instructions": {
+        "actions": {
+          "list": "<ul><li>Cliquez sur le champ de saisie à côté de la commande à configurer.</li><li>Sur votre clavier, appuyez sur la combinaison de touches à utiliser pour cette commande.</li><li>Cliquez sur « Enregistrer ».</li></ul>"
+        },
+        "symbols": {
+          "list": "<ul><li>Tous les symboles configurables sont répartis en sections. Cliquez sur une section pour trouver le symbole souhaité. Par exemple, les caractères grecs se trouvent dans la section « Extended Latin ».</li><li>Cliquez sur le symbole pour configurer son raccourci.</li><li>Cliquez sur le champ de saisie à côté du symbole à configurer.</li><li>Sur votre clavier, appuyez sur la combinaison de touches à utiliser pour ce symbole.</li><li>Cliquez sur « Enregistrer ».</li></ul>"
+        }
+      },
+      "instructionsTitle": "Instructions",
+      "reservedShortcutsNote": "Voici <externalLink href=\"https://www.tiny.cloud/docs/tinymce/latest/keyboard-shortcuts/\">la liste</externalLink> des raccourcis réservés déjà utilisés par l'éditeur. Veuillez noter que les touches seules, ou Maj + une touche, ne sont pas acceptées, car ces raccourcis gêneraient la saisie. Ctrl + Maj + chiffre/lettre ou Alt + Maj + chiffre/lettre sont de bons choix de raccourcis.",
+      "tabActions": "Actions",
+      "tabSymbols": "Symboles",
+      "toggleInstructions": "Afficher/masquer les instructions"
+    },
+    "sidebarInfo": {
+      "closeAll": "Tout fermer"
+    },
+    "snapGene": {
+      "applySettings": "Appliquer les paramètres",
+      "circular": "Circulaire",
+      "columns": {
+        "bottomCutPosition": "Position de coupure (brin inférieur)",
+        "enzyme": "Enzyme",
+        "fullRangeBegin": "Début de la plage complète",
+        "fullRangeEnd": "Fin de la plage complète",
+        "molecularWeight": "Masse moléculaire",
+        "readingFrame": "Cadre de lecture",
+        "topCutPosition": "Position de coupure (brin supérieur)",
+        "translation": "Traduction"
+      },
+      "copyFailed": "Impossible de copier dans le presse-papiers. Réessayez manuellement.",
+      "copySuccess": "Copié dans le presse-papiers",
+      "copyToClipboard": "Copier dans le presse-papiers",
+      "couldNotLoadDnaPreviewImage": "Impossible de charger l'image d'aperçu de l'ADN.",
+      "dialogTitle": "SnapGene",
+      "dnaPreviewAlt": "Aperçu de l'ADN",
+      "dnaPreviewError": "Une erreur s'est produite. Le serveur SnapGene est peut-être indisponible, ou la séquence d'ADN n'est pas valide.",
+      "enzymeLoadFailed": "Impossible de charger le tableau des enzymes.",
+      "enzymeSetOptions": {
+        "commercialNonredundant": "Commerciales non redondantes",
+        "sixPlus": "Six et plus",
+        "unique": "Uniques",
+        "uniqueAndDual": "Uniques et doubles",
+        "uniqueSixPlus": "Uniques, six et plus"
+      },
+      "enzymeSets": "Ensembles d'enzymes",
+      "enzymeSites": "Sites enzymatiques",
+      "enzymeTableLabel": "Tableau des enzymes",
+      "enzymeTypeLabel": "Type d'enzyme",
+      "fastaLoadFailed": "Impossible de charger la séquence FASTA.",
+      "imageType": "Type d'image",
+      "linear": "Linéaire",
+      "linearChoiceLabel": "Choix linéaire",
+      "openReadingFrames": "Cadres ouverts de lecture",
+      "orfLoadFailed": "Impossible de charger le tableau des ORF.",
+      "orfTable": "Tableau des ORF",
+      "readingFrames": {
+        "all": "Tous",
+        "firstForward": "Premier cadre direct",
+        "firstReverse": "Premier cadre inverse",
+        "forward": "Direct",
+        "label": "Cadre de lecture",
+        "reverse": "Inverse"
+      },
+      "reset": "Réinitialiser",
+      "showEnzymes": "Afficher les enzymes",
+      "showORFs": "Afficher les ORF",
+      "showRestrictionSites": "Afficher les sites de restriction",
+      "tabDnaPreview": "Aperçu de l'ADN",
+      "viewAsFasta": "Afficher au format FASTA",
+      "zoomControlsLabel": "Commandes de zoom"
+    }
+  },
+  "toolbar": {
+    "advancedSearch": {
+      "addCondition": "Ajouter une condition",
+      "cardSubheader": "Recherche avancée",
+      "dateFrom": "Du",
+      "datePlaceholderFrom": "début",
+      "datePlaceholderTo": "aujourd'hui",
+      "dateTo": "Au",
+      "recordsConditionInfo": "Au moins une des conditions « Parmi les éléments » sera toujours satisfaite.",
+      "removeCondition": "Supprimer la condition",
+      "reset": "Réinitialiser",
+      "satisfyAll": "Satisfaire toutes les conditions",
+      "satisfyOne": "Satisfaire au moins une condition",
+      "searchType": "Type de recherche",
+      "searchTypes": {
+        "attachment": "Pièce jointe",
+        "created": "Date de création",
+        "form": "Formulaire",
+        "fullText": "Texte",
+        "lastModified": "Dernière modification",
+        "name": "Nom",
+        "owner": "Propriétaire(s)",
+        "records": "Parmi les éléments",
+        "tag": "Étiquette(s)",
+        "template": "Modèle"
+      },
+      "validation": {
+        "includeAtLeastOne": "Renseignez au moins une valeur pour « {filter} »",
+        "termTooShort": "Le terme doit comporter au moins 2 caractères."
+      }
+    },
+    "chemicalSearch": {
+      "back": "Retour",
+      "chemicalPreviewAlt": "Aperçu chimique",
+      "close": "Fermer",
+      "columnHeaders": {
+        "lastModified": "Dernière modification",
+        "name": "Nom",
+        "owner": "Propriétaire",
+        "preview": "Aperçu"
+      },
+      "dialogTitle": "Recherche chimique",
+      "drawInstruction": "Dessinez une seule molécule ci-dessous pour lancer la recherche",
+      "errorFetching": "Erreur lors de la récupération des résultats de recherche : {message}",
+      "ketcherTitle": "Recherche chimique",
+      "loading": "Chargement...",
+      "noResults": "Aucun résultat",
+      "searchType": "Type de recherche",
+      "searchTypeExact": "Exacte",
+      "searchTypeSubstructure": "Sous-structure",
+      "validationMultipleMolecules": "La recherche chimique ne prend actuellement en charge qu'une seule molécule. Veuillez retirer les molécules supplémentaires de la zone de dessin.",
+      "validationNoMolecule": "Veuillez dessiner, coller ou ouvrir une molécule pour lancer la recherche"
+    },
+    "compareDialog": {
+      "columnHeaders": {
+        "createdDate": "Date de création",
+        "globalId": "Global ID",
+        "modifiedDate": "Date de modification",
+        "name": "Nom",
+        "owner": "Propriétaire",
+        "signed": "Signé",
+        "tags": "Étiquettes",
+        "unsigned": "Non signé"
+      },
+      "description": "Sélectionnez les documents à regrouper dans un seul fichier CSV. Les documents de structure identique seront alignés automatiquement, y compris les données et le contenu des Formulaires. Si les documents ont des structures différentes, des colonnes supplémentaires seront créées pour contenir toutes les informations.",
+      "exportRows": "Exporter {selection, select, selected {les lignes sélectionnées} other {toutes les lignes}} au format CSV",
+      "labels": {
+        "documentsTable": "Documents"
+      },
+      "loadingDocuments": "Lecture des documents…",
+      "readError": "Impossible de lire tous les documents",
+      "title": "Exporter des documents au format CSV",
+      "unknownError": "Raison inconnue"
+    },
+    "filePicker": {
+      "clickToSelect": "Cliquez sur l'icône de dossier pour sélectionner des éléments.",
+      "dialogTitle": "{count, plural, one {# élément sélectionné} other {# éléments sélectionnés}}",
+      "openPicker": "Choisir des fichiers"
+    },
+    "newFolder": {
+      "creating": "Création d'un nouveau dossier...",
+      "nameLabel": "Nom du dossier",
+      "navigateAfterCreate": "Accéder au dossier créé",
+      "placeholder": "Saisissez un nom, ou un/chemin/complet pour créer plusieurs dossiers",
+      "title": "Créer un dossier",
+      "validation": {
+        "nameRequired": "Veuillez saisir un nom"
+      }
+    },
+    "newNotebook": {
+      "name": "Nom du nouveau Cahier",
+      "title": "Créer un Cahier",
+      "validation": {
+        "nameRequired": "Veuillez saisir un nom, sans caractère « / »."
+      }
+    },
+    "rename": {
+      "emptyName": "Le nom ne peut pas être vide.",
+      "error": "Une erreur s'est produite lors du renommage du document.",
+      "name": "Nom",
+      "prompt": "Veuillez saisir un nouveau nom pour <strong>{currentName}</strong>",
+      "success": "Document renommé.",
+      "title": "Renommer"
+    },
+    "searchbox": {
+      "placeholder": "Terme de recherche"
+    },
+    "simpleSearch": {
+      "advancedSearch": "Recherche avancée",
+      "filters": "Filtres",
+      "filterTypes": {
+        "attachment": "Pièce jointe",
+        "chemical": "Structure chimique",
+        "created": "Date de création",
+        "form": "Formulaire",
+        "fullText": "Texte",
+        "global": "Tout",
+        "lastModified": "Dernière modification",
+        "name": "Nom",
+        "owner": "Propriétaire(s)",
+        "tag": "Étiquette(s)",
+        "template": "Modèle"
+      },
+      "scopeDialog": {
+        "instructions": "Cliquez sur « Dans la sélection » pour rechercher parmi les éléments indiqués, ou sur « Rechercher partout » dans le cas contraire.",
+        "searchEverywhere": "Rechercher partout",
+        "selectedRecords": "Vous avez sélectionné les éléments ci-dessous.",
+        "title": "Limiter la recherche à des éléments",
+        "withinSelected": "Dans la sélection"
+      },
+      "searchPlaceholder": "Rechercher"
+    },
+    "tags": {
+      "description": "Vous pouvez ajouter des étiquettes aux documents, Cahiers et dossiers pour classer votre travail et faciliter les recherches. Si vous avez sélectionné plusieurs éléments, seules les étiquettes communes sont affichées. <helpDocs docLink=\"tags\">En savoir plus sur la création, l'importation et l'utilisation des étiquettes</helpDocs>.",
+      "getTagsError": "Impossible de récupérer les étiquettes.",
+      "invalidTags": "Certaines étiquettes ne sont pas valides",
+      "multipleErrors": "Plusieurs erreurs se sont produites.",
+      "ontologyError": "Impossible de déterminer si les ontologies sont imposées ou non.",
+      "saveError": "Impossible d'enregistrer les étiquettes.",
+      "saveSuccess": "Étiquettes enregistrées.",
+      "title": "Étiquetage de {count, plural, one {# élément} other {# éléments}}",
+      "unknownError": "Une erreur inconnue s'est produite."
+    },
+    "tagSelect": {
+      "placeholder": "Sélectionner des étiquettes"
+    },
+    "userSelect": {
+      "placeholder": "Sélectionner des propriétaires"
+    },
+    "workspaceToolbar": {
+      "calendarEntry": "Créer un événement de calendrier",
+      "favorites": "Favoris",
+      "folderView": "Vue en dossiers",
+      "labgroupRecords": "Éléments du Groupe de Laboratoire",
+      "listView": "Vue en liste",
+      "ontologyFiles": "Fichiers d'ontologie",
+      "sharedWithMe": "Partagés avec moi",
+      "templates": "Modèles",
+      "treeView": "Vue en arborescence",
+      "viewAll": "Tout afficher",
+      "viewMode": "Mode d'affichage"
+    }
+  }
+}

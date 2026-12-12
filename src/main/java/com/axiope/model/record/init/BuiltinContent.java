@@ -2,6 +2,7 @@ package com.axiope.model.record.init;
 
 import com.researchspace.model.User;
 import com.researchspace.model.core.RecordType;
+import com.researchspace.model.field.FieldForm;
 import com.researchspace.model.inventory.SampleTemplate;
 import com.researchspace.model.record.BaseRecord;
 import com.researchspace.model.record.IRecordFactory;
@@ -12,10 +13,13 @@ import com.researchspace.service.UserFolderSetup;
 import java.io.IOException;
 import java.io.StringWriter;
 import java.nio.charset.Charset;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 import java.util.ResourceBundle;
+import java.util.Set;
+import java.util.stream.Collectors;
 import org.apache.commons.io.IOUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -129,6 +133,27 @@ public abstract class BuiltinContent implements IBuiltinContent {
   }
 
   protected abstract String getFormName();
+
+  /**
+   * Whether the persisted form has a field for each of the given catalogue keys in the active
+   * locale. A form keeps the field names of the locale it was first created in, so a form found by
+   * a name both locales share can lack the fields examples are written against.
+   */
+  protected boolean formHasFields(String... fieldNameKeys) {
+    ResourceBundle resources = getResourceBundle();
+    Set<String> present =
+        m_form.getFieldForms().stream().map(FieldForm::getName).collect(Collectors.toSet());
+    List<String> missing =
+        Arrays.stream(fieldNameKeys)
+            .map(resources::getString)
+            .filter(name -> !present.contains(name))
+            .toList();
+    if (!missing.isEmpty()) {
+      log.warn("Form [{}] has no fields {}; skipping its examples", m_form.getName(), missing);
+      return false;
+    }
+    return true;
+  }
 
   @Override
   public List<StructuredDocument> createExamples(
