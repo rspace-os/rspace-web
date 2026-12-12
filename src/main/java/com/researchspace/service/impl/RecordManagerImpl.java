@@ -779,6 +779,9 @@ public class RecordManagerImpl implements RecordManager {
 
     List<Field> listFields = structuredDocument.getFields();
     List<FieldContentDelta> fieldChanges = new ArrayList<>();
+    // Envers writes revisions at commit, so the newest revision cannot change during this loop
+    AuditedEntity<StructuredDocument> latestDoc = null;
+    boolean latestDocLoaded = false;
     for (Field field : listFields) {
       if (field.getTempField() != null) {
         Field tempField = field.getTempField();
@@ -790,8 +793,11 @@ public class RecordManagerImpl implements RecordManager {
         field.setTempField(null);
         if (field.isTextField()) {
           // now we need to see if any sketches or chem elements were updated
-          AuditedEntity<StructuredDocument> latestDoc =
-              auditDao.getNewestRevisionForEntity(StructuredDocument.class, structuredDocumentId);
+          if (!latestDocLoaded) {
+            latestDoc =
+                auditDao.getNewestRevisionForEntity(StructuredDocument.class, structuredDocumentId);
+            latestDocLoaded = true;
+          }
           // now, are there any newer revisions?
           if (latestDoc != null) {
             updater.updateLinksWithRevisions(field, latestDoc.getRevision().intValue());
