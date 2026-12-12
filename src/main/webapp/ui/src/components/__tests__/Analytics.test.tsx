@@ -9,6 +9,14 @@ import { server } from "@/__tests__/mswServer";
 import AnalyticsContext from "@/stores/contexts/Analytics";
 import Analytics from "../Analytics";
 
+// The factory runs only if something imports posthog-js. No test here may.
+const postHog = vi.hoisted(() => ({ loaded: false }));
+
+vi.mock("posthog-js", () => {
+  postHog.loaded = true;
+  return { default: { init: vi.fn(), capture: vi.fn() } };
+});
+
 const ANALYTICS_PROPERTIES_URL = "/session/ajax/analyticsProperties";
 
 const Availability = observer(function Availability({ root }: { root: string }) {
@@ -59,6 +67,7 @@ describe("Analytics", () => {
     expect(await availabilityOf("first").findByText("false")).toBeInTheDocument();
     expect(await availabilityOf("second").findByText("false")).toBeInTheDocument();
     expect(requests.count).toBe(1);
+    expect(postHog.loaded).toBe(false);
   });
 
   test("waiting roots recover together after a transient failure", async () => {
@@ -147,6 +156,7 @@ describe("Analytics", () => {
         expect(await availabilityOf("first").findByText("true")).toBeInTheDocument();
         expect(await availabilityOf("second").findByText("true")).toBeInTheDocument();
         expect(errorSpy).not.toHaveBeenCalledWith("Segment snippet included twice.");
+        expect(postHog.loaded).toBe(false);
       } finally {
         errorSpy.mockRestore();
       }
