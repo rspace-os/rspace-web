@@ -105,8 +105,11 @@ import com.researchspace.service.archive.ArchiveExportServiceManager;
 import com.researchspace.service.archive.ExportImport;
 import com.researchspace.service.archive.IArchiveParser;
 import com.researchspace.service.archive.ImportArchiveReport;
+import com.researchspace.service.archive.ImportArchiveReportTestUtils;
 import com.researchspace.service.archive.ImportStrategy;
+import com.researchspace.service.archive.ImportValidationRule;
 import com.researchspace.service.archive.PostArchiveCompletion;
+import com.researchspace.service.archive.ValidationTestResult;
 import com.researchspace.service.archive.export.ArchiveRemover;
 import com.researchspace.service.archive.export.ExportRemovalPolicy;
 import com.researchspace.service.archive.export.StoichiometryReader;
@@ -632,6 +635,42 @@ public class ExportImportManagerTestIT extends RealTransactionSpringTestBase {
         searchMgr.searchWorkspaceRecords(
             SearchTestUtils.createSimpleFullTextSearchCfg(randomTxt), userToExport);
     assertEquals(2, results.getTotalHits().intValue());
+  }
+
+  @Test
+  public void archiveExportStoresZipCrcOfWrittenFile() throws Exception {
+    User user = createInitAndLoginAnyUser();
+    createBasicDocumentInRootFolderWithText(user, "crc");
+    ArchiveExportConfig cfg = createDefaultArchiveConfig(user, tempExportFolder);
+    cfg.setArchiveType(ArchiveExportConfig.XML);
+    cfg.setExportScope(ExportScope.USER);
+    cfg.setUserOrGroupId(user.getOid());
+
+    File zipFile =
+        exportImportMgr
+            .asyncExportUserWorkToArchive(cfg, user, anyURI(), user, standardPostExport)
+            .get()
+            .getExportFile();
+
+    ArchivalCheckSum stored =
+        archiverServiceManagers.iterator().next().getCurrentArchiveMetadatas().stream()
+            .filter(csum -> zipFile.getName().equals(csum.getZipName()))
+            .findFirst()
+            .orElseThrow();
+    // import alone could pass on the contents checksum even with a wrong zip CRC
+    assertEquals(FileUtils.checksumCRC32(zipFile), stored.getCheckSum());
+    ImportArchiveReport report =
+        exportImportMgr.importArchive(
+            fileToMultipartfile(zipFile.getName(), zipFile),
+            user.getUsername(),
+            createDefaultArchiveImportConfig(user, tempImportFolder),
+            NULL_MONITOR,
+            importStrategy::doImport);
+    assertTrue(report.isSuccessful());
+    assertEquals(
+        ValidationTestResult.PASS,
+        ImportArchiveReportTestUtils.validationResult(
+            report, ImportValidationRule.CHECKSUM_MATCHES));
   }
 
   @Test

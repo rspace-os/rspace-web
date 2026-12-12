@@ -6,12 +6,15 @@ import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Enumeration;
 import java.util.LinkedHashSet;
 import java.util.Set;
+import java.util.zip.CRC32;
+import java.util.zip.CheckedOutputStream;
 import org.apache.commons.compress.archivers.zip.ZipArchiveEntry;
 import org.apache.commons.compress.archivers.zip.ZipArchiveOutputStream;
 import org.apache.commons.compress.archivers.zip.ZipFile;
@@ -42,29 +45,38 @@ public class ZipUtils {
    * @throws IOException If anything goes wrong
    */
   public static void createZip(String zipPath, File... directoryPath) throws IOException {
-    FileOutputStream fOut = null;
-    BufferedOutputStream bOut = null;
-    ZipArchiveOutputStream tOut = null;
+    try (OutputStream fOut = new FileOutputStream(zipPath)) {
+      writeZip(fOut, directoryPath);
+    }
+  }
 
-    try {
-      fOut = new FileOutputStream(zipPath);
-      bOut = new BufferedOutputStream(fOut);
-      tOut = new ZipArchiveOutputStream(bOut);
+  /**
+   * Creates a zip file with the contents of the specified directories, as {@link #createZip(File,
+   * File...)} does, and returns the CRC32 checksum of the written zip file, computed while writing
+   * so the file need not be read again.
+   *
+   * @param zipToCreate The archive file to create
+   * @param contentRoot The files or folders to add to the archive
+   * @return the CRC32 checksum of the zip file, equal to {@link FileUtils#checksumCRC32(File)} of
+   *     {@code zipToCreate}
+   * @throws IOException If anything goes wrong
+   */
+  public static long createZipReturningCrc32(File zipToCreate, File... contentRoot)
+      throws IOException {
+    try (CheckedOutputStream checked =
+        new CheckedOutputStream(new FileOutputStream(zipToCreate), new CRC32())) {
+      writeZip(checked, contentRoot);
+      return checked.getChecksum().getValue();
+    }
+  }
+
+  // closes out once the zip is finished, so every byte has been written to it on return
+  private static void writeZip(OutputStream out, File... directoryPath) throws IOException {
+    try (ZipArchiveOutputStream tOut = new ZipArchiveOutputStream(new BufferedOutputStream(out))) {
       for (File toAdd : directoryPath) {
         addFileToZip(tOut, toAdd.getAbsolutePath(), "");
       }
-
-    } finally {
-      if (tOut != null) {
-        tOut.finish();
-        tOut.close();
-      }
-      if (bOut != null) {
-        bOut.close();
-      }
-      if (fOut != null) {
-        fOut.close();
-      }
+      tOut.finish();
     }
   }
 

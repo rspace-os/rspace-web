@@ -426,9 +426,10 @@ public abstract class AbstractArchiveExporter implements ArchiveExportServiceMan
   private long writeZip(ExportContext exportContext, IArchiveExportConfig exportConfig)
       throws IOException {
     File zipFile = new File(exportConfig.getTopLevelExportFolder(), exportContext.getZipFileName());
-    ZipUtils.createZip(zipFile, exportContext.getArchiveAssmblyFlder());
+    long checksum =
+        ZipUtils.createZipReturningCrc32(zipFile, exportContext.getArchiveAssmblyFlder());
     exportContext.setZipSize(zipFile.length());
-    return ArchiveUtils.calculateChecksum(zipFile);
+    return checksum;
   }
 
   public List<ArchivalCheckSum> getCurrentArchiveMetadatas() {
