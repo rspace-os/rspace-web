@@ -167,6 +167,7 @@ function openingValue(key: string, value: unknown, locale: string): string | und
 /** Translated words for recorded booleans and enumerated values, so they read as the rest of the UI does. */
 export type RecordedValueWords = { yes: string; no: string; values: Readonly<Record<string, string>> };
 
+const InstrumentTargetSchema = v.object({ type: v.literal("INSTRUMENT"), id: v.number() });
 const BOOLEAN_KEYS = new Set(["enabled", "allowDoubleBooking"]);
 
 /** Booleans as Yes/No, states and kinds by their labels, and a bookable-item target by its global ID. */
@@ -177,16 +178,7 @@ function wordValue(key: string, value: unknown, words: RecordedValueWords): stri
   if ((key === "state" || key === "kind") && typeof value === "string") return words.values[value];
   if (key === "target") {
     const target = parsedArray(value);
-    if (
-      typeof target === "object" &&
-      target !== null &&
-      "type" in target &&
-      "id" in target &&
-      target.type === "INSTRUMENT" &&
-      typeof target.id === "number"
-    ) {
-      return `IN${target.id}`;
-    }
+    if (v.is(InstrumentTargetSchema, target)) return `IN${target.id}`;
   }
   return undefined;
 }
