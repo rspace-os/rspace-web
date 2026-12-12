@@ -13,6 +13,7 @@ import com.researchspace.model.PaginationCriteria;
 import com.researchspace.model.User;
 import com.researchspace.model.core.GlobalIdentifier;
 import com.researchspace.model.inventory.Basket;
+import com.researchspace.model.inventory.BasketItem;
 import com.researchspace.model.inventory.InventoryRecord;
 import com.researchspace.service.MessageSourceUtils;
 import com.researchspace.service.inventory.BasketApiManager;
@@ -137,6 +138,13 @@ public class BasketApiManagerImpl implements BasketApiManager {
   }
 
   @Override
+  public List<String> getBasketContentGlobalIds(Long basketId, User user) {
+    return getOwnedBasketOrThrow(basketId, user).getItems().stream()
+        .map(BasketItem::getConnectedRecordGlobalIdentifier)
+        .collect(Collectors.toCollection(ArrayList::new));
+  }
+
+  @Override
   public ApiInventorySearchResult searchForBasketContent(
       Long basketId,
       String ownedBy,
@@ -145,13 +153,11 @@ public class BasketApiManagerImpl implements BasketApiManager {
       PaginationCriteria<InventoryRecord> pgCrit,
       User user) {
 
-    ApiBasket apiBasket = getBasketById(basketId, user);
-    List<InventoryRecord> children = new ArrayList<>();
-    for (String globalIdString : apiBasket.getContentGlobalIds()) {
-      children.add(
-          invPermissions.getInvRecByGlobalIdOrThrowNotFoundException(
-              new GlobalIdentifier(globalIdString)));
-    }
+    /* records come straight from the basket items; only the requested page is converted */
+    List<InventoryRecord> children =
+        getOwnedBasketOrThrow(basketId, user).getItems().stream()
+            .map(BasketItem::getInventoryRecord)
+            .collect(Collectors.toCollection(ArrayList::new));
     if (searchType != null && searchType != InventorySearchType.ALL) {
       children =
           children.stream()
