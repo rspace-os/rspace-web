@@ -29,6 +29,7 @@ export type NotificationCountsSnapshot = NotificationCounts & {
 export const NOTIFICATION_COUNTS_EVENT = "rspace:notification-counts";
 export const FALLBACK_POLL_INTERVAL_MS = 60 * 1000;
 export const KEEP_ALIVE_INTERVAL_MS = 5 * 60 * 1000;
+export const SUBSCRIBE_COUNTS_TIMEOUT_MS = 5 * 1000;
 const POLL_URL = "/dashboard/ajax/poll";
 
 const ZERO_COUNTS: NotificationCounts = {
@@ -43,9 +44,12 @@ const listeners = new Set<() => void>();
 let client: Client | null = null;
 let connectedUserId: string | null = null;
 let connectionUsers = 0;
-// Incremented on every successful connect, so a fallback response sent before it can be ignored.
+// Incremented on every connect and disconnect, so a poll response sent before either can be ignored.
 let connectionGeneration = 0;
+// Incremented on every counts update, so a poll response older than a pushed update can be ignored.
+let countsVersion = 0;
 let fallbackTimer: ReturnType<typeof setInterval> | null = null;
+let subscribeCountsTimer: ReturnType<typeof setTimeout> | null = null;
 
 let keepAliveEnabled = false;
 let keepAliveTimer: ReturnType<typeof setTimeout> | null = null;
@@ -77,6 +81,8 @@ function parseCounts(value: unknown): NotificationCounts | null {
 }
 
 function receiveCounts(counts: NotificationCounts) {
+  countsVersion++;
+  clearSubscribeCountsTimer();
   setSnapshot({ ...counts, connectionStatus: snapshot.connectionStatus });
   window.dispatchEvent(new CustomEvent<NotificationCounts>(NOTIFICATION_COUNTS_EVENT, { detail: counts }));
 }
@@ -95,11 +101,13 @@ function getPoll() {
   return axios.get<{ data: unknown }>(POLL_URL);
 }
 
-async function fallbackPoll() {
+async function pollCounts({ whileConnected }: { whileConnected: boolean }) {
   const generation = connectionGeneration;
+  const version = countsVersion;
   try {
     const response = await getPoll();
-    if (generation !== connectionGeneration || snapshot.connectionStatus === "connected") return;
+    if (generation !== connectionGeneration || version !== countsVersion) return;
+    if (!whileConnected && snapshot.connectionStatus === "connected") return;
     const counts = parseCounts(response.data?.data);
     if (counts) receiveCounts(counts);
   } catch (e) {
@@ -111,7 +119,7 @@ function startFallbackPoller() {
   if (fallbackTimer !== null) return;
   fallbackTimer = setInterval(() => {
     if (document.visibilityState === "hidden") return;
-    void fallbackPoll();
+    void pollCounts({ whileConnected: false });
   }, FALLBACK_POLL_INTERVAL_MS);
 }
 
@@ -119,6 +127,24 @@ function stopFallbackPoller() {
   if (fallbackTimer === null) return;
   clearInterval(fallbackTimer);
   fallbackTimer = null;
+}
+
+function clearSubscribeCountsTimer() {
+  if (subscribeCountsTimer === null) return;
+  clearTimeout(subscribeCountsTimer);
+  subscribeCountsTimer = null;
+}
+
+/**
+ * Spring may hand the counts it sends on subscribe to the broker before the subscription is
+ * registered, and then they are lost. If no counts arrive soon after connecting, ask once.
+ */
+function startSubscribeCountsTimer() {
+  clearSubscribeCountsTimer();
+  subscribeCountsTimer = setTimeout(() => {
+    subscribeCountsTimer = null;
+    void pollCounts({ whileConnected: true });
+  }, SUBSCRIBE_COUNTS_TIMEOUT_MS);
 }
 
 function scheduleKeepAlive() {
@@ -168,13 +194,16 @@ export function connectNotificationCounts(userId: string): () => void {
       setConnectionStatus("connected");
       // The server replies to the subscription with the current counts.
       newClient.subscribe(`/topic/notifications/${userId}`, handleMessage);
+      startSubscribeCountsTimer();
     };
     newClient.onStompError = (frame) => {
       console.error("STOMP error occurred:", frame);
+      clearSubscribeCountsTimer();
       setConnectionStatus("error");
       startFallbackPoller();
     };
     newClient.onWebSocketClose = () => {
+      clearSubscribeCountsTimer();
       setConnectionStatus("disconnected");
       startFallbackPoller();
     };
@@ -193,10 +222,15 @@ export function connectNotificationCounts(userId: string): () => void {
 
 function disconnect() {
   stopFallbackPoller();
+  clearSubscribeCountsTimer();
+  connectionGeneration++;
   if (client !== null) {
     const oldClient = client;
     client = null;
     connectedUserId = null;
+    // A client being deactivated can still connect or fail; it must not touch the store.
+    oldClient.onConnect = () => {};
+    oldClient.onStompError = () => {};
     oldClient.onWebSocketClose = () => {};
     void oldClient.deactivate();
     setConnectionStatus("disconnected");
@@ -220,6 +254,7 @@ export function resetNotificationCountsForTests(): void {
   disconnect();
   connectionUsers = 0;
   connectionGeneration = 0;
+  countsVersion = 0;
   if (keepAliveTimer !== null) clearTimeout(keepAliveTimer);
   keepAliveTimer = null;
   keepAliveEnabled = false;

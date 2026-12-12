@@ -64,7 +64,7 @@ function openDocumentWithoutEditor(autosaved: Array<AutosavedField>) {
     isSigned: false,
     isWitnessed: false,
     isEditable: false,
-    RS: { msg: stub(), unescape: (name: string) => name, trackEvent: stub(), pollRegistry: { register: stub() } },
+    RS: { msg: stub(), unescape: (name: string) => name, trackEvent: stub() },
     Mustache: { render: stub() },
     createURL: (url: string) => url,
     initCommentDialog: stub(),

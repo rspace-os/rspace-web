@@ -10,6 +10,7 @@ import {
   NOTIFICATION_COUNTS_EVENT,
   type NotificationCounts,
   resetNotificationCountsForTests,
+  SUBSCRIBE_COUNTS_TIMEOUT_MS,
 } from "../notificationCounts";
 import { FakeSockJS, FakeStompClient } from "./fakeStomp";
 
@@ -30,6 +31,24 @@ function counts() {
 function onlyClient(): FakeStompClient {
   expect(FakeStompClient.instances).toHaveLength(1);
   return FakeStompClient.instances[0];
+}
+
+const ZERO: NotificationCounts = { notificationCount: 0, messageCount: 0, specialMessageCount: 0 };
+
+/** Holds poll replies until the test answers them. */
+function holdPollReplies(): () => void {
+  let answer = () => {};
+  pollReply = () =>
+    new Promise((resolve) => {
+      answer = () => resolve(HttpResponse.json({ data: POLLED, error: null }));
+    });
+  return () => answer();
+}
+
+/** Connects and delivers the counts the server sends on subscribe. */
+function connectWithCounts(client: FakeStompClient) {
+  client.connect();
+  client.push(PUSHED);
 }
 
 function hideTab() {
@@ -102,7 +121,7 @@ describe("notification counts store", () => {
 
   it("sends no count requests while connected", async () => {
     connectNotificationCounts("7");
-    onlyClient().connect();
+    connectWithCounts(onlyClient());
 
     await vi.advanceTimersByTimeAsync(30 * 60 * 1000);
 
@@ -126,7 +145,7 @@ describe("notification counts store", () => {
     await vi.advanceTimersByTimeAsync(FALLBACK_POLL_INTERVAL_MS);
     expect(pollRequests).toBe(2);
 
-    client.connect();
+    connectWithCounts(client);
     await vi.advanceTimersByTimeAsync(10 * FALLBACK_POLL_INTERVAL_MS);
     expect(pollRequests).toBe(2);
   });
@@ -156,11 +175,7 @@ describe("notification counts store", () => {
   });
 
   it("ignores a fallback response that arrives after the socket reconnects", async () => {
-    let answer = () => {};
-    pollReply = () =>
-      new Promise((resolve) => {
-        answer = () => resolve(HttpResponse.json({ data: POLLED, error: null }));
-      });
+    const answer = holdPollReplies();
     connectNotificationCounts("7");
     const client = onlyClient();
     client.drop();
@@ -174,12 +189,88 @@ describe("notification counts store", () => {
 
     expect(counts()).toEqual(PUSHED);
   });
+
+  it("ignores a fallback response sent before a reconnect, even when the socket has dropped again", async () => {
+    const answer = holdPollReplies();
+    connectNotificationCounts("7");
+    const client = onlyClient();
+    client.drop();
+    await vi.advanceTimersByTimeAsync(FALLBACK_POLL_INTERVAL_MS);
+    expect(pollRequests).toBe(1);
+
+    client.connect();
+    client.drop();
+    answer();
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(counts()).toEqual(ZERO);
+  });
+
+  it("ignores a fallback response that arrives after the last caller releases the store", async () => {
+    const answer = holdPollReplies();
+    const events = vi.fn();
+    window.addEventListener(NOTIFICATION_COUNTS_EVENT, events);
+    const release = connectNotificationCounts("7");
+    onlyClient().drop();
+    await vi.advanceTimersByTimeAsync(FALLBACK_POLL_INTERVAL_MS);
+    expect(pollRequests).toBe(1);
+
+    release();
+    answer();
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(counts()).toEqual(ZERO);
+    expect(events).not.toHaveBeenCalled();
+    window.removeEventListener(NOTIFICATION_COUNTS_EVENT, events);
+  });
+
+  it("asks once when the counts sent on subscribe do not arrive", async () => {
+    connectNotificationCounts("7");
+    onlyClient().connect();
+
+    await vi.advanceTimersByTimeAsync(SUBSCRIBE_COUNTS_TIMEOUT_MS - 1);
+    expect(pollRequests).toBe(0);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(pollRequests).toBe(1);
+    expect(counts()).toEqual(POLLED);
+    await vi.advanceTimersByTimeAsync(30 * 60 * 1000);
+    expect(pollRequests).toBe(1);
+  });
+
+  it("keeps pushed counts over an older reply to the subscribe check", async () => {
+    const answer = holdPollReplies();
+    connectNotificationCounts("7");
+    const client = onlyClient();
+    client.connect();
+    await vi.advanceTimersByTimeAsync(SUBSCRIBE_COUNTS_TIMEOUT_MS);
+    expect(pollRequests).toBe(1);
+
+    client.push(PUSHED);
+    answer();
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(counts()).toEqual(PUSHED);
+  });
+
+  it("does not run the subscribe check after the socket closes or the store is released", async () => {
+    const release = connectNotificationCounts("7");
+    const client = onlyClient();
+    client.connect();
+    client.drop();
+    await vi.advanceTimersByTimeAsync(SUBSCRIBE_COUNTS_TIMEOUT_MS);
+
+    client.connect();
+    release();
+    await vi.advanceTimersByTimeAsync(SUBSCRIBE_COUNTS_TIMEOUT_MS);
+
+    expect(pollRequests).toBe(0);
+  });
 });
 
 describe("session keep-alive", () => {
   it("sends one request every five minutes while connected", async () => {
     connectNotificationCounts("7");
-    onlyClient().connect();
+    connectWithCounts(onlyClient());
     enableSessionKeepAlive();
     enableSessionKeepAlive();
 
@@ -217,7 +308,7 @@ describe("session keep-alive", () => {
   it("sends one keep-alive when an outage in a hidden tab crosses the five-minute deadline", async () => {
     connectNotificationCounts("7");
     const client = onlyClient();
-    client.connect();
+    connectWithCounts(client);
     enableSessionKeepAlive();
     await vi.advanceTimersByTimeAsync(60 * 1000);
     hideTab();
@@ -231,7 +322,7 @@ describe("session keep-alive", () => {
   it("is skipped when a foreground fallback request went out in the last five minutes", async () => {
     connectNotificationCounts("7");
     const client = onlyClient();
-    client.connect();
+    connectWithCounts(client);
     enableSessionKeepAlive();
     await vi.advanceTimersByTimeAsync(30 * 1000);
     client.drop();

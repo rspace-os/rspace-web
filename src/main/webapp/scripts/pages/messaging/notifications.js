@@ -286,6 +286,35 @@ function _displaySpecialMessages() {
 	requestsPromise.fail(function (){
 		RS.ajaxFailed(RS.msg("legacyjs.messaging.actionGettingSpecialMessages"), false, requestsPromise);
 	});
+	requestsPromise.always(_scheduleSpecialMessagesRecheck);
+}
+
+// The server pushes a new count before the sender's transaction commits, so a fetch made at once
+// can miss the new message. A fetch that fails, or that ends with the list and the count still
+// apart, is repeated a few times after a short wait.
+var SPECIAL_MESSAGES_RECHECK_DELAY_MS = 3000;
+var SPECIAL_MESSAGES_MAX_RECHECKS = 2;
+var _specialMessagesRechecksLeft = 0;
+var _specialMessagesRecheckTimer = null;
+
+function _checkSpecialMessages() {
+	if (_hasUnseenSpecialMessages({ data: _latestCommunicationCounts })) {
+		_displaySpecialMessages();
+	}
+}
+
+function _scheduleSpecialMessagesRecheck() {
+	if (_specialMessagesRecheckTimer !== null || _specialMessagesRechecksLeft <= 0) {
+		return;
+	}
+	if (!_hasUnseenSpecialMessages({ data: _latestCommunicationCounts })) {
+		return;
+	}
+	_specialMessagesRechecksLeft--;
+	_specialMessagesRecheckTimer = setTimeout(function () {
+		_specialMessagesRecheckTimer = null;
+		_checkSpecialMessages();
+	}, SPECIAL_MESSAGES_RECHECK_DELAY_MS);
 }
 
 function _displayCommunicationStateInNonWorkspace(pollResult) {
@@ -327,10 +356,12 @@ function _updateCommunicationState() {
 		_displayCommunicationStateInNonWorkspace(pollResult);
 	}
 
+	// Each counts update gets its own rechecks; a pending one is replaced by this update's check.
+	clearTimeout(_specialMessagesRecheckTimer);
+	_specialMessagesRecheckTimer = null;
+	_specialMessagesRechecksLeft = SPECIAL_MESSAGES_MAX_RECHECKS;
 	// special messages should be displayed straight away
-	if (_hasUnseenSpecialMessages(pollResult)) {
-		_displaySpecialMessages();
-	}
+	_checkSpecialMessages();
 }
 
 // Counts come from the page's notification counts store (ui/src/hooks/websockets/notificationCounts.ts).
