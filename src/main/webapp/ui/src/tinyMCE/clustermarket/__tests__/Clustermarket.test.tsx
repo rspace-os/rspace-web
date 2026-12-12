@@ -74,6 +74,8 @@ beforeEach(() => {
     .reply(200, [EquipmentDetails["2"], EquipmentDetails["3"]]);
 });
 afterEach(() => {
+  mockAxios.resetHandlers();
+  Reflect.deleteProperty(window.parent, "tinymce");
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
@@ -168,6 +170,20 @@ describe("Renders page with booking data", () => {
     expect(screen.queryAllByText("CURRENT_2")).toHaveLength(0);
     expect(screen.queryByText("COMPLETED_3")).not.toBeInTheDocument();
     expect(screen.queryByText("COMPLETED_1")).not.toBeInTheDocument();
+  });
+
+  test("shows the server's message when the server is busy", async () => {
+    // ErrorView reads the editor settings from the parent window
+    Object.defineProperty(window.parent, "tinymce", {
+      value: { activeEditor: { settings: {} } },
+      configurable: true,
+    });
+    const busy = "Too many Clustermarket requests are waiting. Please try again in a few minutes.";
+    mockAxios.resetHandlers();
+    mockAxios.onGet("/apps/clustermarket/bookings").reply(200, BookingsList.data);
+    mockAxios.onPut("/apps/clustermarket/bookings/details").reply(503, busy);
+    getWrapper();
+    expect(await screen.findByRole("alert")).toHaveTextContent(`common:integrationErrors.title${busy}`);
   });
 
   test("adds noreferrer to links in the table sent to the plugin", async () => {

@@ -7,6 +7,7 @@ const ErrorReason = {
   Timeout: 4,
   BadRequest: 5,
   UNKNOWN: 6,
+  Busy: 7,
 };
 Object.freeze(ErrorReason);
 
