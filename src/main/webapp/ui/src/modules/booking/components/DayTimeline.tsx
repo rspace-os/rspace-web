@@ -1,4 +1,5 @@
 import { Temporal } from "@js-temporal/polyfill";
+import { clamp } from "es-toolkit";
 import type { TFunction } from "i18next";
 import { Minus, Plus } from "lucide-react";
 import * as React from "react";
@@ -208,7 +209,7 @@ export function DayTimeline({
     requestedCenter.current = centerMinute;
     scrollCenter.current = center;
     const target = (center / dayMinutes) * scroller.scrollWidth - scroller.clientWidth / 2;
-    scroller.scrollLeft = Math.min(scroller.scrollWidth - scroller.clientWidth, Math.max(0, target));
+    scroller.scrollLeft = clamp(target, 0, scroller.scrollWidth - scroller.clientWidth);
     return scrollSync?.register(scroller, dayMinutes, center);
   }, [centerMinute, zoom, dayMinutes, scrollSync]);
 
@@ -220,7 +221,7 @@ export function DayTimeline({
   const changeZoom = (delta: number) => {
     const scroller = scrollerRef.current;
     const nextCenterMinute = scroller ? centerMinuteForScrollPosition(scroller, dayMinutes) : centerMinute;
-    updateViewState({ zoom: Math.min(4, Math.max(1, zoom + delta)), centerMinute: nextCenterMinute });
+    updateViewState({ zoom: clamp(zoom + delta, 1, 4), centerMinute: nextCenterMinute });
   };
 
   const syncScrollPosition = () => {
@@ -346,7 +347,7 @@ export function DayTimeline({
               aria-hidden="true"
               data-past-time="horizontal"
               className="pointer-events-none absolute inset-y-0 left-0 bg-foreground/5 dark:bg-foreground/10"
-              style={{ width: `${(Math.max(0, Math.min(dayMinutes, pastMinute)) / dayMinutes) * 100}%` }}
+              style={{ width: `${(clamp(pastMinute, 0, dayMinutes) / dayMinutes) * 100}%` }}
             />
             <div className="pointer-events-none absolute inset-0" aria-hidden="true">
               {hourLabels.map((label, hour) => (
