@@ -113,9 +113,10 @@ export function useTableListColumnSizing<TDocument extends Record<string, unknow
       }
       captured.push([
         column.id,
-        Math.min(
+        clamp(
+          header.getBoundingClientRect().width,
+          column.columnDef.minSize ?? 20,
           column.columnDef.maxSize ?? Number.MAX_SAFE_INTEGER,
-          Math.max(column.columnDef.minSize ?? 20, header.getBoundingClientRect().width),
         ),
       ]);
     }

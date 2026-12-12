@@ -3,6 +3,7 @@ import { clamp } from "es-toolkit";
 import type { TFunction } from "i18next";
 import * as React from "react";
 import { useTranslation } from "react-i18next";
+import { shallow } from "zustand/shallow";
 import { BookingInstrumentTimeTooltip } from "@/modules/booking/components/BookingInstrumentTimeTooltip";
 import { BookingSummaryAccordion } from "@/modules/booking/components/BookingSummaryAccordion";
 import {
@@ -453,7 +454,5 @@ export const AvailabilityBar = React.memo(AvailabilityBarContent, (previous, nex
       Exclude<keyof AvailabilityBarProps, "item"> | "itemName" | "itemId" | "locationName" | "locationId",
       unknown
     >;
-  const left = normalize(previous);
-  const right = normalize(next);
-  return Object.entries(left).every(([key, value]) => value === right[key as keyof typeof right]);
+  return shallow(normalize(previous), normalize(next));
 });

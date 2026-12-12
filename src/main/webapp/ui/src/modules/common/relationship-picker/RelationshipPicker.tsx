@@ -1,4 +1,5 @@
 import { useDebouncedValue } from "@tanstack/react-pacer";
+import { unionWith } from "es-toolkit";
 import type { TFunction } from "i18next";
 import { type FocusEventHandler, type Ref, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -181,10 +182,7 @@ export function RelationshipPicker({
   });
   // Keeps the selected options selectable while a fresh search is in flight, so a chip never
   // disappears from the list mid-typing.
-  const items = debouncing ? [] : [...options];
-  for (const option of selected) {
-    if (!items.some((candidate) => sameOption(candidate, option))) items.push(option);
-  }
+  const items = unionWith(debouncing ? [] : options, selected, sameOption);
   let emptyMessage: string;
   if (searchTooShort) {
     emptyMessage = t("relationshipPicker.searchTooShort", { count: nextMinimumSearchLength });
