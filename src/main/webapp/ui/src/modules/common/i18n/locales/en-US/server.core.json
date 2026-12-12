@@ -164,7 +164,7 @@
         "wrong": "Invalid username or password, please try again."
       },
       "lockout": {
-        "policyDescription": "After four unsuccessful login attempts the account is temporarily locked - try again in 10 minutes."
+        "policyDescription": "After four unsuccessful login attempts the account is temporarily locked - try again in 7 minutes."
       }
     },
     "maxLength": "{0} cannot be greater than {1} characters.",

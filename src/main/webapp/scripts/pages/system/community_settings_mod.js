@@ -121,11 +121,20 @@ function _get$InputFieldForRow($settingRow) {
     return isTextSetting ? $settingRow.find('.settingTextValue') : $settingRow.find('.settingBooleanSelectValue');
 }
 
+// settings hold "community setting value,system admin setting value"
+function _getEffectiveSettingValue(settingName) {
+    var values = settings[settingName].split(',');
+    // if community setting is not set or the system admin denied it, the system admin setting applies
+    if (values[0] === 'NOT_SET' || values[1] === 'DENIED') {
+        return values[1];
+    }
+    return values[0];
+}
+
 function editSetting($settingRow) {
     var settingName = $settingRow.data('name');
-    var settingValue = settings[settingName];
     var $inputToShow = _get$InputFieldForRow($settingRow);
-    $inputToShow.val(settingValue).show();
+    $inputToShow.val(_getEffectiveSettingValue(settingName)).show();
     toggleSettingMode($settingRow);
 }
 
@@ -148,7 +157,7 @@ function saveSetting($settingRow) {
         } else {
             var safeResult = RS.escapeHtml(result.data);
             $().toastmessage('showSuccessToast', RS.msg("legacyjs.system.communitySettings.updated", settingLabel, safeResult));
-            settings[settingName] = result.data;
+            settings[settingName] = result.data + ',' + settings[settingName].split(',')[1];
             $settingRow.find('.settingViewDiv .settingValue').html(safeResult || '&nbsp;');
             toggleSettingMode($settingRow);
         }
@@ -186,11 +195,8 @@ function _printSettings(settingsToPrint) {
     var settingRowTemplate = $('#systemSettingRowTemplate').html();
 
     $.each(settingsToPrint, function(i, name) {
-        var values = settings[name].split(','), value; // "community setting value, system admin setting value"
-        if (values[0] === 'NOT_SET' || values[1] === 'DENIED')
-            value = values[1]; // if community setting is not set or 'DENIED', show system admin setting value
-        else
-            value = values[0]; // show community setting value if it is available
+        var values = settings[name].split(',');
+        var value = _getEffectiveSettingValue(name);
 
         var labelOverride = $('#systemSettingsLabels').find('div[id="' + name + '.label"]').text();
         var templateData = {
