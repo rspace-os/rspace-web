@@ -82,10 +82,23 @@ test.describe("Notebook sharing and signing", () => {
       await expectSignedContentProtected(owner.documents, entries.secondId, secondContent);
     });
 
-    await test.step("And the other entry is still unsigned", async () => {
+    await test.step("And the other entry is still unsigned, with editable tags", async () => {
       await owner.notebook.previousEntry();
       await expect(owner.notebook.signedStatus).toHaveCount(0);
       await expect(owner.notebook.toolbar.signButton).toBeVisible();
+      await expect(owner.notebook.header.editTagsButton).toBeVisible();
+    });
+
+    await test.step("And switching between the entries shows each entry's own tag editing", async () => {
+      await owner.notebook.nextEntry();
+      await expect(owner.notebook.signedStatus.first()).toBeVisible();
+      await expect(owner.notebook.header.editTagsButton).toBeHidden();
+      await owner.notebook.previousEntry();
+      await expect(owner.notebook.signedStatus).toHaveCount(0);
+      await expect(owner.notebook.header.editTagsButton).toBeVisible();
+    });
+
+    await test.step("And the unsigned entry can still be edited", async () => {
       const editor = await owner.notebook.enterEditMode();
       expect(editor.getId()).toBe(entries.firstId);
       await (await editor.getField("", 0)).fill(editedFirstContent);

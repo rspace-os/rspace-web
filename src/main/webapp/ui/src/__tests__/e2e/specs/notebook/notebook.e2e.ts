@@ -539,3 +539,89 @@ dynamicUserTest.describe("Notebook export and persisted view state", () => {
     },
   );
 });
+
+dynamicUserTest.describe("Notebook file tree", () => {
+  dynamicUserTest(
+    "As a user, the file tree selects the shown entry when the entry loads before the tree",
+    async ({ page, pageNotebook, clientFolders, clientDocuments }) => {
+      const notebookName = uniqueName("e2e-nb-tree");
+      const entryName = uniqueName("e2e-nb-tree-entry");
+
+      const { notebook, entry } = await dynamicUserTest.step(
+        "Given a notebook with one image-free entry exists",
+        async () => {
+          const notebook = await clientFolders.create({ name: notebookName, notebook: true });
+          const entry = await clientDocuments.create({
+            name: entryName,
+            parentFolderId: notebook.id,
+            fields: [{ content: "text" }],
+          });
+          return { notebook, entry };
+        },
+      );
+
+      const rootLevel = await dynamicUserTest.step(
+        "When I open the notebook while the file tree's root level is held back",
+        async () => {
+          // The tree is shown by default only in windows at least 1290 px wide.
+          await page.setViewportSize({ width: 1400, height: 900 });
+          const held = await pageNotebook.fileTree.holdRootLevel();
+          await pageNotebook.openByGlobalId(notebook);
+          await held.requested;
+          await pageNotebook.entryStrip.waitForEntryContent(entryName);
+          return held;
+        },
+      );
+
+      await dynamicUserTest.step("Then, once the root level loads, the tree selects only the entry", async () => {
+        rootLevel.release();
+        await expect(pageNotebook.fileTree.selectedNode(entry.id)).toBeVisible();
+        await expect(pageNotebook.fileTree.selectedNodes).toHaveCount(1);
+      });
+    },
+  );
+
+  dynamicUserTest(
+    "As a user, the file tree loads the notebook folder once when the entry loads while that folder is loading",
+    async ({ page, pageNotebook, clientFolders, clientDocuments }) => {
+      const entryName = uniqueName("e2e-nb-tree-folder-entry");
+      const { notebook, entry } = await dynamicUserTest.step(
+        "Given a notebook with one image-free entry exists",
+        async () => {
+          const notebook = await clientFolders.create({ name: uniqueName("e2e-nb-tree-folder"), notebook: true });
+          const entry = await clientDocuments.create({
+            name: entryName,
+            parentFolderId: notebook.id,
+            fields: [{ content: "text" }],
+          });
+          return { notebook, entry };
+        },
+      );
+
+      const folderLevels = await dynamicUserTest.step(
+        "When the entry loads while the tree is still loading the notebook folder",
+        async () => {
+          // The tree is shown by default only in windows at least 1290 px wide.
+          await page.setViewportSize({ width: 1400, height: 900 });
+          const folders = await pageNotebook.fileTree.holdFolderLevels();
+          const entryLoads = await pageNotebook.holdEntryLoads();
+          await pageNotebook.openByGlobalId(notebook);
+          await folders.requested;
+          entryLoads.release();
+          await pageNotebook.entryStrip.waitForEntryContent(entryName);
+          return folders;
+        },
+      );
+
+      await dynamicUserTest.step(
+        "Then, once the folder loads, it was requested once and only the entry is selected",
+        async () => {
+          folderLevels.release();
+          await expect(pageNotebook.fileTree.selectedNode(entry.id)).toBeVisible();
+          await expect(pageNotebook.fileTree.selectedNodes).toHaveCount(1);
+          expect(folderLevels.count()).toBe(1);
+        },
+      );
+    },
+  );
+});

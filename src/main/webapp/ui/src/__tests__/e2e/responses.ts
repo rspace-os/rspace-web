@@ -1,4 +1,4 @@
-import type { APIResponse, Page, Response } from "@playwright/test";
+import type { APIResponse, Page, Request, Response } from "@playwright/test";
 
 type HttpMethod = "GET" | "POST" | "DELETE";
 
@@ -44,4 +44,38 @@ export function assertAjaxSuccess(body: string, action: string): void {
   if (parsed.success !== true) {
     throw new Error(`${action} was rejected: ${body}`);
   }
+}
+
+export type HeldRequests = {
+  /** Resolves once the first matching request has arrived. */
+  requested: Promise<void>;
+  /** Lets every held request, and any later one, through. */
+  release: () => void;
+  /** How many matching requests have arrived so far. */
+  count: () => number;
+};
+
+/** Holds every request matching `matches` until `release` is called. Call before the page sends them. */
+export async function holdRequests(page: Page, matches: (request: Request) => boolean): Promise<HeldRequests> {
+  let release = () => {};
+  const released = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let markRequested = () => {};
+  const requested = new Promise<void>((resolve) => {
+    markRequested = resolve;
+  });
+  let count = 0;
+  await page.route(
+    () => true,
+    async (route) => {
+      if (matches(route.request())) {
+        count++;
+        markRequested();
+        await released;
+      }
+      await route.fallback();
+    },
+  );
+  return { requested, release, count: () => count };
 }
