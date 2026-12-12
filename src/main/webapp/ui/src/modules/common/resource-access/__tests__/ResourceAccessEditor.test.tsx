@@ -96,6 +96,27 @@ function editor() {
   );
 }
 
+/** The editor with a query client the test can refetch through. */
+function editorWithClient() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+  render(
+    <QueryClientProvider client={client}>
+      <ResourceAccessEditor
+        resource={accessResource}
+        mutationOptions={accessMutationOptions}
+        resourceId={9}
+        adapter={adapter}
+      />
+    </QueryClientProvider>,
+  );
+  return client;
+}
+
+const reader = {
+  grantee: { ...second.grantee, id: 13, key: "user:13", name: "Cy Reader", effectiveRole: "READER" },
+  role: "READER",
+};
+
 /**
  * The table and the narrow-screen card list both mount; only CSS hides one, and jsdom does not
  * evaluate the container query. Scoping to the table keeps every query unambiguous.
@@ -563,5 +584,96 @@ describe("ResourceAccessEditor", () => {
         { granteeKey: "group:41", role: "CONTRIBUTOR" },
       ],
     });
+  });
+
+  it("is not dirty after a role is changed and changed back", async () => {
+    server.use(
+      http.get("/api/v2/test-resources/9/access", () => HttpResponse.json(document(3, [owner, second]))),
+      http.get("/api/v2/test-resources/9/access/grantees", () => HttpResponse.json({ docs: [] })),
+    );
+    const user = userEvent.setup();
+    editor();
+    await screen.findByRole("table");
+    const save = screen.getByRole("button", { name: "common:resourceAccess.saveChanges" });
+
+    await user.click(row("Bob Steward").getByRole("button", { name: "common:resourceAccess.roleFor" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Contributor" }));
+    expect(save).toBeEnabled();
+    await user.click(row("Bob Steward").getByRole("button", { name: "common:resourceAccess.roleFor" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Steward" }));
+
+    expect(save).toBeDisabled();
+  });
+
+  it("is not dirty after a saved row that is not last is removed and restored", async () => {
+    server.use(
+      http.get("/api/v2/test-resources/9/access", () => HttpResponse.json(document(3, [owner, second, reader]))),
+      http.get("/api/v2/test-resources/9/access/grantees", () => HttpResponse.json({ docs: [] })),
+    );
+    const user = userEvent.setup();
+    editor();
+    await screen.findByRole("table");
+    const save = screen.getByRole("button", { name: "common:resourceAccess.saveChanges" });
+
+    await user.click(row("Bob Steward").getByRole("button", { name: "common:resourceAccess.removeNamed" }));
+    expect(save).toBeEnabled();
+    await user.click(row("Bob Steward").getByRole("button", { name: "common:resourceAccess.restoreNamed" }));
+
+    expect(save).toBeDisabled();
+  });
+
+  it("follows a refetch after an undo, so the next save starts from the latest document", async () => {
+    let current = document(3, [owner, second]);
+    let replacement: Request | undefined;
+    server.use(
+      http.get("/api/v2/test-resources/9/access", () => HttpResponse.json(current)),
+      http.get("/api/v2/test-resources/9/access/grantees", () => HttpResponse.json({ docs: [] })),
+      http.put("/api/v2/test-resources/9/access", ({ request }) => {
+        replacement = request;
+        return HttpResponse.json(document(5, [owner, second]));
+      }),
+    );
+    const user = userEvent.setup();
+    const client = editorWithClient();
+    await screen.findByRole("table");
+
+    await user.click(row("Bob Steward").getByRole("button", { name: "common:resourceAccess.removeNamed" }));
+    current = document(4, [owner, second, reader]);
+    await act(() => client.refetchQueries({ queryKey: accessResource.access.queryKey(9) }));
+    expect(table().queryByText("Cy Reader")).not.toBeInTheDocument();
+    await user.click(row("Bob Steward").getByRole("button", { name: "common:resourceAccess.restoreNamed" }));
+    expect(await table().findByText("Cy Reader")).toBeInTheDocument();
+
+    await user.click(row("Cy Reader").getByRole("button", { name: "common:resourceAccess.removeNamed" }));
+    await user.click(screen.getByRole("button", { name: "common:resourceAccess.saveChanges" }));
+
+    await waitFor(() => expect(replacement).toBeDefined());
+    expect(replacement?.headers.get("If-Match")).toBe('"4"');
+    await expect(replacement?.json()).resolves.toEqual({
+      assignments: [
+        { granteeKey: "user:11", role: "STEWARD" },
+        { granteeKey: "user:12", role: "STEWARD" },
+      ],
+    });
+  });
+
+  it("is clean after a conflict whose merge equals the latest document", async () => {
+    let current = document(3, [owner, second]);
+    server.use(
+      http.get("/api/v2/test-resources/9/access", () => HttpResponse.json(current)),
+      http.get("/api/v2/test-resources/9/access/grantees", () => HttpResponse.json({ docs: [] })),
+      http.put("/api/v2/test-resources/9/access", () => new HttpResponse(null, { status: 412 })),
+    );
+    const user = userEvent.setup();
+    editor();
+    await screen.findByRole("table");
+
+    await user.click(row("Bob Steward").getByRole("button", { name: "common:resourceAccess.removeNamed" }));
+    current = document(4, [owner]);
+    await user.click(screen.getByRole("button", { name: "common:resourceAccess.saveChanges" }));
+
+    await screen.findByText("common:resourceAccess.conflictMerged");
+    expect(table().queryByText("Bob Steward")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "common:resourceAccess.saveChanges" })).toBeDisabled();
   });
 });
