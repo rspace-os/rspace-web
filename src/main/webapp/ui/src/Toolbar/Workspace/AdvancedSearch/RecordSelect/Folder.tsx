@@ -7,6 +7,7 @@ import Checkbox from "@mui/material/Checkbox";
 import Collapse from "@mui/material/Collapse";
 import List from "@mui/material/List";
 import ListItem from "@mui/material/ListItem";
+import ListItemButton from "@mui/material/ListItemButton";
 import ListItemIcon from "@mui/material/ListItemIcon";
 import ListItemText from "@mui/material/ListItemText";
 import { produce } from "immer";
@@ -24,12 +25,12 @@ class Folder extends React.Component<any, any> {
       subfiles: [],
       open: false,
       selectedFiles: [],
+      loaded: false,
     };
   }
 
-  componentDidMount = () => {
-    this.getSubfiles();
-  };
+  checkboxRef = React.createRef<HTMLInputElement>();
+  disclosureRef = React.createRef<HTMLDivElement>();
 
   // biome-ignore lint/suspicious/noExplicitAny: initial biome migration
   componentDidUpdate(oldProps: any) {
@@ -46,32 +47,50 @@ class Folder extends React.Component<any, any> {
     }
   }
 
-  getSubfiles = () => {
-    axios
+  // biome-ignore lint/suspicious/noExplicitAny: initial biome migration
+  fetchListing = (): Promise<Array<any>> => {
+    const { listingCache, folder, parentOf } = this.props;
+    const cached = listingCache.get(folder.id);
+    if (cached) return cached;
+    const request = axios
       .get("/fileTree/ajax/files", {
-        params: { dir: this.props.folder.id },
+        params: { dir: folder.id },
       })
       .then((response) => {
-        const selectedFiles = this.props.selected
-          ? // biome-ignore lint/suspicious/noExplicitAny: initial biome migration
-            response.data.ajaxReturnObject.data.map((f: any) => f.globalId)
-          : response.data.ajaxReturnObject.data
-              // biome-ignore lint/suspicious/noExplicitAny: initial biome migration
-              .map((f: any) => f.globalId)
-              // biome-ignore lint/suspicious/noExplicitAny: initial biome migration
-              .filter((id: any) => this.props.globalSelect.includes(id));
-        this.setState({
-          subfiles: response.data.ajaxReturnObject.data,
-          selectedFiles,
-        });
+        const subfiles = response.data.ajaxReturnObject.data;
+        // biome-ignore lint/suspicious/noExplicitAny: initial biome migration
+        for (const f of subfiles as Array<any>) parentOf.set(f.globalId, folder.globalId);
+        return subfiles;
       });
+    listingCache.set(folder.id, request);
+    request.catch(() => listingCache.delete(folder.id));
+    return request;
   };
 
-  // biome-ignore lint/suspicious/noExplicitAny: initial biome migration
-  openFolder = (event: any) => {
-    if (event.target.tagName.toUpperCase() !== "INPUT") {
-      this.setState({ open: !this.state.open });
+  getSubfiles = (): Promise<void> =>
+    this.fetchListing().then((subfiles) => {
+      const selectedFiles = this.props.selected
+        ? // biome-ignore lint/suspicious/noExplicitAny: initial biome migration
+          subfiles.map((f: any) => f.globalId)
+        : subfiles
+            // biome-ignore lint/suspicious/noExplicitAny: initial biome migration
+            .map((f: any) => f.globalId)
+            // biome-ignore lint/suspicious/noExplicitAny: initial biome migration
+            .filter((id: any) => this.props.globalSelect.includes(id));
+      const disclosureHadFocus = subfiles.length === 0 && document.activeElement === this.disclosureRef.current;
+      this.setState({ subfiles, selectedFiles, loaded: true }, () => {
+        if (disclosureHadFocus) this.checkboxRef.current?.focus();
+      });
+    });
+
+  toggleOpen = () => {
+    if (!this.state.open && !this.state.loaded) {
+      this.getSubfiles().catch((error: unknown) => {
+        console.error("Failed to load folder contents", error);
+        this.setState({ open: false });
+      });
     }
+    this.setState({ open: !this.state.open });
   };
 
   updateSelfSelect = () => {
@@ -92,6 +111,11 @@ class Folder extends React.Component<any, any> {
         // biome-ignore lint/suspicious/noExplicitAny: initial biome migration
         [this.props.folder.globalId].concat(this.state.subfiles.map((file: any) => file.globalId)),
       );
+    } else if (!this.state.loaded) {
+      // Children ticked in an earlier session are not listed yet, so replace or clear them by their recorded parent.
+      const id = this.props.folder.globalId;
+      if (this.props.selected) this.props.updateSelected([], [id], id);
+      else this.props.updateSelected(this.props.level === 1 ? [id] : [], [], id);
     } else if (this.props.level === 1 && !this.state.subfiles.length) {
       if (this.props.selected) this.props.updateSelected([], [this.props.folder.globalId]);
       else this.props.updateSelected([this.props.folder.globalId], []);
@@ -143,7 +167,12 @@ class Folder extends React.Component<any, any> {
         () => {
           if (this.props.selected) {
             this.props.onSelectChange(this.props.folder.globalId, false);
-            this.props.updateSelected(this.state.selectedFiles, [this.props.folder.globalId]);
+            // Also drop the children's own IDs, which may be stored next to this folder's ID.
+            this.props.updateSelected(
+              this.state.selectedFiles,
+              // biome-ignore lint/suspicious/noExplicitAny: initial biome migration
+              [this.props.folder.globalId].concat(this.state.subfiles.map((file: any) => file.globalId)),
+            );
           } else {
             this.props.updateSelected(
               this.state.selectedFiles,
@@ -170,6 +199,8 @@ class Folder extends React.Component<any, any> {
           parentSelected={this.props.selected}
           parentOpen={this.state.open}
           globalSelect={this.props.globalSelect}
+          listingCache={this.props.listingCache}
+          parentOf={this.props.parentOf}
         />
       );
     }
@@ -189,8 +220,7 @@ class Folder extends React.Component<any, any> {
   render() {
     return (
       <>
-        {/* @ts-expect-error pragmatic jsx->tsx conversion: `button` prop removed from ListItem in MUI v9 */}
-        <ListItem button onClick={this.openFolder} data-test-id={`open-folder-${this.props.folder.globalId}`}>
+        <ListItem>
           <ListItemIcon>
             <Checkbox
               indeterminate={this.state.selectedFiles.length > 0 && !this.props.selected}
@@ -199,6 +229,7 @@ class Folder extends React.Component<any, any> {
               checked={this.props.selected}
               onChange={this.updateSelfSelect}
               sx={{ padding: 0 }}
+              slotProps={{ input: { "aria-label": this.props.folder.name, ref: this.checkboxRef } }}
               data-test-id={`select-folder-${this.props.folder.globalId}`}
             />
             {this.props.folder.notebook ? (
@@ -207,9 +238,21 @@ class Folder extends React.Component<any, any> {
               <FontAwesomeIcon icon={faFolder} size="2x" />
             )}
           </ListItemIcon>
-          <ListItemText primary={this.props.folder.name} />
-          {this.state.subfiles.length > 0 &&
-            (this.state.open ? <FontAwesomeIcon icon={faChevronUp} /> : <FontAwesomeIcon icon={faChevronDown} />)}
+          {this.state.loaded && this.state.subfiles.length === 0 ? (
+            <ListItemText primary={this.props.folder.name} />
+          ) : (
+            <ListItemButton
+              ref={this.disclosureRef}
+              onClick={this.toggleOpen}
+              aria-expanded={this.state.open}
+              disableGutters
+              sx={{ py: 0 }}
+              data-test-id={`open-folder-${this.props.folder.globalId}`}
+            >
+              <ListItemText primary={this.props.folder.name} />
+              {this.state.open ? <FontAwesomeIcon icon={faChevronUp} /> : <FontAwesomeIcon icon={faChevronDown} />}
+            </ListItemButton>
+          )}
         </ListItem>
         {this.state.subfiles.length > 0 && (
           <Collapse in={this.state.open} timeout="auto" unmountOnExit>
