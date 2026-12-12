@@ -1,6 +1,7 @@
 import Grid from "@mui/material/Grid";
 import { observer } from "mobx-react-lite";
 import React from "react";
+import { flushSync } from "react-dom";
 import { useTranslation } from "react-i18next";
 import ExpandCollapseIcon from "../../../components/ExpandCollapseIcon";
 import IconButtonWithTooltip from "../../../components/IconButtonWithTooltip";
@@ -43,6 +44,19 @@ export function useIsSingleColumnLayout(): boolean {
   const { isViewportSmall } = useViewportDimensions();
   const { userHiddenRightPanel } = React.useContext(UserHiddenRightPanelContext);
   return isViewportSmall || userHiddenRightPanel;
+}
+
+const ShowRightPanelContext = React.createContext<(() => void) | null>(null);
+
+/**
+ * Returns a function that shows the right panel. When the layout has a single
+ * column, the right panel replaces the left one, so focus moves into the right
+ * panel; otherwise a keyboard user would be left focused on a hidden element.
+ */
+export function useShowRightPanel(): () => void {
+  const { uiStore } = useStores();
+  const showRightPanel = React.useContext(ShowRightPanelContext);
+  return showRightPanel ?? (() => uiStore.setVisiblePanel("right"));
 }
 
 /**
@@ -89,48 +103,63 @@ const Layout2x1 = observer((props: Layout2x1Args) => {
   const isSingleColumnLayout = useIsSingleColumnLayout();
   const hideLeftPanel = isSingleColumnLayout && uiStore.visiblePanel !== "left";
   const hideRightPanel = isSingleColumnLayout && uiStore.visiblePanel !== "right";
+  // Ref: focus has to be moved into the right panel's DOM node when it replaces the left panel.
+  const rightPanelRef = React.useRef<HTMLDivElement>(null);
+  const showRightPanel = () => {
+    if (!isSingleColumnLayout) {
+      uiStore.setVisiblePanel("right");
+      return;
+    }
+    // The panel must be rendered visible before it can take focus.
+    flushSync(() => uiStore.setVisiblePanel("right"));
+    rightPanelRef.current?.focus();
+  };
   return (
-    <Grid
-      container
-      spacing={isSingleColumnLayout ? 0 : 1}
-      sx={
-        isSingleColumnLayout
-          ? { width: "100%", height: "100%", p: 0 }
-          : props.isDialog
-            ? { height: "calc(100vh - 100px)", p: 0, width: "100%", m: 0 }
-            : { p: 0, width: "100%", m: 0, height: "100%" }
-      }
-    >
+    <ShowRightPanelContext.Provider value={showRightPanel}>
       <Grid
-        hidden={hideLeftPanel}
+        container
+        spacing={isSingleColumnLayout ? 0 : 1}
         sx={
           isSingleColumnLayout
-            ? { height: "100%", flexDirection: "column", p: 1 }
-            : {
-                position: "sticky",
-                top: 0,
-                p: "0px !important",
-                flexDirection: "column",
-                maxHeight: "100vh",
-                height: "100%",
-              }
+            ? { width: "100%", height: "100%", p: 0 }
+            : props.isDialog
+              ? { height: "calc(100vh - 100px)", p: 0, width: "100%", m: 0 }
+              : { p: 0, width: "100%", m: 0, height: "100%" }
         }
-        size={isSingleColumnLayout ? 12 : 5}
       >
-        {props.colLeft}
+        <Grid
+          hidden={hideLeftPanel}
+          sx={
+            isSingleColumnLayout
+              ? { height: "100%", flexDirection: "column", p: 1 }
+              : {
+                  position: "sticky",
+                  top: 0,
+                  p: "0px !important",
+                  flexDirection: "column",
+                  maxHeight: "100vh",
+                  height: "100%",
+                }
+          }
+          size={isSingleColumnLayout ? 12 : 5}
+        >
+          {props.colLeft}
+        </Grid>
+        <Grid
+          ref={rightPanelRef}
+          tabIndex={isSingleColumnLayout ? -1 : undefined}
+          sx={{
+            height: "100%",
+            p: "0px !important",
+            flexDirection: "column",
+          }}
+          hidden={hideRightPanel}
+          size={isSingleColumnLayout ? 12 : 7}
+        >
+          {props.colRight}
+        </Grid>
       </Grid>
-      <Grid
-        sx={{
-          height: "100%",
-          p: "0px !important",
-          flexDirection: "column",
-        }}
-        hidden={hideRightPanel}
-        size={isSingleColumnLayout ? 12 : 7}
-      >
-        {props.colRight}
-      </Grid>
-    </Grid>
+    </ShowRightPanelContext.Provider>
   );
 });
 
