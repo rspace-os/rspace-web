@@ -33,10 +33,13 @@ import com.researchspace.api.v1.model.ApiBarcode;
 import com.researchspace.api.v1.model.ApiBasket;
 import com.researchspace.api.v1.model.ApiContainer;
 import com.researchspace.api.v1.model.ApiExtraField;
+import com.researchspace.api.v1.model.ApiField.ApiFieldType;
 import com.researchspace.api.v1.model.ApiInventoryRecordInfo;
 import com.researchspace.api.v1.model.ApiInventoryRecordInfo.ApiInventoryRecordType;
 import com.researchspace.api.v1.model.ApiInventorySearchResult;
 import com.researchspace.api.v1.model.ApiSample;
+import com.researchspace.api.v1.model.ApiSampleTemplate;
+import com.researchspace.api.v1.model.ApiSampleTemplatePost;
 import com.researchspace.api.v1.model.ApiSampleWithFullSubSamples;
 import com.researchspace.api.v1.model.ApiSubSample;
 import com.researchspace.api.v1.model.ApiSubSampleInfoWithSampleInfo;
@@ -74,6 +77,7 @@ import com.researchspace.search.impl.FileIndexSearcher;
 import com.researchspace.search.impl.FileIndexer;
 import com.researchspace.search.impl.LuceneSearchStrategy;
 import com.researchspace.service.inventory.InventoryPermissionUtils;
+import com.researchspace.testutils.CommunityMembershipQueryStats;
 import com.researchspace.testutils.FieldTestUtils;
 import com.researchspace.testutils.RSpaceTestUtils;
 import com.researchspace.testutils.SearchTestUtils;
@@ -85,8 +89,10 @@ import java.io.InputStream;
 import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
+import java.util.Set;
 import org.apache.commons.lang3.RandomStringUtils;
 import org.apache.lucene.queryparser.classic.ParseException;
 import org.apache.shiro.authz.AuthorizationException;
@@ -94,6 +100,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.test.util.ReflectionTestUtils;
 
 public class SearchManagerTest extends SearchSpringTestBase {
   private @Autowired DocumentTagManager documentTagManager;
@@ -2182,6 +2189,76 @@ public class SearchManagerTest extends SearchSpringTestBase {
     assertNotNull(results);
     // three hits from created records + one possible from auto-generated ontology doc
     assertTrue(results.getTotalHits().intValue() >= 3, "tagged content should be found");
+  }
+
+  @Test
+  public void communityAdminInventorySearchLoadsCommunityOnce() {
+    TestGroup group = createTestGroup(1);
+    User admin = createAndSaveAdminUser();
+    initialiseContentWithEmptyContent(admin);
+    createTestCommunity(Set.of(group), admin);
+    logoutAndLoginAs(group.u1());
+    for (int i = 0; i < 50; i++) {
+      createBasicSampleForUser(group.u1(), "commSample");
+    }
+    User outsider = createInitAndLoginAnyUser();
+    ApiSampleWithFullSubSamples outsiderSample = createBasicSampleForUser(outsider, "commSample");
+    User defaultOwner = createInitAndLoginAnyUser();
+    ApiSampleTemplatePost templatePost = new ApiSampleTemplatePost();
+    templatePost.setName("commSample default template");
+    templatePost
+        .getFields()
+        .add(createBasicApiSampleField("text", ApiFieldType.TEXT, "text value"));
+    ApiSampleTemplate defaultTemplate =
+        sampleApiMgr.createSampleTemplate(templatePost, defaultOwner);
+    ApiSampleWithFullSubSamples defaultOwnerSample =
+        createBasicSampleForUser(defaultOwner, "commSample");
+    logoutAndLoginAs(admin);
+    ApiSampleWithFullSubSamples adminSample = createBasicSampleForUser(admin, "commSample");
+    flushToSearchIndices();
+    // a default templates owner outside the admin's community, so search appends it to the owner
+    // filter it builds from the memoised community set
+    ReflectionTestUtils.setField(
+        sampleTemplateDao, "defaultTemplateOwner", defaultOwner.getUsername());
+
+    PaginationCriteria<InventoryRecord> pg =
+        PaginationCriteria.createDefaultForClass(InventoryRecord.class);
+    pg.setResultsPerPage(100);
+    ApiInventorySearchResult[] result = new ApiInventorySearchResult[1];
+    boolean[] defaultOwnerReadableAfterSearch = new boolean[1];
+    List<String> visibleOwnersAfterSearch = new ArrayList<>();
+    CommunityMembershipQueryStats stats;
+    try {
+      stats =
+          CommunityMembershipQueryStats.measureInRequest(
+              sessionFactory,
+              () -> {
+                result[0] =
+                    searchMgr.searchInventoryWithSimpleQuery(
+                        "commSample", null, null, null, null, pg, admin);
+                defaultOwnerReadableAfterSearch[0] =
+                    invPermissionUtils.isInventoryOwnerReadableByUser(
+                        defaultOwner.getUsername(), admin);
+                visibleOwnersAfterSearch.addAll(
+                    invPermissionUtils.getOwnersVisibleWithUserRole(admin));
+              });
+    } finally {
+      sampleTemplateDao.resetDefaultTemplateOwner();
+    }
+    log.info("Community admin inventory search, request bound: {}", stats);
+
+    assertEquals(52, result[0].getTotalHits().intValue());
+    assertThat(result[0].getRecords())
+        .extracting(ApiInventoryRecordInfo::getGlobalId)
+        .contains(adminSample.getGlobalId(), defaultTemplate.getGlobalId())
+        .doesNotContain(outsiderSample.getGlobalId(), defaultOwnerSample.getGlobalId());
+    // the search appended the default owner to a copy, not to the memoised community set
+    assertFalse(defaultOwnerReadableAfterSearch[0]);
+    assertThat(visibleOwnersAfterSearch)
+        .contains(admin.getUsername())
+        .doesNotContain(defaultOwner.getUsername());
+    assertEquals(1, stats.communityCountQueries());
+    assertEquals(1, stats.communityMemberQueries());
   }
 
   @Test
