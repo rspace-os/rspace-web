@@ -1,0 +1,51 @@
+import { HttpResponse, http } from "msw";
+import { describe, expect, it } from "vitest";
+import { server } from "@/__tests__/mswServer";
+import { ApiV2ProblemError } from "@/modules/common/api/v2/ApiV2ProblemError";
+import {
+  fetchBookingNotificationSubscription,
+  replaceBookingNotificationSubscription,
+} from "../bookingNotificationSubscriptions";
+
+const subscription = (configurationId: number, enabled = false, _version = 0) => ({
+  configurationId,
+  enabled,
+  createdEnabled: true,
+  cancelledEnabled: true,
+  emailEnabled: false,
+});
+
+describe("booking notification subscriptions", () => {
+  it("round trips the item state with its validator", async () => {
+    let itemBody: unknown;
+    server.use(
+      http.get("/api/v2/booking-configurations/7/notification-subscription", () => HttpResponse.json(subscription(7))),
+      http.put("/api/v2/booking-configurations/7/notification-subscription", async ({ request }) => {
+        expect(request.headers.get("If-Match")).toBe('"v0-110"');
+        itemBody = await request.json();
+        return HttpResponse.json(subscription(7, true, 1));
+      }),
+    );
+
+    expect((await fetchBookingNotificationSubscription(7)).body).toEqual(subscription(7));
+    expect((await replaceBookingNotificationSubscription(7, true, '"v0-110"')).body).toEqual(subscription(7, true, 1));
+    expect(itemBody).toEqual({ enabled: true });
+  });
+
+  it("preserves a 412 subscription conflict as an API problem", async () => {
+    server.use(
+      http.put("/api/v2/booking-configurations/7/notification-subscription", () =>
+        HttpResponse.json(
+          {
+            title: "Booking request failed",
+            status: 412,
+            code: "errors.booking.notifications.subscriptionConflict",
+          },
+          { status: 412 },
+        ),
+      ),
+    );
+
+    await expect(replaceBookingNotificationSubscription(7, true, '"v0-110"')).rejects.toBeInstanceOf(ApiV2ProblemError);
+  });
+});
