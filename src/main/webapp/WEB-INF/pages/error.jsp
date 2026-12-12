@@ -14,6 +14,7 @@
 <html lang="${fn:escapeXml(empty requestScope.rsResolvedLocaleTag ? 'en-US' : requestScope.rsResolvedLocaleTag)}">
 <head>
     <title><spring:message code="errorPage.title"/></title>
+    <link rel="stylesheet" href="<rst:assetUrl value='/styles/google-roboto-font/Roboto_300_400_500_700.css'/>" />
     <link rel="stylesheet" media="all" href="<rst:assetUrl value='/styles/simplicity/theme.css'/>" />
 </head>
 
