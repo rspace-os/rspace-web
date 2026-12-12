@@ -1,10 +1,12 @@
 package com.researchspace.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.researchspace.core.util.TransformerUtils;
+import com.researchspace.dao.RecordUserFavoritesDao;
 import com.researchspace.model.User;
 import com.researchspace.model.record.BaseRecord;
 import com.researchspace.model.record.BaseRecord.FavoritesStatus;
@@ -13,6 +15,8 @@ import com.researchspace.model.record.IllegalAddChildOperation;
 import com.researchspace.model.record.Notebook;
 import com.researchspace.model.record.StructuredDocument;
 import com.researchspace.testutils.SpringTransactionalTest;
+import java.util.HashSet;
+import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -21,6 +25,7 @@ public class RecordFavoritesManagerTest extends SpringTransactionalTest {
 
   private @Autowired RecordFavoritesManager recordFavoritesManager;
   private @Autowired RecordManager recordManager;
+  private @Autowired RecordUserFavoritesDao recordUserFavoritesDao;
   private User user;
 
   @BeforeEach
@@ -122,5 +127,24 @@ public class RecordFavoritesManagerTest extends SpringTransactionalTest {
     assertTrue(recordFavoritesManager.getFavoriteRecordsByUser(user.getId()).size() > 1);
     recordFavoritesManager.deleteFavorites(notebook.getId(), user);
     assertThat(recordFavoritesManager.getFavoriteRecordsByUser(user.getId())).isEmpty();
+  }
+
+  @Test
+  public void getFavoriteRecordIdsByUserReturnsOnlyThatUsersFavourites() {
+    User otherUser = createAndSaveRandomUser();
+    StructuredDocument onlyUsersFavourite =
+        recordManager.createBasicDocument(user.getRootFolder().getId(), user);
+    StructuredDocument sharedFavourite =
+        recordManager.createBasicDocument(user.getRootFolder().getId(), user);
+    recordFavoritesManager.saveFavoriteRecord(onlyUsersFavourite.getId(), user.getId());
+    recordFavoritesManager.saveFavoriteRecord(sharedFavourite.getId(), user.getId());
+    recordFavoritesManager.saveFavoriteRecord(sharedFavourite.getId(), otherUser.getId());
+
+    assertEquals(
+        Set.of(onlyUsersFavourite.getId(), sharedFavourite.getId()),
+        new HashSet<>(recordUserFavoritesDao.getFavoriteRecordIdsByUser(user.getId())));
+    assertEquals(
+        Set.of(sharedFavourite.getId()),
+        new HashSet<>(recordUserFavoritesDao.getFavoriteRecordIdsByUser(otherUser.getId())));
   }
 }

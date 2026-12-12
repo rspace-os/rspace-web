@@ -50,6 +50,7 @@ import com.researchspace.service.inventory.InventoryPermissionUtils;
 import com.researchspace.service.inventory.InventoryRecordRetriever;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashSet;
 import java.util.LinkedList;
 import java.util.List;
@@ -212,17 +213,18 @@ public class FullTextSearcherImpl implements IFullTextSearcher {
     resultList.addAll(hibernateBaseRecordList);
     resultList.addAll(attachmentBaseRecordList);
 
-    if (srchConfig.getFilters().isSharedFilter()) {
-      List<BaseRecord> sharedRecords =
-          recordGroupSharingDao.getSharedRecordsWithUser(srchConfig.getAuthenticatedUser());
-      resultList.retainAll(sharedRecords);
+    if (srchConfig.getFilters().isSharedFilter() && !resultList.isEmpty()) {
+      retainIds(
+          resultList,
+          recordGroupSharingDao.getSharedRecordIdsWithUser(srchConfig.getAuthenticatedUser()));
     }
 
-    if (srchConfig.getFilters().isFavoritesFilter()) {
-      List<BaseRecord> userFavourites =
-          recordUserFavoritesDao.getFavoriteRecordsByUser(
-              srchConfig.getAuthenticatedUser().getId());
-      resultList.retainAll(userFavourites);
+    if (srchConfig.getFilters().isFavoritesFilter() && !resultList.isEmpty()) {
+      List<Long> resultIds =
+          resultList.stream().map(BaseRecord::getId).collect(Collectors.toList());
+      retainIds(
+          resultList,
+          recordUserFavoritesDao.findFavorites(resultIds, srchConfig.getAuthenticatedUser()));
     }
 
     // When we retrieve only results from LuceneFTsearchIndices.
@@ -232,6 +234,11 @@ public class FullTextSearcherImpl implements IFullTextSearcher {
     }
 
     return resultList;
+  }
+
+  private static void retainIds(List<BaseRecord> records, Collection<Long> idsToKeep) {
+    Set<Long> ids = new HashSet<>(idsToKeep);
+    records.removeIf(r -> !ids.contains(r.getId()));
   }
 
   /** Filter textFieldHits list checking if authenticated user has "READ" permission. */
