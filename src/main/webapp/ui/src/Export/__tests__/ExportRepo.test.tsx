@@ -1,11 +1,10 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { type RenderResult, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { observable, runInAction } from "mobx";
 import { HttpResponse, http } from "msw/http";
 import type React from "react";
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import { mkValidator } from "../../util/Validator";
-import ExportRepo from "../ExportRepo";
+import ExportRepo, { repositoryFormValidator } from "../ExportRepo";
+import { DEFAULT_EXPORT_FORM_VALUES, type ExportForm } from "../exportForm";
 import funders from "./funders.json";
 import repoList from "./repoList.json";
 import zenodoRepoList from "./zenodoRepoList.json";
@@ -19,6 +18,7 @@ import commonEn from "@/modules/common/i18n/locales/en-US/common.json";
 import workspaceEn from "@/modules/common/i18n/locales/en-US/workspace.json";
 import { buildRepositoryConfig } from "../repositories/buildRepositoryConfig";
 import { DEFAULT_REPOSITORY_FORM, type Repo, type RepositoryForm } from "../repositories/common";
+import WithExportForm from "./WithExportForm";
 
 window.fetch = vi.fn(() =>
   Promise.resolve({
@@ -36,43 +36,63 @@ const props = {
 };
 
 /*
- * The export dialog owns the Repository step's answers. This stands in for it,
- * holding them in an observable that outlives the step being unmounted.
+ * The export dialog's form holds the Repository step's answers. This stands in
+ * for the dialog, keeping the form while the step is unmounted and mounted
+ * again, as Back then Next does.
  */
-const mkDialogForm = (answers: Partial<RepositoryForm> = {}) => {
-  const form = observable<RepositoryForm>({ ...DEFAULT_REPOSITORY_FORM, ...answers });
-  const onFormChange = (changes: Partial<RepositoryForm>) => {
-    runInAction(() => {
-      Object.assign(form, changes);
-    });
-  };
-  return { form, onFormChange };
-};
+function DialogForm({
+  repos,
+  answers,
+  showStep,
+  formRef,
+}: {
+  repos: Array<Repo>;
+  answers: Partial<RepositoryForm>;
+  showStep: boolean;
+  formRef: { current: ExportForm | null };
+}) {
+  return (
+    <WithExportForm
+      values={{
+        exportConfig: { ...DEFAULT_EXPORT_FORM_VALUES.exportConfig, repository: true, repoData: repos },
+        repositoryForm: { ...DEFAULT_REPOSITORY_FORM, ...answers },
+      }}
+      formRef={formRef}
+    >
+      {(form) => showStep && <ExportRepo form={form} errors={undefined} loadTags={props.loadTags} />}
+    </WithExportForm>
+  );
+}
 
 const renderStep = (
   repos: Array<Repo>,
   {
-    answers,
-    validator = mkValidator(),
+    answers = {},
     renderer = render,
   }: {
     answers?: Partial<RepositoryForm>;
-    validator?: ReturnType<typeof mkValidator>;
     renderer?: (ui: React.ReactElement) => unknown;
   } = {},
 ) => {
-  const { form, onFormChange } = mkDialogForm(answers);
-  const ui = () => (
-    <ExportRepo
-      repoList={repos}
-      form={form}
-      onFormChange={onFormChange}
-      validator={validator}
-      loadTags={props.loadTags}
-    />
+  const formRef: { current: ExportForm | null } = { current: null };
+  const ui = (showStep: boolean) => (
+    <DialogForm repos={repos} answers={answers} showStep={showStep} formRef={formRef} />
   );
-  const rendered = renderer(ui());
-  return { form, validator, ui, rendered, request: () => buildRepositoryConfig(form, repos) };
+  const rendered = renderer(ui(true));
+  const currentAnswers = () => {
+    if (!formRef.current) throw new Error("The form is not rendered");
+    return formRef.current.state.values.repositoryForm;
+  };
+  // passes when tapping Next on the step would move on
+  const validator = {
+    isValid: () => Promise.resolve(repositoryFormValidator(repos)({ value: currentAnswers() }) === undefined),
+  };
+  const remount = () => {
+    const { rerender } = rendered as RenderResult;
+    rerender(ui(false));
+    rerender(ui(true));
+  };
+  return { validator, rendered, remount, request: () => buildRepositoryConfig(currentAnswers(), repos) };
 };
 const sentPlans = (request: () => ReturnType<typeof buildRepositoryConfig>) => request()?.selectedDMPs;
 
@@ -116,8 +136,7 @@ describe("ExportRepo", () => {
       { ...zenodoRepoList[0], linkedDMPs: zenodoRepoList[0].linkedDMPs as Array<Plan>, repoCfg: -1 },
       { ...repoList[0], repoName: "app.dataverse", displayName: "Dataverse", repoCfg: -1 },
     ];
-    const validator = mkValidator();
-    const { form, ui, rendered } = renderStep(zenodoThenDataverse, { validator });
+    const { validator, remount, request } = renderStep(zenodoThenDataverse);
     const switchFromZenodoToDataverse = async () => {
       await user.click(screen.getByRole("radio", { name: "Zenodo" }));
       // Title and description are valid, so only Dataverse's missing subject can fail validation.
@@ -132,15 +151,14 @@ describe("ExportRepo", () => {
       // The current user is the default author and contact.
       expect(await screen.findAllByText(/^Test User - /)).toHaveLength(2);
       expect(screen.queryByText(/DUMMY_VALUE/)).not.toBeInTheDocument();
-      expect(JSON.stringify(buildRepositoryConfig(form, zenodoThenDataverse))).not.toContain("DUMMY_VALUE");
+      expect(JSON.stringify(request())).not.toContain("DUMMY_VALUE");
       await expect(validator.isValid()).resolves.toBe(false);
     };
 
     await switchFromZenodoToDataverse();
 
     // Back then Next unmounts the step and mounts it again with the dialog's answers.
-    (rendered as ReturnType<typeof render>).unmount();
-    render(ui());
+    remount();
     await switchFromZenodoToDataverse();
   });
 
@@ -451,5 +469,54 @@ describe("ExportRepo", () => {
       expect(connected).not.toHaveAttribute("aria-describedby");
       expect(notConnected).toHaveAccessibleDescription("DMPonline is not connected, so this plan will not be updated.");
     });
+  });
+
+  test("Validation reads the latest answers and marks the fields that fail it.", async () => {
+    const user = userEvent.setup();
+    const repos = [{ ...zenodoRepoList[0], linkedDMPs: zenodoRepoList[0].linkedDMPs as Array<Plan>, repoCfg: -1 }];
+    const onNext = vi.fn();
+    const formRef: { current: ExportForm | null } = { current: null };
+    // as the export dialog renders the step: inside the FormGroup that validates it, with a Next button
+    render(
+      <WithExportForm
+        values={{ exportConfig: { ...DEFAULT_EXPORT_FORM_VALUES.exportConfig, repository: true, repoData: repos } }}
+        formRef={formRef}
+      >
+        {(form) => (
+          <form.FormGroup
+            name="repositoryForm"
+            validators={{ onSubmit: repositoryFormValidator(repos) }}
+            onGroupSubmit={onNext}
+          >
+            {(group) => (
+              <>
+                <ExportRepo
+                  form={form}
+                  errors={group.state.meta.submissionAttempts > 0 ? group.state.meta.errorMap.onSubmit : undefined}
+                  loadTags={props.loadTags}
+                />
+                <button type="button" aria-label="Next" onClick={() => void group.handleSubmit()} />
+              </>
+            )}
+          </form.FormGroup>
+        )}
+      </WithExportForm>,
+    );
+    const title = screen.getByRole("textbox", { name: "workspace:export.repositories.common.title" });
+    expect(title).toHaveAttribute("aria-invalid", "false");
+
+    await user.click(screen.getByRole("button", { name: "Next" }));
+    await waitFor(() => expect(title).toHaveAttribute("aria-invalid", "true"));
+    expect(onNext).not.toHaveBeenCalled();
+
+    await user.type(title, "Title");
+    await user.type(
+      screen.getByRole("textbox", { name: "workspace:export.repositories.common.description" }),
+      "Description",
+    );
+    await user.click(screen.getByRole("button", { name: "Next" }));
+    await waitFor(() => expect(onNext).toHaveBeenCalledTimes(1));
+    expect(title).toHaveAttribute("aria-invalid", "false");
+    expect(formRef.current?.state.values.repositoryForm).toMatchObject({ title: "Title", description: "Description" });
   });
 });

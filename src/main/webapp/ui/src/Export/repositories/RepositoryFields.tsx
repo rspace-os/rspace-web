@@ -1,5 +1,4 @@
 import type { AutocompleteInputChangeReason } from "@mui/material/Autocomplete";
-import { observer } from "mobx-react-lite";
 import type React from "react";
 import type { Person, Repo, StandardValidations } from "./common";
 import DataverseRepo from "./DataverseRepo";
@@ -148,5 +147,4 @@ function RepositoryFields({
   }
 }
 
-// the people and tags it hands on are the export dialog's observable arrays
-export default observer(RepositoryFields);
+export default RepositoryFields;

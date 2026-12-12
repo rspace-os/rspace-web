@@ -53,10 +53,9 @@ export type Repo = {
 
 /**
  * These are the standard fields that each of the Repositories have to
- * collect metadata about the export that the user is making. For each,
- * ExportRepo performs some validations and then sets these booleans to true
- * if the current state of the field passes all of the validations,
- * returning false if any fail. Each of the Repo components in this
+ * collect metadata about the export that the user is making. When the user
+ * taps Next, ExportRepo validates each of them and sets these booleans to
+ * true if the field passes all of the validations, and to false if any fail. Each of the Repo components in this
  * directory should render the respective fields in an error state when the
  * value in this object is false.
  */
@@ -94,9 +93,9 @@ export type RepoDetails = {
 };
 
 /**
- * Every answer the Repository step collects. The export dialog owns this
- * object so that the answers survive the step being left and returned to;
- * the request sent to the server is built from it only when the user exports.
+ * Every answer the Repository step collects. The export form holds them so
+ * that they survive the step being left and returned to; the request sent to
+ * the server is built from them only when the user exports.
  */
 export type RepositoryForm = {
   repoChoice: number;
@@ -110,7 +109,10 @@ export type RepositoryForm = {
   contacts: Array<Person>;
   otherProperties: { metadataLanguage?: string; funder?: string };
   tags: Array<Tag>;
+  /** Whether the record tags of the records named by tagsRequestKey have loaded. */
   tagsStatus: "notLoaded" | "loading" | "loaded";
+  /** The tagsRequestKey of the records whose tags `tags` holds or is loading, or null before any load. */
+  tagsRequestKey: string | null;
   linkDMP: boolean;
   selectedPlans: Array<DMPUserInternalId>;
   exportToRaid: boolean;
@@ -131,6 +133,7 @@ export const DEFAULT_REPOSITORY_FORM: RepositoryForm = {
   otherProperties: {},
   tags: [],
   tagsStatus: "notLoaded",
+  tagsRequestKey: null,
   linkDMP: false,
   selectedPlans: [],
   exportToRaid: false,
@@ -140,7 +143,7 @@ export const DEFAULT_REPOSITORY_FORM: RepositoryForm = {
  * The backend's RepoDepositMeta requires authors, contacts and a subject for
  * every deposit, but Zenodo and Digital Commons Data collect none of them and
  * their deposits ignore these values. Placeholders are added only to the
- * export request for these repositories, never to the dialog's shared state,
+ * export request for these repositories, never to the export form's values,
  * so they cannot leak into another repository's form.
  */
 export const REPOS_WITHOUT_PEOPLE_OR_SUBJECT: ReadonlySet<string> = new Set(["app.zenodo", "app.digitalCommonsData"]);
