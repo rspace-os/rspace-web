@@ -26,6 +26,7 @@ import com.researchspace.model.views.RSpaceDocView;
 import com.researchspace.model.views.RecordCopyResult;
 import com.researchspace.model.views.RecordTypeFilter;
 import com.researchspace.model.views.ServiceOperationResult;
+import com.researchspace.service.PreparedFieldContent;
 import com.researchspace.service.RecordContext;
 import com.researchspace.service.RecordManager;
 import com.researchspace.service.impl.RecordEditorTracker;
@@ -352,6 +353,12 @@ public class RecordManagerStub implements RecordManager {
 
   @Override
   public StructuredDocument saveTemporaryDocument(Long currFieldId, User subject, String data) {
+    return null;
+  }
+
+  @Override
+  public FolderRecordPair saveFieldContentsAndDocument(
+      long docId, Map<Long, PreparedFieldContent> contentByFieldId, User user) {
     return null;
   }
 
