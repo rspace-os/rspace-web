@@ -193,8 +193,8 @@ function journal($, extensions = default_extensions) {
               $(".journalPageContent").html("<div id=\"journalEmpty\">" + RS.msg("legacyjs.workspace.journal.noEntriesToDisplay") + "</div>");
               $("#journalSearch").hide();
               $("#entryTagsButton").hide();
-              $("#editEntry, #deleteEntry").hide();
               reactToolbarHasRendered.then(() => {
+                $("#editEntry, #deleteEntry").hide();
                 $("#signDocument, #witnessDocument").hide();
                 $("#shareRecord").hide();
               });
@@ -229,10 +229,9 @@ function journal($, extensions = default_extensions) {
             editable = data.editStatus;
             isEditable = editable == 'VIEW_MODE' || editable == 'EDIT_MODE';
 
-            // if the entry can be edited by current user
-            $("#editEntry, #deleteEntry").toggle(isEditable);
-
             reactToolbarHasRendered.then(() => {
+              // if the entry can be edited by current user
+              $("#editEntry, #deleteEntry").toggle(isEditable);
 
               // if the entry can be signed by current user
               $("#signDocument").toggle(data.canSign);

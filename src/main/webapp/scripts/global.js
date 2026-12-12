@@ -1845,8 +1845,40 @@ RS.onEnterSubmitJQueryUIDialog = function (selector) {
   });
 };
 
+/*
+ * Click popovers show one at a time and close on an outside click or Escape.
+ * Bootstrap 3's click trigger only toggles, so the closing is added here.
+ */
 RS.addOnClickPopoverToElement = function ($element) {
-  $element.popover();
+  $element.addClass("rs-click-popover").popover();
+  $element.on("show.bs.popover", function () {
+    RS.hideClickPopovers(this);
+  });
+
+  if (!RS.clickPopoverDismissHandlersAdded) {
+    RS.clickPopoverDismissHandlersAdded = true;
+    $(document).on("click", function (e) {
+      if ($(e.target).closest(".rs-click-popover, .popover").length === 0) {
+        RS.hideClickPopovers();
+      }
+    });
+    $(document).on("keydown", function (e) {
+      if (e.key === "Escape") {
+        RS.hideClickPopovers();
+      }
+    });
+  }
+};
+
+RS.hideClickPopovers = function (except) {
+  $(".rs-click-popover").not(except).each(function () {
+    var popover = $(this).data("bs.popover");
+    if (popover && popover.$tip && popover.$tip.hasClass("in")) {
+      $(this).popover("hide");
+      // Bootstrap still counts it as clicked open; reset so the next click shows it again
+      popover.inState.click = false;
+    }
+  });
 };
 
 RS.isNullOrUndefined = function (value) {
