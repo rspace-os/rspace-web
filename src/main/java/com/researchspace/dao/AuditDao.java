@@ -30,7 +30,14 @@ public interface AuditDao {
   int updateDeletedFolderAsRestored(Long folderId);
 
   /**
-   * Gets the revisions for a given document.
+   * Gets the revisions for a given document, ascending by revision. Deletion revisions are left
+   * out, as in {@link #getRevisionCountForDocument}. Every row's revision type is {@code MOD}.
+   *
+   * <p>Each document carries its form as of that revision, resolved in bulk with Envers' rule: the
+   * form's latest audit row at or below the revision, or no form if that row is a deletion. Rows
+   * with no usable audited form version fall back to a per-row Envers read. A bulk-resolved form is
+   * the Envers instance at the form's own revision, so its lazy associations resolve at that
+   * revision rather than at the document revision.
    *
    * @param doc The current {@link StructuredDocument}
    * @param pgCrit - can be <code>null</code>. If null, will retrieve <em>ALL</em> revisions
@@ -66,6 +73,10 @@ public interface AuditDao {
 
   AuditedRecord getAttachmentForRevision(long mediaFileId, Number revision);
 
+  /**
+   * Counts the document's revisions matching the search criteria, leaving out deletion revisions so
+   * the total matches {@link #getRevisionsForDocument}.
+   */
   Integer getRevisionCountForDocument(StructuredDocument doc, RevisionSearchCriteria srchCriteria);
 
   <T> List<AuditedEntity<T>> getRevisionsForObject(Class<T> cls, Long primaryKey);
