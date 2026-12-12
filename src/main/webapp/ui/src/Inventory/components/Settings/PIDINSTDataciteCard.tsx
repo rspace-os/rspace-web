@@ -210,7 +210,10 @@ export default function PIDINSTDataciteCard({
           variant="outlined"
           sx={{ minWidth: "max-content" }}
           onClick={() => {
-            ApiService.get<boolean>("/identifiers/testPidinstConnection")
+            ApiService.query<boolean>(
+              "/identifiers/testPidinstConnection",
+              new URLSearchParams({ provider: "PIDINST_DATACITE" }),
+            )
               .then(({ data }) => {
                 setLastTestResult(data ? { response: "success" } : { response: "failed", message: "" });
               })

@@ -1,12 +1,20 @@
 import { ThemeProvider } from "@mui/material/styles";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { HttpResponse, http } from "msw";
 import { describe, expect, test, vi } from "vitest";
+import { server } from "@/__tests__/mswServer";
 import { makeMockRootStore } from "../../../../stores/stores/__tests__/RootStore/mocking";
 import type { SystemSettings } from "../../../../stores/stores/AuthStore";
 import { storesContext } from "../../../../stores/stores-context";
 import materialTheme from "../../../../theme";
 import PIDINSTB2InstCard from "../PIDINSTB2InstCard";
+
+// ApiServiceBase waits until the root store's authStore is not synchronizing before each request.
+vi.mock("@/stores/stores/getRootStore", () => ({
+  __esModule: true,
+  default: () => ({ authStore: { isSynchronizing: false } }),
+}));
 
 describe("PIDINSTB2InstCard", () => {
   test("Should have no axe violations.", async () => {
@@ -140,5 +148,22 @@ describe("PIDINSTB2InstCard", () => {
 
     finishSave();
     await waitFor(() => expect(username).not.toBeDisabled());
+  });
+
+  test("tests the B2INST connection rather than whichever provider the server picks", async () => {
+    const user = userEvent.setup();
+    const testedProviders: Array<string | null> = [];
+    server.use(
+      http.get("/api/inventory/v1/identifiers/testPidinstConnection", ({ request }) => {
+        testedProviders.push(new URL(request.url).searchParams.get("provider"));
+        return HttpResponse.json(false);
+      }),
+    );
+    renderCard({});
+
+    await user.click(screen.getByRole("button", { name: "inventory:settings.pidinst.b2inst.testConnection" }));
+
+    expect(await screen.findByText("inventory:settings.pidinst.b2inst.connectionFailed")).toBeInTheDocument();
+    expect(testedProviders).toEqual(["PIDINST_B2INST"]);
   });
 });
