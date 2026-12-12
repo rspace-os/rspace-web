@@ -21,6 +21,10 @@ function loadChemistryConfiguration(enabled: boolean, available: boolean) {
       callback([]);
       return toolbarRequest;
     },
+    // biome-ignore lint/suspicious/noThenProperty: stands in for jQuery's jqXHR, which is thenable
+    then() {
+      return toolbarRequest;
+    },
   };
   const request = {};
   const combinedRequest = {
