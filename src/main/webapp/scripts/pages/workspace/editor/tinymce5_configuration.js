@@ -505,12 +505,7 @@ tinymce.PluginManager.add('commandpalette', function (editor) {
 
 var initTinyMCE_cachedPropertiesResponse;
 var initTinyMCE_cachedIntegrationsResponse;
-var initTinyMCE_cachedBoxSelectRequest;
-var initTinyMCE_cachedDropboxScriptRequest;
-var initTinyMCE_cachedOneDriveScriptRequest;
-var initTinyMCE_cachedGoogleDriveScriptsRequest;
-var initTinyMCE_cachedOwnCloudClientRequest;
-var initTinyMCE_cachedNextCloudClientRequest;
+var initTinyMCE_cloudSdkRequests = {};
 var defaultTinymceVitePluginBundles = {
 	gallery: "tinymceGallery",
 	pyrat: "tinymcePyrat",
@@ -519,104 +514,142 @@ var defaultTinymceVitePluginBundles = {
 	pubchem: "tinymcePubchem",
 };
 
-function loadBoxSelectScript() {
-	if (typeof BoxSelect === 'function') {
+function isBoxSelectReady() {
+	return typeof BoxSelect === 'function';
+}
+
+function isDropboxReady() {
+	return typeof Dropbox === 'object';
+}
+
+function isOneDriveReady() {
+	return typeof OneDrive === 'function';
+}
+
+function isGoogleDriveReady() {
+	return typeof gapi !== 'undefined' && typeof google !== 'undefined' && !!google.accounts;
+}
+
+function isOwnCloudClientReady() {
+	return !!window.oc;
+}
+
+function isNextCloudClientReady() {
+	return !!window.nextcloud;
+}
+
+/**
+ * Starts or rejoins the load of one cloud storage SDK and returns that request.
+ * A load that fails, or finishes without defining the SDK's global, is forgotten
+ * so the next call starts a new one.
+ * @param {string} name cache key and log label
+ * @param {function(): boolean} isReady whether the SDK global is usable
+ * @param {function(): object} start starts the jQuery request
+ */
+function loadCloudSdk(name, isReady, start) {
+	if (isReady()) {
 		return $.Deferred().resolve().promise();
 	}
 
-	if (!initTinyMCE_cachedBoxSelectRequest) {
-		initTinyMCE_cachedBoxSelectRequest = $.getScript("https://app.box.com/js/static/select.js");
-		initTinyMCE_cachedBoxSelectRequest.fail(function () {
-			initTinyMCE_cachedBoxSelectRequest = null;
-		});
-	} else {
-		console.log('using cached box select script request');
+	var request = initTinyMCE_cloudSdkRequests[name];
+	if (request) {
+		console.log('using cached ' + name + ' script request');
+		return request;
 	}
 
-	return initTinyMCE_cachedBoxSelectRequest;
+	request = start();
+	initTinyMCE_cloudSdkRequests[name] = request;
+	request.always(function () {
+		if (initTinyMCE_cloudSdkRequests[name] === request && (request.state() === "rejected" || !isReady())) {
+			delete initTinyMCE_cloudSdkRequests[name];
+		}
+	});
+	return request;
+}
+
+function loadBoxSelectScript() {
+	return loadCloudSdk('box select', isBoxSelectReady, function () {
+		return $.getScript("https://app.box.com/js/static/select.js");
+	});
 }
 
 function loadDropboxScript() {
-	if (typeof Dropbox === 'object') {
-		return $.Deferred().resolve().promise();
-	}
-
-	if (!initTinyMCE_cachedDropboxScriptRequest) {
-		initTinyMCE_cachedDropboxScriptRequest = $.getScript("https://www.dropbox.com/static/api/2/dropins.js");
-		initTinyMCE_cachedDropboxScriptRequest.fail(function () {
-			initTinyMCE_cachedDropboxScriptRequest = null;
-		});
-	} else {
-		console.log('using cached dropbox script request');
-	}
-
-	return initTinyMCE_cachedDropboxScriptRequest;
+	return loadCloudSdk('dropbox', isDropboxReady, function () {
+		return $.getScript("https://www.dropbox.com/static/api/2/dropins.js");
+	});
 }
 
 function loadOneDriveScript() {
-	if (typeof OneDrive === 'function') {
-		return $.Deferred().resolve().promise();
-	}
-	if (!initTinyMCE_cachedOneDriveScriptRequest) {
-		initTinyMCE_cachedOneDriveScriptRequest = $.getScript("https://js.live.net/v7.2/OneDrive.js");
-		initTinyMCE_cachedOneDriveScriptRequest.fail(function () {
-			initTinyMCE_cachedOneDriveScriptRequest = null;
-		});
-	} else {
-		console.log('using cached onedrive script request');
-	}
-
-	return initTinyMCE_cachedOneDriveScriptRequest;
+	return loadCloudSdk('onedrive', isOneDriveReady, function () {
+		return $.getScript("https://js.live.net/v7.2/OneDrive.js");
+	});
 }
 
+// Each Google script is cached on its own, so a retry after one fails reuses the other.
 function loadGoogleDriveScripts() {
-	if (!initTinyMCE_cachedGoogleDriveScriptsRequest) {
-		initTinyMCE_cachedGoogleDriveScriptsRequest = $.when(
-			$.getScript("https://accounts.google.com/gsi/client"),
-			$.getScript("https://apis.google.com/js/api.js")
+	return loadCloudSdk('google drive', isGoogleDriveReady, function () {
+		return $.when(
+			loadCloudSdk('google sign-in', function () {
+				return typeof google !== 'undefined' && !!google.accounts;
+			}, function () {
+				return $.getScript("https://accounts.google.com/gsi/client");
+			}),
+			loadCloudSdk('google api', function () {
+				return typeof gapi !== 'undefined';
+			}, function () {
+				return $.getScript("https://apis.google.com/js/api.js");
+			})
 		);
-		initTinyMCE_cachedGoogleDriveScriptsRequest.fail(function () {
-			initTinyMCE_cachedGoogleDriveScriptsRequest = null;
-		});
-	} else {
-		console.log('using cached google drive script requests');
-	}
-
-	return initTinyMCE_cachedGoogleDriveScriptsRequest;
+	});
 }
 
 function loadOwnCloudClientScript() {
-	if (window.oc) {
-		return $.Deferred().resolve().promise();
-	}
-
-	if (!initTinyMCE_cachedOwnCloudClientRequest) {
-		initTinyMCE_cachedOwnCloudClientRequest = $.getScript("/scripts/bower_components/js-owncloud-client/owncloud.js");
-		initTinyMCE_cachedOwnCloudClientRequest.fail(function () {
-			initTinyMCE_cachedOwnCloudClientRequest = null;
-		});
-	} else {
-		console.log('using cached owncloud client script request');
-	}
-
-	return initTinyMCE_cachedOwnCloudClientRequest;
+	return loadCloudSdk('owncloud client', isOwnCloudClientReady, function () {
+		return $.getScript("/scripts/bower_components/js-owncloud-client/owncloud.js");
+	});
 }
 
 function loadNextCloudClientScript() {
-	if (window.nextcloud) {
-		return $.Deferred().resolve().promise();
+	return loadCloudSdk('nextcloud client', isNextCloudClientReady, function () {
+		return $.getScript("/scripts/bower_components/js-owncloud-client/nextcloud_owncloud.js");
+	});
+}
+
+/**
+ * Lets a cloud storage picker command run only while the click that asked for it
+ * is still being handled, so the browser does not block the picker's popup.
+ * Returns true when the SDK is ready. Otherwise starts or rejoins the SDK load,
+ * tells the user, and returns false; the picker never opens later on its own.
+ * The failure text is shown once per load: in a dialog when the click finds the load
+ * already failed, otherwise in a toast when the load fails; the next click retries.
+ * $.getScript has no timeout, so a host that never answers keeps the load pending.
+ * @param {function(): boolean} isReady whether the SDK global is usable
+ * @param {function(): object} load the loader returning the jQuery request
+ * @param {string} serviceName name shown in the "still loading" notice
+ * @param {string} failureText message shown when the SDK cannot be loaded
+ */
+function whenCloudSdkReady(isReady, load, serviceName, failureText) {
+	if (isReady()) {
+		return true;
 	}
 
-	if (!initTinyMCE_cachedNextCloudClientRequest) {
-		initTinyMCE_cachedNextCloudClientRequest = $.getScript("/scripts/bower_components/js-owncloud-client/nextcloud_owncloud.js");
-		initTinyMCE_cachedNextCloudClientRequest.fail(function () {
-			initTinyMCE_cachedNextCloudClientRequest = null;
+	var request = load();
+	if (!request || request.state() !== "pending") {
+		apprise(failureText);
+		return false;
+	}
+
+	if (!request.rsFailureHandlerAttached) {
+		request.rsFailureHandlerAttached = true;
+		// A toast, not a modal: by now the user may be working in another field.
+		request.always(function () {
+			if (!isReady()) {
+				RS.confirm(failureText, "error", RS.defaultToastDisplayTime);
+			}
 		});
-	} else {
-		console.log('using cached nextcloud client script request');
 	}
-
-	return initTinyMCE_cachedNextCloudClientRequest;
+	RS.confirm(RS.msg("legacyjs.tinymce.cloudStorage.stillLoading", serviceName), "notice", RS.defaultToastDisplayTime);
+	return false;
 }
 
 function waitForLegacyTinyMCEDependencies(dependencyRequests) {
@@ -769,7 +802,6 @@ function initTinyMCE(selector) {
 	}
 
 	let requestsPromise = $.when(propertiesRequest, integrationsRequest, toolbarRequest);
-	var legacyDependencyLoadPromise = Promise.resolve();
 	var vitePluginLoadPromise = Promise.resolve();
 	requestsPromise.done(function (propertiesResponse, integrationsResponse, toolbarResponse) {
 		var requiredVitePlugins = ["gallery", "stoichiometry"];
@@ -942,7 +974,10 @@ function initTinyMCE(selector) {
 			dependencyRequests.push(loadNextCloudClientScript());
 		}
 
-		legacyDependencyLoadPromise = waitForLegacyTinyMCEDependencies(dependencyRequests);
+		// The editor does not wait for these: each picker checks its own SDK when used.
+		waitForLegacyTinyMCEDependencies(dependencyRequests).catch(function (error) {
+			console.warn('cloud storage picker script failed to load; the picker will retry when used', error);
+		});
 		vitePluginLoadPromise = ensureTinymceVitePluginsLoaded(requiredVitePlugins);
 	});
 
@@ -952,15 +987,10 @@ function initTinyMCE(selector) {
 
 	let tinymceInitialisedDeferred = $.Deferred();
 	requestsPromise.always(function () {
-		Promise.all([
-			legacyDependencyLoadPromise.catch(function (error) {
-				console.log('box, dropbox, google drive, owncloud or nextcloud client script failed to load - starting with configured tinymce settings');
-				console.error(error);
-			}),
-			vitePluginLoadPromise.catch(function (error) {
+		vitePluginLoadPromise
+			.catch(function (error) {
 				console.error("Failed to preload TinyMCE Vite plugins", error);
-			}),
-		])
+			})
 			.finally(function () {
 				if (localTinymcesetup.toolbar) {
 					complete2ndToolbar(localTinymcesetup);
