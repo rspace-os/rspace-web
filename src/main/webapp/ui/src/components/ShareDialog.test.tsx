@@ -1,10 +1,11 @@
-import { afterEach, beforeEach, describe, expect, test } from "vitest";
+import { afterEach, beforeEach, describe, expect, onTestFinished, test } from "vitest";
 import "@/__tests__/__mocks__/matchMedia";
 import "@/__tests__/__mocks__/useOauthToken";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import MockAdapter from "axios-mock-adapter";
 import { expectAccessible } from "@/__tests__/accessibility";
+import { silenceConsole } from "@/__tests__/helpers/silenceConsole";
 import axios from "@/common/axios";
 import {
   DocumentThatHasBeenSharedIntoANotebook,
@@ -388,12 +389,95 @@ describe("ShareDialog", () => {
         }),
       ).toBeVisible();
       expect(within(row).getByRole("combobox")).toHaveTextContent("common:shareDialog.permissions.edit");
-      // Folder name is resolved asynchronously after groups + folder fetches.
+      // The folder name comes from the share's path.
       await waitFor(() => {
         expect(within(row).getAllByRole("cell")[3]).toMatchTextContent("aliceAndBobGroup_SHARED");
       });
 
       await expectAccessible(baseElement);
+    });
+
+    test("Opening the dialog fetches groups once and each group folder once", async () => {
+      const user = userEvent.setup();
+      render(<SharedWithAGroup />);
+
+      const dialog = await screen.findByRole("dialog", {
+        name: "common:shareDialog.titleSingle",
+      });
+      await within(dialog).findByRole("table");
+      await user.click(
+        within(dialog).getByRole("combobox", {
+          name: "common:shareDialog.autocomplete.label",
+        }),
+      );
+      await screen.findByRole("option", { name: /^Alice and Bob's Group/ });
+      await waitFor(() => {
+        expect(mockAxios.history.get.filter((r) => r.url === "/api/v1/folders/1")).toHaveLength(1);
+      });
+
+      expect(mockAxios.history.get.filter((r) => r.url === "/api/v1/groups")).toHaveLength(1);
+    });
+
+    test("Groups that share a folder fetch that folder once", async () => {
+      mockAxios
+        .onGet("/api/v1/groups")
+        .reply(200, [
+          ...groupsResponse,
+          { ...groupsResponse[0], id: 2, globalId: "GP2", name: "Carol's Group", uniqueName: "carolGroup" },
+        ]);
+      const user = userEvent.setup();
+      render(<NoPreviousShares />);
+
+      const dialog = await screen.findByRole("dialog", {
+        name: "common:shareDialog.titleSingle",
+      });
+      await user.click(
+        within(dialog).getByRole("combobox", {
+          name: "common:shareDialog.autocomplete.label",
+        }),
+      );
+      await screen.findByRole("option", { name: /^Carol's Group/ });
+      await waitFor(() => {
+        expect(within(dialog).queryByRole("progressbar")).not.toBeInTheDocument();
+      });
+
+      expect(mockAxios.history.get.filter((r) => r.url === "/api/v1/folders/1")).toHaveLength(1);
+    });
+
+    test("A group members failure keeps groups selectable with one groups request", async () => {
+      onTestFinished(silenceConsole(["error"], ["Failed to fetch group members"]));
+      mockAxios.onGet(/\/api\/v1\/userDetails\/groupMembers.*/).reply(500);
+      const user = userEvent.setup();
+      render(<NoPreviousShares />);
+
+      const dialog = await screen.findByRole("dialog", {
+        name: "common:shareDialog.titleSingle",
+      });
+      await user.click(
+        within(dialog).getByRole("combobox", {
+          name: "common:shareDialog.autocomplete.label",
+        }),
+      );
+      const groupOption = await screen.findByRole("option", { name: /^Alice and Bob's Group/ });
+      expect(groupOption).not.toHaveAttribute("aria-disabled", "true");
+      expect(screen.queryByRole("option", { name: /^Bob/ })).not.toBeInTheDocument();
+      await waitFor(() => {
+        expect(within(dialog).queryByRole("progressbar")).not.toBeInTheDocument();
+      });
+
+      expect(mockAxios.history.get.filter((r) => r.url === "/api/v1/groups")).toHaveLength(1);
+    });
+
+    test("Current shares render before group folders load", async () => {
+      mockAxios.onGet("/api/v1/folders/1").reply(() => new Promise(() => {}));
+      render(<SharedWithAGroup />);
+
+      const dialog = await screen.findByRole("dialog", {
+        name: "common:shareDialog.titleSingle",
+      });
+      const table = await within(dialog).findByRole("table");
+      const row = within(table).getAllByRole("row")[1];
+      expect(within(row).getAllByRole("cell")[3]).toMatchTextContent("aliceAndBobGroup_SHARED");
     });
 
     /*
@@ -678,6 +762,35 @@ describe("ShareDialog", () => {
       expect(body).toHaveProperty("shareId");
       expect(body).toHaveProperty("permission");
       expect(body.permission).toEqual("READ");
+    });
+
+    test("Changing a current share's location waits for the groups to load", async () => {
+      let resolveGroups: () => void = () => {};
+      mockAxios.onGet("/api/v1/groups").reply(
+        () =>
+          new Promise((resolve) => {
+            resolveGroups = () => resolve([200, groupsResponse]);
+          }),
+      );
+      const user = userEvent.setup();
+      render(<SharedWithAGroup />);
+
+      const dialog = await screen.findByRole("dialog", {
+        name: "common:shareDialog.titleSingle",
+      });
+      const table = await within(dialog).findByRole("table");
+      const changeLocation = within(table).getByRole("button", { name: "common:shareDialog.changeLocation" });
+      expect(changeLocation).toBeDisabled();
+
+      resolveGroups();
+      await waitFor(() => expect(changeLocation).toBeEnabled());
+      await user.click(changeLocation);
+
+      expect(
+        await screen.findByRole("dialog", {
+          name: "common:shareDialog.selectSharedFolderLocation",
+        }),
+      ).toBeVisible();
     });
 
     test("When the user changes the folder location for a group share, it should make a POST request to move the document", async () => {
