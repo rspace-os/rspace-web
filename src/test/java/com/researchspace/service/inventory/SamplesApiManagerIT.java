@@ -116,7 +116,7 @@ public class SamplesApiManagerIT extends RealTransactionSpringTestBase {
     assertEquals("test template with radio and number", firstVersion.getName());
     assertEquals(1, firstVersion.getVersion());
     assertNotNull(firstVersion.getRevisionId());
-    assertTrue(firstVersion.isHistoricalVersion());
+    assertTrue(firstVersion.getHistoricalVersion());
     assertThat(firstVersion.getFields()).hasSize(2);
     retrievedTemplateRadioField = firstVersion.getFields().get(0);
     assertEquals(
@@ -128,7 +128,7 @@ public class SamplesApiManagerIT extends RealTransactionSpringTestBase {
     assertEquals("test template with radio v2", secondVersion.getName());
     assertEquals(2, secondVersion.getVersion());
     assertNotNull(secondVersion.getRevisionId());
-    assertTrue(secondVersion.isHistoricalVersion());
+    assertTrue(secondVersion.getHistoricalVersion());
     retrievedTemplateRadioField = secondVersion.getFields().get(0);
     assertEquals(
         List.of("r1", "r2", "r3"), retrievedTemplateRadioField.getDefinition().getOptions());
@@ -139,7 +139,7 @@ public class SamplesApiManagerIT extends RealTransactionSpringTestBase {
     assertEquals("test template with radio v3", thirdVersion.getName());
     assertEquals(3, thirdVersion.getVersion());
     assertNotNull(thirdVersion.getRevisionId());
-    assertTrue(thirdVersion.isHistoricalVersion());
+    assertTrue(thirdVersion.getHistoricalVersion());
     retrievedTemplateRadioField = thirdVersion.getFields().get(0);
     assertEquals(
         List.of("r2", "r3", "r4"), retrievedTemplateRadioField.getDefinition().getOptions());
@@ -151,7 +151,7 @@ public class SamplesApiManagerIT extends RealTransactionSpringTestBase {
     assertEquals("test template with radio v4", fourthVersion.getName());
     assertEquals(4, fourthVersion.getVersion());
     assertNull(fourthVersion.getRevisionId());
-    assertFalse(fourthVersion.isHistoricalVersion());
+    assertFalse(fourthVersion.getHistoricalVersion());
     retrievedTemplateRadioField = fourthVersion.getFields().get(0);
     assertEquals(
         List.of("r2", "r3", "r4"), retrievedTemplateRadioField.getDefinition().getOptions());

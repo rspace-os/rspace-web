@@ -93,6 +93,9 @@ abstract class InventoryRecordValidator {
   }
 
   void validateTags(List<ApiTagInfo> tags, Errors errors) {
+    if (tags == null) {
+      return; // omitted or null tags leave the record's tags unchanged
+    }
     tags.stream()
         // A null element ("tags": [null]) is already a bean-validation error at binding, but the
         // controllers accept a BindingResult so this validator still runs; dereferencing the

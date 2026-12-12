@@ -143,7 +143,7 @@ public class InventoryBulkOperationsApiControllerMVCIT extends API_MVC_Inventory
     // subsample deleted/removed from a container on sample deletion sample
     ApiSubSample retrievedSubSample =
         subSampleApiMgr.getApiSubSampleById(createdSubSample.getId(), anyUser);
-    assertTrue(retrievedSubSample.isDeleted());
+    assertTrue(retrievedSubSample.getDeleted());
     assertNotNull(retrievedSubSample.getDeletedDate());
     assertNull(retrievedSubSample.getParentContainer());
   }

@@ -104,18 +104,18 @@ public class InventoryBulkOperationsApiControllerTest extends SpringTransactiona
     // verify state of records after deletion
     ApiSample deletedSample = sampleApiMgr.getApiSampleById(createdSample.getId(), testUser);
     assertEquals("my sample", deletedSample.getName());
-    assertTrue(deletedSample.isDeleted());
+    assertTrue(deletedSample.getDeleted());
     // when retrieving deleted subsample, last active subsamples are also present
     assertThat(deletedSample.getSubSamples()).hasSize(1);
     ApiContainer deletedContainer =
         containerApiMgr.getApiContainerById(createdContainer.getId(), testUser);
     assertEquals("my container", deletedContainer.getName());
-    assertTrue(deletedContainer.isDeleted());
+    assertTrue(deletedContainer.getDeleted());
     // subsample is deleted as a part of sample deletion
     ApiSubSample deletedSubSample =
         subSampleApiMgr.getApiSubSampleById(createdSubSample.getId(), testUser);
-    assertTrue(deletedSubSample.isDeleted());
-    assertTrue(deletedSubSample.isDeletedOnSampleDeletion());
+    assertTrue(deletedSubSample.getDeleted());
+    assertTrue(deletedSubSample.getDeletedOnSampleDeletion());
 
     // bulk restore of deleted subsample and container
     bulkRequest = new ApiInventoryBulkOperationPost();
@@ -134,15 +134,15 @@ public class InventoryBulkOperationsApiControllerTest extends SpringTransactiona
     // verify state of records after restore
     ApiSubSample restoredSubSample =
         subSampleApiMgr.getApiSubSampleById(createdSubSample.getId(), testUser);
-    assertFalse(restoredSubSample.isDeleted());
+    assertFalse(restoredSubSample.getDeleted());
     ApiContainer restoredContainer =
         containerApiMgr.getApiContainerById(createdContainer.getId(), testUser);
     assertEquals("my container", restoredContainer.getName());
-    assertFalse(restoredContainer.isDeleted());
+    assertFalse(restoredContainer.getDeleted());
     // sample also restored, together with subsample
     ApiSample restoredSample = sampleApiMgr.getApiSampleById(createdSample.getId(), testUser);
     assertEquals("my sample", restoredSample.getName());
-    assertFalse(restoredSample.isDeleted());
+    assertFalse(restoredSample.getDeleted());
   }
 
   @Test

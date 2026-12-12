@@ -469,7 +469,7 @@ export default class Search implements SearchInterface {
     const { uiStore } = getRootStore();
 
     type SubSampleResponse = {
-      storedInContainer: boolean;
+      storedInContainer: boolean | null;
       parentContainers: Array<{
         name: string;
         globalId: GlobalId;

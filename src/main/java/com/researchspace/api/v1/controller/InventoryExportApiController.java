@@ -11,6 +11,7 @@ import com.researchspace.api.v1.service.impl.ApiExportJobResultFactory;
 import com.researchspace.api.v1.service.impl.ExportTasklet;
 import com.researchspace.api.v1.service.impl.JobExecutionFacade;
 import com.researchspace.archive.ArchiveUtils;
+import com.researchspace.core.util.jsonserialisers.IntegralNumberModule;
 import com.researchspace.model.User;
 import com.researchspace.model.core.GlobalIdentifier;
 import com.researchspace.service.inventory.InventoryExportManager;
@@ -95,7 +96,9 @@ public class InventoryExportApiController extends BaseApiInventoryController
     @Override
     public ApiInventoryExportSettingsPost convert(String source) {
       try {
-        return new ObjectMapper().readValue(source, ApiInventoryExportSettingsPost.class);
+        return new ObjectMapper()
+            .registerModule(new IntegralNumberModule())
+            .readValue(source, ApiInventoryExportSettingsPost.class);
       } catch (IOException e) {
         throw new RuntimeException(e);
       }

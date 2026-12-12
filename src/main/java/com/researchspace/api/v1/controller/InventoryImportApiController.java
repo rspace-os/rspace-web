@@ -9,6 +9,7 @@ import com.researchspace.api.v1.model.ApiInventoryBulkOperationResult.InventoryB
 import com.researchspace.api.v1.model.ApiInventoryImportParseResult;
 import com.researchspace.api.v1.model.ApiInventoryImportResult;
 import com.researchspace.api.v1.model.ApiSampleTemplatePost;
+import com.researchspace.core.util.jsonserialisers.IntegralNumberModule;
 import com.researchspace.model.User;
 import com.researchspace.model.field.LocalizedIllegalStateException;
 import com.researchspace.service.inventory.InventoryImportManager;
@@ -100,7 +101,9 @@ public class InventoryImportApiController extends BaseApiInventoryController
     @Override
     public ApiInventoryImportSettingsPost convert(String source) {
       try {
-        return new ObjectMapper().readValue(source, ApiInventoryImportSettingsPost.class);
+        return new ObjectMapper()
+            .registerModule(new IntegralNumberModule())
+            .readValue(source, ApiInventoryImportSettingsPost.class);
       } catch (IOException e) {
         throw new RuntimeException(e);
       }

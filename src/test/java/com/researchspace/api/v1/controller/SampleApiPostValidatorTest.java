@@ -14,6 +14,7 @@ import com.researchspace.service.inventory.InventoryFieldNameUniquenessValidator
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -59,6 +60,7 @@ public class SampleApiPostValidatorTest extends InventoryRecordValidationTestBas
     ApiSampleWithFullSubSamples full = new ApiSampleWithFullSubSamples();
     full.setName("ok");
     full.getExtraFields().add(null);
+    full.setTags(new ArrayList<>());
     full.getTags().add(null);
     full.getSubSamples().add(null);
     Errors e = new BeanPropertyBindingResult(full, "fullpost");

@@ -31,7 +31,7 @@ public class InstrumentEntityApiManagerIT extends RealTransactionSpringTestBase 
     ApiInstrument created = createBasicInstrumentForUser(testUser, "it-instrument");
     assertNotNull(created.getId());
     assertEquals("it-instrument", created.getName());
-    assertFalse(created.isTemplate());
+    assertFalse(created.getTemplate());
 
     assertTrue(instrumentApiMgr.instrumentExists(created.getId()));
 
@@ -119,10 +119,10 @@ public class InstrumentEntityApiManagerIT extends RealTransactionSpringTestBase 
     setUpUserWithoutCustomContent(testUser);
 
     ApiInstrument created = createBasicInstrumentForUser(testUser, "soft-delete-it");
-    assertFalse(created.isDeleted());
+    assertFalse(created.getDeleted());
 
     ApiInstrument deleted = instrumentApiMgr.markInstrumentAsDeleted(created.getId(), testUser);
-    assertTrue(deleted.isDeleted());
+    assertTrue(deleted.getDeleted());
 
     // deleted instrument still appears when including deleted records
     ApiInstrumentSearchResult withDeleted =
@@ -134,7 +134,7 @@ public class InstrumentEntityApiManagerIT extends RealTransactionSpringTestBase 
     assertThat(withDeleted.getInstruments()).anyMatch(i -> i.getId().equals(created.getId()));
 
     ApiInstrument restored = instrumentApiMgr.restoreDeletedInstrument(created.getId(), testUser);
-    assertFalse(restored.isDeleted());
+    assertFalse(restored.getDeleted());
   }
 
   @Test

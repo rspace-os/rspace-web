@@ -660,7 +660,7 @@ public class SubSamplesApiControllerMVCIT extends API_MVC_InventoryTestBase {
             .andReturn();
     ApiSubSample retrievedSubSample = getFromJsonResponseBody(result, ApiSubSample.class);
     assertNotNull(retrievedSubSample);
-    assertFalse(retrievedSubSample.isDeleted());
+    assertFalse(retrievedSubSample.getDeleted());
     assertNotNull(retrievedSubSample.getParentContainer());
     verifyAuditAction(AuditAction.READ, 1);
 
@@ -679,7 +679,7 @@ public class SubSamplesApiControllerMVCIT extends API_MVC_InventoryTestBase {
             .andReturn();
     retrievedSubSample = getFromJsonResponseBody(result, ApiSubSample.class);
     assertNotNull(retrievedSubSample);
-    assertTrue(retrievedSubSample.isDeleted());
+    assertTrue(retrievedSubSample.getDeleted());
     assertNull(retrievedSubSample.getParentContainer());
     verifyAuditAction(AuditAction.READ, 2);
 
@@ -735,7 +735,7 @@ public class SubSamplesApiControllerMVCIT extends API_MVC_InventoryTestBase {
             .andReturn();
     retrievedSubSample = getFromJsonResponseBody(result, ApiSubSample.class);
     assertNotNull(retrievedSubSample);
-    assertFalse(retrievedSubSample.isDeleted());
+    assertFalse(retrievedSubSample.getDeleted());
     assertTrue(retrievedSubSample.getParentContainer().isWorkbench());
     verifyAuditAction(AuditAction.RESTORE, 1);
 

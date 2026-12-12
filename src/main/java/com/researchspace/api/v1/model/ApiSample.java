@@ -74,7 +74,9 @@ public class ApiSample extends ApiSampleWithoutSubSamples {
       ApiSubSampleInfo subSampInfo = new ApiSubSampleInfo(subSample);
       subSamples.add(subSampInfo);
     }
-    canBeDeleted = subSamples.stream().noneMatch(ApiSubSampleInfo::isStoredInContainer);
+    canBeDeleted =
+        subSamples.stream()
+            .noneMatch(subSample -> Boolean.TRUE.equals(subSample.getStoredInContainer()));
   }
 
   @Override

@@ -279,12 +279,12 @@ public class InventorySearchApiControllerTest extends SpringTransactionalTest {
     assertThat(searchResult.getRecords()).hasSize(5);
     ApiInventoryRecordInfo firstSubSample = searchResult.getRecords().get(0);
     assertEquals("aaa sample.01", firstSubSample.getName());
-    assertFalse(firstSubSample.isDeleted());
+    assertFalse(firstSubSample.getDeleted());
 
     // delete one of the subsamples
     ApiSubSample deletedSubSample =
         subSampleApiMgr.markSubSampleAsDeleted(firstSubSample.getId(), testUser, false);
-    assertTrue(deletedSubSample.isDeleted());
+    assertTrue(deletedSubSample.getDeleted());
 
     // run the query again - deleted subsamples shouldn't be listed
     searchResult =
