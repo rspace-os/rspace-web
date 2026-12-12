@@ -212,7 +212,7 @@ jobs:
               "-Dclustermarket.web.url=http://localhost:$E2E_MOCK_PORT/calira-web/"
               "-Dclustermarket.client.id=mock-client"
               "-Dclustermarket.secret=mock-secret"
-              "-Dargos.url=http://localhost:$E2E_MOCK_PORT/argos-api/public"
+              "-Dargos.url=http://localhost:$E2E_MOCK_PORT/argos-api"
               "-Ddcd.base.url=http://localhost:$E2E_MOCK_PORT/dcd"
               "-Ddcd.client.id=mock-client"
               "-Ddcd.client.secret=mock-secret"
