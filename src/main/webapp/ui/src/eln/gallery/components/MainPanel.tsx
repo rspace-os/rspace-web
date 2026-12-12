@@ -96,6 +96,18 @@ function useIsBeingMoved(): (file: GalleryFile, fileBeingMoved: GalleryFile | nu
     return false;
   };
 }
+/*
+ * dnd-kit's public context gives a new value on every pointer or keyboard move
+ * during a drag, re-rendering every component that calls useDndContext(). The
+ * file cards only need the file being dragged, so DragActiveFileProvider reads
+ * the context once and the cards read the dragged file from here instead.
+ */
+const DragActiveFileContext = React.createContext<GalleryFile | null>(null);
+function DragActiveFileProvider({ children }: { children: React.ReactNode }): React.ReactNode {
+  const { active } = useDndContext();
+  const fileBeingMoved = (active?.data.current?.fileBeingMoved as GalleryFile | undefined) ?? null;
+  return <DragActiveFileContext.Provider value={fileBeingMoved}>{children}</DragActiveFileContext.Provider>;
+}
 const DragOverlayContents = observer(() => {
   const dndContext = useDndContext();
   const selection = useGallerySelection();
@@ -415,8 +427,8 @@ const FileCard = observer(
       const { openFolder } = useFolderOpen();
       const selection = useGallerySelection();
       const isBeingMoved = useIsBeingMoved();
-      const dndContext = useDndContext();
-      const dndInProgress = Boolean(dndContext.active);
+      const activeFileBeingMoved = React.useContext(DragActiveFileContext);
+      const dndInProgress = activeFileBeingMoved !== null;
       const { trackEvent } = React.useContext(AnalyticsContext);
       const { onDragEnter, onDragOver, onDragLeave, onDrop, over } = useFileImportDropZone({
         onDrop: (files) => {
@@ -439,10 +451,7 @@ const FileCard = observer(
        */
       const { setNodeRef: setDropRef, isOver } = useDroppable({
         id: file.id ?? -1,
-        disabled:
-          !file.isFolder ||
-          isBeingMoved(file, dndContext.active?.data.current?.fileBeingMoved as GalleryFile) ||
-          file.id === null,
+        disabled: !file.isFolder || isBeingMoved(file, activeFileBeingMoved) || file.id === null,
         data: {
           path: file.path,
           destination: folderDestination(file),
@@ -497,10 +506,7 @@ const FileCard = observer(
               borderColor: SELECTED_OR_FOCUS_BLUE,
             }
           : {}),
-        ...(!isOver &&
-        dndInProgress &&
-        file.isFolder &&
-        !isBeingMoved(file, dndContext.active?.data.current?.fileBeingMoved as GalleryFile | null | typeof undefined)
+        ...(!isOver && dndInProgress && file.isFolder && !isBeingMoved(file, activeFileBeingMoved)
           ? {
               border: "2px solid white",
               borderWidth: "2px",
@@ -509,7 +515,6 @@ const FileCard = observer(
             }
           : {}),
       };
-      const activeFileBeingMoved = dndContext.active?.data.current?.fileBeingMoved as GalleryFile | undefined;
       const inGroupBeingDraggedStyle =
         activeFileBeingMoved &&
         (selection.includes(activeFileBeingMoved) ? selection.includes(file) : file.id === activeFileBeingMoved.id)
@@ -808,7 +813,7 @@ const GridView = observer(
   }) => {
     const theme = useTheme();
     const { t } = useTranslation("gallery");
-    const dndContext = useDndContext();
+    const dndInProgress = React.useContext(DragActiveFileContext) !== null;
     const selection = useGallerySelection();
     const { openImagePreview } = useImagePreview();
     const { openPdfPreview } = usePdfPreview();
@@ -901,7 +906,7 @@ const GridView = observer(
             width: "100%",
           }}
           onKeyDown={(e) => {
-            if (dndContext.active) return;
+            if (dndInProgress) return;
             if (e.key === "Escape") {
               selection.clear();
               return;
@@ -1414,366 +1419,373 @@ function GalleryMainPanel({
           );
         }}
       >
-        <Grid
-          container
-          sx={{
-            flexDirection: "column",
-            height: "100%",
-            flexWrap: "nowrap",
-          }}
-          spacing={1}
-        >
-          <Grid>
-            <PathAndSearch
-              appliedSearchTerm={appliedSearchTerm}
-              setAppliedSearchTerm={setAppliedSearchTerm}
-              selectedSection={selectedSection}
-              path={path}
-              setSelectedSection={setSelectedSection}
-            />
-          </Grid>
-          <Grid
-            sx={{
-              maxWidth: "100% !important",
-            }}
-          >
-            <Stack
-              direction="row"
-              spacing={0.5}
-              sx={{
-                alignItems: "center",
-              }}
-              role="region"
-              aria-label={t("mainPanel.filesListingControlsLabel")}
-            >
-              <ActionsMenu refreshListing={refreshListing} section={selectedSection} folderId={folderId} path={path} />
-              <Box
-                sx={{
-                  flexGrow: 1,
-                }}
-              ></Box>
-              <Button
-                variant="outlined"
-                size="small"
-                startIcon={<TreeIcon />}
-                onClick={(e) => {
-                  setViewMenuAnchorEl(e.currentTarget);
-                }}
-                aria-haspopup="menu"
-                aria-expanded={viewMenuAnchorEl ? "true" : "false"}
-              >
-                {t("mainPanel.views")}
-              </Button>
-              <StyledMenu
-                open={Boolean(viewMenuAnchorEl)}
-                anchorEl={viewMenuAnchorEl}
-                onClose={() => setViewMenuAnchorEl(null)}
-                slotProps={{
-                  list: {
-                    disablePadding: true,
-                    "aria-label": t("mainPanel.viewOptionsLabel"),
-                  },
-                }}
-              >
-                <AccentMenuItem
-                  title={t("mainPanel.gridView")}
-                  subheader={t("mainPanel.gridViewDesc")}
-                  backgroundColor={ACCENT_COLOR.background}
-                  foregroundColor={ACCENT_COLOR.contrastText}
-                  avatar={<GridIcon />}
-                  onClick={() => {
-                    setViewMode("grid");
-                    selection.clear();
-                  }}
-                  current={viewMode === "grid"}
-                />
-                <AccentMenuItem
-                  title={t("mainPanel.treeView")}
-                  subheader={t("mainPanel.treeViewDesc")}
-                  backgroundColor={ACCENT_COLOR.background}
-                  foregroundColor={ACCENT_COLOR.contrastText}
-                  avatar={<TreeIcon />}
-                  onClick={() => {
-                    setViewMode("tree");
-                    selection.clear();
-                  }}
-                  current={viewMode === "tree"}
-                />
-                <AccentMenuItem
-                  title={t("mainPanel.carouselView")}
-                  subheader={t("mainPanel.carouselViewDesc")}
-                  backgroundColor={ACCENT_COLOR.background}
-                  foregroundColor={ACCENT_COLOR.contrastText}
-                  avatar={<ViewCarouselIcon />}
-                  onClick={() => {
-                    setViewMode("carousel");
-                    /*
-                     * We don't clear the selection because we want
-                     * carousel view to default to the selected file,
-                     * if there is one
-                     */
-                  }}
-                  current={viewMode === "carousel"}
-                />
-              </StyledMenu>
-              <Button
-                variant="outlined"
-                size="small"
-                startIcon={<SwapVertIcon />}
-                onClick={(e) => {
-                  setSortMenuAnchorEl(e.currentTarget);
-                }}
-                aria-haspopup="menu"
-                aria-expanded={sortMenuAnchorEl ? "true" : "false"}
-                disabled={selectedSection === "NetworkFiles"}
-              >
-                {t("mainPanel.sort")}
-              </Button>
-              <StyledMenu
-                open={Boolean(sortMenuAnchorEl)}
-                anchorEl={sortMenuAnchorEl}
-                onClose={() => setSortMenuAnchorEl(null)}
-                slotProps={{
-                  list: {
-                    disablePadding: true,
-                    "aria-label": t("mainPanel.sortListingLabel"),
-                  },
-                }}
-              >
-                <AccentMenuItem
-                  title={
-                    <>
-                      {t("mainPanel.sortOptions.name")}
-                      {orderBy === "name" && (
-                        <>
-                          {" "}
-                          <Box component="span" sx={{ whiteSpace: "nowrap" }}>
-                            {sortOrder === "ASC"
-                              ? t("mainPanel.sortStatus.nameAsc")
-                              : t("mainPanel.sortStatus.nameDesc")}
-                          </Box>
-                        </>
-                      )}
-                    </>
-                  }
-                  subheader={match<void, string>([
-                    [() => orderBy !== "name", t("mainPanel.sortActions.nameAsc")],
-                    [() => sortOrder === "ASC", t("mainPanel.sortActions.nameDesc")],
-                    [() => sortOrder === "DESC", t("mainPanel.sortActions.nameAsc")],
-                  ])()}
-                  backgroundColor={ACCENT_COLOR.background}
-                  foregroundColor={ACCENT_COLOR.contrastText}
-                  avatar={match<void, React.ReactNode>([
-                    [() => orderBy !== "name", <HorizontalRuleIcon key={null} />],
-                    [() => sortOrder === "ASC", <ArrowDownwardIcon key={null} />],
-                    [() => sortOrder === "DESC", <ArrowUpwardIcon key={null} />],
-                  ])()}
-                  onClick={() => {
-                    setSortMenuAnchorEl(null);
-                    let newSortOrder: "ASC" | "DESC" = "ASC";
-                    if (orderBy === "name" && sortOrder === "ASC") newSortOrder = "DESC";
-                    setSortOrder(newSortOrder);
-                    setOrderBy("name");
-                    trackEvent("user:change:sorting:gallery", {
-                      sortOrder: newSortOrder,
-                      orderBy: "name",
-                    });
-                  }}
-                  current={orderBy === "name"}
-                />
-                <AccentMenuItem
-                  title={
-                    <>
-                      {t("mainPanel.sortOptions.modificationDate")}
-                      {orderBy === "modificationDate" && (
-                        <>
-                          {" "}
-                          <Box component="span" sx={{ whiteSpace: "nowrap" }}>
-                            {sortOrder === "ASC"
-                              ? t("mainPanel.sortStatus.modificationDateAsc")
-                              : t("mainPanel.sortStatus.modificationDateDesc")}
-                          </Box>
-                        </>
-                      )}
-                    </>
-                  }
-                  subheader={match<void, string>([
-                    [() => orderBy !== "modificationDate", t("mainPanel.sortActions.modificationDateAsc")],
-                    [() => sortOrder === "ASC", t("mainPanel.sortActions.modificationDateDesc")],
-                    [() => sortOrder === "DESC", t("mainPanel.sortActions.modificationDateAsc")],
-                  ])()}
-                  backgroundColor={ACCENT_COLOR.background}
-                  foregroundColor={ACCENT_COLOR.contrastText}
-                  avatar={match<void, React.ReactNode>([
-                    [() => orderBy !== "modificationDate", <HorizontalRuleIcon key={null} />],
-                    [() => sortOrder === "ASC", <ArrowDownwardIcon key={null} />],
-                    [() => sortOrder === "DESC", <ArrowUpwardIcon key={null} />],
-                  ])()}
-                  onClick={() => {
-                    setSortMenuAnchorEl(null);
-                    let newSortOrder: "ASC" | "DESC" = "ASC";
-                    if (orderBy === "modificationDate" && sortOrder === "ASC") newSortOrder = "DESC";
-                    setSortOrder(newSortOrder);
-                    setOrderBy("modificationDate");
-                    trackEvent("user:change:sorting:gallery", {
-                      sortOrder: newSortOrder,
-                      orderBy: "modificationDate",
-                    });
-                  }}
-                  current={orderBy === "modificationDate"}
-                />
-              </StyledMenu>
-            </Stack>
-          </Grid>
-          <Grid
-            sx={{
-              display: {
-                xs: "none",
-                md: "block",
-              },
-            }}
-          >
-            <Divider orientation="horizontal" />
-          </Grid>
+        <DragActiveFileProvider>
           <Grid
             container
-            direction="row"
             sx={{
-              flexGrow: "1",
+              flexDirection: "column",
+              height: "100%",
               flexWrap: "nowrap",
-              /*
-               * This removes the gap between the listing and info panel and
-               * the divider so that the vertical divider separating the
-               * listing from the info panel reaches up and touches the
-               * horizontal one above. The listing and info panel then add
-               * their own whitespace.
-               */
-              pt: "0 !important",
-              minHeight: 0,
-              /*
-               * This prevents content from being hidden underneath the
-               * floating info panel. 136px was found by visual inspection.
-               */
-              maxHeight: viewportDimensions.isViewportSmall && !selection.isEmpty ? "calc(100% - 136px)" : "100%",
             }}
+            spacing={1}
           >
+            <Grid>
+              <PathAndSearch
+                appliedSearchTerm={appliedSearchTerm}
+                setAppliedSearchTerm={setAppliedSearchTerm}
+                selectedSection={selectedSection}
+                path={path}
+                setSelectedSection={setSelectedSection}
+              />
+            </Grid>
             <Grid
               sx={{
-                flexGrow: 1,
-                overflowY: "auto",
-                userSelect: "none",
-                mt: 1,
+                maxWidth: "100% !important",
               }}
-              role="region"
-              aria-label={t("mainPanel.filesListingLabel")}
-              size={{
-                md: 7,
-                lg: 8,
-                xl: 9,
+            >
+              <Stack
+                direction="row"
+                spacing={0.5}
+                sx={{
+                  alignItems: "center",
+                }}
+                role="region"
+                aria-label={t("mainPanel.filesListingControlsLabel")}
+              >
+                <ActionsMenu
+                  refreshListing={refreshListing}
+                  section={selectedSection}
+                  folderId={folderId}
+                  path={path}
+                />
+                <Box
+                  sx={{
+                    flexGrow: 1,
+                  }}
+                ></Box>
+                <Button
+                  variant="outlined"
+                  size="small"
+                  startIcon={<TreeIcon />}
+                  onClick={(e) => {
+                    setViewMenuAnchorEl(e.currentTarget);
+                  }}
+                  aria-haspopup="menu"
+                  aria-expanded={viewMenuAnchorEl ? "true" : "false"}
+                >
+                  {t("mainPanel.views")}
+                </Button>
+                <StyledMenu
+                  open={Boolean(viewMenuAnchorEl)}
+                  anchorEl={viewMenuAnchorEl}
+                  onClose={() => setViewMenuAnchorEl(null)}
+                  slotProps={{
+                    list: {
+                      disablePadding: true,
+                      "aria-label": t("mainPanel.viewOptionsLabel"),
+                    },
+                  }}
+                >
+                  <AccentMenuItem
+                    title={t("mainPanel.gridView")}
+                    subheader={t("mainPanel.gridViewDesc")}
+                    backgroundColor={ACCENT_COLOR.background}
+                    foregroundColor={ACCENT_COLOR.contrastText}
+                    avatar={<GridIcon />}
+                    onClick={() => {
+                      setViewMode("grid");
+                      selection.clear();
+                    }}
+                    current={viewMode === "grid"}
+                  />
+                  <AccentMenuItem
+                    title={t("mainPanel.treeView")}
+                    subheader={t("mainPanel.treeViewDesc")}
+                    backgroundColor={ACCENT_COLOR.background}
+                    foregroundColor={ACCENT_COLOR.contrastText}
+                    avatar={<TreeIcon />}
+                    onClick={() => {
+                      setViewMode("tree");
+                      selection.clear();
+                    }}
+                    current={viewMode === "tree"}
+                  />
+                  <AccentMenuItem
+                    title={t("mainPanel.carouselView")}
+                    subheader={t("mainPanel.carouselViewDesc")}
+                    backgroundColor={ACCENT_COLOR.background}
+                    foregroundColor={ACCENT_COLOR.contrastText}
+                    avatar={<ViewCarouselIcon />}
+                    onClick={() => {
+                      setViewMode("carousel");
+                      /*
+                       * We don't clear the selection because we want
+                       * carousel view to default to the selected file,
+                       * if there is one
+                       */
+                    }}
+                    current={viewMode === "carousel"}
+                  />
+                </StyledMenu>
+                <Button
+                  variant="outlined"
+                  size="small"
+                  startIcon={<SwapVertIcon />}
+                  onClick={(e) => {
+                    setSortMenuAnchorEl(e.currentTarget);
+                  }}
+                  aria-haspopup="menu"
+                  aria-expanded={sortMenuAnchorEl ? "true" : "false"}
+                  disabled={selectedSection === "NetworkFiles"}
+                >
+                  {t("mainPanel.sort")}
+                </Button>
+                <StyledMenu
+                  open={Boolean(sortMenuAnchorEl)}
+                  anchorEl={sortMenuAnchorEl}
+                  onClose={() => setSortMenuAnchorEl(null)}
+                  slotProps={{
+                    list: {
+                      disablePadding: true,
+                      "aria-label": t("mainPanel.sortListingLabel"),
+                    },
+                  }}
+                >
+                  <AccentMenuItem
+                    title={
+                      <>
+                        {t("mainPanel.sortOptions.name")}
+                        {orderBy === "name" && (
+                          <>
+                            {" "}
+                            <Box component="span" sx={{ whiteSpace: "nowrap" }}>
+                              {sortOrder === "ASC"
+                                ? t("mainPanel.sortStatus.nameAsc")
+                                : t("mainPanel.sortStatus.nameDesc")}
+                            </Box>
+                          </>
+                        )}
+                      </>
+                    }
+                    subheader={match<void, string>([
+                      [() => orderBy !== "name", t("mainPanel.sortActions.nameAsc")],
+                      [() => sortOrder === "ASC", t("mainPanel.sortActions.nameDesc")],
+                      [() => sortOrder === "DESC", t("mainPanel.sortActions.nameAsc")],
+                    ])()}
+                    backgroundColor={ACCENT_COLOR.background}
+                    foregroundColor={ACCENT_COLOR.contrastText}
+                    avatar={match<void, React.ReactNode>([
+                      [() => orderBy !== "name", <HorizontalRuleIcon key={null} />],
+                      [() => sortOrder === "ASC", <ArrowDownwardIcon key={null} />],
+                      [() => sortOrder === "DESC", <ArrowUpwardIcon key={null} />],
+                    ])()}
+                    onClick={() => {
+                      setSortMenuAnchorEl(null);
+                      let newSortOrder: "ASC" | "DESC" = "ASC";
+                      if (orderBy === "name" && sortOrder === "ASC") newSortOrder = "DESC";
+                      setSortOrder(newSortOrder);
+                      setOrderBy("name");
+                      trackEvent("user:change:sorting:gallery", {
+                        sortOrder: newSortOrder,
+                        orderBy: "name",
+                      });
+                    }}
+                    current={orderBy === "name"}
+                  />
+                  <AccentMenuItem
+                    title={
+                      <>
+                        {t("mainPanel.sortOptions.modificationDate")}
+                        {orderBy === "modificationDate" && (
+                          <>
+                            {" "}
+                            <Box component="span" sx={{ whiteSpace: "nowrap" }}>
+                              {sortOrder === "ASC"
+                                ? t("mainPanel.sortStatus.modificationDateAsc")
+                                : t("mainPanel.sortStatus.modificationDateDesc")}
+                            </Box>
+                          </>
+                        )}
+                      </>
+                    }
+                    subheader={match<void, string>([
+                      [() => orderBy !== "modificationDate", t("mainPanel.sortActions.modificationDateAsc")],
+                      [() => sortOrder === "ASC", t("mainPanel.sortActions.modificationDateDesc")],
+                      [() => sortOrder === "DESC", t("mainPanel.sortActions.modificationDateAsc")],
+                    ])()}
+                    backgroundColor={ACCENT_COLOR.background}
+                    foregroundColor={ACCENT_COLOR.contrastText}
+                    avatar={match<void, React.ReactNode>([
+                      [() => orderBy !== "modificationDate", <HorizontalRuleIcon key={null} />],
+                      [() => sortOrder === "ASC", <ArrowDownwardIcon key={null} />],
+                      [() => sortOrder === "DESC", <ArrowUpwardIcon key={null} />],
+                    ])()}
+                    onClick={() => {
+                      setSortMenuAnchorEl(null);
+                      let newSortOrder: "ASC" | "DESC" = "ASC";
+                      if (orderBy === "modificationDate" && sortOrder === "ASC") newSortOrder = "DESC";
+                      setSortOrder(newSortOrder);
+                      setOrderBy("modificationDate");
+                      trackEvent("user:change:sorting:gallery", {
+                        sortOrder: newSortOrder,
+                        orderBy: "modificationDate",
+                      });
+                    }}
+                    current={orderBy === "modificationDate"}
+                  />
+                </StyledMenu>
+              </Stack>
+            </Grid>
+            <Grid
+              sx={{
+                display: {
+                  xs: "none",
+                  md: "block",
+                },
+              }}
+            >
+              <Divider orientation="horizontal" />
+            </Grid>
+            <Grid
+              container
+              direction="row"
+              sx={{
+                flexGrow: "1",
+                flexWrap: "nowrap",
+                /*
+                 * This removes the gap between the listing and info panel and
+                 * the divider so that the vertical divider separating the
+                 * listing from the info panel reaches up and touches the
+                 * horizontal one above. The listing and info panel then add
+                 * their own whitespace.
+                 */
+                pt: "0 !important",
+                minHeight: 0,
+                /*
+                 * This prevents content from being hidden underneath the
+                 * floating info panel. 136px was found by visual inspection.
+                 */
+                maxHeight: viewportDimensions.isViewportSmall && !selection.isEmpty ? "calc(100% - 136px)" : "100%",
               }}
             >
               <Grid
                 sx={{
                   flexGrow: 1,
                   overflowY: "auto",
-                  mt: 1,
                   userSelect: "none",
+                  mt: 1,
+                }}
+                role="region"
+                aria-label={t("mainPanel.filesListingLabel")}
+                size={{
+                  md: 7,
+                  lg: 8,
+                  xl: 9,
                 }}
               >
-                {viewMode === "tree" &&
-                  FetchingData.match(galleryListing, {
-                    loading: () => <></>,
-                    error: (error) => <>{error}</>,
-                    success: (listing) =>
-                      selectedSection === null || path === null ? (
-                        // biome-ignore lint/complexity/noUselessFragments: initial biome migration
-                        <></>
-                      ) : (
-                        <TreeView
-                          listing={listing}
-                          path={path}
-                          selectedSection={selectedSection}
-                          refreshListing={refreshListing}
-                          sortOrder={sortOrder}
-                          orderBy={orderBy}
-                          foldersOnly={false}
-                        />
-                      ),
-                  })}
-                {viewMode === "grid" &&
-                  FetchingData.match(galleryListing, {
-                    loading: () => <></>,
-                    error: (error) => <>{error}</>,
-                    success: (listing) => <GridView listing={listing} />,
-                  })}
-                {viewMode === "carousel" &&
-                  FetchingData.match(galleryListing, {
-                    loading: () => <></>,
-                    error: (error) => <>{error}</>,
-                    success: (listing) => <Carousel listing={listing} />,
-                  })}
+                <Grid
+                  sx={{
+                    flexGrow: 1,
+                    overflowY: "auto",
+                    mt: 1,
+                    userSelect: "none",
+                  }}
+                >
+                  {viewMode === "tree" &&
+                    FetchingData.match(galleryListing, {
+                      loading: () => <></>,
+                      error: (error) => <>{error}</>,
+                      success: (listing) =>
+                        selectedSection === null || path === null ? (
+                          // biome-ignore lint/complexity/noUselessFragments: initial biome migration
+                          <></>
+                        ) : (
+                          <TreeView
+                            listing={listing}
+                            path={path}
+                            selectedSection={selectedSection}
+                            refreshListing={refreshListing}
+                            sortOrder={sortOrder}
+                            orderBy={orderBy}
+                            foldersOnly={false}
+                          />
+                        ),
+                    })}
+                  {viewMode === "grid" &&
+                    FetchingData.match(galleryListing, {
+                      loading: () => <></>,
+                      error: (error) => <>{error}</>,
+                      success: (listing) => <GridView listing={listing} />,
+                    })}
+                  {viewMode === "carousel" &&
+                    FetchingData.match(galleryListing, {
+                      loading: () => <></>,
+                      error: (error) => <>{error}</>,
+                      success: (listing) => <Carousel listing={listing} />,
+                    })}
+                </Grid>
               </Grid>
+              <Grid
+                sx={{
+                  mx: 1.5,
+                  display: {
+                    xs: "none",
+                    md: "block",
+                  },
+                }}
+              >
+                <Divider orientation="vertical" />
+              </Grid>
+              <Grid
+                sx={{
+                  display: {
+                    xs: "none",
+                    md: "block",
+                  },
+                  overflowX: "hidden",
+                  overflowY: "auto",
+                  mt: 0.75,
+                }}
+                role="region"
+                aria-label={t("mainPanel.infoPanelLabel")}
+                size={{
+                  md: 5,
+                  lg: 4,
+                  xl: 3,
+                }}
+              >
+                <InfoPanelForLargeViewports
+                  /*
+                   * When the selection changes we want to unmount the current
+                   * info panel and mount a new one, thereby resetting any
+                   * modified state. If we didn't have this key and simply
+                   * re-rendered then if there was and still is one file selected
+                   * then the new name would not match the state held by the name
+                   * field so the component would think that it is in a modified
+                   * state and should open the Save and Cancel buttons. Same
+                   * applies to the Description field.
+                   */
+                  key={selection.asSet().reduce((acc, f) => `${acc},${f.key}`, "")}
+                />
+              </Grid>
+              {selection
+                .asSet()
+                .only.map((file) => (
+                  /*
+                   * Same applies here, in that we want to unmount and mount a
+                   * new info panel when the selection changes to reset any
+                   * modified state.
+                   */
+                  <InfoPanelForSmallViewports key={file.key} file={file} />
+                ))
+                .orElse(null)}
             </Grid>
-            <Grid
-              sx={{
-                mx: 1.5,
-                display: {
-                  xs: "none",
-                  md: "block",
-                },
-              }}
-            >
-              <Divider orientation="vertical" />
-            </Grid>
-            <Grid
-              sx={{
-                display: {
-                  xs: "none",
-                  md: "block",
-                },
-                overflowX: "hidden",
-                overflowY: "auto",
-                mt: 0.75,
-              }}
-              role="region"
-              aria-label={t("mainPanel.infoPanelLabel")}
-              size={{
-                md: 5,
-                lg: 4,
-                xl: 3,
-              }}
-            >
-              <InfoPanelForLargeViewports
-                /*
-                 * When the selection changes we want to unmount the current
-                 * info panel and mount a new one, thereby resetting any
-                 * modified state. If we didn't have this key and simply
-                 * re-rendered then if there was and still is one file selected
-                 * then the new name would not match the state held by the name
-                 * field so the component would think that it is in a modified
-                 * state and should open the Save and Cancel buttons. Same
-                 * applies to the Description field.
-                 */
-                key={selection.asSet().reduce((acc, f) => `${acc},${f.key}`, "")}
-              />
-            </Grid>
-            {selection
-              .asSet()
-              .only.map((file) => (
-                /*
-                 * Same applies here, in that we want to unmount and mount a
-                 * new info panel when the selection changes to reset any
-                 * modified state.
-                 */
-                <InfoPanelForSmallViewports key={file.key} file={file} />
-              ))
-              .orElse(null)}
           </Grid>
-        </Grid>
-        <DragOverlay>
-          <DragOverlayContents />
-        </DragOverlay>
-        <DragCancelFab />
+          <DragOverlay>
+            <DragOverlayContents />
+          </DragOverlay>
+          <DragCancelFab />
+        </DragActiveFileProvider>
       </DndContext>
     </DialogContent>
   );

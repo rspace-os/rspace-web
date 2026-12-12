@@ -22,25 +22,26 @@ import OpenFolderProvider from "./OpenFolderProvider";
 const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 
 /**
- * An example gallery listing with just a bunch of images and no folders.
+ * An example gallery listing with just a bunch of images. With `folderAt`, the
+ * file at that index is a folder instead, which gives drag tests a drop target.
  */
-export function BunchOfImages(): React.ReactNode {
+export function BunchOfImages({ count = 8, folderAt }: { count?: number; folderAt?: number } = {}): React.ReactNode {
   const MOCK_ROOT_WITH_IMAGES = {
     tag: "success" as const,
     value: {
       tag: "list" as const,
       list: [
-        ...[...take(incrementForever(), 8)].map(
+        ...[...take(incrementForever(), count)].map(
           (i) =>
             new LocalGalleryFile({
               id: i,
               globalId: `GF${i}`,
-              name: `Image${i}.jpg`,
-              extension: "jpg",
+              name: i === folderAt ? `Folder${i}` : `Image${i}.jpg`,
+              extension: i === folderAt ? null : "jpg",
               creationDate: new Date("2023-01-01T00:00:00Z"),
               modificationDate: new Date("2023-01-01T00:00:00Z"),
               description: Description.Empty(),
-              type: "Image",
+              type: i === folderAt ? "Folder" : "Image",
               isSystemFolder: false,
               isSharedFolder: false,
               ownerId: 1,
@@ -57,7 +58,7 @@ export function BunchOfImages(): React.ReactNode {
             }),
         ),
       ],
-      totalHits: 8,
+      totalHits: count,
       loadMore: Optional.empty<() => Promise<void>>(),
       refreshing: false,
     },
