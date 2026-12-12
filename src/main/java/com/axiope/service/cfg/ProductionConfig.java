@@ -155,7 +155,8 @@ public class ProductionConfig extends BaseConfig {
   public GlobalInitManager globalInitManager(
       @Qualifier("dBDataIntegrityChecker") IApplicationInitialisor dBDataIntegrityChecker,
       @Qualifier("indexer") IApplicationInitialisor indexer,
-      @Qualifier("featureFlagInitialisor") IApplicationInitialisor featureFlagInitialisor) {
+      @Qualifier("featureFlagInitialisor") IApplicationInitialisor featureFlagInitialisor,
+      @Qualifier("bookingFixtures") IApplicationInitialisor bookingFixtures) {
     GlobalInitManagerImpl mgr = new GlobalInitManagerImpl();
     List<IApplicationInitialisor> inits = new ArrayList<>();
     inits.add(featureFlagInitialisor);
@@ -168,6 +169,7 @@ public class ProductionConfig extends BaseConfig {
     inits.add(sampleTemplateAppInitialiser());
     // no-op unless rs.dev.groupcreation=true and the dev-test seed users exist
     inits.add(devGrpSetup());
+    inits.add(bookingFixtures);
     inits.add(customForms());
     // should be last
     inits.add(dBDataIntegrityChecker);
@@ -188,7 +190,8 @@ public class ProductionConfig extends BaseConfig {
   @Profile("!prod")
   public GlobalInitManager globalInitManagerTest(
       @Qualifier("indexer") IApplicationInitialisor indexer,
-      @Qualifier("featureFlagInitialisor") IApplicationInitialisor featureFlagInitialisor) {
+      @Qualifier("featureFlagInitialisor") IApplicationInitialisor featureFlagInitialisor,
+      @Qualifier("bookingFixtures") IApplicationInitialisor bookingFixtures) {
     GlobalInitManagerImpl mgr = new GlobalInitManagerImpl();
     List<IApplicationInitialisor> inits = new ArrayList<>();
     inits.add(featureFlagInitialisor);
@@ -199,6 +202,7 @@ public class ProductionConfig extends BaseConfig {
     inits.add(chemistryImageUpdater());
     inits.add(licenseServerChecker());
     inits.add(sharedSnippetsFolderCreator());
+    inits.add(bookingFixtures);
     mgr.setApplicationInitialisors(inits);
     return mgr;
   }
