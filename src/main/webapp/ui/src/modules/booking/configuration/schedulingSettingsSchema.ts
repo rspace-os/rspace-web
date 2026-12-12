@@ -63,16 +63,7 @@ export type BookingAdminSettings = Omit<BookingAdminSettingsDocument, "slotGranu
   Pick<SchedulingSettings, "slotGranularityMinutes">;
 
 export function mapBookingSettings(input: BookingSettingsDocument): BookingSettings {
-  const scheduling = {
-    slotGranularityMinutes: input.slotGranularityMinutes,
-    incrementUnit: input.incrementUnit,
-    openingHours: mapOpeningHours(input.openingHours),
-    bufferBeforeMinutes: input.bufferBeforeMinutes,
-    bufferAfterMinutes: input.bufferAfterMinutes,
-    maxBookingDurationMinutes: input.maxBookingDurationMinutes,
-    allowDoubleBooking: input.allowDoubleBooking,
-  };
-  const settings = v.parse(SchedulingSettingsSchema, scheduling);
+  const settings = v.parse(SchedulingSettingsSchema, input);
   const { overridden: _overridden, ...display } = mapBookingDisplayPreferences({ ...input, overridden: false });
   return { ...settings, ...display };
 }
