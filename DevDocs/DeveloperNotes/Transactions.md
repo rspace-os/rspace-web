@@ -137,6 +137,21 @@ delivers their effects only after that transaction commits:
 - **Isolated failures.** A failed broadcast or recount is logged at WARN and
   cannot fail the committed request or skip other recipients.
 
+## Authorisation cache
+
+`AuthorizationCacheVersions` is a `TransactionExecutionListener` on the
+`transactionManager` bean (both service contexts). It dates each
+transaction's begin so the Shiro authorisation cache never shares data read
+from a snapshot older than a published permission change, and it publishes
+permission changes recorded in a transaction after commit or rollback. Its
+transaction synchronization has the highest precedence: it publishes in
+`afterCommit` (or `afterCompletion` for other outcomes) before any other
+completion callback runs, and unbinds its state in `afterCompletion`. A
+second transaction manager must register the same listener, or its
+transactions load authorisation data privately. Avoid open-session-in-view
+and savepoints in code that changes permissions; the class Javadoc explains
+why.
+
 ## Queries flush the session
 
 Before a query, Hibernate flushes pending changes to the tables it reads (auto-flush), so a

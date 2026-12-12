@@ -188,9 +188,9 @@ be used. Each role has a set of permissions associated with it.
 
 Permissions can be associated with a role or an individual user or
 group. When deciding whether authorization is permitted, Shiro calls a
-method in `ShiroRealm` class, `doGetAuthorizationInfo`. This is cached after
-an initial DB load for performance reasons. This loads all permissions
-relevant to the user.
+method in `RSpaceRealm`, `doGetAuthorizationInfo`, which loads all
+permissions relevant to the user. The result is cached per realm for
+performance; see "Refreshing permissions" below for how changes reach it.
 
 These permissions are then matched against the 'query' permission. E.g.,
 when creating a group, the permission `GROUP:CREATE` is searched for in
@@ -268,14 +268,39 @@ attempt is recorded in the security log.
 #### Refreshing permissions
 
 Some permissions are dynamic. For example, sharing a record with a user
-gives them permission to view that record. Because permissions are
-cached, it takes some time for the user to acquire those permissions. To
-get round this, there is a method in
-`IPermissionUtils,notifyUserOrGroupToRefreshCache`, that if called will
-force permissions refresh for that user, even if they are currently
-active in the application.
-**You only need to call this if writing code that manipulates a user's
-permissions** .
+gives them permission to view that record. Each realm caches a user's
+authorisation info, so code that changes a user's roles, permissions or
+group membership must say so in the same transaction, preferably before
+the change:
+
+- `IPermissionUtils.notifyUserOrGroupToRefreshCache(userOrGroup)` for the
+  affected user, or a group. For a group the change is recorded for the
+  group itself as well as its current members, so a user who joins while
+  the change is in progress is also reloaded. Members who leave a group
+  must be notified individually.
+- `IPermissionUtils.refreshCache()` when the affected user is the current
+  subject.
+
+`AuthorizationCacheVersions` then keeps the change private to the writing
+transaction (which sees its own change) and publishes it when the
+transaction commits or rolls back. Keep the change and its notification in
+one transactional service call: a notification made outside the
+transaction that saves the change is published before the change commits.
+The affected users' next permission check, in any request and any realm,
+reloads their authorisation info. A change that is not reported this way
+is only seen once the cached entry expires (121 s after it was loaded).
+See the `AuthorizationCacheVersions` Javadoc for the exact rules and their
+limits (single JVM only).
+
+When Shiro denies a record permission, `PermissionUtils.checkPermissions`
+falls back to the record ACL, which reads the group memberships of the
+`User` it is given. A `User` taken from the HTTP session keeps the groups
+it was loaded with, so after a group membership change it can still grant
+access through that fallback. Export therefore loads the exporter with
+`UserManager.getUserByUsername(name, true)`.
+
+`refreshCacheIfNotified()` still tells the `getUserWithRefreshedPermissions`
+helpers to reload their `User`; permission checks no longer depend on it.
 
 ## Logging security errors
 

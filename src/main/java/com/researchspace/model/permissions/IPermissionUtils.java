@@ -18,8 +18,9 @@ import org.apache.shiro.authz.Permission;
 public interface IPermissionUtils {
 
   /**
-   * Cleans out the cache used to store permissions used in memory for the subject. This will force
-   * a lookup from the database next time the permission is requested.
+   * Records a change to the current subject's roles or permissions and clears the subject's cached
+   * authorisation info. Call it in the transaction that changed the subject's data. Inside a
+   * transaction the change stays private to it until it completes, then every request sees it.
    */
   void refreshCache();
 
@@ -56,25 +57,25 @@ public interface IPermissionUtils {
       List<PermissionType> orderedActions);
 
   /**
-   * Calling this method will send a notification that other subjects will refresh the permissions
-   * cache by calling refreshCacheIfNotified (). This method is needed as there is no way for a
-   * Subject to force cache refreshes of other Subjects explicitly.
+   * Records a change to the roles, permissions or group membership of a user, or of every current
+   * member of a group, and flags those users for {@link #refreshCacheIfNotified()}.
    *
-   * <p>This method should be called for infrequently changed permissions on a user, group, or
-   * group's reosurces, that nevertheless should be instantly available to the group's members.
+   * <p>Call it in the transaction that makes the change, preferably before the change. Inside a
+   * transaction the change is published when the transaction completes (commit or rollback); the
+   * affected users' next permission check, in any request, then reloads their authorisation info.
+   * Until then only the writing transaction sees it. Publication and flags live in this JVM only;
+   * multi-node deployments are not supported.
    *
-   * @param userOrGroup A User or Group whose members should force refresh this cache/
-   *     <p>
+   * @param userOrGroup a user, or a group whose current members are affected
    */
   void notifyUserOrGroupToRefreshCache(AbstractUserOrGroupImpl userOrGroup);
 
   /**
-   * Will force a refesh of the cache, if a notification was made by <code>
-   * notifyGroupToRefreshCache (Group grp)</code>; otherwise will leave the Cache unchanged. This
-   * method should be called when Permissions may be coming from a group.<br>
-   * If this method is not called, the Cache will expire as normal as configured in ehcache.xml.
+   * If the current subject was flagged by {@link #notifyUserOrGroupToRefreshCache}, consumes the
+   * flag and clears the subject's cached authorisation info, so callers can reload their {@code
+   * User}. Permission checks do not depend on it: they see published changes anyway.
    *
-   * @return true if cache was refreshed
+   * @return true if the subject was flagged
    */
   boolean refreshCacheIfNotified();
 

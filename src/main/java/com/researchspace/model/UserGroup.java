@@ -40,7 +40,9 @@ import org.slf4j.LoggerFactory;
 @XmlType
 @XmlAccessorType(XmlAccessType.NONE)
 @Cacheable
-@org.hibernate.annotations.Cache(usage = CacheConcurrencyStrategy.NONSTRICT_READ_WRITE)
+// READ_WRITE, not NONSTRICT_READ_WRITE: the authorisation realm reads UserGroup permissions and
+// relies on an older session never putting a stale item back (see AuthorizationCacheVersions)
+@org.hibernate.annotations.Cache(usage = CacheConcurrencyStrategy.READ_WRITE)
 public class UserGroup implements Permissable, Serializable {
 
   private static final long serialVersionUID = -2651417819901275622L;
