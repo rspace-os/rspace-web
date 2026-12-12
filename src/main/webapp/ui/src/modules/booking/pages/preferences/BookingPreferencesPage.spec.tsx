@@ -91,7 +91,9 @@ describe("Booking display preferences", () => {
     await expect.element(preferences.customTimezone).toHaveValue("America/New_York");
 
     history.push("/booking/calendar?date=2026-08-17");
-    await expect.element(page.getByLabelText("Time zone: America/New_York")).toBeVisible();
+    await expect
+      .element(page.getByRole("region", { name: /^24-hour calendar for .+ in America\/New_York$/ }).first())
+      .toBeVisible();
     await expect.element(page.getByRole("region", { name: "Resource booking schedule" })).toBeVisible();
     await expectNoAxeViolations();
     expect(window.location.href).toBe(browserUrl);
