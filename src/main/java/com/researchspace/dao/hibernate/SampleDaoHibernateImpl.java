@@ -30,6 +30,13 @@ public class SampleDaoHibernateImpl extends InventoryDaoHibernate<Sample, Long>
 
   private static final String PARENT_TEMPLATE_ID = "parentTemplateId";
   private static final String FROM_SAMPLE_WHERE = "from Sample s where ";
+  // property names are STemplate/STemplateLinkedVersion: JavaBeans keeps the leading
+  // double-uppercase of the getter. "from Sample" already excludes templates; no template=false
+  // needed
+  private static final String OLDER_TEMPLATE_VERSION_FOR_OWNER =
+      " owner=:owner and deleted=false "
+          + " and STemplate.id=:parentTemplateId "
+          + " and STemplateLinkedVersion < :parentTemplateMaxVersion";
 
   public SampleDaoHibernateImpl(Class<Sample> persistentClass) {
     super(persistentClass);
@@ -226,21 +233,26 @@ public class SampleDaoHibernateImpl extends InventoryDaoHibernate<Sample, Long>
   @Override
   public List<Sample> getSamplesLinkingOlderTemplateVersionForUser(
       Long templateId, Long version, User user) {
-    // property names are STemplate/STemplateLinkedVersion: JavaBeans keeps the leading
-    // double-uppercase of the getter
     return sessionFactory
         .getCurrentSession()
-        .createQuery(
-            FROM_SAMPLE_WHERE
-                // "from Sample" already excludes templates; no template=false needed
-                + " owner=:owner and deleted=false "
-                + " and STemplate.id=:parentTemplateId "
-                + " and STemplateLinkedVersion < :parentTemplateMaxVersion",
-            Sample.class)
+        .createQuery(FROM_SAMPLE_WHERE + OLDER_TEMPLATE_VERSION_FOR_OWNER, Sample.class)
         .setParameter("owner", user)
         .setParameter(PARENT_TEMPLATE_ID, templateId)
         .setParameter("parentTemplateMaxVersion", version)
         .list();
+  }
+
+  @Override
+  public long countSamplesLinkingOlderTemplateVersionForUser(
+      Long templateId, Long version, User user) {
+    return sessionFactory
+        .getCurrentSession()
+        .createQuery(
+            "select count(s) " + FROM_SAMPLE_WHERE + OLDER_TEMPLATE_VERSION_FOR_OWNER, Long.class)
+        .setParameter("owner", user)
+        .setParameter(PARENT_TEMPLATE_ID, templateId)
+        .setParameter("parentTemplateMaxVersion", version)
+        .getSingleResult();
   }
 
   @Override
