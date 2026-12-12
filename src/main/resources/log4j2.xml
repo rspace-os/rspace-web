@@ -96,7 +96,7 @@
 
     <Logger name="com.researchspace.ldap.impl" level="INFO"/>
 
-    <Logger name="com.researchspace.webapp.controller.LoggingInterceptor" level="INFO">
+    <Logger additivity="false" name="com.researchspace.webapp.controller.LoggingInterceptor" level="INFO">
       <AppenderRef ref="HttpRequestLogger"/>
     </Logger>
 
@@ -128,11 +128,13 @@
       <AppenderRef ref="SecurityEventLogAppender"/>
     </Logger>
 
-    <Logger name="com.researchspace.api.v1.service.impl.ApiRequestLogger" level="INFO">
+    <!-- dedicated-file loggers set additivity="false" so their events do not also go to error.log.
+      FailedEmailLogger stays additive so admins also see failed emails in error.log. -->
+    <Logger additivity="false" name="com.researchspace.api.v1.service.impl.ApiRequestLogger" level="INFO">
       <AppenderRef ref="ApiRequestLogAppender"/>
     </Logger>
 
-    <Logger name="com.researchspace.model.audittrail.AuditTrailService" level="INFO">
+    <Logger additivity="false" name="com.researchspace.model.audittrail.AuditTrailService" level="INFO">
       <AppenderRef ref="auditTrailLogger"/>
     </Logger>
 
@@ -140,14 +142,14 @@
       <AppenderRef ref="FailedEmailLogAppender"/>
     </Logger>
 
-    <Logger name="com.researchspace.webapp.controller.PerformanceLoggingInterceptor" level="INFO">
+    <Logger additivity="false" name="com.researchspace.webapp.controller.PerformanceLoggingInterceptor" level="INFO">
       <AppenderRef ref="SlowRequestsLogAppender"/>
     </Logger>
 
 
     <!-- all appenders need to be registered here so that they can get the root logging
      folder set in at application startup -->
-    <Logger name="com.researchspace.service.impl.LoggingInitializer" level="INFO">
+    <Logger additivity="false" name="com.researchspace.service.impl.LoggingInitializer" level="INFO">
       <AppenderRef ref="HttpRequestLogger"/>
       <AppenderRef ref="SecurityEventLogAppender"/>
       <AppenderRef ref="auditTrailLogger"/>
