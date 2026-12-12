@@ -326,6 +326,22 @@ public class NfsExportContextTest {
   }
 
   @Test
+  public void disabledFileSystemSkipsDownloadForLoggedInReader() throws IOException {
+    when(nfsClient.isUserLoggedIn()).thenReturn(true);
+    testFileSystem.setDisabled(true);
+
+    NfsResourceDetails skipped =
+        nfsContext.getDownloadedNfsResourceDetails(testNfsFileElem, support);
+    assertNull(skipped);
+    assertEquals(
+        "no read access to 'Test FS' File System",
+        nfsContext.getErrors().values().iterator().next());
+
+    verify(nfsClient, never()).queryForNfsFile(any());
+    verify(mockNfsFileHandler, never()).downloadNfsFileToRSpace(any(), any(), any());
+  }
+
+  @Test
   public void testNullExporterSkipsDownloadAndRecordsNoReadAccess() throws IOException {
     // a null exporter has no identity to evaluate the ACL against; deny rather than NPE
     when(nfsClient.isUserLoggedIn()).thenReturn(true);
