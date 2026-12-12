@@ -138,11 +138,14 @@ class ContentSecurityPolicyFilterTest {
 
     assertThat(mathJaxPolicy)
         .contains("https://cdnjs.cloudflare.com")
-        .contains("'unsafe-inline'; style-src-attr 'unsafe-inline'")
+        .contains("style-src-elem 'self' 'unsafe-inline'; style-src-attr 'unsafe-inline'")
+        .doesNotContain("style-src-elem 'self' 'nonce-")
         .doesNotContain("'unsafe-eval'");
     assertThat(policyFor(filter, "/workspace", ""))
+        .contains("style-src-elem 'self' 'nonce-")
         .doesNotContain(
-            "https://cdnjs.cloudflare.com", "'unsafe-inline'; style-src-attr 'unsafe-inline'");
+            "https://cdnjs.cloudflare.com",
+            "style-src-elem 'self' 'unsafe-inline'; style-src-attr 'unsafe-inline'");
   }
 
   @Test
