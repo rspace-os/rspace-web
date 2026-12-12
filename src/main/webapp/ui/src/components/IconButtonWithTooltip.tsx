@@ -15,6 +15,7 @@ type RemainingIconButtonProps = {
   classes?: { [key: string]: string };
   ariaLabel?: string;
   "aria-controls"?: string;
+  "aria-describedby"?: string;
   "aria-expanded"?: "true";
   id?: string;
   tabIndex?: number;
