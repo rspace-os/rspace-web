@@ -1,4 +1,5 @@
 import { Temporal } from "@js-temporal/polyfill";
+import { clamp } from "es-toolkit";
 import { CalendarDays, ChevronLeft, ChevronRight, RotateCcw } from "lucide-react";
 import * as React from "react";
 import { useTranslation } from "react-i18next";
@@ -165,7 +166,7 @@ export function VerticalDayTimeline({
     ].join("|");
     const draftKey = `${contextKey}|draft`;
     if (editingRange && resolvedDraftDay === date && lastAutoScrollContext.current !== draftKey) {
-      const start = Math.max(0, Math.min(dayMinutes, draftStartMinute));
+      const start = clamp(draftStartMinute, 0, dayMinutes);
       scroller.scrollTop = scrollTopForMinute(start);
       lastAutoScrollContext.current = draftKey;
       return;
