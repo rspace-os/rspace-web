@@ -6,10 +6,9 @@ import AddTag from "../../../components/Tags/AddTag";
 import TagListing from "../../../components/Tags/TagListing";
 import NavigateContext from "../../../stores/contexts/Navigate";
 import type { HasEditableFields } from "../../../stores/definitions/Editable";
-import type { Tag } from "../../../stores/definitions/Tag";
+import { MAX_TAGS_TOTAL_LENGTH, type Tag } from "../../../stores/definitions/Tag";
 import BatchFormField from "../Inputs/BatchFormField";
 
-const MAX_TOTAL = 8000;
 const MIN_EACH = 2;
 
 function Tags<
@@ -23,8 +22,8 @@ function Tags<
   const navigate = useNavigate();
 
   const errorMessage = () => {
-    if (fieldOwner.fieldValues.tags.map((t) => t.value).join(",").length > MAX_TOTAL)
-      return t("fields.tags.validation.maxLength", { max: MAX_TOTAL });
+    if (fieldOwner.fieldValues.tags.map((t) => t.value).join(",").length > MAX_TAGS_TOTAL_LENGTH)
+      return t("fields.tags.validation.maxLength", { max: MAX_TAGS_TOTAL_LENGTH });
     if (fieldOwner.fieldValues.tags.some((t) => t.value.length < MIN_EACH))
       return t("fields.tags.validation.minLength", { min: MIN_EACH });
     return null;
@@ -42,7 +41,7 @@ function Tags<
       value={fieldOwner.fieldValues.tags.map((t) => t.value).join(",")}
       error={Boolean(errorMessage())}
       disabled={!fieldOwner.isFieldEditable("tags")}
-      maxLength={MAX_TOTAL}
+      maxLength={MAX_TAGS_TOTAL_LENGTH}
       helperText={errorMessage()}
       noValueLabel={fieldOwner.noValueLabel.tags ?? t("fields.tags.none")}
       canChooseWhichToEdit={fieldOwner.canChooseWhichToEdit}

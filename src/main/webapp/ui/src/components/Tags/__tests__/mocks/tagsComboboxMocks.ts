@@ -17,24 +17,35 @@ export function makeTags(count: number, start = 0): Array<string> {
  * Every requested `pos` is pushed onto `requestedPositions` so a spec can assert
  * that scrolling near the end triggered a next-page fetch. Every `tagFilter` is
  * pushed onto `requestedFilters`, when given.
+ *
+ * `delays` holds the response time in milliseconds for a request, keyed by
+ * `${tagFilter}@${pos}`, so that an older request can answer after a newer one.
+ * The key of each sent response is pushed onto `respondedKeys`, when given.
  */
 export function ontologyTagsHandler({
   allTags,
   pageSize = 40,
   requestedPositions,
   requestedFilters,
+  delays = {},
+  respondedKeys,
 }: {
   allTags: Array<string>;
   pageSize?: number;
   requestedPositions: Array<number>;
   requestedFilters?: Array<string>;
+  delays?: Record<string, number>;
+  respondedKeys?: Array<string>;
 }) {
-  return http.get(ONTOLOGY_ENDPOINT, ({ request }) => {
+  return http.get(ONTOLOGY_ENDPOINT, async ({ request }) => {
     const url = new URL(request.url);
     const pos = Number(url.searchParams.get("pos") ?? "0");
     const tagFilter = url.searchParams.get("tagFilter") ?? "";
     requestedPositions.push(pos);
     requestedFilters?.push(tagFilter);
+    const key = `${tagFilter}@${pos}`;
+    if (delays[key]) await new Promise((resolve) => setTimeout(resolve, delays[key]));
+    respondedKeys?.push(key);
 
     const matching = tagFilter ? allTags.filter((t) => t.includes(tagFilter)) : allTags;
     const pageStart = pos * pageSize;

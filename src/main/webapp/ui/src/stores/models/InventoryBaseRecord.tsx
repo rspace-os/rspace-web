@@ -41,7 +41,7 @@ import type { Person, PersonAttrs } from "../definitions/Person";
 import type { ReadAccessLevel, RecordDetails, Thumbnail } from "../definitions/Record";
 import type { CoreFetcherArgs } from "../definitions/Search";
 import type { AdjustableTableRow, AdjustableTableRowOptions } from "../definitions/Tables";
-import type { Tag } from "../definitions/Tag";
+import { MAX_TAGS_TOTAL_LENGTH, type Tag } from "../definitions/Tag";
 import getRootStore from "../stores/getRootStore";
 import { type AttachmentJson, newExistingAttachment } from "./AttachmentModel";
 import { GeneratedBarcode, PersistedBarcode } from "./Barcode";
@@ -617,7 +617,8 @@ export default class InventoryBaseRecord
     const validateTags = () => {
       if (!this.isFieldEditable("tags")) return IsValid();
       if (typeof this.tags === "undefined" || this.tags === null) return IsValid();
-      if (this.tags.join(",").length > 255) return IsInvalid(i18n.t("inventory:baseRecord.validation.tooManyTags"));
+      if (this.tags.map((tag) => tag.value).join(",").length > MAX_TAGS_TOTAL_LENGTH)
+        return IsInvalid(i18n.t("inventory:baseRecord.validation.tooManyTags"));
       return IsValid();
     };
 
