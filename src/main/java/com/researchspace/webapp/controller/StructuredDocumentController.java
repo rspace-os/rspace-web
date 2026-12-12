@@ -653,8 +653,16 @@ public class StructuredDocumentController extends BaseController {
     EditStatus res = recordManager.requestRecordView(recordId, user);
     assertViewPermission(recordId, res);
     // now we can load full record, after access check
-    StructuredDocument structuredDocument =
-        recordManager.getRecordWithFields(recordId, user).asStrucDoc();
+    StructuredDocument structuredDocument;
+    try {
+      structuredDocument = recordManager.getRecordWithFields(recordId, user).asStrucDoc();
+    } catch (AuthorizationException e) {
+      // signed documents pass requestRecordView even when the document was unshared
+      if (signingManager.hasPendingWitnessRequest(recordId, user)) {
+        throw new RecordAccessDeniedException(getText("document.witness.errors.noAccess"));
+      }
+      throw e;
+    }
     return new DocumentEditContext(res, users, structuredDocument);
   }
 

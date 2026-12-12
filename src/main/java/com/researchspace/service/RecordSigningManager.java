@@ -118,6 +118,17 @@ public interface RecordSigningManager {
   boolean canWitness(Long recordId, User user);
 
   /**
+   * Whether the user is a witness of the record who has not yet answered the witness request. An
+   * answer counts whether it was given from the document (recorded on the {@code Witness}) or from
+   * Messages and Requests (recorded only on the user's request status). A cancelled request has no
+   * pending witnesses.
+   *
+   * @param recordId a signed record
+   * @param user the user to check
+   */
+  boolean hasPendingWitnessRequest(Long recordId, User user);
+
+  /**
    * @param entry
    * @param recordId
    * @param user
