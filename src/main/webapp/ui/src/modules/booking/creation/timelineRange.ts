@@ -1,4 +1,5 @@
 import { Temporal } from "@js-temporal/polyfill";
+import { memoize } from "es-toolkit";
 import {
   dayIncrementEnd,
   type IncrementSettings,
@@ -198,30 +199,22 @@ export function timelineAdjuster(range: TimelineRange, context: TimelineContext)
     return target.kind === "unique" ? Temporal.Instant.from(target.instant) : undefined;
   };
   // Pointer frames revisit the same starts, so each start's outcome is computed once per interval.
-  const moves = new Map<bigint, TimelineRange | null>();
-  const moveCandidate = (candidateStart: Temporal.Instant): TimelineRange | undefined => {
-    const cached = moves.get(candidateStart.epochNanoseconds);
-    if (cached !== undefined) return cached ?? undefined;
-    let result: TimelineRange | null = null;
-    const candidateEnd = movedEnd(candidateStart);
-    // The moved interval must stay on the displayed day; its true start is never clamped into it.
-    if (
-      candidateEnd &&
-      compare(candidateStart, dayEnd) < 0 &&
-      compare(candidateEnd, dayStart) > 0 &&
-      valid(candidateStart, candidateEnd)
-    ) {
-      result = asRange(candidateStart, candidateEnd);
-    }
-    moves.set(candidateStart.epochNanoseconds, result);
-    return result ?? undefined;
-  };
+  const moveCandidate = memoize(
+    (candidateStart: Temporal.Instant): TimelineRange | undefined => {
+      const candidateEnd = movedEnd(candidateStart);
+      // The moved interval must stay on the displayed day; its true start is never clamped into it.
+      return candidateEnd &&
+        compare(candidateStart, dayEnd) < 0 &&
+        compare(candidateEnd, dayStart) > 0 &&
+        valid(candidateStart, candidateEnd)
+        ? asRange(candidateStart, candidateEnd)
+        : undefined;
+    },
+    { getCacheKey: (candidateStart: Temporal.Instant) => candidateStart.epochNanoseconds },
+  );
 
-  let resizeLists: Partial<Record<"start" | "end", Temporal.Instant[]>> = {};
   // Endpoints on the displayed day that keep the other endpoint fixed, in timeline order.
-  const resizeCandidates = (edge: "start" | "end"): Temporal.Instant[] => {
-    const cached = resizeLists[edge];
-    if (cached) return cached;
+  const resizeCandidates = memoize((edge: "start" | "end"): Temporal.Instant[] => {
     const candidates: Temporal.Instant[] = [];
     if (rule.kind === "elapsed") {
       const fixed = edge === "start" ? end : start;
@@ -256,10 +249,8 @@ export function timelineAdjuster(range: TimelineRange, context: TimelineContext)
         }
       }
     }
-    candidates.sort(compare);
-    resizeLists = { ...resizeLists, [edge]: candidates };
-    return candidates;
-  };
+    return candidates.sort(compare);
+  });
   const resized = (edge: "start" | "end", candidate: Temporal.Instant) => {
     const candidateStart = edge === "start" ? candidate : start;
     const candidateEnd = edge === "end" ? candidate : end;
