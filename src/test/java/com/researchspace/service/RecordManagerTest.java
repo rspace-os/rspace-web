@@ -57,6 +57,7 @@ import com.researchspace.model.dtos.GalleryFilterCriteria;
 import com.researchspace.model.dtos.WorkspaceFilters;
 import com.researchspace.model.field.ErrorList;
 import com.researchspace.model.field.Field;
+import com.researchspace.model.field.TextField;
 import com.researchspace.model.field.TextFieldForm;
 import com.researchspace.model.permissions.ACLElement;
 import com.researchspace.model.permissions.ConstraintBasedPermission;
@@ -96,6 +97,7 @@ import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
 import org.apache.shiro.authz.AuthorizationException;
+import org.hibernate.stat.Statistics;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
@@ -1207,6 +1209,129 @@ public class RecordManagerTest extends SpringTransactionalTest {
     assertEquals(fieldsafter, fieldsb4 + 1);
     int rcordsafter = recordDao.getAll().size();
     assertEquals(rcordsafter, rcordsb4 + 1);
+  }
+
+  @Test
+  public void autosaveLoadsOnlyTheEditedField() {
+    Long fieldOfOne = createDocumentWithTextFields(1).getFields().get(0).getId();
+    Long fieldOfTwenty = createDocumentWithTextFields(20).getFields().get(0).getId();
+
+    AutosaveCost firstOfOne = autosaveCost(fieldOfOne, "first edit");
+    AutosaveCost firstOfTwenty = autosaveCost(fieldOfTwenty, "first edit");
+    AutosaveCost nextOfOne = autosaveCost(fieldOfOne, "second edit");
+    AutosaveCost nextOfTwenty = autosaveCost(fieldOfTwenty, "second edit");
+
+    assertEquals(firstOfOne, firstOfTwenty);
+    assertEquals(nextOfOne, nextOfTwenty);
+    // the edited field, plus its draft once one exists
+    assertEquals(1, firstOfTwenty.fieldsLoaded());
+    assertEquals(2, nextOfTwenty.fieldsLoaded());
+  }
+
+  @Test
+  public void autosaveKeepsDraftsThroughFieldIdAndFieldPaths() {
+    StructuredDocument doc = createDocumentWithTextFields(2);
+    Field savedById = doc.getFields().get(0);
+    Field savedAsField = doc.getFields().get(1);
+    String original = savedById.getFieldData();
+
+    recordMgr.saveTemporaryDocument(savedById.getId(), user, "first by id");
+    recordMgr.saveTemporaryDocument(savedAsField, user, "first as field");
+    recordMgr.saveTemporaryDocument(savedById.getId(), user, "second by id");
+    recordMgr.saveTemporaryDocument(savedAsField, user, "second as field");
+    flushDatabaseState();
+    clearSessionAndEvictAll();
+
+    StructuredDocument reloaded = recordMgr.get(doc.getId()).asStrucDoc();
+    Record draft = reloaded.getTempRecord();
+    assertNotNull(draft);
+    assertEquals(user.getUsername(), draft.getModifiedBy());
+    Field byId = reloaded.getFields().get(0);
+    Field asField = reloaded.getFields().get(1);
+    assertEquals(original, byId.getFieldData());
+    assertEquals("second by id", byId.getTempField().getFieldData());
+    assertEquals("second as field", asField.getTempField().getFieldData());
+    assertEquals(draft.getModificationDate(), asField.getTempField().getModificationDate());
+  }
+
+  @Test
+  public void autosaveRemovesInternalLinkOnlyWhenNoFieldStillHasIt() {
+    StructuredDocument target = createBasicDocumentInRootFolderWithText(user, "target");
+    StructuredDocument doc = createDocumentWithTextFields(2);
+    addInternalLinkToField(doc.getFields().get(0), target);
+    addInternalLinkToField(doc.getFields().get(1), target);
+    Long firstField = doc.getFields().get(0).getId();
+    Long secondField = doc.getFields().get(1).getId();
+    flushDatabaseState();
+    clearSessionAndEvictAll();
+
+    recordMgr.saveTemporaryDocument(firstField, user, "link removed");
+    flushDatabaseState();
+    assertThat(internalLinkDao.getLinksFromRecordContent(doc.getId())).hasSize(1);
+
+    clearSessionAndEvictAll();
+    recordMgr.saveTemporaryDocument(secondField, user, "link removed too");
+    flushDatabaseState();
+    assertThat(internalLinkDao.getLinksFromRecordContent(doc.getId())).isEmpty();
+  }
+
+  @Test
+  public void autosaveOfUnchangedContentStillLogsAndStampsTheDraft() {
+    StructuredDocument target = createBasicDocumentInRootFolderWithText(user, "target");
+    StructuredDocument doc = createDocumentWithTextFields(1);
+    Field field = doc.getFields().get(0);
+    addInternalLinkToField(field, target);
+    String content = field.getFieldData() + " edited";
+    flushDatabaseState();
+    clearSessionAndEvictAll();
+    long logRowsBefore = autosaveLogRowCount(field.getId());
+
+    recordMgr.saveTemporaryDocument(field.getId(), user, content);
+    flushDatabaseState();
+    clearSessionAndEvictAll();
+    Long firstSaveTime = fieldDao.get(field.getId()).getTempField().getModificationDate();
+
+    recordMgr.saveTemporaryDocument(field.getId(), user, content);
+    flushDatabaseState();
+    clearSessionAndEvictAll();
+
+    assertEquals(logRowsBefore + 2, autosaveLogRowCount(field.getId()));
+    StructuredDocument reloaded = recordMgr.get(doc.getId()).asStrucDoc();
+    Long secondSaveTime = reloaded.getFields().get(0).getTempField().getModificationDate();
+    assertEquals(reloaded.getTempRecord().getModificationDate(), secondSaveTime);
+    assertTrue(secondSaveTime >= firstSaveTime);
+    assertThat(internalLinkDao.getLinksFromRecordContent(doc.getId())).hasSize(1);
+  }
+
+  private long autosaveLogRowCount(Long fieldId) {
+    return ((Number)
+            sessionFactory
+                .getCurrentSession()
+                .createNativeQuery("select count(*) from FieldAutosaveLog where fieldId = :fieldId")
+                .setParameter("fieldId", fieldId)
+                .uniqueResult())
+        .longValue();
+  }
+
+  private record AutosaveCost(long statements, long fieldsLoaded) {}
+
+  private AutosaveCost autosaveCost(Long fieldId, String data) {
+    Statistics stats = statisticsFor(() -> recordMgr.saveTemporaryDocument(fieldId, user, data));
+    return new AutosaveCost(
+        stats.getPrepareStatementCount(),
+        stats.getEntityStatistics(TextField.class.getName()).getLoadCount());
+  }
+
+  private StructuredDocument createDocumentWithTextFields(int count) {
+    RSForm form = recordFactory.createBasicDocumentForm(user);
+    for (int i = 1; i < count; i++) {
+      TextFieldForm fieldForm = new TextFieldForm("Data " + i);
+      fieldForm.setColumnIndex(i);
+      form.addFieldForm(fieldForm);
+    }
+    form = formMgr.save(form, user);
+    Folder root = folderMgr.getRootFolderForUser(user);
+    return recordMgr.createNewStructuredDocument(root.getId(), form.getId(), user);
   }
 
   @Test
