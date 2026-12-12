@@ -17,6 +17,7 @@ import type { RootStore } from "./RootStore";
 
 type FieldLists = Map<ElnFieldId, Array<ListOfMaterials>>;
 type DocumentLists = Map<ElnDocumentId, Array<ListOfMaterials>>;
+type ListsByField = Map<ElnFieldId, Array<ListOfMaterialsAttrs>>;
 
 export default class MaterialsStore {
   rootStore: RootStore;
@@ -26,6 +27,23 @@ export default class MaterialsStore {
   fieldLists: FieldLists;
   documentLists: DocumentLists;
   setupPromise: Promise<void> | null = null; // access only through this.setup
+
+  /*
+   * One forDocument request per document, shared by every field widget of the
+   * page or notebook entry view. Cleared by resetDocumentListCache.
+   */
+  private documentFetches: Map<ElnDocumentId, Promise<ListsByField>> = new Map();
+  /*
+   * Fields refetched individually (after a create, edit or delete) since the
+   * last reset; a late shared response must not overwrite their newer data.
+   */
+  private fieldsRefreshedSinceInit: Set<ElnFieldId> = new Set();
+  /*
+   * Incremented by resetDocumentListCache. A request started before a reset
+   * belongs to a previous view and must not write to, evict from or alert on
+   * the current one.
+   */
+  private listView: number = 0;
 
   /*
    * This is globally set for all LoM if it can be determined based on whether
@@ -45,6 +63,8 @@ export default class MaterialsStore {
       setup: action,
       getDocumentMaterialsListings: action,
       getFieldMaterialsListings: action,
+      getFieldMaterialsListingsViaDocument: action,
+      resetDocumentListCache: action,
       getMaterialsListing: action,
       newListOfMaterials: action,
       replaceListInField: action,
@@ -116,28 +136,91 @@ export default class MaterialsStore {
     }
   }
 
+  resetDocumentListCache(): void {
+    this.documentFetches.clear();
+    this.fieldsRefreshedSinceInit.clear();
+    this.listView++;
+  }
+
+  private fetchListsByField(documentId: ElnDocumentId): Promise<ListsByField> {
+    const existing = this.documentFetches.get(documentId);
+    if (existing) return existing;
+    const view = this.listView;
+    const request: Promise<ListsByField> = InvApiService.get<Array<ListOfMaterialsAttrs>>(
+      `listOfMaterials/forDocument`,
+      documentId,
+    ).then(
+      ({ data }) => {
+        const listsByField: ListsByField = new Map();
+        for (const attrs of data) {
+          const lists = listsByField.get(attrs.elnFieldId);
+          if (lists) lists.push(attrs);
+          else listsByField.set(attrs.elnFieldId, [attrs]);
+        }
+        return listsByField;
+      },
+      (error: unknown) => {
+        if (this.documentFetches.get(documentId) === request) this.documentFetches.delete(documentId);
+        console.error(`Error fetching Lists of Materials for document ${documentId}`, error);
+        if (view === this.listView) {
+          this.rootStore.uiStore.addAlert(
+            mkAlert({
+              title: i18n.t("inventory:materialsListing.alerts.fetchFailed"),
+              message: getErrorMessage(error, i18n.t("inventory:errors.unknownReason")),
+              variant: "error",
+            }),
+          );
+        }
+        throw error;
+      },
+    );
+    this.documentFetches.set(documentId, request);
+    return request;
+  }
+
+  /*
+   * The lists of one ELN Text Field, loaded with one request for the whole document
+   */
+  async getFieldMaterialsListingsViaDocument(documentId: ElnDocumentId, fieldId: ElnFieldId): Promise<void> {
+    const request = this.fetchListsByField(documentId);
+    const listsByField = await request;
+    runInAction(() => {
+      if (this.documentFetches.get(documentId) !== request) return;
+      if (this.fieldsRefreshedSinceInit.has(fieldId)) return;
+      this.fieldLists.set(
+        fieldId,
+        (listsByField.get(fieldId) ?? []).map((attrs) => new ListOfMaterials(attrs)),
+      );
+    });
+  }
+
   /*
    * All of the data associated with a particular ELN Text Field
    */
   async getFieldMaterialsListings(fieldId: ElnFieldId): Promise<void> {
     this.setLoading(true);
+    const view = this.listView;
 
     try {
       const { data } = await InvApiService.get<Array<ListOfMaterialsAttrs>>(`listOfMaterials/forField`, fieldId);
       runInAction(() => {
+        if (view !== this.listView) return;
+        this.fieldsRefreshedSinceInit.add(fieldId);
         this.fieldLists.set(
           fieldId,
           data.map((d) => new ListOfMaterials(d)),
         );
       });
     } catch (error) {
-      this.rootStore.uiStore.addAlert(
-        mkAlert({
-          title: i18n.t("inventory:materialsListing.alerts.fetchFailed"),
-          message: getErrorMessage(error, i18n.t("inventory:errors.unknownReason")),
-          variant: "error",
-        }),
-      );
+      if (view === this.listView) {
+        this.rootStore.uiStore.addAlert(
+          mkAlert({
+            title: i18n.t("inventory:materialsListing.alerts.fetchFailed"),
+            message: getErrorMessage(error, i18n.t("inventory:errors.unknownReason")),
+            variant: "error",
+          }),
+        );
+      }
       console.error(`Error fetching Lists of Materials for field ${fieldId}`, error);
       throw error;
     } finally {

@@ -180,7 +180,7 @@ public class JournalController extends BaseController {
 
   // rspac-359 LoM support
   private static final String LIST_OF_MATERIALS_DIV =
-      "<div class='invMaterialsListing' data-field-id='%d'></div>";
+      "<div class='invMaterialsListing' data-field-id='%d' data-document-id='%d'></div>";
 
   private static final String EXTERNAL_WORKFLOWS_DIV =
       "<div class='ext-workflows-textfield' data-field-id='%d' data-document-id='%d'></div>";
@@ -208,7 +208,7 @@ public class JournalController extends BaseController {
               sysPropPermissionsMgr.isPropertyAllowed((User) null, "inventory.available");
         }
         if (inventoryEnabled) {
-          buffer.append(String.format(LIST_OF_MATERIALS_DIV, field.getId()));
+          buffer.append(String.format(LIST_OF_MATERIALS_DIV, field.getId(), doc.getId()));
         }
         if (galaxyEnabled == null) {
           galaxyEnabled = sysPropPermissionsMgr.isPropertyAllowed((User) null, "galaxy.available");
