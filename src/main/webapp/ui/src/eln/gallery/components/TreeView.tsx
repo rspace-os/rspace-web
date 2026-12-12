@@ -17,6 +17,7 @@ import * as FetchingData from "../../../util/fetchingData";
 import * as MapUtils from "../../../util/MapUtils";
 import type { Optional } from "../../../util/optional";
 import { type GallerySection, SELECTED_OR_FOCUS_BORDER } from "../common";
+import { DROP_TARGET_HINT_BORDER } from "../dropTargetHint";
 import usePrimaryAction from "../primaryActionHooks";
 import { folderDestination, useGalleryActions } from "../useGalleryActions";
 import { type GalleryFile, useGalleryListing } from "../useGalleryListing";
@@ -276,8 +277,7 @@ const CustomTreeItem = observer(
       if (isOver) {
         dropStyle.border = SELECTED_OR_FOCUS_BORDER;
       } else {
-        dropStyle.border = "2px solid white";
-        dropStyle.animation = "drop 2s linear infinite";
+        dropStyle.border = DROP_TARGET_HINT_BORDER;
       }
     } else {
       dropStyle.border = normalBorder;
