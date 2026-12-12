@@ -13,6 +13,7 @@ import { oauthTokenHandler } from "@/__tests__/mocks/oauthTokenMocks";
 import { server } from "@/__tests__/mswServer";
 import axios from "@/common/axios";
 import { LandmarksProvider } from "@/components/LandmarksContext";
+import { DeploymentPropertyContext } from "@/hooks/api/useDeploymentProperty";
 import { Gallery } from ".";
 import { emptyShareListingHandler, raidIntegrationInfoHandler } from "./__tests__/mocks/raidIntegrationMocks";
 import type { GallerySection } from "./common";
@@ -199,6 +200,56 @@ function getUploadedFilesMediaTypes(): Array<string | null> {
     });
 }
 
+/** Simulates the user switching back to this browser tab. */
+function returnToTab() {
+  vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
+  document.dispatchEvent(new Event("visibilitychange"));
+}
+
+/** A one-page listing holding a single image with the given name. */
+function listingWithImage(name: string) {
+  return {
+    data: {
+      parentId: 1,
+      items: {
+        totalHits: 1,
+        totalPages: 1,
+        results: [
+          {
+            id: 7,
+            oid: { idString: "GL7" },
+            name,
+            ownerId: 1,
+            ownerFullName: "Test User",
+            ownerUsername: "testuser",
+            description: "",
+            creationDate: 1672531200,
+            modificationDate: 1672531200,
+            type: "Image",
+            systemFolder: false,
+            sharedFolder: false,
+            extension: "png",
+            thumbnailId: null,
+            size: 1,
+            version: 1,
+            originalImageOid: null,
+          },
+        ],
+      },
+    },
+    error: null,
+    success: true,
+    errorMsg: null,
+  };
+}
+
+/** The values of the InfoPanel's "Version" rows, one per InfoPanel layout. */
+function infoPanelVersions(): Array<string> {
+  return screen
+    .queryAllByText("gallery:infoPanel.labels.version")
+    .map((label) => label.nextElementSibling?.textContent ?? "");
+}
+
 describe("Gallery", () => {
   beforeEach(() => {
     mockAxios.reset();
@@ -210,6 +261,7 @@ describe("Gallery", () => {
   afterEach(() => {
     mockAxios.reset();
     vi.clearAllMocks();
+    vi.restoreAllMocks();
   });
 
   describe("Should have a title that describes the current page", () => {
@@ -316,6 +368,84 @@ describe("Gallery", () => {
   });
 
   describe("Network calls on state change", () => {
+    test("Returning to the tab does not re-fetch remote filestores", async () => {
+      mockAxios.onGet("/deploymentproperties/ajax/property").reply(200, true);
+      mockAxios.onGet("gallery/filestores").reply(200, []);
+      const filestoreRequests = () => mockAxios.history.get.filter(({ url }) => url === "gallery/filestores").length;
+      // a fresh cache, so that earlier tests' disabled filestores do not hide the section
+      render(
+        <DeploymentPropertyContext.Provider value={new Map()}>
+          <GalleryStory urlSuffix="?mediaType=NetworkFiles" />
+        </DeploymentPropertyContext.Provider>,
+      );
+      await screen.findByText("gallery:listing.empty.addFilestore");
+      expect(filestoreRequests()).toBe(1);
+
+      returnToTab();
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      expect(filestoreRequests()).toBe(1);
+    });
+
+    test("A tab-return refresh that finishes after a section change leaves the new section's listing", async () => {
+      const user = userEvent.setup();
+      let releaseImagesRefresh = () => {};
+      const imagesRefreshReleased = new Promise<void>((resolve) => {
+        releaseImagesRefresh = resolve;
+      });
+      let imagesRequests = 0;
+      mockAxios.onGet("/gallery/getUploadedFiles").reply(async ({ params }) => {
+        if ((params as URLSearchParams).get("mediatype") === "Chemistry") {
+          return [200, listingWithImage("molecule.png")];
+        }
+        imagesRequests++;
+        if (imagesRequests > 1) await imagesRefreshReleased;
+        return [200, listingWithImage("photo.png")];
+      });
+      render(<GalleryStory urlSuffix="?mediaType=Images" />);
+      await screen.findByRole("gridcell", { name: /photo\.png/ });
+
+      returnToTab();
+      await waitFor(() => expect(getUploadedFilesMediaTypes()).toEqual(["Images", "Images"]));
+      await user.click(screen.getByRole("button", { name: "gallery:sections.chemistry" }));
+      await screen.findByRole("gridcell", { name: /molecule\.png/ });
+
+      releaseImagesRefresh();
+      // give the late Images response time to land
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      expect(screen.getByRole("gridcell", { name: /molecule\.png/ })).toBeInTheDocument();
+      expect(screen.queryByRole("gridcell", { name: /photo\.png/ })).not.toBeInTheDocument();
+    });
+
+    test("An earlier tab-return refresh that finishes last does not replace a later one's listing", async () => {
+      let releaseFirstRefresh = () => {};
+      const firstRefreshReleased = new Promise<void>((resolve) => {
+        releaseFirstRefresh = resolve;
+      });
+      let requests = 0;
+      mockAxios.onGet("/gallery/getUploadedFiles").reply(async () => {
+        requests++;
+        if (requests === 1) return [200, listingWithImage("photo.png")];
+        if (requests === 2) {
+          await firstRefreshReleased;
+          return [200, listingWithImage("older.png")];
+        }
+        return [200, listingWithImage("newer.png")];
+      });
+      render(<GalleryStory urlSuffix="?mediaType=Images" />);
+      await screen.findByRole("gridcell", { name: /photo\.png/ });
+
+      returnToTab();
+      await waitFor(() => expect(getUploadedFilesMediaTypes()).toHaveLength(2));
+      returnToTab();
+      await screen.findByRole("gridcell", { name: /newer\.png/ });
+
+      releaseFirstRefresh();
+      // give the late first response time to land
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      expect(screen.getByRole("gridcell", { name: /newer\.png/ })).toBeInTheDocument();
+      expect(screen.queryByRole("gridcell", { name: /older\.png/ })).not.toBeInTheDocument();
+    });
+
     test("Changing section should only make one request to the server", async () => {
       const user = userEvent.setup();
       render(<GalleryStory urlSuffix="?mediaType=Images" />);
@@ -431,7 +561,13 @@ describe("Gallery", () => {
     }
 
     /** A listing containing the pinned item, so it can be selected. */
-    function mockListingWithItem() {
+    function mockListingWithItem({
+      version = 3,
+      description = "A draft assay",
+    }: {
+      version?: number;
+      description?: string;
+    } = {}) {
       mockAxios.onGet("/gallery/getUploadedFiles").reply(200, {
         data: {
           parentId: 123,
@@ -446,7 +582,7 @@ describe("Gallery", () => {
                 ownerId: 1,
                 ownerFullName: "Test User",
                 ownerUsername: "testuser",
-                description: "A draft assay",
+                description,
                 creationDate: 1672531200,
                 modificationDate: 1672531200,
                 type: "Image",
@@ -455,7 +591,7 @@ describe("Gallery", () => {
                 extension: "png",
                 thumbnailId: null,
                 size: 40721,
-                version: 3,
+                version,
                 originalImageOid: null,
               },
             ],
@@ -476,6 +612,52 @@ describe("Gallery", () => {
 
       // rendered once per InfoPanel layout, desktop and mobile drawer alike
       expect(await screen.findAllByText("gallery:pinnedVersion.notice")).not.toHaveLength(0);
+
+      await screen.findByRole("gridcell", { name: /first-draft\.png/ });
+      // returning to the tab refreshes the listing without unpinning the selection
+      mockListingWithItem({ version: 4 });
+      returnToTab();
+      await waitFor(() => expect(getUploadedFilesMediaTypes()).toHaveLength(2));
+      expect(screen.getAllByText("gallery:pinnedVersion.notice")).not.toHaveLength(0);
+      await waitFor(() => expect(infoPanelVersions()).toContain("1"));
+      expect(infoPanelVersions()).not.toContain("4");
+    });
+
+    test("on return to the tab, an unsaved description is kept and an untouched one takes the saved text", async () => {
+      const user = userEvent.setup();
+      mockListingWithItem();
+      render(<GalleryStory urlSuffix="/123" />);
+      await user.click(await screen.findByRole("gridcell", { name: /assay\.png/ }));
+      // one field per InfoPanel layout, desktop and mobile drawer alike
+      const [edited, untouched] = await screen.findAllByDisplayValue("A draft assay");
+      await user.clear(edited);
+      await user.type(edited, "My unsaved text");
+
+      mockListingWithItem({ description: "Saved in another tab" });
+      returnToTab();
+
+      await waitFor(() => expect(untouched).toHaveValue("Saved in another tab"));
+      expect(edited).toHaveValue("My unsaved text");
+    });
+
+    test("a new version saved in another tab shows in the tile and the info panel on return", async () => {
+      const user = userEvent.setup();
+      mockListingWithItem();
+
+      // a folder rather than the item's own URL, which would re-select the item on every listing
+      render(<GalleryStory urlSuffix="/123" />);
+      const tile = await screen.findByRole("gridcell", { name: /assay\.png/ });
+      await user.click(tile);
+      await waitFor(() => expect(infoPanelVersions()).toContain("3"));
+
+      mockListingWithItem({ version: 4 });
+      returnToTab();
+
+      await waitFor(() =>
+        expect(within(tile).getByLabelText("gallery:mainPanel.versionLabel")).toHaveTextContent("v4"),
+      );
+      await waitFor(() => expect(infoPanelVersions()).toContain("4"));
+      expect(infoPanelVersions()).not.toContain("3");
     });
 
     /**

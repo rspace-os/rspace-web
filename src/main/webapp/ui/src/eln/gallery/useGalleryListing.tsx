@@ -1092,6 +1092,8 @@ export function useGalleryListing({
   const [loading, setLoading] = React.useState(true);
   const [errorState, setErrorState] = React.useState(false);
   const [refreshing, setRefreshing] = React.useState(false);
+  // A ref, not state: a refresh in flight compares against the latest value, not its render's.
+  const listingRequest = React.useRef(0);
   const [galleryListing, setGalleryListing] = React.useState<ReadonlyArray<GalleryFile>>([]);
   const [api] = React.useState(() =>
     getToken().then((token) =>
@@ -1629,6 +1631,8 @@ export function useGalleryListing({
   }
 
   async function getGalleryFiles(p: ReadonlyArray<GalleryFile>, s: GallerySection): Promise<void> {
+    listingRequest.current++;
+    setRefreshing(false);
     setErrorState(false);
     if (s === "NetworkFiles" && p.length === 0) {
       return getFilestores();
@@ -1764,6 +1768,9 @@ export function useGalleryListing({
         // (or moved/deleted) items appear without the user navigating away and back.
         return getRemoteFiles(pa, { isRefresh: true });
       }
+      // A navigation or a newer refresh after this refresh began makes its response stale.
+      const request = ++listingRequest.current;
+      const superseded = () => request !== listingRequest.current;
       try {
         const token = await getToken();
         setRefreshing(true);
@@ -1783,6 +1790,7 @@ export function useGalleryListing({
                   }),
                 })
                 .then(({ data }) => {
+                  if (superseded()) return [];
                   Parsers.objectPath(["exceptionMessage"], data)
                     .flatMap(Parsers.isString)
                     .do((exceptionMessage) => {
@@ -1809,6 +1817,7 @@ export function useGalleryListing({
             ),
           )
         ).flat();
+        if (superseded()) return;
         clearAndSetGalleryListing(newFiles);
         if (newTotalHits !== null) setTotalHits(newTotalHits);
 
@@ -1829,7 +1838,7 @@ export function useGalleryListing({
         const newFilesIds = new Set(newFiles.map(({ id }) => id));
         if (selection.asSet().some((f) => !newFilesIds.has(f.id))) selection.clear();
       } catch (e) {
-        if (!(e instanceof Error)) {
+        if (!(e instanceof Error) || superseded()) {
           return;
         }
         /*
@@ -1851,7 +1860,8 @@ export function useGalleryListing({
           }),
         );
       } finally {
-        setRefreshing(false);
+        // a newer refresh still in flight keeps the indicator
+        if (!superseded()) setRefreshing(false);
       }
     },
     selectedSection: section,
