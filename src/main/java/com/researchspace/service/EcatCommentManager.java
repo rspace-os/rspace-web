@@ -4,6 +4,7 @@ import com.researchspace.model.EcatComment;
 import com.researchspace.model.EcatCommentItem;
 import com.researchspace.model.User;
 import java.util.List;
+import java.util.Optional;
 
 /** EcatComment methods moved from RecordManager */
 public interface EcatCommentManager {
@@ -36,6 +37,14 @@ public interface EcatCommentManager {
    * @return
    */
   EcatComment getEcatComment(Long comId, Long parentId, User user);
+
+  /**
+   * Finds a comment for a read, such as a permission check, without loading or replacing its items:
+   * {@link #getEcatComment(Long, Long, User)} rewrites the item links when its transaction commits.
+   *
+   * @return the comment, or empty if there is none with this id
+   */
+  Optional<EcatComment> findComment(Long comId);
 
   List<EcatCommentItem> getCommentItems(Long comId);
 }
