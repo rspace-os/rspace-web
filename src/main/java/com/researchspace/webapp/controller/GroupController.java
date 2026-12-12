@@ -8,7 +8,6 @@ import static java.util.stream.Collectors.toList;
 import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
 import com.fasterxml.jackson.databind.annotation.JsonSerialize;
 import com.researchspace.auth.UserPermissionUtils;
-import com.researchspace.core.util.ISearchResults;
 import com.researchspace.core.util.ListFormatUtils;
 import com.researchspace.core.util.jsonserialisers.ISO8601DateTimeDeserialiser;
 import com.researchspace.core.util.jsonserialisers.ISO8601DateTimeSerialiser;
@@ -29,7 +28,6 @@ import com.researchspace.model.comms.MessageOrRequest;
 import com.researchspace.model.comms.MessageType;
 import com.researchspace.model.comms.MsgOrReqstCreationCfg;
 import com.researchspace.model.comms.NotificationType;
-import com.researchspace.model.dtos.GroupSearchCriteria;
 import com.researchspace.model.dtos.GroupValidator;
 import com.researchspace.model.dtos.SwapPiCommand;
 import com.researchspace.model.dtos.SwapPiValidator;
@@ -512,10 +510,10 @@ public class GroupController extends BaseController {
   }
 
   /**
-   * Gets list of all groups in JSON syntax
+   * Lists the id and display name of every group the subject may pick in group filters.
    *
-   * @param pgCrit
-   * @return
+   * @param pgCrit the requested sort
+   * @return the groups' ids and display names
    */
   @ResponseBody
   @GetMapping("/ajax/admin/listAll")
@@ -523,29 +521,7 @@ public class GroupController extends BaseController {
     pgCrit.setClazz(Group.class);
     pgCrit.setGetAllResults();
     User subject = userManager.getAuthenticatedUserInSession();
-
-    ISearchResults<Group> allGrps = doGroupList(subject, pgCrit, pgCrit.getPageNumber().intValue());
-    List<GroupListResult> groupDisplay = new ArrayList<GroupListResult>();
-    for (Group group : allGrps.getResults()) {
-      GroupListResult r = new GroupListResult(group.getId(), group.getDisplayName());
-      groupDisplay.add(r);
-    }
-    return new AjaxReturnObject<>(groupDisplay, null);
-  }
-
-  private ISearchResults<Group> doGroupList(
-      User subject, PaginationCriteria<Group> pgCrit, int pageNum) {
-    if (pgCrit.getSearchCriteria() == null) {
-      pgCrit.setSearchCriteria(new GroupSearchCriteria());
-    }
-
-    GroupSearchCriteria glf = (GroupSearchCriteria) pgCrit.getSearchCriteria();
-    glf.setLoadCommunity(true);
-    glf.setFilterByCommunity(true);
-    pgCrit.setSearchCriteria(glf);
-
-    ISearchResults<Group> grps = groupManager.list(subject, pgCrit);
-    return grps;
+    return new AjaxReturnObject<>(groupManager.listGroupIdsAndNames(subject, pgCrit), null);
   }
 
   /**

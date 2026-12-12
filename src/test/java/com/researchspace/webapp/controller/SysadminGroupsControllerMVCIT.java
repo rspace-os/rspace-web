@@ -17,6 +17,7 @@ import com.researchspace.model.Community;
 import com.researchspace.model.Group;
 import com.researchspace.model.User;
 import java.io.IOException;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.AfterEach;
@@ -172,6 +173,28 @@ public class SysadminGroupsControllerMVCIT extends MVCTestBase {
     List results = (List) data.get("data");
     // i.e., all groups are listed
     assertThat(results.size()).isGreaterThan(10);
+
+    MvcResult ascending =
+        mockMvc
+            .perform(
+                get("/groups/ajax/admin/listAll")
+                    .param("sortOrder", "ASC")
+                    .principal(new MockPrincipal(SYS_ADMIN_UNAME)))
+            .andReturn();
+    // (display name, id) order is total, so ascending is exactly the default order reversed
+    List ascendingResults = (List) parseJSONObjectFromResponseStream(ascending).get("data");
+    Collections.reverse(ascendingResults);
+    assertEquals(results, ascendingResults);
+
+    // every group fits on page 0, so page 1 is empty, as before the projection
+    MvcResult secondPage =
+        mockMvc
+            .perform(
+                get("/groups/ajax/admin/listAll")
+                    .param("pageNumber", "1")
+                    .principal(new MockPrincipal(SYS_ADMIN_UNAME)))
+            .andReturn();
+    assertThat((List) parseJSONObjectFromResponseStream(secondPage).get("data")).isEmpty();
   }
 
   private Group setUp12groupsandReturnLargest() throws IOException {

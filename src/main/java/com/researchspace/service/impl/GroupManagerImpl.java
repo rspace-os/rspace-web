@@ -63,8 +63,10 @@ import com.researchspace.model.record.IRecordFactory;
 import com.researchspace.model.record.IllegalAddChildOperation;
 import com.researchspace.model.record.RSPath;
 import com.researchspace.model.record.RecordToFolder;
+import com.researchspace.model.sort.GroupSort;
 import com.researchspace.model.views.GroupInvitation;
 import com.researchspace.model.views.GroupInvitation.Invitee;
+import com.researchspace.model.views.GroupListResult;
 import com.researchspace.model.views.ServiceOperationResult;
 import com.researchspace.model.views.UserView;
 import com.researchspace.service.BaseRecordManager;
@@ -451,6 +453,44 @@ public class GroupManagerImpl implements GroupManager {
       }
     }
     return groupDao.list(pgCrit);
+  }
+
+  @Override
+  public List<GroupListResult> listGroupIdsAndNames(
+      User subject, PaginationCriteria<Group> pgCrit) {
+    if (pgCrit.getSearchCriteria() == null) {
+      pgCrit.setSearchCriteria(new GroupSearchCriteria());
+    }
+    GroupSearchCriteria filter = (GroupSearchCriteria) pgCrit.getSearchCriteria();
+    boolean isAdmin = subject.hasRole(Role.ADMIN_ROLE);
+    if (isAdmin) {
+      // as in list(User, PaginationCriteria), the administered community replaces any preset one
+      filter.setCommunityId(null);
+    }
+    GroupSort sort = GroupSort.fromRequest(pgCrit.getOrderBy());
+    Long page = pgCrit.getPageNumber();
+    boolean firstPage = page == null || page == 0;
+    if (firstPage
+        && (sort == GroupSort.DISPLAY_NAME || sort == GroupSort.USAGE || sort == GroupSort.ID)) {
+      return groupDao.listIdsAndDisplayNames(pgCrit, isAdmin ? subject.getId() : null);
+    }
+    // A distinct projection cannot portably order by a column it does not select, and the
+    // projection ignores paging, so other sorts and later pages use the paged listing. Community
+    // admins get the same community as the projection: the one with the lowest id.
+    filter.setLoadCommunity(true);
+    if (isAdmin) {
+      Optional<Long> communityId =
+          communityDao.listCommunitiesForAdmin(subject.getId()).stream()
+              .map(Community::getId)
+              .min(Comparator.naturalOrder());
+      if (communityId.isEmpty()) {
+        return Collections.emptyList();
+      }
+      filter.setCommunityId(communityId.get());
+    }
+    return groupDao.list(pgCrit).getResults().stream()
+        .map(group -> new GroupListResult(group.getId(), group.getDisplayName()))
+        .collect(Collectors.toList());
   }
 
   private boolean isCommunityAdmin(User subject, FilterCriteria searchCrit) {
