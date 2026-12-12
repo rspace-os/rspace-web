@@ -196,4 +196,15 @@ public interface RecordDao extends GenericDao<Record, Long> {
 
   /** Updates FileProperty.fileOwner for the given media file IDs. */
   void updateFilePropertyOwnerForMediaFiles(List<Long> mediaIds, String newOwnerUsername);
+
+  /**
+   * Loads records by id with batched selects. Unlike {@link #get(java.io.Serializable)}, a missing
+   * row does not throw. Does not flush the session. Pass at most 50 ids per call to get one primary
+   * select per call.
+   *
+   * @param ids the record ids
+   * @return one element per requested id, in request order; {@code null} where no row exists (or
+   *     the record was removed in this session and not flushed)
+   */
+  List<Record> getRecordsByIdsInOrder(List<Long> ids);
 }
