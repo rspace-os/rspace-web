@@ -354,10 +354,7 @@ class ContentSecurityPolicyFilterTest {
   }
 
   private static String policyFor(
-      ContentSecurityPolicyFilter filter,
-      String requestUri,
-      String contextPath,
-      String headerName)
+      ContentSecurityPolicyFilter filter, String requestUri, String contextPath, String headerName)
       throws Exception {
     MockHttpServletRequest request = new MockHttpServletRequest("GET", requestUri);
     request.setContextPath(contextPath);
