@@ -47,9 +47,11 @@ public class ImageRetrieverHelperImpl implements ImageRetrieverHelper {
   private static final int EXTERNAL_IMAGE_TIMEOUT_MS = 2000;
   final int MAX_IMG_SIZE_BYTES = 10_000_000;
 
-  public byte[] getImageBytesFromImgSrc(String imgSrcValue, ExportToFileConfig config)
+  @Override
+  public RetrievedImage retrieveImage(String imgSrcValue, ExportToFileConfig config)
       throws IOException {
     byte[] imageData = null;
+    boolean originalOfExcludedAnnotation = false;
     try {
       if (isStaticResourceIcon(imgSrcValue)) {
         imageData = getStaticData(imgSrcValue);
@@ -62,7 +64,8 @@ public class ImageRetrieverHelperImpl implements ImageRetrieverHelper {
       } else if (imgSrcValue.contains("getAnnotation")) {
         // depending on config we either get original image or the new annotation
         imageData = fetchSketchOrNewAnnotationImage(imgSrcValue, config);
-        // if it's null then we need to get the old annotated image.
+        originalOfExcludedAnnotation =
+            !config.isAnnotations() && imageData != null && imageData.length > 0;
       } else {
         imageData = fetchImageOrOldAnnotatedImage(imgSrcValue, config);
       }
@@ -78,7 +81,7 @@ public class ImageRetrieverHelperImpl implements ImageRetrieverHelper {
         imageData = getUnknown();
       }
     }
-    return imageData;
+    return new RetrievedImage(imageData, originalOfExcludedAnnotation);
   }
 
   private byte[] getStaticData(String imgSrcValue) throws IOException {
