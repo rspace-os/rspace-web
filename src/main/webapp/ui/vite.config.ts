@@ -22,10 +22,14 @@ const resolveFromRoot = (relativePath: string) => normalizePath(path.resolve(__d
 const legacyI18nEntryPath = resolveFromRoot("src/modules/common/i18n/legacyI18n.ts");
 const listFormatPath = resolveFromRoot("src/modules/common/i18n/listFormat.ts");
 const localesPath = resolveFromRoot("src/modules/common/i18n/locales");
+const requireFromUi = createRequire(import.meta.url);
 const intlMessageFormatBundlePath = path.join(
-  path.dirname(createRequire(import.meta.url).resolve("intl-messageformat")),
+  path.dirname(requireFromUi.resolve("intl-messageformat")),
   "intl-messageformat.iife.js",
 );
+const paperCorePath = requireFromUi.resolve("paper/dist/paper-core.js", {
+  paths: [path.dirname(requireFromUi.resolve("ketcher-core/package.json"))],
+});
 
 const legacyCatalogueFileName = (locale: string) => `legacyMessages.${locale}.js`;
 
@@ -346,7 +350,12 @@ export default defineConfig(async ({ mode }) => {
     plugins,
     resolve: {
       tsconfigPaths: true,
-      alias: isVitest ? [{ find: /^@\//, replacement: `${resolveFromRoot("src")}/` }, ...vitestAliases] : [],
+      alias: [
+        // Ketcher uses Paper.js directly, not PaperScript. The default full build initializes its
+        // JavaScript compiler with Function(), which an enforced CSP correctly blocks.
+        { find: /^paper$/, replacement: paperCorePath },
+        ...(isVitest ? [{ find: /^@\//, replacement: `${resolveFromRoot("src")}/` }, ...vitestAliases] : []),
+      ],
       ...(isVitest ? { externalConditions: ["require"] } : {}),
     },
     // HTTP requests for /ui/dist/* are reverse-proxied by Jetty (see
