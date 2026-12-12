@@ -8,6 +8,7 @@ import Popover from "@mui/material/Popover";
 import type React from "react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { tagSearchUrl } from "../../Inventory/Search/tagSearchUrl";
 import type { Tag } from "../../stores/definitions/Tag";
 import DescriptionList from "../DescriptionList";
 import IconButtonWithTooltip from "../IconButtonWithTooltip";
@@ -94,7 +95,7 @@ export default function TagListing({
             {...(onDelete
               ? { onDelete: () => onDelete(index, tag) }
               : {
-                  href: `/inventory/search?query=l: (tags:"${tag.value}")`,
+                  href: tagSearchUrl(tag.value),
                   onClick: (e: React.MouseEvent<HTMLDivElement>) => {
                     e.preventDefault();
                     e.stopPropagation();

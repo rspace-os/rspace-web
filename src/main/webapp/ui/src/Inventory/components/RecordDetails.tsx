@@ -15,6 +15,7 @@ import type { Record } from "../../stores/definitions/Record";
 import useStores from "../../stores/use-stores";
 import { formatFileSize } from "../../util/files";
 import ContentsChips from "../Container/Content/ContentsChips";
+import { tagSearchUrl } from "../Search/tagSearchUrl";
 import Breadcrumbs from "./Breadcrumbs";
 import { RecordLink } from "./RecordLink";
 
@@ -122,7 +123,7 @@ function RecordDetails({ record, hideName = false }: RecordDetailsArgs): ReactNo
                     value: (
                       <TagListing
                         onClick={(tag) => {
-                          navigate(`/inventory/search?query=l: (tags:"${tag.value}")`);
+                          navigate(tagSearchUrl(tag.value));
                         }}
                         tags={record.recordDetails.tags}
                         size="small"

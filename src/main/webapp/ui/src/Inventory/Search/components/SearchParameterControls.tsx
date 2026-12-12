@@ -18,6 +18,7 @@ import * as FetchingData from "../../../util/fetchingData";
 import * as Parser from "../../../util/parsers";
 import RsSet from "../../../util/set";
 import PeopleField from "../../components/Inputs/PeopleField";
+import { tagSearchUrl } from "../tagSearchUrl";
 import RequestableFilter from "./RequestableFilter";
 import SavedList from "./SavedList";
 import StatusFilter from "./StatusFilter";
@@ -193,7 +194,7 @@ function SearchParameterControls(): React.ReactNode {
             enforceOntologies={false}
             value={new RsSet<Tag>([])}
             onSelection={(tag) => {
-              navigate(`/inventory/search?query=l: (tags:"${tag.value}")`);
+              navigate(tagSearchUrl(tag.value));
             }}
             onClose={() => {
               setTagsDropdown(null);
