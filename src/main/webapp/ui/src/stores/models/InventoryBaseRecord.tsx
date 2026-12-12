@@ -528,7 +528,7 @@ export default class InventoryBaseRecord
     const extraFields = this.extraFields.map((ef) => {
       const base: {
         name: string;
-        content: string;
+        content: string | null;
         id: ExtraField["id"];
         type: "text" | "number" | "link";
         newFieldRequest: boolean;
@@ -536,7 +536,7 @@ export default class InventoryBaseRecord
         link?: ExtraInventoryLink;
       } = {
         name: ef.name,
-        content: ef.content,
+        content: ef.contentForBackend,
         id: ef.id,
         type: apiTypeFor(ef.type),
         newFieldRequest: ef.newFieldRequest,
