@@ -1,5 +1,7 @@
+import * as v from "valibot";
 import type {
   CollectionConfig,
+  FieldConfig,
   FieldName,
   ResolvedCollectionConfig,
   ResolvedFieldConfig,
@@ -34,6 +36,49 @@ function directSearchField<TDocument, TRow>(
   return null;
 }
 
+const childShapeSchema = v.looseObject({ type: v.picklist(Object.keys(fieldTypeRules)) });
+const childNameSchema = v.pipe(
+  v.string(),
+  v.check((name) => name.trim() !== ""),
+);
+const childFieldsSchema = v.pipe(v.array(v.unknown()), v.nonEmpty());
+
+/** Depth first and in order, so each child is fully checked before its next sibling. */
+function validateDeclaredChildren<TDocument, TRow>(
+  field: FieldConfig<TDocument, TRow>,
+  ancestors = new Set<object>(),
+): void {
+  const queryCapabilities =
+    field.capabilities?.sortable ||
+    field.capabilities?.filterOperators?.length ||
+    field.capabilities?.supportsWildcards ||
+    field.filterPicker;
+  if (ancestors.size && queryCapabilities) {
+    throw new Error(`Embedded field ${field.name} cannot be filtered or sorted`);
+  }
+  if (field.type !== "array" && field.type !== "object") return;
+  if (ancestors.has(field)) throw new Error(`Cyclic child fields: ${field.name}`);
+  if (!v.is(childFieldsSchema, field.fields)) {
+    throw new Error(`${field.type} field ${field.name} must declare non-empty child fields`);
+  }
+  if (queryCapabilities) {
+    throw new Error(`${field.type} field ${field.name} cannot be filtered or sorted`);
+  }
+  const names = new Set<string>();
+  const nested = new Set(ancestors).add(field);
+  for (const child of field.fields) {
+    if (!v.is(childShapeSchema, child)) {
+      throw new Error(`Invalid child field declaration: ${field.name}`);
+    }
+    if (!v.is(childNameSchema, child.name) || names.has(child.name))
+      throw new Error(`Duplicate or empty child field: ${field.name}.${child.name}`);
+    names.add(child.name);
+    if (child.type === "relationship")
+      throw new Error(`Embedded relationship is unsupported: ${field.name}.${child.name}`);
+    validateDeclaredChildren(child, nested);
+  }
+}
+
 // The first signature infers the document from renderers that read it whole, which the row parameter alone would not.
 export function resolveCollectionConfig<
   TDocument,
@@ -57,10 +102,19 @@ export function resolveCollectionConfig<
 
   const resolvedFieldsByName = new Map<FieldName<TDocument>, ResolvedFieldConfig<TDocument, TRow>>();
   for (const field of config.fields) {
+    validateDeclaredChildren(field);
+    if ((field.type === "array" || field.type === "object") && field.form !== false && !field.form?.component) {
+      throw new Error(`${field.type} field ${field.name} needs a custom editor or form: false`);
+    }
+    // Without a cell renderer, a row of objects would show as "[object Object]".
+    if ((field.type === "array" || field.type === "object") && field.list !== false && !field.list?.renderCell) {
+      throw new Error(`${field.type} field ${field.name} needs a list renderCell or list: false`);
+    }
     if (resolvedFieldsByName.has(field.name)) throw new Error(`Duplicate field: ${field.name}`);
     if (field.labelKey === undefined && field.label === undefined && field.derivedLabel === undefined) {
       throw new Error(`Field needs a labelKey, label or derivedLabel: ${field.name}`);
     }
+
     const defaults = fieldTypeRules[field.type].capabilities;
     const capabilities = {
       sortable: field.capabilities?.sortable ?? defaults.sortable,

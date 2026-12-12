@@ -1,0 +1,149 @@
+import type { FormStore } from "@formisch/react";
+import { type ReactNode, useContext } from "react";
+import { FieldGroup } from "@/modules/common/ui/field";
+import { CollectionFormSchemaContext } from "./collectionFormSchema";
+import { FieldValues } from "./FieldValues";
+import { FormField } from "./FormField";
+import { BooleanField } from "./field-types/BooleanField";
+import { DateTimeField } from "./field-types/DateTimeField";
+import { NumberField } from "./field-types/NumberField";
+import { RelationshipField } from "./field-types/RelationshipField";
+import { RowField } from "./field-types/RowField";
+import { SectionField } from "./field-types/SectionField";
+import { SelectField } from "./field-types/SelectField";
+import { TextField } from "./field-types/TextField";
+import { InlineFieldGroup } from "./InlineFieldGroup";
+import type {
+  FieldLayout,
+  FormFieldConfig,
+  GroupCondition,
+  NestedFieldsProps,
+  RenderFieldsProps,
+} from "./RenderFields.types";
+
+/** Renders `children` only while `condition` holds, re-evaluating as its declared keys change. */
+function ConditionalGroup<TDocument>({
+  children,
+  condition,
+  form,
+}: {
+  children: ReactNode;
+  condition: GroupCondition<TDocument>;
+  form: FormStore;
+}) {
+  return (
+    <FieldValues form={form} keys={condition.keys}>
+      {(data) => (condition.when({ data: data as Partial<TDocument> }) ? children : null)}
+    </FieldValues>
+  );
+}
+
+// Section and row carry no `name`, so they key by position.
+function fieldKey<TDocument>(fieldConfig: FormFieldConfig<TDocument>, index: number) {
+  if (fieldConfig.type === "section") return `${fieldConfig.labelKey}-${index}`;
+  if (fieldConfig.type === "row") return `row-${index}`;
+  return fieldConfig.name;
+}
+
+function RenderField<TDocument extends Record<string, unknown>>({
+  fieldConfig,
+  layout,
+  ...nestedProps
+}: NestedFieldsProps & { fieldConfig: FormFieldConfig<TDocument>; layout: FieldLayout }) {
+  const { disabled, form, relationshipOptionAvailability, relationshipOptions, relationshipSources } = nestedProps;
+  const props = { disabled, form, layout, relationshipOptionAvailability, relationshipOptions, relationshipSources };
+  switch (fieldConfig.type) {
+    case "section":
+      return <SectionField {...nestedProps} fieldConfig={fieldConfig} layout={layout} />;
+    case "row":
+      return <RowField {...nestedProps} fieldConfig={fieldConfig} />;
+    case "text":
+      return <TextField {...props} fieldConfig={fieldConfig} />;
+    case "number":
+      return <NumberField {...props} fieldConfig={fieldConfig} />;
+    case "boolean":
+      return <BooleanField {...props} fieldConfig={fieldConfig} />;
+    case "dateTime":
+      return <DateTimeField {...props} fieldConfig={fieldConfig} />;
+    case "select":
+      return <SelectField {...props} fieldConfig={fieldConfig} />;
+    case "relationship":
+      return <RelationshipField {...props} fieldConfig={fieldConfig} />;
+    case "array":
+    case "object": {
+      if (fieldConfig.form === false || !fieldConfig.form?.component) return null;
+      const Component = fieldConfig.form.component;
+      return (
+        <FormField {...props} fieldConfig={fieldConfig}>
+          {({ id, describedBy, invalid }) => (
+            <Component
+              form={form}
+              disabled={disabled || Boolean(fieldConfig.readOnly)}
+              fieldConfig={fieldConfig}
+              id={id}
+              describedBy={describedBy}
+              invalid={invalid}
+            />
+          )}
+        </FormField>
+      );
+    }
+  }
+  return null;
+}
+
+export function RenderFields<TDocument extends Record<string, unknown>>({
+  fields,
+  form,
+  relationshipOptionAvailability = {},
+  relationshipOptions = {},
+  relationshipSources = {},
+  disabled = false,
+  layout = "stacked",
+  density = "comfortable",
+  className,
+  schema,
+}: RenderFieldsProps<TDocument>) {
+  const inheritedSchema = useContext(CollectionFormSchemaContext);
+  const nestedProps = {
+    form,
+    relationshipOptionAvailability,
+    relationshipOptions,
+    relationshipSources,
+    disabled,
+    density,
+  };
+
+  const renderedFields = fields
+    .filter((fieldConfig) => fieldConfig.type === "section" || fieldConfig.type === "row" || fieldConfig.form !== false)
+    .map((fieldConfig, index) => {
+      const key = fieldKey(fieldConfig, index);
+      const condition =
+        fieldConfig.type === "section" || fieldConfig.type === "row" ? fieldConfig.condition : undefined;
+      const field = <RenderField key={key} {...nestedProps} fieldConfig={fieldConfig} layout={layout} />;
+      return condition ? (
+        <ConditionalGroup key={key} condition={condition} form={form}>
+          {field}
+        </ConditionalGroup>
+      ) : (
+        field
+      );
+    });
+
+  const content =
+    layout === "inline" ? (
+      <InlineFieldGroup density={density} className={className}>
+        {renderedFields}
+      </InlineFieldGroup>
+    ) : (
+      <FieldGroup density={density} className={className}>
+        {renderedFields}
+      </FieldGroup>
+    );
+  // Sections and rows nest RenderFields without a schema; they inherit the outer one.
+  return (
+    <CollectionFormSchemaContext.Provider value={schema ?? inheritedSchema}>
+      {content}
+    </CollectionFormSchemaContext.Provider>
+  );
+}
