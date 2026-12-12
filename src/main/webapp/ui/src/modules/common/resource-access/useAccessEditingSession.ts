@@ -1,45 +1,33 @@
+import { getInput, insert, remove, reset, setInput, useForm } from "@formisch/react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import * as v from "valibot";
 import { ApiV2ProblemError } from "@/modules/common/api/v2/ApiV2ProblemError";
 import type { ResourceGranteeDirectoryEntry } from "@/modules/common/api/v2/generated/models/resourceGranteeDirectoryEntry";
-import {
-  type AccessMergeConflict,
-  type AccessRow,
-  draftWithout,
-  draftWithRestored,
-  draftWithRole,
-  mergeAccessDraft,
-} from "./accessRows";
-import type { AccessDocument, ResourceAccessAdapter, ResourceAccessAssignment } from "./domain";
+import { type AccessMergeConflict, type AccessRow, draftWithRestored, mergeAccessDraft } from "./accessRows";
+import type { AccessDocument, ResourceAccessAdapter, ResourceAccessAssignment, ResourceGrantee } from "./domain";
 import { accessDocument } from "./domain";
 import type { AccessMutationFactories, AccessReplacementVariables, AccessResource } from "./resourceAccess";
 
 /** The server's cap on user and group assignments per resource; the audience row does not count. */
 export const NAMED_ASSIGNMENT_LIMIT = 100;
 
+/** The working draft. Items are objects, so a single role can be set by path. */
+const draftSchema = v.object({
+  assignments: v.array(v.object({ grantee: v.custom<ResourceGrantee>(() => true), role: v.string() })),
+});
+
 /**
- * The draft and the saved document it started from, kept together so a dirty draft stays paired
- * with its version. `recovery` follows a stale save: fetching the latest document, that fetch
- * failing, then any conflicts waiting for a choice.
+ * The saved document a draft started from, kept so a dirty draft stays paired with its version. The draft itself
+ * lives in the form. `recovery` follows a stale save: fetching the latest document, that fetch failing, then any
+ * conflicts waiting for a choice.
  */
-type Editing = {
-  base?: AccessDocument;
-  draft: readonly ResourceAccessAssignment[];
+type Pinned = {
+  base: AccessDocument;
   conflicts: readonly AccessMergeConflict[];
   recovery: "none" | "refreshing" | "failed" | "resolving";
 };
-
-const startedFrom = (document: AccessDocument): Editing => ({
-  base: document,
-  draft: document.assignments,
-  conflicts: [],
-  recovery: "none",
-});
-
-function isPinned({ base, draft, recovery }: Editing) {
-  return base !== undefined && (recovery !== "none" || !sameDraft(draft, base.assignments));
-}
 
 function sameDraft(left: readonly ResourceAccessAssignment[], right: readonly ResourceAccessAssignment[]) {
   const rightByKey = new Map(right.map((assignment) => [assignment.grantee.key, assignment.role]));
@@ -78,11 +66,26 @@ export function useAccessEditingSession({
   });
   const accessDenied = access.error instanceof ApiV2ProblemError && [401, 403, 404].includes(access.error.status);
   const [accessWasDenied, setAccessWasDenied] = useState(false);
-  const [editing, setEditing] = useState<Editing>({ draft: [], conflicts: [], recovery: "none" });
+  const form = useForm({ schema: draftSchema, initialInput: { assignments: [] } });
+  // Every write to the form supplies whole assignments (grantee and role), so its partial input type never holds
+  // a partial item.
+  const readDraft = () => getInput(form, { path: ["assignments"] }) as ResourceAccessAssignment[];
+  const [pinned, setPinned] = useState<Pinned | null>(null);
   // A dirty draft, or one in conflict recovery, stays pinned to the version it started from; a clean draft follows
-  // the latest document, so refetches are adopted without copying them into state.
-  const pinned = isPinned(editing);
-  const { base, draft, conflicts, recovery } = pinned || !access.data ? editing : startedFrom(access.data);
+  // the latest document, so refetches are adopted without copying them into the form. Dirty compares roles by
+  // grantee key: Formisch's own isDirty compares by reference and position, so it is never read here.
+  const pinnedDraft = pinned ? readDraft() : [];
+  const pinnedDirty = pinned !== null && !sameDraft(pinnedDraft, pinned.base.assignments);
+  const effectivelyPinned = pinned !== null && (pinned.recovery !== "none" || pinnedDirty);
+  const { base, draft, conflicts, recovery } =
+    pinned && effectivelyPinned
+      ? { ...pinned, draft: pinnedDraft }
+      : {
+          base: access.data,
+          draft: access.data?.assignments ?? [],
+          conflicts: [] as readonly AccessMergeConflict[],
+          recovery: "none" as const,
+        };
   const [announcement, setAnnouncement] = useState("");
   const [leaveOpen, setLeaveOpen] = useState(false);
   const statusRef = useRef<HTMLParagraphElement>(null);
@@ -96,7 +99,7 @@ export function useAccessEditingSession({
 
   const inherited = access.data?.inherited === true;
   const effectiveReadOnly = readOnly || inherited;
-  const dirty = !effectiveReadOnly && base ? !sameDraft(draft, base.assignments) : false;
+  const dirty = !effectiveReadOnly && effectivelyPinned && pinnedDirty;
   const savedAssignments = base?.assignments ?? access.data?.assignments ?? [];
   const caller = access.data?.caller;
   const canManage = !effectiveReadOnly && caller?.capabilities.canManageAssignments === true;
@@ -104,13 +107,13 @@ export function useAccessEditingSession({
   const namedAssignmentCount = draft.filter(({ grantee }) => grantee.kind !== "AUDIENCE").length;
 
   const refreshAfterConflict = async (original = base?.assignments ?? [], local = draft) => {
-    setEditing((current) => ({ ...current, recovery: "refreshing" }));
+    setPinned((current) => current && { ...current, recovery: "refreshing" });
     const latest = await access.refetch();
     if (latest.isSuccess && latest.data) {
       const merged = mergeAccessDraft(original, local, latest.data.assignments);
-      setEditing({
+      setInput(form, { path: ["assignments"], input: merged.draft });
+      setPinned({
         base: latest.data,
-        draft: merged.draft,
         conflicts: merged.conflicts,
         recovery: merged.conflicts.length > 0 ? "resolving" : "none",
       });
@@ -120,7 +123,7 @@ export function useAccessEditingSession({
           : t("resourceAccess.conflictMerged"),
       );
     } else {
-      setEditing((current) => ({ ...current, recovery: "failed" }));
+      setPinned((current) => current && { ...current, recovery: "failed" });
       setAnnouncement(t("resourceAccess.conflictRefreshError"));
     }
   };
@@ -129,7 +132,8 @@ export function useAccessEditingSession({
     mutation: {
       onSuccess: (document) => {
         queryClient.setQueryData(queryKey, document);
-        setEditing(startedFrom(accessDocument(document)));
+        // Unpinned, the editor shows the saved document; the next edit loads it into the form.
+        setPinned(null);
         setAnnouncement(t("resourceAccess.saved"));
         requestAnimationFrame(() => statusRef.current?.focus());
       },
@@ -165,17 +169,27 @@ export function useAccessEditingSession({
   });
   const leave = useMutation({ ...leaveOptions, mutationFn: ({ id }: { id: number }) => resource.leaveAccess(id) });
 
-  const updateDraft = (
-    change: (current: readonly ResourceAccessAssignment[]) => readonly ResourceAccessAssignment[],
-  ) => {
+  /**
+   * Applies one change to the draft. A draft that is not pinned first loads the displayed (latest) document into
+   * the form, so `apply` must look rows up in the live draft it is given, never in this render's `draft`.
+   */
+  const edit = (apply: (live: ResourceAccessAssignment[]) => void) => {
     if (!base) return;
-    const next = change(draft);
-    setEditing({ base, draft: next, conflicts, recovery });
-    if (save.isSuccess && !sameDraft(next, base.assignments)) {
+    if (!effectivelyPinned) {
+      reset(form, { initialInput: { assignments: [...base.assignments] } });
+      setPinned({ base, conflicts: [], recovery: "none" });
+    }
+    apply(readDraft());
+    if (save.isSuccess && !sameDraft(readDraft(), base.assignments)) {
       save.reset();
       setAnnouncement(t("resourceAccess.unsavedChanges"));
     }
   };
+  const editRow = (row: AccessRow, apply: (index: number) => void) =>
+    edit((live) => {
+      const index = live.findIndex(({ grantee }) => grantee.key === row.key);
+      if (index >= 0) apply(index);
+    });
 
   const add = (grantee: ResourceGranteeDirectoryEntry) => {
     if (grantee.kind !== "AUDIENCE" && namedAssignmentCount >= NAMED_ASSIGNMENT_LIMIT) {
@@ -186,25 +200,27 @@ export function useAccessEditingSession({
       ({ key, allowedGranteeKinds }) => key === adapter.defaultRole && allowedGranteeKinds.includes(grantee.kind),
     );
     if (!role) return;
-    updateDraft((current) => [
-      ...current,
-      { grantee: { ...grantee, available: true, effectiveRole: null, roleSources: [] }, role: role.key },
-    ]);
+    edit(() =>
+      insert(form, {
+        path: ["assignments"],
+        initialInput: {
+          grantee: { ...grantee, available: true, effectiveRole: null, roleSources: [] },
+          role: role.key,
+        },
+      }),
+    );
     setAnnouncement(t("resourceAccess.stagedAdd", { name: grantee.name }));
   };
 
   const resolveConflict = (item: AccessMergeConflict, choice: "local" | "latest") => {
     const assignment = choice === "local" ? item.local : item.latest;
-    setEditing((current) => {
-      const without = current.draft.filter(({ grantee }) => grantee.key !== item.key);
+    const without = readDraft().filter(({ grantee }) => grantee.key !== item.key);
+    setInput(form, { path: ["assignments"], input: assignment ? [...without, assignment] : without });
+    setPinned((current) => {
+      if (!current) return current;
       const remaining = current.conflicts.filter(({ key }) => key !== item.key);
-      return {
-        ...current,
-        draft: assignment ? [...without, assignment] : without,
-        conflicts: remaining,
-        // Resolving the last conflict ends recovery, so later refetches are adopted again.
-        recovery: remaining.length > 0 ? "resolving" : "none",
-      };
+      // Resolving the last conflict ends recovery, so later refetches are adopted again.
+      return { ...current, conflicts: remaining, recovery: remaining.length > 0 ? "resolving" : "none" };
     });
   };
 
@@ -230,14 +246,19 @@ export function useAccessEditingSession({
     leaveOpen,
     setLeaveOpen,
     add,
-    remove: (row: AccessRow) => updateDraft((current) => draftWithout(current, row.key)),
-    restore: (row: AccessRow) => updateDraft((current) => draftWithRestored(savedAssignments, current, row.assignment)),
-    setRole: (row: AccessRow, role: string) => updateDraft((current) => draftWithRole(current, row.key, role)),
+    remove: (row: AccessRow) => editRow(row, (index) => remove(form, { path: ["assignments"], at: index })),
+    restore: (row: AccessRow) =>
+      edit((live) =>
+        setInput(form, { path: ["assignments"], input: draftWithRestored(savedAssignments, live, row.assignment) }),
+      ),
+    setRole: (row: AccessRow, role: string) =>
+      editRow(row, (index) => setInput(form, { path: ["assignments", index, "role"], input: role })),
     resolveConflict,
     retryRefresh: () => void refreshAfterConflict(),
     cancel: () => {
       if (!access.data) return;
-      setEditing(startedFrom(access.data));
+      // Unpinned, the editor shows the latest document; the next edit loads it into the form.
+      setPinned(null);
       setAnnouncement(t("resourceAccess.cancelled"));
     },
     save: () =>
