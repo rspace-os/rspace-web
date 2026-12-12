@@ -23,8 +23,3 @@ document.addEventListener("DOMContentLoaded", () => {
     );
   }
 });
-parent.tinymce.activeEditor?.on("galaxy-used", () => {
-  if (parent?.tinymce) {
-    parent.dispatchEvent(new CustomEvent("galaxy-used", { detail: { fieldId: parent.tinymce.activeEditor?.id } }));
-  }
-});
