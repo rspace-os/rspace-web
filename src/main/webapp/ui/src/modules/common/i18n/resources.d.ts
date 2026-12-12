@@ -8054,10 +8054,11 @@ export default interface Resources {
         "fileTooBig": "File {0} is too big ({1}), maximum individual size is {2}.",
         "filesUploaded": "{0, plural, one {1 file uploaded} other {# files uploaded}}",
         "importFile": "Import File",
-        "insertingChemFiles": "Inserting chem files...",
+        "insertingFiles": "Inserting files...",
         "uploadCancellationAttempted": "File upload cancellation attempted...",
         "uploadFailedTooBigOrFolder": "Couldn''t upload to server - possibly either a folder (not supported), or too big ({0})",
         "uploaded": "Uploaded {0}",
+        "uploadedNotInserted": "{0} was uploaded to the Gallery but not added to the document, because another field was selected or its field was closed. Add it from the Gallery.",
         "uploadingEllipsis": "Uploading..."
       },
       "googleSignin": {
