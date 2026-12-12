@@ -288,6 +288,10 @@ const nodeTestFiles = [
   "src/util/__tests__/{iterators,set,optional,result,ArrayUtils,Util,StringUtils,parsers}/*.test.ts",
 ];
 
+// These load the real OpenTelemetry SDK. Under Node conditions its instrumentation base hooks
+// `require` and its exporter sends through `node:http`; neither works inside a VM context.
+const otelSdkTestFiles = ["src/common/__tests__/otel{Xhr,Fetch,Export}.test.ts"];
+
 const resolvedBundleEntries = Object.fromEntries(
   Object.entries(bundleEntries).map(([name, relativePath]) => [name, resolveFromRoot(relativePath)]),
 ) satisfies Record<string, string>;
@@ -408,7 +412,17 @@ export default defineConfig(async ({ mode }) => {
             pool: "vmForks",
             setupFiles: ["./src/__tests__/setup.ts"],
             include: ["**/?*.test.(js|cjs|mjs|jsx|ts|tsx)"],
-            exclude: [...configDefaults.exclude, ...nodeTestFiles],
+            exclude: [...configDefaults.exclude, ...nodeTestFiles, ...otelSdkTestFiles],
+          },
+        },
+        {
+          extends: true,
+          test: {
+            name: "jsdom-otel",
+            environment: "jsdom",
+            pool: "forks",
+            setupFiles: ["./src/__tests__/setup.ts"],
+            include: otelSdkTestFiles,
           },
         },
       ],
