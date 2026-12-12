@@ -1660,4 +1660,30 @@ public class ContainerApiManagerTest extends SpringTransactionalTest {
         ApiInventorySharingMode.OWNER_GROUPS,
         containerApiMgr.getApiContainerById(created.getId(), testUser).getSharingMode());
   }
+
+  @Test
+  public void limitedReaderOfContainerGetsNoLocations() {
+    User pi = createAndSaveUserIfNotExists(getRandomName(10), Constants.PI_ROLE);
+    User owner = createAndSaveUserIfNotExists(getRandomAlphabeticString("owner"));
+    User viewer = createAndSaveUserIfNotExists(getRandomAlphabeticString("viewer"));
+    initialiseContentWithEmptyContent(pi, owner, viewer);
+    Group ownersGroup = createGroup("ownersGroup", pi);
+    addUsersToGroup(pi, ownersGroup, owner);
+    Group viewersGroup = createGroup("viewersGroup", pi);
+    addUsersToGroup(pi, viewersGroup, viewer);
+
+    // the viewer reads the outer container, so they get limited read of the inner one
+    ApiContainer outer = createBasicContainerForUser(owner, "outer", List.of(viewersGroup));
+    ApiContainer inner = createBasicContainerForUser(owner, "inner");
+    moveContainerIntoListContainer(inner.getId(), outer.getId(), owner);
+    ApiSampleWithFullSubSamples sample = createBasicSampleForUser(owner);
+    moveSubSampleIntoListContainer(sample.getSubSamples().get(0).getId(), inner.getId(), owner);
+
+    ApiContainer innerView = containerApiMgr.getApiContainerById(inner.getId(), viewer);
+
+    assertEquals(
+        List.of(ApiInventoryRecordInfo.ApiInventoryRecordPermittedAction.LIMITED_READ),
+        innerView.getPermittedActions());
+    assertNull(innerView.getLocations());
+  }
 }
