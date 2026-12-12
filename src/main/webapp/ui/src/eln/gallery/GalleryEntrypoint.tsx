@@ -1,11 +1,12 @@
 import React from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router";
+import { onDomReady } from "@/util/domReady";
 import LoaderCircular from "../../components/LoadingCircular";
 import I18nRoot from "../../modules/common/i18n/I18nRoot";
 import { Gallery } from "./index";
 
-window.addEventListener("load", () => {
+onDomReady(() => {
   const domContainer = document.getElementById("app");
   if (domContainer) {
     window.scrollTo(0, 1);

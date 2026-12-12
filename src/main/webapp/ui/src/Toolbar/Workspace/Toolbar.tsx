@@ -25,6 +25,7 @@ import TreeSort from "../../components/TreeSort";
 import i18n from "../../modules/common/i18n";
 import AnalyticsContext from "../../stores/contexts/Analytics";
 import materialTheme from "../../theme";
+import { dispatchToolbarMounted } from "../dispatchToolbarMounted";
 import CreateMenu from "../ToolbarCreateMenu";
 import SocialActions from "../ToolbarSocial";
 import type { ToolbarConditionalRender, ToolbarEventHandlers } from "../types";
@@ -109,9 +110,7 @@ class WorkspaceToolbar extends React.Component<WorkspaceToolbarProps> {
      * This event tells the jQuery parts of the code that they can assume that
      * the dom nodes managed by react have now been added to the dom.
      */
-    setTimeout(() => {
-      window.dispatchEvent(new CustomEvent("ReactToolbarMounted"));
-    }, 0);
+    dispatchToolbarMounted();
   }
 
   // The search box has a place for the Default search button; tree view has no search box
