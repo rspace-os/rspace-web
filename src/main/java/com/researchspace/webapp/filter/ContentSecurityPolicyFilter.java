@@ -144,6 +144,7 @@ public class ContentSecurityPolicyFilter extends OncePerRequestFilter {
 
   private String policyForNonce(String nonce, HttpServletRequest request) {
     String path = pathWithinApplication(request);
+    boolean isMathJaxDialog = MATHJAX_PATH.equals(path);
     String scriptDirective =
         "script-src 'self' 'nonce-"
             + nonce
@@ -154,8 +155,13 @@ public class ContentSecurityPolicyFilter extends OncePerRequestFilter {
     if (requiresLegacyEval(request)) {
       scriptDirective += " 'unsafe-eval'";
     }
-    if (MATHJAX_PATH.equals(path)) {
+    if (isMathJaxDialog) {
       scriptDirective += " https://cdnjs.cloudflare.com";
+    }
+    String styleElementDirective =
+        "style-src-elem 'self' 'nonce-" + nonce + "' " + GOOGLE_IDENTITY_SERVICES_STYLE_SOURCE;
+    if (isMathJaxDialog) {
+      styleElementDirective += " 'unsafe-inline'";
     }
 
     List<String> connectSources =
@@ -192,7 +198,7 @@ public class ContentSecurityPolicyFilter extends OncePerRequestFilter {
         List.of(
             "default-src 'self'",
             scriptDirective,
-            "style-src-elem 'self' 'nonce-" + nonce + "' " + GOOGLE_IDENTITY_SERVICES_STYLE_SOURCE,
+            styleElementDirective,
             "style-src-attr 'unsafe-inline'",
             "img-src 'self' data: blob:",
             "font-src 'self' data:",

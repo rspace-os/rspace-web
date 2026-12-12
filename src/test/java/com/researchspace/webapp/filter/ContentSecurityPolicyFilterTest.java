@@ -133,12 +133,17 @@ class ContentSecurityPolicyFilterTest {
   void allowsThePinnedMathJaxCdnOnlyOnItsStaticPluginDocument() throws Exception {
     ContentSecurityPolicyFilter filter = filter("report-only", "");
 
-    assertThat(
-            policyFor(
-                filter, "/rspace/scripts/externalTinymcePlugins/mathjax/dialog.html", "/rspace"))
+    String mathJaxPolicy =
+        policyFor(
+            filter, "/rspace/scripts/externalTinymcePlugins/mathjax/dialog.html", "/rspace");
+
+    assertThat(mathJaxPolicy)
         .contains("https://cdnjs.cloudflare.com")
+        .contains("'unsafe-inline'; style-src-attr 'unsafe-inline'")
         .doesNotContain("'unsafe-eval'");
-    assertThat(policyFor(filter, "/workspace", "")).doesNotContain("https://cdnjs.cloudflare.com");
+    assertThat(policyFor(filter, "/workspace", ""))
+        .doesNotContain(
+            "https://cdnjs.cloudflare.com", "'unsafe-inline'; style-src-attr 'unsafe-inline'");
   }
 
   @Test
