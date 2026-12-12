@@ -1,6 +1,7 @@
 import { Form, isDirty, useForm } from "@formisch/react";
 import { pick } from "es-toolkit";
-import { useLayoutEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
+
 import { useTranslation } from "react-i18next";
 import * as v from "valibot";
 import { SchedulingSettingsFields } from "@/modules/booking/configuration/SchedulingSettingsFields";
@@ -32,7 +33,6 @@ const bookableItemConfigurationFormSchema = v.intersect([
 function configurationInput(configuration: BookingConfiguration) {
   return {
     ...pick(configuration, ["enabled", ...schedulingSettingsFieldNames]),
-    openingHours: configuration.openingHours.map((entry) => ({ ...entry })),
   };
 }
 
@@ -54,6 +54,7 @@ export function BookableItemConfigurationForm({
   staleEdit,
   failed,
   onSubmit,
+  onSaveBlockedChange,
   onDirtyChange,
 }: {
   configuration: BookingConfiguration;
@@ -63,6 +64,8 @@ export function BookableItemConfigurationForm({
   failed: boolean;
   onDirtyChange: (dirty: boolean) => void;
   onSubmit: (input: BookingConfigurationsUpdate, version: number) => Promise<unknown>;
+  /** True until a field changes; the owner disables Save. */
+  onSaveBlockedChange?: (blocked: boolean) => void;
 }) {
   const { t } = useTranslation(["booking", "common"]);
   const [version] = useState(configuration.configurationVersion);
@@ -77,6 +80,9 @@ export function BookableItemConfigurationForm({
   });
   const dirty = isDirty(form);
   useLayoutEffect(() => onDirtyChange(dirty), [dirty, onDirtyChange]);
+  useEffect(() => {
+    onSaveBlockedChange?.(!dirty);
+  }, [dirty, onSaveBlockedChange]);
   return (
     <>
       <Form
@@ -84,6 +90,7 @@ export function BookableItemConfigurationForm({
         of={form}
         className="min-w-0 space-y-4"
         onSubmit={(input) => {
+          if (!dirty) return;
           if (openedEnabled && !input.enabled) {
             setPendingDisable({ input, version });
             return;
