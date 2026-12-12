@@ -448,7 +448,7 @@ export function formatBookingPeriod(
 }
 
 function wallClockIsAmbiguous(zoned: Temporal.ZonedDateTime, timeZone: string): boolean {
-  const localTime = `${String(zoned.hour).padStart(2, "0")}:${String(zoned.minute).padStart(2, "0")}`;
+  const localTime = zoned.toPlainTime().toString({ smallestUnit: "minute" });
   return resolveWallClock(zoned.toPlainDate().toString(), localTime, timeZone).kind === "ambiguous";
 }
 

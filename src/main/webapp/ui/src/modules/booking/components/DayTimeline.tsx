@@ -273,7 +273,7 @@ export function DayTimeline({
   }, []);
   const minuteAt = (clientX: number, canvas: HTMLElement) => {
     const box = canvas.getBoundingClientRect();
-    return Math.min(dayMinutes, Math.max(0, Math.round(((clientX - box.left) / box.width) * dayMinutes)));
+    return clamp(Math.round(((clientX - box.left) / box.width) * dayMinutes), 0, dayMinutes);
   };
   // The proposal a drag would create, so the preview shows exactly what releasing selects.
   const selection = (drag: { from: number; to: number }): DayTimelineRange | undefined => {

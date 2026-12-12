@@ -1,4 +1,5 @@
 import { Temporal } from "@js-temporal/polyfill";
+import { pick } from "es-toolkit";
 import type { DayTimelineRange } from "@/modules/booking/components/DayTimelineEvent";
 import type { Booking } from "@/modules/booking/domain/booking";
 import {
@@ -213,6 +214,14 @@ export function hasKeys<T extends object, K extends keyof T>(
   return keys.every((key) => source[key] !== undefined);
 }
 
+const AVAILABILITY_KEYS = [
+  "timezone",
+  "openingHours",
+  "bufferBeforeMinutes",
+  "bufferAfterMinutes",
+  "allowDoubleBooking",
+] as const;
+
 export function calendarAvailabilityRow(row: {
   eventKind?: BookingEventKind;
   globalId: string;
@@ -222,24 +231,8 @@ export function calendarAvailabilityRow(row: {
   bufferAfterMinutes?: number;
   allowDoubleBooking?: boolean;
 }): CalendarAvailabilityRow | undefined {
-  if (
-    row.timezone === undefined ||
-    row.openingHours === undefined ||
-    row.bufferBeforeMinutes === undefined ||
-    row.bufferAfterMinutes === undefined ||
-    row.allowDoubleBooking === undefined
-  ) {
-    return undefined;
-  }
-  return {
-    eventKind: row.eventKind,
-    globalId: row.globalId,
-    timezone: row.timezone,
-    openingHours: row.openingHours,
-    bufferBeforeMinutes: row.bufferBeforeMinutes,
-    bufferAfterMinutes: row.bufferAfterMinutes,
-    allowDoubleBooking: row.allowDoubleBooking,
-  };
+  if (!hasKeys(row, AVAILABILITY_KEYS)) return undefined;
+  return { eventKind: row.eventKind, globalId: row.globalId, ...pick(row, AVAILABILITY_KEYS) };
 }
 
 function sharedBufferGapMinutes(row: Pick<CalendarAvailabilityRow, "bufferBeforeMinutes" | "bufferAfterMinutes">) {

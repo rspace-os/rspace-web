@@ -1,4 +1,5 @@
 import { Temporal } from "@js-temporal/polyfill";
+import { clamp } from "es-toolkit";
 import * as React from "react";
 import { useTranslation } from "react-i18next";
 import { timelineAdjuster } from "@/modules/booking/creation/timelineRange";
@@ -104,7 +105,7 @@ export function useVerticalDayTimelineInteraction({
   const minuteAt = (clientY: number) => {
     const rect = canvasRef.current?.getBoundingClientRect();
     if (!rect || rect.height === 0) return 0;
-    return Math.min(dayMinutes, Math.max(0, ((clientY - rect.top) / rect.height) * dayMinutes));
+    return clamp(((clientY - rect.top) / rect.height) * dayMinutes, 0, dayMinutes);
   };
   const rangeAtMinute = (minute: number): string => dayMinuteToZonedTime(date, timezone, minute).toInstant().toString();
   const adjustInteractionRange = (

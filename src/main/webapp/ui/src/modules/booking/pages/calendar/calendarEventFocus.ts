@@ -1,8 +1,10 @@
 import type { Temporal } from "@js-temporal/polyfill";
 import type { useLocation, useNavigate } from "@tanstack/react-router";
 import * as React from "react";
+import { tabbable } from "tabbable";
 import type { BookingListDocument } from "@/modules/booking/domain/booking";
 import { currentWallClock } from "@/modules/booking/domain/bookingTime";
+import { tabbableOptions } from "@/modules/common/focus/tabbableOptions";
 import type { useCalendarEvents } from "./calendarEvents";
 import type { CalendarLayout, CalendarView } from "./calendarLayoutUtils";
 
@@ -257,8 +259,7 @@ export function useCalendarEventFocusResolution({
         return;
       }
 
-      const trigger =
-        eventElement.querySelector<HTMLElement>("button, a[href], [tabindex]:not([tabindex='-1'])") ?? eventElement;
+      const trigger = tabbable(eventElement, tabbableOptions())[0] ?? eventElement;
       if (!trigger.isConnected) return;
       const previousHighlight = focusHighlightRef.current;
       if (previousHighlight) {
