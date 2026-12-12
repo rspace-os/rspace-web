@@ -3,6 +3,7 @@ package com.researchspace.service.impl;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -32,12 +33,15 @@ import com.researchspace.service.RecordSharingManager;
 import com.researchspace.service.SharingHandler;
 import com.researchspace.service.mapping.DocumentSharesBuilder;
 import com.researchspace.testutils.TestFactory;
+import jakarta.ws.rs.NotFoundException;
 import org.apache.shiro.authz.AuthorizationException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.CannotAcquireLockException;
+import org.springframework.orm.ObjectRetrievalFailureException;
 
 @ExtendWith(MockitoExtension.class)
 class ShareApiServiceTest {
@@ -174,6 +178,35 @@ class ShareApiServiceTest {
 
     verify(permissionUtils).assertIsPermitted(shared, PermissionType.SHARE, user, "unshare doc");
     verify(sharingHandler).unshare(id, user);
+  }
+
+  @Test
+  void deleteShareOfShareRemovedMeanwhileIsNotFound() {
+    Long id = 123L;
+    when(recordSharingManager.get(id)).thenReturn(sharedDocShare());
+    when(sharingHandler.unshare(id, user))
+        .thenThrow(new ObjectRetrievalFailureException(RecordGroupSharing.class, id));
+
+    assertThrows(NotFoundException.class, () -> service.deleteShare(id, user));
+  }
+
+  @Test
+  void deleteShareLockTimeoutReachesConflictHandler() {
+    Long id = 123L;
+    when(recordSharingManager.get(id)).thenReturn(sharedDocShare());
+    CannotAcquireLockException lockTimeout =
+        new CannotAcquireLockException("Lock wait timeout exceeded");
+    when(sharingHandler.unshare(id, user)).thenThrow(lockTimeout);
+
+    assertSame(
+        lockTimeout,
+        assertThrows(CannotAcquireLockException.class, () -> service.deleteShare(id, user)));
+  }
+
+  private RecordGroupSharing sharedDocShare() {
+    RecordGroupSharing rgs = new RecordGroupSharing();
+    rgs.setShared(new StructuredDocument(TestFactory.createAnyForm()));
+    return rgs;
   }
 
   @Test
