@@ -8610,6 +8610,8 @@ export default interface Resources {
           "autosaveErrors": "Errors: {0}",
           "autosaveFailedAgain": "Autosave attempt failed again (status: {0})",
           "autosaveRecovered": "Autosave was successful",
+          "autosaveRefusedOtherEditing": "Your latest changes were not saved, because another user is now editing this document. The document is now in view mode. Copy your unsaved text below before you leave the page.",
+          "autosaveRefusedUnsavedText": "Unsaved text",
           "autosaving": "Autosaving...",
           "cancelConfirm": "Cancelling will revert the document's content back to its state at the last save - please confirm that you want to proceed.",
           "cancelConfirmNo": "No, don't",

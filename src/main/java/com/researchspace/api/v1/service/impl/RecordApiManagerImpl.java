@@ -128,7 +128,8 @@ public class RecordApiManagerImpl implements RecordApiManager {
     }
   }
 
-  private boolean saveDocFields(ApiDocument apiDoc, StructuredDocument doc, User user) {
+  private boolean saveDocFields(ApiDocument apiDoc, StructuredDocument doc, User user)
+      throws DocumentAlreadyEditedException {
     boolean fieldsUpdated = false;
     if (apiDoc.getFields() != null) {
       for (int i = 0; i < apiDoc.getFields().size(); i++) {

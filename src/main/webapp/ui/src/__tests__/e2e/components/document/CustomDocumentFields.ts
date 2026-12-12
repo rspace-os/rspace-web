@@ -5,16 +5,27 @@ import { resolveFieldId } from "./DocumentFieldHelpers";
 export class CustomDocumentFields {
   constructor(private readonly page: Page) {}
 
-  async setInput(name: string, value: string): Promise<void> {
-    const id = await resolveFieldId(this.page, name, 0, "setInput");
+  /** Opens an input field for editing (when it is not open already) and returns its input. */
+  async openInput(name: string): Promise<Locator> {
+    return this.openInputById(await resolveFieldId(this.page, name, 0, "openInput"));
+  }
+
+  private async openInputById(id: string): Promise<Locator> {
     // JSP inputs use the numeric field ID and have no accessible name.
     const input = this.page.locator(`#field_${id}`).locator("input:not([type=hidden]):visible");
     const editButton = this.page.locator(`#edit_${id}`);
-    await input.or(editButton).first().waitFor({ state: "visible" });
+    // the edit button comes first in the DOM but is hidden while the input is open
+    await input.or(editButton).filter({ visible: true }).first().waitFor({ state: "visible" });
     if (!(await input.isVisible())) {
       await editButton.click();
       await input.waitFor({ state: "visible" });
     }
+    return input;
+  }
+
+  async setInput(name: string, value: string): Promise<void> {
+    const id = await resolveFieldId(this.page, name, 0, "setInput");
+    const input = await this.openInputById(id);
     // The legacy timepicker parses key events; fill() alone is reverted on blur.
     await input.press("ControlOrMeta+A");
     await input.pressSequentially(value);
