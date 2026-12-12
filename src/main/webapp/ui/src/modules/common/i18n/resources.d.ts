@@ -5127,6 +5127,7 @@ export default interface Resources {
       "inPolygonPointHeading": "In Polygon Point",
       "latitude": "Latitude",
       "longitude": "Longitude",
+      "mapUnavailable": "The map could not be loaded.",
       "northboundLatitude": "Northbound Latitude",
       "placeHeading": "Place",
       "pointHeading": "Point",

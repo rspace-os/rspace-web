@@ -17,6 +17,7 @@ import CardContent from "@mui/material/CardContent";
 import CardMedia from "@mui/material/CardMedia";
 import Divider from "@mui/material/Divider";
 import Grid from "@mui/material/Grid";
+import Skeleton from "@mui/material/Skeleton";
 import Stack from "@mui/material/Stack";
 import { type Theme, ThemeProvider } from "@mui/material/styles";
 import Table from "@mui/material/Table";
@@ -27,7 +28,7 @@ import TableHead from "@mui/material/TableHead";
 import TableRow from "@mui/material/TableRow";
 import Typography from "@mui/material/Typography";
 import { observer } from "mobx-react-lite";
-import { type ReactElement, type ReactNode, useEffect, useState } from "react";
+import { Component, lazy, type ReactElement, type ReactNode, Suspense, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import axios from "@/common/axios";
 import { formatList } from "@/modules/common/i18n/listFormat";
@@ -35,7 +36,6 @@ import IGSNlogo from "../../assets/graphics/IGSNlogo.jpg";
 import PIDINSTlogo from "../../assets/graphics/PIDINST.svg";
 import { decodeTagString } from "../../components/Tags/ParseEncodedTagStrings";
 import Description from "../../Inventory/components/Fields/Description";
-import MapViewer from "../../Inventory/components/Fields/Identifiers/MapViewer";
 import Tags from "../../Inventory/components/Fields/Tags";
 import type { Identifier, IdentifierAttrs } from "../../stores/definitions/Identifier";
 import type { Tag } from "../../stores/definitions/Tag";
@@ -47,6 +47,25 @@ import { capitaliseJustFirstChar } from "../../util/Util";
 import AlwaysNewWindowNavigationContext from "../AlwaysNewWindowNavigationContext";
 import NoValue from "../NoValue";
 import VisuallyHiddenHeading from "../VisuallyHiddenHeading";
+
+// Lazy so that Leaflet stays out of the public page entry chunk.
+const LazyMapViewer = lazy(() => import("../../Inventory/components/Fields/Identifiers/MapViewer"));
+
+/*
+ * Keeps a failed map chunk download inside the map area, so that the rest of
+ * the record stays readable. The public page has no other error boundary.
+ */
+class MapLoadBoundary extends Component<{ fallback: ReactNode; children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+
+  static getDerivedStateFromError(): { failed: boolean } {
+    return { failed: true };
+  }
+
+  render(): ReactNode {
+    return this.state.failed ? this.props.fallback : this.props.children;
+  }
+}
 
 const STYLED_DL_SX = (theme: Theme) => ({
   fontSize: "0.85rem",
@@ -424,11 +443,21 @@ export const IdentifierDataGrid = ({ record, identifier }: IdentifierDataGridArg
                   <Grid key={i}>
                     <Card variant="outlined">
                       <CardMedia>
-                        <MapViewer
-                          point={gl.geoLocationPoint}
-                          box={gl.geoLocationBox}
-                          polygon={gl.geoLocationPolygon}
-                        />
+                        <MapLoadBoundary
+                          fallback={
+                            <Typography role="status" sx={{ p: 2 }}>
+                              {t("geolocation.mapUnavailable")}
+                            </Typography>
+                          }
+                        >
+                          <Suspense fallback={<Skeleton variant="rectangular" width="100%" height={200} />}>
+                            <LazyMapViewer
+                              point={gl.geoLocationPoint}
+                              box={gl.geoLocationBox}
+                              polygon={gl.geoLocationPolygon}
+                            />
+                          </Suspense>
+                        </MapLoadBoundary>
                       </CardMedia>
                       <CardContent>
                         {glPointComplete(gl.geoLocationPoint) && (
