@@ -1,3 +1,4 @@
+import { clamp } from "es-toolkit";
 import * as React from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -186,7 +187,7 @@ export function VerticalDayTimelineCanvas({
                   data-timeline-date={date}
                   className="relative col-start-2 row-start-1 min-w-0"
                 >
-                  <div aria-hidden="true" data-past-time="vertical" className="pointer-events-none absolute inset-x-0 top-0 bg-foreground/5 dark:bg-foreground/10" style={{ height: `${Math.max(0, Math.min(dayMinutes, pastMinute)) / dayMinutes * 100}%` }} />
+                  <div aria-hidden="true" data-past-time="vertical" className="pointer-events-none absolute inset-x-0 top-0 bg-foreground/5 dark:bg-foreground/10" style={{ height: `${clamp(pastMinute, 0, dayMinutes) / dayMinutes * 100}%` }} />
                   <div className="pointer-events-none absolute inset-0" aria-hidden="true">
                     {closedHours.map((segment, index) => (
                       <div
