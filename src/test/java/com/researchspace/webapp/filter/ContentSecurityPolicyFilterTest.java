@@ -143,13 +143,14 @@ class ContentSecurityPolicyFilterTest {
 
   @Test
   void allowsOnlySameOriginWorkersAndWebAssemblyCompilation() throws Exception {
-    String policy = policyFor(filter("enforce", ""), "/workspace", "");
+    String policy = policyFor(filter("enforce", ""), "/workspace", "", ENFORCED_HEADER);
 
     assertThat(policy)
         .contains("script-src 'self'")
         .contains(" 'wasm-unsafe-eval' ")
         .contains("worker-src 'self'")
-        .doesNotContain("worker-src 'self' blob:");
+        .doesNotContain("worker-src 'self' blob:")
+        .doesNotContain("'unsafe-eval'");
   }
 
   @Test
@@ -349,11 +350,20 @@ class ContentSecurityPolicyFilterTest {
 
   private static String policyFor(
       ContentSecurityPolicyFilter filter, String requestUri, String contextPath) throws Exception {
+    return policyFor(filter, requestUri, contextPath, REPORT_ONLY_HEADER);
+  }
+
+  private static String policyFor(
+      ContentSecurityPolicyFilter filter,
+      String requestUri,
+      String contextPath,
+      String headerName)
+      throws Exception {
     MockHttpServletRequest request = new MockHttpServletRequest("GET", requestUri);
     request.setContextPath(contextPath);
     MockHttpServletResponse response = new MockHttpServletResponse();
     filter.doFilter(request, response, (servletRequest, servletResponse) -> {});
-    return response.getHeader(REPORT_ONLY_HEADER);
+    return response.getHeader(headerName);
   }
 
   private static String expectedPolicy(String nonce) {
