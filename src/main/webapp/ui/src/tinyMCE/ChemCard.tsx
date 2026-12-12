@@ -130,12 +130,12 @@ function MetadataRows({ metadata, keyPrefix }: { metadata: MetadataMap; keyPrefi
   ));
 }
 
+const NO_PROPERTIES: ChemInfo = { reactants: [], products: [], molecules: [] };
+
 export default function ChemCard(props: ChemCardProps) {
-  const [chem, setChem] = React.useState<ChemInfo>({
-    reactants: [],
-    products: [],
-    molecules: [],
-  });
+  // Properties are kept with the image version they describe, so a replaced image never shows its predecessor's.
+  const [fetched, setFetched] = React.useState<{ src: string | undefined; chem: ChemInfo } | null>(null);
+  const chem = fetched && fetched.src === props.item.src ? fetched.chem : NO_PROPERTIES;
   const chemId = props.item.id !== undefined ? Number.parseInt(props.item.id, 10) : Number.NaN;
   const additionalMetadata = getAdditionalMetadata(chem.additionalMetadata);
   const inlineHeight = Number(props.height) < 200 ? "200px" : `${Number.parseInt(String(props.height), 10) + 6}px`;
@@ -147,14 +147,16 @@ export default function ChemCard(props: ChemCardProps) {
       return;
     }
 
+    let active = true;
     const publicView = document.getElementById("public_document_view");
     const publicUrlPrepend = publicView ? "/public/publicView" : "";
     const url = `${publicUrlPrepend}/chemical/ajax/getInfo?chemId=${chemId}`;
     axios
       .get<ChemInfoResponse>(url)
       .then((response): void => {
+        if (!active) return;
         if (response.data.data) {
-          setChem(response.data.data);
+          setFetched({ src: props.item.src, chem: response.data.data });
         } else {
           console.warn(`error when retrieving info for chem elem ${props.item.id}`, response.data.error);
         }
@@ -162,7 +164,10 @@ export default function ChemCard(props: ChemCardProps) {
       .catch((error: unknown): void => {
         console.warn(error);
       });
-  }, [chemId]);
+    return () => {
+      active = false;
+    };
+  }, [chemId, props.item.src]);
 
   const chemInfoTable = (chemical: ChemicalInfo): React.ReactElement => {
     const chemicalMetadata = getAdditionalMetadata(chemical.additionalMetadata);
