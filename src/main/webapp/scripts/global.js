@@ -483,7 +483,11 @@ RS.blockingProgressBar = (function () {
   var my = {};
   my._progressType = "";
   my._checkingInterval;
-  my._timerId = [];
+  my._timerId = null;
+  var inFlight = null;
+  var active = false;
+  var lifecycle = 0;
+  var PROGRESS_REQUEST_TIMEOUT_MS = 30000;
 
   /*
    * Blocks the page, with optional cancel button showing (default is false).
@@ -497,12 +501,27 @@ RS.blockingProgressBar = (function () {
    */
   my.show = function (config) {
     my._progressType = config.progressType;
-    showCancel = config.showCancel || false;
-    msg = config.msg || RS.msg("legacyjs.core.progress.starting");
-    my._checkingInterval = config.checkingInterval || 3000;
+    var showCancel = config.showCancel || false;
+    var msg = config.msg || RS.msg("legacyjs.core.progress.starting");
+    var checkingInterval = config.checkingInterval || 3000;
+    var intervalChanged = my._checkingInterval !== checkingInterval;
+    my._checkingInterval = checkingInterval;
     RS.blockPage(msg, showCancel);
-    my._timerId.push(setInterval(_updateProgress, my._checkingInterval));
-    console.log("Timer id  for msg " + msg + " is " + my._timerId);
+    if (!active) {
+      active = true;
+      var showLifecycle = lifecycle;
+      if (inFlight) {
+        inFlight.always(function () {
+          _scheduleProgress(showLifecycle);
+        });
+      } else {
+        _scheduleProgress(showLifecycle);
+      }
+    } else if (intervalChanged && my._timerId !== null) {
+      clearTimeout(my._timerId);
+      my._timerId = null;
+      _scheduleProgress(lifecycle);
+    }
   };
   /*
    * Removes blockPage and sets progress to 0, stops the update timer
@@ -536,26 +555,44 @@ RS.blockingProgressBar = (function () {
 
 
   // Responses to progress requests sent before the updates stopped are ignored
-  var _progressGeneration = 0;
   var _stopProgressUpdates = function () {
-    _progressGeneration++;
-    $.each(my._timerId, function (i, v) {
-      clearInterval(v);
-    });
+    clearTimeout(my._timerId);
+    my._timerId = null;
+    active = false;
+    lifecycle++;
+  };
+
+  var _scheduleProgress = function (pollLifecycle) {
+    if (active && pollLifecycle === lifecycle && my._timerId === null) {
+      my._timerId = setTimeout(_updateProgress, my._checkingInterval);
+    }
   };
 
   var _updateProgress = function () {
-    var generation = _progressGeneration;
-    $.get('/progress/' + my._progressType, function (progress) {
-      if (generation !== _progressGeneration) {
-        return;
+    my._timerId = null;
+    if (!active || inFlight) {
+      return;
+    }
+    var requestLifecycle = lifecycle;
+    inFlight = $.ajax({
+      url: '/progress/' + my._progressType,
+      // A stalled request must not hold the in-flight guard for later uploads.
+      timeout: PROGRESS_REQUEST_TIMEOUT_MS,
+      success: function (progress) {
+        if (!active || requestLifecycle !== lifecycle) {
+          return;
+        }
+        $('#blockUICustomMsg').html();
+        RS.blockingProgressBar.showProgress(progress.percentComplete);
+        RS.blockingProgressBar.message(progress.description);
+        if (progress.done) {
+          RS.blockingProgressBar.message(RS.msg("legacyjs.core.progress.completed"));
+        }
       }
-      $('#blockUICustomMsg').html();
-      RS.blockingProgressBar.showProgress(progress.percentComplete);
-      RS.blockingProgressBar.message(progress.description);
-      if (progress.done) {
-        RS.blockingProgressBar.message(RS.msg("legacyjs.core.progress.completed"));
-      }
+    });
+    inFlight.always(function () {
+      inFlight = null;
+      _scheduleProgress(requestLifecycle);
     });
 
   };
