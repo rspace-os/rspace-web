@@ -1,3 +1,4 @@
+import { difference, uniq } from "es-toolkit";
 import { CalendarCheck2Icon } from "lucide-react";
 import * as React from "react";
 import { useTranslation } from "react-i18next";
@@ -21,13 +22,10 @@ function additionalEventResourceCount(
   resources: readonly BookingCalendarResource[] | undefined,
 ): number {
   if (!resources) return 0;
-  const pageResourceIds = new Set(resources.map((resource) => resource.globalId));
-  const additionalResourceIds = new Set<string>();
-  for (const event of events) {
-    if (!event.target) continue;
-    if (!pageResourceIds.has(event.target.globalId)) additionalResourceIds.add(event.target.globalId);
-  }
-  return additionalResourceIds.size;
+  return difference(
+    uniq(events.flatMap(({ target }) => (target ? [target.globalId] : []))),
+    resources.map(({ globalId }) => globalId),
+  ).length;
 }
 
 const bookingEventListConfig = resolveCollectionConfig<BookingListDocument>({
