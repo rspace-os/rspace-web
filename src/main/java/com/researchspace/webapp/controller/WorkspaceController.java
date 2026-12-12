@@ -757,7 +757,6 @@ public class WorkspaceController extends BaseController {
   public AjaxReturnObject<SharingResult> shareRecord(
       @RequestBody ShareConfigCommand shareConfig, Principal principal) {
     User sharer = userManager.getUserByUsername(principal.getName(), true);
-    ErrorList error = new ErrorList();
     if (shareConfig.isPublish()) {
       User anonymous = userManager.getUserByUsername(RecordGroupSharing.ANONYMOUS_USER);
       ShareConfigElement anonymousShare = new ShareConfigElement();
@@ -771,7 +770,7 @@ public class WorkspaceController extends BaseController {
       shareConfig.setValues(new ShareConfigElement[] {anonymousShare});
     }
     SharingResult sharingResult = recordShareHandler.shareRecordsWithResult(shareConfig, sharer);
-    return new AjaxReturnObject<>(sharingResult, error);
+    return new AjaxReturnObject<>(sharingResult, sharingResult.getError());
   }
 
   @GetMapping("trash/list")

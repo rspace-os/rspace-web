@@ -152,6 +152,9 @@ function createPublishDialog(idsToPublishGetter, onpublish = null, tagSelector =
         document.body.appendChild(btn);
         return true;
     }
+    // Server messages can quote record names, so escape each one before the dialog renders it as HTML.
+    const errorMessagesHtml = (errorList, separator) =>
+        (errorList?.errorMessages ?? []).map(RS.escapeHtml).join(separator);
     const postPublish = (publishedIds, idsToPublish, numPublicLinks, result, clipboardButton )=>{
         if (publishedIds) {
             const numPublished = publishedIds.length;
@@ -185,14 +188,14 @@ function createPublishDialog(idsToPublishGetter, onpublish = null, tagSelector =
                     publishedLength > 0 ? "partial" : "full",
                     unpublishedLength,
                     errorsLength,
-                    errorsLength ? getValidationErrorString(result.errorMsg, "<br/> - ") : ""));
+                    errorMessagesHtml(result.errorMsg, "<br/> - ")));
 
                 // TO-DO: RSPAC-1287 Focus the apprise dialog
             }
         } else {
             apprise(RS.msg(
                 "legacyjs.core.share.publishDidNotComplete",
-                getValidationErrorString(result.errorMsg)));
+                errorMessagesHtml(result.errorMsg, ", ")));
             // TO-DO: RSPAC-1287 Focus the apprise dialog
         }
     }
