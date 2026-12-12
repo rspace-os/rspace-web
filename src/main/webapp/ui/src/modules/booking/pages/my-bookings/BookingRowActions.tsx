@@ -5,12 +5,13 @@ import { BookingCalendarFileButton } from "@/modules/booking/components/BookingC
 import { formatAgendaPeriod } from "@/modules/booking/domain/bookingTime";
 import { buttonVariants } from "@/modules/common/ui/button";
 import { TooltipIconLink } from "@/modules/common/ui/tooltip-icon-link";
+import { cn } from "@/modules/common/utils/cn";
 import { DeleteBookingDialog } from "../bookings/DeleteBookingDialog";
 import type { BookingRow } from "./bookingList";
 
 export type { BookingRow };
 
-const iconButtonClassName = buttonVariants({ size: "icon-lg", variant: "outline" });
+const iconButtonClassName = cn(buttonVariants({ size: "icon-lg", variant: "outline" }));
 
 export function BookingRowActions({
   row,
@@ -73,6 +74,7 @@ export function BookingRowActions({
           itemName={itemName}
           period={formatAgendaPeriod(row.start ?? "", row.end ?? "", timeZone)}
           iconOnly
+          triggerVariant="outline"
           onDeleted={onCancelled}
         />
       ) : null}
