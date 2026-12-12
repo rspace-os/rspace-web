@@ -13,7 +13,6 @@ import org.apache.commons.dbcp2.BasicDataSource;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -22,7 +21,6 @@ class DataSourceAutoCommitIT extends RealTransactionSpringTestBase {
 
   private static final String TABLE = "AutoCommitProbe";
 
-  private @Autowired BasicDataSource pool;
   private JdbcTemplate jdbc;
   private TransactionTemplate tx;
 
@@ -76,6 +74,8 @@ class DataSourceAutoCommitIT extends RealTransactionSpringTestBase {
   void writeOutsideATransactionIsRolledBackWhenTheConnectionReturns() throws SQLException {
     jdbc.update("INSERT INTO " + TABLE + " VALUES (1)");
     assertEquals(0, countOnFreshConnection());
+    // LIFO pool: this reuses the connection that wrote, which sees the row unless rolled back
+    assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM " + TABLE, Integer.class));
   }
 
   private static int serverAutoCommit(Connection connection) throws SQLException {
@@ -88,6 +88,7 @@ class DataSourceAutoCommitIT extends RealTransactionSpringTestBase {
 
   /** A connection opened outside the pool, so pool state cannot affect what it sees. */
   private Connection freshConnection() throws SQLException {
+    BasicDataSource pool = (BasicDataSource) dataSource;
     return DriverManager.getConnection(pool.getUrl(), pool.getUsername(), pool.getPassword());
   }
 
