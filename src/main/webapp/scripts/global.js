@@ -2552,3 +2552,30 @@ function getDocumentViewUrl(notebookId, recordId, grandParentId, withSettingsKey
       (withSettingsKey ? "?settingsKey=" + settingsKey : "");
   }
 }
+
+RS._scriptLoads = {};
+
+/*
+ * Loads a classic script once per page; the promise resolves after it has run. Concurrent
+ * callers share one request, and a failed load can be retried. Same-origin scripts need no
+ * CSP nonce: script-src allows 'self'.
+ */
+RS.loadScriptOnce = function (url) {
+  if (!RS._scriptLoads[url]) {
+    RS._scriptLoads[url] = new Promise(function (resolve, reject) {
+      var script = document.createElement("script");
+      script.src = url;
+      script.async = false;
+      script.onload = function () {
+        resolve();
+      };
+      script.onerror = function () {
+        delete RS._scriptLoads[url];
+        script.remove();
+        reject(new Error("Failed to load script: " + url));
+      };
+      document.head.appendChild(script);
+    });
+  }
+  return RS._scriptLoads[url];
+};
