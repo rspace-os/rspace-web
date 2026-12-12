@@ -156,6 +156,14 @@ export interface CreateFrom {
   readonly createOptions: ReadonlyArray<CreateOption>;
 }
 
+export type ImageName = "image" | "locationsImage" | "thumbnail";
+
+/**
+ * The full image a copy of a record carries: the upload of the current edit,
+ * the server's image as a blob URL, or none.
+ */
+export type FullImage = { kind: "upload"; dataUrl: string } | { kind: "image"; blobUrl: BlobUrl } | { kind: "absent" };
+
 /**
  * This is the base definition of all Inventory records. In other words, this
  * is the minimum definition of what it means to be a record in the Inventory
@@ -199,7 +207,7 @@ export interface InventoryRecord extends Record, Editable, HasChildren, CreateFr
    * various image types with setAttributesDirty
    */
   image: BlobUrl | null;
-  fetchImage(imageType: "image" | "locationsImage" | "thumbnail"): Promise<BlobUrl | null>;
+  fetchImage(imageType: ImageName): Promise<BlobUrl | null>;
 
   /*
    * These relate to loading and fetching of the data associated with the Record.

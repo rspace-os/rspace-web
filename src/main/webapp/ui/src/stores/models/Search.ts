@@ -10,7 +10,6 @@ import { allAreValid, IsInvalid, IsValid } from "../../components/ValidatingSubm
 import * as ArrayUtils from "../../util/ArrayUtils";
 import { handleDetailedErrors, handleDetailedSuccesses, showToastWhilstPending } from "../../util/alerts";
 import { getErrorMessage, InvalidState, UserCancelledAction } from "../../util/error";
-import { blobToBase64 } from "../../util/files";
 import * as Parsers from "../../util/parsers";
 import { noProgress } from "../../util/progress";
 import Result from "../../util/result";
@@ -52,7 +51,7 @@ import {
   externalMetadataUpdateReports,
   externalMetadataUpdateTitle,
 } from "./IdentifierModel";
-import InventoryBaseRecord, { sortProperties } from "./InventoryBaseRecord";
+import InventoryBaseRecord, { fullImageAsBase64, sortProperties } from "./InventoryBaseRecord";
 import SampleModel from "./SampleModel";
 import SubSampleModel, { type SubSampleAttrs } from "./SubSampleModel";
 import type { TemplateAttrs } from "./TemplateModel";
@@ -1081,11 +1080,7 @@ export default class Search implements SearchInterface {
     const { uiStore, trackingStore } = getRootStore();
     try {
       if (!instrument.infoLoaded) await instrument.fetchAdditionalInfo();
-      const newBase64Image = instrument.image
-        ? await fetch(instrument.image)
-            .then((x) => x.blob())
-            .then(blobToBase64)
-        : null;
+      const newBase64Image = await fullImageAsBase64(await instrument.currentFullImage());
       const args = {
         name,
         description: instrument.description,

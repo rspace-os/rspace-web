@@ -16,6 +16,11 @@ import FileField from "./FileField";
 export type ImageData = {
   dataURL: string;
   file: Blob;
+  /*
+   * Set when the field was given an uploadGuard: captured when the file was
+   * chosen or the image editor opened, and true while that editing session lasts.
+   */
+  stillCurrent?: () => boolean;
 };
 type ImageFieldArgs = {
   // required
@@ -32,6 +37,13 @@ type ImageFieldArgs = {
   warningAlert?: string;
   endAdornment?: React.ReactNode;
   noValueLabel?: string | null;
+  /*
+   * Captures the current editing session. A file chosen, or a crop made, in
+   * one session never reaches storeImage in another.
+   */
+  uploadGuard?: () => () => boolean;
+  /* Keeps Crop disabled while the preview is not a source a crop may replace the image with. */
+  cropDisabled?: boolean;
 };
 function ImageField({
   storeImage,
@@ -45,10 +57,13 @@ function ImageField({
   warningAlert = "",
   noValueLabel,
   alt,
+  uploadGuard,
+  cropDisabled = false,
 }: ImageFieldArgs): React.ReactNode {
   const { t } = useTranslation("common");
   const [editorFile, setEditorFile] = useState<Blob | null>(null);
-  const [editorOpen, setEditorOpen] = useState(false);
+  // One per opening of the image editor; its guard covers encoding, reading, and scaling of the crop.
+  const [editorSession, setEditorSession] = useState<{ stillCurrent?: () => boolean } | null>(null);
   const [link, setLink] = useState<string | null>(null);
   const [size, setSize] = useState<{
     width: number;
@@ -70,7 +85,8 @@ function ImageField({
     if (!/^image/.test(file.type)) {
       throw new Error("Not an image");
     }
-    storeNewImage({ dataURL, file });
+    // FileField has already dropped a read from a stale session, so this capture is the same session.
+    storeNewImage({ dataURL, file, stillCurrent: uploadGuard?.() });
   };
   const readAsDataUrl = (file: Blob): Promise<string> =>
     new Promise((resolve, reject) => {
@@ -83,12 +99,15 @@ function ImageField({
       };
       reader.readAsDataURL(file);
     });
-  const submit = async (editedImage: Blob) => {
-    storeNewImage({
-      dataURL: await readAsDataUrl(editedImage),
-      file: editedImage,
-    });
+  const submit = async (editedImage: Blob, stillCurrent?: () => boolean) => {
+    if (stillCurrent && !stillCurrent()) return;
+    const dataURL = await readAsDataUrl(editedImage);
+    if (stillCurrent && !stillCurrent()) return;
+    storeNewImage({ dataURL, file: editedImage, stillCurrent });
   };
+  useEffect(() => {
+    if (disabled) setEditorSession(null);
+  }, [disabled]);
   useEffect(() => {
     let mountedCheck = true;
     void (async () => {
@@ -131,6 +150,7 @@ function ImageField({
             data-test-id={imageAsObjectURL ? "ReplaceImageButton" : "AddImageButton"}
             id={id}
             onChange={imageSelection}
+            selectionGuard={uploadGuard}
             icon={isMobile ? <CameraAltIcon /> : <ImageIcon />}
             slotProps={{
               input: {
@@ -146,9 +166,9 @@ function ImageField({
                         size="large"
                         color="primary"
                         variant="outlined"
-                        disabled={!imageAsObjectURL}
+                        disabled={!imageAsObjectURL || cropDisabled}
                         onClick={() => {
-                          setEditorOpen(true);
+                          setEditorSession({ stillCurrent: uploadGuard?.() });
                         }}
                         startIcon={<CropIcon />}
                         data-test-id="EditImageButton"
@@ -163,14 +183,15 @@ function ImageField({
             }}
             warningAlert={warningAlert}
           />
-          {editorOpen && (
+          {editorSession && (
             <DynamicallyLoadedImageEditor
               editorFile={editorFile}
-              editorOpen={editorOpen}
+              editorOpen
               close={() => {
-                setEditorOpen(false);
+                // A crop that finishes after its editor was replaced must not close the new one.
+                setEditorSession((open) => (open === editorSession ? null : open));
               }}
-              submitHandler={(...args) => void submit(...args)}
+              submitHandler={(editedImage) => void submit(editedImage, editorSession.stillCurrent)}
               alt={alt}
             />
           )}

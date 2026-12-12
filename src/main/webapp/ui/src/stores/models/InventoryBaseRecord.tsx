@@ -10,6 +10,7 @@ import { allAreValid, IsInvalid, IsValid, type ValidationResult } from "../../co
 import { isSameFilestoreTarget } from "../../Inventory/components/Fields/Link/linkTarget";
 import type { SortProperty } from "../../Inventory/components/Tables/SortableProperty";
 import { getErrorMessage } from "../../util/error";
+import { blobToBase64 } from "../../util/files";
 import { capImageAt1MB } from "../../util/images";
 import { Optional } from "../../util/optional";
 import * as Parsers from "../../util/parsers";
@@ -31,6 +32,8 @@ import type {
   Action,
   ApiRecordType,
   CreateOption,
+  FullImage,
+  ImageName,
   InventoryRecord,
   LockStatus,
   RecordType,
@@ -88,6 +91,34 @@ export const sortProperties: Array<SortProperty> = [
 ];
 
 export const isSortable = (propKey: string): boolean => sortProperties.map((p) => p.key).includes(propKey);
+
+type FullImageName = Exclude<ImageName, "thumbnail">;
+
+type ImageRequest = {
+  link: string;
+  promise: Promise<BlobUrl>;
+  state: "pending" | "fulfilled" | "rejected";
+  blobUrl?: BlobUrl;
+  error?: unknown;
+  /** Value of imageSettleSeq when this request settled. */
+  settledSeq?: number;
+  /** Whether a failure of this request is already logged. */
+  handled: boolean;
+};
+
+/*
+ * Incremented whenever any image request settles, so a copy can tell a failure
+ * that happened before it started (worth retrying) from one during it.
+ */
+let imageSettleSeq = 0;
+
+/** The base64 data URL to send when copying an image, or null when there is none. */
+export async function fullImageAsBase64(image: FullImage): Promise<string | null> {
+  if (image.kind === "upload") return image.dataUrl;
+  if (image.kind === "absent") return null;
+  const response = await fetch(image.blobUrl);
+  return blobToBase64(await response.blob());
+}
 
 const calculateUploadProgress = (soFar: number, total: number): number => Math.floor((soFar / total) * 10) * 10;
 
@@ -238,6 +269,17 @@ export default class InventoryBaseRecord
   sharingMode: SharingMode;
   // @ts-expect-error sharingWith is initialised by populateFromJson
   sharedWith: Array<SharedWithGroup> | null;
+  /** True while the full image is downloading. */
+  imageLoading: boolean = false;
+  /*
+   * Changes whenever an edit starts or ends and whenever server state is
+   * applied, so an upload that finishes scaling afterwards is not written.
+   */
+  private editSession: number = 0;
+  // The latest request per image field; only it may update that field.
+  private imageRequests: Partial<Record<ImageName, ImageRequest>> = {};
+  // The link whose blob each image field currently shows.
+  private appliedImageLink: Partial<Record<ImageName, string | null>> = {};
   /** The user-facing version of the record, bumped on every content edit. */
   version: number | null = null;
   /**
@@ -278,6 +320,8 @@ export default class InventoryBaseRecord
       barcodes: observable,
       extraFields: observable,
       image: observable,
+      imageLoading: observable,
+      newBase64Image: observable,
       thumbnail: observable,
       tags: observable,
       scopedToasts: observable,
@@ -321,6 +365,8 @@ export default class InventoryBaseRecord
       populateFromJson: action,
       setLoading: action,
       setFieldsDirty: action,
+      clearPendingUploads: action,
+      setImageLoading: action,
       visibleExtraFields: computed,
       hasUnsavedExtraField: computed,
       recordType: computed,
@@ -366,6 +412,8 @@ export default class InventoryBaseRecord
 
   populateFromJson(factory: Factory, passedParams: object, defaultParams: object = {}): void {
     const params = { ...defaultParams, ...passedParams } as ResultAttrs;
+    // Server state ends any upload; a failed save never gets here, so it keeps the upload.
+    this.clearPendingUploads();
     this.id = params.id;
     this.globalId = params.globalId;
     /*
@@ -407,6 +455,7 @@ export default class InventoryBaseRecord
       this.sharedWith = null;
     }
     this.processLinks(params._links);
+    this.applyImageLinks();
 
     if (this.id !== null && this.permalinkURL && this.readAccessLevel !== "public") {
       this.barcodes = [
@@ -424,7 +473,7 @@ export default class InventoryBaseRecord
         if (!this.globalId) throw new Error("Global Id must be known.");
         return factory.newIdentifier(idAttrs, this.globalId, ApiService);
       });
-      void this.fetchImage("thumbnail");
+      this.loadImageInBackground("thumbnail");
     } else {
       this.barcodes = [];
     }
@@ -446,6 +495,82 @@ export default class InventoryBaseRecord
    */
   processLinks(_links: Array<_LINK>): void {
     this._links = Object.fromEntries(_links.map(({ link, rel }) => [rel, link]));
+  }
+
+  /*
+   * Image links are content-hash based, so a refresh with the same link keeps
+   * the image on screen, and a changed or removed link never leaves another
+   * version's image there, even when no request follows.
+   */
+  private applyImageLinks(): void {
+    for (const name of ["thumbnail", ...this.fullImageNames()] as const) {
+      const newLink = this._links[name] ?? null;
+      const request = this.imageRequests[name];
+      if (request && request.link !== newLink) {
+        delete this.imageRequests[name];
+        this.setImageLoading(name, false);
+      }
+      if (this.appliedImageLink[name] !== newLink) {
+        this.setImageField(name, null);
+        this.appliedImageLink[name] = null;
+      }
+    }
+  }
+
+  protected fullImageNames(): ReadonlyArray<FullImageName> {
+    return ["image"];
+  }
+
+  private imageField(name: ImageName): BlobUrl | string | null {
+    return (this as unknown as Record<ImageName, BlobUrl | string | null>)[name];
+  }
+
+  private setImageField(name: ImageName, value: BlobUrl | null): void {
+    (this as unknown as Record<ImageName, BlobUrl | null>)[name] = value;
+  }
+
+  /** The upload of the current edit for this image, which a download must not replace. */
+  protected pendingUpload(name: ImageName): string | null {
+    return name === "image" ? this.newBase64Image : null;
+  }
+
+  /** Ends ownership of any upload, and of any upload still being scaled. */
+  clearPendingUploads(): void {
+    this.newBase64Image = null;
+    this.editSession += 1;
+  }
+
+  setImageLoading(name: ImageName, value: boolean): void {
+    if (name === "image") this.imageLoading = value;
+  }
+
+  /**
+   * Captures the current edit session. The returned function is true while that
+   * session is still current and the record is being edited or created, so an
+   * upload that finishes scaling after Cancel, a save or another edit is dropped.
+   */
+  uploadGuard(): () => boolean {
+    const captured = this.editSession;
+    return () => this.editSession === captured && (this.state === "edit" || this.state === "create");
+  }
+
+  /*
+   * Cancel drops the upload and puts the saved image back. ImageStore normally
+   * still has the saved image's blob, so this normally makes no network request.
+   */
+  private restoreServerImages(): void {
+    this.clearPendingUploads();
+    for (const name of this.fullImageNames()) {
+      const value = this.imageField(name);
+      if (typeof value === "string" && value.startsWith("data:")) {
+        this.setImageField(name, null);
+        this.appliedImageLink[name] = null;
+        if (this._links[name]) {
+          this.setImageLoading(name, true);
+          this.loadImageInBackground(name);
+        }
+      }
+    }
   }
 
   setLoading(value: boolean): void {
@@ -823,6 +948,7 @@ export default class InventoryBaseRecord
     silent = silent ?? false;
     const doSetEditing = action<() => void>(() => {
       this.editing = value;
+      this.editSession += 1;
       this.updateFieldsState();
     });
 
@@ -877,6 +1003,7 @@ export default class InventoryBaseRecord
 
         if (this.state === "create" || lockReleased) {
           doSetEditing();
+          runInAction(() => this.restoreServerImages());
           // will clear interval
           this.handleLockExpiry(0);
           this.setAttributes({
@@ -995,8 +1122,8 @@ export default class InventoryBaseRecord
       } else {
         this.populateFromJson(this.factory.newFactory(), data);
       }
-      await this.fetchImage("image");
-      await this.fetchImage("thumbnail");
+      // populateFromJson has already started the thumbnail.
+      this.loadImageInBackground("image", { showLoading: true });
       return;
     } catch (error) {
       if (!silent) {
@@ -1470,25 +1597,129 @@ export default class InventoryBaseRecord
     this.setAttributesDirty({ identifiers: this.identifiers });
   }
 
-  fetchImage(name: "image" | "locationsImage" | "thumbnail"): Promise<BlobUrl | null> {
+  /*
+   * Rejects when the download fails. Only the latest request for a field may
+   * update it, and never over an upload of the current edit.
+   */
+  fetchImage(name: ImageName): Promise<BlobUrl | null> {
     const link = this._links[name];
-    if (!link) return Promise.resolve(null);
-    return getRootStore()
-      .imageStore.fetchImage(link)
-      .then(
-        action((blobUrl) => {
-          // @ts-expect-error locationsImage is container-specific
-          this[name] = blobUrl;
-          return null;
-        }),
-      );
+    if (!link) {
+      runInAction(() => {
+        delete this.imageRequests[name];
+        if (!this.pendingUpload(name)) {
+          this.setImageField(name, null);
+          this.appliedImageLink[name] = null;
+        }
+        this.setImageLoading(name, false);
+      });
+      return Promise.resolve(null);
+    }
+    const existing = this.imageRequests[name];
+    if (existing?.state === "pending" && existing.link === link) return existing.promise;
+
+    const request: ImageRequest = {
+      link,
+      promise: getRootStore().imageStore.fetchImage(link),
+      state: "pending",
+      handled: false,
+    };
+    this.imageRequests[name] = request;
+    const settle = action((outcome: { blobUrl: BlobUrl } | { error: unknown }) => {
+      imageSettleSeq += 1;
+      request.settledSeq = imageSettleSeq;
+      if ("blobUrl" in outcome) {
+        request.state = "fulfilled";
+        request.blobUrl = outcome.blobUrl;
+      } else {
+        request.state = "rejected";
+        request.error = outcome.error;
+      }
+      if (this.imageRequests[name] !== request) return;
+      this.setImageLoading(name, false);
+      if ("blobUrl" in outcome && this._links[name] === link && !this.pendingUpload(name)) {
+        this.setImageField(name, outcome.blobUrl);
+        this.appliedImageLink[name] = link;
+      }
+    });
+    void request.promise.then(
+      (blobUrl) => settle({ blobUrl }),
+      (error: unknown) => settle({ error }),
+    );
+    return request.promise;
+  }
+
+  /**
+   * Starts loading an image without waiting for it; a failure is logged once per request.
+   * With showLoading, the loading flag is raised unless the image for the current link is
+   * already on screen, so a same-link refresh does not flicker it. onFailure runs once per
+   * failed request, and only while that request is still the latest for the field.
+   */
+  loadImageInBackground(
+    name: ImageName,
+    { showLoading = false, onFailure }: { showLoading?: boolean; onFailure?: (error: unknown) => void } = {},
+  ): void {
+    if (showLoading) {
+      const link = this._links[name];
+      this.setImageLoading(name, Boolean(link) && this.appliedImageLink[name] !== link);
+    }
+    void this.fetchImage(name);
+    const request = this.imageRequests[name];
+    if (!request || request.handled) return;
+    request.handled = true;
+    void request.promise.catch((error: unknown) => {
+      console.warn(`Could not load ${name} for ${this.globalId ?? "UNKNOWN"}`, error);
+      if (onFailure && this.imageRequests[name] === request) onFailure(error);
+    });
+  }
+
+  /**
+   * The full image a copy of this record should carry: the upload of the
+   * current edit, the server's image, or none. Rejects when the server's image
+   * cannot be downloaded, so a copy never silently drops it.
+   */
+  async currentFullImage(): Promise<FullImage> {
+    const startSeq = imageSettleSeq;
+    for (let pass = 0; pass < 3; pass++) {
+      const upload = this.pendingUpload("image");
+      if (upload) return { kind: "upload", dataUrl: upload };
+      const link = this._links.image;
+      if (!link) return { kind: "absent" };
+
+      let request = this.imageRequests.image;
+      if (request?.link !== link) request = undefined;
+      if (request?.state === "rejected") {
+        // A failure during this copy is the answer; one from before it is retried.
+        if ((request.settledSeq ?? 0) > startSeq) throw request.error;
+        request = undefined;
+      }
+      if (request?.state === "fulfilled" && request.blobUrl) return { kind: "image", blobUrl: request.blobUrl };
+      if (!request) {
+        void this.fetchImage("image");
+        request = this.imageRequests.image;
+        if (!request) continue;
+      }
+
+      let outcome: { blobUrl: BlobUrl } | { error: unknown };
+      try {
+        outcome = { blobUrl: await request.promise };
+      } catch (error) {
+        outcome = { error };
+      }
+      if (this.imageRequests.image === request && this._links.image === link && !this.pendingUpload("image")) {
+        if ("blobUrl" in outcome) return { kind: "image", blobUrl: outcome.blobUrl };
+        throw outcome.error;
+      }
+      // Ownership changed while waiting; consume the new owner's outcome.
+    }
+    throw new Error(i18n.t("inventory:baseRecord.errors.imageChangedWhileCopying"));
   }
 
   setImage(
     imageName: "image" | "locationsImage",
-  ): ({ dataURL, file }: { dataURL: string; file: Blob }) => Promise<void> {
-    return async ({ dataURL, file }: { dataURL: string; file: Blob }) => {
+  ): (image: { dataURL: string; file: Blob; stillCurrent?: () => boolean }) => Promise<void> {
+    return async ({ dataURL, file, stillCurrent = this.uploadGuard() }) => {
       const scaledImage = await capImageAt1MB(file, dataURL);
+      if (!stillCurrent()) return;
       this.setAttributesDirty({
         ...(imageName === "image"
           ? {
@@ -1677,6 +1908,14 @@ export default class InventoryBaseRecord
 
   async cancel(): Promise<void> {
     await this.setEditing(false);
+  }
+
+  /**
+   * False while only the thumbnail stands in for the image, so a crop never
+   * starts from the thumbnail and replaces the full image with a smaller one.
+   */
+  get cropSourceReady(): boolean {
+    return this.image !== null;
   }
 
   get fieldValues(): InventoryBaseRecordEditableFields & InventoryBaseRecordUneditableFields {

@@ -16,7 +16,20 @@ const mockRootStore = {
   searchStore: {
     getTemplate: vi.fn().mockRejectedValue(new Error("Test error")),
   },
+  imageStore: {
+    fetchImage: vi.fn<(url: string) => Promise<string>>(),
+  },
 };
+
+const respondWith = (data: object) =>
+  Promise.resolve({
+    data,
+    status: 200,
+    statusText: "OK",
+    headers: {},
+    // biome-ignore lint/suspicious/noExplicitAny: axios config is not under test
+    config: {} as any,
+  });
 
 vi.mock("../../../../common/InvApiService", () => ({
   default: {
@@ -146,5 +159,48 @@ describe("fetchAdditionalInfo", () => {
       }),
     );
     await expect(sample.fetchAdditionalInfo()).resolves.toBeUndefined();
+  });
+
+  test("resolves without waiting for the image", async () => {
+    mockRootStore.imageStore.fetchImage.mockImplementation(() => new Promise(() => {}));
+    const sample = makeMockSample();
+    vi.spyOn(InvApiService, "query").mockImplementation(() =>
+      respondWith(sampleAttrs({ _links: [{ link: "/images/1", rel: "image" }] })),
+    );
+
+    const outcome = await Promise.race([
+      sample.fetchAdditionalInfo().then(() => "resolved"),
+      new Promise((resolve) => setTimeout(() => resolve("timed out"), 1000)),
+    ]);
+
+    expect(outcome).toBe("resolved");
+    expect(sample.loading).toBe(false);
+    expect(sample.infoLoaded).toBe(true);
+    expect(sample.imageLoading).toBe(true);
+  });
+
+  test("a thumbnail 404 during a refresh is handled once", async () => {
+    const addAlert = vi.spyOn(mockRootStore.uiStore, "addAlert");
+    // Vitest fails the run on an unhandled rejection, so none may escape here.
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    try {
+      mockRootStore.imageStore.fetchImage.mockImplementation((url) =>
+        url === "/thumbnails/1" ? Promise.reject(new Error("404")) : Promise.resolve(`blob:${url}`),
+      );
+      const sample = makeMockSample();
+      vi.spyOn(InvApiService, "query").mockImplementation(() =>
+        respondWith(sampleAttrs({ _links: [{ link: "/thumbnails/1", rel: "thumbnail" }] })),
+      );
+
+      await sample.fetchAdditionalInfo();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+
+      expect(addAlert).not.toHaveBeenCalled();
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(mockRootStore.imageStore.fetchImage.mock.calls.filter(([url]) => url === "/thumbnails/1")).toHaveLength(1);
+    } finally {
+      vi.restoreAllMocks();
+      mockRootStore.imageStore.fetchImage.mockReset();
+    }
   });
 });

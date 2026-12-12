@@ -1,3 +1,4 @@
+import { runInAction } from "mobx";
 import { describe, expect, test, vi } from "vitest";
 import RsSet from "../../../../util/set";
 import { PersistedBarcode } from "../../Barcode";
@@ -69,6 +70,27 @@ describe("Computed: fieldValues", () => {
 
       const collection = new InventoryBaseRecordCollection(containers);
       expect(collection.fieldValues.barcodes).toEqual([]);
+    });
+  });
+  describe("While a record's image is downloading", () => {
+    test("the image counts as varying until it arrives.", () => {
+      const containers = [makeMockContainer({ id: 1, globalId: "IC1" }), makeMockContainer({ id: 2, globalId: "IC2" })];
+      const collection = new InventoryBaseRecordCollection(new RsSet(containers));
+      runInAction(() => {
+        for (const container of containers) container.image = "blob:shared";
+        containers[0].imageLoading = true;
+      });
+
+      expect(collection.fieldValues.image).toBeNull();
+      expect(collection.fieldValues.newBase64Image).toBeNull();
+      expect(collection.noValueLabel.image).toBe("Enable to set image for all items");
+
+      runInAction(() => {
+        containers[0].imageLoading = false;
+      });
+
+      expect(collection.fieldValues.image).toBe("blob:shared");
+      expect(collection.noValueLabel.image).toBeNull();
     });
   });
 });
