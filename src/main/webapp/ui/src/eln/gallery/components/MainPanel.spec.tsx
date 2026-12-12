@@ -377,6 +377,70 @@ describe("MainPanel", () => {
     });
   });
 
+  /*
+   * The small-viewport drawer is hidden by CSS at `md` (900px) and above. It
+   * must not also render there, or every selection renders the whole Info
+   * panel twice.
+   */
+  describe("Info panel", () => {
+    test("renders one copy of the Info panel on a large viewport", async () => {
+      render(<BunchOfImages />);
+      await panel.clickFile("Image0.jpg");
+
+      await expect.element(panel.infoPanel.getByRole("heading", { name: "Linked Documents" })).toBeVisible();
+      await expect.poll(() => panel.linkedDocumentsHeadingsIncludingHidden.elements()).toHaveLength(1);
+    });
+
+    test("opens the drawer on a small viewport", async () => {
+      await page.viewport(600, 800);
+      render(<BunchOfImages />);
+      await panel.clickFile("Image0.jpg");
+
+      await expect.element(panel.infoPanelDrawerToggle).toHaveAttribute("aria-expanded", "false");
+      await panel.infoPanelDrawerToggle.click();
+
+      await expect.element(panel.infoPanelDrawerToggle).toHaveAttribute("aria-expanded", "true");
+      await expect.element(panel.infoPanel.getByRole("heading", { name: "Linked Documents" })).toBeVisible();
+    });
+
+    test("removes the open drawer when the viewport grows past md", async () => {
+      await page.viewport(600, 800);
+      render(<BunchOfImages />);
+      await panel.clickFile("Image0.jpg");
+      await panel.infoPanelDrawerToggle.click();
+      await expect.element(panel.infoPanelDrawerToggle).toHaveAttribute("aria-expanded", "true");
+      await panel.infoPanel.getByRole("textbox").last().click();
+
+      await page.viewport(1280, 720);
+
+      await expect.element(panel.infoPanelDrawerToggle).not.toBeInTheDocument();
+      await expect.element(panel.infoPanel.getByRole("heading", { name: "Linked Documents" })).toBeVisible();
+      await expect.poll(() => panel.linkedDocumentsHeadingsIncludingHidden.elements()).toHaveLength(1);
+      expect(document.body.style.overflow).not.toBe("hidden");
+      // Focus must not be left on a node removed with the drawer.
+      expect(document.activeElement?.isConnected).toBe(true);
+      await userEvent.tab();
+      expect(document.activeElement?.isConnected).toBe(true);
+      expect(document.activeElement).not.toBe(document.body);
+    });
+
+    test("keeps an unsaved name edit in the large panel when the viewport crosses md and back", async () => {
+      render(<BunchOfImages />);
+      await panel.clickFile("Image0.jpg");
+      const nameField = panel.infoPanel.getByRole("textbox").first();
+      // Focusing the field first lets its focus handler drop the extension before the edit.
+      await nameField.click();
+      await nameField.fill("Renamed");
+
+      await page.viewport(600, 800);
+      await expect.element(panel.infoPanelDrawerToggle).toHaveAttribute("aria-expanded", "false");
+      await page.viewport(1280, 720);
+
+      await expect.element(nameField).toHaveValue("Renamed");
+      await expect.poll(() => panel.linkedDocumentsHeadingsIncludingHidden.elements()).toHaveLength(1);
+    });
+  });
+
   describe("Grid view", () => {
     describe("Selection", () => {
       test("When a file is tapped, it should become selected", async () => {
