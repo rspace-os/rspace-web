@@ -247,6 +247,8 @@ jobs:
               # S3 credentials are global; these are the MinIO container's throwaway login.
               "-Dnetfilestores.s3.global.credentials.accessKey=rspacetest"
               "-Dnetfilestores.s3.global.credentials.secretKey=rspacetestsecret"
+              # The local iRODS HTTP API container has no TLS.
+              "-Dnetfilestores.irods.httpApi.allowHttp=true"
             )
           else
             INTEGRATION_ARGS=(

@@ -4,6 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 public class NfsFileSystemTest {
 
@@ -59,5 +61,28 @@ public class NfsFileSystemTest {
     assertThat(smbjInfo.getOptions()).hasSize(1);
     assertEquals(
         "testShare", smbjInfo.getOptions().get(NfsFileSystemOption.SAMBA_SHARE_NAME.toString()));
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "IRODS, 'IRODS_HOME_DIR=/z/home/a\nIRODS_CONNECTOR=HTTP\n', true",
+    // rows saved before the connector existed, and Jargon rows saved after it
+    "IRODS, 'IRODS_ZONE=z\n"
+        + "IRODS_HOME_DIR=/z/home/a\n"
+        + "IRODS_PORT=1247\n"
+        + "IRODS_CSNEG=\n"
+        + "IRODS_AUTH=NATIVE\n"
+        + "', false",
+    "IRODS, 'IRODS_CONNECTOR=JARGON', false",
+    // the option means nothing on another client type
+    "SFTP, 'IRODS_CONNECTOR=HTTP', false"
+  })
+  void onlyAnIrodsFileSystemWithTheHttpConnectorUsesTheHttpApi(
+      NfsClientType clientType, String clientOptions, boolean expected) {
+    NfsFileSystem fileSystem = new NfsFileSystem();
+    fileSystem.setClientType(clientType);
+    fileSystem.setClientOptions(clientOptions);
+
+    assertEquals(expected, fileSystem.usesIrodsHttpApi());
   }
 }

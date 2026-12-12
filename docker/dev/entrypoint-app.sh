@@ -152,6 +152,8 @@ if [ "${RSPACE_E2E_MOCKS:-false}" = "true" ]; then
     "-Dpidinst.lookup.b2inst.url=${E2E_MOCK_URL}"
     "-Dnetfilestores.s3.global.credentials.accessKey=rspacetest"
     "-Dnetfilestores.s3.global.credentials.secretKey=rspacetestsecret"
+    # The local iRODS HTTP API container has no TLS.
+    "-Dnetfilestores.irods.httpApi.allowHttp=true"
   )
   echo "[entrypoint] E2E integration mocks enabled at ${E2E_MOCK_URL}"
 fi

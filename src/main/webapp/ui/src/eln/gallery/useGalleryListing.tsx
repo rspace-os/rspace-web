@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import axios from "@/common/axios";
 import useOauthToken from "../../hooks/auth/useOauthToken";
 import AlertContext, { mkAlert } from "../../stores/contexts/Alert";
+import { getErrorMessage } from "../../util/error";
 import * as FetchingData from "../../util/fetchingData";
 import { filenameExceptExtension, justFilenameExtension } from "../../util/files";
 import { incrementForever, take } from "../../util/iterators";
@@ -1605,7 +1606,7 @@ export function useGalleryListing({
             mkAlert({
               variant: "error",
               title: t("listing.alerts.retrieveRemoteFilesFailed"),
-              message: e.message,
+              message: getErrorMessage(e, e.message),
             }),
           );
           // On a refresh, keep the current listing visible (the user already saw it) rather than

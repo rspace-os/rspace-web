@@ -68,6 +68,17 @@ public class NfsFileSystem implements Serializable {
     return "true".equals(getClientOption(NfsFileSystemOption.USER_DIRS_REQUIRED));
   }
 
+  /**
+   * Whether this is an iRODS file system reached through the zone's iRODS HTTP API rather than
+   * Jargon. Not named as a getter: the entity is mapped through its getters and serialised to the
+   * sysadmin page.
+   */
+  @Transient
+  public boolean usesIrodsHttpApi() {
+    return NfsClientType.IRODS.equals(clientType)
+        && "HTTP".equals(getClientOption(NfsFileSystemOption.IRODS_CONNECTOR));
+  }
+
   @Lob
   public String getClientOptions() {
     return convertOptionsMapToString(clientOptions);

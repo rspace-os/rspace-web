@@ -5,6 +5,7 @@ import com.researchspace.dao.NfsDao;
 import com.researchspace.files.service.FileStore;
 import com.researchspace.model.EcatMediaFile;
 import com.researchspace.model.User;
+import com.researchspace.model.field.LocalizedException;
 import com.researchspace.model.netfiles.NfsFileStore;
 import com.researchspace.model.netfiles.NfsFileStoreInfo;
 import com.researchspace.model.netfiles.NfsFileSystem;
@@ -17,6 +18,7 @@ import com.researchspace.netfiles.NfsException;
 import com.researchspace.netfiles.NfsFactory;
 import com.researchspace.netfiles.WritableNfsClient;
 import com.researchspace.netfiles.WriteAttribution;
+import com.researchspace.netfiles.irods.IrodsHttpApi;
 import com.researchspace.service.FilestoreAclChecker;
 import com.researchspace.service.MessageSourceUtils;
 import com.researchspace.service.NfsManager;
@@ -34,6 +36,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 /** Implementation of NfsManager interface. */
@@ -46,6 +49,9 @@ public class NfsManagerImpl implements NfsManager {
   private @Autowired @Setter NfsFactory nfsFactory;
   private @Autowired @Setter FilestoreAclChecker aclChecker;
   private @Autowired MessageSourceUtils messages;
+
+  @Value("${netfilestores.irods.httpApi.allowHttp}")
+  private boolean irodsHttpApiAllowHttp;
 
   @Autowired
   @Setter
@@ -157,9 +163,20 @@ public class NfsManagerImpl implements NfsManager {
   @Override
   public void saveNfsFileSystem(NfsFileSystem fileSystem) {
     Long id = fileSystem.getId();
-    if (id != null && nfsDao.getNfsFileSystem(id) == null) {
+    NfsFileSystem stored = id == null ? null : nfsDao.getNfsFileSystem(id);
+    if (id != null && stored == null) {
       throw new IllegalArgumentException(
           messages.getMessage("netFileStores.errors.fileSystemNotFound", new Object[] {id}));
+    }
+    // read before the save: the DAO merges the incoming state onto the stored instance
+    if (stored != null && stored.usesIrodsHttpApi() != fileSystem.usesIrodsHttpApi()) {
+      throw new IllegalArgumentException(
+          messages.getMessage("netFileStores.irods.connectorLocked"));
+    }
+    if (fileSystem.usesIrodsHttpApi()
+        && !IrodsHttpApi.isAcceptableUrl(fileSystem.getUrl(), irodsHttpApiAllowHttp)) {
+      throw new IllegalArgumentException(
+          messages.getMessage("netFileStores.irods.httpApi.urlNotHttps"));
     }
     nfsDao.saveNfsFileSystem(fileSystem);
   }
@@ -228,7 +245,11 @@ public class NfsManagerImpl implements NfsManager {
       result = errorMsgCode;
       log.warn(result);
     } catch (NfsException e) {
-      result = "netFileStores.errors.connection";
+      // the code alone: the controller resolves it without arguments
+      result =
+          e.getCause() instanceof LocalizedException coded
+              ? coded.resolve((code, args) -> code)
+              : "netFileStores.errors.connection";
       log.warn(result, e);
     }
     return result;

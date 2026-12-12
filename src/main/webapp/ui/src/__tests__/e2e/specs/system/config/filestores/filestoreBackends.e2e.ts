@@ -3,7 +3,7 @@ import { test } from "@/__tests__/e2e/fixtures/flows";
 import type { FilestoreBackend } from "@/__tests__/e2e/fixtures/flows/environment/filestoreBackends";
 import { tags } from "@/__tests__/e2e/tags";
 
-const BACKENDS: FilestoreBackend[] = ["s3", "sftp", "samba", "irods"];
+const BACKENDS: FilestoreBackend[] = ["s3", "sftp", "samba", "irods", "irods-http"];
 
 for (const backend of BACKENDS) {
   test.describe(`${backend} filestore`, { tag: tags.SYSTEM }, () => {

@@ -15,6 +15,7 @@ import static org.mockito.Mockito.when;
 import com.researchspace.archive.ArchivalNfsFile;
 import com.researchspace.archive.model.ArchiveExportConfig;
 import com.researchspace.model.User;
+import com.researchspace.model.field.LocalizedIOException;
 import com.researchspace.model.netfiles.NfsAuthenticationType;
 import com.researchspace.model.netfiles.NfsElement;
 import com.researchspace.model.netfiles.NfsFileStore;
@@ -225,6 +226,20 @@ public class NfsExportContextTest {
         "Included: test.txt; Skipped: not_downloadable.txt (download error: test error) and "
             + "otherFolder (skipped as subfolder);",
         downloadSummaryMessage);
+  }
+
+  @Test
+  public void aCodedDownloadFailureIsReportedWithItsText() throws IOException {
+    when(nfsClient.isUserLoggedIn()).thenReturn(true);
+    when(mockNfsFileHandler.downloadNfsFileToRSpace(eq(brokenNfsTarget), eq(nfsClient), any()))
+        .thenThrow(new LocalizedIOException("netFileStores.irods.httpApi.plusInPath"));
+
+    nfsContext.getDownloadedNfsResourceDetails(testNfsFolderElem, support);
+
+    Entry<String, String> brokenFileErrorDetails =
+        nfsContext.getErrors().entrySet().iterator().next();
+    assertThat(brokenFileErrorDetails.getValue())
+        .startsWith("download error: This item cannot be opened");
   }
 
   @Test

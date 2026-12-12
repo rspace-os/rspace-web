@@ -16,6 +16,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.researchspace.model.User;
+import com.researchspace.model.field.LocalizedIOException;
 import com.researchspace.model.netfiles.NfsAuthenticationType;
 import com.researchspace.model.netfiles.NfsClientType;
 import com.researchspace.model.netfiles.NfsFileStore;
@@ -175,6 +176,19 @@ public class NfsControllerTest extends SpringTransactionalTest {
         controller.loginToNfs(
             TEST_FILE_SYSTEM_ID, "username", "password", "\\target_dir", request, principalStub);
     assertEquals("No paths in directory name", loginResult);
+  }
+
+  @Test
+  public void prepareNfsFileForDownload_codedFailure_returnsItsText() throws IOException {
+    loginTestUserToTestFileSystem();
+    when(nfsClientMock.queryNfsFileForDownload(any(NfsTarget.class)))
+        .thenThrow(new LocalizedIOException("netFileStores.irods.httpApi.plusInPath"));
+
+    String answer =
+        controller.prepareNfsFileForDownload(
+            TEST_FILE_STORE_ID + ":a+b.txt", null, request, principalStub);
+
+    assertThat(answer).contains("with a + in its name or path");
   }
 
   @Test

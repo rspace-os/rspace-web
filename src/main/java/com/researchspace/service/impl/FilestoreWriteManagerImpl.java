@@ -119,7 +119,7 @@ public class FilestoreWriteManagerImpl implements FilestoreWriteManager {
       }
     } catch (Exception e) {
       log.error("Error uploading files to filestore: ", e);
-      errors.addError(new ObjectError("nfsClient", e.getMessage()));
+      errors.addError(new ObjectError("nfsClient", messages.getExceptionMessage(e)));
       throwBindExceptionIfErrors(errors);
     }
     return new UploadOutcome(operationResult, succeededMediaFiles);
