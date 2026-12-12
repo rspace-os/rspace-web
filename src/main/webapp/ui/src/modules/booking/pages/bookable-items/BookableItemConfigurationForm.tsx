@@ -2,6 +2,7 @@ import { Form, isDirty, reset, setInput, useForm } from "@formisch/react";
 import { isEqual, pick } from "es-toolkit";
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { tabbable } from "tabbable";
 import * as v from "valibot";
 import { SchedulingSettingsFields } from "@/modules/booking/configuration/SchedulingSettingsFields";
 import {
@@ -14,6 +15,7 @@ import { formatDurationMinutes, formatWallClockTime } from "@/modules/booking/do
 import type { BookingConfigurationsUpdate } from "@/modules/common/api/v2/generated/models/bookingConfigurationsUpdate";
 import { BookingConfigurationsUpdateSchema } from "@/modules/common/api/v2/generated/valibot/schemas";
 import { RenderFields } from "@/modules/common/collection-form/RenderFields";
+import { tabbableOptions } from "@/modules/common/focus/tabbableOptions";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -167,12 +169,10 @@ export function BookableItemConfigurationForm({
     setDraftGeneration((generation) => generation + 1);
     onDiscardConflictedDraft?.();
     // The discard button leaves with the conflict alert, so move focus to the reloaded fields.
-    requestAnimationFrame(() =>
-      document
-        .getElementById(formId)
-        ?.querySelector<HTMLElement>("input:not([disabled]), button:not([disabled])")
-        ?.focus(),
-    );
+    requestAnimationFrame(() => {
+      const fields = document.getElementById(formId);
+      if (fields) tabbable(fields, tabbableOptions())[0]?.focus();
+    });
   };
   return (
     <>
