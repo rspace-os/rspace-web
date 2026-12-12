@@ -555,7 +555,6 @@ public class RSChemElementManagerImpl extends GenericManagerImpl<RSChemElement, 
     for (RSChemElement chemElement : rsChemElements) {
       chemElement.setDataImage(newImageBytes);
       saveChemImagePng(chemElement, new ByteArrayInputStream(newImageBytes), user);
-      save(chemElement, user);
     }
     return rsChemElements;
   }
