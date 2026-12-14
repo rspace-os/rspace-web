@@ -1,0 +1,15 @@
+{
+  "id": "3f9c2a7e-b5d4-4e1a-9c8b-6d2e0f1a7b3c",
+  "label": "Example Plan for Soil Samples",
+  "entityDois": [{ "doi": "10.5281/zenodo.0000001", "repositoryId": "Zenodo" }],
+  "planReferences": [
+    {
+      "isActive": 1,
+      "reference": { "id": "ref-researcher", "label": "Example Researcher", "type": { "code": "researchers" } }
+    },
+    {
+      "isActive": 1,
+      "reference": { "id": "ref-grant", "label": "Example Grant 101", "type": { "code": "grants" } }
+    }
+  ]
+}
